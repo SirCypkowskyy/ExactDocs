@@ -103,7 +103,7 @@ milvus-lite = ["pymilvus==3.0.3", "milvus-lite==3.2.2"]
 # own async API, imported only by `retrieval/adapters/driven/mongodb_index.py`, and only once an
 # operator names the backend. Not in the image. Exact pin, tested against the
 # `mongodb/mongodb-atlas-local` image (CI service).
-mongodb = ["pymongo==4.20.0"]
+mongodb = ["pymongo==4.20.1"]
 # libSQL as the search and vector backend (#358, EXACTDOCS_SEARCH_BACKEND / EXACTDOCS_VECTOR_BACKEND
 # = libsql): only a *local file* needs it (libSQL embedded in the process); a libSQL server is
 # reached over its HTTP API with httpx2, so it works without this extra. Imported only by
