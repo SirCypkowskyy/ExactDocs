@@ -5453,10 +5453,10 @@
                   "type": "null"
                 }
               ],
-              "description": "Sort by one of id, title, last_imported_at, version_count; prefix `-` for descending. Default: `id`. An unknown field is a 422.",
+              "description": "Sort by one of id, title, last_imported_at, version_count, article_count; prefix `-` for descending. Default: `id`. An unknown field is a 422.",
               "title": "Sort"
             },
-            "description": "Sort by one of id, title, last_imported_at, version_count; prefix `-` for descending. Default: `id`. An unknown field is a 422."
+            "description": "Sort by one of id, title, last_imported_at, version_count, article_count; prefix `-` for descending. Default: `id`. An unknown field is a 422."
           },
           {
             "name": "q",
@@ -20742,10 +20742,11 @@
               "github_org",
               "github_team",
               "group",
-              "role"
+              "role",
+              "everyone"
             ],
             "title": "Source",
-            "description": "`github_org`, `github_team`, `group` or `role` (a value of the provider's `role_claim`)."
+            "description": "`github_org`, `github_team`, `group`, `role` (a value of the provider's `role_claim`), or\n`everyone` (`[auth].default_library_role`: every account, with an empty `value`)."
           },
           "value": {
             "type": "string",

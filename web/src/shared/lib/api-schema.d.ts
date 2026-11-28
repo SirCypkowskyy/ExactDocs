@@ -6278,10 +6278,11 @@ export interface components {
             readonly provider: string | null;
             /**
              * Source
-             * @description `github_org`, `github_team`, `group` or `role` (a value of the provider's `role_claim`).
+             * @description `github_org`, `github_team`, `group`, `role` (a value of the provider's `role_claim`), or
+             *     `everyone` (`[auth].default_library_role`: every account, with an empty `value`).
              * @enum {string}
              */
-            readonly source: "github_org" | "github_team" | "group" | "role";
+            readonly source: "github_org" | "github_team" | "group" | "role" | "everyone";
             /**
              * Value
              * @description The organization, `org/team`, group or role value, as the provider names it.
@@ -11200,7 +11201,7 @@ export interface operations {
                  *     walk. Not with `cursor`; the page's `next_cursor` goes on from it.
                  */
                 readonly offset?: number | null;
-                /** @description Sort by one of id, title, last_imported_at, version_count; prefix `-` for descending. Default: `id`. An unknown field is a 422. */
+                /** @description Sort by one of id, title, last_imported_at, version_count, article_count; prefix `-` for descending. Default: `id`. An unknown field is a 422. */
                 readonly sort?: string | null;
                 /** @description Only libraries whose ID, title or description contains this text (any case). */
                 readonly q?: string | null;
