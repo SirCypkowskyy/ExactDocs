@@ -201,7 +201,11 @@ an LLM judge not yet checked against people), an agent with the ExactDocs MCP to
 and shows no significant difference from its `bge-small` search (87.3%, p 0.073), and in the
 agent benchmark the two are level;
 [Comparison with other tools](docs/benchmark/comparison/index.md) has every arm, where ExactDocs
-loses and how to rerun each run (Context7 is not published).
+loses and how to rerun each run. Context7 is not in these comparisons: Upstash's terms do not
+allow publishing benchmarks of its services without its permission, so the run stays
+unpublished until Upstash gives it
+([Fairness](docs/benchmark/comparison/fairness.md#context7-version-coverage-and-query-date),
+[#493](https://github.com/SirCypkowskyy/ExactDocs/issues/493)).
 [Benchmark](docs/benchmark/index.md) has the method, every table and the known weak spots.
 
 ## How it works
