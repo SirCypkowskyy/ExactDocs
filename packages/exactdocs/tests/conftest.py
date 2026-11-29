@@ -7,6 +7,7 @@ import pytest
 
 import full_collections
 import integration
+import library_caches
 from databases import (
     LIBSQL_DATABASE_URL,
     SECRET_KEY,
@@ -164,6 +165,13 @@ def on_pg_search(monkeypatch: pytest.MonkeyPatch) -> Iterator[PostgresDatabase]:
         monkeypatch.setenv("EXACTDOCS_DATABASE_URL", database.url)
         monkeypatch.setenv("EXACTDOCS_SECRET_KEY", SECRET_KEY)
         yield database
+
+
+@pytest.fixture(autouse=True)
+def frees_its_apps() -> Iterator[None]:
+    """Drop the fastapi, fastmcp and uncalled_for caches of this test's apps (#672)."""
+    yield
+    library_caches.clear()
 
 
 @pytest.fixture(autouse=True)
