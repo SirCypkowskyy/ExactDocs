@@ -43,8 +43,12 @@ probe has a 30-second deadline.
 (cancelled, its runner lost, the disk full) leaves its service containers,
 `exactdocs-supabase-<run>` or a release's buildx builder behind, and the next job on that VM
 inherits them: the hook removes every container, anonymous volume and buildx builder state, since
-a runner takes one job at a time, and at 80% disk or more also build cache and images older than
-72 hours. Named volumes such as `exactdocs-ci-data` and recent layers stay.
+a runner takes one job at a time. At 80% disk or more it also prunes build cache and images older
+than 72 hours and the runner's uv cache (`uv cache prune --ci`, with the uv that `setup-uv` left in
+the tool cache, or removing the cache when there is none). If the disk is still 80% full after
+that, it removes all unused build cache and images and the Trivy cache (the next scan downloads
+its database again). It logs how many MB each step freed. Below 80% it only removes containers
+and volumes. Named volumes such as `exactdocs-ci-data` stay.
 
 The runner VMs' startup script in the infrastructure repository installs it as
 `/opt/runner-hooks/job-started.sh` (owned by root, mode 0755), outside the runner's own directory
