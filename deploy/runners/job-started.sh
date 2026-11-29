@@ -30,7 +30,9 @@ prune_uv() {
   uv=$(command -v uv)
   for f in "$TOOL_CACHE"/uv/*/*/uv; do [ -n "$uv" ] || [ ! -x "$f" ] || uv=$f; done
   if [ -n "$uv" ]; then
-    runuser -u runner -- env UV_CACHE_DIR="$RUNNER_HOME/.cache/uv" "$uv" cache prune --ci
+    # runuser keeps root's HOME and cwd, whose uv.toml the runner cannot read: read no config.
+    (cd / && runuser -u runner -- env HOME="$RUNNER_HOME" UV_CACHE_DIR="$RUNNER_HOME/.cache/uv" \
+      "$uv" --no-config cache prune --ci)
   else
     rm -rf "$RUNNER_HOME/.cache/uv"
   fi

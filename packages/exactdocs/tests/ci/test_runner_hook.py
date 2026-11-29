@@ -15,9 +15,12 @@ else printf 'Avail\\n 1000M\\n'; fi"""
 DOCKER = """echo "docker $*" >>"$STATE/log"
 [ "docker $*" != "${DROP_AFTER:-}" ] || echo 70 >"$STATE/pcent\""""
 RUNUSER = 'echo "runuser $1 $2" >>"$STATE/log"; shift 3; exec "$@"'
-UV = 'echo "uv $* UV_CACHE_DIR=$UV_CACHE_DIR" >>"$STATE/log"'
+UV = 'echo "uv $* UV_CACHE_DIR=$UV_CACHE_DIR HOME=$HOME in $(pwd)" >>"$STATE/log"'
 AGED = ["docker builder prune -af --filter until=72h", "docker image prune -af --filter until=72h"]
-UV_PRUNE = ["runuser -u runner", "uv cache prune --ci UV_CACHE_DIR=HOME/.cache/uv"]
+UV_PRUNE = [
+    "runuser -u runner",
+    "uv --no-config cache prune --ci UV_CACHE_DIR=HOME/.cache/uv HOME=HOME in /",
+]
 ALL = ["docker builder prune -af", "docker image prune -af"]
 
 
