@@ -305,6 +305,9 @@ def _cell(value: object, kind: str) -> str:
             text = f"`{value}`"
         case "golden":
             text = f"`{str(value).removeprefix('sha256:')[:8]}`"
+        case "commit" if str(value).endswith("-dirty"):
+            # no such commit on GitHub: the run had uncommitted changes
+            text = f"`{str(value)[:7]}` (uncommitted changes)"
         case "commit":
             text = f"[`{str(value)[:7]}`]({COMMIT_URL}{value})"
         case _:

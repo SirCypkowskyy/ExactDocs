@@ -9,7 +9,7 @@
 The tables behind [The local default decided](local-default.md), from `packages/exactdocs/evals/results/retrieval-grid-defaults.json`.
 
 <!-- bench:retrieval-grid-defaults -->
-- Golden set: 321 cases, fingerprint `sha256:100484c7ccdb1b89`; ExactDocs commit `4a99d87208714e9d1df37a69735c05a2929b7829-dirty`, Python 3.14.8, Darwin arm64, 10 CPUs.
+- Golden set: 321 cases, fingerprint `sha256:100484c7ccdb1b89`; ExactDocs commit `c5d7955ed983107d6caf4ac780bdcb6390aad6fa`, Python 3.14.8, Darwin arm64, 10 CPUs.
 
 #### Every configuration
 

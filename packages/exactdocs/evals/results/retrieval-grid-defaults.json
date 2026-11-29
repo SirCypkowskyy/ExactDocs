@@ -90,7 +90,7 @@
       }
     ],
     "environment": {
-      "exactdocs_commit": "4a99d87208714e9d1df37a69735c05a2929b7829-dirty",
+      "exactdocs_commit": "c5d7955ed983107d6caf4ac780bdcb6390aad6fa",
       "python": "3.14.8",
       "platform": "Darwin arm64",
       "cpus": "10",

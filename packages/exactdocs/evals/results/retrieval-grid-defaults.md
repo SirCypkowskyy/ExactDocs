@@ -1,6 +1,6 @@
 # Retrieval grid
 
-The golden set's 321 cases (`sha256:100484c7ccdb1b89`) on starlette, pydantic, tanstack-query, zod, electron, every pinned version, per configuration and chunking. ExactDocs `4a99d87208714e9d1df37a69735c05a2929b7829-dirty`, Darwin arm64. Recall, MRR and nDCG over answerable cases; unanswerable cases scored on returning nothing of another version (clean) and on coming back empty (no answer). Definitions: docs/evals/retrieval-benchmark.md.
+The golden set's 321 cases (`sha256:100484c7ccdb1b89`) on starlette, pydantic, tanstack-query, zod, electron, every pinned version, per configuration and chunking. ExactDocs `c5d7955ed983107d6caf4ac780bdcb6390aad6fa`, Darwin arm64. Recall, MRR and nDCG over answerable cases; unanswerable cases scored on returning nothing of another version (clean) and on coming back empty (no answer). Definitions: docs/evals/retrieval-benchmark.md.
 
 ## Defaults tested against
 
