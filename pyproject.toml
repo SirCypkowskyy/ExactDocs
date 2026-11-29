@@ -198,6 +198,8 @@ ignore = [
 "**/tests/ci/test_playwright_setup.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # Collects the suite in a fresh interpreter, as `uv run pytest` does (#507).
 "**/tests/ci/test_integration_tests.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
+# Runs the runners' job-started hook with fake commands on PATH.
+"**/tests/ci/test_runner_hook.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # Runs its span test in a fresh interpreter: a process's tracer provider is set once.
 "**/tests/retrieval/test_agentic_search.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # Runs the app behind a socket guard in a fresh interpreter, with the SDKs' variables set.

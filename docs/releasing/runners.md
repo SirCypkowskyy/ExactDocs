@@ -139,6 +139,10 @@ Trivy only reads the saved image, so the scan is unchanged.
   3 h 22 min on 4 CPUs.
 - The job limit is the self-hosted one (5 days) instead of 6 hours.
 - The VMs are persistent: `_work`, the Docker cache and the BuildKit cache survive between jobs.
+  Each has a 50 GB disk. When it is 80% full, the job-started hook (`deploy/runners/README.md`)
+  prunes build cache and images older than 72 hours and the uv cache. If the disk is still 80% full after that, it
+  removes all unused build cache and images and the Trivy cache. The v0.10.0 release's amd64 scan
+  ran out of space on a VM holding a 17 GB uv cache and 19 GB of Docker data.
 
 ## Fork pull requests
 
