@@ -55,7 +55,7 @@ jobs:
             cells: hybrid:bge-base-en-v1.5@*
             timeout: 900
           - shard: grid-base
-            cells: default/hybrid:bge-base
+            cells: default/hybrid:bge-base*
             timeout: 900
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -97,7 +97,8 @@ jobs:
 
   merge:
     # Every shard's finished cells, put together: each is reused (`resumed`), so this takes
-    # minutes. A cell a shard did not finish runs here again, so look at the failed shard first.
+    # minutes. This job has no models, so a cell a shard did not finish shows up as skipped or
+    # failed here: run that shard again before recording the report.
     name: Merge the shards
     needs: shard
     if: ${{ !cancelled() }}
