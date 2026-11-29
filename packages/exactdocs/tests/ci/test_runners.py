@@ -39,7 +39,8 @@ GitHub-hosted VM, whatever RUNNER_MODE says (docs/decisions/ci-runners.md "Secur
 HOSTED_LABELS = {"ubuntu-24.04", "ubuntu-24.04-arm"}
 WRITE_SCOPES = {"id-token", "packages", "contents", "pages", "attestations", "deployments"}
 PUBLISHING_SECRET = re.compile(
-    r"secrets\.\w*(PYPI|NPM|DOCKER|GHCR|REGISTRY|COSIGN|SIGNING|PUBLISH|DEPLOY|RELEASE)", re.I
+    r"secrets\.\w*(PYPI|NPM|DOCKER|GHCR|REGISTRY|COSIGN|SIGNING|PUBLISH|DEPLOY|RELEASE)",
+    re.IGNORECASE,
 )
 
 
@@ -108,7 +109,8 @@ def test_the_publishing_jobs_exist() -> None:
 def test_a_publishing_job_runs_only_on_hosted_runners(runs_on: str | list[str]) -> None:
     """A plain hosted label, or an expression that can only pick hosted ones."""
     if isinstance(runs_on, str) and runs_on.startswith("${{"):
-        assert "self-hosted" not in runs_on and "RUNNER_MODE" not in runs_on, runs_on
+        assert "self-hosted" not in runs_on, runs_on
+        assert "RUNNER_MODE" not in runs_on, runs_on
         assert set(re.findall(r"'([^']+)'", runs_on)) <= HOSTED_LABELS | {"arm64"}, runs_on
     else:
         assert runs_on in HOSTED_LABELS, runs_on
@@ -122,4 +124,6 @@ def test_no_job_with_a_publishing_token_or_secret_runs_self_hosted(
     if not PRIVILEGED[job]:
         return
     assert "self-hosted" not in str(runs_on), f"{job} holds a write token or publishing secret"
-    assert job in PUBLISHING, f"{job} holds a write token or publishing secret: add it to PUBLISHING"
+    assert job in PUBLISHING, (
+        f"{job} holds a write token or publishing secret: list it in PUBLISHING"
+    )
