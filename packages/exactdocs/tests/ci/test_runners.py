@@ -127,3 +127,22 @@ def test_no_job_with_a_publishing_token_or_secret_runs_self_hosted(
     assert job in PUBLISHING, (
         f"{job} holds a write token or publishing secret: list it in PUBLISHING"
     )
+
+
+ON_HOSTED_ONLY = "runner.environment == 'github-hosted'"
+SETUP_UV = [
+    pytest.param(step.get("with", {}).get("enable-cache"), id=f"{path.name}:{name}")
+    for path in WORKFLOWS
+    for name, job in yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"].items()
+    if "self-hosted" in str(job.get("runs-on"))
+    for step in job.get("steps", [])
+    if step.get("uses", "").startswith("astral-sh/setup-uv@")
+]
+
+
+@pytest.mark.parametrize("enable_cache", SETUP_UV)
+def test_setup_uv_restores_no_actions_cache_on_the_gcp_runners(enable_cache: object) -> None:
+    """The VMs keep ``~/.cache/uv`` between jobs (the job-started hook prunes it); restoring and
+    saving the Actions cache on top took up to 3 minutes and 3.5 GB per job. ``auto`` (unset) is
+    off on self-hosted runners too."""
+    assert enable_cache in (None, False) or ON_HOSTED_ONLY in str(enable_cache), enable_cache

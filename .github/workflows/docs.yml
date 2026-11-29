@@ -67,7 +67,7 @@ jobs:
           grep -n '^release = ' zensical.toml
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          enable-cache: ${{ github.event_name == 'pull_request' }}
+          enable-cache: ${{ github.event_name == 'pull_request' && runner.environment == 'github-hosted' }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: deploy/mermaid-check/package.json
