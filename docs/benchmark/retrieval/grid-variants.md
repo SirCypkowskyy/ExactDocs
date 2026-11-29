@@ -7,7 +7,10 @@
     - Heading chunks at `h6` with hybrid search on bge-small, grouped by article, beat the shipped
       default on recall@1 (+5.2 points, p 0.044) and recall@5 (+3.8, p 0.013). They return 5,297
       tokens per question against 3,464, and they lose within every token budget.
-    - Not run yet: the fixed-window RAG baseline, the hybrid window cells, and both bge-base cells.
+    - The fixed-window RAG baseline (dense search on 256-token windows) gets 70.8%, the same as
+      BM25 on those windows. Hybrid search on windows gets 77.5% to 81.3%, still 10 to 14 points
+      below the default.
+    - Not run yet: both bge-base cells.
 
 The [retrieval grid](../../evals/retrieval-grid.md) cells that the
 [rank-1 run](rank-one.md) did not cover: the plain baselines, fixed token windows with overlap, and
@@ -18,9 +21,9 @@ control.
 | | |
 |---|---|
 | Report | `packages/exactdocs/evals/results/retrieval-grid-variants.json` |
-| Recorded | 27 and 28 November 2026, for #494 |
+| Recorded | 27 and 28 November 2026; the RAG baseline and the hybrid window cells on 29 November, for #494 |
 | Golden set | `sha256:100484c7ccdb1b89`, the same as the [retrieval results](index.md) |
-| Machine | self-hosted runner VMs (Linux aarch64, 2 vCPUs), with no provider |
+| Machine | self-hosted runner VMs (Linux aarch64, 2 vCPUs), with no provider; the 29 November cells on an Apple-silicon Mac (10 CPUs, CPU only), which put the report together, so its environment line names the Mac |
 | Commands | `just retrieval-grid --cells 'h6/hybrid:bge-small+parent,h6/hybrid:bge-small+article'` on one VM (3 h 35 min); then `--cells 'grep,window-256+64/bm25,window-512+128/bm25,h6/hybrid:bge-small+*'` on another, which took the first VM's cells and ran the rest in 2 min 25 s |
 
 `default/hybrid:bge-small` is the grid's own hybrid search at `default`, the control of both `h6`
@@ -44,16 +47,22 @@ cells. Embedding the corpus for it with bge-small took 6,002 s (1 h 40 min) on 2
   2,000 and 4,000 tokens (-18.4, -15.7 and -7.9 points). ExactDocs' own hybrid search at `h6`
   scored 94.0% recall@5, not significantly above the default (p 0.12,
   [Every result](results.md)). Whether to ship it is #656.
+- **Embedding windows does not close the gap.** The RAG baseline, dense search alone on
+  256-token windows, gets 70.8% recall@5, as BM25 on the same windows does (71.2%). Hybrid search
+  on 256-token windows gets 77.5%, on 512-token windows 81.3%, and 80.9% with the title and
+  heading path embedded in front of each 256-token window. All of them stay 10 to 21 points below
+  the default on recall@5 (p < 0.001). They hold the answer within 1,000 tokens more often than
+  BM25 (up to +30.7 points), as the grid's own hybrid search at `default` does by more (+39.0)
+  with the answer in the top 5 as often as the default. Embedding the 256-token windows took
+  1,007 s on the Mac; the 512-token windows 1,268 s.
 - **Widening `h6` hits to their parent** adds 3.0 points of recall@5 over the control (p 0.0039)
   but returns 11,958 tokens per question.
 
 !!! note "Not run yet"
     The runner capacity was cut to one VM while the grid ran, so these cells were stopped and
-    stay unmeasured (#494):
+    stay unmeasured (#494). The `Retrieval grid` workflow (`retrieval-grid.yml`) runs them by
+    hand:
 
-    - `rag:window-256+64/bge-small`, the fixed-window RAG baseline (about 2.5 h on 2 vCPUs);
-    - `window-256+64/hybrid:bge-small`, `window-512+128/hybrid:bge-small` and
-      `window-256+64/hybrid:bge-small+context-embedded`;
     - `hybrid:bge-base-en-v1.5` at `default` and the grid's `default/hybrid:bge-base` (about 5 to
       7 h of embedding each);
     - every hosted embedding model and reranker (no provider is configured).
