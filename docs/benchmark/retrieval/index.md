@@ -45,7 +45,7 @@ A full local matrix would take far longer, so it ran a subset:
 - `bm25` and `hybrid:bge-small-en-v1.5` at every chunking;
 - `bm25+ce` at `default`, `h6` and `h2`, and `hybrid:bge-small-en-v1.5+ce` at `default` and `h6`;
 - `hybrid:snowflake-arctic-embed-s` at `h6`;
-- `hybrid:bge-base-en-v1.5` did not run (about 50 minutes of embedding per chunking on 4 CPUs).
+- `hybrid:bge-base-en-v1.5` did not run here (about 50 minutes of embedding per chunking on 4 CPUs); its run at `default` is in [Windows and baselines](grid-variants.md).
 
 Every result keeps each case's outcome, so every one has intervals, a paired test against its
 budget's default and recall within a token budget
