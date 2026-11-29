@@ -109,6 +109,8 @@ jobs:
       - name: pytest (unit, architecture, adapters on SQLite and the embedded backends)
         env:
           COVERAGE_FILE: reports/coverage/.coverage.${{ matrix.group }}
+          STALLWATCH_DIR: ${{ github.workspace }}/reports/stallwatch
+          PYTHONPATH: ${{ github.workspace }}/deploy/stallwatch
         run: >-
           uv run pytest --splits ${{ strategy.job-total }} --group ${{ matrix.group }}
           --splitting-algorithm least_duration
@@ -158,6 +160,9 @@ jobs:
       - name: Install
         run: uv sync --locked
       - name: behave (acceptance)
+        env:
+          STALLWATCH_DIR: ${{ github.workspace }}/reports/stallwatch
+          PYTHONPATH: ${{ github.workspace }}/deploy/stallwatch
         run: |
           mapfile -t features < <(python3 deploy/behave_shards.py --splits ${{ strategy.job-total }} --group ${{ matrix.group }})
           [ "${#features[@]}" -gt 0 ] || { echo "::error::no feature file in this group"; exit 1; }
