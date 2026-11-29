@@ -90,12 +90,13 @@ Keep **BM25 at `default`**.
       76.0% recall@1 (+5.2, p 0.036). It also holds the answer within 2,000 and 4,000 tokens more
       often than BM25 (+8.6 and +4.9 points, both significant).
     - The grid's `h6/hybrid:bge-small+article` reaches 95.1% (+3.8, p 0.013), still under the
-      margin. Its lead over ExactDocs' own `h6` search (+1.1, p 0.22) comes from the neighbouring
-      chunks it returns with each hit, which also make it lose within every token budget. Embedding
-      the title and heading path changes nothing measurable there, and the fusion is the same.
+      margin. Most of its lead over ExactDocs' own `h6` search (+1.1, p 0.22, not significant)
+      comes from the neighbouring chunks it returns with each hit, which also make it lose within
+      every token budget. Embedding the title and heading path changes nothing measurable there,
+      and the fusion is the same.
     - **bge-base** (`BAAI/bge-base-en-v1.5`) at `default` reaches 94.0% (+2.6, p 0.12) and 76.8%
       recall@1 (+6.0, p 0.016), against 92.9% and 76.4% for bge-small on the same machine. It
-      takes about twice as long to embed the corpus (3,147 s against 1,550 s) and is about 4 times
+      takes about twice as long to embed the corpus (3,147 s against 1,550 s) and is about 3 times
       the size. The local embedding model stays bge-small.
     - The grid's own bge-base search scored 89.9% because it neither embeds the title and heading
       path nor groups by article; made like ExactDocs' search it scores 94.4%.
@@ -137,6 +138,6 @@ Each names the issue whose benchmark found it; none has an issue of its own yet.
 - **Eval-only variants.** The grid's best variant, hybrid on bge-small at `h6` grouped by
   article, leads BM25 at `default` by 3.8 points of recall@5 (p 0.013), under the 5-point
   margin, and loses within every token budget
-  ([Windows and baselines](retrieval/grid-variants.md)). Its lead comes from returning each hit's
-  neighbouring chunks ([The local default decided](retrieval/local-default.md)). It does not
+  ([Windows and baselines](retrieval/grid-variants.md)). Most of its lead comes from returning
+  each hit's neighbouring chunks ([The local default decided](retrieval/local-default.md)). It does not
   change a default.

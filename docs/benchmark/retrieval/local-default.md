@@ -7,8 +7,8 @@
     - Neither clears the 5-point margin on recall@5, so the local default stays BM25 at `default`
       ([Recommended defaults](../defaults.md#local-models)).
     - The grid's `h6` cell beats ExactDocs' own `h6` hybrid search by 1.1 points of recall@5
-      (p 0.22), because it returns each hit's neighbouring chunks too. Without them it scores 94.4%
-      against 94.0%.
+      (p 0.22, not significant), mostly because it returns each hit's neighbouring chunks too.
+      Without them it scores 94.4% against 94.0%.
     - The grid's own bge-base search (89.9%) lags ExactDocs' (94.0%) because it neither groups by
       article nor embeds the title and heading path. Made like ExactDocs' search, it scores 94.4%.
 
@@ -32,8 +32,9 @@ recorded on this same Mac a few hours earlier
 ([Windows and baselines](grid-variants.md)): `hybrid:bge-base-en-v1.5@default` and
 `default/hybrid:bge-base`. Their cell keys match, so the grid resumed them. Every other cell ran
 here, including `h6/hybrid:bge-small+article`, whose earlier result came from a 2-vCPU VM. It
-scores the same here. Other jobs may have shared the CPUs, so latencies and index seconds are rough. The report names the commit with `-dirty` because the new cells of
-`matrix.yaml` were not committed yet when it ran.
+scores the same here. Other jobs may have shared the CPUs, so latencies and index seconds are
+rough. The report names the commit with `-dirty` because the new cells of `matrix.yaml` were not
+committed yet when it ran.
 
 ## The `h6` hybrid cell (#656)
 
