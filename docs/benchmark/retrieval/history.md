@@ -25,6 +25,7 @@ back-filled from git for the runs recorded before it existed
 
 | Date | Report | Configuration | Chunking | Budget | Mode | Golden | Commit | recall@1 | recall@5 | recall@10 | MRR | nDCG@10 | Wrong version | Context tokens |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 2026-11-29 | retrieval-grid-variants | `rag:window-256+64/bge-small` | `window-256+64` | local | dense | `100484c7` | [`d7b363a`](https://github.com/SirCypkowskyy/ExactDocs/commit/d7b363ac64cbf1e8a88325b8077cdbdb2390a6ca) | 41.2% | 70.8% | 79.0% | 0.535 | 0.533 | 1.9% | 2,582.1 |
 | 2026-11-28 | retrieval-grid-variants | `bm25` | `default` | none | bm25 | `100484c7` | [`47c9669`](https://github.com/SirCypkowskyy/ExactDocs/commit/47c9669d8673a4a71597985dfb1bdfe4f80a2ffc) | 70.8% | 91.4% | 93.6% | 0.796 | 0.757 | 0.0% | 3,464.2 |
 | 2026-11-28 | retrieval-grid-variants | `grep` | `raw` | none | grep | `100484c7` | [`47c9669`](https://github.com/SirCypkowskyy/ExactDocs/commit/47c9669d8673a4a71597985dfb1bdfe4f80a2ffc) | 31.8% | 55.8% | 66.7% | 0.418 | 0.422 | 3.1% | 7,300.6 |
 | 2026-11-28 | retrieval-grid-variants | `default/hybrid:bge-small` | `default` | local | hybrid | `100484c7` | [`47c9669`](https://github.com/SirCypkowskyy/ExactDocs/commit/47c9669d8673a4a71597985dfb1bdfe4f80a2ffc) | 65.5% | 90.6% | 94.0% | 0.763 | 0.754 | 0.0% | 3,126.9 |
