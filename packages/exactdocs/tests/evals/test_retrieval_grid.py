@@ -346,6 +346,24 @@ def test_the_command_runs_the_grid_and_resumes_per_cell(tmp_path: Path) -> None:
     assert fresh.resumed == []
 
 
+def test_a_shard_without_defaults_runs_only_the_cells_it_picks(tmp_path: Path) -> None:
+    args = tiny_corpus(tmp_path)
+    grid = tmp_path / "matrix.yaml"
+    grid.write_text(
+        yaml.safe_dump({
+            "defaults": {"none": "bm25@default"},
+            "cells": [{"app": "bm25"}, {"name": "grep", "search": "grep"}],
+        }),
+        encoding="utf-8",
+    )  # fmt: skip
+    out = tmp_path / "out"
+
+    assert main([*args, "--grid", str(grid), "--out", str(out), "--cells", "grep",
+                 "--without-defaults"]) == 0  # fmt: skip
+    report = GridReport.model_validate_json((out / f"{REPORT_NAME}.json").read_text("utf-8"))
+    assert [r.configuration for r in report.bench.results] == ["grep"]
+
+
 def test_a_variant_runs_with_its_control_and_is_tested_against_it(tmp_path: Path) -> None:
     args = tiny_corpus(tmp_path)
     grid = tmp_path / "matrix.yaml"

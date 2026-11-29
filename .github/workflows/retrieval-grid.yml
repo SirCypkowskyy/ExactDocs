@@ -33,7 +33,9 @@ jobs:
       fail-fast: false
       max-parallel: 2 # leaves runners for the other branches' CI
       # Every cell of evals/golden/matrix.yaml is in one shard. A variant runs with its control,
-      # so the cells that embed the same texts share a shard. Times are on a 2-vCPU runner VM.
+      # so the cells that embed the same texts share a shard. The default (bm25@default) runs in
+      # `app` only: the shards run --without-defaults. `models` are pulled on top of the default
+      # ones. tests/ci/test_retrieval_grid_shards.py checks all three. Times are on a 2-vCPU VM.
       matrix:
         include:
           - shard: plain # grep and every BM25 cell, minutes
@@ -53,9 +55,11 @@ jobs:
             timeout: 720
           - shard: app-base
             cells: hybrid:bge-base-en-v1.5@*
+            models: BAAI/bge-base-en-v1.5
             timeout: 900
           - shard: grid-base
             cells: default/hybrid:bge-base*
+            models: BAAI/bge-base-en-v1.5
             timeout: 900
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -66,26 +70,34 @@ jobs:
           enable-cache: true
       - name: Install
         run: uv sync --locked
-      - name: Name the models cache after the pinned revisions
+      # The key names every model the shard pulls: a cache found under its key is never saved
+      # again, so a model left out of the key would be fetched on every run. A model with no
+      # pinned revision keeps the commit it was first pulled at, as `models pull` does locally.
+      - name: Name the models cache after the shard's models
         id: models-key
+        env:
+          MODELS: ${{ matrix.models }}
         run: >-
-          uv run python -c "from exactdocs.bootstrap.constants import PINNED_MODEL_REVISIONS as p;
-          print('key=grid-models-' + '-'.join(m.replace('/', '_') + '@' + r[:12] for m, r in
-          sorted(p.items())))" >> "$GITHUB_OUTPUT"
+          uv run python -c "import os; from exactdocs.bootstrap.constants import
+          PINNED_MODEL_REVISIONS as p; print('key=grid-models-' + '-'.join([m.replace('/', '_')
+          + '@' + r[:12] for m, r in sorted(p.items())] + [m.replace('/', '_') for m in
+          os.environ['MODELS'].split()]))" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .models
           key: ${{ steps.models-key.outputs.key }}
       - name: Pull the models (skipped when the cache has them)
+        env:
+          MODELS: ${{ matrix.models }}
         run: |
           uv run exactdocs models pull
-          uv run exactdocs models pull BAAI/bge-base-en-v1.5
+          for model in $MODELS; do uv run exactdocs models pull "$model"; done
       - name: Grid cells
         env:
           CELLS: ${{ matrix.cells }}
         run: >-
           uv run python packages/exactdocs/evals/run_retrieval_grid.py
-          --cells "$CELLS" --out reports/grid
+          --cells "$CELLS" --without-defaults --out reports/grid
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:

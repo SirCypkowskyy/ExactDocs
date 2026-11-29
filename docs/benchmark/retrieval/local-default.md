@@ -33,8 +33,9 @@ recorded on this same Mac a few hours earlier
 `default/hybrid:bge-base`. Their cell keys match, so the grid resumed them. Every other cell ran
 here, including `h6/hybrid:bge-small+article`, whose earlier result came from a 2-vCPU VM. It
 scores the same here. Other jobs may have shared the CPUs, so latencies and index seconds are
-rough. The report names the commit with `-dirty` because the new cells of `matrix.yaml` were not
-committed yet when it ran.
+rough. The run started before the new cells of `matrix.yaml` were committed, so it recorded
+`4a99d87-dirty`. The report now names `c5d7955`, the commit that added those cells on top of
+`4a99d87`. Its `matrix.yaml` gives the report's grid fingerprint (`sha256:64e47e105fba1be5`).
 
 ## The `h6` hybrid cell (#656)
 

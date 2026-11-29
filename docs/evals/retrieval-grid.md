@@ -146,7 +146,8 @@ The report is `<out>/retrieval-grid.json` and `.md` (default `reports/evals/grid
   golden set and the pinned commits.
 - A later run reuses a cell whose key matches (`resumed` in the report) and runs the others. So an
   interrupted run goes on where it stopped, and a changed cell runs again.
-- `--fresh` runs every cell; `--cells` runs some (the declared defaults always run).
+- `--fresh` runs every cell; `--cells` runs some (the declared defaults run too, unless
+  `--without-defaults`).
 
 ## When it runs
 
@@ -164,3 +165,5 @@ By hand.
   `gh workflow run retrieval-grid.yml --ref develop`) does that: one job per shard of cells on the
   self-hosted runner, then a job that puts the shards' cells together into one report (the
   `retrieval-grid` artifact). Never in pull request CI, and never on hosted models.
+  Only the `app` shard runs the default; the others pass `--without-defaults`. Each shard's
+  models cache is keyed by every model it pulls, so `bge-base` is fetched once and then cached.
