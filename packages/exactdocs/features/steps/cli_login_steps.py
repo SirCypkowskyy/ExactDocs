@@ -20,6 +20,7 @@ from behave.runner import Context
 
 from exactdocs.bootstrap import cli
 from exactdocs.bootstrap.client import ApiClient, ClientConfig, machine_name
+from exactdocs.bootstrap.constants import TIMEOUT_SECONDS
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 
@@ -41,16 +42,25 @@ def step_served(context: Context) -> None:
     )
     thread = threading.Thread(target=server.run, kwargs={"sockets": [sock]}, daemon=True)
     thread.start()
-    stack.callback(thread.join, 10)
+    stack.callback(_stopped, thread)
     stack.callback(setattr, server, "should_exit", True)
     deadline = time.monotonic() + 15
     while not server.started and time.monotonic() < deadline:
         time.sleep(0.05)
     assert server.started, "the server did not start"
     context.server_url = f"http://127.0.0.1:{sock.getsockname()[1]}"
-    context.client = stack.enter_context(httpx.Client(base_url=context.server_url))
+    # The CLI's own wait, not httpx's 5 s: the server may wait for a preview slot first (#647).
+    context.client = stack.enter_context(
+        httpx.Client(base_url=context.server_url, timeout=TIMEOUT_SECONDS)
+    )
     config_dir = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="exactdocs-cfg-")))
     context.config_file = config_dir / "config.json"
+
+
+def _stopped(thread: threading.Thread) -> None:
+    thread.join(TIMEOUT_SECONDS)
+    # A server left running (its job worker too) would slow the next scenario down (#647).
+    assert not thread.is_alive(), "the loopback server did not stop"
 
 
 def _login(
