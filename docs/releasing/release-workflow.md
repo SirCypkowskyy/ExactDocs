@@ -12,7 +12,12 @@
 
 ## What the release workflow does
 
-`.github/workflows/release.yml` (runners: [CI/CD and runners](runners.md)):
+`.github/workflows/release.yml` (runners: [CI/CD and runners](runners.md)). Every job that builds
+what is published, or publishes it, runs on a fresh GitHub-hosted VM in both runner modes: **meta**,
+**python**, **pypi-kernel**, **pypi**, **image**, **image-publish** and **github-release**
+([Security](../decisions/ci-runners.md#security)). The GCP runners only run the jobs that gate a
+release: **eval**, the arm64 scans (all six scans in `self-hosted` mode) and **integration**.
+
 
 1. **meta**: validates tag shape and branch, derives version/channel.
 2. **eval**: the model-free gates of the retrieval eval
@@ -38,11 +43,13 @@
       there);
     - the Docker images' build, scan and smoke tests;
     - uvx, the upgrade from the previous release and the browser end-to-end test.
-3. **web**: `pnpm build`.
-4. **python**: bundles the UI into the wheel, `uv build --all-packages`, `twine check`, runs the
-   wheel the way `uvx` would.
-5. **pypi-kernel**, then **pypi**: `uv publish` with **trusted publishing** (OIDC, no stored token).
-6. **image-scan** (six jobs: `base`, `ai`, `local` × `amd64`, `arm64`):
+3. **python**, on `ubuntu-24.04` with no Actions cache: `pnpm build` of the web UI, bundled into
+   the wheel, `uv build --all-packages`, `twine check`, runs the wheel the way `uvx` would. Its
+   job output `sha256` lists every file's hash.
+4. **pypi-kernel**, then **pypi**: check the downloaded files against that `sha256` output (an
+   artifact can be replaced by any job of the run, a job output cannot), then `uv publish` with
+   **trusted publishing** (OIDC, no stored token).
+5. **image-scan** (six jobs: `base`, `ai`, `local` × `amd64`, `arm64`):
     - each variant is built natively on a runner of its architecture (`ubuntu-24.04`, the
       self-hosted ARM64 runner; in `self-hosted` mode amd64 is cross-built there and checked with
       `--no-python`);
@@ -50,22 +57,27 @@
     - and scanned (see [Image scan](image-scan.md)).
 
     So both architectures are checked and scanned, not only the build host's.
-7. **image** (the same six), only when all six scans and the eval pass:
-    - each is built again from the scan's cache. The build arguments are the same
-      (`DEBIAN_REFRESH`, the date, and `CREATED` are set once in **meta**), so these are the
-      layers that were scanned;
+6. **image** (the same six), only when all six scans and the eval pass:
+    - each is built again, natively on a GitHub-hosted runner (`ubuntu-24.04` for amd64,
+      `ubuntu-24.04-arm` for arm64) and without the scan's cache, which the self-hosted runners
+      write. The build arguments are the same (`DEBIAN_REFRESH`, the date, and `CREATED` are set
+      once in **meta**), so it builds the same sources with the same package set that was
+      scanned. About as long as an uncached scan build, a few minutes per leg;
     - with SBOM + provenance attestations;
     - pushed **by digest only**, without a tag.
-8. **image-publish**, once per variant: `docker buildx imagetools create`
+7. **image-publish**, once per variant: `docker buildx imagetools create`
+    - checks that both digests are this release's images of the variant (their `version`,
+      `revision` and `title` labels), since they arrive as artifacts;
     - joins the amd64 and arm64 images (with their attestations) into one multi-arch index;
     - tags it (suffix `-ai` / `-local`);
     - puts the title, description and licenses on it as annotations;
     - checks it holds exactly `linux/amd64` and `linux/arm64`;
     - signs it with a keyless **cosign** signature.
 
-    In `hybrid` mode nothing runs under QEMU; in `self-hosted` mode the amd64 legs use it for the
+    In `hybrid` mode nothing runs under QEMU; in `self-hosted` mode the amd64 scans use it for the
     runtime stage's `apt-get` only.
-9. **github-release**: creates or updates the release with the distributions.
+8. **github-release**: checks the distributions against the `sha256` output, then creates or
+   updates the release with them.
 
 !!! warning "The workflow file of the tagged commit"
     Pushing a tag runs the workflow file **of the tagged commit**, and so does *Re-run jobs* on an
@@ -82,7 +94,7 @@ gh workflow run release.yml --ref develop     # or a feature branch with workflo
 
 | In a dry run | Jobs |
 |---|---|
-| runs | **meta** (without the tag checks), **eval**, **web**, **python** and all twelve image jobs (the six **image** builds with `push=false`, no registry login) |
+| runs | **meta** (without the tag checks), **eval**, **python** and all twelve image jobs (the six **image** builds with `push=false`, no registry login) |
 | skipped (`if: github.event_name == 'push'`) | **pypi-kernel**, **pypi**, **image-publish**, **github-release** |
 | with the input `integration` | **integration** too: the integration and end-to-end jobs, with the Python job on the self-hosted runner |
 
@@ -101,14 +113,17 @@ It builds version `0.0.0.dev<run number>`.
 
 What it cannot check:
 
-- the publishing itself (PyPI trusted publishing, the index, the signature);
-- the other runner mode: it runs on the runners of the current `RUNNER_MODE`, so a dry run in
-  `hybrid` mode does not exercise the cross-built amd64 legs of `self-hosted` mode.
+- the publishing itself (PyPI trusted publishing, the hash and label checks, the index, the
+  signature);
+- the other runner mode: the scans run on the runners of the current `RUNNER_MODE`, so a dry run
+  in `hybrid` mode does not exercise the cross-built amd64 scans of `self-hosted` mode.
 
 ## One-time setup
 
 1. **PyPI trusted publishers** (done 2026-11-03): owner `SirCypkowskyy`, repository `ExactDocs`,
-   workflow `release.yml`.
+   workflow `release.yml`. A trusted publisher names no runner, so moving the publish jobs to
+   GitHub-hosted runners changed nothing there; renaming the workflow file or an environment
+   would break publishing.
 
     | Project | Environment |
     |---|---|
