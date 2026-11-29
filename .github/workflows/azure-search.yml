@@ -36,12 +36,13 @@ permissions:
 env:
   FORCE_COLOR: "1"
 
-# Runner: the self-hosted ARM64 runner in both RUNNER_MODEs (docs/releasing/runners.md "CI/CD and
-# runners"); it uses none of the GitHub-hosted minutes.
+# Runner: GitHub-hosted ubuntu-24.04 in both RUNNER_MODEs: the job holds an OIDC token Entra ID
+# trusts and the service's key, so never a persistent self-hosted runner, and no uv cache a
+# self-hosted job could have written (docs/decisions/ci-runners.md "Security").
 jobs:
   contract:
     name: Contract suites against Azure AI Search
-    runs-on: [self-hosted, linux, ARM64, exactdocs, gcp]
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: azure-search # its protection rules decide who may use the service's key
     steps:
@@ -50,7 +51,7 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          enable-cache: true
+          enable-cache: false
       - name: Install
         run: uv sync --locked
       # Entra ID without the Azure CLI: the job's OIDC token, in the file the workload identity
