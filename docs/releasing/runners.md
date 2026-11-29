@@ -43,7 +43,7 @@ retention, the evals and the benchmarks use them in both modes.
 | Release: **image-scan**, **image**, arm64 legs | self-hosted, native | self-hosted, native |
 | Release: **image-scan**, **image**, amd64 legs | `ubuntu-24.04`, native | self-hosted, cross-built ([below](#self-hosted-mode-what-changes)) |
 | Release: **meta**, **pypi-kernel**, **pypi**, **image-publish** (index, tags, cosign), **github-release** | `ubuntu-24.04` | self-hosted |
-| GHCR retention<br/>`eval.yml`, `eval-providers.yml`, `agent-bench.yml`<br/>`azure-search.yml`, `pinecone.yml` | self-hosted | self-hosted |
+| GHCR retention<br/>`eval.yml`, `eval-providers.yml`, `agent-bench.yml`<br/>`azure-search.yml`, `pinecone.yml`, `retrieval-grid.yml` | self-hosted | self-hosted |
 
 ### Why the release is split that way in `hybrid`
 

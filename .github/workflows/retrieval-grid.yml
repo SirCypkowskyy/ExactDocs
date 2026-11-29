@@ -1,0 +1,129 @@
+name: Retrieval grid
+
+# The retrieval grid (#494, docs/evals/retrieval-grid.md) on the self-hosted runner, started by
+# hand; never on a push or a pull request. A full grid takes many hours on CPU (bge-base alone is
+# 5 to 7 hours per embedding cell), so the cells are split into shards, one job each, that the
+# merge job puts together into one report (`retrieval-grid` artifact). Nothing here calls a hosted
+# provider: `hybrid:hosted` is skipped without --allow-providers. To record the run, copy the
+# merged retrieval-grid.json over packages/exactdocs/evals/results/retrieval-grid-variants.json
+# and run `just bench-pages`.
+#
+#   gh workflow run retrieval-grid.yml --ref develop
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: retrieval-grid-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  FORCE_COLOR: "1"
+  EXACTDOCS_MODELS_DIR: ${{ github.workspace }}/.models
+
+jobs:
+  shard:
+    name: grid ${{ matrix.shard }}
+    runs-on: [self-hosted, linux, ARM64, exactdocs, gcp]
+    timeout-minutes: ${{ matrix.timeout }}
+    strategy:
+      fail-fast: false
+      max-parallel: 2 # leaves runners for the other branches' CI
+      # Every cell of evals/golden/matrix.yaml is in one shard. A variant runs with its control,
+      # so the cells that embed the same texts share a shard. Times are on a 2-vCPU runner VM.
+      matrix:
+        include:
+          - shard: plain # grep and every BM25 cell, minutes
+            cells: grep,*/bm25*
+            timeout: 120
+          - shard: app # the app's own cells on bge-small and the cross-encoder
+            cells: bm25@*,bm25+ce@*,hybrid:bge-small-en-v1.5*
+            timeout: 720
+          - shard: small # bge-small at the heading chunkings
+            cells: default/hybrid:bge-small*,h6/hybrid:bge-small*
+            timeout: 900
+          - shard: win-256
+            cells: rag:window-256+64/bge-small,window-256+64/hybrid:bge-small*
+            timeout: 720
+          - shard: win-512
+            cells: window-512+128/hybrid:bge-small
+            timeout: 720
+          - shard: app-base
+            cells: hybrid:bge-base-en-v1.5@*
+            timeout: 900
+          - shard: grid-base
+            cells: default/hybrid:bge-base
+            timeout: 900
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - name: Name the models cache after the pinned revisions
+        id: models-key
+        run: >-
+          uv run python -c "from exactdocs.bootstrap.constants import PINNED_MODEL_REVISIONS as p;
+          print('key=grid-models-' + '-'.join(m.replace('/', '_') + '@' + r[:12] for m, r in
+          sorted(p.items())))" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .models
+          key: ${{ steps.models-key.outputs.key }}
+      - name: Pull the models (skipped when the cache has them)
+        run: |
+          uv run exactdocs models pull
+          uv run exactdocs models pull BAAI/bge-base-en-v1.5
+      - name: Grid cells
+        env:
+          CELLS: ${{ matrix.cells }}
+        run: >-
+          uv run python packages/exactdocs/evals/run_retrieval_grid.py
+          --cells "$CELLS" --out reports/grid
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: grid-${{ matrix.shard }}
+          path: |
+            reports/grid/
+            !reports/grid/embeddings/
+          retention-days: 30
+
+  merge:
+    # Every shard's finished cells, put together: each is reused (`resumed`), so this takes
+    # minutes. A cell a shard did not finish runs here again, so look at the failed shard first.
+    name: Merge the shards
+    needs: shard
+    if: ${{ !cancelled() }}
+    runs-on: [self-hosted, linux, ARM64, exactdocs, gcp]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: true
+      - name: Install
+        run: uv sync --locked
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: grid-*
+          path: reports/grid
+          merge-multiple: true
+      - name: Every cell, from the shards
+        run: uv run python packages/exactdocs/evals/run_retrieval_grid.py --out reports/grid
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: retrieval-grid
+          path: |
+            reports/grid/retrieval-grid.json
+            reports/grid/retrieval-grid.md
+          retention-days: 30

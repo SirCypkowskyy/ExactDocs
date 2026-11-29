@@ -159,3 +159,7 @@ By hand.
   1 h 40 min for `bge-small` at `default` on a 2-vCPU runner VM
   ([Windows and baselines](../benchmark/retrieval/grid-variants.md)). So it is meant for the
   self-hosted runner, split into a few cells per machine.
+- The **Retrieval grid** workflow (`retrieval-grid.yml`, started by hand:
+  `gh workflow run retrieval-grid.yml --ref develop`) does that: one job per shard of cells on the
+  self-hosted runner, then a job that puts the shards' cells together into one report (the
+  `retrieval-grid` artifact). Never in pull request CI, and never on hosted models.
