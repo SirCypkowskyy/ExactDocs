@@ -145,4 +145,4 @@ def test_setup_uv_restores_no_actions_cache_on_the_gcp_runners(enable_cache: obj
     """The VMs keep ``~/.cache/uv`` between jobs (the job-started hook prunes it); restoring and
     saving the Actions cache on top took up to 3 minutes and 3.5 GB per job. ``auto`` (unset) is
     off on self-hosted runners too."""
-    assert enable_cache in (None, False) or ON_HOSTED_ONLY in str(enable_cache), enable_cache
+    assert enable_cache in {None, False} or ON_HOSTED_ONLY in str(enable_cache), enable_cache
