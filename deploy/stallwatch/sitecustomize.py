@@ -14,7 +14,9 @@ if os.environ.get("STALLWATCH_DIR"):
             return
         took = time.perf_counter() - _start[0]
         if took > 0.1:
-            _log.write(f"{_now()} gc gen{info['generation']} {took:.3f}s collected={info['collected']} tracked={len(gc.get_objects()) if took > 0.5 else '-'}\n")
+            import traceback
+            where = "between" if any(f.name == "between_tests" for f in traceback.extract_stack()) else "auto"
+            _log.write(f"{_now()} gc gen{info['generation']} {where} {took:.3f}s collected={info['collected']} tracked={len(gc.get_objects()) if took > 0.5 else '-'}\n")
     gc.callbacks.append(_gc)
     def _watch():
         while True:
