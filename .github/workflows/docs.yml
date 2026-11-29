@@ -4,6 +4,9 @@
 # (Settings -> Secrets and variables -> Actions -> Variables): GitHub-hosted ubuntu-24.04 in
 # `hybrid` (the default, also when unset), our GCP self-hosted ARM64 runners [self-hosted, linux,
 # ARM64, exactdocs, gcp] in `self-hosted` (the current setting: docs/decisions/ci-runners.md).
+#   Only a pull request's build follows RUNNER_MODE. The build that is deployed and the deploy (which
+#   holds the Pages OIDC token) always run on a fresh GitHub-hosted VM, without the Actions caches
+#   (pnpm, uv) a self-hosted job could have written (docs/decisions/ci-runners.md "Security").
 #   A pull request from a fork always runs on GitHub-hosted runners, whatever RUNNER_MODE says: a
 #   fork's code never reaches the self-hosted machines through these jobs. (A fork can still edit
 #   runs-on in its own copy, so approval for outside contributors stays on in the settings.)
@@ -49,7 +52,7 @@ concurrency:
 jobs:
   build:
     name: Build site
-    runs-on: ${{ (vars.RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (vars.RUNNER_MODE == 'self-hosted' && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -63,13 +66,15 @@ jobs:
           sed -i "s/^release = \"\"$/release = \"${release#v}\"/" zensical.toml
           grep -n '^release = ' zensical.toml
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: ${{ github.event_name == 'pull_request' }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: deploy/mermaid-check/package.json
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: web/.nvmrc
-          cache: pnpm
+          cache: ${{ github.event_name == 'pull_request' && 'pnpm' || '' }}
           cache-dependency-path: deploy/mermaid-check/pnpm-lock.yaml
       - name: Every Mermaid diagram parses and no ASCII art is left (README, docs/, web/README.md, ...)
         run: |
@@ -85,7 +90,7 @@ jobs:
     name: Deploy to GitHub Pages
     if: github.event_name != 'pull_request'
     needs: build
-    runs-on: ${{ (vars.RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     permissions:
       pages: write
       id-token: write

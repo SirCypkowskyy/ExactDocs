@@ -5,8 +5,12 @@
       `[self-hosted, linux, ARM64, exactdocs, gcp]`. The decision is in
       [CI runs on our GCP self-hosted runners](../decisions/ci-runners.md).
     - The repository variable `RUNNER_MODE` is `self-hosted`, so every job of a trusted run goes
-      to them. `hybrid` (any other value, or unset) moves CI, the docs and the release's amd64
-      and publishing jobs back to GitHub-hosted `ubuntu-24.04`.
+      to them, except the publishing ones. `hybrid` (any other value, or unset) moves CI, the
+      docs and the release's amd64 scans back to GitHub-hosted `ubuntu-24.04`.
+    - Every job that publishes, builds what is published, or holds a token that could (OIDC,
+      `packages: write`, `contents: write`, `pages: write`) runs on a fresh GitHub-hosted VM in
+      both modes: the release's build and publish jobs, the docs deploy, GHCR retention and the
+      Azure contract suites.
     - A pull request from a fork always runs on GitHub-hosted `ubuntu-24.04`, whatever
       `RUNNER_MODE` says, and only after the maintainer approves the run.
 
@@ -15,6 +19,7 @@
 | Runner | Architecture | Cost |
 |---|---|---|
 | GitHub-hosted `ubuntu-24.04` | amd64 | free for a public repository (standard runners do not use the plan's included minutes) |
+| GitHub-hosted `ubuntu-24.04-arm` | ARM64 | free for a public repository; the release's arm64 image builds |
 | `exactdocs-gcp-runner-1` to `-5`, GCP `t2a-standard-2` VMs | ARM64, 2 vCPU, 8 GiB | the GCP bill; no Actions minutes |
 
 Every self-hosted job asks for `[self-hosted, linux, ARM64, exactdocs, gcp]`. The `gcp` label
@@ -29,8 +34,8 @@ workflow says what it does there.
 ## Which job runs where
 
 `hybrid` applies when `RUNNER_MODE` is unset or has any other value. `self-hosted` is the
-current setting. "self-hosted" in the table means the GCP runners, and the release, GHCR
-retention, the evals and the benchmarks use them in both modes.
+current setting. "self-hosted" in the table means the GCP runners; the release's eval and arm64
+scans, the evals and the benchmarks use them in both modes.
 
 | Workflow | `hybrid` | `self-hosted` (current) |
 |---|---|---|
@@ -38,23 +43,34 @@ retention, the evals and the benchmarks use them in both modes.
 | Integration (`integration.yml`) from its own manual run or a manual CI run | every job on `ubuntu-24.04` | every job on the self-hosted runner |
 | Integration from a release dry run: **python** (pytest, behave) | self-hosted | self-hosted |
 | Integration from a release dry run: **image**, **image-variants**, **uvx** | `ubuntu-24.04` | self-hosted |
-| Docs (`docs.yml`) | `ubuntu-24.04` | self-hosted |
-| Release (`release.yml`): **eval**, **web**, **python** | self-hosted | self-hosted |
-| Release: **image-scan**, **image**, arm64 legs | self-hosted, native | self-hosted, native |
-| Release: **image-scan**, **image**, amd64 legs | `ubuntu-24.04`, native | self-hosted, cross-built ([below](#self-hosted-mode-what-changes)) |
-| Release: **meta**, **pypi-kernel**, **pypi**, **image-publish** (index, tags, cosign), **github-release** | `ubuntu-24.04` | self-hosted |
-| GHCR retention<br/>`eval.yml`, `eval-providers.yml`, `agent-bench.yml`<br/>`azure-search.yml`, `pinecone.yml`, `retrieval-grid.yml` | self-hosted | self-hosted |
+| Docs (`docs.yml`): **build** of a pull request | `ubuntu-24.04` | self-hosted |
+| Docs: **build** of a push or manual run (it is deployed), **deploy** | `ubuntu-24.04` | `ubuntu-24.04` |
+| Release (`release.yml`): **eval** | self-hosted | self-hosted |
+| Release: **image-scan**, arm64 legs | self-hosted, native | self-hosted, native |
+| Release: **image-scan**, amd64 legs | `ubuntu-24.04`, native | self-hosted, cross-built ([below](#self-hosted-mode-what-changes)) |
+| Release: **image** (the pushed builds) | `ubuntu-24.04` (amd64), `ubuntu-24.04-arm` (arm64), native | the same |
+| Release: **meta**, **python** (web UI and distributions), **pypi-kernel**, **pypi**, **image-publish** (index, tags, cosign), **github-release** | `ubuntu-24.04` | `ubuntu-24.04` |
+| GHCR retention, `azure-search.yml` | `ubuntu-24.04` | `ubuntu-24.04` |
+| `eval.yml`, `eval-providers.yml`, `agent-bench.yml`<br/>`pinecone.yml`, `retrieval-grid.yml` | self-hosted | self-hosted |
 
-### Why the release is split that way in `hybrid`
+### Why the release is split that way
 
-- The eval (a few minutes, timeout 30) and the web and Python builds need nothing of x86, so they
-  stay on the self-hosted runners (they predate the repository going public, when hosted jobs used
-  the plan's minutes). The full eval in `eval.yml` runs on the self-hosted runner too (up to 75
+- Whatever reaches PyPI, ghcr.io or the GitHub Release is built and published on a fresh
+  GitHub-hosted VM, in both modes ([Security](../decisions/ci-runners.md#security)). The GCP VMs
+  are persistent and their runner user has passwordless sudo, so a job that once ran there could
+  leave something behind for the next one.
+- Those jobs use no Actions cache (uv, pnpm, the BuildKit `gha` cache): the self-hosted jobs can
+  write the same caches. The image builds are uncached, so they take a few minutes per leg
+  instead of about one (the v0.10.0 scans, which build the same images, took 1 to 11 minutes
+  each on the 2-vCPU GCP VMs; a hosted runner has 4 vCPUs).
+- Their inputs pass between jobs as job outputs, which no other job can change: the
+  distributions' `sha256` list and the tag's version. Image digests still travel as artifacts,
+  so **image-publish** checks each one's `version`, `revision` and `title` labels before tagging.
+- The eval (a few minutes, timeout 30) and the scans only decide whether a release goes ahead, so
+  they stay on the self-hosted runners. The full eval in `eval.yml` runs there too (up to 75
   minutes).
-- The amd64 image legs need x86 to build and check natively.
-- The jobs that validate the tag, publish to PyPI, sign and create the release are short (a minute
-  or two each) and run on a fresh VM. That keeps the publishing credentials (OIDC tokens,
-  `packages: write`) off a persistent machine.
+- The amd64 scans need x86 to build and check natively in `hybrid`; in `self-hosted` mode they
+  are cross-built.
 
 ```mermaid
 flowchart LR
@@ -63,12 +79,12 @@ flowchart LR
         ci["CI (every PR and push)<br/>lint, pytest shards, behave, web"]
         integ["Integration (only when started by hand)<br/>python, image, image variants, uvx + browser e2e"]
         docs["Docs<br/>Mermaid check, zensical build --strict"]
-        relh["Release: meta, amd64 image-scan + image,<br/>pypi-kernel, pypi, image-publish, github-release"]
+        relh["Release, both modes: meta, python, image (amd64 here, arm64 on ubuntu-24.04-arm),<br/>pypi-kernel, pypi, image-publish, github-release; amd64 image-scan in hybrid"]
+        ret["GHCR retention, azure-search (both modes)"]
     end
     subgraph gcp ["GCP (ARM64): four self-hosted runner VMs"]
-        rels["Release: eval, web, python, arm64 image-scan + image,<br/>integration python (dry run that asks)"]
-        ret["GHCR retention"]
-        manual["Manual: eval, eval-providers, agent-bench,<br/>azure-search, pinecone"]
+        rels["Release: eval, arm64 image-scan,<br/>integration python (dry run that asks)"]
+        manual["Manual: eval, eval-providers, agent-bench,<br/>pinecone, retrieval-grid"]
     end
     gh -->|PR and push| ci
     gh -->|"manual run: CI with integration, or Integration"| integ
@@ -84,7 +100,9 @@ flowchart LR
     ret --> ghcr
 ```
 
-In `self-hosted` mode, the current one, every box above runs in the GCP group.
+In `self-hosted` mode, the current one, CI, Integration, the docs build of a pull request and the
+amd64 scans run in the GCP group too. The release's build and publish jobs, the docs deploy, GHCR
+retention and azure-search stay on GitHub-hosted runners.
 
 ## `self-hosted` mode, what changes
 
@@ -105,9 +123,10 @@ In `self-hosted` mode, the current one, every box above runs in the GCP group.
   QEMU (`docker/setup-qemu-action`), which only runs apt-get, git, ssh and tini.
 - *Free disk space* runs on hosted runners only.
 
-### The release's amd64 legs are cross-built
+### The release's amd64 scans are cross-built
 
-They are cross-built on the ARM64 runner, as the release did before #478:
+The pushed images are always built natively on GitHub-hosted runners; only the amd64 scans are
+cross-built on the ARM64 runner, as the release did before #478:
 
 - the Python stages of `deploy/Dockerfile` run natively and cross-install the venv for amd64
   (`--python-platform`);
@@ -151,6 +170,9 @@ Trivy only reads the saved image, so the scan is unchanged.
 - A fork can edit `runs-on` in its copy of the workflow, so the expression alone is not enough.
   *Settings → Actions → General* requires approval for every external contributor's run, and
   the maintainer reads the workflow diff before approving one.
+- `packages/exactdocs/tests/ci/test_runners.py` fails if a job with a write token (`id-token`,
+  `packages`, `contents`, `pages`) or a publishing secret can run on a self-hosted runner, and it
+  lists the jobs allowed to hold one (all on GitHub-hosted runners).
 - No workflow uses `pull_request_target`. GHCR retention's `workflow_run` trigger listens only to
   the release, whose runs come from a tag or a manual run, and it checks out no code.
 - The default `GITHUB_TOKEN` is read-only, and the VMs have no GCP service account.
@@ -159,5 +181,5 @@ Trivy only reads the saved image, so the scan is unchanged.
 
 In *Settings → Secrets and variables → Actions → Variables*, set `RUNNER_MODE` to `hybrid` (or
 delete it) and re-run the workflows. Re-runs use the variable's value at the time of the re-run.
-The hard-coded self-hosted jobs (GHCR retention, the evals and benchmarks) stay on the GCP
-runners.
+The hard-coded self-hosted jobs (the release's eval and arm64 scans, the evals and benchmarks)
+stay on the GCP runners, and the publishing jobs stay on GitHub-hosted runners in either mode.
