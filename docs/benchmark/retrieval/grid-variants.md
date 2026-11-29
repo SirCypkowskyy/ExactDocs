@@ -11,8 +11,8 @@
       same as BM25 on those windows. Hybrid search on windows gets 77.5% to 81.3%, still 10 to 14
       points below the default.
     - ExactDocs' own hybrid search on bge-base at `default` beats the default on recall@1 (+6.0,
-      p 0.016), MRR and nDCG@10, but not on recall@5 (94.0%, +2.6, p 0.12). Whether that changes
-      the local default is #684.
+      p 0.016), MRR and nDCG@10, but not on recall@5 (94.0%, +2.6, p 0.12), so it does not
+      change the local default ([The local default decided](local-default.md), #684).
 
 The [retrieval grid](../../evals/retrieval-grid.md) cells that the
 [rank-1 run](rank-one.md) did not cover: the plain baselines, fixed token windows with overlap, and
@@ -48,7 +48,8 @@ cells. Embedding the corpus for it with bge-small took 6,002 s (1 h 40 min) on 2
   ([Method](../method/index.md)). It returns 1.5 times the context, and loses within 1,000,
   2,000 and 4,000 tokens (-18.4, -15.7 and -7.9 points). ExactDocs' own hybrid search at `h6`
   scored 94.0% recall@5, not significantly above the default (p 0.12,
-  [Every result](results.md)). Whether to ship it is #656.
+  [Every result](results.md)). Most of its lead comes from the neighbouring chunks it returns
+  ([The local default decided](local-default.md), #656).
 - **Embedding windows does not close the gap.** The RAG baseline, dense search alone on
   256-token windows, gets 70.8% recall@5, as BM25 on the same windows does (71.2%). Hybrid search
   on 256-token windows gets 77.5%, on 512-token windows 81.3%, and 80.9% with the title and
@@ -62,7 +63,8 @@ cells. Embedding the corpus for it with bge-small took 6,002 s (1 h 40 min) on 2
   nDCG@10 +0.042 (p 0.0053). Its recall@5 of 94.0% is 2.6 points above the default, not
   significant and under the 5-point margin. The grid's own `default/hybrid:bge-base` gains
   nothing over its bge-small form (89.9% recall@5 against 90.6%). Embedding took 3,147 s and
-  2,516 s on the Mac. Whether to ship bge-base is #684.
+  2,516 s on the Mac. It does not change the local embedding model
+  ([The local default decided](local-default.md), #684).
 - **Widening `h6` hits to their parent** adds 3.0 points of recall@5 over the control (p 0.0039)
   but returns 11,958 tokens per question.
 

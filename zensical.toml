@@ -270,6 +270,8 @@ nav = [
       { "Grouped by article" = "benchmark/retrieval/grouping.md" },
       { "Windows and baselines" = "benchmark/retrieval/grid-variants.md" },
       { "Windows and baselines: every table" = "benchmark/retrieval/grid-variants-tables.md" },
+      { "The local default decided" = "benchmark/retrieval/local-default.md" },
+      { "The local default decided: every table" = "benchmark/retrieval/local-default-tables.md" },
       { "Every run" = "benchmark/retrieval/history.md" },
     ] },
     { "Agent results" = [
