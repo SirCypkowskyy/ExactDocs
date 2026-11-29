@@ -131,7 +131,8 @@ The report is `<out>/retrieval-grid.json` and `.md` (default `reports/evals/grid
 - `just bench-pages` shows the recorded runs of the rank-1 cells
   (`results/retrieval-grid-rank1.json`, #575), of the app cells grouped by article and not
   (`results/retrieval-grid-grouped.json`), and of the baselines, windows and `h6` hybrid cells
-  (`results/retrieval-grid-variants.json`, #494) on
+  (`results/retrieval-grid-variants.json`, #494), and of the cells behind the local default's
+  `h6` and bge-base decisions (`results/retrieval-grid-defaults.json`, #656, #684) on
   [Retrieval results](../benchmark/retrieval/index.md).
 
 !!! note "Wrong versions in text-scored cells"

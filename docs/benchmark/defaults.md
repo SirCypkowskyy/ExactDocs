@@ -8,6 +8,10 @@
       `bge-small-en-v1.5` at `merge-400`, reaches 94.0%, 2.6 points more, under the 5-point margin
       and not significant (p 0.13), though it puts the answer first more often (76.0% against
       70.8%, p 0.05).
+    - Rechecked on 29 November 2026 on one machine
+      ([The local default decided](retrieval/local-default.md)): hybrid at `h6` (94.0%, p 0.12),
+      bge-base at `default` (94.0%, p 0.12) and the grid's `h6` cell grouped by article (95.1%,
+      p 0.013) all stay under the margin. The default does not change (#656, #684).
     - **Hosted models:** not measured yet; the local recommendation applies.
     - From the retrieval run recorded on 26 and 27 November 2026, every result grouped by article
       as `search_docs` returns it (#575).
@@ -80,6 +84,21 @@ Keep **BM25 at `default`**.
       significantly better than BM25's.
     - It needs the corpus embedded first (2 h 11 min for the whole golden corpus at `merge-400`
       on a 2-vCPU VM, 23 minutes on the 4-CPU runner of 24 November) and has a p95 of 222 ms there.
+- **Rechecked on one machine (#656, #684).** On an Apple M1 Pro, on CPU
+  ([The local default decided](retrieval/local-default.md)):
+    - ExactDocs' hybrid search on bge-small at `h6` reaches 94.0% recall@5 (+2.6, p 0.12) and
+      76.0% recall@1 (+5.2, p 0.036). It also holds the answer within 2,000 and 4,000 tokens more
+      often than BM25 (+8.6 and +4.9 points, both significant).
+    - The grid's `h6/hybrid:bge-small+article` reaches 95.1% (+3.8, p 0.013), still under the
+      margin. Its lead over ExactDocs' own `h6` search (+1.1, p 0.22) comes from the neighbouring
+      chunks it returns with each hit, which also make it lose within every token budget. Embedding
+      the title and heading path changes nothing measurable there, and the fusion is the same.
+    - **bge-base** (`BAAI/bge-base-en-v1.5`) at `default` reaches 94.0% (+2.6, p 0.12) and 76.8%
+      recall@1 (+6.0, p 0.016), against 92.9% and 76.4% for bge-small on the same machine. It
+      takes about twice as long to embed the corpus (3,147 s against 1,550 s) and is about 4 times
+      the size. The local embedding model stays bge-small.
+    - The grid's own bge-base search scored 89.9% because it neither embeds the title and heading
+      path nor groups by article; made like ExactDocs' search it scores 94.4%.
 - **The cross-encoder** on BM25 at `default` reaches 93.6% recall@5 (p 0.21 against BM25) and
   76.4% recall@1 (p 0.04), at about 15 s per question on that VM. It adds nothing on hybrid, and
   at `h2` it loses recall.
@@ -114,9 +133,10 @@ Each names the issue whose benchmark found it; none has an issue of its own yet.
   an independent agent review of 90 cases found 25.6% of them wrong in some way and fixed them
   (#490, [Golden set](golden-set.md)), but no person has reviewed them. The intervals measure
   sampling noise only (which cases happen to be in the set), not mistakes in the cases.
-- **Gaps in the matrix.** `hybrid:bge-base-en-v1.5` did not run, and every hosted configuration
-  is unmeasured (#347).
+- **Gaps in the matrix.** Every hosted configuration is unmeasured (#347).
 - **Eval-only variants.** The grid's best variant, hybrid on bge-small at `h6` grouped by
   article, leads BM25 at `default` by 3.8 points of recall@5 (p 0.013), under the 5-point
   margin, and loses within every token budget
-  ([Windows and baselines](retrieval/grid-variants.md)). It does not change a default.
+  ([Windows and baselines](retrieval/grid-variants.md)). Its lead comes from returning each hit's
+  neighbouring chunks ([The local default decided](retrieval/local-default.md)). It does not
+  change a default.

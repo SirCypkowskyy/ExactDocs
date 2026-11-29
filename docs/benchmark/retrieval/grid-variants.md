@@ -43,7 +43,8 @@ cells. Embedding the corpus for it with bge-small took 6,002 s (1 h 40 min) on 2
   ([Method](../method/index.md)). It returns 1.5 times the context, and loses within 1,000,
   2,000 and 4,000 tokens (-18.4, -15.7 and -7.9 points). ExactDocs' own hybrid search at `h6`
   scored 94.0% recall@5, not significantly above the default (p 0.12,
-  [Every result](results.md)). Whether to ship it is #656.
+  [Every result](results.md)). Its lead comes from the neighbouring chunks it returns
+  ([The local default decided](local-default.md), #656).
 - **Widening `h6` hits to their parent** adds 3.0 points of recall@5 over the control (p 0.0039)
   but returns 11,958 tokens per question.
 

@@ -269,6 +269,7 @@ nav = [
       { "Rank 1: every table" = "benchmark/retrieval/rank-one-tables.md" },
       { "Grouped by article" = "benchmark/retrieval/grouping.md" },
       { "Windows and baselines" = "benchmark/retrieval/grid-variants.md" },
+      { "The local default decided" = "benchmark/retrieval/local-default.md" },
       { "Every run" = "benchmark/retrieval/history.md" },
     ] },
     { "Agent results" = [

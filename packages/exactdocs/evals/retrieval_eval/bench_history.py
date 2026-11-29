@@ -234,6 +234,7 @@ REPORTS: Final[dict[str, Callable[[Report, str], list[Row]]]] = {
     "retrieval-grid-rank1": retrieval,
     "retrieval-grid-grouped": retrieval,
     "retrieval-grid-variants": retrieval,
+    "retrieval-grid-defaults": retrieval,
     "agent": agent,
     "grounded-docs": comparison,
 }

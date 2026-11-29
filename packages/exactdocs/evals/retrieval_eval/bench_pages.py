@@ -47,6 +47,8 @@ GRID_GROUPED: Final[str] = "retrieval-grid-grouped.json"
 """The recorded run of the grid's app cells grouped by article and not (#575), in ``RESULTS``."""
 GRID_VARIANTS: Final[str] = "retrieval-grid-variants.json"
 """The recorded run of the grid's windows, baselines, h6 hybrid cells and bge-base (#494)."""
+GRID_DEFAULTS: Final[str] = "retrieval-grid-defaults.json"
+"""The recorded run behind the local default's h6 and bge-base decisions (#656, #684)."""
 BLOCK: Final[re.Pattern[str]] = re.compile(
     r"(<!-- bench:(?P<name>[a-z-]+) -->\n)(?:(?!<!-- bench:).)*?(^<!-- /bench -->)",
     re.DOTALL | re.MULTILINE,
@@ -316,6 +318,7 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
         "retrieval-grid": GRID_RESULTS,
         "retrieval-grouping": GRID_GROUPED,
         "retrieval-grid-variants": GRID_VARIANTS,
+        "retrieval-grid-defaults": GRID_DEFAULTS,
     }
     rank_one = {
         name: grid_block(GridReport.model_validate_json((results / file).read_text("utf-8")))
