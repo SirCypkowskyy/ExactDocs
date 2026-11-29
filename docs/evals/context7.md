@@ -148,11 +148,13 @@ The command exits with 1 when a request failed or a version's coverage is unknow
 
 !!! danger "No Context7 number is published"
     No Context7 number is published, on the benchmark pages or elsewhere, until Upstash has given
-    permission in writing. The run and its cache stay internal until then.
+    permission in writing. The run and its cache stay internal until then, and #493 is labelled
+    `status: blocked` until that permission arrives.
 
-Context7's use is governed by two documents, read on 2026-11-25:
+Context7's use is governed by two documents, read on 2026-11-25 and again on 2026-11-29
+(unchanged):
 
 | Document | What it says |
 |---|---|
-| Upstash's Terms of Service (`upstash.com/trust/terms`, April 2025) | forbid benchmark tests or analyses of the services without Upstash's express permission (section C.8) |
-| the Context7 Addendum (`upstash.com/trust/context7addendum.pdf`, August 2025) | grants use for internal development, educational and evaluation purposes; forbids using Outputs to build competing documentation services, bulk extraction for redistribution, and getting around rate limits (section 4) |
+| Upstash's [Terms of Service](https://upstash.com/trust/terms) (April 2025) | forbid benchmark tests or analyses of the services without Upstash's express permission (section C.8) |
+| the [Context7 Addendum](https://upstash.com/trust/context7addendum.pdf) (August 2025) | grants use for internal development, educational and evaluation purposes (section 2); forbids using Outputs to build competing documentation services, bulk extraction for redistribution, and getting around rate limits (section 4) |

@@ -4,7 +4,7 @@
     - Every tool runs as its documentation sets it up; only what it needs to run on this machine
       was set, and nothing was tuned for the golden set.
     - Context7's coverage and query date are not published: its run is built (#493), and its
-      numbers wait for Upstash's written permission.
+      numbers wait for Upstash's written permission (its Terms of Service, section C.8).
     - The golden set's own error rate: 23 of 90 sampled cases were wrong in some way, and fixed
       (#490); the other 231 cases were not reviewed.
     - Every run can be repeated with one command; the summary reports are committed, raw
@@ -19,10 +19,17 @@ Context7 is hosted, and it serves a library's version only when someone added it
 serves, records the date of each answer, and scores the versions it serves apart from those it
 answers with another release or its current docs.
 
-No Context7 number, coverage or date is published here: Upstash's Terms of Service forbid
-benchmark tests of its services without its express permission, and none has been given
-([Terms of service](../../evals/context7.md#terms-of-service)). `just bench-pages` refuses to
-publish a run that has a `context7` arm.
+No Context7 number, coverage or date is published here. Upstash's
+[Terms of Service](https://upstash.com/trust/terms) (April 2025, section C.8, read 2026-11-29)
+say that no benchmark tests or analyses of its services may be done without its express
+permission, and none has been given. The Context7 Addendum (August 2025) allows use for
+evaluation (section 2) but not using its outputs to build competing documentation services
+(section 4). #493 is labelled `status: blocked` until Upstash gives written permission to
+publish a direct comparison ([Terms of service](../../evals/context7.md#terms-of-service)).
+
+- `just bench-pages` stops with an error when the agent, harness or coding run it is given has
+  a `context7` arm, and the run history leaves out `context7` rows.
+- The retrieval run's report and responses are never committed ([Raw reports](#raw-reports)).
 
 ### Grounded Docs on its documented defaults
 

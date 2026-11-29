@@ -61,5 +61,5 @@ In brackets: the 95% interval, a percentile bootstrap over the questions (10,000
 - With ExactDocs the agent more often read a section that answers (*Read the answer*), though
   that did not make it more accurate.
 - **Context7** is not in the table: its arm is built and tested against a stand-in, but needs a
-  Context7 API key, and Upstash's terms forbid publishing benchmark results without its
-  permission ([Terms of service](../../evals/context7.md#terms-of-service)).
+  Context7 API key, and Upstash's Terms of Service do not allow benchmarks without its
+  express permission (section C.8; [Terms of service](../../evals/context7.md#terms-of-service)).
