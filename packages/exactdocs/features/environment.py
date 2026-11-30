@@ -43,6 +43,7 @@ databases = import_module("databases")  # raises when CI requires PostgreSQL and
 index_backends = import_module("index_backends")
 integration = import_module("integration")
 full_collections = import_module("full_collections")
+library_caches = import_module("library_caches")
 
 INTEGRATION_TAG = "integration"
 SERVICES: dict[str, tuple[str, ...]] = {
@@ -100,6 +101,8 @@ def after_feature(context: Context, feature: Feature) -> None:
 
 
 def before_scenario(context: Context, scenario: Scenario) -> None:
+    # Here, not in after_scenario: behave runs a scenario's cleanups (its servers) after that hook.
+    library_caches.clear()
     full_collections.between_tests()  # the previous scenario and its cleanups are done
     # Re-armed for each scenario; it fires only if this one, or its cleanups, hang.
     faulthandler.dump_traceback_later(SCENARIO_SECONDS, exit=True, file=STDERR)
