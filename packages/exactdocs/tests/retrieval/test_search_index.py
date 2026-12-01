@@ -412,6 +412,167 @@ async def test_identifier_parts_match_prose_and_the_whole_matches_code(world: Wo
     assert await world.find("m14", "RETRY_POLICY") != []
 
 
+PHRASES = {
+    "import.md": ("p1", [section("Import", "the file is too large to import")]),
+    "skip.md": ("p2", [section("Skip", "large files are skipped, which is too bad")]),
+    "column.md": ("p3", [section("Column", "a value too large for its column is cut")]),
+    "end.md": ("p4", [section("End", "Uploads stop when the archive is TOO large.")]),
+    "ids.md": ("p5", [section("Ids", "set retry_policy first, then the client")]),
+}
+"""Chunks for quoted phrases (#695)."""
+
+
+async def _snippets(world: World, query: str) -> list[str]:
+    return sorted(hit.snippet for hit in await world.find("m1", query))
+
+
+async def test_a_quoted_phrase_matches_only_those_words_in_that_order(world: World) -> None:
+    await world.index("m1", "main", PHRASES)
+
+    found = await _snippets(world, '"too large"')
+
+    assert found == sorted(
+        [
+            "the file is too large to import",
+            "a value too large for its column is cut",
+            "Uploads stop when the archive is TOO large.",
+        ]
+    )
+    assert len(await world.find("m1", "too large")) == 4  # unquoted: either word
+
+
+async def test_a_phrase_ignores_case_and_spacing_and_a_trailing_full_stop(world: World) -> None:
+    await world.index("m1", "main", PHRASES)
+
+    assert await _snippets(world, '"ARCHIVE is   too Large"') == [
+        "Uploads stop when the archive is TOO large."
+    ]
+    assert await _snippets(world, '"large to import"') == ["the file is too large to import"]
+
+
+async def test_every_phrase_must_match_and_free_words_only_rank(world: World) -> None:
+    await world.index("m1", "main", PHRASES)
+
+    assert await _snippets(world, '"too large" "to import"') == ["the file is too large to import"]
+    assert await _snippets(world, '"too large" "is skipped"') == []
+    ranked = await world.find("m1", 'import "too large"')
+    words = await world.find("m1", "import too large")
+    kept = {r.chunk_id for r in ranked}
+    assert [h.chunk_id for h in ranked] == [h.chunk_id for h in words if h.chunk_id in kept]
+    assert ranked[0].snippet == "the file is too large to import"
+    assert [h.score for h in ranked] == [h.score for h in words if h.chunk_id in kept]
+
+
+async def test_identifier_parts_never_make_a_phrase(world: World) -> None:
+    await world.index("m1", "main", PHRASES)
+
+    assert await world.find("m1", '"policy first"') == []
+    assert await _snippets(world, '"retry_policy first"') == [
+        "set retry_policy first, then the client"
+    ]
+
+
+async def test_an_unclosed_quote_or_a_one_word_phrase_is_an_unquoted_query(world: World) -> None:
+    await world.index("m1", "main", PHRASES)
+
+    assert await world.find("m1", '"too large') == await world.find("m1", "too large")
+    assert await world.find("m1", '"retry_policy"') == await world.find("m1", "retry_policy")
+
+
+async def test_a_phrase_counts_only_the_chunks_that_hold_it(world: World) -> None:
+    await world.index("m1", "main", PHRASES)
+    tags = TagFilter(tags=(), match=TagMatch.ANY)
+
+    assert await world.search.count_many(["m1"], '"too large"', tags) == {"m1": 3}
+    assert await world.search.count_many(["m1"], '"policy first"', tags) == {}
+
+
+async def test_a_phrase_finds_its_chunks_however_low_their_words_rank(world: World) -> None:
+    # #695 re-review: an external backend's 200 best by the words were all short chunks without
+    # the phrase, so a search found nothing while the count said 5.
+    filler = " ".join(f"word{i}" for i in range(300))
+    articles = {
+        f"short{i}.md": (f"s{i}", [section(f"Short {i}", "large is too much")]) for i in range(260)
+    } | {
+        f"long{i}.md": (f"l{i}", [section(f"Long {i}", f"{filler} too large {filler}")])
+        for i in range(5)
+    }
+    await world.index("m1", "main", articles)
+    tags = TagFilter(tags=(), match=TagMatch.ANY)
+
+    found = await world.find("m1", '"too large"')
+    counted = await world.search.count_many(["m1"], '"too large"', tags)
+
+    assert (len(found), counted) == (5, {"m1": 5})
+
+
+def _ignores_diacritics(engine: str) -> bool:
+    return engine == "sqlite"  # FTS5's unicode61 folds them, for every word (docs/search)
+
+
+def _folds_sharp_s_in_the_text(engine: str) -> bool:
+    return engine == "memory" or engine.startswith("external:")  # Python's casefold()
+
+
+def _swaps_underscore(engine: str) -> bool:
+    # PostgreSQL's index writes an underscore inside a word as a hyphen (retrieval_search_words).
+    return engine in {"postgres", "postgres_c", "pg_search"}
+
+
+def _four_dots(engine: str) -> bool:
+    return engine != "sqlite"  # FTS5 keeps dots in a token: up to three after the phrase are tried
+
+
+def _folds_dotted_i(engine: str) -> bool:
+    return engine != "postgres_c"  # lower() in the C locale leaves every non-ASCII letter as is
+
+
+WORD_CUTTING = [
+    pytest.param("too large", "The archive is too large...", lambda _: True, id="ellipsis"),
+    pytest.param("env file", "Put the key in the .env file.", lambda _: True, id="leading-dot"),
+    pytest.param("foo bar", "Then call foo_ bar on the client.", lambda _: False, id="underscore"),
+    pytest.param("Straße groß", "STRASSE GROSS is the address.", lambda _: True, id="casefold"),
+    pytest.param(
+        "STRASSE GROSS", "Straße groß is the address.", _folds_sharp_s_in_the_text, id="sharp-s"
+    ),
+    pytest.param(
+        "cafe creme", "Order a café crème at the bar.", _ignores_diacritics, id="diacritics"
+    ),
+    pytest.param(
+        "“too large”", "Large files are too bad for the index.", lambda _: False, id="curly-quotes"
+    ),
+    pytest.param(
+        "retry-policy first", "Set the retry_policy first.", _swaps_underscore, id="dash-underscore"
+    ),
+    pytest.param(
+        "retry_policy first", "Set the retry-policy first.", _swaps_underscore, id="underscore-dash"
+    ),
+    pytest.param("retry.policy first", "Set the retry_policy first.", lambda _: False, id="dot"),
+    pytest.param("retrypolicy first", "Set the retry_policy first.", lambda _: False, id="joined"),
+    pytest.param("too large", "The archive is too large....", _four_dots, id="four-dots"),
+    pytest.param("istanbul city", "İstanbul city is the address.", _folds_dotted_i, id="dotted-i"),
+    pytest.param("İstanbul city", "istanbul city is the address.", lambda _: True, id="dotless-i"),
+]
+"""How a phrase cuts words, on every engine (#695): one rule, ``phrase_words``; the expected
+answer is a function of the engine only where docs/search/index.md names a difference."""
+
+
+@pytest.mark.parametrize(("phrase", "text", "expected"), WORD_CUTTING)
+async def test_every_engine_cuts_a_phrase_into_words_the_same_way(
+    world: World, phrase: str, text: str, expected: Callable[[str], bool]
+) -> None:
+    await world.index("m1", "main", {"one.md": ("w1", [section("One", text)])})
+    # A phrase in curly quotes is quoted already; in a text without the phrase, "the" still
+    # matches as a word: only the phrase can leave the chunk out.
+    quoted = phrase if phrase.startswith("“") else f'"{phrase}"'
+    query = f"the {quoted}"
+
+    found = await world.find("m1", query)
+    counted = await world.search.count_many(["m1"], query, TagFilter(tags=(), match=TagMatch.ANY))
+
+    assert (len(found), counted.get("m1", 0)) == ((1, 1) if expected(world.engine) else (0, 0))
+
+
 async def test_the_tag_filter_keeps_chunks_with_any_of_the_tags(world: World) -> None:
     await world.index("m14", "v1.4.0", V14, tags=["guide"])
 
@@ -741,3 +902,28 @@ async def test_the_search_plan_materializes_the_ranking_and_probes_manifests_by_
     # The snippets are fetched for the ranked survivors: r outside, then a lookup by rowid.
     outer = [s for s in steps if s.startswith(("SCAN r", "SCAN retrieval_search"))]
     assert outer[-2:] == ["SCAN r", "SCAN retrieval_search VIRTUAL TABLE INDEX 0:=M4"], steps
+
+
+async def test_a_quoted_phrase_narrows_the_scan_of_the_terms_instead_of_driving_it() -> None:
+    """#695 review: ``rowid IN (... MATCH phrase)`` let the planner drive the ranking from the
+    phrase, one FTS5 lookup (and `bm25()` statistics) per row: seconds for "in the" on 300k chunks.
+    The phrases are read once (MATERIALIZE phrased) and the terms' matches are scanned as before."""
+    container = Container.build(Settings())
+    async with container.running(jobs=False):
+        statement = _statements("EXPLAIN QUERY PLAN " + _SEARCH, phrased=True)[None]
+        params = {
+            "heading_weight": 1.0,
+            "path_weight": 1.0,
+            "text_weight": 1.0,
+            "identifiers_weight": 1.0,
+            "match": '"x" OR "y"',
+            "phrased": '("x" OR "y") AND {heading path text} : ("x y")',
+            "manifests": ["a", "b"],
+            "limit": 5,
+        }
+        async with container.engine.connect() as connection:
+            plan = (await connection.execute(statement, params)).all()
+    steps = [row.detail for row in plan]
+    assert any(step.startswith("MATERIALIZE phrased") for step in steps), steps
+    lookups = [s for s in steps if s.startswith("SCAN retrieval_search") and "=M" in s]
+    assert lookups == ["SCAN retrieval_search VIRTUAL TABLE INDEX 0:=M4"], steps  # snippets only

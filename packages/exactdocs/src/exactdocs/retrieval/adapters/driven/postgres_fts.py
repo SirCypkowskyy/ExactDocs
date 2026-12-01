@@ -22,6 +22,7 @@ from exactdocs.retrieval.constants import (
     _PG_COUNT,
     _PG_CREATE_NEXT,
     _PG_INDEX_NEXT,
+    _PG_PHRASES,
     _PG_QUERY,
     _PG_SEARCH,
     _PG_SWAP,
@@ -43,6 +44,8 @@ from exactdocs.retrieval.models import (
     TagFilter,
     highlights,
     identifier_tokens,
+    phrase_words,
+    quoted_phrases,
     search_terms,
 )
 
@@ -73,20 +76,22 @@ _insert_next = text(
 )
 
 
-def _statements(template: str) -> dict[object, Any]:
-    """Return the statement of each tag condition, with the manifests bound as a list.
+def _statements(template: str) -> dict[tuple[object, bool], Any]:
+    """Return the statement of each tag condition, with and without quoted phrases.
 
     Args:
-        template: The SQL, with a ``{tags}`` slot.
+        template: The SQL, with ``{query}``, ``{tags}`` and ``{phrases}`` slots.
 
     Returns:
-        One statement per ``POSTGRES_TAG_CONDITIONS`` key.
+        One statement per ``POSTGRES_TAG_CONDITIONS`` key and whether the query quotes a phrase,
+        with the manifests bound as a list.
     """
     return {
-        match: text(template.format(query=_PG_QUERY, tags=sql)).bindparams(
-            bindparam("manifests", expanding=True)
-        )
+        (match, phrased): text(
+            template.format(query=_PG_QUERY, tags=sql, phrases=_PG_PHRASES if phrased else "")
+        ).bindparams(bindparam("manifests", expanding=True))
         for match, sql in POSTGRES_TAG_CONDITIONS.items()
+        for phrased in (False, True)
     }
 
 
@@ -131,7 +136,8 @@ class PostgresSearchIndex:
     """Implements ``ports.driven.SearchIndex`` with PostgreSQL full-text search.
 
     Every term of a query is an alternative (OR), ranked with ``ts_rank_cd`` over FTS5's column
-    weights; snippets come from ``ts_headline``. The index keeps its own copy of the text.
+    weights; snippets come from ``ts_headline``. The index keeps its own copy of the text. Every
+    quoted phrase must be there (`_PG_PHRASES`).
     """
 
     engine: AsyncEngine
@@ -199,13 +205,13 @@ class PostgresSearchIndex:
         terms = search_terms(query)
         if not terms or not manifest_ids:
             return []
-        params = self._params(terms, manifest_ids, tag_filter) | {
+        params = self._params(terms, query, manifest_ids, tag_filter) | {
             "weights": list(POSTGRES_WEIGHTS),
             "headline": POSTGRES_HEADLINE,
             "words": POSTGRES_SNIPPET_WORDS,
             "limit": limit,
         }
-        statement = _searches[tag_filter.match if tag_filter.tags else None]
+        statement = _searches[tag_filter.match if tag_filter.tags else None, "phrases" in params]
         async with self.engine.connect() as connection:
             found = (await connection.execute(statement, params)).all()
         return [
@@ -237,11 +243,10 @@ class PostgresSearchIndex:
         terms = search_terms(query)
         if not terms or not manifest_ids:
             return {}
-        statement = _counts[tag_filter.match if tag_filter.tags else None]
+        params = self._params(terms, query, manifest_ids, tag_filter)
+        statement = _counts[tag_filter.match if tag_filter.tags else None, "phrases" in params]
         async with self.engine.connect() as connection:
-            found = await connection.execute(
-                statement, self._params(terms, manifest_ids, tag_filter)
-            )
+            found = await connection.execute(statement, params)
             return {row.manifest_id: row.matches for row in found}
 
     async def state(self) -> SearchIndexState:
@@ -322,19 +327,29 @@ class PostgresSearchIndex:
 
     @staticmethod
     def _params(
-        terms: Sequence[str], manifest_ids: Sequence[str], tag_filter: TagFilter
+        terms: Sequence[str], query: str, manifest_ids: Sequence[str], tag_filter: TagFilter
     ) -> dict[str, object]:
         """Return the parameters every search and count binds.
 
         Args:
             terms: The query's search terms.
+            query: What the caller typed, whose quoted phrases are bound (``phrases``).
             manifest_ids: The manifests searched.
             tag_filter: Tags the chunks must have.
 
         Returns:
-            The parameters.
+            The parameters; ``phrases``, ``phrase_words`` and their casefolded ``folded`` and
+            ``folded_words`` only when the query quotes a phrase.
         """
         params: dict[str, object] = {"terms": list(terms), "manifests": list(manifest_ids)}
+        if phrases := quoted_phrases(query):
+            folded = [" ".join(phrase_words(p)) for p in phrases]
+            params |= {
+                "phrases": list(phrases),
+                "phrase_words": " ".join(phrases),
+                "folded": folded,
+                "folded_words": " ".join(folded),
+            }
         if tag_filter.tags:
             params["tags"] = json.dumps(list(tag_filter.tags))
         return params

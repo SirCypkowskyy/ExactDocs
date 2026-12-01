@@ -617,6 +617,38 @@ async def test_a_reranker_reorders_the_fused_candidates_after_the_hybrid_pipelin
     assert names.index("search_docs.embed_query") < names.index("search_docs.rerank")
 
 
+async def test_a_quoted_phrase_keeps_only_the_hybrid_results_that_hold_it() -> None:
+    world = await _embedded_world()
+    unquoted = await _search(world, "failed call")
+
+    result = await _search(world, '"failed call"')
+
+    # #695: the vector half brings sections without the phrase; a phrase filters every result.
+    assert len(unquoted.results) > 1
+    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.HYBRID, None)
+    assert _texts(result) == ["Resilience/S0"]
+    assert result.results[0].highlights, "BM25 found it: its snippet stays marked"
+
+
+async def test_a_quoted_phrase_no_section_holds_answers_nothing_in_hybrid() -> None:
+    world = await _embedded_world()
+
+    result = await _search(world, '"call failed"')
+
+    assert (result.retrieval_mode, result.results) == (RetrievalMode.HYBRID, [])
+
+
+async def test_query_docs_keeps_only_the_sections_that_hold_a_quoted_phrase() -> None:
+    world = await _embedded_world()
+
+    result = await world.module.query_docs(
+        QueryDocsQuery(library_id=f"{LIB}/v2", query='"failed call" retry')
+    )
+
+    assert result.retrieval_mode is RetrievalMode.HYBRID
+    assert [s.content for s in result.sections] == [GUIDE["resilience"][0]]
+
+
 async def test_query_docs_runs_the_same_pipeline() -> None:
     world = await _embedded_world()
 
@@ -1009,6 +1041,18 @@ async def test_a_reranked_hybrid_search_is_reranked_by_the_backends_own_ranker()
     assert result.coverage.reranked == len(result.results)
     assert world.factory.cross_encoder.seen == []  # ExactDocs' reranker did not rerank again
     assert {r.commit_sha for r in result.results} == {"2" * 40}  # never the other version
+
+
+async def test_a_quoted_phrase_counts_only_the_kept_hits_the_backend_reranked() -> None:
+    # #695 review: the phrase filter dropped hits but left the backend's reranked count as it was.
+    backend = RerankingHere()
+    world = await _embedded_world(vector_backend=backend, reranker=True)
+
+    result = await _search(world, '"failed call" repeat', limit=50)
+
+    assert (result.retrieval_mode, result.reranked) == (RetrievalMode.HYBRID, True)
+    assert _texts(result) == ["Resilience/S0"]
+    assert result.coverage.reranked == len(result.results) == 1
 
 
 async def test_a_search_that_does_not_ask_for_reranking_is_not_reranked_by_the_backend() -> None:

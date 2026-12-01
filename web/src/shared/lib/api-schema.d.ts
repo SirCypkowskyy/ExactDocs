@@ -12579,7 +12579,7 @@ export interface operations {
     readonly "retrieval-search": {
         readonly parameters: {
             readonly query: {
-                /** @description Identifier, error or question. */
+                /** @description Identifier, error or question. Words in double quotes match only that exact phrase. */
                 readonly q: string;
                 readonly ref?: string | null;
                 /** @description Repeat or comma-separate. */
@@ -12668,7 +12668,7 @@ export interface operations {
     readonly "retrieval-search_all": {
         readonly parameters: {
             readonly query: {
-                /** @description Identifier, error or question. */
+                /** @description Identifier, error or question. Words in double quotes match only that exact phrase. */
                 readonly q: string;
                 /** @description `/owner/repo` of a library to search; repeat or comma-separate for several. None: every library you may read. */
                 readonly library?: readonly string[] | null;
