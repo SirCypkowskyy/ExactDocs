@@ -7749,10 +7749,10 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1000,
-              "description": "Identifier, error or question.",
+              "description": "Identifier, error or question. Words in double quotes match only that exact phrase.",
               "title": "Q"
             },
-            "description": "Identifier, error or question."
+            "description": "Identifier, error or question. Words in double quotes match only that exact phrase."
           },
           {
             "name": "ref",
@@ -7945,10 +7945,10 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1000,
-              "description": "Identifier, error or question.",
+              "description": "Identifier, error or question. Words in double quotes match only that exact phrase.",
               "title": "Q"
             },
-            "description": "Identifier, error or question."
+            "description": "Identifier, error or question. Words in double quotes match only that exact phrase."
           },
           {
             "name": "library",

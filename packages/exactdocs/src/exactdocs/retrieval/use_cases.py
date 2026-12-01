@@ -42,6 +42,7 @@ from exactdocs.retrieval.constants import (
     MAX_SEARCHED_LIBRARIES,
     NO_VECTOR_STORE,
     PATH_PREFIX_POOL,
+    PHRASE_POOL,
     POINTER_TEXT,
     QUERY_DOCS,
     QUERY_DOCS_CANDIDATES,
@@ -291,6 +292,7 @@ from exactdocs.retrieval.models import (
     embedding_text,
     estimated_usd,
     fuse_across_manifests,
+    holds_phrases,
     index_entry,
     judge_window,
     judged_scores,
@@ -302,6 +304,7 @@ from exactdocs.retrieval.models import (
     named_library,
     outline,
     pick_reranker,
+    quoted_phrases,
     rank_matches,
     reciprocal_rank_fusion,
     reorder,
@@ -1151,6 +1154,9 @@ class RetrievalModes:
     answers BM25 (``embedding_in_progress``) for a version its space does not cover yet."""
     spend: AiSpend | None = None
     """The budgets and the LLM search rate limit; without it no step is ever skipped for them."""
+    chunks: ChunkRepository | None = None
+    """Reads the chunks a mode other than ``bm25`` found, to keep those holding the query's quoted
+    phrases (#695); without it, only the full-text index applies them."""
 
     async def registry(self, library: str, ai: LibraryAi | None = None) -> ModeRegistry:
         """Say which modes can run now for a library's searches.
@@ -1230,13 +1236,19 @@ class RetrievalModes:
             embedded every chunk of the version (never two models' vectors in one search). An
             agentic run that stops (``AgentStoppedError``) is answered by the best mode without an
             LLM step, with the agent's reason (``agent_limit_reached``, ``agent_failed``...).
+            A query that quotes a phrase gets only chunks that hold it, in every mode (#695): the
+            full-text index keeps them in ``bm25``; the other modes' hits are filtered here, those
+            that search vectors from a deeper ranking (``PHRASE_POOL``), so the answer can hold
+            fewer hits than asked for.
         """
         depth = choice.depth(limit)
+        phrases = quoted_phrases(query) if self.chunks is not None else ()
+        pool = max(depth, PHRASE_POOL) if phrases and choice.mode.needs_vectors else depth
         request = PipelineRequest(
             version=version,
             query=query,
             tag_filter=tag_filter,
-            limit=depth,
+            limit=pool,
             rerank=choice.rerank,
             search=search,
             caller=choice.caller,
@@ -1247,7 +1259,7 @@ class RetrievalModes:
         if choice.mode.needs_vectors and self.embedded is not None:
             found = await self.embedded.search_space(version.manifest_id)
             if not found.searchable:
-                answer = await self.pipelines[RetrievalMode.BM25].run(request)
+                answer = (await self.pipelines[RetrievalMode.BM25].run(request)).cut(depth)
                 return replace(answer, fallback_reason=FallbackReason.EMBEDDING_IN_PROGRESS)
             request = replace(request, space=found.space)
         try:
@@ -1260,9 +1272,36 @@ class RetrievalModes:
                 choice.without_llm(reason), version, query, tag_filter, limit, search=search
             )
             return replace(cheaper, fallback_reason=reason)
+        if phrases:
+            answer = (await self._holding(version, answer, phrases)).cut(depth)
         if answer.fallback_reason is None and choice.fallback_reason is not None:
             return replace(answer, fallback_reason=choice.fallback_reason)
         return answer
+
+    async def _holding(
+        self, version: SearchableVersion, answer: PipelineAnswer, phrases: Sequence[str]
+    ) -> PipelineAnswer:
+        """Keep the hits that hold every quoted phrase; a ``bm25`` answer holds them already.
+
+        Args:
+            version: The version searched: chunks come from its manifest only.
+            answer: The pipeline's answer.
+            phrases: The query's quoted phrases.
+
+        Returns:
+            The hits whose chunk holds every phrase, best first, still complete only when the
+            answer was; ``candidates`` counts them.
+        """
+        if answer.mode is RetrievalMode.BM25 or self.chunks is None or not answer.hits:
+            return answer
+        stored = await _chunks_of(self.chunks, version, answer, {})
+        kept = tuple(
+            hit
+            for hit in answer.hits
+            if (chunk := stored.get(hit.chunk_id)) is not None
+            and holds_phrases(chunk.chunk.heading_path, chunk.chunk.content, phrases)
+        )
+        return replace(answer, hits=kept, candidates=len(kept))
 
     async def within_budget(
         self,
@@ -2362,8 +2401,11 @@ class SearchAllLibrariesUseCase:
         """
         tag_filter = TagFilter(tags=tuple(query.tags), match=query.tags_match)
         scope, searched, omitted = await self._scope(query, mode)
-        # A prefix narrows a deeper ranking, as in a search of one version.
+        # A prefix narrows a deeper ranking, as in a search of one version; so do quoted phrases
+        # where the vectors rank (BM25 keeps only the chunks that hold them already).
         limit = max(query.limit, PATH_PREFIX_POOL) if query.path_prefix else query.limit
+        if mode.needs_vectors and quoted_phrases(text.value):
+            limit = max(limit, PHRASE_POOL)
         near = _Nearest()
         if mode.needs_vectors:
             depth = limit + 1 if mode is RetrievalMode.VECTOR else RRF_DEPTH
@@ -2435,8 +2477,10 @@ class SearchAllLibrariesUseCase:
             mode: The mode answering.
 
         Returns:
-            The results; a chunk gone since the search (its manifest was collected) leaves none.
+            The results; a chunk gone since the search (its manifest was collected) leaves none,
+            nor does one only the vectors found that lacks a quoted phrase of the query (#695).
         """
+        phrases = quoted_phrases(text)
         wanted: dict[str, list[ChunkId]] = {}
         for entry in ranked:
             wanted.setdefault(entry.manifest_id, []).append(entry.chunk_id)
@@ -2448,6 +2492,10 @@ class SearchAllLibrariesUseCase:
             chunk = stored.get((entry.manifest_id, entry.chunk_id))
             if chunk is None:
                 continue
+            if entry.hit is None and not holds_phrases(
+                chunk.chunk.heading_path, chunk.chunk.content, phrases
+            ):
+                continue  # BM25's hits hold the phrases: only the vector half is checked
             hit = entry.hit or leading_hit(entry.chunk_id, entry.score, chunk.chunk.content, terms)
             hit = replace(
                 hit, score=entry.score, bm25_rank=entry.bm25_rank, vector_rank=entry.vector_rank

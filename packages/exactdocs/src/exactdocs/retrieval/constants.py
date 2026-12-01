@@ -15,6 +15,12 @@ from exactdocs_kernel import MAX_TAG_INPUT
 # ---------------------------------------------------------------- models
 _WORD: Final[re.Pattern[str]] = re.compile(r"[\w.-]+")
 """A word of a search query: letters, digits, ``.``, ``_`` and ``-``."""
+QUOTED_PHRASE: Final[re.Pattern[str]] = re.compile(r'"([^"]*)"')
+"""A quoted phrase of a search query (#695): the text between a pair of double quotes. Pairs are
+taken from the left, so a quote that is never closed matches nothing and stays a plain character."""
+PHRASE_POOL: Final[int] = 200
+"""Best chunks a vector, hybrid or HyDE search with a quoted phrase ranks before it keeps those
+that hold the phrase (#695), as ``PATH_PREFIX_POOL`` does for a path prefix."""
 STOP_WORDS: Final[frozenset[str]] = frozenset(
     {"docs", "doc", "documentation", "library", "lib", "sdk", "api", "the"}
 )
@@ -1106,7 +1112,7 @@ _SEARCH: Final[str] = """
         JOIN retrieval_manifest_chunks mc
           ON mc.blob_sha = c.blob_sha AND mc.config_hash = c.config_hash
          AND mc.position = c.position
-        WHERE retrieval_search MATCH :match AND mc.manifest_id IN :manifests {tags}
+        WHERE retrieval_search MATCH :match AND mc.manifest_id IN :manifests {tags} {phrases}
         ORDER BY score DESC, mc.chunk_id
         LIMIT :limit
     )
@@ -1117,7 +1123,8 @@ _SEARCH: Final[str] = """
     WHERE retrieval_search MATCH :match
     ORDER BY r.score DESC, r.chunk_id
 """
-"""Rank first and cut to LIMIT, then build snippets for the survivors only. MATERIALIZED and CROSS
+"""Rank first and cut to LIMIT, then build snippets for the survivors only (``{tags}``: the tag
+condition; ``{phrases}``: `PHRASE_CONDITION` or nothing). MATERIALIZED and CROSS
 JOIN pin that order: left to itself the planner can scan the FTS table on the outside and re-run
 the ranking for every match (seconds instead of milliseconds).
 """
@@ -1128,10 +1135,20 @@ _COUNT: Final[str] = """
     JOIN retrieval_manifest_chunks mc
       ON mc.blob_sha = c.blob_sha AND mc.config_hash = c.config_hash
      AND mc.position = c.position
-    WHERE retrieval_search MATCH :match AND mc.manifest_id IN :manifests {tags}
+    WHERE retrieval_search MATCH :match AND mc.manifest_id IN :manifests {tags} {phrases}
     GROUP BY mc.manifest_id
 """
-"""Counts the matches of a search per manifest (``{tags}``: the tag condition)."""
+"""Counts the matches of a search per manifest (``{tags}``: the tag condition; ``{phrases}``:
+`PHRASE_CONDITION` or nothing)."""
+PHRASE_CONDITION: Final[str] = (
+    "AND retrieval_search.rowid IN"
+    " (SELECT rowid FROM retrieval_search WHERE retrieval_search MATCH :phrases)"
+)
+"""Keeps the chunks that hold every quoted phrase of the query (#695), ``:phrases`` an FTS5 query
+of them on the heading, path and text columns (never `identifiers`, whose identifier parts would
+make words that are not next to each other look adjacent). A condition of its own rather than a
+part of ``:match``, so the phrases narrow the matches but leave their `bm25()` scores to the terms.
+"""
 
 # ---------------------------------------------------------------- adapters.driving.http
 NOTICE_HEADER: Final[str] = "X-ExactDocs-Notice"
@@ -1278,7 +1295,7 @@ _PG_SEARCH: Final[str] = """
         JOIN retrieval_manifest_chunks mc
           ON mc.blob_sha = c.blob_sha AND mc.config_hash = c.config_hash
          AND mc.position = c.position
-        WHERE s.document @@ q.query AND mc.manifest_id IN :manifests {tags}
+        WHERE s.document @@ q.query AND mc.manifest_id IN :manifests {tags} {phrases}
         ORDER BY score DESC, mc.chunk_id
         LIMIT :limit
     )
@@ -1295,7 +1312,42 @@ _PG_SEARCH: Final[str] = """
 the whole text). Rank normalisation 1 divides by the log of a chunk's length, so a short chunk with
 the term beats a long one, as BM25's does. A text of ``:words`` words or fewer is its own snippet,
 as FTS5 returns it, punctuation included. ``{query}``: `_PG_QUERY`; ``{tags}``: the tag
-condition."""
+condition; ``{phrases}``: `_PG_PHRASES` or nothing."""
+_PG_PHRASE_WORDS: Final[str] = (
+    "to_tsvector('simple'::regconfig, regexp_replace(retrieval_search_words({}),"
+    " '([A-Za-z0-9\\u0080-\\U0010FFFF])[-.]+(?=[A-Za-z0-9\\u0080-\\U0010FFFF])', '\\1', 'g'))"
+)
+"""The words of a column or a phrase (``{}``) as a quoted phrase matches them (#695): cut as the
+index cuts them (`retrieval_search_words`), each identifier one word. PostgreSQL's parser writes
+`retry-policy` and then its parts `retry` and `policy` at the next positions, which would let the
+phrase "policy first" match `retry_policy first`: joining the identifier's parts first
+(`retrypolicy`) keeps it one word."""
+_PG_PHRASE_QUERY: Final[str] = _PG_PHRASE_WORDS.replace("to_tsvector", "phraseto_tsquery")
+"""A quoted phrase (``{}``) as a `tsquery`: its words next to each other, in order."""
+_PG_PHRASE_HELD: Final[str] = "{words} @@ {phrase}"
+"""One column's words (``{words}``: `_PG_PHRASE_WORDS` of it) hold one phrase (``{phrase}``)."""
+_PG_PHRASES_TEMPLATE: Final[str] = """
+    AND s.document @@ plainto_tsquery('simple'::regconfig, retrieval_search_words(:phrase_words))
+    AND NOT EXISTS (
+        SELECT 1 FROM unnest(CAST(:phrases AS text[])) AS wanted (phrase)
+        WHERE NOT ({heading} OR {path} OR {body})
+    )
+"""
+"""`_PG_PHRASES` before its column conditions (``{heading}``, ``{path}``, ``{body}``) are filled."""
+_PG_PHRASES: Final[str] = _PG_PHRASES_TEMPLATE.format(
+    **{
+        column: _PG_PHRASE_HELD.format(
+            words=_PG_PHRASE_WORDS.format(f"s.{column}"),
+            phrase=_PG_PHRASE_QUERY.format("wanted.phrase"),
+        )
+        for column in ("heading", "path", "body")
+    }
+)
+"""Keeps the rows that hold every quoted phrase of the query (#695, ``:phrases``), each in the
+heading, the path or the text: never in `identifiers`, and never across two columns (the
+`document` vector puts them end to end). ``:phrase_words`` (every phrase's words) first narrows the
+rows through the `document` index; each column is then cut again for the rows left. The terms
+alone rank them, as without phrases."""
 _PG_COUNT: Final[str] = """
     WITH q AS MATERIALIZED ({query})
     SELECT mc.manifest_id AS manifest_id, count(*) AS matches
@@ -1304,10 +1356,11 @@ _PG_COUNT: Final[str] = """
     JOIN retrieval_manifest_chunks mc
       ON mc.blob_sha = c.blob_sha AND mc.config_hash = c.config_hash
      AND mc.position = c.position
-    WHERE s.document @@ q.query AND mc.manifest_id IN :manifests {tags}
+    WHERE s.document @@ q.query AND mc.manifest_id IN :manifests {tags} {phrases}
     GROUP BY mc.manifest_id
 """
-"""Counts the matches of a search per manifest (``{query}``, ``{tags}``: as `_PG_SEARCH`)."""
+"""Counts the matches of a search per manifest (``{query}``, ``{tags}``, ``{phrases}``: as
+`_PG_SEARCH`)."""
 POSTGRES_SNIPPET_WORDS: Final[int] = 24
 """Words in a snippet, as FTS5's ``snippet(..., 24)``: a shorter text is returned whole."""
 POSTGRES_HEADLINE: Final[str] = (
@@ -1437,7 +1490,7 @@ _PG_SEARCH_BM25: Final[str] = """
         JOIN retrieval_manifest_chunks mc
           ON mc.blob_sha = c.blob_sha AND mc.config_hash = c.config_hash
          AND mc.position = c.position
-        WHERE {match} AND mc.manifest_id IN :manifests {tags}
+        WHERE {match} AND mc.manifest_id IN :manifests {tags} {phrases}
         ORDER BY score DESC, mc.chunk_id
         LIMIT :limit
     ),
@@ -1461,7 +1514,7 @@ _PG_COUNT_BM25: Final[str] = """
     JOIN retrieval_manifest_chunks mc
       ON mc.blob_sha = c.blob_sha AND mc.config_hash = c.config_hash
      AND mc.position = c.position
-    WHERE {match} AND mc.manifest_id IN :manifests {tags}
+    WHERE {match} AND mc.manifest_id IN :manifests {tags} {phrases}
     GROUP BY mc.manifest_id
 """
 """Counts the matches of a search per manifest (``{match}``, ``{tags}``: as `_PG_SEARCH_BM25`)."""

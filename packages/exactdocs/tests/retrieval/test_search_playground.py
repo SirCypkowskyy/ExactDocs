@@ -404,6 +404,18 @@ async def test_vector_mode_answers_bm25_for_a_version_not_embedded_yet() -> None
     assert result.fallback_reason is FallbackReason.EMBEDDING_IN_PROGRESS
 
 
+async def test_a_quoted_phrase_keeps_only_the_vector_hits_that_hold_it() -> None:
+    world = await _world()
+    query = SearchDocsQuery(library=PAYMENTS, ref="v2", query='"a failed call"', mode="vector")
+
+    result = await world.module.search_docs(query)
+
+    # #695: a phrase filters every mode; the vectors alone rank all three sections.
+    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.VECTOR, None)
+    assert [tuple(r.heading_path) for r in result.results] == [("Resilience", "S0")]
+    assert result.coverage.candidates == 1
+
+
 # ---------------------------------------------------------------- across libraries
 
 
@@ -442,6 +454,20 @@ async def test_hybrid_mode_fuses_both_rankings_across_libraries() -> None:
     assert result.results[0].bm25_rank == 1, "an exact identifier stays first"
     assert any(r.vector_rank is not None and r.bm25_rank is None for r in result.results)
     assert _where(result) <= {(PAYMENTS, "v2"), (BILLING, "v5")}
+
+
+@pytest.mark.parametrize("mode", ["vector", "hybrid"])
+async def test_a_quoted_phrase_keeps_only_the_results_that_hold_it_across_libraries(
+    mode: str,
+) -> None:
+    world = await _world()
+    unquoted = await _across(world, "sent again", mode)
+
+    result = await _across(world, '"sent again"', mode)
+
+    assert len(unquoted.results) > 1
+    assert result.retrieval_mode is RetrievalMode(mode)
+    assert [(r.library, r.article_path) for r in result.results] == [(BILLING, "docs/invoices.md")]
 
 
 async def test_chosen_libraries_narrow_the_ranking_but_not_the_counts() -> None:

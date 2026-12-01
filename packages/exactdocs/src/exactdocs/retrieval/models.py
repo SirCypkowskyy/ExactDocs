@@ -103,6 +103,7 @@ from exactdocs.retrieval.constants import (
     QUESTION_SYMBOL_SPELLINGS,
     QUESTION_SYMBOLS,
     QUESTION_WORDS,
+    QUOTED_PHRASE,
     RATE_LIMIT_BELOW_ONE,
     REPEATED_CALLS_TOO_LOW,
     REPLAY_RETAIN_DAYS,
@@ -657,6 +658,85 @@ def search_terms(query: str) -> list[str]:
         The terms, in order.
     """
     return list(dict.fromkeys(identifier_tokens(query).split()))
+
+
+def phrase_words(text: str) -> tuple[str, ...]:
+    """Return the words of a text as a quoted phrase is matched by: whole, never by their parts.
+
+    A word is a run of letters, digits, marks and ``-_.``, as the index cuts it, NFC-normalized
+    and casefolded, without its leading dots and trailing dots or dashes (``large.`` is
+    ``large``), as ``identifier_tokens`` writes it whole. A run without a letter or digit
+    (``--``) is no word. Its parts (``retry`` and ``policy`` of ``retry_policy``) are left out:
+    they would make words that are not next to each other look adjacent.
+
+    Args:
+        text: A phrase, a heading or a chunk's text.
+
+    Returns:
+        The words, in order.
+    """
+    words: list[str] = []
+    for is_word, run in groupby(unicodedata.normalize("NFC", text), _is_word_char):
+        candidate = "".join(run)
+        if is_word and any(_is_segment_char(c) for c in candidate):
+            words.append(candidate.lstrip(".").rstrip(".-").casefold())
+    return tuple(words)
+
+
+def quoted_phrases(query: str) -> tuple[str, ...]:
+    """Return the phrases a query quotes: what stands between each pair of double quotes (#695).
+
+    Quotes pair from the left; one that is never closed is a plain character (and, like any
+    punctuation, no part of a term). Only a phrase of two words or more (``phrase_words``) is
+    one: a quoted single word (``"repository_too_large"``) is that word, matched as if unquoted.
+    A phrase only narrows what matches: the query's terms (``search_terms``) are the same with or
+    without the quotes, and rank the matches as they always do.
+
+    Args:
+        query: The query text.
+
+    Returns:
+        The distinct phrases, as typed (stripped), in order; empty when there is none.
+    """
+    found = (m.group(1).strip() for m in QUOTED_PHRASE.finditer(query))
+    return tuple(dict.fromkeys(p for p in found if len(phrase_words(p)) > 1))
+
+
+def _holds(words: Sequence[str], phrase: Sequence[str]) -> bool:
+    """Tell whether ``phrase`` stands in ``words``: all of it, consecutive and in order.
+
+    Args:
+        words: A text's words.
+        phrase: A phrase's words.
+
+    Returns:
+        True when it does.
+    """
+    size = len(phrase)
+    return any(tuple(words[i : i + size]) == tuple(phrase) for i in range(len(words) - size + 1))
+
+
+def holds_phrases(heading_path: Sequence[str], content: str, phrases: Collection[str]) -> bool:
+    """Tell whether a section holds every phrase, each in its heading, its ancestors or its text.
+
+    The parts a reader sees, each on its own (a phrase never runs from the heading into the
+    text), as the full-text indexes match them: the section's own heading, its ancestor headings
+    (``Guide / Install``) and its text. Words are compared as ``phrase_words`` cuts them.
+
+    Args:
+        heading_path: The section's headings, outermost first.
+        content: The section's text.
+        phrases: The query's phrases (``quoted_phrases``).
+
+    Returns:
+        True when every phrase stands in one of the parts (always, for no phrase).
+    """
+    parts = [
+        phrase_words(heading_path[-1] if heading_path else ""),
+        phrase_words(" / ".join(heading_path[:-1])),
+        phrase_words(content),
+    ]
+    return all(any(_holds(part, phrase_words(p)) for part in parts) for p in phrases)
 
 
 def leading_hit(chunk_id: ChunkId, score: float, content: str, terms: Collection[str]) -> SearchHit:

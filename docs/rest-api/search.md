@@ -24,6 +24,10 @@
 | `POST` | `/answer` | agentic answer | readable libraries |
 | `POST` | `/answer/stream` | the same, as server-sent events | readable libraries |
 
+A search's `q` takes words in double quotes as an exact phrase: `q="too large"` returns only the
+chunks that say "too large", in every mode; the other words stay alternatives
+([Quoted phrases](../search/index.md#quoted-phrases)).
+
 ## Retrieval mode and AI overrides
 
 `PUT /libraries/{owner}/{repo}/retrieval` (RET-06) replaces the library's settings. Every field is

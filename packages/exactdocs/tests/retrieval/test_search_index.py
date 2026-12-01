@@ -412,6 +412,92 @@ async def test_identifier_parts_match_prose_and_the_whole_matches_code(world: Wo
     assert await world.find("m14", "RETRY_POLICY") != []
 
 
+PHRASES = {
+    "import.md": ("p1", [section("Import", "the file is too large to import")]),
+    "skip.md": ("p2", [section("Skip", "large files are skipped, which is too bad")]),
+    "column.md": ("p3", [section("Column", "a value too large for its column is cut")]),
+    "end.md": ("p4", [section("End", "Uploads stop when the archive is TOO large.")]),
+    "ids.md": ("p5", [section("Ids", "set retry_policy first, then the client")]),
+}
+"""Chunks for quoted phrases (#695)."""
+
+
+def _phrases_only(world: World) -> None:
+    if world.engine.startswith("external:"):
+        pytest.skip("external index backends do not match phrases yet (#695: out of scope)")
+
+
+async def _snippets(world: World, query: str) -> list[str]:
+    return sorted(hit.snippet for hit in await world.find("m1", query))
+
+
+async def test_a_quoted_phrase_matches_only_those_words_in_that_order(world: World) -> None:
+    _phrases_only(world)
+    await world.index("m1", "main", PHRASES)
+
+    found = await _snippets(world, '"too large"')
+
+    assert found == sorted(
+        [
+            "the file is too large to import",
+            "a value too large for its column is cut",
+            "Uploads stop when the archive is TOO large.",
+        ]
+    )
+    assert len(await world.find("m1", "too large")) == 4  # unquoted: either word
+
+
+async def test_a_phrase_ignores_case_and_spacing_and_a_trailing_full_stop(world: World) -> None:
+    _phrases_only(world)
+    await world.index("m1", "main", PHRASES)
+
+    assert await _snippets(world, '"ARCHIVE is   too Large"') == [
+        "Uploads stop when the archive is TOO large."
+    ]
+    assert await _snippets(world, '"large to import"') == ["the file is too large to import"]
+
+
+async def test_every_phrase_must_match_and_free_words_only_rank(world: World) -> None:
+    _phrases_only(world)
+    await world.index("m1", "main", PHRASES)
+
+    assert await _snippets(world, '"too large" "to import"') == ["the file is too large to import"]
+    assert await _snippets(world, '"too large" "is skipped"') == []
+    ranked = await world.find("m1", 'import "too large"')
+    words = await world.find("m1", "import too large")
+    kept = {r.chunk_id for r in ranked}
+    assert [h.chunk_id for h in ranked] == [h.chunk_id for h in words if h.chunk_id in kept]
+    assert ranked[0].snippet == "the file is too large to import"
+    assert [h.score for h in ranked] == [h.score for h in words if h.chunk_id in kept]
+
+
+async def test_identifier_parts_never_make_a_phrase(world: World) -> None:
+    _phrases_only(world)
+    await world.index("m1", "main", PHRASES)
+
+    assert await world.find("m1", '"policy first"') == []
+    assert await _snippets(world, '"retry_policy first"') == [
+        "set retry_policy first, then the client"
+    ]
+
+
+async def test_an_unclosed_quote_or_a_one_word_phrase_is_an_unquoted_query(world: World) -> None:
+    _phrases_only(world)
+    await world.index("m1", "main", PHRASES)
+
+    assert await world.find("m1", '"too large') == await world.find("m1", "too large")
+    assert await world.find("m1", '"retry_policy"') == await world.find("m1", "retry_policy")
+
+
+async def test_a_phrase_counts_only_the_chunks_that_hold_it(world: World) -> None:
+    _phrases_only(world)
+    await world.index("m1", "main", PHRASES)
+    tags = TagFilter(tags=(), match=TagMatch.ANY)
+
+    assert await world.search.count_many(["m1"], '"too large"', tags) == {"m1": 3}
+    assert await world.search.count_many(["m1"], '"policy first"', tags) == {}
+
+
 async def test_the_tag_filter_keeps_chunks_with_any_of_the_tags(world: World) -> None:
     await world.index("m14", "v1.4.0", V14, tags=["guide"])
 

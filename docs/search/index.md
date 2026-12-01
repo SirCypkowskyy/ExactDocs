@@ -39,6 +39,35 @@ behind it, is on [Recommended defaults](../benchmark/defaults.md).
 | `hybrid_hyde` | an embedding model and an LLM | HyDE: the LLM writes a short hypothetical answer, whose embedding searches the vector half while BM25 keeps the query.<br/>Cached per query, version and model |
 | `agentic` | an LLM | A pydantic-ai agent browses the version's tree and returns the chunks that answer the question, each with a reason.<br/>Never a default; see [Agentic search](agentic.md) |
 
+### Quoted phrases
+
+A query's words are alternatives: `too large` finds every chunk that says "too" or "large",
+ranked by how well it matches. That is what lets `retryPolicy` find prose that says "retry
+policy". Put words in double quotes to ask for those words in that order, next to each other:
+`"too large"` finds "the file is too large to import" and not "large files are skipped, which is
+too bad" (#695).
+
+- **Free words and phrases mix.** `import "too large"` returns only chunks that hold "too large",
+  ranked as `import too large` ranks them. Several phrases must all be there.
+- **Matched as the index cuts words.** Letter case and spacing do not count (`"Too   LARGE"`
+  matches "too large"), nor does a full stop after the phrase ("... is too large."). An
+  identifier is one word: `"retry_policy first"` matches `retry_policy first`, but `"policy
+  first"` does not, because `retry_policy` is not the two words "retry" and "policy" here.
+- **Where.** In a section's own heading, its parent headings or its text, never across two of
+  them.
+- **A single quoted word is that word.** `"repository_too_large"` returns what
+  `repository_too_large` returns.
+- **A quote that is never closed is a plain character.** `"too large` is the query `too large`.
+- **Every mode.** In `bm25` the full-text index keeps only the chunks that hold the phrase. In
+  `vector`, `hybrid`, `hybrid_hyde` and `agentic`, every result is checked too, the vectors' and
+  the agent's picks included: someone who typed quotes expects every result to hold the phrase.
+  The vector modes rank 200 chunks deeper first, so the limit still fills when enough chunks hold
+  it; a phrase few chunks hold can leave fewer results than the limit, or none.
+- **The same everywhere.** The REST search, `search_docs`, `search_all_docs`, `query-docs` and the
+  web UI share the search, so quotes mean the same in each.
+- **Not yet in `bm25` on an [external index backend](../configuration/index-backends/index.md)**:
+  there BM25 still matches any of the words. The other modes check every result as above.
+
 On top of any mode, a search can be reranked by a cross-encoder ([Reranker](reranking.md#reranker)) or by an
 LLM judge ([LLM judge](reranking.md#llm-judge)).
 
