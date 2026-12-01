@@ -5,8 +5,11 @@ everywhere. The copies themselves need PostgreSQL (``integration.POSTGRES``); th
 needs pgvector on that server (CI's ParadeDB has it).
 """
 
+import errno
 import math
+import os
 import sqlite3
+import stat
 import struct
 from collections.abc import Iterator
 from contextlib import closing
@@ -22,13 +25,15 @@ from sqlalchemy.engine import make_url
 
 import integration
 from databases import ADMIN_URL, PostgresDatabase, postgres_database
+from exactdocs.bootstrap import cli, instance_lock
 from exactdocs.bootstrap import move_to_postgres as move
 from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE, KEY_FILE
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.database import StartupError
-from exactdocs.bootstrap.instance_lock import instance_exclusively
+from exactdocs.bootstrap.instance_lock import instance_exclusively, instance_lock_path
 from exactdocs.bootstrap.move_to_postgres import (
     MoveError,
+    _rowid,
     convert,
     copy_order,
     is_copied,
@@ -362,6 +367,77 @@ async def test_nothing_starts_on_the_instance_while_a_move_copies_it(instance: I
             pass
 
 
+def test_a_local_command_while_a_move_copies_says_so_without_a_traceback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = tmp_path / "data"
+    data.mkdir()
+    monkeypatch.setenv("EXACTDOCS_DATA_DIR", str(data))
+
+    with instance_exclusively(data / "exactdocs.db"), pytest.raises(SystemExit) as stopped:
+        cli.app(["reindex"], exit_on_error=False, result_action="return_value")
+
+    assert isinstance(stopped.value.code, str)
+    assert stopped.value.code.startswith("exactdocs: `exactdocs move-to-postgresql` is copying")
+
+
+def test_the_lock_file_is_readable_by_every_user(tmp_path: Path) -> None:
+    previous = os.umask(0o022)
+    try:
+        with instance_exclusively(tmp_path / "exactdocs.db"):
+            pass
+    finally:
+        os.umask(previous)
+
+    assert stat.S_IMODE(instance_lock_path(tmp_path / "exactdocs.db").stat().st_mode) == 0o644
+
+
+def _mount_read_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make every later attempt to open a file for writing fail as on a read-only mount."""
+    real_open = os.open
+
+    def open_on_a_read_only_mount(path: object, flags: int, *args: int) -> int:
+        if flags & (os.O_WRONLY | os.O_RDWR | os.O_CREAT):
+            raise OSError(errno.EROFS, os.strerror(errno.EROFS), str(path))
+        return real_open(path, flags, *args)  # ty: ignore[invalid-argument-type]
+
+    monkeypatch.setattr(instance_lock.os, "open", open_on_a_read_only_mount)
+
+
+def test_on_a_read_only_mount_the_lock_is_taken_read_only(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    database = tmp_path / "exactdocs.db"
+    instance_lock_path(database).touch()  # created before the volume became read-only
+    _mount_read_only(monkeypatch)
+
+    with (
+        instance_exclusively(database),
+        pytest.raises(instance_lock.InstanceInUseError),
+        instance_exclusively(database),  # a second holder: the lock works read-only
+    ):
+        pass
+
+
+def test_on_a_read_only_mount_without_a_lock_file_nobody_holds_it(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _mount_read_only(monkeypatch)
+
+    with instance_exclusively(tmp_path / "exactdocs.db"):
+        pass
+
+    assert not instance_lock_path(tmp_path / "exactdocs.db").exists()
+
+
+def test_a_table_without_rowid_is_read_without_one() -> None:
+    with closing(sqlite3.connect(":memory:")) as db:
+        db.execute("CREATE TABLE plain (id TEXT PRIMARY KEY)")
+        db.execute("CREATE TABLE keyed (id TEXT PRIMARY KEY) WITHOUT ROWID")
+
+        assert (_rowid(db, "plain"), _rowid(db, "keyed")) == ("rowid", "NULL")
+
+
 async def test_rows_whose_parent_is_gone_are_refused_and_named(instance: Instance) -> None:
     await _with_vectors(instance)
     with _sqlite(instance.database) as db:  # foreign keys are off on a plain connection
@@ -534,14 +610,14 @@ async def test_a_value_only_the_previous_key_opens_is_reported(
 async def test_a_counter_too_large_for_its_column_names_table_and_column(
     instance: Instance, target: PostgresDatabase
 ) -> None:
-    with _sqlite(instance.database) as db:
+    with _sqlite(instance.database) as db:  # an `integer` on PostgreSQL, 64 bits on SQLite
         db.execute(
-            "INSERT INTO retrieval_ai_spend (scope_kind, scope_id, window_kind, window_start,"
-            " usd_micros) VALUES ('instance', '', 'month', '2026-11', 3000000000)"
+            "INSERT INTO usage_daily_counts (day, account_id, token_id, library, operation,"
+            " requests) VALUES ('2026-11-07', '', '', '', 'search', 3000000000)"
         )
 
     with pytest.raises(
-        MoveError, match=r"retrieval_ai_spend\.usd_micros .* 3000000000 is out of range"
+        MoveError, match=r"usage_daily_counts\.requests .* 3000000000 is out of range"
     ):
         await move_to_postgres(instance.settings, target.url)
     assert _tables(target) == []

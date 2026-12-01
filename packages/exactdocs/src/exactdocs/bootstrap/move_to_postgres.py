@@ -784,7 +784,7 @@ async def _copy_table(
     names = list(types)
     insert = table(name, *(column(c, _column_type(types[c])) for c in names)).insert()
     listed = ", ".join(f'"{c}"' for c in names)
-    query = f'SELECT rowid, {listed} FROM "{name}"'  # ruff: ignore[hardcoded-sql-expression]
+    query = f'SELECT {_rowid(db, name)}, {listed} FROM "{name}"'  # ruff: ignore[hardcoded-sql-expression]
     copied = 0
     for batch in _read(db, name, query):
         values = [_converted(name, types, row) for row in batch]
@@ -797,6 +797,23 @@ async def _copy_table(
             raise MoveError(message) from exc
         copied += len(values)
     return copied
+
+
+def _rowid(db: sqlite3.Connection, name: str) -> str:
+    """Name what identifies a row in messages: its ``rowid``, none for ``WITHOUT ROWID``.
+
+    Args:
+        db: The SQLite snapshot.
+        name: The table.
+
+    Returns:
+        ``rowid``, or ``NULL`` for a table without one.
+    """
+    try:
+        db.execute(f'SELECT rowid FROM "{name}" LIMIT 0')  # ruff: ignore[hardcoded-sql-expression]
+    except sqlite3.OperationalError:  # no such column: a WITHOUT ROWID table
+        return "NULL"
+    return "rowid"
 
 
 def _read(db: sqlite3.Connection, name: str, query: str) -> Iterator[list[tuple[object, ...]]]:
@@ -829,7 +846,7 @@ def _converted(name: str, types: Mapping[str, str], row: Sequence[object]) -> di
     Args:
         name: The table, for the message.
         types: Its columns and their PostgreSQL types, in the row's order.
-        row: The ``rowid``, then a value per column.
+        row: The ``rowid`` (``None`` for a ``WITHOUT ROWID`` table), then a value per column.
 
     Returns:
         Column to value.
@@ -839,15 +856,13 @@ def _converted(name: str, types: Mapping[str, str], row: Sequence[object]) -> di
             the row.
     """
     rowid, *values = row
+    where = "a row" if rowid is None else f"the row with rowid {rowid}"
     converted: dict[str, object] = {}
     for (column_name, data_type), value in zip(types.items(), values, strict=True):
         try:
             converted[column_name] = convert(value, data_type)
         except ValueError as exc:
-            message = (
-                f"{name}.{column_name} of the row with rowid {rowid} cannot be copied: {exc}. "
-                "Nothing was kept."
-            )
+            message = f"{name}.{column_name} of {where} cannot be copied: {exc}. Nothing was kept."
             raise MoveError(message) from exc
     return converted
 

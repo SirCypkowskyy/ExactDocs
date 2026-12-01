@@ -18,7 +18,7 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from exactdocs.bootstrap.constants import INSTANCE_LOCK_SUFFIX
+from exactdocs.bootstrap.constants import INSTANCE_LOCK_MODE, INSTANCE_LOCK_SUFFIX, READ_ONLY_ERRNOS
 from exactdocs.bootstrap.database import StartupError, database_file, is_libsql
 
 logger = logging.getLogger(__name__)
@@ -102,6 +102,10 @@ def instance_exclusively(database: Path) -> Generator[None]:
     lock = instance_lock_path(database)
     try:
         descriptor = _open(lock)
+    except FileNotFoundError:  # a read-only mount where no process ever created it
+        logger.info("No %s on a read-only file system: no process can be using it.", lock)
+        yield
+        return
     except OSError as exc:
         message = f"Cannot open {lock}: {exc.strerror or exc}. Run as the instance's user."
         raise InstanceInUseError(message) from exc
@@ -120,15 +124,26 @@ def instance_exclusively(database: Path) -> Generator[None]:
 
 
 def _open(lock: Path) -> int:
-    """Open the lock file, creating it (mode 0600) when missing; read-only if it cannot be written.
+    """Open the lock file, creating it when missing; read-only if it cannot be written.
+
+    It holds nothing, so it is created readable by everyone (0644): a process of another user
+    (``serve --stdio``) that created it first must not keep the server out. A file or folder this
+    process may not write, or a read-only mount, is opened read-only: ``flock`` needs no write
+    access.
 
     Args:
         lock: The lock file.
 
     Returns:
         Its descriptor.
+
+    Raises:
+        OSError: It cannot be opened at all (missing on a read-only mount, another user's file
+            that this one may not read...).
     """
     try:
-        return os.open(lock, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o600)
-    except PermissionError:
-        return os.open(lock, os.O_RDONLY | os.O_CLOEXEC)  # flock needs no write access
+        return os.open(lock, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, INSTANCE_LOCK_MODE)
+    except OSError as exc:
+        if exc.errno not in READ_ONLY_ERRNOS:
+            raise
+    return os.open(lock, os.O_RDONLY | os.O_CLOEXEC)

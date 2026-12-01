@@ -1310,10 +1310,14 @@ def _run[T](work: Coroutine[object, object, T]) -> T:
         What the work returned.
 
     Raises:
-        SystemExit: The input is invalid (the password is never echoed), or a domain error.
+        SystemExit: The input is invalid (the password is never echoed), a domain error, or the
+            instance cannot start (a move to PostgreSQL holds it, an old database...).
     """
     try:
         return asyncio.run(work)
+    except StartupError as exc:
+        message = f"exactdocs: {exc}"
+        raise SystemExit(message) from exc
     except ValidationError as exc:
         # Pydantic's message would echo the rejected password; say only what is wrong.
         fields = ", ".join(str(error["loc"][0]) for error in exc.errors())

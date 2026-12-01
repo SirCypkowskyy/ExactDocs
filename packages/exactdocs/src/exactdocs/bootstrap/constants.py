@@ -3,6 +3,7 @@
 Each is ``Final`` and documented; see docs/architecture/conventions.md.
 """
 
+import errno
 import re
 import sqlite3
 from collections.abc import Mapping
@@ -299,6 +300,10 @@ INSTANCE_LOCK_SUFFIX: Final[str] = "-instance.lock"
 using the database keeps locked, shared (``flock``), for as long as it runs: the server, the stdio
 MCP server and the local commands. ``exactdocs move-to-postgresql`` takes it exclusively, so it
 refuses while any of them runs and none of them starts while it copies (#698)."""
+INSTANCE_LOCK_MODE: Final[int] = 0o644
+"""Mode of a new instance lock file: it holds nothing, and every user's process must open it."""
+READ_ONLY_ERRNOS: Final[frozenset[int]] = frozenset({errno.EACCES, errno.EPERM, errno.EROFS})
+"""Failures to open the instance lock file for writing after which it is opened read-only."""
 MIGRATION_TURN_SUFFIX: Final[str] = "-migration.lock"
 """Suffix of the file next to a SQLite database (``exactdocs.db-migration.lock``) that a process
 keeps locked (``flock``) while it migrates: processes starting together migrate one after the

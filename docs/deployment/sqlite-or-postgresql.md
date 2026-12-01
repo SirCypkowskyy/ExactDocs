@@ -138,10 +138,11 @@ where the SQLite instance runs, with its settings, while every ExactDocs process
 
 The command checks before it writes anything, and refuses:
 
-- an instance some ExactDocs process still uses: every process using a SQLite database (the
-  server, `serve --stdio`, the local commands) holds a shared lock on
-  `exactdocs.db-instance.lock` next to it for as long as it runs, and the command takes it
-  exclusively. While the command copies, none of them starts. The operating system releases the
+- an instance some ExactDocs process still uses: the server, `serve --stdio` and the local
+  commands that start the instance (`reindex`, `admin`, `user`, `index`, `ai`) hold a shared lock
+  on `exactdocs.db-instance.lock` next to the database for as long as they run, and the command
+  takes it exclusively. While the command copies, none of them starts. `backup` only reads the
+  database and takes no lock; `restore` writes into an empty data directory. The operating system releases the
   lock of a process that dies, so a crash leaves nothing to clean up;
 - a PostgreSQL database that already holds ExactDocs tables or DBOS's schema (`dbos`), checked
   again once the command holds the migration lock;

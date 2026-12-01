@@ -226,9 +226,12 @@ Then `migrate()` brings an older schema to head.
 `bootstrap/move_to_postgres.py`, behind the local `exactdocs move-to-postgresql URL`. No domain is
 involved: it copies rows between the two databases the bootstrap owns, with every process stopped.
 
-- **The instance lock.** Every process using a SQLite database holds a shared `flock` on
-  `exactdocs.db-instance.lock` next to it while it runs (`bootstrap/instance_lock.py`:
-  `Container.running()`, and `ReadOnlyContainer.running()`, which writes AI spend). The move takes
+- **The instance lock.** Every process that runs a container on a SQLite database holds a shared
+  `flock` on `exactdocs.db-instance.lock` next to it while it runs (`bootstrap/instance_lock.py`:
+  `Container.running()`, so the server and the local commands, and `ReadOnlyContainer.running()`,
+  which writes AI spend; not `backup`, which only reads). The file is created 0644, since it holds
+  nothing and another user's process must open it, and is opened read-only where it cannot be
+  written (another user's file, a read-only mount). The move takes
   it exclusively without waiting, so it refuses while one runs, and a process refuses to start while
   a move holds it. The kernel drops a dead process's lock: a crash leaves no stale lock.
 - **One snapshot.** The SQLite file is opened read-only, in one read transaction for every check
