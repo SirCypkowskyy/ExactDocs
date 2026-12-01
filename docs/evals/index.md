@@ -40,6 +40,7 @@ they recommend in the [Benchmark](../benchmark/index.md) section.
 | [Gates and the baseline](gates.md) | what fails the suite, and how the baseline moves | `just eval --write-baseline` | every release |
 | [Golden set](golden-set.md) | questions with known answers about real projects' docs | `just golden-validate` | CI checks the rules |
 | [Ingestion benchmark](ingestion.md) | what the importer makes of the golden corpus per chunking | `just ingestion-bench` | *Eval* (`--check`) |
+| [Write turns](../benchmark/ingestion/write-turns.md) | how much of an import waits for the shared write turn, 1, 2 and 4 imports at once, on SQLite and PostgreSQL | `just write-turn-bench` | by hand |
 | [Retrieval benchmark](retrieval-benchmark.md) | every configuration and chunking on the golden set | `just retrieval-bench` | BM25 in *Eval*, the rest by hand |
 | [Recommendation and statistics](statistics.md) | how a default is picked; intervals and paired tests | part of `just retrieval-bench` | with the benchmark |
 | [Retrieval benchmark runs](retrieval-runs.md) | the recorded run, local and hosted runs, reproducing a result | `just retrieval-bench --out ...` | by hand |

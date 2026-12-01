@@ -13,7 +13,7 @@
 |---|---|---|
 | `EXACTDOCS_TELEMETRY` | `off` | `otlp` exports traces and metrics over OTLP/HTTP to your OpenTelemetry collector, named by the standard `OTEL_EXPORTER_OTLP_ENDPOINT` (or `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` / `..._METRICS_ENDPOINT`).<br/>A signal with no endpoint, or with `OTEL_TRACES_EXPORTER` / `OTEL_METRICS_EXPORTER` set to `none`, is not exported |
 | `EXACTDOCS_TELEMETRY_QUERY_TEXT` | `false` | Keep the text of search queries in the traces.<br/>When off, it is left out of every span and redacted from request URLs |
-| `EXACTDOCS_METRICS` | `false` | `true` serves Prometheus metrics at `/metrics` (requests, searches, imports, syncs, AI usage), behind the Host allowlist.<br/>`serve` only, not `--stdio` |
+| `EXACTDOCS_METRICS` | `false` | `true` serves Prometheus metrics at `/metrics` (requests, searches, imports, syncs, write turns, AI usage), behind the Host allowlist.<br/>`serve` only, not `--stdio` |
 | `EXACTDOCS_METRICS_TOKEN` | unset | A bearer token that `/metrics` requires (`Authorization: Bearer <token>`, else 401).<br/>Unset, a scrape needs no credentials.<br/>Surrounding whitespace and newlines are trimmed, as Prometheus trims its `credentials_file`.<br/>Set it whenever the port is reachable beyond a network you trust |
 
 [Observability](../deployment/observability.md) explains what each of these exports.
