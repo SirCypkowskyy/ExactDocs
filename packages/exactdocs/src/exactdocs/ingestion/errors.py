@@ -177,11 +177,11 @@ def _size(limit: int) -> str:
         limit: A number of bytes.
 
     Returns:
-        ``2 GiB``, ``512 MiB`` (whole MiB, rounded down) or ``400000 bytes``.
+        ``2 GiB`` or ``512 MiB`` for a whole number of them, else the exact ``100000000 bytes``.
     """
     if limit >= 2**30 and limit % 2**30 == 0:
         return f"{limit // 2**30} GiB"
-    if limit >= 2**20:
+    if limit >= 2**20 and limit % 2**20 == 0:
         return f"{limit // 2**20} MiB"
     return f"{limit} bytes"
 
@@ -201,12 +201,12 @@ class RepositoryTooLargeError(ValidationError):
         if files:
             super().__init__(
                 f"the fetch holds more than {limit} files ({FETCH_FILES_SETTING}): "
-                "narrow the paths or raise that setting"
+                "raise that setting, or import fewer paths"
             )
         else:
             super().__init__(
                 f"the selected files are larger than {_size(limit)} ({FETCH_BYTES_SETTING}): "
-                "narrow the paths or raise that setting"
+                "raise that setting, or import fewer paths"
             )
 
 

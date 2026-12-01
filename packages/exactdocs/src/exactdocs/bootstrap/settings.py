@@ -1167,8 +1167,9 @@ class Settings(BaseSettings):
     """
     max_tree_listing_bytes: int = Field(default=MAX_TREE_LISTING_BYTES, ge=1)
     """A preview fails with `repository_too_large` when the repository's file list
-    (`git ls-tree -r`) is longer than this many bytes. The list is held in memory while the
-    preview runs, and two previews run at once.
+    (`git ls-tree -r`) is longer than this many bytes. A preview holds the list and the paths
+    parsed from it, up to about twice this much memory, and two previews run at once: up to
+    about four times this per server process.
     """
     max_fetch_files: int = Field(default=MAX_FETCH_FILES, ge=1)
     """A fetch fails with `repository_too_large` when its folder (`.git` and the checked-out
@@ -1176,8 +1177,9 @@ class Settings(BaseSettings):
     """
     max_fetch_bytes: int = Field(default=MAX_FETCH_BYTES, ge=1)
     """A fetch fails with `repository_too_large` when its folder (`.git` and the checked-out
-    files) holds more bytes than this; two fetches run at once, so they take up to twice this
-    much disk.
+    files) holds more bytes than this. Two import fetches and two preview fetches may run at
+    once, each watched at this limit: up to four times this much disk per server process
+    (previews fetch no file contents, so theirs stay small in practice).
     """
     import_batch_files: int = Field(default=100, ge=1)
     """An import parses and chunks this many files per durable step: an import interrupted by a

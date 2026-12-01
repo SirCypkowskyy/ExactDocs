@@ -230,6 +230,29 @@ async def test_fetch_files_writes_only_the_named_files_of_a_directory_full_of_ot
             pass
 
 
+async def test_fetch_files_never_goes_over_the_admin_s_fetch_limit(
+    work: Path, tmp_path: Path
+) -> None:
+    """A budget of 10 MiB for one file does not lift ``EXACTDOCS_MAX_FETCH_BYTES`` of 50 KB."""
+    origin = tmp_path / "origin"
+    (origin / "docs").mkdir(parents=True)
+    (origin / "docs" / "a.bin").write_bytes(os.urandom(100_000))
+    git("init", "-q", "-b", "main", cwd=origin)
+    git("add", ".", cwd=origin)
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x", cwd=origin)
+    pinned = git("rev-parse", "HEAD", cwd=origin)
+    url = repository(origin.as_uri())
+
+    async with GitCli.locate(work_root=work).fetch_files(
+        url, pinned, ["docs/a.bin"], max_bytes=10 * 2**20
+    ) as dir_:
+        assert files(dir_) == {"docs/a.bin"}
+    small = GitCli.locate(work_root=work, max_fetch_bytes=50_000)
+    with pytest.raises(RepositoryTooLargeError, match="larger than 50000 bytes"):
+        async with small.fetch_files(url, pinned, ["docs/a.bin"], max_bytes=10 * 2**20):
+            pass
+
+
 async def test_a_directory_include_leaves_media_and_binaries_out(
     work: Path, tmp_path: Path
 ) -> None:
@@ -800,6 +823,10 @@ def test_the_defaults_have_room_for_the_largest_measured_monorepos() -> None:
         (
             RepositoryTooLargeError(400_000),
             "the selected files are larger than 400000 bytes (EXACTDOCS_MAX_FETCH_BYTES)",
+        ),
+        (
+            RepositoryTooLargeError(100_000_000),  # not a whole MiB: exact, not "95 MiB"
+            "the selected files are larger than 100000000 bytes (EXACTDOCS_MAX_FETCH_BYTES)",
         ),
         (
             TreeTooLargeError(64 * 2**20),

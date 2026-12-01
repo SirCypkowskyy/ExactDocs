@@ -16,8 +16,9 @@ MAX_STDOUT: Final[int] = 16 * 1024 * 1024
 """Most output read from one git command (``ls-remote``, a rename listing), in bytes."""
 MAX_TREE_LISTING_BYTES: Final[int] = 64 * 2**20
 """Default of ``EXACTDOCS_MAX_TREE_LISTING_BYTES``: the most a preview's ``ls-tree -r`` may print.
-About three times elastic/kibana's 20.8 MB (137,593 files, 2026-12-01). The listing is held in
-memory while the preview runs, ``MAX_PREVIEWS`` at once.
+About three times elastic/kibana's 20.9 MB (137,672 entries at 24fdf3b, 2026-12-01). A preview
+holds the listing and the paths parsed from it, up to about twice this (a 64 MiB listing of a
+million short paths peaks at 127 MiB), and ``MAX_PREVIEWS`` run at once.
 """
 TREE_LISTING_SETTING: Final[str] = "EXACTDOCS_MAX_TREE_LISTING_BYTES"
 """The setting a too-long tree listing names."""
@@ -42,9 +43,11 @@ WATCH_SECONDS: Final[float] = 1.0
 STALE_MARGIN_SECONDS: Final[float] = 60.0
 """Extra time after the fetch timeout before a left-over work folder counts as abandoned."""
 MAX_FETCH_BYTES: Final[int] = 2 * 2**30
-"""Default of ``EXACTDOCS_MAX_FETCH_BYTES``: the most bytes one fetch may write to disk (``.git``
+"""Default of ``EXACTDOCS_MAX_FETCH_BYTES``: the most bytes one fetch folder may hold (``.git``
 and the checkout). With every file selected (2026-12-01) elastic/kibana takes 1024.2 MiB and
-nodejs/node 812.5 MiB; ``MAX_FETCHES`` run at once.
+nodejs/node 812.5 MiB. ``MAX_FETCHES`` import folders and ``MAX_PREVIEWS`` preview folders
+(blob-less, a few MiB in practice) are each watched at this limit: up to four times it on disk
+per process.
 """
 FETCH_BYTES_SETTING: Final[str] = "EXACTDOCS_MAX_FETCH_BYTES"
 """The setting a fetch with too many bytes names."""

@@ -11,11 +11,13 @@ from pydantic import ValidationError
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.ingestion.adapters.driven.git_cli import GitCli
 from exactdocs.ingestion.constants import (
     MAX_FETCH_BYTES,
     MAX_FETCH_FILES,
     MAX_TREE_LISTING_BYTES,
 )
+from exactdocs.ingestion.use_cases import PreviewRepositoryUseCase
 from fixture_repo import DocsRepo
 
 pytestmark = pytest.mark.usefixtures("demo_catalog")
@@ -80,6 +82,28 @@ def test_a_limit_below_one_stops_the_start(
 
     with pytest.raises(ValidationError, match=field):
         Settings()
+
+
+async def test_limits_above_the_defaults_reach_the_container_s_git() -> None:
+    settings = Settings(
+        max_tree_listing_bytes=MAX_TREE_LISTING_BYTES * 2,
+        max_fetch_files=300_000,
+        max_fetch_bytes=MAX_FETCH_BYTES * 3,
+    )
+    container = Container.build(settings)  # the real system git, built from the settings
+    try:
+        preview = container.ingestion.preview_repository
+    finally:
+        await container.engine.dispose()
+
+    assert isinstance(preview, PreviewRepositoryUseCase)
+    git = preview.tree
+    assert isinstance(git, GitCli)
+    assert (git.max_tree_listing_bytes, git.max_fetch_files, git.max_fetch_bytes) == (
+        128 * 2**20,
+        300_000,
+        6 * 2**30,
+    )
 
 
 async def test_the_preview_reads_its_listing_cap_from_the_settings(

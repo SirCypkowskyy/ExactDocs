@@ -160,8 +160,9 @@ class _OutputTooBigError(RepositoryUnreachableError):
 class _Output:
     """What a finished git process printed, and its exit code."""
 
-    stdout: bytes
-    """Standard output, at most the call's cap plus one byte."""
+    stdout: bytearray
+    """Standard output, at most the call's cap plus one byte; as read, never copied (a tree
+    listing may be tens of MiB)."""
     stderr: str
     """Standard error, truncated and lower-cased: only classified, never shown."""
     code: int
@@ -404,8 +405,8 @@ class GitCli:
         """Implement ``GitGateway.fetch_files``: the same checkout, but of exactly these files.
 
         The watchdog's size limit is ``max_bytes`` twice (each file is on disk once checked out
-        and once in git's pack) plus room for git's own files, instead of the whole-repository
-        limit, so a server cannot make a few images cost a repository.
+        and once in git's pack) plus room for git's own files, never more than the
+        whole-repository limit, so a server cannot make a few images cost a repository.
 
         Args:
             repository: The repository.
@@ -418,7 +419,9 @@ class GitCli:
         Yields:
             The folder with the checked-out files; it is removed afterwards.
         """
-        bounded = replace(self, max_fetch_bytes=2 * max_bytes + _GIT_OVERHEAD)
+        bounded = replace(
+            self, max_fetch_bytes=min(self.max_fetch_bytes, 2 * max_bytes + _GIT_OVERHEAD)
+        )
         async with bounded.checkout(
             repository,
             commit_sha,
@@ -670,7 +673,7 @@ class GitCli:
                 return FetchedFile(problem=f"larger than {max_bytes} bytes")
             if data.code:
                 raise _failure(data.stderr, ssh=trees.ssh)
-            return FetchedFile(data=data.stdout)
+            return FetchedFile(data=bytes(data.stdout))
 
     async def read_files(
         self,
@@ -1305,7 +1308,7 @@ async def _blob(trees: _Trees, blob: str, max_bytes: int) -> FetchedFile:
         return FetchedFile(problem=f"larger than {max_bytes} bytes", code=ProblemCode.TOO_LARGE)
     if data.code:
         raise _failure(data.stderr, ssh=trees.ssh)
-    return FetchedFile(data=data.stdout)
+    return FetchedFile(data=bytes(data.stdout))
 
 
 async def _git_missing() -> Never:
@@ -1386,7 +1389,7 @@ async def _fetch_commit(
     raise CommitUnavailableError
 
 
-def _parse_renames(output: bytes) -> list[GitRename]:
+def _parse_renames(output: bytes | bytearray) -> list[GitRename]:
     """Parse ``diff-tree -z --name-status``: NUL-separated ``R<score>``, old path, new path.
 
     Args:
@@ -1431,8 +1434,11 @@ def _write_config(folder: Path, url: str, sparse: str) -> None:
     (git_dir / "info" / "attributes").write_text(_ATTRIBUTES, "utf-8")
 
 
-def _tree_files(output: bytes) -> list[str]:
+def _tree_files(output: bytearray) -> list[str]:
     """Parse ``ls-tree -r -z`` (NUL-ended entries ``mode type sha TAB path``): blobs only.
+
+    Walks the entries in place: a listing of a million files is never split into a list of a
+    million byte strings next to the paths it gives.
 
     Args:
         output: What ``ls-tree`` printed.
@@ -1441,14 +1447,19 @@ def _tree_files(output: bytes) -> list[str]:
         The paths of the regular files and executables, lossy-decoded.
     """
     paths = []
-    for entry in output.split(b"\0"):
-        meta, _, path = entry.partition(b"\t")
-        mode, _, rest = meta.partition(b" ")
-        # Symlinks (120000) are skipped by the import, so they are not previewed either.
-        if path and mode != b"120000" and rest.startswith(b"blob "):
-            # Lossy on purpose: names are shown, never used. Two different non-UTF-8 names may
-            # read alike (the renames use surrogateescape, which they need to look files up).
-            paths.append(path.decode(errors="replace"))
+    start, size = 0, len(output)
+    while start < size:
+        end = output.find(b"\0", start)
+        end = size if end < 0 else end
+        tab = output.find(b"\t", start, end)
+        if tab >= 0 and tab + 1 < end:
+            mode, _, rest = bytes(output[start:tab]).partition(b" ")
+            # Symlinks (120000) are skipped by the import, so they are not previewed either.
+            if mode != b"120000" and rest.startswith(b"blob "):
+                # Lossy on purpose: names are shown, never used. Two different non-UTF-8 names
+                # may read alike (renames use surrogateescape, which they need to look files up).
+                paths.append(output[tab + 1 : end].decode(errors="replace"))
+        start = end + 1
     return paths
 
 
@@ -1747,7 +1758,9 @@ def _proxy_trouble(stderr: str, network: OutboundNetwork) -> str | None:
     return None
 
 
-async def _read(process: Process, stream: asyncio.StreamReader | None, cap: int | None) -> bytes:
+async def _read(
+    process: Process, stream: asyncio.StreamReader | None, cap: int | None
+) -> bytearray:
     """Read to the end keeping at most ``cap + 1`` bytes (``MAX_STDERR`` if no cap).
 
     Going over ``cap`` kills the process group, so a server that streams forever is cut off at
@@ -1759,15 +1772,15 @@ async def _read(process: Process, stream: asyncio.StreamReader | None, cap: int 
         cap: The most bytes it may print; None keeps ``MAX_STDERR`` bytes and never kills.
 
     Returns:
-        What was kept.
+        What was kept: appended in place and returned as is, so a tree listing is never copied.
     """
     limit = MAX_STDERR if cap is None else cap
-    kept = bytearray()  # appended in place: a 64 MiB listing is not copied once per chunk
+    kept = bytearray()
     while stream and (chunk := await stream.read(65536)):
         kept += chunk[: limit + 1 - len(kept)]
         if cap is not None and len(kept) > cap:
             _kill_group(process)
-    return bytes(kept)
+    return kept
 
 
 async def _settle(process: Process) -> None:
