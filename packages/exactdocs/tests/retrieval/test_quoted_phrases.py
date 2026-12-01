@@ -61,6 +61,7 @@ def test_quotes_never_change_the_terms_a_query_is_ranked_by(query: str) -> None:
         ("foo_ bar", ("foo_", "bar")),
         ("cafe\u0301 cre\u0300me", ("café", "crème")),  # NFC
         ("नमस्ते दुनिया", ("नमस्ते", "दुनिया")),  # combining marks stay inside their word
+        ("İstanbul", ("istanbul",)),  # casefold() writes i + U+0307; the databases write i
     ],
 )
 def test_phrase_words_are_whole_words_casefolded(text: str, words: tuple[str, ...]) -> None:

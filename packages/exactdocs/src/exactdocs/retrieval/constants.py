@@ -22,6 +22,9 @@ matches nothing and stays a plain character."""
 PHRASE_WORD: Final[re.Pattern[str]] = re.compile(r"[\w.\-]+")
 """A run of a quoted phrase's word characters (``phrase_words``): letters, digits, ``_``, ``.`` and
 ``-``; the combining marks a text holds are added for that text."""
+DOTTED_I_FOLDED: Final[str] = "i\u0307"
+"""What ``str.casefold`` makes of a dotted capital ``İ`` (an ``i`` and a combining dot above);
+``phrase_words`` reads it as ``i``, as SQLite's and PostgreSQL's lowercasing do."""
 PHRASE_OTHER_CHARACTER: Final[re.Pattern[str]] = re.compile(r"[^\x00-\x7f\w]")
 """A character outside ASCII that ``PHRASE_WORD`` does not take: the only place a combining mark
 (a word character too) can be."""
@@ -2336,7 +2339,8 @@ REPEATED_CALLS_TOO_LOW: Final[str] = "max_repeated_calls must be at least 2"
 # ---------------------------------------------------------------- models (agentic cache, #100)
 AGENT_CACHE_FORMAT: Final[int] = 5
 """The format of a cached agentic answer and of what it was found with (the explorer's
-instructions and tools): part of every entry's scope, so changing it makes every entry a miss."""
+instructions and tools) and of its question's hashes (``question_guards``): part of every entry's
+scope, so changing it makes every entry a miss. 5: quoted phrases (#695)."""
 DEFAULT_AGENT_CACHE_THRESHOLD: Final[float] = 0.8
 """How similar (0 to 1) a question must be to a cached one of the same scope for its answer to
 be reused, with an embedding model (``[ai.agentic_cache] threshold``)."""

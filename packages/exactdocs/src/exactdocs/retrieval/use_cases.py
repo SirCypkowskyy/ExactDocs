@@ -8001,8 +8001,9 @@ class ExternalSearchIndex:
     The backend ranks; the snippets are cut from the stored chunks (``leading_hit``), and a hit
     the database no longer has (a removal the backend has not caught up with) is dropped. The
     backends match words, not phrases: a quoted phrase (#695) is checked here on the stored
-    chunks (``QuotedPhrases``), on a ranking ``PHRASE_POOL`` deep, and the database's own index,
-    which applies phrases itself, counts the matches of a query that quotes one. The
+    chunks (``QuotedPhrases``), on a ranking ``PHRASE_POOL`` deep; the database's own index,
+    which applies phrases itself, counts the matches of a query that quotes one, and answers it
+    when too few of that ranking hold the phrase (``search_many``). The
     database's own index is still written, so switching back needs no reindex, and its format is
     what ``exactdocs reindex`` keeps current; a rebuild also writes the backend again.
     """
@@ -8054,8 +8055,12 @@ class ExternalSearchIndex:
             limit: The most hits.
 
         Returns:
-            The hits, best first, each naming its manifest; with a quoted phrase, those that
-            hold it, so fewer than ``limit`` when the backend's ``PHRASE_POOL`` best hold fewer.
+            The hits, best first, each naming its manifest. With a quoted phrase, those of the
+            backend's ``PHRASE_POOL`` best that hold it; when fewer than ``limit`` do and the
+            backend had more to give (its answer was full), the database's own index answers
+            instead, which applies the phrase over every chunk and also counts them
+            (``count_many``): chunks that hold the phrase but rank low by its words are never
+            lost.
         """
         terms = tuple(search_terms(query))
         wanted = list(dict.fromkeys(manifest_ids))
@@ -8066,13 +8071,14 @@ class ExternalSearchIndex:
         hits = await self.backend.search(
             wanted, TextQuery(text=query, terms=terms), tag_filter, depth
         )
+        full = len(hits) >= depth
         allowed = set(wanted)
         hits = [h for h in hits if h.manifest_id in allowed]  # version isolation, whatever it did
         asked: dict[str, list[ChunkId]] = {}
         for hit in hits:
             asked.setdefault(hit.manifest_id, []).append(hit.chunk_id)
         stored = await self.chunks.get_across(asked)
-        return [
+        kept = [
             ManifestHit(
                 manifest_id=h.manifest_id,
                 hit=leading_hit(h.chunk_id, h.score, chunk.chunk.content, terms),
@@ -8081,6 +8087,9 @@ class ExternalSearchIndex:
             if (chunk := stored.get((h.manifest_id, h.chunk_id))) is not None
             and phrases.held_by(chunk.chunk.heading_path, chunk.chunk.content)
         ][:limit]
+        if phrases and full and len(kept) < limit:
+            return await self.local.search_many(wanted, query, tag_filter, limit)
+        return kept
 
     async def count_many(
         self, manifest_ids: Sequence[str], query: str, tag_filter: TagFilter

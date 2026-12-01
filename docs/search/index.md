@@ -61,11 +61,14 @@ or a word processor types them) both work.
   `vector` first ranks 200 chunks deep, so the limit still fills when enough chunks hold the
   phrase; `hybrid` and `hybrid_hyde` fuse the best 50 of each half as always, and their BM25 half
   holds only chunks with the phrase. A phrase few chunks hold can leave fewer results than the
-  limit, or none. The agentic explorer is told that quoted words are an exact phrase.
+  limit, or none. The agentic explorer is told that quoted words are an exact phrase, and a
+  cached agentic answer is only reused for a question with the same phrases.
 - **Every index backend.** On an [external index backend](../configuration/index-backends/index.md)
   the backend ranks by the words and ExactDocs keeps the hits that hold the phrase, from the
-  backend's best 200; the matches per library (`search_all_docs`' facets) are then counted by the
-  database's own index.
+  backend's best 200. When fewer than asked for hold it there and the backend had more, the
+  database's own index (which the backend sits beside) answers instead, so chunks that hold the
+  phrase but rank low by its words are still found; it also counts the matches per library
+  (`search_all_docs`' facets).
 - **The same everywhere.** The REST search, `search_docs`, `search_all_docs`, `query-docs` and the
   web UI share the search, so quotes mean the same in each. A phrase is part of the query, so the
   1000-character limit of a query bounds it.
@@ -79,7 +82,8 @@ follow exactly, and the database indexes as closely as their tokenizers allow:
   identifier is one word: `"retry_policy first"` matches `retry_policy first`, but `"policy
   first"` does not, because `retry_policy` is not the two words "retry" and "policy" here.
 - Letter case and spacing do not count: `"Too   LARGE"` matches "too large", and `"Straße groß"`
-  matches "STRASSE GROSS" (case folding, as for unquoted words).
+  matches "STRASSE GROSS" (case folding, as for unquoted words; a dotted capital `İ` reads as
+  `i`).
 - Dots before a word and dots or dashes after it do not count: `"env file"` matches "the .env
   file", and `"too large"` matches "... is too large." and "too large...". An underscore does:
   `"foo bar"` does not match "foo_ bar".
@@ -91,8 +95,9 @@ Where an engine differs:
 |---|---|---|
 | Accents | ignored, for every word (FTS5's `unicode61` removes them): `"cafe creme"` matches "café crème" | counted |
 | Case folding that changes a word's length | the text is only lowercased: `"Straße groß"` finds "STRASSE GROSS", but `"STRASSE GROSS"` does not find "Straße groß" | the same |
-| Dots and dashes | only before the phrase's first word (one dot) and after its last (up to three dots) are left out; a word inside the phrase written `.env` or `large.` in the text matches only written so in the quotes, and a run of dots or dashes between two words (`too ... large`) separates them | not counted, as the rule says |
-| Identifiers | as the rule | `retry_policy`, `retry-policy`, `retry.policy` and `retrypolicy` are one word |
+| Dots and dashes | only before the phrase's first word (one dot) and after its last (up to three dots: "too large...." does not match) are left out; a word inside the phrase written `.env` or `large.` in the text matches only written so in the quotes, and a run of dots or dashes between two words (`too ... large`) separates them | not counted, as the rule says |
+| Identifiers | as the rule | an underscore and a hyphen inside a word are the same (`"retry-policy first"` matches "retry_policy first", and the other way round); a dot is not, nor is no separator (`retry.policy`, `retrypolicy`) |
+| Non-ASCII letters in the C locale | as the rule | a database in the `C` locale lowercases ASCII letters only: `"istanbul city"` does not find "İstanbul city" (the case folding of the quoted words still applies) |
 
 On top of any mode, a search can be reranked by a cross-encoder ([Reranker](reranking.md#reranker)) or by an
 LLM judge ([LLM judge](reranking.md#llm-judge)).

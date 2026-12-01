@@ -52,6 +52,7 @@ from exactdocs.retrieval.constants import (
     DENSE_CHARS_PER_TOKEN,
     DENSE_RUN,
     DNS_LABEL,
+    DOTTED_I_FOLDED,
     EMBEDDING_INPUT_FORMAT,
     GUIDANCE_ANGLES,
     GUIDANCE_CUT,
@@ -684,7 +685,8 @@ def phrase_runs(text: str) -> tuple[str, ...]:
 def phrase_words(text: str) -> tuple[str, ...]:
     """Return the words of a text as a quoted phrase is matched by: whole, never by their parts.
 
-    A word is a run of letters, digits, marks and ``-_.`` (``phrase_runs``), casefolded, without
+    A word is a run of letters, digits, marks and ``-_.`` (``phrase_runs``), casefolded (the
+    dotted capital ``İ`` as a plain ``i``, as the database indexes lowercase it), without
     its leading dots and trailing dots or dashes (``large.`` and ``large...`` are ``large``,
     ``.env`` is ``env``), as ``identifier_tokens`` writes it whole. Its parts (``retry`` and
     ``policy`` of ``retry_policy``) are left out: they would make words that are not next to
@@ -696,7 +698,10 @@ def phrase_words(text: str) -> tuple[str, ...]:
     Returns:
         The words, in order.
     """
-    return tuple(run.lstrip(".").rstrip(".-").casefold() for run in phrase_runs(text))
+    return tuple(
+        run.lstrip(".").rstrip(".-").casefold().replace(DOTTED_I_FOLDED, "i")
+        for run in phrase_runs(text)
+    )
 
 
 def quoted_phrases(query: str) -> tuple[str, ...]:
@@ -4774,7 +4779,11 @@ def question_terms(query: str) -> tuple[str, ...]:
 
 
 def question_guards(query: str) -> tuple[str, ...]:
-    """Name what two questions must share exactly: their numbers, versions and negations.
+    """Name what two questions must share exactly: numbers, versions, negations and phrases.
+
+    A quoted phrase (#695) narrows what the agent may pick (``QuotedPhrases``), so a question
+    with one never shares an answer with one without it or with another phrase; quotes leave
+    ``question_terms`` as they are.
 
     Args:
         query: The question, as the caller sent it.
@@ -4782,13 +4791,14 @@ def question_guards(query: str) -> tuple[str, ...]:
     Returns:
         Its numbers and versions in order, sign included, its words with a digit (``python3``,
         ``e42``) in order, then its ``QUESTION_POLARITY_WORDS`` sorted (a re-ask may move
-        them); repeated ones kept.
+        them); repeated ones kept; then its quoted phrases' words, each in quotes, sorted.
     """
     tokens = _question_tokens(query)
     numbers = [t for t, kind in tokens if kind == "number"]
     digits = [t for t, kind in tokens if kind == "word" and any(c.isdigit() for c in t)]
     polarity = sorted(t for t, kind in tokens if kind == "word" and t in QUESTION_POLARITY_WORDS)
-    return (*numbers, *digits, *polarity)
+    phrases = sorted({f'"{words.strip()}"' for words in QuotedPhrases.of(query).words})
+    return (*numbers, *digits, *polarity, *phrases)
 
 
 def dense_similarity(first: Sequence[float], second: Sequence[float]) -> float:

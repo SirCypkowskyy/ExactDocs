@@ -487,12 +487,44 @@ async def test_a_phrase_counts_only_the_chunks_that_hold_it(world: World) -> Non
     assert await world.search.count_many(["m1"], '"policy first"', tags) == {}
 
 
+async def test_a_phrase_finds_its_chunks_however_low_their_words_rank(world: World) -> None:
+    # #695 re-review: an external backend's 200 best by the words were all short chunks without
+    # the phrase, so a search found nothing while the count said 5.
+    filler = " ".join(f"word{i}" for i in range(300))
+    articles = {
+        f"short{i}.md": (f"s{i}", [section(f"Short {i}", "large is too much")]) for i in range(260)
+    } | {
+        f"long{i}.md": (f"l{i}", [section(f"Long {i}", f"{filler} too large {filler}")])
+        for i in range(5)
+    }
+    await world.index("m1", "main", articles)
+    tags = TagFilter(tags=(), match=TagMatch.ANY)
+
+    found = await world.find("m1", '"too large"')
+    counted = await world.search.count_many(["m1"], '"too large"', tags)
+
+    assert (len(found), counted) == (5, {"m1": 5})
+
+
 def _ignores_diacritics(engine: str) -> bool:
     return engine == "sqlite"  # FTS5's unicode61 folds them, for every word (docs/search)
 
 
 def _folds_sharp_s_in_the_text(engine: str) -> bool:
     return engine == "memory" or engine.startswith("external:")  # Python's casefold()
+
+
+def _swaps_underscore(engine: str) -> bool:
+    # PostgreSQL's index writes an underscore inside a word as a hyphen (retrieval_search_words).
+    return engine in {"postgres", "postgres_c", "pg_search"}
+
+
+def _four_dots(engine: str) -> bool:
+    return engine != "sqlite"  # FTS5 keeps dots in a token: up to three after the phrase are tried
+
+
+def _folds_dotted_i(engine: str) -> bool:
+    return engine != "postgres_c"  # lower() in the C locale leaves every non-ASCII letter as is
 
 
 WORD_CUTTING = [
@@ -509,6 +541,17 @@ WORD_CUTTING = [
     pytest.param(
         "“too large”", "Large files are too bad for the index.", lambda _: False, id="curly-quotes"
     ),
+    pytest.param(
+        "retry-policy first", "Set the retry_policy first.", _swaps_underscore, id="dash-underscore"
+    ),
+    pytest.param(
+        "retry_policy first", "Set the retry-policy first.", _swaps_underscore, id="underscore-dash"
+    ),
+    pytest.param("retry.policy first", "Set the retry_policy first.", lambda _: False, id="dot"),
+    pytest.param("retrypolicy first", "Set the retry_policy first.", lambda _: False, id="joined"),
+    pytest.param("too large", "The archive is too large....", _four_dots, id="four-dots"),
+    pytest.param("istanbul city", "İstanbul city is the address.", _folds_dotted_i, id="dotted-i"),
+    pytest.param("İstanbul city", "istanbul city is the address.", lambda _: True, id="dotless-i"),
 ]
 """How a phrase cuts words, on every engine (#695): one rule, ``phrase_words``; the expected
 answer is a function of the engine only where docs/search/index.md names a difference."""
