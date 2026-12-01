@@ -84,6 +84,19 @@ PRIVATE_NOTE: Final[str] = (
     "`exactdocs sources apply`; this file holds no credential"
 )
 """What ``sources export`` writes above a private library's entry, after its ID."""
+UNFINISHED_IMPORTS: Final[Mapping[str, object]] = MappingProxyType(
+    {"state": ["queued", "running"], "kind": ["import"], "origin": ["manual"], "limit": 20}
+)
+"""The query of a library's jobs that finds the imports ``sources export`` cannot see yet."""
+YAML_12_PLAIN_SCALAR: Final[re.Pattern[str]] = re.compile(
+    r"[-+]?(?:[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+"
+    r"|(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|\.(?:inf|Inf|INF))"
+    r"|\.(?:nan|NaN|NAN)|null|Null|NULL|~|true|True|TRUE|false|False|FALSE"
+)
+"""Plain text the YAML 1.2 core schema reads as a number, a boolean or null (``1e3``, ``0o17``).
+
+PyYAML follows YAML 1.1 and leaves some of them plain; ``sources export`` quotes them all.
+"""
 EXIT_INTERRUPTED: Final[int] = 130
 """Exit status after Ctrl+C (128 + SIGINT), as shells report it."""
 LIBRARY_ID: Final[re.Pattern[str]] = re.compile(

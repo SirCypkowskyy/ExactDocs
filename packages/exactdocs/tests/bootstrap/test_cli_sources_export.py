@@ -1,7 +1,9 @@
 """``exactdocs sources export``: a sources file from the instance's libraries (#701)."""
 
 import asyncio
+import io
 import json
+import sys
 from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
@@ -12,9 +14,10 @@ import pytest
 import yaml
 from pydantic import SecretStr
 
-from exactdocs.bootstrap import cli
+from exactdocs.bootstrap import cli, cli_library
 from exactdocs.bootstrap.cli_library import (
     UsageError,
+    _write_stdout,
     exit_code,
     export_sources,
     plan_sources,
@@ -167,7 +170,7 @@ def test_a_library_without_a_manual_version_is_left_out_with_the_reason() -> Non
 
     assert [e.get("id") for e in loaded["libraries"]] == [None]
     assert "/acme/auto" in text
-    assert "no manual version" in text
+    assert "/acme/auto is not exported: it has only auto versions" in text
 
 
 def test_what_a_sources_file_cannot_declare_is_left_out_with_the_reason() -> None:
@@ -185,6 +188,89 @@ def test_what_a_sources_file_cannot_declare_is_left_out_with_the_reason() -> Non
     assert entry["refs"] == ["main"]
     assert "chunking" in text
     assert '"abc1234"' in text
+
+
+def test_an_entry_keeps_the_default_and_the_newest_manual_versions_and_names_the_rest() -> None:
+    versions = [
+        _version(f"v1.{n}.0", default=n == 0) | {"imported_at": f"2026-01-01T00:00:{n:02d}"}
+        for n in range(60)
+    ] + [_version(f"v2.{n}.0") | {"imported_at": f"2026-02-01T00:00:{n:02d}"} for n in range(50)]
+
+    exported = source_entry(_detail(versions=versions), _schedule(), private=False)
+
+    assert exported.entry is not None
+    refs = exported.entry["refs"]
+    assert len(refs) == 100
+    assert refs[0] == "v1.0.0"
+    assert {f"v2.{n}.0" for n in range(50)} <= set(refs)
+    dropped = [f"v1.{n}.0" for n in range(1, 11)]
+    assert not set(dropped) & set(refs)
+    assert exported.notes == (
+        "has 10 older manual versions left out, as an entry holds at most 100 refs: "
+        + ", ".join(f'"{r}"' for r in dropped),
+    )
+    jsonschema.validate(yaml.safe_load(sources_document([exported])), SCHEMA)
+
+
+@pytest.mark.parametrize(
+    ("detail", "reason"),
+    [
+        (_detail(versions=[]), "it has no version yet (its first import is queued, running"),
+        (_detail(versions=[_version("abc1234")]), "refuses every one of its manual versions"),
+        (_detail(source_url="https://github.com/a/" + "x" * 2100), "refuses its url: String"),
+    ],
+)
+def test_a_library_that_cannot_be_declared_says_why(detail: dict[str, Any], reason: str) -> None:
+    exported = source_entry(detail, _schedule(), private=False)
+
+    assert exported.entry is None
+    assert reason in exported.notes[-1]
+
+
+def test_a_refused_version_is_left_out_with_the_actual_reason() -> None:
+    long_branch = "b/" + "x" * 300
+    detail = _detail(versions=[_version("main", default=True), _version(long_branch)])
+
+    exported = source_entry(detail, _schedule(), private=False)
+
+    assert exported.entry is not None
+    assert exported.entry["refs"] == ["main"]
+    assert "at most 255 characters" in exported.notes[0]
+    assert "short commit SHA" not in exported.notes[0]
+
+
+def test_a_pinned_default_version_is_noted_to_pin_again() -> None:
+    detail = _detail(default_pinned=True, default_version="main")
+
+    exported = source_entry(detail, _schedule(), private=False)
+
+    assert exported.notes == (
+        (
+            'has its default version pinned to "main", which a sources file does not manage: '
+            "pin it again after `exactdocs sources apply`"
+        ),
+    )
+
+
+def test_text_a_yaml_1_2_reader_would_take_for_a_number_is_quoted() -> None:
+    refs = ["1e3", "0o17", "0x1F", "1.10", ".inf", "null", "v1e3"]
+    detail = _detail(versions=[_version(r, default=r == "1e3") for r in refs])
+
+    text, loaded = _document(detail)
+
+    assert loaded["libraries"][0]["refs"] == refs
+    for ref in refs[:-1]:
+        assert f"- '{ref}'" in text
+    assert "- v1e3" in text
+
+
+def test_stdout_gets_utf_8_whatever_its_encoding(monkeypatch: pytest.MonkeyPatch) -> None:
+    raw = io.BytesIO()
+    monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(raw, encoding="ascii"))
+
+    _write_stdout("title: Zürich ✓\n")
+
+    assert raw.getvalue().decode("utf-8") == "title: Zürich ✓\n"
 
 
 def test_the_file_is_sorted_by_id_and_refs_stay_text() -> None:
@@ -268,6 +354,51 @@ async def test_the_exported_file_plans_no_change_and_holds_no_credential(
     assert "/fixture/private is private" in reported.err
     assert (plan["changes"], plan["update"], plan["create"]) == (False, [], [])
     assert plan["unchanged"] == ["/fixture/private", "/fixture/public"]
+
+
+async def test_more_libraries_than_a_file_declares_is_refused_and_nothing_is_written(
+    api: ApiClient, docs_repo: DocsRepo, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await _added(api, {"url": docs_repo.file_url, "library_id": "/fixture/one", "ref": "main"})
+    await _added(api, {"url": docs_repo.file_url, "library_id": "/fixture/two", "ref": "main"})
+    monkeypatch.setattr(cli_library, "MAX_SOURCES", 1)
+    path = tmp_path / "exported.yaml"
+
+    with pytest.raises(
+        UsageError, match="2 libraries to export, but a sources file declares at most 1"
+    ):
+        await export_sources(api, output=str(path), force=False)
+
+    assert not path.exists()
+
+
+@pytest.fixture
+async def idle_api() -> AsyncIterator[ApiClient]:
+    """An instance whose jobs never run: an added library's import stays queued."""
+    container = Container.build(Settings())
+    async with container.running(jobs=False):
+        await container.identity.create_first_admin(
+            CreateFirstAdminCommand(username="ada", password=SecretStr(HORSE))
+        )
+        transport = httpx2.ASGITransport(app=create_app(container))
+        async with ApiClient("http://localhost", transport=transport) as client:
+            await client.sign_in("ada", HORSE)
+            yield client
+
+
+async def test_a_queued_import_is_noted_as_missing_from_the_file(
+    idle_api: ApiClient, docs_repo: DocsRepo, capsys: pytest.CaptureFixture[str]
+) -> None:
+    body = {"url": docs_repo.file_url, "library_id": "/fixture/queued", "ref": "main"}
+    await idle_api.request("POST", "/libraries", json=body)
+
+    await export_sources(idle_api, output=None, force=False)
+
+    captured = capsys.readouterr()
+    assert yaml.safe_load(captured.out)["libraries"] == []
+    assert "# /fixture/queued is not exported: it has no version yet" in captured.out
+    assert '# /fixture/queued has 1 import queued or running ("main")' in captured.out
+    assert '/fixture/queued has 1 import queued or running ("main")' in captured.err
 
 
 async def test_output_refuses_an_existing_file_unless_forced(

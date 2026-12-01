@@ -110,7 +110,8 @@ uvx exactdocs sources export --output exactdocs.sources.yaml   # write it; --for
 Export writes a sources file from the libraries your session or token can see, so an instance
 set up in the UI or with `exactdocs add` can be put under version control, rebuilt or moved
 ([to PostgreSQL](deployment/sqlite-or-postgresql.md#moving-an-existing-instance), for one).
-`exactdocs sources plan` with the exported file against the same instance plans no change.
+Except for what the comments below name as left out, `exactdocs sources plan` with the exported
+file against the same instance plans no change.
 
 - Libraries are sorted by ID, so a later export diffs cleanly against the committed file.
 - Each entry declares every setting the file manages:
@@ -124,12 +125,27 @@ set up in the UI or with `exactdocs add` can be put under version control, rebui
   Text from the README is left out, so it keeps following the README.
 - No credential is written. A private library's entry has a comment above it: add the library in
   the UI with its credential, under the same URL and ID, before `apply`.
-- What a sources file cannot declare is left out, with a comment that says why (each comment also
-  goes to stderr):
-    - a library with no `manual` version: an entry needs at least one ref;
-    - a ref the file refuses, such as a tag that reads as a short commit SHA;
-    - a chunking size above 8,000 characters, stored before that bound existed.
+- A comment above an entry names what the file does not carry and why (each comment also goes to
+  stderr):
+    - a library with no ref to declare is not exported: no version yet (its first import is
+      queued, running or failed), only `auto` versions, or only refs the file refuses;
+    - a ref the file refuses, with its reason (a tag that reads as a short commit SHA, a ref
+      longer than 255 characters);
+    - `manual` versions beyond the 100 refs an entry holds: the default version and the newest
+      are kept, and the others are named;
+    - a chunking size above 8,000 characters, stored before that bound existed;
+    - a pinned default version, which a sources file does not manage: pin it again after `apply`;
+    - imports still queued or running: their versions are not in the file yet.
+- Export while no import is queued or running (or export again once they finish), so every
+  version is in the file.
+- More than 300 exportable libraries, the most a file declares, is refused and nothing is written
+  (exit code 2).
 - `--output` refuses to replace an existing file unless `--force` is given (exit code 2).
+
+!!! warning "`--prune` removes what the export left out"
+    `exactdocs sources apply --prune` with an exported file removes every library and `manual`
+    version the file does not declare, including those a comment says were left out. Read the
+    comments before you prune, or apply without `--prune`.
 
 ## Plan
 
