@@ -8,6 +8,7 @@ builds another message. Every error of every domain, and of the kernel, must com
 same type with the same code, message and attributes.
 """
 
+import ast
 import dataclasses
 import enum
 import importlib
@@ -15,35 +16,62 @@ import inspect
 import pickle  # ruff: ignore[suspicious-pickle-import]  # DBOS's serializer, on our own errors
 import types
 import typing
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
 import exactdocs
-import exactdocs_kernel.errors
+import exactdocs_kernel
 from exactdocs.ingestion.errors import RepositoryTooLargeError, TreeTooLargeError
-from exactdocs_kernel import NotFoundError
+from exactdocs_kernel import DomainError, NotFoundError
 
-PACKAGE = Path(exactdocs.__file__).parent
-MODULES = [
-    exactdocs_kernel.errors,
-    *(
-        importlib.import_module(f"exactdocs.{domain.name}.errors")
-        for domain in sorted(PACKAGE.iterdir())
-        if (domain / "errors.py").is_file()
-    ),
-]
+ROOTS = (Path(exactdocs_kernel.__file__).parent, Path(exactdocs.__file__).parent)
+
+
+def _modules_defining_errors() -> Iterator[str]:
+    """Every module of both packages that defines a class with an ``...Error`` base.
+
+    Read with ``ast``, not imported: only these modules are imported, so every ``DomainError``
+    (an adapter's private one too) is a subclass Python knows of, without importing the whole app.
+    """
+    for root in ROOTS:
+        for path in sorted(root.rglob("*.py")):
+            tree = ast.parse(path.read_bytes(), str(path))
+            if any(
+                isinstance(node, ast.ClassDef)
+                and any(ast.unparse(base).endswith("Error") for base in node.bases)
+                for node in ast.walk(tree)
+            ):
+                parts = path.relative_to(root.parent).with_suffix("").parts
+                yield ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+
+
+def _subclasses(error: type[BaseException]) -> Iterator[type[BaseException]]:
+    for subclass in error.__subclasses__():
+        yield subclass
+        yield from _subclasses(subclass)
+
+
+MODULES = [importlib.import_module(name) for name in _modules_defining_errors()]
 ERRORS = sorted(
-    (
-        error
-        for module in MODULES
-        for error in vars(module).values()
-        if inspect.isclass(error)
-        and issubclass(error, BaseException)
-        and error.__module__ == module.__name__
-    ),
+    {
+        *(  # the app's, not a test's double: the same list whichever tests run alongside
+            error
+            for error in _subclasses(DomainError)
+            if error.__module__.partition(".")[0] in {"exactdocs", "exactdocs_kernel"}
+        ),
+        *(  # and the errors modules' other exceptions (SealedTextUnreadableError)
+            error
+            for module in MODULES
+            if module.__name__.endswith(".errors")
+            for error in vars(module).values()
+            if inspect.isclass(error)
+            and issubclass(error, BaseException)
+            and error.__module__ == module.__name__
+        ),
+    },
     key=lambda error: f"{error.__module__}.{error.__qualname__}",
 )
 SAMPLES: dict[type, object] = {
@@ -126,19 +154,24 @@ def _comparable(value: object) -> object:
 
 
 def test_every_domain_s_errors_are_checked() -> None:
-    assert {m.__name__ for m in MODULES} >= {
-        "exactdocs_kernel.errors",
-        "exactdocs.catalog.errors",
-        "exactdocs.identity.errors",
-        "exactdocs.ingestion.errors",
-        "exactdocs.retrieval.errors",
-        "exactdocs.usage.errors",
-    }
+    names = {f"{e.__module__}.{e.__qualname__}" for e in ERRORS}
+    assert {
+        "exactdocs_kernel.errors.SealedTextUnreadableError",  # not a DomainError
+        "exactdocs_kernel.pagination.InvalidCursorError",  # outside an errors module
+        "exactdocs.catalog.errors.LibraryNotFoundError",
+        "exactdocs.identity.errors.InvalidTokenError",
+        "exactdocs.ingestion.errors.RepositoryTooLargeError",
+        "exactdocs.ingestion.adapters.driven.git_cli._OutputTooBigError",  # an adapter's own
+        "exactdocs.retrieval.errors.EmbeddingFailedError",
+        "exactdocs.usage.errors.InvalidRetentionError",
+    } <= names
     assert len(ERRORS) > 100
 
 
 @pytest.mark.parametrize(
-    "error_type", ERRORS, ids=lambda e: f"{e.__module__.split('.')[-2]}.{e.__qualname__}"
+    "error_type",
+    ERRORS,
+    ids=lambda e: f"{e.__module__.removeprefix('exactdocs.')}.{e.__qualname__}",
 )
 def test_an_error_comes_back_from_pickle_as_it_was(error_type: type[BaseException]) -> None:
     error = _build(error_type)

@@ -31,6 +31,8 @@ class DomainError(Exception):
         return _rebuild, (type(self), self.args), self.__dict__ or None
 
 
+# Do not rename or move: every pickled DomainError names `exactdocs_kernel.errors._rebuild`, and
+# DBOS keeps those pickles (a failed step's error) in jobs.sqlite until the job ends.
 def _rebuild[E: DomainError](error_type: type[E], args: tuple[object, ...]) -> E:
     """Create ``error_type`` with ``args`` as its ``args``, without calling its constructor.
 
