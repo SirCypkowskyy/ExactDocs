@@ -302,6 +302,11 @@ test("a library row opens from anywhere on it, and presses follow reduced motion
     const link = page.locator('a[href="/libraries/fixture/docs-repo"]').first();
     await expect(link).toBeVisible();
     const row = link.locator("xpath=ancestor::*[@data-row-link][1]");
+    // Clicked once the sign-in's view transition is over (#712): while it runs, <html> takes the
+    // pointer, Playwright retries the click with other scroll alignments, and at 390 px the page
+    // is 10 px taller than the viewport, so it scrolls.
+    await expect(page.getByText(/^1 library/)).toBeVisible();
+    await settled(page);
 
     // The kebab is above the stretched link: it opens its menu and the page stays.
     await row.getByRole("button", { name: /More actions/ }).click();
@@ -311,16 +316,13 @@ test("a library row opens from anywhere on it, and presses follow reduced motion
     await expect(page).toHaveURL(/\/$/);
 
     // A spot of the row's background, away from the title: the browser hits the link there.
-    // The row is measured after the kebab's click, which can scroll the page (#712): while the
-    // sign-in's view transition still runs, <html> takes the pointer, Playwright retries the click
-    // with other scroll alignments, and at 390 px the page is 10 px taller than the viewport.
-    const box = await row.boundingBox();
-    if (!box) throw new Error("no row");
-    const spot = { x: box.x + box.width * 0.6, y: box.y + box.height - 4 };
-    const hit = await page.evaluate(
-      ({ x, y }) => document.elementFromPoint(x, y)?.closest("a")?.getAttribute("href"),
-      spot,
-    );
+    // Measured where it is probed, after the clicks above, so no scroll falls in between.
+    const { hit, ...spot } = await row.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const x = box.x + box.width * 0.6;
+      const y = box.y + box.height - 4;
+      return { x, y, hit: document.elementFromPoint(x, y)?.closest("a")?.getAttribute("href") };
+    });
     expect(hit).toBe("/libraries/fixture/docs-repo");
     await page.mouse.click(spot.x, spot.y);
     await expect(page).toHaveURL(/\/libraries\/fixture\/docs-repo$/);
