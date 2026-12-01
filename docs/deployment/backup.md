@@ -6,10 +6,13 @@
     - `exactdocs restore` needs an empty data directory and the server stopped.
     - The secret key is not in the archive unless you pass `--include-secret-key`.
     - On PostgreSQL use `pg_dump`; on a libSQL server, its own backups.
+    - Moving a SQLite instance to PostgreSQL is `exactdocs move-to-postgresql`, not a restore.
 
 This page is about the SQLite database. On PostgreSQL, use `pg_dump` (see
 [PostgreSQL](postgresql.md)); on a libSQL server, its own backups. `exactdocs backup` refuses a
-non-SQLite `EXACTDOCS_DATABASE_URL`.
+non-SQLite `EXACTDOCS_DATABASE_URL`, and `exactdocs restore` restores into a SQLite data
+directory only. To move a SQLite instance to PostgreSQL, back it up, then use
+`exactdocs move-to-postgresql` ([Moving an existing instance](sqlite-or-postgresql.md#moving-an-existing-instance)).
 
 `exactdocs backup` writes one archive of the instance while the server keeps serving. It holds:
 

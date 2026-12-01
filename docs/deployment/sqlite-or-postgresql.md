@@ -8,8 +8,9 @@
       one lock on both databases.
     - The project has measured no limit of SQLite in users, libraries, chunks, database size or
       requests per second, so this page gives no such number.
-    - There is no migration path: a PostgreSQL instance starts empty and imports its libraries
-      again from git.
+    - `exactdocs move-to-postgresql` moves a stopped SQLite instance into an empty PostgreSQL
+      database: libraries, accounts, API tokens and repository credentials come along, and nothing
+      is imported again.
 
 A new instance needs nothing but the SQLite file in its data directory. This page is for an
 operator deciding whether to move it to [PostgreSQL](postgresql.md), and what that changes.
@@ -90,53 +91,96 @@ directory there, so a job runs only on the process that took it.
 
 ## Moving an existing instance
 
-There is no migration path from SQLite to PostgreSQL yet.
+`exactdocs move-to-postgresql` copies a SQLite instance into an empty PostgreSQL database, row by
+row and with every ID kept, so nothing is imported again and no client needs a new token. It runs
+where the SQLite instance runs, with its settings, while every ExactDocs process is stopped.
 
-- No command copies a SQLite instance into PostgreSQL.
-- `exactdocs backup` and `exactdocs restore` work on a SQLite file only: `restore` refuses a
-  PostgreSQL `EXACTDOCS_DATABASE_URL` ([Backup and restore](backup.md)).
-- Copying the tables with a generic tool is not tested or documented.
+1. Back up the SQLite instance with `exactdocs backup`, so you can go back to it
+   ([Backup and restore](backup.md)). The command never writes to the SQLite database either.
+2. Create an empty UTF8 database for the instance ([Connecting](postgresql.md#connecting)). If
+   the instance uses an embedding model, have a superuser run `CREATE EXTENSION vector` in it,
+   unless the role the command connects as may create it itself.
+3. Let running imports and syncs finish, or cancel them (`exactdocs jobs cancel`), then stop
+   every ExactDocs process. The command refuses an instance with an unfinished job.
+4. Run the command with the PostgreSQL database's URL:
 
-What you can do is start a new instance on PostgreSQL and declare its libraries again with a
-[sources file](../sources.md), which is also how a second instance is rebuilt
-([Declare and sync libraries](../getting-started/sync.md)):
+    === "Docker"
 
-1. Back up the SQLite instance with `exactdocs backup`, so you can go back to it.
-2. Write an `exactdocs.sources.yaml` with an entry per library. `exactdocs libraries --json` lists
-   the libraries, but not their settings and at most 50 versions each, so read each one from its
-   settings page or `GET /api/v1/libraries/{owner}/{repo}`, which returns its `settings` and every
-   version, and its scheduled check from `GET /api/v1/libraries/{owner}/{repo}/auto-sync`. Declare
-   only the versions with `origin: manual` under `refs`: those with `origin: auto` came from a
-   scheduled check, which adds them again from its tag pattern. Keep the
-   library's `id` when it differs from the one its URL gives, so MCP clients' library IDs still
-   work.
-3. Start the new instance on PostgreSQL ([Connecting](postgresql.md#connecting)), create its
+        ```bash
+        docker stop exactdocs
+        docker run --rm -v exactdocs-data:/data ghcr.io/sircypkowskyy/exactdocs:latest \
+          move-to-postgresql 'postgresql://exactdocs:PASSWORD@db.example.com:5432/exactdocs'
+        ```
+
+    === "uvx"
+
+        ```bash
+        uvx exactdocs move-to-postgresql 'postgresql://exactdocs:PASSWORD@db.example.com/exactdocs'
+        ```
+
+5. Start every process on PostgreSQL with `EXACTDOCS_DATABASE_URL` set to that database and
+   `EXACTDOCS_SECRET_KEY` set to the SQLite instance's key: the `EXACTDOCS_SECRET_KEY` it ran with,
+   or, when it generated its own, the content of `secret.key` in its data directory
+   (`EXACTDOCS_SECRET_KEY=$(cat /data/secret.key)`). The stored credentials open only with that
+   key, and PostgreSQL requires the variable. Keep `EXACTDOCS_SECRET_KEY_PREVIOUS` too if you set
+   it.
+
+The command checks before it writes anything, and refuses:
+
+- a PostgreSQL database that already holds ExactDocs tables or DBOS's schema (`dbos`);
+- a SQLite database at another schema revision than the command's release: run the same release
+  on both sides (start `exactdocs serve` of the new release on the SQLite instance once to upgrade
+  it first);
+- an unfinished job;
+- a secret key that does not open every stored credential, AI provider key, webhook secret and
+  identity provider token.
+
+Then, in one PostgreSQL transaction, it migrates the empty database to the same schema revision,
+copies every table in foreign-key order, sets every ID sequence past the copied IDs, and compares
+the row count of every table with the SQLite one. If anything fails, the transaction rolls back and
+the database is empty again, so the command can run again once the cause is fixed (only a pgvector
+extension it created stays). Last, it builds the search index from the copied chunks, as
+`exactdocs reindex` does, so the first search works. If only that step fails, the command says so
+and exits with 1: run `exactdocs reindex` with the PostgreSQL settings before serving.
+
+| From the SQLite instance | On PostgreSQL |
+|---|---|
+| Libraries, versions, articles, chunks, images, logos, settings, pinned default versions, retrieval settings, manual tags, scheduled checks, webhooks | Copied, with their IDs |
+| Local accounts, roles, groups, sessions, who private libraries are shared with, API tokens, role rules, linked identity providers | Copied: the same passwords and tokens work |
+| Repository credentials, AI providers and their keys, webhook secrets | Copied as they are stored, sealed: they open with the same secret key |
+| Job history, usage counts, AI spend, cached answers | Copied |
+| The search index (FTS5) | Built again from the copied chunks, in PostgreSQL's format (`pg_search`'s BM25 index when the database has it, built at the first start) |
+| Vectors (sqlite-vec) | Copied into pgvector when the database has it. Without pgvector their embedding spaces are retired, and once pgvector is there the configured embedding model embeds every version again |
+| DBOS's durable job steps (`jobs.sqlite`) | Not carried over: there is no unfinished job, and a finished one needs none of them |
+| `known_hosts` and fetch folders in the data directory | Stay in the data directory; on PostgreSQL each process makes its own fetch folders |
+
+An [external search or vector backend](../configuration/index-backends/index.md) lives outside the
+database and is not touched. `exactdocs index check` with the PostgreSQL settings tells whether it
+still matches the copied chunks, and `exactdocs index rebuild` writes it again if not.
+
+Moving back from PostgreSQL to SQLite, and moving to or from a libSQL server, are not supported.
+
+### Starting over instead
+
+A new instance on PostgreSQL can also declare its libraries again with a
+[sources file](../sources.md), which is how a second instance is rebuilt
+([Declare and sync libraries](../getting-started/sync.md)). Every declared ref is then imported
+again from git, so a version git can no longer supply is lost, and the instance starts with nothing
+but those libraries: no accounts, tokens, credentials, settings outside the sources file, history
+or usage. Use it to start clean, not to move.
+
+1. Write an `exactdocs.sources.yaml` with an entry per library. `GET
+   /api/v1/libraries/{owner}/{repo}` returns a library's `settings` and every version: declare only
+   the versions with `origin: manual` under `refs`, and keep the library's `id` when it differs
+   from the one its URL gives, so MCP clients' library IDs still work.
+2. Start the new instance on PostgreSQL ([Connecting](postgresql.md#connecting)), create its
    first admin and sign in to it with `exactdocs login <new instance URL>`.
-4. Add each private library in the UI with its credential, under the same URL and ID as its
-   sources entry (otherwise `apply` reports `source_mismatch`): the sources file has no credential
-   field. Adding it imports one version straight away.
-5. Run `exactdocs sources plan exactdocs.sources.yaml`, then
+3. Add each private library in the UI with its credential, under the same URL and ID as its
+   sources entry: the sources file has no credential field.
+4. Run `exactdocs sources plan exactdocs.sources.yaml`, then
    `exactdocs sources apply exactdocs.sources.yaml`.
 
-Every declared ref is imported again from git. A branch is imported at its current commit, which
-may be newer than the old instance's copy, and a configured embedding model embeds every version
-again. A version git can no longer supply (a deleted tag or branch, a commit gone upstream, a
-repository that moved or went private) fails to import, and its content is lost with the old
-instance. A force-pushed branch imports at its new commit, and the old commit's content is not
-kept. What the old instance held besides its libraries does not come across:
-
-| From the old instance | On the new one |
-|---|---|
-| Libraries, the versions you declare and the settings a sources file manages | Imported again by `sources apply` |
-| Versions a scheduled check added | Added again by the check, from its tag pattern, when it next runs |
-| Repository credentials | Added again in the UI |
-| Pinned default version, retrieval settings, manual tags, webhooks | Set again by hand (a sources file does not manage them) |
-| AI providers and model roles set in the UI or over REST | Added again by hand; until then no embedding model is configured, so versions are not embedded |
-| Role rules added in the UI | Added again by hand (rules from the configuration file apply as before) |
-| Local accounts, their roles, who private libraries are shared with, API tokens | Created again; clients need new tokens. A library becomes private again when its credential is added |
-| Accounts of an identity provider | Created again at each person's first sign-in when `auto_create_users` is on |
-| Job history, usage counts, AI spend, cached answers | Not carried over |
-
-!!! tip "Decide before the instance grows"
-    Moving costs a full re-import and new tokens for every client. If you already expect to need
-    several processes, start on PostgreSQL.
+!!! tip "A move stops the instance for a while"
+    The move copies every row while every process is stopped, so the instance is down for as long
+    as the copy takes, which grows with the documentation it holds. If you already expect to need
+    several processes, starting on PostgreSQL avoids it.

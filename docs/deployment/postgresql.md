@@ -10,8 +10,9 @@
 A team's instance can keep everything in PostgreSQL 14 or newer (a UTF8 database, in any locale)
 instead of the SQLite file, and then run several server processes on it: in one container
 (`WEB_CONCURRENCY`), in several, or on several hosts behind a load balancer. Whether that is worth
-it for your instance, and whether an existing SQLite instance can move, is in
-[SQLite or PostgreSQL](sqlite-or-postgresql.md).
+it for your instance is in [SQLite or PostgreSQL](sqlite-or-postgresql.md), and so is how an
+existing SQLite instance moves here with `exactdocs move-to-postgresql`
+([Moving an existing instance](sqlite-or-postgresql.md#moving-an-existing-instance)).
 
 Every process serves the web UI, the API and MCP, and runs jobs. A job runs once, in whichever
 process takes it first, and at most one job per library runs at a time.
@@ -109,7 +110,7 @@ vector_store_unavailable`), the server logs why, and `/healthz` names the missin
   sign-in started on one process can finish on another, because the attempt is in the database.
 - Back up with PostgreSQL's own tools: `pg_dump -Fc exactdocs > exactdocs.dump` (DBOS's job steps
   are in it too), plus `EXACTDOCS_SECRET_KEY`. `exactdocs backup` and `restore` copy a SQLite file
-  only. Stop every ExactDocs process before a `pg_restore`, and start them once it is done.
+  only; `exactdocs move-to-postgresql` copies one into an empty PostgreSQL database. Stop every ExactDocs process before a `pg_restore`, and start them once it is done.
 - Upgrade with every process stopped. The new version migrates the schema when its first process
   starts, and older processes only check the schema when they start, so stop them all, then start
   the new version. This also matters when a release changes how jobs run (its notes say so): an

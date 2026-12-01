@@ -162,7 +162,8 @@ extension is installed and builds the BM25 index if no valid one exists.
 
 - **Jobs and locks across processes:** see
   [Several processes on PostgreSQL](jobs/postgresql.md).
-- **Backup** is PostgreSQL's own (`pg_dump`): `exactdocs backup`/`restore` refuse it.
+- **Backup** is PostgreSQL's own (`pg_dump`): `exactdocs backup`/`restore` refuse it. A SQLite
+  instance moves in with `exactdocs move-to-postgresql` (below).
 - `EXACTDOCS_SECRET_KEY` is required: one key for every process, or credentials one stored could
   not be opened by another.
 
@@ -219,6 +220,37 @@ A restore reads only those member names. Before moving any file into place it re
 - any checksum mismatch.
 
 Then `migrate()` brings an older schema to head.
+
+## Moving from SQLite to PostgreSQL (#698)
+
+`bootstrap/move_to_postgres.py`, behind the local `exactdocs move-to-postgresql URL`. No domain is
+involved: it copies rows between the two databases the bootstrap owns, with every process stopped.
+
+- **One snapshot.** The SQLite file is opened read-only, in one read transaction for every check
+  and every row; it is never written.
+- **Refusals first**, before anything is written to PostgreSQL:
+    - a schema revision other than this build's head (both sides must be at one revision);
+    - an unfinished job (`ingestion_jobs` queued or running): DBOS's `jobs.sqlite` is not copied;
+    - a secret key that does not open every value in `MOVE_SEALED_COLUMNS` (the PostgreSQL instance
+      must run with that key);
+    - a database that holds `alembic_version`, a table with a domain prefix, or DBOS's schema.
+- **One PostgreSQL transaction** holds the rest, so a failure leaves the database empty:
+    - `_upgrade_postgres` migrates it (and collates its text columns), as `migrate()` does;
+    - the tables come from the migrated database (`information_schema`, generated columns left
+      out) and must match SQLite's column for column; they are copied in foreign-key order
+      (`copy_order`), in batches, each value converted to its column's type (`convert`: SQLite's
+      `0`/`1` become booleans; a NUL in text is refused, as PostgreSQL's text cannot hold one);
+    - every sequence is set past the highest copied ID, and past `sqlite_sequence`'s for an
+      `AUTOINCREMENT` table, so no ID is ever handed out twice;
+    - each live embedding space's vectors go into a `vector(<dimensions>)` table through
+      `PostgresVectorIndex.create_table` and `insert_rows` (the float32 values exactly, as
+      `sqlite_vectors.unpack` reads them) when pgvector is available; otherwise the spaces are
+      retired, and a configured model embeds every version again;
+    - every table's row count is compared with SQLite's.
+- **Not copied:** `alembic_version`, the search index (FTS5 and its shadow tables, and
+  `retrieval_search_format`) and SQLite's own tables. After the commit the command starts a
+  container on PostgreSQL without its job worker and rebuilds the search index from the chunks, as
+  `exactdocs reindex` does; if that fails, the data stays and the command asks for a reindex.
 
 ## Search index format and `exactdocs reindex` (E10-04)
 
