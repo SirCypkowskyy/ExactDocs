@@ -1,0 +1,203 @@
+"""A job step's error is stored pickled by DBOS and raised again when the job resumes (#704).
+
+DBOS records the exception a step raised (``pickle``, its default serializer) and, when a
+workflow is recovered, raises the unpickled copy in place of running the step again. Most domain
+errors take what their message is made of (a limit, a path) and pass the message to
+``Exception``, so unpickling them by calling the constructor with the message fails, or
+builds another message. Every error of every domain, and of the kernel, must come back as the
+same type with the same code, message and attributes.
+"""
+
+import ast
+import dataclasses
+import enum
+import importlib
+import inspect
+import pickle  # ruff: ignore[suspicious-pickle-import]  # DBOS's serializer, on our own errors
+import types
+import typing
+from collections.abc import Iterator, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+import exactdocs
+import exactdocs_kernel
+from exactdocs.ingestion.errors import RepositoryTooLargeError, TreeTooLargeError
+from exactdocs_kernel import DomainError, NotFoundError
+
+ROOTS = (Path(exactdocs_kernel.__file__).parent, Path(exactdocs.__file__).parent)
+
+
+def _modules_defining_errors() -> Iterator[str]:
+    """Every module of both packages that defines a class with an ``...Error`` base.
+
+    Read with ``ast``, not imported: only these modules are imported, so every ``DomainError``
+    (an adapter's private one too) is a subclass Python knows of, without importing the whole app.
+    """
+    for root in ROOTS:
+        for path in sorted(root.rglob("*.py")):
+            tree = ast.parse(path.read_bytes(), str(path))
+            if any(
+                isinstance(node, ast.ClassDef)
+                and any(ast.unparse(base).endswith("Error") for base in node.bases)
+                for node in ast.walk(tree)
+            ):
+                parts = path.relative_to(root.parent).with_suffix("").parts
+                yield ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+
+
+def _subclasses(error: type[BaseException]) -> Iterator[type[BaseException]]:
+    for subclass in error.__subclasses__():
+        yield subclass
+        yield from _subclasses(subclass)
+
+
+MODULES = [importlib.import_module(name) for name in _modules_defining_errors()]
+ERRORS = sorted(
+    {
+        *(  # the app's, not a test's double: the same list whichever tests run alongside
+            error
+            for error in _subclasses(DomainError)
+            if error.__module__.partition(".")[0] in {"exactdocs", "exactdocs_kernel"}
+        ),
+        *(  # and the errors modules' other exceptions (SealedTextUnreadableError)
+            error
+            for module in MODULES
+            if module.__name__.endswith(".errors")
+            for error in vars(module).values()
+            if inspect.isclass(error)
+            and issubclass(error, BaseException)
+            and error.__module__ == module.__name__
+        ),
+    },
+    key=lambda error: f"{error.__module__}.{error.__qualname__}",
+)
+SAMPLES: dict[type, object] = {
+    bool: True,
+    datetime: datetime(2026, 12, 1, 12, 30, tzinfo=UTC),
+    BaseException: NotFoundError("the cause"),
+}
+"""Samples by type; ``int`` and ``str`` ones are made from the parameter's name (``_simple``)."""
+
+
+def _round_trip[T](value: T) -> T:
+    """What DBOS stores for a failed step's error and raises again on a resume."""
+    return pickle.loads(pickle.dumps(value))  # ruff: ignore[suspicious-pickle-usage]  # our own
+
+
+def _sample(annotation: object, name: str) -> object:
+    """A value of ``annotation`` for the parameter ``name``, distinct enough to show in a message.
+
+    Raises:
+        NotImplementedError: No sample for that annotation yet: add one to ``SAMPLES``.
+    """
+    origin, args = typing.get_origin(annotation) or annotation, typing.get_args(annotation)
+    if origin in {types.UnionType, typing.Union}:
+        return _sample(next(a for a in args if a is not type(None)), name)
+    if origin in {list, tuple, Sequence}:
+        kinds = args if origin is tuple and Ellipsis not in args else (args[0], args[0])
+        items = [_sample(kind, f"{name}{i}") for i, kind in enumerate(kinds)]
+        return tuple(items) if origin is tuple else items
+    if not inspect.isclass(origin):
+        message = f"no sample for {annotation!r} ({name}): add one to SAMPLES"
+        raise NotImplementedError(message)
+    if issubclass(origin, enum.Enum):
+        return list(origin)[-1]
+    if dataclasses.is_dataclass(origin):
+        return origin(**{f.name: _sample(f.type, f.name) for f in dataclasses.fields(origin)})
+    return _simple(origin, name)
+
+
+def _simple(kind: type, name: str) -> object:
+    """A sample of a plain type: a number or a text made from ``name``, else from ``SAMPLES``.
+
+    Raises:
+        NotImplementedError: No sample for that type yet: add one to ``SAMPLES``.
+    """
+    if kind is int:
+        return 3 * 2**20 + len(name)  # a limit, a size, a count: past every special case
+    if kind is str:
+        return f"<{name}>"
+    for base, sample in SAMPLES.items():
+        if issubclass(kind, base):
+            return sample
+    message = f"no sample for {kind!r} ({name}): add one to SAMPLES"
+    raise NotImplementedError(message)
+
+
+def _build(error: type[BaseException]) -> BaseException:
+    """An instance of ``error`` with a sample for every parameter, defaults included."""
+    if error.__init__ is BaseException.__init__:
+        return error("the message")
+    positional: list[object] = []
+    keywords: dict[str, object] = {}
+    for name, parameter in list(inspect.signature(error.__init__).parameters.items())[1:]:
+        value = _sample(parameter.annotation, name)
+        if parameter.kind is inspect.Parameter.KEYWORD_ONLY:
+            keywords[name] = value
+        else:
+            positional.append(value)
+    return error(*positional, **keywords)
+
+
+def _comparable(value: object) -> object:
+    """``value``, with exceptions (which compare by identity) as their type, message and state."""
+    if isinstance(value, BaseException):
+        return (type(value), str(value), _comparable(vars(value)))
+    if isinstance(value, dict):
+        return {k: _comparable(v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_comparable(v) for v in value]
+    return value
+
+
+def test_every_domain_s_errors_are_checked() -> None:
+    names = {f"{e.__module__}.{e.__qualname__}" for e in ERRORS}
+    assert {
+        "exactdocs_kernel.errors.SealedTextUnreadableError",  # not a DomainError
+        "exactdocs_kernel.pagination.InvalidCursorError",  # outside an errors module
+        "exactdocs.catalog.errors.LibraryNotFoundError",
+        "exactdocs.identity.errors.InvalidTokenError",
+        "exactdocs.ingestion.errors.RepositoryTooLargeError",
+        "exactdocs.ingestion.adapters.driven.git_cli._OutputTooBigError",  # an adapter's own
+        "exactdocs.retrieval.errors.EmbeddingFailedError",
+        "exactdocs.usage.errors.InvalidRetentionError",
+    } <= names
+    assert len(ERRORS) > 100
+
+
+@pytest.mark.parametrize(
+    "error_type",
+    ERRORS,
+    ids=lambda e: f"{e.__module__.removeprefix('exactdocs.')}.{e.__qualname__}",
+)
+def test_an_error_comes_back_from_pickle_as_it_was(error_type: type[BaseException]) -> None:
+    error = _build(error_type)
+
+    copy = _round_trip(error)
+
+    assert type(copy) is type(error)
+    assert str(copy) == str(error)
+    assert copy.args == error.args
+    assert getattr(copy, "code", None) == getattr(error, "code", None)
+    assert _comparable(vars(copy)) == _comparable(vars(error))
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        RepositoryTooLargeError(100, files=True),
+        RepositoryTooLargeError(2 * 2**30),
+        TreeTooLargeError(64 * 2**20),
+    ],
+    ids=str,
+)
+def test_a_size_error_keeps_its_code_and_the_setting_it_names(
+    error: RepositoryTooLargeError | TreeTooLargeError,
+) -> None:
+    """The issue's case: ``TypeError: '>=' not supported between 'str' and 'int'`` before."""
+    copy = _round_trip(error)
+
+    assert (type(copy), copy.code, str(copy)) == (type(error), "repository_too_large", str(error))

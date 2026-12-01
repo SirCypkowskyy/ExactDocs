@@ -13,7 +13,8 @@
 What the importer makes of the [golden set](../golden-set.md)'s corpus under each chunking
 configuration, measured against the source at each pinned commit, with BM25 over the whole golden
 set on the chunks it produced. No model is involved. The metrics are defined in
-[Method](../method/metrics.md#ingestion-metrics).
+[Method](../method/metrics.md#ingestion-metrics). How much of an import's time waits for the
+database's write turn is measured separately, on [Write turns](write-turns.md).
 
 The recorded run is `packages/exactdocs/evals/results/ingestion.json`, on every pinned version of
 the five projects (the commits are on the [Golden set](../golden-set.md#the-corpus) page). It was

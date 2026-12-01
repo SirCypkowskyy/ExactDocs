@@ -2,11 +2,11 @@
 
 Each page under ``docs/benchmark/`` holds generated blocks between ``<!-- bench:<name> -->`` and
 ``<!-- /bench -->``; everything around them is written by hand. This rewrites the blocks from
-``evals/results/*.json`` (ingestion, retrieval, agent, coding tasks, harnesses, other tools'
-runs such as ``grounded-docs.json``, the search load's ``load.json``) and the golden set, with the
-benchmarks' own Markdown renderers, adds the reports' new rows to ``results/history.json``
-(``bench_history``), and with ``--check`` fails when a page or the history differs from what they
-give. See docs/benchmark/method/runs.md.
+``evals/results/*.json`` (ingestion, write turns, retrieval, agent, coding tasks, harnesses, other
+tools' runs such as ``grounded-docs.json``, the search load's ``load.json``) and the golden set,
+with the benchmarks' own Markdown renderers, adds the reports' new rows to
+``results/history.json`` (``bench_history``), and with ``--check`` fails when a page or the history
+differs from what they give. See docs/benchmark/method/runs.md.
 """
 
 import argparse
@@ -38,6 +38,9 @@ from retrieval_eval.ingestion_cli import IngestionReport
 from retrieval_eval.ingestion_cli import markdown as ingestion_markdown
 from retrieval_eval.retrieval_bench import RetrievalBenchReport
 from retrieval_eval.retrieval_bench import markdown as retrieval_markdown
+from retrieval_eval.write_turn_bench import REPORT_NAME as WRITE_TURNS
+from retrieval_eval.write_turn_bench import WriteTurnReport
+from retrieval_eval.write_turn_bench import page_block as write_turn_block
 
 RESULTS: Final[Path] = Path(__file__).parents[1] / "results"
 PAGES: Final[Path] = Path(__file__).parents[4] / "docs" / "benchmark"
@@ -327,6 +330,16 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
         for name, file in grids.items()
         if (results / file).exists()
     }
+    path = results / f"{WRITE_TURNS}.json"
+    write_turns = (
+        {
+            "write-turns": write_turn_block(
+                WriteTurnReport.model_validate_json(path.read_text("utf-8"))
+            )
+        }
+        if path.exists()
+        else {}
+    )
     path = results / "load.json"
     load = (
         {"load": load_body(LoadReport.model_validate_json(path.read_text("utf-8"))).strip()}
@@ -342,6 +355,7 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
         **agent_blocks(agent),
         **competitors,
         **rank_one,
+        **write_turns,
         **load,
         **{
             f"history-{family}": bench_history.table(rows, family)

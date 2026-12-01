@@ -357,7 +357,7 @@ class _Connection:
 
     @property
     def isolation_level(self) -> str | None:
-        """``None``: SQLAlchemy (``_begin``) begins every transaction itself."""
+        """``None``: SQLAlchemy (``database.py``'s ``begin`` listener) begins every transaction."""
         return self._inner.isolation_level
 
     @isolation_level.setter
