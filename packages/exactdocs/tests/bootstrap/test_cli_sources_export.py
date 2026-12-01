@@ -23,6 +23,7 @@ from exactdocs.bootstrap.cli_library import (
     plan_sources,
     source_entry,
     sources_document,
+    unfinished_note,
 )
 from exactdocs.bootstrap.client import ApiClient
 from exactdocs.bootstrap.constants import EXIT_USAGE, LOCAL_COMMANDS
@@ -212,6 +213,39 @@ def test_an_entry_keeps_the_default_and_the_newest_manual_versions_and_names_the
     jsonschema.validate(yaml.safe_load(sources_document([exported])), SCHEMA)
 
 
+def test_without_a_declarable_default_the_newest_versions_are_kept() -> None:
+    # The default is an auto version: no manual ref is kept for being first in the API's order.
+    versions = [_version("v999", origin="auto", default=True)] + [
+        _version(f"v{n:03d}") | {"imported_at": f"2026-01-01T00:{n // 60:02d}:{n % 60:02d}"}
+        for n in range(102)
+    ]
+
+    exported = source_entry(_detail(versions=versions), _schedule(), private=False)
+
+    assert exported.entry is not None
+    assert exported.entry["refs"] == [f"v{n:03d}" for n in range(2, 102)]
+    assert exported.notes[0].endswith('refs: "v000", "v001"')
+
+
+def _jobs(*refs: str, total: int | None = None) -> dict[str, Any]:
+    return {"jobs": [{"version": r} for r in refs], "total": len(refs) if total is None else total}
+
+
+def test_an_import_refreshing_a_declared_ref_is_no_reason_for_a_note() -> None:
+    exported = source_entry(_detail(), _schedule(), private=False)  # declares main
+
+    assert unfinished_note(exported, _jobs()) is None
+    assert unfinished_note(exported, _jobs("main")) is None
+    assert unfinished_note(exported, _jobs("v2.0.0", "main")) == (
+        'has 2 imports queued or running, adding "v2.0.0": the versions they add may not be in '
+        "this file; export again once they finish"
+    )
+    assert unfinished_note(exported, _jobs("main", total=30)) == (
+        "has 30 imports queued or running: the versions they add may not be in this file; "
+        "export again once they finish"
+    )
+
+
 @pytest.mark.parametrize(
     ("detail", "reason"),
     [
@@ -397,8 +431,8 @@ async def test_a_queued_import_is_noted_as_missing_from_the_file(
     captured = capsys.readouterr()
     assert yaml.safe_load(captured.out)["libraries"] == []
     assert "# /fixture/queued is not exported: it has no version yet" in captured.out
-    assert '# /fixture/queued has 1 import queued or running ("main")' in captured.out
-    assert '/fixture/queued has 1 import queued or running ("main")' in captured.err
+    assert '# /fixture/queued has 1 import queued or running, adding "main"' in captured.out
+    assert '/fixture/queued has 1 import queued or running, adding "main"' in captured.err
 
 
 async def test_output_refuses_an_existing_file_unless_forced(

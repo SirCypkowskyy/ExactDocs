@@ -1414,8 +1414,10 @@ def _manual_refs(detail: dict[str, Any]) -> tuple[list[str], list[str]]:
             notes.append(f"has the version {json.dumps(version['ref'])} left out: {problem}")
     if len(refs) > MAX_SOURCE_REFS:
         imported = {v["ref"]: v.get("imported_at") or "" for v in manual}
-        newest = sorted(refs[1:], key=lambda r: imported[r], reverse=True)
-        kept = {refs[0], *newest[: MAX_SOURCE_REFS - 1]}
+        default = next((v["ref"] for v in manual if v["is_default"]), None)
+        pinned = [default] if default in refs else []  # the default is an auto or refused ref
+        newest = sorted((r for r in refs if r not in pinned), key=imported.__getitem__)[::-1]
+        kept = {*pinned, *newest[: MAX_SOURCE_REFS - len(pinned)]}
         dropped = [r for r in refs if r not in kept]
         refs = [r for r in refs if r in kept]
         notes.append(
@@ -1658,15 +1660,32 @@ async def _exported(api: ApiClient, library: str) -> ExportedLibrary | None:
             return None
         raise
     exported = source_entry(detail, schedule, private=access["private"])
-    if not unfinished["total"]:
-        return exported
-    refs = sorted({job["version"] for job in unfinished["jobs"] if job.get("version")})
-    note = (
-        f"has {_count(unfinished['total'], 'import')} queued or running"
-        + (f" ({', '.join(map(json.dumps, refs))})" if refs else "")
-        + ": a version they add is not in this file; export again once they finish"
+    note = unfinished_note(exported, unfinished)
+    return exported if note is None else replace(exported, notes=(*exported.notes, note))
+
+
+def unfinished_note(exported: ExportedLibrary, unfinished: dict[str, Any]) -> str | None:
+    """Note the imports still queued or running whose version the file may lack.
+
+    An import of a ref the entry already declares (a branch being synced) is no reason.
+
+    Args:
+        exported: The library as exported.
+        unfinished: ``GET .../jobs`` with ``UNFINISHED_IMPORTS``: a page and the total.
+
+    Returns:
+        The note, or ``None`` when every such import refreshes a declared ref.
+    """
+    declared = set(exported.entry["refs"]) if exported.entry is not None else set()
+    jobs = unfinished["jobs"]
+    missing = sorted({v for job in jobs if (v := job.get("version")) and v not in declared})
+    if not missing and unfinished["total"] <= len(jobs):
+        return None
+    adding = f", adding {', '.join(map(json.dumps, missing))}" if missing else ""
+    return (
+        f"has {_count(unfinished['total'], 'import')} queued or running{adding}: the versions "
+        "they add may not be in this file; export again once they finish"
     )
-    return replace(exported, notes=(*exported.notes, note))
 
 
 def _refuse_existing(output: str | None, *, force: bool) -> None:
