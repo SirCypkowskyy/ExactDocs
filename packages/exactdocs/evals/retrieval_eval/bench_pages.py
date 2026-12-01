@@ -2,11 +2,11 @@
 
 Each page under ``docs/benchmark/`` holds generated blocks between ``<!-- bench:<name> -->`` and
 ``<!-- /bench -->``; everything around them is written by hand. This rewrites the blocks from
-``evals/results/*.json`` (ingestion, retrieval, agent, coding tasks, harnesses, and other tools'
-runs such as ``grounded-docs.json``) and the golden set, with the benchmarks' own Markdown
-renderers, adds the reports' new rows to ``results/history.json`` (``bench_history``), and with
-``--check`` fails when a page or the history differs from what they give. See
-docs/benchmark/method/runs.md.
+``evals/results/*.json`` (ingestion, retrieval, agent, coding tasks, harnesses, other tools'
+runs such as ``grounded-docs.json``, the search load's ``load.json``) and the golden set, with the
+benchmarks' own Markdown renderers, adds the reports' new rows to ``results/history.json``
+(``bench_history``), and with ``--check`` fails when a page or the history differs from what they
+give. See docs/benchmark/method/runs.md.
 """
 
 import argparse
@@ -25,6 +25,8 @@ from coding_tasks.report import CodingReport
 from coding_tasks.report import markdown as coding_markdown
 from harness_bench.report import HarnessReport
 from harness_bench.report import markdown as harness_markdown
+from load_bench.report import LoadReport
+from load_bench.report import body as load_body
 from retrieval_eval import bench_history
 from retrieval_eval.dataset import GoldenKind
 from retrieval_eval.golden import load_cases, load_corpus
@@ -325,6 +327,12 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
         for name, file in grids.items()
         if (results / file).exists()
     }
+    path = results / "load.json"
+    load = (
+        {"load": load_body(LoadReport.model_validate_json(path.read_text("utf-8"))).strip()}
+        if path.exists()
+        else {}
+    )
     rows = history(results) if rows is None else rows
     return {
         "golden": golden_block(),
@@ -334,6 +342,7 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
         **agent_blocks(agent),
         **competitors,
         **rank_one,
+        **load,
         **{
             f"history-{family}": bench_history.table(rows, family)
             for family in bench_history.COLUMNS
