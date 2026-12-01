@@ -3459,7 +3459,7 @@ class ImportVersionUseCase:
                         source, job.commit_sha, refs, credential
                     )
                     fits = tripped is None
-                    if tripped:
+                    if tripped is not None:
                         reason = _too_large(tripped)
                         outside.skipped.extend(
                             Skip(code=ProblemCode.TOO_LARGE, reason=reason, path=p)
@@ -3493,7 +3493,8 @@ class ImportVersionUseCase:
             credential: The library's credential, if any.
 
         Returns:
-            The error of the setting that trips without a file, or ``None`` when none does.
+            The error of the setting that trips without a file, or ``None`` when none does (a
+            ``FilesOverBudgetError`` too: no file has no budget to go over, so none tripped).
         """
         try:
             async with self.gateway.fetch_files(
@@ -3502,6 +3503,8 @@ class ImportVersionUseCase:
                 return None
         except RepositoryTooLargeError as error:
             return error
+        except FilesOverBudgetError:
+            return None
 
     async def _articles(
         self,
