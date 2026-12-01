@@ -611,7 +611,7 @@ def table(report: WriteTurnReport) -> str:
                 continue
             shares = [r.waiting_share for r in runs]
             lines.append(
-                f"| {database} {about} | {level} | {len(runs)} "
+                f"| {database} {about.split(' ')[0]} | {level} | {len(runs)} "
                 f"| {_median([r.total_seconds for r in runs]):.2f} "
                 f"| {_median([r.wait_seconds for r in runs]):.2f} "
                 f"| {_median([r.hold_seconds for r in runs]):.2f} "

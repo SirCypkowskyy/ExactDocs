@@ -39,15 +39,22 @@ its search index, the first admin) takes turns on one key. On SQLite that is the
 writer; on PostgreSQL it is one advisory lock that every process shares. So:
 
 - several processes serve more readers, but imports are not faster for it: their writes still
-  take turns. How much of an import's time goes to that turn has not been measured;
+  take turns. In the [write-turn benchmark](../benchmark/ingestion/write-turns.md), an import of a
+  small local repository spent a median 4% (SQLite) to 7% (PostgreSQL) of its time waiting for
+  the turn when it ran alone. With two imports at once it was 16% on both, and with four at once
+  21% on SQLite and 30% on PostgreSQL. That machine was a shared 4-CPU one, so the numbers are
+  noisy. A real import also spends time fetching its repository, outside the turn;
 - a writer that waits more than 30 s for its turn fails with an error, on both databases;
 - if imports or syncs already queue up or time out waiting for that turn on SQLite, moving to
   PostgreSQL does not fix it.
 
 Reads do not wait for that turn: in SQLite's WAL mode readers never wait for the writer, and on
 PostgreSQL only those writing transactions take the advisory lock. How the trade-off is built, and
-what would lift it (a key per library), is in
-[Persistence](../architecture/persistence.md#turn-taking).
+what would lift it (a key per library, on PostgreSQL only), is in
+[Persistence](../architecture/persistence.md#turn-taking). The measurements above do not justify
+that change yet. To see the share on your own instance, turn metrics on and compare
+`exactdocs_write_turn_wait_seconds` with `exactdocs_job_duration_seconds`
+([Observability](observability.md#prometheus-metrics)).
 
 ## When to move
 

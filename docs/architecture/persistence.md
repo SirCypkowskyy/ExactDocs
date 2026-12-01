@@ -55,12 +55,33 @@ What changes:
   `WriteTurnTimeoutError`, as SQLite gives up after `BUSY_TIMEOUT_MS` (also 30 s).
 - `migrate()` runs in one transaction under another advisory lock: processes starting together
   migrate one after the other.
+- `WriteTurns` (`bootstrap/write_turns.py`) takes the turn on both databases. It times the wait
+  (asking to holding) and the hold (holding to the commit or rollback) of every turn:
+  `exactdocs.write_turn.wait` and `.hold` histograms and a `database.write_turn` span
+  ([Telemetry](telemetry.md#write-turns)).
 
 !!! warning "The trade-off is SQLite's single writer"
 
     Every such transaction of every process takes turns on one key, so more processes serve more
     reads but do not import faster. Per-library keys (the transactions mostly touch one library)
-    are the way to lift that when it matters.
+    are the way to lift that on PostgreSQL.
+
+    The [write-turn benchmark](../benchmark/ingestion/write-turns.md) (#700) measured what that
+    costs. It imported the fixture repository as 1, 2 and 4 libraries at once, one process each.
+    The median share of an import's time spent waiting for the turn was:
+
+    | At once | SQLite | PostgreSQL |
+    |---|---|---|
+    | 1 | 4% | 7% |
+    | 2 | 16% | 16% |
+    | 4 | 21% | 30% |
+
+    Alone, the wait is only the cost of asking. So per-library keys could save about 10 points of
+    an import's time with two imports at once, which is what one server runs. With four at once on
+    PostgreSQL they could save just over a quarter, and that takes two servers or more. The corpus
+    was tiny and local, and the machine's 4 CPUs were shared. A real import also spends its fetch
+    outside the turn. These numbers do not justify per-library keys yet. Measuring
+    `exactdocs.write_turn.wait` on an instance with several servers would.
 
 ### Text compares like SQLite's
 
