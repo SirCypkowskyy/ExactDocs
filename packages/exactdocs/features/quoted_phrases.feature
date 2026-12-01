@@ -36,6 +36,11 @@ Feature: A quoted phrase matches only those words, next to each other and in tha
     Then the first chunk is returned
     And the second is not
 
+  Scenario: curly quotes are quotes too
+    When I search it in bm25 mode for "“too large”"
+    Then the first chunk is returned
+    And the second is not
+
   Scenario: a phrase at the end of a sentence matches
     Given another chunk saying "Uploads stop when the archive is too large."
     When I search it in bm25 mode for "\"archive is too large\""

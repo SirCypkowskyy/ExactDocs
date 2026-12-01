@@ -455,8 +455,8 @@ class SearchIndex(Protocol):
         ``query`` is plain text: ``NEAR``, ``*`` and ``(`` are ordinary characters, never syntax.
         Its words are alternatives (see ``identifier_tokens``) that rank the hits; a phrase it
         quotes (``quoted_phrases``) narrows them: a hit holds every phrase in its heading, path or
-        text, as ``holds_phrases`` reads them (#695; an external backend's index does not yet,
-        ``ExternalSearchIndex``). Snippets are verbatim text
+        text, as ``QuotedPhrases`` reads them (#695; on an external backend ``ExternalSearchIndex``
+        checks them). Snippets are verbatim text
         of the chunk with offsets from ``highlights``. ``tag_filter`` is applied
         before ranking: the best ``limit`` of the chunks that pass, not the passing part of the
         best ``limit``. An unknown manifest or a query without words gives no hits.

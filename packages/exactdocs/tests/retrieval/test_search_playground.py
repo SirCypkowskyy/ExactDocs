@@ -20,6 +20,7 @@ from exactdocs.retrieval.adapters.driven.memory import (
     InMemorySpendLedger,
     InMemoryVectorIndex,
 )
+from exactdocs.retrieval.adapters.driven.memory_index import InMemorySearchBackend
 from exactdocs.retrieval.dtos import (
     ArticleChunksIn,
     ChunkIn,
@@ -60,7 +61,7 @@ from exactdocs.retrieval.models import (
     identifier_tokens,
 )
 from exactdocs.retrieval.module import RetrievalModule
-from exactdocs.retrieval.ports.driven import Reranker
+from exactdocs.retrieval.ports.driven import Reranker, SearchBackend
 
 PAYMENTS = "/acme/payments"
 BILLING = "/acme/billing"
@@ -293,7 +294,12 @@ async def _embed(world: World, library: str, ref: str) -> None:
 
 
 async def _world(
-    *, embedding: bool = True, embed: Sequence[str] = (PAYMENTS, BILLING), ai_off: str | None = None
+    *,
+    embedding: bool = True,
+    embed: Sequence[str] = (PAYMENTS, BILLING),
+    ai_off: str | None = None,
+    billing: dict = BILLING_DOCS,
+    search_backend: SearchBackend | None = None,
 ) -> World:
     chunks = InMemoryChunkRepository()
     index = InMemorySearchIndex(chunks=chunks)
@@ -324,11 +330,12 @@ async def _world(
         article_titles=catalog,
         spend=ledger,
         access=access,
+        search_backend=search_backend,
     )
     world = World(module=module, models=models, modes=modes, ledger=ledger, access=access)
     await _import(world, catalog, PAYMENTS, "v1", "m1", OLD_DOCS, default=False)
     await _import(world, catalog, PAYMENTS, "v2", "m2", PAYMENTS_DOCS, default=True)
-    await _import(world, catalog, BILLING, "v5", "m5", BILLING_DOCS, default=True)
+    await _import(world, catalog, BILLING, "v5", "m5", billing, default=True)
     if embedding:
         for library, ref in [(PAYMENTS, "v1"), (PAYMENTS, "v2"), (BILLING, "v5")]:
             if library in embed and library != ai_off:
@@ -337,10 +344,16 @@ async def _world(
 
 
 async def _across(
-    world: World, query: str, mode: str | None, *libraries: str, caller: str | None = "u1"
+    world: World,
+    query: str,
+    mode: str | None,
+    *libraries: str,
+    caller: str | None = "u1",
+    limit: int = 10,
 ) -> SearchAllResult:
     return await world.module.search_all_libraries(
-        SearchAllQuery(query=query, mode=mode, libraries=list(libraries), limit=10), caller=caller
+        SearchAllQuery(query=query, mode=mode, libraries=list(libraries), limit=limit),
+        caller=caller,
     )
 
 
@@ -468,6 +481,45 @@ async def test_a_quoted_phrase_keeps_only_the_results_that_hold_it_across_librar
     assert len(unquoted.results) > 1
     assert result.retrieval_mode is RetrievalMode(mode)
     assert [(r.library, r.article_path) for r in result.results] == [(BILLING, "docs/invoices.md")]
+
+
+@pytest.mark.parametrize("mode", ["bm25", "hybrid"])
+async def test_a_quoted_phrase_holds_across_libraries_on_an_external_index_backend(
+    mode: str,
+) -> None:
+    # #695 review: an external backend matches words only; its BM25 hits were taken as holding
+    # the phrase. "again" and "sent" stand in other sections, never next to each other.
+    backend = InMemorySearchBackend()
+    await backend.open()
+    try:
+        world = await _world(search_backend=backend)
+        unquoted = await _across(world, "sent again", mode)
+
+        result = await _across(world, '"sent again"', mode)
+    finally:
+        await backend.close()
+
+    assert len(unquoted.results) > 1
+    assert result.retrieval_mode is RetrievalMode(mode)
+    assert [(r.library, r.article_path) for r in result.results] == [(BILLING, "docs/invoices.md")]
+    assert [(f.library, f.matches) for f in result.libraries] == [(BILLING, 1)]
+
+
+@pytest.mark.parametrize("mode", ["vector", "hybrid"])
+async def test_a_quoted_phrase_cut_to_the_limit_across_libraries_is_not_complete(
+    mode: str,
+) -> None:
+    # Two sections hold the phrase; the deeper ranking a phrase gets must not say "complete"
+    # when the limit shows only one of them (#695).
+    world = await _world(billing={**BILLING_DOCS, "receipts": ["Receipts are sent again."]})
+
+    one = await _across(world, '"sent again"', mode, limit=1)
+    both = await _across(world, '"sent again"', mode, limit=5)
+
+    assert len(both.results) == 2
+    assert both.coverage.complete is True
+    assert len(one.results) == 1
+    assert one.coverage.complete is False
 
 
 async def test_chosen_libraries_narrow_the_ranking_but_not_the_counts() -> None:

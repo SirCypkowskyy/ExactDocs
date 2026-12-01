@@ -12,7 +12,7 @@ from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
 from exactdocs.catalog.dtos import ActivateManifestCommand, ArticleIn, StoreManifestCommand
 from exactdocs.catalog.models import HostKind, Library, LibraryId, RefKind, VersionRef
 from exactdocs.retrieval.dtos import ArticleChunksIn, ChunkIn, IndexManifestCommand
-from exactdocs.retrieval.models import holds_phrases
+from exactdocs.retrieval.models import QuotedPhrases
 from steps.http_steps import step_running
 from steps.mcp_steps import call_tool
 
@@ -230,4 +230,5 @@ def step_every_holds(context: Context, phrase: str) -> None:
         read = context.client.get(f"/api/v1/chunks/{result['chunk_id']}")
         assert read.status_code == HTTPStatus.OK, read.text
         chunk = read.json()
-        assert holds_phrases(chunk["heading_path"], chunk["content"], [phrase]), chunk
+        phrases = QuotedPhrases.of(f'"{phrase}"')
+        assert phrases.held_by(chunk["heading_path"], chunk["content"]), chunk

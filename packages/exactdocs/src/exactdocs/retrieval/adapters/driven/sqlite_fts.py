@@ -13,12 +13,12 @@ from exactdocs.retrieval.constants import (
     _CREATE_NEXT_TRIGGER,
     _CREATE_TRIGGER,
     _SEARCH,
-    _WORD,
     FORMAT,
     HEADING_WEIGHT,
     IDENTIFIERS_WEIGHT,
     PATH_WEIGHT,
     PHRASE_CONDITION,
+    PHRASED,
     REBUILD_BATCH,
     TAG_CONDITIONS,
     TEXT_WEIGHT,
@@ -34,6 +34,8 @@ from exactdocs.retrieval.models import (
     TagFilter,
     highlights,
     identifier_tokens,
+    phrase_runs,
+    phrase_words,
     quoted_phrases,
     search_terms,
 )
@@ -74,28 +76,31 @@ _insert = text(
 )
 
 
-def _statements(template: str, phrases: str = "") -> dict[object, Any]:
+def _statements(template: str, *, phrased: bool = False) -> dict[object, Any]:
     """Prepare one statement per tag-match condition from an SQL template.
 
     Args:
-        template: The SQL, with ``{tags}`` where the tag condition goes and ``{phrases}`` where
-            the phrase condition goes.
-        phrases: The phrase condition (`PHRASE_CONDITION`), or nothing for a query without one.
+        template: The SQL, with ``{tags}`` where the tag condition goes and ``{phrased}`` and
+            ``{phrases}`` where the phrases' CTE and condition go.
+        phrased: Whether the query quotes a phrase (`PHRASED`, `PHRASE_CONDITION`).
 
     Returns:
         The statements by tag match (``None``: no tag filter), ``manifests`` expanding.
     """
     return {
-        match: text(template.format(tags=sql, phrases=phrases)).bindparams(
-            bindparam("manifests", expanding=True)
-        )
+        match: text(
+            template.format(
+                tags=sql,
+                phrased=PHRASED if phrased else "",
+                phrases=PHRASE_CONDITION if phrased else "",
+            )
+        ).bindparams(bindparam("manifests", expanding=True))
         for match, sql in TAG_CONDITIONS.items()
     }
 
 
 _searches, _counts = _statements(_SEARCH), _statements(_COUNT)
-_phrase_searches = _statements(_SEARCH, PHRASE_CONDITION)
-_phrase_counts = _statements(_COUNT, PHRASE_CONDITION)
+_phrase_searches = _statements(_SEARCH, phrased=True)
 
 
 def fts_row(rowid: int, heading_path: Sequence[str], content: str) -> dict[str, object]:
@@ -158,26 +163,50 @@ def _string(words: Sequence[str]) -> str:
     return '"' + " ".join(words).replace('"', '""') + '"'
 
 
-def _phrase_match(phrases: Sequence[str]) -> str | None:
-    """FTS5 query of the quoted phrases (#695): each one in the heading, path or text column.
+def _forms(phrase: str) -> list[tuple[str, ...]]:
+    """Spell a quoted phrase the ways FTS5's tokens can hold its words (#695).
 
-    FTS5 cuts a phrase with the table's tokenizer, so letter case and spacing do not count. That
-    tokenizer keeps ``.`` inside a token, so a phrase that ends a sentence (``too large.``) is
-    also asked for with a full stop after its last word. Every phrase must match (AND).
+    The phrase is matched as ``phrase_words`` cuts words, but the table's tokenizer keeps ``.``
+    and ``-`` inside a token (``.env``, ``large.``, ``large...``) and lowercases without
+    casefolding (``straße``). So the phrase is asked for as typed, without that punctuation and
+    casefolded, each with its first word also behind a dot and its last word also followed by
+    one, two or three dots. A word inside the phrase is matched as written in one of those.
 
     Args:
+        phrase: A quoted phrase (``quoted_phrases``): two words or more.
+
+    Returns:
+        The distinct spellings, each a tuple of FTS5 tokens.
+    """
+    typed = tuple(run.lower() for run in phrase_runs(phrase))
+    bare = tuple(run.lstrip(".").rstrip(".-") for run in typed)
+    forms: dict[tuple[str, ...], None] = {}
+    for words in dict.fromkeys((typed, bare, phrase_words(phrase))):
+        first, *middle, last = words
+        for head in dict.fromkeys((first, f".{first}")):
+            for tail in dict.fromkeys((last, f"{last}.", f"{last}..", f"{last}...")):
+                forms[head, *middle, tail] = None
+    return list(forms)
+
+
+def _phrase_match(match: str, phrases: Sequence[str]) -> str | None:
+    """FTS5 query of the terms AND the quoted phrases (#695), each in the heading, path or text.
+
+    FTS5 cuts each spelling (``_forms``) with the table's tokenizer, so letter case and spacing
+    do not count. Every phrase must match (AND).
+
+    Args:
+        match: The FTS5 query of the terms (``_match``).
         phrases: The query's phrases (``quoted_phrases``).
 
     Returns:
         The FTS5 query, or ``None`` when there is no phrase.
     """
-    wanted = []
-    for phrase in phrases:
-        words = _WORD.findall(phrase)
-        last = words[-1].rstrip(".")
-        forms = [[*words[:-1], last], [*words[:-1], f"{last}."]] if last else [words]
-        wanted.append("{heading path text} : (" + " OR ".join(map(_string, forms)) + ")")
-    return " AND ".join(wanted) or None
+    wanted = [
+        "{heading path text} : (" + " OR ".join(map(_string, _forms(phrase))) + ")"
+        for phrase in phrases
+    ]
+    return " AND ".join([f"({match})", *wanted]) if wanted else None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -186,7 +215,7 @@ class SqliteSearchIndex:
 
     BM25 statistics are global over the stored chunks (content is deduplicated across versions).
     The index keeps its own copy of the text, which costs disk but lets ``snippet()`` work. A
-    query's terms are alternatives; its quoted phrases must all be there (`PHRASE_CONDITION`).
+    query's terms are alternatives; its quoted phrases must all be there (`PHRASED`).
     """
 
     engine: AsyncEngine
@@ -259,7 +288,7 @@ class SqliteSearchIndex:
             "identifiers_weight": IDENTIFIERS_WEIGHT,
             "limit": limit,
         }
-        statements = _phrase_searches if "phrases" in params else _searches
+        statements = _phrase_searches if "phrased" in params else _searches
         statement = statements[tag_filter.match if tag_filter.tags else None]
         async with self.engine.connect() as connection:
             found = (await connection.execute(statement, params)).all()
@@ -294,8 +323,9 @@ class SqliteSearchIndex:
         if match is None or not manifest_ids:
             return {}
         params = self._params(match, query, manifest_ids, tag_filter)
-        statements = _phrase_counts if "phrases" in params else _counts
-        statement = statements[tag_filter.match if tag_filter.tags else None]
+        if "phrased" in params:  # a count has no score: the phrases simply join the match
+            params["match"] = params.pop("phrased")
+        statement = _counts[tag_filter.match if tag_filter.tags else None]
         async with self.engine.connect() as connection:
             found = await connection.execute(statement, params)
             return {row.manifest_id: row.matches for row in found}
@@ -402,12 +432,12 @@ class SqliteSearchIndex:
             tag_filter: Which tags a chunk's article must carry.
 
         Returns:
-            The parameters, with ``tags`` as JSON when the filter has tags and ``phrases`` when
-            the query quotes any.
+            The parameters, with ``tags`` as JSON when the filter has tags and ``phrased``
+            (`PHRASED`) when the query quotes a phrase.
         """
         params: dict[str, object] = {"match": match, "manifests": list(manifest_ids)}
-        if (phrases := _phrase_match(quoted_phrases(query))) is not None:
-            params["phrases"] = phrases
+        if (phrased := _phrase_match(match, quoted_phrases(query))) is not None:
+            params["phrased"] = phrased
         if tag_filter.tags:
             params["tags"] = json.dumps(list(tag_filter.tags))
         return params

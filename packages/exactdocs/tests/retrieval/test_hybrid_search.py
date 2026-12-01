@@ -1043,6 +1043,18 @@ async def test_a_reranked_hybrid_search_is_reranked_by_the_backends_own_ranker()
     assert {r.commit_sha for r in result.results} == {"2" * 40}  # never the other version
 
 
+async def test_a_quoted_phrase_counts_only_the_kept_hits_the_backend_reranked() -> None:
+    # #695 review: the phrase filter dropped hits but left the backend's reranked count as it was.
+    backend = RerankingHere()
+    world = await _embedded_world(vector_backend=backend, reranker=True)
+
+    result = await _search(world, '"failed call" repeat', limit=50)
+
+    assert (result.retrieval_mode, result.reranked) == (RetrievalMode.HYBRID, True)
+    assert _texts(result) == ["Resilience/S0"]
+    assert result.coverage.reranked == len(result.results) == 1
+
+
 async def test_a_search_that_does_not_ask_for_reranking_is_not_reranked_by_the_backend() -> None:
     backend = RerankingHere()
     world = await _embedded_world(vector_backend=backend)  # no reranker: the flag is off

@@ -253,6 +253,7 @@ from exactdocs.retrieval.models import (
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,
+    QuotedPhrases,
     ReachedBudget,
     RebuiltIndex,
     RebuiltVersions,
@@ -292,7 +293,6 @@ from exactdocs.retrieval.models import (
     embedding_text,
     estimated_usd,
     fuse_across_manifests,
-    holds_phrases,
     index_entry,
     judge_window,
     judged_scores,
@@ -304,7 +304,6 @@ from exactdocs.retrieval.models import (
     named_library,
     outline,
     pick_reranker,
-    quoted_phrases,
     rank_matches,
     reciprocal_rank_fusion,
     reorder,
@@ -1242,7 +1241,7 @@ class RetrievalModes:
             fewer hits than asked for.
         """
         depth = choice.depth(limit)
-        phrases = quoted_phrases(query) if self.chunks is not None else ()
+        phrases = QuotedPhrases.of(query) if self.chunks is not None else QuotedPhrases()
         pool = max(depth, PHRASE_POOL) if phrases and choice.mode.needs_vectors else depth
         request = PipelineRequest(
             version=version,
@@ -1273,13 +1272,13 @@ class RetrievalModes:
             )
             return replace(cheaper, fallback_reason=reason)
         if phrases:
-            answer = (await self._holding(version, answer, phrases)).cut(depth)
+            answer = await self._holding(version, answer, phrases, depth)
         if answer.fallback_reason is None and choice.fallback_reason is not None:
             return replace(answer, fallback_reason=choice.fallback_reason)
         return answer
 
     async def _holding(
-        self, version: SearchableVersion, answer: PipelineAnswer, phrases: Sequence[str]
+        self, version: SearchableVersion, answer: PipelineAnswer, phrases: QuotedPhrases, depth: int
     ) -> PipelineAnswer:
         """Keep the hits that hold every quoted phrase; a ``bm25`` answer holds them already.
 
@@ -1287,21 +1286,31 @@ class RetrievalModes:
             version: The version searched: chunks come from its manifest only.
             answer: The pipeline's answer.
             phrases: The query's quoted phrases.
+            depth: How many hits the caller takes at most (``ModeChoice.depth``).
 
         Returns:
-            The hits whose chunk holds every phrase, best first, still complete only when the
-            answer was; ``candidates`` counts them.
+            At most ``depth`` hits whose chunk holds every phrase, best first, complete only when
+            the answer was and nothing was cut; ``candidates`` counts the hits that hold them and
+            ``reranked`` those of the kept ones a native reranker reordered (the first
+            ``reranked`` hits of the answer).
         """
         if answer.mode is RetrievalMode.BM25 or self.chunks is None or not answer.hits:
-            return answer
+            return answer.cut(depth)
         stored = await _chunks_of(self.chunks, version, answer, {})
-        kept = tuple(
-            hit
-            for hit in answer.hits
+        held = [
+            (position, hit)
+            for position, hit in enumerate(answer.hits)
             if (chunk := stored.get(hit.chunk_id)) is not None
-            and holds_phrases(chunk.chunk.heading_path, chunk.chunk.content, phrases)
+            and phrases.held_by(chunk.chunk.heading_path, chunk.chunk.content)
+        ]
+        kept = held[:depth]
+        return replace(
+            answer,
+            hits=tuple(hit for _, hit in kept),
+            candidates=len(held),
+            reranked=sum(1 for position, _ in kept if position < answer.reranked),
+            complete=answer.complete and len(held) <= depth,
         )
-        return replace(answer, hits=kept, candidates=len(kept))
 
     async def within_budget(
         self,
@@ -2404,7 +2413,7 @@ class SearchAllLibrariesUseCase:
         # A prefix narrows a deeper ranking, as in a search of one version; so do quoted phrases
         # where the vectors rank (BM25 keeps only the chunks that hold them already).
         limit = max(query.limit, PATH_PREFIX_POOL) if query.path_prefix else query.limit
-        if mode.needs_vectors and quoted_phrases(text.value):
+        if mode.needs_vectors and QuotedPhrases.of(text.value):
             limit = max(limit, PHRASE_POOL)
         near = _Nearest()
         if mode.needs_vectors:
@@ -2480,7 +2489,7 @@ class SearchAllLibrariesUseCase:
             The results; a chunk gone since the search (its manifest was collected) leaves none,
             nor does one only the vectors found that lacks a quoted phrase of the query (#695).
         """
-        phrases = quoted_phrases(text)
+        phrases = QuotedPhrases.of(text)
         wanted: dict[str, list[ChunkId]] = {}
         for entry in ranked:
             wanted.setdefault(entry.manifest_id, []).append(entry.chunk_id)
@@ -2492,10 +2501,10 @@ class SearchAllLibrariesUseCase:
             chunk = stored.get((entry.manifest_id, entry.chunk_id))
             if chunk is None:
                 continue
-            if entry.hit is None and not holds_phrases(
-                chunk.chunk.heading_path, chunk.chunk.content, phrases
+            if entry.hit is None and not phrases.held_by(
+                chunk.chunk.heading_path, chunk.chunk.content
             ):
-                continue  # BM25's hits hold the phrases: only the vector half is checked
+                continue  # the index's hits hold the phrases (SearchIndex): the vectors' are read
             hit = entry.hit or leading_hit(entry.chunk_id, entry.score, chunk.chunk.content, terms)
             hit = replace(
                 hit, score=entry.score, bm25_rank=entry.bm25_rank, vector_rank=entry.vector_rank
@@ -2650,10 +2659,12 @@ def _coverage_across(
         complete: Whether the ranking held every match.
 
     Returns:
-        The coverage; with a prefix, the matches inside it, complete only when the deeper ranking
-        held every match and they all fit the limit.
+        The coverage, complete only when the ranking held every match and they all fit the
+        limit: a prefix or a quoted phrase ranks deeper than the limit (#695). With a prefix,
+        the matches inside it.
     """
     if not query.path_prefix:
+        complete = complete and len(results) <= query.limit
         return CoverageOut(candidates=candidates, reranked=0, complete=complete)
     kept = sum(1 for r in results if inside(r.article_path, query.path_prefix))
     return CoverageOut(candidates=kept, reranked=0, complete=complete and kept <= query.limit)
@@ -7989,6 +8000,9 @@ class ExternalSearchIndex:
 
     The backend ranks; the snippets are cut from the stored chunks (``leading_hit``), and a hit
     the database no longer has (a removal the backend has not caught up with) is dropped. The
+    backends match words, not phrases: a quoted phrase (#695) is checked here on the stored
+    chunks (``QuotedPhrases``), on a ranking ``PHRASE_POOL`` deep, and the database's own index,
+    which applies phrases itself, counts the matches of a query that quotes one. The
     database's own index is still written, so switching back needs no reindex, and its format is
     what ``exactdocs reindex`` keeps current; a rebuild also writes the backend again.
     """
@@ -8040,14 +8054,17 @@ class ExternalSearchIndex:
             limit: The most hits.
 
         Returns:
-            The hits, best first, each naming its manifest.
+            The hits, best first, each naming its manifest; with a quoted phrase, those that
+            hold it, so fewer than ``limit`` when the backend's ``PHRASE_POOL`` best hold fewer.
         """
         terms = tuple(search_terms(query))
         wanted = list(dict.fromkeys(manifest_ids))
         if not terms or not wanted or limit < 1:
             return []
+        phrases = QuotedPhrases.of(query)
+        depth = (max(limit, PHRASE_POOL) if phrases else limit) + EXTERNAL_HIT_MARGIN
         hits = await self.backend.search(
-            wanted, TextQuery(text=query, terms=terms), tag_filter, limit + EXTERNAL_HIT_MARGIN
+            wanted, TextQuery(text=query, terms=terms), tag_filter, depth
         )
         allowed = set(wanted)
         hits = [h for h in hits if h.manifest_id in allowed]  # version isolation, whatever it did
@@ -8062,6 +8079,7 @@ class ExternalSearchIndex:
             )
             for h in hits
             if (chunk := stored.get((h.manifest_id, h.chunk_id))) is not None
+            and phrases.held_by(chunk.chunk.heading_path, chunk.chunk.content)
         ][:limit]
 
     async def count_many(
@@ -8075,12 +8093,15 @@ class ExternalSearchIndex:
             tag_filter: Which tags a chunk's article must carry.
 
         Returns:
-            How many chunks match, by manifest ID.
+            How many chunks match, by manifest ID: the backend's count, or the database index's
+            for a query that quotes a phrase (the backend would count every chunk with a word).
         """
         terms = tuple(search_terms(query))
         wanted = list(dict.fromkeys(manifest_ids))
         if not terms or not wanted:
             return {}
+        if QuotedPhrases.of(query):
+            return await self.local.count_many(wanted, query, tag_filter)
         counts = await self.backend.count(wanted, TextQuery(text=query, terms=terms), tag_filter)
         return {m: n for m, n in counts.items() if n and m in set(wanted)}
 

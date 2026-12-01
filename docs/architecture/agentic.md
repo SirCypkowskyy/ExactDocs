@@ -175,7 +175,8 @@ score 0.85 to 0.96, as real paraphrases do, so no threshold separates them.
     Order is compared as is, so a swap of any relation ("A with B", "A than B", "from v1 to v2")
     misses without a rule per word, and a re-ask in another word order misses too (accepted).
 
-`AGENT_CACHE_FORMAT` is 4: rows of an earlier term format are another scope.
+`AGENT_CACHE_FORMAT` is 5 (5: the explorer's instructions name quoted phrases, #695): rows of an
+earlier format are another scope.
 
 ### Serving and storing
 

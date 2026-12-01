@@ -44,6 +44,7 @@ from exactdocs.retrieval.models import (
     TagFilter,
     highlights,
     identifier_tokens,
+    phrase_words,
     quoted_phrases,
     search_terms,
 )
@@ -337,11 +338,18 @@ class PostgresSearchIndex:
             tag_filter: Tags the chunks must have.
 
         Returns:
-            The parameters; ``phrases`` and ``phrase_words`` only when the query quotes a phrase.
+            The parameters; ``phrases``, ``phrase_words`` and their casefolded ``folded`` and
+            ``folded_words`` only when the query quotes a phrase.
         """
         params: dict[str, object] = {"terms": list(terms), "manifests": list(manifest_ids)}
         if phrases := quoted_phrases(query):
-            params |= {"phrases": list(phrases), "phrase_words": " ".join(phrases)}
+            folded = [" ".join(phrase_words(p)) for p in phrases]
+            params |= {
+                "phrases": list(phrases),
+                "phrase_words": " ".join(phrases),
+                "folded": folded,
+                "folded_words": " ".join(folded),
+            }
         if tag_filter.tags:
             params["tags"] = json.dumps(list(tag_filter.tags))
         return params
