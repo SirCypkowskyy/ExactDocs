@@ -573,6 +573,118 @@ async def test_every_engine_cuts_a_phrase_into_words_the_same_way(
     assert (len(found), counted.get("m1", 0)) == ((1, 1) if expected(world.engine) else (0, 0))
 
 
+ANY_TAG = TagFilter(tags=(), match=TagMatch.ANY)
+
+
+@dataclass(frozen=True, slots=True)
+class Beside:
+    """An external backend beside a database's own index (SQLite or PostgreSQL), as the module
+    wires them; the ``world`` of the external cases puts the in-memory index there instead."""
+
+    retrieval: RetrievalModule
+    search: ExternalSearchIndex
+    local: str  # the database's index: an engine of SEARCH_BACKENDS
+
+    async def index(self, texts: dict[str, str]) -> None:
+        """Index one section per text in ``m1``."""
+        await self.retrieval.index_manifest(
+            IndexManifestCommand(
+                manifest_id="m1",
+                library=LIB,
+                ref="main",
+                config_hash="cfg",
+                articles=[
+                    ArticleChunksIn(
+                        path=f"{name}.md", blob_sha=name, tags=[], chunks=[section(name, text)]
+                    )
+                    for name, text in texts.items()
+                ],
+            )
+        )
+
+    async def found(self, query: str) -> tuple[list[str], int]:
+        """The snippets a search finds, best first, and how many chunks it counts."""
+        hits = await self.search.search("m1", query, ANY_TAG, 10)
+        counted = await self.search.count_many(["m1"], query, ANY_TAG)
+        return [h.snippet for h in hits], counted.get("m1", 0)
+
+
+@pytest.fixture(params=params(SEARCH_BACKEND_CASES, "external:"))
+def external_backend(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture(params=SEARCH_BACKENDS)
+async def beside(request: pytest.FixtureRequest, external_backend: str) -> AsyncIterator[Beside]:
+    local = request.param
+    if local != "sqlite":
+        request.getfixturevalue("on_" + local)
+    case = SEARCH_BACKEND_CASES[external_backend.removeprefix("external:")]
+    assert case.search is not None
+    container = Container.build(Settings())
+    async with container.running(jobs=False), case.search() as backend:
+        chunks = SqliteChunkRepository(engine=container.engine)
+        index = await _sql_index(local, container)
+        yield Beside(
+            _module(Clock(), chunks, index, backend),
+            ExternalSearchIndex(
+                backend=backend,
+                chunks=chunks,
+                local=index,
+                maintenance=index,
+                mirror=ExternalIndexes(chunks=chunks, search=backend),
+            ),
+            local,
+        )
+
+
+PLAIN = "Order a cafe creme at the bar."
+ACCENTED = "Ordered: café crème, twice."
+FOUR_DOTS = "Too late for a cafe creme...."
+
+
+async def test_a_phrase_the_backend_misses_is_found_by_the_database_index(beside: Beside) -> None:
+    # #706: SQLite's index ignores accents, so it holds "cafe creme" in "café crème"; the
+    # backend matches the words with their accents, or keeps only the chunks the phrase rule
+    # holds it in. Its answer was not full, so the search found one chunk and the count said 2.
+    await beside.index({"plain": PLAIN, "accented": ACCENTED})
+
+    found, counted = await beside.found('"cafe creme"')
+
+    both = _ignores_diacritics(beside.local)
+    assert (sorted(found), counted) == ((sorted([PLAIN, ACCENTED]), 2) if both else ([PLAIN], 1))
+
+
+async def test_a_phrase_the_database_index_misses_is_kept_from_the_backend(
+    beside: Beside,
+) -> None:
+    # #706 review: FTS5 keeps the four dots in the word, so SQLite's index misses "cafe creme"
+    # in "cafe creme....", which the backend's words and the phrase rule find: search keeps it,
+    # the count is the database index's.
+    await beside.index({"plain": PLAIN, "dots": FOUR_DOTS})
+
+    found, counted = await beside.found('"cafe creme"')
+
+    assert sorted(found) == sorted([PLAIN, FOUR_DOTS])
+    assert counted == (2 if _four_dots(beside.local) else 1)
+
+
+async def test_each_index_adds_the_holders_the_other_misses_after_the_backends(
+    beside: Beside,
+) -> None:
+    await beside.index({"plain": PLAIN, "dots": FOUR_DOTS, "accented": ACCENTED})
+
+    found, counted = await beside.found('"cafe creme"')
+    scores = [h.score for h in await beside.search.search("m1", '"cafe creme"', ANY_TAG, 10)]
+
+    accents = _ignores_diacritics(beside.local)
+    assert sorted(found[:2]) == sorted([PLAIN, FOUR_DOTS])  # the backend's, in its order
+    assert found[2:] == ([ACCENTED] if accents else [])  # then what only the database found
+    assert counted == 1 + _four_dots(beside.local) + accents
+    # The database index's scores are on another scale: sorting by score keeps the order.
+    assert scores == sorted(scores, reverse=True)
+
+
 async def test_the_tag_filter_keeps_chunks_with_any_of_the_tags(world: World) -> None:
     await world.index("m14", "v1.4.0", V14, tags=["guide"])
 
