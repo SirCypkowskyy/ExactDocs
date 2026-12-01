@@ -78,7 +78,10 @@ or a word processor types them) both work.
   and their top results can differ; every result holds the phrase. Unquoted queries are always
   ranked by the backend. The matches per library (`search_all_docs`' facets) are the database
   index's count, so they can be lower than the results when the backend holds a chunk the
-  database's index misses (on SQLite, "too large...." with four dots).
+  database's index misses (on SQLite, "too large...." with four dots); a library whose only
+  matches are such chunks shows results but no facet. When both indexes add chunks, those the
+  database's index adds score at most the backend's last result, so sorting by score keeps
+  the order.
 - **The same everywhere.** The REST search, `search_docs`, `search_all_docs`, `query-docs` and the
   web UI share the search, so quotes mean the same in each. A phrase is part of the query, so the
   1000-character limit of a query bounds it.

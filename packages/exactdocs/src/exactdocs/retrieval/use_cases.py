@@ -8062,7 +8062,8 @@ class ExternalSearchIndex:
             them (``count_many``). Its chunks are added, and none of the backend's lost: when it
             finds nothing the backend did not, the backend's answer stands; when it finds every
             chunk the backend kept and more, its answer is the answer; when each found chunks
-            the other did not, the backend's come first, then the database index's others. So
+            the other did not, the backend's come first, then the database index's others, each
+            scored at most the backend's last score. So
             the count can be lower than the hits when the backend holds a chunk the database's
             index misses (four dots after the phrase on SQLite).
         """
@@ -8099,7 +8100,14 @@ class ExternalSearchIndex:
             return kept  # nothing new: the backend's answer and ranking stand
         if held <= found:
             return local  # all the backend's and more: one ranking, the database index's
-        extra = [f for f in local if (f.manifest_id, f.hit.chunk_id) not in held]
+        # The database index's scores are on another scale: capped at the backend's last, so
+        # the scores never rise down the list (a client sorting by score keeps the order).
+        floor = kept[-1].hit.score
+        extra = [
+            replace(f, hit=replace(f.hit, score=min(f.hit.score, floor)))
+            for f in local
+            if (f.manifest_id, f.hit.chunk_id) not in held
+        ]
         return [*kept, *extra][:limit]
 
     async def count_many(

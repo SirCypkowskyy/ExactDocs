@@ -675,11 +675,14 @@ async def test_each_index_adds_the_holders_the_other_misses_after_the_backends(
     await beside.index({"plain": PLAIN, "dots": FOUR_DOTS, "accented": ACCENTED})
 
     found, counted = await beside.found('"cafe creme"')
+    scores = [h.score for h in await beside.search.search("m1", '"cafe creme"', ANY_TAG, 10)]
 
     accents = _ignores_diacritics(beside.local)
     assert sorted(found[:2]) == sorted([PLAIN, FOUR_DOTS])  # the backend's, in its order
     assert found[2:] == ([ACCENTED] if accents else [])  # then what only the database found
     assert counted == 1 + _four_dots(beside.local) + accents
+    # The database index's scores are on another scale: sorting by score keeps the order.
+    assert scores == sorted(scores, reverse=True)
 
 
 async def test_the_tag_filter_keeps_chunks_with_any_of_the_tags(world: World) -> None:
