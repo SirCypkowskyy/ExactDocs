@@ -466,6 +466,48 @@ instance's secret key. Changing it (or the secret key) only makes every cached a
 _OWNER_ONLY: Final[int] = 0o600
 """File mode of the secret key file: readable by its owner only."""
 
+# ---------------------------------------------------------------- move_to_postgres (#698)
+MOVE_BATCH_ROWS: Final[int] = 500
+"""A move to PostgreSQL inserts at most this many rows of a table per statement."""
+MOVE_BATCH_BYTES: Final[int] = 16 * 2**20
+"""... and stops a batch earlier once its text and BLOB values add up to this many bytes (images
+and article texts are large)."""
+MOVE_SKIPPED_TABLES: Final[tuple[str, ...]] = (
+    "alembic_version",
+    "retrieval_search",
+    "retrieval_search_format",
+)
+"""Tables a move never copies: the schema revision comes from migrating the target, and the search
+index (FTS5 on SQLite, its own table on PostgreSQL) is rebuilt from the chunks in the target's
+format. FTS5's shadow tables (``retrieval_search_*``), a dead rebuild's ``retrieval_search_next``,
+SQLite's own ``sqlite_*`` and the vector tables (``retrieval_vec_<id>``, copied apart) are skipped
+by their prefixes."""
+MOVE_SKIPPED_PREFIXES: Final[tuple[str, ...]] = ("sqlite_", "retrieval_search_", "retrieval_vec_")
+"""Name prefixes of the SQLite tables a move never copies as rows (see ``MOVE_SKIPPED_TABLES``)."""
+MOVE_SEALED_COLUMNS: Final[tuple[tuple[str, str, bytes], ...]] = (
+    ("ingestion_library_credentials", "sealed", CREDENTIALS_KEY_PURPOSE),
+    ("ingestion_webhooks", "sealed", WEBHOOK_SECRETS_PURPOSE),
+    ("retrieval_ai_providers", "sealed_key", AI_KEYS_PURPOSE),
+    ("identity_external_identities", "sealed_tokens", SIGN_IN_TOKENS_PURPOSE),
+)
+"""Every column that holds text sealed with the instance's secret key, and the key's purpose: a
+move checks that the key it will tell the operator to use opens each of them."""
+MOVE_COLUMN_TYPES: Final[frozenset[str]] = frozenset(
+    {
+        "bigint",
+        "boolean",
+        "bytea",
+        "character varying",
+        "integer",
+        "smallint",
+        "text",
+    }
+)
+"""PostgreSQL column types a move knows how to fill from SQLite's values; any other stops it
+before anything is written (a revision added a type this code was not taught)."""
+MOVE_INTEGER_TYPES: Final[frozenset[str]] = frozenset({"bigint", "integer", "smallint"})
+"""The integer types of ``MOVE_COLUMN_TYPES``: a column of one may own a sequence."""
+
 # ---------------------------------------------------------------- settings
 LOCAL_HOSTS: Final[tuple[str, ...]] = ("localhost", "127.0.0.1", "::1")
 """Hosts every instance accepts; anything else must be listed in EXACTDOCS_ALLOWED_HOSTS."""

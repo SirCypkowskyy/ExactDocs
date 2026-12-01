@@ -56,6 +56,7 @@ from exactdocs.bootstrap.mcp import build_stdio_mcp
 from exactdocs.bootstrap.mcp_config import Client, render
 from exactdocs.bootstrap.models_pull import default_models, hub_downloader
 from exactdocs.bootstrap.models_pull import pull as pull_models
+from exactdocs.bootstrap.move_to_postgres import MoveError, MoveSummary, move_to_postgres
 from exactdocs.bootstrap.outbound import publish as publish_outbound
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.telemetry import start_telemetry
@@ -1863,6 +1864,80 @@ def restore(
         )
     if summary.reindex_required:
         sys.stdout.write("The search index is in an older format: run `exactdocs reindex`.\n")
+
+
+@app.command
+def move_to_postgresql(
+    url: Annotated[
+        str,
+        Parameter(help="The empty PostgreSQL database: postgresql://user:password@host/database."),
+    ],
+) -> None:
+    """Copy this SQLite instance into an empty PostgreSQL database; nothing is imported again.
+
+    Local: reads the SQLite instance's data directory (EXACTDOCS_DATA_DIR), so run it where the
+    instance runs, with every ExactDocs process stopped. Libraries, versions, chunks, vectors (when
+    the database has pgvector), settings, accounts, API tokens, repository credentials, job history,
+    usage and AI spend come along; a database that is not empty, an unfinished job, or a secret key
+    that does not open the stored credentials is refused, and a failed move leaves the database
+    empty. The SQLite instance is left as it was. Then start every process with
+    EXACTDOCS_DATABASE_URL set to the database and EXACTDOCS_SECRET_KEY set to this instance's key.
+
+    Args:
+        url: The empty PostgreSQL database: postgresql://user:password@host/database.
+
+    Raises:
+        SystemExit: The move was refused or failed; the database holds nothing of it.
+    """
+    settings = Settings()
+    try:
+        summary = asyncio.run(move_to_postgres(settings, url))
+    except MoveError as exc:
+        message = f"exactdocs: {exc}"
+        raise SystemExit(message) from exc
+    _report_move(summary)
+    if summary.search_error is not None:
+        raise SystemExit(EXIT_FAILED)
+
+
+def _report_move(summary: MoveSummary) -> None:
+    """Say what a move copied, and what the operator does next.
+
+    Args:
+        summary: What the move did.
+    """
+    rows = sum(summary.rows.values())
+    sys.stdout.write(
+        f"Copied {summary.source} (schema {summary.schema_revision}) into {summary.target}: "
+        f"{rows} rows in {len(summary.rows)} tables, every count checked.\n"
+    )
+    if summary.vectors:
+        sys.stdout.write(f"Copied {summary.vectors} vectors into pgvector.\n")
+    if summary.vectors_dropped:
+        sys.stdout.write(
+            f"{summary.vectors_dropped} vectors were not copied: the database has no pgvector "
+            "(a superuser runs CREATE EXTENSION vector in it). Their embedding spaces are retired: "
+            "once pgvector is there, the configured embedding model embeds every version again.\n"
+        )
+    if summary.search_error is None:
+        sys.stdout.write(f"Search index rebuilt: {summary.search_entries} chunks.\n")
+    else:
+        sys.stdout.write(
+            f"The data is in place, but the search index could not be built "
+            f"({summary.search_error}): run `exactdocs reindex` with the PostgreSQL settings "
+            "before serving.\n"
+        )
+    key = (
+        "the EXACTDOCS_SECRET_KEY this command ran with"
+        if summary.key_source == "EXACTDOCS_SECRET_KEY"
+        else f"the key in {summary.key_source} (EXACTDOCS_SECRET_KEY=$(cat {summary.key_source}))"
+    )
+    sys.stdout.write(
+        f"Start every process with EXACTDOCS_DATABASE_URL set to that database and "
+        f"EXACTDOCS_SECRET_KEY set to {key}: the stored credentials open only with it. Job step "
+        "history (jobs.sqlite) is not carried over. The SQLite instance is unchanged: keep it "
+        "until the PostgreSQL one serves.\n"
+    )
 
 
 async def _reindex(settings: Settings) -> tuple[SearchIndexStateOut, RebuiltIndexOut]:
