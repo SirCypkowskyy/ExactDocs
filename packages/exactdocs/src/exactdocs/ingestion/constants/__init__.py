@@ -12,6 +12,8 @@ from exactdocs.ingestion.constants._dtos import (
 )
 from exactdocs.ingestion.constants._git import (
     ALLOWED_PROTOCOLS,
+    FETCH_BYTES_SETTING,
+    FETCH_FILES_SETTING,
     FETCH_TIMEOUT_SECONDS,
     MAX_FETCH_BYTES,
     MAX_FETCH_FILES,
@@ -20,11 +22,13 @@ from exactdocs.ingestion.constants._git import (
     MAX_PROCESSES,
     MAX_STDERR,
     MAX_STDOUT,
+    MAX_TREE_LISTING_BYTES,
     PREVIEW_WAIT_SECONDS,
     RENAME_LIMIT,
     RENAME_TIMEOUT_SECONDS,
     STALE_MARGIN_SECONDS,
     TIMEOUT_SECONDS,
+    TREE_LISTING_SETTING,
     WATCH_SECONDS,
 )
 from exactdocs.ingestion.constants._jobs import (
@@ -212,6 +216,8 @@ __all__ = [
     "ERROR_CODE",
     "EVERY_MINUTE",
     "EXPLICIT_SUFFIXES",
+    "FETCH_BYTES_SETTING",
+    "FETCH_FILES_SETTING",
     "FETCH_TIMEOUT_SECONDS",
     "FLAT_HOSTS",
     "FULL_SHA",
@@ -282,6 +288,7 @@ __all__ = [
     "MAX_STDOUT",
     "MAX_TAG_PATTERN",
     "MAX_TAG_RULES",
+    "MAX_TREE_LISTING_BYTES",
     "MAX_WANTED_IMAGES",
     "MAX_WEBHOOK_BYTES",
     "MERGED_HEADINGS_VERSION",
@@ -325,6 +332,7 @@ __all__ = [
     "STEPS_VERSION",
     "TAGS",
     "TIMEOUT_SECONDS",
+    "TREE_LISTING_SETTING",
     "UNEXPECTED_BACKOFF_CAP",
     "UNEXPECTED_ERROR",
     "UNFINISHED_JOBS_SQL",

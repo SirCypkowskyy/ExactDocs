@@ -78,6 +78,7 @@ from exactdocs.ingestion.constants import (
     MAX_SIMILARITY,
     MAX_STDERR,
     MAX_STDOUT,
+    MAX_TREE_LISTING_BYTES,
     PREVIEW_WAIT_SECONDS,
     RENAME_LIMIT,
     RENAME_TIMEOUT_SECONDS,
@@ -159,8 +160,9 @@ class _OutputTooBigError(RepositoryUnreachableError):
 class _Output:
     """What a finished git process printed, and its exit code."""
 
-    stdout: bytes
-    """Standard output, at most the call's cap plus one byte."""
+    stdout: bytearray
+    """Standard output, at most the call's cap plus one byte; as read, never copied (a tree
+    listing may be tens of MiB)."""
     stderr: str
     """Standard error, truncated and lower-cased: only classified, never shown."""
     code: int
@@ -203,7 +205,9 @@ class GitCli:
     timeout: float = TIMEOUT_SECONDS
     """Seconds one call that is not a fetch may take."""
     max_output: int = MAX_STDOUT
-    """The most bytes ``ls-remote``, a tree listing or a rename listing may print."""
+    """The most bytes ``ls-remote`` or a rename listing may print."""
+    max_tree_listing_bytes: int = MAX_TREE_LISTING_BYTES
+    """The most bytes a preview's tree listing (``ls-tree -r``) may print; it is held in memory."""
     work_root: Path | None = None
     """Where fetches get their folders; the temp dir when None."""
     known_hosts: Path | None = None
@@ -234,7 +238,8 @@ class GitCli:
         default_factory=lambda: asyncio.Semaphore(MAX_PROCESSES), compare=False, repr=False
     )
     """Bounds the cost of an unauthenticated endpoint: each slot is one git process, its helpers
-    and up to ``max_output`` bytes of output.
+    and up to ``max_output`` bytes of output (``max_tree_listing_bytes`` for a preview's listing,
+    which also holds one of the ``preview_slots``).
     """
     network: OutboundNetwork = field(
         default_factory=lambda: resolve_outbound(os.environ), compare=False
@@ -250,6 +255,9 @@ class GitCli:
         work_root: Path | None = None,
         known_hosts: Path | None = None,
         network: OutboundNetwork | None = None,
+        max_tree_listing_bytes: int = MAX_TREE_LISTING_BYTES,
+        max_fetch_files: int = MAX_FETCH_FILES,
+        max_fetch_bytes: int = MAX_FETCH_BYTES,
     ) -> Self:
         """Find ``git`` on ``PATH``; raises ``GitNotInstalledError`` when it is missing.
 
@@ -259,6 +267,9 @@ class GitCli:
             known_hosts: Remembered SSH host keys; none are kept when None.
             network: The outbound proxy, NO_PROXY and CA bundle; this process's standard
                 variables when None.
+            max_tree_listing_bytes: The most bytes a preview's tree listing may print.
+            max_fetch_files: The most files a fetch folder may hold.
+            max_fetch_bytes: The most bytes a fetch folder may hold.
 
         Returns:
             The adapter, with the other settings at their defaults.
@@ -269,7 +280,15 @@ class GitCli:
         git = shutil.which("git")
         if git is None:
             raise GitNotInstalledError
-        found = cls(git=git, timeout=timeout, work_root=work_root, known_hosts=known_hosts)
+        found = cls(
+            git=git,
+            timeout=timeout,
+            work_root=work_root,
+            known_hosts=known_hosts,
+            max_tree_listing_bytes=max_tree_listing_bytes,
+            max_fetch_files=max_fetch_files,
+            max_fetch_bytes=max_fetch_bytes,
+        )
         return found if network is None else replace(found, network=network)
 
     async def list_refs(
@@ -386,8 +405,8 @@ class GitCli:
         """Implement ``GitGateway.fetch_files``: the same checkout, but of exactly these files.
 
         The watchdog's size limit is ``max_bytes`` twice (each file is on disk once checked out
-        and once in git's pack) plus room for git's own files, instead of the whole-repository
-        limit, so a server cannot make a few images cost a repository.
+        and once in git's pack) plus room for git's own files, never more than the
+        whole-repository limit, so a server cannot make a few images cost a repository.
 
         Args:
             repository: The repository.
@@ -400,7 +419,9 @@ class GitCli:
         Yields:
             The folder with the checked-out files; it is removed afterwards.
         """
-        bounded = replace(self, max_fetch_bytes=2 * max_bytes + _GIT_OVERHEAD)
+        bounded = replace(
+            self, max_fetch_bytes=min(self.max_fetch_bytes, 2 * max_bytes + _GIT_OVERHEAD)
+        )
         async with bounded.checkout(
             repository,
             commit_sha,
@@ -554,7 +575,8 @@ class GitCli:
 
         The same hardening, deadline (``fetch_timeout``), size watchdog and process ``slots`` as
         ``fetch``, with ``preview_slots`` of its own. No blob is downloaded and nothing is checked
-        out. More than ``max_output`` bytes of paths is an error (``RepositoryUnreachableError``).
+        out. More than ``max_tree_listing_bytes`` of listing is an error (``TreeTooLargeError``):
+        git is stopped as soon as it prints more, so no more than that is ever held.
 
         Args:
             repository: The repository.
@@ -566,7 +588,7 @@ class GitCli:
             The path of every file, links left out, lossy-decoded.
 
         Raises:
-            TreeTooLargeError: The listing is longer than ``max_output``.
+            TreeTooLargeError: The listing is longer than ``max_tree_listing_bytes``.
             _failure: ``ls-tree`` failed: ``RepositoryUnreachableError``,
                 ``NotAGitRepositoryError``, ``RepositoryAuthRequiredError`` or (over ssh)
                 ``HostKeyChangedError``, as its output says.
@@ -574,10 +596,15 @@ class GitCli:
         async with self._trees(repository, commit_sha, refs, credential) as trees:
             try:
                 out = await trees.git(
-                    "ls-tree", "-r", "-z", "--full-tree", commit_sha, cap=self.max_output
+                    "ls-tree",
+                    "-r",
+                    "-z",
+                    "--full-tree",
+                    commit_sha,
+                    cap=self.max_tree_listing_bytes,
                 )
             except _OutputTooBigError:
-                raise TreeTooLargeError from None
+                raise TreeTooLargeError(self.max_tree_listing_bytes) from None
             if out.code:
                 raise _failure(out.stderr, ssh=trees.ssh)
             return _tree_files(out.stdout)
@@ -646,7 +673,7 @@ class GitCli:
                 return FetchedFile(problem=f"larger than {max_bytes} bytes")
             if data.code:
                 raise _failure(data.stderr, ssh=trees.ssh)
-            return FetchedFile(data=data.stdout)
+            return FetchedFile(data=bytes(data.stdout))
 
     async def read_files(
         self,
@@ -1281,7 +1308,7 @@ async def _blob(trees: _Trees, blob: str, max_bytes: int) -> FetchedFile:
         return FetchedFile(problem=f"larger than {max_bytes} bytes", code=ProblemCode.TOO_LARGE)
     if data.code:
         raise _failure(data.stderr, ssh=trees.ssh)
-    return FetchedFile(data=data.stdout)
+    return FetchedFile(data=bytes(data.stdout))
 
 
 async def _git_missing() -> Never:
@@ -1362,7 +1389,7 @@ async def _fetch_commit(
     raise CommitUnavailableError
 
 
-def _parse_renames(output: bytes) -> list[GitRename]:
+def _parse_renames(output: bytes | bytearray) -> list[GitRename]:
     """Parse ``diff-tree -z --name-status``: NUL-separated ``R<score>``, old path, new path.
 
     Args:
@@ -1407,8 +1434,11 @@ def _write_config(folder: Path, url: str, sparse: str) -> None:
     (git_dir / "info" / "attributes").write_text(_ATTRIBUTES, "utf-8")
 
 
-def _tree_files(output: bytes) -> list[str]:
+def _tree_files(output: bytearray) -> list[str]:
     """Parse ``ls-tree -r -z`` (NUL-ended entries ``mode type sha TAB path``): blobs only.
+
+    Walks the entries in place: a listing of a million files is never split into a list of a
+    million byte strings next to the paths it gives.
 
     Args:
         output: What ``ls-tree`` printed.
@@ -1417,14 +1447,19 @@ def _tree_files(output: bytes) -> list[str]:
         The paths of the regular files and executables, lossy-decoded.
     """
     paths = []
-    for entry in output.split(b"\0"):
-        meta, _, path = entry.partition(b"\t")
-        mode, _, rest = meta.partition(b" ")
-        # Symlinks (120000) are skipped by the import, so they are not previewed either.
-        if path and mode != b"120000" and rest.startswith(b"blob "):
-            # Lossy on purpose: names are shown, never used. Two different non-UTF-8 names may
-            # read alike (the renames use surrogateescape, which they need to look files up).
-            paths.append(path.decode(errors="replace"))
+    start, size = 0, len(output)
+    while start < size:
+        end = output.find(b"\0", start)
+        end = size if end < 0 else end
+        tab = output.find(b"\t", start, end)
+        if tab >= 0 and tab + 1 < end:
+            mode, _, rest = bytes(output[start:tab]).partition(b" ")
+            # Symlinks (120000) are skipped by the import, so they are not previewed either.
+            if mode != b"120000" and rest.startswith(b"blob "):
+                # Lossy on purpose: names are shown, never used. Two different non-UTF-8 names
+                # may read alike (renames use surrogateescape, which they need to look files up).
+                paths.append(output[tab + 1 : end].decode(errors="replace"))
+        start = end + 1
     return paths
 
 
@@ -1723,7 +1758,9 @@ def _proxy_trouble(stderr: str, network: OutboundNetwork) -> str | None:
     return None
 
 
-async def _read(process: Process, stream: asyncio.StreamReader | None, cap: int | None) -> bytes:
+async def _read(
+    process: Process, stream: asyncio.StreamReader | None, cap: int | None
+) -> bytearray:
     """Read to the end keeping at most ``cap + 1`` bytes (``MAX_STDERR`` if no cap).
 
     Going over ``cap`` kills the process group, so a server that streams forever is cut off at
@@ -1735,10 +1772,10 @@ async def _read(process: Process, stream: asyncio.StreamReader | None, cap: int 
         cap: The most bytes it may print; None keeps ``MAX_STDERR`` bytes and never kills.
 
     Returns:
-        What was kept.
+        What was kept: appended in place and returned as is, so a tree listing is never copied.
     """
     limit = MAX_STDERR if cap is None else cap
-    kept = b""
+    kept = bytearray()
     while stream and (chunk := await stream.read(65536)):
         kept += chunk[: limit + 1 - len(kept)]
         if cap is not None and len(kept) > cap:

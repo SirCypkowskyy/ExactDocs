@@ -883,6 +883,9 @@ def _system_git(settings: Settings, engine: AsyncEngine) -> tuple[GitCli | Missi
             work_root=work_root,
             known_hosts=settings.data_dir / KNOWN_HOSTS_FILE,
             network=outbound_network(settings),  # git's proxy, NO_PROXY and CA bundle (#538)
+            max_tree_listing_bytes=settings.max_tree_listing_bytes,
+            max_fetch_files=settings.max_fetch_files,
+            max_fetch_bytes=settings.max_fetch_bytes,
         )
     except GitNotInstalledError as exc:
         logger.warning("%s", exc)
