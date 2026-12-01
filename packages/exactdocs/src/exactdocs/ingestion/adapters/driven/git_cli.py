@@ -408,11 +408,11 @@ class GitCli:
 
         The trees and the index of every path come first, held to ``max_fetch_bytes`` only: they
         grow with the repository, not the files (elastic/kibana's blob-less ``.git`` is 7.1 MB
-        before the index of its 137,672 paths is written). Then the files are
-        checked out under a watchdog limit of what is on disk by then, plus the index again (git
-        writes the new one beside it), ``max_bytes`` twice (each file is on disk once checked out
-        and once in git's pack) and room for git's own files, never more than ``max_fetch_bytes``,
-        so a server cannot make a few images cost a repository.
+        before the index of its 137,672 paths is written). Then the files are checked out under a
+        watchdog limit of what is on disk by then, plus room for a second index (git writes the
+        new one before it replaces the old), ``max_bytes`` twice (each file is on disk once
+        checked out and once in git's pack) and room for git's own files, never more than
+        ``max_fetch_bytes``, so a server cannot make a few images cost a repository.
 
         Args:
             repository: The repository.
@@ -605,8 +605,8 @@ class GitCli:
             budget: The most bytes the files may add up to.
 
         Returns:
-            What is on disk, plus the index again, twice ``budget`` and ``_GIT_OVERHEAD``; at most
-            ``max_fetch_bytes``.
+            What is on disk, plus room for a second index, twice ``budget`` and
+            ``_GIT_OVERHEAD``; at most ``max_fetch_bytes``.
         """
         used, _ = await asyncio.to_thread(_measure, folder)
         index = await asyncio.to_thread(_file_size, folder / ".git" / "index")

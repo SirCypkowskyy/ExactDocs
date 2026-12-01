@@ -248,4 +248,8 @@ _ENTRY_FIELDS: Final[int] = 3
 _MAX_LINK_BYTES: Final[int] = 1024
 """The longest link target followed."""
 _GIT_OVERHEAD: Final[int] = 4 * 2**20
-""".git of a one-commit, blob-less fetch: trees, refs, config."""
+"""Room for what git writes beside a download's files: the new pack's index, refs, logs.
+
+What is on disk before the download (the trees, the index of every path) is measured and added
+on its own (``read_file``, ``read_files``, ``fetch_files``), not counted in this room.
+"""

@@ -4187,11 +4187,12 @@ def _too_large(error: FilesOverBudgetError | RepositoryTooLargeError) -> str:
         error: What ``fetch_files`` raised for that one image.
 
     Returns:
-        The skip's reason, naming the setting when a setting's limit tripped (#703).
+        The skip's reason, naming the setting when a setting's limit tripped (#703). It makes no
+        promise: raising that setting may still leave an image over ``EXACTDOCS_MAX_IMAGE_BYTES``.
     """
     if isinstance(error, FilesOverBudgetError):
         return "larger than what is left of the version's image budget"
-    return f"over the fetch limit {error.setting}: raise that setting to import it"
+    return f"over the fetch limit {error.setting}"
 
 
 def _read_images(folder: Path, paths: Sequence[str], budget: _ImageBudget) -> list[str]:

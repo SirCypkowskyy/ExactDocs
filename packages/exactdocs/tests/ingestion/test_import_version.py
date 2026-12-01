@@ -1759,8 +1759,7 @@ async def test_an_outside_image_over_the_fetch_limit_names_that_setting(tmp_path
     assert [i.path for i in world.catalog.stored[0].images] == names
     [(path, code, reason)] = world.progress.problems
     assert (path, code) == ("docs/media/big.png", "too_large")
-    assert "EXACTDOCS_MAX_FETCH_BYTES" in reason
-    assert "image budget" not in reason
+    assert reason == "over the fetch limit EXACTDOCS_MAX_FETCH_BYTES"  # no promise (#703)
 
 
 async def test_a_symlinked_image_is_not_followed(tmp_path: Path) -> None:
