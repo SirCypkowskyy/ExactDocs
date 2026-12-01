@@ -22,6 +22,10 @@
   to what is left of the version's image budget, not counting the repository's trees and index
   (#703), and never to more than `EXACTDOCS_MAX_FETCH_BYTES`: an image skipped for that setting
   names it.
+- They are fetched 50 at a time, and a fetch over a limit is halved to find the large files. When
+  a fetch setting trips, a fetch of no file at all tells whether the repository alone is over it
+  (a job resumed after the setting was lowered): then the rest are skipped naming the setting,
+  without a fetch each (#717).
 
 ### Limits
 
