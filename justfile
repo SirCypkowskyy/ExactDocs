@@ -107,6 +107,10 @@ golden-review *args:
 ingestion-bench *args:
     uv run python packages/exactdocs/evals/run_ingestion_bench.py {{ args }}
 
+# Write-turn benchmark: the fixture imported as 1, 2 and 4 libraries at once, on SQLite and on PostgreSQL (`--postgres-url`), with each import's wait for the shared write turn (docs/benchmark/ingestion/write-turns.md)
+write-turn-bench *args:
+    uv run python packages/exactdocs/evals/run_write_turn_bench.py {{ args }}
+
 # Retrieval benchmark: modes, models, rerankers and chunking measured on the golden set (docs/evals/retrieval-benchmark.md)
 retrieval-bench *args:
     uv run python packages/exactdocs/evals/run_retrieval_bench.py {{ args }}

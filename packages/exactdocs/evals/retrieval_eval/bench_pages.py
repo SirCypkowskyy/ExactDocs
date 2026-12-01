@@ -2,10 +2,10 @@
 
 Each page under ``docs/benchmark/`` holds generated blocks between ``<!-- bench:<name> -->`` and
 ``<!-- /bench -->``; everything around them is written by hand. This rewrites the blocks from
-``evals/results/*.json`` (ingestion, retrieval, agent, coding tasks, harnesses, and other tools'
-runs such as ``grounded-docs.json``) and the golden set, with the benchmarks' own Markdown
-renderers, adds the reports' new rows to ``results/history.json`` (``bench_history``), and with
-``--check`` fails when a page or the history differs from what they give. See
+``evals/results/*.json`` (ingestion, write turns, retrieval, agent, coding tasks, harnesses, and
+other tools' runs such as ``grounded-docs.json``) and the golden set, with the benchmarks' own
+Markdown renderers, adds the reports' new rows to ``results/history.json`` (``bench_history``),
+and with ``--check`` fails when a page or the history differs from what they give. See
 docs/benchmark/method/runs.md.
 """
 
@@ -36,6 +36,9 @@ from retrieval_eval.ingestion_cli import IngestionReport
 from retrieval_eval.ingestion_cli import markdown as ingestion_markdown
 from retrieval_eval.retrieval_bench import RetrievalBenchReport
 from retrieval_eval.retrieval_bench import markdown as retrieval_markdown
+from retrieval_eval.write_turn_bench import REPORT_NAME as WRITE_TURNS
+from retrieval_eval.write_turn_bench import WriteTurnReport
+from retrieval_eval.write_turn_bench import page_block as write_turn_block
 
 RESULTS: Final[Path] = Path(__file__).parents[1] / "results"
 PAGES: Final[Path] = Path(__file__).parents[4] / "docs" / "benchmark"
@@ -325,6 +328,16 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
         for name, file in grids.items()
         if (results / file).exists()
     }
+    path = results / f"{WRITE_TURNS}.json"
+    write_turns = (
+        {
+            "write-turns": write_turn_block(
+                WriteTurnReport.model_validate_json(path.read_text("utf-8"))
+            )
+        }
+        if path.exists()
+        else {}
+    )
     rows = history(results) if rows is None else rows
     return {
         "golden": golden_block(),
@@ -334,6 +347,7 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
         **agent_blocks(agent),
         **competitors,
         **rank_one,
+        **write_turns,
         **{
             f"history-{family}": bench_history.table(rows, family)
             for family in bench_history.COLUMNS
