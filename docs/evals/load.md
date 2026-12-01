@@ -8,7 +8,8 @@
       PostgreSQL.
     - No model, no network beyond loopback: a deterministic synthetic corpus is written as git
       repositories and imported with the real importer.
-    - It runs by hand, never in CI. The recorded run and what it found are on
+    - Full runs are by hand, never in CI; only a tiny SQLite run is part of the default acceptance
+      suite (`load_bench.feature`). The recorded run and what it found are on
       [Search load results](../benchmark/load/index.md).
 
 The other benchmarks measure what retrieval finds. This one measures how many searches an
@@ -22,12 +23,15 @@ load are out of scope.
 just load-bench                                   # SQLite only, PostgreSQL skipped
 just load-bench --postgres-url postgresql://postgres@127.0.0.1:5432/postgres
 EXACTDOCS_TEST_POSTGRES_URL=postgresql://postgres@127.0.0.1/postgres just load-bench
+PGPASSWORD=... just load-bench --postgres-url postgresql://bench@db.internal/postgres
 just load-bench --concurrency 1,8,32 --processes 2 --duration 10 --note "a quiet 8-CPU host"
 ```
 
 `--postgres-url` (or `EXACTDOCS_TEST_POSTGRES_URL`, as for the tests) names a server and a role
 that may create databases: the benchmark creates a throwaway database there and drops it at the
-end. With the default sizes a run takes about ten minutes, most of it the measured windows.
+end. Keep a password out of `--postgres-url`, where it lands in the shell's history and the
+process list: set `EXACTDOCS_TEST_POSTGRES_URL` instead, or `PGPASSWORD` (libpq reads it). With
+the default sizes a run takes about ten minutes, most of it the measured windows.
 
 | Option | Default | What it sets |
 |---|---|---|
@@ -37,7 +41,8 @@ end. With the default sizes a run takes about ten minutes, most of it the measur
 | `--concurrency` | `1,4,16` | searches in flight |
 | `--transports` | `rest,mcp` | REST search, MCP `search_docs`, or both |
 | `--warmup`, `--duration` | `1`, `5` | seconds of load before each window, and the window's length |
-| `--repeats` | `3` | runs per cell, interleaved: every cell's first run, then every second run |
+| `--repeats` | `3` | runs per cell, interleaved within one server: every cell's first run, then every second run |
+| `--keep-alive` | off | send each task's searches on one kept connection instead of a new one each (see [Connections](#connections)) |
 | `--libraries`, `--versions`, `--articles`, `--sections`, `--queries` | `8`, `5`, `100`, `10`, `400` | the corpus |
 | `--note` | none | the run's conditions, recorded in the report |
 | `--out` | `reports/evals` | where `load.json` and `load.md` go |
@@ -66,10 +71,12 @@ Each argument reaches the command whole: the recipe passes them as `"$@"`, so a 
       load balancer are not measured.
 
     It waits until every process has logged its startup, creates the first admin and mints an
-    API token, and checks that the first 50 queries find something.
+    API token, and checks that the first 50 queries find something, which also warms the server
+    up before any window.
 4. **Load.** For each transport and number of searches in flight, a closed loop: that many
-   workers share one HTTP client (one keep-alive connection each) and send the next search as
-   soon as the last one answered, taking the queries in turn. Each search names one library and
+   tasks share one HTTP client and send the next search as soon as the last one answered, each
+   on a new connection ([Connections](#connections)), taking the queries in turn from a
+   different place in each run of a cell (so a faster cell also reaches further into the 400). Each search names one library and
    one exact version, asks for BM25 and 5 results, and carries the token:
     - REST: `GET /api/v1/libraries/{owner}/{repo}/search?q=...&ref=...&mode=bm25&limit=5`;
     - MCP: one stateless JSON-RPC `tools/call` of `search_docs` on `/mcp` (the server runs MCP
@@ -83,19 +90,47 @@ Each argument reaches the command whole: the recipe passes them as `"$@"`, so a 
    second, p50, p95 and p99 latency (send to last byte, linear interpolation between ranks),
    errors, and CPU in cores over the window:
     - the load generator's own process;
-    - the server's processes (on Linux, from `/proc`; PostgreSQL's own processes are not in it);
+    - the server's process tree, and each serving process on its own (on Linux, from `/proc`; a
+      process that is gone is left out; PostgreSQL's own processes are not in it);
     - the whole machine, other work on it included, with the load average.
 
     A cell's numbers are the medians of its runs, with the lowest and highest rate, so the spread
-    of a noisy machine shows.
+    of a noisy machine shows, and the busiest and idlest serving process's CPU, so an uneven
+    spread over several processes shows.
+
+## Connections
+
+The processes of one server share its listening socket: the kernel hands a new connection to
+whichever process accepts it first, and a kept-alive connection then stays with that process for
+as long as it is open. With a few kept connections opened at once, one process can take several
+of them and another none, so a "4 processes" cell may measure 2 or 3 (seen while #699 was
+reviewed: 66 against 113 searches per second at 16 in flight, depending on which processes took
+the connections).
+
+So by default each search opens its own connection, and a process that is busy leaves the next
+one to a free one; the *Busiest / idlest process* column shows how even the load was. That costs
+a TCP connection per search on loopback (well under a millisecond against searches of tens of
+milliseconds). `--keep-alive` measures the other case, closer to a few long-lived clients (an
+agent's MCP client keeps its connection): expect several processes to share it unevenly. Behind a
+load balancer that spreads requests rather than connections, neither applies.
 
 ## Reading the numbers
 
 - The load generator runs on the same machine as the server, and PostgreSQL usually does too:
   they share its CPUs. The client's CPU column says how much it took; near a whole core it, not
   the server, would limit the rate (it stays far below that at these rates).
-- The machine CPU column counts everything on the machine. When it is well above the client's and
-  the server's, other work was running and the numbers are lower than a quiet machine gives.
+- The machine CPU column counts everything on the machine: with PostgreSQL on the same machine,
+  its backends are in it as well as any other work. When it is well above the client's and the
+  server's on SQLite, other work was running and the numbers are lower than a quiet machine
+  gives.
+- The servers run one after another, minutes apart; only the runs of one server interleave. On a
+  shared machine, two servers' numbers may differ because the machine was busier for one.
+- It is a closed loop: a new search starts only when one ends. Once the rate stops growing, the
+  latency is about the searches in flight divided by the rate, and adding searches in flight
+  only adds waiting. Searches arriving faster than the rate (an open loop, many independent
+  clients) would make the waits grow without bound instead.
+- At 1 in flight a 5 s window holds about 50 to 100 searches, so its p99 is close to the slowest
+  one.
 - Without `pg_search` (ParadeDB), PostgreSQL answers with its own full-text search
   (`postgres_fts`), which ranks differently and costs differently; the report names the engine
   that answered.

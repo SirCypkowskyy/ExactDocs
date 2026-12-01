@@ -7,7 +7,7 @@
     - Moving does not make imports faster: the writes that store and index a version take turns on
       one lock on both databases.
     - One measurement of search throughput exists, on one 4-CPU machine: one SQLite process served
-      at most 31 to 35 searches per second, PostgreSQL's processes at most 44 to 49
+      at most 32 to 36 searches per second, PostgreSQL's processes at most 46 to 50
       ([Measured search throughput](#measured-search-throughput)). No limit of SQLite in users,
       libraries, chunks or database size has been measured.
     - There is no migration path: a PostgreSQL instance starts empty and imports its libraries
@@ -56,7 +56,7 @@ what would lift it (a key per library), is in
 Move to PostgreSQL when one of these is true:
 
 - One process no longer serves your readers. On one 4-CPU machine one SQLite process stopped
-  gaining at about 4 searches in flight, 31 to 35 per second
+  gaining at about 4 searches in flight, 32 to 36 per second
   ([Measured search throughput](#measured-search-throughput)); your corpus and hardware decide
   where your point is, so watch it on your instance: with `EXACTDOCS_METRICS=true`,
   `http_server_request_duration_seconds` and `http_server_active_requests` show whether requests
@@ -96,8 +96,9 @@ directory there, so a job runs only on the process that took it.
 ## Measured search throughput
 
 The [search load benchmark](../evals/load.md) (`just load-bench`) sends BM25 searches over REST
-and MCP `search_docs` to `exactdocs serve`, a fixed number in flight at a time, and counts the
-searches per second and their latency. It was recorded once, with these conditions:
+and MCP `search_docs` to `exactdocs serve`, a fixed number in flight at a time, each on a new
+connection so that every process gets its share, and counts the searches per second and their
+latency. It was recorded once, with these conditions:
 
 - one 4-CPU container (Intel Xeon, 2.1 GHz, 15.7 GB) shared with other work during the run; the
   server, the load generator and PostgreSQL all on it;
@@ -106,26 +107,29 @@ searches per second and their latency. It was recorded once, with these conditio
 - a synthetic corpus of 8 libraries of 5 versions, 1,100 chunks per version (16,027 distinct
   chunks), each search on one exact version, 5 results, no model;
 - several PostgreSQL processes as `WEB_CONCURRENCY` in one server; each cell run three times for
-  5 s, the median kept.
+  5 s, the median kept; the servers measured one after another, minutes apart, so they did not
+  share the same moments of the machine;
+- a closed loop: a new search starts only when one ends, so past the best rate more searches in
+  flight only lengthen each one's wait.
 
 | Server | 1 in flight | Best | Searches in flight at best | p95 at best |
 |---|---|---|---|---|
-| SQLite, 1 process | 19.6/s REST, 16.6/s MCP | 34.6/s REST, 31.0/s MCP | 4 | 177 ms, 204 ms |
-| PostgreSQL, 1 process | 12.8/s, 13.8/s | 38.0/s, 33.8/s | 16, 4 | 537 ms, 199 ms |
-| PostgreSQL, 2 processes | 14.0/s, 12.8/s | 49.4/s, 44.0/s | 16 | 565 ms, 652 ms |
-| PostgreSQL, 4 processes | 13.0/s, 11.6/s | 41.0/s, 39.6/s | 4, 16 | 184 ms, 687 ms |
+| SQLite, 1 process | 18.2/s REST, 18.4/s MCP | 36.4/s REST, 32.2/s MCP | 4 | 173 ms, 185 ms |
+| PostgreSQL, 1 process | 12.0/s, 11.2/s | 35.6/s, 32.6/s | 4 | 209 ms, 216 ms |
+| PostgreSQL, 2 processes | 13.2/s, 13.0/s | 49.8/s, 46.2/s | 16 | 516 ms, 538 ms |
+| PostgreSQL, 4 processes | 12.8/s, 11.4/s | 41.4/s, 40.8/s | 16 | 644 ms, 664 ms |
 
 What this run says, and no more:
 
 - One SQLite process stopped gaining at about 4 searches in flight; more only made each search
   wait longer (median above 500 ms at 16).
-- On this machine, PostgreSQL's processes served at most about 1.4 times what one SQLite process
-  did, and 4 processes no more than 2: the 4 CPUs were then busy with the server, PostgreSQL
-  and the other work. More CPUs, or PostgreSQL on its own host, may let more processes add more;
-  that was not measured.
+- On this machine, 2 PostgreSQL processes served about 1.4 times what one SQLite process did.
+  4 processes, with the load spread evenly over them, served no more than 2; the machine was then
+  nearly fully busy, but the run does not separate PostgreSQL's share of it from the other work,
+  so it does not tell why. More CPUs, or PostgreSQL on its own host, were not measured.
 - One search at a time was slower on PostgreSQL's full-text search than on SQLite.
-- The runs of a cell differed by up to 31% because the machine was shared: read small
-  differences as noise.
+- The runs of one cell differed by up to a factor of two because the machine was shared: read
+  differences of a few searches per second as noise.
 
 Every cell, the CPU each part used and the run's details are in
 [Search load results](../benchmark/load/index.md).

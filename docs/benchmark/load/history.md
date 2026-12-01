@@ -20,30 +20,30 @@ errors of all of them. The history of all of them is
 
 | Date | Server | Transport | In flight | Chunks per version | CPUs | Commit | Searches/s | p50 ms | p95 ms | p99 ms | Errors |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| 2026-12-01 | SQLite, 1 process | REST | 1 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 19.6 | 46.8 | 92.6 | 100.2 | 0 |
-| 2026-12-01 | SQLite, 1 process | REST | 4 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 34.6 | 112.5 | 177.2 | 198.6 | 0 |
-| 2026-12-01 | SQLite, 1 process | REST | 16 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 31.0 | 524.5 | 596.8 | 642.6 | 0 |
-| 2026-12-01 | SQLite, 1 process | MCP | 1 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 16.6 | 52.9 | 109.2 | 125.4 | 0 |
-| 2026-12-01 | SQLite, 1 process | MCP | 4 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 31.0 | 122.6 | 204.2 | 229.8 | 0 |
-| 2026-12-01 | SQLite, 1 process | MCP | 16 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 25.6 | 634.1 | 764.4 | 868.5 | 0 |
-| 2026-12-01 | PostgreSQL, 1 process | REST | 1 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 12.8 | 54.2 | 162.1 | 176.7 | 0 |
-| 2026-12-01 | PostgreSQL, 1 process | REST | 4 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 37.6 | 89.6 | 201.1 | 226.3 | 0 |
-| 2026-12-01 | PostgreSQL, 1 process | REST | 16 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 38.0 | 390.2 | 537.3 | 572.4 | 0 |
-| 2026-12-01 | PostgreSQL, 1 process | MCP | 1 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 13.8 | 52.5 | 132.9 | 155.5 | 0 |
-| 2026-12-01 | PostgreSQL, 1 process | MCP | 4 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 33.8 | 104.3 | 199.0 | 224.4 | 0 |
-| 2026-12-01 | PostgreSQL, 1 process | MCP | 16 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 32.0 | 493.4 | 640.8 | 713.6 | 0 |
-| 2026-12-01 | PostgreSQL, 2 processes | REST | 1 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 14.0 | 57.6 | 139.9 | 159.8 | 0 |
-| 2026-12-01 | PostgreSQL, 2 processes | REST | 4 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 40.4 | 87.7 | 181.7 | 200.2 | 0 |
-| 2026-12-01 | PostgreSQL, 2 processes | REST | 16 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 49.4 | 324.6 | 565.4 | 627.9 | 0 |
-| 2026-12-01 | PostgreSQL, 2 processes | MCP | 1 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 12.8 | 62.4 | 142.8 | 160.7 | 0 |
-| 2026-12-01 | PostgreSQL, 2 processes | MCP | 4 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 38.8 | 91.5 | 186.9 | 255.6 | 0 |
-| 2026-12-01 | PostgreSQL, 2 processes | MCP | 16 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 44.0 | 397.1 | 651.5 | 714.5 | 0 |
-| 2026-12-01 | PostgreSQL, 4 processes | REST | 1 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 13.0 | 60.6 | 146.8 | 166.6 | 0 |
-| 2026-12-01 | PostgreSQL, 4 processes | REST | 4 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 41.0 | 80.3 | 184.1 | 208.4 | 0 |
-| 2026-12-01 | PostgreSQL, 4 processes | REST | 16 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 39.0 | 393.1 | 561.6 | 629.5 | 0 |
-| 2026-12-01 | PostgreSQL, 4 processes | MCP | 1 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 11.6 | 70.2 | 157.4 | 171.1 | 0 |
-| 2026-12-01 | PostgreSQL, 4 processes | MCP | 4 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 36.2 | 96.3 | 198.3 | 232.7 | 0 |
-| 2026-12-01 | PostgreSQL, 4 processes | MCP | 16 | 1,100 | 4 | `7d8dcbd` (uncommitted changes) | 39.6 | 413.0 | 687.2 | 768.7 | 0 |
+| 2026-12-01 | SQLite, 1 process | REST | 1 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 18.2 | 48.3 | 95.9 | 107.9 | 0 |
+| 2026-12-01 | SQLite, 1 process | REST | 4 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 36.4 | 107.8 | 172.6 | 187.9 | 0 |
+| 2026-12-01 | SQLite, 1 process | REST | 16 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 31.4 | 530.2 | 597.7 | 632.8 | 0 |
+| 2026-12-01 | SQLite, 1 process | MCP | 1 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 18.4 | 47.4 | 98.0 | 106.1 | 0 |
+| 2026-12-01 | SQLite, 1 process | MCP | 4 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 32.2 | 121.1 | 185.2 | 199.4 | 0 |
+| 2026-12-01 | SQLite, 1 process | MCP | 16 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 28.4 | 574.7 | 666.2 | 687.8 | 0 |
+| 2026-12-01 | PostgreSQL, 1 process | REST | 1 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 12.0 | 59.3 | 159.3 | 173.8 | 0 |
+| 2026-12-01 | PostgreSQL, 1 process | REST | 4 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 35.6 | 100.7 | 208.9 | 228.8 | 0 |
+| 2026-12-01 | PostgreSQL, 1 process | REST | 16 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 33.0 | 451.9 | 700.6 | 803.1 | 0 |
+| 2026-12-01 | PostgreSQL, 1 process | MCP | 1 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 11.2 | 66.8 | 161.8 | 189.0 | 0 |
+| 2026-12-01 | PostgreSQL, 1 process | MCP | 4 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 32.6 | 111.4 | 215.9 | 250.3 | 0 |
+| 2026-12-01 | PostgreSQL, 1 process | MCP | 16 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 30.4 | 526.2 | 662.1 | 699.1 | 0 |
+| 2026-12-01 | PostgreSQL, 2 processes | REST | 1 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 13.2 | 53.8 | 150.5 | 171.5 | 0 |
+| 2026-12-01 | PostgreSQL, 2 processes | REST | 4 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 40.8 | 82.9 | 177.1 | 196.7 | 0 |
+| 2026-12-01 | PostgreSQL, 2 processes | REST | 16 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 49.8 | 317.1 | 516.4 | 575.0 | 0 |
+| 2026-12-01 | PostgreSQL, 2 processes | MCP | 1 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 13.0 | 57.6 | 152.4 | 161.1 | 0 |
+| 2026-12-01 | PostgreSQL, 2 processes | MCP | 4 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 37.4 | 88.0 | 196.1 | 218.7 | 0 |
+| 2026-12-01 | PostgreSQL, 2 processes | MCP | 16 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 46.2 | 350.1 | 538.4 | 613.9 | 0 |
+| 2026-12-01 | PostgreSQL, 4 processes | REST | 1 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 12.8 | 65.0 | 157.7 | 176.5 | 0 |
+| 2026-12-01 | PostgreSQL, 4 processes | REST | 4 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 40.0 | 83.9 | 187.5 | 223.3 | 0 |
+| 2026-12-01 | PostgreSQL, 4 processes | REST | 16 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 41.4 | 372.7 | 644.2 | 700.9 | 0 |
+| 2026-12-01 | PostgreSQL, 4 processes | MCP | 1 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 11.4 | 71.5 | 166.7 | 184.5 | 0 |
+| 2026-12-01 | PostgreSQL, 4 processes | MCP | 4 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 32.6 | 109.2 | 250.1 | 272.1 | 0 |
+| 2026-12-01 | PostgreSQL, 4 processes | MCP | 16 | 1,100 | 4 | [`57d7e93`](https://github.com/SirCypkowskyy/ExactDocs/commit/57d7e935f94c16231db7d9c0d080a4ce4743f7b3) | 40.8 | 373.4 | 664.1 | 759.9 | 0 |
 
 </div>
 <!-- /bench -->
