@@ -52,8 +52,8 @@ flight (at 1 in flight one search at a time cannot keep several processes busy).
 - **The machine was not quiet, and the servers ran at different times.** The servers were
   measured one after another (SQLite, then PostgreSQL with 1, 2 and 4 processes), minutes apart;
   only the runs of one server interleave. Other agents' builds and tests ran meanwhile: the load
-  average rose from 1.5 to 5.9 during the run, and the three runs of a cell differ by up to a
-  factor of two (PostgreSQL with 1 process, REST, 1 in flight: 11.6 to 23.8 per second). Read
+  average rose from 1.5 to 6.3 during the run (the *Machine load* line below), and the three runs
+  of a cell differ by up to a factor of two (PostgreSQL with 1 process, REST, 1 in flight: 11.6 to 23.8 per second). Read
   differences of a few searches per second, between servers too, as noise; a quiet machine is
   likely to give higher numbers.
 
@@ -66,8 +66,9 @@ flight (at 1 in flight one search at a time cannot keep several processes busy).
 - Search engines: SQLite's FTS5 (BM25); PostgreSQL's full-text search (`pg_search` not installed).
 - Corpus (seed 699): 8 libraries of 5 versions each, 40 versions; 100 articles of 10 sections (80 words each) per version; 1,100 chunks per version, 16,027 distinct chunks stored; 400 queries.
 - Load: BM25, 5 results per search, one exact version each; 1, 4, 16 searches in flight; 1 s warm-up then 5 s measured; 3 runs per cell; each search on a new connection.
-- Order: one server at a time (SQLite, then each PostgreSQL process count), minutes apart; within a server, every cell's first run, then every second run, and so on. Servers are therefore compared across different moments of a shared machine.
-- Closed loop: a new search starts only when one ends, so at saturation the latency is about the searches in flight divided by the rate; more arrivals than the rate (an open loop) would make it grow without bound. At 1 in flight a window holds about 50 to 100 searches, so p99 is close to the slowest one.
+- Order: one server at a time (SQLite, 1 process, then PostgreSQL, 1 process, then PostgreSQL, 2 processes, then PostgreSQL, 4 processes), each after the last; within a server, every cell's first run, then every second run, and so on. Servers are therefore compared across different moments of the machine.
+- Closed loop: a new search starts only when one ends, so at saturation the latency is about the searches in flight divided by the rate; more arrivals than the rate (an open loop) would make it grow without bound. At 1 in flight a window held 52 to 119 searches, so its p99 is close to the slowest one.
+- Machine load (1-minute load average at the end of each window): 1.5 at the first, 6.3 at the last, 1.5 to 6.3 over the run.
 - Conditions: a 4-CPU cloud container shared with other agents' builds and tests during the run; PostgreSQL 16 is a private local cluster with default settings except max_connections=300, on the same machine
 
 ### Best rate per server

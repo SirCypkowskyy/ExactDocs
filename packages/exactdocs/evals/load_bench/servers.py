@@ -26,6 +26,8 @@ import psycopg
 from psycopg import sql
 from sqlalchemy.engine import make_url
 
+from load_bench.load import serving_processes
+
 STARTUP_SECONDS: Final[float] = 120.0
 """How long a server may take to have every process ready."""
 STOP_SECONDS: Final[float] = 30.0
@@ -169,6 +171,7 @@ def serving(
         try:
             url = f"http://127.0.0.1:{port}"
             engine = _wait_ready(process, url, log_path, expected)
+            check_processes(process.pid, expected)
             yield Server(
                 url=url,
                 pid=process.pid,
@@ -183,6 +186,24 @@ def serving(
             except subprocess.TimeoutExpired:
                 process.kill()
                 process.wait()
+
+
+def check_processes(pid: int, expected: int) -> None:
+    """Make sure as many processes serve as were asked for, where ``/proc`` can tell.
+
+    Args:
+        pid: The ``exactdocs serve`` process.
+        expected: The processes it should serve with.
+
+    Raises:
+        RuntimeError: Another number serves: the cells would be labelled wrongly.
+    """
+    if not Path("/proc").is_dir():
+        return
+    found = serving_processes(pid)
+    if len(found) != expected:
+        message = f"asked for {expected} serving processes, found {len(found)}: {found}"
+        raise RuntimeError(message)
 
 
 def _wait_ready(process: subprocess.Popen[bytes], url: str, log: Path, expected: int) -> str:

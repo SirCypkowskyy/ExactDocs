@@ -114,6 +114,11 @@ milliseconds). `--keep-alive` measures the other case, closer to a few long-live
 agent's MCP client keeps its connection): expect several processes to share it unevenly. Behind a
 load balancer that spreads requests rather than connections, neither applies.
 
+At the higher rates every search leaves a closed connection in `TIME_WAIT` on loopback for about
+a minute, each holding an ephemeral port: about 50 searches per second leave some 3,000, well
+inside Linux's default range of about 28,000. A run thousands of times faster would run out of
+ports; use `--keep-alive` there and read the per-process CPU.
+
 ## Reading the numbers
 
 - The load generator runs on the same machine as the server, and PostgreSQL usually does too:
@@ -129,8 +134,8 @@ load balancer that spreads requests rather than connections, neither applies.
   latency is about the searches in flight divided by the rate, and adding searches in flight
   only adds waiting. Searches arriving faster than the rate (an open loop, many independent
   clients) would make the waits grow without bound instead.
-- At 1 in flight a 5 s window holds about 50 to 100 searches, so its p99 is close to the slowest
-  one.
+- At 1 in flight a window holds few searches (the report's *Closed loop* line says how many),
+  so its p99 is close to the slowest one.
 - Without `pg_search` (ParadeDB), PostgreSQL answers with its own full-text search
   (`postgres_fts`), which ranks differently and costs differently; the report names the engine
   that answered.

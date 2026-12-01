@@ -41,7 +41,7 @@ from load_bench.report import (
     markdown,
     run_stats,
 )
-from load_bench.servers import server_environment, started_processes
+from load_bench.servers import check_processes, server_environment, started_processes
 from retrieval_eval.bench_history import load as load_rows
 from retrieval_eval.bench_history import table
 
@@ -114,6 +114,13 @@ def test_a_process_that_is_gone_is_skipped_and_the_others_are_read() -> None:
 
 def test_a_process_without_workers_serves_itself() -> None:
     assert serving_processes(os.getpid()) == [os.getpid()]
+
+
+@pytest.mark.skipif(not Path("/proc").is_dir(), reason="reads /proc")
+def test_a_server_with_another_number_of_processes_is_refused() -> None:
+    check_processes(os.getpid(), 1)
+    with pytest.raises(RuntimeError, match="asked for 4 serving processes, found 1"):
+        check_processes(os.getpid(), 4)
 
 
 # ---------------------------------------------------------------- the corpus
@@ -263,8 +270,13 @@ def test_the_report_names_the_conditions_and_tabulates_every_cell() -> None:
         "2 libraries of 3 versions each, 6 versions",
         "25 chunks per version, 90 distinct chunks stored",
         "1 run per cell; each search on a new connection.",
-        "Order: one server at a time",
+        (
+            "Order: one server at a time (SQLite, 1 process, then PostgreSQL, 1 process, then "
+            "PostgreSQL, 4 processes)"
+        ),
         "Closed loop: a new search starts only when one ends",
+        "At 1 in flight a window held 8 to 20 searches",
+        "load average at the end of each window): 1.5 at the first, 1.5 at the last",
         "Conditions: a shared machine",
         "| SQLite, 1 process | 4 | 40.0 | 40.0-40.0 |",
         "| PostgreSQL, 4 processes | REST | 80.0 | 4 |",
@@ -285,6 +297,7 @@ def test_a_run_with_uncommitted_changes_says_so() -> None:
 
 def test_the_report_says_what_was_skipped() -> None:
     text = body(_report(postgres=False))
+    assert "- Order: every cell's first run" in text
     assert "PostgreSQL did not run" in text
     assert "- Skipped: PostgreSQL: no URL given." in text
     assert "PostgreSQL, 1 process" not in text

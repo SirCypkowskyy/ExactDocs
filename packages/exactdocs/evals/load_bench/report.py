@@ -248,6 +248,65 @@ def _spread(c: Cell, processes: int) -> str:
     return f"{c.busiest_process_cpu:.2f} / {c.idlest_process_cpu:.2f}"
 
 
+def _order_line(report: LoadReport) -> str:
+    """In what order the servers ran, from the report's servers.
+
+    Returns:
+        A Markdown list item.
+    """
+    within = "every cell's first run, then every second run, and so on"
+    if len(report.servers) <= 1:
+        return f"- Order: {within}."
+    names = ", then ".join(s.name for s in report.servers)
+    return (
+        f"- Order: one server at a time ({names}), each after the last; within a server, "
+        f"{within}. Servers are therefore compared across different moments of the machine."
+    )
+
+
+def _loop_line(report: LoadReport) -> str:
+    """The closed loop's consequence, and how many searches a window at 1 in flight held.
+
+    Returns:
+        A Markdown list item.
+    """
+    line = (
+        "- Closed loop: a new search starts only when one ends, so at saturation the latency is "
+        "about the searches in flight divided by the rate; more arrivals than the rate (an open "
+        "loop) would make it grow without bound."
+    )
+    held = [
+        r.requests for s in report.servers for c in s.cells if c.concurrency == 1 for r in c.runs
+    ]
+    if held:
+        line += (
+            f" At 1 in flight a window held {min(held)} to {max(held)} searches, so its p99 is "
+            "close to the slowest one."
+        )
+    return line
+
+
+def _load_line(report: LoadReport) -> str:
+    """The machine's load average over the run, from every run's.
+
+    Returns:
+        A Markdown list item; empty when it was not measured.
+    """
+    loads = [
+        r.load_average
+        for s in report.servers
+        for c in s.cells
+        for r in c.runs
+        if r.load_average is not None
+    ]
+    if not loads:
+        return ""
+    return (
+        f"- Machine load (1-minute load average at the end of each window): {loads[0]:.1f} at the "
+        f"first, {loads[-1]:.1f} at the last, {min(loads):.1f} to {max(loads):.1f} over the run."
+    )
+
+
 def run_lines(report: LoadReport) -> list[str]:
     """What ran: the commit, machine, databases, corpus and load.
 
@@ -290,18 +349,11 @@ def run_lines(report: LoadReport) -> list[str]:
                 else "each search on a new connection."
             )
         ),
-        (
-            "- Order: one server at a time (SQLite, then each PostgreSQL process count), minutes "
-            "apart; within a server, every cell's first run, then every second run, and so on. "
-            "Servers are therefore compared across different moments of a shared machine."
-        ),
-        (
-            "- Closed loop: a new search starts only when one ends, so at saturation the latency "
-            "is about the searches in flight divided by the rate; more arrivals than the rate "
-            "(an open loop) would make it grow without bound. At 1 in flight a window holds "
-            "about 50 to 100 searches, so p99 is close to the slowest one."
-        ),
+        _order_line(report),
+        _loop_line(report),
+        _load_line(report),
     ]
+    lines = [line for line in lines if line]
     if report.note:
         lines.append(f"- Conditions: {report.note}")
     lines += [f"- Skipped: {reason}" for reason in report.skipped]

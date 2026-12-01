@@ -8,8 +8,9 @@ Searches per second and latency of BM25 search over REST and MCP `search_docs` a
 - Search engines: SQLite's FTS5 (BM25); PostgreSQL's full-text search (`pg_search` not installed).
 - Corpus (seed 699): 8 libraries of 5 versions each, 40 versions; 100 articles of 10 sections (80 words each) per version; 1,100 chunks per version, 16,027 distinct chunks stored; 400 queries.
 - Load: BM25, 5 results per search, one exact version each; 1, 4, 16 searches in flight; 1 s warm-up then 5 s measured; 3 runs per cell; each search on a new connection.
-- Order: one server at a time (SQLite, then each PostgreSQL process count), minutes apart; within a server, every cell's first run, then every second run, and so on. Servers are therefore compared across different moments of a shared machine.
-- Closed loop: a new search starts only when one ends, so at saturation the latency is about the searches in flight divided by the rate; more arrivals than the rate (an open loop) would make it grow without bound. At 1 in flight a window holds about 50 to 100 searches, so p99 is close to the slowest one.
+- Order: one server at a time (SQLite, 1 process, then PostgreSQL, 1 process, then PostgreSQL, 2 processes, then PostgreSQL, 4 processes), each after the last; within a server, every cell's first run, then every second run, and so on. Servers are therefore compared across different moments of the machine.
+- Closed loop: a new search starts only when one ends, so at saturation the latency is about the searches in flight divided by the rate; more arrivals than the rate (an open loop) would make it grow without bound. At 1 in flight a window held 52 to 119 searches, so its p99 is close to the slowest one.
+- Machine load (1-minute load average at the end of each window): 1.5 at the first, 6.3 at the last, 1.5 to 6.3 over the run.
 - Conditions: a 4-CPU cloud container shared with other agents' builds and tests during the run; PostgreSQL 16 is a private local cluster with default settings except max_connections=300, on the same machine
 
 ### Best rate per server

@@ -126,7 +126,11 @@ What this run says, and no more:
 - On this machine, 2 PostgreSQL processes served about 1.4 times what one SQLite process did.
   4 processes, with the load spread evenly over them, served no more than 2; the machine was then
   nearly fully busy, but the run does not separate PostgreSQL's share of it from the other work,
-  so it does not tell why. More CPUs, or PostgreSQL on its own host, were not measured.
+  so it does not tell why. More CPUs, or PostgreSQL on its own host, were not measured. Each
+  search opened its own connection; a few long-lived MCP clients keep theirs, and a kept
+  connection stays with the process that accepted it, so the gain of a second process assumes
+  many clients or a load balancer that spreads requests
+  ([Connections](../evals/load.md#connections)).
 - One search at a time was slower on PostgreSQL's full-text search than on SQLite.
 - The runs of one cell differed by up to a factor of two because the machine was shared: read
   differences of a few searches per second as noise.
