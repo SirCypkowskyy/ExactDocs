@@ -105,8 +105,9 @@ What you can do is start a new instance on PostgreSQL and declare its libraries 
 2. Write an `exactdocs.sources.yaml` with an entry per library. `exactdocs libraries --json` lists
    the libraries, but not their settings and at most 50 versions each, so read each one from its
    settings page or `GET /api/v1/libraries/{owner}/{repo}`, which returns its `settings` and every
-   version. Declare only the versions with `origin: manual` under `refs`: those with
-   `origin: auto` came from a scheduled check, which adds them again from its tag rule. Keep the
+   version, and its scheduled check from `GET /api/v1/libraries/{owner}/{repo}/auto-sync`. Declare
+   only the versions with `origin: manual` under `refs`: those with `origin: auto` came from a
+   scheduled check, which adds them again from its tag pattern. Keep the
    library's `id` when it differs from the one its URL gives, so MCP clients' library IDs still
    work.
 3. Start the new instance on PostgreSQL ([Connecting](postgresql.md#connecting)), create its
@@ -119,19 +120,20 @@ What you can do is start a new instance on PostgreSQL and declare its libraries 
 
 Every declared ref is imported again from git. A branch is imported at its current commit, which
 may be newer than the old instance's copy, and a configured embedding model embeds every version
-again. A version git can no longer supply (a deleted tag, a force-pushed branch, a commit gone
-upstream, a repository that moved or went private) fails to import, and its content is lost with
-the old instance. What the old instance held besides its libraries does not come across:
+again. A version git can no longer supply (a deleted tag or branch, a commit gone upstream, a
+repository that moved or went private) fails to import, and its content is lost with the old
+instance. A force-pushed branch imports at its new commit, and the old commit's content is not
+kept. What the old instance held besides its libraries does not come across:
 
 | From the old instance | On the new one |
 |---|---|
 | Libraries, the versions you declare and the settings a sources file manages | Imported again by `sources apply` |
-| Versions a scheduled check added | Added again by the check, from its rule, when it next runs |
+| Versions a scheduled check added | Added again by the check, from its tag pattern, when it next runs |
 | Repository credentials | Added again in the UI |
 | Pinned default version, retrieval settings, manual tags, webhooks | Set again by hand (a sources file does not manage them) |
 | AI providers and model roles set in the UI or over REST | Added again by hand; until then no embedding model is configured, so versions are not embedded |
 | Role rules added in the UI | Added again by hand (rules from the configuration file apply as before) |
-| Local accounts, their roles, private libraries and who they are shared with, API tokens | Created again; clients need new tokens |
+| Local accounts, their roles, who private libraries are shared with, API tokens | Created again; clients need new tokens. A library becomes private again when its credential is added |
 | Accounts of an identity provider | Created again at each person's first sign-in when `auto_create_users` is on |
 | Job history, usage counts, AI spend, cached answers | Not carried over |
 
