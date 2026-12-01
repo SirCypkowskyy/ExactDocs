@@ -65,10 +65,17 @@ or a word processor types them) both work.
   cached agentic answer is only reused for a question with the same phrases.
 - **Every index backend.** On an [external index backend](../configuration/index-backends/index.md)
   the backend ranks by the words and ExactDocs keeps the hits that hold the phrase, from the
-  backend's best 200. When fewer than asked for hold it there and the backend had more, the
-  database's own index (which the backend sits beside) answers instead, so chunks that hold the
-  phrase but rank low by its words are still found; it also counts the matches per library
-  (`search_all_docs`' facets).
+  backend's best 200. When fewer than asked for hold it there, the database's own index (which
+  the backend sits beside) is asked too, and when it finds other chunks, it answers instead
+  (#706). So chunks that hold the phrase but rank low by its words are still found, and so are
+  chunks the backend reads as other words: an analyzer that only lowercases does not see
+  "Straße" as `strasse`. The database's index also counts the matches per library
+  (`search_all_docs`' facets), so the results are the chunks counted.
+  Which of the two ranks a quoted query: the backend, when at least the limit of its best 200
+  hold the phrase, or when the database's index finds the same chunks; the database's index
+  otherwise. The same query can therefore be ranked by the backend at one limit and by the
+  database's index at a larger one, and their top results can differ; each answer holds only
+  chunks with the phrase. Unquoted queries are always ranked by the backend.
 - **The same everywhere.** The REST search, `search_docs`, `search_all_docs`, `query-docs` and the
   web UI share the search, so quotes mean the same in each. A phrase is part of the query, so the
   1000-character limit of a query bounds it.

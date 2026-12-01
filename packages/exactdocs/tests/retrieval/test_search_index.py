@@ -11,9 +11,18 @@ nothing here. Their entries are per version (version isolation), so the one case
 set shared by two versions counts two entries there.
 """
 
-from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Collection
+from collections import Counter
+from collections.abc import (
+    AsyncGenerator,
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Collection,
+    Mapping,
+    Sequence,
+)
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from functools import partial
 
@@ -43,12 +52,18 @@ from exactdocs.retrieval.dtos import (
     RemoveChunksCommand,
 )
 from exactdocs.retrieval.models import (
+    BackendHit,
+    ChunkId,
     DocTarget,
+    HeldVersion,
+    IndexedManifest,
+    IndexEntry,
     ManifestStatus,
     SearchableVersion,
     SearchHit,
     TagFilter,
     TagMatch,
+    TextQuery,
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports import ChunkRepository, SearchBackend, SearchIndex
@@ -200,11 +215,14 @@ async def _external_world(
     param: str,
     clock: Clock,
     build: Callable[[ChunkRepository, InMemorySearchIndex, SearchBackend], RetrievalModule],
+    analyzer: Callable[[SearchBackend], SearchBackend] | None = None,
 ) -> AsyncGenerator[World]:
-    """An external backend (#352) behind the domain, over in-memory chunks."""
+    """An external backend (#352) behind the domain, over in-memory chunks; ``analyzer`` wraps
+    it to read words as another analyzer would."""
     case = SEARCH_BACKEND_CASES[param.removeprefix("external:")]
     assert case.search is not None
-    async with case.search() as backend:
+    async with case.search() as opened:
+        backend = opened if analyzer is None else analyzer(opened)
         memory = InMemoryChunkRepository()
         local = InMemorySearchIndex(chunks=memory)
 
@@ -504,6 +522,85 @@ async def test_a_phrase_finds_its_chunks_however_low_their_words_rank(world: Wor
     counted = await world.search.count_many(["m1"], '"too large"', tags)
 
     assert (len(found), counted) == (5, {"m1": 5})
+
+
+@dataclass(slots=True)
+class _KeepsSharpS:
+    """A backend whose analyzer does not fold ``ß`` (Elasticsearch's standard analyzer only
+    lowercases): a query that spells it ``ss`` never reaches a word written with ``ß``. Here the
+    whole chunk is out of such a query's reach, so the chunks it holds must have no other word
+    of the query."""
+
+    backend: SearchBackend
+    sharp: set[tuple[str, ChunkId]] = field(default_factory=set)
+
+    @property
+    def name(self) -> str:
+        return self.backend.name
+
+    async def open(self) -> None:
+        await self.backend.open()
+
+    async def close(self) -> None:
+        await self.backend.close()
+
+    async def put(self, manifest: IndexedManifest, entries: Sequence[IndexEntry]) -> None:
+        self.sharp |= {
+            (e.manifest_id, e.chunk_id)
+            for e in entries
+            if "ß" in " ".join((*e.heading_path, e.content)).lower()
+        }
+        await self.backend.put(manifest, entries)
+
+    async def delete(self, manifest_ids: Collection[str]) -> None:
+        await self.backend.delete(manifest_ids)
+
+    async def held(self, library: str | None) -> Sequence[HeldVersion]:
+        return await self.backend.held(library)
+
+    async def search(
+        self, manifest_ids: Sequence[str], query: TextQuery, tag_filter: TagFilter, limit: int
+    ) -> Sequence[BackendHit]:
+        hits = await self.backend.search(manifest_ids, query, tag_filter, limit)
+        return [h for h in hits if not self._missed(query, h.manifest_id, h.chunk_id)]
+
+    async def count(
+        self, manifest_ids: Sequence[str], query: TextQuery, tag_filter: TagFilter
+    ) -> Mapping[str, int]:
+        hits = await self.backend.search(manifest_ids, query, tag_filter, 10_000)
+        return Counter(
+            h.manifest_id for h in hits if not self._missed(query, h.manifest_id, h.chunk_id)
+        )
+
+    def _missed(self, query: TextQuery, manifest_id: str, chunk_id: ChunkId) -> bool:
+        return (manifest_id, chunk_id) in self.sharp and "ß" not in query.text.lower()
+
+
+@pytest.mark.parametrize("param", params(SEARCH_BACKEND_CASES, "external:"))
+async def test_a_phrase_the_backend_reads_as_other_words_is_still_found(param: str) -> None:
+    # #706: a backend whose analyzer does not fold `ß` missed `Straße groß`; its answer was not
+    # full, so a search returned the one chunk it found while the count, from the database's
+    # own index, said 2.
+    clock = Clock()
+    async with _external_world(param, clock, partial(_module, clock), _KeepsSharpS) as world:
+        await world.index(
+            "m1",
+            "main",
+            {
+                "ascii.md": ("a", [section("Ascii", "Turn left at Strasse gross, then right.")]),
+                "sharp.md": ("b", [section("Sharp", "Straße groß ist die Adresse.")]),
+                "other.md": ("c", [section("Other", "A gross error on this strasse.")]),
+            },
+        )
+        tags = TagFilter(tags=(), match=TagMatch.ANY)
+
+        found = await _snippets(world, '"strasse gross"')
+        counted = await world.search.count_many(["m1"], '"strasse gross"', tags)
+
+        assert (found, counted) == (
+            sorted(["Turn left at Strasse gross, then right.", "Straße groß ist die Adresse."]),
+            {"m1": 2},
+        )
 
 
 def _ignores_diacritics(engine: str) -> bool:
