@@ -31,7 +31,7 @@ classifiers = [
 # if it stops doing so.
 ai = [
     "pydantic-ai-slim[openai,anthropic,google]>=2.73.0",
-    "pydantic-ai-harness==0.73.0",
+    "pydantic-ai-harness==0.76.0",
     "pydantic-monty==1.7.0",
     "sqlite-vec==0.1.9",
     "pgvector==0.5.1",
