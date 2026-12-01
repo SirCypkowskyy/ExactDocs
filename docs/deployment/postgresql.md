@@ -9,7 +9,9 @@
 
 A team's instance can keep everything in PostgreSQL 14 or newer (a UTF8 database, in any locale)
 instead of the SQLite file, and then run several server processes on it: in one container
-(`WEB_CONCURRENCY`), in several, or on several hosts behind a load balancer.
+(`WEB_CONCURRENCY`), in several, or on several hosts behind a load balancer. Whether that is worth
+it for your instance, and whether an existing SQLite instance can move, is in
+[SQLite or PostgreSQL](sqlite-or-postgresql.md).
 
 Every process serves the web UI, the API and MCP, and runs jobs. A job runs once, in whichever
 process takes it first, and at most one job per library runs at a time.

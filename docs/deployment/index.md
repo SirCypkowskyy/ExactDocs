@@ -5,11 +5,14 @@
     - One image (or `uvx exactdocs`) serves the web UI, the REST API and MCP from one process.
     - A small instance needs nothing else: SQLite in the data volume.
     - Pick the image variant by the models you want: none, over the network, or local.
-    - A team can move to PostgreSQL and run several processes.
+    - A team can move to PostgreSQL and run several processes;
+      [SQLite or PostgreSQL](sqlite-or-postgresql.md) says when.
 
 ExactDocs ships as one Docker image (and as `uvx exactdocs`) that serves the web UI, the REST API
 and MCP from a single process. A small instance needs nothing else: the database is a SQLite file
 in the data volume. A team can move the database to PostgreSQL and run several processes on it.
+[SQLite or PostgreSQL](sqlite-or-postgresql.md) says when that helps, what it does not change, and
+whether an existing instance can move.
 
 ## Which page do I need
 
@@ -18,6 +21,7 @@ in the data volume. A team can move the database to PostgreSQL and run several p
 | Quick start | [Quick start](quick-start.md) | One hardened container, or `uvx` |
 | Production | [Behind a reverse proxy](reverse-proxy.md) | Allowed hosts, trusted proxies, Cloudflare Access |
 | Production | [Behind a corporate proxy](corporate-proxy.md) | Forward proxies, company CAs, git over SSH |
+| Production | [SQLite or PostgreSQL](sqlite-or-postgresql.md) | When to move, what moving changes, what it takes |
 | Production | [PostgreSQL](postgresql.md) | Several processes on one database |
 | Production | [Supabase](supabase.md) | PostgreSQL on a Supabase project |
 | Operations | [Health checks](health-checks.md) | Liveness and readiness probes |

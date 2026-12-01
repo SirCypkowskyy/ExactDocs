@@ -92,6 +92,7 @@ nav = [
       { "Production" = [
         { "Behind a reverse proxy" = "deployment/reverse-proxy.md" },
         { "Behind a corporate proxy" = "deployment/corporate-proxy.md" },
+        { "SQLite or PostgreSQL" = "deployment/sqlite-or-postgresql.md" },
         { "PostgreSQL" = "deployment/postgresql.md" },
         { "Supabase" = "deployment/supabase.md" },
       ] },

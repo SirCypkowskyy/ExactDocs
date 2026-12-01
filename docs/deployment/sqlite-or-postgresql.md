@@ -1,0 +1,127 @@
+# SQLite or PostgreSQL
+
+!!! abstract "TL;DR"
+
+    - SQLite runs the whole instance in one process. PostgreSQL adds several processes or hosts,
+      keeps serving when one process dies, and is a database you may already run and back up.
+    - Moving does not make imports faster: the writes that store and index a version take turns on
+      one lock on both databases.
+    - The project has measured no limit of SQLite in users, libraries, chunks, database size or
+      requests per second, so this page gives no such number.
+    - There is no migration path: a PostgreSQL instance starts empty and imports its libraries
+      again from git.
+
+A new instance needs nothing but the SQLite file in its data directory. This page is for an
+operator deciding whether to move it to [PostgreSQL](postgresql.md), and what that changes.
+
+## What each one runs
+
+| | SQLite (the default) | PostgreSQL 14 or newer |
+|---|---|---|
+| Server processes | One: `serve` starts one worker whatever `WEB_CONCURRENCY` says | Any number: in one container (`WEB_CONCURRENCY`), in several, or on several hosts behind a load balancer |
+| Jobs (imports, syncs, re-processing) | Run by that process, two at a time, one per library | Run by every process, two at a time each, still one per library across all of them |
+| When a process dies | Nothing serves until the restart policy brings it back; its jobs then resume at their last completed step | The other processes keep serving; its jobs resume in the next process that starts or, after about 30 s, in any running one |
+| Writes that store, activate or index a version | Take turns (`BEGIN IMMEDIATE`) | Take turns across every process (one advisory lock) |
+| Search | FTS5, BM25 | `pg_search` (BM25) when the database has it, else PostgreSQL's full-text search |
+| Vectors for hybrid search | sqlite-vec, in the same database file | pgvector, which a superuser creates once |
+| Durable job steps | `jobs.sqlite` in the data directory | The schema `dbos` of the same database |
+| Backups | `exactdocs backup` and `restore` | `pg_dump` and `pg_restore`, or the provider's own |
+| Secret key | Generated in the data directory unless `EXACTDOCS_SECRET_KEY` is set | `EXACTDOCS_SECRET_KEY` is required, the same in every process |
+| Upgrades | Start the new version on the same data directory | Stop every process first, then start the new version |
+
+The details are in [PostgreSQL](postgresql.md), [Background jobs](../architecture/jobs/index.md)
+and [Several processes on PostgreSQL](../architecture/jobs/postgresql.md).
+
+## Imports do not get faster
+
+Every transaction that must not interleave with another (storing and activating a version, writing
+its search index, the first admin) takes turns on one key. On SQLite that is the file's single
+writer; on PostgreSQL it is one advisory lock that every process shares. So:
+
+- several processes serve more readers, but imports are not faster for it: their writes still
+  take turns. How much of an import's time goes to that turn has not been measured;
+- a writer that waits more than 30 s for its turn fails with an error, on both databases;
+- if imports or syncs already queue up or time out waiting for that turn on SQLite, moving to
+  PostgreSQL does not fix it.
+
+Reads do not wait for that turn: in SQLite's WAL mode readers never wait for the writer, and on
+PostgreSQL only those writing transactions take the advisory lock. How the trade-off is built, and
+what would lift it (a key per library), is in
+[Persistence](../architecture/persistence.md#turn-taking).
+
+## When to move
+
+Move to PostgreSQL when one of these is true:
+
+- One process no longer serves your readers. Nothing in the project measures where that point
+  is, so watch it on your instance: with `EXACTDOCS_METRICS=true`,
+  `http_server_request_duration_seconds` and `http_server_active_requests` show whether requests
+  wait ([Observability](observability.md#prometheus-metrics)).
+- The instance must keep serving while one process is down, after a crash or during a host's
+  maintenance. An upgrade still stops every process.
+- You already run PostgreSQL, or want a managed one ([Supabase](supabase.md) or another
+  provider), with its backups, monitoring and access rules instead of a file in a volume.
+
+These are not reasons the project has evidence for:
+
+- The amount of documentation. No benchmark or test imports a corpus large enough to show a
+  limit of SQLite in libraries, versions, chunks or database size. The benchmarks measure what
+  retrieval finds, not how the database holds up.
+- The number of users. No load test measures requests per second or concurrent users on
+  either database.
+- Search quality. The shared ranking suite passes on FTS5, `pg_search` and PostgreSQL's
+  full-text search with no listed difference
+  ([Persistence](../architecture/persistence.md#search-postgresql-full-text-search)).
+
+What is tested is that several processes work correctly together, not how many readers they serve:
+two processes share one PostgreSQL database in
+[`postgres.feature`](https://github.com/SirCypkowskyy/ExactDocs/blob/develop/packages/exactdocs/features/postgres.feature),
+and CI runs the [compose example](postgresql.md#example) with two processes.
+
+!!! note "A DuckDB index backend keeps one process"
+    The [DuckDB](../configuration/index-backends/duckdb.md) search and vector backend lets only one
+    process open its file. With it, PostgreSQL still needs `WEB_CONCURRENCY=1` and one container.
+
+ExactDocs' own database can also live on a [libSQL server](../configuration/advanced.md#exactdocs-own-database-on-libsql),
+where several processes share it too. Each process keeps its running jobs in its own data
+directory there, so a job runs only on the process that took it.
+
+## Moving an existing instance
+
+There is no migration path from SQLite to PostgreSQL yet.
+
+- No command copies a SQLite instance into PostgreSQL.
+- `exactdocs backup` and `exactdocs restore` work on a SQLite file only: `restore` refuses a
+  PostgreSQL `EXACTDOCS_DATABASE_URL` ([Backup and restore](backup.md)).
+- Copying the tables with a generic tool is not tested or documented.
+
+What you can do is start a new instance on PostgreSQL and declare its libraries again with a
+[sources file](../sources.md), which is also how a second instance is rebuilt
+([Declare and sync libraries](../getting-started/sync.md)):
+
+1. Back up the SQLite instance with `exactdocs backup`, so you can go back to it.
+2. List its libraries and their versions with `exactdocs libraries --json`, and write them into an
+   `exactdocs.sources.yaml` (paths, tag rules, chunking, title, description, scheduled check).
+3. Start the new instance on PostgreSQL ([Connecting](postgresql.md#connecting)) and create its
+   first admin.
+4. Add each private library in the UI with its credential: the sources file has no credential
+   field.
+5. Run `exactdocs sources plan` against the new instance, then `exactdocs sources apply`.
+
+Every declared ref is imported again from git. A branch is imported at its current commit, which
+may be newer than the old instance's copy, and a configured embedding model embeds every version
+again. What the old instance held besides its libraries does not come across:
+
+| From the old instance | On the new one |
+|---|---|
+| Libraries, the versions you declare and the settings a sources file manages | Imported again by `sources apply` |
+| Versions a scheduled check added | Added again by the check, from its rule, when it next runs |
+| Repository credentials | Added again in the UI |
+| Pinned default version, retrieval settings, manual tags, webhooks | Set again by hand (a sources file does not manage them) |
+| Local accounts, their roles and library access, API tokens | Created again; clients need new tokens |
+| Accounts of an identity provider | Created again at each person's first sign-in when `auto_create_users` is on |
+| Job history, usage counts, AI spend, cached answers | Not carried over |
+
+!!! tip "Decide before the instance grows"
+    Moving costs a full re-import and new tokens for every client. If you already expect to need
+    several processes, start on PostgreSQL.

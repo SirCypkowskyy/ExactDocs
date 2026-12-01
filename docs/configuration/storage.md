@@ -13,4 +13,7 @@
 | `EXACTDOCS_DBOS_SYSTEM_SCHEMA` | `dbos` | PostgreSQL only: the schema of the same database where DBOS keeps the durable steps of jobs.<br/>SQLite keeps them in `<data dir>/jobs.sqlite` |
 | `EXACTDOCS_MODELS_DIR` | `<data dir>/models` | Where local models live; see [Local models](../search/local-models.md) |
 
+Which database to pick, and what moving from SQLite to PostgreSQL changes, is in
+[SQLite or PostgreSQL](../deployment/sqlite-or-postgresql.md).
+
 ExactDocs' own database can also live on a libSQL server: see [ExactDocs' own database on libSQL](advanced.md#exactdocs-own-database-on-libsql).

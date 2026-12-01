@@ -13,6 +13,8 @@
 - For several server processes, move the database to PostgreSQL with
   `EXACTDOCS_DATABASE_URL=postgresql://user:password@host:5432/exactdocs`
   (see [PostgreSQL](../deployment/postgresql.md)). Every process still has a data directory of its own.
+  [SQLite or PostgreSQL](../deployment/sqlite-or-postgresql.md) says when to move, and that an
+  existing instance cannot be copied across.
 
 Reference: [Storage and database](storage.md).
 
