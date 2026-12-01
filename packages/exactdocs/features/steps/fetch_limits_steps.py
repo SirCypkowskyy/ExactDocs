@@ -23,13 +23,16 @@ _SETTINGS = (
     "EXACTDOCS_MAX_FETCH_FILES",
     "EXACTDOCS_MAX_FETCH_BYTES",
 )
+_IMAGE = "img/big.png"
 
 
-def _commit_files(context: Context, paths: list[str], content: bytes) -> None:
+def _commit_files(
+    context: Context, paths: list[str], content: bytes, others: dict[str, bytes] | None = None
+) -> None:
     """Commit every path with the same content, without writing them (`git fast-import`).
 
     The repository is the scenario's own, served like a real host (blob-less fetches allowed),
-    with `main` and the tag `v1.0.0` on its one commit.
+    with `main` and the tag `v1.0.0` on its one commit. ``others`` are files of their own content.
     """
     base = Path(tempfile.mkdtemp(prefix="exactdocs-limits-"))
     context.add_cleanup(shutil.rmtree, base, ignore_errors=True)
@@ -39,10 +42,12 @@ def _commit_files(context: Context, paths: list[str], content: bytes) -> None:
     git("init", "-q", "-b", "main", cwd=path)
     git("config", "uploadpack.allowFilter", "true", cwd=path)
     git("config", "uploadpack.allowAnySHA1InWant", "true", cwd=path)
+    blobs = [content, *(others or {}).values()]
     stream = [
-        b"blob\nmark :1\ndata %d\n%b\n" % (len(content), content),
+        *(b"blob\nmark :%d\ndata %d\n%b\n" % (n, len(b), b) for n, b in enumerate(blobs, 1)),
         b"commit refs/heads/main\ncommitter t <t@t.invalid> 0 +0000\ndata 1\nx\n",
         *(f"M 100644 :1 {p}\n".encode() for p in paths),
+        *(f"M 100644 :{n} {p}\n".encode() for n, p in enumerate(others or {}, 2)),
     ]
     git_bin = shutil.which("git")
     assert git_bin, "git is required"
@@ -76,6 +81,12 @@ def step_many_files(context: Context, n: int) -> None:
 @given("a selection that checks out {n:d} articles of {size:d} bytes each")
 def step_big_articles(context: Context, n: int, size: int) -> None:
     _commit_files(context, [f"docs/article-{i}.md" for i in range(n)], b"# A\n" + b"x" * size)
+
+
+@given("a selection whose article references an image of {size:d} bytes outside it")
+def step_big_outside_image(context: Context, size: int) -> None:
+    image = b"\x89PNG\r\n\x1a\n" + os.urandom(size - 8)  # random: git cannot compress it
+    _commit_files(context, ["docs/index.md"], b"# Index\n\n![](../img/big.png)\n", {_IMAGE: image})
 
 
 @given("ExactDocs runs with its default limits")
@@ -150,3 +161,10 @@ def step_refused(context: Context, code: str) -> None:
 @then("the message names {setting}")
 def step_message_names(context: Context, setting: str) -> None:
     assert setting in context.response.json()["detail"], context.response.json()
+
+
+@then('the job lists the image "{path}" as skipped with a reason naming {setting}')
+def step_image_skip_names(context: Context, path: str, setting: str) -> None:
+    found = [p for p in context.job["problems"] if p["path"] == path]
+    assert [p["code"] for p in found] == ["too_large"], context.job["problems"]
+    assert setting in found[0]["reason"], found

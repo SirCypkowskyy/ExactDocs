@@ -1,7 +1,9 @@
 import asyncio
 import os
 import random
+import shutil
 import stat
+import subprocess  # ruff: ignore[suspicious-subprocess-import]
 import time
 from pathlib import Path
 
@@ -22,6 +24,7 @@ from exactdocs.ingestion.constants import (
 )
 from exactdocs.ingestion.errors import (
     CommitUnavailableError,
+    FilesOverBudgetError,
     GitNotInstalledError,
     InvalidRepositoryUrlError,
     NotAGitRepositoryError,
@@ -55,6 +58,39 @@ def files(folder: Path) -> set[str]:
         for p in folder.rglob("*")
         if (p.is_file() or p.is_symlink()) and ".git" not in p.relative_to(folder).parts
     }
+
+
+def fast_import(origin: Path, paths: list[str], content: bytes, others: dict[str, bytes]) -> str:
+    """Commit ``paths`` (one shared blob) and ``others`` into a new repository at ``origin``.
+
+    ``git fast-import`` writes no file of the commit: tens of thousands of paths take a second.
+    The repository allows blob-less fetches, like a real host.
+
+    Returns:
+        The commit's SHA.
+    """
+    origin.mkdir(parents=True)
+    git("init", "-q", "-b", "main", cwd=origin)
+    git("config", "uploadpack.allowFilter", "true", cwd=origin)
+    git("config", "uploadpack.allowAnySHA1InWant", "true", cwd=origin)
+    blobs = [content, *others.values()]
+    stream = [
+        *(b"blob\nmark :%d\ndata %d\n%b\n" % (n, len(b), b) for n, b in enumerate(blobs, 1)),
+        b"commit refs/heads/main\ncommitter t <t@t.invalid> 0 +0000\ndata 1\nx\n",
+        *(f"M 100644 :1 {p}\n".encode() for p in paths),
+        *(f"M 100644 :{n} {p}\n".encode() for n, p in enumerate(others, 2)),
+    ]
+    git_bin = shutil.which("git")
+    assert git_bin, "git is required"
+    # fast-import reads its stream from stdin, which the fixture's `git` helper does not take.
+    subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]  # git, a fixed command
+        [git_bin, "fast-import", "--quiet"], input=b"".join(stream), cwd=origin, check=True
+    )
+    return git("rev-parse", "main", cwd=origin)
+
+
+def disk_usage(folder: Path) -> int:
+    return sum(p.lstat().st_size for p in folder.rglob("*") if not p.is_dir())
 
 
 def leftovers(work: Path) -> list[Path]:
@@ -223,10 +259,10 @@ async def test_fetch_files_writes_only_the_named_files_of_a_directory_full_of_ot
     ) as dir_:
         assert files(dir_) == {"docs/a.png"}
 
-    with pytest.raises(RepositoryTooLargeError, match="larger than"):
+    with pytest.raises(FilesOverBudgetError, match="larger than"):
         async with tight.fetch_files(
-            repository(origin.as_uri()), pinned, ["docs/media/1.bin"], max_bytes=-4 * 2**20
-        ):
+            repository(origin.as_uri()), pinned, ["docs/media/1.bin"], max_bytes=-2 * 2**20
+        ):  # cancels git's 4 MiB of room: the 100 KB file has none
             pass
 
 
@@ -248,9 +284,35 @@ async def test_fetch_files_never_goes_over_the_admin_s_fetch_limit(
     ) as dir_:
         assert files(dir_) == {"docs/a.bin"}
     small = GitCli.locate(work_root=work, max_fetch_bytes=50_000)
-    with pytest.raises(RepositoryTooLargeError, match="larger than 50000 bytes"):
+    with pytest.raises(RepositoryTooLargeError, match="larger than 50000 bytes") as raised:
         async with small.fetch_files(url, pinned, ["docs/a.bin"], max_bytes=10 * 2**20):
             pass
+    assert raised.value.setting == "EXACTDOCS_MAX_FETCH_BYTES"  # not the files' budget (#703)
+
+
+async def test_fetch_files_does_not_count_what_git_holds_against_the_files_budget(
+    work: Path, tmp_path: Path
+) -> None:
+    """An image that fits its budget is fetched however large the repository's ``.git`` (#703).
+
+    A blob-less ``.git`` holds every tree and an index entry (62 bytes and the path) for every
+    path: elastic/kibana's trees alone are 7.1 MB, its index of 137,672 paths about 20 MB more,
+    over the bound of an image at the end of the budget (twice its 2 MiB plus 4 MiB for git's
+    own files). Here 30,000 long paths make it over 8 MiB.
+    """
+    paths = [f"packages/pkg-{i // 500:03d}/docs/page-{i:06d}-{'x' * 150}.md" for i in range(30_000)]
+    image = b"\x89PNG\r\n\x1a\n" + os.urandom(100_000)
+    pinned = fast_import(tmp_path / "origin", paths, b"# Page\n", {"img/a.png": image})
+
+    async with GitCli.locate(work_root=work).fetch_files(
+        repository((tmp_path / "origin").as_uri()), pinned, ["img/a.png"], max_bytes=2**20
+    ) as folder:
+        assert files(folder) == {"img/a.png"}
+        assert (folder / "img" / "a.png").read_bytes() == image
+        assert (
+            disk_usage(folder / ".git") > 2 * 2**20 + 4 * 2**20
+        )  # the premise: over the old bound
+    assert leftovers(work) == []
 
 
 async def test_a_directory_include_leaves_media_and_binaries_out(
@@ -702,10 +764,10 @@ async def test_fetch_files_is_bounded_by_its_own_byte_limit(
     tight = GitCli.locate(work_root=work)
     big = "docs/guide/configuration.md"
 
-    with pytest.raises(RepositoryTooLargeError):
+    with pytest.raises(FilesOverBudgetError):
         async with tight.fetch_files(
-            repository(docs_repo.file_url), sha(docs_repo, "v1.3.0"), [big], max_bytes=-4 * 2**20
-        ):
+            repository(docs_repo.file_url), sha(docs_repo, "v1.3.0"), [big], max_bytes=-2 * 2**20
+        ):  # cancels git's 4 MiB of room: the file has none
             pass
     assert leftovers(work) == []
 
