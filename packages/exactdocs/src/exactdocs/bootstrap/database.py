@@ -73,6 +73,7 @@ from exactdocs.bootstrap.constants import (
     WRITE_LOCK_TIMEOUT_MS,
 )
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.write_turns import WriteTurns
 
 logger = logging.getLogger(__name__)
 
@@ -229,7 +230,9 @@ def _check_sqlite() -> None:
         raise StartupError(message)
 
 
-def open_database(settings: Settings, *, read_only: bool = False) -> AsyncEngine:
+def open_database(
+    settings: Settings, *, read_only: bool = False, turns: WriteTurns | None = None
+) -> AsyncEngine:
     """Prepare the data directory and return an engine (no connection is made yet).
 
     ``read_only`` opens an existing database file with ``mode=ro`` and ``PRAGMA query_only``: it
@@ -239,6 +242,8 @@ def open_database(settings: Settings, *, read_only: bool = False) -> AsyncEngine
     Args:
         settings: The instance settings, for the database URL and the data directory.
         read_only: Open an existing SQLite file that can never be written.
+        turns: Times the engine's write turns (#700); ``None``: into the global telemetry
+            providers, which record nothing while telemetry is off.
 
     Returns:
         The engine.
@@ -253,10 +258,11 @@ def open_database(settings: Settings, *, read_only: bool = False) -> AsyncEngine
     except ArgumentError as exc:
         message = "EXACTDOCS_DATABASE_URL is not a valid database URL."
         raise StartupError(message) from exc
+    turns = turns or WriteTurns()
     if url.get_backend_name() == "postgresql":
-        return _open_postgres(url, settings, read_only=read_only)
+        return _open_postgres(url, settings, read_only=read_only, turns=turns)
     if url.drivername == LIBSQL_DRIVER:
-        return _open_libsql(url, settings, read_only=read_only)
+        return _open_libsql(url, settings, read_only=read_only, turns=turns)
     if url.get_backend_name() != "sqlite":
         message = (
             f"Unsupported database {url.get_backend_name()!r}: use SQLite, PostgreSQL "
@@ -269,15 +275,18 @@ def open_database(settings: Settings, *, read_only: bool = False) -> AsyncEngine
     _prepare_directory(settings.data_dir)
     if url.database and url.database != ":memory:":
         _prepare_directory(Path(url.database).parent)
-    # isolation_level=None: SQLAlchemy emits BEGIN itself (see `_begin`), so DDL is transactional
-    # too, and the PRAGMAs below run in autocommit mode (WAL cannot be set inside a transaction).
+    # isolation_level=None: SQLAlchemy emits BEGIN itself (`WriteTurns.listen`), so DDL is
+    # transactional too, and the PRAGMAs below run in autocommit mode (WAL cannot be set inside
+    # a transaction).
     engine = create_async_engine(url, connect_args=_sqlite_connect_args())
     event.listen(engine.sync_engine, "connect", _configure_connection)
-    event.listen(engine.sync_engine, "begin", _begin)
+    turns.listen(engine, take=_take_sqlite_turn, other=_begin_sqlite)
     return engine
 
 
-def _open_libsql(url: URL, settings: Settings, *, read_only: bool) -> AsyncEngine:
+def _open_libsql(
+    url: URL, settings: Settings, *, read_only: bool, turns: WriteTurns
+) -> AsyncEngine:
     """Return an engine on a libSQL server, SQLite's dialect over Turso's driver (#474).
 
     The server keeps WAL, ``synchronous`` and its own wait for the write lock (it refuses those
@@ -289,6 +298,7 @@ def _open_libsql(url: URL, settings: Settings, *, read_only: bool) -> AsyncEngin
         settings: The instance's settings (the data directory is still prepared: git's work
             folders, ``known_hosts`` and the job worker's ``jobs.sqlite`` live there).
         read_only: Refused: a libSQL server cannot hold one connection to reads only.
+        turns: Times the engine's write turns.
 
     Returns:
         The engine.
@@ -318,7 +328,7 @@ def _open_libsql(url: URL, settings: Settings, *, read_only: bool) -> AsyncEngin
     _prepare_directory(settings.data_dir)
     engine = create_async_engine(url)
     event.listen(engine.sync_engine, "connect", _configure_libsql_connection)
-    event.listen(engine.sync_engine, "begin", _begin)
+    turns.listen(engine, take=_take_sqlite_turn, other=_begin_sqlite)
     return engine
 
 
@@ -426,13 +436,13 @@ def open_spend_ledger_database(settings: Settings) -> AsyncEngine:
             pool_size=1,  # it only adds spend, a few rows now and then
             max_overflow=1,
         )
-        event.listen(engine.sync_engine, "begin", _begin_postgres)
+        WriteTurns().listen(engine, take=_take_postgres_turn, other=_begin_postgres)
         return engine
     engine = create_async_engine(
         _existing_file(url, mode="rw"), connect_args=_sqlite_connect_args()
     )
     event.listen(engine.sync_engine, "connect", _configure_spend_ledger_connection)
-    event.listen(engine.sync_engine, "begin", _begin)
+    WriteTurns().listen(engine, take=_take_sqlite_turn, other=_begin_sqlite)
     return engine
 
 
@@ -490,13 +500,16 @@ def spend_ledger_authorizer(
     return sqlite3.SQLITE_DENY
 
 
-def _open_postgres(url: URL, settings: Settings, *, read_only: bool) -> AsyncEngine:
+def _open_postgres(
+    url: URL, settings: Settings, *, read_only: bool, turns: WriteTurns
+) -> AsyncEngine:
     """Return an engine on PostgreSQL through psycopg 3 (no connection is made yet).
 
     Args:
         url: The database URL.
         settings: The instance's settings (the data directory is still prepared for a server).
         read_only: Every transaction is read-only (``default_transaction_read_only``).
+        turns: Times the engine's write turns.
 
     Returns:
         The engine.
@@ -519,7 +532,7 @@ def _open_postgres(url: URL, settings: Settings, *, read_only: bool) -> AsyncEng
         pool_pre_ping=True,  # a server restart or a pooler leaves dead connections behind
         connect_args={"options": options} if options else {},
     )
-    event.listen(engine.sync_engine, "begin", _begin_postgres)
+    turns.listen(engine, take=_take_postgres_turn, other=_begin_postgres)
     return engine
 
 
@@ -599,7 +612,15 @@ def _hosts_and_ports(url: URL) -> list[tuple[str, str]]:
     ]
 
 
-def _begin_postgres(connection: Connection) -> None:
+def _begin_postgres(_: Connection) -> None:
+    """Begin a transaction that does not ask for the write turn: psycopg begins it itself.
+
+    Args:
+        _: The connection whose transaction begins (unused).
+    """
+
+
+def _take_postgres_turn(connection: Connection) -> None:
     """Make a ``begin_immediate`` transaction take turns with the others that ask for it.
 
     SQLite has one writer at a time and the adapters rely on ``BEGIN IMMEDIATE`` to make a
@@ -617,8 +638,6 @@ def _begin_postgres(connection: Connection) -> None:
         WriteTurnTimeoutError: Another transaction kept the turn past ``WRITE_LOCK_TIMEOUT_MS``.
         OperationalError: The lock failed for another reason.
     """
-    if not connection.get_execution_options().get("begin_immediate", False):
-        return
     connection.exec_driver_sql(f"SET LOCAL lock_timeout = {WRITE_LOCK_TIMEOUT_MS}")
     try:
         connection.exec_driver_sql(f"SELECT pg_advisory_xact_lock({WRITE_LOCK})")
@@ -734,11 +753,34 @@ def _enable_wal(cursor: DBAPICursor) -> None:
 def _begin(connection: Connection) -> None:
     """Begin a transaction: ``BEGIN IMMEDIATE`` when the connection asks for one.
 
+    Only a read-only engine, which never writes, begins this way; the others time their turns
+    (``WriteTurns``).
+
     Args:
         connection: The connection whose transaction begins.
     """
     immediate = connection.get_execution_options().get("begin_immediate", False)
     connection.exec_driver_sql("BEGIN IMMEDIATE" if immediate else "BEGIN")
+
+
+def _begin_sqlite(connection: Connection) -> None:
+    """Begin a SQLite transaction that does not ask for the write turn.
+
+    Args:
+        connection: The connection whose transaction begins.
+    """
+    connection.exec_driver_sql("BEGIN")
+
+
+def _take_sqlite_turn(connection: Connection) -> None:
+    """Begin a SQLite transaction with the file's one write lock (``BEGIN IMMEDIATE``).
+
+    It waits for another writer at most ``BUSY_TIMEOUT_MS`` (the connection's ``busy_timeout``).
+
+    Args:
+        connection: The connection whose transaction begins.
+    """
+    connection.exec_driver_sql("BEGIN IMMEDIATE")
 
 
 async def migrate(engine: AsyncEngine, *, location: Path = MIGRATIONS) -> None:

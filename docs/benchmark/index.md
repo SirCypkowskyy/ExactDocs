@@ -19,7 +19,7 @@ questions as the last one.
 |---|---|
 | [Golden set](golden-set.md) | the projects, versions and question kinds, and how the cases were written and checked |
 | [Method](method/index.md) | the metrics, how a default is chosen, what runs in CI, how to reproduce a run and refresh these pages |
-| [Ingestion results](ingestion/index.md) | what the importer makes of the corpus under each chunking configuration |
+| [Ingestion results](ingestion/index.md) | what the importer makes of the corpus under each chunking configuration;<br/>[how much of an import waits for the write turn](ingestion/write-turns.md) |
 | [Retrieval results](retrieval/index.md) | every retrieval configuration at every chunking, per question kind and project |
 | [Agent results](agent/index.md) | the same agent answering the golden set with no docs, with the ExactDocs MCP tools and with Grounded Docs';<br/>accuracy, time and tokens per arm |
 | [Comparison with other tools](comparison/index.md) | ExactDocs against no docs and Grounded Docs in retrieval, the agent benchmark and coding tasks per harness;<br/>fairness notes and the commands to rerun each; Context7 is not published |

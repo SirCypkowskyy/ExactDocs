@@ -73,6 +73,34 @@ Retrieval declares a driven port, `SearchTracer`.
 Bootstrap wraps every job handler in `TracedJobHandler` (`ingestion.<kind>` spans); ingestion's code
 is unchanged. MCP tool calls get FastMCP's own spans.
 
+## Write turns
+
+Every transaction that asks for `begin_immediate` takes the database's one write turn, SQLite's
+`BEGIN IMMEDIATE` or PostgreSQL's `WRITE_LOCK` ([Persistence](persistence.md#turn-taking)).
+`WriteTurns` (`bootstrap/write_turns.py`) is the engine's `begin`, `commit` and `rollback`
+listener. It takes the turn and times it:
+
+- the wait, from asking for the turn to holding it. A turn that is not given is recorded with its
+  `error.type`: `WriteTurnTimeoutError` on PostgreSQL, SQLAlchemy's `OperationalError` on SQLite
+  (`database is locked` once `busy_timeout` runs out);
+- the hold, from holding it to asking for the commit or rollback. SQLAlchemy has no event after
+  the commit, so the commit itself is not counted. A writer behind it still waits for it, so that
+  writer's wait counts it. For the same reason a turn whose commit then fails (a deferred
+  constraint, a server lost during the commit before the connection is known to be invalid) is
+  recorded as a successful hold: its span is not marked failed. The error itself still reaches
+  the caller, and the job's or request's span records it.
+
+The turns held are kept by `WriteTurns`, not in `Connection.info`: when a connection is lost
+mid-transaction (the server went away), reading its `info` at rollback would reconnect and raise
+`PendingRollbackError` in place of the driver's error, which the code that retries a dead server
+looks for. The turn of a lost connection still ends, its span marked failed.
+
+Each turn is also a `database.write_turn` span, a child of whatever asked for it (an
+`ingestion.import` job, a request), with both times as `exactdocs.write_turn.wait` and
+`exactdocs.write_turn.hold` attributes in seconds. With telemetry off, a turn costs a few clock
+reads and calls into the API's no-op tracer and meter. The
+[write-turn benchmark](../benchmark/ingestion/write-turns.md) reads these spans.
+
 ## Metrics
 
 The same adapters time what they span:
@@ -81,6 +109,7 @@ The same adapters time what they span:
 |---|---|---|
 | `exactdocs.search.duration` | `OpenTelemetrySearchTracer` | search, stage, mode |
 | `exactdocs.job.duration` | `TracedJobHandler` | job kind |
+| `exactdocs.write_turn.wait`, `exactdocs.write_turn.hold` | `WriteTurns`, for each writing transaction | database (`db.system.name`), error type |
 | `exactdocs.ai.fallbacks` | `OpenTelemetrySearchTracer.fallback`, for each search a cheaper mode answered | mode, reason |
 | `exactdocs.ai.cache_hits` | `OpenTelemetrySearchTracer.cache_hit`, for each search whose LLM step a cache answered | cache (`agentic_answer` or `hyde_answer`), mode |
 | request metrics | FastAPI | |

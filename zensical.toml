@@ -262,6 +262,7 @@ nav = [
     { "Ingestion results" = [
       "benchmark/ingestion/index.md",
       { "Every run" = "benchmark/ingestion/history.md" },
+      { "Write turns" = "benchmark/ingestion/write-turns.md" },
     ] },
     { "Retrieval results" = [
       "benchmark/retrieval/index.md",
