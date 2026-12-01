@@ -52,6 +52,8 @@ class RunStats(_Model):
     """The server's processes' CPU, in cores (``None``: not measured)."""
     machine_cpu: float | None
     """The whole machine's busy CPU, in cores, other work included (``None``: not measured)."""
+    process_cpu: list[float] = []
+    """Each serving process's CPU, in cores, in PID order (empty: not measured)."""
     load_average: float | None
     """The machine's 1-minute load average at the end of the window."""
 
@@ -79,6 +81,7 @@ def run_stats(measured: Measured) -> RunStats:
         client_cpu=round(measured.client_cpu, 2),
         server_cpu=cores(measured.server_cpu),
         machine_cpu=cores(measured.machine_cpu),
+        process_cpu=list(measured.worker_cpu),
         load_average=cores(measured.load_average),
     )
 
@@ -111,6 +114,11 @@ class Cell(_Model):
     """The median server CPU, in cores."""
     machine_cpu: float | None
     """The median machine CPU, in cores."""
+    busiest_process_cpu: float | None = None
+    """The median over the runs of the busiest serving process's CPU, in cores."""
+    idlest_process_cpu: float | None = None
+    """The median over the runs of the idlest serving process's CPU: far below the busiest one,
+    the load did not reach every process evenly."""
 
 
 def cell(transport: Transport, concurrency: int, runs: Sequence[RunStats]) -> Cell:
@@ -140,6 +148,8 @@ def cell(transport: Transport, concurrency: int, runs: Sequence[RunStats]) -> Ce
         client_cpu=max(r.client_cpu for r in runs),
         server_cpu=_median([r.server_cpu for r in runs]),
         machine_cpu=_median([r.machine_cpu for r in runs]),
+        busiest_process_cpu=_median([max(r.process_cpu, default=None) for r in runs]),
+        idlest_process_cpu=_median([min(r.process_cpu, default=None) for r in runs]),
     )
 
 
@@ -205,6 +215,8 @@ class LoadReport(_Model):
     """Each window's length, in seconds."""
     repeats: int
     """Runs per cell."""
+    keep_alive: bool = False
+    """Whether each search reused a kept connection (``--keep-alive``) or opened its own."""
     concurrency: list[int]
     transports: list[Transport]
     servers: list[ServerResult]
@@ -218,6 +230,22 @@ def _num(value: float | None, digits: int = 1) -> str:
 
 def _cores(value: float | None) -> str:
     return "-" if value is None else f"{value:.2f}"
+
+
+def _commit(commit: str) -> str:
+    """A commit for the report, saying when the run had uncommitted changes.
+
+    Returns:
+        Its first 12 characters in backticks, then "with uncommitted changes" for a dirty run.
+    """
+    sha = commit.removesuffix("-dirty")
+    return f"`{sha[:12]}`" + (" with uncommitted changes" if commit.endswith("-dirty") else "")
+
+
+def _spread(c: Cell, processes: int) -> str:
+    if processes <= 1 or c.busiest_process_cpu is None or c.idlest_process_cpu is None:
+        return "-"
+    return f"{c.busiest_process_cpu:.2f} / {c.idlest_process_cpu:.2f}"
 
 
 def run_lines(report: LoadReport) -> list[str]:
@@ -235,10 +263,7 @@ def run_lines(report: LoadReport) -> list[str]:
     )
     concurrency = ", ".join(str(n) for n in report.concurrency)
     lines = [
-        (
-            f"- Started {report.date}; ExactDocs `{report.exactdocs_version}` at "
-            f"`{report.exactdocs_commit[:12]}`."
-        ),
+        (f"- Started {report.date}; ExactDocs at commit {_commit(report.exactdocs_commit)}."),
         (
             f"- Machine: {m.platform}, {m.cpu_model}, {m.cpus} CPUs ({m.usable_cpus} usable), "
             f"{m.memory_gb:.1f} GB memory; Python {m.python}. The load generator runs on the same "
@@ -258,7 +283,23 @@ def run_lines(report: LoadReport) -> list[str]:
             f"- Load: {report.mode.upper()}, {report.limit} results per search, one exact version "
             f"each; {concurrency} searches in flight; {report.warmup:g} s warm-up then "
             f"{report.duration:g} s measured; {report.repeats} "
-            f"run{'s' if report.repeats > 1 else ''} per cell, interleaved."
+            f"run{'s' if report.repeats > 1 else ''} per cell; "
+            + (
+                "each search on a connection kept open (`--keep-alive`)."
+                if report.keep_alive
+                else "each search on a new connection."
+            )
+        ),
+        (
+            "- Order: one server at a time (SQLite, then each PostgreSQL process count), minutes "
+            "apart; within a server, every cell's first run, then every second run, and so on. "
+            "Servers are therefore compared across different moments of a shared machine."
+        ),
+        (
+            "- Closed loop: a new search starts only when one ends, so at saturation the latency "
+            "is about the searches in flight divided by the rate; more arrivals than the rate "
+            "(an open loop) would make it grow without bound. At 1 in flight a window holds "
+            "about 50 to 100 searches, so p99 is close to the slowest one."
         ),
     ]
     if report.note:
@@ -299,9 +340,9 @@ def transport_table(report: LoadReport, transport: Transport) -> list[str]:
     lines = [
         (
             "| Server | In flight | Searches/s (median) | Lowest-highest run | p50 ms | p95 ms "
-            "| p99 ms | Errors | Client CPU | Server CPU | Machine CPU |"
+            "| p99 ms | Errors | Client CPU | Server CPU | Busiest / idlest process | Machine CPU |"
         ),
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for server in report.servers:
         for c in server.cells:
@@ -311,7 +352,8 @@ def transport_table(report: LoadReport, transport: Transport) -> list[str]:
                 f"| {server.name} | {c.concurrency} | {_num(c.rate)} "
                 f"| {_num(c.rate_min)}-{_num(c.rate_max)} | {_num(c.p50_ms)} "
                 f"| {_num(c.p95_ms)} | {_num(c.p99_ms)} | {c.errors} | {_cores(c.client_cpu)} "
-                f"| {_cores(c.server_cpu)} | {_cores(c.machine_cpu)} |"
+                f"| {_cores(c.server_cpu)} | {_spread(c, server.processes)} "
+                f"| {_cores(c.machine_cpu)} |"
             )
     return lines
 
@@ -333,8 +375,9 @@ def body(report: LoadReport) -> str:
         found = "; ".join(f"{s.name}: {s.found}" for s in report.servers)
         parts.append(
             "CPU is in cores (1.00: one core busy for the whole window): the load generator's "
-            "own process, the server's processes (not PostgreSQL's), and the whole machine, other "
-            f"work on it included. Queries that found something: {found}."
+            "own process; the server's process tree (not PostgreSQL's processes); the busiest and "
+            "the idlest serving process, which show whether the load reached every process; and "
+            f"the whole machine, other work on it included. Queries that found something: {found}."
         )
     return "\n\n".join(parts) + "\n"
 

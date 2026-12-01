@@ -1,14 +1,17 @@
 """The load: a fixed number of searches in flight, over REST or MCP, for a fixed time.
 
-A closed loop: ``concurrency`` workers share one HTTP client (one keep-alive connection each) and
-each sends its next search as soon as the last one answered, taking the queries in turn. Searches
-that end during the warm-up are dropped; those that end inside the measured window are counted,
-with their latency from send to the last byte of the answer. A search fails when the answer is not
-a 200, or (MCP) is a JSON-RPC error or a tool error.
+A closed loop: ``concurrency`` tasks share one HTTP client and each sends its next search as soon
+as the last one answered, taking the queries in turn. By default each search opens a connection of
+its own: the server's processes share one listening socket, and a kept connection stays with the
+process that accepted it, so a few kept connections can leave some processes idle. Searches that
+end during the warm-up are dropped; those that end inside the measured window are counted, with
+their latency from send to the last byte of the answer. A search fails when the answer is not a
+200, or (MCP) is a JSON-RPC error or a tool error.
 
 The client runs in this process, on one core, so its own CPU time is measured too: near a whole
-core, the client and not the server limits the rate. Where ``/proc`` exists, the CPU time of the
-server's processes and of the whole machine over the window is read as well.
+core, the client and not the server limits the rate. Where ``/proc`` exists, the CPU time of each
+serving process, of the server's whole process tree and of the machine over the window is read
+as well.
 """
 
 import asyncio
@@ -17,7 +20,7 @@ import json
 import math
 import os
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final, Literal
@@ -80,6 +83,9 @@ class Measured:
     """This process's CPU time over the window, in cores (1.0: one core busy)."""
     server_cpu: float | None = None
     """The server's processes' CPU time over the window, in cores; ``None``: not measured."""
+    worker_cpu: list[float] = field(default_factory=list)
+    """Each serving process's CPU over the window, in cores, in PID order; empty: not measured.
+    With several processes it shows whether the load reached every one."""
     machine_cpu: float | None = None
     """The whole machine's busy CPU over the window, in cores; ``None``: not measured."""
     load_average: float | None = None
@@ -191,31 +197,65 @@ class _Window:
             self.errors += 1
 
 
-def _ticks(pids: Sequence[int]) -> float | None:
-    """The CPU seconds the processes and their children have used, from ``/proc``.
+def process_seconds(pids: Sequence[int]) -> dict[int, float]:
+    """The CPU seconds each process has used, from ``/proc``.
+
+    A process that is gone (or a machine without ``/proc``) is left out; the others are kept.
 
     Returns:
-        The seconds; ``None`` where ``/proc`` is missing.
+        Seconds by PID.
     """
     hz = os.sysconf("SC_CLK_TCK") if hasattr(os, "sysconf") else 100
-    total = 0
-    try:
-        for pid in _tree(pids):
+    seconds = {}
+    for pid in pids:
+        try:
             stat = Path(f"/proc/{pid}/stat").read_text("ascii").rsplit(")", 1)[1].split()
-            total += int(stat[11]) + int(stat[12])  # utime, stime
-    except OSError, IndexError, ValueError:
-        return None
-    return total / hz
+            seconds[pid] = (int(stat[11]) + int(stat[12])) / hz  # utime, stime
+        except OSError, IndexError, ValueError:
+            continue
+    return seconds
+
+
+def cores_between(
+    before: Mapping[int, float], after: Mapping[int, float], seconds: float
+) -> dict[int, float]:
+    """Each process's CPU over a window, in cores, for the processes sampled at both ends.
+
+    Returns:
+        Cores by PID (1.0: one core busy for the whole window).
+    """
+    return {pid: (after[pid] - before[pid]) / seconds for pid in before if pid in after}
+
+
+def serving_processes(pid: int) -> list[int]:
+    """The processes that serve requests: uvicorn's workers when it started some, else ``pid``.
+
+    With several workers uvicorn's supervisor (``pid``) only watches them; each worker is a
+    ``multiprocessing`` spawn child. Its resource tracker is not a worker.
+
+    Returns:
+        The workers' PIDs, or ``[pid]``.
+    """
+    workers = []
+    for child in _tree([pid]):
+        try:
+            cmdline = Path(f"/proc/{child}/cmdline").read_bytes()
+        except OSError:
+            continue
+        if b"spawn_main" in cmdline:
+            workers.append(child)
+    return sorted(workers) or [pid]
 
 
 def _tree(pids: Sequence[int]) -> list[int]:
     """The processes and every descendant still running, from ``/proc``.
 
     Returns:
-        The PIDs; raises ``OSError`` without ``/proc``.
+        The PIDs; only ``pids`` without ``/proc``.
     """
     children: dict[int, list[int]] = {}
-    for entry in Path("/proc").iterdir():
+    proc = Path("/proc")
+    for entry in proc.iterdir() if proc.is_dir() else ():
         if not entry.name.isdigit():
             continue
         try:
@@ -253,6 +293,64 @@ def _load_average() -> float | None:
         return None
 
 
+@dataclass(frozen=True, slots=True)
+class _Snapshot:
+    client: float
+    """This process's CPU seconds."""
+    server: dict[int, float]
+    """Each server process's CPU seconds."""
+    machine: float | None
+    """The machine's busy CPU seconds."""
+
+
+@dataclass(slots=True)
+class _Cpu:
+    """Reads the CPU time of the client, the server's processes and the machine (off the loop)."""
+
+    server_pids: Sequence[int]
+    tree: list[int] = field(default_factory=list)
+    workers: list[int] = field(default_factory=list)
+
+    def find(self) -> None:
+        """Find the server's process tree and its serving processes, once, before the window."""
+        if self.server_pids:
+            self.tree = _tree(self.server_pids)
+            self.workers = serving_processes(self.server_pids[0])
+
+    def sample(self) -> _Snapshot:
+        """Read every CPU time now.
+
+        Returns:
+            The snapshot.
+        """
+        return _Snapshot(time.process_time(), process_seconds(self.tree), _machine_busy())
+
+    def measured(
+        self, window: _Window, start: _Snapshot, end: _Snapshot, duration: float
+    ) -> Measured:
+        """What the window counted, with the CPU between two snapshots.
+
+        Returns:
+            The run's measurement.
+        """
+        per_process = cores_between(start.server, end.server, duration)
+        machine = (
+            None
+            if start.machine is None or end.machine is None
+            else (end.machine - start.machine) / duration
+        )
+        return Measured(
+            seconds=duration,
+            latencies=window.latencies,
+            errors=window.errors,
+            client_cpu=(end.client - start.client) / duration,
+            server_cpu=sum(per_process.values()) if per_process else None,
+            worker_cpu=[round(per_process[p], 2) for p in self.workers if p in per_process],
+            machine_cpu=machine,
+            load_average=_load_average(),
+        )
+
+
 async def drive(
     base_url: str,
     token: str,
@@ -264,6 +362,7 @@ async def drive(
     duration: float,
     server_pids: Sequence[int] = (),
     offset: int = 0,
+    keep_alive: bool = False,
 ) -> Measured:
     """Keep ``concurrency`` searches in flight for ``warmup`` + ``duration`` seconds.
 
@@ -277,21 +376,28 @@ async def drive(
         duration: The window's length.
         server_pids: The server's processes, whose CPU time is read.
         offset: Where in ``queries`` to start, so runs of one cell do not repeat the same order.
+        keep_alive: Keep each connection open across searches; off, each search opens its own.
 
     Returns:
         What ended inside the window.
     """
     build = REQUESTS[transport]
-    limits = httpx.Limits(max_connections=concurrency, max_keepalive_connections=concurrency)
+    # Without keep-alive each search opens its own connection, which whichever process is free
+    # accepts; a kept connection stays with the process that accepted it (see docs/evals/load.md).
+    limits = httpx.Limits(
+        max_connections=concurrency, max_keepalive_connections=concurrency if keep_alive else 0
+    )
     headers = {"authorization": f"Bearer {token}"}
     counter = itertools.count(offset)
+    cpu = _Cpu(server_pids)
+    await asyncio.to_thread(cpu.find)
     async with httpx.AsyncClient(
         base_url=base_url, headers=headers, limits=limits, timeout=REQUEST_SECONDS
     ) as client:
         now = time.perf_counter()
         window = _Window(start=now + warmup, end=now + warmup + duration)
 
-        async def worker() -> None:
+        async def search() -> None:
             while (began := time.perf_counter()) < window.end:
                 number = next(counter)
                 request = build(client, queries[number % len(queries)], number)
@@ -302,25 +408,14 @@ async def drive(
                     ok = False
                 window.record(began, time.perf_counter(), ok=ok)
 
-        async def sample() -> tuple[float, float | None, float | None]:
+        async def first() -> _Snapshot:
             await asyncio.sleep(max(0.0, window.start - time.perf_counter()))
-            return time.process_time(), _ticks(server_pids), _machine_busy()
+            return await asyncio.to_thread(cpu.sample)
 
-        sampler = asyncio.create_task(sample())
-        workers = [asyncio.create_task(worker()) for _ in range(concurrency)]
-        cpu0, server0, machine0 = await sampler
+        sampler = asyncio.create_task(first())
+        searches = [asyncio.create_task(search()) for _ in range(concurrency)]
+        start = await sampler
         await asyncio.sleep(max(0.0, window.end - time.perf_counter()))
-        cpu1, server1, machine1 = time.process_time(), _ticks(server_pids), _machine_busy()
-        load = _load_average()
-        await asyncio.gather(*workers)
-    return Measured(
-        seconds=duration,
-        latencies=window.latencies,
-        errors=window.errors,
-        client_cpu=(cpu1 - cpu0) / duration,
-        server_cpu=None if server0 is None or server1 is None else (server1 - server0) / duration,
-        machine_cpu=(
-            None if machine0 is None or machine1 is None else (machine1 - machine0) / duration
-        ),
-        load_average=load,
-    )
+        end = await asyncio.to_thread(cpu.sample)
+        await asyncio.gather(*searches)
+    return cpu.measured(window, start, end, duration)

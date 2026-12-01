@@ -200,6 +200,13 @@ def parser() -> argparse.ArgumentParser:
             default=getattr(spec, name),
             help=f"the corpus's {name} (default: {getattr(spec, name)})",
         )
+    p.add_argument(
+        "--keep-alive",
+        action="store_true",
+        help="send every search of a task on one kept connection instead of a new one each; a "
+        "kept connection stays with the process that accepted it, so several processes may not "
+        "share the load evenly",
+    )
     p.add_argument("--note", default="", help="the run's conditions, recorded in the report")
     p.add_argument(
         "--out",
@@ -232,6 +239,7 @@ class Options:
     duration: float
     repeats: int
     note: str
+    keep_alive: bool
     out: Path
     work_dir: Path | None
 
@@ -260,6 +268,7 @@ def options(argv: Sequence[str] | None = None) -> Options:
         duration=args.duration,
         repeats=args.repeats,
         note=args.note,
+        keep_alive=args.keep_alive,
         out=args.out,
         work_dir=args.work_dir,
     )
@@ -314,6 +323,9 @@ def _say(text: str) -> None:
 def found(url: str, token: str, sample: Sequence[Query]) -> str:
     """Check the server finds something for the first queries, before it is measured.
 
+    It also warms the server up: its first searches (cold caches, first connections to the
+    database) are not in any measured window.
+
     Returns:
         ``<found> of <asked>``.
     """
@@ -355,6 +367,7 @@ def measure(
                         duration=opts.duration,
                         server_pids=[pid],
                         offset=repeat * 97,
+                        keep_alive=opts.keep_alive,
                     )
                 )
                 stats = run_stats(measured)
@@ -362,7 +375,8 @@ def measure(
                 _say(
                     f"{label} {transport} x{concurrency} run {repeat + 1}: "
                     f"{stats.rate:.1f}/s p50 {stats.p50_ms} ms p95 {stats.p95_ms} ms "
-                    f"errors {stats.errors} client CPU {stats.client_cpu:.2f}"
+                    f"errors {stats.errors} client CPU {stats.client_cpu:.2f} "
+                    f"processes {stats.process_cpu}"
                 )
     return [
         cell(transport, concurrency, runs[transport, concurrency])
@@ -394,13 +408,14 @@ def run(opts: Options, work: Path) -> LoadReport:
         _say("importing into SQLite")
         size = asyncio.run(import_corpus(opts.spec, repos, Settings(data_dir=data, secret_key=key)))
         with serving(data, secret_key=key) as server:
+            hits = found(server.url, server.token, qs[:CHECKED_QUERIES])
             cells = measure(server.url, server.token, server.pid, qs, opts, "sqlite x1")
             servers.append(
                 ServerResult(
                     database="sqlite",
                     processes=server.processes,
                     search_engine=server.search_engine,
-                    found=found(server.url, server.token, qs[:CHECKED_QUERIES]),
+                    found=hits,
                     cells=cells,
                 )
             )
@@ -422,13 +437,14 @@ def run(opts: Options, work: Path) -> LoadReport:
                     data, database_url=database_url, processes=processes, secret_key=key
                 ) as server:
                     label = f"postgres x{processes}"
+                    hits = found(server.url, server.token, qs[:CHECKED_QUERIES])
                     cells = measure(server.url, server.token, server.pid, qs, opts, label)
                     servers.append(
                         ServerResult(
                             database="postgres",
                             processes=server.processes,
                             search_engine=server.search_engine,
-                            found=found(server.url, server.token, qs[:CHECKED_QUERIES]),
+                            found=hits,
                             cells=cells,
                         )
                     )
@@ -448,6 +464,7 @@ def run(opts: Options, work: Path) -> LoadReport:
         warmup=opts.warmup,
         duration=opts.duration,
         repeats=opts.repeats,
+        keep_alive=opts.keep_alive,
         concurrency=opts.concurrency,
         transports=opts.transports,
         servers=servers,

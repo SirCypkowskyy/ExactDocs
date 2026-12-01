@@ -4,6 +4,7 @@ The whole benchmark, with real servers, runs in ``features/load_bench.feature``.
 """
 
 import math
+import os
 import re
 from pathlib import Path
 
@@ -22,7 +23,15 @@ from load_bench.corpus import (
     version_name,
     vocabulary,
 )
-from load_bench.load import Measured, answered, percentile
+from load_bench.load import (
+    Measured,
+    _Window,
+    answered,
+    cores_between,
+    percentile,
+    process_seconds,
+    serving_processes,
+)
 from load_bench.report import (
     LoadReport,
     Machine,
@@ -74,6 +83,39 @@ def test_a_search_is_answered_by_a_200_and_over_mcp_by_a_result_that_is_no_tool_
     assert not answered("mcp", 401, result)
 
 
+# ---------------------------------------------------------------- the window and the CPU
+
+
+def test_only_searches_that_end_inside_the_window_count() -> None:
+    window = _Window(start=10.0, end=15.0)
+    window.record(9.0, 9.9, ok=True)  # ended in the warm-up: dropped
+    window.record(9.5, 10.0, ok=True)  # ended at the start: counted, from when it was sent
+    window.record(12.0, 12.25, ok=False)  # failed inside: an error
+    window.record(14.0, 15.0, ok=True)  # ended at the end: counted
+    window.record(14.5, 15.1, ok=True)  # ended after: dropped
+    window.record(14.9, 15.2, ok=False)  # failed after: not an error of this window
+    assert window.latencies == [pytest.approx(0.5), pytest.approx(1.0)]
+    assert window.errors == 1
+
+
+def test_cpu_is_per_process_over_the_window_and_a_vanished_process_is_left_out() -> None:
+    before = {1: 10.0, 2: 20.0, 3: 5.0}
+    after = {1: 12.0, 2: 20.5, 4: 1.0}  # 3 stopped, 4 started during the window
+    assert cores_between(before, after, 2.0) == {1: pytest.approx(1.0), 2: pytest.approx(0.25)}
+
+
+def test_a_process_that_is_gone_is_skipped_and_the_others_are_read() -> None:
+    gone = 2**22 + 12345  # above Linux's largest PID
+    seconds = process_seconds([os.getpid(), gone])
+    assert gone not in seconds
+    if Path("/proc").is_dir():
+        assert seconds[os.getpid()] >= 0
+
+
+def test_a_process_without_workers_serves_itself() -> None:
+    assert serving_processes(os.getpid()) == [os.getpid()]
+
+
 # ---------------------------------------------------------------- the corpus
 
 
@@ -118,7 +160,9 @@ def test_every_query_names_a_version_and_takes_its_words_from_that_version() -> 
 # ---------------------------------------------------------------- the report
 
 
-def _measured(rate_per_second: int, *, errors: int = 0) -> Measured:
+def _measured(
+    rate_per_second: int, *, errors: int = 0, processes: tuple[float, ...] = ()
+) -> Measured:
     return Measured(
         seconds=1.0,
         latencies=[0.010 * (i + 1) for i in range(rate_per_second)],
@@ -126,6 +170,7 @@ def _measured(rate_per_second: int, *, errors: int = 0) -> Measured:
         client_cpu=0.1,
         server_cpu=0.9,
         machine_cpu=2.0,
+        worker_cpu=list(processes),
         load_average=1.5,
     )
 
@@ -158,8 +203,11 @@ def test_a_cell_gives_the_median_of_its_runs_and_their_spread() -> None:
 
 def _report(*, postgres: bool) -> LoadReport:
     def server(database: str, processes: int, rate: int) -> ServerResult:
+        spread = (0.9, 0.8, 0.1, 0.5) if processes > 1 else (0.9,)
         cells = [
-            cell(t, n, [run_stats(_measured(rate * n))]) for t in ("rest", "mcp") for n in (1, 4)
+            cell(t, n, [run_stats(_measured(rate * n, processes=spread))])
+            for t in ("rest", "mcp")
+            for n in (1, 4)
         ]
         engine = "fts5" if database == "sqlite" else "postgres_fts"
         return ServerResult.model_validate(
@@ -214,14 +262,25 @@ def test_the_report_names_the_conditions_and_tabulates_every_cell() -> None:
         "PostgreSQL's full-text search (`pg_search` not installed)",
         "2 libraries of 3 versions each, 6 versions",
         "25 chunks per version, 90 distinct chunks stored",
-        "1 run per cell",
+        "1 run per cell; each search on a new connection.",
+        "Order: one server at a time",
+        "Closed loop: a new search starts only when one ends",
         "Conditions: a shared machine",
         "| SQLite, 1 process | 4 | 40.0 | 40.0-40.0 |",
         "| PostgreSQL, 4 processes | REST | 80.0 | 4 |",
         "### MCP: `search_docs` over Streamable HTTP",
+        "| PostgreSQL, 4 processes | 4 | 80.0 | 80.0-80.0 |",
+        "| 0.90 / 0.10 | 2.00 |",  # the busiest and the idlest of the four
+        "| 0.90 | - | 2.00 |",  # one process: no spread
     ):
         assert expected in text, expected
     assert "Skipped" not in text
+    assert "uncommitted" not in text
+
+
+def test_a_run_with_uncommitted_changes_says_so() -> None:
+    report = _report(postgres=False).model_copy(update={"exactdocs_commit": "b" * 40 + "-dirty"})
+    assert "commit `bbbbbbbbbbbb` with uncommitted changes." in body(report)
 
 
 def test_the_report_says_what_was_skipped() -> None:
