@@ -65,8 +65,10 @@ Move to PostgreSQL when one of these is true:
 These are not reasons the project has evidence for:
 
 - The amount of documentation. No benchmark or test imports a corpus large enough to show a
-  limit of SQLite in libraries, versions, chunks or database size. The benchmarks measure what
-  retrieval finds, not how the database holds up.
+  limit of SQLite in libraries, versions, chunks or database size. Apart from the vector search
+  benchmark (#242: 50,000 vectors of one version, timed on both sqlite-vec and pgvector, see
+  [Embeddings](../architecture/embeddings.md)), the benchmarks measure what retrieval finds, not
+  how the database holds up.
 - The number of users. No load test measures requests per second or concurrent users on
   either database.
 - Search quality. The shared ranking suite passes on FTS5, `pg_search` and PostgreSQL's
@@ -100,17 +102,26 @@ What you can do is start a new instance on PostgreSQL and declare its libraries 
 ([Declare and sync libraries](../getting-started/sync.md)):
 
 1. Back up the SQLite instance with `exactdocs backup`, so you can go back to it.
-2. List its libraries and their versions with `exactdocs libraries --json`, and write them into an
-   `exactdocs.sources.yaml` (paths, tag rules, chunking, title, description, scheduled check).
-3. Start the new instance on PostgreSQL ([Connecting](postgresql.md#connecting)) and create its
-   first admin.
-4. Add each private library in the UI with its credential: the sources file has no credential
-   field.
-5. Run `exactdocs sources plan` against the new instance, then `exactdocs sources apply`.
+2. Write an `exactdocs.sources.yaml` with an entry per library. `exactdocs libraries --json` lists
+   the libraries, but not their settings and at most 50 versions each, so read each one from its
+   settings page or `GET /api/v1/libraries/{owner}/{repo}`, which returns its `settings` and every
+   version. Declare only the versions with `origin: manual` under `refs`: those with
+   `origin: auto` came from a scheduled check, which adds them again from its tag rule. Keep the
+   library's `id` when it differs from the one its URL gives, so MCP clients' library IDs still
+   work.
+3. Start the new instance on PostgreSQL ([Connecting](postgresql.md#connecting)), create its
+   first admin and sign in to it with `exactdocs login <new instance URL>`.
+4. Add each private library in the UI with its credential, under the same URL and ID as its
+   sources entry (otherwise `apply` reports `source_mismatch`): the sources file has no credential
+   field. Adding it imports one version straight away.
+5. Run `exactdocs sources plan exactdocs.sources.yaml`, then
+   `exactdocs sources apply exactdocs.sources.yaml`.
 
 Every declared ref is imported again from git. A branch is imported at its current commit, which
 may be newer than the old instance's copy, and a configured embedding model embeds every version
-again. What the old instance held besides its libraries does not come across:
+again. A version git can no longer supply (a deleted tag, a force-pushed branch, a commit gone
+upstream, a repository that moved or went private) fails to import, and its content is lost with
+the old instance. What the old instance held besides its libraries does not come across:
 
 | From the old instance | On the new one |
 |---|---|
@@ -118,7 +129,9 @@ again. What the old instance held besides its libraries does not come across:
 | Versions a scheduled check added | Added again by the check, from its rule, when it next runs |
 | Repository credentials | Added again in the UI |
 | Pinned default version, retrieval settings, manual tags, webhooks | Set again by hand (a sources file does not manage them) |
-| Local accounts, their roles and library access, API tokens | Created again; clients need new tokens |
+| AI providers and model roles set in the UI or over REST | Added again by hand; until then no embedding model is configured, so versions are not embedded |
+| Role rules added in the UI | Added again by hand (rules from the configuration file apply as before) |
+| Local accounts, their roles, private libraries and who they are shared with, API tokens | Created again; clients need new tokens |
 | Accounts of an identity provider | Created again at each person's first sign-in when `auto_create_users` is on |
 | Job history, usage counts, AI spend, cached answers | Not carried over |
 
