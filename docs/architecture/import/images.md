@@ -18,8 +18,10 @@
   folder, as the web renderer does. Absolute URLs, `data:` and paths leaving the repository are
   ignored.
 - The first checkout already holds those inside the selected paths. The rest come from a second,
-  literal-path `GitGateway.fetch_files` (glob characters escaped, no README, its own download
-  limit).
+  literal-path `GitGateway.fetch_files` (glob characters escaped, no README). Its download is held
+  to what is left of the version's image budget, not counting the repository's trees and index
+  (#703), and never to more than `EXACTDOCS_MAX_FETCH_BYTES`: an image skipped for that setting
+  names it.
 
 ### Limits
 

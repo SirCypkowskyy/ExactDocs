@@ -133,6 +133,7 @@ from exactdocs.ingestion.errors import (
     CommitImportedError,
     CredentialsRequiredError,
     EmbeddingUnavailableError,
+    FilesOverBudgetError,
     ImportInProgressError,
     ImportNotPinnedError,
     ImportTooLargeError,
@@ -3449,15 +3450,14 @@ class ImportVersionUseCase:
                     credential=credential,
                 ) as folder:
                     outside.absent += await asyncio.to_thread(_read_images, folder, batch, outside)
-            except RepositoryTooLargeError:
+            except (FilesOverBudgetError, RepositoryTooLargeError) as error:
                 # Referenced files are not all images: halve the batch to find the big ones.
                 if len(batch) > 1:
                     half = len(batch) // 2
                     pending[:0] = [batch[:half], batch[half:]]
                 else:
-                    reason = "larger than what is left of the version's image budget"
                     outside.skipped.append(
-                        Skip(code=ProblemCode.TOO_LARGE, reason=reason, path=batch[0])
+                        Skip(code=ProblemCode.TOO_LARGE, reason=_too_large(error), path=batch[0])
                     )
         return outside
 
@@ -4178,6 +4178,20 @@ def _through_a_link(folder: Path, path: str) -> bool:
         except OSError:
             return False  # absent: the read reports it
     return False
+
+
+def _too_large(error: FilesOverBudgetError | RepositoryTooLargeError) -> str:
+    """Why an image outside the selection was not fetched: its budget, or the limit that tripped.
+
+    Args:
+        error: What ``fetch_files`` raised for that one image.
+
+    Returns:
+        The skip's reason, naming the setting when a setting's limit tripped (#703).
+    """
+    if isinstance(error, FilesOverBudgetError):
+        return "larger than what is left of the version's image budget"
+    return f"over the fetch limit {error.setting}: raise that setting to import it"
 
 
 def _read_images(folder: Path, paths: Sequence[str], budget: _ImageBudget) -> list[str]:

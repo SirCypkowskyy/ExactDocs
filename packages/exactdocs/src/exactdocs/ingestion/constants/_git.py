@@ -119,6 +119,8 @@ _CONFIG: Final[str] = """\
 \tpartialclonefilter = blob:none
 """
 """Git config of a fetch's repository: no hooks, no automatic maintenance, partial clone."""
+_NOTHING: Final[str] = "!/*"
+"""A sparse-checkout line that selects no file."""
 _ATTRIBUTES: Final[str] = "* -text -filter -ident !eol !working-tree-encoding\n"
 """Git attributes that keep every file byte for byte as committed."""
 _TOO_BIG: Final[str] = "the repository advertises too many refs"

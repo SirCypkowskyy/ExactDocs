@@ -110,6 +110,7 @@ from exactdocs.ingestion.constants._git import (
     _MAX_STEP_OUTPUT,
     _NO_CONNECTION,
     _NOT_A_REPO,
+    _NOTHING,
     _PASSTHROUGH,
     _PREFIX,
     _PROXY_TROUBLE,
@@ -126,6 +127,7 @@ from exactdocs.ingestion.constants._git import (
 )
 from exactdocs.ingestion.errors import (
     CommitUnavailableError,
+    FilesOverBudgetError,
     GitNotInstalledError,
     HostKeyChangedError,
     InvalidRepositoryUrlError,
@@ -404,9 +406,13 @@ class GitCli:
     ) -> AsyncGenerator[Path]:
         """Implement ``GitGateway.fetch_files``: the same checkout, but of exactly these files.
 
-        The watchdog's size limit is ``max_bytes`` twice (each file is on disk once checked out
-        and once in git's pack) plus room for git's own files, never more than the
-        whole-repository limit, so a server cannot make a few images cost a repository.
+        The trees and the index of every path come first, held to ``max_fetch_bytes`` only: they
+        grow with the repository, not the files (elastic/kibana's blob-less ``.git`` is 7.1 MB
+        before the index of its 137,672 paths is written). Then the files are
+        checked out under a watchdog limit of what is on disk by then, plus the index again (git
+        writes the new one beside it), ``max_bytes`` twice (each file is on disk once checked out
+        and once in git's pack) and room for git's own files, never more than ``max_fetch_bytes``,
+        so a server cannot make a few images cost a repository.
 
         Args:
             repository: The repository.
@@ -416,18 +422,19 @@ class GitCli:
             refs: Full ref names to try when a bare SHA is refused.
             credential: The library's credential, if any.
 
+        Files more than ``max_bytes`` allows raise ``FilesOverBudgetError``; a fetch that goes
+        over ``max_fetch_bytes`` or ``max_fetch_files`` first raises ``RepositoryTooLargeError``.
+
         Yields:
             The folder with the checked-out files; it is removed afterwards.
         """
-        bounded = replace(
-            self, max_fetch_bytes=min(self.max_fetch_bytes, 2 * max_bytes + _GIT_OVERHEAD)
-        )
-        async with bounded.checkout(
+        async with self.checkout(
             repository,
             commit_sha,
-            [p for path in paths if (p := _literal(path))] or ["!/*"],
+            [p for path in paths if (p := _literal(path))] or [_NOTHING],
             refs,
             credential,
+            budget=max_bytes,
         ) as folder:
             yield folder
 
@@ -439,6 +446,8 @@ class GitCli:
         sparse: list[str],
         refs: Sequence[str],
         credential: Credential | None,
+        *,
+        budget: int | None = None,
     ) -> AsyncGenerator[Path]:
         """Check out the sparse lines of the commit into a folder of its own (see ``fetch``).
 
@@ -448,6 +457,8 @@ class GitCli:
             sparse: Non-cone sparse-checkout lines.
             refs: Full ref names to try when a bare SHA is refused.
             credential: The library's credential, if any.
+            budget: The most bytes the checked-out files may add up to, if they have a budget
+                besides ``max_fetch_bytes`` (see ``fetch_files``).
 
         Yields:
             The folder with the checked-out files; it is removed afterwards.
@@ -470,7 +481,7 @@ class GitCli:
                 deadline = asyncio.get_running_loop().time() + self.fetch_timeout
                 auth = _Auth.of(repository, credential)
                 await self._populate(
-                    folder, repository.url, commit_sha, sparse, refs, deadline, auth
+                    folder, repository.url, commit_sha, sparse, refs, deadline, auth, budget
                 )
                 yield folder
             finally:
@@ -532,8 +543,12 @@ class GitCli:
         refs: Sequence[str],
         deadline: float,
         auth: _Auth | None = None,
+        budget: int | None = None,
     ) -> None:
         """Fetch the commit into ``folder`` and check out the sparse lines; then measure it.
+
+        With a ``budget``, the commit is first checked out with nothing selected (the index of
+        every path, no blob), then the sparse lines are applied under ``_files_limit``.
 
         Args:
             folder: An empty folder of the call's own.
@@ -543,25 +558,76 @@ class GitCli:
             refs: Full ref names to try when a bare SHA is refused.
             deadline: Loop time by which everything must have finished.
             auth: The credential to offer, if any.
+            budget: The most bytes the checked-out files may add up to, if any.
 
         Raises:
             _failure: The checkout failed: ``RepositoryUnreachableError``,
                 ``NotAGitRepositoryError``, ``RepositoryAuthRequiredError`` or (over ssh)
                 ``HostKeyChangedError``, as its output says.
-            RepositoryTooLargeError: The checked-out files are too many or too big.
+            RepositoryTooLargeError: The checked-out files are too many or too big (with a
+                ``budget`` that is the lower limit, ``FilesOverBudgetError`` instead).
         """
         git = self._stepper(folder, url, deadline, auth)
         ssh = repository_url_is_ssh(url)
-        await _prepare(git, folder, url, "\n".join(sparse_lines) + "\n", ssh=ssh)
+        sparse = "\n".join(sparse_lines) + "\n"
+        await _prepare(git, folder, url, sparse if budget is None else _NOTHING + "\n", ssh=ssh)
         await _fetch_commit(git, sha, refs, ssh=ssh)
         out = await git("checkout", "-q", "--detach", "--no-recurse-submodules", sha)
         if out.code:
             raise _failure(out.stderr, ssh=ssh)
+        limit = self.max_fetch_bytes
+        if budget is not None:
+            limit = await self._files_limit(folder, budget)
+            sparse_file = folder / ".git" / "info" / "sparse-checkout"
+            await asyncio.to_thread(sparse_file.write_text, sparse, "utf-8")
+            try:
+                out = await git("read-tree", "-mu", "HEAD", watch_bytes=limit)
+            except RepositoryTooLargeError as error:
+                if error.files:
+                    raise
+                raise self._too_large(limit, budget) from None
+            if out.code:
+                raise _failure(out.stderr, ssh=ssh)
         size, count = await asyncio.to_thread(_measure, folder)
         if count > self.max_fetch_files:
             raise RepositoryTooLargeError(self.max_fetch_files, files=True)
-        if size > self.max_fetch_bytes:
-            raise RepositoryTooLargeError(self.max_fetch_bytes)
+        if size > limit:
+            raise self._too_large(limit, budget)
+
+    async def _files_limit(self, folder: Path, budget: int) -> int:
+        """Return the most bytes ``folder`` may hold once the files of ``budget`` are checked out.
+
+        Like ``read_file``, what is already on disk is measured first and does not count against
+        the budget: a large repository's trees and index (#703).
+
+        Args:
+            folder: A repository whose commit is checked out with nothing selected.
+            budget: The most bytes the files may add up to.
+
+        Returns:
+            What is on disk, plus the index again, twice ``budget`` and ``_GIT_OVERHEAD``; at most
+            ``max_fetch_bytes``.
+        """
+        used, _ = await asyncio.to_thread(_measure, folder)
+        index = await asyncio.to_thread(_file_size, folder / ".git" / "index")
+        return min(self.max_fetch_bytes, used + index + 2 * budget + _GIT_OVERHEAD)
+
+    def _too_large(
+        self, limit: int, budget: int | None
+    ) -> RepositoryTooLargeError | FilesOverBudgetError:
+        """The error for a fetch folder over ``limit``: the setting's, or the files' budget's.
+
+        Args:
+            limit: The limit the folder went over.
+            budget: The files' budget, if they had one.
+
+        Returns:
+            ``RepositoryTooLargeError`` when ``limit`` is ``max_fetch_bytes``, else
+            ``FilesOverBudgetError``.
+        """
+        if budget is None or limit >= self.max_fetch_bytes:
+            return RepositoryTooLargeError(self.max_fetch_bytes)
+        return FilesOverBudgetError(budget)
 
     async def list_files(
         self,
@@ -1514,6 +1580,21 @@ def sweep_stale_fetches(
         for child in work_root.glob(prefix + "*"):
             if not child.is_symlink() and child.is_dir() and child.stat().st_mtime < limit:
                 shutil.rmtree(child, ignore_errors=True)
+
+
+def _file_size(path: Path) -> int:
+    """The size of ``path`` in bytes; 0 when there is no such file.
+
+    Args:
+        path: The file.
+
+    Returns:
+        Its size.
+    """
+    try:
+        return path.lstat().st_size
+    except FileNotFoundError:
+        return 0
 
 
 def _measure(folder: Path) -> tuple[int, int]:
