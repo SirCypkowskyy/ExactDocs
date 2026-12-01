@@ -557,6 +557,21 @@ describe("the preview of a stored library's paths", () => {
     expect(preview.mock.calls[0]?.[0]).toMatchObject({ include_paths: ["**"], exclude_paths: [] });
   });
 
+  it("shows the server's message when the repository is too large to preview", async () => {
+    const detail =
+      "the repository has too many files to preview: its file list is larger than 64 MiB " +
+      "(EXACTDOCS_MAX_TREE_LISTING_BYTES); raise that setting to add it";
+    serve({
+      preview: () => ({
+        status: 422,
+        body: { error: "repository_too_large", detail, fields: [] },
+      }),
+    });
+    renderSelection("docs/", "");
+    await userEvent.click(previewButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent(detail);
+  });
+
   it("says why a preview was refused", async () => {
     serve({
       preview: () => ({ status: 422, body: { error: "unknown_ref", detail: "x", fields: [] } }),

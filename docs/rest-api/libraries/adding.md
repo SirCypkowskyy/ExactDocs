@@ -83,7 +83,10 @@ Patterns are repo-relative and case-sensitive, never absolute or with `..`.
     - Sizes are not included: they would need the blobs.
 
     Errors are those of adding a library, plus 422 `commit_unavailable`, and 422
-    `repository_too_large` when the fetch or the tree listing is too large.
+    `repository_too_large` when the fetch or the tree listing is too large. Its message names
+    the limit and the setting that raises it (`EXACTDOCS_MAX_TREE_LISTING_BYTES`,
+    `EXACTDOCS_MAX_FETCH_FILES` or `EXACTDOCS_MAX_FETCH_BYTES`, see
+    [Server and imports](../../configuration/server.md#server-and-imports)).
 
     It does a real fetch of the commit's trees, so it is slower than `/repositories/check`. At
     most two run at once, and a third waits a few seconds, then gets 429 `preview_busy` with a

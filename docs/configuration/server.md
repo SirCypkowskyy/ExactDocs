@@ -4,6 +4,9 @@
 
     - `serve` binds `127.0.0.1:3000`; the Docker image binds `0.0.0.0`.
     - Import limits: 2 MiB per file, 256 MiB per import, 32 MiB of images per version.
+    - Repository limits: a 64 MiB file list for the preview, 250,000 files and 2 GiB on disk per
+      fetch (`EXACTDOCS_MAX_TREE_LISTING_BYTES`, `EXACTDOCS_MAX_FETCH_FILES`,
+      `EXACTDOCS_MAX_FETCH_BYTES`); a `repository_too_large` error names the one it hit.
     - The command-line client reads `EXACTDOCS_URL`, `EXACTDOCS_TOKEN` and `EXACTDOCS_CLIENT_CONFIG`.
 
 ## Server and imports
@@ -13,6 +16,9 @@
 | `EXACTDOCS_HOST`, `EXACTDOCS_PORT` | `127.0.0.1`, `3000` | The address `serve` binds; the Docker image binds `0.0.0.0`. `--host` and `--port` override them |
 | `EXACTDOCS_MAX_ARTICLE_BYTES` | `2097152` (2 MiB) | An import skips a file above this size, unread, and reports it as `too_large` |
 | `EXACTDOCS_MAX_IMPORT_BYTES` | `268435456` (256 MiB) | An import whose selected text adds up to more fails with `import_too_large` instead of exhausting memory |
+| `EXACTDOCS_MAX_TREE_LISTING_BYTES` | `67108864` (64 MiB) | A preview fails with `repository_too_large` when the repository's file list (`git ls-tree -r` of the commit) is longer.<br/>Costs memory: the list is held while the preview runs, and two previews run at once, so up to twice this much.<br/>elastic/kibana's list is 20.8 MB (137,593 files), nodejs/node's 6.1 MB |
+| `EXACTDOCS_MAX_FETCH_FILES` | `250000` | A preview or import fails with `repository_too_large` when its fetch folder (`.git` and the checked-out files) holds more files.<br/>Only the selected paths are checked out: elastic/kibana with every file selected holds 135,932 |
+| `EXACTDOCS_MAX_FETCH_BYTES` | `2147483648` (2 GiB) | A preview or import fails with `repository_too_large` when its fetch folder holds more bytes.<br/>Costs disk under `<data dir>/work`: two fetches run at once, so up to twice this much.<br/>With every file selected elastic/kibana takes 1.0 GiB and nodejs/node 0.8 GiB; with their docs selected, about 35 MiB |
 | `EXACTDOCS_MAX_IMAGE_BYTES` | `2097152` (2 MiB) | An image an article references above this size is skipped, unread |
 | `EXACTDOCS_MAX_IMAGES_BYTES` | `33554432` (32 MiB) | A version keeps images until they add up to this many bytes; later ones are skipped and listed as problems.<br/>Images are held in memory and in the database, about 8 times over at the peak |
 | `EXACTDOCS_IMPORT_BATCH_FILES` | `100` | Files an import parses and chunks per durable step.<br/>An import interrupted by a crash, `kill -9` or a deploy resumes on the next start after its last completed step, so it loses at most this many files of work[^dbos] |
