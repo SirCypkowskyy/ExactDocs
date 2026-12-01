@@ -149,6 +149,20 @@ async def test_editing_the_description_keeps_it_even_when_empty() -> None:
     assert await texts(catalog) == ("T", "")
 
 
+async def test_the_library_says_which_text_an_owner_typed() -> None:
+    catalog = build(MAIN)
+    await catalog.apply_readme(
+        ApplyReadmeCommand(library=LIBRARY, ref="main", title="From README", description="Text.")
+    )
+    before = await catalog.get_library(GetLibraryQuery(id=LIBRARY))
+
+    await catalog.update_library(UpdateLibraryCommand(id=LIBRARY, description=""))
+    after = await catalog.get_library(GetLibraryQuery(id=LIBRARY))
+
+    assert (before.title_edited, before.description_edited) == (False, False)
+    assert (after.title_edited, after.description_edited) == (False, True)
+
+
 async def test_update_returns_the_library_and_leaves_unset_fields_alone() -> None:
     catalog = build(MAIN, description="Kept.")
 
