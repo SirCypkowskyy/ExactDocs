@@ -797,9 +797,6 @@ WRITE_TURN_BUCKETS: Final[tuple[float, ...]] = (
     0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30,
 )  # fmt: skip
 """Bucket bounds of the write-turn histograms, in seconds: up to the 30 s a turn may wait."""
-WRITE_TURN_INFO_KEY: Final[str] = "exactdocs_write_turn"
-"""Key of ``Connection.info`` holding the turn a transaction took (its span and when it was
-taken), until the transaction commits or rolls back."""
 
 
 # ---------------------------------------------------------------- settings / ai_models (#241)

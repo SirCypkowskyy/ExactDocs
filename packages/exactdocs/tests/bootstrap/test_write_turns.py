@@ -16,6 +16,7 @@ from opentelemetry.sdk.trace import ReadableSpan, TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 import integration
@@ -160,6 +161,45 @@ async def test_a_turn_is_a_child_of_the_span_that_asked_for_it(recorded: Recorde
     [span] = recorded.turns()
     assert span.parent is not None
     assert span.parent.span_id == parent.get_span_context().span_id
+
+
+class _LostError(Exception):
+    """What a transaction raises after its connection was invalidated on SQLite."""
+
+
+async def _lose_the_connection(recorded: Recorded, *, immediate: bool) -> None:
+    """Lose the first engine's connection inside a transaction, as a server crash would.
+
+    On PostgreSQL another session kills the backend, so the next statement fails with the driver's
+    error; on SQLite the connection is invalidated and the block raises ``_LostError``.
+    """
+    engine = recorded.first.execution_options(begin_immediate=immediate)
+    async with engine.begin() as connection:
+        if recorded.system == "postgresql":
+            pid = await connection.scalar(text("SELECT pg_backend_pid()"))
+            async with recorded.second.begin() as killer:
+                await killer.execute(text("SELECT pg_terminate_backend(:pid, 5000)"), {"pid": pid})
+            await connection.execute(text("SELECT 1"))
+        else:
+            await connection.invalidate()
+            raise _LostError
+
+
+@pytest.mark.parametrize("immediate", [True, False], ids=["turn", "no turn"])
+async def test_a_connection_lost_inside_a_transaction_raises_the_original_error(
+    recorded: Recorded, immediate: bool
+) -> None:
+    # Reading the lost connection's ``info`` at rollback reconnected and raised
+    # PendingRollbackError instead, which hid a dead server from the code that retries it.
+    expected = DBAPIError if recorded.system == "postgresql" else _LostError
+    with pytest.raises(expected) as raised:
+        await _lose_the_connection(recorded, immediate=immediate)
+
+    if isinstance(raised.value, DBAPIError):
+        assert raised.value.connection_invalidated
+    await _write(recorded.first)  # the engine takes the turn again
+    turns = recorded.turns()
+    assert [t.status.is_ok for t in turns] == ([False, True] if immediate else [True])
 
 
 @integration.POSTGRES

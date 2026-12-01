@@ -70,14 +70,15 @@ Medians over the imports of each level. *Waiting* and *holding* are the sums of 
   turn, they wait 0.02 s in all on SQLite (one `BEGIN IMMEDIATE` each) and 0.04 s on PostgreSQL
   (`SET LOCAL lock_timeout`, the advisory lock, and the reset, each a round trip). That is the
   floor the other levels are compared with.
-- **Two imports at once wait for each other.** The median share goes from 4% to 16% on SQLite, and
-  from 7% to 16% on PostgreSQL: about 10 points of each import's time go to waiting for the other
-  import's turns. One server runs two jobs at once, each of a different library, so this is what
+- **Two imports at once wait for each other.** The median share goes from 3.6% to 16.4% on
+  SQLite, and from 6.6% to 16.5% on PostgreSQL: 12.8 and 9.9 points of each import's time go to
+  waiting for the other import's turns. One server runs two jobs at once, each of a different library, so this is what
   one instance sees.
 - **Four imports at once wait more on PostgreSQL than on SQLite.** The median wait is 30% on
   PostgreSQL and 21% on SQLite. The longest single wait stays under 0.15 s, far from the 30 s
   limit. On PostgreSQL an import waited 0.46 s of 1.51 s. That is close to the three other imports'
-  holds together (3 × 0.16 s), so their turns almost never overlapped.
+  holds together (3 × 0.16 s): nearly all of their holds fell inside this import's waits, so its
+  writes were all but fully serialized behind theirs.
 - **Holding stays a small share.** Each turn is held for about 2 to 3 ms, 9% to 20% of an
   import's time. The rest is reading the repository, parsing and chunking, outside any turn.
 
@@ -87,7 +88,7 @@ A key per library would let imports of different libraries write at the same tim
 On SQLite it changes nothing, because the file has one writer. What it could save is at most the
 wait beyond the alone floor:
 
-- with 2 imports at once, about 10 points;
+- with 2 imports at once, about 10 points (9.9) on PostgreSQL. SQLite's 12.8 would stay;
 - with 4 at once on PostgreSQL, about 0.42 s of 1.51 s, which is just over a quarter.
 
 That is not enough to file the change now:
@@ -97,7 +98,7 @@ That is not enough to file the change now:
   files, and all of that happens outside the turn. The share of its time spent waiting would be
   smaller.
 - **Four at once needs several servers.** One server runs two jobs at once, so 4 imports at once
-  means two or more servers on PostgreSQL. With one server, at most about 10 points could be saved.
+  means two or more servers on PostgreSQL. With one server, at most about 10 points (9.9) could be saved.
 - **The machine was shared.** Four importing processes and the PostgreSQL server ran on 4 CPUs,
   next to other agents' builds and tests. A holder that is descheduled while it holds the turn
   makes everyone behind it wait longer, so CPU contention inflates holds and waits. Per-library keys

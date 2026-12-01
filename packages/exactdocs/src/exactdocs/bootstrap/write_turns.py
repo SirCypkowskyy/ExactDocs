@@ -5,7 +5,8 @@ A transaction that asks for ``begin_immediate`` takes the database's one write t
 it for the engine's ``begin`` event and times it:
 
 - the wait, from asking for the turn to holding it, in the ``exactdocs.write_turn.wait``
-  histogram (with ``error.type`` when the turn was not given, e.g. ``WriteTurnTimeoutError``);
+  histogram (with ``error.type`` when the turn was not given: ``WriteTurnTimeoutError`` on
+  PostgreSQL, ``OperationalError`` on SQLite, whose ``busy_timeout`` ran out);
 - the hold, from holding it to asking for the commit or rollback, in
   ``exactdocs.write_turn.hold``. The commit itself is not counted: SQLAlchemy has no event after
   it. A writer behind it waits for it all the same, so its wait counts it.
@@ -19,6 +20,7 @@ few clock reads. The attributes only name the database (``db.system.name``), nev
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from time import perf_counter
+from weakref import WeakKeyDictionary
 
 from opentelemetry import metrics, trace
 from opentelemetry.trace import StatusCode
@@ -30,7 +32,6 @@ from exactdocs.bootstrap.constants import (
     ERROR_TYPE_ATTRIBUTE,
     WRITE_TURN_BUCKETS,
     WRITE_TURN_HOLD_METRIC,
-    WRITE_TURN_INFO_KEY,
     WRITE_TURN_SCOPE,
     WRITE_TURN_SPAN,
     WRITE_TURN_WAIT_METRIC,
@@ -42,7 +43,7 @@ type Statements = Callable[[Connection], None]
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _HeldTurn:
-    """A turn a transaction holds, kept in its ``Connection.info`` until it ends."""
+    """A turn a transaction holds, kept by ``WriteTurns`` until the transaction ends."""
 
     span: trace.Span
     """The turn's span, ended with the transaction."""
@@ -66,6 +67,12 @@ class WriteTurns:
     """How long each turn was waited for."""
     _hold: metrics.Histogram = field(init=False, repr=False)
     """How long each turn was held."""
+    _held: WeakKeyDictionary[Connection, _HeldTurn] = field(
+        init=False, repr=False, default_factory=WeakKeyDictionary
+    )
+    """The turns held now, by connection. Not in ``Connection.info``: reading that of a connection
+    invalidated mid-transaction (a server that went away) reconnects, and at rollback the
+    ``PendingRollbackError`` it raises would replace the driver's error."""
 
     def __post_init__(self) -> None:
         """Create the tracer and the histograms."""
@@ -140,18 +147,24 @@ class WriteTurns:
         waited = held_at - asked
         self._wait.record(waited, labels)
         span.set_attribute(WRITE_TURN_WAIT_METRIC, waited)
-        connection.info[WRITE_TURN_INFO_KEY] = _HeldTurn(span=span, held_at=held_at, labels=labels)
+        self._held[connection] = _HeldTurn(span=span, held_at=held_at, labels=labels)
 
     def release(self, connection: Connection) -> None:
         """End the turn the connection's transaction held, if it took one, timing the hold.
 
+        It runs on every commit and rollback, those of a connection invalidated mid-transaction
+        included, so it reads nothing of the connection but whether it was invalidated: the turn
+        then ended with the connection, and its span is marked failed.
+
         Args:
             connection: The connection whose transaction commits or rolls back.
         """
-        turn = connection.info.pop(WRITE_TURN_INFO_KEY, None)
-        if not isinstance(turn, _HeldTurn):
+        turn = self._held.pop(connection, None)
+        if turn is None:
             return
         held = perf_counter() - turn.held_at
         self._hold.record(held, turn.labels)
         turn.span.set_attribute(WRITE_TURN_HOLD_METRIC, held)
+        if connection.invalidated:
+            turn.span.set_status(StatusCode.ERROR, "the connection was lost")
         turn.span.end()

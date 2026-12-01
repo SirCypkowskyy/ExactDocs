@@ -10,9 +10,10 @@ a server is given (``--postgres-url``, or ``EXACTDOCS_TEST_POSTGRES_URL`` as the
 database for every round. It writes ``write-turns.json`` and a Markdown summary; ``just
 bench-pages`` puts the summary on docs/benchmark/ingestion/write-turns.md.
 
-A child process (``--child``) builds a model-free container on the shared database, adds its
-library, says ``ready``, waits for ``go`` on stdin so that every import of a round starts together,
-imports the fixture's three versions and prints its times as JSON.
+A child process (``--child``) builds a model-free container on the shared database (named in its
+environment, as the round's secret key), adds its library, says ``ready``, waits for ``go`` on
+stdin so that every import of a round starts together, imports the fixture's three versions and
+prints its times as JSON.
 """
 
 import argparse
@@ -192,28 +193,29 @@ class _Quiet:
         """
 
 
-def _settings(data_dir: Path, database_url: str, key: str | None = None) -> Settings:
-    """The settings of a benchmark process: its own data directory, the shared database.
+def _settings(data_dir: Path, database_url: str, key: str) -> Settings:
+    """The settings of the process that migrates a round's database.
 
     Args:
-        data_dir: The process's data directory (git's work folders).
-        database_url: The shared database.
-        key: The round's secret key; ``None``: ``EXACTDOCS_SECRET_KEY`` (a child's).
+        data_dir: The process's data directory.
+        database_url: The round's database.
+        key: The round's secret key.
 
     Returns:
         The settings.
     """
-    if key is None:
-        return Settings(data_dir=data_dir, database_url=database_url)
     return Settings(data_dir=data_dir, database_url=database_url, secret_key=SecretStr(key))
 
 
-async def child(data_dir: Path, database_url: str, library: str, repository: Path) -> str:
+async def child(data_dir: Path, library: str, repository: Path) -> str:
     """Import the fixture as ``library`` once the parent says ``go``; return the times as JSON.
+
+    The database every process of the round shares, already migrated, and the round's secret key
+    come from the environment (``EXACTDOCS_DATABASE_URL``, ``EXACTDOCS_SECRET_KEY``), never the
+    command line, which ``ps`` shows to every user of the machine.
 
     Args:
         data_dir: This process's data directory.
-        database_url: The database every process of the round shares, already migrated.
         library: The library to add and import.
         repository: The built fixture repository.
 
@@ -224,7 +226,7 @@ async def child(data_dir: Path, database_url: str, library: str, repository: Pat
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     trace.set_tracer_provider(provider)  # before the engine: its turns use the global provider
-    container = Container.build(_settings(data_dir, database_url), model_roles=NoModelRoles())
+    container = Container.build(Settings(data_dir=data_dir), model_roles=NoModelRoles())
     async with container.running(jobs=False):
         await container.catalog.create_library(
             CreateLibraryCommand(
@@ -363,7 +365,8 @@ async def run_round(
     Args:
         database: ``sqlite`` or ``postgresql``.
         url: The migrated database.
-        key: The round's secret key, given to each process in ``EXACTDOCS_SECRET_KEY``.
+        key: The round's secret key. It and ``url`` reach each process in its environment
+            (``EXACTDOCS_SECRET_KEY``, ``EXACTDOCS_DATABASE_URL``), not on its command line.
         level: How many libraries import at once.
         number: The round's number, from 1.
         repository: The built fixture repository.
@@ -382,13 +385,12 @@ async def run_round(
             str(RUNNER),
             "--child",
             str(work / f"data-{i + 1}"),
-            url,
             library,
             str(repository),
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
-            env={**os.environ, "EXACTDOCS_SECRET_KEY": key},
+            env={**os.environ, "EXACTDOCS_DATABASE_URL": url, "EXACTDOCS_SECRET_KEY": key},
         )
         for i, library in enumerate(libraries)
     ]
@@ -692,16 +694,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument(
         "--postgres-url",
         default=os.environ.get(POSTGRES_URL_VARIABLE) or None,
-        help=f"a server and a role that may create databases (or {POSTGRES_URL_VARIABLE})",
+        help=(
+            f"a server and a role that may create databases (or {POSTGRES_URL_VARIABLE}, "
+            "which keeps a password off the command line)"
+        ),
     )
     parser.add_argument("--only", choices=(SQLITE, POSTGRESQL), help="run on one database only")
     parser.add_argument("--note", default="", help="what else the machine was doing")
     parser.add_argument("--out", type=Path, default=REPORT_DIR, help="where the report goes")
-    parser.add_argument("--child", nargs=4, metavar=("DATA", "URL", "LIBRARY", "REPO"))
+    parser.add_argument("--child", nargs=3, metavar=("DATA", "LIBRARY", "REPO"))
     args = parser.parse_args(argv)
     if args.child:
-        data, url, library, repository = args.child
-        sys.stdout.write(asyncio.run(child(Path(data), url, library, Path(repository))) + "\n")
+        data, library, repository = args.child
+        sys.stdout.write(asyncio.run(child(Path(data), library, Path(repository))) + "\n")
         return 0
     report = run(
         levels=[int(level) for level in args.levels.split(",")],

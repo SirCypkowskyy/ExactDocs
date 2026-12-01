@@ -76,11 +76,12 @@ What changes:
     | 2 | 16% | 16% |
     | 4 | 21% | 30% |
 
-    Alone, the wait is only the cost of asking. So per-library keys could save about 10 points of
-    an import's time with two imports at once, which is what one server runs. With four at once on
-    PostgreSQL they could save just over a quarter, and that takes two servers or more. The corpus
-    was tiny and local, and the machine's 4 CPUs were shared. A real import also spends its fetch
-    outside the turn. These numbers do not justify per-library keys yet. Measuring
+    Alone, the wait is only the cost of asking. Two imports at once add 12.8 points on SQLite and
+    9.9 on PostgreSQL. Per-library keys could save at most PostgreSQL's 9.9 points with two
+    imports at once, which is what one server runs; SQLite's file keeps its one writer. With four
+    at once on PostgreSQL they could save just over a quarter, and that takes two servers or more.
+    The corpus was tiny and local, and the machine's 4 CPUs were shared. A real import also
+    spends its fetch outside the turn. These numbers do not justify per-library keys yet. Measuring
     `exactdocs.write_turn.wait` on an instance with several servers would.
 
 ### Text compares like SQLite's
