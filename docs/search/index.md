@@ -65,17 +65,20 @@ or a word processor types them) both work.
   cached agentic answer is only reused for a question with the same phrases.
 - **Every index backend.** On an [external index backend](../configuration/index-backends/index.md)
   the backend ranks by the words and ExactDocs keeps the hits that hold the phrase, from the
-  backend's best 200. When fewer than asked for hold it there, the database's own index (which
-  the backend sits beside) is asked too, and when it finds other chunks, it answers instead
-  (#706). So chunks that hold the phrase but rank low by its words are still found, and so are
-  chunks the backend reads as other words: an analyzer that only lowercases does not see
-  "Straße" as `strasse`. The database's index also counts the matches per library
-  (`search_all_docs`' facets), so the results are the chunks counted.
-  Which of the two ranks a quoted query: the backend, when at least the limit of its best 200
-  hold the phrase, or when the database's index finds the same chunks; the database's index
-  otherwise. The same query can therefore be ranked by the backend at one limit and by the
-  database's index at a larger one, and their top results can differ; each answer holds only
-  chunks with the phrase. Unquoted queries are always ranked by the backend.
+  backend's best 200. When fewer of them hold it than the search asks the index for, the
+  database's own index (which the backend sits beside) is asked too, and the chunks it finds are
+  added: chunks that hold the phrase but rank low by its words are still found, and so are those
+  only the database's engine matches (on SQLite, `"cafe creme"` finds "café crème", which the
+  phrase rule does not). A match is never dropped because the database's index misses it.
+  Which of the two ranks a quoted query: the backend, when enough of its best 200 hold the
+  phrase, or when the database's index finds nothing more; the database's index, when it finds
+  every chunk the backend kept and more; when each finds chunks the other does not, the
+  backend's come first, in its order, then the database index's others. So the same quoted
+  query can be ranked by the backend at one limit and by the database's index at a larger one,
+  and their top results can differ; every result holds the phrase. Unquoted queries are always
+  ranked by the backend. The matches per library (`search_all_docs`' facets) are the database
+  index's count, so they can be lower than the results when the backend holds a chunk the
+  database's index misses (on SQLite, "too large...." with four dots).
 - **The same everywhere.** The REST search, `search_docs`, `search_all_docs`, `query-docs` and the
   web UI share the search, so quotes mean the same in each. A phrase is part of the query, so the
   1000-character limit of a query bounds it.
@@ -83,7 +86,9 @@ or a word processor types them) both work.
 #### How a phrase reads words
 
 One rule, which the in-memory index, the external backends and the check of the vector modes
-follow exactly, and the database indexes as closely as their tokenizers allow:
+follow exactly, and the database indexes as closely as their tokenizers allow. On an external
+backend, the chunks the database's index adds (above) are matched with its engine's
+differences (the table below):
 
 - A word is a run of letters, digits, marks, `_`, `.` and `-`, as the index cuts words. An
   identifier is one word: `"retry_policy first"` matches `retry_policy first`, but `"policy

@@ -11,18 +11,9 @@ nothing here. Their entries are per version (version isolation), so the one case
 set shared by two versions counts two entries there.
 """
 
-from collections import Counter
-from collections.abc import (
-    AsyncGenerator,
-    AsyncIterator,
-    Awaitable,
-    Callable,
-    Collection,
-    Mapping,
-    Sequence,
-)
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Collection
 from contextlib import asynccontextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from functools import partial
 
@@ -52,18 +43,12 @@ from exactdocs.retrieval.dtos import (
     RemoveChunksCommand,
 )
 from exactdocs.retrieval.models import (
-    BackendHit,
-    ChunkId,
     DocTarget,
-    HeldVersion,
-    IndexedManifest,
-    IndexEntry,
     ManifestStatus,
     SearchableVersion,
     SearchHit,
     TagFilter,
     TagMatch,
-    TextQuery,
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports import ChunkRepository, SearchBackend, SearchIndex
@@ -215,14 +200,11 @@ async def _external_world(
     param: str,
     clock: Clock,
     build: Callable[[ChunkRepository, InMemorySearchIndex, SearchBackend], RetrievalModule],
-    analyzer: Callable[[SearchBackend], SearchBackend] | None = None,
 ) -> AsyncGenerator[World]:
-    """An external backend (#352) behind the domain, over in-memory chunks; ``analyzer`` wraps
-    it to read words as another analyzer would."""
+    """An external backend (#352) behind the domain, over in-memory chunks."""
     case = SEARCH_BACKEND_CASES[param.removeprefix("external:")]
     assert case.search is not None
-    async with case.search() as opened:
-        backend = opened if analyzer is None else analyzer(opened)
+    async with case.search() as backend:
         memory = InMemoryChunkRepository()
         local = InMemorySearchIndex(chunks=memory)
 
@@ -524,85 +506,6 @@ async def test_a_phrase_finds_its_chunks_however_low_their_words_rank(world: Wor
     assert (len(found), counted) == (5, {"m1": 5})
 
 
-@dataclass(slots=True)
-class _KeepsSharpS:
-    """A backend whose analyzer does not fold ``ß`` (Elasticsearch's standard analyzer only
-    lowercases): a query that spells it ``ss`` never reaches a word written with ``ß``. Here the
-    whole chunk is out of such a query's reach, so the chunks it holds must have no other word
-    of the query."""
-
-    backend: SearchBackend
-    sharp: set[tuple[str, ChunkId]] = field(default_factory=set)
-
-    @property
-    def name(self) -> str:
-        return self.backend.name
-
-    async def open(self) -> None:
-        await self.backend.open()
-
-    async def close(self) -> None:
-        await self.backend.close()
-
-    async def put(self, manifest: IndexedManifest, entries: Sequence[IndexEntry]) -> None:
-        self.sharp |= {
-            (e.manifest_id, e.chunk_id)
-            for e in entries
-            if "ß" in " ".join((*e.heading_path, e.content)).lower()
-        }
-        await self.backend.put(manifest, entries)
-
-    async def delete(self, manifest_ids: Collection[str]) -> None:
-        await self.backend.delete(manifest_ids)
-
-    async def held(self, library: str | None) -> Sequence[HeldVersion]:
-        return await self.backend.held(library)
-
-    async def search(
-        self, manifest_ids: Sequence[str], query: TextQuery, tag_filter: TagFilter, limit: int
-    ) -> Sequence[BackendHit]:
-        hits = await self.backend.search(manifest_ids, query, tag_filter, limit)
-        return [h for h in hits if not self._missed(query, h.manifest_id, h.chunk_id)]
-
-    async def count(
-        self, manifest_ids: Sequence[str], query: TextQuery, tag_filter: TagFilter
-    ) -> Mapping[str, int]:
-        hits = await self.backend.search(manifest_ids, query, tag_filter, 10_000)
-        return Counter(
-            h.manifest_id for h in hits if not self._missed(query, h.manifest_id, h.chunk_id)
-        )
-
-    def _missed(self, query: TextQuery, manifest_id: str, chunk_id: ChunkId) -> bool:
-        return (manifest_id, chunk_id) in self.sharp and "ß" not in query.text.lower()
-
-
-@pytest.mark.parametrize("param", params(SEARCH_BACKEND_CASES, "external:"))
-async def test_a_phrase_the_backend_reads_as_other_words_is_still_found(param: str) -> None:
-    # #706: a backend whose analyzer does not fold `ß` missed `Straße groß`; its answer was not
-    # full, so a search returned the one chunk it found while the count, from the database's
-    # own index, said 2.
-    clock = Clock()
-    async with _external_world(param, clock, partial(_module, clock), _KeepsSharpS) as world:
-        await world.index(
-            "m1",
-            "main",
-            {
-                "ascii.md": ("a", [section("Ascii", "Turn left at Strasse gross, then right.")]),
-                "sharp.md": ("b", [section("Sharp", "Straße groß ist die Adresse.")]),
-                "other.md": ("c", [section("Other", "A gross error on this strasse.")]),
-            },
-        )
-        tags = TagFilter(tags=(), match=TagMatch.ANY)
-
-        found = await _snippets(world, '"strasse gross"')
-        counted = await world.search.count_many(["m1"], '"strasse gross"', tags)
-
-        assert (found, counted) == (
-            sorted(["Turn left at Strasse gross, then right.", "Straße groß ist die Adresse."]),
-            {"m1": 2},
-        )
-
-
 def _ignores_diacritics(engine: str) -> bool:
     return engine == "sqlite"  # FTS5's unicode61 folds them, for every word (docs/search)
 
@@ -668,6 +571,115 @@ async def test_every_engine_cuts_a_phrase_into_words_the_same_way(
     counted = await world.search.count_many(["m1"], query, TagFilter(tags=(), match=TagMatch.ANY))
 
     assert (len(found), counted.get("m1", 0)) == ((1, 1) if expected(world.engine) else (0, 0))
+
+
+ANY_TAG = TagFilter(tags=(), match=TagMatch.ANY)
+
+
+@dataclass(frozen=True, slots=True)
+class Beside:
+    """An external backend beside a database's own index (SQLite or PostgreSQL), as the module
+    wires them; the ``world`` of the external cases puts the in-memory index there instead."""
+
+    retrieval: RetrievalModule
+    search: ExternalSearchIndex
+    local: str  # the database's index: an engine of SEARCH_BACKENDS
+
+    async def index(self, texts: dict[str, str]) -> None:
+        """Index one section per text in ``m1``."""
+        await self.retrieval.index_manifest(
+            IndexManifestCommand(
+                manifest_id="m1",
+                library=LIB,
+                ref="main",
+                config_hash="cfg",
+                articles=[
+                    ArticleChunksIn(
+                        path=f"{name}.md", blob_sha=name, tags=[], chunks=[section(name, text)]
+                    )
+                    for name, text in texts.items()
+                ],
+            )
+        )
+
+    async def found(self, query: str) -> tuple[list[str], int]:
+        """The snippets a search finds, best first, and how many chunks it counts."""
+        hits = await self.search.search("m1", query, ANY_TAG, 10)
+        counted = await self.search.count_many(["m1"], query, ANY_TAG)
+        return [h.snippet for h in hits], counted.get("m1", 0)
+
+
+@pytest.fixture(params=params(SEARCH_BACKEND_CASES, "external:"))
+def external_backend(request: pytest.FixtureRequest) -> str:
+    return request.param
+
+
+@pytest.fixture(params=SEARCH_BACKENDS)
+async def beside(request: pytest.FixtureRequest, external_backend: str) -> AsyncIterator[Beside]:
+    local = request.param
+    if local != "sqlite":
+        request.getfixturevalue("on_" + local)
+    case = SEARCH_BACKEND_CASES[external_backend.removeprefix("external:")]
+    assert case.search is not None
+    container = Container.build(Settings())
+    async with container.running(jobs=False), case.search() as backend:
+        chunks = SqliteChunkRepository(engine=container.engine)
+        index = await _sql_index(local, container)
+        yield Beside(
+            _module(Clock(), chunks, index, backend),
+            ExternalSearchIndex(
+                backend=backend,
+                chunks=chunks,
+                local=index,
+                maintenance=index,
+                mirror=ExternalIndexes(chunks=chunks, search=backend),
+            ),
+            local,
+        )
+
+
+PLAIN = "Order a cafe creme at the bar."
+ACCENTED = "Ordered: café crème, twice."
+FOUR_DOTS = "Too late for a cafe creme...."
+
+
+async def test_a_phrase_the_backend_misses_is_found_by_the_database_index(beside: Beside) -> None:
+    # #706: SQLite's index ignores accents, so it holds "cafe creme" in "café crème"; the
+    # backend matches the words with their accents, or keeps only the chunks the phrase rule
+    # holds it in. Its answer was not full, so the search found one chunk and the count said 2.
+    await beside.index({"plain": PLAIN, "accented": ACCENTED})
+
+    found, counted = await beside.found('"cafe creme"')
+
+    both = _ignores_diacritics(beside.local)
+    assert (sorted(found), counted) == ((sorted([PLAIN, ACCENTED]), 2) if both else ([PLAIN], 1))
+
+
+async def test_a_phrase_the_database_index_misses_is_kept_from_the_backend(
+    beside: Beside,
+) -> None:
+    # #706 review: FTS5 keeps the four dots in the word, so SQLite's index misses "cafe creme"
+    # in "cafe creme....", which the backend's words and the phrase rule find: search keeps it,
+    # the count is the database index's.
+    await beside.index({"plain": PLAIN, "dots": FOUR_DOTS})
+
+    found, counted = await beside.found('"cafe creme"')
+
+    assert sorted(found) == sorted([PLAIN, FOUR_DOTS])
+    assert counted == (2 if _four_dots(beside.local) else 1)
+
+
+async def test_each_index_adds_the_holders_the_other_misses_after_the_backends(
+    beside: Beside,
+) -> None:
+    await beside.index({"plain": PLAIN, "dots": FOUR_DOTS, "accented": ACCENTED})
+
+    found, counted = await beside.found('"cafe creme"')
+
+    accents = _ignores_diacritics(beside.local)
+    assert sorted(found[:2]) == sorted([PLAIN, FOUR_DOTS])  # the backend's, in its order
+    assert found[2:] == ([ACCENTED] if accents else [])  # then what only the database found
+    assert counted == 1 + _four_dots(beside.local) + accents
 
 
 async def test_the_tag_filter_keeps_chunks_with_any_of_the_tags(world: World) -> None:
