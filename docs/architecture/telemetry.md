@@ -85,7 +85,10 @@ listener. It takes the turn and times it:
   (`database is locked` once `busy_timeout` runs out);
 - the hold, from holding it to asking for the commit or rollback. SQLAlchemy has no event after
   the commit, so the commit itself is not counted. A writer behind it still waits for it, so that
-  writer's wait counts it.
+  writer's wait counts it. For the same reason a turn whose commit then fails (a deferred
+  constraint, a server lost during the commit before the connection is known to be invalid) is
+  recorded as a successful hold: its span is not marked failed. The error itself still reaches
+  the caller, and the job's or request's span records it.
 
 The turns held are kept by `WriteTurns`, not in `Connection.info`: when a connection is lost
 mid-transaction (the server went away), reading its `info` at rollback would reconnect and raise

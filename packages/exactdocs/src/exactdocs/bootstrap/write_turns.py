@@ -9,7 +9,8 @@ it for the engine's ``begin`` event and times it:
   PostgreSQL, ``OperationalError`` on SQLite, whose ``busy_timeout`` ran out);
 - the hold, from holding it to asking for the commit or rollback, in
   ``exactdocs.write_turn.hold``. The commit itself is not counted: SQLAlchemy has no event after
-  it. A writer behind it waits for it all the same, so its wait counts it.
+  it. A writer behind it waits for it all the same, so its wait counts it. A commit that then
+  fails is not seen either: its turn's span is not marked failed.
 
 Each turn is also a ``database.write_turn`` span, a child of the span that asked for it (an
 import job's, a request's), carrying both times as attributes. Both go to the global providers
