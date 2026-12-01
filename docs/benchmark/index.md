@@ -6,7 +6,7 @@
     - The result tables are generated from the recorded runs, not typed by hand.
     - Each benchmark's *Every run* page lists every recorded run, back to the first, and sorts and
       filters it: [ingestion](ingestion/history.md), [retrieval](retrieval/history.md),
-      [agent](agent/history.md), [comparison](comparison/history.md).
+      [agent](agent/history.md), [comparison](comparison/history.md), [search load](load/history.md).
     - Hosted models are not measured yet; every recommendation so far is for no models or local
       models ([Recommended defaults](defaults.md)).
 
@@ -23,6 +23,7 @@ questions as the last one.
 | [Retrieval results](retrieval/index.md) | every retrieval configuration at every chunking, per question kind and project |
 | [Agent results](agent/index.md) | the same agent answering the golden set with no docs, with the ExactDocs MCP tools and with Grounded Docs';<br/>accuracy, time and tokens per arm |
 | [Comparison with other tools](comparison/index.md) | ExactDocs against no docs and Grounded Docs in retrieval, the agent benchmark and coding tasks per harness;<br/>fairness notes and the commands to rerun each; Context7 is not published |
+| [Search load results](load/index.md) | searches per second and latency of BM25 search over REST and MCP on one SQLite process<br/>and on 1, 2 and 4 PostgreSQL processes, on a synthetic corpus; not on the golden set |
 | [Recommended defaults](defaults.md) | the configuration to use with no models, local models and hosted models |
 
 !!! info "Where the numbers come from"

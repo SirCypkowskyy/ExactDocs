@@ -53,3 +53,4 @@ they recommend in the [Benchmark](../benchmark/index.md) section.
 | [Version-pinned coding tasks](coding-tasks.md) | whether an agent's code runs against the version the project pins, per documentation arm | `just coding-tasks check`, `just coding-tasks run` | `check` on every pull request (no model); `run` by hand |
 | [Coding-agent CLIs](harnesses.md) | Claude Code, Codex CLI, Gemini CLI and OpenCode, headless in containers, on the coding tasks and golden questions with each documentation arm | `just harness-bench run` | the parsers on every pull request (recorded transcripts); runs by hand |
 | [Running the harness benchmark](harnesses-running.md) | flags, the manual workflow, tests, the first run | `just harness-bench run` | by hand |
+| [Search load benchmark](load.md) | searches per second and latency over REST and MCP on one SQLite process and on 1, 2 and 4 PostgreSQL processes, BM25, no model | `just load-bench` | by hand |

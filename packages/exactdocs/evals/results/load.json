@@ -1,0 +1,1331 @@
+{
+  "date": "2026-12-01T21:13:41+00:00",
+  "exactdocs_version": "0.0.0.post222.dev0+7ccfa95",
+  "exactdocs_commit": "7d8dcbda920b678ce379a9ec66a79a711f7e2cda-dirty",
+  "machine": {
+    "platform": "Linux x86_64",
+    "cpu_model": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cpus": 4,
+    "usable_cpus": 4,
+    "memory_gb": 15.7,
+    "python": "3.14.6"
+  },
+  "note": "a 4-CPU cloud container shared with other agents' builds and tests during the run; PostgreSQL 16 is a private local cluster with default settings except max_connections=300, on the same machine",
+  "sqlite_version": "3.53.1",
+  "postgres_version": "16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)",
+  "corpus": {
+    "libraries": 8,
+    "versions": 5,
+    "articles": 100,
+    "sections": 10,
+    "words": 80,
+    "vocabulary": 20000,
+    "change_share": 0.2,
+    "queries": 400,
+    "seed": 699
+  },
+  "corpus_size": {
+    "libraries": 8,
+    "versions": 40,
+    "articles": 100,
+    "chunks_per_version": 1100,
+    "chunk_rows": 16027
+  },
+  "mode": "bm25",
+  "limit": 5,
+  "warmup": 1.0,
+  "duration": 5.0,
+  "repeats": 3,
+  "concurrency": [
+    1,
+    4,
+    16
+  ],
+  "transports": [
+    "rest",
+    "mcp"
+  ],
+  "servers": [
+    {
+      "database": "sqlite",
+      "processes": 1,
+      "search_engine": "fts5",
+      "found": "50 of 50",
+      "cells": [
+        {
+          "transport": "rest",
+          "concurrency": 1,
+          "runs": [
+            {
+              "requests": 90,
+              "errors": 0,
+              "rate": 18.0,
+              "p50_ms": 55.75,
+              "p95_ms": 92.59,
+              "p99_ms": 99.88,
+              "client_cpu": 0.03,
+              "server_cpu": 0.93,
+              "machine_cpu": 2.15,
+              "load_average": 2.14
+            },
+            {
+              "requests": 100,
+              "errors": 0,
+              "rate": 20.0,
+              "p50_ms": 44.09,
+              "p95_ms": 93.39,
+              "p99_ms": 100.15,
+              "client_cpu": 0.03,
+              "server_cpu": 0.91,
+              "machine_cpu": 2.73,
+              "load_average": 2.83
+            },
+            {
+              "requests": 98,
+              "errors": 0,
+              "rate": 19.6,
+              "p50_ms": 46.77,
+              "p95_ms": 89.79,
+              "p99_ms": 109.99,
+              "client_cpu": 0.03,
+              "server_cpu": 0.96,
+              "machine_cpu": 1.08,
+              "load_average": 3.27
+            }
+          ],
+          "rate": 19.6,
+          "rate_min": 18.0,
+          "rate_max": 20.0,
+          "p50_ms": 46.77,
+          "p95_ms": 92.59,
+          "p99_ms": 100.15,
+          "errors": 0,
+          "client_cpu": 0.03,
+          "server_cpu": 0.93,
+          "machine_cpu": 2.15
+        },
+        {
+          "transport": "rest",
+          "concurrency": 4,
+          "runs": [
+            {
+              "requests": 189,
+              "errors": 0,
+              "rate": 37.8,
+              "p50_ms": 104.54,
+              "p95_ms": 169.69,
+              "p99_ms": 197.23,
+              "client_cpu": 0.05,
+              "server_cpu": 2.02,
+              "machine_cpu": 2.66,
+              "load_average": 2.21
+            },
+            {
+              "requests": 163,
+              "errors": 0,
+              "rate": 32.6,
+              "p50_ms": 112.51,
+              "p95_ms": 200.3,
+              "p99_ms": 233.38,
+              "client_cpu": 0.04,
+              "server_cpu": 1.72,
+              "machine_cpu": 3.51,
+              "load_average": 2.92
+            },
+            {
+              "requests": 173,
+              "errors": 0,
+              "rate": 34.6,
+              "p50_ms": 113.44,
+              "p95_ms": 177.21,
+              "p99_ms": 198.63,
+              "client_cpu": 0.05,
+              "server_cpu": 2.11,
+              "machine_cpu": 2.24,
+              "load_average": 3.25
+            }
+          ],
+          "rate": 34.6,
+          "rate_min": 32.6,
+          "rate_max": 37.8,
+          "p50_ms": 112.51,
+          "p95_ms": 177.21,
+          "p99_ms": 198.63,
+          "errors": 0,
+          "client_cpu": 0.05,
+          "server_cpu": 2.02,
+          "machine_cpu": 2.66
+        },
+        {
+          "transport": "rest",
+          "concurrency": 16,
+          "runs": [
+            {
+              "requests": 167,
+              "errors": 0,
+              "rate": 33.4,
+              "p50_ms": 487.52,
+              "p95_ms": 571.15,
+              "p99_ms": 591.87,
+              "client_cpu": 0.05,
+              "server_cpu": 1.79,
+              "machine_cpu": 3.18,
+              "load_average": 2.5
+            },
+            {
+              "requests": 155,
+              "errors": 0,
+              "rate": 31.0,
+              "p50_ms": 524.55,
+              "p95_ms": 596.82,
+              "p99_ms": 642.6,
+              "client_cpu": 0.04,
+              "server_cpu": 1.66,
+              "machine_cpu": 3.08,
+              "load_average": 3.25
+            },
+            {
+              "requests": 144,
+              "errors": 0,
+              "rate": 28.8,
+              "p50_ms": 539.68,
+              "p95_ms": 627.32,
+              "p99_ms": 683.7,
+              "client_cpu": 0.04,
+              "server_cpu": 2.07,
+              "machine_cpu": 2.11,
+              "load_average": 3.07
+            }
+          ],
+          "rate": 31.0,
+          "rate_min": 28.8,
+          "rate_max": 33.4,
+          "p50_ms": 524.55,
+          "p95_ms": 596.82,
+          "p99_ms": 642.6,
+          "errors": 0,
+          "client_cpu": 0.05,
+          "server_cpu": 1.79,
+          "machine_cpu": 3.08
+        },
+        {
+          "transport": "mcp",
+          "concurrency": 1,
+          "runs": [
+            {
+              "requests": 80,
+              "errors": 0,
+              "rate": 16.0,
+              "p50_ms": 59.93,
+              "p95_ms": 103.37,
+              "p99_ms": 162.01,
+              "client_cpu": 0.03,
+              "server_cpu": 0.95,
+              "machine_cpu": 2.09,
+              "load_average": 2.46
+            },
+            {
+              "requests": 92,
+              "errors": 0,
+              "rate": 18.4,
+              "p50_ms": 46.09,
+              "p95_ms": 109.16,
+              "p99_ms": 117.92,
+              "client_cpu": 0.03,
+              "server_cpu": 0.94,
+              "machine_cpu": 2.85,
+              "load_average": 3.23
+            },
+            {
+              "requests": 83,
+              "errors": 0,
+              "rate": 16.6,
+              "p50_ms": 52.94,
+              "p95_ms": 114.52,
+              "p99_ms": 125.4,
+              "client_cpu": 0.03,
+              "server_cpu": 0.96,
+              "machine_cpu": 1.29,
+              "load_average": 2.97
+            }
+          ],
+          "rate": 16.6,
+          "rate_min": 16.0,
+          "rate_max": 18.4,
+          "p50_ms": 52.94,
+          "p95_ms": 109.16,
+          "p99_ms": 125.4,
+          "errors": 0,
+          "client_cpu": 0.03,
+          "server_cpu": 0.95,
+          "machine_cpu": 2.09
+        },
+        {
+          "transport": "mcp",
+          "concurrency": 4,
+          "runs": [
+            {
+              "requests": 155,
+              "errors": 0,
+              "rate": 31.0,
+              "p50_ms": 122.64,
+              "p95_ms": 210.81,
+              "p99_ms": 229.81,
+              "client_cpu": 0.05,
+              "server_cpu": 1.74,
+              "machine_cpu": 3.33,
+              "load_average": 2.5
+            },
+            {
+              "requests": 163,
+              "errors": 0,
+              "rate": 32.6,
+              "p50_ms": 121.82,
+              "p95_ms": 194.79,
+              "p99_ms": 236.66,
+              "client_cpu": 0.05,
+              "server_cpu": 1.81,
+              "machine_cpu": 2.6,
+              "load_average": 3.42
+            },
+            {
+              "requests": 149,
+              "errors": 0,
+              "rate": 29.8,
+              "p50_ms": 128.39,
+              "p95_ms": 204.2,
+              "p99_ms": 225.71,
+              "client_cpu": 0.05,
+              "server_cpu": 2.0,
+              "machine_cpu": 2.15,
+              "load_average": 3.05
+            }
+          ],
+          "rate": 31.0,
+          "rate_min": 29.8,
+          "rate_max": 32.6,
+          "p50_ms": 122.64,
+          "p95_ms": 204.2,
+          "p99_ms": 229.81,
+          "errors": 0,
+          "client_cpu": 0.05,
+          "server_cpu": 1.81,
+          "machine_cpu": 2.6
+        },
+        {
+          "transport": "mcp",
+          "concurrency": 16,
+          "runs": [
+            {
+              "requests": 123,
+              "errors": 0,
+              "rate": 24.6,
+              "p50_ms": 643.79,
+              "p95_ms": 809.72,
+              "p99_ms": 870.99,
+              "client_cpu": 0.04,
+              "server_cpu": 1.46,
+              "machine_cpu": 3.71,
+              "load_average": 2.62
+            },
+            {
+              "requests": 144,
+              "errors": 0,
+              "rate": 28.8,
+              "p50_ms": 572.48,
+              "p95_ms": 650.07,
+              "p99_ms": 682.06,
+              "client_cpu": 0.05,
+              "server_cpu": 1.87,
+              "machine_cpu": 1.96,
+              "load_average": 3.47
+            },
+            {
+              "requests": 128,
+              "errors": 0,
+              "rate": 25.6,
+              "p50_ms": 634.13,
+              "p95_ms": 764.36,
+              "p99_ms": 868.46,
+              "client_cpu": 0.04,
+              "server_cpu": 1.66,
+              "machine_cpu": 3.63,
+              "load_average": 3.29
+            }
+          ],
+          "rate": 25.6,
+          "rate_min": 24.6,
+          "rate_max": 28.8,
+          "p50_ms": 634.13,
+          "p95_ms": 764.36,
+          "p99_ms": 868.46,
+          "errors": 0,
+          "client_cpu": 0.05,
+          "server_cpu": 1.66,
+          "machine_cpu": 3.63
+        }
+      ]
+    },
+    {
+      "database": "postgres",
+      "processes": 1,
+      "search_engine": "postgres_fts",
+      "found": "50 of 50",
+      "cells": [
+        {
+          "transport": "rest",
+          "concurrency": 1,
+          "runs": [
+            {
+              "requests": 79,
+              "errors": 0,
+              "rate": 15.8,
+              "p50_ms": 49.06,
+              "p95_ms": 135.6,
+              "p99_ms": 164.95,
+              "client_cpu": 0.03,
+              "server_cpu": 0.41,
+              "machine_cpu": 2.25,
+              "load_average": 2.84
+            },
+            {
+              "requests": 61,
+              "errors": 0,
+              "rate": 12.2,
+              "p50_ms": 67.71,
+              "p95_ms": 170.93,
+              "p99_ms": 193.74,
+              "client_cpu": 0.02,
+              "server_cpu": 0.31,
+              "machine_cpu": 1.25,
+              "load_average": 4.59
+            },
+            {
+              "requests": 64,
+              "errors": 0,
+              "rate": 12.8,
+              "p50_ms": 54.16,
+              "p95_ms": 162.06,
+              "p99_ms": 176.67,
+              "client_cpu": 0.02,
+              "server_cpu": 0.33,
+              "machine_cpu": 1.16,
+              "load_average": 3.58
+            }
+          ],
+          "rate": 12.8,
+          "rate_min": 12.2,
+          "rate_max": 15.8,
+          "p50_ms": 54.16,
+          "p95_ms": 162.06,
+          "p99_ms": 176.67,
+          "errors": 0,
+          "client_cpu": 0.03,
+          "server_cpu": 0.33,
+          "machine_cpu": 1.25
+        },
+        {
+          "transport": "rest",
+          "concurrency": 4,
+          "runs": [
+            {
+              "requests": 196,
+              "errors": 0,
+              "rate": 39.2,
+              "p50_ms": 87.78,
+              "p95_ms": 202.96,
+              "p99_ms": 233.7,
+              "client_cpu": 0.05,
+              "server_cpu": 0.77,
+              "machine_cpu": 3.18,
+              "load_average": 3.09
+            },
+            {
+              "requests": 188,
+              "errors": 0,
+              "rate": 37.6,
+              "p50_ms": 89.57,
+              "p95_ms": 201.05,
+              "p99_ms": 222.75,
+              "client_cpu": 0.05,
+              "server_cpu": 0.75,
+              "machine_cpu": 2.94,
+              "load_average": 4.54
+            },
+            {
+              "requests": 182,
+              "errors": 0,
+              "rate": 36.4,
+              "p50_ms": 103.27,
+              "p95_ms": 195.99,
+              "p99_ms": 226.28,
+              "client_cpu": 0.05,
+              "server_cpu": 0.73,
+              "machine_cpu": 2.9,
+              "load_average": 3.62
+            }
+          ],
+          "rate": 37.6,
+          "rate_min": 36.4,
+          "rate_max": 39.2,
+          "p50_ms": 89.57,
+          "p95_ms": 201.05,
+          "p99_ms": 226.28,
+          "errors": 0,
+          "client_cpu": 0.05,
+          "server_cpu": 0.75,
+          "machine_cpu": 2.94
+        },
+        {
+          "transport": "rest",
+          "concurrency": 16,
+          "runs": [
+            {
+              "requests": 185,
+              "errors": 0,
+              "rate": 37.0,
+              "p50_ms": 379.33,
+              "p95_ms": 737.72,
+              "p99_ms": 962.55,
+              "client_cpu": 0.08,
+              "server_cpu": 0.79,
+              "machine_cpu": 3.34,
+              "load_average": 3.49
+            },
+            {
+              "requests": 190,
+              "errors": 0,
+              "rate": 38.0,
+              "p50_ms": 398.12,
+              "p95_ms": 537.28,
+              "p99_ms": 572.38,
+              "client_cpu": 0.05,
+              "server_cpu": 0.74,
+              "machine_cpu": 3.22,
+              "load_average": 4.5
+            },
+            {
+              "requests": 204,
+              "errors": 0,
+              "rate": 40.8,
+              "p50_ms": 390.23,
+              "p95_ms": 525.03,
+              "p99_ms": 560.77,
+              "client_cpu": 0.06,
+              "server_cpu": 0.78,
+              "machine_cpu": 3.36,
+              "load_average": 4.17
+            }
+          ],
+          "rate": 38.0,
+          "rate_min": 37.0,
+          "rate_max": 40.8,
+          "p50_ms": 390.23,
+          "p95_ms": 537.28,
+          "p99_ms": 572.38,
+          "errors": 0,
+          "client_cpu": 0.08,
+          "server_cpu": 0.78,
+          "machine_cpu": 3.34
+        },
+        {
+          "transport": "mcp",
+          "concurrency": 1,
+          "runs": [
+            {
+              "requests": 84,
+              "errors": 0,
+              "rate": 16.8,
+              "p50_ms": 46.34,
+              "p95_ms": 132.92,
+              "p99_ms": 150.3,
+              "client_cpu": 0.03,
+              "server_cpu": 0.44,
+              "machine_cpu": 2.25,
+              "load_average": 3.37
+            },
+            {
+              "requests": 69,
+              "errors": 0,
+              "rate": 13.8,
+              "p50_ms": 56.82,
+              "p95_ms": 132.81,
+              "p99_ms": 166.2,
+              "client_cpu": 0.03,
+              "server_cpu": 0.36,
+              "machine_cpu": 1.24,
+              "load_average": 3.96
+            },
+            {
+              "requests": 68,
+              "errors": 0,
+              "rate": 13.6,
+              "p50_ms": 52.46,
+              "p95_ms": 138.86,
+              "p99_ms": 155.51,
+              "client_cpu": 0.03,
+              "server_cpu": 0.36,
+              "machine_cpu": 1.16,
+              "load_average": 3.92
+            }
+          ],
+          "rate": 13.8,
+          "rate_min": 13.6,
+          "rate_max": 16.8,
+          "p50_ms": 52.46,
+          "p95_ms": 132.92,
+          "p99_ms": 155.51,
+          "errors": 0,
+          "client_cpu": 0.03,
+          "server_cpu": 0.36,
+          "machine_cpu": 1.24
+        },
+        {
+          "transport": "mcp",
+          "concurrency": 4,
+          "runs": [
+            {
+              "requests": 191,
+              "errors": 0,
+              "rate": 38.2,
+              "p50_ms": 90.63,
+              "p95_ms": 185.38,
+              "p99_ms": 224.44,
+              "client_cpu": 0.06,
+              "server_cpu": 0.86,
+              "machine_cpu": 2.66,
+              "load_average": 3.34
+            },
+            {
+              "requests": 169,
+              "errors": 0,
+              "rate": 33.8,
+              "p50_ms": 104.33,
+              "p95_ms": 207.91,
+              "p99_ms": 233.0,
+              "client_cpu": 0.05,
+              "server_cpu": 0.74,
+              "machine_cpu": 3.42,
+              "load_average": 3.88
+            },
+            {
+              "requests": 166,
+              "errors": 0,
+              "rate": 33.2,
+              "p50_ms": 114.68,
+              "p95_ms": 199.0,
+              "p99_ms": 222.44,
+              "client_cpu": 0.06,
+              "server_cpu": 0.77,
+              "machine_cpu": 2.95,
+              "load_average": 3.92
+            }
+          ],
+          "rate": 33.8,
+          "rate_min": 33.2,
+          "rate_max": 38.2,
+          "p50_ms": 104.33,
+          "p95_ms": 199.0,
+          "p99_ms": 224.44,
+          "errors": 0,
+          "client_cpu": 0.06,
+          "server_cpu": 0.77,
+          "machine_cpu": 2.95
+        },
+        {
+          "transport": "mcp",
+          "concurrency": 16,
+          "runs": [
+            {
+              "requests": 165,
+              "errors": 0,
+              "rate": 33.0,
+              "p50_ms": 484.5,
+              "p95_ms": 614.0,
+              "p99_ms": 648.52,
+              "client_cpu": 0.06,
+              "server_cpu": 0.77,
+              "machine_cpu": 3.06,
+              "load_average": 4.9
+            },
+            {
+              "requests": 160,
+              "errors": 0,
+              "rate": 32.0,
+              "p50_ms": 493.37,
+              "p95_ms": 640.79,
+              "p99_ms": 713.59,
+              "client_cpu": 0.06,
+              "server_cpu": 0.76,
+              "machine_cpu": 2.83,
+              "load_average": 3.81
+            },
+            {
+              "requests": 151,
+              "errors": 0,
+              "rate": 30.2,
+              "p50_ms": 510.2,
+              "p95_ms": 684.21,
+              "p99_ms": 759.2,
+              "client_cpu": 0.05,
+              "server_cpu": 0.7,
+              "machine_cpu": 3.51,
+              "load_average": 4.01
+            }
+          ],
+          "rate": 32.0,
+          "rate_min": 30.2,
+          "rate_max": 33.0,
+          "p50_ms": 493.37,
+          "p95_ms": 640.79,
+          "p99_ms": 713.59,
+          "errors": 0,
+          "client_cpu": 0.06,
+          "server_cpu": 0.76,
+          "machine_cpu": 3.06
+        }
+      ]
+    },
+    {
+      "database": "postgres",
+      "processes": 2,
+      "search_engine": "postgres_fts",
+      "found": "50 of 50",
+      "cells": [
+        {
+          "transport": "rest",
+          "concurrency": 1,
+          "runs": [
+            {
+              "requests": 59,
+              "errors": 0,
+              "rate": 11.8,
+              "p50_ms": 87.9,
+              "p95_ms": 147.48,
+              "p99_ms": 182.67,
+              "client_cpu": 0.02,
+              "server_cpu": 0.33,
+              "machine_cpu": 1.32,
+              "load_average": 3.23
+            },
+            {
+              "requests": 70,
+              "errors": 0,
+              "rate": 14.0,
+              "p50_ms": 57.56,
+              "p95_ms": 139.93,
+              "p99_ms": 159.76,
+              "client_cpu": 0.02,
+              "server_cpu": 0.35,
+              "machine_cpu": 1.17,
+              "load_average": 3.23
+            },
+            {
+              "requests": 71,
+              "errors": 0,
+              "rate": 14.2,
+              "p50_ms": 52.18,
+              "p95_ms": 135.16,
+              "p99_ms": 150.47,
+              "client_cpu": 0.02,
+              "server_cpu": 0.36,
+              "machine_cpu": 1.18,
+              "load_average": 3.19
+            }
+          ],
+          "rate": 14.0,
+          "rate_min": 11.8,
+          "rate_max": 14.2,
+          "p50_ms": 57.56,
+          "p95_ms": 139.93,
+          "p99_ms": 159.76,
+          "errors": 0,
+          "client_cpu": 0.02,
+          "server_cpu": 0.35,
+          "machine_cpu": 1.18
+        },
+        {
+          "transport": "rest",
+          "concurrency": 4,
+          "runs": [
+            {
+              "requests": 190,
+              "errors": 0,
+              "rate": 38.0,
+              "p50_ms": 93.54,
+              "p95_ms": 201.13,
+              "p99_ms": 226.86,
+              "client_cpu": 0.06,
+              "server_cpu": 0.88,
+              "machine_cpu": 3.15,
+              "load_average": 3.37
+            },
+            {
+              "requests": 209,
+              "errors": 0,
+              "rate": 41.8,
+              "p50_ms": 76.07,
+              "p95_ms": 171.43,
+              "p99_ms": 188.26,
+              "client_cpu": 0.05,
+              "server_cpu": 0.87,
+              "machine_cpu": 3.11,
+              "load_average": 3.58
+            },
+            {
+              "requests": 202,
+              "errors": 0,
+              "rate": 40.4,
+              "p50_ms": 87.66,
+              "p95_ms": 181.71,
+              "p99_ms": 200.18,
+              "client_cpu": 0.05,
+              "server_cpu": 0.88,
+              "machine_cpu": 3.11,
+              "load_average": 3.26
+            }
+          ],
+          "rate": 40.4,
+          "rate_min": 38.0,
+          "rate_max": 41.8,
+          "p50_ms": 87.66,
+          "p95_ms": 181.71,
+          "p99_ms": 200.18,
+          "errors": 0,
+          "client_cpu": 0.06,
+          "server_cpu": 0.88,
+          "machine_cpu": 3.11
+        },
+        {
+          "transport": "rest",
+          "concurrency": 16,
+          "runs": [
+            {
+              "requests": 263,
+              "errors": 0,
+              "rate": 52.6,
+              "p50_ms": 295.92,
+              "p95_ms": 464.08,
+              "p99_ms": 536.39,
+              "client_cpu": 0.07,
+              "server_cpu": 1.01,
+              "machine_cpu": 3.84,
+              "load_average": 3.42
+            },
+            {
+              "requests": 203,
+              "errors": 0,
+              "rate": 40.6,
+              "p50_ms": 415.11,
+              "p95_ms": 581.32,
+              "p99_ms": 684.5,
+              "client_cpu": 0.05,
+              "server_cpu": 0.83,
+              "machine_cpu": 3.57,
+              "load_average": 3.61
+            },
+            {
+              "requests": 247,
+              "errors": 0,
+              "rate": 49.4,
+              "p50_ms": 324.56,
+              "p95_ms": 565.4,
+              "p99_ms": 627.85,
+              "client_cpu": 0.07,
+              "server_cpu": 1.0,
+              "machine_cpu": 3.82,
+              "load_average": 3.4
+            }
+          ],
+          "rate": 49.4,
+          "rate_min": 40.6,
+          "rate_max": 52.6,
+          "p50_ms": 324.56,
+          "p95_ms": 565.4,
+          "p99_ms": 627.85,
+          "errors": 0,
+          "client_cpu": 0.07,
+          "server_cpu": 1.0,
+          "machine_cpu": 3.82
+        },
+        {
+          "transport": "mcp",
+          "concurrency": 1,
+          "runs": [
+            {
+              "requests": 55,
+              "errors": 0,
+              "rate": 11.0,
+              "p50_ms": 77.39,
+              "p95_ms": 160.88,
+              "p99_ms": 280.12,
+              "client_cpu": 0.02,
+              "server_cpu": 0.39,
+              "machine_cpu": 1.23,
+              "load_average": 3.13
+            },
+            {
+              "requests": 64,
+              "errors": 0,
+              "rate": 12.8,
+              "p50_ms": 62.35,
+              "p95_ms": 142.78,
+              "p99_ms": 155.8,
+              "client_cpu": 0.03,
+              "server_cpu": 0.37,
+              "machine_cpu": 1.23,
+              "load_average": 3.4
+            },
+            {
+              "requests": 68,
+              "errors": 0,
+              "rate": 13.6,
+              "p50_ms": 55.59,
+              "p95_ms": 131.79,
+              "p99_ms": 160.65,
+              "client_cpu": 0.03,
+              "server_cpu": 0.38,
+              "machine_cpu": 1.2,
+              "load_average": 3.21
+            }
+          ],
+          "rate": 12.8,
+          "rate_min": 11.0,
+          "rate_max": 13.6,
+          "p50_ms": 62.35,
+          "p95_ms": 142.78,
+          "p99_ms": 160.65,
+          "errors": 0,
+          "client_cpu": 0.03,
+          "server_cpu": 0.38,
+          "machine_cpu": 1.23
+        },
+        {
+          "transport": "mcp",
+          "concurrency": 4,
+          "runs": [
+            {
+              "requests": 197,
+              "errors": 0,
+              "rate": 39.4,
+              "p50_ms": 88.41,
+              "p95_ms": 185.33,
+              "p99_ms": 326.51,
+              "client_cpu": 0.06,
+              "server_cpu": 0.97,
+              "machine_cpu": 3.05,
+              "load_average": 3.2
+            },
+            {
+              "requests": 167,
+              "errors": 0,
+              "rate": 33.4,
+              "p50_ms": 106.6,
+              "p95_ms": 212.07,
+              "p99_ms": 255.56,
+              "client_cpu": 0.06,
+              "server_cpu": 0.82,
+              "machine_cpu": 2.77,
+              "load_average": 3.21
+            },
+            {
+              "requests": 194,
+              "errors": 0,
+              "rate": 38.8,
+              "p50_ms": 91.46,
+              "p95_ms": 186.9,
+              "p99_ms": 212.37,
+              "client_cpu": 0.06,
+              "server_cpu": 0.92,
+              "machine_cpu": 3.06,
+              "load_average": 3.24
+            }
+          ],
+          "rate": 38.8,
+          "rate_min": 33.4,
+          "rate_max": 39.4,
+          "p50_ms": 91.46,
+          "p95_ms": 186.9,
+          "p99_ms": 255.56,
+          "errors": 0,
+          "client_cpu": 0.06,
+          "server_cpu": 0.92,
+          "machine_cpu": 3.05
+        },
+        {
+          "transport": "mcp",
+          "concurrency": 16,
+          "runs": [
+            {
+              "requests": 232,
+              "errors": 0,
+              "rate": 46.4,
+              "p50_ms": 326.41,
+              "p95_ms": 672.31,
+              "p99_ms": 738.08,
+              "client_cpu": 0.07,
+              "server_cpu": 1.05,
+              "machine_cpu": 3.7,
+              "load_average": 3.42
+            },
+            {
+              "requests": 219,
+              "errors": 0,
+              "rate": 43.8,
+              "p50_ms": 457.38,
+              "p95_ms": 614.64,
+              "p99_ms": 658.79,
+              "client_cpu": 0.07,
+              "server_cpu": 1.02,
+              "machine_cpu": 3.51,
+              "load_average": 3.59
+            },
+            {
+              "requests": 220,
+              "errors": 0,
+              "rate": 44.0,
+              "p50_ms": 397.11,
+              "p95_ms": 651.51,
+              "p99_ms": 714.51,
+              "client_cpu": 0.07,
+              "server_cpu": 1.04,
+              "machine_cpu": 3.72,
+              "load_average": 3.38
+            }
+          ],
+          "rate": 44.0,
+          "rate_min": 43.8,
+          "rate_max": 46.4,
+          "p50_ms": 397.11,
+          "p95_ms": 651.51,
+          "p99_ms": 714.51,
+          "errors": 0,
+          "client_cpu": 0.07,
+          "server_cpu": 1.04,
+          "machine_cpu": 3.7
+        }
+      ]
+    },
+    {
+      "database": "postgres",
+      "processes": 4,
+      "search_engine": "postgres_fts",
+      "found": "50 of 50",
+      "cells": [
+        {
+          "transport": "rest",
+          "concurrency": 1,
+          "runs": [
+            {
+              "requests": 63,
+              "errors": 0,
+              "rate": 12.6,
+              "p50_ms": 78.37,
+              "p95_ms": 142.47,
+              "p99_ms": 146.74,
+              "client_cpu": 0.02,
+              "server_cpu": 0.37,
+              "machine_cpu": 1.25,
+              "load_average": 2.57
+            },
+            {
+              "requests": 68,
+              "errors": 0,
+              "rate": 13.6,
+              "p50_ms": 60.61,
+              "p95_ms": 154.06,
+              "p99_ms": 175.97,
+              "client_cpu": 0.02,
+              "server_cpu": 0.39,
+              "machine_cpu": 2.0,
+              "load_average": 4.0
+            },
+            {
+              "requests": 65,
+              "errors": 0,
+              "rate": 13.0,
+              "p50_ms": 56.07,
+              "p95_ms": 146.77,
+              "p99_ms": 166.61,
+              "client_cpu": 0.02,
+              "server_cpu": 0.4,
+              "machine_cpu": 1.58,
+              "load_average": 4.31
+            }
+          ],
+          "rate": 13.0,
+          "rate_min": 12.6,
+          "rate_max": 13.6,
+          "p50_ms": 60.61,
+          "p95_ms": 146.77,
+          "p99_ms": 166.61,
+          "errors": 0,
+          "client_cpu": 0.02,
+          "server_cpu": 0.39,
+          "machine_cpu": 1.58
+        },
+        {
+          "transport": "rest",
+          "concurrency": 4,
+          "runs": [
+            {
+              "requests": 238,
+              "errors": 0,
+              "rate": 47.6,
+              "p50_ms": 69.72,
+              "p95_ms": 166.73,
+              "p99_ms": 183.06,
+              "client_cpu": 0.06,
+              "server_cpu": 1.08,
+              "machine_cpu": 3.49,
+              "load_average": 2.84
+            },
+            {
+              "requests": 205,
+              "errors": 0,
+              "rate": 41.0,
+              "p50_ms": 80.35,
+              "p95_ms": 184.13,
+              "p99_ms": 208.44,
+              "client_cpu": 0.06,
+              "server_cpu": 1.05,
+              "machine_cpu": 3.39,
+              "load_average": 4.16
+            },
+            {
+              "requests": 187,
+              "errors": 0,
+              "rate": 37.4,
+              "p50_ms": 98.83,
+              "p95_ms": 192.32,
+              "p99_ms": 225.44,
+              "client_cpu": 0.06,
+              "server_cpu": 0.94,
+              "machine_cpu": 3.3,
+              "load_average": 4.18
+            }
+          ],
+          "rate": 41.0,
+          "rate_min": 37.4,
+          "rate_max": 47.6,
+          "p50_ms": 80.35,
+          "p95_ms": 184.13,
+          "p99_ms": 208.44,
+          "errors": 0,
+          "client_cpu": 0.06,
+          "server_cpu": 1.05,
+          "machine_cpu": 3.39
+        },
+        {
+          "transport": "rest",
+          "concurrency": 16,
+          "runs": [
+            {
+              "requests": 250,
+              "errors": 0,
+              "rate": 50.0,
+              "p50_ms": 304.35,
+              "p95_ms": 554.85,
+              "p99_ms": 629.54,
+              "client_cpu": 0.07,
+              "server_cpu": 1.1,
+              "machine_cpu": 3.91,
+              "load_average": 3.42
+            },
+            {
+              "requests": 195,
+              "errors": 0,
+              "rate": 39.0,
+              "p50_ms": 393.15,
+              "p95_ms": 561.58,
+              "p99_ms": 621.46,
+              "client_cpu": 0.06,
+              "server_cpu": 0.81,
+              "machine_cpu": 3.36,
+              "load_average": 4.07
+            },
+            {
+              "requests": 191,
+              "errors": 0,
+              "rate": 38.2,
+              "p50_ms": 430.1,
+              "p95_ms": 796.83,
+              "p99_ms": 891.71,
+              "client_cpu": 0.05,
+              "server_cpu": 0.91,
+              "machine_cpu": 3.96,
+              "load_average": 4.81
+            }
+          ],
+          "rate": 39.0,
+          "rate_min": 38.2,
+          "rate_max": 50.0,
+          "p50_ms": 393.15,
+          "p95_ms": 561.58,
+          "p99_ms": 629.54,
+          "errors": 0,
+          "client_cpu": 0.07,
+          "server_cpu": 0.91,
+          "machine_cpu": 3.91
+        },
+        {
+          "transport": "mcp",
+          "concurrency": 1,
+          "runs": [
+            {
+              "requests": 58,
+              "errors": 0,
+              "rate": 11.6,
+              "p50_ms": 75.65,
+              "p95_ms": 157.37,
+              "p99_ms": 163.64,
+              "client_cpu": 0.02,
+              "server_cpu": 0.4,
+              "machine_cpu": 1.29,
+              "load_average": 3.22
+            },
+            {
+              "requests": 61,
+              "errors": 0,
+              "rate": 12.2,
+              "p50_ms": 70.16,
+              "p95_ms": 146.15,
+              "p99_ms": 171.13,
+              "client_cpu": 0.03,
+              "server_cpu": 0.44,
+              "machine_cpu": 1.34,
+              "load_average": 3.67
+            },
+            {
+              "requests": 56,
+              "errors": 0,
+              "rate": 11.2,
+              "p50_ms": 66.48,
+              "p95_ms": 168.33,
+              "p99_ms": 272.72,
+              "client_cpu": 0.02,
+              "server_cpu": 0.45,
+              "machine_cpu": 2.21,
+              "load_average": 4.58
+            }
+          ],
+          "rate": 11.6,
+          "rate_min": 11.2,
+          "rate_max": 12.2,
+          "p50_ms": 70.16,
+          "p95_ms": 157.37,
+          "p99_ms": 171.13,
+          "errors": 0,
+          "client_cpu": 0.03,
+          "server_cpu": 0.44,
+          "machine_cpu": 1.34
+        },
+        {
+          "transport": "mcp",
+          "concurrency": 4,
+          "runs": [
+            {
+              "requests": 181,
+              "errors": 0,
+              "rate": 36.2,
+              "p50_ms": 96.28,
+              "p95_ms": 204.87,
+              "p99_ms": 344.64,
+              "client_cpu": 0.06,
+              "server_cpu": 1.03,
+              "machine_cpu": 3.03,
+              "load_average": 3.41
+            },
+            {
+              "requests": 168,
+              "errors": 0,
+              "rate": 33.6,
+              "p50_ms": 106.49,
+              "p95_ms": 198.28,
+              "p99_ms": 232.71,
+              "client_cpu": 0.06,
+              "server_cpu": 0.89,
+              "machine_cpu": 3.54,
+              "load_average": 3.86
+            },
+            {
+              "requests": 203,
+              "errors": 0,
+              "rate": 40.6,
+              "p50_ms": 87.0,
+              "p95_ms": 190.6,
+              "p99_ms": 219.99,
+              "client_cpu": 0.07,
+              "server_cpu": 1.09,
+              "machine_cpu": 3.43,
+              "load_average": 4.54
+            }
+          ],
+          "rate": 36.2,
+          "rate_min": 33.6,
+          "rate_max": 40.6,
+          "p50_ms": 96.28,
+          "p95_ms": 198.28,
+          "p99_ms": 232.71,
+          "errors": 0,
+          "client_cpu": 0.07,
+          "server_cpu": 1.03,
+          "machine_cpu": 3.43
+        },
+        {
+          "transport": "mcp",
+          "concurrency": 16,
+          "runs": [
+            {
+              "requests": 198,
+              "errors": 0,
+              "rate": 39.6,
+              "p50_ms": 341.66,
+              "p95_ms": 770.04,
+              "p99_ms": 955.51,
+              "client_cpu": 0.06,
+              "server_cpu": 1.0,
+              "machine_cpu": 3.93,
+              "load_average": 4.18
+            },
+            {
+              "requests": 190,
+              "errors": 0,
+              "rate": 38.0,
+              "p50_ms": 444.12,
+              "p95_ms": 663.22,
+              "p99_ms": 726.7,
+              "client_cpu": 0.07,
+              "server_cpu": 0.92,
+              "machine_cpu": 3.7,
+              "load_average": 4.51
+            },
+            {
+              "requests": 203,
+              "errors": 0,
+              "rate": 40.6,
+              "p50_ms": 412.99,
+              "p95_ms": 687.19,
+              "p99_ms": 768.72,
+              "client_cpu": 0.07,
+              "server_cpu": 1.05,
+              "machine_cpu": 3.83,
+              "load_average": 4.81
+            }
+          ],
+          "rate": 39.6,
+          "rate_min": 38.0,
+          "rate_max": 40.6,
+          "p50_ms": 412.99,
+          "p95_ms": 687.19,
+          "p99_ms": 768.72,
+          "errors": 0,
+          "client_cpu": 0.07,
+          "server_cpu": 1.0,
+          "machine_cpu": 3.83
+        }
+      ]
+    }
+  ],
+  "skipped": []
+}
