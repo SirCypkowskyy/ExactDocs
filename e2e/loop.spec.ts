@@ -302,8 +302,6 @@ test("a library row opens from anywhere on it, and presses follow reduced motion
     const link = page.locator('a[href="/libraries/fixture/docs-repo"]').first();
     await expect(link).toBeVisible();
     const row = link.locator("xpath=ancestor::*[@data-row-link][1]");
-    const box = await row.boundingBox();
-    if (!box) throw new Error("no row");
 
     // The kebab is above the stretched link: it opens its menu and the page stays.
     await row.getByRole("button", { name: /More actions/ }).click();
@@ -313,6 +311,11 @@ test("a library row opens from anywhere on it, and presses follow reduced motion
     await expect(page).toHaveURL(/\/$/);
 
     // A spot of the row's background, away from the title: the browser hits the link there.
+    // The row is measured after the kebab's click, which can scroll the page (#712): while the
+    // sign-in's view transition still runs, <html> takes the pointer, Playwright retries the click
+    // with other scroll alignments, and at 390 px the page is 10 px taller than the viewport.
+    const box = await row.boundingBox();
+    if (!box) throw new Error("no row");
     const spot = { x: box.x + box.width * 0.6, y: box.y + box.height - 4 };
     const hit = await page.evaluate(
       ({ x, y }) => document.elementFromPoint(x, y)?.closest("a")?.getAttribute("href"),
