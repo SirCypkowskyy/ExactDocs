@@ -294,6 +294,11 @@ LOCK_NOT_AVAILABLE: Final[str] = "55P03"
 MIGRATION_LOCK: Final[int] = 0x45584443_00000002
 """PostgreSQL advisory lock held while the schema is migrated: processes starting together
 migrate one after the other."""
+INSTANCE_LOCK_SUFFIX: Final[str] = "-instance.lock"
+"""Suffix of the file next to a SQLite database (``exactdocs.db-instance.lock``) that every process
+using the database keeps locked, shared (``flock``), for as long as it runs: the server, the stdio
+MCP server and the local commands. ``exactdocs move-to-postgresql`` takes it exclusively, so it
+refuses while any of them runs and none of them starts while it copies (#698)."""
 MIGRATION_TURN_SUFFIX: Final[str] = "-migration.lock"
 """Suffix of the file next to a SQLite database (``exactdocs.db-migration.lock``) that a process
 keeps locked (``flock``) while it migrates: processes starting together migrate one after the
@@ -505,8 +510,17 @@ MOVE_COLUMN_TYPES: Final[frozenset[str]] = frozenset(
 )
 """PostgreSQL column types a move knows how to fill from SQLite's values; any other stops it
 before anything is written (a revision added a type this code was not taught)."""
-MOVE_INTEGER_TYPES: Final[frozenset[str]] = frozenset({"bigint", "integer", "smallint"})
-"""The integer types of ``MOVE_COLUMN_TYPES``: a column of one may own a sequence."""
+MOVE_INTEGER_LIMITS: Final[Mapping[str, int]] = MappingProxyType(
+    {
+        "bigint": 2**63,
+        "integer": 2**31,
+        "smallint": 2**15,
+    }
+)
+"""The integer types of ``MOVE_COLUMN_TYPES`` and their bound: a value ``v`` fits when
+``-bound <= v < bound``. A column of one of them may own a sequence."""
+MOVE_FOREIGN_KEY_ORPHANS_SHOWN: Final[int] = 5
+"""A move refused for rows whose parent is gone names this many of them."""
 
 # ---------------------------------------------------------------- settings
 LOCAL_HOSTS: Final[tuple[str, ...]] = ("localhost", "127.0.0.1", "::1")

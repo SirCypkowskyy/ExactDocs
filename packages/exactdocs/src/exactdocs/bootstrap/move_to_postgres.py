@@ -24,6 +24,7 @@ The SQLite instance is never written to: it stays as it was, to go back to.
 """
 
 import contextlib
+import logging
 import sqlite3
 from collections.abc import Generator, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -47,18 +48,20 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.engine import make_url
-from sqlalchemy.exc import ArgumentError, SQLAlchemyError
+from sqlalchemy.exc import ArgumentError, DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from sqlalchemy.types import TypeEngine
 
 from exactdocs.bootstrap.constants import (
     COLLATED_PREFIXES,
     KEY_FILE,
+    MIGRATION_LOCK,
     MIGRATIONS,
     MOVE_BATCH_BYTES,
     MOVE_BATCH_ROWS,
     MOVE_COLUMN_TYPES,
-    MOVE_INTEGER_TYPES,
+    MOVE_FOREIGN_KEY_ORPHANS_SHOWN,
+    MOVE_INTEGER_LIMITS,
     MOVE_SEALED_COLUMNS,
     MOVE_SKIPPED_PREFIXES,
     MOVE_SKIPPED_TABLES,
@@ -71,6 +74,7 @@ from exactdocs.bootstrap.database import (
     schema_head,
     shown_url,
 )
+from exactdocs.bootstrap.instance_lock import InstanceInUseError, instance_exclusively
 from exactdocs.bootstrap.secret_box import FernetSecretBox, read_key_file
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.ingestion.constants import UNFINISHED_JOBS_SQL
@@ -79,6 +83,8 @@ from exactdocs.retrieval.adapters.driven.sqlite_vectors import unpack
 from exactdocs.retrieval.adapters.driven.vector_tables import vector_table
 from exactdocs.retrieval.models import EmbeddingSpaceId, SpaceState
 from exactdocs_kernel import DomainError, SealedTextUnreadableError
+
+logger = logging.getLogger(__name__)
 
 
 class MoveError(RuntimeError):
@@ -107,6 +113,8 @@ class MoveSummary:
     """Why the search index could not be rebuilt: ``exactdocs reindex`` must run."""
     key_source: str
     """Where the secret key the PostgreSQL instance must use comes from."""
+    previous_key_needed: bool
+    """Some stored values open only with ``EXACTDOCS_SECRET_KEY_PREVIOUS``: keep it set too."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -155,25 +163,18 @@ async def move_to_postgres(settings: Settings, url: str) -> MoveSummary:
         raise MoveError(str(exc)) from exc
     where = shown_url(engine.url)
     try:
-        with _snapshot(source) as db:
+        with _exclusively(source), _snapshot(source) as db:
             revision = _check_source(db, source)
-            _check_sealed(db, key)
+            previous_key_needed = _check_sealed(db, key)
+            _check_foreign_keys(db)
             await _refuse_unless_empty(engine, target.dbos_system_schema)
             spaces = _live_spaces(db)
-            vectors = PostgresVectorIndex(engine=engine)
-            with_vectors = bool(spaces) and await vectors.available()
-            try:
-                async with engine.begin() as connection:
-                    rows = await _copy(connection, db, vectors if with_vectors else None, spaces)
-            except SQLAlchemyError as exc:
-                message = (
-                    f"Copying into {where} failed: {_first_line(exc)}. Nothing was kept: the "
-                    "database is empty again."
-                )
-                raise MoveError(message) from exc
-            except StartupError as exc:  # the server is too old, or the database not UTF8
-                message = f"{exc} Nothing was written to {where}."
-                raise MoveError(message) from exc
+            with_vectors = bool(spaces) and await PostgresVectorIndex(engine=engine).available()
+            rows = await _copy_into(
+                engine, db, spaces, target.dbos_system_schema, with_vectors=with_vectors
+            )
+        tables = [*rows, *(vector_table(s.id) for s in spaces if with_vectors)]
+        await _analyze(engine, tables)
     finally:
         await engine.dispose()
     entries, error = await _rebuild_search_index(target)
@@ -188,7 +189,67 @@ async def move_to_postgres(settings: Settings, url: str) -> MoveSummary:
         search_entries=entries,
         search_error=error,
         key_source=key.source,
+        previous_key_needed=previous_key_needed,
     )
+
+
+async def _copy_into(
+    engine: AsyncEngine,
+    db: sqlite3.Connection,
+    spaces: Sequence[_Space],
+    dbos_schema: str,
+    *,
+    with_vectors: bool,
+) -> dict[str, int]:
+    """Run the copy in one PostgreSQL transaction; any failure rolls all of it back.
+
+    Args:
+        engine: The PostgreSQL database.
+        db: The SQLite snapshot.
+        spaces: The live embedding spaces of the SQLite database.
+        dbos_schema: Where DBOS would keep its workflows.
+        with_vectors: The database has pgvector: the vectors are copied.
+
+    Returns:
+        Rows copied, by table.
+
+    Raises:
+        MoveError: The copy failed; the database is empty again.
+    """
+    where = shown_url(engine.url)
+    vectors = PostgresVectorIndex(engine=engine) if with_vectors else None
+    try:
+        async with engine.begin() as connection:
+            return await _copy(connection, db, vectors, spaces, dbos_schema)
+    except SQLAlchemyError as exc:
+        message = (
+            f"Copying into {where} failed: {_first_line(exc)}. Nothing was kept: the database "
+            "is empty again."
+        )
+        raise MoveError(message) from exc
+    except StartupError as exc:  # the server is too old, or the database not UTF8
+        message = f"{exc} Nothing was written to {where}."
+        raise MoveError(message) from exc
+
+
+@contextlib.contextmanager
+def _exclusively(source: Path) -> Generator[None]:
+    """Hold the SQLite instance's lock exclusively for the whole move: no process may use it.
+
+    Args:
+        source: The database file.
+
+    Yields:
+        Nothing, while every other process stays away from the database.
+
+    Raises:
+        MoveError: A process (the server, ``serve --stdio``, a local command) is using it.
+    """
+    try:
+        with instance_exclusively(source):
+            yield
+    except InstanceInUseError as exc:
+        raise MoveError(str(exc)) from exc
 
 
 def _source_file(settings: Settings) -> Path:
@@ -356,24 +417,31 @@ def _check_source(db: sqlite3.Connection, source: Path) -> str:
     return revision
 
 
-def _check_sealed(db: sqlite3.Connection, key: _Key) -> None:
+def _check_sealed(db: sqlite3.Connection, key: _Key) -> bool:
     """Refuse a key that does not open every sealed value: the new instance could not either.
 
     Args:
         db: The SQLite snapshot.
         key: The key the PostgreSQL instance will be told to use.
 
+    Returns:
+        Whether some values open only with the previous key (``EXACTDOCS_SECRET_KEY_PREVIOUS``).
+
     Raises:
         MoveError: Some sealed values do not open with it.
     """
     unreadable: dict[str, int] = {}
+    previous_needed = False
     for name, sealed_column, purpose in MOVE_SEALED_COLUMNS:
-        box = FernetSecretBox.from_secrets(key.secret, *key.previous, purpose=purpose)
+        current = FernetSecretBox.from_secret(key.secret, purpose=purpose)
+        boxes = [FernetSecretBox.from_secret(k, purpose=purpose) for k in key.previous]
         query = f'SELECT "{sealed_column}" FROM "{name}" WHERE "{sealed_column}" IS NOT NULL'  # ruff: ignore[hardcoded-sql-expression]
         for (sealed,) in db.execute(query):
-            try:
-                box.open(str(sealed))
-            except SealedTextUnreadableError:
+            if _opens(current, str(sealed)):
+                continue
+            if any(_opens(box, str(sealed)) for box in boxes):
+                previous_needed = True
+            else:
                 unreadable[name] = unreadable.get(name, 0) + 1
     if unreadable:
         counts = ", ".join(f"{count} in {name}" for name, count in sorted(unreadable.items()))
@@ -384,6 +452,51 @@ def _check_sealed(db: sqlite3.Connection, key: _Key) -> None:
             "its data directory; EXACTDOCS_SECRET_KEY_PREVIOUS for an older one)."
         )
         raise MoveError(message)
+    return previous_needed
+
+
+def _opens(box: FernetSecretBox, sealed: str) -> bool:
+    """Tell whether a box opens a sealed text.
+
+    Args:
+        box: The box of one key and purpose.
+        sealed: The sealed text.
+
+    Returns:
+        Whether it opens.
+    """
+    try:
+        box.open(sealed)
+    except SealedTextUnreadableError:
+        return False
+    return True
+
+
+def _check_foreign_keys(db: sqlite3.Connection) -> None:
+    """Refuse rows whose parent row is gone: PostgreSQL's foreign keys would reject them.
+
+    SQLite checks foreign keys only on a connection that asks for them; a row written without
+    (by hand, or by a tool) can point at nothing. The operator fixes or deletes those rows first.
+
+    Args:
+        db: The SQLite snapshot.
+
+    Raises:
+        MoveError: Some rows reference a missing parent.
+    """
+    orphans = db.execute("PRAGMA foreign_key_check").fetchall()
+    if not orphans:
+        return
+    shown = ", ".join(
+        f"{child} rowid {rowid} (its {parent} row is missing)"
+        for child, rowid, parent, _ in orphans[:MOVE_FOREIGN_KEY_ORPHANS_SHOWN]
+    )
+    message = (
+        f"{len(orphans)} rows of the SQLite database reference a row that does not exist: "
+        f"{shown}. PostgreSQL would refuse them: delete or fix them in the SQLite database "
+        "(with every process stopped), then move."
+    )
+    raise MoveError(message)
 
 
 async def _refuse_unless_empty(engine: AsyncEngine, dbos_schema: str) -> None:
@@ -399,25 +512,40 @@ async def _refuse_unless_empty(engine: AsyncEngine, dbos_schema: str) -> None:
     where = shown_url(engine.url)
     try:
         async with engine.connect() as connection:
-            found = (
-                await connection.execute(
-                    text(
-                        "SELECT c.relname FROM pg_class c"
-                        " WHERE c.relnamespace = current_schema()::regnamespace"
-                        " AND c.relkind IN ('r', 'p', 'v', 'm')"
-                        " AND (c.relname = 'alembic_version'"
-                        "  OR left(c.relname, strpos(c.relname, '_')) = ANY(:prefixes))"
-                        " UNION ALL SELECT nspname FROM pg_namespace WHERE nspname = :dbos"
-                        " ORDER BY 1 LIMIT 3"
-                    ),
-                    {"prefixes": list(COLLATED_PREFIXES), "dbos": dbos_schema},
-                )
-            ).scalars()
-            found = list(found)
+            await _refuse_unless_empty_in(connection, dbos_schema)
     except SQLAlchemyError as exc:
         message = f"Cannot reach the PostgreSQL database {where}: {_first_line(exc)}."
         raise MoveError(message) from exc
+
+
+async def _refuse_unless_empty_in(connection: AsyncConnection, dbos_schema: str) -> None:
+    """Refuse a database that holds ExactDocs tables or DBOS's schema, as ``connection`` sees it.
+
+    Args:
+        connection: A connection to the PostgreSQL database.
+        dbos_schema: Where DBOS would keep its workflows.
+
+    Raises:
+        MoveError: It is not empty.
+    """
+    found = list(
+        (
+            await connection.execute(
+                text(
+                    "SELECT c.relname FROM pg_class c"
+                    " WHERE c.relnamespace = current_schema()::regnamespace"
+                    " AND c.relkind IN ('r', 'p', 'v', 'm')"
+                    " AND (c.relname = 'alembic_version'"
+                    "  OR left(c.relname, strpos(c.relname, '_')) = ANY(:prefixes))"
+                    " UNION ALL SELECT nspname FROM pg_namespace WHERE nspname = :dbos"
+                    " ORDER BY 1 LIMIT 3"
+                ),
+                {"prefixes": list(COLLATED_PREFIXES), "dbos": dbos_schema},
+            )
+        ).scalars()
+    )
     if found:
+        where = shown_url(connection.engine.url)
         message = (
             f"The PostgreSQL database {where} is not empty: it already holds "
             f"{', '.join(found)}. Move into a new, empty database (CREATE DATABASE ... ENCODING "
@@ -457,6 +585,7 @@ async def _copy(
     db: sqlite3.Connection,
     vectors: PostgresVectorIndex | None,
     spaces: Sequence[_Space],
+    dbos_schema: str,
 ) -> dict[str, int]:
     """Migrate the empty database, copy every table and the vectors, and check the counts.
 
@@ -465,6 +594,7 @@ async def _copy(
         db: The SQLite snapshot.
         vectors: The vector store when the database has pgvector, else ``None``.
         spaces: The live embedding spaces of the SQLite database.
+        dbos_schema: Where DBOS would keep its workflows.
 
     Returns:
         Rows copied, by table.
@@ -472,6 +602,10 @@ async def _copy(
     Raises:
         MoveError: The two schemas differ, a value cannot be converted, or a count differs.
     """
+    # The migration's own lock, taken first: a process that started meanwhile has either
+    # migrated already (then the database is no longer empty) or waits for this commit.
+    await connection.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": MIGRATION_LOCK})
+    await _refuse_unless_empty_in(connection, dbos_schema)
     await connection.run_sync(_upgrade_postgres, MIGRATIONS)
     columns = await _target_columns(connection)
     order = copy_order(columns, await _references(connection))
@@ -645,24 +779,77 @@ async def _copy_table(
         The rows copied.
 
     Raises:
-        MoveError: A value cannot be stored in its column.
+        MoveError: A row cannot be read, or a value cannot be stored in its column.
     """
     names = list(types)
     insert = table(name, *(column(c, _column_type(types[c])) for c in names)).insert()
     listed = ", ".join(f'"{c}"' for c in names)
-    cursor = db.execute(f'SELECT {listed} FROM "{name}"')  # ruff: ignore[hardcoded-sql-expression]
+    query = f'SELECT rowid, {listed} FROM "{name}"'  # ruff: ignore[hardcoded-sql-expression]
     copied = 0
-    for batch in _batches(cursor):
-        values = []
-        for row in batch:
-            try:
-                values.append({c: convert(v, types[c]) for c, v in zip(names, row, strict=True)})
-            except ValueError as exc:
-                message = f"A row of {name} cannot be copied: {exc}. Nothing was kept."
-                raise MoveError(message) from exc
-        await connection.execute(insert, values)
+    for batch in _read(db, name, query):
+        values = [_converted(name, types, row) for row in batch]
+        try:
+            await connection.execute(insert, values)
+        except DBAPIError as exc:
+            message = (
+                f"Copying {name} into PostgreSQL failed: {_first_line(exc)}. Nothing was kept."
+            )
+            raise MoveError(message) from exc
         copied += len(values)
     return copied
+
+
+def _read(db: sqlite3.Connection, name: str, query: str) -> Iterator[list[tuple[object, ...]]]:
+    """Read a SQLite table's rows in batches; a row SQLite cannot hand over stops the move.
+
+    Args:
+        db: The SQLite snapshot.
+        name: The table, for the message.
+        query: The ``SELECT`` that reads it.
+
+    Yields:
+        Each batch of rows.
+
+    Raises:
+        MoveError: SQLite cannot read a row (text that is not UTF-8, a damaged page...).
+    """
+    try:
+        yield from _batches(db.execute(query))
+    except sqlite3.Error as exc:
+        message = (
+            f"Cannot read {name} from the SQLite database: {exc}. Fix or delete that row in the "
+            "SQLite database (with every process stopped), then move again. Nothing was kept."
+        )
+        raise MoveError(message) from exc
+
+
+def _converted(name: str, types: Mapping[str, str], row: Sequence[object]) -> dict[str, object]:
+    """Convert one SQLite row (its ``rowid`` first) to the values of its PostgreSQL columns.
+
+    Args:
+        name: The table, for the message.
+        types: Its columns and their PostgreSQL types, in the row's order.
+        row: The ``rowid``, then a value per column.
+
+    Returns:
+        Column to value.
+
+    Raises:
+        MoveError: A value does not fit its column; the message names the table, the column and
+            the row.
+    """
+    rowid, *values = row
+    converted: dict[str, object] = {}
+    for (column_name, data_type), value in zip(types.items(), values, strict=True):
+        try:
+            converted[column_name] = convert(value, data_type)
+        except ValueError as exc:
+            message = (
+                f"{name}.{column_name} of the row with rowid {rowid} cannot be copied: {exc}. "
+                "Nothing was kept."
+            )
+            raise MoveError(message) from exc
+    return converted
 
 
 def _column_type(data_type: str) -> TypeEngine[Any]:
@@ -726,8 +913,12 @@ def convert(value: object, data_type: str) -> object:
         return None
     if data_type == "boolean":
         converted = _boolean(value)
-    elif data_type in MOVE_INTEGER_TYPES:
+    elif data_type in MOVE_INTEGER_LIMITS:
         converted = _integer(value)
+        bound = MOVE_INTEGER_LIMITS[data_type]
+        if converted is not None and not -bound <= converted < bound:
+            message = f"{converted} is out of range for a {data_type} column"
+            raise ValueError(message)
     elif data_type == "bytea":
         converted = _bytes(value)
     else:
@@ -823,7 +1014,7 @@ async def _set_sequences(
         given = {}
     for name, types in columns.items():
         for column_name, data_type in types.items():
-            if data_type not in MOVE_INTEGER_TYPES:
+            if data_type not in MOVE_INTEGER_LIMITS:
                 continue
             sequence = await connection.scalar(
                 text("SELECT pg_get_serial_sequence(:table, :column)"),
@@ -857,8 +1048,8 @@ async def _copy_vectors(
     """
     await vectors.create_table(connection, space.id, space.dimensions)
     name = vector_table(space.id)
-    cursor = db.execute(f'SELECT chunk_key, embedding FROM "{name}"')  # ruff: ignore[hardcoded-sql-expression]
-    for batch in _batches(cursor):
+    query = f'SELECT chunk_key, embedding FROM "{name}"'  # ruff: ignore[hardcoded-sql-expression]
+    for batch in _read(db, name, query):
         try:
             rows = list(starmap(_vector_row, batch))
         except ValueError as exc:
@@ -889,6 +1080,26 @@ def _vector_row(key: object, blob: object) -> tuple[int, tuple[float, ...]]:
         message = f"chunk {key!r} has no stored vector"
         raise ValueError(message)
     return chunk, unpack(stored)
+
+
+async def _analyze(engine: AsyncEngine, tables: Sequence[str]) -> None:
+    """Give the planner the copied tables' statistics now, not when autovacuum gets to them.
+
+    Freshly filled tables have none, and a search's joins were planned badly without them (see
+    ``_PG_VECTOR_ANALYZE`` in ``retrieval.constants``). A failure only costs speed until
+    autovacuum runs: it is logged, and the move stands.
+
+    Args:
+        engine: The PostgreSQL database, after the copy's commit.
+        tables: The tables copied, vector tables included.
+    """
+    try:
+        async with engine.begin() as connection:
+            preparer = connection.dialect.identifier_preparer
+            for name in tables:
+                await connection.exec_driver_sql(f"ANALYZE {preparer.quote(name)}")
+    except SQLAlchemyError as exc:
+        logger.warning("ANALYZE of the copied tables failed; autovacuum will: %s", exc)
 
 
 async def _rebuild_search_index(settings: Settings) -> tuple[int | None, str | None]:

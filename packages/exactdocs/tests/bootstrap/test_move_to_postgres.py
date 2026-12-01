@@ -22,8 +22,11 @@ from sqlalchemy.engine import make_url
 
 import integration
 from databases import ADMIN_URL, PostgresDatabase, postgres_database
+from exactdocs.bootstrap import move_to_postgres as move
 from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE, KEY_FILE
-from exactdocs.bootstrap.container import Container
+from exactdocs.bootstrap.container import Container, ReadOnlyContainer
+from exactdocs.bootstrap.database import StartupError
+from exactdocs.bootstrap.instance_lock import instance_exclusively
 from exactdocs.bootstrap.move_to_postgres import (
     MoveError,
     convert,
@@ -177,6 +180,8 @@ def _tables(database: PostgresDatabase) -> list[str]:
         (0, "boolean", False),
         (7, "integer", 7),
         (7.0, "bigint", 7),
+        (3_000_000_000, "bigint", 3_000_000_000),
+        (-(2**31), "integer", -(2**31)),
         (b"\x00\xff", "bytea", b"\x00\xff"),
         ("text in a blob", "bytea", b"text in a blob"),
         ("crème brûlée", "text", "crème brûlée"),
@@ -200,6 +205,9 @@ def test_a_value_becomes_its_columns_type(value: object, data_type: str, expecte
         ("7", "integer", "for a integer column"),
         (1.5, "integer", "for a integer column"),
         (b"\xff", "text", "for a text column"),
+        (2**31, "integer", "out of range for a integer column"),
+        (-(2**31) - 1, "integer", "out of range"),
+        (2**15, "smallint", "out of range"),
     ],
 )
 def test_a_value_that_does_not_fit_is_refused(value: object, data_type: str, reason: str) -> None:
@@ -327,6 +335,44 @@ async def test_an_instance_without_a_key_is_refused(instance: Instance) -> None:
         await move_to_postgres(settings, UNREACHABLE)
 
 
+async def test_a_running_server_keeps_the_move_out(instance: Instance) -> None:
+    container = Container.build(instance.settings)
+    async with container.running(jobs=False):
+        with pytest.raises(MoveError, match="An ExactDocs process is using"):
+            await move_to_postgres(instance.settings, UNREACHABLE)
+
+    with pytest.raises(MoveError, match="Cannot reach"):  # stopped: the lock is free again
+        await move_to_postgres(instance.settings, UNREACHABLE)
+
+
+async def test_a_stdio_server_keeps_the_move_out(instance: Instance) -> None:
+    reader = ReadOnlyContainer.build(instance.settings)
+    async with reader.running():
+        with pytest.raises(MoveError, match="An ExactDocs process is using"):
+            await move_to_postgres(instance.settings, UNREACHABLE)
+
+
+async def test_nothing_starts_on_the_instance_while_a_move_copies_it(instance: Instance) -> None:
+    container = Container.build(instance.settings)
+    with (
+        instance_exclusively(instance.database),
+        pytest.raises(StartupError, match="move-to-postgresql` is copying"),
+    ):
+        async with container.running(jobs=False):
+            pass
+
+
+async def test_rows_whose_parent_is_gone_are_refused_and_named(instance: Instance) -> None:
+    await _with_vectors(instance)
+    with _sqlite(instance.database) as db:  # foreign keys are off on a plain connection
+        db.execute("INSERT INTO retrieval_vec_1 VALUES (999, ?)", (_pack([0.0, 0.0, 0.0]),))
+
+    with pytest.raises(
+        MoveError, match=r"1 rows .* retrieval_vec_1 rowid 999 \(its retrieval_chunks row"
+    ):
+        await move_to_postgres(instance.settings, UNREACHABLE)
+
+
 # ---------------------------------------------------------------- on PostgreSQL
 
 
@@ -406,7 +452,10 @@ async def test_a_failed_copy_leaves_the_database_empty(
     with _sqlite(instance.database) as db:
         db.execute("UPDATE retrieval_chunks SET content = ? WHERE position = 2", ("a\x00b",))
 
-    with pytest.raises(MoveError, match=r"retrieval_chunks cannot be copied: .*NUL"):
+    with pytest.raises(
+        MoveError,
+        match=r"retrieval_chunks\.content of the row with rowid \d+ cannot be copied: .*NUL",
+    ):
         await move_to_postgres(instance.settings, target.url)
     assert _tables(target) == []
 
@@ -423,6 +472,12 @@ async def test_vectors_move_into_pgvector(instance: Instance, target: PostgresDa
     summary = await move_to_postgres(instance.settings, target.url)
 
     assert (summary.vectors, summary.vectors_dropped) == (len(VECTORS), 0)
+    analyzed = _query(
+        target,
+        "SELECT relname FROM pg_stat_user_tables WHERE last_analyze IS NOT NULL"
+        " AND relname IN ('retrieval_chunks', 'retrieval_vec_1') ORDER BY 1",
+    )
+    assert analyzed == [("retrieval_chunks",), ("retrieval_vec_1",)]
     assert _query(target, "SELECT id, state FROM retrieval_embedding_spaces") == [(1, "active")]
     stored = _query(
         target,
@@ -460,3 +515,61 @@ async def test_without_pgvector_the_spaces_are_retired(
         ("retired",)
     ]
     assert "retrieval_vec_1" not in _tables(target_without_pgvector)
+
+
+@integration.POSTGRES
+async def test_a_value_only_the_previous_key_opens_is_reported(
+    instance: Instance, target: PostgresDatabase
+) -> None:
+    settings = instance.settings.model_copy(
+        update={"secret_key": SecretStr(OTHER_KEY), "secret_key_previous": SecretStr(KEY)}
+    )
+
+    summary = await move_to_postgres(settings, target.url)
+
+    assert summary.previous_key_needed
+
+
+@integration.POSTGRES
+async def test_a_counter_too_large_for_its_column_names_table_and_column(
+    instance: Instance, target: PostgresDatabase
+) -> None:
+    with _sqlite(instance.database) as db:
+        db.execute(
+            "INSERT INTO retrieval_ai_spend (scope_kind, scope_id, window_kind, window_start,"
+            " usd_micros) VALUES ('instance', '', 'month', '2026-11', 3000000000)"
+        )
+
+    with pytest.raises(
+        MoveError, match=r"retrieval_ai_spend\.usd_micros .* 3000000000 is out of range"
+    ):
+        await move_to_postgres(instance.settings, target.url)
+    assert _tables(target) == []
+
+
+@integration.POSTGRES
+async def test_text_sqlite_cannot_read_names_table_and_column(
+    instance: Instance, target: PostgresDatabase
+) -> None:
+    with _sqlite(instance.database) as db:
+        db.execute("UPDATE catalog_libraries SET description = CAST(X'FF' AS TEXT)")
+
+    with pytest.raises(MoveError, match=r"Cannot read catalog_libraries .*'description'"):
+        await move_to_postgres(instance.settings, target.url)
+    assert _tables(target) == []
+
+
+@integration.POSTGRES
+async def test_emptiness_is_checked_again_under_the_migration_lock(
+    instance: Instance, target: PostgresDatabase, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _execute(target, "CREATE TABLE catalog_libraries (id text)")  # as a process that got first
+
+    async def looked_too_early(*_: object) -> None:
+        return None
+
+    monkeypatch.setattr(move, "_refuse_unless_empty", looked_too_early)
+
+    with pytest.raises(MoveError, match="not empty: it already holds catalog_libraries"):
+        await move_to_postgres(instance.settings, target.url)
+    assert _tables(target) == ["catalog_libraries"]

@@ -101,21 +101,32 @@ where the SQLite instance runs, with its settings, while every ExactDocs process
    the instance uses an embedding model, have a superuser run `CREATE EXTENSION vector` in it,
    unless the role the command connects as may create it itself.
 3. Let running imports and syncs finish, or cancel them (`exactdocs jobs cancel`), then stop
-   every ExactDocs process. The command refuses an instance with an unfinished job.
-4. Run the command with the PostgreSQL database's URL:
+   every ExactDocs process: the server and every `serve --stdio` MCP client. The command refuses an
+   instance with an unfinished job, or one any ExactDocs process still uses.
+4. Run the command with the PostgreSQL database's URL, from the release the instance runs and with
+   the environment it runs with (its `EXACTDOCS_DATA_DIR`, and `EXACTDOCS_SECRET_KEY` if it sets
+   one; not an `EXACTDOCS_DATABASE_URL` naming PostgreSQL). Keep the password off the command
+   line, where shell history and the process list would show it: the URL can leave it out, and
+   PostgreSQL's client reads it from `PGPASSWORD` or `~/.pgpass`.
 
     === "Docker"
 
         ```bash
         docker stop exactdocs
-        docker run --rm -v exactdocs-data:/data ghcr.io/sircypkowskyy/exactdocs:latest \
-          move-to-postgresql 'postgresql://exactdocs:PASSWORD@db.example.com:5432/exactdocs'
+        read -rs PGPASSWORD && export PGPASSWORD     # the role's password, not echoed
+        # The same image tag the instance runs (docker inspect exactdocs shows it), the same
+        # environment (here its env file) and the same volume:
+        docker run --rm --env-file exactdocs.env -e PGPASSWORD -v exactdocs-data:/data \
+          ghcr.io/sircypkowskyy/exactdocs:<the instance's version> \
+          move-to-postgresql 'postgresql://exactdocs@db.example.com:5432/exactdocs'
         ```
 
     === "uvx"
 
         ```bash
-        uvx exactdocs move-to-postgresql 'postgresql://exactdocs:PASSWORD@db.example.com/exactdocs'
+        read -rs PGPASSWORD && export PGPASSWORD
+        uvx exactdocs@<the instance's version> move-to-postgresql \
+          'postgresql://exactdocs@db.example.com/exactdocs'
         ```
 
 5. Start every process on PostgreSQL with `EXACTDOCS_DATABASE_URL` set to that database and
@@ -123,11 +134,19 @@ where the SQLite instance runs, with its settings, while every ExactDocs process
    or, when it generated its own, the content of `secret.key` in its data directory
    (`EXACTDOCS_SECRET_KEY=$(cat /data/secret.key)`). The stored credentials open only with that
    key, and PostgreSQL requires the variable. Keep `EXACTDOCS_SECRET_KEY_PREVIOUS` too if you set
-   it.
+   it; the command says when some stored values open only with it.
 
 The command checks before it writes anything, and refuses:
 
-- a PostgreSQL database that already holds ExactDocs tables or DBOS's schema (`dbos`);
+- an instance some ExactDocs process still uses: every process using a SQLite database (the
+  server, `serve --stdio`, the local commands) holds a shared lock on
+  `exactdocs.db-instance.lock` next to it for as long as it runs, and the command takes it
+  exclusively. While the command copies, none of them starts. The operating system releases the
+  lock of a process that dies, so a crash leaves nothing to clean up;
+- a PostgreSQL database that already holds ExactDocs tables or DBOS's schema (`dbos`), checked
+  again once the command holds the migration lock;
+- rows that reference a row that does not exist (SQLite checks foreign keys only when asked;
+  PostgreSQL would reject them): the command names them, so they can be fixed or deleted first;
 - a SQLite database at another schema revision than the command's release: run the same release
   on both sides (start `exactdocs serve` of the new release on the SQLite instance once to upgrade
   it first);
@@ -139,9 +158,16 @@ Then, in one PostgreSQL transaction, it migrates the empty database to the same 
 copies every table in foreign-key order, sets every ID sequence past the copied IDs, and compares
 the row count of every table with the SQLite one. If anything fails, the transaction rolls back and
 the database is empty again, so the command can run again once the cause is fixed (only a pgvector
-extension it created stays). Last, it builds the search index from the copied chunks, as
-`exactdocs reindex` does, so the first search works. If only that step fails, the command says so
-and exits with 1: run `exactdocs reindex` with the PostgreSQL settings before serving.
+extension it created stays). A value that does not fit (text SQLite cannot read as UTF-8, a number
+too large for its column) is named by its table, column and row. After the commit it updates the
+planner's statistics of the copied tables (`ANALYZE`) and builds the search index from the copied
+chunks, as `exactdocs reindex` does, so the first search works. If only that step fails, the
+command says so and exits with 1: run `exactdocs reindex` with the PostgreSQL settings before
+serving.
+
+Searches find the same chunks after the move, but PostgreSQL ranks them with its own engine
+(`pg_search`'s BM25, or its full-text search), not FTS5: the best match stays first on the shared
+ranking suite, while results further down a list may come in another order.
 
 | From the SQLite instance | On PostgreSQL |
 |---|---|
@@ -149,7 +175,7 @@ and exits with 1: run `exactdocs reindex` with the PostgreSQL settings before se
 | Local accounts, roles, groups, sessions, who private libraries are shared with, API tokens, role rules, linked identity providers | Copied: the same passwords and tokens work |
 | Repository credentials, AI providers and their keys, webhook secrets | Copied as they are stored, sealed: they open with the same secret key |
 | Job history, usage counts, AI spend, cached answers | Copied |
-| The search index (FTS5) | Built again from the copied chunks, in PostgreSQL's format (`pg_search`'s BM25 index when the database has it, built at the first start) |
+| The search index (FTS5) | Built again from the copied chunks by the command, in PostgreSQL's format; when the database has `pg_search`, its BM25 index too |
 | Vectors (sqlite-vec) | Copied into pgvector when the database has it. Without pgvector their embedding spaces are retired, and once pgvector is there the configured embedding model embeds every version again |
 | DBOS's durable job steps (`jobs.sqlite`) | Not carried over: there is no unfinished job, and a finished one needs none of them |
 | `known_hosts` and fetch folders in the data directory | Stay in the data directory; on PostgreSQL each process makes its own fetch folders |

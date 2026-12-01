@@ -1870,21 +1870,26 @@ def restore(
 def move_to_postgresql(
     url: Annotated[
         str,
-        Parameter(help="The empty PostgreSQL database: postgresql://user:password@host/database."),
+        Parameter(
+            help="The empty PostgreSQL database: postgresql://user@host/database (the password "
+            "from PGPASSWORD or ~/.pgpass keeps it off the command line)."
+        ),
     ],
 ) -> None:
     """Copy this SQLite instance into an empty PostgreSQL database; nothing is imported again.
 
     Local: reads the SQLite instance's data directory (EXACTDOCS_DATA_DIR), so run it where the
     instance runs, with every ExactDocs process stopped. Libraries, versions, chunks, vectors (when
-    the database has pgvector), settings, accounts, API tokens, repository credentials, job history,
-    usage and AI spend come along; a database that is not empty, an unfinished job, or a secret key
-    that does not open the stored credentials is refused, and a failed move leaves the database
-    empty. The SQLite instance is left as it was. Then start every process with
-    EXACTDOCS_DATABASE_URL set to the database and EXACTDOCS_SECRET_KEY set to this instance's key.
+    the database has pgvector), settings, accounts, API tokens, repository credentials, job
+    history, usage and AI spend come along. Refused: an instance any ExactDocs process still uses,
+    a database that is not empty, an unfinished job, rows whose parent is missing, and a secret
+    key that does not open the stored credentials; a failed move leaves the database empty. The
+    SQLite instance is left as it was. Then start every process with EXACTDOCS_DATABASE_URL set to
+    the database and EXACTDOCS_SECRET_KEY set to this instance's key.
 
     Args:
-        url: The empty PostgreSQL database: postgresql://user:password@host/database.
+        url: The empty PostgreSQL database: postgresql://user@host/database (the password
+            from PGPASSWORD or ~/.pgpass keeps it off the command line).
 
     Raises:
         SystemExit: The move was refused or failed; the database holds nothing of it.
@@ -1938,6 +1943,11 @@ def _report_move(summary: MoveSummary) -> None:
         "history (jobs.sqlite) is not carried over. The SQLite instance is unchanged: keep it "
         "until the PostgreSQL one serves.\n"
     )
+    if summary.previous_key_needed:
+        sys.stdout.write(
+            "Some stored credentials open only with EXACTDOCS_SECRET_KEY_PREVIOUS: set it to the "
+            "same previous key on every PostgreSQL process too, until they are sent again.\n"
+        )
 
 
 async def _reindex(settings: Settings) -> tuple[SearchIndexStateOut, RebuiltIndexOut]:
