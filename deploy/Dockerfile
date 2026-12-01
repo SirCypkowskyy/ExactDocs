@@ -59,7 +59,7 @@ RUN pnpm build
 # TARGETARCH): Python 3.14 crashes under QEMU user-mode emulation, and native is much faster.
 # The venv's interpreter symlink points at /usr/local/bin/python3, present in the runtime image.
 FROM --platform=$BUILDPLATFORM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
-FROM --platform=$BUILDPLATFORM python:3.14-slim-trixie@sha256:f1b121a95d6295f7291a0fda8280f747efd657bd055e7c1f156936ed2dc5a112 AS builder
+FROM --platform=$BUILDPLATFORM python:3.14-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS builder
 COPY --from=uv /uv /uvx /usr/local/bin/
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
@@ -175,7 +175,7 @@ RUN --mount=type=cache,target=/models-cache,id=exactdocs-models,sharing=locked \
 # --- Debian package indexes for the runtime. The trixie apt verifies them with sqv, which fails
 # under QEMU ("No good signature"), so this native stage runs `apt-get update` (adding the target
 # architecture) and the runtime stage installs from these lists without updating.
-FROM --platform=$BUILDPLATFORM python:3.14-slim-trixie@sha256:f1b121a95d6295f7291a0fda8280f747efd657bd055e7c1f156936ed2dc5a112 AS apt-lists
+FROM --platform=$BUILDPLATFORM python:3.14-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS apt-lists
 ARG TARGETARCH
 # A cached layer keeps the package set of the first build; the release passes a new value (the
 # date) so that it installs the current Debian security updates.
@@ -188,7 +188,7 @@ RUN : "$DEBIAN_REFRESH" \
 # docker/setup-qemu-action); only apt-get, dpkg, rm and find run there, never Python (which
 # crashes under QEMU). The release builds each architecture natively on its own runner, except
 # in RUNNER_MODE self-hosted, where it cross-builds amd64 this way on the ARM64 runner (#478).
-FROM python:3.14-slim-trixie@sha256:f1b121a95d6295f7291a0fda8280f747efd657bd055e7c1f156936ed2dc5a112 AS runtime-tools
+FROM python:3.14-slim-trixie@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604 AS runtime-tools
 # Debian package versions are not pinned (hadolint DL3008): security fixes arrive with each build.
 # git and openssh-client are for the importer, tini is PID 1 (reaps git children, forwards signals).
 # git depends on the full Perl (50 MB) only for scripts the importer never runs (git svn, send-email,
