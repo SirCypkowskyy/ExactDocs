@@ -6,6 +6,8 @@
     - `exactdocs sources plan` shows the diff and writes nothing; `exactdocs sources apply` makes
       the change and is idempotent.
     - What an entry leaves out is not managed, and nothing is removed without `--prune`.
+    - `exactdocs sources export` writes the file from an instance's libraries, so an instance
+      set up by hand can be put under version control or rebuilt.
     - Only operators (the `admin` role) may plan or apply. The file has no credential field.
 
 `exactdocs.sources.yaml` declares the libraries an instance should have.
@@ -13,6 +15,7 @@
 - The set of imported docs goes through code review like the rest of your infrastructure.
 - A second instance (staging, a fresh volume after a restore) can be rebuilt from it.
 - `exactdocs sources plan` shows what would change; `exactdocs sources apply` makes the change.
+- `exactdocs sources export` writes the file an existing instance would declare.
 
 ```yaml
 # yaml-language-server: $schema=https://raw.githubusercontent.com/SirCypkowskyy/ExactDocs/main/docs/schemas/exactdocs.sources.schema.json
@@ -96,6 +99,37 @@ editors that use it (VS Code's YAML extension, for one) complete and check the f
   to the check and are never listed.
 - There is no credential field: secrets do not belong in a reviewed file. Add a private library in the
   UI with its credential, then manage it with the file.
+
+## Export
+
+```bash
+uvx exactdocs sources export                                   # print the file
+uvx exactdocs sources export --output exactdocs.sources.yaml   # write it; --force replaces it
+```
+
+Export writes a sources file from the libraries your session or token can see, so an instance
+set up in the UI or with `exactdocs add` can be put under version control, rebuilt or moved
+([to PostgreSQL](deployment/sqlite-or-postgresql.md#moving-an-existing-instance), for one).
+`exactdocs sources plan` with the exported file against the same instance plans no change.
+
+- Libraries are sorted by ID, so a later export diffs cleanly against the committed file.
+- Each entry declares every setting the file manages:
+    - `include_paths`, `exclude_paths`, `tag_rules` and `chunking` as stored;
+    - `auto_sync` from the scheduled check, or `false` when it is off.
+- `refs` lists only the `manual` versions, the default version first. `auto` versions come back
+  from the scheduled check.
+- `id` is written only when the URL does not give it.
+- `title` and `description` are written only when an owner typed them (or a sources file
+  declared them): `title_edited` and `description_edited` in `GET /libraries/{owner}/{repo}`.
+  Text from the README is left out, so it keeps following the README.
+- No credential is written. A private library's entry has a comment above it: add the library in
+  the UI with its credential, under the same URL and ID, before `apply`.
+- What a sources file cannot declare is left out, with a comment that says why (each comment also
+  goes to stderr):
+    - a library with no `manual` version: an entry needs at least one ref;
+    - a ref the file refuses, such as a tag that reads as a short commit SHA;
+    - a chunking size above 8,000 characters, stored before that bound existed.
+- `--output` refuses to replace an existing file unless `--force` is given (exit code 2).
 
 ## Plan
 

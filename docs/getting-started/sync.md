@@ -31,6 +31,8 @@ libraries:
 - `exactdocs sources apply` makes those changes, one library at a time, and removes nothing
   unless you add `--prune`.
 - Settings that an entry leaves out are not managed, so you can still tune them in the UI.
+- `exactdocs sources export` writes the file from the libraries an instance already has, set up
+  in the UI or with `exactdocs add`.
 - Only admins may plan or apply, with a session or an API token, which suits a CI job.
 
 !!! note "No credentials in the file"

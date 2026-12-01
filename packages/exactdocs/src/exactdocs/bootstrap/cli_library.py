@@ -17,11 +17,15 @@ import stat
 import sys
 import time
 from collections.abc import Callable, Collection, Sequence
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from http import HTTPStatus
+from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
 import yaml
+from pydantic import ValidationError
 
 from exactdocs.bootstrap.client import (
     ApiClient,
@@ -46,12 +50,16 @@ from exactdocs.bootstrap.constants import (
     PAGE,
     POLL_RETRIES,
     POLL_SECONDS,
+    PRIVATE_NOTE,
+    SOURCES_EXPORT_HEADER,
     SOURCES_SECONDS_PER_LIBRARY,
     SYNC_FAILED_STATUS,
     TAG_MOVED,
     TIMEOUT_SECONDS,
     WAIT_SECONDS,
 )
+from exactdocs.ingestion.constants import DEFAULT_MAX_SECTION_CHARS
+from exactdocs.ingestion.dtos import SourceLibrary
 
 
 class ImportFailedError(ClientError):
@@ -573,12 +581,14 @@ async def _report_added(
         say("The import runs in the background; follow it with --wait or in the web UI.")
 
 
-async def list_libraries(api: ApiClient, *, as_json: bool = False) -> None:
-    """``GET /libraries``, every page.
+async def _all_libraries(api: ApiClient) -> list[dict[str, Any]]:
+    """``GET /libraries``, every page: the libraries the caller may see.
 
     Args:
         api: The API client.
-        as_json: Print JSON for scripts instead of a table.
+
+    Returns:
+        The libraries, as listed.
     """
     libraries: list[dict[str, Any]] = []
     cursor = None
@@ -587,7 +597,17 @@ async def list_libraries(api: ApiClient, *, as_json: bool = False) -> None:
         page = await api.request("GET", "/libraries", params=params)
         libraries += page["libraries"]
         if not (cursor := page["next_cursor"]):
-            break
+            return libraries
+
+
+async def list_libraries(api: ApiClient, *, as_json: bool = False) -> None:
+    """``GET /libraries``, every page.
+
+    Args:
+        api: The API client.
+        as_json: Print JSON for scripts instead of a table.
+    """
+    libraries = await _all_libraries(api)
     if as_json:
         dump({"libraries": libraries})
         return
@@ -1306,3 +1326,288 @@ def _outcome_row(result: dict[str, Any]) -> list[str]:
         Its cells.
     """
     return [result["library_id"], result["action"], ", ".join(result["jobs"]) or "-"]
+
+
+# --- sources export ------------------------------------------------------------------------
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ExportedLibrary:
+    """One library as ``sources export`` writes it: its entry, or why it has none."""
+
+    library: str
+    """The library ID, as the instance spells it."""
+    entry: dict[str, Any] | None
+    """Its sources entry in the file's key order; ``None``: it cannot be declared (``notes``)."""
+    notes: tuple[str, ...] = ()
+    """What the entry cannot say, each after the library ID in a comment line above it."""
+
+
+def _declarable(url: str, ref: str) -> bool:
+    """Tell whether a sources file may declare the ref (a short SHA, for one, it refuses).
+
+    Args:
+        url: The library's repository URL.
+        ref: The version's ref.
+
+    Returns:
+        True when an entry with this ref alone is valid.
+    """
+    try:
+        SourceLibrary(url=url, refs=[ref])
+    except ValidationError:
+        return False
+    return True
+
+
+def _manual_refs(detail: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """Pick the refs to declare: the ``manual`` versions, the default one first.
+
+    ``auto`` versions belong to the scheduled check, which adds them again from its pattern.
+
+    Args:
+        detail: ``GET /libraries/{owner}/{repo}``.
+
+    Returns:
+        The refs, and a note per manual version the file cannot declare.
+    """
+    manual = [v for v in detail["versions"] if v.get("origin", "manual") == "manual"]
+    manual.sort(key=lambda v: not v["is_default"])  # stable: the rest keep the API's ref order
+    refs: list[str] = []
+    notes: list[str] = []
+    for version in manual:
+        if _declarable(detail["source_url"], version["ref"]):
+            refs.append(version["ref"])
+        else:
+            notes.append(
+                f"has the version {json.dumps(version['ref'])} left out: a sources file refuses "
+                "that ref (a short commit SHA, for one)"
+            )
+    return refs, notes
+
+
+def _chunking(chunking: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str]]:
+    """Declare the stored chunking, unless it predates the bound a sources file checks.
+
+    Args:
+        chunking: The library's ``settings.chunking``.
+
+    Returns:
+        The chunking to declare (``None``: left out), and why it is left out.
+    """
+    sizes = (chunking["min_chars"], chunking["max_chars"] or 0)
+    if max(sizes) > DEFAULT_MAX_SECTION_CHARS:
+        note = (
+            f"has its chunking left out: a size above {DEFAULT_MAX_SECTION_CHARS} characters, "
+            "stored before that bound, which a sources file refuses; the library keeps it"
+        )
+        return None, [note]
+    return {k: chunking[k] for k in ("split_level", "min_chars", "max_chars", "chunker")}, []
+
+
+def _checked(entry: dict[str, Any]) -> tuple[dict[str, Any] | None, list[str]]:
+    """Drop the settings a sources file refuses, so the entry is valid; note each one.
+
+    Args:
+        entry: The entry as read from the instance.
+
+    Returns:
+        The valid entry (``None`` when its URL, ID or refs are refused) and the notes.
+    """
+    notes: list[str] = []
+    while True:
+        try:
+            SourceLibrary.model_validate(entry)
+        except ValidationError as exc:
+            fields = {str(e["loc"][0]) for e in exc.errors() if e["loc"]}
+            if not fields or fields & {"url", "id", "refs"}:
+                return None, [*notes, "is not exported: a sources file refuses its URL or ID"]
+            for name in sorted(fields):
+                entry = {k: v for k, v in entry.items() if k != name}
+                notes.append(f"has its {name} left out: a sources file refuses the stored value")
+        else:
+            return entry, notes
+
+
+def source_entry(
+    detail: dict[str, Any], schedule: dict[str, Any], *, private: bool
+) -> ExportedLibrary:
+    """Write one library as a sources entry that plans no change against the same instance.
+
+    Every setting a sources file manages is declared: the paths, tag rules and chunking as
+    stored, the scheduled check (``false`` when off), and the title and description only when
+    an owner typed them (a README's text keeps following the README). The ``id`` is declared
+    only when the URL does not give it.
+
+    Args:
+        detail: ``GET /libraries/{owner}/{repo}``.
+        schedule: ``GET /libraries/{owner}/{repo}/auto-sync``.
+        private: Whether a credential is stored for the library (``.../access``).
+
+    Returns:
+        The entry, or ``None`` with the reason when it cannot be declared.
+    """
+    library = detail["id"]
+    notes = [PRIVATE_NOTE] if private else []
+    refs, left_out = _manual_refs(detail)
+    notes += left_out
+    if not refs:
+        notes.append(
+            "is not exported: it has no manual version and an entry needs one (auto versions "
+            "come back from its scheduled check)"
+        )
+        return ExportedLibrary(library=library, entry=None, notes=tuple(notes))
+    url = detail["source_url"]
+    entry: dict[str, Any] = {"url": url}
+    if SourceLibrary(url=url, refs=refs).library_id() != library.lower():
+        entry["id"] = library
+    settings = detail["settings"]
+    entry |= {
+        "refs": refs,
+        "include_paths": list(settings["include_paths"]),
+        "exclude_paths": list(settings["exclude_paths"]),
+        "tag_rules": [{"pattern": r["pattern"], "tag": r["tag"]} for r in settings["tag_rules"]],
+    }
+    chunking, left_out = _chunking(settings["chunking"])
+    notes += left_out
+    if chunking is not None:
+        entry["chunking"] = chunking
+    if detail.get("title_edited"):
+        entry["title"] = detail["title"]
+    if detail.get("description_edited"):
+        entry["description"] = detail["description"]
+    entry["auto_sync"] = (
+        {k: schedule[k] for k in ("tag_pattern", "keep_last", "interval_minutes", "sync_branches")}
+        if schedule["enabled"]
+        else False
+    )
+    checked, left_out = _checked(entry)
+    return ExportedLibrary(library=library, entry=checked, notes=(*notes, *left_out))
+
+
+def _comments(exported: ExportedLibrary) -> str:
+    """Render a library's notes as comment lines, indented like a list item.
+
+    Args:
+        exported: The library.
+
+    Returns:
+        The lines; empty when there is no note.
+    """
+    return "".join(f"  # {printable(exported.library)} {note}\n" for note in exported.notes)
+
+
+def sources_document(exported: Sequence[ExportedLibrary]) -> str:
+    """Render a sources file: the libraries by ID, each with its notes as comments above it.
+
+    Args:
+        exported: The libraries.
+
+    Returns:
+        The YAML text, which ``read_sources`` and the JSON Schema accept.
+    """
+    ordered = sorted(exported, key=lambda e: (e.library.lower(), e.library))
+    if not any(e.entry is not None for e in ordered):
+        return (
+            SOURCES_EXPORT_HEADER + "version: 1\nlibraries: []\n" + "".join(map(_comments, ordered))
+        )
+    parts = [SOURCES_EXPORT_HEADER, "version: 1\nlibraries:\n"]
+    for item in ordered:
+        parts.append(_comments(item))
+        if item.entry is not None:
+            text = yaml.safe_dump(
+                [item.entry], sort_keys=False, allow_unicode=True, width=1_000_000
+            )
+            lines = text.splitlines(keepends=True)  # a blank line inside a text stays blank
+            parts.append("".join(f"  {line}" if line.strip() else line for line in lines))
+    return "".join(parts)
+
+
+async def _exported(api: ApiClient, library: str) -> ExportedLibrary | None:
+    """Read one library's settings, versions, scheduled check and access, and write its entry.
+
+    Args:
+        api: The API client.
+        library: The library ID.
+
+    Returns:
+        The library, or ``None`` when it was removed meanwhile.
+
+    Raises:
+        ApiError: The server refused a read other than with 404.
+    """
+    path = _library_path(library)
+    try:
+        detail = await api.request("GET", path)
+        schedule = await api.request("GET", f"{path}/auto-sync")
+        access = await api.request("GET", f"{path}/access")
+    except ApiError as exc:
+        if exc.status == HTTPStatus.NOT_FOUND:  # removed since it was listed
+            return None
+        raise
+    return source_entry(detail, schedule, private=access["private"])
+
+
+def _refuse_existing(output: str | None, *, force: bool) -> None:
+    """Refuse to replace a file before anything is read from the server.
+
+    Args:
+        output: The file to write; ``None``: stdout.
+        force: Replace it when it exists.
+
+    Raises:
+        UsageError: It exists and ``force`` is not set.
+    """
+    if output is not None and not force and os.path.lexists(output):
+        message = f"{printable(output)} already exists; pass --force to replace it"
+        raise UsageError(message)
+
+
+def _write_file(output: str, text: str, *, force: bool) -> None:
+    """Write the sources file; without ``force`` only when it does not exist yet.
+
+    Args:
+        output: The file.
+        text: Its content.
+        force: Replace it when it exists.
+
+    Raises:
+        UsageError: It exists (created meanwhile) without ``force``, or cannot be written.
+    """
+    try:
+        with Path(output).open("w" if force else "x", encoding="utf-8") as file:
+            file.write(text)
+    except FileExistsError:
+        message = f"{printable(output)} already exists; pass --force to replace it"
+        raise UsageError(message) from None
+    except OSError as exc:
+        message = f"cannot write {printable(output)} ({exc.__class__.__name__})"
+        raise UsageError(message) from None
+
+
+async def export_sources(api: ApiClient, *, output: str | None, force: bool) -> None:
+    """Write the libraries the caller may see as a sources file, to stdout or ``output``.
+
+    Each library's notes (private, left out) are comments in the file and go to stderr too.
+
+    Args:
+        api: The API client.
+        output: The file to write; ``None``: stdout.
+        force: Replace ``output`` when it exists.
+    """
+    _refuse_existing(output, force=force)
+    exported = [
+        found
+        for listed in await _all_libraries(api)
+        if (found := await _exported(api, listed["id"])) is not None
+    ]
+    text = sources_document(exported)
+    for item in sorted(exported, key=lambda e: (e.library.lower(), e.library)):
+        for note in item.notes:
+            to_stderr(f"{item.library} {note}")
+    if output is None:
+        sys.stdout.write(text)
+        return
+    _write_file(output, text, force=force)
+    count = sum(e.entry is not None for e in exported)
+    say(f"Wrote {count} of {len(exported)} libraries to {output}.")

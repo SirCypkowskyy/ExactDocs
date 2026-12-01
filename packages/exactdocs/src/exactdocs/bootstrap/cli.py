@@ -903,6 +903,37 @@ def sources_apply(
     _call(work())
 
 
+@sources.command(name="export")
+def sources_export(
+    *,
+    output: Annotated[
+        str | None,
+        Parameter(name=["--output", "-o"], help="Write the file here instead of to stdout."),
+    ] = None,
+    force: Annotated[bool, Parameter(help="Replace the --output file if it exists.")] = False,
+    url: UrlOption = None,
+    token: TokenOption = None,
+) -> None:
+    """Write the instance's libraries as a sources file that plans no change against it.
+
+    Every library you can see, by ID, with every setting a sources file manages and its manual
+    versions as refs. It holds no credential: a private library gets a comment instead.
+
+    Args:
+        output: Write the file here instead of to stdout.
+        force: Replace the --output file if it exists.
+        url: Server URL (default: EXACTDOCS_URL, config).
+        token: ExactDocs API token (default: EXACTDOCS_TOKEN, config); not a git token.
+    """
+
+    async def work() -> None:
+        """Export the libraries."""
+        async with _api(url, token) as api:
+            await lib.export_sources(api, output=output, force=force)
+
+    _call(work())
+
+
 tokens = App(name="token", help="API tokens; they need your password, not a token.")
 app.command(tokens)
 
