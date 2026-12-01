@@ -4,11 +4,46 @@ Driving adapters translate these into transport errors (HTTP status codes, MCP t
 in one place, so domains never import a web framework to signal failure.
 """
 
+from typing import Any
+
 
 class DomainError(Exception):
-    """Base class for expected, business-level failures."""
+    """Base class for expected, business-level failures.
+
+    Subclasses may take what their message is made of (a limit, a path) and pass the message
+    to ``Exception``. They still pickle (DBOS stores a failed job step's error that way and raises
+    it again when the job resumes): ``__reduce__`` keeps the message and the attributes, and
+    unpickling never calls the subclass's constructor.
+    """
 
     code: str = "domain_error"
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        """Pickle the error as its type, ``args`` (the message) and attributes (#704).
+
+        ``Exception``'s own ``__reduce__`` calls ``type(self)(*self.args)`` to unpickle, which
+        hands a subclass's constructor the message instead of its arguments.
+
+        Returns:
+            How to rebuild the error: ``_rebuild`` with the type and ``args``, then its
+            attributes (``None`` when it has none).
+        """
+        return _rebuild, (type(self), self.args), self.__dict__ or None
+
+
+# Do not rename or move: every pickled DomainError names `exactdocs_kernel.errors._rebuild`, and
+# DBOS keeps those pickles (a failed step's error) in jobs.sqlite until the job ends.
+def _rebuild[E: DomainError](error_type: type[E], args: tuple[object, ...]) -> E:
+    """Create ``error_type`` with ``args`` as its ``args``, without calling its constructor.
+
+    Args:
+        error_type: The error's type.
+        args: Its ``args``, as pickled.
+
+    Returns:
+        The error, before pickle restores its attributes.
+    """
+    return error_type.__new__(error_type, *args)
 
 
 class NotFoundError(DomainError):
