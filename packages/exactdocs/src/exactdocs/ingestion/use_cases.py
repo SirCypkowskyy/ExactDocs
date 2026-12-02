@@ -3431,6 +3431,7 @@ class ImportVersionUseCase:
         refs = _full_refs(job.ref_kind or RefKind.COMMIT, job.version)
         size = OUTSIDE_IMAGES_BATCH
         pending = [taken.absent[i : i + size] for i in range(0, len(taken.absent), size)]
+        fits = False  # a fetch of no file passed the fetch limits
         while pending:
             batch = pending.pop(0)
             left = outside.total - outside.used
@@ -3451,6 +3452,21 @@ class ImportVersionUseCase:
                 ) as folder:
                     outside.absent += await asyncio.to_thread(_read_images, folder, batch, outside)
             except (FilesOverBudgetError, RepositoryTooLargeError) as error:
+                if isinstance(error, RepositoryTooLargeError) and not fits:
+                    # A setting may trip before any file (the trees and index alone): then
+                    # every half would too, so skip them all instead (#717).
+                    tripped = await self._fetch_limit_tripped(
+                        source, job.commit_sha, refs, credential
+                    )
+                    fits = tripped is None
+                    if tripped is not None:
+                        reason = _too_large(tripped)
+                        outside.skipped.extend(
+                            Skip(code=ProblemCode.TOO_LARGE, reason=reason, path=p)
+                            for part in (batch, *pending)
+                            for p in part
+                        )
+                        break
                 # Referenced files are not all images: halve the batch to find the big ones.
                 if len(batch) > 1:
                     half = len(batch) // 2
@@ -3460,6 +3476,35 @@ class ImportVersionUseCase:
                         Skip(code=ProblemCode.TOO_LARGE, reason=_too_large(error), path=batch[0])
                     )
         return outside
+
+    async def _fetch_limit_tripped(
+        self,
+        source: ImportSource,
+        commit_sha: str,
+        refs: Sequence[str],
+        credential: Credential | None,
+    ) -> RepositoryTooLargeError | None:
+        """Fetch none of the commit's files; return the fetch limit that trips anyway, if one does.
+
+        Args:
+            source: The library's settings.
+            commit_sha: The commit.
+            refs: Full ref names to try when a bare SHA is refused.
+            credential: The library's credential, if any.
+
+        Returns:
+            The error of the setting that trips without a file, or ``None`` when none does (a
+            ``FilesOverBudgetError`` too: no file has no budget to go over, so none tripped).
+        """
+        try:
+            async with self.gateway.fetch_files(
+                source.url, commit_sha, (), max_bytes=0, refs=refs, credential=credential
+            ):
+                return None
+        except RepositoryTooLargeError as error:
+            return error
+        except FilesOverBudgetError:
+            return None
 
     async def _articles(
         self,

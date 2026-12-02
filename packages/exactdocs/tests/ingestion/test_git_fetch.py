@@ -290,6 +290,29 @@ async def test_fetch_files_never_goes_over_the_admin_s_fetch_limit(
     assert raised.value.setting == "EXACTDOCS_MAX_FETCH_BYTES"  # not the files' budget (#703)
 
 
+async def test_fetch_files_of_no_file_trips_only_a_limit_the_repository_alone_is_over(
+    work: Path, tmp_path: Path
+) -> None:
+    """No file selected: only a setting the repository alone is over trips (#717)."""
+    origin = tmp_path / "origin"
+    (origin / "docs").mkdir(parents=True)
+    (origin / "docs" / "a.md").write_text("# A\n")
+    git("init", "-q", "-b", "main", cwd=origin)
+    git("add", ".", cwd=origin)
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x", cwd=origin)
+    pinned = git("rev-parse", "HEAD", cwd=origin)
+    url = repository(origin.as_uri())
+
+    async with GitCli.locate(work_root=work).fetch_files(url, pinned, [], max_bytes=0) as folder:
+        assert files(folder) == set()
+    tiny = GitCli.locate(work_root=work, max_fetch_bytes=1_000)
+    with pytest.raises(RepositoryTooLargeError) as raised:
+        async with tiny.fetch_files(url, pinned, [], max_bytes=0):
+            pass
+    assert raised.value.setting == "EXACTDOCS_MAX_FETCH_BYTES"
+    assert leftovers(work) == []
+
+
 async def test_fetch_files_does_not_count_what_git_holds_against_the_files_budget(
     work: Path, tmp_path: Path
 ) -> None:
