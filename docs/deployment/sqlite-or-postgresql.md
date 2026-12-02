@@ -109,14 +109,15 @@ What you can do is start a new instance on PostgreSQL and declare its libraries 
 ([Declare and sync libraries](../getting-started/sync.md)):
 
 1. Back up the SQLite instance with `exactdocs backup`, so you can go back to it.
-2. Write an `exactdocs.sources.yaml` with an entry per library. `exactdocs libraries --json` lists
-   the libraries, but not their settings and at most 50 versions each, so read each one from its
-   settings page or `GET /api/v1/libraries/{owner}/{repo}`, which returns its `settings` and every
-   version, and its scheduled check from `GET /api/v1/libraries/{owner}/{repo}/auto-sync`. Declare
-   only the versions with `origin: manual` under `refs`: those with `origin: auto` came from a
-   scheduled check, which adds them again from its tag pattern. Keep the
-   library's `id` when it differs from the one its URL gives, so MCP clients' library IDs still
-   work.
+2. Write the sources file from the old instance, signed in to it as an operator so it sees
+   every library: `exactdocs sources export --output exactdocs.sources.yaml`
+   ([Export](../sources.md#export)). It declares each library's settings and scheduled check,
+   keeps its `id` when it differs from the one its URL gives (so MCP clients' library IDs still
+   work), and lists only the versions with `origin: manual` under `refs`: those with
+   `origin: auto` came from a scheduled check, which adds them again from its tag pattern. Read
+   the comments it writes: a private library is marked, and what a sources file cannot declare
+   (a library with no manual version, a pinned default version, for two) is left out with the
+   reason. Export once no import is queued or running, or its version is missing from the file.
 3. Start the new instance on PostgreSQL ([Connecting](postgresql.md#connecting)), create its
    first admin and sign in to it with `exactdocs login <new instance URL>`.
 4. Add each private library in the UI with its credential, under the same URL and ID as its

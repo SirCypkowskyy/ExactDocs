@@ -52,7 +52,8 @@ on [Search and answers](../search.md#retrieval-mode-and-ai-overrides), and synci
 
 `PATCH /libraries/{owner}/{repo}` with `{"title"?, "description"?}`. An edited field is kept
 across re-imports instead of following the default version's `context7.json` or root README
-(LIB-07).
+(LIB-07). `GET /libraries/{owner}/{repo}` and the answers that return one library say which
+fields were typed: `title_edited` and `description_edited`.
 
 ## Pinning the default version
 

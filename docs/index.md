@@ -184,7 +184,7 @@ a section that answers first for 70.8% of the 267 answerable questions and in th
 |---|---|
 | [Getting started](getting-started/index.md) | Start the server, create the admin, import a library<br/>use the CLI, private repositories, the sources file, webhooks<br/>accounts, sign-in through an identity provider |
 | [MCP](mcp/index.md) | Connecting Claude, Cursor, VS Code and Codex; tokens; stdio; every tool and resource; context7 over REST |
-| [Sources file](sources.md) | Declaring libraries in `exactdocs.sources.yaml`, with `sources plan` and `sources apply` |
+| [Sources file](sources.md) | Declaring libraries in `exactdocs.sources.yaml`, with `sources plan` and `sources apply`; `sources export` writes it from an instance |
 | [Configuration](configuration/index.md) | Every environment variable, the TOML file, sign-in providers and the secret key |
 | [Search and AI models](search/index.md) | Retrieval modes, chunking and tags, AI providers, reranking, agentic search, local models, budgets |
 | [Deployment](deployment/index.md) | Image variants, hardened Docker, reverse proxies, health checks, upgrades, backups, PostgreSQL, Supabase, observability |
