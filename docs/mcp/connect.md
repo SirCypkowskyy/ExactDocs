@@ -97,8 +97,8 @@ one. The token acts as the account that created it.
 
 <figure class="xd-shot" markdown>
 
-![The Account page on its API tokens tab: one token for every library the account can read, with the start of the token; below it, the MCP client config to paste, with the server's /mcp URL and a placeholder where the token goes.](../assets/screenshots/connect-light.webp#only-light){ loading=lazy }
-![The Account page on its API tokens tab: one token for every library the account can read, with the start of the token; below it, the MCP client config to paste, with the server's /mcp URL and a placeholder where the token goes.](../assets/screenshots/connect-dark.webp#only-dark){ loading=lazy }
+![The Account page on its API tokens tab: two tokens, one for /acme/payments and one for every library the account can read, each with the start of the token; below it, the MCP client config to paste, with the server's /mcp URL and a placeholder where the token goes.](../assets/screenshots/connect-light.webp#only-light){ loading=lazy }
+![The Account page on its API tokens tab: two tokens, one for /acme/payments and one for every library the account can read, each with the start of the token; below it, the MCP client config to paste, with the server's /mcp URL and a placeholder where the token goes.](../assets/screenshots/connect-dark.webp#only-dark){ loading=lazy }
 
 <figcaption>The <strong>Account</strong> page: the tokens, and the config for this server with a
 placeholder for the token.</figcaption>

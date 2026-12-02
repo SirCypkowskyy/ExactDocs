@@ -121,8 +121,8 @@ trace collector you configure. Accounts, OpenID Connect and library roles decide
 
 <figure class="xd-shot" markdown>
 
-![The ExactDocs reader showing the Caching article of astral-sh/uv 0.13.9: the version picker with commit 6b2d39d, the file tree, the rendered article and its headings on the right.](assets/screenshots/reader-light.webp#only-light){ loading=lazy }
-![The ExactDocs reader showing the Caching article of astral-sh/uv 0.13.9: the version picker with commit 6b2d39d, the file tree, the rendered article and its headings on the right.](assets/screenshots/reader-dark.webp#only-dark){ loading=lazy }
+![The ExactDocs reader showing the Resilience article of acme/payments v1.4.0: the version picker with commit 3fb0656, the file tree, the rendered article and its headings on the right.](assets/screenshots/reader-light.webp#only-light){ loading=lazy }
+![The ExactDocs reader showing the Resilience article of acme/payments v1.4.0: the version picker with commit 3fb0656, the file tree, the rendered article and its headings on the right.](assets/screenshots/reader-dark.webp#only-dark){ loading=lazy }
 
 <figcaption>The reader: one article of one version, with its commit, its place in the file tree
 and its headings.</figcaption>
@@ -131,8 +131,8 @@ and its headings.</figcaption>
 
 <figure class="xd-shot" markdown>
 
-![The libraries page with 34 libraries, among them Ruff, ty and uv from astral-sh and several Azure docs, each with its project mark, default version and commit, number of versions and articles, when it was last imported and whether it syncs.](assets/screenshots/libraries-light.webp#only-light){ loading=lazy }
-![The libraries page with 34 libraries, among them Ruff, ty and uv from astral-sh and several Azure docs, each with its project mark, default version and commit, number of versions and articles, when it was last imported and whether it syncs.](assets/screenshots/libraries-dark.webp#only-dark){ loading=lazy }
+![The libraries page with two libraries, Acme Payments and Acme Store, each with its project mark, default version and commit, number of versions and articles, when it was last imported and whether it syncs.](assets/screenshots/libraries-light.webp#only-light){ loading=lazy }
+![The libraries page with two libraries, Acme Payments and Acme Store, each with its project mark, default version and commit, number of versions and articles, when it was last imported and whether it syncs.](assets/screenshots/libraries-dark.webp#only-dark){ loading=lazy }
 
 <figcaption>Each library with its default version and commit, and how many versions and articles it has.</figcaption>
 
@@ -140,8 +140,8 @@ and its headings.</figcaption>
 
 <figure class="xd-shot" markdown>
 
-![The uv library at its default version, 0.13.9, with the version picker open at commit 6b2d39d.](assets/screenshots/library-light.webp#only-light){ loading=lazy }
-![The uv library at its default version, 0.13.9, with the version picker open at commit 6b2d39d.](assets/screenshots/library-dark.webp#only-dark){ loading=lazy }
+![The Acme Payments library at its default version, v1.4.0, with the version picker open at commit 3fb0656 and its other versions, v1.3.0 and the next branch.](assets/screenshots/library-light.webp#only-light){ loading=lazy }
+![The Acme Payments library at its default version, v1.4.0, with the version picker open at commit 3fb0656 and its other versions, v1.3.0 and the next branch.](assets/screenshots/library-dark.webp#only-dark){ loading=lazy }
 
 <figcaption>A library and its versions, each a tag, branch or commit pinned to its SHA.</figcaption>
 
@@ -149,8 +149,8 @@ and its headings.</figcaption>
 
 <figure class="xd-shot" markdown>
 
-![Search results for cache across every library: the top 20 of 4,438 results, the libraries with their counts on the left, and the results grouped by library and version, each with its heading path, its file and the matching text highlighted.](assets/screenshots/search-light.webp#only-light){ loading=lazy }
-![Search results for cache across every library: the top 20 of 4,438 results, the libraries with their counts on the left, and the results grouped by library and version, each with its heading path, its file and the matching text highlighted.](assets/screenshots/search-dark.webp#only-dark){ loading=lazy }
+![Search results for retry across every library: 7 results in 2 libraries, the libraries with their counts on the left, and the results grouped by library and version, each with its heading path, its file and the matching text highlighted.](assets/screenshots/search-light.webp#only-light){ loading=lazy }
+![Search results for retry across every library: 7 results in 2 libraries, the libraries with their counts on the left, and the results grouped by library and version, each with its heading path, its file and the matching text highlighted.](assets/screenshots/search-dark.webp#only-dark){ loading=lazy }
 
 <figcaption>One search across the default version of every library, grouped by library.</figcaption>
 
@@ -158,8 +158,8 @@ and its headings.</figcaption>
 
 <figure class="xd-shot" markdown>
 
-![The search playground with the query how do I clear the cache on /astral-sh/uv, ranked by hybrid search and by BM25 side by side.](assets/screenshots/playground-light.webp#only-light){ loading=lazy }
-![The search playground with the query how do I clear the cache on /astral-sh/uv, ranked by hybrid search and by BM25 side by side.](assets/screenshots/playground-dark.webp#only-dark){ loading=lazy }
+![The search playground with the query how do I retry failed calls on /acme/payments, ranked by hybrid search and by BM25 side by side.](assets/screenshots/playground-light.webp#only-light){ loading=lazy }
+![The search playground with the query how do I retry failed calls on /acme/payments, ranked by hybrid search and by BM25 side by side.](assets/screenshots/playground-dark.webp#only-dark){ loading=lazy }
 
 <figcaption>The search playground ranks one query in two retrieval modes side by side, with each
 result's BM25 and vector rank.</figcaption>
