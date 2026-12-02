@@ -178,7 +178,7 @@ of failing. Articles are cut at their headings, never inside a code block or a t
 - Branches kept fresh by hand, on a schedule or by a webhook from GitHub, GitLab or Bitbucket. New
   tags can be imported as they appear.
 - Libraries declared in an `exactdocs.sources.yaml` that you review like code: `sources plan`
-  shows the diff and `sources apply` makes it.
+  shows the diff and `sources apply` makes it; `sources export` writes the file from an instance.
 - SQLite or PostgreSQL (with several server processes), backups, health probes, OpenTelemetry
   traces and Prometheus metrics.
 - Search and vector indexes in ExactDocs' own database, or in Azure AI Search, Chroma, DuckDB,

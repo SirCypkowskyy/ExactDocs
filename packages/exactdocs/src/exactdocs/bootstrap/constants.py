@@ -72,6 +72,32 @@ MAX_SECRET_BYTES: Final[int] = 64 * 1024
 """A private key is about 3 KB."""
 MAX_SOURCES_BYTES: Final[int] = 1024 * 1024
 """The largest sources file the CLI reads; a few hundred libraries take far less."""
+SOURCES_EXPORT_HEADER: Final[str] = (
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/SirCypkowskyy/ExactDocs/"
+    "main/docs/schemas/exactdocs.sources.schema.json\n"
+    "# Written by `exactdocs sources export`: the libraries this instance has, every setting a\n"
+    "# sources file manages, and only the manual versions (the scheduled check brings the auto\n"
+    "# ones back). It holds no credential.\n"
+)
+"""The comment lines ``sources export`` starts a file with: the schema modeline, then what it is."""
+PRIVATE_NOTE: Final[str] = (
+    "is private: add it in the UI with its credential, under this URL and ID, before "
+    "`exactdocs sources apply`; this file holds no credential"
+)
+"""What ``sources export`` writes above a private library's entry, after its ID."""
+UNFINISHED_IMPORTS: Final[Mapping[str, object]] = MappingProxyType(
+    {"state": ["queued", "running"], "kind": ["import"], "origin": ["manual"], "limit": 20}
+)
+"""The query of a library's jobs that finds the imports ``sources export`` cannot see yet."""
+YAML_12_PLAIN_SCALAR: Final[re.Pattern[str]] = re.compile(
+    r"[-+]?(?:[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+"
+    r"|(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|\.(?:inf|Inf|INF))"
+    r"|\.(?:nan|NaN|NAN)|null|Null|NULL|~|true|True|TRUE|false|False|FALSE"
+)
+"""Plain text the YAML 1.2 core schema reads as a number, a boolean or null (``1e3``, ``0o17``).
+
+PyYAML follows YAML 1.1 and leaves some of them plain; ``sources export`` quotes them all.
+"""
 EXIT_INTERRUPTED: Final[int] = 130
 """Exit status after Ctrl+C (128 + SIGINT), as shells report it."""
 LIBRARY_ID: Final[re.Pattern[str]] = re.compile(

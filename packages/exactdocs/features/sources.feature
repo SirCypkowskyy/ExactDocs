@@ -48,3 +48,10 @@ Feature: Libraries declared in a sources file
     Then the library "/fixture/docs-repo" was named by its README
     When the operator runs "exactdocs sources plan exactdocs.sources.yaml"
     Then the output lists "/fixture/docs-repo" under "unchanged"
+
+  Scenario: An admin exports the instance's libraries as a sources file
+    Given an instance with a library declared by tag rule and another added by hand with one branch
+    And an owner titled "/fixture/other-repo" "Other docs" by hand
+    When the admin runs "exactdocs sources export"
+    Then it prints a sources file that declares both libraries with their settings
+    And "exactdocs sources plan" with that file against the same instance plans no change

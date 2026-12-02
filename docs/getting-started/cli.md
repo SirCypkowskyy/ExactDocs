@@ -73,6 +73,7 @@ uvx exactdocs token list
 uvx exactdocs token revoke 0198f2c1
 uvx exactdocs sources plan exactdocs.sources.yaml   # what a declared set of libraries would change
 uvx exactdocs sources apply exactdocs.sources.yaml --prune  # apply it; --prune removes the rest
+uvx exactdocs sources export --output exactdocs.sources.yaml  # write the file from the instance
 ```
 
 ### `--wait`

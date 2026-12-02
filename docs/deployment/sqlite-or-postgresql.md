@@ -149,8 +149,8 @@ The command checks before it writes anything, and refuses:
   commands that start the instance (`reindex`, `admin`, `user`, `index`, `ai`) hold a shared lock
   on `exactdocs.db-instance.lock` next to the database for as long as they run, and the command
   takes it exclusively. While the command copies, none of them starts. `backup` only reads the
-  database and takes no lock; `restore` writes into an empty data directory. The operating system releases the
-  lock of a process that dies, so a crash leaves nothing to clean up;
+  database and takes no lock; `restore` writes into an empty data directory. The operating
+  system releases the lock of a process that dies, so a crash leaves nothing to clean up;
 - a PostgreSQL database that already holds ExactDocs tables or DBOS's schema (`dbos`), checked
   again once the command holds the migration lock;
 - rows that reference a row that does not exist (SQLite checks foreign keys only when asked;
@@ -203,16 +203,27 @@ again from git, so a version git can no longer supply is lost, and the instance 
 but those libraries: no accounts, tokens, credentials, settings outside the sources file, history
 or usage. Use it to start clean, not to move.
 
-1. Write an `exactdocs.sources.yaml` with an entry per library. `GET
-   /api/v1/libraries/{owner}/{repo}` returns a library's `settings` and every version: declare only
-   the versions with `origin: manual` under `refs`, and keep the library's `id` when it differs
-   from the one its URL gives, so MCP clients' library IDs still work.
+1. Write the sources file from the old instance, signed in to it as an operator so it sees
+   every library: `exactdocs sources export --output exactdocs.sources.yaml`
+   ([Export](../sources.md#export)). It declares each library's settings and scheduled check,
+   keeps its `id` when it differs from the one its URL gives (so MCP clients' library IDs still
+   work), and lists only the versions with `origin: manual` under `refs`: those with
+   `origin: auto` came from a scheduled check, which adds them again from its tag pattern. Read
+   the comments it writes: a private library is marked, and what a sources file cannot declare
+   (a library with no manual version, a pinned default version, for two) is left out with the
+   reason. Export once no import is queued or running, or its version is missing from the file.
 2. Start the new instance on PostgreSQL ([Connecting](postgresql.md#connecting)), create its
    first admin and sign in to it with `exactdocs login <new instance URL>`.
 3. Add each private library in the UI with its credential, under the same URL and ID as its
-   sources entry: the sources file has no credential field.
+   sources entry (otherwise `apply` reports `source_mismatch`): the sources file has no
+   credential field. Adding it imports one version straight away.
 4. Run `exactdocs sources plan exactdocs.sources.yaml`, then
    `exactdocs sources apply exactdocs.sources.yaml`.
+
+A branch is imported at its current commit, which may be newer than the old instance's copy, and
+a force-pushed branch at its new commit, so the old commit's content is not kept. Versions a
+scheduled check added come back when the check next runs, from its tag pattern. A configured
+embedding model embeds every version again, once its AI provider is added again by hand.
 
 !!! tip "A move stops the instance for a while"
     The move copies every row while every process is stopped, so the instance is down for as long

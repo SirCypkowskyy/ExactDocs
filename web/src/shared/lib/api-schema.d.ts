@@ -4458,6 +4458,17 @@ export interface components {
              */
             readonly description: string;
             /**
+             * Title Edited
+             * @description True when an owner typed the title (or a sources file declared it): imports keep it.
+             */
+            readonly title_edited: boolean;
+            /**
+             * Description Edited
+             * @description True when an owner typed the description, maybe empty (or a sources file declared it):
+             *     imports keep it.
+             */
+            readonly description_edited: boolean;
+            /**
              * Source Url
              * @description The repository's URL.
              */

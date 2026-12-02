@@ -17391,6 +17391,16 @@
             "title": "Description",
             "description": "What the library is; untrusted repository text unless an owner typed it."
           },
+          "title_edited": {
+            "type": "boolean",
+            "title": "Title Edited",
+            "description": "True when an owner typed the title (or a sources file declared it): imports keep it."
+          },
+          "description_edited": {
+            "type": "boolean",
+            "title": "Description Edited",
+            "description": "True when an owner typed the description, maybe empty (or a sources file declared it):\nimports keep it."
+          },
           "source_url": {
             "type": "string",
             "title": "Source Url",
@@ -17468,6 +17478,8 @@
           "id",
           "title",
           "description",
+          "title_edited",
+          "description_edited",
           "source_url",
           "host",
           "default_branch",
