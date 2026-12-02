@@ -262,8 +262,9 @@ class Recorder:
                 if isinstance(chunk, dict):
                     self.read.append(_section(chunk))
         elif name in SEARCHES and isinstance(result, dict):
-            reason = result.get("fallback_reason")
-            mode = str(result.get("retrieval_mode"))
+            retrieval = result.get("retrieval") or {}
+            reason = retrieval.get("fallback_reason")
+            mode = str(retrieval.get("mode"))
             self.modes.append(f"{mode} ({reason})" if reason else mode)
 
 

@@ -216,5 +216,8 @@ def step_no_sqlite_vec(context: Context, mode: str) -> None:
 def step_fallback(context: Context, reason: str) -> None:
     assert context.response.status_code == HTTPStatus.OK, context.response.text
     body = context.response.json()
-    assert (body["retrieval_mode"], body["fallback_reason"]) == ("bm25", reason), body
+    assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (
+        "bm25",
+        reason,
+    ), body
     assert body["results"], body  # BM25 keeps answering

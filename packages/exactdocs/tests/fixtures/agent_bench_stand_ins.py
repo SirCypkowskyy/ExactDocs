@@ -98,7 +98,7 @@ def docs_server() -> FastMCP:
             and c["version"] == ref
             and _words(query) & _words(c["content"])
         ]
-        return {"retrieval_mode": "bm25", "fallback_reason": None, "results": found[:limit]}
+        return {"retrieval": {"mode": "bm25"}, "results": found[:limit]}
 
     @server.tool
     def read_chunk(chunk_id: str) -> dict[str, Any]:

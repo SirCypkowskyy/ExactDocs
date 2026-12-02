@@ -793,7 +793,10 @@ async def agentic_search(app: FastAPI) -> None:
             f"/api/v1/libraries{LIBRARY}/search", params={"q": QUERY, "ref": REF, "mode": "agentic"}
         )
         body = found.json()
-        assert (body["retrieval_mode"], body["fallback_reason"]) == ("agentic", None), found.text
+        assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (
+            "agentic",
+            None,
+        ), found.text
         assert body["results"], found.text
 
 

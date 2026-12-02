@@ -137,7 +137,7 @@ def _searched(context: Context, ref: str, query: str, mode: str) -> list[dict]:
     )
     assert response.status_code == HTTPStatus.OK, response.text
     body = response.json()
-    assert (body["version"], body["retrieval_mode"]) == (ref, mode), body
+    assert (body["version"], body["retrieval"]["mode"]) == (ref, mode), body
     return body["results"]
 
 

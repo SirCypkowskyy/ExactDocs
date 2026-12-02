@@ -83,7 +83,10 @@ def step_search_mode(context: Context, target: str, mode: str) -> None:
 @then("results carry a justification and the explored path")
 def step_justified(context: Context) -> None:
     body = context.result
-    assert (body["retrieval_mode"], body["fallback_reason"]) == ("agentic", None), body
+    assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (
+        "agentic",
+        None,
+    ), body
     assert body["results"], body
     for result in body["results"]:
         assert result["justification"], result
@@ -119,7 +122,10 @@ def step_needs_more(context: Context) -> None:
 )
 def step_fell_back(context: Context, reason: str) -> None:
     body = context.result
-    assert (body["retrieval_mode"], body["fallback_reason"]) == ("bm25", reason), body
+    assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (
+        "bm25",
+        reason,
+    ), body
     assert body["results"], "BM25 answered"
     assert all(r["justification"] is None and r["explored_path"] == [] for r in body["results"])
 
@@ -160,7 +166,10 @@ def step_proposes_foreign(context: Context) -> None:
 @then("the guardrail rejects it and it is not returned")
 def step_guardrail_rejected(context: Context) -> None:
     body = context.result
-    assert (body["retrieval_mode"], body["fallback_reason"]) == ("agentic", None), body
+    assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (
+        "agentic",
+        None,
+    ), body
     assert body["results"], "the agent's own picks remain"
     assert context.foreign not in [r["chunk_id"] for r in body["results"]], body
     rejected = [r.getMessage() for r in context.guardrail_log.records]

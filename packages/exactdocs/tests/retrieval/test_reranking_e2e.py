@@ -59,10 +59,13 @@ async def test_a_search_is_reranked_and_a_slow_reranker_keeps_the_order(
                 )
             )
 
-    assert (reranked.reranked, reranked.coverage.reranked) == (True, 3)
+    assert (bool(reranked.coverage.reranked), reranked.coverage.reranked) == (True, 3)
     head = [r.chunk_id for r in kept.results[:3]]
     assert [r.chunk_id for r in reranked.results[:3]] == head[::-1]
     assert [r.chunk_id for r in reranked.results[3:]] == [r.chunk_id for r in kept.results[3:]]
-    assert (kept.reranked, kept.fallback_reason) == (False, FallbackReason.RERANKER_TIMEOUT)
+    assert (bool(kept.coverage.reranked), kept.retrieval.fallback_reason) == (
+        False,
+        FallbackReason.RERANKER_TIMEOUT,
+    )
     rerank_calls = [s for s in fake.seen if s.path.endswith("/rerank")]
     assert [len(s.body["documents"]) for s in rerank_calls] == [3, 3]

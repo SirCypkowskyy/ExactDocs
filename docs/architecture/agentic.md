@@ -184,7 +184,7 @@ score 0.85 to 0.96, as real paraphrases do, so no threshold separates them.
 
 - `AgenticPipeline.run` turns a hit's picks into hits through the same `_answer` as a fresh run
   (looked up again in the manifest under the filter).
-- It marks `PipelineAnswer.cache_hit` (`cache_hit` in `search_docs` and `query_docs`) and counts
+- It marks `PipelineAnswer.cache_hit` (the `answer_cache` step of a result's `retrieval`) and counts
   `exactdocs.ai.cache_hits` (`SearchTracer.cache_hit`, labels cache and mode only).
 - A miss runs the agent and stores its kept picks, with justifications and explored paths, under the
   lookup's scope and question. It embeds the question then if the lookup did not (once per search).

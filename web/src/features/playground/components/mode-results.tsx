@@ -6,6 +6,7 @@ import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { EmptyState } from "@/shared/ui/page";
+import { RetrievalLine } from "@/shared/ui/retrieval-line";
 import { playgroundSearchQueryOptions } from "../api/playground-queries";
 import { messages } from "../messages";
 import {
@@ -98,15 +99,16 @@ export function ModeResults({
         <>
           <p className="text-body text-muted-foreground">
             {t.results.answeredBy(
-              <span className="font-medium text-foreground">{data.retrieval_mode}</span>,
+              <span className="font-medium text-foreground">{data.retrieval.mode}</span>,
               data.results.length,
               ranked,
             )}
           </p>
-          {data.fallback_reason && (
+          <RetrievalLine retrieval={data.retrieval} />
+          {data.retrieval.fallback_reason && (
             <Notice tone="note">
-              {fallbackSentence(data.fallback_reason, language)}{" "}
-              <span className="font-mono text-mono">({data.fallback_reason})</span>
+              {fallbackSentence(data.retrieval.fallback_reason, language)}{" "}
+              <span className="font-mono text-mono">({data.retrieval.fallback_reason})</span>
             </Notice>
           )}
           {data.libraries_without_vectors.length > 0 && (

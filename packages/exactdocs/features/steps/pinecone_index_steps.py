@@ -137,7 +137,7 @@ def step_pinecone_search(context: Context, ref: str) -> None:
         )
         assert response.status_code == HTTPStatus.OK, response.text
         body = response.json()
-        assert body["retrieval_mode"] == "vector", body
+        assert body["retrieval"]["mode"] == "vector", body
         return body["results"]
 
     results = searched()
