@@ -1,6 +1,7 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
-import { KeyRound, LogIn, SlidersHorizontal } from "lucide-react";
+import { KeyRound, LogIn, Route as RouteIcon, SlidersHorizontal } from "lucide-react";
 import { useCallback } from "react";
+import { AccountModeSettings } from "@/features/ai";
 import {
   AccountPanel,
   LeaderboardOptIn,
@@ -14,7 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
 import { messages } from "./-messages";
 
 /** The tabs besides API tokens, which stays the default (no `tab` in the URL) so old links work. */
-const TABS = ["sign-in", "interface"] as const;
+const TABS = ["sign-in", "search", "interface"] as const;
 type Tab = (typeof TABS)[number];
 const isTab = (value: unknown): value is Tab => TABS.includes(value as Tab);
 
@@ -79,6 +80,10 @@ export const Route = createFileRoute("/_app/account")({
               <KeyRound aria-hidden="true" data-icon-motion="tilt" />
               {t.tokens}
             </TabsTrigger>
+            <TabsTrigger value="search">
+              <RouteIcon aria-hidden="true" />
+              {t.search}
+            </TabsTrigger>
             <TabsTrigger value="interface">
               <SlidersHorizontal aria-hidden="true" data-icon-motion="cog" />
               {t.interface}
@@ -93,6 +98,9 @@ export const Route = createFileRoute("/_app/account")({
           </TabsContent>
           <TabsContent value="tokens" className="mt-8">
             <TokensSection />
+          </TabsContent>
+          <TabsContent value="search" className="mt-8">
+            <AccountModeSettings />
           </TabsContent>
           <TabsContent value="interface" className="mt-8">
             <InterfaceSettings status={status}>

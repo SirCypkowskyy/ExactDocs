@@ -17,7 +17,10 @@ export const retrievalMessages = defineMessages(
     offNote:
       "Off: no chunk, query or file of this library is sent to any provider, and its searches use BM25.",
     mode: "Retrieval mode",
-    modeHint: "A search can still ask for another mode. Only modes that can run now are listed.",
+    modeHint:
+      "A search can still ask for another mode, and an account's own default comes before this one.",
+    aiOffReason: "AI is off for this library",
+    saveFirst: "Save with AI on to see what can run",
     instanceDefault: (mode: string) => `The instance's default (${mode})`,
     bestAvailable: "The best mode available",
     advanced: "Advanced: models, reranking and spend limits",
@@ -71,7 +74,6 @@ export const retrievalMessages = defineMessages(
       hybrid_hyde: "Hybrid with HyDE",
       agentic: "Agentic",
     },
-    cantRunNow: (mode: string) => `${mode} (can't run now)`,
     notAvailable: " (not available)",
     steps: {
       keyword: "Keyword search (BM25)",
@@ -137,7 +139,9 @@ export const retrievalMessages = defineMessages(
       "Wyłączone: żaden fragment, zapytanie ani plik tej biblioteki nie trafia do żadnego dostawcy, a wyszukiwania używają BM25.",
     mode: "Tryb wyszukiwania",
     modeHint:
-      "Wyszukiwanie może nadal poprosić o inny tryb. Na liście są tylko tryby, które mogą teraz działać.",
+      "Wyszukiwanie może nadal poprosić o inny tryb, a własny tryb domyślny konta ma pierwszeństwo przed tym.",
+    aiOffReason: "AI jest wyłączone w tej bibliotece",
+    saveFirst: "Zapisz z włączonym AI, aby zobaczyć, co może działać",
     instanceDefault: (mode) => `Domyślny dla instancji (${mode})`,
     bestAvailable: "Najlepszy dostępny tryb",
     advanced: "Zaawansowane: modele, reranking i limity wydatków",
@@ -189,7 +193,6 @@ export const retrievalMessages = defineMessages(
       hybrid_hyde: "Hybrydowe z HyDE",
       agentic: "Agentowe",
     },
-    cantRunNow: (mode) => `${mode} (nie może teraz działać)`,
     notAvailable: " (niedostępny)",
     steps: {
       keyword: "Wyszukiwanie po słowach kluczowych (BM25)",

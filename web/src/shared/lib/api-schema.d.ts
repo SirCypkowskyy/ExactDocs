@@ -1241,11 +1241,88 @@ export interface paths {
          *     A call's `mode` still wins; the instance's mode (`EXACTDOCS_AI__MODE`) applies to
          *     libraries without one. A mode set here that later cannot run (a model role was removed)
          *     does not fail searches: they fall back with `fallback_reason` `mode_unavailable`. With
-         *     `ai_enabled` false, nothing of the library is sent to any AI provider. Admins only.
+         *     `ai_enabled` false, nothing of the library is sent to any AI provider. A mode new to
+         *     the library that your own account may not use is refused (403 `mode_not_allowed`); the
+         *     mode it already has can stay. Admins only.
          */
         readonly put: operations["retrieval-set_library_retrieval"];
         readonly post?: never;
         readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/account/retrieval": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Get Account Retrieval
+         * @description Read your account's own retrieval mode and the modes it may use.
+         *
+         *     `modes` lists every mode with whether it can run on this instance now (and which model
+         *     role it lacks) and whether your account may use it: an operator can limit the modes of
+         *     an account role or a group (`limited`).
+         */
+        readonly get: operations["retrieval-get_account_retrieval"];
+        /**
+         * Set Account Retrieval
+         * @description Set (or clear, with null) the mode your searches use when a call names none.
+         *
+         *     It applies to your searches in the web UI and through your API tokens, before the
+         *     library's mode and the instance's; a call's `mode` still wins. Refused with 403
+         *     `mode_not_allowed` for a mode your account may not use and 422 `mode_unavailable` for
+         *     one that cannot run now; both name the modes you can choose.
+         */
+        readonly put: operations["retrieval-set_account_retrieval"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
+    readonly "/api/v1/ai/mode-rules": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * List Mode Rules
+         * @description List which retrieval modes each account role and each group may use.
+         *
+         *     An account that no rule matches may use every mode. One that rules match may use what
+         *     its role's rule and its groups' rules list, together, and always `bm25`. Rules of the
+         *     configuration file (`[ai.mode_rules]`) come first and are read-only. Operators only.
+         */
+        readonly get: operations["ai-list_mode_rules"];
+        /**
+         * Save Mode Rule
+         * @description Set the modes a role's accounts or a group's members may use, replacing its rule.
+         *
+         *     It applies from the next search: a call that names another mode is refused (403
+         *     `mode_not_allowed`), and a default the account may not use falls back
+         *     (`fallback_reason` `mode_not_allowed`). Refused with 422 `invalid_mode_rule` for a role
+         *     that is not `admin` or `user` and 409 `configured_mode_rule` for a rule the
+         *     configuration file sets. Operators only.
+         */
+        readonly put: operations["ai-save_mode_rule"];
+        readonly post?: never;
+        /**
+         * Remove Mode Rule
+         * @description Remove the mode rule of a role or a group; what it limited ends at the next search.
+         *
+         *     The role or group is named in the query (`?kind=group&subject=contractors`): a group's
+         *     name may hold a slash. Refused with 404 `unknown_mode_rule` when none is stored and 409
+         *     `configured_mode_rule` for a rule the configuration file sets. Operators only.
+         */
+        readonly delete: operations["ai-remove_mode_rule"];
         readonly options?: never;
         readonly head?: never;
         readonly patch?: never;
@@ -2174,6 +2251,50 @@ export interface components {
              *     provider no longer configured.
              */
             readonly providers: readonly components["schemas"]["AccountProvider"][];
+        };
+        /**
+         * AccountRetrievalIn
+         * @description The account's own default mode, or null for none.
+         */
+        readonly AccountRetrievalIn: {
+            /**
+             * Mode
+             * @description `bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`: one the account may use and that
+             *     can run now. Null clears it: the library's mode applies again, else the instance's.
+             */
+            readonly mode?: string | null;
+        };
+        /**
+         * AccountRetrievalOut
+         * @description An account's own default mode, and what its searches may use (#731).
+         */
+        readonly AccountRetrievalOut: {
+            /**
+             * @description The default the account chose for its own searches, in the web UI and through its tokens;
+             *     null: none, so the library's mode applies, else the instance's.
+             */
+            readonly mode: components["schemas"]["RetrievalMode"] | null;
+            /** @description The instance's setting (`EXACTDOCS_AI__MODE`); null: the best mode configured. */
+            readonly instance_mode: components["schemas"]["RetrievalMode"] | null;
+            /** @description The mode its searches without `mode` run in now, on a library with no mode of its own. */
+            readonly effective_mode: components["schemas"]["RetrievalMode"];
+            /**
+             * @description Set when its own or the instance's mode was skipped: it cannot run now
+             *     (`mode_unavailable`, `vector_store_unavailable`) or the account may no longer use it
+             *     (`mode_not_allowed`).
+             */
+            readonly fallback_reason: components["schemas"]["FallbackReason"] | null;
+            /**
+             * Limited
+             * @description A mode rule of its role or of one of its groups limits the account; false: it may use
+             *     every mode.
+             */
+            readonly limited: boolean;
+            /**
+             * Modes
+             * @description Every mode: whether it can run now and whether this account may use it.
+             */
+            readonly modes: readonly components["schemas"]["ModeStatusOut"][];
         };
         /**
          * AccountSummary
@@ -3826,7 +3947,7 @@ export interface components {
          * @description Why a search was answered by a cheaper mode than the one it would have used.
          * @enum {string}
          */
-        readonly FallbackReason: "mode_unavailable" | "embedding_in_progress" | "llm_budget_reached" | "llm_rate_limited" | "vector_store_unavailable" | "embedding_unavailable" | "llm_unavailable" | "reranker_timeout" | "reranker_failed" | "agent_limit_reached" | "agent_failed" | "agent_loop_detected";
+        readonly FallbackReason: "mode_unavailable" | "mode_not_allowed" | "embedding_in_progress" | "llm_budget_reached" | "llm_rate_limited" | "vector_store_unavailable" | "embedding_unavailable" | "llm_unavailable" | "reranker_timeout" | "reranker_failed" | "agent_limit_reached" | "agent_failed" | "agent_loop_detected";
         /**
          * FieldError
          * @description One invalid request field.
@@ -4814,6 +4935,12 @@ export interface components {
              */
             readonly available_modes: readonly components["schemas"]["RetrievalMode"][];
             /**
+             * Modes
+             * @description Every mode: whether it can run for this library now (and which model role it lacks), and
+             *     whether the calling account may use it (#731).
+             */
+            readonly modes: readonly components["schemas"]["ModeStatusOut"][];
+            /**
              * Configured Roles
              * @description The model roles this library's searches may use now (none with AI off).
              */
@@ -5307,11 +5434,111 @@ export interface components {
          */
         readonly Metric: "reads" | "searches" | "answers";
         /**
+         * ModeRuleIn
+         * @description The modes one role's accounts or one group's members may use.
+         */
+        readonly ModeRuleIn: {
+            /** @description `role` (an account role) or `group` (a group of a sign-in provider). */
+            readonly kind: components["schemas"]["ModeRuleKind"];
+            /**
+             * Subject
+             * @description `admin` or `user`, or the group's name as ExactDocs stores it (with the provider's
+             *     `group_prefix`, as on a library's sharing page).
+             */
+            readonly subject: string;
+            /**
+             * Modes
+             * @description The modes allowed. `bm25` is allowed whether listed or not.
+             */
+            readonly modes: readonly components["schemas"]["RetrievalMode"][];
+        };
+        /**
+         * ModeRuleKind
+         * @description Whom a mode rule is for (#731).
+         * @enum {string}
+         */
+        readonly ModeRuleKind: "role" | "group";
+        /**
+         * ModeRuleOut
+         * @description The retrieval modes the accounts of one role, or the members of one group, may use.
+         */
+        readonly ModeRuleOut: {
+            /** @description `role`: every account with that account role. `group`: every member of that group. */
+            readonly kind: components["schemas"]["ModeRuleKind"];
+            /**
+             * Subject
+             * @description `admin` or `user`, or the group's name as ExactDocs stores it (with the provider's
+             *     `group_prefix`).
+             */
+            readonly subject: string;
+            /**
+             * Modes
+             * @description The modes it allows, in the modes' own order. `bm25` is allowed whether listed or not.
+             */
+            readonly modes: readonly components["schemas"]["RetrievalMode"][];
+            /**
+             * Configured
+             * @description Set in the configuration file (`[ai.mode_rules]`), so read-only here.
+             */
+            readonly configured: boolean;
+        };
+        /**
+         * ModeRulesOut
+         * @description Every mode rule, and what each mode needs to run on this instance.
+         */
+        readonly ModeRulesOut: {
+            /**
+             * Rules
+             * @description The rules: the configuration file's first, then the stored ones; roles before groups.
+             */
+            readonly rules: readonly components["schemas"]["ModeRuleOut"][];
+            /** @description The instance's setting (`EXACTDOCS_AI__MODE`); null: the best mode configured. */
+            readonly instance_mode: components["schemas"]["RetrievalMode"] | null;
+            /**
+             * Modes
+             * @description Every mode: whether it can run now. `allowed` is always true here: a rule is written for
+             *     other accounts, whatever the operator's own account may use.
+             */
+            readonly modes: readonly components["schemas"]["ModeStatusOut"][];
+        };
+        /**
          * ModeSource
          * @description Who chose the mode a search set out to run (#730); #731 adds the account and its policy.
          * @enum {string}
          */
-        readonly ModeSource: "call" | "library" | "instance" | "default";
+        readonly ModeSource: "call" | "account" | "library" | "instance" | "default";
+        /**
+         * ModeStatusOut
+         * @description Whether one retrieval mode can be chosen now, and why not (#731).
+         */
+        readonly ModeStatusOut: {
+            /** @description The mode. */
+            readonly mode: components["schemas"]["RetrievalMode"];
+            /**
+             * Available
+             * @description It can run now: its model roles are configured and, if it needs one, the vector store
+             *     loads.
+             */
+            readonly available: boolean;
+            /**
+             * Allowed
+             * @description The calling account may use it: no mode rule limits the account, or its role's and
+             *     groups' rules list the mode. `bm25` is always allowed.
+             */
+            readonly allowed: boolean;
+            /**
+             * Missing Roles
+             * @description The model roles it needs that are not configured (`embedding`, `llm`); empty when none
+             *     is missing.
+             */
+            readonly missing_roles: readonly components["schemas"]["ModelRole"][];
+            /**
+             * Vector Store
+             * @description False: its roles are configured, but the vector store cannot be loaded here.
+             * @default true
+             */
+            readonly vector_store: boolean;
+        };
         /**
          * ModelCheckOut
          * @description One minimal call to a model: whether it answered, how fast, and what.
@@ -6183,8 +6410,10 @@ export interface components {
             readonly mode: components["schemas"]["RetrievalMode"];
             /**
              * @description Who chose the mode the search set out to run (`wanted` if present, else `mode`): `call`
-             *     (the `mode` argument), `library` (the library's setting), `instance` (the instance's) or
-             *     `default` (nobody: the best mode that can run).
+             *     (the `mode` argument), `account` (the default the account searching chose for itself),
+             *     `library` (the library's setting), `instance` (the instance's) or `default` (nobody: the
+             *     best mode that can run). A setting the account may not use is skipped: `wanted` names it
+             *     and `fallback` says `mode_not_allowed`.
              */
             readonly source: components["schemas"]["ModeSource"];
             /**
@@ -12641,7 +12870,7 @@ export interface operations {
                 readonly tags?: readonly string[] | null;
                 readonly tags_match?: components["schemas"]["exactdocs__retrieval__models__TagMatch"];
                 readonly limit?: number;
-                /** @description `bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`, if available (422 `mode_unavailable` otherwise). Default: the library's mode, else the instance's, else the best one configured. */
+                /** @description `bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`, if available (422 `mode_unavailable` otherwise) and allowed for your account (403 `mode_not_allowed` otherwise). Default: your account's own mode, else the library's, else the instance's, else the best one configured. */
                 readonly mode?: string | null;
                 /** @description `chunk` (default here): the results best first. `article`: the same results grouped by article, as MCP's `search_docs` returns them (each result's `group`). */
                 readonly group_by?: components["schemas"]["ResultGrouping"];
@@ -13394,6 +13623,385 @@ export interface operations {
                 content: {
                     readonly "application/json": components["schemas"]["LibraryRetrievalOut"];
                 };
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly "retrieval-get_account_retrieval": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AccountRetrievalOut"];
+                };
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly "retrieval-set_account_retrieval": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["AccountRetrievalIn"];
+            };
+        };
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["AccountRetrievalOut"];
+                };
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly "ai-list_mode_rules": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ModeRulesOut"];
+                };
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly "ai-save_mode_rule": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["ModeRuleIn"];
+            };
+        };
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ModeRuleOut"];
+                };
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly "ai-remove_mode_rule": {
+        readonly parameters: {
+            readonly query: {
+                readonly kind: components["schemas"]["ModeRuleKind"];
+                readonly subject: string;
+            };
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 204: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The request cannot be processed (error code in `error`). */
             readonly 400: {

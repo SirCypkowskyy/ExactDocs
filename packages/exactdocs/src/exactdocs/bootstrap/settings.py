@@ -99,6 +99,8 @@ from exactdocs.retrieval.constants import (
 from exactdocs.retrieval.models import (
     AnthropicPlatform,
     AzureAuth,
+    ModeRule,
+    ModeRuleKind,
     RerankWith,
     RetrievalMode,
     ThinkingLevel,
@@ -381,6 +383,61 @@ class HydeSettings(BaseModel):
     `llm` model no longer configured."""
 
 
+class ModeRuleSettings(BaseModel):
+    """Which retrieval modes accounts may use (``[ai.mode_rules]``, #731).
+
+    An account that no rule matches may use every mode. One that rules match may use what its
+    role's rule and its groups' rules list, together, and always `bm25`. Rules set here show
+    read-only in the UI and over REST, and win over a stored rule for the same role or group.
+    """
+
+    model_config = ConfigDict(use_attribute_docstrings=True, frozen=True, extra="forbid")
+
+    roles: dict[Literal["admin", "user"], list[RetrievalMode]] = Field(default_factory=dict)
+    """`[ai.mode_rules.roles]` (or `EXACTDOCS_AI__MODE_RULES__ROLES` as JSON): the modes each
+    account role may use, e.g. `user = ["bm25", "hybrid"]`. An operator (`admin`) is limited only
+    by a rule for `admin` or for one of its groups."""
+    groups: dict[str, list[RetrievalMode]] = Field(default_factory=dict)
+    """`[ai.mode_rules.groups]` (or `EXACTDOCS_AI__MODE_RULES__GROUPS` as JSON): the modes the
+    members of each group may use, e.g. `contractors = ["bm25"]`. A group is named as ExactDocs
+    stores it, with the provider's `group_prefix`, as on a library's sharing page."""
+
+    @field_validator("roles", "groups")
+    @classmethod
+    def _some_mode(cls, value: dict[str, list[RetrievalMode]]) -> dict[str, list[RetrievalMode]]:
+        """Refuse a rule that names nobody or lists no mode.
+
+        Args:
+            value: The modes by role or group.
+
+        Returns:
+            The value unchanged.
+
+        Raises:
+            ValueError: A name is blank or padded, or its list is empty.
+        """
+        for name, modes in value.items():
+            if not name or name != name.strip():
+                msg = "a mode rule names a role or a group, not blank or padded"
+                raise ValueError(msg)
+            if not modes:
+                msg = f"the mode rule of {name!r} lists no mode; bm25 alone is the least"
+                raise ValueError(msg)
+        return value
+
+    def rules(self) -> tuple[ModeRule, ...]:
+        """Turn the section into read-only mode rules.
+
+        Returns:
+            One rule per role, then one per group, each sorted by name.
+        """
+        return tuple(
+            ModeRule(kind=kind, subject=name, modes=frozenset(modes), configured=True)
+            for kind, named in ((ModeRuleKind.ROLE, self.roles), (ModeRuleKind.GROUP, self.groups))
+            for name, modes in sorted(named.items())
+        )
+
+
 class AgenticCacheSettings(BaseModel):
     """The agentic answer cache (``EXACTDOCS_AI__AGENTIC_CACHE__<FIELD>``, ``[ai.agentic_cache]``).
 
@@ -418,13 +475,17 @@ class AiSettings(BaseModel):
 
     mode: RetrievalMode | None = None
     """`EXACTDOCS_AI__MODE`: the retrieval mode of every search that names none, for libraries
-    without their own: `bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`. Unset (or
+    without their own and accounts without their own: `bm25`, `vector`, `hybrid`, `hybrid_hyde`
+    or `agentic`. Unset (or
     `auto`): the best default mode the configured models allow: BM25 until the eval suite makes
     another mode a
     default (docs/evals/gates.md). A mode whose model is not configured falls back to
     the best one, and the results say so (`fallback_reason` `mode_unavailable`).
     """
 
+    mode_rules: ModeRuleSettings = Field(default_factory=ModeRuleSettings)
+    """Which modes each account role and group may use (`[ai.mode_rules]`); none by default, so
+    every account may use every mode."""
     providers: dict[str, ProviderSettings] = Field(default_factory=dict)
     """Named provider profiles (`EXACTDOCS_AI__PROVIDERS__<NAME>__...`); read-only over REST."""
     embedding: EmbeddingRoleSettings = Field(default_factory=EmbeddingRoleSettings)

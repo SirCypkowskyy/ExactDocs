@@ -87,6 +87,17 @@ async def with_embeddings() -> AsyncIterator[httpx.AsyncClient]:
         yield client
 
 
+def _status(mode: str, *missing: str, available: bool = False) -> dict[str, object]:
+    """One mode as a mode setting shows it to an account that no mode rule limits."""
+    return {
+        "mode": mode,
+        "available": available,
+        "allowed": True,
+        "missing_roles": list(missing),
+        "vector_store": True,
+    }
+
+
 async def test_a_library_without_a_setting_uses_the_best_mode(plain: httpx.AsyncClient) -> None:
     response = await plain.get(SETTING)
 
@@ -98,6 +109,13 @@ async def test_a_library_without_a_setting_uses_the_best_mode(plain: httpx.Async
         "effective_mode": "bm25",
         "fallback_reason": None,
         "available_modes": ["bm25"],
+        "modes": [
+            _status("bm25", available=True),
+            _status("vector", "embedding"),
+            _status("hybrid", "embedding"),
+            _status("hybrid_hyde", "embedding", "llm"),
+            _status("agentic", "llm"),
+        ],
         "configured_roles": [],
         "ai_enabled": True,
         "llm": None,
@@ -227,3 +245,86 @@ async def test_a_removed_library_added_again_starts_without_its_old_mode(
 
         shown = (await client.get(SETTING)).json()
         assert (shown["mode"], shown["effective_mode"]) == (None, "bm25")
+
+
+# ---------------------------------------------------------------- who may use which mode (#731)
+
+RULES = "/api/v1/ai/mode-rules"
+OWN = "/api/v1/account/retrieval"
+
+
+async def test_an_operator_sets_lists_and_removes_mode_rules(plain: httpx.AsyncClient) -> None:
+    group = {"kind": "group", "subject": "github:acme/docs", "modes": ["hybrid", "bm25"]}
+
+    saved = await plain.put(RULES, json=group)
+    await plain.put(RULES, json={"kind": "role", "subject": "user", "modes": ["bm25"]})
+    listed = await plain.get(RULES)
+    unknown_role = await plain.put(
+        RULES, json={"kind": "role", "subject": "owner", "modes": ["bm25"]}
+    )
+    no_mode = await plain.put(RULES, json={"kind": "role", "subject": "user", "modes": []})
+    # A group's name may hold a slash, so the rule to remove is named in the query.
+    removed = await plain.delete(RULES, params={"kind": "group", "subject": "github:acme/docs"})
+    again = await plain.delete(RULES, params={"kind": "group", "subject": "github:acme/docs"})
+
+    assert saved.status_code == 200, saved.text
+    assert saved.json() == {**group, "modes": ["bm25", "hybrid"], "configured": False}
+    assert [(r["kind"], r["subject"], r["modes"]) for r in listed.json()["rules"]] == [
+        ("role", "user", ["bm25"]),
+        ("group", "github:acme/docs", ["bm25", "hybrid"]),
+    ]
+    assert (unknown_role.status_code, unknown_role.json()["error"]) == (422, "invalid_mode_rule")
+    assert no_mode.status_code == 422, no_mode.text
+    assert removed.status_code == 204, removed.text
+    assert (again.status_code, again.json()["error"]) == (404, "unknown_mode_rule")
+
+
+async def test_mode_rules_are_an_operators_and_an_accounts_own_mode_its_own(
+    plain: httpx.AsyncClient,
+) -> None:
+    created = await plain.post("/api/v1/users", json={"username": "bob", "password": HORSE})
+    assert created.status_code == 201, created.text
+    # Signing in again on the same client replaces the operator's session with bob's.
+    login = {"username": "bob", "password": HORSE}
+    assert (await plain.post("/api/v1/session", json=login)).status_code == 201
+
+    rules = await plain.get(RULES)
+    change = await plain.put(RULES, json={"kind": "role", "subject": "user", "modes": ["bm25"]})
+    own = await plain.get(OWN)
+    no_model = await plain.put(OWN, json={"mode": "hybrid"})
+    cleared = await plain.put(OWN, json={"mode": None})
+
+    assert (rules.status_code, change.status_code) == (403, 403)
+    assert own.status_code == 200, own.text
+    assert (own.json()["mode"], own.json()["limited"]) == (None, False)
+    assert {m["mode"]: m["missing_roles"] for m in own.json()["modes"]} == {
+        "bm25": [],
+        "vector": ["embedding"],
+        "hybrid": ["embedding"],
+        "hybrid_hyde": ["embedding", "llm"],
+        "agentic": ["llm"],
+    }
+    assert (no_model.status_code, no_model.json()["error"]) == (422, "mode_unavailable")
+    assert cleared.status_code == 200, cleared.text
+
+
+def test_mode_rules_are_read_from_the_configuration(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("EXACTDOCS_AI__MODE_RULES__ROLES", '{"user": ["bm25", "hybrid"]}')
+    monkeypatch.setenv("EXACTDOCS_AI__MODE_RULES__GROUPS", '{"Corp:Contractors": ["bm25"]}')
+
+    rules = Settings().ai.mode_rules.rules()
+
+    assert [(r.kind.value, r.subject, sorted(r.modes), r.configured) for r in rules] == [
+        ("role", "user", ["bm25", "hybrid"], True),
+        ("group", "Corp:Contractors", ["bm25"], True),
+    ]
+
+
+@pytest.mark.parametrize("roles", ['{"owner": ["bm25"]}', '{"user": []}', '{"user": ["semantic"]}'])
+def test_a_mode_rule_that_could_match_nobody_is_refused_at_start(
+    monkeypatch: pytest.MonkeyPatch, roles: str
+) -> None:
+    monkeypatch.setenv("EXACTDOCS_AI__MODE_RULES__ROLES", roles)
+
+    with pytest.raises(SettingsError, match=r"ai\.mode_rules"):
+        Settings()

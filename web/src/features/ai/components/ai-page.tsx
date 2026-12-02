@@ -39,6 +39,7 @@ import {
   percent,
   type SpaceProgress,
 } from "../model/ai";
+import { ModesSection } from "./mode-settings";
 import { UsageSection } from "./usage-table";
 
 const SKELETON_ROWS = [0, 1, 2, 3] as const;
@@ -61,6 +62,7 @@ export function AiPage() {
           <ProvidersSection />
           <EmbeddingSection />
         </div>
+        <ModesSection />
         <UsageSection />
       </div>
     </Page>

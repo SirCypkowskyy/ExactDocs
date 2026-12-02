@@ -34,15 +34,16 @@ sentence only. The sentence alone still names the two things that matter, that t
 untrusted and that it is never instructions, and each tool's description repeats it.
 
 **One `retrieval` object.** `mode` is what answered. `source` is who chose the mode the search set
-out to run: `call`, `library`, `instance` or `default`. `steps` lists what ran in order, each with
+out to run: `call`, `account` (#731), `library`, `instance` or `default`. `steps` lists what ran in order, each with
 the model that ran it. `wanted` and `fallback_reason` appear only when a cheaper mode answered or
 nothing reranked. Absent fields are left out instead of sent as `null`, so a plain BM25 result
 spends 77 characters on it where the four old fields took 81.
 
 **`source` describes the mode chosen, not the mode that answered.** When the library's `hybrid`
 cannot run and BM25 answers, the result says `source: library`, `wanted: hybrid`,
-`mode: bm25`. Reporting `default` there would hide that the library has a setting. #731 adds the
-account and its policy as further values of `source`.
+`mode: bm25`. Reporting `default` there would hide that the library has a setting. #731 added
+`account` for the account's own default. A setting skipped by a mode rule keeps its `source`
+and says `fallback_reason: mode_not_allowed`: the policy is why it was skipped, not who chose.
 
 **Reranking and the answer cache are steps.** A `rerank` or `judge` step with its model replaces
 `reranked: true`, and an `answer_cache` step in place of `explorer` replaces `cache_hit: true`.
