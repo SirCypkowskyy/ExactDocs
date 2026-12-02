@@ -2492,7 +2492,7 @@ class SearchAllLibrariesUseCase:
         Returns:
             The result's ``retrieval``.
         """
-        embedding = {ModelRole.EMBEDDING} if answered.needs_vectors else set()
+        embedding = {ModelRole.EMBEDDING}  # the one model a search across libraries can use
         choice = ModeChoice(
             mode=mode,
             rerank=False,

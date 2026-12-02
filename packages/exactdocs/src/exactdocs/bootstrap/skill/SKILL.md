@@ -42,6 +42,9 @@ not be the one in use. A ref that differs from an imported version only by a lea
 not imported is a `not_found` error that lists the library's versions: pick one of them; it never
 falls back to another one. A successful empty result with `coverage.complete` true means no match
 in that version.
+A search result's `retrieval` says how it ran: the mode that answered, who chose it, the steps
+with their models and, when a cheaper mode answered, the mode that was `wanted` and the
+`fallback_reason`.
 A `stale_chunk` error means the version was re-synced: search again for current chunk IDs.
 
 ## Budgets

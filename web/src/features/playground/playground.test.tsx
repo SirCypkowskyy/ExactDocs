@@ -49,18 +49,21 @@ const hit = (library: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const result = (mode: string, hits: unknown[], over: Record<string, unknown> = {}) => ({
+/** A search's results; `fallback`: BM25 answered instead of `hybrid`, for that reason. */
+const result = (mode: string, hits: unknown[], fallback?: string) => ({
   notice: "",
-  retrieval_mode: mode,
-  reranked: false,
+  retrieval: {
+    mode,
+    source: "call",
+    steps: [{ step: "full_text" }],
+    ...(fallback ? { wanted: "hybrid", fallback_reason: fallback } : {}),
+  },
   coverage: { candidates: hits.length, reranked: 0, complete: true },
-  fallback_reason: null,
   libraries_searched: 2,
   libraries_omitted: 0,
   libraries_without_vectors: [],
   libraries: [],
   results: hits,
-  ...over,
 });
 
 interface Agent {
@@ -265,9 +268,7 @@ describe("search playground", () => {
             { status: 422 },
           )
         : Response.json(
-            result("bm25", [hit("/acme/payments", { bm25_rank: 1 })], {
-              fallback_reason: "embedding_in_progress",
-            }),
+            result("bm25", [hit("/acme/payments", { bm25_rank: 1 })], "embedding_in_progress"),
           ),
     );
     const user = userEvent.setup();
@@ -281,6 +282,9 @@ describe("search playground", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(/Unavailable: .*embedding role/);
     expect(await screen.findByText(/BM25 answered instead/)).toBeInTheDocument();
+    expect(screen.getByText(/How this search ran/)).toHaveTextContent(
+      "How this search ran: bm25 instead of hybrid (embedding_in_progress) · the mode this search asked for · full-text",
+    );
   });
 });
 
@@ -472,7 +476,7 @@ describe("playground in Polish", () => {
             hit("/acme/payments", { bm25_rank: 1, vector_rank: 3 }),
             hit("/acme/payments", { chunk_id: "c-2", bm25_rank: 2 }),
           ],
-          { fallback_reason: "embedding_in_progress" },
+          "embedding_in_progress",
         ),
       ),
     );

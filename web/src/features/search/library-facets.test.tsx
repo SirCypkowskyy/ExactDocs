@@ -23,8 +23,7 @@ function serve() {
     const only = url.searchParams.get("library");
     return Response.json({
       notice: "",
-      retrieval_mode: "bm25",
-      reranked: false,
+      retrieval: { mode: "bm25", source: "default", steps: [{ step: "full_text" }] },
       coverage: { candidates: 1, reranked: 0, complete: true },
       libraries_searched: 10,
       libraries_omitted: 0,

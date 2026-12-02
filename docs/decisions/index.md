@@ -21,6 +21,7 @@
 | [Adding libraries over MCP](mcp-write-tools.md) | The `add_docs` and `import_status` tools, and who sees them |
 | [CI runs on our GCP self-hosted runners](ci-runners.md) | Where CI jobs run, why a fork's pull request never reaches our runners, and why publishing runs on fresh GitHub-hosted VMs |
 | [Role rules](role-rules.md) | How provider groups, role values and GitHub organizations and teams become roles |
+| [The one-line notice and the `retrieval` field](retrieval-report.md) | What every result's notice says, how a search result reports the mode, its steps and models, and why the fields it replaced were removed at once |
 
 ## All decisions
 

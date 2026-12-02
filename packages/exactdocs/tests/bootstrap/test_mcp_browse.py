@@ -281,9 +281,9 @@ async def test_the_mode_argument_lists_each_mode_the_instance_can_run_on_a_line(
 
     lines = (await _mode_argument(container)).splitlines()
 
+    # No LLM: neither `hybrid_hyde` nor `agentic` is offered.
     assert [line for line in lines if line.startswith("'")] == [
-        f"'bm25': {MODE_SUMMARIES['bm25']}.",
-        f"'hybrid': {MODE_SUMMARIES['hybrid']}.",
+        f"'{mode}': {MODE_SUMMARIES[mode]}." for mode in ("bm25", "vector", "hybrid")
     ]
 
 
