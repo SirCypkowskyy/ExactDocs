@@ -66,7 +66,7 @@ hypothetical answer (cached per query, version and model) and embeds that instea
 - The reranker receives the query and those candidates' chunk text, never a library name or version.
 - The candidates are reordered by its scores before the `limit` is applied.
 - A reranker that does not answer within its timeout (2 s), fails, or answers something unusable
-  never fails the search: the candidates keep the mode's order with `reranked: false` and
+  never fails the search: the candidates keep the mode's order with no `rerank` step and
   `fallback_reason` `reranker_timeout` or `reranker_failed`.
 
 ```mermaid
@@ -81,7 +81,7 @@ flowchart TD
     inst -->|"none or not available"| best["best available default<br/>(BM25 until the eval suite makes another one)"]
     best --> run
     run["the mode's pipeline, on this one version"] --> rer{"reranker?"}
-    rer -->|no| out["verbatim chunks + retrieval_mode + reranked<br/>+ coverage + fallback_reason"]
+    rer -->|no| out["verbatim chunks + retrieval (mode, source,<br/>steps, fallback_reason) + coverage"]
     rer -->|"yes: top N"| scored{"answered in time<br/>with one score each?"}
     scored -->|yes| reorder["reorder the top N by score"] --> out
     scored -->|"no"| keep["keep the mode's order<br/>reranker_timeout / reranker_failed"] --> out

@@ -8,6 +8,10 @@ Feature: A judge model can rerank candidates
   pydantic-ai: it rates the candidates of its prompt with the last one best, so a judged order is
   easy to tell from the order the search found. It reranks only libraries that chose it.
 
+  A decision model (#735) is a `system-one` profile on the same gateway, which answers
+  `POST /v1/systemone` as TypeSafe's API does: one probability per question, the last candidate's
+  the highest.
+
   Background:
     Given ExactDocs is running with the fixture docs repository imported at "v1.3.0" and "v1.4.0"
 
@@ -36,3 +40,20 @@ Feature: A judge model can rerank candidates
     When the admin sets the library to rerank with the judge
     And an agent searches "how do I retry failed calls"
     Then the result says "reranked: true" and the candidates are ordered by the judge's ratings
+
+  Scenario: A System One decision model reranks a search
+    Given a provider profile for a System One API and a library that reranks with it
+    When an agent searches "how do I retry failed calls"
+    Then the candidates are reordered by the model's probabilities in one call
+    And the decision model was sent the query and the candidates' chunk text only
+    And the library's settings say a judge on the System One profile reranks
+
+  Scenario Outline: A decision model that fails never fails a search
+    Given a System One API that <fails> and a library that reranks with it
+    When an agent searches "how do I retry failed calls"
+    Then the results keep their order and the result says "<reason>"
+
+    Examples:
+      | fails                      | reason           |
+      | times out                  | reranker_timeout |
+      | answers something unusable | reranker_failed  |

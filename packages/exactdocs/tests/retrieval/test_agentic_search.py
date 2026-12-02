@@ -380,7 +380,10 @@ async def test_agentic_results_carry_a_justification_and_the_explored_path() -> 
 
     result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.AGENTIC, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
+        RetrievalMode.AGENTIC,
+        None,
+    )
     assert result.results
     top = result.results[0]
     assert top.article_path == "docs/resilience.md"
@@ -499,8 +502,8 @@ async def test_more_tool_calls_than_allowed_end_the_run_and_bm25_answers() -> No
 
     result = await _search(world)
 
-    assert result.retrieval_mode is RetrievalMode.BM25
-    assert result.fallback_reason is FallbackReason.AGENT_LIMIT_REACHED
+    assert result.retrieval.mode is RetrievalMode.BM25
+    assert result.retrieval.fallback_reason is FallbackReason.AGENT_LIMIT_REACHED
     assert result.results
     assert all(r.justification is None and not r.explored_path for r in result.results)
     assert world.tracer.fallbacks == [("bm25", "agent_limit_reached")]
@@ -511,7 +514,7 @@ async def test_more_model_requests_than_allowed_end_the_run() -> None:
 
     result = await _search(world)
 
-    assert result.fallback_reason is FallbackReason.AGENT_LIMIT_REACHED
+    assert result.retrieval.fallback_reason is FallbackReason.AGENT_LIMIT_REACHED
 
 
 @pytest.mark.parametrize(
@@ -533,7 +536,7 @@ async def test_a_snippet_past_a_sandbox_limit_ends_the_run_at_once(code: str) ->
 
     result = await _search(world)
 
-    assert result.fallback_reason is FallbackReason.AGENT_LIMIT_REACHED
+    assert result.retrieval.fallback_reason is FallbackReason.AGENT_LIMIT_REACHED
     assert len(requests) == 1  # not handed back to the model as a retry
 
 
@@ -543,7 +546,7 @@ async def test_an_agent_past_its_time_falls_back() -> None:
 
     result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
         RetrievalMode.BM25,
         FallbackReason.AGENT_LIMIT_REACHED,
     )
@@ -558,7 +561,7 @@ async def test_a_failing_agent_falls_back_and_logs_no_query(
     with caplog.at_level(logging.WARNING):
         result = await _search(world)
 
-    assert result.fallback_reason is FallbackReason.AGENT_FAILED
+    assert result.retrieval.fallback_reason is FallbackReason.AGENT_FAILED
     assert result.results  # BM25 answered
     assert "RuntimeError" in caplog.text
     assert QUESTION not in caplog.text
@@ -573,7 +576,7 @@ async def test_an_agent_that_never_answers_validly_falls_back() -> None:
 
     result = await _search(world)
 
-    assert result.fallback_reason is FallbackReason.AGENT_FAILED
+    assert result.retrieval.fallback_reason is FallbackReason.AGENT_FAILED
 
 
 def _bad_output(info: AgentInfo) -> ToolCallPart:
@@ -589,7 +592,7 @@ async def test_a_budget_used_up_during_the_run_ends_it_with_llm_budget_reached()
 
     result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
         RetrievalMode.BM25,
         FallbackReason.LLM_BUDGET_REACHED,
     )
@@ -693,7 +696,7 @@ async def test_an_explorer_stop_names_its_reason() -> None:
 
     result = await _search(world)
 
-    assert result.fallback_reason is FallbackReason.LLM_BUDGET_REACHED
+    assert result.retrieval.fallback_reason is FallbackReason.LLM_BUDGET_REACHED
     assert explorer.runs[0].question == QUESTION
     assert explorer.runs[0].caller.library == LIB
     assert explorer.runs[0].budgets == Budgets()
@@ -705,7 +708,7 @@ async def test_unpicked_chunks_are_not_answers() -> None:
 
     result = await _search(world)
 
-    assert (result.retrieval_mode, result.results) == (RetrievalMode.AGENTIC, [])
+    assert (result.retrieval.mode, result.results) == (RetrievalMode.AGENTIC, [])
 
 
 # ---------------------------------------------------------------- round 1 review
@@ -752,7 +755,7 @@ async def test_a_host_error_ends_the_run_and_its_text_goes_nowhere(
     with caplog.at_level(logging.DEBUG):
         result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
         RetrievalMode.BM25,
         FallbackReason.AGENT_FAILED,
     )
@@ -802,7 +805,7 @@ async def test_a_host_error_reaches_no_span(code: str, global_spans: InMemorySpa
 
     result = await _search(world)
 
-    assert result.fallback_reason is FallbackReason.AGENT_FAILED
+    assert result.retrieval.fallback_reason is FallbackReason.AGENT_FAILED
     spans = global_spans.get_finished_spans()
     names = {s.name for s in spans}
     # The spans that would carry the error exist: the agent stage, the run, run_code, the read.
@@ -849,7 +852,10 @@ async def test_an_unknown_article_is_a_plain_answer_to_the_model() -> None:
 
     result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.AGENTIC, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
+        RetrievalMode.AGENTIC,
+        None,
+    )
     assert "'found': False" in sent[-1]
 
 
@@ -876,7 +882,7 @@ async def test_model_text_in_results_is_cleaned_and_bounded() -> None:
 
     result = await _search(world)
 
-    assert result.retrieval_mode is RetrievalMode.AGENTIC, result.fallback_reason
+    assert result.retrieval.mode is RetrievalMode.AGENTIC, result.retrieval.fallback_reason
     top = result.results[0]
     assert len(top.explored_path) == MAX_EXPLORED_STEPS
     assert top.explored_path[:-1] == ["search_docs(zzqqx nothing)"] * (MAX_EXPLORED_STEPS - 1)
@@ -937,7 +943,7 @@ async def test_a_library_s_own_tighter_budget_ends_the_agent_s_run() -> None:
 
     result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
         RetrievalMode.BM25,
         FallbackReason.LLM_BUDGET_REACHED,
     )
@@ -952,7 +958,10 @@ async def test_without_a_library_budget_the_instance_s_roomy_one_lets_the_agent_
 
     result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.AGENTIC, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
+        RetrievalMode.AGENTIC,
+        None,
+    )
 
 
 # ---------------------------------------------------------------- the caller's scope: deps (#99)
@@ -1120,8 +1129,8 @@ async def test_the_same_call_three_times_ends_the_run_and_bm25_answers(repeated:
 
     result = await _search(world)
 
-    assert result.retrieval_mode is RetrievalMode.BM25
-    assert result.fallback_reason is FallbackReason.AGENT_LOOP_DETECTED
+    assert result.retrieval.mode is RetrievalMode.BM25
+    assert result.retrieval.fallback_reason is FallbackReason.AGENT_LOOP_DETECTED
     assert result.results
     assert all(r.justification is None and not r.explored_path for r in result.results)
     assert world.tracer.fallbacks == [("bm25", "agent_loop_detected")]
@@ -1132,7 +1141,10 @@ async def test_twice_is_no_loop() -> None:
 
     result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.AGENTIC, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
+        RetrievalMode.AGENTIC,
+        None,
+    )
 
 
 async def test_the_operator_sets_how_many_repeats_make_a_loop() -> None:
@@ -1140,7 +1152,10 @@ async def test_the_operator_sets_how_many_repeats_make_a_loop() -> None:
 
     result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.AGENTIC, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
+        RetrievalMode.AGENTIC,
+        None,
+    )
 
 
 async def test_the_repeated_read_and_every_read_after_it_never_run() -> None:
@@ -1167,7 +1182,7 @@ async def test_a_snippet_that_catches_the_repeated_call_still_ends_the_run() -> 
 
     result = await _search(await _world(FunctionModel(script)))
 
-    assert result.fallback_reason is FallbackReason.AGENT_LOOP_DETECTED
+    assert result.retrieval.fallback_reason is FallbackReason.AGENT_LOOP_DETECTED
 
 
 def test_one_call_is_never_a_loop() -> None:

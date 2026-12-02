@@ -5,7 +5,7 @@ import { messages } from "../messages";
 export type PlaygroundResults = components["schemas"]["SearchAllResult"];
 export type PlaygroundHit = components["schemas"]["LibrarySearchResultOut"];
 export type LibrarySummary = components["schemas"]["LibrarySummary"];
-export type FallbackReason = NonNullable<PlaygroundResults["fallback_reason"]>;
+export type FallbackReason = NonNullable<PlaygroundResults["retrieval"]["fallback_reason"]>;
 export type AnswerResult = components["schemas"]["AnswerResult"];
 export type AnswerSource = components["schemas"]["AnswerSourceOut"];
 export type AnswerAvailability = components["schemas"]["AnswerAvailabilityOut"];

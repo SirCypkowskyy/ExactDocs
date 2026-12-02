@@ -99,6 +99,10 @@ golden-validate *args:
 golden-import *args:
     uv run python packages/exactdocs/evals/run_golden.py import {{ args }}
 
+# Golden set: draw the tuning and held-out split again and record it in evals/golden/split.yaml (docs/evals/golden-set.md)
+golden-split *args:
+    uv run python packages/exactdocs/evals/run_golden.py split {{ args }}
+
 # Golden set review: `sample` draws the seeded review sample and its sheet, `checks` measures the whole set's wording, `summary` (docs/evals/golden-set.md)
 golden-review *args:
     uv run python packages/exactdocs/evals/run_golden_review.py {{ args }}

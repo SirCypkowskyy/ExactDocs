@@ -36,6 +36,7 @@ nav = [
       "mcp/index.md",
       { "Connect a client" = "mcp/connect.md" },
       { "Tools" = "mcp/tools.md" },
+      { "What a result says" = "mcp/results.md" },
       { "Adding libraries from an agent" = "mcp/adding.md" },
     ] },
     { "Sources file" = "sources.md" },
@@ -154,6 +155,7 @@ nav = [
       { "CI runs on our GCP self-hosted runners" = "decisions/ci-runners.md" },
       { "Role rules" = "decisions/role-rules.md" },
       { "Retrieval mode rules" = "decisions/retrieval-mode-rules.md" },
+      { "The one-line notice and the retrieval field" = "decisions/retrieval-report.md" },
     ] },
   ] },
   { "Engineering" = [
@@ -269,6 +271,7 @@ nav = [
     ] },
     { "Retrieval results" = [
       "benchmark/retrieval/index.md",
+      { "Why the first result is wrong" = "benchmark/retrieval/failures.md" },
       { "Every result" = "benchmark/retrieval/results.md" },
       { "Rank 1 at no more context" = "benchmark/retrieval/rank-one.md" },
       { "Rank 1: every table" = "benchmark/retrieval/rank-one-tables.md" },

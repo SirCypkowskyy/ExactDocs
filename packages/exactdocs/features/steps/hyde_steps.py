@@ -200,7 +200,10 @@ def step_search_in_mode(context: Context, mode: str) -> None:
 def step_mode_and_reason(context: Context, mode: str, reason: str) -> None:
     assert context.response.status_code == HTTPStatus.OK, context.response.text
     body = context.response.json()
-    assert (body["retrieval_mode"], body["fallback_reason"]) == (mode, reason), body
+    assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (
+        mode,
+        reason,
+    ), body
     assert body["results"], body
 
 
@@ -209,7 +212,7 @@ def step_cached(context: Context) -> None:
     assert len(chat_calls(context.endpoint)) == 1, context.endpoint.seen
     again = context.client.get(SEARCH, params={"q": "  RETRY_POLICY "})
     assert again.status_code == HTTPStatus.OK, again.text
-    assert again.json()["retrieval_mode"] == "hybrid_hyde", again.json()
+    assert again.json()["retrieval"]["mode"] == "hybrid_hyde", again.json()
     assert len(chat_calls(context.endpoint)) == 1, "no second LLM call"
 
 

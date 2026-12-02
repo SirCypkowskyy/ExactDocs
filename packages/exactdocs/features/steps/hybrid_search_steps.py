@@ -88,7 +88,10 @@ def step_only_this_version(context: Context) -> None:
 @then('the section defining "{identifier}" ranks first, as in BM25')
 def step_identifier_first(context: Context, identifier: str) -> None:
     hybrid = context.response.json()
-    assert (hybrid["retrieval_mode"], hybrid["fallback_reason"]) == ("hybrid", None), hybrid
+    assert (hybrid["retrieval"]["mode"], hybrid["retrieval"].get("fallback_reason")) == (
+        "hybrid",
+        None,
+    ), hybrid
     bm25 = context.client.get(SEARCH, params={"q": context.query, "ref": REF, "mode": "bm25"})
     assert bm25.status_code == HTTPStatus.OK, bm25.text
     first = bm25.json()["results"][0]
@@ -96,3 +99,22 @@ def step_identifier_first(context: Context, identifier: str) -> None:
     heading = " ".join(first["heading_path"][-1:]).casefold()
     assert identifier_tokens(identifier).split()[1:] == heading.split(), first
     assert hybrid["results"][0]["chunk_id"] == first["chunk_id"], (hybrid, first)
+
+
+@then(
+    'the result says the instance chose "{mode}" and names its steps with the embedding model '
+    '"{model}"'
+)
+def step_how_hybrid_ran(context: Context, mode: str, model: str) -> None:
+    assert context.response.json()["retrieval"] == {
+        "mode": mode,
+        "source": "instance",
+        "steps": [{"step": "full_text"}, {"step": "vectors", "model": model}, {"step": "fusion"}],
+    }, context.response.text
+
+
+@then('the result says "{mode}" was the mode chosen')
+def step_wanted(context: Context, mode: str) -> None:
+    retrieval = context.response.json()["retrieval"]
+    assert (retrieval["wanted"], retrieval["source"]) == (mode, "instance"), retrieval
+    assert retrieval["steps"] == [{"step": "full_text"}], retrieval

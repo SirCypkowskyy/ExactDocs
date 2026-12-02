@@ -189,12 +189,14 @@ class ProviderIn(BaseModel):
 
     kind: str = Field(max_length=MAX_NAME)
     """`openai-compatible`, `openai`, `openrouter`, `anthropic`, `azure`, `google-vertex`,
-    `google`, `ollama`, `vllm`, `litellm`, `local`, or one of pydantic-ai's OpenAI-API providers
-    (`deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`, `heroku`,
-    `nebius`, `ovhcloud`, `sambanova`, `alibaba`).
+    `google`, `ollama`, `vllm`, `litellm`, `tei`, `system-one` (a decision model behind
+    `POST /v1/systemone`, the `judge` role only), `local`, or one of pydantic-ai's OpenAI-API
+    providers (`deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`,
+    `heroku`, `nebius`, `ovhcloud`, `sambanova`, `alibaba`).
     """
     base_url: str | None = Field(default=None, max_length=MAX_URL)
-    """The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm` and `azure`."""
+    """The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm`, `tei`,
+    `system-one` and `azure`."""
     api_key: SecretStr | None = Field(default=None, max_length=MAX_KEY)
     """Sealed with the instance's secret key and never returned (422 `secret_key_required`
     without one). Omitted: the stored key is kept while the endpoint stays the same.
@@ -480,7 +482,8 @@ def build_router(
     ) -> SearchDocsResult:
         """Search one exact version; never another one.
 
-        `retrieval_mode` says which mode answered and `fallback_reason` why a cheaper one did.
+        `retrieval` says how the search ran: the mode that answered, who chose it, the steps
+        with their models, and why a cheaper mode answered than the one chosen.
 
         Args:
             owner: The library's owner.
@@ -568,8 +571,8 @@ def build_router(
         """Search the default version of every library, or of the chosen ones, in one ranking.
 
         `libraries` counts the BM25 matches per library. Each result carries its `bm25_rank` and
-        `vector_rank`; `retrieval_mode` says which mode answered and `fallback_reason` why BM25
-        answered a vector search.
+        `vector_rank`; `retrieval` says which mode answered, with which steps and models, and
+        why BM25 answered a vector search.
 
         Args:
             q: The query.

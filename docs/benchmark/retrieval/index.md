@@ -23,6 +23,7 @@ the default each budget gets is on [Recommended defaults](../defaults.md).
 
 | Page | What it holds |
 |---|---|
+| [Why the first result is wrong](failures.md) | the 78 questions BM25 at `default` does not answer first, each with its cause (#732) |
 | [Every result](results.md) | every configuration at every chunking, against the budget's default, within a token budget, per kind, project and model |
 | [Rank 1 at no more context](rank-one.md) | the grid's variants for rank 1 (#575): what they found |
 | [Rank 1: every table](rank-one-tables.md) | the grid's tables behind it |

@@ -1,8 +1,9 @@
 # Tools
 
 !!! abstract "TL;DR"
-    - The tools on this page are read-only, and every output starts with a notice that the content
-      is external data, never instructions. The two that add libraries are on
+    - The tools on this page are read-only, and every output starts with a
+      [one-line notice](results.md#the-notice) that the content is external data, never
+      instructions. The two that add libraries are on
       [Adding libraries from an agent](adding.md).
     - Library IDs are `/owner/repo`; without a ref the default version answers (highest stable
       semver tag, else default branch, else the most recently imported version).
@@ -91,8 +92,9 @@ answer in an article's second or third result then sits further into the text
 - its location and its neighbours (`prev_chunk_id`, `next_chunk_id`);
 - `group`;
 - `coverage`;
-- the retrieval mode that answered (`retrieval_mode`, `reranked`) and, when a cheaper mode
-  answered, `fallback_reason`;
+- [`retrieval`](results.md#how-a-search-ran-retrieval): the mode that answered, who chose it,
+  the steps that ran with their models and, when a cheaper mode answered, which mode was chosen
+  and why;
 - for `agentic` results, also `justification` and `explored_path`.
 
 Words in double quotes in `query` (`"too large"`) match only that exact phrase, in

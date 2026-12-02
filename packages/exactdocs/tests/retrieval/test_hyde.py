@@ -507,7 +507,10 @@ async def test_the_hypothetical_answer_searches_the_vectors_and_bm25_keeps_the_q
 
     result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.HYBRID_HYDE, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
+        RetrievalMode.HYBRID_HYDE,
+        None,
+    )
     assert _texts(result)[:2] == ["Resilience/S0", "Resilience/S1"]
     assert _texts(plain)[:2] != _texts(result)[:2], "the question alone finds no resilience"
     assert world.models.queries == [HYPOTHESIS]  # the answer is embedded, not the question
@@ -529,7 +532,7 @@ async def test_no_chunk_of_another_version_is_returned() -> None:
 
     result = await _search(world, "RetryPolicy retries")
 
-    assert result.retrieval_mode is RetrievalMode.HYBRID_HYDE
+    assert result.retrieval.mode is RetrievalMode.HYBRID_HYDE
     assert {r.commit_sha for r in result.results} == {"2" * 40}
     assert all(r.article_path != "docs/resilience-old.md" for r in result.results)
 
@@ -539,7 +542,7 @@ async def test_hyde_is_no_default_until_the_eval_suite_makes_it_one() -> None:
 
     result = await _search(world)
 
-    assert result.retrieval_mode is RetrievalMode.BM25
+    assert result.retrieval.mode is RetrievalMode.BM25
     assert world.llm.prompts == []
 
 
@@ -563,7 +566,7 @@ async def test_a_repeated_query_of_the_version_reuses_the_hypothetical_answer() 
     again = await _search(world, f"  {QUESTION.upper()} ")
 
     assert world.llm.prompts == [QUESTION]
-    assert again.retrieval_mode is RetrievalMode.HYBRID_HYDE
+    assert again.retrieval.mode is RetrievalMode.HYBRID_HYDE
     assert _texts(again) == _texts(first)
     assert world.models.queries == [HYPOTHESIS, HYPOTHESIS]
 
@@ -636,7 +639,10 @@ async def test_a_cache_that_cannot_be_read_is_a_miss_and_logs_only_the_error_cla
     with caplog.at_level(logging.DEBUG):
         result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.HYBRID_HYDE, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
+        RetrievalMode.HYBRID_HYDE,
+        None,
+    )
     assert broken.reads >= 1
     assert world.llm.prompts == [QUESTION]  # asked instead, and the write failing is no error
     assert "OSError" in caplog.text
@@ -759,7 +765,7 @@ async def test_a_used_up_budget_answers_hybrid_without_calling_the_llm() -> None
 
     result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
         RetrievalMode.HYBRID,
         FallbackReason.LLM_BUDGET_REACHED,
     )
@@ -789,10 +795,13 @@ async def test_a_cached_answer_still_answers_hyde_when_the_budget_is_used_up() -
 
     again = await _search(world)
 
-    assert (again.retrieval_mode, again.fallback_reason) == (RetrievalMode.HYBRID_HYDE, None)
+    assert (again.retrieval.mode, again.retrieval.fallback_reason) == (
+        RetrievalMode.HYBRID_HYDE,
+        None,
+    )
     assert world.llm.prompts == [QUESTION]  # no second call
     other = await _search(world, "something else entirely")
-    assert (other.retrieval_mode, other.fallback_reason) == (
+    assert (other.retrieval.mode, other.retrieval.fallback_reason) == (
         RetrievalMode.HYBRID,
         FallbackReason.LLM_BUDGET_REACHED,
     )
@@ -804,11 +813,11 @@ async def test_a_cache_hit_is_not_counted_against_the_rate_limit() -> None:
 
     results = [await world.module.search_docs(query, caller="ada") for _ in range(3)]
 
-    assert [r.retrieval_mode for r in results] == [RetrievalMode.HYBRID_HYDE] * 3
+    assert [r.retrieval.mode for r in results] == [RetrievalMode.HYBRID_HYDE] * 3
     assert world.llm.prompts == [QUESTION]
     fresh = SearchDocsQuery(library=LIB, ref="v2", query="another question", limit=3)
     limited = await world.module.search_docs(fresh, caller="ada")
-    assert limited.fallback_reason is FallbackReason.LLM_RATE_LIMITED
+    assert limited.retrieval.fallback_reason is FallbackReason.LLM_RATE_LIMITED
 
 
 async def test_a_librarys_own_tighter_budget_stops_the_llm_step() -> None:
@@ -829,7 +838,7 @@ async def test_a_librarys_own_tighter_budget_stops_the_llm_step() -> None:
 
     result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
         RetrievalMode.HYBRID,
         FallbackReason.LLM_BUDGET_REACHED,
     )
@@ -871,7 +880,7 @@ async def test_a_budget_refusing_the_request_itself_answers_hybrid() -> None:
 
     result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
         RetrievalMode.HYBRID,
         FallbackReason.LLM_BUDGET_REACHED,
     )
@@ -898,7 +907,7 @@ async def test_a_used_up_budget_also_stops_a_paid_query_embedding() -> None:
     result = await _search(world)
 
     # Hybrid is what answers without the LLM step; its own embedding is paid and over budget too.
-    assert (result.retrieval_mode, result.fallback_reason) == (
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
         RetrievalMode.BM25,
         FallbackReason.LLM_BUDGET_REACHED,
     )
@@ -914,8 +923,8 @@ async def test_the_rate_limit_answers_hybrid() -> None:
     first = await use_case(query, caller="ada")
     second = await use_case(query.model_copy(update={"query": "another question"}), caller="ada")
 
-    assert first.retrieval_mode is RetrievalMode.HYBRID_HYDE
-    assert (second.retrieval_mode, second.fallback_reason) == (
+    assert first.retrieval.mode is RetrievalMode.HYBRID_HYDE
+    assert (second.retrieval.mode, second.retrieval.fallback_reason) == (
         RetrievalMode.HYBRID,
         FallbackReason.LLM_RATE_LIMITED,
     )
@@ -931,7 +940,7 @@ async def test_an_llm_failure_answers_hybrid_and_logs_neither_query_nor_key(
     with caplog.at_level(logging.DEBUG):
         result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
         RetrievalMode.HYBRID,
         FallbackReason.LLM_UNAVAILABLE,
     )
@@ -946,7 +955,7 @@ async def test_an_llm_that_does_not_answer_in_time_answers_hybrid() -> None:
 
     result = await asyncio.wait_for(_search(world), timeout=5)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
         RetrievalMode.HYBRID,
         FallbackReason.LLM_UNAVAILABLE,
     )
@@ -958,7 +967,7 @@ async def test_a_library_with_ai_off_cannot_run_hyde() -> None:
 
     result = await _search(world)
 
-    assert result.retrieval_mode is RetrievalMode.BM25
+    assert result.retrieval.mode is RetrievalMode.BM25
     assert world.llm.prompts == []
 
 
@@ -1174,6 +1183,6 @@ async def test_a_search_reads_the_cache_once() -> None:
 
     again = await _search(world)
 
-    assert again.retrieval_mode is RetrievalMode.HYBRID_HYDE
+    assert again.retrieval.mode is RetrievalMode.HYBRID_HYDE
     assert counting.reads == 1
     assert world.llm.prompts == [QUESTION]

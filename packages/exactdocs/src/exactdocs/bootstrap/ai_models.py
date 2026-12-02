@@ -403,7 +403,7 @@ class PydanticAiModels:
                 return await sdk.check_rerank(reranker, model, CHECK_TEXT), None
             case ModelRole.LLM | ModelRole.JUDGE:
                 chat = await self.chat_model(profile, model, thinking=thinking)
-                return await sdk.check_chat(chat), None
+                return await sdk.check_chat(chat, judge=role is ModelRole.JUDGE), None
 
     def _failed(
         self, profile: ProviderProfile, model: str, role: ModelRole, started: float, reason: str

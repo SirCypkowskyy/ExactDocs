@@ -10,6 +10,7 @@ import sqlite3
 from contextlib import closing
 from http import HTTPStatus
 from pathlib import Path
+from typing import Any
 
 from behave import given, then, when
 from behave.runner import Context
@@ -82,7 +83,7 @@ def step_refused(context: Context, allowed: str) -> None:
     assert said in json.dumps(context.tool_result), context.tool_result
 
 
-def _searches(context: Context, username: str) -> list[dict[str, object]]:
+def _searches(context: Context, username: str) -> list[dict[str, Any]]:
     """The same search with the person's session (the web UI) and with their API token."""
     person = roles.get_person(context, username)
     found = []
@@ -96,7 +97,29 @@ def _searches(context: Context, username: str) -> list[dict[str, object]]:
 @then('"{username}"\'s search without a mode runs "{mode}", the library\'s mode not being allowed')
 def step_falls_back(context: Context, username: str, mode: str) -> None:
     for body in _searches(context, username):
-        assert (body["retrieval_mode"], body["fallback_reason"]) == (mode, "mode_not_allowed"), body
+        ran = body["retrieval"]
+        assert (ran["mode"], ran["fallback_reason"]) == (mode, "mode_not_allowed"), body
+        assert (ran["source"], ran["wanted"]) == ("library", "hybrid"), body
+
+
+@then('the mode argument of "{username}"\'s search tools names "{mode}" only')
+def step_mode_argument(context: Context, username: str, mode: str) -> None:
+    listed = roles.send_as(
+        context,
+        "POST",
+        "/mcp",
+        token=roles.get_person(context, username)["token"],
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+        headers=roles.MCP_HEADERS,
+    )
+    assert listed.status_code == HTTPStatus.OK, listed.text
+    payload = next(
+        (line[5:] for line in listed.text.splitlines() if line.startswith("data:")), listed.text
+    )
+    tools = {tool["name"]: tool for tool in json.loads(payload)["result"]["tools"]}
+    said = tools["search_docs"]["inputSchema"]["properties"]["mode"]["description"]
+    assert f"'{mode}':" in said, said
+    assert all(f"'{other.value}':" not in said for other in RetrievalMode if other != mode), said
 
 
 @when('"{username}" sets "{mode}" as the mode in the account settings')
@@ -110,7 +133,10 @@ def step_set_own(context: Context, username: str, mode: str) -> None:
 @then('"{username}"\'s searches without a mode run "{mode}" in the web UI and through a token')
 def step_own_mode_answers(context: Context, username: str, mode: str) -> None:
     for body in _searches(context, username):
-        assert (body["retrieval_mode"], body["fallback_reason"]) == (mode, None), body
+        assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (
+            mode,
+            None,
+        ), body
 
 
 @then('"{username}" cannot set "{mode}", which the account may not use')

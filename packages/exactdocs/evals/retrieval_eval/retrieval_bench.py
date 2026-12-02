@@ -533,7 +533,10 @@ class RetrievalBenchReport(_Model):
 
     schema_version: int = SCHEMA_VERSION
     golden: str
-    """The golden set's fingerprint."""
+    """The fingerprint of the cases asked: the golden set's, or one part's."""
+    part: str | None = None
+    """The part of the golden set that was asked, ``tuning`` or ``held-out`` (#732,
+    ``golden_split``); None: the whole set."""
     cases: int
     projects: list[str]
     corpus: list[dict[str, str]]
@@ -896,7 +899,8 @@ def markdown(report: RetrievalBenchReport) -> str:
         "# Retrieval benchmark",
         "",
         (
-            f"The golden set's {report.cases} cases (`{report.golden}`) on "
+            f"The golden set's {report.cases} cases (`{report.golden}`"
+            f"{f', its {report.part} part' if report.part else ''}) on "
             f"{', '.join(report.projects)}, every pinned version, per configuration and chunking. "
             f"ExactDocs `{env.get('exactdocs_commit', '?')}`, {env.get('platform', '?')}. "
             "Recall, MRR and nDCG over answerable cases; unanswerable cases scored on returning "

@@ -83,10 +83,8 @@ function mount(path: string, options: Options = {}) {
           library: "/acme/payments",
           version: ref,
           commit_sha: SHA,
-          retrieval_mode: "lexical",
-          reranked: false,
+          retrieval: { mode: "bm25", source: "default", steps: [{ step: "full_text" }] },
           coverage: { candidates: results.length, reranked: 0, complete: options.complete ?? true },
-          fallback_reason: null,
           results,
         });
       }
@@ -167,6 +165,9 @@ describe("searching a version", () => {
     expect([...marks].map((m) => m.textContent)).toEqual(["retry_policy", "<b>retry_policy</b>"]);
     expect(document.querySelector("b, script")).toBeNull();
     expect(screen.getByText(/alert\(1\)/)).toBeVisible();
+    expect(screen.getByText(/How this search ran/)).toHaveTextContent(
+      "How this search ran: bm25 · the default mode · full-text",
+    );
   });
 
   it("scopes the search to the selected version and says when nothing matches", async () => {

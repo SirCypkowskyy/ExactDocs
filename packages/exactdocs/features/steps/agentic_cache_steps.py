@@ -42,6 +42,18 @@ def step_cache_on(context: Context) -> None:
     serve_scripted(context, browsing(), cached_ai())
 
 
+def _cached(result: dict[str, Any]) -> bool:
+    """Say whether the agentic answer cache answered: its step ran in place of the explorer.
+
+    Args:
+        result: The search result.
+
+    Returns:
+        True for a cache hit.
+    """
+    return {"step": "answer_cache"} in result["retrieval"]["steps"]
+
+
 def ask(context: Context, question: str, ref: str) -> dict[str, Any]:
     """Ask the fixture library a question in agentic mode.
 
@@ -63,7 +75,7 @@ def ask(context: Context, question: str, ref: str) -> dict[str, Any]:
 @given('"{question}" was answered agentically for "{ref}"')
 def step_answered(context: Context, question: str, ref: str) -> None:
     body = ask(context, question, ref)
-    assert (body["retrieval_mode"], body["cache_hit"]) == ("agentic", False), body
+    assert (body["retrieval"]["mode"], _cached(body)) == ("agentic", False), body
     assert body["results"], body
     context.agent_runs = len(context.models.chat_models)
     assert context.agent_runs == 1, context.models.chat_models
@@ -77,7 +89,7 @@ def step_ask(context: Context, question: str, ref: str) -> None:
 @then('the cached result is returned with "cache_hit: true"')
 def step_cache_hit(context: Context) -> None:
     body = context.result
-    assert (body["retrieval_mode"], body["cache_hit"], body["fallback_reason"]) == (
+    assert (body["retrieval"]["mode"], _cached(body), body["retrieval"].get("fallback_reason")) == (
         "agentic",
         True,
         None,
@@ -96,7 +108,7 @@ def step_not_again(context: Context) -> None:
 @then('the agent runs again and the result says "cache_hit: false"')
 def step_ran_again(context: Context) -> None:
     body = context.result
-    assert (body["retrieval_mode"], body["cache_hit"]) == ("agentic", False), body
+    assert (body["retrieval"]["mode"], _cached(body)) == ("agentic", False), body
     assert len(context.models.chat_models) == context.agent_runs + 1, context.models.chat_models
 
 
@@ -125,7 +137,7 @@ def step_cached_for(context: Context, ref: str) -> None:
         )
     )
     step_answered(context, FIRST, ref)
-    assert ask(context, SIMILAR, ref)["cache_hit"] is True, "the answer is cached"
+    assert _cached(ask(context, SIMILAR, ref)) is True, "the answer is cached"
     assert len(context.models.chat_models) == context.agent_runs
     context.cached_ref = ref
 
@@ -162,5 +174,5 @@ def step_resynced(context: Context, ref: str) -> None:
 @then("the next similar question runs the agent again")
 def step_runs_again(context: Context) -> None:
     body = ask(context, SIMILAR, context.cached_ref)
-    assert (body["retrieval_mode"], body["cache_hit"]) == ("agentic", False), body
+    assert (body["retrieval"]["mode"], _cached(body)) == ("agentic", False), body
     assert len(context.models.chat_models) == context.agent_runs + 1, context.models.chat_models

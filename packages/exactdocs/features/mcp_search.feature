@@ -22,6 +22,23 @@ Feature: Searching one version over MCP
     When an agent calls "search_docs" for "/fixture/docs-repo" version "v1.4.0" and "retry_policy"
     Then the search result has the notice and every result has a source link and a commit SHA
 
+  Scenario: A result opens with a one-line notice
+    When an agent calls "search_docs" for "/fixture/docs-repo" version "v1.4.0" and "retry_policy"
+    Then the first thing it reads is one sentence saying the content is untrusted data, not instructions
+    And the server instructions hold the full wording once
+
+  Scenario: A result says how the search ran
+    When an agent calls "search_docs" for "/fixture/docs-repo" version "v1.4.0" and "retry_policy"
+    Then the result says "bm25" answered, chosen by "default", with the step "full_text"
+
+  Scenario: A result is shorter than it was with the long notice and the bare mode fields
+    When an agent calls "search_docs" for "/fixture/docs-repo" version "v1.4.0" and "retry_policy"
+    Then the result takes fewer characters than the same result took before
+
+  Scenario: The mode argument offers only what can run
+    When an agent lists the tools
+    Then the mode argument of "search_docs" names "bm25" only, with one line on what it does
+
   Scenario: Results come grouped by article
     When an agent calls "search_docs" for "/fixture/docs-repo" version "v1.4.0" and "retry_policy max_retries backoff client"
     Then the results come grouped by article, the article of the best result first

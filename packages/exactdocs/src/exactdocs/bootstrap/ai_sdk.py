@@ -44,7 +44,7 @@ from google.genai.errors import APIError as GoogleAPIError
 from google.genai.types import HttpRetryOptions
 from google.oauth2 import service_account
 from openai import AsyncAzureOpenAI, AsyncOpenAI, OpenAIError
-from pydantic_ai import Embedder, RunContext
+from pydantic_ai import Agent, Embedder, RunContext
 from pydantic_ai.direct import model_request
 from pydantic_ai.embeddings.google import GoogleEmbeddingModel
 from pydantic_ai.exceptions import AgentRunError, UserError
@@ -61,6 +61,7 @@ from pydantic_ai.models.openai import (
     OpenAIResponsesModel,
 )
 from pydantic_ai.models.openrouter import OpenRouterModel, OpenRouterModelSettings
+from pydantic_ai.models.system_one import SystemOneModel
 from pydantic_ai.models.wrapper import WrapperModel
 from pydantic_ai.profiles.anthropic import ANTHROPIC_THINKING_BUDGET_MAP
 from pydantic_ai.providers import Provider
@@ -81,6 +82,7 @@ from pydantic_ai.providers.openai import OpenAIProvider
 from pydantic_ai.providers.openrouter import OpenRouterProvider
 from pydantic_ai.providers.ovhcloud import OVHcloudProvider
 from pydantic_ai.providers.sambanova import SambaNovaProvider
+from pydantic_ai.providers.system_one import SystemOneProvider
 from pydantic_ai.providers.together import TogetherProvider
 from pydantic_ai.providers.vercel import VercelProvider
 from pydantic_ai.providers.vllm import VLLMProvider
@@ -94,6 +96,8 @@ from exactdocs.bootstrap.constants import (
     BEDROCK_HOST,
     CHECK_MAX_TOKENS,
     CHECK_PROMPT,
+    CHECK_QUESTION,
+    CHECK_TEXT,
     DEFAULT_BASE_URLS,
     FOUNDRY_HOST,
     GOOGLE_SCOPE,
@@ -104,6 +108,7 @@ from exactdocs.bootstrap.constants import (
     VERTEX_HOST,
 )
 from exactdocs.bootstrap.outbound import RoutedTransport, tls_verify
+from exactdocs.retrieval.adapters.driven.ai_judge_sdk import decides
 from exactdocs.retrieval.adapters.driven.http_reranker import HttpReranker, RerankDialect
 from exactdocs.retrieval.errors import ProviderUnsupportedError, RerankerError
 from exactdocs.retrieval.models import (
@@ -727,6 +732,14 @@ async def _chat_builder(endpoint: Endpoint, model: str) -> Callable[[ModelSettin
         case ProviderKind.GOOGLE | ProviderKind.GOOGLE_VERTEX:
             google = await _google_provider(endpoint)
             return lambda settings: GoogleModel(model, provider=google, settings=settings)
+        case ProviderKind.SYSTEM_ONE:
+            # The URL and the key are always given: never SYSTEM_ONE_BASE_URL or _API_KEY.
+            system_one = SystemOneProvider(
+                base_url=endpoint.base_url,
+                api_key=endpoint.key or NO_KEY,
+                http_client=endpoint.client,
+            )
+            return lambda settings: SystemOneModel(model, provider=system_one, settings=settings)
         case ProviderKind.CEREBRAS:
             cerebras = _openai_provider(endpoint)
             return lambda settings: CerebrasModel(
@@ -957,15 +970,21 @@ def reranker(endpoint: Endpoint, model: str) -> Reranker:
     )
 
 
-async def check_chat(model: Model) -> str:
-    """Ask a chat model for one short answer.
+async def check_chat(model: Model, *, judge: bool = False) -> str:
+    """Ask a chat model for one short answer, or a decision model in the judge role one question.
+
+    A decision model writes no text: checked for the ``llm`` role, it fails saying so.
 
     Args:
         model: The model.
+        judge: The check is the ``judge`` role's.
 
     Returns:
         The model name the provider reported.
     """
+    if judge and decides(model):
+        asked = await Agent(model, output_type=bool, instructions=CHECK_QUESTION).run(CHECK_TEXT)
+        return asked.response.model_name or model.model_name
     response = await model_request(
         model,
         [ModelRequest.user_text_prompt(CHECK_PROMPT)],

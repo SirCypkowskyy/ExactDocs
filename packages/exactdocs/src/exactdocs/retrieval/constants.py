@@ -1600,6 +1600,17 @@ mode (``EXACTDOCS_AI__MODE``, a library's mode or the call).
 ACCOUNT_ROLES: Final[tuple[str, ...]] = ("admin", "user")
 """The account roles a mode rule may name (#731): identity's ``Role`` values, held by value
 because domains do not import each other."""
+MODE_SUMMARIES: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "bm25": "full-text search; finds exact words and identifiers",
+        "vector": "the chunks nearest to the query's embedding; finds paraphrases, can miss names",
+        "hybrid": "full-text and vectors fused; exact names and paraphrases",
+        "hybrid_hyde": "hybrid, its vectors searched with an LLM-drafted answer; slower",
+        "agentic": "an LLM agent browses the version and picks the chunks; slowest, spends tokens",
+    }
+)
+"""What each retrieval mode does, in one line: the ``mode`` argument of the MCP search tools
+lists the modes the instance can run with these (#730)."""
 
 # ---------------------------------------------------------------- models (hybrid search, #92)
 SEARCH_DOCS: Final[str] = "search_docs"
@@ -1654,7 +1665,7 @@ _EXCLUDED_KINDS: Final[frozenset[str]] = frozenset(
 )
 """Provider kinds pydantic-ai has whose SDK ``exactdocs[ai]`` does not include."""
 _SELF_HOSTED_KINDS: Final[frozenset[str]] = frozenset(
-    {"openai-compatible", "ollama", "vllm", "litellm", "azure", "tei"}
+    {"openai-compatible", "ollama", "vllm", "litellm", "azure", "tei", "system-one"}
 )
 """Provider kinds with no endpoint of their own: a profile must give ``base_url``."""
 _HOSTED_KINDS: Final[frozenset[str]] = frozenset({
@@ -1780,7 +1791,8 @@ JUDGE_RATED_TWICE: Final[str] = "a candidate rated twice"
 JUDGE_NOT_RATED: Final[str] = "a candidate not rated"
 """Why ratings are refused: a candidate has none."""
 JUDGE_OUT_OF_BOUNDS: Final[str] = f"a score outside 0 to {JUDGE_MAX_SCORE}"
-"""Why ratings are refused: a score is not a whole number from 0 to ``JUDGE_MAX_SCORE``."""
+"""Why ratings are refused: a score is not a number from 0 to ``JUDGE_MAX_SCORE`` (a chat model's
+must be whole, which its output schema checks)."""
 JUDGE_INSTRUCTIONS: Final[str] = (
     "You rate how well each candidate passage of software documentation answers a search "
     "query. The user message holds the query inside <query> and the candidates, each inside "
@@ -1791,6 +1803,12 @@ JUDGE_INSTRUCTIONS: Final[str] = (
     "(directly answers the query). Return only the ratings; never add an id that was not given."
 )
 """The judge's fixed instructions: the candidates and the query are delimited, untrusted text."""
+DECISION_QUESTION: Final[str] = (
+    "Does the documentation passage in `candidates.{id}` answer the search query in `query`?"
+)
+"""What a decision model (#735) is asked about each candidate, one yes/no question per candidate
+in one request: it answers the probability of yes. The question names the parts of the state it
+is about (``models.decision_state``), as TypeSafe recommend for Jev, and asks one thing."""
 
 # ---------------------------------------------------------------- adapters/driven/http_reranker
 MAX_RERANK_DOCUMENT_CHARS: Final[int] = 8000
@@ -2184,8 +2202,11 @@ PRICE_PROVIDERS: Final[dict[str, str]] = {
     "google": "google",
     "google-vertex": "google",
     "openrouter": "openrouter",
+    "system-one": "typesafe",
 }
-"""The ``genai-prices`` provider of each profile kind that has one of its own."""
+"""The ``genai-prices`` provider of each profile kind that has one of its own. A ``system-one``
+profile is priced when its model is one of TypeSafe's (Jev); any other decision model is
+unpriced."""
 FALLBACK_PRICE_PROVIDER: Final[str] = "openai"
 """Where a gateway's model is looked up last: gateways mostly serve OpenAI's embedding models
 under their own names."""

@@ -97,5 +97,9 @@ Each step counts only when the mode can run and the account may use it:
 | the account's, the library's or the instance's mode is not allowed | skipped; the next step answers, with `fallback_reason: mode_not_allowed` |
 | one of them cannot run | skipped, with `fallback_reason: mode_unavailable` |
 
+A result's `retrieval` says who chose (`source`: `call`, `account`, `library`, `instance` or
+`default`) and, when a setting was skipped, which mode it named (`wanted`). Over MCP the `mode`
+argument of the search tools lists only the modes the caller may use.
+
 Searching across libraries (`search_all_docs`, `GET /api/v1/search`) has no library or instance
 mode: without a `mode` it uses the account's own when that is `vector` or `hybrid`, else BM25.

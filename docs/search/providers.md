@@ -57,6 +57,7 @@ unless `NO_PROXY` lists its endpoint. The instance's CA bundle (`EXACTDOCS_CA_BU
 | `ollama`, `vllm`, `litellm` | self-hosted servers |
 | `deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`, `heroku`, `nebius`, `ovhcloud`, `sambanova`, `alibaba` | pydantic-ai's OpenAI-API providers |
 | `tei` | Text Embeddings Inference serving a reranker; the `reranker` role only |
+| `system-one` | a decision model behind `POST <base_url>/v1/systemone` (TypeSafe's Jev, Ollama, basal): a base URL and an optional key; the `judge` role only. See [Decision model](reranking.md#decision-model-system-one-api) |
 | `local` | models in this process; see [Local models](local-models.md) |
 
 Groq, Mistral, Cohere, xAI and Bedrock are reached through their OpenAI-compatible endpoint or
@@ -66,7 +67,7 @@ through LiteLLM.
 
 Every SDK client gets its endpoint, key (`unused` for a profile without one), project, region and
 API version from the profile, and nothing else. `OPENAI_API_KEY`, `OPENAI_BASE_URL`,
-`ANTHROPIC_API_KEY`, `AZURE_OPENAI_*`, `GOOGLE_*` and similar variables are never read, and each
+`ANTHROPIC_API_KEY`, `AZURE_OPENAI_*`, `GOOGLE_*`, `SYSTEM_ONE_*` and similar variables are never read, and each
 profile's HTTP client refuses any scheme, host or port but its own endpoint's.
 `OPENAI_CUSTOM_HEADERS` and `ANTHROPIC_CUSTOM_HEADERS` are removed from the process before any SDK
 client is built, because the SDKs would let them replace a profile's key.

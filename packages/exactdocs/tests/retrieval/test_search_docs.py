@@ -184,7 +184,11 @@ async def test_a_result_carries_its_location_and_how_it_was_found(
     assert [first.snippet[a:b] for a, b in ((h.start, h.end) for h in first.highlights)] == [
         "retry_policy"
     ]
-    assert (result.retrieval_mode, result.reranked, result.fallback_reason) == (
+    assert (
+        result.retrieval.mode,
+        bool(result.coverage.reranked),
+        result.retrieval.fallback_reason,
+    ) == (
         RetrievalMode.BM25,
         False,
         None,
@@ -337,7 +341,7 @@ async def test_the_only_mode_is_accepted_however_it_is_asked_for(
 ) -> None:
     result = await retrieval.search_docs(SearchDocsQuery(library=LIB, query="token", mode=mode))
 
-    assert result.retrieval_mode is RetrievalMode.BM25
+    assert result.retrieval.mode is RetrievalMode.BM25
 
 
 async def test_an_unavailable_mode_is_refused_and_the_error_lists_the_available_ones(

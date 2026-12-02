@@ -8,8 +8,8 @@
     - The reading tools: context7's `resolve-library-id` and `query-docs`, plus tools to list,
       browse, read and search one version. Callers who may create libraries also get `add_docs`
       and `import_status` to add libraries and versions; nothing over MCP removes anything.
-    - Every answer names the version it came from and starts with a notice that the content is
-      external data, never instructions.
+    - Every answer names the version it came from and starts with a one-line notice that the
+      content is external data, never instructions.
     - Integrations without MCP get the context7 operations over REST under `/api/v1/c7`.
 
 ExactDocs speaks the [Model Context Protocol](https://modelcontextprotocol.io) at `/mcp`
@@ -25,6 +25,7 @@ ExactDocs speaks the [Model Context Protocol](https://modelcontextprotocol.io) a
 |---|---|
 | [Connect a client](connect.md) | client snippets, HTTP with API tokens, OAuth for web hosts, Cloudflare Access, stdio |
 | [Tools](tools.md) | every reading tool and its arguments, refs and default versions, arguments agents get wrong, MCP Apps |
+| [What a result says](results.md) | the one-line notice, the `retrieval` field of a search result with an example per mode, the `mode` argument |
 | [Adding libraries from an agent](adding.md) | `add_docs` and `import_status`: who sees them, what they take, which sources are refused, `EXACTDOCS_MCP_IMPORT_HOSTS` |
 
 ## Resources
@@ -45,12 +46,12 @@ Clients that browse resources read articles from the resource template
 
 A read returns two items:
 
-1. the untrusted-content notice as `text/plain`;
+1. the [untrusted-content notice](results.md#the-notice) as `text/plain`;
 2. the article as `text/markdown`, byte for byte what `read_article` gives, with its ref, commit
    SHA and source link in `_meta`.
 
 MCP does not say how clients present several items, so the leading notice is best effort; the
-template description and the server instructions carry the notice too.
+template description says the same and the server instructions hold it in full.
 
 `resources/list` is a truncated sample:
 

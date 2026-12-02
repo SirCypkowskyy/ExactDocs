@@ -13,6 +13,7 @@ Feature: Operators limit retrieval modes per role and group, and accounts pick t
     When "bob"'s token searches with mode "hybrid" over REST and over MCP
     Then both searches are refused, naming "bm25" as the modes the account may use
     And "bob"'s search without a mode runs "bm25", the library's mode not being allowed
+    And the mode argument of "bob"'s search tools names "bm25" only
 
   Scenario: An account outside the group keeps every mode
     Given the instance mode is "bm25" and the library's mode is "hybrid"

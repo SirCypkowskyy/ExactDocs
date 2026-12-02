@@ -149,6 +149,19 @@ The report is `<out>/retrieval-grid.json` and `.md` (default `reports/evals/grid
 - `--fresh` runs every cell; `--cells` runs some (the declared defaults run too, unless
   `--without-defaults`).
 
+## One part of the golden set
+
+`--part tuning` or `--part held-out` asks only that part ([The split](golden-set.md#the-split)).
+A cell is kept under its name, so give each part its own `--out`:
+
+```bash
+just retrieval-grid --offline --part tuning --out reports/evals/grid-tuning --cells 'default/bm25*'
+just retrieval-grid --offline --part held-out --out reports/evals/grid-held-out --cells 'default/bm25*'
+```
+
+Choose a variant's settings on the tuning part, then run it once on the held-out part. The
+published result of a variant that was tuned is the held-out part's.
+
 ## When it runs
 
 By hand.

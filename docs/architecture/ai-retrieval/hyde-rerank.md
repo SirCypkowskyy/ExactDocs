@@ -226,3 +226,25 @@ only reorder what it was given.
 | anything else (refused ratings, an error, a profile that cannot chat) | `reranker_failed`, logged with the fault's fixed text only |
 
 Its spend is recorded by the harness, not by `RetrievalModes._record_rerank`.
+
+### A decision model as the judge (#735)
+
+A `system-one` profile's model is pydantic-ai's `SystemOneModel` (`ai_sdk._chat_builder`), built
+on the profile's one guarded `httpx2` client with the profile's URL and key, never
+`SYSTEM_ONE_BASE_URL` or `SYSTEM_ONE_API_KEY`. It is a `DecisionModel`: it fills typed fields and
+writes no text, so `list[Rating]` with its `str` IDs cannot be asked of it. `ai_judge_sdk.judge`
+tells it apart behind the instrumentation wrapper (`decides`) and asks another way, still in one
+request and with the same `agent_limits`:
+
+- **The state** is `models.decision_state`: the query and the candidates by positional ID, cut
+  to `MAX_JUDGE_*_CHARS`, sent as JSON (a `StructuredContent` prompt), so nothing is escaped.
+- **The output type** is built per call: one `float` field from 0 to 1 per candidate, named by
+  its ID, whose description is `DECISION_QUESTION`. pydantic-ai sends each as a `noul` question
+  and the field gets the probability of yes.
+- **The answer** is checked by pydantic-ai (the answer names must be the question names, each a
+  `noul` from 0 to 1) and again by `judged_scores`, as probability times `JUDGE_MAX_SCORE`.
+  `retries=0`.
+
+The window, the timeout, the budgets, the `judge` stage and the fallback reasons are the judge's.
+The API reports its input tokens, which the harness records. `exactdocs ai check` asks a decision
+model in the `judge` role one `bool` question (`ai_sdk.check_chat`).

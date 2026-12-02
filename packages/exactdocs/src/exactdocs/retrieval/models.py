@@ -1329,7 +1329,8 @@ class ModelRole(StrEnum):
     LLM = "llm"
     """Writes hypothetical answers (HyDE) and drives the agentic explorer."""
     JUDGE = "judge"
-    """An LLM that grades candidates (#96); the ``llm`` role when it is not set."""
+    """An LLM that grades candidates (#96), or a decision model that gives each the probability
+    that it answers the query (#735); the ``llm`` role when it is not set."""
 
     @property
     def thinks(self) -> bool:
@@ -1368,7 +1369,8 @@ class RerankWith(StrEnum):
     """The ``reranker`` role: a cross-encoder behind an endpoint or in process. Cheaper, so the
     default."""
     JUDGE = "judge"
-    """The ``judge`` role: an LLM rates every candidate in one call."""
+    """The ``judge`` role: an LLM rates every candidate in one call, or a decision model behind
+    a ``system-one`` profile gives each a probability in one call."""
 
 
 def pick_reranker(roles: Collection[ModelRole], wanted: RerankWith) -> RerankWith | None:
@@ -1390,6 +1392,61 @@ def pick_reranker(roles: Collection[ModelRole], wanted: RerankWith) -> RerankWit
     if ModelRole.RERANKER in roles:
         return RerankWith.CROSS_ENCODER
     return None
+
+
+class RetrievalStep(StrEnum):
+    """One thing a search did to find or order its results; a result lists those that ran (#730)."""
+
+    FULL_TEXT = "full_text"
+    """The full-text index ranked the version's chunks (BM25)."""
+    VECTORS = "vectors"
+    """The vector store ranked them by the embedding of the query (or of HyDE's answer)."""
+    FUSION = "fusion"
+    """The full-text and the vector ranking were fused into one."""
+    HYDE = "hyde"
+    """An LLM wrote a hypothetical answer whose embedding searched the vectors."""
+    EXPLORER = "explorer"
+    """An LLM agent browsed the version and picked the chunks."""
+    ANSWER_CACHE = "answer_cache"
+    """The agentic answer cache answered a question asked before: no agent ran."""
+    RERANK = "rerank"
+    """A cross-encoder reordered the best candidates."""
+    JUDGE = "judge"
+    """An LLM judge rated the best candidates and reordered them."""
+
+    @property
+    def role(self) -> ModelRole | None:
+        """Name the model role that runs this step.
+
+        Returns:
+            The role, or ``None`` for a step no model runs.
+        """
+        match self:
+            case RetrievalStep.VECTORS:
+                return ModelRole.EMBEDDING
+            case RetrievalStep.HYDE | RetrievalStep.EXPLORER:
+                return ModelRole.LLM
+            case RetrievalStep.RERANK:
+                return ModelRole.RERANKER
+            case RetrievalStep.JUDGE:
+                return ModelRole.JUDGE
+            case _:
+                return None
+
+
+class ModeSource(StrEnum):
+    """Who chose the mode a search set out to run (#730); #731 adds the account and its policy."""
+
+    CALL = "call"
+    """The call named it (the ``mode`` argument)."""
+    ACCOUNT = "account"
+    """The default the account searching chose for itself (#731)."""
+    LIBRARY = "library"
+    """The library's setting."""
+    INSTANCE = "instance"
+    """The instance's setting (``EXACTDOCS_AI__MODE``)."""
+    DEFAULT = "default"
+    """Nobody: the best mode that can run now."""
 
 
 class RetrievalMode(StrEnum):
@@ -1417,6 +1474,26 @@ class RetrievalMode(StrEnum):
                 return frozenset({ModelRole.EMBEDDING, ModelRole.LLM})
             case RetrievalMode.AGENTIC:
                 return frozenset({ModelRole.LLM})
+
+    @property
+    def steps(self) -> tuple[RetrievalStep, ...]:
+        """List what this mode's pipeline does, in order; a rerank comes after, on any mode.
+
+        Returns:
+            The steps.
+        """
+        hybrid = (RetrievalStep.FULL_TEXT, RetrievalStep.VECTORS, RetrievalStep.FUSION)
+        match self:
+            case RetrievalMode.BM25:
+                return (RetrievalStep.FULL_TEXT,)
+            case RetrievalMode.VECTOR:
+                return (RetrievalStep.VECTORS,)
+            case RetrievalMode.HYBRID:
+                return hybrid
+            case RetrievalMode.HYBRID_HYDE:
+                return (RetrievalStep.HYDE, *hybrid)
+            case RetrievalMode.AGENTIC:
+                return (RetrievalStep.EXPLORER,)
 
     @property
     def needs_vectors(self) -> bool:
@@ -1575,6 +1652,15 @@ class ModeChoice:
     """A reranker is configured: the best candidates are reordered after the pipeline."""
     fallback_reason: FallbackReason | None = None
     """Why the library's or the instance's mode was skipped, if it was."""
+    source: ModeSource = ModeSource.DEFAULT
+    """Who chose the mode the search set out to run: ``wanted`` when a setting was skipped, else
+    ``mode``."""
+    wanted: RetrievalMode | None = None
+    """The mode a setting named, or the one a limit skipped, when ``mode`` is a cheaper one;
+    ``None``: ``mode`` is the mode that was wanted."""
+    models: Mapping[ModelRole, str] = field(default_factory=dict)
+    """The model of each role configured for the library, as its provider spells it, read with
+    the roles by ``RetrievalModes.choose``: a result names the models of the steps that ran."""
     reranker: RerankWith | None = None
     """What reorders them (``rerank``): the cross-encoder or the judge; set by
     ``RetrievalModes.choose`` from the library's choice, ``None`` without reranking."""
@@ -1621,7 +1707,9 @@ class ModeChoice:
         Returns:
             The cheaper choice, reranking as before.
         """
-        return replace(self, mode=self.cheaper, fallback_reason=reason)
+        return replace(
+            self, mode=self.cheaper, fallback_reason=reason, wanted=self.wanted or self.mode
+        )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1799,26 +1887,45 @@ class ModeRegistry:
         rerank = ModelRole.RERANKER in self.roles
         if asked is not None:
             mode = self.check(asked)
-            return ModeChoice(mode=mode, rerank=rerank, cheaper=self.cheaper_than(mode))
+            return ModeChoice(
+                mode=mode, rerank=rerank, source=ModeSource.CALL, cheaper=self.cheaper_than(mode)
+            )
         reason: FallbackReason | None = None
-        for setting in (account, library, instance):
+        source, wanted = ModeSource.DEFAULT, None
+        settings = (
+            (account, ModeSource.ACCOUNT),
+            (library, ModeSource.LIBRARY),
+            (instance, ModeSource.INSTANCE),
+        )
+        for setting, named_by in settings:
             if setting is None:
                 continue
+            if source is ModeSource.DEFAULT:  # the first setting is what the search set out to run
+                source = named_by
             if self.is_available(setting) and self.is_allowed(setting):
                 return ModeChoice(
                     mode=setting,
                     rerank=rerank,
                     fallback_reason=reason,
+                    source=source,
+                    wanted=wanted,
                     cheaper=self.cheaper_than(setting),
                 )
             reason = reason or self._skipped(setting)
+            wanted = wanted or setting
         best = self.best()
         if reason is None and not self.vector_store:
             with_store = replace(self, vector_store=True)
             if with_store.best() != best:
                 reason = FallbackReason.VECTOR_STORE_UNAVAILABLE
+                wanted = with_store.best()
         return ModeChoice(
-            mode=best, rerank=rerank, fallback_reason=reason, cheaper=self.cheaper_than(best)
+            mode=best,
+            rerank=rerank,
+            fallback_reason=reason,
+            source=source,
+            wanted=wanted,
+            cheaper=self.cheaper_than(best),
         )
 
     def cheaper_than(self, mode: RetrievalMode) -> RetrievalMode:
@@ -2042,8 +2149,9 @@ class JudgeRating:
 
     id: str
     """The positional ID it rated (``c1`` ...); validated against the candidates it was given."""
-    score: int
-    """0 (unrelated) to ``JUDGE_MAX_SCORE`` (answers the query)."""
+    score: float
+    """0 (unrelated) to ``JUDGE_MAX_SCORE`` (answers the query): a whole number from a chat
+    model, a decision model's probability times ``JUDGE_MAX_SCORE``."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -2211,6 +2319,29 @@ def judge_prompt(query: str, candidates: Sequence[JudgedCandidate]) -> str:
     return "\n".join(parts)
 
 
+def decision_state(query: str, candidates: Sequence[JudgedCandidate]) -> dict[str, object]:
+    """Build what a decision model judges (#735): the query and each candidate's text.
+
+    The state is sent as JSON, so nothing is escaped; the query and each text are cut to the
+    judge's limits. Candidates are named by position (``c1`` ...), as in ``judge_prompt``, and
+    ``DECISION_QUESTION`` asks about each by that name. Nothing else is sent: no chunk ID, no
+    library, no version.
+
+    Args:
+        query: The query text.
+        candidates: The candidates, best first as the search found them.
+
+    Returns:
+        ``query`` and ``candidates`` (each candidate's text by its positional ID).
+    """
+    return {
+        "query": query[:MAX_JUDGE_QUERY_CHARS],
+        "candidates": {
+            judge_id(i): c.text[:MAX_JUDGE_DOCUMENT_CHARS] for i, c in enumerate(candidates)
+        },
+    }
+
+
 def judged_scores(
     candidates: Sequence[JudgedCandidate], ratings: Sequence[JudgeRating]
 ) -> tuple[float, ...]:
@@ -2232,7 +2363,7 @@ def judged_scores(
         InvalidJudgmentError: The ratings are not exactly one bounded score per candidate.
     """
     given = {judge_id(i): i for i in range(len(candidates))}
-    scores: dict[int, int] = {}
+    scores: dict[int, float] = {}
     for rating in ratings:
         position = given.get(rating.id)
         if position is None:
@@ -2241,8 +2372,8 @@ def judged_scores(
             raise InvalidJudgmentError(JUDGE_RATED_TWICE)
         if (
             isinstance(rating.score, bool)
-            or not isinstance(rating.score, int)
-            or not 0 <= rating.score <= JUDGE_MAX_SCORE
+            or not isinstance(rating.score, int | float)
+            or not 0 <= rating.score <= JUDGE_MAX_SCORE  # never true of NaN
         ):
             raise InvalidJudgmentError(JUDGE_OUT_OF_BOUNDS)
         scores[position] = rating.score
@@ -2533,6 +2664,10 @@ class ProviderKind(StrEnum):
     TEI = "tei"
     """Hugging Face Text Embeddings Inference serving a reranker (``POST /rerank``): the
     ``reranker`` role only."""
+    SYSTEM_ONE = "system-one"
+    """A decision model behind the System One API (``POST <base_url>/v1/systemone``, #735):
+    TypeSafe's Jev, the decision models Ollama runs, basal. It answers typed questions with
+    probabilities and writes no text: the ``judge`` role only."""
     LOCAL = "local"
     """Models in this process (fastembed, the ``[local]`` extra, #245): no endpoint at all."""
 
@@ -2587,16 +2722,19 @@ class ProviderKind(StrEnum):
         """Say whether the kind can serve the embedding role.
 
         Returns:
-            False for Anthropic (no embedding API) and TEI (served here as a reranker).
+            False for Anthropic (no embedding API), TEI (served here as a reranker) and the
+            System One API (decision models).
         """
-        return self not in {ProviderKind.ANTHROPIC, ProviderKind.TEI}
+        return self not in {ProviderKind.ANTHROPIC, ProviderKind.TEI, ProviderKind.SYSTEM_ONE}
 
     @property
     def has_chat(self) -> bool:
         """Say whether the kind can serve the ``llm`` and ``judge`` roles.
 
         Returns:
-            False for TEI, which serves a reranker only.
+            False for TEI, which serves a reranker only. True for the System One API, whose
+            decision models serve the ``judge`` role and no other: they write no text, so every
+            call of the ``llm`` role fails on one.
         """
         return self is not ProviderKind.TEI
 

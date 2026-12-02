@@ -543,7 +543,7 @@ class SearchSpan(Protocol):
         """Record the mode that answered, when a pipeline fell back to a cheaper one.
 
         Args:
-            mode: The mode in the result (``retrieval_mode``).
+            mode: The mode in the result (``retrieval.mode``).
         """
         ...
 
@@ -2019,6 +2019,10 @@ class CandidateJudge(Protocol):
     delimited text (``judge_prompt``), an output validator that refuses any ID it was not given
     (``judged_scores``) with no retry, a token cap, and the limits of every LLM step
     (``agent_limits``). It receives the query text and the candidates' chunk text only.
+
+    A decision model (a ``system-one`` profile, #735) is asked in one request too, one yes/no
+    question per candidate about a state that holds the query and the candidates
+    (``decision_state``): each rating is the probability it answers, times ``JUDGE_MAX_SCORE``.
     """
 
     async def judge(

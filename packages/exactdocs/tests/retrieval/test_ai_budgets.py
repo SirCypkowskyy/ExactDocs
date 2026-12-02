@@ -378,7 +378,12 @@ async def _search(
     result = await world.module.search_docs(
         SearchDocsQuery(library=library, query="token", mode=mode), caller=caller
     )
-    return result.retrieval_mode, result.fallback_reason, result.reranked, bool(result.results)
+    return (
+        result.retrieval.mode,
+        result.retrieval.fallback_reason,
+        bool(result.coverage.reranked),
+        bool(result.results),
+    )
 
 
 def _limit(kind: str, window: SpendWindow = DAY, usd: float | None = 1, tokens: int | None = None):
@@ -761,7 +766,7 @@ async def test_a_fallback_never_answers_from_another_version() -> None:
         SearchDocsQuery(library=LIB, ref="v1", query="retry_policy", mode="agentic"), caller=ADA
     )
 
-    assert (result.retrieval_mode, result.version) == (BM25, "v1")
+    assert (result.retrieval.mode, result.version) == (BM25, "v1")
     assert result.results
     assert {r.commit_sha for r in result.results} == {"1" * 40}  # v1's commit only
     with pytest.raises(VersionNotIndexedError):
@@ -1082,6 +1087,7 @@ async def test_the_budget_is_applied_to_the_choice_itself_so_every_later_stage_s
         rerank=False,
         cheaper=BM25,
         fallback_reason=FallbackReason.LLM_BUDGET_REACHED,
+        wanted=AGENTIC,
         caller=ADA,
     )
 
