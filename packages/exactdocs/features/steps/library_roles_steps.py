@@ -88,7 +88,9 @@ def _grant(context: Context, library: str, kind: str, subject: str, role: str) -
     assert granted.status_code == HTTPStatus.OK, granted.text
 
 
-def _mcp(context: Context, username: str, tool: str, arguments: dict[str, Any]) -> dict[str, Any]:
+def call_tool(
+    context: Context, username: str, tool: str, arguments: dict[str, Any]
+) -> dict[str, Any]:
     body = {
         "jsonrpc": "2.0",
         "id": 1,
@@ -160,15 +162,17 @@ def step_can_read(context: Context, username: str) -> None:
         context, "GET", f"{base}/article", session=person["session"], params={"path": article}
     )
     assert read.status_code == HTTPStatus.OK, read.text
-    found = _mcp(context, username, "search_docs", {"library": library, "query": "retry_policy"})
+    found = call_tool(
+        context, username, "search_docs", {"library": library, "query": "retry_policy"}
+    )
     assert not found.get("isError"), found
-    shown = _mcp(context, username, "read_article", {"library": library, "path": article})
+    shown = call_tool(context, username, "read_article", {"library": library, "path": article})
     assert not shown.get("isError"), shown
     for tool, arguments in [  # the MCP App tools: the same reads, as UI
         ("view_search", {"library": library, "query": "retry_policy"}),
         ("view_article", {"library": library, "path": article}),
     ]:
-        viewed = _mcp(context, username, tool, arguments)
+        viewed = call_tool(context, username, tool, arguments)
         assert not viewed.get("isError"), viewed
 
 
@@ -189,7 +193,7 @@ def step_refused_reading(context: Context, username: str) -> None:
         ("view_search", {"library": "/fixture/docs-repo", "query": "retry_policy"}),
         ("view_article", {"library": "/fixture/docs-repo", "path": "docs/guide/install.md"}),
     ]:
-        refused = _mcp(context, username, tool, arguments)
+        refused = call_tool(context, username, tool, arguments)
         assert refused["isError"], refused
         assert "not_found" in json.dumps(refused), refused
 
@@ -252,9 +256,9 @@ def step_cannot_discover(context: Context, username: str, library: str) -> None:
     response = send_as(context, "GET", "/api/v1/libraries", token=token)
     assert response.status_code == HTTPStatus.OK, response.text
     assert library not in response.text
-    listing = _mcp(context, username, "list_libraries", {})
+    listing = call_tool(context, username, "list_libraries", {})
     assert library not in str(listing)
-    resolved = _mcp(
+    resolved = call_tool(
         context, username, "resolve-library-id", {"libraryName": "docs-repo", "query": "retry"}
     )
     assert library not in str(resolved)
@@ -262,7 +266,7 @@ def step_cannot_discover(context: Context, username: str, library: str) -> None:
         ("view_search", {"library": library, "query": "retry_policy"}),
         ("view_article", {"library": library, "path": "docs/guide/install.md"}),
     ]:
-        refused = _mcp(context, username, tool, arguments)
+        refused = call_tool(context, username, tool, arguments)
         assert refused["isError"], refused
         assert "not_found" in json.dumps(refused), refused
 
@@ -272,7 +276,7 @@ def step_hidden_query(context: Context, username: str) -> None:
     hidden = "/fixture/docs-repo"
     missing = "/missing/docs-repo"
     answers = [
-        _mcp(context, username, "query-docs", {"libraryId": library, "query": "retry"})
+        call_tool(context, username, "query-docs", {"libraryId": library, "query": "retry"})
         for library in (hidden, missing)
     ]
     assert all(answer.get("isError") and "not_found" in str(answer) for answer in answers), answers

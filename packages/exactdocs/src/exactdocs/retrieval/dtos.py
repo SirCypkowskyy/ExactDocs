@@ -60,6 +60,9 @@ from exactdocs.retrieval.models import (
     KeySource,
     ModelCheck,
     ModelRole,
+    ModeRegistry,
+    ModeRule,
+    ModeRuleKind,
     Outline,
     OutlineNode,
     ProfileOrigin,
@@ -1646,6 +1649,9 @@ class LibraryRetrievalOut(_Dto):
     (`mode_unavailable`), or the vector store cannot be loaded (`vector_store_unavailable`)."""
     available_modes: list[RetrievalMode]
     """The modes a call or a setting may name now."""
+    modes: list[ModeStatusOut] = Field(default_factory=list)
+    """Every mode: whether it can run for this library now (and which model role it lacks), and
+    whether the calling account may use it (#731)."""
     configured_roles: list[ModelRole]
     """The model roles this library's searches may use now (none with AI off)."""
     ai_enabled: bool = True
@@ -1681,6 +1687,172 @@ class LibraryRetrievalOut(_Dto):
     user-channel note when it opens the folder) or `trusted` (also the root's file as system
     instructions). Turning it on re-imports the library's versions (a `reprocess` job) so they
     keep their files; the other changes apply at the next search."""
+
+
+class ModeStatusOut(_Dto):
+    """Whether one retrieval mode can be chosen now, and why not (#731)."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    mode: RetrievalMode
+    """The mode."""
+    available: bool
+    """It can run now: its model roles are configured and, if it needs one, the vector store
+    loads."""
+    allowed: bool
+    """The calling account may use it: no mode rule limits the account, or its role's and
+    groups' rules list the mode. `bm25` is always allowed."""
+    missing_roles: list[ModelRole]
+    """The model roles it needs that are not configured (`embedding`, `llm`); empty when none
+    is missing."""
+    vector_store: bool = True
+    """False: its roles are configured, but the vector store cannot be loaded here."""
+
+    @classmethod
+    def all_of(cls, registry: ModeRegistry) -> list[Self]:
+        """Describe every mode for one registry.
+
+        Args:
+            registry: What can run, and what the calling account may use.
+
+        Returns:
+            One entry per mode, in ``RetrievalMode`` order.
+        """
+        return [
+            cls(
+                mode=mode,
+                available=registry.is_available(mode),
+                allowed=registry.is_allowed(mode),
+                missing_roles=list(registry.missing_roles(mode)),
+                vector_store=not registry.blocked_by_vector_store(mode),
+            )
+            for mode in RetrievalMode
+        ]
+
+
+class GetAccountRetrievalQuery(_Dto):
+    """Whose own default mode to read."""
+
+    account: str = Field(max_length=MAX_NAME)
+    """The account's ID: the caller's."""
+
+
+class SetAccountRetrievalCommand(_Dto):
+    """Set (or clear, with no ``mode``) the mode an account's own searches use by default."""
+
+    account: str = Field(max_length=MAX_NAME)
+    """The account's ID: the caller's."""
+    mode: str | None = Field(default=None, max_length=MAX_NAME)
+    """`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`: one the account may use and that
+    can run now. Empty: no default of its own."""
+
+    @field_validator("mode", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value: object) -> object:
+        """Treat a blank mode as none.
+
+        Args:
+            value: The raw mode.
+
+        Returns:
+            ``None`` for blank text, otherwise the value unchanged.
+        """
+        return None if isinstance(value, str) and not value.strip() else value
+
+
+class AccountRetrievalOut(_Dto):
+    """An account's own default mode, and what its searches may use (#731)."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    mode: RetrievalMode | None
+    """The default the account chose for its own searches, in the web UI and through its tokens;
+    null: none, so the library's mode applies, else the instance's."""
+    instance_mode: RetrievalMode | None
+    """The instance's setting (`EXACTDOCS_AI__MODE`); null: the best mode configured."""
+    effective_mode: RetrievalMode
+    """The mode its searches without `mode` run in now, on a library with no mode of its own."""
+    fallback_reason: FallbackReason | None = Field(default=None)
+    """Set when its own or the instance's mode was skipped: it cannot run now
+    (`mode_unavailable`, `vector_store_unavailable`) or the account may no longer use it
+    (`mode_not_allowed`)."""
+    limited: bool
+    """A mode rule of its role or of one of its groups limits the account; false: it may use
+    every mode."""
+    modes: list[ModeStatusOut]
+    """Every mode: whether it can run now and whether this account may use it."""
+
+
+class ModeRuleOut(_Dto):
+    """The retrieval modes the accounts of one role, or the members of one group, may use."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    kind: ModeRuleKind
+    """`role`: every account with that account role. `group`: every member of that group."""
+    subject: str
+    """`admin` or `user`, or the group's name as ExactDocs stores it (with the provider's
+    `group_prefix`)."""
+    modes: list[RetrievalMode]
+    """The modes it allows, in the modes' own order. `bm25` is allowed whether listed or not."""
+    configured: bool
+    """Set in the configuration file (`[ai.mode_rules]`), so read-only here."""
+
+    @classmethod
+    def from_model(cls, rule: ModeRule) -> Self:
+        """Describe a rule.
+
+        Args:
+            rule: The rule.
+
+        Returns:
+            The DTO.
+        """
+        return cls(
+            kind=rule.kind,
+            subject=rule.subject,
+            modes=[mode for mode in RetrievalMode if mode in rule.modes],
+            configured=rule.configured,
+        )
+
+
+class ModeRulesOut(_Dto):
+    """Every mode rule, and what each mode needs to run on this instance."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    rules: list[ModeRuleOut]
+    """The rules: the configuration file's first, then the stored ones; roles before groups."""
+    instance_mode: RetrievalMode | None
+    """The instance's setting (`EXACTDOCS_AI__MODE`); null: the best mode configured."""
+    modes: list[ModeStatusOut]
+    """Every mode: whether it can run now, and whether the caller's own account may use it."""
+
+
+class ListModeRulesQuery(_Dto):
+    """List the mode rules (operators)."""
+
+
+class SaveModeRuleCommand(_Dto):
+    """Set the modes a role's accounts or a group's members may use, replacing its rule."""
+
+    kind: ModeRuleKind
+    """`role` or `group`."""
+    subject: str = Field(min_length=1, max_length=MAX_NAME)
+    """`admin` or `user`, or the group's name as ExactDocs stores it (with the provider's
+    `group_prefix`, as on a library's sharing page)."""
+    modes: list[RetrievalMode] = Field(min_length=1, max_length=len(RetrievalMode))
+    """The modes allowed; at least one. A mode this instance cannot run yet may be listed: it
+    counts once its model is configured."""
+
+
+class RemoveModeRuleCommand(_Dto):
+    """Remove the mode rule of a role or a group."""
+
+    kind: ModeRuleKind
+    """`role` or `group`."""
+    subject: str = Field(min_length=1, max_length=MAX_NAME)
+    """The role or the group whose rule goes."""
 
 
 class ForgetLibraryCommand(_Dto):
