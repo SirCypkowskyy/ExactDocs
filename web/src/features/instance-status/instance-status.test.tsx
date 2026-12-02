@@ -422,7 +422,7 @@ describe("the release check's switch", () => {
 
   it("is off by default and switches the check on", async () => {
     const fetchMock = serve({});
-    fetchMock.mockImplementation(async (input: string, init?: RequestInit) => {
+    fetchMock.mockImplementation(async (_input: string, init?: RequestInit) => {
       if (init?.method === "PUT") {
         expect(JSON.parse(String(init.body))).toEqual({ enabled: true });
         return Response.json(releaseOf({ latest: "0.12.0" }));
