@@ -236,6 +236,7 @@ nav = [
       { "Version-pinned coding tasks" = "evals/coding-tasks.md" },
       { "Coding-agent CLIs" = "evals/harnesses.md" },
       { "Running the harness benchmark" = "evals/harnesses-running.md" },
+      { "Search load benchmark" = "evals/load.md" },
     ] },
     { "Branching and releases" = [
       "releasing/index.md",
@@ -291,6 +292,10 @@ nav = [
       { "How Grounded Docs was measured" = "benchmark/comparison/grounded-docs.md" },
       { "Grounded Docs: every table" = "benchmark/comparison/grounded-docs-results.md" },
       { "Every run" = "benchmark/comparison/history.md" },
+    ] },
+    { "Search load results" = [
+      "benchmark/load/index.md",
+      { "Every run" = "benchmark/load/history.md" },
     ] },
     { "Recommended defaults" = "benchmark/defaults.md" },
   ] },

@@ -144,6 +144,11 @@ coding-tasks *args:
 harness-bench *args:
     uv run python packages/exactdocs/evals/run_harness_bench.py {{ args }}
 
+# Search load benchmark (never in CI): searches/s and latency over REST and MCP on one SQLite process and on 1, 2 and 4 PostgreSQL processes (docs/evals/load.md); PostgreSQL needs --postgres-url or EXACTDOCS_TEST_POSTGRES_URL
+[positional-arguments]
+load-bench *args:
+    uv run python packages/exactdocs/evals/run_load_bench.py "$@"
+
 # Benchmark pages (docs/benchmark/): refill their tables from evals/results/*.json and the golden set; `--check` fails when one is out of date
 bench-pages *args:
     uv run python packages/exactdocs/evals/run_bench_pages.py {{ args }}
