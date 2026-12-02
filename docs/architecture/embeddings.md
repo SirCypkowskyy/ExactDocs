@@ -112,6 +112,9 @@ upsert on SQLite and PostgreSQL.
     - its library's (`library`, the library ID);
     - the embedding budget's (`embedding`, `""`).
 - `unpriced` counts the requests whose model has no known price.
+- The counters (tokens, requests, micro-dollars) are 64-bit `BigInteger`, as the budgets they are
+  compared with. Until `38424919f102` they were PostgreSQL `integer`s, which stopped a window at
+  2^31 - 1, about $2,147 or 2.1 billion tokens, with `integer out of range` (#722).
 - Before each batch `AiSpend.embedding_batch` checks the embedding, instance and library budgets and
   raises `AiBudgetReachedError` (`ai_budget_reached`), which fails the job. A library's budget is
   its own `LibraryAi.budgets` from `retrieval_library_settings`, merged with the instance's
