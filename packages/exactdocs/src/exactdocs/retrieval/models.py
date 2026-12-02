@@ -1326,7 +1326,8 @@ class ModelRole(StrEnum):
     LLM = "llm"
     """Writes hypothetical answers (HyDE) and drives the agentic explorer."""
     JUDGE = "judge"
-    """An LLM that grades candidates (#96); the ``llm`` role when it is not set."""
+    """An LLM that grades candidates (#96), or a decision model that gives each the probability
+    that it answers the query (#735); the ``llm`` role when it is not set."""
 
     @property
     def thinks(self) -> bool:
@@ -1365,7 +1366,8 @@ class RerankWith(StrEnum):
     """The ``reranker`` role: a cross-encoder behind an endpoint or in process. Cheaper, so the
     default."""
     JUDGE = "judge"
-    """The ``judge`` role: an LLM rates every candidate in one call."""
+    """The ``judge`` role: an LLM rates every candidate in one call, or a decision model behind
+    a ``system-one`` profile gives each a probability in one call."""
 
 
 def pick_reranker(roles: Collection[ModelRole], wanted: RerankWith) -> RerankWith | None:
@@ -1905,8 +1907,9 @@ class JudgeRating:
 
     id: str
     """The positional ID it rated (``c1`` ...); validated against the candidates it was given."""
-    score: int
-    """0 (unrelated) to ``JUDGE_MAX_SCORE`` (answers the query)."""
+    score: float
+    """0 (unrelated) to ``JUDGE_MAX_SCORE`` (answers the query): a whole number from a chat
+    model, a decision model's probability times ``JUDGE_MAX_SCORE``."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -2074,6 +2077,29 @@ def judge_prompt(query: str, candidates: Sequence[JudgedCandidate]) -> str:
     return "\n".join(parts)
 
 
+def decision_state(query: str, candidates: Sequence[JudgedCandidate]) -> dict[str, object]:
+    """Build what a decision model judges (#735): the query and each candidate's text.
+
+    The state is sent as JSON, so nothing is escaped; the query and each text are cut to the
+    judge's limits. Candidates are named by position (``c1`` ...), as in ``judge_prompt``, and
+    ``DECISION_QUESTION`` asks about each by that name. Nothing else is sent: no chunk ID, no
+    library, no version.
+
+    Args:
+        query: The query text.
+        candidates: The candidates, best first as the search found them.
+
+    Returns:
+        ``query`` and ``candidates`` (each candidate's text by its positional ID).
+    """
+    return {
+        "query": query[:MAX_JUDGE_QUERY_CHARS],
+        "candidates": {
+            judge_id(i): c.text[:MAX_JUDGE_DOCUMENT_CHARS] for i, c in enumerate(candidates)
+        },
+    }
+
+
 def judged_scores(
     candidates: Sequence[JudgedCandidate], ratings: Sequence[JudgeRating]
 ) -> tuple[float, ...]:
@@ -2095,7 +2121,7 @@ def judged_scores(
         InvalidJudgmentError: The ratings are not exactly one bounded score per candidate.
     """
     given = {judge_id(i): i for i in range(len(candidates))}
-    scores: dict[int, int] = {}
+    scores: dict[int, float] = {}
     for rating in ratings:
         position = given.get(rating.id)
         if position is None:
@@ -2104,8 +2130,8 @@ def judged_scores(
             raise InvalidJudgmentError(JUDGE_RATED_TWICE)
         if (
             isinstance(rating.score, bool)
-            or not isinstance(rating.score, int)
-            or not 0 <= rating.score <= JUDGE_MAX_SCORE
+            or not isinstance(rating.score, int | float)
+            or not 0 <= rating.score <= JUDGE_MAX_SCORE  # never true of NaN
         ):
             raise InvalidJudgmentError(JUDGE_OUT_OF_BOUNDS)
         scores[position] = rating.score
@@ -2396,6 +2422,10 @@ class ProviderKind(StrEnum):
     TEI = "tei"
     """Hugging Face Text Embeddings Inference serving a reranker (``POST /rerank``): the
     ``reranker`` role only."""
+    SYSTEM_ONE = "system-one"
+    """A decision model behind the System One API (``POST <base_url>/v1/systemone``, #735):
+    TypeSafe's Jev, the decision models Ollama runs, basal. It answers typed questions with
+    probabilities and writes no text: the ``judge`` role only."""
     LOCAL = "local"
     """Models in this process (fastembed, the ``[local]`` extra, #245): no endpoint at all."""
 
@@ -2450,16 +2480,19 @@ class ProviderKind(StrEnum):
         """Say whether the kind can serve the embedding role.
 
         Returns:
-            False for Anthropic (no embedding API) and TEI (served here as a reranker).
+            False for Anthropic (no embedding API), TEI (served here as a reranker) and the
+            System One API (decision models).
         """
-        return self not in {ProviderKind.ANTHROPIC, ProviderKind.TEI}
+        return self not in {ProviderKind.ANTHROPIC, ProviderKind.TEI, ProviderKind.SYSTEM_ONE}
 
     @property
     def has_chat(self) -> bool:
         """Say whether the kind can serve the ``llm`` and ``judge`` roles.
 
         Returns:
-            False for TEI, which serves a reranker only.
+            False for TEI, which serves a reranker only. True for the System One API, whose
+            decision models serve the ``judge`` role and no other: they write no text, so every
+            call of the ``llm`` role fails on one.
         """
         return self is not ProviderKind.TEI
 

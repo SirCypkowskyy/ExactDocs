@@ -4,6 +4,10 @@ The judge is pydantic-ai's ``FunctionModel`` behind the real adapter (one ``Agen
 bounded ratings as its output, an output validator and the harness ``SpendLimits`` over the
 ledger), so no provider is ever called. A script decides what the judge answers: the ratings it
 is asked for, an ID it was not given, a score out of bounds, an error or a hang.
+
+A decision model (#735) is pydantic-ai's real ``SystemOneModel`` on a stand-in of the System One
+API (an ``httpx2.MockTransport`` answering in the shape of TypeSafe's OpenAPI document), so the
+request is the one a real server would receive. Nothing reaches TypeSafe.
 """
 
 import asyncio
@@ -17,7 +21,9 @@ from collections.abc import Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from typing import Any
 
+import httpx2
 import pytest
 from pydantic_ai.messages import (
     ModelMessage,
@@ -26,7 +32,11 @@ from pydantic_ai.messages import (
     ToolCallPart,
     UserPromptPart,
 )
+from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.instrumented import InstrumentationSettings, instrument_model
+from pydantic_ai.models.system_one import SystemOneModel
+from pydantic_ai.providers.system_one import SystemOneProvider
 from pydantic_ai.usage import RequestUsage
 
 from exactdocs.retrieval.adapters.driven.ai_judge import PydanticAiCandidateJudge
@@ -42,6 +52,7 @@ from exactdocs.retrieval.adapters.driven.memory import (
 )
 from exactdocs.retrieval.constants import (
     CHARS_PER_TOKEN,
+    DECISION_QUESTION,
     DEFAULT_RERANK_TOP_N,
     JUDGE_BASE_TOKENS,
     JUDGE_INPUT_TOKEN_BUDGET,
@@ -51,6 +62,7 @@ from exactdocs.retrieval.constants import (
     JUDGE_TOKENS_PER_CANDIDATE,
     LLM_TOKEN_LIMIT,
     MAX_JUDGE_DOCUMENT_CHARS,
+    MAX_JUDGE_QUERY_CHARS,
 )
 from exactdocs.retrieval.dtos import (
     ArticleChunksIn,
@@ -95,6 +107,7 @@ from exactdocs.retrieval.models import (
     SourceHost,
     SpendWindow,
     ThinkingLevel,
+    decision_state,
     estimated_tokens,
     judge_id,
     judge_max_tokens,
@@ -200,6 +213,68 @@ class ScriptedJudge:
         return FunctionModel(self, model_name="judge-mini")
 
 
+DECISION_TOKENS = 300
+"""Input tokens the stand-in System One API reports per call; one output token per answer."""
+
+
+@dataclass(slots=True)
+class ScriptedDecisions:
+    """A stand-in of the System One API behind pydantic-ai's real ``SystemOneModel`` (#735).
+
+    It answers each yes/no question with a probability, the last candidate's the highest (so the
+    best last), unless told to misbehave.
+    """
+
+    calls: list[dict[str, Any]] = field(default_factory=list)
+    """Every request body, in order."""
+    keys: list[str | None] = field(default_factory=list)
+    """The ``Authorization`` header of each request."""
+    noul: object = None
+    """Answer every question with this instead of a probability."""
+    skip_last: bool = False
+    """Leave the last question unanswered."""
+    status: int = 200
+    """Answer with this status and an error body."""
+    garbage: bool = False
+    """Answer something that is not JSON."""
+    hang: bool = False
+
+    async def __call__(self, request: httpx2.Request) -> httpx2.Response:
+        assert (request.method, request.url.path) == ("POST", "/v1/systemone")
+        body = json.loads(request.content)
+        self.calls.append(body)
+        self.keys.append(request.headers.get("authorization"))
+        if self.hang:
+            await asyncio.sleep(10)
+        if self.status != httpx2.codes.OK:
+            return httpx2.Response(self.status, json={"detail": "refused"})
+        if self.garbage:
+            return httpx2.Response(200, text="<html>not the API</html>")
+        asked = list(body["questions"])
+        answers = {
+            name: {"type": "noul", "noul": (n + 1) / len(asked) if self.noul is None else self.noul}
+            for n, name in enumerate(asked)
+        }
+        if self.skip_last:
+            del answers[asked[-1]]
+        usage = {"input_tokens": DECISION_TOKENS, "output_tokens": len(answers)}
+        return httpx2.Response(
+            200, json={"model": "jev-1.14.0", "answers": answers, "usage": usage}
+        )
+
+    def model(self) -> Model:
+        provider = SystemOneProvider(
+            base_url="https://api.typesafe.ai",
+            api_key="s1-key",
+            http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(self)),
+        )
+        # Instrumented without content, as the factory hands every model over.
+        return instrument_model(
+            SystemOneModel("jev-latest", provider=provider),
+            InstrumentationSettings(include_content=False),
+        )
+
+
 @dataclass(slots=True)
 class CountingReranker:
     calls: int = 0
@@ -214,7 +289,7 @@ class CountingReranker:
 class FakeFactory:
     """Implements ``ModelFactory``: the scripted judge's model, a counting cross-encoder."""
 
-    judge: ScriptedJudge
+    judge: ScriptedJudge | ScriptedDecisions
     cross: CountingReranker
     chats: list[tuple[str, str]] = field(default_factory=list)
 
@@ -328,7 +403,7 @@ class RecordingTracer:
 @dataclass(slots=True)
 class World:
     module: RetrievalModule
-    judge: ScriptedJudge
+    judge: ScriptedJudge | ScriptedDecisions
     cross: CountingReranker
     factory: FakeFactory
     ledger: InMemorySpendLedger
@@ -339,7 +414,7 @@ async def _world(
     *,
     roles: InstanceRoles = BOTH,
     rerank_with: RerankWith = RerankWith.CROSS_ENCODER,
-    judge: ScriptedJudge | None = None,
+    judge: ScriptedJudge | ScriptedDecisions | None = None,
     limits: RerankLimits | None = None,
     budgets: Budgets | None = None,
     sections: Sequence[str] = SECTIONS,
@@ -624,6 +699,8 @@ def test_valid_ratings_give_one_score_per_candidate_in_their_order() -> None:
         ([("c1", 1), ("c2", 11)], "a score outside 0 to 10"),
         ([("c1", -1), ("c2", 1)], "a score outside 0 to 10"),
         ([("c1", True), ("c2", 1)], "a score outside 0 to 10"),
+        ([("c1", 10.5), ("c2", 1)], "a score outside 0 to 10"),
+        ([("c1", math.nan), ("c2", 1)], "a score outside 0 to 10"),
     ],
     ids=[
         "past-the-end",
@@ -636,10 +713,12 @@ def test_valid_ratings_give_one_score_per_candidate_in_their_order() -> None:
         "too-high",
         "negative",
         "bool",
+        "probability-too-high",
+        "not-a-number",
     ],
 )
 def test_ratings_that_are_not_one_bounded_score_per_candidate_are_refused(
-    ratings: list[tuple[str, int]], fault: str
+    ratings: list[tuple[str, float]], fault: str
 ) -> None:
     with pytest.raises(InvalidJudgmentError) as raised:
         judged_scores([A, B], [JudgeRating(id=c, score=s) for c, s in ratings])
@@ -1070,3 +1149,167 @@ async def test_a_library_in_any_script_is_judged_in_one_call_within_the_step_lim
     window = len(CANDIDATE.findall(prompt))
     assert window == result.coverage.reranked < 200
     assert _real_tokens(JUDGE_INSTRUCTIONS + prompt) + judge_max_tokens(window) < LLM_TOKEN_LIMIT
+
+
+# ---------------------------------------------------------------- a decision model (#735)
+
+
+async def test_a_decision_model_reorders_the_candidates_by_its_probabilities_in_one_call() -> None:
+    decisions = ScriptedDecisions()
+    world = await _world(rerank_with=RerankWith.JUDGE, judge=decisions)
+    found = await _unreranked(8)
+
+    result = await _search(world)
+
+    assert (result.reranked, result.fallback_reason) == (True, None)
+    assert [r.chunk_id for r in result.results] == found[4::-1][:3]
+    assert [r.score for r in result.results] == pytest.approx([1.0, 0.8, 0.6])
+    assert result.coverage.reranked == 5
+    assert world.cross.calls == 0
+    assert len(decisions.calls) == 1, "one call answers for every candidate"
+    assert decisions.keys == ["Bearer s1-key"]
+
+
+async def test_a_decision_model_gets_the_query_and_the_candidates_text_only() -> None:
+    decisions = ScriptedDecisions()
+    world = await _world(rerank_with=RerankWith.JUDGE, judge=decisions)
+    found = await _unreranked(8)
+
+    await _search(world)
+
+    (body,) = decisions.calls
+    ids = ["c1", "c2", "c3", "c4", "c5"]
+    assert set(body) == {"model", "state", "questions"}
+    assert body["model"] == "jev-latest"
+    assert body["state"] == {"query": QUERY, "candidates": dict(zip(ids, SECTIONS, strict=False))}
+    assert list(body["questions"]) == ids
+    for name, question in body["questions"].items():
+        assert question["type"] == "noul"
+        assert question["instructions"]["question"] == DECISION_QUESTION.format(id=name)
+    sent = json.dumps(body)
+    assert not any(chunk_id in sent for chunk_id in found), "never a chunk ID"
+    assert "acme" not in sent, "no library"
+    assert "m2" not in sent, "no version"
+
+
+def test_a_long_query_and_a_long_candidate_are_cut_for_a_decision_model() -> None:
+    long = JudgedCandidate(chunk_id=ChunkId("aa"), text="x" * (MAX_JUDGE_DOCUMENT_CHARS + 500))
+
+    state = decision_state("q" * (MAX_JUDGE_QUERY_CHARS + 500), [long, B])
+
+    assert state == {
+        "query": "q" * MAX_JUDGE_QUERY_CHARS,
+        "candidates": {"c1": "x" * MAX_JUDGE_DOCUMENT_CHARS, "c2": "b"},
+    }
+
+
+def test_a_probability_is_a_rating_like_any_other() -> None:
+    ratings = [JudgeRating(id="c2", score=10.0), JudgeRating(id="c1", score=2.5)]
+
+    assert judged_scores([A, B], ratings) == (0.25, 1.0)
+
+
+@pytest.mark.parametrize(
+    "decisions",
+    [
+        ScriptedDecisions(noul=1.5),
+        ScriptedDecisions(noul="high"),
+        ScriptedDecisions(skip_last=True),
+        ScriptedDecisions(status=429),
+        ScriptedDecisions(status=500),
+        ScriptedDecisions(garbage=True),
+    ],
+    ids=["above-one", "not-a-number", "one-unanswered", "rate-limited", "error", "not-json"],
+)
+async def test_a_decision_model_that_fails_or_answers_something_unusable_keeps_the_order(
+    decisions: ScriptedDecisions,
+) -> None:
+    world = await _world(rerank_with=RerankWith.JUDGE, judge=decisions)
+    found = await _unreranked(3)
+
+    result = await _search(world)
+
+    assert [r.chunk_id for r in result.results] == found
+    assert (result.reranked, result.fallback_reason) == (False, FallbackReason.RERANKER_FAILED)
+    assert len(decisions.calls) == 1, "asked once, never again"
+
+
+async def test_a_decision_model_that_does_not_answer_in_time_keeps_the_order() -> None:
+    world = await _world(
+        rerank_with=RerankWith.JUDGE,
+        judge=ScriptedDecisions(hang=True),
+        limits=RerankLimits(top_n=5, judge_timeout=0.05),
+    )
+    found = await _unreranked(3)
+
+    result = await _search(world)
+
+    assert [r.chunk_id for r in result.results] == found
+    assert (result.reranked, result.fallback_reason) == (False, FallbackReason.RERANKER_TIMEOUT)
+
+
+async def test_a_failing_decision_model_is_logged_without_the_query_or_any_text(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    world = await _world(rerank_with=RerankWith.JUDGE, judge=ScriptedDecisions(skip_last=True))
+
+    with caplog.at_level(logging.DEBUG):
+        await _search(world)
+
+    logged = caplog.text
+    assert "the judge of /acme/payments failed" in logged
+    assert QUERY not in logged.replace("retrieval", "")
+    assert "section" not in logged
+    assert "s1-key" not in logged
+
+
+async def test_a_decision_models_reported_tokens_count_to_the_callers_scopes() -> None:
+    world = await _world(rerank_with=RerankWith.JUDGE, judge=ScriptedDecisions())
+
+    await world.module.search_docs(
+        SearchDocsQuery(library=LIB, query=QUERY, limit=3), caller="user-1"
+    )
+
+    kinds = {(e.scope_kind, e.scope_id) for e in world.ledger.rows.values()}
+    assert kinds == {("instance", ""), ("library", LIB), ("user", "user-1")}
+    assert _tokens(world) == DECISION_TOKENS + 5, "what the API reported, counted once"
+    names = [o.name for o in world.tracer.opened]
+    assert "search_docs.judge" in names, "traced as the judge's stage"
+
+
+async def test_a_used_up_budget_answers_unreranked_without_calling_the_decision_model() -> None:
+    decisions = ScriptedDecisions()
+    world = await _world(rerank_with=RerankWith.JUDGE, judge=decisions)
+    await world.module.set_library_retrieval(
+        SetLibraryRetrievalCommand(
+            library=LIB, rerank_with=RerankWith.JUDGE, budgets={"daily_tokens": 10}
+        )
+    )
+    await _search(world)  # the first search uses the budget up
+
+    result = await _search(world)
+
+    assert (result.reranked, result.fallback_reason) == (False, FallbackReason.LLM_BUDGET_REACHED)
+    assert len(decisions.calls) == 1
+
+
+async def test_candidates_beyond_one_decision_call_keep_the_modes_order() -> None:
+    decisions = ScriptedDecisions()
+    world = await _world(
+        rerank_with=RerankWith.JUDGE, judge=decisions, limits=RerankLimits(top_n=200), sections=LONG
+    )
+    found = await _unreranked(50, LONG)
+    window = judge_window(
+        QUERY, [JudgedCandidate(chunk_id=ChunkId(c), text=LONG[0]) for c in found]
+    )
+
+    result = await _search(world, limit=window + 3)
+
+    (body,) = decisions.calls
+    assert 0 < window < 200
+    assert len(body["questions"]) == len(body["state"]["candidates"]) == window
+    assert all(len(t) <= MAX_JUDGE_DOCUMENT_CHARS for t in body["state"]["candidates"].values())
+    assert result.coverage.reranked == window
+    shown = [r.chunk_id for r in result.results]
+    assert shown[:window] == found[window - 1 :: -1], "the decided ones, most probable first"
+    assert shown[window:] == found[window : window + 3], "the rest in the mode's order"
