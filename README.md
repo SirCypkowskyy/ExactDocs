@@ -107,7 +107,7 @@ differ.</sub>
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/playground-dark.webp">
-        <img width="100%" src="docs/assets/screenshots/playground-light.webp" alt="The search playground with the query how do I retry failed calls on /acme/payments, ranked by hybrid search and by BM25 side by side, each result with its BM25 and vector rank.">
+        <img width="100%" src="docs/assets/screenshots/playground-light.webp" alt="The search playground with the query how do I retry failed calls on /acme/payments, ranked by hybrid search and by BM25 side by side, the hybrid results with their BM25 and vector rank.">
       </picture>
       <br><sub>The search playground ranks one query in two retrieval modes side by side.</sub>
     </td>

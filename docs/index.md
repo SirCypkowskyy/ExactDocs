@@ -162,7 +162,7 @@ and its headings.</figcaption>
 ![The search playground with the query how do I retry failed calls on /acme/payments, ranked by hybrid search and by BM25 side by side.](assets/screenshots/playground-dark.webp#only-dark){ loading=lazy }
 
 <figcaption>The search playground ranks one query in two retrieval modes side by side, with each
-result's BM25 and vector rank.</figcaption>
+hybrid result's BM25 and vector rank.</figcaption>
 
 </figure>
 
