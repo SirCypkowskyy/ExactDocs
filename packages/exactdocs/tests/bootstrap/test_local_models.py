@@ -4,6 +4,7 @@ The models are tiny stand-ins (``tiny_models``) run by the real fastembed and ON
 default models run in CI's ``[local]`` eval job and in ``test_local_models_real.py``.
 """
 
+import importlib
 import json
 import logging
 import shutil
@@ -21,7 +22,13 @@ from exactdocs.bootstrap.ai_models import (
     ConfiguredAi,
     configured_ai,
 )
-from exactdocs.bootstrap.constants import LOCAL_EXTRA, MODEL_MARKER
+from exactdocs.bootstrap.constants import (
+    CROSS_ENCODER_MAX_TOKENS,
+    LOCAL_EXTRA,
+    LOCAL_SDK_MODULE,
+    MODEL_MARKER,
+    PINNED_MODEL_REVISIONS,
+)
 from exactdocs.bootstrap.container import Container, _rerank_limits, _warn_undeclared_local
 from exactdocs.bootstrap.local_models import LocalModels
 from exactdocs.bootstrap.models_pull import pull
@@ -442,6 +449,40 @@ def test_pull_fetches_a_default_model_at_its_pinned_revision_and_again_on_a_mism
     ]
     marker = json.loads((tmp_path / BGE / MODEL_MARKER).read_text())
     assert marker["revision"] == PINNED
+
+
+MODERNBERT = "Alibaba-NLP/gte-reranker-modernbert-base"
+
+
+@pytest.mark.parametrize(
+    ("model", "onnx"),
+    [(MODERNBERT, "onnx/model.onnx"), (f"{MODERNBERT}-int8", "onnx/model_int8.onnx")],
+)
+def test_the_modernbert_reranker_is_pulled_from_its_own_onnx_export_at_its_pinned_revision(
+    tmp_path: Path, model: str, onnx: str
+) -> None:
+    hub = FakeHub(tmp_path / "no-fixture")
+
+    [outcome] = pull([model.lower()], tmp_path, download=hub)
+
+    assert outcome.ok, outcome.message
+    [(repository, files, revision)] = hub.downloads
+    assert (repository, revision) == (MODERNBERT, PINNED_MODEL_REVISIONS[model])
+    assert onnx in files
+    assert json.loads((tmp_path / model / MODEL_MARKER).read_text())["role"] == "reranker"
+
+
+def test_a_cross_encoder_reads_no_more_than_its_capped_window(
+    models_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sdk = importlib.import_module(LOCAL_SDK_MODULE)
+    monkeypatch.setitem(CROSS_ENCODER_MAX_TOKENS, RERANKER, 8)
+
+    loaded = sdk.load_cross_encoder(
+        RERANKER, models_dir / RERANKER, models_dir, threads=1, arena=False
+    )
+
+    assert loaded.model.tokenizer.truncation["max_length"] == 8
 
 
 @pytest.mark.parametrize(("cores", "threads"), [(8, 4), (4, 2), (1, 1), (None, 1)])
