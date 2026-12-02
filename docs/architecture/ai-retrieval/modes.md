@@ -98,9 +98,15 @@ cheaper one did.
     1. asks the `ModelRoles` port which roles the searched library may use (per library: one with AI
        off has none);
     2. builds a `ModeRegistry` (a mode can run when it has a pipeline and its roles);
-    3. picks the mode: the call's, else the library's (`LibraryModes` port,
-       `retrieval_library_settings`), else the instance's (`EXACTDOCS_AI__MODE`), else the best of
-       `DEFAULT_MODE_ORDER`.
+    3. limits the registry to what the caller may use (`ModePolicy`, #731): the mode rules
+       (`[ai.mode_rules]`, then `ModeSettings`, `retrieval_mode_rules`) matched against the
+       caller's role and groups, which the `Searchers` port gets from identity's `GetMemberships`
+       through `IdentitySearchers` in `bootstrap/bridges.py`. Identity is asked only while a rule
+       exists;
+    4. picks the mode: the call's, else the account's own (`retrieval_account_modes`), else the
+       library's (`LibraryModes` port, `retrieval_library_settings`), else the instance's
+       (`EXACTDOCS_AI__MODE`), else the best of `DEFAULT_MODE_ORDER`
+       ([the decision](../../decisions/retrieval-mode-rules.md)).
 - `DEFAULT_MODE_ORDER` lists a mode only once the eval suite marks it `eligible_as_default`
   ([Retrieval evals](../../evals/gates.md#gates)). Only `bm25` is listed yet, so an operator, a library or a
   call chooses `hybrid`.

@@ -81,6 +81,7 @@ nav = [
       { "Thinking level" = "search/thinking.md" },
       { "Background embedding" = "search/embedding.md" },
       { "Budgets and rate limits" = "search/budgets.md" },
+      { "Who may use which mode" = "search/mode-rules.md" },
       { "Reranker and LLM judge" = "search/reranking.md" },
       { "Agentic search" = "search/agentic.md" },
       { "Re-asked questions" = "search/answer-cache.md" },
@@ -152,6 +153,7 @@ nav = [
       { "Adding libraries over MCP" = "decisions/mcp-write-tools.md" },
       { "CI runs on our GCP self-hosted runners" = "decisions/ci-runners.md" },
       { "Role rules" = "decisions/role-rules.md" },
+      { "Retrieval mode rules" = "decisions/retrieval-mode-rules.md" },
     ] },
   ] },
   { "Engineering" = [
