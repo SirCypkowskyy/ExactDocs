@@ -9,8 +9,9 @@
 
 Teams ask the same thing more than once. With the agentic answer cache on, an agentic answer is
 kept, and a later question that asks the same thing again is answered from it at once: with
-`cache_hit: true`, the same results, justifications and explored paths, and no LLM call, budget or
-rate limit (counted in `exactdocs.ai.cache_hits`).
+an `answer_cache` step in `retrieval.steps` where the `explorer` would be, the same results,
+justifications and explored paths, and no LLM call, budget or rate limit (counted in
+`exactdocs.ai.cache_hits`).
 
 ```toml
 [ai.agentic_cache]

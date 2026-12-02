@@ -27,6 +27,7 @@ from exactdocs.retrieval.dtos import (
     GetLibraryRetrievalQuery,
     IndexManifestCommand,
     QueryDocsQuery,
+    RetrievalOut,
     SearchDocsQuery,
     SetLibraryRetrievalCommand,
 )
@@ -37,10 +38,13 @@ from exactdocs.retrieval.models import (
     FallbackReason,
     LibraryAi,
     ManifestStatus,
+    ModeChoice,
     ModelRole,
     ModeRegistry,
+    ModeSource,
     PipelineAnswer,
     PipelineRequest,
+    RerankWith,
     RetrievalMode,
     SearchableVersion,
     SourceHost,
@@ -210,7 +214,7 @@ async def _mode_of(world: World, mode: str | None = None, ref: str | None = None
     result = await world.module.search_docs(
         SearchDocsQuery(library=LIB, ref=ref, query="token", mode=mode)
     )
-    return result.retrieval_mode, result.fallback_reason
+    return result.retrieval.mode, result.retrieval.fallback_reason
 
 
 # ---------------------------------------------------------------- the registry
@@ -384,9 +388,151 @@ async def test_a_reranker_role_that_builds_no_reranker_keeps_the_order_and_says_
 
     result = await world.module.search_docs(SearchDocsQuery(library=LIB, query="token"))
 
-    assert (result.retrieval_mode, result.reranked) == (HYBRID, False)
-    assert result.fallback_reason is FallbackReason.RERANKER_FAILED
+    assert (result.retrieval.mode, bool(result.coverage.reranked)) == (HYBRID, False)
+    assert result.retrieval.fallback_reason is FallbackReason.RERANKER_FAILED
     assert (result.coverage.reranked, len(result.results)) == (0, 1)
+
+
+# ---------------------------------------------------------------- how the search ran (#730)
+
+
+async def _ran(world: World, mode: str | None = None) -> dict[str, object]:
+    result = await world.module.search_docs(SearchDocsQuery(library=LIB, query="token", mode=mode))
+    return result.retrieval.model_dump(mode="json")
+
+
+async def test_the_result_names_who_chose_the_mode() -> None:
+    world = await _build(EMBEDDING, LLM)
+    assert (await _ran(world))["source"] == "default"
+
+    world = await _build(EMBEDDING, LLM, instance=HYDE)
+    assert (await _ran(world))["source"] == "instance"
+
+    await world.module.set_library_retrieval(SetLibraryRetrievalCommand(library=LIB, mode="hybrid"))
+    assert (await _ran(world))["source"] == "library"
+    assert (await _ran(world, "bm25"))["source"] == "call"
+
+
+async def test_a_search_that_ran_as_chosen_reports_nothing_else() -> None:
+    world = await _build()
+
+    assert await _ran(world) == {
+        "mode": "bm25",
+        "source": "default",
+        "steps": [{"step": "full_text"}],
+    }
+
+
+async def test_a_skipped_setting_is_named_with_who_set_it_and_why_it_was_skipped() -> None:
+    world = await _build(EMBEDDING, instance=BM25)
+    await world.module.set_library_retrieval(SetLibraryRetrievalCommand(library=LIB, mode="hybrid"))
+    world.roles.clear()  # the operator removed the embedding model
+
+    assert await _ran(world) == {
+        "mode": "bm25",
+        "source": "library",
+        "steps": [{"step": "full_text"}],
+        "wanted": "hybrid",
+        "fallback_reason": "mode_unavailable",
+    }
+
+
+async def test_a_pipeline_that_answers_with_a_cheaper_mode_names_the_mode_chosen() -> None:
+    world = await _build(EMBEDDING, instance=HYBRID)
+    world.pipelines[HYBRID].falls_back = FallbackReason.EMBEDDING_IN_PROGRESS
+
+    ran = await _ran(world)
+
+    assert (ran["mode"], ran["source"], ran["wanted"]) == ("bm25", "instance", "hybrid")
+    assert ran["fallback_reason"] == "embedding_in_progress"
+
+
+MODELS = {EMBEDDING: "embed-1", LLM: "chat-1", RERANKER: "rank-1", ModelRole.JUDGE: "judge-1"}
+
+
+@pytest.mark.parametrize(
+    ("mode", "steps"),
+    [
+        (BM25, [{"step": "full_text"}]),
+        (VECTOR, [{"step": "vectors", "model": "embed-1"}]),
+        (
+            HYBRID,
+            [{"step": "full_text"}, {"step": "vectors", "model": "embed-1"}, {"step": "fusion"}],
+        ),
+        (
+            HYDE,
+            [
+                {"step": "hyde", "model": "chat-1"},
+                {"step": "full_text"},
+                {"step": "vectors", "model": "embed-1"},
+                {"step": "fusion"},
+            ],
+        ),
+        (AGENTIC, [{"step": "explorer", "model": "chat-1"}]),
+    ],
+)
+def test_each_mode_lists_its_steps_with_the_models_that_ran_them(
+    mode: RetrievalMode, steps: list[dict[str, str]]
+) -> None:
+    choice = ModeChoice(mode=mode, rerank=False, source=ModeSource.CALL, models=MODELS)
+
+    ran = RetrievalOut.of(choice, mode, reason=None).model_dump(mode="json")
+
+    assert ran == {"mode": mode.value, "source": "call", "steps": steps}
+
+
+@pytest.mark.parametrize(
+    ("reranker", "step"),
+    [
+        (RerankWith.CROSS_ENCODER, {"step": "rerank", "model": "rank-1"}),
+        (RerankWith.JUDGE, {"step": "judge", "model": "judge-1"}),
+        (None, {"step": "rerank"}),  # a backend's own reranker: no role of ours ran it
+    ],
+)
+def test_what_reranked_is_the_last_step(reranker: RerankWith | None, step: dict[str, str]) -> None:
+    choice = ModeChoice(mode=BM25, rerank=True, reranker=reranker, models=MODELS)
+
+    ran = RetrievalOut.of(choice, BM25, reason=None, reranked=True).model_dump(mode="json")
+
+    assert ran["steps"] == [{"step": "full_text"}, step]
+
+
+def test_a_reranker_that_did_not_answer_is_no_step_and_the_reason_says_so() -> None:
+    choice = ModeChoice(mode=BM25, rerank=True, reranker=RerankWith.CROSS_ENCODER, models=MODELS)
+
+    ran = RetrievalOut.of(choice, BM25, reason=FallbackReason.RERANKER_TIMEOUT)
+
+    assert ran.model_dump(mode="json") == {
+        "mode": "bm25",
+        "source": "default",
+        "steps": [{"step": "full_text"}],
+        "fallback_reason": "reranker_timeout",  # no `wanted`: the mode chosen answered
+    }
+
+
+def test_a_cached_agentic_answer_names_the_cache_and_no_explorer() -> None:
+    choice = ModeChoice(mode=AGENTIC, rerank=False, source=ModeSource.LIBRARY, models=MODELS)
+
+    ran = RetrievalOut.of(choice, AGENTIC, reason=None, cache_hit=True)
+
+    assert ran.model_dump(mode="json")["steps"] == [{"step": "answer_cache"}]
+
+
+def test_a_limit_that_skips_the_llm_step_keeps_the_mode_that_was_chosen() -> None:
+    registry = ModeRegistry(roles=frozenset({EMBEDDING, LLM}), pipelines=EVERY_PIPELINE)
+    choice = registry.choose(asked="hybrid_hyde", library=None, instance=None)
+
+    cheaper = choice.without_llm(FallbackReason.LLM_BUDGET_REACHED)
+
+    assert (cheaper.mode, cheaper.wanted, cheaper.source) == (HYBRID, HYDE, ModeSource.CALL)
+
+
+async def test_the_instance_lists_the_modes_its_own_roles_can_run() -> None:
+    world = await _build(EMBEDDING, LLM)
+    assert (await world.module.list_modes()).modes == [BM25, HYBRID, HYDE, AGENTIC]
+
+    world.roles.discard(LLM)
+    assert (await world.module.list_modes()).modes == [BM25, HYBRID]  # read at every call
 
 
 async def test_every_mode_gets_the_one_version_asked_for_and_nothing_from_another() -> None:
@@ -530,7 +676,7 @@ async def test_a_library_with_ai_off_searches_with_bm25_and_no_reranker() -> Non
 
     result = await world.module.search_docs(SearchDocsQuery(library=LIB, query="token"))
 
-    assert (result.retrieval_mode, result.reranked) == (BM25, False)
+    assert (result.retrieval.mode, bool(result.coverage.reranked)) == (BM25, False)
     assert not world.pipelines[HYDE].requests
 
 

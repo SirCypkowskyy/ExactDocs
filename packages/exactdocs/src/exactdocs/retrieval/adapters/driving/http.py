@@ -466,7 +466,8 @@ def build_router(
     ) -> SearchDocsResult:
         """Search one exact version; never another one.
 
-        `retrieval_mode` says which mode answered and `fallback_reason` why a cheaper one did.
+        `retrieval` says how the search ran: the mode that answered, who chose it, the steps
+        with their models, and why a cheaper mode answered than the one chosen.
 
         Args:
             owner: The library's owner.
@@ -554,8 +555,8 @@ def build_router(
         """Search the default version of every library, or of the chosen ones, in one ranking.
 
         `libraries` counts the BM25 matches per library. Each result carries its `bm25_rank` and
-        `vector_rank`; `retrieval_mode` says which mode answered and `fallback_reason` why BM25
-        answered a vector search.
+        `vector_rank`; `retrieval` says which mode answered, with which steps and models, and
+        why BM25 answered a vector search.
 
         Args:
             q: The query.

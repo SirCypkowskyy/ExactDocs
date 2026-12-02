@@ -176,5 +176,7 @@ def _search(context: Context, ref: str, query: str, mode: str) -> list[dict]:
     )
     assert response.status_code == HTTPStatus.OK, response.text
     body = response.json()
-    assert (body["retrieval_mode"], body.get("fallback_reason")) == (mode, None), body
+    assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (mode, None), (
+        body
+    )
     return body["results"]

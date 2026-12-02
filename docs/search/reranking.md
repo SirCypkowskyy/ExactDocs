@@ -6,7 +6,7 @@
     - An LLM judge can rerank instead, where it is chosen with `rerank_with = "judge"`.
     - The judge can be a decision model behind the System One API (TypeSafe's Jev, Ollama, basal)
       instead of an LLM.
-    - A reranker or judge that fails never fails a search: the order stays, with `reranked: false`.
+    - A reranker or judge that fails never fails a search: the order stays, and the result says why.
     - Only the query and the chunk text are sent, never a library, version or user.
 
 ## Reranker
@@ -40,8 +40,8 @@ Only the query and the candidates' chunk text are sent: each cut to 8,000 charac
 of 100 (32 for TEI). A library name, a version or a user is never sent.
 
 A reranker that times out, fails or answers something unusable never fails a search. The results
-keep their order with `reranked: false` and `fallback_reason` `reranker_timeout` or
-`reranker_failed`, and the failure is logged without the query. Whatever the reranker raises (an
+keep their order, with no `rerank` step in `retrieval.steps` and `fallback_reason`
+`reranker_timeout` or `reranker_failed`, and the failure is logged without the query. Whatever the reranker raises (an
 HTTP client closed under the call because its profile was edited, a partly installed SDK) counts as
 `reranker_failed`. Traces show it as the `rerank` stage, without the query or any text.
 
@@ -50,8 +50,8 @@ order, with the mode's scores, which are not comparable with the reranker's.
 
 A vector backend with a ranker of its own can rerank instead (#473): with Azure AI Search and a
 `semantic_configuration`, a hybrid search that reranks is reranked by Azure's semantic ranker in
-the same request (the query's text goes to Azure with it, which already holds the chunks), says
-`reranked: true`, and the reranker above is not called for it. Whatever Azure does not rerank
+the same request (the query's text goes to Azure with it, which already holds the chunks), shows
+as a `rerank` step without a model, and the reranker above is not called for it. Whatever Azure does not rerank
 (other modes, a ranker over capacity or refused) is reranked here as above. See
 [Azure AI Search](../configuration/index-backends/azure-search.md).
 

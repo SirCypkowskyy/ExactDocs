@@ -69,7 +69,7 @@ Retrieval declares the backend ports in `ports/driven.py`:
 - `RetrievalModule.build` checks for `NativeRerank` like `NativeHybrid`.
 - `HybridPipeline` asks it instead of `hybrid` when the search asks for reranking (the rerank flag,
   `PipelineRequest.rerank`: a reranker is configured for the library).
-- An answer it reranked (`reranked` > 0) says so (`reranked: true`), and `RetrievalModes.rerank`
+- An answer it reranked (`reranked` > 0) says so (a `rerank` step), and `RetrievalModes.rerank`
   leaves it as it is.
 - One it could not rerank (`reranked` 0) is reranked by ExactDocs' reranker.
 - The filters to the version still apply: the backend filters before ranking, and the domain drops

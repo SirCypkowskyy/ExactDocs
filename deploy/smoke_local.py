@@ -114,16 +114,18 @@ def main(repository: str, library: str, ref: str) -> None:
     deadline = time.monotonic() + EMBEDDING_WAIT
     while True:
         found = call(f"/api/v1/libraries{library}/search?{query}", token=token)
-        fallback = found.get("fallback_reason")
+        retrieval = found.get("retrieval", {})
+        fallback = retrieval.get("fallback_reason")
         if fallback != "embedding_in_progress" or time.monotonic() > deadline:
             break
         time.sleep(2)
-    summary = {k: found.get(k) for k in ("retrieval_mode", "reranked", "fallback_reason")}
+    steps = [step.get("step") for step in retrieval.get("steps", [])]
+    summary = {"mode": retrieval.get("mode"), "steps": steps, "fallback_reason": fallback}
     sys.stdout.write(f"{json.dumps(summary)}, {len(found.get('results', []))} results\n")
-    if found.get("retrieval_mode") != "hybrid" or fallback is not None:
+    if retrieval.get("mode") != "hybrid" or fallback is not None:
         sys.exit(f"expected retrieval mode 'hybrid' with no fallback, got {summary}")
-    if found.get("reranked") is not True:
-        sys.exit(f"expected reranked: true, got {summary}")
+    if "rerank" not in steps:
+        sys.exit(f"expected a rerank step, got {summary}")
     if not found.get("results"):
         sys.exit("hybrid search found nothing")
     sys.stdout.write("local models smoke OK: hybrid, reranked, no network\n")

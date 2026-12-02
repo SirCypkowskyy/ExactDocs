@@ -556,7 +556,11 @@ async def test_a_local_model_costs_nothing_so_a_usd_budget_starts_and_never_stop
     tokens, usd = embedded
     assert tokens > 0  # the tokens count
     assert usd == 0  # the price is 0, so the USD budget is never reached
-    assert (answer.retrieval_mode, answer.fallback_reason, answer.reranked) == (
+    assert (
+        answer.retrieval.mode,
+        answer.retrieval.fallback_reason,
+        bool(answer.coverage.reranked),
+    ) == (
         "hybrid",
         None,
         True,
@@ -589,7 +593,11 @@ async def test_a_used_up_token_budget_never_stops_local_models(
     )
 
     assert embedded[0] > 0  # the job's tokens are recorded (the paid ones are daily rows only)
-    assert (answer.retrieval_mode, answer.fallback_reason, answer.reranked) == (
+    assert (
+        answer.retrieval.mode,
+        answer.retrieval.fallback_reason,
+        bool(answer.coverage.reranked),
+    ) == (
         "hybrid",
         None,
         True,

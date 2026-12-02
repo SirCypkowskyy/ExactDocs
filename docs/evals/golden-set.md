@@ -17,6 +17,8 @@ The fixture is synthetic, so the benchmarks use the golden set instead. It lives
 |---|---|
 | `corpus.yaml` | the corpus manifest: per project, the repository, the docs paths it is imported with (`include`, `exclude`, as a library takes them), the licence and attribution, and one pinned commit per version |
 | `cases/<project>.yaml` | that project's cases |
+| `split.yaml` | the held-out cases ([The split](#the-split)) |
+| `failures.yaml` | why the recorded run did not answer a case first ([The split](#the-split)) |
 
 - One case file per project, so several people can add cases without conflicts.
 - The format is the retrieval dataset's own (Pydantic Evals, the models in
@@ -165,6 +167,12 @@ It also checks the review's verdicts, `review.yaml` beside the case files
 - a wrong case names its problems and says why;
 - every kind of every project has the sample's number of entries.
 
+And the two files that name cases:
+
+- `split.yaml` lists only cases of the set, none twice, and holds out half of every project's
+  cases of every kind, to within one case;
+- `failures.yaml` names only answerable cases, none twice, each with a cause of its own list.
+
 It prints every broken case (`<case>: <problem>`, with the closest existing sections when only
 the heading path is wrong) and exits with 1.
 
@@ -172,6 +180,39 @@ the heading path is wrong) and exits with 1.
     `uv run pytest` checks the rules on the real files in CI. The section check needs the cache,
     so it runs in pytest only where the cache already holds the commits (CI skips it), and with
     `just golden-validate`.
+
+## The split
+
+`packages/exactdocs/evals/golden/split.yaml` records the golden set's tuning and held-out parts
+(#732, [why](../benchmark/golden-set.md#tuning-and-held-out-parts)):
+
+```yaml
+seed: 732
+drawn_from: sha256:100484c7ccdb1b89   # the golden set's fingerprint when it was drawn
+held_out:
+- 'electron v30.0.0: BrowserView is deprecated. ...'
+```
+
+- Every case the file does not list is a tuning case, so a case added later is one until the file
+  lists it.
+- `just golden-split` draws it again (`--seed`, 732 by default) and rewrites the file. Each
+  stratum, a project's cases of one kind, is shuffled in name order with its own generator, as the
+  review's sample is, and half of it is held out. The odd case of an odd stratum goes to the
+  held-out part and to the tuning part in turn. The same seed and cases give the same split.
+- Drawing again after cases were added or renamed moves cases between the parts. Add a new case's
+  name to `held_out` by hand instead, and keep each stratum's parts within one case of each other.
+- `just retrieval-bench --part tuning` and `just retrieval-grid --part held-out` ask one part
+  (`golden_split.part_of`). The report names the part (`part`) and its `golden` fingerprint is
+  that of the cases asked.
+
+**Do not tune on the held-out part**: choose a variant's settings with `--part tuning`, then run
+it once with `--part held-out` and publish that.
+
+`packages/exactdocs/evals/golden/failures.yaml` holds the reading of the recorded run's failures
+([Why the first result is wrong](../benchmark/retrieval/failures.md)): for every answerable case
+BM25 at `default` did not answer first, its rank in that run, one cause from the file's own list
+and a note. `just bench-pages` writes the page's tables from it and fails when it does not cover
+the recorded run. After a new recorded run, read the cases that changed and update the file.
 
 ## Adding a case
 

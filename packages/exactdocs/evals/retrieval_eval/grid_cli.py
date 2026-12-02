@@ -51,6 +51,7 @@ from retrieval_eval.golden import (
     load_golden,
 )
 from retrieval_eval.golden_cli import selected
+from retrieval_eval.golden_split import PARTS, SPLIT_FILE, load_split, part_of
 from retrieval_eval.grid import (
     GRID_FILE,
     Cell,
@@ -933,6 +934,13 @@ def _parser() -> argparse.ArgumentParser:
         default=REPORT_DIR,
         help="the report and the finished cells (cells/) go here (default: %(default)s)",
     )
+    parser.add_argument(
+        "--part",
+        choices=PARTS,
+        help="ask only one part of the golden set: `tuning` to choose settings, `held-out` to "
+        "publish a result (evals/golden/split.yaml; default: the whole set). Give each part its "
+        "own --out: a cell is kept under its name",
+    )
     parser.add_argument("--corpus", type=Path, default=CORPUS_FILE, help=argparse.SUPPRESS)
     parser.add_argument("--cases", type=Path, default=CASES_DIR, help=argparse.SUPPRESS)
     return parser
@@ -958,6 +966,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     golden = load_golden(args.cases)
     golden.cases = [c for c in golden.cases if c.inputs.project in {p.id for p in projects}]
+    if args.part is not None:
+        golden = part_of(golden, args.part, load_split(args.cases.parent / SPLIT_FILE.name))
     environment_settings = Settings()
     models_dir = args.models_dir or environment_settings.effective_models_dir
     local = LocalModels(models_dir=models_dir)
@@ -981,6 +991,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     finally:
         local.close()
+    report = report.model_copy(
+        update={"bench": report.bench.model_copy(update={"part": args.part})}
+    )
     (args.out / f"{REPORT_NAME}.json").write_text(report.model_dump_json(indent=2) + "\n", "utf-8")
     summary = grid_markdown(report)
     (args.out / f"{REPORT_NAME}.md").write_text(summary, encoding="utf-8")

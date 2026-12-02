@@ -1597,6 +1597,18 @@ term-hash embedding, #94), which say nothing about its recall. Until then an ope
 mode (``EXACTDOCS_AI__MODE``, a library's mode or the call).
 """
 
+MODE_SUMMARIES: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "bm25": "full-text search; finds exact words and identifiers",
+        "vector": "the chunks nearest to the query's embedding; finds paraphrases, can miss names",
+        "hybrid": "full-text and vectors fused; exact names and paraphrases",
+        "hybrid_hyde": "hybrid, its vectors searched with an LLM-drafted answer; slower",
+        "agentic": "an LLM agent browses the version and picks the chunks; slowest, spends tokens",
+    }
+)
+"""What each retrieval mode does, in one line: the ``mode`` argument of the MCP search tools
+lists the modes the instance can run with these (#730)."""
+
 # ---------------------------------------------------------------- models (hybrid search, #92)
 SEARCH_DOCS: Final[str] = "search_docs"
 """The search ``search_docs`` runs: the prefix of its spans' names (``search_docs.<stage>``), the

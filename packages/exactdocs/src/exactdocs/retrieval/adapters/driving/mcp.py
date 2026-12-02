@@ -9,8 +9,9 @@ from typing import Annotated, Any
 
 from fastmcp import FastMCP
 from fastmcp.apps.config import AppConfig
-from fastmcp.tools import ToolResult
-from mcp.types import TextContent, ToolAnnotations
+from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
+from fastmcp.tools import Tool, ToolResult
+from mcp.types import ListToolsRequest, TextContent, ToolAnnotations
 from prefab_ui.app import PrefabApp
 from prefab_ui.components import (
     Alert,
@@ -36,6 +37,7 @@ from exactdocs.retrieval.constants import (
     ARTICLE_OUTLINE_DESCRIPTION,
     MAX_QUERY,
     MAX_TAGS,
+    MODE_SUMMARIES,
     MORE_MATCHES,
     POINTER_TEXT,
     RULES_HEADING,
@@ -55,6 +57,7 @@ from exactdocs.retrieval.dtos import (
     QueryDocsResult,
     ReadChunkQuery,
     ResolveLibraryIdQuery,
+    RetrievalOut,
     SearchAllQuery,
     SearchAllResult,
     SearchDocsQuery,
@@ -62,9 +65,10 @@ from exactdocs.retrieval.dtos import (
     SearchResultOut,
     Tag,
 )
-from exactdocs.retrieval.models import TagMatch
+from exactdocs.retrieval.models import RetrievalMode, TagMatch
 from exactdocs.retrieval.ports.driving import (
     ArticleOutline,
+    ListModes,
     QueryDocs,
     ReadChunk,
     ResolveLibraryId,
@@ -89,6 +93,79 @@ PathPrefix = Annotated[
     ),
 ]
 """A search's ``path_prefix`` (#573), read as ``list_articles`` reads it."""
+
+
+def mode_description(modes: Sequence[RetrievalMode]) -> str:
+    """Describe a search tool's ``mode`` argument from the modes the instance can run (#730).
+
+    Args:
+        modes: The modes available now.
+
+    Returns:
+        How the default is chosen, then one line per mode on what it does, and what any other
+        mode gets.
+    """
+    lines = "\n".join(f"'{mode}': {MODE_SUMMARIES[mode]}." for mode in modes)
+    return (
+        "Retrieval mode. Omit for the default: the library's setting, else the instance's, else "
+        f"the best that can run. This instance runs:\n{lines}\n"
+        "Any other mode is an error listing the ones the library can run (its own AI settings "
+        "may add or remove some)."
+    )
+
+
+class ModesOnOffer(Middleware):
+    """Lists only the modes the instance can run in the ``mode`` argument of the search tools.
+
+    Roles are read at every search, so the modes on offer can change while the server runs: the
+    description is built at each ``tools/list`` (one read of the instance's roles), not once at
+    start-up. A library's own settings are not read: its modes can differ, and a call that names
+    one it cannot run gets an error listing those it can.
+    """
+
+    def __init__(self, *, list_modes: ListModes) -> None:
+        """Keep the port that lists the instance's modes.
+
+        Args:
+            list_modes: Lists the modes the instance can run now.
+        """
+        self._list_modes = list_modes
+
+    async def on_list_tools(
+        self,
+        context: MiddlewareContext[ListToolsRequest],
+        call_next: CallNext[ListToolsRequest, Sequence[Tool]],
+    ) -> Sequence[Tool]:
+        """Describe each tool's ``mode`` argument with the modes available now.
+
+        Args:
+            context: The listing.
+            call_next: The rest of the middleware chain.
+
+        Returns:
+            The tools; those with a ``mode`` argument describe the modes on offer.
+        """
+        tools = await call_next(context)
+        description = mode_description((await self._list_modes()).modes)
+        return [_offering(tool, description) for tool in tools]
+
+
+def _offering(tool: Tool, description: str) -> Tool:
+    """Give a tool's ``mode`` argument its description.
+
+    Args:
+        tool: The tool as registered.
+        description: What ``mode`` takes now.
+
+    Returns:
+        A copy with the description; the tool itself when it has no ``mode`` argument.
+    """
+    properties = tool.parameters.get("properties", {})
+    if "mode" not in properties:
+        return tool
+    mode = {**properties["mode"], "description": description}
+    parameters = {**tool.parameters, "properties": {**properties, "mode": mode}}
+    return tool.model_copy(update={"parameters": parameters})
 
 
 def _line(text: str) -> str:
@@ -212,6 +289,25 @@ def format_result(result: SearchResultOut) -> str:
     )
 
 
+def format_retrieval(retrieval: RetrievalOut) -> str:
+    """Say in one line how a search ran: the result's ``retrieval`` for a reader of text.
+
+    Args:
+        retrieval: How the search ran.
+
+    Returns:
+        The mode, who chose it and the steps with their models, e.g. ``mode hybrid (library):
+        full_text + vectors (bge-small) + fusion``, then ``; instead of hybrid_hyde:
+        llm_unavailable`` when a cheaper mode answered, or the reason alone when nothing reranked.
+    """
+    steps = " + ".join(f"{s.step} ({s.model})" if s.model else s.step for s in retrieval.steps)
+    line = f"mode {retrieval.mode} ({retrieval.source}): {steps}"
+    if retrieval.fallback_reason is None:
+        return line
+    instead = f"instead of {retrieval.wanted}: " if retrieval.wanted else ""
+    return f"{line}; {instead}{retrieval.fallback_reason}"
+
+
 def format_search(result: SearchDocsResult) -> str:
     """Build the text fallback of ``view_search``: which version answered, then the results.
 
@@ -223,7 +319,8 @@ def format_search(result: SearchDocsResult) -> str:
     """
     head = (
         f"{len(result.results)} results from {_line(result.library)} version "
-        f"{_line(result.version)} (commit {result.commit_sha}, mode {result.retrieval_mode})."
+        f"{_line(result.version)} (commit {result.commit_sha}, "
+        f"{format_retrieval(result.retrieval)})."
     )
     if not result.coverage.complete:
         head += f" {MORE_MATCHES}"
@@ -312,7 +409,7 @@ def _search_app(query: str, result: SearchDocsResult) -> PrefabApp:
             Muted(
                 text.ref(
                     f"{len(result.results)} results · {result.library} · {result.version} · "
-                    f"commit {result.commit_sha} · {result.retrieval_mode}"
+                    f"commit {result.commit_sha} · {format_retrieval(result.retrieval)}"
                 )
             )
         if not result.results:
@@ -357,6 +454,7 @@ def register_tools(
     article_outline: ArticleOutline,
     resolve_library_id: ResolveLibraryId,
     query_docs: QueryDocs,
+    list_modes: ListModes,
     caller: Callable[[], str | None],
     app: AppConfig,
 ) -> None:
@@ -373,9 +471,11 @@ def register_tools(
         article_outline: Builds an article's outline.
         resolve_library_id: Finds libraries by name.
         query_docs: Answers ``query-docs``.
+        list_modes: Lists the modes the instance can run, for the ``mode`` argument.
         caller: Names the account of the current request.
         app: The MCP Apps configuration of ``view_search``: the UI resource that renders it.
     """
+    mcp.add_middleware(ModesOnOffer(list_modes=list_modes))
 
     @mcp.tool(
         name="search_docs",
@@ -412,11 +512,7 @@ def register_tools(
             str | None,
             Field(
                 max_length=MAX_NAME,
-                description=(
-                    "Retrieval mode: 'bm25', 'vector', 'hybrid', 'hybrid_hyde' or 'agentic', if "
-                    "this instance has it; any other is an error listing the available ones. Omit "
-                    "for the default (the library's, else the instance's, else the best)."
-                ),
+                description=mode_description([RetrievalMode.BM25]),  # see ModesOnOffer
             ),
         ] = None,
     ) -> SearchDocsResult:

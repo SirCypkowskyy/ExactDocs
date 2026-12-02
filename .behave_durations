@@ -33,6 +33,7 @@
   "packages/exactdocs/features/external_indexes.feature": 13.201,
   "packages/exactdocs/features/external_sign_in.feature": 25.518,
   "packages/exactdocs/features/fixture_repo.feature": 0.048,
+  "packages/exactdocs/features/golden_split.feature": 3.0,
   "packages/exactdocs/features/health.feature": 4.066,
   "packages/exactdocs/features/hybrid_search.feature": 15.083,
   "packages/exactdocs/features/hyde.feature": 7.421,

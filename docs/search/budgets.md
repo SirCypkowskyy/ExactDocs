@@ -45,7 +45,7 @@ Reaching a limit degrades search; it never breaks it:
 
 - the LLM step is skipped, and the result names the cheaper mode with
   `fallback_reason: llm_budget_reached` (or `llm_rate_limited`);
-- a paid rerank is skipped (`reranked: false`). A rerank that ran counts one request and its
+- a paid rerank is skipped (no `rerank` step). A rerank that ran counts one request and its
   tokens, estimated at 4 characters per token since rerank endpoints report none;
 - an `embed` job of a paid model stops before its next batch with `ai_budget_reached` and is queued
   again after the window resets (each UTC midnight, by one server process, a few minutes after at

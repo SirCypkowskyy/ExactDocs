@@ -89,8 +89,8 @@ def step_set_library_mode(context: Context, mode: str) -> None:
 def step_result_mode(context: Context, mode: str) -> None:
     assert context.response.status_code == HTTPStatus.OK, context.response.text
     body = context.response.json()
-    assert body["retrieval_mode"] == mode, body
-    assert body["fallback_reason"] is None, body
+    assert body["retrieval"]["mode"] == mode, body
+    assert body["retrieval"].get("fallback_reason") is None, body
 
 
 @then('the call fails with "{code}" naming the missing role "{role}"')

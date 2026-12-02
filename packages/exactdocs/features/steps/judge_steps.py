@@ -179,7 +179,10 @@ def _body(context: Context) -> dict[str, Any]:
 def step_judged(context: Context) -> None:
     body = _body(context)
     sent = context.unreranked[:TOP_N]
-    assert (body["reranked"], body["fallback_reason"]) == (True, None), body
+    assert (bool(body["coverage"]["reranked"]), body["retrieval"].get("fallback_reason")) == (
+        True,
+        None,
+    ), body
     assert body["coverage"]["reranked"] == TOP_N, body
     assert [r["chunk_id"] for r in body["results"]] == [*reversed(sent)][:LIMIT], body
     assert len(_chat_calls(context)) == 1, "one call rates every candidate"
@@ -204,7 +207,10 @@ def step_judge_prompt(context: Context) -> None:
 @then("the output validator rejects it and the search falls back to the unreranked order")
 def step_rejected(context: Context) -> None:
     body = _body(context)
-    assert (body["reranked"], body["fallback_reason"]) == (False, "reranker_failed"), body
+    assert (bool(body["coverage"]["reranked"]), body["retrieval"].get("fallback_reason")) == (
+        False,
+        "reranker_failed",
+    ), body
     assert [r["chunk_id"] for r in body["results"]] == context.unreranked[:LIMIT], body
     assert len(_chat_calls(context)) == 1, "refused at once, never asked again"
 
@@ -218,7 +224,7 @@ def step_judge_not_called(context: Context) -> None:
 def step_cross_encoded(context: Context) -> None:
     body = _body(context)
     sent = context.unreranked[:TOP_N]
-    assert body["reranked"] is True, body
+    assert bool(body["coverage"]["reranked"]) is True, body
     assert [r["chunk_id"] for r in body["results"]] == [*reversed(sent)][:LIMIT], body
     assert [s for s in context.gateway.seen if s.path.endswith("/rerank")], context.gateway.seen
     assert _chat_calls(context) == [], context.gateway.seen
@@ -245,7 +251,10 @@ def step_failing_decision_model(context: Context, fails: str) -> None:
 def step_decided(context: Context) -> None:
     body = _body(context)
     sent = context.unreranked[:TOP_N]
-    assert (body["reranked"], body["fallback_reason"]) == (True, None), body
+    assert (bool(body["coverage"]["reranked"]), body["retrieval"].get("fallback_reason")) == (
+        True,
+        None,
+    ), body
     assert body["coverage"]["reranked"] == TOP_N, body
     assert [r["chunk_id"] for r in body["results"]] == [*reversed(sent)][:LIMIT], body
     scores = [r["score"] for r in body["results"]]
@@ -296,7 +305,10 @@ def step_decision_shown(context: Context) -> None:
 @then('the results keep their order and the result says "{reason}"')
 def step_decision_failed(context: Context, reason: str) -> None:
     body = _body(context)
-    assert (body["reranked"], body["fallback_reason"]) == (False, reason), body
+    assert (bool(body["coverage"]["reranked"]), body["retrieval"].get("fallback_reason")) == (
+        False,
+        reason,
+    ), body
     assert body["coverage"]["reranked"] == 0, body
     assert [r["chunk_id"] for r in body["results"]] == context.unreranked[:LIMIT], body
     assert len(_decision_calls(context)) == 1, "asked once, never again"
