@@ -1389,6 +1389,59 @@ def pick_reranker(roles: Collection[ModelRole], wanted: RerankWith) -> RerankWit
     return None
 
 
+class RetrievalStep(StrEnum):
+    """One thing a search did to find or order its results; a result lists those that ran (#730)."""
+
+    FULL_TEXT = "full_text"
+    """The full-text index ranked the version's chunks (BM25)."""
+    VECTORS = "vectors"
+    """The vector store ranked them by the embedding of the query (or of HyDE's answer)."""
+    FUSION = "fusion"
+    """The full-text and the vector ranking were fused into one."""
+    HYDE = "hyde"
+    """An LLM wrote a hypothetical answer whose embedding searched the vectors."""
+    EXPLORER = "explorer"
+    """An LLM agent browsed the version and picked the chunks."""
+    ANSWER_CACHE = "answer_cache"
+    """The agentic answer cache answered a question asked before: no agent ran."""
+    RERANK = "rerank"
+    """A cross-encoder reordered the best candidates."""
+    JUDGE = "judge"
+    """An LLM judge rated the best candidates and reordered them."""
+
+    @property
+    def role(self) -> ModelRole | None:
+        """Name the model role that runs this step.
+
+        Returns:
+            The role, or ``None`` for a step no model runs.
+        """
+        match self:
+            case RetrievalStep.VECTORS:
+                return ModelRole.EMBEDDING
+            case RetrievalStep.HYDE | RetrievalStep.EXPLORER:
+                return ModelRole.LLM
+            case RetrievalStep.RERANK:
+                return ModelRole.RERANKER
+            case RetrievalStep.JUDGE:
+                return ModelRole.JUDGE
+            case _:
+                return None
+
+
+class ModeSource(StrEnum):
+    """Who chose the mode a search set out to run (#730); #731 adds the account and its policy."""
+
+    CALL = "call"
+    """The call named it (the ``mode`` argument)."""
+    LIBRARY = "library"
+    """The library's setting."""
+    INSTANCE = "instance"
+    """The instance's setting (``EXACTDOCS_AI__MODE``)."""
+    DEFAULT = "default"
+    """Nobody: the best mode that can run now."""
+
+
 class RetrievalMode(StrEnum):
     """How a search found its results. One result shape serves every mode."""
 
@@ -1414,6 +1467,26 @@ class RetrievalMode(StrEnum):
                 return frozenset({ModelRole.EMBEDDING, ModelRole.LLM})
             case RetrievalMode.AGENTIC:
                 return frozenset({ModelRole.LLM})
+
+    @property
+    def steps(self) -> tuple[RetrievalStep, ...]:
+        """List what this mode's pipeline does, in order; a rerank comes after, on any mode.
+
+        Returns:
+            The steps.
+        """
+        hybrid = (RetrievalStep.FULL_TEXT, RetrievalStep.VECTORS, RetrievalStep.FUSION)
+        match self:
+            case RetrievalMode.BM25:
+                return (RetrievalStep.FULL_TEXT,)
+            case RetrievalMode.VECTOR:
+                return (RetrievalStep.VECTORS,)
+            case RetrievalMode.HYBRID:
+                return hybrid
+            case RetrievalMode.HYBRID_HYDE:
+                return (RetrievalStep.HYDE, *hybrid)
+            case RetrievalMode.AGENTIC:
+                return (RetrievalStep.EXPLORER,)
 
     @property
     def needs_vectors(self) -> bool:
@@ -1478,6 +1551,15 @@ class ModeChoice:
     """A reranker is configured: the best candidates are reordered after the pipeline."""
     fallback_reason: FallbackReason | None = None
     """Why the library's or the instance's mode was skipped, if it was."""
+    source: ModeSource = ModeSource.DEFAULT
+    """Who chose the mode the search set out to run: ``wanted`` when a setting was skipped, else
+    ``mode``."""
+    wanted: RetrievalMode | None = None
+    """The mode a setting named, or the one a limit skipped, when ``mode`` is a cheaper one;
+    ``None``: ``mode`` is the mode that was wanted."""
+    models: Mapping[ModelRole, str] = field(default_factory=dict)
+    """The model of each role configured for the library, as its provider spells it, read with
+    the roles by ``RetrievalModes.choose``: a result names the models of the steps that ran."""
     reranker: RerankWith | None = None
     """What reorders them (``rerank``): the cross-encoder or the judge; set by
     ``RetrievalModes.choose`` from the library's choice, ``None`` without reranking."""
@@ -1524,7 +1606,9 @@ class ModeChoice:
         Returns:
             The cheaper choice, reranking as before.
         """
-        return replace(self, mode=self.cheaper, fallback_reason=reason)
+        return replace(
+            self, mode=self.cheaper, fallback_reason=reason, wanted=self.wanted or self.mode
+        )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1667,26 +1751,40 @@ class ModeRegistry:
         rerank = ModelRole.RERANKER in self.roles
         if asked is not None:
             mode = self.check(asked)
-            return ModeChoice(mode=mode, rerank=rerank, cheaper=self.cheaper_than(mode))
+            return ModeChoice(
+                mode=mode, rerank=rerank, source=ModeSource.CALL, cheaper=self.cheaper_than(mode)
+            )
         reason: FallbackReason | None = None
-        for setting in (library, instance):
+        source, wanted = ModeSource.DEFAULT, None
+        for setting, named_by in ((library, ModeSource.LIBRARY), (instance, ModeSource.INSTANCE)):
             if setting is None:
                 continue
+            if source is ModeSource.DEFAULT:  # the first setting is what the search set out to run
+                source = named_by
             if self.is_available(setting):
                 return ModeChoice(
                     mode=setting,
                     rerank=rerank,
                     fallback_reason=reason,
+                    source=source,
+                    wanted=wanted,
                     cheaper=self.cheaper_than(setting),
                 )
             reason = reason or self._skipped(setting)
+            wanted = wanted or setting
         best = self.best()
         if reason is None and not self.vector_store:
             with_store = replace(self, vector_store=True)
             if with_store.best() != best:
                 reason = FallbackReason.VECTOR_STORE_UNAVAILABLE
+                wanted = with_store.best()
         return ModeChoice(
-            mode=best, rerank=rerank, fallback_reason=reason, cheaper=self.cheaper_than(best)
+            mode=best,
+            rerank=rerank,
+            fallback_reason=reason,
+            source=source,
+            wanted=wanted,
+            cheaper=self.cheaper_than(best),
         )
 
     def cheaper_than(self, mode: RetrievalMode) -> RetrievalMode:

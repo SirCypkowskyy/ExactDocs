@@ -108,6 +108,7 @@ from exactdocs.retrieval.dtos import (
     LibrarySearchResultOut,
     ModelCheckOut,
     ModelChecksOut,
+    ModesOut,
     OpenEmbeddingSpaceCommand,
     ProviderListOut,
     ProviderNameQuery,
@@ -126,6 +127,7 @@ from exactdocs.retrieval.dtos import (
     ResolveLibraryNameQuery,
     RetagArticlesCommand,
     RetaggedChunks,
+    RetrievalOut,
     RoleListOut,
     RoleOut,
     SaveProviderCommand,
@@ -244,6 +246,7 @@ from exactdocs.retrieval.models import (
     ModelRef,
     ModelRole,
     ModeRegistry,
+    ModeSource,
     NameMatch,
     NativeRanking,
     Outline,
@@ -1156,6 +1159,24 @@ class RetrievalModes:
     chunks: ChunkRepository | None = None
     """Reads the chunks a mode other than ``bm25`` found, to keep those holding the query's quoted
     phrases (#695); without it, only the full-text index applies them."""
+    providers: AiProviders | None = None
+    """Names the model of each role, for the result's ``retrieval`` (#730); without it a result
+    names its steps and no model."""
+
+    def model_names(self, roles: Collection[ModelRole], ai: LibraryAi) -> dict[ModelRole, str]:
+        """Name the model each of ``roles`` uses under a library's overrides; no I/O.
+
+        Args:
+            roles: The roles configured now.
+            ai: The library's overrides (the defaults outside any library).
+
+        Returns:
+            The model of each role, as its provider spells it (no profile name).
+        """
+        if self.providers is None:
+            return {}
+        bound = {role: bind_role(role, self.providers.roles, ai) for role in roles}
+        return {role: b.ref.model for role, b in bound.items() if b is not None}
 
     async def registry(self, library: str, ai: LibraryAi | None = None) -> ModeRegistry:
         """Say which modes can run now for a library's searches.
@@ -1199,7 +1220,13 @@ class RetrievalModes:
                 instance=self.instance_mode,
             )
         reranker = self.reranker_of(registry.roles, ai)
-        choice = replace(choice, library_ai=ai, rerank=reranker is not None, reranker=reranker)
+        choice = replace(
+            choice,
+            library_ai=ai,
+            rerank=reranker is not None,
+            reranker=reranker,
+            models=self.model_names(registry.roles, ai),
+        )
         if reranker is None:
             return choice
         return replace(choice, rerank_top_n=self.rerank_top_n(ai))
@@ -2139,15 +2166,18 @@ class SearchDocsUseCase:
             library=version.library,
             version=version.version,
             commit_sha=version.commit_sha,
-            retrieval_mode=answer.mode,
-            reranked=answer.reranked > 0,
+            retrieval=RetrievalOut.of(
+                choice,
+                answer.mode,
+                reason=answer.fallback_reason,
+                cache_hit=answer.cache_hit,
+                reranked=answer.reranked > 0,
+            ),
             coverage=CoverageOut(
                 candidates=answer.candidates - vanished,
                 reranked=answer.reranked,
                 complete=answer.complete,
             ),
-            fallback_reason=answer.fallback_reason,
-            cache_hit=answer.cache_hit,
             results=results,
             notes=notes,
         )
@@ -2286,7 +2316,7 @@ class SearchAllLibrariesUseCase:
             SEARCH_ALL, mode=mode.value, query=text.value, library=libraries
         ) as whole:
             result = await self._search(query, text, mode, caller)
-            whole.answered_by(result.retrieval_mode.value)
+            whole.answered_by(result.retrieval.mode.value)
             return result
 
     def _hybrid(self) -> HybridPipeline | None:
@@ -2433,18 +2463,43 @@ class SearchAllLibrariesUseCase:
         ranked, candidates, complete = _ranked_across(answered, found_hits, near, limit)
         results = await self._results(ranked, scope, text.value, answered)
         return SearchAllResult(
-            retrieval_mode=answered,
-            reranked=False,
+            retrieval=self._report(query, mode, answered, near.reason),
             coverage=_coverage_across(
                 query, results, candidates - (len(ranked) - len(results)), complete=complete
             ),
-            fallback_reason=near.reason,
             libraries_searched=len(searched),
             libraries_omitted=omitted,
             libraries_without_vectors=list(near.without),
             libraries=_facets(counts, searched),
             results=_shown_across(query, results),
         )
+
+    def _report(
+        self,
+        query: SearchAllQuery,
+        mode: RetrievalMode,
+        answered: RetrievalMode,
+        reason: FallbackReason | None,
+    ) -> RetrievalOut:
+        """Say how the search ran: the mode, who chose it and the embedding model, if it ran.
+
+        Args:
+            query: The search as asked.
+            mode: The mode it set out to run.
+            answered: The mode that answered.
+            reason: Why BM25 answered instead, if it did.
+
+        Returns:
+            The result's ``retrieval``.
+        """
+        embedding = {ModelRole.EMBEDDING} if answered.needs_vectors else set()
+        choice = ModeChoice(
+            mode=mode,
+            rerank=False,
+            source=ModeSource.CALL if query.mode else ModeSource.DEFAULT,
+            models={} if self.modes is None else self.modes.model_names(embedding, LibraryAi()),
+        )
+        return RetrievalOut.of(choice, answered, reason=reason)
 
     async def _bm25(
         self,
@@ -3812,6 +3867,22 @@ class GetLibraryRetrievalUseCase:
         mode = await self.modes.library_modes.mode_of(library)
         ai = await self.modes.library_modes.ai_of(library)
         return await _library_retrieval(self.modes, library, mode, ai)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ListModesUseCase:
+    """Implements ``ports.driving.ListModes``."""
+
+    modes: RetrievalModes
+    """The instance's pipelines, roles and vector store."""
+
+    async def __call__(self) -> ModesOut:
+        """Read the instance's own roles and say which modes they run; no library is read.
+
+        Returns:
+            The modes available with the instance's roles.
+        """
+        return ModesOut(modes=list((await self.modes.registry("", LibraryAi())).available()))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

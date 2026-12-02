@@ -52,7 +52,9 @@ def _searched(context: Context, ref: str, query: str, mode: str) -> list[dict]:
     )
     assert response.status_code == HTTPStatus.OK, response.text
     body = response.json()
-    assert (body["retrieval_mode"], body["fallback_reason"]) == (mode, None), body
+    assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (mode, None), (
+        body
+    )
     assert body["version"] == ref, body
     return body["results"]
 

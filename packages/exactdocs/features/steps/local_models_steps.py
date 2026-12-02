@@ -205,8 +205,11 @@ def step_starts(context: Context) -> None:
 def step_hybrid_reranked(context: Context) -> None:
     assert context.response.status_code == HTTPStatus.OK, context.response.text
     body = context.response.json()
-    assert (body["retrieval_mode"], body["fallback_reason"]) == ("hybrid", None), body
-    assert body["reranked"] is True, body
+    assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (
+        "hybrid",
+        None,
+    ), body
+    assert bool(body["coverage"]["reranked"]) is True, body
     assert body["coverage"]["reranked"] > 0, body
     assert body["version"] == "v1.4.0", body
     assert body["results"], body

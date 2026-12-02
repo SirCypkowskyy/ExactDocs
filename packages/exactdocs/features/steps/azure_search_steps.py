@@ -126,7 +126,9 @@ def _search_docs(context: Context, ref: str, mode: str) -> dict[str, Any]:
 
     data = asyncio.run(call())
     assert data["version"] == ref, data
-    assert (data["retrieval_mode"], data.get("fallback_reason")) == (mode, None), data
+    assert (data["retrieval"]["mode"], data["retrieval"].get("fallback_reason")) == (mode, None), (
+        data
+    )
     return data
 
 
@@ -247,7 +249,7 @@ def step_azure_semantic_order(context: Context) -> None:
 @then("the result says it was reranked by Azure")
 def step_azure_reranked(context: Context) -> None:
     found = context.found
-    assert found["reranked"] is True, found
+    assert bool(found["coverage"]["reranked"]) is True, found
     # The candidates Azure reranked: the reranker's top N, of which the agent sees the best.
     assert found["coverage"]["reranked"] >= len(found["results"]) > 0, found
 
@@ -271,8 +273,10 @@ def step_azure_exactdocs_reranks(context: Context) -> None:
     assert definition["semantic"] is None, definition  # no semantic configuration made
     assert not any(k.startswith("semantic") for b in service.bodies for k in b), service.bodies
     assert _reranker_calls(context) == context.reranker_calls + 1  # ExactDocs' own reranker
-    assert found["reranked"] is True, found
-    assert unreranked["reranked"] is False, unreranked  # no reranker: none reranks
+    assert bool(found["coverage"]["reranked"]) is True, found
+    assert bool(unreranked["coverage"]["reranked"]) is False, (
+        unreranked
+    )  # no reranker: none reranks
     assert [r["chunk_id"] for r in found["results"]] != [
         r["chunk_id"] for r in unreranked["results"]
     ]

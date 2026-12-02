@@ -132,7 +132,7 @@ async def _search(client: httpx.AsyncClient, **headers: str) -> tuple[str, Any]:
     )
     assert response.status_code == 200, response.text
     body = response.json()
-    return body["retrieval_mode"], body["fallback_reason"]
+    return body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")
 
 
 async def test_a_users_budget_and_rate_limit_follow_their_account_over_rest_and_mcp(
@@ -151,12 +151,12 @@ async def test_a_users_budget_and_rate_limit_follow_their_account_over_rest_and_
             "search_docs", {"library": LIBRARY, "query": "retry_policy", "mode": "agentic"}
         )
         assert found.structured_content is not None
-        assert found.structured_content["retrieval_mode"] == "agentic"
+        assert found.structured_content["retrieval"]["mode"] == "agentic"
         limited = await mcp.call_tool(
             "search_docs", {"library": LIBRARY, "query": "retry_policy", "mode": "agentic"}
         )
         assert limited.structured_content is not None
-        assert limited.structured_content["fallback_reason"] == "llm_rate_limited"
+        assert limited.structured_content["retrieval"].get("fallback_reason") == "llm_rate_limited"
 
     await SqliteSpendLedger(engine=container.engine).add(
         [

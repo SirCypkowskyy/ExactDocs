@@ -88,6 +88,7 @@ from exactdocs.retrieval.ports.driving import (
     GetSpendHistory,
     GetVectorStoreState,
     IndexManifest,
+    ListModes,
     ListProviders,
     ListRoles,
     ListUnembeddedVersions,
@@ -143,6 +144,7 @@ from exactdocs.retrieval.use_cases import (
     HybridPipeline,
     HydePipeline,
     IndexManifestUseCase,
+    ListModesUseCase,
     ListProvidersUseCase,
     ListRolesUseCase,
     ListUnembeddedVersionsUseCase,
@@ -343,6 +345,8 @@ class RetrievalModule:
     """Writes the stored chunks and vectors to the external backends again (#352)."""
     get_library_retrieval: GetLibraryRetrieval
     """A library's retrieval mode and the one its searches use now."""
+    list_modes: ListModes
+    """The retrieval modes the instance can run now (#730)."""
     set_library_retrieval: SetLibraryRetrieval
     """Sets or clears a library's retrieval mode."""
     forget_library: ForgetLibrary
@@ -673,6 +677,7 @@ class RetrievalModule:
             embedded=runs,
             spend=ai_spend,
             chunks=chunks,
+            providers=providers,
         )
         return cls(
             search_docs=SearchDocsUseCase(
@@ -780,6 +785,7 @@ class RetrievalModule:
             get_library_retrieval=GetLibraryRetrievalUseCase(
                 libraries=libraries, modes=modes, access=access
             ),
+            list_modes=ListModesUseCase(modes=modes),
             set_library_retrieval=SetLibraryRetrievalUseCase(
                 libraries=libraries,
                 modes=modes,

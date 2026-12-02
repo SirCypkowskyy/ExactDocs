@@ -540,7 +540,7 @@ class SearchSpan(Protocol):
         """Record the mode that answered, when a pipeline fell back to a cheaper one.
 
         Args:
-            mode: The mode in the result (``retrieval_mode``).
+            mode: The mode in the result (``retrieval.mode``).
         """
         ...
 

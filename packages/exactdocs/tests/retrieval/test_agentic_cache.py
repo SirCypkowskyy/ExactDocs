@@ -82,6 +82,7 @@ from exactdocs.retrieval.models import (
     RerankLimits,
     RerankWith,
     RetrievalMode,
+    RetrievalStep,
     SearchableVersion,
     SourceHost,
     SpendEntry,
@@ -461,6 +462,11 @@ async def _ask(
     )
 
 
+def _cached(result: SearchDocsResult) -> bool:
+    """Say whether the agentic answer cache answered: its step ran in place of the explorer."""
+    return RetrievalStep.ANSWER_CACHE in [s.step for s in result.retrieval.steps]
+
+
 def _runs(world: World) -> int:
     return len(world.models.chat_models)
 
@@ -471,12 +477,12 @@ def _runs(world: World) -> int:
 async def test_a_similar_question_is_answered_from_the_cache_without_the_agent() -> None:
     world = await _world()
     first = await _ask(world, FIRST)
-    assert (first.retrieval_mode, first.cache_hit) == (RetrievalMode.AGENTIC, False)
+    assert (first.retrieval.mode, _cached(first)) == (RetrievalMode.AGENTIC, False)
     assert first.results
 
     again = await _ask(world, SIMILAR)
 
-    assert (again.retrieval_mode, again.cache_hit, again.fallback_reason) == (
+    assert (again.retrieval.mode, _cached(again), again.retrieval.fallback_reason) == (
         RetrievalMode.AGENTIC,
         True,
         None,
@@ -494,7 +500,7 @@ async def test_a_different_question_runs_the_agent() -> None:
 
     other = await _ask(world, OTHER)
 
-    assert other.cache_hit is False
+    assert _cached(other) is False
     assert _runs(world) == 2
     assert world.tracer.cache_hits == []
 
@@ -514,7 +520,7 @@ async def test_a_quoted_phrase_never_shares_a_cached_answer(asked: str, again: s
 
     other = await _ask(world, again)
 
-    assert other.cache_hit is False
+    assert _cached(other) is False
     assert _runs(world) == 2
 
 
@@ -526,8 +532,8 @@ async def test_the_threshold_is_configurable(threshold: float, hit: bool) -> Non
     world = await _world(embeddings=questions, threshold=threshold)
     await _ask(world, FIRST)
 
-    assert (await _ask(world, SIMILAR)).cache_hit is hit  # the same terms, confirmed or not
-    assert (await _ask(world, "  How do i CONFIGURE retries ")).cache_hit is True  # the same
+    assert _cached(await _ask(world, SIMILAR)) is hit  # the same terms, confirmed or not
+    assert _cached(await _ask(world, "  How do i CONFIGURE retries ")) is True  # the same
 
 
 @pytest.mark.parametrize(
@@ -759,7 +765,7 @@ async def test_a_term_apart_misses_through_the_pipeline_even_with_identical_embe
 
     again = await _ask(world, "how do I disable retries")
 
-    assert again.cache_hit is False
+    assert _cached(again) is False
     assert _runs(world) == 2
 
 
@@ -779,7 +785,7 @@ async def test_the_cache_is_off_unless_turned_on(embedded: bool) -> None:
 
     again = await _ask(world, FIRST)
 
-    assert again.cache_hit is False
+    assert _cached(again) is False
     assert _runs(world) == 2
     assert not _entries(world)
 
@@ -792,7 +798,7 @@ async def test_turned_on_with_an_embedding_model_a_re_ask_hits() -> None:
     world = await _world(embeddings=QuestionModels())
     await _ask(world, FIRST)
 
-    assert (await _ask(world, SIMILAR)).cache_hit is True
+    assert _cached(await _ask(world, SIMILAR)) is True
 
 
 async def test_with_scope_caller_callers_never_share_answers() -> None:
@@ -802,7 +808,7 @@ async def test_with_scope_caller_callers_never_share_answers() -> None:
     other = await _ask(world, SIMILAR, caller="bob")
     own = await _ask(world, SIMILAR, caller="ana")
 
-    assert (other.cache_hit, own.cache_hit) == (False, True)
+    assert (_cached(other), _cached(own)) == (False, True)
     stored = repr(_entries(world))
     assert "ana" not in stored
     assert "bob" not in stored
@@ -812,7 +818,7 @@ async def test_with_scope_library_callers_share_answers() -> None:
     world = await _world()
     await _ask(world, FIRST, caller="ana")
 
-    assert (await _ask(world, SIMILAR, caller="bob")).cache_hit is True
+    assert _cached(await _ask(world, SIMILAR, caller="bob")) is True
 
 
 async def test_an_empty_scope_embeds_nothing_at_lookup_and_the_answer_at_store() -> None:
@@ -833,7 +839,7 @@ async def test_a_candidate_by_words_is_confirmed_by_its_embedding() -> None:
 
     again = await _ask(world, SIMILAR)
 
-    assert again.cache_hit is True
+    assert _cached(again) is True
     assert questions.queries == [SIMILAR]
 
 
@@ -845,7 +851,7 @@ async def test_a_question_with_other_terms_embeds_nothing() -> None:
 
     other = await _ask(world, PARAPHRASE)
 
-    assert other.cache_hit is False
+    assert _cached(other) is False
     assert questions.queries == [PARAPHRASE]  # once: when the agent's answer was stored
 
 
@@ -874,7 +880,7 @@ async def test_a_used_up_library_budget_embeds_no_question() -> None:
 
     result = await _ask(world, SIMILAR)
 
-    assert result.cache_hit is True  # the words decide when the confirmation cannot be paid
+    assert _cached(result) is True  # the words decide when the confirmation cannot be paid
     assert questions.queries == []  # the paid embedding was not made
 
 
@@ -898,7 +904,7 @@ async def test_a_cached_answer_never_answers_another_version() -> None:
 
     older = await _ask(world, SIMILAR, ref="v1")
 
-    assert older.cache_hit is False
+    assert _cached(older) is False
     assert _runs(world) == 2
     assert {r.commit_sha for r in older.results} == {"1" * 40}
 
@@ -910,7 +916,7 @@ async def test_a_re_sync_is_a_new_manifest_and_runs_the_agent_again() -> None:
 
     after = await _ask(world, SIMILAR)
 
-    assert after.cache_hit is False
+    assert _cached(after) is False
     assert _runs(world) == 2
     assert {r.commit_sha for r in after.results} == {"3" * 40}
 
@@ -932,7 +938,7 @@ async def test_another_tag_filter_is_another_scope() -> None:
 
     filtered = await _ask(world, SIMILAR, tags=["security"])
 
-    assert filtered.cache_hit is False
+    assert _cached(filtered) is False
     assert _runs(world) == 2
     assert {r.article_path for r in filtered.results} <= {"docs/auth.md"}
 
@@ -944,7 +950,7 @@ async def test_another_llm_model_is_another_scope() -> None:
 
     after = await _ask(world, SIMILAR)
 
-    assert after.cache_hit is False
+    assert _cached(after) is False
     assert world.models.chat_models == ["corp:explorer", "corp:other"]
 
 
@@ -960,7 +966,7 @@ async def test_another_repo_guidance_is_another_scope() -> None:
 
     after = await _ask(world, SIMILAR)
 
-    assert after.cache_hit is False
+    assert _cached(after) is False
     assert _runs(world) == 2
 
 
@@ -985,7 +991,7 @@ async def test_a_hit_rechecks_every_pick_against_the_manifest_and_the_tag_filter
 
     again = await _ask(world, "how do I rotate an API token", tags=["security"])
 
-    assert again.cache_hit is True
+    assert _cached(again) is True
     assert [r.chunk_id for r in again.results] == [r.chunk_id for r in first.results]
     assert {r.commit_sha for r in again.results} == {"2" * 40}
 
@@ -1000,7 +1006,7 @@ async def test_a_cached_answer_whose_picks_are_all_gone_is_a_miss() -> None:
 
     again = await _ask(world, SIMILAR)
 
-    assert again.cache_hit is False
+    assert _cached(again) is False
     assert again.results
     assert _runs(world) == 2
 
@@ -1012,7 +1018,7 @@ async def test_an_answer_asked_for_fewer_chunks_is_not_reused_for_more() -> None
     more = await _ask(world, SIMILAR, limit=3)
     fewer = await _ask(world, SIMILAR, limit=1)
 
-    assert (more.cache_hit, fewer.cache_hit) == (False, True)
+    assert (_cached(more), _cached(fewer)) == (False, True)
     assert len(fewer.results) == 1
 
 
@@ -1024,7 +1030,7 @@ async def test_saving_a_librarys_settings_forgets_its_answers() -> None:
     await world.module.set_library_retrieval(SetLibraryRetrievalCommand(library=LIB))
 
     assert not _entries(world)
-    assert (await _ask(world, SIMILAR)).cache_hit is False
+    assert _cached(await _ask(world, SIMILAR)) is False
 
 
 async def test_forgetting_a_library_forgets_its_answers() -> None:
@@ -1045,7 +1051,7 @@ async def test_a_library_with_ai_off_looks_nothing_up() -> None:
         SearchDocsQuery(library=LIB, ref="v2", query=SIMILAR, limit=3)
     )
 
-    assert (result.retrieval_mode, result.cache_hit) == (RetrievalMode.BM25, False)
+    assert (result.retrieval.mode, _cached(result)) == (RetrievalMode.BM25, False)
 
 
 # ---------------------------------------------------------------- cost
@@ -1073,12 +1079,12 @@ async def test_a_cache_hit_costs_no_budget_even_when_it_is_used_up() -> None:
     again = await _ask(world, SIMILAR)
     blocked = await _ask(world, OTHER)
 
-    assert (again.retrieval_mode, again.cache_hit, again.fallback_reason) == (
+    assert (again.retrieval.mode, _cached(again), again.retrieval.fallback_reason) == (
         RetrievalMode.AGENTIC,
         True,
         None,
     )
-    assert (blocked.retrieval_mode, blocked.fallback_reason) == (
+    assert (blocked.retrieval.mode, blocked.retrieval.fallback_reason) == (
         RetrievalMode.BM25,
         FallbackReason.LLM_BUDGET_REACHED,
     )
@@ -1093,18 +1099,22 @@ async def test_a_cache_hit_is_not_held_back_by_the_rate_limit() -> None:
     again = await _ask(world, SIMILAR)
     other = await _ask(world, OTHER)
 
-    assert (again.retrieval_mode, again.cache_hit) == (RetrievalMode.AGENTIC, True)
-    assert other.fallback_reason == FallbackReason.LLM_RATE_LIMITED
+    assert (again.retrieval.mode, _cached(again)) == (RetrievalMode.AGENTIC, True)
+    assert other.retrieval.fallback_reason == FallbackReason.LLM_RATE_LIMITED
 
 
 async def test_a_cache_hit_with_the_judge_counts_the_judge_as_one_llm_search() -> None:
     world = await _world(judge=True, budgets=Budgets(llm_searches_per_minute=3))
     first = await _ask(world, FIRST)  # the agent and its judge: one LLM search
-    assert (first.cache_hit, first.reranked) == (False, True)
+    assert (_cached(first), bool(first.coverage.reranked)) == (False, True)
 
     hit = await _ask(world, SIMILAR)  # no agent; the judge is checked and counted
 
-    assert (hit.retrieval_mode, hit.cache_hit, hit.reranked) == (RetrievalMode.AGENTIC, True, True)
+    assert (hit.retrieval.mode, _cached(hit), bool(hit.coverage.reranked)) == (
+        RetrievalMode.AGENTIC,
+        True,
+        True,
+    )
     assert _runs(world) == 1
     assert world.factory.judged == ["judge-mini", "judge-mini"]
 
@@ -1115,7 +1125,12 @@ async def test_a_cache_hit_whose_judge_is_refused_is_served_unreranked_with_the_
 
     hit = await _ask(world, SIMILAR)
 
-    assert (hit.retrieval_mode, hit.cache_hit, hit.reranked, hit.fallback_reason) == (
+    assert (
+        hit.retrieval.mode,
+        _cached(hit),
+        bool(hit.coverage.reranked),
+        hit.retrieval.fallback_reason,
+    ) == (
         RetrievalMode.AGENTIC,
         True,
         False,
@@ -1160,7 +1175,7 @@ async def test_a_cache_that_fails_is_a_miss_and_logs_only_the_error_class(
         first = await _ask(world, FIRST)
         again = await _ask(world, SIMILAR)
 
-    assert (first.cache_hit, again.cache_hit) == (False, False)
+    assert (_cached(first), _cached(again)) == (False, False)
     assert first.results
     assert _runs(world) == 2
     assert "RuntimeError" in caplog.text
@@ -1190,7 +1205,7 @@ async def test_with_an_embedding_model_only_the_same_question_asked_again_hits()
         entry.scope.similarity
         == EmbeddingTarget(profile_kind="openai-compatible", model="e").identity
     )
-    assert (again.cache_hit, paraphrase.cache_hit) == (True, False)
+    assert (_cached(again), _cached(paraphrase)) == (True, False)
 
 
 async def test_a_failing_question_embedding_compares_words_only_and_logs_no_question(
@@ -1203,7 +1218,7 @@ async def test_a_failing_question_embedding_compares_words_only_and_logs_no_ques
         await _ask(world, FIRST)
         again = await _ask(world, SIMILAR)
 
-    assert again.cache_hit is True  # the words are similar enough
+    assert _cached(again) is True  # the words are similar enough
     assert "RuntimeError" in caplog.text
     assert FIRST not in caplog.text
     assert SIMILAR not in caplog.text
@@ -1294,7 +1309,7 @@ async def test_with_the_cache_off_its_stored_answers_are_still_forgotten_and_pru
     assert [a.scope.library for a in store.answers.values()] == ["/acme/other"]
     pruned = await world.module.prune_hypotheses()
 
-    assert off.cache_hit is False
+    assert _cached(off) is False
     assert pruned.agentic_answers == 1
     assert not store.answers  # off: none is kept
 

@@ -8,6 +8,7 @@ import { cn } from "@/shared/lib/utils";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/page";
 import { kbd, pill, pillTone } from "@/shared/ui/recipes";
+import { RetrievalLine } from "@/shared/ui/retrieval-line";
 import { searchQueryOptions } from "../api/search-queries";
 import { useSearchNav } from "../hooks/use-search-nav";
 import { messages } from "../messages";
@@ -153,6 +154,7 @@ function HitList({
       {!data.coverage.complete && (
         <p className="mt-4 text-body text-muted-foreground">{t.results.bestOfVersion(count)}</p>
       )}
+      <RetrievalLine retrieval={data.retrieval} className="mt-4" />
     </div>
   );
 }

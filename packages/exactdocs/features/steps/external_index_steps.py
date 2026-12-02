@@ -67,7 +67,7 @@ def _searched(client: TestClient, ref: str, query: str, mode: str) -> list[tuple
     response = client.get(SEARCH, params={"q": query, "ref": ref, "mode": mode, "limit": 10})
     assert response.status_code == HTTPStatus.OK, response.text
     body = response.json()
-    assert body["retrieval_mode"] == mode, body
+    assert body["retrieval"]["mode"] == mode, body
     return [(r["chunk_id"], r["score"]) for r in body["results"]]
 
 

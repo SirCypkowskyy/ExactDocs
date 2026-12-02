@@ -261,8 +261,8 @@ def step_ref_noted(context: Context, asked: str, used: str) -> None:
 @then('the response states retrieval mode "{mode}", not reranked, and its coverage')
 def step_mode(context: Context, mode: str) -> None:
     body = context.response.json()
-    assert (body["retrieval_mode"], body["reranked"]) == (mode, False), body
-    assert body["fallback_reason"] is None, body
+    assert (body["retrieval"]["mode"], bool(body["coverage"]["reranked"])) == (mode, False), body
+    assert body["retrieval"].get("fallback_reason") is None, body
     coverage = body["coverage"]
     assert coverage["candidates"] >= len(body["results"]), coverage
     assert coverage["reranked"] == 0, coverage

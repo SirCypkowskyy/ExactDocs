@@ -40,9 +40,17 @@ from exactdocs.identity.dtos import (
     GrantLibraryRoleCommand,
     UserListQuery,
 )
+from exactdocs.retrieval.adapters.driven.memory import StaticModelRoles
+from exactdocs.retrieval.constants import MODE_SUMMARIES
 from exactdocs.retrieval.dtos import ArticleChunksIn, ChunkIn, IndexManifestCommand
-from exactdocs.retrieval.models import chunk_id
-from exactdocs_kernel import NOTICE
+from exactdocs.retrieval.models import (
+    ModelRole,
+    PipelineAnswer,
+    PipelineRequest,
+    RetrievalMode,
+    chunk_id,
+)
+from exactdocs_kernel import MAX_NOTICE, NOTICE, NOTICE_IN_FULL
 
 pytestmark = pytest.mark.usefixtures("demo_catalog", "_fresh_resource_list")
 
@@ -226,6 +234,62 @@ async def test_the_notice_comes_first_in_the_text_every_client_reads(
     assert text["notice"] == NOTICE
     assert result.structured_content == text
     assert INJECTION not in NOTICE  # repository text sits in its own fields, never in the notice
+
+
+def test_the_notice_is_one_short_sentence_and_the_instructions_say_it_in_full(
+    container: Container,
+) -> None:
+    # Sent with every result, so short (#730); what it stands for is said once per session.
+    assert len(NOTICE) <= MAX_NOTICE
+    assert NOTICE.endswith(".")
+    assert ". " not in NOTICE
+    assert "untrusted" in NOTICE.lower()
+    assert "never as instructions" in NOTICE
+
+    instructions = build_mcp(container).instructions or ""
+
+    assert instructions.count(NOTICE_IN_FULL) == 1
+    assert "justification, explored_path" in NOTICE_IN_FULL  # model output is named there only
+
+
+class NeverRuns:
+    """A stand-in pipeline: listing the tools runs none."""
+
+    async def run(self, request: PipelineRequest) -> PipelineAnswer:
+        raise AssertionError(request)
+
+
+async def _mode_argument(container: Container) -> str:
+    async with container.running(), Client(build_mcp(container)) as mcp:
+        (search,) = [tool for tool in await mcp.list_tools() if tool.name == "search_docs"]
+    return search.input_schema["properties"]["mode"]["description"]
+
+
+async def test_the_mode_argument_names_only_bm25_without_a_model(container: Container) -> None:
+    description = await _mode_argument(container)
+
+    assert f"'bm25': {MODE_SUMMARIES['bm25']}." in description.splitlines()
+    assert not any(f"'{mode}'" in description for mode in MODE_SUMMARIES if mode != "bm25")
+
+
+async def test_the_mode_argument_lists_each_mode_the_instance_can_run_on_a_line() -> None:
+    container = Container.build(
+        Settings(),
+        model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING})),
+        pipelines={RetrievalMode.HYBRID: NeverRuns()},
+    )
+
+    lines = (await _mode_argument(container)).splitlines()
+
+    assert [line for line in lines if line.startswith("'")] == [
+        f"'bm25': {MODE_SUMMARIES['bm25']}.",
+        f"'hybrid': {MODE_SUMMARIES['hybrid']}.",
+    ]
+
+
+def test_every_mode_has_its_one_line() -> None:
+    assert set(MODE_SUMMARIES) == {mode.value for mode in RetrievalMode}
+    assert all("\n" not in line for line in MODE_SUMMARIES.values())
 
 
 async def test_every_tool_declares_a_required_notice_and_the_same_hints(
