@@ -58,17 +58,19 @@ DEFAULT_LIMIT: Final[int] = 5
 DEFAULT_SHAPES: Final[tuple[str, ...]] = (
     "json",
     "text",
-    "passage500",
     "passage1000",
+    "full500",
+    "full750",
     "full1000",
     "full2000",
+    "text+nothing",
     "text+signal",
-    "full1000+signal",
     "few",
     "brief",
     "few+brief",
     "hints",
-    "full1000+few+signal",
+    "full1000+few",
+    "full1000+few+nothing",
 )
 """The shapes measured when none is given; the first is the baseline of the paired tests."""
 COMPARED: Final[tuple[str, ...]] = ("search_tokens", "calls", "result_tokens", "input_tokens")
@@ -357,7 +359,7 @@ async def scripted(
         case=case,
         kind=info.kind,
         search_tokens=_tokens(found.text),
-        weak=found.weak if shape.signal else None,
+        weak=found.weak if shape.signal or shape.nothing else None,
     )
     if not info.hits:
         return row

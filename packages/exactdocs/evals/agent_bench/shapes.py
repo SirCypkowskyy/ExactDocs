@@ -13,8 +13,10 @@ measured before it ships. A shape is named by its switches joined with ``+`` and
   (default ``FULL_BUDGET``) are filled; what does not fit is listed without its text;
 - ``detail``: ``search_docs`` takes ``detail`` (``concise`` or ``detailed``, ``DETAILED`` times the
   budget) instead of a number of tokens; needs ``passage`` or ``full``;
-- ``signal``: a search that found nothing, or no result holding a word of the query, says so and
-  tells the model what to do; needs a text shape;
+- ``nothing``: a search with no result says that this version may not cover the question, and
+  what to do; needs a text shape;
+- ``signal``: ``nothing``, and a search none of whose results holds some word of the query says
+  which word; needs a text shape;
 - ``few``: only ``FEW_TOOLS`` are shown;
 - ``brief``: one-sentence tool descriptions and only the arguments the recorded agents used;
 - ``hints``: the agent's instructions end with ``USAGE``, a candidate for the server's
@@ -250,8 +252,10 @@ class Shape:
     """Tokens of chunk text one search carries (``PASSAGE``, ``FULL``)."""
     detail: bool = False
     """The search tools take ``detail``."""
+    nothing: bool = False
+    """A search with no result says so, with what to do."""
     signal: bool = False
-    """A search that found nothing good says so."""
+    """``nothing``, and a search whose results lack a word of the query says which."""
     few: bool = False
     """Only ``FEW_TOOLS`` are shown."""
     brief: bool = False
@@ -289,19 +293,19 @@ def parse(name: str) -> Shape:
         if form := RESULTS.fullmatch(switch):
             default = {TEXT: 0, PASSAGE: PASSAGE_BUDGET, FULL: FULL_BUDGET}[form[1]]
             shape = replace(shape, results=form[1], budget=int(form[2] or default))
-        elif switch in {"detail", "signal", "few", "brief", "hints"}:
+        elif switch in {"detail", "nothing", "signal", "few", "brief", "hints"}:
             shape = replace(shape, **{switch: True})
         else:
             message = (
                 f"unknown shape switch {switch!r}; they are text, passage<N>, full<N>, detail, "
-                "signal, few, brief and hints"
+                "nothing, signal, few, brief and hints"
             )
             raise ValueError(message)
     if shape.detail and shape.results not in {PASSAGE, FULL}:
         message = f"shape {name!r}: detail needs passage or full"
         raise ValueError(message)
-    if shape.signal and shape.results == JSON:
-        message = f"shape {name!r}: signal needs text, passage or full"
+    if (shape.signal or shape.nothing) and shape.results == JSON:
+        message = f"shape {name!r}: nothing and signal need text, passage or full"
         raise ValueError(message)
     return shape
 
@@ -536,11 +540,12 @@ def _head(shape: Shape, query: str, result: Mapping[str, Any], blocks: Sequence[
         The lines; under ``signal`` the last says when the search found nothing good.
     """
     where = f" from {result['library']} {result['version']}" if "library" in result else ""
-    line = f"{len(blocks)} results{where} (mode {result.get('retrieval_mode')})."
+    mode = result.get("retrieval", {}).get("mode")
+    line = f"{len(blocks)} results{where} (mode {mode})."
     if blocks and not result.get("coverage", {}).get("complete", True):
         line += " More sections match: raise `limit` or narrow the query."
     lines = [line, *(f"Note: {note}" for note in result.get("notes", []))]
-    if shape.signal and not blocks:
+    if (shape.signal or shape.nothing) and not blocks:
         lines.append(NOTHING)
     elif shape.signal and (absent := missing(query, "\n".join(blocks))):
         lines.append(WEAK.format(terms=", ".join(f"`{t}`" for t in absent)))

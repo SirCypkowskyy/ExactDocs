@@ -1161,8 +1161,8 @@ def _versus_reference(report: BenchReport) -> list[str]:
         (
             "Accuracy against the arm's first retrieval configuration, for the same agent model "
             "and the questions both answered: the difference in points, its paired bootstrap "
-            "interval and the p-value of McNemar's test (mid-p). "
-            f"**Bold**: significant at {method.alpha:.0%}."
+            "interval and the p-value of McNemar's test (mid-p); tool calls and tokens by a "
+            f"paired sign-flip permutation test. **Bold**: significant at {method.alpha:.0%}."
         ),
         "",
         (

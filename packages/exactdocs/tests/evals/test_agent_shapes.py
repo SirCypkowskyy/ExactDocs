@@ -52,9 +52,8 @@ RESULT: dict[str, Any] = {
     "library": LIBRARY,
     "version": "v1",
     "commit_sha": "a" * 40,
-    "retrieval_mode": "bm25",
+    "retrieval": {"mode": "bm25", "source": "default", "steps": [{"step": "full_text"}]},
     "coverage": {"candidates": 9, "complete": False},
-    "fallback_reason": None,
     "results": [
         _hit("long", 1.0, "The needle is here.", group=1),
         _hit("short", 2.0, "A short section.", group=2),
@@ -133,6 +132,10 @@ async def test_the_signal_says_when_a_search_found_nothing_good() -> None:
     assert "no result contains `messagepack`" in weak.text
     assert "Weak match" not in good.text
     assert shapes.missing("How does Foo.bar work with the cache?", "foo.bar") == ["cache"]
+    only_empty = shapes.parse("text+nothing")
+    quiet = await shapes.search_text(only_empty, "needle with MessagePack", RESULT, _read, 0)
+    said = await shapes.search_text(only_empty, "msgpack", {**RESULT, "results": []}, _read, 0)
+    assert (quiet.weak, said.weak) == (False, True)  # `nothing` speaks only on an empty result
 
 
 async def test_the_tool_list_can_be_shorter() -> None:
