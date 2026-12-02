@@ -62,6 +62,18 @@ async function stableContext(context: BrowserContext) {
     }
     return route.fulfill({ response, json: stable(await response.json()) });
   });
+  // The footer shows the version the server reports, which a checkout derives from its commit
+  // (0.0.0.post231.dev0+6964a35): without it the footer shows none, the same on every run.
+  await context.route("**/api/health", async (route) => {
+    const url = route.request().url().replace(/^http:\/\/localhost:3000/, SERVER);
+    const response = await route.fetch({ url });
+    if (!(response.headers()["content-type"] ?? "").startsWith("application/json")) {
+      return route.fulfill({ response });
+    }
+    const health = await response.json();
+    delete health.version;
+    return route.fulfill({ response, json: health });
+  });
 }
 
 /** Nothing loading, fonts in, animations done, and two more frames for what still lays out. */
