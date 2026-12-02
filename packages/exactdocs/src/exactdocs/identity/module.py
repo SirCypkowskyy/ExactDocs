@@ -44,6 +44,7 @@ from exactdocs.identity.ports.driving import (
     DropLibraryGrants,
     FindLeaderboardPeople,
     FinishExternalSignIn,
+    GetMemberships,
     GetPreferences,
     GetProviderIcon,
     GetSessionState,
@@ -90,6 +91,7 @@ from exactdocs.identity.use_cases import (
     DropLibraryGrantsUseCase,
     FindLeaderboardPeopleUseCase,
     FinishExternalSignInUseCase,
+    GetMembershipsUseCase,
     GetPreferencesUseCase,
     GetProviderIconUseCase,
     GetSessionStateUseCase,
@@ -190,6 +192,8 @@ class IdentityModule:
     """Check again the memberships of the external identities that are due."""
     can_create_library: CanCreateLibrary
     """Resolve the instance-wide creation permission."""
+    get_memberships: GetMemberships
+    """An account's role and groups, for rules another domain keeps about them (#731)."""
     resolve_library_roles: ResolveLibraryRoles
     """Tell what an account may do with libraries (the highest role it or its groups hold)."""
     claim_library: ClaimLibrary
@@ -427,6 +431,7 @@ class IdentityModule:
             can_create_library=CanCreateLibraryUseCase(
                 accounts=repository, externals=externals, policy=library_creation, rules=rules
             ),
+            get_memberships=GetMembershipsUseCase(accounts=repository, externals=externals),
             resolve_library_roles=ResolveLibraryRolesUseCase(
                 accounts=repository, externals=externals, grants=library_grants, rules=rules
             ),

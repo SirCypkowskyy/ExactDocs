@@ -46,6 +46,8 @@ from exactdocs.retrieval.models import (
     ManifestStatus,
     ModelCheck,
     ModelRole,
+    ModeRule,
+    ModeRuleKind,
     NativeRanking,
     Outline,
     PendingChunks,
@@ -56,6 +58,7 @@ from exactdocs.retrieval.models import (
     Removed,
     RetrievalMode,
     SearchableVersion,
+    Searcher,
     SearchHit,
     SearchIndexState,
     SectionRef,
@@ -2204,5 +2207,71 @@ class AccessPolicy(Protocol):
 
         Returns:
             The lower-case IDs among them the caller may read.
+        """
+        ...
+
+
+class Searchers(Protocol):
+    """Who is searching, for the mode rules (#731): a bridge to identity's accounts and groups."""
+
+    async def current(self) -> Searcher | None:
+        """Describe the account of the current request.
+
+        Returns:
+            Its account role and its groups; ``None`` when no person made the request (the
+            command line, a stdio MCP process, a job), which no mode rule limits.
+        """
+        ...
+
+
+class ModeSettings(Protocol):
+    """The mode rules operators stored and each account's own default mode (#731)."""
+
+    async def rules(self) -> Sequence[ModeRule]:
+        """Read every stored mode rule.
+
+        Returns:
+            The rules, roles before groups, each kind sorted by subject; a mode this build does
+            not know is left out of its rule.
+        """
+        ...
+
+    async def save_rule(self, rule: ModeRule) -> None:
+        """Store a rule, replacing the one its role or group had.
+
+        Args:
+            rule: The rule.
+        """
+        ...
+
+    async def remove_rule(self, kind: ModeRuleKind, subject: str) -> bool:
+        """Delete the rule of a role or a group.
+
+        Args:
+            kind: ``role`` or ``group``.
+            subject: The role or the group.
+
+        Returns:
+            Whether there was one.
+        """
+        ...
+
+    async def account_mode(self, account: str) -> RetrievalMode | None:
+        """Read the default mode an account chose for its own searches.
+
+        Args:
+            account: The account's ID.
+
+        Returns:
+            The mode, or ``None`` when it chose none.
+        """
+        ...
+
+    async def set_account_mode(self, account: str, mode: RetrievalMode | None) -> None:
+        """Store an account's own default mode, or clear it.
+
+        Args:
+            account: The account's ID.
+            mode: The mode, or ``None``.
         """
         ...

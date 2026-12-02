@@ -100,6 +100,69 @@ class UnavailableModeError(ValidationError):
         self.vector_store = vector_store
 
 
+class ModeNotAllowedError(ForbiddenError):
+    """The asked retrieval mode is one the caller's account may not use (#731).
+
+    An operator's mode rules for the account's role and groups leave it out. ``allowed`` names
+    the modes the account may use that can run now.
+    """
+
+    code = "mode_not_allowed"
+
+    def __init__(self, mode: str, allowed: list[str]) -> None:
+        """Name the mode and the modes the account may use.
+
+        Args:
+            mode: The mode asked for, quoted as untrusted text.
+            allowed: The modes the account may use that can run now.
+        """
+        super().__init__(
+            f"retrieval mode {_data(mode)} is not allowed for your account; allowed modes: "
+            f"{', '.join(allowed)}. Omit mode to use the default."
+        )
+        self.mode = mode
+        self.allowed = allowed
+
+
+class InvalidModeRuleError(ValidationError):
+    """A mode rule names nobody, no mode, or a mode or an account role that does not exist."""
+
+    code = "invalid_mode_rule"
+
+
+class UnknownModeRuleError(NotFoundError):
+    """No stored mode rule is for that role or group."""
+
+    code = "unknown_mode_rule"
+
+    def __init__(self, kind: str, subject: str) -> None:
+        """Name the rule that is not there.
+
+        Args:
+            kind: ``role`` or ``group``.
+            subject: The role or the group asked about.
+        """
+        super().__init__(f"no mode rule is stored for the {kind} {_data(subject)}")
+
+
+class ConfiguredModeRuleError(ConflictError):
+    """The mode rule comes from the configuration file, so it is read-only here."""
+
+    code = "configured_mode_rule"
+
+    def __init__(self, kind: str, subject: str) -> None:
+        """Name the rule and where to change it.
+
+        Args:
+            kind: ``role`` or ``group``.
+            subject: The role or the group.
+        """
+        super().__init__(
+            f"the mode rule of the {kind} {_data(subject)} is set in the configuration "
+            "([ai.mode_rules]); change it there"
+        )
+
+
 class UnknownLibraryError(NotFoundError):
     """No library has this ID."""
 

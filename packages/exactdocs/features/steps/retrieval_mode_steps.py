@@ -30,7 +30,7 @@ class StandInHybrid:
         )
 
 
-def _restart(context: Context, instance: str | None, roles: frozenset[ModelRole]) -> None:
+def restart(context: Context, instance: str | None, roles: frozenset[ModelRole]) -> None:
     """Serve the same data again with this instance mode and these configured model roles."""
     # A process runs one job worker: the instance served so far stops first.
     context.client.__exit__(None, None, None)
@@ -55,19 +55,19 @@ def _restart(context: Context, instance: str | None, roles: frozenset[ModelRole]
 
 @given('the instance mode is "{instance}" and the library\'s mode is "{library}"')
 def step_instance_and_library(context: Context, instance: str, library: str) -> None:
-    _restart(context, instance, frozenset({ModelRole.EMBEDDING}))
+    restart(context, instance, frozenset({ModelRole.EMBEDDING}))
     response = context.client.put(SETTING, json={"mode": library})
     assert response.status_code == HTTPStatus.OK, response.text
 
 
 @given('the instance mode is "{instance}" and an embedding model is configured')
 def step_instance_only(context: Context, instance: str) -> None:
-    _restart(context, instance, frozenset({ModelRole.EMBEDDING}))
+    restart(context, instance, frozenset({ModelRole.EMBEDDING}))
 
 
 @given("no embedding model is configured")
 def step_no_embedding(context: Context) -> None:
-    _restart(context, None, frozenset())
+    restart(context, None, frozenset())
 
 
 @when('an agent searches with mode "{mode}"')

@@ -228,25 +228,6 @@ export function sameDraft(a: RetrievalDraft, b: RetrievalDraft): boolean {
 }
 
 /**
- * The modes the select offers. Only what can run: the server's list, or BM25 alone once AI is
- * switched off in the form. A stored mode that can no longer run stays visible, marked.
- */
-export function modeOptions(
-  r: LibraryRetrieval,
-  d: RetrievalDraft,
-  language: Language = currentLanguage(),
-) {
-  const words = messagesFor(retrievalMessages, language);
-  const available: readonly RetrievalMode[] = d.aiEnabled ? r.available_modes : ["bm25"];
-  const options = available.map((m) => ({ value: m, label: words.modes[m], disabled: false }));
-  const stored = r.mode;
-  if (stored && !available.includes(stored)) {
-    options.push({ value: stored, label: words.cantRunNow(words.modes[stored]), disabled: true });
-  }
-  return options;
-}
-
-/**
  * The profiles an override may name: only those this server can call. A profile an override
  * still names that is gone or unsupported stays listed, marked, so the form shows the truth.
  */

@@ -5,7 +5,7 @@
       instructions say it in full, once per session.
     - A search result has one `retrieval` field: the mode that answered, who chose it, the steps
       that ran with their models, and why a cheaper mode answered when one did.
-    - The `mode` argument of `search_docs` lists only the modes the instance can run now.
+    - The `mode` argument of `search_docs` lists only the modes the instance can run now and the caller may use.
 
 ## The notice
 
@@ -37,7 +37,7 @@ The server instructions, which a client reads once when it connects, spell it ou
 | Field | What it says |
 |---|---|
 | `mode` | the mode that answered: `bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic` |
-| `source` | who chose the mode the search set out to run: `call` (the `mode` argument), `library` (the library's setting), `instance` (`EXACTDOCS_AI__MODE`) or `default` (nobody: the best mode that can run) |
+| `source` | who chose the mode the search set out to run: `call` (the `mode` argument), `account` (the default the account chose for itself), `library` (the library's setting), `instance` (`EXACTDOCS_AI__MODE`) or `default` (nobody: the best mode that can run) |
 | `steps` | what ran, in order; each is `{"step": ...}` with `model` when a model ran it |
 | `wanted` | only when a cheaper mode answered: the mode the search set out to run, the one `source` chose |
 | `fallback_reason` | only when a cheaper mode answered or nothing reranked: [why](../search/index.md#retrieval-modes) |
@@ -141,16 +141,19 @@ and in the playground.
 ## The `mode` argument lists what can run
 
 The description of `search_docs`' `mode` argument is built at every `tools/list` from the modes
-the instance can run then, one line each. An instance with no model lists one:
+the instance can run then and the caller's account may use, one line each. An instance with no
+model, or a caller limited to full-text search, gets one:
 
 ```text
-Retrieval mode. Omit for the default: the library's setting, else the instance's, else the best that can run. This instance runs:
+Retrieval mode. Omit for the default: your account's own setting, else the library's, else the instance's, else the best that can run. You may use:
 'bm25': full-text search; finds exact words and identifiers.
-Any other mode is an error listing the ones the library can run (its own AI settings may add or remove some).
+Any other mode is an error listing the ones you may use on the library (its own AI settings may add or remove some).
 ```
 
-A mode is listed when it has a pipeline, the instance's own models cover the roles it needs and,
-if it searches vectors, the vector store loads. Libraries are not read for the list: a library
+A mode is listed when it has a pipeline, the instance's own models cover the roles it needs,
+the vector store loads if it searches vectors, and the caller's
+[mode rules](../search/mode-rules.md) allow it. A setting the account may not use is reported as
+`wanted` with `fallback_reason: mode_not_allowed`. Libraries are not read for the list: a library
 with AI off runs fewer modes and one with an LLM of its own may run more, and a call that names a
 mode the library cannot run gets `mode_unavailable` with the modes it can. Most clients list the
 tools once per session, so a model added later shows at the next connection.

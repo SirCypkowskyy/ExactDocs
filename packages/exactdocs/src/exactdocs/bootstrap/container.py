@@ -48,6 +48,7 @@ from exactdocs.bootstrap.bridges import (
     CatalogVersionPublisher,
     IdentityAccessPolicy,
     IdentityLeaderboardPeople,
+    IdentitySearchers,
     RetrievalChunkIndex,
     RetrievalCollector,
     RetrievalGuidancePolicy,
@@ -198,6 +199,7 @@ from exactdocs.retrieval.adapters.driven.sqlite import (
     SqliteChunkRepository,
     SqliteHypothesisCache,
     SqliteLibraryModes,
+    SqliteModeSettings,
     SqliteProviderProfiles,
     SqliteRoleThinkingLevels,
     SqliteSpendLedger,
@@ -223,6 +225,7 @@ from exactdocs.retrieval.ports.driven import (
     ModelFactory,
     ModelRoles,
     RetrievalPipeline,
+    Searchers,
     SpendLedger,
 )
 from exactdocs.retrieval.ports.driving import SaveProvider, SetLibraryRetrieval
@@ -708,6 +711,7 @@ def _build_read_side(
     agent_reads: AgentReads | None = None,
     access: IdentityAccessPolicy | OpenAccess | None = None,
     index_backends: IndexBackends | None = None,
+    searchers: Searchers | None = None,
 ) -> _ReadSide:
     """Build the catalog and retrieval modules: everything the read-only MCP tools use.
 
@@ -735,6 +739,8 @@ def _build_read_side(
             everyone may do everything (a process the owner runs).
         index_backends: The external search and vector backends (#352); by default those the
             settings name.
+        searchers: Who is searching, for the mode rules (``IdentitySearchers``, #731); none: no
+            rule limits anyone (a process the owner runs).
 
     Returns:
         The two modules (``StartupError`` when the AI configuration is invalid, or a backend
@@ -851,6 +857,9 @@ def _build_read_side(
             get_instruction_files=catalog.get_instruction_files
         ),
         access=access,
+        mode_settings=SqliteModeSettings(engine=engine),
+        searchers=searchers,
+        mode_rules=settings.ai.mode_rules.rules(),
         search_backend=backends.search,
         vector_backend=backends.vectors,
         stored_vectors=vectors,
@@ -1244,6 +1253,11 @@ class Container:
             engine,
             settings,
             access=_access_policy(identity.module),
+            searchers=IdentitySearchers(
+                get_memberships=identity.module.get_memberships,
+                caller=current_account_id,
+                external_identity=current_external_identity,
+            ),
             ai_box=_secret_box(settings, AI_KEYS_PURPOSE),
             hyde_key=_hyde_cache_key(settings, create=True),
             agent_cache_key=_agent_cache_key(settings, create=True),

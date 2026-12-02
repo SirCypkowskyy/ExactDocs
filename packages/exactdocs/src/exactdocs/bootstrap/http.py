@@ -309,6 +309,47 @@ def _include_reading_routers(
     )
 
 
+def _include_mode_routers(
+    protected: APIRouter,
+    container: Container,
+    *,
+    caller: Callable[..., Awaitable[str]],
+    session_caller: identity_http.CurrentCaller,
+) -> None:
+    """Add the routes of an account's own retrieval mode and of the mode rules (#731).
+
+    An account's own mode is its own to set, by session or API token. The rules are a signed-in
+    operator's, like the rest of ``/ai``.
+
+    Args:
+        protected: The router of the routes that need a caller.
+        container: The wired domains.
+        caller: The dependency naming the request's account (session or API token).
+        session_caller: The dependency that requires a signed-in session.
+    """
+    protected.include_router(
+        retrieval_http.build_account_retrieval_router(
+            get_account_retrieval=container.retrieval.get_account_retrieval,
+            set_account_retrieval=container.retrieval.set_account_retrieval,
+            caller=caller,
+        )
+    )
+    protected.include_router(
+        retrieval_http.build_mode_rules_router(
+            list_mode_rules=container.retrieval.list_mode_rules,
+            save_mode_rule=container.retrieval.save_mode_rule,
+            remove_mode_rule=container.retrieval.remove_mode_rule,
+        ),
+        dependencies=[
+            Depends(
+                identity_http.build_operator(
+                    caller=session_caller, action="manages the retrieval mode rules"
+                )
+            )
+        ],
+    )
+
+
 def create_app(container: Container) -> FastAPI:
     """Build the single HTTP service: REST API, MCP (Streamable HTTP) and the web UI.
 
@@ -440,6 +481,7 @@ def create_app(container: Container) -> FastAPI:
             set_library_retrieval=container.set_library_retrieval,
         )
     )
+    _include_mode_routers(protected, container, caller=caller_id, session_caller=session_caller)
     # Instance-wide settings and spend (provider keys and URLs, every library's budgets): for a
     # signed-in operator only, as ``/users`` is. A library role is no reason to reach them.
     protected.include_router(

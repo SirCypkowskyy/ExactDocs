@@ -1597,6 +1597,9 @@ term-hash embedding, #94), which say nothing about its recall. Until then an ope
 mode (``EXACTDOCS_AI__MODE``, a library's mode or the call).
 """
 
+ACCOUNT_ROLES: Final[tuple[str, ...]] = ("admin", "user")
+"""The account roles a mode rule may name (#731): identity's ``Role`` values, held by value
+because domains do not import each other."""
 MODE_SUMMARIES: Final[Mapping[str, str]] = MappingProxyType(
     {
         "bm25": "full-text search; finds exact words and identifiers",

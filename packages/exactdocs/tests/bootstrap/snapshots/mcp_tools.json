@@ -1419,6 +1419,7 @@
                   "description": "Why a search was answered by a cheaper mode than the one it would have used.",
                   "enum": [
                     "mode_unavailable",
+                    "mode_not_allowed",
                     "embedding_in_progress",
                     "llm_budget_reached",
                     "llm_rate_limited",
@@ -1452,9 +1453,10 @@
               "type": "string"
             },
             "source": {
-              "description": "Who chose the mode the search set out to run (`wanted` if present, else `mode`): `call`\n(the `mode` argument), `library` (the library's setting), `instance` (the instance's) or\n`default` (nobody: the best mode that can run).",
+              "description": "Who chose the mode the search set out to run (`wanted` if present, else `mode`): `call`\n(the `mode` argument), `account` (the default the account searching chose for itself),\n`library` (the library's setting), `instance` (the instance's) or `default` (nobody: the\nbest mode that can run). A setting the account may not use is skipped: `wanted` names it\nand `fallback` says `mode_not_allowed`.",
               "enum": [
                 "call",
+                "account",
                 "library",
                 "instance",
                 "default"
@@ -1578,7 +1580,7 @@
             }
           ],
           "default": null,
-          "description": "Retrieval mode. Omit for the default: the library's setting, else the instance's, else the best that can run. This instance runs:\n'bm25': full-text search; finds exact words and identifiers.\nAny other mode is an error listing the ones the library can run (its own AI settings may add or remove some)."
+          "description": "Retrieval mode. Omit for the default: your account's own setting, else the library's, else the instance's, else the best that can run. You may use:\n'bm25': full-text search; finds exact words and identifiers.\nAny other mode is an error listing the ones you may use on the library (its own AI settings may add or remove some)."
         },
         "path_prefix": {
           "default": "",
@@ -1856,6 +1858,7 @@
                   "description": "Why a search was answered by a cheaper mode than the one it would have used.",
                   "enum": [
                     "mode_unavailable",
+                    "mode_not_allowed",
                     "embedding_in_progress",
                     "llm_budget_reached",
                     "llm_rate_limited",
@@ -1889,9 +1892,10 @@
               "type": "string"
             },
             "source": {
-              "description": "Who chose the mode the search set out to run (`wanted` if present, else `mode`): `call`\n(the `mode` argument), `library` (the library's setting), `instance` (the instance's) or\n`default` (nobody: the best mode that can run).",
+              "description": "Who chose the mode the search set out to run (`wanted` if present, else `mode`): `call`\n(the `mode` argument), `account` (the default the account searching chose for itself),\n`library` (the library's setting), `instance` (the instance's) or `default` (nobody: the\nbest mode that can run). A setting the account may not use is skipped: `wanted` names it\nand `fallback` says `mode_not_allowed`.",
               "enum": [
                 "call",
+                "account",
                 "library",
                 "instance",
                 "default"

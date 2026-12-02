@@ -107,10 +107,10 @@ def mode_description(modes: Sequence[RetrievalMode]) -> str:
     """
     lines = "\n".join(f"'{mode}': {MODE_SUMMARIES[mode]}." for mode in modes)
     return (
-        "Retrieval mode. Omit for the default: the library's setting, else the instance's, else "
-        f"the best that can run. This instance runs:\n{lines}\n"
-        "Any other mode is an error listing the ones the library can run (its own AI settings "
-        "may add or remove some)."
+        "Retrieval mode. Omit for the default: your account's own setting, else the library's, "
+        f"else the instance's, else the best that can run. You may use:\n{lines}\n"
+        "Any other mode is an error listing the ones you may use on the library (its own AI "
+        "settings may add or remove some)."
     )
 
 
