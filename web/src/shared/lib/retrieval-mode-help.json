@@ -1,0 +1,83 @@
+{
+  "guides": {
+    "defaults": "benchmark/defaults/",
+    "results": "benchmark/retrieval/results/",
+    "modes": "search/#retrieval-modes"
+  },
+  "languages": {
+    "en": {
+      "bm25": {
+        "name": "BM25",
+        "does": "Full-text search. Identifiers are indexed whole and by their parts.",
+        "helps": "Exact names, error messages, flags and quoted phrases.",
+        "costs": "No model call and no money. The benchmark measured a p95 of 120 ms on two vCPUs.",
+        "benchmark": "The recommended default: 91.4% recall@5 on the golden set, with no models."
+      },
+      "vector": {
+        "name": "Vector",
+        "does": "Finds the chunks nearest to the query's embedding, with no full-text half.",
+        "helps": "Seeing what the embedding model finds on its own.",
+        "costs": "One embedding of the query per search. Every version has to be embedded first.",
+        "benchmark": "Never a default. For everyday searches with vectors, the benchmark's numbers are for hybrid."
+      },
+      "hybrid": {
+        "name": "Hybrid",
+        "does": "Runs full-text and vector search and merges the two rankings.",
+        "helps": "Questions worded differently from the docs. It puts the answer first more often than BM25: 76.0% against 70.8%.",
+        "costs": "One embedding of the query per search, free with a local model. Slower: a p95 of 222 ms in the benchmark, and every version has to be embedded first.",
+        "benchmark": "About 94% recall@5 with a local model, 2.6 points over BM25. That is under the 5-point margin, so BM25 stays the default."
+      },
+      "hybrid_hyde": {
+        "name": "Hybrid with HyDE",
+        "does": "An LLM first writes a short hypothetical answer. Its embedding searches the vectors while full text keeps your query.",
+        "helps": "Vague questions that share few words with the docs.",
+        "costs": "One LLM call per search on top of hybrid, cached per query, version and model. It counts against the spend limits.",
+        "benchmark": "Not measured on the golden set yet. Until it is, the recommendation is BM25."
+      },
+      "agentic": {
+        "name": "Agentic",
+        "does": "An LLM agent browses the version and returns the chunks that answer the question, each with a reason.",
+        "helps": "Hard questions that take reading several pages.",
+        "costs": "Several LLM calls per search: the slowest mode and the one that costs most. It counts against the spend limits and the LLM rate limit.",
+        "benchmark": "Not measured on the golden set yet, and never a default. Choose it for one call or one library."
+      }
+    },
+    "pl": {
+      "bm25": {
+        "name": "BM25",
+        "does": "Wyszukiwanie pełnotekstowe. Identyfikatory są indeksowane w całości i po częściach.",
+        "helps": "Dokładne nazwy, komunikaty błędów, flagi i frazy w cudzysłowie.",
+        "costs": "Bez wywołań modelu i bez kosztów. W benchmarku p95 wyniósł 120 ms na dwóch vCPU.",
+        "benchmark": "Zalecany tryb domyślny: 91,4% recall@5 na zbiorze wzorcowym, bez żadnych modeli."
+      },
+      "vector": {
+        "name": "Wektorowe",
+        "does": "Znajduje fragmenty najbliższe embeddingowi zapytania, bez części pełnotekstowej.",
+        "helps": "Sprawdzenie, co model embeddingów znajduje sam.",
+        "costs": "Jeden embedding zapytania na wyszukiwanie. Każda wersja musi być wcześniej zembeddowana.",
+        "benchmark": "Nigdy nie jest domyślny. Dla codziennych wyszukiwań z wektorami benchmark podaje wyniki trybu hybrydowego."
+      },
+      "hybrid": {
+        "name": "Hybrydowe",
+        "does": "Uruchamia wyszukiwanie pełnotekstowe i wektorowe, po czym łączy oba rankingi.",
+        "helps": "Pytania sformułowane inaczej niż dokumentacja. Częściej niż BM25 stawia odpowiedź na pierwszym miejscu: 76,0% wobec 70,8%.",
+        "costs": "Jeden embedding zapytania na wyszukiwanie, za darmo z modelem lokalnym. Wolniejszy: p95 w benchmarku wyniósł 222 ms, a każda wersja musi być wcześniej zembeddowana.",
+        "benchmark": "Około 94% recall@5 z modelem lokalnym, o 2,6 punktu więcej niż BM25. To mniej niż próg 5 punktów, więc domyślny pozostaje BM25."
+      },
+      "hybrid_hyde": {
+        "name": "Hybrydowe z HyDE",
+        "does": "LLM najpierw pisze krótką hipotetyczną odpowiedź. Jej embedding przeszukuje wektory, a część pełnotekstowa używa Twojego zapytania.",
+        "helps": "Ogólne pytania, które mają mało wspólnych słów z dokumentacją.",
+        "costs": "Jedno wywołanie LLM na wyszukiwanie ponad koszt trybu hybrydowego, zapamiętywane dla zapytania, wersji i modelu. Wlicza się do limitów wydatków.",
+        "benchmark": "Jeszcze niezmierzony na zbiorze wzorcowym. Do tego czasu zalecany jest BM25."
+      },
+      "agentic": {
+        "name": "Agentowe",
+        "does": "Agent LLM przegląda wersję i zwraca fragmenty, które odpowiadają na pytanie, każdy z uzasadnieniem.",
+        "helps": "Trudne pytania, które wymagają przeczytania kilku stron.",
+        "costs": "Kilka wywołań LLM na wyszukiwanie: najwolniejszy i najdroższy tryb. Wlicza się do limitów wydatków i limitu wyszukiwań LLM.",
+        "benchmark": "Jeszcze niezmierzony na zbiorze wzorcowym i nigdy nie jest domyślny. Wybieraj go dla jednego wywołania lub jednej biblioteki."
+      }
+    }
+  }
+}

@@ -129,7 +129,8 @@ Returns the settings with:
 ## Search modes on one version
 
 A search's own `mode` (`GET /libraries/{owner}/{repo}/search?mode=`) always wins. An unavailable
-one is a 422 `mode_unavailable` as well.
+one is a 422 `mode_unavailable` as well, and one the caller's account may not use a 403
+`mode_not_allowed` ([Who may use which mode](../search/mode-rules.md)).
 
 ### `hybrid`
 

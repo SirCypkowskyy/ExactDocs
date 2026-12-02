@@ -24,6 +24,7 @@ behind it, is on [Recommended defaults](../benchmark/defaults.md).
 | Make the LLM think less (or more) | [Thinking level](thinking.md) |
 | Embed the versions for hybrid search | [Background embedding](embedding.md) |
 | Cap what models may spend | [Budgets and rate limits](budgets.md) |
+| Limit modes per role or group, or pick your own default | [Who may use which mode](mode-rules.md) |
 | Rerank results with a cross-encoder or an LLM | [Reranker and LLM judge](reranking.md) |
 | Let an agent browse the docs | [Agentic search](agentic.md) |
 | Answer repeated questions from a cache | [Re-asked questions](answer-cache.md) |
@@ -128,6 +129,7 @@ a cheaper one and says why in `fallback_reason`:
 | `hybrid_hyde` | a budget is used up, the caller hit the LLM rate limit, or the LLM failed or timed out | `llm_budget_reached`, `llm_rate_limited`, `llm_unavailable` |
 | `agentic` | a limit, a budget, a loop or a failure ended the run | `agent_limit_reached`, `llm_budget_reached`, `agent_loop_detected`, `agent_failed` |
 | any | the library's or instance's mode cannot run (its model was removed) | `mode_unavailable` |
+| any | the account's, library's or instance's mode is one the account may not use | `mode_not_allowed` |
 
 ### Which mode answers
 
@@ -135,22 +137,27 @@ a cheaper one and says why in `fallback_reason`:
 flowchart TD
     q["A search"] --> named{"Does the call name a mode?"}
     named -- yes --> runs{"Can that mode run?"}
-    runs -- no --> err["Error: mode_unavailable,<br/>naming the missing model role"]
+    runs -- no --> err["Error: mode_unavailable,<br/>naming the missing model role<br/>(mode_not_allowed when the account may not use it)"]
     runs -- yes --> answer["Search in that mode"]
-    named -- no --> lib{"Does the library have a mode?"}
-    lib -- yes --> chosen["That mode"]
+    named -- no --> own{"Did the account pick its own mode?"}
+    own -- yes --> chosen["That mode"]
+    own -- no --> lib{"Does the library have a mode?"}
+    lib -- yes --> chosen
     lib -- no --> inst{"Is EXACTDOCS_AI__MODE set?"}
     inst -- yes --> chosen
     inst -- no --> auto["The best default the configured models allow<br/>(BM25 today)"]
-    chosen --> can{"Can it run?"}
+    chosen --> can{"Can it run, and may the account use it?"}
     can -- yes --> answer
-    can -- no --> next["The next mode answers,<br/>with fallback_reason: mode_unavailable"]
+    can -- no --> next["The next mode answers,<br/>with fallback_reason: mode_unavailable<br/>or mode_not_allowed"]
 ```
 
 A mode becomes a default only once the [eval suite](../evals/index.md) shows that it beats BM25. None has
 yet, so BM25 is the default: set `EXACTDOCS_AI__MODE=hybrid`, or a library's mode, to use hybrid
 search. A library's mode is set with `PUT /api/v1/libraries/{owner}/{repo}/retrieval`, and setting
 one whose model is not configured is refused.
+
+An operator can limit the modes of an account role or a group, and every account can pick its own
+default among the modes it may use: [Who may use which mode](mode-rules.md).
 
 A call that asks for a mode that cannot run fails, but a library or instance mode that cannot run
 never fails a search. `vector_store_unavailable` means the hybrid modes cannot load the vector

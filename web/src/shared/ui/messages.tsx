@@ -180,6 +180,7 @@ export const messages = defineMessages(
       insteadOf: (wanted: ReactNode) => <>instead of {wanted}</>,
       source: {
         call: "the mode this search asked for",
+        account: "your account's setting",
         library: "the library's setting",
         instance: "the instance's setting",
         default: "the default mode",
@@ -370,6 +371,7 @@ export const messages = defineMessages(
       insteadOf: (wanted) => <>zamiast {wanted}</>,
       source: {
         call: "tryb wybrany w tym wyszukiwaniu",
+        account: "ustawienie Twojego konta",
         library: "ustawienie biblioteki",
         instance: "ustawienie instancji",
         default: "tryb domyślny",

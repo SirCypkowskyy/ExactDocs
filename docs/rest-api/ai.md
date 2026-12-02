@@ -32,6 +32,9 @@ All need an operator session, like `/users`. Library roles do not count.
 | `GET` | `/ai/embedding` | the embedding model and its spaces |
 | `GET` | `/ai/usage` | spend and budgets now |
 | `GET` | `/ai/usage/history` | spend per day or month |
+| `GET` | `/ai/mode-rules` | which modes each role and group may use |
+| `PUT` | `/ai/mode-rules` | set a role's or a group's modes |
+| `DELETE` | `/ai/mode-rules?kind=&subject=` | remove a rule |
 
 ## Provider profiles
 
@@ -99,6 +102,25 @@ Each call is reported as:
 - A failed call is a check with `status: error` (its text never holds a key), not a failed
   request.
 - 422 `nothing_to_check` when no role uses the profile and no model is named.
+
+## Mode rules
+
+Which retrieval modes an account role or a group may use
+([Who may use which mode](../search/mode-rules.md)).
+
+- `GET /ai/mode-rules` returns `rules` (each with `kind`: `role` or `group`, `subject`, `modes`
+  and `configured` for a rule of the configuration file), the `instance_mode`, and `modes`: every
+  mode with `available`, `missing_roles` and `vector_store`.
+- `PUT /ai/mode-rules` with `{"kind": "group", "subject": "contractors", "modes": ["bm25"]}` sets
+  (or replaces) the rule of that role or group. 422 `invalid_mode_rule` for a role that is not
+  `admin` or `user`; 409 `configured_mode_rule` for a rule the configuration file sets.
+- `DELETE /ai/mode-rules?kind=group&subject=contractors` removes it. The role or group is in the
+  query because a group's name may hold a slash. 404 `unknown_mode_rule` when none is stored.
+
+An account's own default mode is not an operator's setting: any caller reads and sets its own
+with `GET` and `PUT /account/retrieval` (`{"mode": "hybrid"}`, or `null` to clear it; a session or
+an API token). 403 `mode_not_allowed` for a mode the account may not use, 422 `mode_unavailable`
+for one that cannot run.
 
 ## Roles
 

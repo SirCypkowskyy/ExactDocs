@@ -44,6 +44,7 @@ from exactdocs.identity.constants import (
 from exactdocs.identity.dtos import (
     AccessEventSummary,
     AccessLogPage,
+    AccountMemberships,
     AccountPreferences,
     AccountProvider,
     AccountProviders,
@@ -82,6 +83,7 @@ from exactdocs.identity.dtos import (
     ListRoleRulesQuery,
     LoginForTokenCommand,
     MarkLibraryPrivateCommand,
+    MembershipsQuery,
     PasswordReset,
     ProviderIconFile,
     RemoveRoleRuleCommand,
@@ -3548,6 +3550,34 @@ class CanCreateLibraryUseCase:
             rule.grant is RuleGrant.CREATE_LIBRARIES
             for rule in await self.rules.matching(memberships)
         )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class GetMembershipsUseCase:
+    """Implements ``ports.driving.GetMemberships`` using current trusted identity state."""
+
+    accounts: AccountRepository
+    """Where accounts are stored."""
+    externals: ExternalIdentityRepository
+    """Current stored provider groups for ordinary credentials."""
+
+    async def __call__(self, query: MembershipsQuery) -> AccountMemberships | None:
+        """Resolve the caller's role and groups as library roles do (``_caller_memberships``).
+
+        Args:
+            query: The stable caller and optional verified OAuth principal.
+
+        Returns:
+            The role and the groups; ``None`` for a disabled or unknown account.
+        """
+        caller = await _caller_memberships(
+            self.accounts, self.externals, query.account_id, query.external_identity
+        )
+        if caller is None:
+            return None
+        operator, memberships = caller
+        role = Role.ADMIN if operator else Role.USER
+        return AccountMemberships(role=role.value, groups=sorted(memberships.groups))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
