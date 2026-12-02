@@ -305,6 +305,11 @@ class LibraryDetail(_Dto):
     """Display name; untrusted repository text unless an owner typed it."""
     description: str
     """What the library is; untrusted repository text unless an owner typed it."""
+    title_edited: bool
+    """True when an owner typed the title (or a sources file declared it): imports keep it."""
+    description_edited: bool
+    """True when an owner typed the description, maybe empty (or a sources file declared it):
+    imports keep it."""
     source_url: str
     """The repository's URL."""
     host: HostKind
@@ -344,6 +349,8 @@ class LibraryDetail(_Dto):
             id=str(library.id),
             title=library.title,
             description=library.description,
+            title_edited=library.title_edited,
+            description_edited=library.description_edited,
             source_url=library.source_url,
             host=library.host,
             default_branch=str(library.default_branch) if library.default_branch else None,

@@ -49,6 +49,7 @@ from exactdocs.retrieval.models import (
     PendingArticle,
     PendingChunks,
     ProviderProfile,
+    QuotedPhrases,
     RebuiltIndex,
     Removed,
     RetrievalMode,
@@ -370,6 +371,8 @@ class InMemoryChunkRepository:
 class InMemorySearchIndex:
     """Reference ``ports.driven.SearchIndex``: a term-count score, not BM25.
 
+    A chunk matches any of the query's terms and holds every quoted phrase (``QuotedPhrases``).
+
     It reads the chunk rows of the repository it is built on, so it forgets a chunk set when the
     repository does, as the SQLite index does. Headings weigh ten times the body.
 
@@ -407,6 +410,7 @@ class InMemorySearchIndex:
             The hits, best first.
         """
         terms = search_terms(query)
+        phrases = QuotedPhrases.of(query)
         hits: list[SearchHit] = []
         for row in self.chunks.rows.get(manifest_id, {}).values():
             if row.chunk_set not in self.indexed or row.chunk_set not in self.chunks.chunk_sets:
@@ -417,7 +421,7 @@ class InMemorySearchIndex:
             heading = Counter(identifier_tokens(" ".join(chunk.heading_path)).split())
             body = Counter(identifier_tokens(chunk.content).split())
             score = sum(10 * heading[t] + body[t] for t in terms)
-            if score:
+            if score and phrases.held_by(chunk.heading_path, chunk.content):
                 hits.append(_hit(row.chunk_id, float(score), chunk.content, terms))
         hits.sort(key=lambda h: (-h.score, h.chunk_id))
         return hits[:limit]

@@ -10,16 +10,19 @@
 # #507) run only in a manual run started with the input `integration` (#554): a tag push never
 # runs them and no publishing job waits for them. See docs/releasing/release-workflow.md.
 #
-# Runners (#478, docs/releasing/runners.md "CI/CD and runners"), switched by the repository variable
-# RUNNER_MODE (Settings -> Secrets and variables -> Actions -> Variables):
+# Runners (#478, docs/releasing/runners.md "CI/CD and runners"). Whatever is published is built
+# and pushed on a fresh GitHub-hosted VM in every mode (docs/decisions/ci-runners.md "Security"):
+# the tag check, the web UI and Python distributions, the six image pushes (amd64 on ubuntu-24.04,
+# arm64 on ubuntu-24.04-arm, both native), PyPI, the multi-arch index and its signature and the
+# GitHub Release. The jobs that only gate it are switched by the repository variable RUNNER_MODE
+# (Settings -> Secrets and variables -> Actions -> Variables):
 #   hybrid (default, also when unset): the GCP self-hosted ARM64 runners [self-hosted, linux, ARM64,
-#     exactdocs, gcp] run the eval, the integration pytest and behave suites (when asked for), the web
-#     and Python builds and the arm64 image legs; GitHub-hosted ubuntu-24.04 runs the amd64 image
-#     legs (natively), the integration image, uvx and browser jobs (when asked for), and the short
-#     jobs that validate the tag, publish and sign (a fresh VM each time).
-#   self-hosted (the current setting: docs/decisions/ci-runners.md): every job on the GCP runners.
-#     The amd64 legs are cross-built there (QEMU runs only the runtime stage's apt-get, never
-#     Python) and checked with `check_artifacts.py --no-python`.
+#     exactdocs, gcp] run the eval, the integration pytest and behave suites (when asked for) and
+#     the arm64 scans; GitHub-hosted ubuntu-24.04 runs the amd64 scans (natively), the integration
+#     image, uvx and browser jobs (when asked for).
+#   self-hosted (the current setting): those jobs all on the GCP runners. The amd64 scans are
+#     cross-built there (QEMU runs only the runtime stage's apt-get, never Python) and checked
+#     with `check_artifacts.py --no-python`.
 #
 # A manual run (workflow_dispatch, from any branch) is a DRY RUN: no tag is checked, the version
 # is 0.0.0.dev<run number>, and the eval, the distributions, every image build, size check and
@@ -48,7 +51,7 @@ permissions:
 jobs:
   meta:
     name: Validate tag
-    runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.meta.outputs.version }}
       channel: ${{ steps.meta.outputs.channel }}
@@ -133,7 +136,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
         with:
-          enable-cache: true
+          enable-cache: ${{ runner.environment == 'github-hosted' }}
       - name: Install
         run: uv sync --locked
       - name: Retrieval eval (BM25 gating, hybrid on term-hash)
@@ -184,13 +187,19 @@ jobs:
     with:
       release: true
 
-  web:
-    name: Build web UI
+  # What reaches PyPI and the GitHub Release is built here, on a fresh GitHub-hosted VM, in both
+  # modes (docs/decisions/ci-runners.md): the web UI and the distributions in one job, with no
+  # Actions cache (pnpm, uv) that a self-hosted job could have written. Its `sha256` output (a job
+  # output, which no other job can change, unlike an artifact) is what the publishing jobs check
+  # the downloaded files against.
+  python:
+    name: Build Python distributions
     needs: meta
-    runs-on: [self-hosted, linux, ARM64, exactdocs, gcp]
-    defaults:
-      run:
-        working-directory: web
+    runs-on: ubuntu-24.04
+    outputs:
+      sha256: ${{ steps.sums.outputs.sha256 }}
+    env:
+      UV_DYNAMIC_VERSIONING_BYPASS: ${{ needs.meta.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -199,29 +208,15 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: web/.nvmrc
-          cache: pnpm
-          cache-dependency-path: web/pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: web-dist
-          path: web/dist/
-          retention-days: 7
-
-  python:
-    name: Build Python distributions
-    needs: [meta, web]
-    runs-on: [self-hosted, linux, ARM64, exactdocs, gcp]
-    env:
-      UV_DYNAMIC_VERSIONING_BYPASS: ${{ needs.meta.outputs.version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build the web UI into the package
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          cp -r dist ../packages/exactdocs/src/exactdocs/_web
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: web-dist
-          path: packages/exactdocs/src/exactdocs/_web
+          enable-cache: false
       - run: uv build --all-packages --out-dir dist
       - name: Check versions and bundled UI
         run: |
@@ -249,6 +244,12 @@ jobs:
       - name: Smoke test the wheel like uvx would
         run: |
           uv run --isolated --no-project --find-links dist --with "exactdocs==${{ needs.meta.outputs.version }}" exactdocs --version
+      - id: sums
+        name: Hash the distributions
+        working-directory: dist
+        run: |
+          { echo 'sha256<<EOF'; sha256sum -- *; echo EOF; } >> "$GITHUB_OUTPUT"
+          { echo '```'; sha256sum -- *; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: python-dist
@@ -262,7 +263,7 @@ jobs:
     name: Publish exactdocs-kernel to PyPI
     needs: [meta, python, eval]
     if: github.event_name == 'push'
-    runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     environment:
       name: pypi
       url: https://pypi.org/project/exactdocs-kernel/${{ needs.meta.outputs.version }}/
@@ -270,17 +271,25 @@ jobs:
       id-token: write # PyPI trusted publishing, no API token stored anywhere
     steps:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: python-dist
           path: dist
+      # Exactly the files the build job hashed, nothing added or swapped since.
+      - name: Check the files against the build job's hashes
+        working-directory: dist
+        env:
+          SHA256: ${{ needs.python.outputs.sha256 }}
+        run: diff <(sha256sum -- *) <(printf '%s\n' "$SHA256")
       - run: uv publish --trusted-publishing always dist/exactdocs_kernel-*
 
   pypi:
     name: Publish exactdocs to PyPI
-    needs: [meta, pypi-kernel]
+    needs: [meta, python, pypi-kernel]
     if: github.event_name == 'push'
-    runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     environment:
       name: pypi-exactdocs
       url: https://pypi.org/project/exactdocs/${{ needs.meta.outputs.version }}/
@@ -288,10 +297,18 @@ jobs:
       id-token: write
     steps:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          enable-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: python-dist
           path: dist
+      # Exactly the files the build job hashed, nothing added or swapped since.
+      - name: Check the files against the build job's hashes
+        working-directory: dist
+        env:
+          SHA256: ${{ needs.python.outputs.sha256 }}
+        run: diff <(sha256sum -- *) <(printf '%s\n' "$SHA256")
       - run: uv publish --trusted-publishing always dist/exactdocs-*
 
   # The three image variants (#246): base (BM25, model-free), -ai (exactdocs[ai]) and -local
@@ -324,7 +341,7 @@ jobs:
           df -h /
       # Debian security updates: a cached apt layer would keep the package set of an older
       # build, so DEBIAN_REFRESH is the release's date (needs.meta.outputs.refresh, the same in
-      # `image`, so it reuses these layers).
+      # `image`, so the pushed build gets the package set that was scanned).
       # binfmt for the cross-built amd64 leg on the ARM64 runner (self-hosted mode only).
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
         if: matrix.arch == 'amd64' && runner.arch == 'ARM64'
@@ -333,7 +350,7 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       # Built and loaded. The gate fails on a fixable CRITICAL/HIGH finding; accepted
       # ones are in .trivyignore (docs/releasing/image-scan.md). The GitHub Actions cache, one scope per
-      # variant and architecture, hands these layers to the build in `image`.
+      # variant and architecture, speeds up the next scan; `image` does not read it.
       - name: Build the image to scan
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -369,13 +386,16 @@ jobs:
         if: always()
         run: docker image rm -f "exactdocs:scan-${{ matrix.variant }}-${{ matrix.arch }}" >/dev/null || true
 
-  # Each variant and architecture again, on the same kind of runner and from the scan's cache (the
-  # same build arguments, so the same layers), now with SBOM and provenance attestations, pushed by digest
-  # only: no tag until `image-publish`. A dry run builds it and pushes nothing.
+  # Each variant and architecture again, now with SBOM and provenance attestations, pushed by
+  # digest only: no tag until `image-publish`. A dry run builds it and pushes nothing. In both modes
+  # on a fresh GitHub-hosted VM, natively (amd64 on ubuntu-24.04, arm64 on ubuntu-24.04-arm), and
+  # with no build cache: the scan's GitHub Actions cache is written by the self-hosted runners, and
+  # what is pushed must not depend on them (docs/decisions/ci-runners.md). The same build arguments
+  # as the scan, so the same sources and package set, built again.
   image:
     name: Build image (${{ matrix.variant }}, ${{ matrix.arch }})
     needs: [meta, image-scan, eval]
-    runs-on: ${{ (matrix.arch == 'arm64' || vars.RUNNER_MODE == 'self-hosted') && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 90
     permissions:
       contents: read
@@ -387,12 +407,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Free disk space
-        if: runner.environment == 'github-hosted'
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        if: matrix.arch == 'amd64' && runner.arch == 'ARM64'
-        with:
-          platforms: amd64
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         if: github.event_name == 'push'
@@ -417,7 +432,6 @@ jobs:
           outputs: type=image,name=${{ needs.meta.outputs.image }},push-by-digest=true,name-canonical=true,push=${{ github.event_name == 'push' }}
           provenance: mode=max
           sbom: true
-          cache-from: type=gha,scope=exactdocs-${{ matrix.variant }}-${{ matrix.arch }}
       - name: Record the digest
         if: github.event_name == 'push'
         env:
@@ -441,7 +455,7 @@ jobs:
     name: Publish image to ghcr.io (${{ matrix.variant }})
     needs: [meta, image]
     if: github.event_name == 'push'
-    runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: write
@@ -503,6 +517,8 @@ jobs:
           TAGS: ${{ steps.tags.outputs.tags }}
           ANNOTATIONS: ${{ steps.tags.outputs.annotations }}
           REF: ${{ needs.meta.outputs.image }}:${{ needs.meta.outputs.version }}${{ matrix.suffix }}
+          VERSION: ${{ needs.meta.outputs.version }}
+          TITLE: ${{ matrix.title }}
         run: |
           set -euo pipefail
           args=()
@@ -518,6 +534,16 @@ jobs:
             echo "::error::expected the amd64 and arm64 images, got ${#sources[@]}"
             exit 1
           fi
+          # The digests come from artifacts, which any job of this run can replace: each must be
+          # this release's image of this variant (version, revision, title labels) before it is tagged.
+          for src in "${sources[@]}"; do
+            docker buildx imagetools inspect --format '{{json .Image}}' "$src" | jq -e \
+              --arg v "$VERSION" --arg r "$GITHUB_SHA" --arg t "$TITLE" \
+              '[if has("config") then . else .[] end | .config.Labels
+                | .["org.opencontainers.image.version"] == $v and .["org.opencontainers.image.revision"] == $r
+                  and .["org.opencontainers.image.title"] == $t] | length > 0 and all' >/dev/null \
+              || { echo "::error::$src is not this release's ${{ matrix.variant }} image"; exit 1; }
+          done
           docker buildx imagetools create "${args[@]}" "${sources[@]}"
           docker buildx imagetools inspect "$REF"
           platforms=$(docker buildx imagetools inspect --raw "$REF" | jq -r \
@@ -536,7 +562,7 @@ jobs:
     name: GitHub Release
     needs: [meta, python, pypi-kernel, pypi, image-publish]
     if: github.event_name == 'push'
-    runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
@@ -544,6 +570,12 @@ jobs:
         with:
           name: python-dist
           path: dist
+      # Exactly the files the build job hashed, nothing added or swapped since.
+      - name: Check the files against the build job's hashes
+        working-directory: dist
+        env:
+          SHA256: ${{ needs.python.outputs.sha256 }}
+        run: diff <(sha256sum -- *) <(printf '%s\n' "$SHA256")
       - name: Create or update the release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -167,6 +167,9 @@ export function explainAddError(
       return explainCheckError(error, sent, language);
     case "no_articles":
       return { field: "paths", message: t.noArticles };
+    case "repository_too_large":
+      // The server names the limit and the setting an admin raises: say it as it is (#694).
+      return { message: error.message };
     default:
       return error.status === 422 ? { message: t.refused } : generic(error, language);
   }

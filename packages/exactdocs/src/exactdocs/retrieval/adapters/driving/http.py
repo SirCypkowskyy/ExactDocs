@@ -424,7 +424,14 @@ def build_router(
         searcher: account,
         q: Annotated[
             str,
-            Query(min_length=1, max_length=MAX_QUERY, description="Identifier, error or question."),
+            Query(
+                min_length=1,
+                max_length=MAX_QUERY,
+                description=(
+                    "Identifier, error or question. Words in double quotes match only that "
+                    "exact phrase."
+                ),
+            ),
         ],
         ref: Annotated[str | None, Query(max_length=MAX_NAME)] = None,
         tags: Annotated[
@@ -497,7 +504,14 @@ def build_router(
         searcher: account,
         q: Annotated[
             str,
-            Query(min_length=1, max_length=MAX_QUERY, description="Identifier, error or question."),
+            Query(
+                min_length=1,
+                max_length=MAX_QUERY,
+                description=(
+                    "Identifier, error or question. Words in double quotes match only that "
+                    "exact phrase."
+                ),
+            ),
         ],
         library: Annotated[
             list[Annotated[str, Query(max_length=MAX_NAME)]] | None,

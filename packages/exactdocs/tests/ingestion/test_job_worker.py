@@ -21,6 +21,7 @@ from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository, No
 from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker, SlotState
 from exactdocs.ingestion.constants import QUEUE, SCHEDULE, STEPS_VERSION, WORKFLOW, JobKind
 from exactdocs.ingestion.dtos import EnqueueJobCommand, GetJobQuery, ScheduledChecks
+from exactdocs.ingestion.errors import RepositoryTooLargeError
 from exactdocs.ingestion.models import Job, JobId, JobState
 from exactdocs.ingestion.ports import JobHandler, JobProgress, JobRunner, RecoveryHook
 from exactdocs_kernel import SystemClock
@@ -200,6 +201,52 @@ async def test_a_job_stopped_halfway_resumes_after_its_last_completed_step(
         await eventually(finished)
 
     assert ran == ["first", "second", "second", "third"]  # "first" is not done again
+
+
+async def test_a_step_s_domain_error_is_raised_again_as_it_was_when_the_job_resumes(
+    tmp_path: Path, eventually
+) -> None:
+    """DBOS stores the step's error pickled and raises the copy on a resume (#704).
+
+    The app stops after the step failed and before the job ended (a restart, a lost slot): the
+    resumed job must fail with the step's error, not ``unexpected TypeError`` from unpickling it.
+    """
+    ran: list[str] = []
+    stopping = asyncio.Event()
+    checkpoints = DbosCheckpoints()
+
+    async def fetch() -> None:
+        ran.append("fetch")
+        raise RepositoryTooLargeError(1000)
+
+    async def import_in_steps(_job: Job, _progress: JobProgress) -> None:
+        try:
+            await checkpoints.step("fetch", fetch)
+        finally:
+            if not stopping.is_set():
+                stopping.set()
+                await asyncio.Event().wait()  # the app stops here, before the job ends
+
+    jobs = InMemoryJobRepository()
+    module = module_of(jobs, {IMPORT: import_in_steps})
+    async with worker_of(module, tmp_path).running():
+        queued = await module.enqueue_job(EnqueueJobCommand(kind="import", library="/a/b"))
+        await stopping.wait()
+    assert await state_of(module, queued.id) is JobState.RUNNING
+
+    async with worker_of(module_of(jobs, {IMPORT: import_in_steps}), tmp_path).running():
+
+        async def ended() -> bool:
+            return await state_of(module, queued.id) is JobState.FAILED
+
+        await eventually(ended)
+
+    job = await module.get_job(GetJobQuery(job_id=queued.id))
+    assert ran == ["fetch"]  # the step is not run again: its stored error is raised
+    assert (job.error_code, job.error) == (
+        "repository_too_large",
+        str(RepositoryTooLargeError(1000)),
+    )
 
 
 async def test_a_running_job_without_a_workflow_is_cleaned_up_and_run_from_the_beginning(

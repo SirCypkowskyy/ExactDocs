@@ -2,11 +2,11 @@
 
 Each page under ``docs/benchmark/`` holds generated blocks between ``<!-- bench:<name> -->`` and
 ``<!-- /bench -->``; everything around them is written by hand. This rewrites the blocks from
-``evals/results/*.json`` (ingestion, retrieval, agent, coding tasks, harnesses, and other tools'
-runs such as ``grounded-docs.json``) and the golden set, with the benchmarks' own Markdown
-renderers, adds the reports' new rows to ``results/history.json`` (``bench_history``), and with
-``--check`` fails when a page or the history differs from what they give. See
-docs/benchmark/method/runs.md.
+``evals/results/*.json`` (ingestion, write turns, retrieval, agent, coding tasks, harnesses, other
+tools' runs such as ``grounded-docs.json``, the search load's ``load.json``) and the golden set,
+with the benchmarks' own Markdown renderers, adds the reports' new rows to
+``results/history.json`` (``bench_history``), and with ``--check`` fails when a page or the history
+differs from what they give. See docs/benchmark/method/runs.md.
 """
 
 import argparse
@@ -25,6 +25,8 @@ from coding_tasks.report import CodingReport
 from coding_tasks.report import markdown as coding_markdown
 from harness_bench.report import HarnessReport
 from harness_bench.report import markdown as harness_markdown
+from load_bench.report import LoadReport
+from load_bench.report import body as load_body
 from retrieval_eval import bench_history
 from retrieval_eval.dataset import GoldenKind
 from retrieval_eval.golden import load_cases, load_corpus
@@ -36,6 +38,9 @@ from retrieval_eval.ingestion_cli import IngestionReport
 from retrieval_eval.ingestion_cli import markdown as ingestion_markdown
 from retrieval_eval.retrieval_bench import RetrievalBenchReport
 from retrieval_eval.retrieval_bench import markdown as retrieval_markdown
+from retrieval_eval.write_turn_bench import REPORT_NAME as WRITE_TURNS
+from retrieval_eval.write_turn_bench import WriteTurnReport
+from retrieval_eval.write_turn_bench import page_block as write_turn_block
 
 RESULTS: Final[Path] = Path(__file__).parents[1] / "results"
 PAGES: Final[Path] = Path(__file__).parents[4] / "docs" / "benchmark"
@@ -47,6 +52,8 @@ GRID_GROUPED: Final[str] = "retrieval-grid-grouped.json"
 """The recorded run of the grid's app cells grouped by article and not (#575), in ``RESULTS``."""
 GRID_VARIANTS: Final[str] = "retrieval-grid-variants.json"
 """The recorded run of the grid's windows, baselines, h6 hybrid cells and bge-base (#494)."""
+GRID_DEFAULTS: Final[str] = "retrieval-grid-defaults.json"
+"""The recorded run behind the local default's h6 and bge-base decisions (#656, #684)."""
 BLOCK: Final[re.Pattern[str]] = re.compile(
     r"(<!-- bench:(?P<name>[a-z-]+) -->\n)(?:(?!<!-- bench:).)*?(^<!-- /bench -->)",
     re.DOTALL | re.MULTILINE,
@@ -316,12 +323,29 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
         "retrieval-grid": GRID_RESULTS,
         "retrieval-grouping": GRID_GROUPED,
         "retrieval-grid-variants": GRID_VARIANTS,
+        "retrieval-grid-defaults": GRID_DEFAULTS,
     }
     rank_one = {
         name: grid_block(GridReport.model_validate_json((results / file).read_text("utf-8")))
         for name, file in grids.items()
         if (results / file).exists()
     }
+    path = results / f"{WRITE_TURNS}.json"
+    write_turns = (
+        {
+            "write-turns": write_turn_block(
+                WriteTurnReport.model_validate_json(path.read_text("utf-8"))
+            )
+        }
+        if path.exists()
+        else {}
+    )
+    path = results / "load.json"
+    load = (
+        {"load": load_body(LoadReport.model_validate_json(path.read_text("utf-8"))).strip()}
+        if path.exists()
+        else {}
+    )
     rows = history(results) if rows is None else rows
     return {
         "golden": golden_block(),
@@ -331,6 +355,8 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
         **agent_blocks(agent),
         **competitors,
         **rank_one,
+        **write_turns,
+        **load,
         **{
             f"history-{family}": bench_history.table(rows, family)
             for family in bench_history.COLUMNS

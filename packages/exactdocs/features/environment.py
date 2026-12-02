@@ -42,6 +42,8 @@ fixture_repo = import_module("fixture_repo")
 databases = import_module("databases")  # raises when CI requires PostgreSQL and has none
 index_backends = import_module("index_backends")
 integration = import_module("integration")
+full_collections = import_module("full_collections")
+library_caches = import_module("library_caches")
 
 INTEGRATION_TAG = "integration"
 SERVICES: dict[str, tuple[str, ...]] = {
@@ -68,6 +70,7 @@ LEFT_OUT: list[str] = []
 
 
 def before_all(context: Context) -> None:
+    full_collections.defer()
     # Jobs start at once in scenarios (the default polls once a second); child processes inherit.
     os.environ["EXACTDOCS_JOB_POLL_SECONDS"] = "0.02"
     context.stack = ExitStack()
@@ -98,6 +101,9 @@ def after_feature(context: Context, feature: Feature) -> None:
 
 
 def before_scenario(context: Context, scenario: Scenario) -> None:
+    # Here, not in after_scenario: behave runs a scenario's cleanups (its servers) after that hook.
+    library_caches.clear()
+    full_collections.between_tests()  # the previous scenario and its cleanups are done
     # Re-armed for each scenario; it fires only if this one, or its cleanups, hang.
     faulthandler.dump_traceback_later(SCENARIO_SECONDS, exit=True, file=STDERR)
     del context

@@ -1,7 +1,9 @@
 import asyncio
 import os
 import random
+import shutil
 import stat
+import subprocess  # ruff: ignore[suspicious-subprocess-import]
 import time
 from pathlib import Path
 
@@ -13,9 +15,16 @@ from exactdocs.ingestion.adapters.driven.git_cli import (
     sparse_patterns,
     sweep_stale_fetches,
 )
-from exactdocs.ingestion.constants import MAX_FETCHES
+from exactdocs.ingestion.constants import (
+    MAX_FETCH_BYTES,
+    MAX_FETCH_FILES,
+    MAX_FETCHES,
+    MAX_STDOUT,
+    MAX_TREE_LISTING_BYTES,
+)
 from exactdocs.ingestion.errors import (
     CommitUnavailableError,
+    FilesOverBudgetError,
     GitNotInstalledError,
     InvalidRepositoryUrlError,
     NotAGitRepositoryError,
@@ -49,6 +58,39 @@ def files(folder: Path) -> set[str]:
         for p in folder.rglob("*")
         if (p.is_file() or p.is_symlink()) and ".git" not in p.relative_to(folder).parts
     }
+
+
+def fast_import(origin: Path, paths: list[str], content: bytes, others: dict[str, bytes]) -> str:
+    """Commit ``paths`` (one shared blob) and ``others`` into a new repository at ``origin``.
+
+    ``git fast-import`` writes no file of the commit: tens of thousands of paths take a second.
+    The repository allows blob-less fetches, like a real host.
+
+    Returns:
+        The commit's SHA.
+    """
+    origin.mkdir(parents=True)
+    git("init", "-q", "-b", "main", cwd=origin)
+    git("config", "uploadpack.allowFilter", "true", cwd=origin)
+    git("config", "uploadpack.allowAnySHA1InWant", "true", cwd=origin)
+    blobs = [content, *others.values()]
+    stream = [
+        *(b"blob\nmark :%d\ndata %d\n%b\n" % (n, len(b), b) for n, b in enumerate(blobs, 1)),
+        b"commit refs/heads/main\ncommitter t <t@t.invalid> 0 +0000\ndata 1\nx\n",
+        *(f"M 100644 :1 {p}\n".encode() for p in paths),
+        *(f"M 100644 :{n} {p}\n".encode() for n, p in enumerate(others, 2)),
+    ]
+    git_bin = shutil.which("git")
+    assert git_bin, "git is required"
+    # fast-import reads its stream from stdin, which the fixture's `git` helper does not take.
+    subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]  # git, a fixed command
+        [git_bin, "fast-import", "--quiet"], input=b"".join(stream), cwd=origin, check=True
+    )
+    return git("rev-parse", "main", cwd=origin)
+
+
+def disk_usage(folder: Path) -> int:
+    return sum(p.lstat().st_size for p in folder.rglob("*") if not p.is_dir())
 
 
 def leftovers(work: Path) -> list[Path]:
@@ -160,11 +202,12 @@ async def test_refuses_more_than_the_size_cap(docs_repo: DocsRepo, work: Path) -
 async def test_the_size_error_names_the_byte_limit(docs_repo: DocsRepo, work: Path) -> None:
     gateway = GitCli(git=GitCli.locate().git, work_root=work, max_fetch_bytes=1000)
 
-    with pytest.raises(RepositoryTooLargeError, match="larger than 1000 bytes"):
+    with pytest.raises(RepositoryTooLargeError, match="larger than 1000 bytes") as raised:
         async with gateway.fetch(
             repository(docs_repo.file_url), sha(docs_repo, "main"), PathSelection.of(["docs/"])
         ):
             pass
+    assert "EXACTDOCS_MAX_FETCH_BYTES" in str(raised.value)
 
 
 async def test_the_size_error_names_the_file_limit(docs_repo: DocsRepo, work: Path) -> None:
@@ -176,6 +219,7 @@ async def test_the_size_error_names_the_file_limit(docs_repo: DocsRepo, work: Pa
         ):
             pass
     assert "MiB" not in str(raised.value)
+    assert "EXACTDOCS_MAX_FETCH_FILES" in str(raised.value)
 
 
 async def test_a_watchdog_stop_names_the_file_limit_too(
@@ -186,11 +230,12 @@ async def test_a_watchdog_stop_names_the_file_limit_too(
         work_root=tmp_path / "work", watch_interval=0.05, max_fetch_files=5,
     )  # fmt: skip
 
-    with pytest.raises(RepositoryTooLargeError, match="more than 5 files"):
+    with pytest.raises(RepositoryTooLargeError, match="more than 5 files") as raised:
         async with gateway.fetch(
             repository(docs_repo.file_url), sha(docs_repo, "main"), PathSelection.of()
         ):
             pass
+    assert "EXACTDOCS_MAX_FETCH_FILES" in str(raised.value)
 
 
 async def test_fetch_files_writes_only_the_named_files_of_a_directory_full_of_others(
@@ -214,11 +259,83 @@ async def test_fetch_files_writes_only_the_named_files_of_a_directory_full_of_ot
     ) as dir_:
         assert files(dir_) == {"docs/a.png"}
 
-    with pytest.raises(RepositoryTooLargeError, match="larger than"):
+    with pytest.raises(FilesOverBudgetError, match="larger than"):
         async with tight.fetch_files(
-            repository(origin.as_uri()), pinned, ["docs/media/1.bin"], max_bytes=-4 * 2**20
-        ):
+            repository(origin.as_uri()), pinned, ["docs/media/1.bin"], max_bytes=-2 * 2**20
+        ):  # cancels git's 4 MiB of room: the 100 KB file has none
             pass
+
+
+async def test_fetch_files_never_goes_over_the_admin_s_fetch_limit(
+    work: Path, tmp_path: Path
+) -> None:
+    """A budget of 10 MiB for one file does not lift ``EXACTDOCS_MAX_FETCH_BYTES`` of 50 KB."""
+    origin = tmp_path / "origin"
+    (origin / "docs").mkdir(parents=True)
+    (origin / "docs" / "a.bin").write_bytes(os.urandom(100_000))
+    git("init", "-q", "-b", "main", cwd=origin)
+    git("add", ".", cwd=origin)
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x", cwd=origin)
+    pinned = git("rev-parse", "HEAD", cwd=origin)
+    url = repository(origin.as_uri())
+
+    async with GitCli.locate(work_root=work).fetch_files(
+        url, pinned, ["docs/a.bin"], max_bytes=10 * 2**20
+    ) as dir_:
+        assert files(dir_) == {"docs/a.bin"}
+    small = GitCli.locate(work_root=work, max_fetch_bytes=50_000)
+    with pytest.raises(RepositoryTooLargeError, match="larger than 50000 bytes") as raised:
+        async with small.fetch_files(url, pinned, ["docs/a.bin"], max_bytes=10 * 2**20):
+            pass
+    assert raised.value.setting == "EXACTDOCS_MAX_FETCH_BYTES"  # not the files' budget (#703)
+
+
+async def test_fetch_files_of_no_file_trips_only_a_limit_the_repository_alone_is_over(
+    work: Path, tmp_path: Path
+) -> None:
+    """No file selected: only a setting the repository alone is over trips (#717)."""
+    origin = tmp_path / "origin"
+    (origin / "docs").mkdir(parents=True)
+    (origin / "docs" / "a.md").write_text("# A\n")
+    git("init", "-q", "-b", "main", cwd=origin)
+    git("add", ".", cwd=origin)
+    git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "-m", "x", cwd=origin)
+    pinned = git("rev-parse", "HEAD", cwd=origin)
+    url = repository(origin.as_uri())
+
+    async with GitCli.locate(work_root=work).fetch_files(url, pinned, [], max_bytes=0) as folder:
+        assert files(folder) == set()
+    tiny = GitCli.locate(work_root=work, max_fetch_bytes=1_000)
+    with pytest.raises(RepositoryTooLargeError) as raised:
+        async with tiny.fetch_files(url, pinned, [], max_bytes=0):
+            pass
+    assert raised.value.setting == "EXACTDOCS_MAX_FETCH_BYTES"
+    assert leftovers(work) == []
+
+
+async def test_fetch_files_does_not_count_what_git_holds_against_the_files_budget(
+    work: Path, tmp_path: Path
+) -> None:
+    """An image that fits its budget is fetched however large the repository's ``.git`` (#703).
+
+    A blob-less ``.git`` holds every tree and an index entry (62 bytes and the path) for every
+    path: elastic/kibana's trees alone are 7.1 MB, its index of 137,672 paths about 20 MB more,
+    over the bound of an image at the end of the budget (twice its 2 MiB plus 4 MiB for git's
+    own files). Here 30,000 long paths make it over 8 MiB.
+    """
+    paths = [f"packages/pkg-{i // 500:03d}/docs/page-{i:06d}-{'x' * 150}.md" for i in range(30_000)]
+    image = b"\x89PNG\r\n\x1a\n" + os.urandom(100_000)
+    pinned = fast_import(tmp_path / "origin", paths, b"# Page\n", {"img/a.png": image})
+
+    async with GitCli.locate(work_root=work).fetch_files(
+        repository((tmp_path / "origin").as_uri()), pinned, ["img/a.png"], max_bytes=2**20
+    ) as folder:
+        assert files(folder) == {"img/a.png"}
+        assert (folder / "img" / "a.png").read_bytes() == image
+        assert (
+            disk_usage(folder / ".git") > 2 * 2**20 + 4 * 2**20
+        )  # the premise: over the old bound
+    assert leftovers(work) == []
 
 
 async def test_a_directory_include_leaves_media_and_binaries_out(
@@ -670,10 +787,10 @@ async def test_fetch_files_is_bounded_by_its_own_byte_limit(
     tight = GitCli.locate(work_root=work)
     big = "docs/guide/configuration.md"
 
-    with pytest.raises(RepositoryTooLargeError):
+    with pytest.raises(FilesOverBudgetError):
         async with tight.fetch_files(
-            repository(docs_repo.file_url), sha(docs_repo, "v1.3.0"), [big], max_bytes=-4 * 2**20
-        ):
+            repository(docs_repo.file_url), sha(docs_repo, "v1.3.0"), [big], max_bytes=-2 * 2**20
+        ):  # cancels git's 4 MiB of room: the file has none
             pass
     assert leftovers(work) == []
 
@@ -707,18 +824,109 @@ async def test_a_listing_shares_the_process_deadline(gateway: GitCli, docs_repo:
         await slow.list_files(repository(docs_repo.file_url), sha(docs_repo, "v1.4.0"))
 
 
-async def test_a_tree_over_the_output_cap_is_too_large_to_preview(
+async def test_a_tree_over_the_listing_cap_is_too_large_to_preview(
     docs_repo: DocsRepo, work: Path
 ) -> None:
-    small = GitCli(git=GitCli.locate().git, work_root=work, max_output=64)
+    small = GitCli(git=GitCli.locate().git, work_root=work, max_tree_listing_bytes=64)
 
     with pytest.raises(TreeTooLargeError) as raised:
         await small.list_files(repository(docs_repo.file_url), sha(docs_repo, "v1.4.0"))
 
     assert raised.value.code == "repository_too_large"
     assert "refs" not in str(raised.value)
-    assert not isinstance(raised.value, RepositoryTooLargeError)  # no MiB limit to report
+    assert "larger than 64 bytes" in str(raised.value)
+    assert "EXACTDOCS_MAX_TREE_LISTING_BYTES" in str(raised.value)
+    assert not isinstance(raised.value, RepositoryTooLargeError)  # not a fetch limit
     assert leftovers(work) == []
+
+
+async def test_the_tree_listing_cap_is_not_the_cap_of_other_git_output(
+    docs_repo: DocsRepo, work: Path
+) -> None:
+    """``ls-remote`` and rename listings keep ``max_output``; only the preview's listing moves."""
+    gateway = GitCli(git=GitCli.locate().git, work_root=work, max_output=64)
+
+    listed = await gateway.list_files(repository(docs_repo.file_url), sha(docs_repo, "v1.4.0"))
+
+    assert "docs/index.md" in listed
+    with pytest.raises(RepositoryUnreachableError, match="too many refs"):
+        await gateway.list_refs(repository(docs_repo.file_url))
+
+
+async def test_an_endless_tree_listing_is_cut_off_at_the_cap(
+    tmp_path: Path, docs_repo: DocsRepo
+) -> None:
+    """A listing over the cap fails as soon as it passes it: it is never read whole."""
+    wrapper = tmp_path / "git"
+    wrapper.write_text(
+        f'#!/bin/sh\ncase " $* " in *" ls-tree "*) exec yes 0123456789abcdef;; esac\n'
+        f'exec {GitCli.locate().git} "$@"\n'
+    )
+    wrapper.chmod(0o755)
+    gateway = GitCli(git=str(wrapper), work_root=tmp_path / "work", max_tree_listing_bytes=2**20)
+    started = time.monotonic()
+
+    with pytest.raises(TreeTooLargeError, match="larger than 1 MiB"):
+        await gateway.list_files(repository(docs_repo.file_url), sha(docs_repo, "v1.4.0"))
+
+    assert time.monotonic() - started < 10  # the fetch timeout is 300 seconds
+    assert leftovers(tmp_path / "work") == []
+
+
+def test_locate_takes_the_limits_the_settings_give() -> None:
+    found = GitCli.locate(max_tree_listing_bytes=1, max_fetch_files=2, max_fetch_bytes=3)
+
+    assert (found.max_tree_listing_bytes, found.max_fetch_files, found.max_fetch_bytes) == (1, 2, 3)
+    assert found.max_output == MAX_STDOUT
+
+
+def test_the_defaults_have_room_for_the_largest_measured_monorepos() -> None:
+    """elastic/kibana and nodejs/node, measured 2026-12-01 (#694), with nothing selected."""
+    kibana_listing, kibana_files, kibana_bytes = 20_800_000, 135_932, int(1024.2 * 2**20)
+    node_bytes = int(812.5 * 2**20)
+
+    assert 3 * kibana_listing <= MAX_TREE_LISTING_BYTES
+    assert kibana_files < MAX_FETCH_FILES
+    assert max(kibana_bytes, node_bytes) < MAX_FETCH_BYTES
+
+
+@pytest.mark.parametrize(
+    ("error", "message"),
+    [
+        (
+            RepositoryTooLargeError(250_000, files=True),
+            "the fetch holds more than 250000 files (EXACTDOCS_MAX_FETCH_FILES)",
+        ),
+        (
+            RepositoryTooLargeError(2 * 2**30),
+            "the selected files are larger than 2 GiB (EXACTDOCS_MAX_FETCH_BYTES)",
+        ),
+        (
+            RepositoryTooLargeError(512 * 2**20),
+            "the selected files are larger than 512 MiB (EXACTDOCS_MAX_FETCH_BYTES)",
+        ),
+        (
+            RepositoryTooLargeError(400_000),
+            "the selected files are larger than 400000 bytes (EXACTDOCS_MAX_FETCH_BYTES)",
+        ),
+        (
+            RepositoryTooLargeError(100_000_000),  # not a whole MiB: exact, not "95 MiB"
+            "the selected files are larger than 100000000 bytes (EXACTDOCS_MAX_FETCH_BYTES)",
+        ),
+        (
+            TreeTooLargeError(64 * 2**20),
+            (
+                "the repository has too many files to preview: its file list is larger than "
+                "64 MiB (EXACTDOCS_MAX_TREE_LISTING_BYTES)"
+            ),
+        ),
+    ],
+)
+def test_every_too_large_message_names_its_limit_and_setting(
+    error: RepositoryTooLargeError | TreeTooLargeError, message: str
+) -> None:
+    assert str(error).startswith(message), str(error)
+    assert error.code == "repository_too_large"
 
 
 async def test_a_preview_waits_a_bounded_time_for_a_slot(docs_repo: DocsRepo, work: Path) -> None:

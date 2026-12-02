@@ -13,7 +13,15 @@ MAX_PROCESSES: Final[int] = 4
 ALLOWED_PROTOCOLS: Final[str] = "file:http:https:ssh"
 """Transports git may use (``GIT_ALLOW_PROTOCOL``)."""
 MAX_STDOUT: Final[int] = 16 * 1024 * 1024
-"""Most output read from one git command, in bytes."""
+"""Most output read from one git command (``ls-remote``, a rename listing), in bytes."""
+MAX_TREE_LISTING_BYTES: Final[int] = 64 * 2**20
+"""Default of ``EXACTDOCS_MAX_TREE_LISTING_BYTES``: the most a preview's ``ls-tree -r`` may print.
+About three times elastic/kibana's 20.9 MB (137,672 entries at 24fdf3b, 2026-12-01). A preview
+holds the listing and the paths parsed from it, up to about twice this (a 64 MiB listing of a
+million short paths peaks at 127 MiB), and ``MAX_PREVIEWS`` run at once.
+"""
+TREE_LISTING_SETTING: Final[str] = "EXACTDOCS_MAX_TREE_LISTING_BYTES"
+"""The setting a too-long tree listing names."""
 MAX_STDERR: Final[int] = 64 * 1024
 """Most error output read from one git command, in bytes."""
 FETCH_TIMEOUT_SECONDS: Final[float] = 300.0
@@ -24,14 +32,25 @@ MAX_PREVIEWS: Final[int] = 2
 """Repository previews that may run at once."""
 PREVIEW_WAIT_SECONDS: Final[float] = 5.0
 """How long a preview waits for a free slot before it reports the server busy."""
-MAX_FETCH_FILES: Final[int] = 100_000
-"""Most files one fetch may check out."""
+MAX_FETCH_FILES: Final[int] = 250_000
+"""Default of ``EXACTDOCS_MAX_FETCH_FILES``: the most files one fetch folder may hold (``.git``
+included). With every file selected, elastic/kibana's holds 135,932 (2026-12-01).
+"""
+FETCH_FILES_SETTING: Final[str] = "EXACTDOCS_MAX_FETCH_FILES"
+"""The setting a fetch with too many files names."""
 WATCH_SECONDS: Final[float] = 1.0
 """How often a running fetch checks its size on disk."""
 STALE_MARGIN_SECONDS: Final[float] = 60.0
 """Extra time after the fetch timeout before a left-over work folder counts as abandoned."""
-MAX_FETCH_BYTES: Final[int] = 512 * 2**20
-"""Most bytes one fetch may write to disk."""
+MAX_FETCH_BYTES: Final[int] = 2 * 2**30
+"""Default of ``EXACTDOCS_MAX_FETCH_BYTES``: the most bytes one fetch folder may hold (``.git``
+and the checkout). With every file selected (2026-12-01) elastic/kibana takes 1024.2 MiB and
+nodejs/node 812.5 MiB. ``MAX_FETCHES`` import folders and ``MAX_PREVIEWS`` preview folders
+(blob-less, a few MiB in practice) are each watched at this limit: up to four times it on disk
+per process.
+"""
+FETCH_BYTES_SETTING: Final[str] = "EXACTDOCS_MAX_FETCH_BYTES"
+"""The setting a fetch with too many bytes names."""
 RENAME_TIMEOUT_SECONDS: Final[float] = 60.0
 """How long finding the renames between two versions may take."""
 RENAME_LIMIT: Final[int] = 400
@@ -100,6 +119,8 @@ _CONFIG: Final[str] = """\
 \tpartialclonefilter = blob:none
 """
 """Git config of a fetch's repository: no hooks, no automatic maintenance, partial clone."""
+_NOTHING: Final[str] = "!/*"
+"""A sparse-checkout line that selects no file."""
 _ATTRIBUTES: Final[str] = "* -text -filter -ident !eol !working-tree-encoding\n"
 """Git attributes that keep every file byte for byte as committed."""
 _TOO_BIG: Final[str] = "the repository advertises too many refs"
@@ -227,4 +248,8 @@ _ENTRY_FIELDS: Final[int] = 3
 _MAX_LINK_BYTES: Final[int] = 1024
 """The longest link target followed."""
 _GIT_OVERHEAD: Final[int] = 4 * 2**20
-""".git of a one-commit, blob-less fetch: trees, refs, config."""
+"""Room for what git writes beside a download's files: the new pack's index, refs, logs.
+
+What is on disk before the download (the trees, the index of every path) is measured and added
+on its own (``read_file``, ``read_files``, ``fetch_files``), not counted in this room.
+"""

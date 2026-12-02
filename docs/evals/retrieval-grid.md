@@ -131,7 +131,8 @@ The report is `<out>/retrieval-grid.json` and `.md` (default `reports/evals/grid
 - `just bench-pages` shows the recorded runs of the rank-1 cells
   (`results/retrieval-grid-rank1.json`, #575), of the app cells grouped by article and not
   (`results/retrieval-grid-grouped.json`), and of the baselines, windows and `h6` hybrid cells
-  (`results/retrieval-grid-variants.json`, #494) on
+  (`results/retrieval-grid-variants.json`, #494), and of the cells behind the local default's
+  `h6` and bge-base decisions (`results/retrieval-grid-defaults.json`, #656, #684) on
   [Retrieval results](../benchmark/retrieval/index.md).
 
 !!! note "Wrong versions in text-scored cells"
@@ -145,7 +146,8 @@ The report is `<out>/retrieval-grid.json` and `.md` (default `reports/evals/grid
   golden set and the pinned commits.
 - A later run reuses a cell whose key matches (`resumed` in the report) and runs the others. So an
   interrupted run goes on where it stopped, and a changed cell runs again.
-- `--fresh` runs every cell; `--cells` runs some (the declared defaults always run).
+- `--fresh` runs every cell; `--cells` runs some (the declared defaults run too, unless
+  `--without-defaults`).
 
 ## When it runs
 
@@ -159,3 +161,9 @@ By hand.
   1 h 40 min for `bge-small` at `default` on a 2-vCPU runner VM
   ([Windows and baselines](../benchmark/retrieval/grid-variants.md)). So it is meant for the
   self-hosted runner, split into a few cells per machine.
+- The **Retrieval grid** workflow (`retrieval-grid.yml`, started by hand:
+  `gh workflow run retrieval-grid.yml --ref develop`) does that: one job per shard of cells on the
+  self-hosted runner, then a job that puts the shards' cells together into one report (the
+  `retrieval-grid` artifact). Never in pull request CI, and never on hosted models.
+  Only the `app` shard runs the default; the others pass `--without-defaults`. Each shard's
+  models cache is keyed by every model it pulls, so `bge-base` is fetched once and then cached.

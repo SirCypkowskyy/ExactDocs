@@ -35,7 +35,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/reader-dark.webp">
-  <img src="docs/assets/screenshots/reader-light.webp" alt="The ExactDocs reader showing the Caching article of astral-sh/uv 0.13.9: the version picker with commit 6b2d39d, the file tree, the rendered article and its headings on the right.">
+  <img src="docs/assets/screenshots/reader-light.webp" alt="The ExactDocs reader showing the Resilience article of acme/payments v1.4.0: the version picker with commit 3fb0656, the file tree, the rendered article and its headings on the right.">
 </picture>
 
 Coding agents answer from whatever documentation they can reach, and it is often written for a
@@ -49,8 +49,8 @@ It runs on your laptop or your own server, so private docs stay on your network.
 library IDs match context7's, so an agent already set up for context7 only needs a new URL.
 
 > [!NOTE]
-> The newest release is **v0.9.0** ([PyPI](https://pypi.org/project/exactdocs/), ghcr.io,
-> [release notes](https://github.com/SirCypkowskyy/ExactDocs/releases/tag/v0.9.0)). This README
+> The newest release is **v0.10.0** ([PyPI](https://pypi.org/project/exactdocs/), ghcr.io,
+> [release notes](https://github.com/SirCypkowskyy/ExactDocs/releases/tag/v0.10.0)). This README
 > describes the `develop` branch, which can be ahead of the release.
 
 ## Why ExactDocs
@@ -84,14 +84,14 @@ differ.</sub>
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/libraries-dark.webp">
-        <img width="100%" src="docs/assets/screenshots/libraries-light.webp" alt="The libraries page with 34 libraries, among them Ruff, ty and uv from astral-sh and several Azure docs, each with its project mark, default version and commit, number of versions and articles, when it was last imported and whether it syncs.">
+        <img width="100%" src="docs/assets/screenshots/libraries-light.webp" alt="The libraries page with two libraries, Acme Payments and Acme Store, each with its project mark, default version and commit, number of versions and articles, when it was last imported and whether it syncs.">
       </picture>
       <br><sub>Each library with its default version and commit, and how many versions and articles it has.</sub>
     </td>
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/library-dark.webp">
-        <img width="100%" src="docs/assets/screenshots/library-light.webp" alt="The uv library at its default version, 0.13.9, with the version picker open at commit 6b2d39d.">
+        <img width="100%" src="docs/assets/screenshots/library-light.webp" alt="The Acme Payments library at its default version, v1.4.0, with the version picker open at commit 3fb0656 and its other versions, v1.3.0 and the next branch.">
       </picture>
       <br><sub>A library and its versions, each a tag, branch or commit pinned to its SHA.</sub>
     </td>
@@ -100,14 +100,14 @@ differ.</sub>
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/search-dark.webp">
-        <img width="100%" src="docs/assets/screenshots/search-light.webp" alt="Search results for cache across every library: the top 20 of 4,438 results, the libraries with their counts on the left, and the results grouped by library and version, each with its heading path, its file and the matching text highlighted.">
+        <img width="100%" src="docs/assets/screenshots/search-light.webp" alt="Search results for retry across every library: 7 results in 2 libraries, the libraries with their counts on the left, and the results grouped by library and version, each with its heading path, its file and the matching text highlighted.">
       </picture>
       <br><sub>One search across the default version of every library.</sub>
     </td>
     <td width="50%">
       <picture>
         <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/playground-dark.webp">
-        <img width="100%" src="docs/assets/screenshots/playground-light.webp" alt="The search playground with the query how do I clear the cache on /astral-sh/uv, ranked by hybrid search and by BM25 side by side, each result with its BM25 and vector rank.">
+        <img width="100%" src="docs/assets/screenshots/playground-light.webp" alt="The search playground with the query how do I retry failed calls on /acme/payments, ranked by hybrid search and by BM25 side by side, the hybrid results with their BM25 and vector rank.">
       </picture>
       <br><sub>The search playground ranks one query in two retrieval modes side by side.</sub>
     </td>
@@ -178,7 +178,7 @@ of failing. Articles are cut at their headings, never inside a code block or a t
 - Branches kept fresh by hand, on a schedule or by a webhook from GitHub, GitLab or Bitbucket. New
   tags can be imported as they appear.
 - Libraries declared in an `exactdocs.sources.yaml` that you review like code: `sources plan`
-  shows the diff and `sources apply` makes it.
+  shows the diff and `sources apply` makes it; `sources export` writes the file from an instance.
 - SQLite or PostgreSQL (with several server processes), backups, health probes, OpenTelemetry
   traces and Prometheus metrics.
 - Search and vector indexes in ExactDocs' own database, or in Azure AI Search, Chroma, DuckDB,
@@ -201,7 +201,11 @@ an LLM judge not yet checked against people), an agent with the ExactDocs MCP to
 and shows no significant difference from its `bge-small` search (87.3%, p 0.073), and in the
 agent benchmark the two are level;
 [Comparison with other tools](docs/benchmark/comparison/index.md) has every arm, where ExactDocs
-loses and how to rerun each run (Context7 is not published).
+loses and how to rerun each run. Context7 is not in these comparisons: Upstash's terms do not
+allow publishing benchmarks of its services without its permission, so the run stays
+unpublished until Upstash gives it
+([Fairness](docs/benchmark/comparison/fairness.md#context7-version-coverage-and-query-date),
+[#493](https://github.com/SirCypkowskyy/ExactDocs/issues/493)).
 [Benchmark](docs/benchmark/index.md) has the method, every table and the known weak spots.
 
 ## How it works

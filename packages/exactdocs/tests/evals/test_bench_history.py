@@ -94,6 +94,14 @@ def test_the_table_lists_the_newest_run_first_with_formatted_cells() -> None:
     assert lines[-1] == "</div>"
 
 
+def test_a_dirty_commit_is_plain_text_not_a_link() -> None:
+    rows = merge([], retrieval(_retrieval_report(0.9, "8e789e67177adf95-dirty"), "r"), TODAY)
+
+    row = table(rows, "retrieval").splitlines()[4]
+    assert "| `8e789e6` (uncommitted changes) |" in row
+    assert "](" not in row
+
+
 def test_the_history_file_is_one_row_per_line_and_reads_back() -> None:
     rows = merge([], retrieval(_retrieval_report(0.9), "retrieval"), TODAY)
 

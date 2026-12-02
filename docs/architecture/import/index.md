@@ -58,6 +58,9 @@ How resuming works:
   SHA and parser version, chunk sets by blob SHA and chunking config) or replaced as a whole (a new
   pending manifest), so running a step twice changes nothing a reader sees.
 - Each image is kept by the one step that read it.
+- A step that fails stores its error, pickled by DBOS, and a resumed job raises that error again
+  without running the step. Every domain error pickles as itself, with its code, message and
+  attributes: the kernel's `DomainError.__reduce__` never calls a subclass's constructor (#704).
 
 !!! note "Disk use of `jobs.sqlite`"
 

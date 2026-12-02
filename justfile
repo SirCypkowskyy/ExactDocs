@@ -107,6 +107,11 @@ golden-review *args:
 ingestion-bench *args:
     uv run python packages/exactdocs/evals/run_ingestion_bench.py {{ args }}
 
+# Write-turn benchmark: the fixture imported as 1, 2 and 4 libraries at once, on SQLite and on PostgreSQL (`--postgres-url`), with each import's wait for the shared write turn (docs/benchmark/ingestion/write-turns.md); arguments are passed on as given, quotes kept
+[positional-arguments]
+write-turn-bench *args:
+    uv run python packages/exactdocs/evals/run_write_turn_bench.py "$@"
+
 # Retrieval benchmark: modes, models, rerankers and chunking measured on the golden set (docs/evals/retrieval-benchmark.md)
 retrieval-bench *args:
     uv run python packages/exactdocs/evals/run_retrieval_bench.py {{ args }}
@@ -138,6 +143,11 @@ coding-tasks *args:
 # Coding-agent CLIs (never in CI): Claude Code, Codex, Gemini CLI and OpenCode run headless in containers on the coding tasks and golden questions, with and without a docs MCP server (docs/evals/harnesses.md); needs Docker
 harness-bench *args:
     uv run python packages/exactdocs/evals/run_harness_bench.py {{ args }}
+
+# Search load benchmark (never in CI): searches/s and latency over REST and MCP on one SQLite process and on 1, 2 and 4 PostgreSQL processes (docs/evals/load.md); PostgreSQL needs --postgres-url or EXACTDOCS_TEST_POSTGRES_URL
+[positional-arguments]
+load-bench *args:
+    uv run python packages/exactdocs/evals/run_load_bench.py "$@"
 
 # Benchmark pages (docs/benchmark/): refill their tables from evals/results/*.json and the golden set; `--check` fails when one is out of date
 bench-pages *args:

@@ -499,6 +499,25 @@ async def test_a_different_question_runs_the_agent() -> None:
     assert world.tracer.cache_hits == []
 
 
+@pytest.mark.parametrize(
+    ("asked", "again"),
+    [
+        ("how is a failed call retried", 'how is a "failed call" retried'),
+        ('how is a "failed call" retried', "how is a failed call retried"),
+        ('how is a "failed call" retried', 'how "is a" failed call retried'),
+    ],
+)
+async def test_a_quoted_phrase_never_shares_a_cached_answer(asked: str, again: str) -> None:
+    # #695: the explorer picks only chunks with the phrase, and an answer without it keeps none.
+    world = await _world()
+    await _ask(world, asked)
+
+    other = await _ask(world, again)
+
+    assert other.cache_hit is False
+    assert _runs(world) == 2
+
+
 @pytest.mark.parametrize(("threshold", "hit"), [(0.95, True), (0.97, False)])
 async def test_the_threshold_is_configurable(threshold: float, hit: bool) -> None:
     questions = QuestionModels(
@@ -571,6 +590,9 @@ async def test_the_threshold_is_configurable(threshold: float, hit: bool) -> Non
         ("what happens on a cache miss", "what happens on a cache missing"),
         ("how to add a heading", "how to add a head"),
         ("what is a port", "what is ported"),
+        ('"too large" import', "too large import"),  # #695: a phrase narrows the picks
+        ('"too large" import', 'too "large import"'),
+        ('"too large" "out of memory"', '"too large" out of memory'),
     ],
 )
 def test_questions_that_ask_something_else_never_match_by_words(asked: str, again: str) -> None:
@@ -601,6 +623,8 @@ def test_questions_that_ask_something_else_never_match_by_words(asked: str, agai
         ("why is my request retried!", "why is my request retried"),
         ("delete rows", "delete a row"),
         ("enable logs", "enable the log"),
+        ('"too large" import', '"Too  Large" import'),
+        ('"too large" import', "\u201ctoo large\u201d import"),
     ],
 )
 def test_the_same_question_asked_again_matches(asked: str, again: str) -> None:

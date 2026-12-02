@@ -86,6 +86,20 @@ COLUMNS: Final[dict[str, list[tuple[str, str, str]]]] = {
         ("context_tokens", "Context tokens", "num"),
         ("facts_found", "Facts found", "pct"),
     ],
+    "load": [
+        ("date", "Date", "text"),
+        ("server", "Server", "text"),
+        ("transport", "Transport", "text"),
+        ("concurrency", "In flight", "int"),
+        ("chunks", "Chunks per version", "int"),
+        ("cpus", "CPUs", "int"),
+        ("commit", "Commit", "commit"),
+        ("rate", "Searches/s", "num"),
+        ("p50_ms", "p50 ms", "num"),
+        ("p95_ms", "p95 ms", "num"),
+        ("p99_ms", "p99 ms", "num"),
+        ("errors", "Errors", "int"),
+    ],
 }
 
 
@@ -228,14 +242,47 @@ def comparison(report: Report, _name: str) -> list[Row]:
     return rows
 
 
+def load(report: Report, _name: str) -> list[Row]:
+    """One row per server, transport and concurrency of a search load report (#699).
+
+    Returns:
+        The rows: each cell's median rate and latency over its runs.
+    """
+    rows = []
+    for server in report.get("servers", []):
+        database = "SQLite" if server.get("database") == "sqlite" else "PostgreSQL"
+        processes = server.get("processes")
+        rows += [
+            {
+                "family": "load",
+                "date": _day(report.get("date")),
+                "server": f"{database}, {processes} process{'es' if processes != 1 else ''}",
+                "transport": str(c.get("transport", "")).upper(),
+                "concurrency": c.get("concurrency"),
+                "chunks": (report.get("corpus_size") or {}).get("chunks_per_version"),
+                "cpus": (report.get("machine") or {}).get("cpus"),
+                "commit": report.get("exactdocs_commit"),
+                "rate": c.get("rate"),
+                "p50_ms": c.get("p50_ms"),
+                "p95_ms": c.get("p95_ms"),
+                "p99_ms": c.get("p99_ms"),
+                "errors": c.get("errors"),
+            }
+            for c in server.get("cells", [])
+        ]
+    return rows
+
+
 REPORTS: Final[dict[str, Callable[[Report, str], list[Row]]]] = {
     "ingestion": ingestion,
     "retrieval": retrieval,
     "retrieval-grid-rank1": retrieval,
     "retrieval-grid-grouped": retrieval,
     "retrieval-grid-variants": retrieval,
+    "retrieval-grid-defaults": retrieval,
     "agent": agent,
     "grounded-docs": comparison,
+    "load": load,
 }
 """The reports that make history, by file name in ``results/`` without ``.json``."""
 
@@ -304,6 +351,9 @@ def _cell(value: object, kind: str) -> str:
             text = f"`{value}`"
         case "golden":
             text = f"`{str(value).removeprefix('sha256:')[:8]}`"
+        case "commit" if str(value).endswith("-dirty"):
+            # no such commit on GitHub: the run had uncommitted changes
+            text = f"`{str(value)[:7]}` (uncommitted changes)"
         case "commit":
             text = f"[`{str(value)[:7]}`]({COMMIT_URL}{value})"
         case _:

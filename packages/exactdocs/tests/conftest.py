@@ -5,7 +5,9 @@ from pathlib import Path
 
 import pytest
 
+import full_collections
 import integration
+import library_caches
 from databases import (
     LIBSQL_DATABASE_URL,
     SECRET_KEY,
@@ -92,6 +94,11 @@ def pytest_addoption(parser: pytest.Parser) -> None:
 def pytest_configure(config: pytest.Config) -> None:
     if config.getoption(integration.OPTION):
         os.environ[integration.VARIABLE] = "1"  # helpers and subprocesses see it too
+    full_collections.defer()
+
+
+def pytest_runtest_logfinish() -> None:
+    full_collections.between_tests()  # after the test's teardown, before the next one starts
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
@@ -158,6 +165,13 @@ def on_pg_search(monkeypatch: pytest.MonkeyPatch) -> Iterator[PostgresDatabase]:
         monkeypatch.setenv("EXACTDOCS_DATABASE_URL", database.url)
         monkeypatch.setenv("EXACTDOCS_SECRET_KEY", SECRET_KEY)
         yield database
+
+
+@pytest.fixture(autouse=True)
+def frees_its_apps() -> Iterator[None]:
+    """Drop the fastapi, fastmcp and uncalled_for caches of this test's apps (#672)."""
+    yield
+    library_caches.clear()
 
 
 @pytest.fixture(autouse=True)

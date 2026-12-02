@@ -672,6 +672,7 @@ class RetrievalModule:
             rerank_with=rerank_with,
             embedded=runs,
             spend=ai_spend,
+            chunks=chunks,
         )
         return cls(
             search_docs=SearchDocsUseCase(

@@ -16,6 +16,12 @@ Feature: Search is hybrid: BM25 and vectors fused with reciprocal rank fusion
     Then the result says retrieval mode "hybrid"
     And no chunk from another version is returned
 
+  Scenario: A quoted phrase keeps only the results that hold it, the vectors' included
+    Given every chunk of "v1.4.0" is embedded
+    When an agent searches for the quoted phrase "failed calls"
+    Then the result says retrieval mode "hybrid"
+    And every result holds the words "failed calls" next to each other
+
   Scenario: Exact identifiers still come first
     Given every chunk of "v1.4.0" is embedded
     When an agent searches "RetryPolicy"

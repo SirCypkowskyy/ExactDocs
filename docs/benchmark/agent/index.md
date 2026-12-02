@@ -19,8 +19,8 @@
       41.7%, p = 0.77; `kimi-k3` 83.3% against 85.0%, p = 0.75) with significantly fewer tool calls
       (4.0 against 4.7 and 4.5 against 5.5 a question); `kimi-k3` also wrote 10% fewer output
       tokens (p = 0.012).
-    - Context7's arm is built but has not run: no API key, and Upstash's terms forbid publishing
-      its numbers without permission.
+    - Context7's arm is built but has not run: no API key, and Upstash's Terms of Service do not
+      allow benchmarks without its express permission (section C.8).
     - The judge is not checked against hand labels yet, and Ollama Cloud's usage limit kept the run
       at 60 questions.
 
@@ -39,7 +39,7 @@ An LLM judge, blind to the arm, grades every answer against the case's reference
 !!! warning "The `context7` arm has not run"
     It is built and tested (against the official server, `@upstash/context7-mcp` 4.5.0, with a
     stand-in of Context7's API), but it needs a Context7 API key, which this run did not have, and
-    Upstash's terms forbid publishing benchmark results without its permission. No Context7 number
+    Upstash's Terms of Service do not allow benchmarks without its express permission (section C.8). No Context7 number
     will be published here until it is given
     ([Terms of service](../../evals/context7.md#terms-of-service)).
 

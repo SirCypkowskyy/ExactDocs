@@ -69,6 +69,7 @@ OpenTelemetry names (`http.server.request.duration`, `exactdocs.search.duration`
 | `retrieval.<search>.version`, `.rank`, `.chunks` (`.versions` for the cross-library ones) | each stage of a search: finding the version, ranking, loading the chunks |
 | `rerank`, `judge`, `agent` stages | the AI steps of a search; see [Search and AI models](../search/index.md) |
 | `ingestion.import`, `ingestion.refresh` (a branch sync), `ingestion.reprocess`, `ingestion.rechunk`, `ingestion.retag`, `ingestion.collect` | every job, with its library and version |
+| `database.write_turn` | every writing transaction's turn on the database's one write lock, under the job or request that took it, with `exactdocs.write_turn.wait` and `.hold` in seconds |
 
 Query text stays out unless you set `EXACTDOCS_TELEMETRY_QUERY_TEXT=true`:
 
@@ -110,6 +111,7 @@ scrape_configs:
 | `http_server_request_duration_seconds` (histogram), `http_server_active_requests` | `http_route` (the route template, such as `/api/v1/libraries/{owner}/{repo}/search`, or `/mcp`),<br/>`http_request_method`,<br/>`http_response_status_code`, `error_type` |
 | `exactdocs_search_duration_seconds` (histogram) | `exactdocs_search` (`search_docs`, `search_all_libraries`, `query_docs`, `resolve_library_id`),<br/>`exactdocs_search_stage` (`total`, `version`/`versions`, `rank`, `chunks`),<br/>`exactdocs_retrieval_mode`, `error_type` |
 | `exactdocs_job_duration_seconds` (histogram) | `exactdocs_job_kind`: `import`, `refresh` (a branch sync), `reprocess`, `rechunk`, `retag`, `collect`; `error_type` when it failed |
+| `exactdocs_write_turn_wait_seconds`, `exactdocs_write_turn_hold_seconds` (histograms) | how long writing transactions waited for the database's one write turn, and held it ([SQLite or PostgreSQL](sqlite-or-postgresql.md#imports-do-not-get-faster));<br/>`db_system_name` (`sqlite`, `postgresql`), `error_type` when the turn was not given (`WriteTurnTimeoutError` on PostgreSQL, `OperationalError` on SQLite) |
 | `exactdocs_ai_fallbacks_total`, `exactdocs_ai_cache_hits_total` | searches a cheaper mode answered, by mode and reason; searches whose LLM step a cache answered, by cache and mode |
 | `gen_ai_client_token_usage` and pydantic-ai's cost metrics | LLM usage: anything recorded through OpenTelemetry's global meter appears here |
 | `process_*`, `python_*`, `target_info` | the process (memory, CPU, open files), the Python runtime, and the service name and version |

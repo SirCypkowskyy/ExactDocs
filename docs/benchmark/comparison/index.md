@@ -11,7 +11,8 @@
       Grounded Docs needs fewer tool calls and less time.
     - **Coding tasks** (six tasks): Codex CLI and OpenCode, with and without ExactDocs. Every
       difference is within noise at this size.
-    - **Not measured yet**: Context7 in any benchmark (#493, its terms forbid publishing),
+    - **Not measured yet**: Context7 in any benchmark (#493): Upstash's Terms of Service do not allow
+      benchmarks of its services without its express permission (section C.8),
       Grounded Docs in the coding tasks, Claude Code and Gemini CLI, and #494's fixed-window RAG
       baseline.
 
@@ -41,13 +42,15 @@ when a page no longer matches its run.
 ## What is measured
 
 - **Retrieval**: ExactDocs and Grounded Docs (both configurations). Context7's run is built
-  (#493) but no number of it is published
-  ([Terms of service](../../evals/context7.md#terms-of-service)). Of #494's plain baselines,
+  (`just context7-bench`, #493) but none of its results are published: Upstash's Terms of
+  Service do not allow benchmarks of its services without its express permission (section C.8),
+  and #493 is blocked until Upstash gives it in writing
+  ([Fairness](fairness.md#context7-version-coverage-and-query-date)). Of #494's plain baselines,
   the keyword grep over the raw Markdown is recorded (55.8% recall@5 against BM25's 91.4%,
   [Windows and baselines](../retrieval/grid-variants.md)); the fixed-window RAG is declared in
   the grid but has not run.
 - **Agents** ([Agents](agents.md)): no docs, ExactDocs and Grounded Docs. The `context7` arm is
-  built (#495) and has not run.
+  built (#495) and has not run; its results would not be published either, for the same reason.
 - **Coding tasks** ([Coding tasks](coding.md)): no docs and ExactDocs, without a harness and in
   Codex CLI and OpenCode. Grounded Docs and Context7 have not run there, and Claude Code and
   Gemini CLI have not run at all: they need paid API keys (#497).

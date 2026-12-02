@@ -7749,10 +7749,10 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1000,
-              "description": "Identifier, error or question.",
+              "description": "Identifier, error or question. Words in double quotes match only that exact phrase.",
               "title": "Q"
             },
-            "description": "Identifier, error or question."
+            "description": "Identifier, error or question. Words in double quotes match only that exact phrase."
           },
           {
             "name": "ref",
@@ -7945,10 +7945,10 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1000,
-              "description": "Identifier, error or question.",
+              "description": "Identifier, error or question. Words in double quotes match only that exact phrase.",
               "title": "Q"
             },
-            "description": "Identifier, error or question."
+            "description": "Identifier, error or question. Words in double quotes match only that exact phrase."
           },
           {
             "name": "library",
@@ -17391,6 +17391,16 @@
             "title": "Description",
             "description": "What the library is; untrusted repository text unless an owner typed it."
           },
+          "title_edited": {
+            "type": "boolean",
+            "title": "Title Edited",
+            "description": "True when an owner typed the title (or a sources file declared it): imports keep it."
+          },
+          "description_edited": {
+            "type": "boolean",
+            "title": "Description Edited",
+            "description": "True when an owner typed the description, maybe empty (or a sources file declared it):\nimports keep it."
+          },
           "source_url": {
             "type": "string",
             "title": "Source Url",
@@ -17468,6 +17478,8 @@
           "id",
           "title",
           "description",
+          "title_edited",
+          "description_edited",
           "source_url",
           "host",
           "default_branch",

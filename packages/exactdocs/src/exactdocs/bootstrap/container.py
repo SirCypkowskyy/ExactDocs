@@ -4,7 +4,7 @@ import os
 import signal
 import threading
 from collections.abc import AsyncGenerator, Callable, Mapping
-from contextlib import asynccontextmanager, nullcontext
+from contextlib import ExitStack, asynccontextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Self
@@ -90,6 +90,7 @@ from exactdocs.bootstrap.database import (
 from exactdocs.bootstrap.embedding import SaveProviderThenEmbed, requeue_daily
 from exactdocs.bootstrap.executors import PostgresExecutorSlots
 from exactdocs.bootstrap.index_backends import DriftWatch, IndexBackends, build_index_backends
+from exactdocs.bootstrap.instance_lock import using_instance
 from exactdocs.bootstrap.library_filters import ListLibrariesByAi, ListLibrariesBySync
 from exactdocs.bootstrap.library_texts import CatalogLibraryTexts
 from exactdocs.bootstrap.local_models import LocalModels
@@ -883,6 +884,9 @@ def _system_git(settings: Settings, engine: AsyncEngine) -> tuple[GitCli | Missi
             work_root=work_root,
             known_hosts=settings.data_dir / KNOWN_HOSTS_FILE,
             network=outbound_network(settings),  # git's proxy, NO_PROXY and CA bundle (#538)
+            max_tree_listing_bytes=settings.max_tree_listing_bytes,
+            max_fetch_files=settings.max_fetch_files,
+            max_fetch_bytes=settings.max_fetch_bytes,
         )
     except GitNotInstalledError as exc:
         logger.warning("%s", exc)
@@ -1082,7 +1086,10 @@ class ReadOnlyContainer:
         if not self._run.acquire(blocking=False):
             message = "this container is already running; run it once"
             raise RuntimeError(message)
+        instance = ExitStack()
         try:
+            # It writes AI spend: a move to PostgreSQL must not copy while it runs (#698).
+            instance.enter_context(using_instance(self.engine, required=False))
             await check_schema_is_current(self.engine)
             if self.search_choice is not None:  # it may not make the BM25 index: it only reads
                 await self.search_choice.choose(create=False)
@@ -1098,6 +1105,7 @@ class ReadOnlyContainer:
                 finally:
                     await self.spend_engine.dispose()
             finally:
+                instance.close()
                 self._run.release()
 
 
@@ -1541,7 +1549,10 @@ class Container:
         if not self._run.acquire(blocking=False):
             message = "this container is already running; run it once (or through its app)"
             raise RuntimeError(message)
+        instance = ExitStack()
         try:
+            # Held while it runs: a move to PostgreSQL refuses meanwhile (#698).
+            instance.enter_context(using_instance(self.engine))
             _log_outbound(self.settings)
             await migrate(self.engine)
             await warn_unless_session(self.engine)  # a transaction-mode pooler (#279)
@@ -1591,4 +1602,5 @@ class Container:
                 await self.index_backends.close()
                 await self.engine.dispose()
             finally:
+                instance.close()
                 self._run.release()

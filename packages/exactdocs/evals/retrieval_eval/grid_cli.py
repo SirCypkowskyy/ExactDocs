@@ -862,6 +862,25 @@ def local_embeddings(local: LocalModels) -> EmbeddingsFor:
     return embeddings_for
 
 
+def picked_cells(grid: Grid, cells: str, *, defaults: bool = True) -> Grid:
+    """The grid with only the cells ``--cells`` picks, their controls and (unless not) the defaults.
+
+    Args:
+        grid: The grid.
+        cells: Comma-separated cell names or shell patterns.
+        defaults: Keep the cells the budgets are tested against.
+
+    Returns:
+        The grid, its cells in their order.
+    """
+    patterns = [p.strip() for p in cells.split(",") if p.strip()]
+    wanted = set(grid.defaults.values()) if defaults else set()
+    picked = [c for c in grid.cells if any(fnmatch.fnmatchcase(c.name, p) for p in patterns)]
+    wanted |= {c.name for c in picked}
+    wanted |= {c.against for c in picked if c.against}  # a variant runs with its control
+    return grid.model_copy(update={"cells": [c for c in grid.cells if c.name in wanted]})
+
+
 def _parser() -> argparse.ArgumentParser:
     """Build the command line.
 
@@ -888,6 +907,12 @@ def _parser() -> argparse.ArgumentParser:
         default="*",
         help="comma-separated cell names or shell patterns (default: every one; the defaults, and "
         "the control of each cell picked, always run)",
+    )
+    parser.add_argument(
+        "--without-defaults",
+        action="store_true",
+        help="leave the defaults out unless --cells picks them (a shard whose defaults another "
+        "shard runs)",
     )
     parser.add_argument(
         "--models-dir",
@@ -924,20 +949,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         version or failed; 2 for a grid that names unknown configurations.
     """
     args = _parser().parse_args(argv)
-    grid = load_grid(args.grid)
-    patterns = [p.strip() for p in args.cells.split(",") if p.strip()]
-    wanted = set(grid.defaults.values())
-    picked = [c for c in grid.cells if any(fnmatch.fnmatchcase(c.name, p) for p in patterns)]
-    wanted |= {c.against for c in picked if c.against}  # a variant runs with its control
-    grid = grid.model_copy(
-        update={
-            "cells": [
-                c
-                for c in grid.cells
-                if c.name in wanted or any(fnmatch.fnmatchcase(c.name, p) for p in patterns)
-            ]
-        }
-    )
+    grid = picked_cells(load_grid(args.grid), args.cells, defaults=not args.without_defaults)
     projects = selected(load_corpus(args.corpus), args.projects)
     try:
         repos = {p.id: fetch(p, args.cache_dir, offline=args.offline) for p in projects}

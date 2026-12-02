@@ -93,8 +93,9 @@ Against `none`, on the same tasks (McNemar, mid-p):
 ## What did not run
 
 - **Grounded Docs and Context7 arms**: the harness benchmark has both arms, but they were not in
-  this run. Context7's numbers would not be published anyway
-  ([Terms of service](../../evals/context7.md#terms-of-service)).
+  this run. Context7's numbers would not be published anyway: Upstash's Terms of
+  Service do not allow benchmarks without its express permission (section C.8;
+  [Terms of service](../../evals/context7.md#terms-of-service)).
 - **Claude Code and Gemini CLI**: built and parsed in CI from recorded transcripts, but not run:
   they take only their providers' paid API keys (#497).
 - **Hosted models**: every model here is open-weight on Ollama Cloud.

@@ -55,12 +55,34 @@ What changes:
   `WriteTurnTimeoutError`, as SQLite gives up after `BUSY_TIMEOUT_MS` (also 30 s).
 - `migrate()` runs in one transaction under another advisory lock: processes starting together
   migrate one after the other.
+- `WriteTurns` (`bootstrap/write_turns.py`) takes the turn on both databases. It times the wait
+  (asking to holding) and the hold (holding to the commit or rollback) of every turn:
+  `exactdocs.write_turn.wait` and `.hold` histograms and a `database.write_turn` span
+  ([Telemetry](telemetry.md#write-turns)).
 
 !!! warning "The trade-off is SQLite's single writer"
 
     Every such transaction of every process takes turns on one key, so more processes serve more
     reads but do not import faster. Per-library keys (the transactions mostly touch one library)
-    are the way to lift that when it matters.
+    are the way to lift that on PostgreSQL.
+
+    The [write-turn benchmark](../benchmark/ingestion/write-turns.md) (#700) measured what that
+    costs. It imported the fixture repository as 1, 2 and 4 libraries at once, one process each.
+    The median share of an import's time spent waiting for the turn was:
+
+    | At once | SQLite | PostgreSQL |
+    |---|---|---|
+    | 1 | 4% | 7% |
+    | 2 | 16% | 16% |
+    | 4 | 21% | 30% |
+
+    Alone, the wait is only the cost of asking. Two imports at once add 12.8 points on SQLite and
+    9.9 on PostgreSQL. Per-library keys could save at most PostgreSQL's 9.9 points with two
+    imports at once, which is what one server runs; SQLite's file keeps its one writer. With four
+    at once on PostgreSQL they could save just over a quarter, and that takes two servers or more.
+    The corpus was tiny and local, and the machine's 4 CPUs were shared. A real import also
+    spends its fetch outside the turn. These numbers do not justify per-library keys yet. Measuring
+    `exactdocs.write_turn.wait` on an instance with several servers would.
 
 ### Text compares like SQLite's
 
@@ -162,7 +184,8 @@ extension is installed and builds the BM25 index if no valid one exists.
 
 - **Jobs and locks across processes:** see
   [Several processes on PostgreSQL](jobs/postgresql.md).
-- **Backup** is PostgreSQL's own (`pg_dump`): `exactdocs backup`/`restore` refuse it.
+- **Backup** is PostgreSQL's own (`pg_dump`): `exactdocs backup`/`restore` refuse it. A SQLite
+  instance moves in with `exactdocs move-to-postgresql` (below).
 - `EXACTDOCS_SECRET_KEY` is required: one key for every process, or credentials one stored could
   not be opened by another.
 
@@ -219,6 +242,52 @@ A restore reads only those member names. Before moving any file into place it re
 - any checksum mismatch.
 
 Then `migrate()` brings an older schema to head.
+
+## Moving from SQLite to PostgreSQL (#698)
+
+`bootstrap/move_to_postgres.py`, behind the local `exactdocs move-to-postgresql URL`. No domain is
+involved: it copies rows between the two databases the bootstrap owns, with every process stopped.
+
+- **The instance lock.** Every process that runs a container on a SQLite database holds a shared
+  `flock` on `exactdocs.db-instance.lock` next to it while it runs (`bootstrap/instance_lock.py`:
+  `Container.running()`, so the server and the local commands, and `ReadOnlyContainer.running()`,
+  which writes AI spend; not `backup`, which only reads). The file is created 0644, since it holds
+  nothing and another user's process must open it, and is opened read-only where it cannot be
+  written (another user's file, a read-only mount). The move takes
+  it exclusively without waiting, so it refuses while one runs, and a process refuses to start while
+  a move holds it. The kernel drops a dead process's lock: a crash leaves no stale lock.
+- **One snapshot.** The SQLite file is opened read-only, in one read transaction for every check
+  and every row; it is never written.
+- **Refusals first**, before anything is written to PostgreSQL:
+    - a schema revision other than this build's head (both sides must be at one revision);
+    - an unfinished job (`ingestion_jobs` queued or running): DBOS's `jobs.sqlite` is not copied;
+    - a secret key that does not open every value in `MOVE_SEALED_COLUMNS` (the PostgreSQL instance
+      must run with that key);
+    - rows whose parent row is missing (`PRAGMA foreign_key_check`), named by table, rowid and
+      parent;
+    - a database that holds `alembic_version`, a table with a domain prefix, or DBOS's schema.
+- **One PostgreSQL transaction** holds the rest, so a failure leaves the database empty:
+    - it takes the migration's advisory lock and checks again that the database is empty, then
+      `_upgrade_postgres` migrates it (and collates its text columns), as `migrate()` does;
+    - the tables come from the migrated database (`information_schema`, generated columns left
+      out) and must match SQLite's column for column; they are copied in foreign-key order
+      (`copy_order`), in batches, each value converted to its column's type (`convert`: SQLite's
+      `0`/`1` become booleans; a NUL in text, or an integer outside its column's range, is refused
+      naming the table, column and rowid; a row SQLite cannot read, such as text that is not
+      UTF-8, names the table and the column);
+    - every sequence is set past the highest copied ID, and past `sqlite_sequence`'s for an
+      `AUTOINCREMENT` table, so no ID is ever handed out twice;
+    - each live embedding space's vectors go into a `vector(<dimensions>)` table through
+      `PostgresVectorIndex.create_table` and `insert_rows` (the float32 values exactly, as
+      `sqlite_vectors.unpack` reads them) when pgvector is available; otherwise the spaces are
+      retired, and a configured model embeds every version again;
+    - every table's row count is compared with SQLite's.
+- **Not copied:** `alembic_version`, the search index (FTS5 and its shadow tables, and
+  `retrieval_search_format`) and SQLite's own tables. After the commit the command runs `ANALYZE`
+  on the copied tables and vector tables (fresh tables have no statistics; see
+  `_PG_VECTOR_ANALYZE`), then starts a container on PostgreSQL without its job worker and rebuilds
+  the search index from the chunks, as `exactdocs reindex` does (with `pg_search`'s BM25 index when
+  the database has it); if that fails, the data stays and the command asks for a reindex.
 
 ## Search index format and `exactdocs reindex` (E10-04)
 

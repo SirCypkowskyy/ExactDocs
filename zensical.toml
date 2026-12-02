@@ -92,6 +92,7 @@ nav = [
       { "Production" = [
         { "Behind a reverse proxy" = "deployment/reverse-proxy.md" },
         { "Behind a corporate proxy" = "deployment/corporate-proxy.md" },
+        { "SQLite or PostgreSQL" = "deployment/sqlite-or-postgresql.md" },
         { "PostgreSQL" = "deployment/postgresql.md" },
         { "Supabase" = "deployment/supabase.md" },
       ] },
@@ -235,6 +236,7 @@ nav = [
       { "Version-pinned coding tasks" = "evals/coding-tasks.md" },
       { "Coding-agent CLIs" = "evals/harnesses.md" },
       { "Running the harness benchmark" = "evals/harnesses-running.md" },
+      { "Search load benchmark" = "evals/load.md" },
     ] },
     { "Branching and releases" = [
       "releasing/index.md",
@@ -261,6 +263,7 @@ nav = [
     { "Ingestion results" = [
       "benchmark/ingestion/index.md",
       { "Every run" = "benchmark/ingestion/history.md" },
+      { "Write turns" = "benchmark/ingestion/write-turns.md" },
     ] },
     { "Retrieval results" = [
       "benchmark/retrieval/index.md",
@@ -269,6 +272,9 @@ nav = [
       { "Rank 1: every table" = "benchmark/retrieval/rank-one-tables.md" },
       { "Grouped by article" = "benchmark/retrieval/grouping.md" },
       { "Windows and baselines" = "benchmark/retrieval/grid-variants.md" },
+      { "Windows and baselines: every table" = "benchmark/retrieval/grid-variants-tables.md" },
+      { "The local default decided" = "benchmark/retrieval/local-default.md" },
+      { "The local default decided: every table" = "benchmark/retrieval/local-default-tables.md" },
       { "Every run" = "benchmark/retrieval/history.md" },
     ] },
     { "Agent results" = [
@@ -286,6 +292,10 @@ nav = [
       { "How Grounded Docs was measured" = "benchmark/comparison/grounded-docs.md" },
       { "Grounded Docs: every table" = "benchmark/comparison/grounded-docs-results.md" },
       { "Every run" = "benchmark/comparison/history.md" },
+    ] },
+    { "Search load results" = [
+      "benchmark/load/index.md",
+      { "Every run" = "benchmark/load/history.md" },
     ] },
     { "Recommended defaults" = "benchmark/defaults.md" },
   ] },

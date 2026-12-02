@@ -173,3 +173,40 @@ cells:
     embedding: BAAI/bge-small-en-v1.5
     expand: article
     against: default/hybrid:bge-small
+
+  # The h6 hybrid decision (#656): ExactDocs' own hybrid search at h6 next to the grid's h6
+  # cell, and what the grid's cell does differently from it, one setting at a time.
+  - app: hybrid:bge-small-en-v1.5
+    chunking: h6
+    against: h6/hybrid:bge-small+article
+  - name: h6/hybrid:bge-small+article-hits  # no neighbouring chunk, as ExactDocs groups
+    chunking: h6
+    search: hybrid
+    embedding: BAAI/bge-small-en-v1.5
+    expand: article
+    neighbours: 0
+    against: h6/hybrid:bge-small+article
+  - name: h6/hybrid:bge-small+context-embedded+article  # title and heading path embedded
+    chunking: h6
+    search: hybrid
+    embedding: BAAI/bge-small-en-v1.5
+    prefix_embedded: true
+    expand: article
+    against: h6/hybrid:bge-small+article
+  - name: h6/hybrid:bge-small+context-embedded+article-hits  # the closest to ExactDocs' own
+    chunking: h6
+    search: hybrid
+    embedding: BAAI/bge-small-en-v1.5
+    prefix_embedded: true
+    expand: article
+    neighbours: 0
+    against: h6/hybrid:bge-small+context-embedded+article
+
+  # The bge-base decision (#684): the grid's bge-base search made like ExactDocs' own
+  - name: default/hybrid:bge-base+context-embedded+article-hits
+    search: hybrid
+    embedding: BAAI/bge-base-en-v1.5
+    prefix_embedded: true
+    expand: article
+    neighbours: 0
+    against: default/hybrid:bge-base

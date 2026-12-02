@@ -95,6 +95,10 @@ answer in an article's second or third result then sits further into the text
   answered, `fallback_reason`;
 - for `agentic` results, also `justification` and `explored_path`.
 
+Words in double quotes in `query` (`"too large"`) match only that exact phrase, in
+`search_docs`, `search_all_docs`, `view_search` and `query-docs` alike; the other words match if
+any of them is there ([Quoted phrases](../search/index.md#quoted-phrases)).
+
 The REST search (`GET /api/v1/libraries/{owner}/{repo}/search`, `GET /api/v1/search`) keeps its
 results in rank order, `group` null, unless it is asked for `group_by=article`.
 
