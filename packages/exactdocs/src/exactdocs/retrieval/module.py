@@ -18,6 +18,7 @@ from exactdocs.retrieval.models import (
     Budgets,
     InstanceRoles,
     ModelPrice,
+    ModeRule,
     ProviderProfile,
     RerankLimits,
     RerankWith,
@@ -45,6 +46,7 @@ from exactdocs.retrieval.ports.driven import (
     LibraryVersions,
     ModelFactory,
     ModelRoles,
+    ModeSettings,
     NativeHybrid,
     NativeRerank,
     Prices,
@@ -54,6 +56,7 @@ from exactdocs.retrieval.ports.driven import (
     RoleThinkingLevels,
     SearchableVersions,
     SearchBackend,
+    Searchers,
     SearchIndex,
     SearchIndexMaintenance,
     SearchTracer,
@@ -78,6 +81,7 @@ from exactdocs.retrieval.ports.driving import (
     EstimateEmbedding,
     FinishEmbedding,
     ForgetLibrary,
+    GetAccountRetrieval,
     GetAiUsage,
     GetAnswerAvailability,
     GetChunkSets,
@@ -88,6 +92,7 @@ from exactdocs.retrieval.ports.driving import (
     GetSpendHistory,
     GetVectorStoreState,
     IndexManifest,
+    ListModeRules,
     ListModes,
     ListProviders,
     ListRoles,
@@ -100,12 +105,15 @@ from exactdocs.retrieval.ports.driving import (
     RebuildExternalIndexes,
     RebuildSearchIndex,
     RemoveChunks,
+    RemoveModeRule,
     ResolveLibraryId,
     ResolveLibraryName,
     RetagArticles,
+    SaveModeRule,
     SaveProvider,
     SearchAllLibraries,
     SearchDocs,
+    SetAccountRetrieval,
     SetLibraryRetrieval,
     SetRoleThinking,
 )
@@ -132,6 +140,7 @@ from exactdocs.retrieval.use_cases import (
     ExternalVectorIndex,
     FinishEmbeddingUseCase,
     ForgetLibraryUseCase,
+    GetAccountRetrievalUseCase,
     GetAiUsageUseCase,
     GetAnswerAvailabilityUseCase,
     GetChunkSetsUseCase,
@@ -144,13 +153,16 @@ from exactdocs.retrieval.use_cases import (
     HybridPipeline,
     HydePipeline,
     IndexManifestUseCase,
+    ListModeRulesUseCase,
     ListModesUseCase,
     ListProvidersUseCase,
     ListRolesUseCase,
     ListUnembeddedVersionsUseCase,
+    ModePolicy,
     NoAgentAnswerCache,
     NoHypothesisCache,
     NoModelFactory,
+    NoModeSettings,
     NoSpendLedger,
     NoStoredProfiles,
     NoStoredThinking,
@@ -164,14 +176,17 @@ from exactdocs.retrieval.use_cases import (
     RebuildExternalIndexesUseCase,
     RebuildSearchIndexUseCase,
     RemoveChunksUseCase,
+    RemoveModeRuleUseCase,
     Reranking,
     ResolveLibraryIdUseCase,
     ResolveLibraryNameUseCase,
     RetagArticlesUseCase,
     RetrievalModes,
+    SaveModeRuleUseCase,
     SaveProviderUseCase,
     SearchAllLibrariesUseCase,
     SearchDocsUseCase,
+    SetAccountRetrievalUseCase,
     SetLibraryRetrievalUseCase,
     SetRoleThinkingUseCase,
     UnrecordedAgentReads,
@@ -393,6 +408,16 @@ class RetrievalModule:
     """An agent answers a question from chosen libraries, with its sources (#428)."""
     get_answer_availability: GetAnswerAvailability
     """Whether agentic answers can run now, and why not."""
+    get_account_retrieval: GetAccountRetrieval
+    """An account's own default mode and the modes it may use (#731)."""
+    set_account_retrieval: SetAccountRetrieval
+    """Sets or clears an account's own default mode."""
+    list_mode_rules: ListModeRules
+    """The mode rules: which modes each role and group may use."""
+    save_mode_rule: SaveModeRule
+    """Sets the modes a role or a group may use."""
+    remove_mode_rule: RemoveModeRule
+    """Removes a role's or a group's stored mode rule."""
 
     @classmethod
     def build(
@@ -453,6 +478,9 @@ class RetrievalModule:
         agent_cache_ttl: timedelta = timedelta(days=DEFAULT_AGENT_CACHE_TTL_DAYS),
         instruction_files: InstructionFiles | None = None,
         access: AccessPolicy = _open_access,
+        mode_settings: ModeSettings | None = None,
+        searchers: Searchers | None = None,
+        mode_rules: Sequence[ModeRule] = (),
         search_backend: SearchBackend | None = None,
         vector_backend: VectorBackend | None = None,
         stored_vectors: StoredVectors | None = None,
@@ -535,6 +563,10 @@ class RetrievalModule:
             instruction_files: Reads a manifest's ``AGENTS.md`` / ``CLAUDE.md`` files for a
                 library with repo guidance on (RET-08).
             access: Library roles: what the caller may do with a library; everything by default.
+            mode_settings: The stored mode rules and the accounts' own modes (#731); none
+                without it.
+            searchers: Who is searching, for the mode rules; without it no rule limits anyone.
+            mode_rules: The configuration file's mode rules (``[ai.mode_rules]``), read-only.
             search_backend: An external full-text backend (#352): it answers searches, and the
                 imports, removals and re-tags keep it in step; ``search`` (the database's index)
                 is still written.
@@ -661,6 +693,11 @@ class RetrievalModule:
                 cache=caching,
             )
         modes = RetrievalModes(
+            policy=ModePolicy(
+                settings=mode_settings or NoModeSettings(),
+                searchers=searchers,
+                configured=tuple(mode_rules),
+            ),
             pipelines={**built, **(pipelines or {})},
             roles=roles or ProfileModelRoles(providers=providers),
             library_modes=library_modes,
@@ -710,10 +747,19 @@ class RetrievalModule:
                 bounds=agent_bounds or AgentBounds(),
                 tracer=tracer,
                 reads=agent_reads or UnrecordedAgentReads(),
+                policy=modes.policy,
             ),
             get_answer_availability=GetAnswerAvailabilityUseCase(
-                providers=providers, answerer=answerer, bounds=agent_bounds or AgentBounds()
+                providers=providers,
+                answerer=answerer,
+                bounds=agent_bounds or AgentBounds(),
+                policy=modes.policy,
             ),
+            get_account_retrieval=GetAccountRetrievalUseCase(modes=modes),
+            set_account_retrieval=SetAccountRetrievalUseCase(modes=modes),
+            list_mode_rules=ListModeRulesUseCase(modes=modes),
+            save_mode_rule=SaveModeRuleUseCase(policy=modes.policy),
+            remove_mode_rule=RemoveModeRuleUseCase(policy=modes.policy),
             index_manifest=IndexManifestUseCase(
                 chunks=chunks, search=search, clock=clock, external=backends.mirror
             ),

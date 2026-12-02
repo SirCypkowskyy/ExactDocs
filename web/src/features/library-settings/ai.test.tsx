@@ -11,7 +11,6 @@ import {
   bodyOf,
   ceilingHint,
   type LibraryRetrieval,
-  modeOptions,
   modeSource,
   pipelineSteps,
   profileOptions,
@@ -33,6 +32,18 @@ const library = {
   versions: [],
 };
 
+type Status = LibraryRetrieval["modes"][number];
+
+/** Every mode as the server describes it: `missing` names the roles each one lacks. */
+const statuses = (missing: Partial<Record<Status["mode"], Status["missing_roles"]>>): Status[] =>
+  (["bm25", "vector", "hybrid", "hybrid_hyde", "agentic"] as const).map((mode) => ({
+    mode,
+    available: !missing[mode],
+    allowed: true,
+    missing_roles: missing[mode] ?? [],
+    vector_store: true,
+  }));
+
 const NO_BUDGETS = { daily_usd: null, monthly_usd: null, daily_tokens: null, monthly_tokens: null };
 
 /** An instance with an embedding model only: hybrid is the best mode. */
@@ -43,6 +54,7 @@ const HYBRID: LibraryRetrieval = {
   effective_mode: "hybrid",
   fallback_reason: null,
   available_modes: ["bm25", "hybrid"],
+  modes: statuses({ hybrid_hyde: ["llm"], agentic: ["llm"] }),
   configured_roles: ["embedding"],
   ai_enabled: true,
   llm: null,
@@ -66,6 +78,12 @@ const OFF: LibraryRetrieval = {
   ai_enabled: false,
   effective_mode: "bm25",
   available_modes: ["bm25"],
+  modes: statuses({
+    vector: ["embedding"],
+    hybrid: ["embedding"],
+    hybrid_hyde: ["embedding", "llm"],
+    agentic: ["llm"],
+  }),
   configured_roles: [],
 };
 
@@ -180,7 +198,7 @@ afterEach(() => {
 });
 
 describe("library AI settings", () => {
-  it("shows the effective pipeline and offers only the modes that can run", async () => {
+  it("shows the effective pipeline and disables the modes that cannot run", async () => {
     serve(HYBRID);
     renderPage();
     const ai = await section();
@@ -189,11 +207,16 @@ describe("library AI settings", () => {
     expect(ai.getByText("The best mode the instance has configured.")).toBeInTheDocument();
     expect(ai.getByText("Vector search with the embedding model")).toBeInTheDocument();
     expect(ai.getByText("corp:text-embedding-3-small")).toBeInTheDocument();
-    const mode = ai.getByLabelText("Retrieval mode");
-    const options = within(mode)
-      .getAllByRole("option")
-      .map((o) => o.textContent);
-    expect(options).toEqual(["The best mode available", "BM25", "Hybrid"]);
+    const mode = within(ai.getByRole("group", { name: "Retrieval mode" }));
+    expect(mode.getAllByRole("radio").map((radio) => radio.getAttribute("aria-disabled"))).toEqual(
+      // The best mode available, BM25, Vector and Hybrid can be picked; the LLM modes cannot.
+      [null, null, null, null, "true", "true"],
+    );
+    expect(mode.getByRole("radio", { name: "The best mode available" })).toBeChecked();
+    expect(mode.getByRole("radio", { name: "Agentic" })).toHaveAccessibleDescription(
+      /Needs an LLM$/,
+    );
+    expect(mode.getByRole("button", { name: "About Hybrid" })).toBeInTheDocument();
   });
 
   it("switches a library's AI off and then says nothing is sent", async () => {
@@ -203,12 +226,11 @@ describe("library AI settings", () => {
     await ai.findByTestId("effective-mode");
 
     await userEvent.click(ai.getByLabelText("Use AI providers for this library"));
-    const mode = ai.getByLabelText("Retrieval mode");
-    expect(
-      within(mode)
-        .getAllByRole("option")
-        .map((o) => o.textContent),
-    ).toEqual(["The best mode available", "BM25"]);
+    const mode = within(ai.getByRole("group", { name: "Retrieval mode" }));
+    expect(mode.getByRole("radio", { name: "BM25" })).not.toHaveAttribute("aria-disabled");
+    expect(mode.getByRole("radio", { name: "Hybrid" })).toHaveAccessibleDescription(
+      /AI is off for this library$/,
+    );
     await userEvent.click(ai.getByRole("button", { name: "Save AI settings" }));
 
     await waitFor(() => expect(ai.getByTestId("effective-mode")).toHaveTextContent("BM25"));
@@ -539,13 +561,7 @@ describe("retrieval model", () => {
     expect(pipelineSteps({ ...HYBRID, repo_guidance: "notes" })).toEqual(pipelineSteps(HYBRID));
   });
 
-  it("keeps a stored mode that can't run visible but not choosable", () => {
-    const r = { ...HYBRID, mode: "agentic" as const, fallback_reason: "mode_unavailable" as const };
-    expect(modeOptions(r, retrievalDraftOf(r)).at(-1)).toEqual({
-      value: "agentic",
-      label: "Agentic (can't run now)",
-      disabled: true,
-    });
+  it("marks a profile an override still names as not available", () => {
     expect(profileOptions(PROVIDERS as never, "gone")).toEqual([
       { value: "corp", note: "" },
       { value: "gone", note: " (not available)" },
@@ -630,10 +646,11 @@ describe("in Polish", () => {
     expect(ai.getByText("Potok w użyciu")).toBeInTheDocument();
     expect(ai.getByText("Najlepszy tryb skonfigurowany w instancji.")).toBeInTheDocument();
     expect(ai.getByText("Wyszukiwanie wektorowe modelem embeddingów")).toBeInTheDocument();
-    const options = within(ai.getByLabelText("Tryb wyszukiwania"))
-      .getAllByRole("option")
-      .map((o) => o.textContent);
-    expect(options).toEqual(["Najlepszy dostępny tryb", "BM25", "Hybrydowe"]);
+    const mode = within(ai.getByRole("group", { name: "Tryb wyszukiwania" }));
+    expect(mode.getByRole("radio", { name: "Najlepszy dostępny tryb" })).toBeChecked();
+    expect(mode.getByRole("radio", { name: "Agentowe" })).toHaveAccessibleDescription(
+      /Wymaga LLM$/,
+    );
     expect(ai.getByLabelText("Używaj dostawców AI w tej bibliotece")).toBeChecked();
     expect(ai.getByText("Zaawansowane: modele, reranking i limity wydatków")).toBeInTheDocument();
     expect(ai.getByRole("button", { name: "Zapisz ustawienia AI" })).toBeInTheDocument();

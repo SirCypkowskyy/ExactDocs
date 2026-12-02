@@ -1139,6 +1139,25 @@ class LibraryCreationQuery(_Dto):
     """Trusted verified request identity; never client arguments."""
 
 
+class MembershipsQuery(_Dto):
+    """Ask what an authenticated caller's account role and groups are."""
+
+    account_id: str
+    """The stable account ID."""
+    external_identity: ExternalTokenIdentity | None = None
+    """Trusted verified request identity; never client arguments."""
+
+
+class AccountMemberships(_Dto):
+    """An account's role and groups now, as other domains' own rules may match them (#731)."""
+
+    role: str
+    """The account role: `admin` or `user`."""
+    groups: list[str]
+    """Its groups, as ExactDocs stores them (`group_prefix` included), sorted; none for a local
+    account."""
+
+
 _Change = Literal[
     "library_created",
     "granted",

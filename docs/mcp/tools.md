@@ -104,9 +104,12 @@ any of them is there ([Quoted phrases](../search/index.md#quoted-phrases)).
 The REST search (`GET /api/v1/libraries/{owner}/{repo}/search`, `GET /api/v1/search`) keeps its
 results in rank order, `group` null, unless it is asked for `group_by=article`.
 
-Without `mode`, the library's mode is used, else the instance's, else the best one configured.
-Asking for a mode that is not available is an error, `mode_unavailable`, which names the missing
-model role and lists the modes that are available (see [Search and AI models](../search/index.md)).
+Without `mode`, the account's own mode is used, else the library's, else the instance's, else the
+best one configured. Asking for a mode that is not available is an error, `mode_unavailable`, which
+names the missing model role and lists the modes that are available (see
+[Search and AI models](../search/index.md)). Asking for one the token's account may not use is an
+error too, `mode_not_allowed`, which lists the modes it may use
+([Who may use which mode](../search/mode-rules.md)).
 
 **`path_prefix`** keeps the results of the articles in one directory, read as `list_articles`
 reads it (`guide` keeps `guide/install.md`, not `guide-old/x.md`). The search ranks the best 200

@@ -241,6 +241,9 @@ function serve(overrides: Record<string, { status: number; body: unknown }> = {}
         );
         return Response.json(roles.find((r) => r.role === "judge"));
       }
+      if (path === "/ai/mode-rules") {
+        return Response.json({ rules: [], instance_mode: null, modes: [] });
+      }
       if (path === "/ai/embedding") return Response.json(EMBEDDING);
       if (path === "/ai/usage") return Response.json(USAGE);
       if (path === "/ai/providers/corp/check" && method === "POST") return Response.json(CHECKS);

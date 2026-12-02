@@ -7,7 +7,7 @@ import math
 import re
 import struct
 import unicodedata
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from datetime import UTC, date, datetime, timedelta
 from enum import IntEnum, StrEnum
@@ -27,6 +27,7 @@ from exactdocs.retrieval.constants import (
     _UNFOLDED_S_ENDINGS,
     _UNFOLDED_WORDS,
     _WORD,
+    ACCOUNT_ROLES,
     AGENT_CACHE_FORMAT,
     AGENT_CACHE_TERM_HASH_CHARS,
     BMP_MAX,
@@ -139,10 +140,12 @@ from exactdocs.retrieval.errors import (
     InvalidEmbeddingSpaceError,
     InvalidJudgmentError,
     InvalidModelRefError,
+    InvalidModeRuleError,
     InvalidProviderError,
     InvalidSpendHistoryError,
     InvalidVectorError,
     LibraryBudgetAboveInstanceError,
+    ModeNotAllowedError,
     UnavailableModeError,
     UnknownLibraryNameError,
     UnknownSpendKeyError,
@@ -1436,6 +1439,8 @@ class ModeSource(StrEnum):
 
     CALL = "call"
     """The call named it (the ``mode`` argument)."""
+    ACCOUNT = "account"
+    """The default the account searching chose for itself (#731)."""
     LIBRARY = "library"
     """The library's setting."""
     INSTANCE = "instance"
@@ -1509,11 +1514,105 @@ class RetrievalMode(StrEnum):
         return ModelRole.LLM in self.roles
 
 
+class ModeRuleKind(StrEnum):
+    """Whom a mode rule is for (#731)."""
+
+    ROLE = "role"
+    """Every account with one account role: ``admin`` or ``user``."""
+    GROUP = "group"
+    """Every member of one group, named as ExactDocs stores it (``group_prefix`` included)."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Searcher:
+    """The account a search runs for, as mode rules see it: its role and its groups."""
+
+    role: str
+    """Its account role: ``admin`` or ``user``."""
+    groups: frozenset[str] = frozenset()
+    """Its groups, as ExactDocs stores them; none for a local account."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ModeRule:
+    """The retrieval modes the accounts of one role, or the members of one group, may use (#731).
+
+    An account that no rule matches may use every mode. One that rules match may use what they
+    list, together (``allowed_modes``), and always ``bm25``.
+    """
+
+    kind: ModeRuleKind
+    """Whether ``subject`` is an account role or a group."""
+    subject: str
+    """``admin`` or ``user``, or the group's name as ExactDocs stores it."""
+    modes: frozenset[RetrievalMode]
+    """The modes it allows."""
+    configured: bool = False
+    """Set by the configuration file (``[ai.mode_rules]``), so read-only."""
+
+    def __post_init__(self) -> None:
+        """Check that the rule names somebody and at least one mode.
+
+        Raises:
+            InvalidModeRuleError: The subject is blank, padded or not an account role, or no
+                mode is listed.
+        """
+        if not self.subject or self.subject != self.subject.strip():
+            msg = "a mode rule names a role or a group, not blank or padded"
+            raise InvalidModeRuleError(msg)
+        if self.kind is ModeRuleKind.ROLE and self.subject not in ACCOUNT_ROLES:
+            msg = f"a mode rule's role is one of: {', '.join(ACCOUNT_ROLES)}"
+            raise InvalidModeRuleError(msg)
+        if not self.modes:
+            msg = "a mode rule lists at least one mode; bm25 alone is the least"
+            raise InvalidModeRuleError(msg)
+
+    def matches(self, searcher: Searcher) -> bool:
+        """Tell whether the rule applies to an account.
+
+        Args:
+            searcher: The account's role and groups.
+
+        Returns:
+            Whether its role or one of its groups is the rule's subject.
+        """
+        if self.kind is ModeRuleKind.ROLE:
+            return self.subject == searcher.role
+        return self.subject in searcher.groups
+
+
+def allowed_modes(
+    rules: Iterable[ModeRule], searcher: Searcher | None
+) -> frozenset[RetrievalMode] | None:
+    """Work out the modes an account may use: what its role's and its groups' rules allow, together.
+
+    Rules only add to each other (there is no deny), and ``bm25`` is always allowed, so a search
+    can always be answered.
+
+    Args:
+        rules: The mode rules in force.
+        searcher: The account searching; ``None`` for work no person started.
+
+    Returns:
+        The allowed modes; ``None`` (every mode) when no rule matches the account.
+    """
+    if searcher is None:
+        return None
+    matching = [rule.modes for rule in rules if rule.matches(searcher)]
+    if not matching:
+        return None
+    return frozenset({RetrievalMode.BM25}).union(*matching)
+
+
 class FallbackReason(StrEnum):
     """Why a search was answered by a cheaper mode than the one it would have used."""
 
     MODE_UNAVAILABLE = "mode_unavailable"
-    """The library's or the instance's mode needs a model role that is not configured now."""
+    """The account's, the library's or the instance's mode needs a model role that is not
+    configured now."""
+    MODE_NOT_ALLOWED = "mode_not_allowed"
+    """The account's, the library's or the instance's mode is one the account searching may not
+    use (an operator's mode rules, #731): the next setting, else the best allowed mode answered."""
     EMBEDDING_IN_PROGRESS = "embedding_in_progress"
     """The version is not embedded with the current model yet."""
     LLM_BUDGET_REACHED = "llm_budget_reached"
@@ -1630,6 +1729,28 @@ class ModeRegistry:
     """The vector store can search here; without it no mode that ``needs_vectors`` runs."""
     defaults: tuple[RetrievalMode, ...] = tuple(RetrievalMode(m) for m in DEFAULT_MODE_ORDER)
     """The modes a search may default to, best first (``DEFAULT_MODE_ORDER``); BM25 last."""
+    allowed: frozenset[RetrievalMode] | None = None
+    """The modes the account searching may use (``allowed_modes``, #731); ``None``: every mode.
+    BM25 is always allowed."""
+
+    def is_allowed(self, mode: RetrievalMode) -> bool:
+        """Say whether the account searching may use ``mode``.
+
+        Args:
+            mode: The mode to check.
+
+        Returns:
+            True without a limit, for BM25, and for a mode the account's rules list.
+        """
+        return self.allowed is None or mode is RetrievalMode.BM25 or mode in self.allowed
+
+    def usable(self) -> tuple[RetrievalMode, ...]:
+        """List the modes the account searching may name now.
+
+        Returns:
+            The modes that can run and are allowed, in ``RetrievalMode`` order (BM25 first).
+        """
+        return tuple(m for m in self.available() if self.is_allowed(m))
 
     def missing_roles(self, mode: RetrievalMode) -> tuple[ModelRole, ...]:
         """Name the roles ``mode`` needs that are not configured.
@@ -1685,12 +1806,13 @@ class ModeRegistry:
         """Pick the default when nothing is set: the first of ``defaults`` that can run.
 
         Only modes the eval suite made eligible are defaults (``DEFAULT_MODE_ORDER``): today
-        BM25 alone, so hybrid runs only when a call, a library or the instance chooses it.
+        BM25 alone, so hybrid runs only when a call, an account, a library or the instance
+        chooses it.
 
         Returns:
-            The best available default.
+            The best default that can run and that the account searching may use.
         """
-        return next(m for m in self.defaults if self.is_available(m))
+        return next(m for m in self.defaults if self.is_available(m) and self.is_allowed(m))
 
     def check(self, name: str) -> RetrievalMode:
         """Turn a mode name (any letter case) into a mode that can run now.
@@ -1703,12 +1825,15 @@ class ModeRegistry:
 
         Raises:
             UnavailableModeError: The name is unknown, or the mode cannot run now.
+            ModeNotAllowedError: The account searching may not use the mode.
         """
-        available = [m.value for m in self.available()]
+        available = [m.value for m in self.usable()]
         try:
             mode = RetrievalMode(name.strip().lower())
         except ValueError:
             raise UnavailableModeError(name, available, []) from None
+        if not self.is_allowed(mode):
+            raise ModeNotAllowedError(name, available)
         if not self.is_available(mode):
             missing = [r.value for r in self.missing_roles(mode)]
             raise UnavailableModeError(
@@ -1720,12 +1845,15 @@ class ModeRegistry:
         """Say why a configured mode cannot run.
 
         Args:
-            mode: The library's or the instance's mode, not available now.
+            mode: The account's, the library's or the instance's mode, not usable now.
 
         Returns:
+            ``mode_not_allowed`` when the account searching may not use it,
             ``vector_store_unavailable`` when only the vector store is missing, else
             ``mode_unavailable``.
         """
+        if not self.is_allowed(mode):
+            return FallbackReason.MODE_NOT_ALLOWED
         if self.blocked_by_vector_store(mode):
             return FallbackReason.VECTOR_STORE_UNAVAILABLE
         return FallbackReason.MODE_UNAVAILABLE
@@ -1736,19 +1864,25 @@ class ModeRegistry:
         asked: str | None,
         library: RetrievalMode | None,
         instance: RetrievalMode | None,
+        account: RetrievalMode | None = None,
     ) -> ModeChoice:
-        """Pick the mode: the call's, else the library's, else the instance's, else the best.
+        """Pick the mode: the call's, else the account's, the library's, the instance's, the best.
+
+        Every step counts only when the mode can run and the account searching may use it
+        (``allowed``).
 
         Args:
             asked: The mode the call asked for, if any.
             library: The library's setting, if any.
             instance: The instance's setting, if any.
+            account: The default the account searching chose for itself, if any (#731).
 
         Returns:
             The choice; ``fallback_reason`` says why a setting was skipped (the first one
-            skipped), or ``vector_store_unavailable`` when the best mode would have been a
-            hybrid one but the vector store is down. A call that asks for a mode that cannot
-            run fails (``check``).
+            skipped: ``mode_not_allowed``, ``mode_unavailable``...), or
+            ``vector_store_unavailable`` when the best mode would have been a hybrid one but the
+            vector store is down. A call that asks for a mode that cannot run, or that the
+            account may not use, fails (``check``).
         """
         rerank = ModelRole.RERANKER in self.roles
         if asked is not None:
@@ -1758,12 +1892,17 @@ class ModeRegistry:
             )
         reason: FallbackReason | None = None
         source, wanted = ModeSource.DEFAULT, None
-        for setting, named_by in ((library, ModeSource.LIBRARY), (instance, ModeSource.INSTANCE)):
+        settings = (
+            (account, ModeSource.ACCOUNT),
+            (library, ModeSource.LIBRARY),
+            (instance, ModeSource.INSTANCE),
+        )
+        for setting, named_by in settings:
             if setting is None:
                 continue
             if source is ModeSource.DEFAULT:  # the first setting is what the search set out to run
                 source = named_by
-            if self.is_available(setting):
+            if self.is_available(setting) and self.is_allowed(setting):
                 return ModeChoice(
                     mode=setting,
                     rerank=rerank,
@@ -1802,8 +1941,13 @@ class ModeRegistry:
             The mode without the LLM step.
         """
         no_llm = self.without_llm()
-        if mode is RetrievalMode.HYBRID_HYDE and no_llm.is_available(RetrievalMode.HYBRID):
-            return RetrievalMode.HYBRID
+        hybrid = RetrievalMode.HYBRID
+        if (
+            mode is RetrievalMode.HYBRID_HYDE
+            and no_llm.is_available(hybrid)
+            and self.is_allowed(hybrid)
+        ):
+            return hybrid
         return no_llm.best()
 
     def without_llm(self) -> ModeRegistry:

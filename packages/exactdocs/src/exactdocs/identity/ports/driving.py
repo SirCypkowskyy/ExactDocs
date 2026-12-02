@@ -4,6 +4,7 @@ from typing import Protocol
 
 from exactdocs.identity.dtos import (
     AccessLogPage,
+    AccountMemberships,
     AccountPreferences,
     AccountProviders,
     AccountSummary,
@@ -37,6 +38,7 @@ from exactdocs.identity.dtos import (
     ListRoleRulesQuery,
     LoginForTokenCommand,
     MarkLibraryPrivateCommand,
+    MembershipsQuery,
     PasswordReset,
     ProviderIconFile,
     RemoveRoleRuleCommand,
@@ -758,6 +760,21 @@ class CanCreateLibrary(Protocol):
 
         Returns:
             Whether the caller may create a library.
+        """
+        ...
+
+
+class GetMemberships(Protocol):
+    """Tell an account's role and groups, for rules another domain keeps about them (#731)."""
+
+    async def __call__(self, query: MembershipsQuery) -> AccountMemberships | None:
+        """Resolve them from current authenticated identity state.
+
+        Args:
+            query: The caller and optional verified OAuth identity.
+
+        Returns:
+            The role and the groups; ``None`` for a disabled or unknown account.
         """
         ...
 
