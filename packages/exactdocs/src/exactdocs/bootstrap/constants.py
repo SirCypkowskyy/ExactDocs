@@ -897,11 +897,12 @@ SECRETS_REFUSED_IN_FILE: Final[frozenset[str]] = frozenset(
 )
 """Top-level settings the configuration file may not hold: secrets come from the environment."""
 NAMED_MODEL_KINDS: Final[frozenset[str]] = frozenset(
-    {"anthropic", "google", "google-vertex", "openai"}
+    {"anthropic", "google", "google-vertex", "openai", "system-one"}
 )
 """Provider kinds whose API serves the models pydantic-ai's profiles name (#421): a model they
 do not know to think takes no thinking level. Behind every other kind (an OpenAI-compatible
-endpoint) a model pydantic-ai does not know gets ``reasoning_effort`` all the same."""
+endpoint) a model pydantic-ai does not know gets ``reasoning_effort`` all the same. The System
+One API's decision models take none either."""
 DEFAULT_BASE_URLS: Final[dict[str, str]] = {
     "openai": "https://api.openai.com/v1",
     "openrouter": "https://openrouter.ai/api/v1",
@@ -963,7 +964,9 @@ CHECK_PROMPT: Final[str] = "Reply with the single word OK."
 CHECK_MAX_TOKENS: Final[int] = 16
 """Output cap of a chat model check."""
 CHECK_TEXT: Final[str] = "ExactDocs connectivity check"
-"""What a check embeds, and reranks against itself."""
+"""What a check embeds, reranks against itself, and has a decision model judge."""
+CHECK_QUESTION: Final[str] = "Is this text a connectivity check?"
+"""The one yes/no question ``exactdocs ai check`` asks a decision model in the ``judge`` role."""
 WINDOW_RESET_GRACE_SECONDS: Final[float] = 5.0
 """Embedding is queued again this long after each UTC midnight, once the spend windows reset."""
 

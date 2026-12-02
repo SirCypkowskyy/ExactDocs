@@ -167,3 +167,20 @@ pydantic-ai has no rerank API.
     - Its answer is validated so it can only reorder them.
 - A per-library `rerank_with` (else `EXACTDOCS_AI__RERANK_WITH`) chooses between the two. The
   cross-encoder is cheaper and is the default.
+- A **decision model** behind the System One API (`POST /v1/systemone`: TypeSafe's Jev, Ollama,
+  basal; #735) is a judge, as RET-02 has it, and not a third `rerank_with` value.
+    - pydantic-ai 2.73 speaks the API itself (`SystemOneModel`), so the provider kind
+      `system-one` builds that model on the profile's client and the `judge` role takes it.
+      The budgets, the spend records, the timeout and the trace stage of the judge apply with no
+      code of their own.
+    - A third value would have needed a fifth model role: a column per library, a migration, its
+      own budget path and a role picker in the UI, for a choice two judges already give (the
+      instance's `judge` and a library's own).
+    - The cost: a result says `judge` reranked, and which model the judge is shows in the roles,
+      not in the result. An instance cannot offer an LLM judge and a decision model to the same
+      library at once.
+    - It is asked one yes/no question per candidate, all candidates in one state and one request.
+      A request per candidate (TypeSafe's own cookbook) would cost the state once per candidate
+      and many round trips; a graded rubric is the mode one study found best
+      ([arXiv 2611.37664](https://arxiv.org/abs/2611.37664)). Both wait for the comparison on
+      the held-out part.

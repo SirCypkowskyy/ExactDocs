@@ -4,6 +4,8 @@
 
     - A cross-encoder reranker reorders the best candidates of every search.
     - An LLM judge can rerank instead, where it is chosen with `rerank_with = "judge"`.
+    - The judge can be a decision model behind the System One API (TypeSafe's Jev, Ollama, basal)
+      instead of an LLM.
     - A reranker or judge that fails never fails a search: the order stays, and the result says why.
     - Only the query and the chunk text are sent, never a library, version or user.
 
@@ -105,6 +107,104 @@ It is an LLM step, so it counts against the budgets and the LLM search rate limi
 together with HyDE's step). Once a budget is used up, the search keeps its order with
 `fallback_reason` `llm_budget_reached` without calling it. Traces show it as the `judge` stage,
 without the query, the candidates or the ratings.
+
+## Decision model (System One API)
+
+A decision model answers typed questions about a text with probabilities and writes no text.
+TypeSafe's Jev is the first; it is served over `POST /v1/systemone`, and other servers speak the
+same API: Ollama 0.35 and later for the decision models it runs, and
+[basal](https://github.com/rkinas/basal)'s `basal-serve` for the basal models. A profile of kind
+`system-one` points at such a server, and the `judge` role takes its model:
+
+```toml
+[ai.providers.jev]                      # TypeSafe: POST https://api.typesafe.ai/v1/systemone
+kind = "system-one"
+base_url = "https://api.typesafe.ai"    # Ollama: http://ollama:11434, basal: http://basal:8000
+api_key_file = "/run/secrets/typesafe_key"   # none for Ollama or basal
+
+[ai.judge]
+model = "jev:jev-1.14.0"                # or "jev:jev-latest", which moves with each release
+timeout = 10.0
+
+[ai]
+rerank_with = "judge"                   # or per library, as for an LLM judge
+```
+
+The same in the environment: `EXACTDOCS_AI__PROVIDERS__JEV__KIND=system-one`,
+`EXACTDOCS_AI__PROVIDERS__JEV__BASE_URL=https://api.typesafe.ai`,
+`EXACTDOCS_AI__PROVIDERS__JEV__API_KEY=...`, `EXACTDOCS_AI__JUDGE__MODEL=jev:jev-1.14.0` and
+`EXACTDOCS_AI__RERANK_WITH=judge`. A library can take a decision model as its own `judge` and
+choose `rerank_with = "judge"` in its retrieval settings, as with any judge. `exactdocs ai check`
+asks the model one yes/no question.
+
+A `system-one` profile serves the `judge` role only. It has no embeddings and no rerank endpoint,
+and as the `llm` role every call fails (HyDE and the agentic mode need text), which
+`exactdocs ai check` reports. So set `[ai.judge]` to it and leave `[ai.llm]` on a chat model, or
+unset. It takes no thinking level.
+
+### What it is asked
+
+One request per search. Its `state` is the query and the candidates' chunk text, each cut to
+2,000 characters and named by position:
+
+```json
+{
+  "model": "jev-1.14.0",
+  "state": {"query": "how do I retry failed calls", "candidates": {"c1": "...", "c2": "..."}},
+  "questions": {
+    "c1": {"type": "noul", "instructions": {"field": "c1",
+           "question": "Does the documentation passage in `candidates.c1` answer the search query in `query`?"}},
+    "c2": {"type": "noul", "instructions": {"field": "c2", "question": "..."}}
+  }
+}
+```
+
+Each question is a yes/no question (`noul`), answered with the probability of yes, and the
+candidates are reordered by it; a result's `score` is that probability. No chunk ID, library,
+version or user is sent. The candidates are the same as an LLM judge's: the best of the top N that
+fit one call, at most 64 and about 18,500 estimated input tokens, and the ones beyond keep the
+mode's order. For prose and code that is within Jev's limits (32,000 tokens for the state and one
+question, 64,000 for a request); text that takes far more tokens than estimated can still be
+refused, and the search then keeps its order. Ollama takes at most 64 questions and a 64 KiB
+request, and the smallest basal model reads 8,192 tokens: with those, lower `[ai.reranker] top_n`
+(or the library's) until a call fits.
+
+### When it fails
+
+A decision model that does not answer within `[ai.judge] timeout` keeps the order with
+`fallback_reason` `reranker_timeout`. An HTTP error (a `429` included: one attempt, no retry), an
+answer that is not exactly one probability from 0 to 1 per question, or a body that is not the
+API's keeps it with `reranker_failed`. The search itself never fails, and the failure is logged
+without the query, the text or the key.
+
+### Cost and budgets
+
+It counts as the judge does: against the budgets and the LLM search rate limit, once per search,
+and `llm_budget_reached` skips it. The tokens recorded are the ones the API reports
+(`usage.input_tokens`). TypeSafe bills input tokens only; Jev 1.13 and 1.14 are listed at $0.042
+per million, which is the price the bundled list gives a `system-one` profile's Jev model. Any
+other decision model is unpriced: with a US dollar budget, give it a price under `[ai.prices]`
+(0 for one you run yourself).
+
+### What is known about its ranking
+
+Nothing has been measured on ExactDocs' golden set yet: the adapter is tested against a stand-in
+of the API, and the comparison with the cross-encoders and an LLM judge is still open (#735).
+Published results disagree:
+
+- [Ebrahimi et al., arXiv 2611.37664](https://arxiv.org/abs/2611.37664) reproduce pointwise
+  binary, pointwise graded and list-based reranking with Jev on 14 datasets (TREC DL, BEIR,
+  BRIGHT). They report the graded mode as comparable to GPT-4o-mini, up to 28 times faster and 80%
+  cheaper, and the list-based mode failing badly on long-tail passage distributions.
+- [Dinzinger et al., arXiv 2610.32318](https://arxiv.org/abs/2610.32318) compare decision
+  fine-tunes with reranker fine-tunes of the same Qwen backbones on ten TREC DL and BEIR
+  collections. The reranker fine-tune wins by 5 to 29 nDCG@10 points on every backbone from 0.6B
+  to 9B, and the two tie at 27B. Decision models are better calibrated from 4B upward, which did
+  not make up for the weaker ranking at a fixed threshold.
+
+ExactDocs asks the binary question (one yes/no per candidate, all candidates in one state), the
+shape the issue describes. The graded mode the first study found best, and one request per
+candidate as TypeSafe's own reranking cookbook does, are not implemented.
 
 [^judge-tokens]: Tokens are estimated at 4 characters per token for ASCII text, 1.5 for long ASCII
     runs without whitespace (base64, hashes), 4 tokens for a character above U+FFFF (CJK Extension

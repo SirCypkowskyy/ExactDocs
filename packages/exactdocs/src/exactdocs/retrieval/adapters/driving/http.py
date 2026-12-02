@@ -174,12 +174,14 @@ class ProviderIn(BaseModel):
 
     kind: str = Field(max_length=MAX_NAME)
     """`openai-compatible`, `openai`, `openrouter`, `anthropic`, `azure`, `google-vertex`,
-    `google`, `ollama`, `vllm`, `litellm`, `local`, or one of pydantic-ai's OpenAI-API providers
-    (`deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`, `heroku`,
-    `nebius`, `ovhcloud`, `sambanova`, `alibaba`).
+    `google`, `ollama`, `vllm`, `litellm`, `tei`, `system-one` (a decision model behind
+    `POST /v1/systemone`, the `judge` role only), `local`, or one of pydantic-ai's OpenAI-API
+    providers (`deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`,
+    `heroku`, `nebius`, `ovhcloud`, `sambanova`, `alibaba`).
     """
     base_url: str | None = Field(default=None, max_length=MAX_URL)
-    """The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm` and `azure`."""
+    """The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm`, `tei`,
+    `system-one` and `azure`."""
     api_key: SecretStr | None = Field(default=None, max_length=MAX_KEY)
     """Sealed with the instance's secret key and never returned (422 `secret_key_required`
     without one). Omitted: the stored key is kept while the endpoint stays the same.

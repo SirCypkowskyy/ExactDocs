@@ -439,7 +439,8 @@ class AiSettings(BaseModel):
     rerank_with: RerankWith = RerankWith.CROSS_ENCODER
     """`EXACTDOCS_AI__RERANK_WITH`: what reranks the searches of libraries without their own
     choice: `cross_encoder` (the `reranker` role, the default: cheaper) or `judge` (the `judge`
-    role, else the `llm` role: an LLM rates every candidate in one call, counted against the
+    role, else the `llm` role: an LLM rates every candidate in one call, or a decision model on
+    a `system-one` profile gives each a probability in one call; both counted against the
     budgets). The judge reranks only when chosen; chosen without a judge, the cross-encoder
     reranks when there is one."""
     hyde: HydeSettings = Field(default_factory=HydeSettings)

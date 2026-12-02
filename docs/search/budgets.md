@@ -62,7 +62,8 @@ model it does not know gets `input_usd_per_mtok` and `output_usd_per_mtok` under
   rule existed (local ones included, since older rows do not say which model spent them) stay
   counted until their day or month window resets.
 - Self-hosted endpoints (`ollama`, `vllm`, a TEI reranker) count as paid and are never priced from
-  another provider's list. With a US dollar budget, give them a price of 0
+  another provider's list. A `system-one` profile's model is priced only when it is one of
+  TypeSafe's (Jev); a decision model you run yourself is unpriced. With a US dollar budget, give them a price of 0
   (`input_usd_per_mtok = 0`) if they cost nothing.
 - A US dollar budget together with a configured model that has no price is refused at start.
 

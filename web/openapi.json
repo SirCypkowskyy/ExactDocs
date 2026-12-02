@@ -19091,7 +19091,7 @@
             "type": "string",
             "maxLength": 256,
             "title": "Kind",
-            "description": "`openai-compatible`, `openai`, `openrouter`, `anthropic`, `azure`, `google-vertex`,\n`google`, `ollama`, `vllm`, `litellm`, `local`, or one of pydantic-ai's OpenAI-API providers\n(`deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`, `heroku`,\n`nebius`, `ovhcloud`, `sambanova`, `alibaba`)."
+            "description": "`openai-compatible`, `openai`, `openrouter`, `anthropic`, `azure`, `google-vertex`,\n`google`, `ollama`, `vllm`, `litellm`, `tei`, `system-one` (a decision model behind\n`POST /v1/systemone`, the `judge` role only), `local`, or one of pydantic-ai's OpenAI-API\nproviders (`deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`,\n`heroku`, `nebius`, `ovhcloud`, `sambanova`, `alibaba`)."
           },
           "base_url": {
             "anyOf": [
@@ -19104,7 +19104,7 @@
               }
             ],
             "title": "Base Url",
-            "description": "The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm` and `azure`."
+            "description": "The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm`, `tei`,\n`system-one` and `azure`."
           },
           "api_key": {
             "anyOf": [
@@ -19625,7 +19625,7 @@
             "type": "string",
             "maxLength": 256,
             "title": "Kind",
-            "description": "`openai-compatible`, `openai`, `openrouter`, `anthropic`, `azure`, `google-vertex`,\n`google`, `ollama`, `vllm`, `litellm`, `local`, or one of pydantic-ai's OpenAI-API providers\n(`deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`, `heroku`,\n`nebius`, `ovhcloud`, `sambanova`, `alibaba`)."
+            "description": "`openai-compatible`, `openai`, `openrouter`, `anthropic`, `azure`, `google-vertex`,\n`google`, `ollama`, `vllm`, `litellm`, `tei`, `system-one` (a decision model behind\n`POST /v1/systemone`, the `judge` role only), `local`, or one of pydantic-ai's OpenAI-API\nproviders (`deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`,\n`heroku`, `nebius`, `ovhcloud`, `sambanova`, `alibaba`)."
           },
           "base_url": {
             "anyOf": [
@@ -19638,7 +19638,7 @@
               }
             ],
             "title": "Base Url",
-            "description": "The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm` and `azure`."
+            "description": "The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm`, `tei`,\n`system-one` and `azure`."
           },
           "api_key": {
             "anyOf": [
@@ -19829,6 +19829,7 @@
           "sambanova",
           "alibaba",
           "tei",
+          "system-one",
           "local"
         ],
         "title": "ProviderKind",
