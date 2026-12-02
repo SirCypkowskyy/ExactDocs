@@ -2,17 +2,18 @@
 
 !!! abstract "TL;DR"
     - Most of the CLI is a client of the REST API and works against any instance you can reach.
-      `serve`, `reindex`, `backup`, `restore`, `ai`, `models`, `admin` and `user` open the database
-      directly and run where the server runs.
+      `serve`, `reindex`, `backup`, `restore`, `move-to-postgresql`, `ai`, `models`, `admin` and
+      `user` open the database directly and run where the server runs.
     - `exactdocs login` stores the server URL and a 90-day API token in `config.json` (mode 0600).
       `logout` only forgets them locally; revoke the token in the web UI.
     - Repository credentials and every `token` command need your password, not an API token.
     - `library` and `docs` mirror context7's `ctx7`. Exit codes and sync error codes are stable, so
       scripts can rely on them.
 
-Apart from `serve`, `reindex`, `backup`, `restore`, `ai`, `models` and the `admin` and `user`
-commands, which open the database directly and run where the server runs, the CLI is a client of
-the REST API. It works against any instance you can reach.
+Apart from `serve`, `reindex`, `backup`, `restore`, `move-to-postgresql`
+([Moving an existing instance](../deployment/sqlite-or-postgresql.md#moving-an-existing-instance)),
+`ai`, `models` and the `admin` and `user` commands, which open the database directly and run where
+the server runs, the CLI is a client of the REST API. It works against any instance you can reach.
 
 ## Sign in
 

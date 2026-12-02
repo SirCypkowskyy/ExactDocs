@@ -82,6 +82,24 @@ def _pack(vector: Sequence[float]) -> bytes:
     return struct.pack(f"<{len(vector)}f", *vector)
 
 
+def unpack(blob: bytes) -> tuple[float, ...]:
+    """Decode a stored vector BLOB: what ``_pack`` wrote (a move to PostgreSQL reads it, #698).
+
+    Args:
+        blob: Little-endian float32 values.
+
+    Returns:
+        The values, each exactly the float32 that was stored.
+
+    Raises:
+        ValueError: The BLOB's length is not a whole number of float32 values.
+    """
+    if len(blob) % 4:
+        message = f"a stored vector of {len(blob)} bytes is not float32 values"
+        raise ValueError(message)
+    return struct.unpack(f"<{len(blob) // 4}f", blob)
+
+
 def _sqlite_vec_path() -> str:
     """Find sqlite-vec's loadable extension, importing its package (``[ai]`` extra) only now.
 

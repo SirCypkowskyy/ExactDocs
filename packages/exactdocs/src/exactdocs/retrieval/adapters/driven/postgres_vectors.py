@@ -196,17 +196,69 @@ class PostgresVectorIndex:
                 .returning(spaces_table.c.id)
             )
             space_id = EmbeddingSpaceId(int(space_id or 0))
-            table = vector_table(space_id)
-            await connection.exec_driver_sql(
-                _PG_VECTOR_CREATE.format(
-                    table=table, schema=schema, dimensions=int(spec.dimensions)
-                )
-            )
-            await connection.exec_driver_sql(_PG_VECTOR_INLINE.format(table=table))
+            await self._create_table(connection, space_id, int(spec.dimensions), schema)
             row = (
                 await connection.execute(select(spaces_table).where(spaces_table.c.id == space_id))
             ).one()
         return space_from_row(row)
+
+    async def create_table(
+        self, connection: AsyncConnection, space_id: EmbeddingSpaceId, dimensions: int
+    ) -> None:
+        """Create the table of a space already in ``retrieval_embedding_spaces``, in ``connection``.
+
+        How a move from SQLite (bootstrap's ``move_to_postgres``, #698) brings a space over: its
+        row is copied as it was, then its table is created here as ``create_space`` creates it.
+        ``available()`` must have answered ``True`` first.
+
+        Args:
+            connection: The caller's transaction.
+            space_id: The space.
+            dimensions: Its vectors' dimensions.
+        """
+        await self._create_table(connection, space_id, dimensions, await self._schema())
+
+    async def insert_rows(
+        self,
+        connection: AsyncConnection,
+        space_id: EmbeddingSpaceId,
+        rows: Sequence[tuple[int, Sequence[float]]],
+    ) -> None:
+        """Insert vectors keyed by ``retrieval_chunks.id`` into a space's table, in ``connection``.
+
+        The move from SQLite (#698) copies the chunks with their IDs, so their vectors need no
+        lookup by chunk key, as ``upsert`` does.
+
+        Args:
+            connection: The caller's transaction.
+            space_id: The space, whose table ``create_table`` created.
+            rows: Each chunk's row ID and its vector.
+        """
+        if not rows:
+            return
+        statement = text(
+            _PG_VECTOR_UPSERT.format(table=vector_table(space_id), schema=await self._schema())
+        ).bindparams(bindparam("embedding", type_=self.vector_type()))
+        await connection.execute(
+            statement, [{"key": key, "embedding": list(vector)} for key, vector in rows]
+        )
+
+    async def _create_table(
+        self, connection: AsyncConnection, space_id: EmbeddingSpaceId, dimensions: int, schema: str
+    ) -> None:
+        """Create a space's ``vector(<dimensions>)`` table, its vectors kept in the row.
+
+        Args:
+            connection: The transaction.
+            space_id: The space.
+            dimensions: Its vectors' dimensions.
+            schema: pgvector's schema, quoted.
+        """
+        table = vector_table(space_id)
+        await connection.exec_driver_sql(
+            _PG_VECTOR_CREATE.format(table=table, schema=schema, dimensions=dimensions)
+        )
+        await connection.exec_driver_sql(_PG_VECTOR_INLINE.format(table=table))
 
     async def activate_space(self, space_id: EmbeddingSpaceId, at: datetime) -> EmbeddingSpace:
         """Mark the space active, keeping the time of its first activation.
