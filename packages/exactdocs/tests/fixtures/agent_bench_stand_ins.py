@@ -23,8 +23,9 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.toolsets import AbstractToolset
 from pydantic_evals import Case
 
+from agent_bench import shapes
 from agent_bench.arms import CONTEXT7, GROUNDED_DOCS, NONE, Arm
-from agent_bench.harness import Recorder, RetrievalConfig, record_tool_call, recorded_call
+from agent_bench.harness import Recorder, RetrievalConfig, recorded_call
 from agent_bench.models import chat_model
 from agent_bench.offline import OFFLINE_JUDGE
 from agent_bench.servers import grounded_docs_hook
@@ -228,12 +229,11 @@ async def stand_in_tools(
 
     Args:
         arm: The arm.
-        config: Its configuration (unused: each stand-in has one).
+        config: Its configuration: the ``exactdocs`` stand-in takes its shape (#733).
 
     Yields:
         The toolsets: none for ``none``.
     """
-    del config
     if arm.name == NONE:
         yield []
         return
@@ -244,7 +244,8 @@ async def stand_in_tools(
             grounded_docs_hook(GROUNDED_CORPUS, {GROUNDED_LIBRARY: LIBRARY}),
         ),
     }
-    server, hook = servers.get(arm.name, (docs_server, record_tool_call))
+    shaped = shapes.hook(shapes.parse(config.shape if config else ""))
+    server, hook = servers.get(arm.name, (docs_server, shaped))
     async with MCPToolset(server(), process_tool_call=hook, id=arm.name) as tools:
         yield [tools]
 

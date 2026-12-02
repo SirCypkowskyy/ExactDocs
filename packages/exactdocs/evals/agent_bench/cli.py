@@ -24,10 +24,12 @@ from pydantic_ai import Agent
 from pydantic_ai.models import Model
 from pydantic_evals import Case, Dataset
 
+from agent_bench import shapes
 from agent_bench.agreement import LABELLING_HEADER, SAMPLE_SIZE, agreement, sample
 from agent_bench.arms import ARMS, CONTEXT7, DEFAULT_ARMS, EXACTDOCS, GROUNDED_DOCS, Arm, parse_arms
 from agent_bench.harness import (
     PROMPT,
+    SHAPE_KEY,
     AgentRun,
     ArmTools,
     BenchInfo,
@@ -47,6 +49,8 @@ from agent_bench.models import (
 )
 from agent_bench.offline import OFFLINE_AGENTS, OFFLINE_JUDGE
 from agent_bench.redact import recorded_settings, scrub
+from agent_bench.replay import DEFAULT_LIMIT, DEFAULT_SHAPES, ReplayReport, replay, serving
+from agent_bench.replay import markdown as replay_markdown
 from agent_bench.report import (
     BenchReport,
     CorpusCommit,
@@ -80,6 +84,8 @@ from retrieval_eval.stats import DEFAULT as DEFAULT_STATS
 
 REPORT: Final[Path] = Path("reports/evals/agent-bench.json")
 """Where ``run`` writes the JSON report by default (the Markdown goes next to it)."""
+SHAPES_REPORT: Final[Path] = Path("reports/evals/agent-shapes.json")
+"""Where ``replay`` writes its JSON report by default (the Markdown goes next to it)."""
 SAMPLE: Final[Path] = Path("reports/evals/agent-bench-labels.yaml")
 """Where ``sample`` writes the labelling sample by default."""
 ROWS_SUFFIX: Final[str] = ".rows.jsonl"
@@ -387,13 +393,14 @@ async def run_bench(
             toolsets = await stack.enter_async_context(
                 (tools or servers.tools)(setup.arm, setup.config)
             )
+            shape = shapes.parse(setup.config.shape if setup.config else "")
             for name in agent_models:
                 asking.tasks[name, *_key(setup)] = asker(
                     Agent[Recorder, str](
                         resolve(name),
                         deps_type=Recorder,
-                        instructions=setup.arm.instructions,
-                        toolsets=only_its_tools(setup.arm, toolsets),
+                        instructions=[setup.arm.instructions, *shape.instructions],
+                        toolsets=shapes.shown(shape, only_its_tools(setup.arm, toolsets)),
                     ),
                     name,
                     {p.id: p.title for p in projects},
@@ -425,7 +432,10 @@ async def run_bench(
         judge_model=judge_model,
         arms=[arm.name for arm in arms],
         retrieval={
-            s.config.name: recorded_settings(s.config.env)
+            s.config.name: {
+                **recorded_settings(s.config.env),
+                **({SHAPE_KEY: s.config.shape} if s.config.shape else {}),
+            }
             for s in setups
             if s.config is not None and s.arm.name == EXACTDOCS
         },
@@ -558,6 +568,12 @@ def _parser() -> argparse.ArgumentParser:
         help="keep the questions the last run of this command answered (its .rows.jsonl) and ask "
         "only the others and those the provider failed on",
     )
+    run.add_argument(
+        "--resume-from",
+        type=Path,
+        help="a recorded report (evals/results/agent.json): its answers are kept as --resume "
+        "keeps a checkpoint's, so a new configuration is compared with them on the same cases",
+    )
     run.add_argument("--cache-dir", type=Path, default=default_cache_dir())
     run.add_argument(
         "--work-dir", type=Path, help="data directories and server logs (default: temporary)"
@@ -567,6 +583,28 @@ def _parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--corpus", type=Path, default=CORPUS_FILE, help=argparse.SUPPRESS)
     run.add_argument("--cases", type=Path, default=CASES_DIR, help=argparse.SUPPRESS)
+    shaped = commands.add_parser(
+        "replay",
+        help="measure result shapes with no model: a scripted policy and the recorded searches",
+    )
+    shaped.add_argument(
+        "--shape",
+        action="append",
+        default=[],
+        help=f"a shape, repeat for several; the first is the baseline "
+        f"(default: {', '.join(DEFAULT_SHAPES)})",
+    )
+    shaped.add_argument("--limit", type=int, default=DEFAULT_LIMIT, help="results per search")
+    shaped.add_argument("--per-stratum", type=int, default=2)
+    shaped.add_argument("--seed", type=int, default=DEFAULT_SEED)
+    shaped.add_argument(
+        "--recorded", type=Path, help="a recorded report whose exactdocs searches are asked again"
+    )
+    shaped.add_argument("--cache-dir", type=Path, default=default_cache_dir())
+    shaped.add_argument("--work-dir", type=Path, help="the data directory's parent")
+    shaped.add_argument("--report", type=Path, default=SHAPES_REPORT)
+    shaped.add_argument("--corpus", type=Path, default=CORPUS_FILE, help=argparse.SUPPRESS)
+    shaped.add_argument("--cases", type=Path, default=CASES_DIR, help=argparse.SUPPRESS)
     labels = commands.add_parser("sample", help="export answers of a report for hand labelling")
     labels.add_argument("--report", type=Path, default=REPORT)
     labels.add_argument("--out", type=Path, default=SAMPLE)
@@ -614,6 +652,8 @@ def _asked(args: argparse.Namespace) -> _Asked | str:
     try:
         arms = parse_arms(args.arm)
         retrieval = [RetrievalConfig.parse(t) for t in args.retrieval or DEFAULT_RETRIEVAL]
+        for config in retrieval:
+            shapes.parse(config.shape)
         grounded = [grounded_docs_config(n) for n in args.grounded_docs or [DEFAULT_GROUNDED_DOCS]]
         thinking_setting(args.thinking)
     except ValueError as error:
@@ -670,6 +710,9 @@ def _run(args: argparse.Namespace) -> int:
     work_dir.mkdir(parents=True, exist_ok=True)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     done = load_rows(checkpoint) if args.resume else {}
+    if args.resume_from:  # a recorded run's answers, kept as its checkpoint's would be
+        recorded = BenchReport.model_validate_json(args.resume_from.read_text(encoding="utf-8"))
+        done = {(q.agent_model, q.arm, q.retrieval, q.case): q for q in recorded.questions} | done
     if not args.resume:
         checkpoint.write_text("", encoding="utf-8")
     try:
@@ -723,6 +766,67 @@ def _write(report: BenchReport, path: Path) -> None:
         )
 
 
+def _replay(args: argparse.Namespace) -> int:
+    """Measure the shapes with no model, write the reports and print the Markdown.
+
+    Args:
+        args: The parsed ``replay`` arguments.
+
+    Returns:
+        The exit code: 2 for a usage error, 1 when the corpus cannot be fetched, else 0.
+    """
+    names = args.shape or list(DEFAULT_SHAPES)
+    loaded, problems = load_cases(args.cases)
+    try:
+        for name in names:
+            shapes.parse(name)
+    except ValueError as error:
+        problems = [*problems, str(error)]
+    if problems:
+        sys.stderr.write("".join(f"agent-bench: {line}\n" for line in problems))
+        return 2
+    corpus = load_corpus(args.corpus)
+    cases = selected_cases(loaded, per_stratum=args.per_stratum, seed=args.seed)
+    projects = [p for p in corpus.projects if p.id in {project for project, _ in cases}]
+    work_dir = args.work_dir or Path(tempfile.mkdtemp(prefix="exactdocs-agent-shapes-"))
+    recorded = (
+        BenchReport.model_validate_json(args.recorded.read_text(encoding="utf-8"))
+        if args.recorded
+        else None
+    )
+    config = RetrievalConfig.parse("bm25:mode=bm25")
+
+    async def measured() -> ReplayReport:
+        """Import the corpus, start the server and replay.
+
+        Returns:
+            The report.
+        """
+        repos = {p.id: fetch(p, args.cache_dir) for p in projects}
+        servers = ArmServers(projects=projects, repos=repos, work_dir=work_dir)
+        async with serving(await servers.imported(config), config.env) as server:
+            return await replay(
+                bench_dataset(cases, corpus),
+                server,
+                names,
+                selection=f"{args.per_stratum} per kind and project, seed {args.seed}",
+                limit=args.limit,
+                recorded=recorded,
+            )
+
+    try:
+        report = asyncio.run(measured())
+    except RuntimeError as error:
+        sys.stderr.write(f"agent-bench: {error}\n")
+        return 1
+    text = replay_markdown(report)
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
+    args.report.with_suffix(".md").write_text(text, encoding="utf-8")
+    sys.stdout.write(text)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run a command.
 
@@ -735,6 +839,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = _parser().parse_args(argv)
     if args.command == "run":
         return _run(args)
+    if args.command == "replay":
+        return _replay(args)
     report = BenchReport.model_validate_json(args.report.read_text(encoding="utf-8"))
     if args.command == "sample":
         entries = sample(report, args.size, args.seed)

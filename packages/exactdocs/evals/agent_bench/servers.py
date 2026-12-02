@@ -31,9 +31,11 @@ from urllib.parse import unquote
 from fastmcp.client.transports import StdioTransport
 from pydantic_ai import RunContext
 from pydantic_ai.mcp import CallToolFunc, MCPToolset, ProcessToolCallback, ToolResult
+from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.toolsets import AbstractToolset
 from pydantic_evals import Dataset
 
+from agent_bench import shapes
 from agent_bench.arms import CONTEXT7, EXACTDOCS, GROUNDED_DOCS, NONE, Arm
 from agent_bench.harness import (
     EMBEDDING_VARIABLE,
@@ -359,7 +361,8 @@ class ArmServers:
             if arm.name == EXACTDOCS and config is not None:
                 data_dir = await self.imported(config)
                 log_file = self.work_dir / f"server-{config.name}.log"
-                toolset = exactdocs_toolset(data_dir, config.env, log_file)
+                shape = shapes.parse(config.shape)
+                toolset = exactdocs_toolset(data_dir, config.env, log_file, shapes.hook(shape))
                 about = {
                     "server": "exactdocs serve --stdio",
                     "version": importlib.metadata.version("exactdocs"),
@@ -372,9 +375,24 @@ class ArmServers:
                 message = f"the {arm.name} arm needs a configuration"
                 raise ValueError(message)
             server = await stack.enter_async_context(toolset)
-            listed = sorted(t.name for t in await server.list_tools())
-            offered = [n for n in listed if arm.tools is None or n in arm.tools]
-            self.described[label(arm, config)] = {**about, "tools": ", ".join(offered)}
+            listed = sorted(await server.list_tools(), key=lambda t: t.name)
+            offered = shapes.definitions(
+                shapes.parse(config.shape if config else ""),
+                [
+                    ToolDefinition(
+                        name=t.name,
+                        description=t.description,
+                        parameters_json_schema=t.input_schema,
+                    )
+                    for t in listed
+                    if arm.tools is None or t.name in arm.tools
+                ],
+            )
+            self.described[label(arm, config)] = {
+                **about,
+                "tools": ", ".join(t.name for t in offered),
+                "tool_list_chars": str(shapes.list_chars(offered)),
+            }
             yield [server]
 
     def context7_installed(self) -> tuple[Path, Path, str, dict[str, str]]:
