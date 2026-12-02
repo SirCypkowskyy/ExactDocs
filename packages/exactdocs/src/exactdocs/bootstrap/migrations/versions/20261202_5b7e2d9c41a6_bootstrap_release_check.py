@@ -7,14 +7,14 @@ It is in the database, not the data directory, so every process of an instance f
 switch and asks at most once a day between them.
 
 Revision ID: 5b7e2d9c41a6
-Revises: 38424919f102
+Revises: 7b1e4d9a3c56
 """
 
 import sqlalchemy as sa
 from alembic import op
 
 revision = "5b7e2d9c41a6"
-down_revision = "38424919f102"
+down_revision = "7b1e4d9a3c56"
 branch_labels = None
 depends_on = None
 
