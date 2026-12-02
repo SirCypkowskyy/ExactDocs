@@ -5389,14 +5389,16 @@ export interface components {
             /**
              * Kind
              * @description `openai-compatible`, `openai`, `openrouter`, `anthropic`, `azure`, `google-vertex`,
-             *     `google`, `ollama`, `vllm`, `litellm`, `local`, or one of pydantic-ai's OpenAI-API providers
-             *     (`deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`, `heroku`,
-             *     `nebius`, `ovhcloud`, `sambanova`, `alibaba`).
+             *     `google`, `ollama`, `vllm`, `litellm`, `tei`, `system-one` (a decision model behind
+             *     `POST /v1/systemone`, the `judge` role only), `local`, or one of pydantic-ai's OpenAI-API
+             *     providers (`deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`,
+             *     `heroku`, `nebius`, `ovhcloud`, `sambanova`, `alibaba`).
              */
             readonly kind: string;
             /**
              * Base Url
-             * @description The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm` and `azure`.
+             * @description The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm`, `tei`,
+             *     `system-one` and `azure`.
              */
             readonly base_url?: string | null;
             /**
@@ -5668,14 +5670,16 @@ export interface components {
             /**
              * Kind
              * @description `openai-compatible`, `openai`, `openrouter`, `anthropic`, `azure`, `google-vertex`,
-             *     `google`, `ollama`, `vllm`, `litellm`, `local`, or one of pydantic-ai's OpenAI-API providers
-             *     (`deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`, `heroku`,
-             *     `nebius`, `ovhcloud`, `sambanova`, `alibaba`).
+             *     `google`, `ollama`, `vllm`, `litellm`, `tei`, `system-one` (a decision model behind
+             *     `POST /v1/systemone`, the `judge` role only), `local`, or one of pydantic-ai's OpenAI-API
+             *     providers (`deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`,
+             *     `heroku`, `nebius`, `ovhcloud`, `sambanova`, `alibaba`).
              */
             readonly kind: string;
             /**
              * Base Url
-             * @description The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm` and `azure`.
+             * @description The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm`, `tei`,
+             *     `system-one` and `azure`.
              */
             readonly base_url?: string | null;
             /**
@@ -5760,7 +5764,7 @@ export interface components {
          *     as ``openai-compatible`` or through ``litellm``.
          * @enum {string}
          */
-        readonly ProviderKind: "openai-compatible" | "openai" | "openrouter" | "anthropic" | "azure" | "google-vertex" | "google" | "ollama" | "vllm" | "litellm" | "deepseek" | "together" | "fireworks" | "cerebras" | "github" | "vercel" | "moonshotai" | "heroku" | "nebius" | "ovhcloud" | "sambanova" | "alibaba" | "tei" | "local";
+        readonly ProviderKind: "openai-compatible" | "openai" | "openrouter" | "anthropic" | "azure" | "google-vertex" | "google" | "ollama" | "vllm" | "litellm" | "deepseek" | "together" | "fireworks" | "cerebras" | "github" | "vercel" | "moonshotai" | "heroku" | "nebius" | "ovhcloud" | "sambanova" | "alibaba" | "tei" | "system-one" | "local";
         /**
          * ProviderListOut
          * @description Every provider profile: the configured ones first, then those stored over the API.

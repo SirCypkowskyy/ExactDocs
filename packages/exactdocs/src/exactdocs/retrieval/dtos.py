@@ -1706,12 +1706,14 @@ class SaveProviderCommand(_Dto):
     """True: fail with `provider_exists` when it exists; false: replace it (or create it)."""
     kind: str = Field(max_length=MAX_NAME)
     """`openai-compatible`, `openai`, `openrouter`, `anthropic`, `azure`, `google-vertex`,
-    `google`, `ollama`, `vllm`, `litellm`, `local`, or one of pydantic-ai's OpenAI-API providers
-    (`deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`, `heroku`,
-    `nebius`, `ovhcloud`, `sambanova`, `alibaba`).
+    `google`, `ollama`, `vllm`, `litellm`, `tei`, `system-one` (a decision model behind
+    `POST /v1/systemone`, the `judge` role only), `local`, or one of pydantic-ai's OpenAI-API
+    providers (`deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`,
+    `heroku`, `nebius`, `ovhcloud`, `sambanova`, `alibaba`).
     """
     base_url: str | None = Field(default=None, max_length=MAX_URL)
-    """The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm` and `azure`."""
+    """The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm`, `tei`,
+    `system-one` and `azure`."""
     api_key: SecretStr | None = Field(default=None, max_length=MAX_KEY)
     """The key, sealed with the instance's secret key and never returned. Omitted: keep the stored
     key (see `keep_key`); a profile without a key sends the placeholder `unused`.

@@ -403,7 +403,8 @@ class RecordingTracer:
 @dataclass(slots=True)
 class World:
     module: RetrievalModule
-    judge: ScriptedJudge | ScriptedDecisions
+    judge: ScriptedJudge
+    """The scripted LLM judge; never called when a decision model judges."""
     cross: CountingReranker
     factory: FakeFactory
     ledger: InMemorySpendLedger
@@ -487,7 +488,12 @@ async def _world(
         )
     )
     return World(
-        module=module, judge=script, cross=cross, factory=factory, ledger=ledger, tracer=tracer
+        module=module,
+        judge=script if isinstance(script, ScriptedJudge) else ScriptedJudge(),
+        cross=cross,
+        factory=factory,
+        ledger=ledger,
+        tracer=tracer,
     )
 
 
