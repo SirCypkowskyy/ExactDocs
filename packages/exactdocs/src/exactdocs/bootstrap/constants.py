@@ -35,6 +35,7 @@ LOCAL_COMMANDS: Final[frozenset[str]] = frozenset(
         "reindex",
         "backup",
         "restore",
+        "move-to-postgresql",
         "admin create",
         "admin reset-password",
         "user create",
