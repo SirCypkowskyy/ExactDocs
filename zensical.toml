@@ -267,6 +267,7 @@ nav = [
     ] },
     { "Retrieval results" = [
       "benchmark/retrieval/index.md",
+      { "Why the first result is wrong" = "benchmark/retrieval/failures.md" },
       { "Every result" = "benchmark/retrieval/results.md" },
       { "Rank 1 at no more context" = "benchmark/retrieval/rank-one.md" },
       { "Rank 1: every table" = "benchmark/retrieval/rank-one-tables.md" },

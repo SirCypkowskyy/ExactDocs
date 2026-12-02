@@ -1,0 +1,334 @@
+# Why BM25 at `default` did not put a section that answers first (#732): every answerable case
+# of the recorded run whose rank is not 1, with one cause from `causes`. `rank` is the case's
+# rank in that run (null: not in the ten chunks returned). Read by hand; see
+# docs/benchmark/retrieval/failures.md, whose tables `just bench-pages` writes from this file.
+run:
+  configuration: bm25
+  chunking: default
+  golden: sha256:100484c7ccdb1b89
+  report: results/retrieval.json
+causes:
+  question-words: The question's filler (`how do I`, `what`, `my`, `the`) matches a heading or chatty text, and a section with none of its subject comes first.
+  vocabulary: The question names the thing in other words than the answering section does.
+  morphology: 'The words differ only by an ending (plural, tense): the index does not stem.'
+  tokenisation: An identifier, a method name or a number is in the section, but the index cuts it another way, so it counts only through the low-weight identifiers column.
+  related-section: A section of another article on the same subject (an overview, the older API, a neighbouring feature) matches the question's words as well or better.
+  sibling-section: The right article comes first, with other sections of it; the section that answers is not among the ten chunks returned.
+  long-chunk: The answer is a small part of a long chunk (a reference page, a table), which the ranking scores low for its length.
+  blog-or-changelog: A blog post, release note, changelog or migration note on the same subject outranks the guide or reference section.
+  near-duplicate: The same text under another path (another framework's tree, another version's folder) fills the first results.
+  golden-case: The first result answers the question as well as the listed sections do, or the case is ambiguous.
+  other: None of the above.
+cases:
+- case: 'electron v30.0.0: Inside a sandboxed preload script, what can require() actually load?'
+  rank: 3
+  cause: related-section
+  note: Sections on preload scripts in three other tutorials match `preload`, `script` and `sandboxed` as well.
+- case: 'electron v38.0.0: How do I copy one webContents'' back/forward history into a new window?'
+  rank: 3
+  cause: related-section
+  note: The `webContents` reference, which holds the older history methods, matches `webContents`, `back`, `forward` and `history` more often.
+- case: 'electron v45.3.2: How do I make my main window reopen with the same size and position after a restart?'
+  rank: 2
+  cause: question-words
+  note: 'First: the FAQ-style heading `How do I put the results of the spellchecker in my context menu?`, which shares only `how do I ... my`.'
+- case: 'electron v38.0.0: How do I wire up back and forward buttons for a BrowserWindow?'
+  rank: 7
+  cause: question-words
+  note: Five of the first six results are `How do I ...` and FAQ headings; `wire up` and `buttons` are not in the answer.
+- case: 'electron v30.0.0: Links with target=_blank open a new Electron window; how do I send them to the default browser?'
+  rank: 3
+  cause: question-words
+  note: 'First: the spellchecker''s `How do I ...` heading. The answer says `shell.openExternal`, not `default browser`.'
+- case: 'electron v30.0.0: How can the user force dark or light mode from my app''s settings regardless of the OS?'
+  rank: 2
+  cause: golden-case
+  note: 'First: `nativeTheme.themeSource` in the API reference, which states the answer; the case lists only the tutorial section.'
+- case: 'electron v30.0.0: How do I write my main process as an ES module?'
+  rank: 2
+  cause: question-words
+  note: 'First: the spellchecker''s `How do I ...` heading; the answering section is second.'
+- case: 'electron v30.0.0: How do I turn off the sandbox for just one window?'
+  rank: null
+  cause: question-words
+  note: The first five results are `How do I ...` and FAQ headings; the answer (`Disabling the sandbox for a single process`) is 12th.
+- case: 'electron v30.0.0: Why does Electron split an app into several processes instead of one?'
+  rank: null
+  cause: morphology
+  note: '`processes` against `process` in `Why not a single process?` and `The multi-process model`; with stemming the section is fifth.'
+- case: 'electron v38.0.0: If I stay on an older Electron major, how long will it keep getting fixes?'
+  rank: 3
+  cause: related-section
+  note: The versioning page's sections on backports and stabilization branches share `older`, `major` and `fixes`.
+- case: 'electron v38.0.0: Which Chromium and Node.js versions does Electron 38 move to compared with Electron 30?'
+  rank: null
+  cause: tokenisation
+  note: '`38` and `30` are in the timeline table only as `38.0.0` and `30.0.0`, which count through the identifiers column alone; the table is a 4,933-character chunk.'
+- case: 'electron v45.3.2: How do I put plain text and HTML on the clipboard in one go from the main process?'
+  rank: 2
+  cause: question-words
+  note: 'First: the spellchecker''s `How do I put ...` heading; `clipboard.write(data)` is fourth.'
+- case: 'electron v30.0.0: On Windows, how does my already-running app receive the URL when a myapp:// link is clicked?'
+  rank: null
+  cause: vocabulary
+  note: '`already-running app` and `receive the URL` against `second-instance`, `setAsDefaultProtocolClient` and `Deep Links`.'
+- case: 'electron v30.0.0: How do I call a main-process function from the renderer and await its result without exposing ipcRenderer?'
+  rank: null
+  cause: morphology
+  note: '`exposing` against `Expose` in the heading `2. Expose ipcRenderer.invoke via preload`; with stemming the section is second.'
+- case: 'electron v38.0.0: How do I stop people from running my packaged app as plain Node with ELECTRON_RUN_AS_NODE?'
+  rank: 5
+  cause: related-section
+  note: The environment variable's own section (`ELECTRON_RUN_AS_NODE`) matches the identifier; the fuse that turns it off is named `runAsNode`.
+- case: 'electron v30.0.0: What do I need on the signing side before autoUpdater can update my Mac app?'
+  rank: 2
+  cause: related-section
+  note: Two other `autoUpdater` sections come first; the answer says `macOS`, the question `Mac`.
+- case: 'pydantic v2.5.3: What is orm_mode called in Pydantic V2?'
+  rank: 3
+  cause: blog-or-changelog
+  note: Two blog posts on the v2 pre-release repeat the migration guide's `orm_mode` note and outrank it.
+- case: 'pydantic v1.10.22: Which Config setting makes a model reject unknown keys instead of dropping them?'
+  rank: null
+  cause: vocabulary
+  note: '`reject unknown keys` against `extra = ''forbid''`; the answer is one option in a 5,828-character chunk.'
+- case: 'pydantic v2.5.3: How do I map a field to the first element of a nested list in the input?'
+  rank: null
+  cause: vocabulary
+  note: '`map a field to the first element of a nested list` against `AliasPath`; the section is 49th.'
+- case: 'pydantic v2.14.3: Which config keys decide whether input may use the field name, the alias, or both?'
+  rank: 3
+  cause: tokenisation
+  note: '`config` and `alias` are in the answer mostly inside `ConfigDict`, `validate_by_alias` and `by_name`, which count through the identifiers column alone.'
+- case: 'pydantic v2.14.3: What annotation drops invalid items from a list instead of failing the whole list?'
+  rank: 2
+  cause: related-section
+  note: 'First: `Failing early with FailFast`, whose heading holds `failing`; the answer (`OnErrorOmit`) is second.'
+- case: 'pydantic v1.10.22: My validator does not run when the field is omitted; how do I make it run anyway?'
+  rank: null
+  cause: vocabulary
+  note: '`does not run when the field is omitted` against `Validate Always` and `always=True`; five sections of the v2 plan blog post come first.'
+- case: 'pydantic v2.5.3: How do I keep unknown keys passed to a model and read them back?'
+  rank: null
+  cause: vocabulary
+  note: '`keep unknown keys` and `read them back` against `Extra fields` and `__pydantic_extra__`; the section is 100th.'
+- case: 'pydantic v2.5.3: How do I validate a list of TypedDicts without defining a BaseModel?'
+  rank: 2
+  cause: related-section
+  note: 'First: `Dataclasses, TypedDicts, and more` on the page `Why use Pydantic?`, whose heading holds `TypedDicts`.'
+- case: 'pydantic v2.14.3: How do I give a TypedDict its own pydantic config without type checker errors?'
+  rank: 3
+  cause: related-section
+  note: Three sections that name `TypedDict` and `config` in their headings (usage errors, standard library types) come first.
+- case: 'pydantic v1.10.22: Is a field annotated Optional[int] required, and how do I make it required but nullable?'
+  rank: 2
+  cause: blog-or-changelog
+  note: 'First: `Required vs. Nullable Cleanup` in the v2 plan blog post, imported with the v1.10 docs.'
+- case: 'pydantic v1.10.22: Why did my Union[int, str] field turn "1" into an int, and how do I stop that?'
+  rank: 3
+  cause: blog-or-changelog
+  note: 'First: the v2 plan blog post; without the blog the section is second.'
+- case: 'pydantic v2.14.3: In what order do stacked BeforeValidator, WrapValidator and AfterValidator run in Annotated?'
+  rank: 2
+  cause: related-section
+  note: 'First: `Mapping from BeforeValidator, AfterValidator and WrapValidator` (the experimental pipeline API), whose heading holds all three names.'
+- case: 'pydantic v2.5.3: My v1 model uses a __root__ field; what is the v2 way to define a custom root type?'
+  rank: 2
+  cause: blog-or-changelog
+  note: 'First: the v2 pre-release blog post''s migration notes; the migration guide is second.'
+- case: 'pydantic v2.5.3: My Field(regex=...) with a lookahead stopped working after the upgrade; why?'
+  rank: 6
+  cause: vocabulary
+  note: '`lookahead` is nowhere (the docs say `look-around`), and `stopped working after the upgrade` matches a version-policy page.'
+- case: 'pydantic v2.5.3: Does a TypeError raised inside a validator still turn into a ValidationError?'
+  rank: 2
+  cause: blog-or-changelog
+  note: 'First: the v2 pre-release blog post''s `Changes to Validators`; the migration guide''s section is second.'
+- case: 'pydantic v1.10.22: How do I make a model immutable and hashable, and will mypy catch assignments?'
+  rank: 5
+  cause: related-section
+  note: The mypy plugin's introduction and the VS Code page's mypy section come before any of the three parts.
+- case: 'pydantic v2.5.3: How do I replace parse_obj_as(List[Item], data) in v2?'
+  rank: 3
+  cause: blog-or-changelog
+  note: 'First: the v2 pre-release blog post''s `TypeAdapter` note; the migration guide''s is third.'
+- case: 'starlette 1.10.0: Can I still register startup handlers with on_startup or @app.on_event?'
+  rank: 3
+  cause: tokenisation
+  note: '`@app.on_event` is cut into `app.on_event`, `app`, `on` and `event`; the release note writes `on_event()`, which none of them matches as a word.'
+- case: 'starlette 0.52.1: What is the default max_age of SessionMiddleware?'
+  rank: 2
+  cause: blog-or-changelog
+  note: 'First: the 98-character release note `0.8.0 > SessionMiddleware`; the reference section is second.'
+- case: 'starlette 0.52.1: How do I create an HTTP client once at startup and use it in my request handlers?'
+  rank: null
+  cause: vocabulary
+  note: '`create an HTTP client once at startup` against `Lifespan State`; the section is 25th.'
+- case: 'starlette 0.27.0: How do I restrict an endpoint to admins and hide it with a 404 from everyone else?'
+  rank: 2
+  cause: morphology
+  note: '`admins` against `admin`; with stemming the section is first.'
+- case: 'starlette 0.27.0: Can I keep request-specific flags as attributes on my ASGI middleware object?'
+  rank: null
+  cause: morphology
+  note: '`attributes`, `flags` and `object` against `stateless` and `instance`; the right article fills the top ten with other sections, and with stemming the section is first.'
+- case: 'starlette 0.27.0: Why wrap my SECRET_KEY setting in Secret, and how do I get the real value back?'
+  rank: 2
+  cause: blog-or-changelog
+  note: 'First: the 87-character release note `0.9.5`, which names `SECRET_KEY` and `Secret`.'
+- case: 'starlette 0.27.0: Are on_startup and on_shutdown still the recommended way to run setup code?'
+  rank: 2
+  cause: related-section
+  note: 'First: a third-party package''s entry (`Starlette Bridge`) that names both events and says `still`.'
+- case: 'starlette 0.27.0: How do I require an auth scope on a websocket route, and what status does a denied client get?'
+  rank: 4
+  cause: related-section
+  note: Three WebSocket sections (endpoints, test client, the WebSocket class) outrank `Permissions` and `WebSocket Routing`.
+- case: 'starlette 0.52.1: Do I still put request inside the context dict when calling TemplateResponse?'
+  rank: 2
+  cause: sibling-section
+  note: The right article is first, with two other sections of it (`Testing template responses`, `Context processors`); its introduction, which answers, is not in the top ten.
+- case: 'starlette 0.52.1: Can I attach middleware to one Route without wrapping it in a Mount?'
+  rank: 2
+  cause: related-section
+  note: 'First: `Working with Router instances`, which shares `route`, `without`, `wrapping` and `mount`.'
+- case: 'starlette 1.10.0: Unhandled exceptions return a 500 without Access-Control-Allow-Origin, so the browser hides the error. How do I fix that?'
+  rank: 2
+  cause: related-section
+  note: 'First: `Errors and handled exceptions`, which shares `exceptions`, `500` and `error`.'
+- case: 'starlette 1.10.0: If the first of several background tasks raises, do the others still run?'
+  rank: 2
+  cause: related-section
+  note: 'First: `Thread Pool`, which shares `several`, `background`, `tasks` and `run`.'
+- case: 'tanstack-query v4.36.1: What is the default cacheTime of useQuery?'
+  rank: 2
+  cause: related-section
+  note: 'First: the prefetching guide''s introduction, which names `cacheTime` and `useQuery` once each.'
+- case: 'tanstack-query v5.90.3: Why does my query refetch every time the window gets focus?'
+  rank: 6
+  cause: related-section
+  note: React Native's focus sections and migration notes share `refetch`, `window` and `focus`; the answering introductions are 7th and lower.
+- case: 'tanstack-query v4.36.1: What values does refetchOnMount take, and what does always do?'
+  rank: 2
+  cause: blog-or-changelog
+  note: The first three results are sections of the v3 migration guide; without them the reference is first.
+- case: 'tanstack-query v4.36.1: Is there a QueryClient method that returns cached data if present and only fetches when the query is missing?'
+  rank: null
+  cause: question-words
+  note: Nineteen terms, most of them filler (`is there a ... that ... if ... and ... when the`); without them `ensureQueryData` is second.
+- case: 'tanstack-query v4.36.1: How can I register a default queryFn for every query under the posts key?'
+  rank: 3
+  cause: related-section
+  note: 'First: the guide to a default query function for every query, on the React page and again on the Vue page.'
+- case: 'tanstack-query v4.36.1: How do I abort the underlying fetch call when a query is no longer needed?'
+  rank: null
+  cause: vocabulary
+  note: '`abort the underlying fetch call` against `Query Cancellation` and `AbortSignal`; migration headings with `is no longer` come first.'
+- case: 'tanstack-query v4.36.1: My disabled query reports status loading but nothing is being fetched, how can both be true?'
+  rank: 4
+  cause: related-section
+  note: '`isInitialLoading`, the `useQuery` reference and a community post share `disabled`, `status` and `loading`.'
+- case: 'tanstack-query v4.36.1: What does networkMode offlineFirst actually do compared to online?'
+  rank: 2
+  cause: blog-or-changelog
+  note: 'First: the v4 migration guide''s section on the network mode; the guide''s own section is second.'
+- case: 'tanstack-query v4.36.1: What happens to cached todos after every component using that query unmounts?'
+  rank: 3
+  cause: question-words
+  note: 'First: `What happens when an infinite query needs to be refetched?`, whose heading holds `what happens ... to`.'
+- case: 'tanstack-query v4.36.1: After upgrading, useQuery with a plain string key breaks, what changed about keys?'
+  rank: 2
+  cause: related-section
+  note: 'First: the caching guide''s example, which repeats `todos` and `fetchTodos` far more often than the migration note.'
+- case: 'tanstack-query v4.36.1: Which npm package do I install for React Query v4, and where are the devtools now?'
+  rank: 3
+  cause: related-section
+  note: 'First: `Install and Import the Devtools`, then the v3 migration note on the devtools package.'
+- case: 'tanstack-query v4.36.1: How do I save the query cache to localStorage so it survives a reload, and what cacheTime does that need?'
+  rank: 7
+  cause: question-words
+  note: Twenty-three terms; without the filler `persistQueryClient` is second.
+- case: 'tanstack-query v5.0.0: How many times does a failing query retry by default, and is it different during SSR?'
+  rank: 7
+  cause: long-chunk
+  note: The answer is one option in the 8,392-character `useQuery` reference chunk; the retries guide, which gives the default but not the server's, is first.
+- case: 'tanstack-query v5.0.0: How do I start fetching data for a child that uses useSuspenseQuery without the parent suspending first?'
+  rank: 7
+  cause: long-chunk
+  note: The answer is the end of a 5,402-character section; eight shorter sections that name `useSuspenseQuery` come first.
+- case: 'tanstack-query v5.0.0: When should I optimistically update the cache in onMutate instead of rendering the mutation variables?'
+  rank: null
+  cause: sibling-section
+  note: The right article holds the first four results; its section `When to use what` is 17th.
+- case: 'tanstack-query v5.0.0: Why does an infinite query refetch all its pages one by one instead of in parallel?'
+  rank: null
+  cause: morphology
+  note: '`refetch` and `pages` against `refetched` and `page`; with stemming the section is third.'
+- case: 'tanstack-query v5.0.0: Can I still pass onSuccess and onError to useQuery?'
+  rank: 2
+  cause: question-words
+  note: 'First: `Mutation Side Effects`; without `can`, `I`, `and` and `to` the migration note is first.'
+- case: 'tanstack-query v5.0.0: My v4 infinite query defaulted pageParam in the queryFn signature, what must change and how do I say there is no next page?'
+  rank: 2
+  cause: question-words
+  note: 'First: `What if my API doesn''t return a cursor?`, whose heading holds `what` and `my`.'
+- case: 'tanstack-query v5.90.3: What can I pass as queryFn to disable a query while keeping TypeScript happy, and what stops working?'
+  rank: 4
+  cause: question-words
+  note: Three `What if I want to ...` headings come before the answer; without the filler it is second.
+- case: 'tanstack-query v5.90.3: Why does my component not re-render when isFetching changes if I never read it?'
+  rank: null
+  cause: related-section
+  note: A community post on render optimisations and three other sections share `re-render` and `isFetching`; `tracked properties` is 15th.
+- case: 'zod v4.6.7: How do I turn a string input into a number before validating it?'
+  rank: 4
+  cause: question-words
+  note: 'First: `Do I need to depend on Zod?`; without the filler `Coercion` is second.'
+- case: 'zod v4.0.17: What should I use instead of .strict() and .passthrough() on objects?'
+  rank: 2
+  cause: tokenisation
+  note: 'The heading writes `.strict()` and `.passthrough()`: the index keeps the leading dot, so `strict` and `passthrough` match the identifiers column alone.'
+- case: 'zod v4.6.7: How do I get error messages in French and print a ZodError as readable text?'
+  rank: null
+  cause: vocabulary
+  note: '`in French` and `readable text` against `Internationalization`, `locales` and `z.prettifyError()`.'
+- case: 'zod v4.0.17: How do I validate strings shaped like `${number}px` or `hello, ${string}!` and get that exact type?'
+  rank: 2
+  cause: blog-or-changelog
+  note: 'First: the release announcement''s `Template literal types`; the reference section is second.'
+- case: 'zod v4.6.7: How can I reuse a helper that adds common checks to a schema without breaking the method chain?'
+  rank: 3
+  cause: blog-or-changelog
+  note: 'First: a bug-fix note in the 4.6 blog post whose heading holds `checks` and `schema`.'
+- case: 'zod v4.0.17: How do I attach a title and description to a schema and read them back later?'
+  rank: 4
+  cause: question-words
+  note: 'First: `Do I need to depend on Zod?`; `.meta()` is 8th, behind three other metadata sections.'
+- case: 'zod v4.6.7: Will z.compile work on Cloudflare Workers with a strict CSP, and how do I turn off global compilation there?'
+  rank: 2
+  cause: blog-or-changelog
+  note: 'First: the blog post that introduced `z.compile`; the reference section is second.'
+- case: 'zod v4.6.7: Can a record use z.number() as its key schema, and what does it accept?'
+  rank: 2
+  cause: blog-or-changelog
+  note: 'First: the changelog''s `z.record()` note; the reference section is second.'
+- case: 'zod v4.6.7: Can I parse an object graph that contains a reference back to itself?'
+  rank: 4
+  cause: vocabulary
+  note: '`an object graph that contains a reference back to itself` against `Recursive objects` and `Cyclical inputs`.'
+- case: 'zod v4.6.7: Is there a deep partial again, and how is it called now?'
+  rank: 3
+  cause: blog-or-changelog
+  note: 'First: the 4.0 changelog''s `drops .deepPartial()`, which says the opposite of what 4.6.7 does.'
+- case: 'zod v4.6.7: How do I give a schema a title and description that show up in the generated JSON Schema?'
+  rank: 2
+  cause: blog-or-changelog
+  note: 'First: the release announcement''s `JSON Schema conversion`; the reference section is second.'
+- case: 'zod v4.6.7: After switching to zod/mini every issue message just says "Invalid input"; how do I get real messages, in Polish for example?'
+  rank: 2
+  cause: sibling-section
+  note: The right article is first with its introduction and `Internationalization`; the subsection `Locales` is cut into another chunk.
+- case: 'zod v4.6.7: How do I get per-field error messages for a flat form when safeParse fails?'
+  rank: 5
+  cause: tokenisation
+  note: 'The answer writes `.safeParse()`: with the leading dot kept, `safeParse` matches the identifiers column alone.'

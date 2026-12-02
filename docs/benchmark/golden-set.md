@@ -5,6 +5,9 @@
       versions each, in six question kinds.
     - `just golden-validate` checks that every section a case names exists as a chunk the importer
       produces.
+    - It is split once into a tuning part and a held-out part (160 and 161 cases): settings are
+      chosen on the first and results published from the second. The held-out part can confirm a
+      gain of about 8 points, not one of 3.
     - No person has reviewed the cases. An independent agent review of a 90-case sample found 23
       wrong in some way (none wrong at its core, mostly missing sections) and fixed them; the other
       231 cases were not reviewed.
@@ -226,6 +229,48 @@ version (on 2026-11-23, after the fixes):
 
 The questions were paraphrased, not copied from their sections, so their wording does not favour
 keyword search (BM25) over embeddings.
+
+## Tuning and held-out parts
+
+A variant whose settings were chosen on the questions it is scored on cannot be told from one that
+fits them. So the set is split once (#732) into a **tuning** part, on which settings are chosen,
+and a **held-out** part, from which results are published.
+
+| | cases | answerable |
+|---|---:|---:|
+| tuning | 160 | 134 |
+| held-out | 161 | 133 |
+
+- The split is stratified: half of every project's questions of every kind is in each part. It
+  was drawn with seed 732 and is recorded in `packages/exactdocs/evals/golden/split.yaml`
+  ([how](../evals/golden-set.md#the-split)).
+- `just retrieval-bench --part held-out` and `just retrieval-grid --part held-out` ask one part.
+
+**What the held-out part can show.** With 133 answerable cases, McNemar's test finds a difference
+at the 5% level in four runs of five (80% power) only when it is large:
+
+| Cases that change between the two configurations | held-out part (133) | whole set (267) |
+|---|---:|---:|
+| 5% | 5.4 points | 3.8 points |
+| 10% | 7.6 points | 5.4 points |
+| 15% | 9.3 points | 6.6 points |
+| 20% | 10.8 points | 7.6 points |
+
+About 5% to 10% of the cases change at recall@5 between two searches, and 15% to 20% at recall@1
+with a reranker. So the held-out part confirms a gain of some 8 points and cannot tell a gain of 3
+from none. A smaller difference is reported with its interval and called not significant.
+
+**Why one split, and what would do better.**
+
+- *Cross-fitting* (settings chosen on four fifths, scored on the fifth, for each fifth) scores
+  every case with settings not chosen on it and so tests on all 267. It needs a rule that picks
+  the settings without a person, it tests the rule and not one setting, and it does nothing for
+  what a person has read: the [failure reading](retrieval/failures.md) covers every case. It is
+  not implemented.
+- *More questions* is the only way to more power and to cases nobody has read. A gain of 5 points
+  with 10% of the cases changing needs about 310 held-out answerable cases, some 180 more than
+  today; a gain of 3 points needs about 870. New cases go to the held-out part by listing them in
+  `split.yaml`.
 
 ## Adding a case
 
