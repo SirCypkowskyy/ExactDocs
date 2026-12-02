@@ -53,6 +53,14 @@ GRID_GROUPED: Final[str] = "retrieval-grid-grouped.json"
 """The recorded run of the grid's app cells grouped by article and not (#575), in ``RESULTS``."""
 GRID_VARIANTS: Final[str] = "retrieval-grid-variants.json"
 """The recorded run of the grid's windows, baselines, h6 hybrid cells and bge-base (#494)."""
+VARIANTS: Final[str] = "retrieval-variants.json"
+"""The recorded run of the search variants on the held-out part (#732)."""
+VARIANT_SECTIONS: Final[tuple[str, ...]] = (
+    "## Every configuration",
+    "## Against the budget's default",
+    "## Within a token budget",
+)
+"""What the variants page shows of that report."""
 GRID_DEFAULTS: Final[str] = "retrieval-grid-defaults.json"
 """The recorded run behind the local default's h6 and bge-base decisions (#656, #684)."""
 BLOCK: Final[re.Pattern[str]] = re.compile(
@@ -192,6 +200,20 @@ def failures_block_of(report: RetrievalBenchReport) -> str:
         == (failures.run["configuration"], failures.run["chunking"])
     )
     return failures_block(failures, load_golden().cases, result)
+
+
+def variants_block(report: RetrievalBenchReport) -> str:
+    """The search variants' tables: every variant, each against the shipped search, and size.
+
+    Args:
+        report: The recorded variants run.
+
+    Returns:
+        The Markdown, its headings one level down.
+    """
+    summary = retrieval_markdown(report)
+    parts = [f"##{heading}\n\n{_section(summary, heading)}" for heading in VARIANT_SECTIONS]
+    return "\n\n".join(parts).replace("the budget's default", "the shipped search")
 
 
 def agent_blocks(report: BenchReport) -> dict[str, str]:
@@ -372,6 +394,16 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
         if path.exists()
         else {}
     )
+    path = results / VARIANTS
+    variants = (
+        {
+            "retrieval-variants": variants_block(
+                RetrievalBenchReport.model_validate_json(path.read_text("utf-8"))
+            )
+        }
+        if path.exists()
+        else {}
+    )
     rows = history(results) if rows is None else rows
     return {
         "golden": golden_block(),
@@ -384,6 +416,7 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
         **rank_one,
         **write_turns,
         **load,
+        **variants,
         **{
             f"history-{family}": bench_history.table(rows, family)
             for family in bench_history.COLUMNS

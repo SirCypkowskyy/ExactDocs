@@ -229,6 +229,7 @@ nav = [
       { "Recommendation and statistics" = "evals/statistics.md" },
       { "Retrieval benchmark runs" = "evals/retrieval-runs.md" },
       { "Retrieval grid" = "evals/retrieval-grid.md" },
+      { "Retrieval variants" = "evals/retrieval-variants.md" },
       { "Scoring text results" = "evals/text-scoring.md" },
       { "Grounded Docs" = "evals/grounded-docs.md" },
       { "Context7" = "evals/context7.md" },
@@ -270,6 +271,7 @@ nav = [
     { "Retrieval results" = [
       "benchmark/retrieval/index.md",
       { "Why the first result is wrong" = "benchmark/retrieval/failures.md" },
+      { "Rerankers, the query and result size" = "benchmark/retrieval/variants.md" },
       { "Every result" = "benchmark/retrieval/results.md" },
       { "Rank 1 at no more context" = "benchmark/retrieval/rank-one.md" },
       { "Rank 1: every table" = "benchmark/retrieval/rank-one-tables.md" },

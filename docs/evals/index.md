@@ -45,6 +45,7 @@ they recommend in the [Benchmark](../benchmark/index.md) section.
 | [Recommendation and statistics](statistics.md) | how a default is picked; intervals and paired tests | part of `just retrieval-bench` | with the benchmark |
 | [Retrieval benchmark runs](retrieval-runs.md) | the recorded run, local and hosted runs, reproducing a result | `just retrieval-bench --out ...` | by hand |
 | [Retrieval grid](retrieval-grid.md) | chunking, context and embedding variants, plain baselines | `just retrieval-grid` | by hand |
+| [Retrieval variants](retrieval-variants.md) | changes to the search itself (query, tokens, weights, rerankers, fusion, result size), each against the shipped search on one part of the golden set | `just retrieval-variants` | by hand |
 | [Scoring text results](text-scoring.md) | scoring a tool's text against the golden sections | `just text-bench` | by hand |
 | [Grounded Docs](grounded-docs.md) | a pinned docs-mcp-server on the same corpus | `just grounded-bench` | by hand |
 | [Context7](context7.md) | which pinned versions Context7 serves, and its answers | `just context7-bench` | by hand |
