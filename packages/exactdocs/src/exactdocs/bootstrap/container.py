@@ -6,6 +6,7 @@ import threading
 from collections.abc import AsyncGenerator, Callable, Mapping
 from contextlib import ExitStack, asynccontextmanager, nullcontext
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from typing import Any, Self
 
@@ -96,6 +97,8 @@ from exactdocs.bootstrap.library_texts import CatalogLibraryTexts
 from exactdocs.bootstrap.local_models import LocalModels
 from exactdocs.bootstrap.open_access import OpenAccess
 from exactdocs.bootstrap.outbound import describe as describe_outbound
+from exactdocs.bootstrap.outbound import routed_transport
+from exactdocs.bootstrap.release_check import ReleaseCheck, checking
 from exactdocs.bootstrap.repo_guidance import SetRetrievalThenReprocess
 from exactdocs.bootstrap.search_engine import PostgresSearchChoice
 from exactdocs.bootstrap.secret_box import FernetSecretBox, derived_key, read_key_file
@@ -1160,6 +1163,8 @@ class Container:
     drift: DriftWatch | None = field(default=None, repr=False)
     """Compares the external backends with the database while the server runs; ``None`` when
     every index lives in the database."""
+    release_check: ReleaseCheck = field(repr=False)
+    """Asks for the latest ExactDocs release while the server runs, when it is on (#736)."""
     _run: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
     """Held for the duration of ``running()``: a lock, so a run in another thread (a
     TestClient's event loop) is refused as well.
@@ -1367,6 +1372,11 @@ class Container:
             work_owner=work_owner,
             sign_in_client=identity.client,
             index_backends=read.index_backends,
+            release_check=ReleaseCheck(
+                engine=engine,
+                configured=settings.update_check,
+                transport=partial(routed_transport, outbound_network(settings)),
+            ),
             drift=DriftWatch(check=read.retrieval.check_external_indexes)
             if read.index_backends.search is not None or read.index_backends.vectors is not None
             else None,
@@ -1590,6 +1600,7 @@ class Container:
                                 every=self.settings.auth.revalidate_poll_seconds,
                             ),
                             self._drift_watched(),
+                            checking(self.release_check),
                         ):
                             yield
                     else:

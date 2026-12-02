@@ -425,6 +425,33 @@ export interface paths {
         readonly patch?: never;
         readonly trace?: never;
     };
+    readonly "/api/v1/instance/release-check": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        /**
+         * Get Release Check
+         * @description Say whether the release check is on, and the latest release it found. Operators only.
+         */
+        readonly get: operations["instance-get_release_check"];
+        /**
+         * Set Release Check
+         * @description Switch the release check on or off. Operators only.
+         *
+         *     Refused (409 `release_check_configured`) when `update_check` is set in the configuration.
+         *     Switching it on asks PyPI at once when the last request is a day old.
+         */
+        readonly put: operations["instance-set_release_check"];
+        readonly post?: never;
+        readonly delete?: never;
+        readonly options?: never;
+        readonly head?: never;
+        readonly patch?: never;
+        readonly trace?: never;
+    };
     readonly "/api/v1/account/providers": {
         readonly parameters: {
             readonly query?: never;
@@ -5941,6 +5968,58 @@ export interface components {
             readonly job_id: string;
         };
         /**
+         * ReleaseCheckIn
+         * @description Switch the release check on or off.
+         */
+        readonly ReleaseCheckIn: {
+            /**
+             * Enabled
+             * @description On: the server asks PyPI for the latest release, at most once a day.
+             */
+            readonly enabled: boolean;
+        };
+        /**
+         * ReleaseCheckOut
+         * @description The release check: whether it is on, and the release it knows of.
+         */
+        readonly ReleaseCheckOut: {
+            /**
+             * Enabled
+             * @description Whether the server asks PyPI for the latest release (at most once a day).
+             */
+            readonly enabled: boolean;
+            /**
+             * Configured
+             * @description `update_check` is set in the configuration, which the web UI cannot change.
+             */
+            readonly configured: boolean;
+            /**
+             * Running
+             * @description The ExactDocs version serving.
+             */
+            readonly running: string;
+            /**
+             * Latest
+             * @description The latest stable release the check found; null while it is off or has not found one.
+             */
+            readonly latest: string | null;
+            /**
+             * Update Available
+             * @description `latest` is newer than the running version (never for a development build).
+             */
+            readonly update_available: boolean;
+            /**
+             * Release Notes
+             * @description The release notes of `latest`, when it is newer.
+             */
+            readonly release_notes: string | null;
+            /**
+             * Checked At
+             * @description When the check last asked, answered or not.
+             */
+            readonly checked_at: string | null;
+        };
+        /**
          * RemovalResult
          * @description A removal is done for readers when this is returned; the disk is freed by a job.
          */
@@ -9663,6 +9742,158 @@ export interface operations {
                 };
                 content: {
                     readonly "application/json": components["schemas"]["UsageStats"];
+                };
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly "instance-get_release_check": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody?: never;
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ReleaseCheckOut"];
+                };
+            };
+            /** @description The request cannot be processed (error code in `error`). */
+            readonly 400: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The caller is not signed in, or the credentials are wrong (`unauthenticated`). */
+            readonly 401: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Refused: the instance has no admin account yet (`setup_required`), or the caller may not do this (`forbidden`). */
+            readonly 403: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The thing does not exist or is not visible to the caller. */
+            readonly 404: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description The request conflicts with the current state. */
+            readonly 409: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description A field is invalid (`fields` names them) or a business rule is violated. */
+            readonly 422: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    readonly "instance-set_release_check": {
+        readonly parameters: {
+            readonly query?: never;
+            readonly header?: never;
+            readonly path?: never;
+            readonly cookie?: never;
+        };
+        readonly requestBody: {
+            readonly content: {
+                readonly "application/json": components["schemas"]["ReleaseCheckIn"];
+            };
+        };
+        readonly responses: {
+            /** @description Successful Response */
+            readonly 200: {
+                headers: {
+                    readonly [name: string]: unknown;
+                };
+                content: {
+                    readonly "application/json": components["schemas"]["ReleaseCheckOut"];
                 };
             };
             /** @description The request cannot be processed (error code in `error`). */

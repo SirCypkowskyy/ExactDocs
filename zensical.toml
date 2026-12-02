@@ -154,6 +154,7 @@ nav = [
       { "CI runs on our GCP self-hosted runners" = "decisions/ci-runners.md" },
       { "Role rules" = "decisions/role-rules.md" },
       { "The one-line notice and the retrieval field" = "decisions/retrieval-report.md" },
+      { "The release check" = "decisions/release-check.md" },
     ] },
   ] },
   { "Engineering" = [

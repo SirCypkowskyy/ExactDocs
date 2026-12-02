@@ -22,6 +22,7 @@
 | [CI runs on our GCP self-hosted runners](ci-runners.md) | Where CI jobs run, why a fork's pull request never reaches our runners, and why publishing runs on fresh GitHub-hosted VMs |
 | [Role rules](role-rules.md) | How provider groups, role values and GitHub organizations and teams become roles |
 | [The one-line notice and the `retrieval` field](retrieval-report.md) | What every result's notice says, how a search result reports the mode, its steps and models, and why the fields it replaced were removed at once |
+| [The release check](release-check.md) | Why the check for a newer release is off by default, asks PyPI, and goes through the instance's proxy |
 
 ## All decisions
 

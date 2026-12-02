@@ -2,9 +2,9 @@ import type { components } from "@/shared/lib/api-schema";
 
 /*
  * The instance banner (blocks-map §1 "banner", chunk 11): what operators must act on, from
- * `GET /api/health` (alias of `/healthz`) and `GET /api/v1/ai/usage`. Three notices: the search
- * index needs a rebuild, the vector store's extension is missing, the instance's AI budget is
- * reached.
+ * `GET /api/health` (alias of `/healthz`), `GET /api/v1/ai/usage` and
+ * `GET /api/v1/instance/release-check`. Four notices: the search index needs a rebuild, the vector
+ * store's extension is missing, the instance's AI budget is reached, a newer release is out.
  */
 
 /**
@@ -21,6 +21,7 @@ export interface Health {
 }
 
 export type AiUsage = components["schemas"]["AiUsageOut"];
+export type ReleaseCheck = components["schemas"]["ReleaseCheckOut"];
 
 export type Notice =
   | { kind: "reindex"; condition: string; dismissible: false }
@@ -31,6 +32,14 @@ export type Notice =
       dismissible: true;
       window: "day" | "month";
       resetsAt: string;
+    }
+  | {
+      kind: "release";
+      condition: string;
+      dismissible: true;
+      version: string;
+      running: string;
+      notes: string;
     };
 
 /**
@@ -39,7 +48,11 @@ export type Notice =
  * shows again. A payload of another shape (an older server, a proxy's page) raises nothing: the
  * banner must never take the page down with it.
  */
-export function noticesOf(health: Health | undefined, usage: AiUsage | undefined): Notice[] {
+export function noticesOf(
+  health: Health | undefined,
+  usage: AiUsage | undefined,
+  release?: ReleaseCheck | undefined,
+): Notice[] {
   const notices: Notice[] = [];
   if (health?.reindex_required === true) {
     notices.push({ kind: "reindex", condition: "required", dismissible: false });
@@ -62,6 +75,21 @@ export function noticesOf(health: Health | undefined, usage: AiUsage | undefined
       dismissible: true,
       window,
       resetsAt: reached.resets_at,
+    });
+  }
+  // The server compares the versions (PEP 440): a dev build or a newer one is never offered.
+  if (
+    release?.update_available === true &&
+    typeof release.latest === "string" &&
+    typeof release.release_notes === "string"
+  ) {
+    notices.push({
+      kind: "release",
+      condition: release.latest,
+      dismissible: true,
+      version: release.latest,
+      running: String(release.running),
+      notes: release.release_notes,
     });
   }
   return notices;

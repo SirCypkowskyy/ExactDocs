@@ -1060,3 +1060,20 @@ HUB_FILES: Final[tuple[str, ...]] = (
 """The tokenizer and configuration files fetched with a model's ONNX file."""
 TOKENIZER_FILES: Final[tuple[str, ...]] = ("tokenizer.json", "tokenizer_config.json")
 """Files a pulled model must have besides its ONNX file (the others are optional)."""
+
+# ---------------------------------------------------------------- release_check (#736)
+RELEASE_SOURCE: Final[str] = "https://pypi.org/pypi/exactdocs/json"
+"""Where the release check asks for the latest stable release: PyPI's JSON API for the package
+(``info.version``), the index ``uvx exactdocs`` installs from."""
+RELEASE_NOTES: Final[str] = "https://github.com/SirCypkowskyy/ExactDocs/releases/tag/v{version}"
+"""The release notes of a release, by its version."""
+RELEASE_CHECK_EVERY: Final[float] = 86_400.0
+"""Seconds between two requests for the latest release: at most one a day, across restarts and
+processes (the time of the last one is kept in the database)."""
+RELEASE_CHECK_POLL_SECONDS: Final[float] = 3_600.0
+"""How often a server looks whether a request for the latest release is due (no request unless
+the check is on and the last one is a day old)."""
+RELEASE_CHECK_TIMEOUT: Final[float] = 5.0
+"""Seconds the request for the latest release may take, connecting included."""
+RELEASE_CHECK_STOP_SECONDS: Final[float] = 5.0
+"""How long a stopping server waits for a release check in flight before it stops without it."""

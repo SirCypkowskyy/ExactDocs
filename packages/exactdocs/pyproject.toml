@@ -181,6 +181,8 @@ dependencies = [
     # on. Its versions follow the SDK's (0.66bN with 1.45.N).
     "opentelemetry-exporter-prometheus>=0.66b1,<1",
     "opentelemetry-sdk>=1.45.1,<2",
+    # The release check (#736) compares versions as PEP 440 versions.
+    "packaging>=24",
     "platformdirs>=4",
     "prefab-ui==0.21.1",
     # PostgreSQL (EXACTDOCS_DATABASE_URL=postgresql://...): psycopg 3, async. DBOS needs it too,

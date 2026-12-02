@@ -1252,6 +1252,11 @@ class Settings(BaseSettings):
     AI modes exist; no query text, library or caller), behind the Host allowlist. `serve` only;
     with `EXACTDOCS_TELEMETRY=otlp` too, the same metrics also go to the collector.
     """
+    update_check: bool | None = None
+    """Ask PyPI once a day for the latest stable ExactDocs release (through the outbound proxy)
+    and tell operators in the web UI when it is newer. Unset: off until an operator switches it on
+    in the web UI (*Overview*); set here, the web UI cannot change it. Off, nothing is asked.
+    """
     metrics_token: SecretStr | None = None
     """When set, `/metrics` answers only `Authorization: Bearer <this token>` (401 otherwise).
     Unset, it needs no credentials. Surrounding whitespace and newlines are trimmed, as Prometheus

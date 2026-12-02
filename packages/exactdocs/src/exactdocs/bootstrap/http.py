@@ -22,6 +22,7 @@ from exactdocs.bootstrap.constants import (
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.mcp import build_mcp
 from exactdocs.bootstrap.probes import ProbeAwareHostCheck, build_probes
+from exactdocs.bootstrap.release_check import build_release_router
 from exactdocs.bootstrap.rest import SetupGuard, add_error_handlers, error_responses, v1_openapi
 from exactdocs.bootstrap.telemetry import build_metrics_router, is_untraced, start_telemetry
 from exactdocs.bootstrap.usage_meter import UsageMeter, counted
@@ -148,6 +149,16 @@ def _include_session_routers(v1: APIRouter, container: Container) -> identity_ht
                 caller=session_caller, action="reads the instance's usage"
             ),
         )
+    )
+    v1.include_router(
+        build_release_router(check=container.release_check),
+        dependencies=[
+            Depends(
+                identity_http.build_operator(
+                    caller=session_caller, action="switches the release check"
+                )
+            )
+        ],
     )
     v1.include_router(
         identity_http.build_account_router(
