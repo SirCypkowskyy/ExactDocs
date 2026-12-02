@@ -26,7 +26,7 @@ from fastmcp.client.transports import StdioTransport
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic_ai import Agent, RunContext, capture_run_messages
 from pydantic_ai.exceptions import AgentRunError, ModelAPIError, ModelHTTPError
-from pydantic_ai.mcp import CallToolFunc, MCPToolset, ToolResult
+from pydantic_ai.mcp import CallToolFunc, MCPToolset, ProcessToolCallback, ToolResult
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ThinkingPart, ToolCallPart
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.toolsets import AbstractToolset
@@ -51,6 +51,8 @@ EMBEDDING_VARIABLE: Final[str] = "EXACTDOCS_AI__EMBEDDING__MODEL"
 """The setting whose value decides whether a configuration needs its own embedded import."""
 SETTING_PREFIX: Final[str] = "EXACTDOCS_AI__"
 """What a retrieval configuration's ``key=value`` settings are prefixed with."""
+SHAPE_KEY: Final[str] = "shape"
+"""The key of a retrieval configuration that names its shape instead of a server setting."""
 ARGS_SHOWN: Final[int] = 200
 """Characters of a tool call's arguments kept in the record."""
 CHUNK_LINE: Final[re.Pattern[str]] = re.compile(r"^Chunk: (\S+)$", re.MULTILINE)
@@ -107,6 +109,9 @@ class ToolCall(_Model):
     """How long the call took."""
     error: str | None = None
     """What the tool raised, when it failed."""
+    result_chars: int | None = None
+    """Characters of the result the model was handed (``shown``); ``None`` for a call that
+    failed, and in runs recorded before #733."""
 
 
 class AgentRun(_Model):
@@ -183,6 +188,9 @@ class RetrievalConfig:
     """Its name in the report."""
     env: Mapping[str, str]
     """The settings, as environment variables, on top of the process's environment."""
+    shape: str = ""
+    """What the model is shown of the tools and their results (``shapes.parse``); empty: the
+    server's own. Not a setting of the server: the harness applies it (#733)."""
 
     @classmethod
     def parse(cls, text: str) -> RetrievalConfig:
@@ -192,7 +200,8 @@ class RetrievalConfig:
             text: E.g. ``hybrid:mode=hybrid,embedding.model=eval:text-embedding-3-small``.
 
         Returns:
-            The configuration; ``mode=bm25`` becomes ``EXACTDOCS_AI__MODE=bm25``.
+            The configuration; ``mode=bm25`` becomes ``EXACTDOCS_AI__MODE=bm25``, and
+            ``shape=...`` is kept as its shape, not sent to the server.
 
         Raises:
             ValueError: No name, or a setting without ``=``.
@@ -201,14 +210,17 @@ class RetrievalConfig:
         if not name.strip():
             message = f"retrieval configuration {text!r} has no name"
             raise ValueError(message)
-        env = {}
+        env, shape = {}, ""
         for item in filter(None, (s.strip() for s in settings.split(","))):
             key, equals, value = item.partition("=")
             if not equals or not key.strip():
                 message = f"retrieval configuration {text!r}: {item!r} is not key=value"
                 raise ValueError(message)
-            env[SETTING_PREFIX + key.strip().upper().replace(".", "__")] = value.strip()
-        return cls(name=name.strip(), env=env)
+            if key.strip() == SHAPE_KEY:
+                shape = value.strip()
+            else:
+                env[SETTING_PREFIX + key.strip().upper().replace(".", "__")] = value.strip()
+        return cls(name=name.strip(), env=env, shape=shape)
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- the hook fills it
@@ -274,6 +286,20 @@ def _section(chunk: Mapping[str, Any]) -> Section:
     )
 
 
+def shown(result: ToolResult) -> str:
+    """A tool result as the text the model is handed.
+
+    Args:
+        result: What the tool returned: text, or structured content.
+
+    Returns:
+        The text itself; compact JSON for structured content, as pydantic-ai serializes it.
+    """
+    if isinstance(result, str):
+        return result
+    return json.dumps(result, ensure_ascii=False, separators=(",", ":"), default=str)
+
+
 async def recorded_call(
     ctx: RunContext[Recorder], call_tool: CallToolFunc, name: str, args: dict[str, Any]
 ) -> ToolResult:
@@ -291,16 +317,20 @@ async def recorded_call(
     Returns:
         The tool's result, unchanged.
     """
-    shown = json.dumps(args, ensure_ascii=False, sort_keys=True)[:ARGS_SHOWN]
+    args_shown = json.dumps(args, ensure_ascii=False, sort_keys=True)[:ARGS_SHOWN]
     started = time.perf_counter()
     try:
         result = await call_tool(name, args)
     except Exception as error:
         seconds = round(time.perf_counter() - started, 3)
-        ctx.deps.calls.append(ToolCall(name=name, args=shown, seconds=seconds, error=str(error)))
+        ctx.deps.calls.append(
+            ToolCall(name=name, args=args_shown, seconds=seconds, error=str(error))
+        )
         raise
     seconds = round(time.perf_counter() - started, 3)
-    ctx.deps.calls.append(ToolCall(name=name, args=shown, seconds=seconds))
+    ctx.deps.calls.append(
+        ToolCall(name=name, args=args_shown, seconds=seconds, result_chars=len(shown(result)))
+    )
     return result
 
 
@@ -497,7 +527,10 @@ def server_environment(env: Mapping[str, str], data_dir: Path) -> dict[str, str]
 
 
 def exactdocs_toolset(
-    data_dir: Path, env: Mapping[str, str], log_file: Path
+    data_dir: Path,
+    env: Mapping[str, str],
+    log_file: Path,
+    hook: ProcessToolCallback = record_tool_call,
 ) -> MCPToolset[Recorder]:
     """The MCP tools of ExactDocs as shipped: ``exactdocs serve --stdio`` on a data directory.
 
@@ -505,6 +538,7 @@ def exactdocs_toolset(
         data_dir: The imported data directory.
         env: The configuration's settings, on top of this process's environment.
         log_file: Where the server's stderr goes.
+        hook: Records every call; a shape's hook also reshapes the results (``shapes.hook``).
 
     Returns:
         The toolset; entering it starts the server, leaving it stops it.
@@ -516,7 +550,7 @@ def exactdocs_toolset(
         env=server_environment(env, data_dir),
         log_file=log_file,
     )
-    return MCPToolset(transport, process_tool_call=record_tool_call, id=EXACTDOCS)
+    return MCPToolset(transport, process_tool_call=hook, id=EXACTDOCS)
 
 
 type ArmTools = Callable[
