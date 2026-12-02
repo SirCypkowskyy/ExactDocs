@@ -3,6 +3,8 @@
 !!! abstract "TL;DR"
 
     - A cross-encoder reranker reorders the best candidates of every search.
+    - `gte-reranker-modernbert-base` is the recommended one where a GPU or many cores serve it;
+      MiniLM stays on a small CPU ([Which cross-encoder](#which-cross-encoder)).
     - An LLM judge can rerank instead, where it is chosen with `rerank_with = "judge"`.
     - The judge can be a decision model behind the System One API (TypeSafe's Jev, Ollama, basal)
       instead of an LLM.
@@ -58,6 +60,78 @@ as a `rerank` step without a model, and the reranker above is not called for it.
 With any provider profile other than `local` configured, the provider SDKs are loaded in a worker
 thread at start, so the first search never waits for them. A load that fails is a warning, not a
 stop.
+
+### Which cross-encoder
+
+Use **`Alibaba-NLP/gte-reranker-modernbert-base`** (150M parameters, Apache-2.0) where it has a
+GPU, through TEI, or a CPU with many cores to itself. Keep `Xenova/ms-marco-MiniLM-L-6-v2` on a
+small CPU (#744).
+
+On the golden set's held-out part (133 answerable questions), over BM25's first 32 chunks at
+`default`:
+
+| Reranker | Measured through | recall@1 | recall@5 | MRR | search p50 / p95 |
+|---|---|---|---|---|---|
+| none | ExactDocs | 69.9% | 93.2% | 0.798 | 42 / 51 ms |
+| `ms-marco-MiniLM-L-6-v2` | sentence-transformers (#735) | 76.7% (p 0.076) | 94.0% | 0.841 | 0.16 / 0.18 s, GPU |
+| `gte-reranker-modernbert-base` | sentence-transformers (#735) | 83.5% (p 0.002) | 97.0% (p 0.031) | 0.894 | 1.7 / 2.2 s, GPU |
+| `gte-reranker-modernbert-base` | ExactDocs, `local:` | 83.5% (p 0.002) | 97.0% (p 0.031) | 0.894 | 19.3 / 25.2 s, CPU |
+| `gte-reranker-modernbert-base-int8` | ExactDocs, `local:` | 80.5% (p 0.017) | 95.5% (p 0.29) | 0.871 | 10.4 / 13.8 s, CPU |
+
+The GPU is an Apple M1 Pro's (MPS); the CPU runs are ExactDocs' own search
+(`just retrieval-bench --configs bm25+ce --chunkings default --part held-out
+--local-reranker <model>`) on the same machine's CPU, with ONNX Runtime on 5 threads and the
+timeout raised to 30 s; no search timed out. ExactDocs' own search with the full model gives the
+same recall@1, recall@5, MRR and nDCG@10 as the measurement outside it, and about the same tokens
+before the answer (1,340 against 1,342). The 8-bit export loses 3 points at rank 1 against the full model.
+
+**On a small CPU it is too slow.** On 2 cores of an NVIDIA GB10's Grace CPU (an instance limited
+to `--cpus 2`), reranking the real top 32 of 20 searches took, per search:
+
+| Model | Candidates | p50 | p95 |
+|---|---|---|---|
+| `ms-marco-MiniLM-L-6-v2` | 32 | 2.5 s | 2.9 s |
+| `gte-reranker-modernbert-base` | 32 | 21.6 s | 39.3 s |
+| `gte-reranker-modernbert-base-int8` | 32 / 16 / 10 | 8.4 / 4.9 / 2.7 s | 16.7 / 11.7 / 6.0 s |
+
+A `local` reranker's timeout is 5 s unless set (60 s at most). A reranker slower than that
+times out on every search, and the search keeps BM25's order with `fallback_reason`
+`reranker_timeout`, so it adds latency and changes nothing.
+
+**In process** (the `[local]` extra; [Local models](local-models.md)):
+
+```bash
+exactdocs models pull Alibaba-NLP/gte-reranker-modernbert-base        # 600 MB, or -int8: 150 MB
+```
+
+```toml
+[ai.reranker]
+model = "local:Alibaba-NLP/gte-reranker-modernbert-base"
+top_n = 32
+timeout = 30.0                          # what the CPU above needs; measure yours
+```
+
+Both names come from the model's own ONNX export, pulled at a pinned commit (`f7481e60`), and
+read at most 1,024 tokens of the query and a candidate together, as measured; the model's own
+window is 8,192.
+
+**Through TEI**: Text Embeddings Inference 1.10 lists the model among the rerankers it serves.
+For a GB10 (Blackwell 12.1, aarch64) the image is
+`ghcr.io/huggingface/text-embeddings-inference:121-1.10`, for an aarch64 CPU `cpu-arm64-1.10`:
+
+```toml
+[ai.providers.tei]
+kind = "tei"
+base_url = "http://tei:80"
+
+[ai.reranker]
+model = "tei:Alibaba-NLP/gte-reranker-modernbert-base"
+top_n = 32
+```
+
+TEI reads up to the model's 8,192 tokens (ExactDocs cuts each candidate to 8,000 characters), not
+the 1,024 measured. Its latency on a GPU has not been measured yet: on the GB10 tried, the GPU's
+memory was held by other workloads, CUDA could not start, and TEI fell back to the CPU.
 
 ## LLM judge
 

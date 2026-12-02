@@ -1046,11 +1046,31 @@ at the same speed (#278)."""
 PINNED_MODEL_REVISIONS: Final[dict[str, str]] = {
     "BAAI/bge-small-en-v1.5": "aa8f8b060edb00e03bfdd08813a2949946c8ba55",
     "Xenova/ms-marco-MiniLM-L-6-v2": "a09144355adeed5f58c8ed011d209bf8ee5a1fec",
+    "Alibaba-NLP/gte-reranker-modernbert-base": "f7481e6055501a30fb19d090657df9ec1f79ab2c",
+    "Alibaba-NLP/gte-reranker-modernbert-base-int8": "f7481e6055501a30fb19d090657df9ec1f79ab2c",
 }
-"""The Hub commit each default model is pulled at (Qdrant/bge-small-en-v1.5-onnx-Q of
-2026-09-24, Xenova/ms-marco-MiniLM-L-6-v2 of 2025-06-30): a pull is reproducible, and a model
-pulled at another commit is refused until it is pulled again. Other models are pulled at the
-commit ``main`` points to then, which the marker records."""
+"""The Hub commit each default or recommended model is pulled at (Qdrant/bge-small-en-v1.5-onnx-Q
+of 2026-09-24, Xenova/ms-marco-MiniLM-L-6-v2 of 2025-06-30, gte-reranker-modernbert-base of
+2025-07-04): a pull is reproducible, and a model pulled at another commit is refused until it is
+pulled again. Other models are pulled at the commit ``main`` points to then, which the marker
+records."""
+MODERNBERT_RERANKER: Final[str] = "Alibaba-NLP/gte-reranker-modernbert-base"
+"""The recommended local cross-encoder (#744): 150M parameters, Apache-2.0, 8,192-token window.
+On the golden set's held-out part it lifts BM25's recall@1 from 69.9% to 83.5% (#735)."""
+MODERNBERT_RERANKER_INT8: Final[str] = f"{MODERNBERT_RERANKER}-int8"
+"""The same model quantized to 8 bits (its repository's ``onnx/model_int8.onnx``)."""
+CUSTOM_CROSS_ENCODERS: Final[dict[str, tuple[str, str, float]]] = {
+    MODERNBERT_RERANKER: (MODERNBERT_RERANKER, "onnx/model.onnx", 0.6),
+    MODERNBERT_RERANKER_INT8: (MODERNBERT_RERANKER, "onnx/model_int8.onnx", 0.15),
+}
+"""Cross-encoders fastembed does not list, registered with it when it is imported: model ->
+(Hub repository, ONNX file in it, size in GB). The model's own repository ships the ONNX export."""
+CROSS_ENCODER_MAX_TOKENS: Final[dict[str, int]] = {
+    MODERNBERT_RERANKER: 1024,
+    MODERNBERT_RERANKER_INT8: 1024,
+}
+"""Token window a cross-encoder reads per query and candidate, where it is shorter than the
+model's own: ModernBERT's 8,192 tokens cost time and were not what was measured (1,024, #735)."""
 LOCAL_PROFILE: Final[str] = "local"
 """The profile name the docs' ``local:<model>`` roles use."""
 LOCAL_PROFILE_HINT: Final[str] = "EXACTDOCS_AI__PROVIDERS__LOCAL__KIND=local"
