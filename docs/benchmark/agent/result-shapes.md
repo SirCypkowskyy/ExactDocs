@@ -15,7 +15,11 @@
     - A line on an empty result fires on 40% of the recorded unanswerable questions and on no
       answerable one. A "weak match" line by missing query words fires on 36% of the
       answerable ones: too noisy to ship as it is.
-    - Model runs: [below](#with-models).
+    - With models, whole chunks under 1,000 tokens cut input tokens by 19% to 27% for all
+      three agents. Accuracy rose 13.3 points for `claude-sonnet-5.5` (p = 0.012) and did not
+      change significantly for the other two (+8.3 and -8.3): [below](#with-models).
+    - The instructions candidate changed no accuracy in this harness, and the nothing-found
+      line is not shown to matter.
 
 ## The shapes
 
@@ -127,4 +131,67 @@ The smallest, `full500`, is at 51% of `json` (956 against 1,878); `text` alone i
 
 ## With models
 
-The model runs are in progress; their tables are added here when they finish.
+The same 60 questions, asked on 2 December 2026 through OpenRouter: `openai/gpt-oss-120b`,
+`anthropic/claude-haiku-5.5` and `anthropic/claude-sonnet-5.5` as agents, `z-ai/glm-5.3` as the
+judge (the recorded run's judge model, another host), thinking `medium`, ExactDocs at
+`1b11d7538129` and `0ce05df1ed40` (this branch with `develop` after #730). Every configuration of a model ran in the same
+run, so the shaped answers are compared with that day's `bm25` answers, not with the recorded
+run's. The reports are `evals/results/agent-shapes-run-a.json` and `-run-b.json`.
+
+Against `bm25` (the server as shipped) on the same questions: accuracy by McNemar's test, the
+rest by a paired permutation test. **Bold**: significant at 5%. No correction for the nine
+comparisons.
+
+| Agent | Shape | Accuracy | Against `bm25` | Gained / lost | Tool calls | Tool-result tokens | Input tokens |
+|---|---|---|---|---|---|---|---|
+| `gpt-oss-120b` | `bm25` | 41.7% [30.0, 55.0] | | | 4.17 | 7,931 | 39,986 |
+| | `full1000` | 50.0% [36.7, 63.3] | +8.3 [-1.7, +18.3], p 0.11 | 7 / 2 | -0.20, p 0.52 | -1,466, p 0.12 | **-7,681** [-15,310, -1,104], p 0.035 |
+| | `hints` | 36.7% [25.0, 50.0] | -5.0 [-15.0, +5.0], p 0.34 | 3 / 6 | +0.28, p 0.26 | +89, p 0.91 | +3,529, p 0.37 |
+| | `full1000+few+nothing+hints` | 46.7% [33.3, 58.4] | +5.0 [-5.0, +15.0], p 0.34 | 6 / 3 | **+1.00** [+0.27, +1.83], p 0.013 | **-2,645** [-4,677, -552], p 0.013 | **-11,375** [-19,537, -2,967], p 0.0058 |
+| `claude-haiku-5.5` | `bm25` | 75.0% [63.3, 85.0] | | | 3.80 | 2,852 | 36,472 |
+| | `full1000` | 66.7% [55.0, 78.3] | -8.3 [-20.0, +5.0], p 0.21 | 5 / 10 | **-1.15** [-1.40, -0.90], p 0.0001 | **-812** [-1,149, -512], p 0.0001 | **-9,708** [-12,215, -7,475], p 0.0001 |
+| | `hints` | 75.0% [63.3, 85.0] | +0.0 [-10.0, +10.0], p 1 | 4 / 4 | **+0.68** [+0.45, +0.97], p 0.0001 | +225, p 0.29 | **+4,704** [+2,074, +7,941], p 0.0009 |
+| | `full1000+few+nothing+hints` | 66.7% [55.0, 78.3] | -8.3 [-20.0, +5.0], p 0.21 | 5 / 10 | **-0.73** [-1.00, -0.47], p 0.0001 | **-648** [-972, -333], p 0.0001 | **-21,092** [-22,696, -19,474], p 0.0001 |
+| `claude-sonnet-5.5` | `bm25` | 71.7% [60.0, 83.3] | | | 2.95 | 2,618 | 33,731 |
+| | `full1000` | 85.0% [75.0, 93.3] | **+13.3** [+3.3, +23.3], p 0.012 | 9 / 1 | **-0.77** [-0.97, -0.57], p 0.0001 | **-490** [-676, -292], p 0.0001 | **-8,225** [-9,835, -6,608], p 0.0001 |
+
+Without documentation the three answered 10.0%, 28.3% and 45.0%.
+
+### What the runs say
+
+- **`full1000` costs less with every model.** Input tokens fell by 7,700 to 9,700 a question
+  (19% to 27%), significantly for all three. The two Claude models made about one tool call
+  fewer and read 19% and 28% fewer tokens of tool results.
+- **Accuracy went three ways:** up 13.3 points for Sonnet (significant on its own, one of
+  nine tests), up 8.3 for `gpt-oss-120b` and down 8.3 for Haiku, neither significant. On 60
+  questions that is "not shown worse", and not a gain to count on.
+- **Why Haiku lost ten.** With the chunk in the search result it stopped after one search:
+  `read_chunk` calls fell from 65 to 1. Seven of the ten lost answers are right and lack a
+  fact the question does not ask for, the same pattern as in
+  [the failure report](failures.md#the-golden-case-asks-more-than-the-question). One was
+  graded `wrong` for "inventing" `npx install-electron --no`, which the pinned documentation
+  has; one for an option the pinned documentation names only in an old migration guide. One
+  answered an unanswerable question.
+- **`hints` did not help.** The instructions candidate changed no accuracy and made both
+  models search more (131 searches against 89 for Haiku). In this harness the agent is
+  already told to search, so the text's main job, getting a model to search at all, is not
+  tested here.
+- **The combined shape** adds four tools and the nothing-found line to `full1000`. Its input
+  fell furthest (58% for Haiku: the tool list is on every request), and accuracy moved as
+  with `full1000`. `gpt-oss-120b` made one call more with it: without `view_article` and
+  `list_articles` it used `read_chunk` 46 times.
+- **The nothing-found line is not shown to matter:** right refusals on the 10 unanswerable
+  questions were 10 with it and 9 without for Haiku, 6 and 8 for `gpt-oss-120b`.
+
+Tool-result tokens a question, the measure of #734: 2,618 to 2,852 for the Claude models as
+shipped, 2,040 to 2,128 with `full1000`. A third of today's would be about 900.
+
+## Not measured
+
+- Claude Code as the harness (#497), and so whether an agent searches at all when nothing
+  tells it to. The harness benchmark records the share of runs that called the documentation
+  server; the instructions candidate should be judged there.
+- `passage`, `text` alone, `detail`, `few` and `brief` with a model. The no-model numbers
+  rank them; the budget went to the arms above.
+- More than one sample per answer. The recorded run's re-runs moved four to six answers each
+  way with nothing changed ([What each run found](findings.md)).
