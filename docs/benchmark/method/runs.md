@@ -26,6 +26,8 @@ from the recorded runs.
 | agent benchmark, quick tests of every arm | every pull request (`uv run pytest`, `uv run behave`) | stand-ins, stand-in documentation tools |
 | Grounded Docs on the golden set | by hand (`just grounded-bench --offline`),<br/>or the manual *Grounded Docs benchmark* workflow (`grounded-bench.yml`);<br/>quick tests replay recorded responses on every pull request | local, `BAAI/bge-small-en-v1.5`<br/>pulled with `exactdocs models pull` |
 | agent benchmark | by hand: the manual *Agent benchmark (real providers)* workflow (`agent-bench.yml`),<br/>or `just agent-bench run` locally | hosted (Ollama Cloud for the recorded run) |
+| search load benchmark, quick run on SQLite | every pull request (`uv run behave`), a tiny corpus | none |
+| search load benchmark | by hand (`just load-bench`, [Search load benchmark](../../evals/load.md)) | none |
 
 No CI or release run calls a hosted model or needs a secret.
 
@@ -67,7 +69,7 @@ The tables on the benchmark pages are not typed by hand. Each page holds generat
 `<!-- bench:<name> -->` and `<!-- /bench -->` markers, and `just bench-pages` refills them from
 `packages/exactdocs/evals/results/ingestion.json`, `retrieval.json`, `agent.json`,
 `grounded-docs.json`, `harness-bench.json`, `coding-tasks.json`, `write-turns.json`, the grid's
-`retrieval-grid-rank1.json`, `retrieval-grid-grouped.json` and `retrieval-grid-variants.json` and the golden set, with the benchmarks' own Markdown renderers. Everything outside the markers is
+`retrieval-grid-rank1.json`, `retrieval-grid-grouped.json` and `retrieval-grid-variants.json`, the search load's `load.json` and the golden set, with the benchmarks' own Markdown renderers. Everything outside the markers is
 prose.
 
 A recorded report is overwritten by the next run, so `just bench-pages` also keeps every run in

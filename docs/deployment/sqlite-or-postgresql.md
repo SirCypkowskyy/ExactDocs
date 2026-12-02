@@ -6,8 +6,10 @@
       keeps serving when one process dies, and is a database you may already run and back up.
     - Moving does not make imports faster: the writes that store and index a version take turns on
       one lock on both databases.
-    - The project has measured no limit of SQLite in users, libraries, chunks, database size or
-      requests per second, so this page gives no such number.
+    - One measurement of search throughput exists, on one 4-CPU machine: one SQLite process served
+      at most 32 to 36 searches per second, PostgreSQL's processes at most 46 to 50
+      ([Measured search throughput](#measured-search-throughput)). No limit of SQLite in users,
+      libraries, chunks or database size has been measured.
     - There is no migration path: a PostgreSQL instance starts empty and imports its libraries
       again from git.
 
@@ -60,8 +62,10 @@ that change yet. To see the share on your own instance, turn metrics on and comp
 
 Move to PostgreSQL when one of these is true:
 
-- One process no longer serves your readers. Nothing in the project measures where that point
-  is, so watch it on your instance: with `EXACTDOCS_METRICS=true`,
+- One process no longer serves your readers. On one 4-CPU machine one SQLite process stopped
+  gaining at about 4 searches in flight, 32 to 36 per second
+  ([Measured search throughput](#measured-search-throughput)); your corpus and hardware decide
+  where your point is, so watch it on your instance: with `EXACTDOCS_METRICS=true`,
   `http_server_request_duration_seconds` and `http_server_active_requests` show whether requests
   wait ([Observability](observability.md#prometheus-metrics)).
 - The instance must keep serving while one process is down, after a crash or during a host's
@@ -72,17 +76,19 @@ Move to PostgreSQL when one of these is true:
 These are not reasons the project has evidence for:
 
 - The amount of documentation. No benchmark or test imports a corpus large enough to show a
-  limit of SQLite in libraries, versions, chunks or database size. Apart from the vector search
-  benchmark (#242: 50,000 vectors of one version, timed on both sqlite-vec and pgvector, see
-  [Embeddings](../architecture/embeddings.md)), the benchmarks measure what retrieval finds, not
-  how the database holds up.
-- The number of users. No load test measures requests per second or concurrent users on
-  either database.
+  limit of SQLite in libraries, versions, chunks or database size. The vector search benchmark
+  (#242: 50,000 vectors of one version, timed on both sqlite-vec and pgvector, see
+  [Embeddings](../architecture/embeddings.md)), the [write-turn benchmark](../benchmark/ingestion/write-turns.md)
+  and the [search load benchmark](#measured-search-throughput) each use one fixed, small corpus;
+  the other benchmarks measure what retrieval finds, not how the database holds up.
+- The number of users. The one load measurement counts searches in flight, not users, on one
+  machine; how many searches your users keep in flight is yours to watch.
 - Search quality. The shared ranking suite passes on FTS5, `pg_search` and PostgreSQL's
   full-text search with no listed difference
   ([Persistence](../architecture/persistence.md#search-postgresql-full-text-search)).
 
-What is tested is that several processes work correctly together, not how many readers they serve:
+Besides the [measured search throughput](#measured-search-throughput) below, what is tested is
+that several processes work correctly together:
 two processes share one PostgreSQL database in
 [`postgres.feature`](https://github.com/SirCypkowskyy/ExactDocs/blob/develop/packages/exactdocs/features/postgres.feature),
 and CI runs the [compose example](postgresql.md#example) with two processes.
@@ -94,6 +100,51 @@ and CI runs the [compose example](postgresql.md#example) with two processes.
 ExactDocs' own database can also live on a [libSQL server](../configuration/advanced.md#exactdocs-own-database-on-libsql),
 where several processes share it too. Each process keeps its running jobs in its own data
 directory there, so a job runs only on the process that took it.
+
+## Measured search throughput
+
+The [search load benchmark](../evals/load.md) (`just load-bench`) sends BM25 searches over REST
+and MCP `search_docs` to `exactdocs serve`, a fixed number in flight at a time, each on a new
+connection so that every process gets its share, and counts the searches per second and their
+latency. It was recorded once, with these conditions:
+
+- one 4-CPU container (Intel Xeon, 2.1 GHz, 15.7 GB) shared with other work during the run; the
+  server, the load generator and PostgreSQL all on it;
+- SQLite 3.53.1 (FTS5) and PostgreSQL 16.15 with its own full-text search: `pg_search` was not
+  installed, so PostgreSQL's BM25 was not measured;
+- a synthetic corpus of 8 libraries of 5 versions, 1,100 chunks per version (16,027 distinct
+  chunks), each search on one exact version, 5 results, no model;
+- several PostgreSQL processes as `WEB_CONCURRENCY` in one server; each cell run three times for
+  5 s, the median kept; the servers measured one after another, minutes apart, so they did not
+  share the same moments of the machine;
+- a closed loop: a new search starts only when one ends, so past the best rate more searches in
+  flight only lengthen each one's wait.
+
+| Server | 1 in flight | Best | Searches in flight at best | p95 at best |
+|---|---|---|---|---|
+| SQLite, 1 process | 18.2/s REST, 18.4/s MCP | 36.4/s REST, 32.2/s MCP | 4 | 173 ms, 185 ms |
+| PostgreSQL, 1 process | 12.0/s, 11.2/s | 35.6/s, 32.6/s | 4 | 209 ms, 216 ms |
+| PostgreSQL, 2 processes | 13.2/s, 13.0/s | 49.8/s, 46.2/s | 16 | 516 ms, 538 ms |
+| PostgreSQL, 4 processes | 12.8/s, 11.4/s | 41.4/s, 40.8/s | 16 | 644 ms, 664 ms |
+
+What this run says, and no more:
+
+- One SQLite process stopped gaining at about 4 searches in flight; more only made each search
+  wait longer (median above 500 ms at 16).
+- On this machine, 2 PostgreSQL processes served about 1.4 times what one SQLite process did.
+  4 processes, with the load spread evenly over them, served no more than 2; the machine was then
+  nearly fully busy, but the run does not separate PostgreSQL's share of it from the other work,
+  so it does not tell why. More CPUs, or PostgreSQL on its own host, were not measured. Each
+  search opened its own connection; a few long-lived MCP clients keep theirs, and a kept
+  connection stays with the process that accepted it, so the gain of a second process assumes
+  many clients or a load balancer that spreads requests
+  ([Connections](../evals/load.md#connections)).
+- One search at a time was slower on PostgreSQL's full-text search than on SQLite.
+- The runs of one cell differed by up to a factor of two because the machine was shared: read
+  differences of a few searches per second as noise.
+
+Every cell, the CPU each part used and the run's details are in
+[Search load results](../benchmark/load/index.md).
 
 ## Moving an existing instance
 
