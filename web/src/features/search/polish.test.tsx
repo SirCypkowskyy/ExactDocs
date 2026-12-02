@@ -35,8 +35,7 @@ function serve() {
       if (url.pathname.endsWith("/v1/search")) {
         return Response.json({
           notice: "",
-          retrieval_mode: "bm25",
-          reranked: false,
+          retrieval: { mode: "bm25", source: "default", steps: [{ step: "full_text" }] },
           coverage: { candidates: 2, reranked: 0, complete: false },
           libraries_searched: 2,
           libraries_omitted: 3,
@@ -53,10 +52,8 @@ function serve() {
           library: "/acme/payments",
           version: "v1",
           commit_sha: SHA,
-          retrieval_mode: "lexical",
-          reranked: false,
+          retrieval: { mode: "bm25", source: "default", steps: [{ step: "full_text" }] },
           coverage: { candidates: 0, reranked: 0, complete: true },
-          fallback_reason: null,
           results: [],
         });
       }

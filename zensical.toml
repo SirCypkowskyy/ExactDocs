@@ -36,6 +36,7 @@ nav = [
       "mcp/index.md",
       { "Connect a client" = "mcp/connect.md" },
       { "Tools" = "mcp/tools.md" },
+      { "What a result says" = "mcp/results.md" },
       { "Adding libraries from an agent" = "mcp/adding.md" },
     ] },
     { "Sources file" = "sources.md" },
@@ -152,6 +153,7 @@ nav = [
       { "Adding libraries over MCP" = "decisions/mcp-write-tools.md" },
       { "CI runs on our GCP self-hosted runners" = "decisions/ci-runners.md" },
       { "Role rules" = "decisions/role-rules.md" },
+      { "The one-line notice and the retrieval field" = "decisions/retrieval-report.md" },
     ] },
   ] },
   { "Engineering" = [

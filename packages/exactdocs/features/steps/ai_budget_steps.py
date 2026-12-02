@@ -152,7 +152,7 @@ def step_daily_budget_used_up(context: Context) -> None:
         roles=frozenset({ModelRole.LLM}),
         pipelines={RetrievalMode.AGENTIC: StandInAgentic()},
     )
-    assert _search(context, "agentic")["retrieval_mode"] == "agentic"  # within budget: LLM step
+    assert _search(context, "agentic")["retrieval"]["mode"] == "agentic"  # within budget: LLM step
     record_spend(context, "instance", "", SpendWindow.DAY, ONE_USD)
 
 
@@ -164,7 +164,10 @@ def step_search_needs_llm(context: Context) -> None:
 @then('the step is skipped and the result names the cheaper mode with fallback reason "{reason}"')
 def step_skipped_for_budget(context: Context, reason: str) -> None:
     body = context.result
-    assert (body["retrieval_mode"], body["fallback_reason"]) == ("bm25", reason), body
+    assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (
+        "bm25",
+        reason,
+    ), body
     assert body["results"], "BM25 answered"
 
 
@@ -182,14 +185,20 @@ def step_rate_limited(context: Context, limit: int) -> None:
 @when("it makes the 11th within a minute")
 def step_eleventh(context: Context) -> None:
     earlier = [_search(context, "agentic") for _ in range(context.limit)]
-    assert all(b["retrieval_mode"] == "agentic" and b["fallback_reason"] is None for b in earlier)
+    assert all(
+        b["retrieval"]["mode"] == "agentic" and b["retrieval"].get("fallback_reason") is None
+        for b in earlier
+    )
     context.result = _search(context, "agentic")
 
 
 @then('the result answers without the LLM step, with fallback reason "{reason}"')
 def step_rate_fallback(context: Context, reason: str) -> None:
     body = context.result
-    assert (body["retrieval_mode"], body["fallback_reason"]) == ("bm25", reason), body
+    assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (
+        "bm25",
+        reason,
+    ), body
     assert body["results"], "BM25 answered"
 
 
@@ -259,7 +268,7 @@ def step_stops_then_retried(context: Context, code: str) -> None:
 @then("BM25 keeps answering for versions not yet embedded")
 def step_bm25_meanwhile(context: Context) -> None:
     body = context.during
-    assert (body["retrieval_mode"], body["fallback_reason"]) == (
+    assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (
         "bm25",
         "embedding_in_progress",
     ), body
@@ -280,7 +289,9 @@ def step_library_budget_used_up(context: Context) -> None:
             "budgets": {"per_library_daily_usd": 0.5},
         },
     )
-    assert _search(context)["reranked"] is True  # within budget: the endpoint reranked
+    assert (
+        bool(_search(context)["coverage"]["reranked"]) is True
+    )  # within budget: the endpoint reranked
     context.rerank_calls = _rerank_calls(context)
     assert context.rerank_calls == 1
     record_spend(context, "library", LIBRARY, SpendWindow.DAY, ONE_USD)
@@ -306,7 +317,10 @@ def step_agent_searches(context: Context) -> None:
 @then('results arrive unreranked with "reranked: false" and fallback reason "{reason}"')
 def step_unreranked(context: Context, reason: str) -> None:
     body = context.result
-    assert (body["reranked"], body["fallback_reason"]) == (False, reason), body
+    assert (bool(body["coverage"]["reranked"]), body["retrieval"].get("fallback_reason")) == (
+        False,
+        reason,
+    ), body
     assert body["results"], "the mode's results arrive in their own order"
     assert _rerank_calls(context) == context.rerank_calls, "the reranker was not called"
 

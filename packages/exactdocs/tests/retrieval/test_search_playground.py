@@ -384,7 +384,7 @@ async def test_vector_mode_ranks_one_version_by_its_vectors_alone() -> None:
         SearchDocsQuery(library=PAYMENTS, ref="v2", query="repeat the request", mode="vector")
     )
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.VECTOR, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (RetrievalMode.VECTOR, None)
     assert result.version == "v2"
     # No word of the query is in the backoff section: only the vectors find it.
     assert {tuple(r.heading_path) for r in result.results[:2]} == {
@@ -413,8 +413,8 @@ async def test_vector_mode_answers_bm25_for_a_version_not_embedded_yet() -> None
         SearchDocsQuery(library=PAYMENTS, ref="v2", query="RetryPolicy", mode="vector")
     )
 
-    assert result.retrieval_mode is RetrievalMode.BM25
-    assert result.fallback_reason is FallbackReason.EMBEDDING_IN_PROGRESS
+    assert result.retrieval.mode is RetrievalMode.BM25
+    assert result.retrieval.fallback_reason is FallbackReason.EMBEDDING_IN_PROGRESS
 
 
 async def test_a_quoted_phrase_keeps_only_the_vector_hits_that_hold_it() -> None:
@@ -424,7 +424,7 @@ async def test_a_quoted_phrase_keeps_only_the_vector_hits_that_hold_it() -> None
     result = await world.module.search_docs(query)
 
     # #695: a phrase filters every mode; the vectors alone rank all three sections.
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.VECTOR, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (RetrievalMode.VECTOR, None)
     assert [tuple(r.heading_path) for r in result.results] == [("Resilience", "S0")]
     assert result.coverage.candidates == 1
 
@@ -437,7 +437,7 @@ async def test_bm25_across_libraries_ranks_each_result() -> None:
 
     result = await _across(world, "backoff", None)
 
-    assert result.retrieval_mode is RetrievalMode.BM25
+    assert result.retrieval.mode is RetrievalMode.BM25
     assert _where(result) == {(PAYMENTS, "v2"), (BILLING, "v5")}
     assert [r.bm25_rank for r in result.results] == list(range(1, len(result.results) + 1))
     assert all(r.vector_rank is None for r in result.results)
@@ -449,7 +449,7 @@ async def test_vector_mode_ranks_the_default_versions_of_every_library_together(
 
     result = await _across(world, "repeat the request", "vector")
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.VECTOR, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (RetrievalMode.VECTOR, None)
     assert _where(result) == {(PAYMENTS, "v2"), (BILLING, "v5")}, "never v1, not a default"
     assert [r.vector_rank for r in result.results] == list(range(1, len(result.results) + 1))
     assert all(r.bm25_rank is None for r in result.results)
@@ -463,7 +463,7 @@ async def test_hybrid_mode_fuses_both_rankings_across_libraries() -> None:
 
     result = await _across(world, "RetryPolicy backoff", "hybrid")
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.HYBRID, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (RetrievalMode.HYBRID, None)
     assert result.results[0].bm25_rank == 1, "an exact identifier stays first"
     assert any(r.vector_rank is not None and r.bm25_rank is None for r in result.results)
     assert _where(result) <= {(PAYMENTS, "v2"), (BILLING, "v5")}
@@ -479,7 +479,7 @@ async def test_a_quoted_phrase_keeps_only_the_results_that_hold_it_across_librar
     result = await _across(world, '"sent again"', mode)
 
     assert len(unquoted.results) > 1
-    assert result.retrieval_mode is RetrievalMode(mode)
+    assert result.retrieval.mode is RetrievalMode(mode)
     assert [(r.library, r.article_path) for r in result.results] == [(BILLING, "docs/invoices.md")]
 
 
@@ -500,7 +500,7 @@ async def test_a_quoted_phrase_holds_across_libraries_on_an_external_index_backe
         await backend.close()
 
     assert len(unquoted.results) > 1
-    assert result.retrieval_mode is RetrievalMode(mode)
+    assert result.retrieval.mode is RetrievalMode(mode)
     assert [(r.library, r.article_path) for r in result.results] == [(BILLING, "docs/invoices.md")]
     assert [(f.library, f.matches) for f in result.libraries] == [(BILLING, 1)]
 
@@ -547,7 +547,7 @@ async def test_a_library_with_ai_off_is_left_out_of_the_vectors_and_named() -> N
 
     result = await _across(world, "backoff again", "vector")
 
-    assert result.retrieval_mode is RetrievalMode.VECTOR
+    assert result.retrieval.mode is RetrievalMode.VECTOR
     assert result.libraries_without_vectors == [BILLING]
     assert _where(result) == {(PAYMENTS, "v2")}
 
@@ -557,8 +557,8 @@ async def test_nothing_embedded_answers_bm25_with_the_reason_and_embeds_nothing(
 
     result = await _across(world, "backoff", "hybrid")
 
-    assert result.retrieval_mode is RetrievalMode.BM25
-    assert result.fallback_reason is FallbackReason.EMBEDDING_IN_PROGRESS
+    assert result.retrieval.mode is RetrievalMode.BM25
+    assert result.retrieval.fallback_reason is FallbackReason.EMBEDDING_IN_PROGRESS
     assert result.results
     assert world.models.queries == []
 
@@ -569,8 +569,8 @@ async def test_a_failing_query_embedding_answers_bm25_never_fails() -> None:
 
     result = await _across(world, "backoff", "vector")
 
-    assert result.retrieval_mode is RetrievalMode.BM25
-    assert result.fallback_reason is FallbackReason.EMBEDDING_UNAVAILABLE
+    assert result.retrieval.mode is RetrievalMode.BM25
+    assert result.retrieval.fallback_reason is FallbackReason.EMBEDDING_UNAVAILABLE
     assert [r.bm25_rank for r in result.results] == list(range(1, len(result.results) + 1))
 
 

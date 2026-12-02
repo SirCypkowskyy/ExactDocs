@@ -280,7 +280,10 @@ async def test_a_folder_s_file_reaches_the_agent_as_a_user_note_when_it_opens_th
 
     result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.AGENTIC, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
+        RetrievalMode.AGENTIC,
+        None,
+    )
     assert result.results
     notes = _notes(seen)
     assert notes == [
@@ -395,7 +398,7 @@ async def test_a_hostile_file_cannot_escape_its_block_widen_the_agent_or_reach_a
 
     result = await _search(world)
 
-    assert result.retrieval_mode is RetrievalMode.AGENTIC
+    assert result.retrieval.mode is RetrievalMode.AGENTIC
     ids = [r.chunk_id for r in result.results]
     assert foreign not in ids
     assert ids
@@ -429,7 +432,7 @@ async def test_a_hostile_file_cannot_lift_the_tool_call_limit() -> None:
 
     result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
         RetrievalMode.BM25,
         FallbackReason.AGENT_LIMIT_REACHED,
     )
@@ -444,7 +447,7 @@ async def test_a_guided_streaming_run_still_stops_on_a_loop() -> None:
 
     result = await _search(world)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
         RetrievalMode.BM25,
         FallbackReason.AGENT_LOOP_DETECTED,
     )
@@ -514,7 +517,7 @@ async def test_instruction_text_counts_toward_the_run_s_tokens_and_its_limit() -
     )
     result = await _search(limited)
 
-    assert result.fallback_reason is FallbackReason.AGENT_LIMIT_REACHED
+    assert result.retrieval.fallback_reason is FallbackReason.AGENT_LIMIT_REACHED
 
 
 async def test_a_stream_that_reports_no_usage_is_counted_by_its_characters() -> None:
@@ -536,7 +539,7 @@ async def test_a_stream_that_reports_no_usage_is_counted_by_its_characters() -> 
     )
     result = await _search(limited)
 
-    assert result.fallback_reason is FallbackReason.AGENT_LIMIT_REACHED
+    assert result.retrieval.fallback_reason is FallbackReason.AGENT_LIMIT_REACHED
 
 
 async def test_a_cjk_note_that_reports_no_usage_counts_a_token_per_character() -> None:
@@ -577,7 +580,7 @@ async def test_instruction_text_reaches_no_span_and_no_log(
     for guidance in (RepoGuidance.NOTES, RepoGuidance.TRUSTED):
         world = await _world(InstrumentedModel(guided(OPEN_FOLDERS, []), settings), guidance)
         result = await _search(world)
-        assert result.retrieval_mode is RetrievalMode.AGENTIC
+        assert result.retrieval.mode is RetrievalMode.AGENTIC
 
     spans = exporter.get_finished_spans()
     assert any(s.name == "execute_tool run_code" for s in spans)

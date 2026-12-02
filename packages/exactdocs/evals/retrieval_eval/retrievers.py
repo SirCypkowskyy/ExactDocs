@@ -144,11 +144,11 @@ class SearchDocsRetriever:
         return Answer(
             hits=hits,
             pinned_commit=self.commits.get(question.version),
-            answered_by=result.retrieval_mode.value,
-            reranked=result.reranked,
+            answered_by=result.retrieval.mode.value,
+            reranked=bool(result.coverage.reranked),
             fallback_reason=None
-            if result.fallback_reason is None
-            else result.fallback_reason.value,
+            if result.retrieval.fallback_reason is None
+            else result.retrieval.fallback_reason.value,
             search_ms=elapsed_ms,
             tokens=after[0] - before[0],
             usd=after[1] - before[1],

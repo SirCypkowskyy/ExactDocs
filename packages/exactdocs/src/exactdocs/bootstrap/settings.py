@@ -230,7 +230,7 @@ class RerankerSettings(RoleSettings):
     """`EXACTDOCS_AI__RERANKER__TIMEOUT`: seconds a search gives the reranker, to be built and to
     answer (reading the candidates' text is not counted). Unset: 2 s, or 5 s when the search's
     reranker runs on a `local` profile, the instance's or a library's own (a CPU is slower); after
-    that, or on any reranker error, results keep their order (`reranked: false`,
+    that, or on any reranker error, results keep their order (no `rerank` step,
     `fallback_reason` `reranker_timeout` or `reranker_failed`)."""
 
 
@@ -240,7 +240,7 @@ class JudgeSettings(ChatRoleSettings):
     timeout: float = Field(default=DEFAULT_JUDGE_TIMEOUT, gt=0, le=MAX_JUDGE_TIMEOUT)
     """`EXACTDOCS_AI__JUDGE__TIMEOUT`: seconds a search gives the judge, to be built and to rate
     every candidate in its one call (10 s by default); after that, or on any error or refused
-    ratings, results keep their order (`reranked: false`, `fallback_reason` `reranker_timeout` or
+    ratings, results keep their order (no `judge` step, `fallback_reason` `reranker_timeout` or
     `reranker_failed`)."""
 
 

@@ -33,6 +33,7 @@ from exactdocs.retrieval.dtos import (
     IndexManifestCommand,
     LibraryRetrievalOut,
     ModelChecksOut,
+    ModesOut,
     OpenEmbeddingSpaceCommand,
     ProviderListOut,
     ProviderNameQuery,
@@ -473,6 +474,18 @@ class GetLibraryRetrieval(Protocol):
 
         Returns:
             Its setting, the mode its searches use now, and the modes available.
+        """
+        ...
+
+
+class ListModes(Protocol):
+    """List the retrieval modes the instance can run now, outside any library's settings."""
+
+    async def __call__(self) -> ModesOut:
+        """Run the use case.
+
+        Returns:
+            The modes a search of one library may name.
         """
         ...
 

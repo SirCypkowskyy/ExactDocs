@@ -305,7 +305,7 @@ async def _embed(module: RetrievalModule, library: str, ref: str) -> EmbeddingPl
 
 async def _search(module: RetrievalModule, ref: str) -> tuple[RetrievalMode, object]:
     result = await module.search_docs(SearchDocsQuery(library=LIB, ref=ref, query="token"))
-    return result.retrieval_mode, result.fallback_reason
+    return result.retrieval.mode, result.retrieval.fallback_reason
 
 
 async def _embed_batches(
@@ -665,7 +665,7 @@ async def test_a_search_without_an_embedding_model_is_left_to_the_pipeline(store
         SearchDocsQuery(library=LIB, ref="v1", query="token", mode="bm25")
     )
 
-    assert found.fallback_reason is None
+    assert found.retrieval.fallback_reason is None
 
 
 # ---------------------------------------------------------------- the estimate

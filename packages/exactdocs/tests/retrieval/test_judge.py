@@ -472,7 +472,7 @@ async def test_with_both_configured_the_cross_encoder_reranks_by_default() -> No
         RerankWith.CROSS_ENCODER,
         RerankWith.CROSS_ENCODER,
     )
-    assert result.reranked is True
+    assert bool(result.coverage.reranked) is True
     assert world.cross.calls == 1
     assert world.judge.calls == []
 
@@ -487,7 +487,7 @@ async def test_a_library_that_chooses_the_judge_is_reranked_by_it() -> None:
     result = await _search(world)
 
     assert (shown.rerank_with, shown.effective_reranker) == (RerankWith.JUDGE, RerankWith.JUDGE)
-    assert (result.reranked, result.fallback_reason) == (True, None)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (True, None)
     assert [r.chunk_id for r in result.results] == found[4::-1][:3]
     assert [r.score for r in result.results] == [0.4, 0.3, 0.2]  # the rating over 10
     assert result.coverage.reranked == 5
@@ -505,8 +505,8 @@ async def test_the_instance_may_choose_the_judge_and_a_library_the_cross_encoder
     )
     second = await _search(world)
 
-    assert first.reranked
-    assert second.reranked
+    assert bool(first.coverage.reranked)
+    assert bool(second.coverage.reranked)
     assert (len(world.judge.calls), world.cross.calls) == (1, 1)
 
 
@@ -515,7 +515,7 @@ async def test_the_judge_defaults_to_the_llm_role() -> None:
 
     result = await _search(world)
 
-    assert result.reranked is True
+    assert bool(result.coverage.reranked) is True
     assert world.factory.chats == [("corp", "writer")]
 
 
@@ -524,7 +524,7 @@ async def test_an_llm_alone_never_reranks_unless_the_judge_is_chosen() -> None:
 
     result = await _search(world)
 
-    assert (result.reranked, result.fallback_reason) == (False, None)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (False, None)
     assert world.judge.calls == []
 
 
@@ -536,7 +536,7 @@ async def test_a_library_with_ai_off_is_never_sent_to_the_judge() -> None:
 
     result = await _search(world)
 
-    assert (result.reranked, result.fallback_reason) == (False, None)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (False, None)
     assert world.judge.calls == []
 
 
@@ -656,7 +656,10 @@ async def test_a_judge_that_names_a_chunk_it_was_not_given_keeps_the_order() -> 
     result = await _search(world)
 
     assert [r.chunk_id for r in result.results] == found
-    assert (result.reranked, result.fallback_reason) == (False, FallbackReason.RERANKER_FAILED)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (
+        False,
+        FallbackReason.RERANKER_FAILED,
+    )
     assert len(world.judge.calls) == 1, "refused at once, never asked again"
 
 
@@ -672,7 +675,10 @@ async def test_unusable_ratings_or_a_failing_judge_keep_the_order(judge: Scripte
     result = await _search(world)
 
     assert [r.chunk_id for r in result.results] == found
-    assert (result.reranked, result.fallback_reason) == (False, FallbackReason.RERANKER_FAILED)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (
+        False,
+        FallbackReason.RERANKER_FAILED,
+    )
     assert len(judge.calls) == 1
 
 
@@ -688,7 +694,10 @@ async def test_a_candidate_that_injects_instructions_cannot_add_a_result() -> No
 
     result = await _search(world, limit=10)
 
-    assert (result.reranked, result.fallback_reason) == (False, FallbackReason.RERANKER_FAILED)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (
+        False,
+        FallbackReason.RERANKER_FAILED,
+    )
     assert [r.chunk_id for r in result.results] == [
         r.chunk_id for r in (await _search(plain, limit=10)).results
     ]
@@ -705,7 +714,10 @@ async def test_a_judge_that_does_not_answer_in_time_keeps_the_order() -> None:
     result = await _search(world)
 
     assert [r.chunk_id for r in result.results] == found
-    assert (result.reranked, result.fallback_reason) == (False, FallbackReason.RERANKER_TIMEOUT)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (
+        False,
+        FallbackReason.RERANKER_TIMEOUT,
+    )
 
 
 async def test_a_failing_judge_is_logged_without_the_query_or_any_text(
@@ -762,7 +774,10 @@ async def test_a_used_up_library_budget_answers_unreranked_without_calling_the_j
 
     result = await _search(world)
 
-    assert (result.reranked, result.fallback_reason) == (False, FallbackReason.LLM_BUDGET_REACHED)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (
+        False,
+        FallbackReason.LLM_BUDGET_REACHED,
+    )
     assert len(world.judge.calls) == calls == 1
 
 
@@ -787,8 +802,11 @@ async def test_the_rate_limit_stops_the_judge() -> None:
     first = await _search(world)
     second = await _search(world)
 
-    assert first.reranked is True
-    assert (second.reranked, second.fallback_reason) == (False, FallbackReason.LLM_RATE_LIMITED)
+    assert bool(first.coverage.reranked) is True
+    assert (bool(second.coverage.reranked), second.retrieval.fallback_reason) == (
+        False,
+        FallbackReason.LLM_RATE_LIMITED,
+    )
     assert len(world.judge.calls) == 1
 
 
@@ -809,10 +827,16 @@ async def test_a_hyde_search_with_the_judge_counts_once_against_the_rate_limit()
     third = await world.module.search_docs(hyde())
 
     for result in (first, second):
-        assert (result.retrieval_mode, result.reranked) == (RetrievalMode.HYBRID_HYDE, True)
-        assert result.fallback_reason is None
-    assert (third.reranked, third.fallback_reason) == (False, FallbackReason.LLM_RATE_LIMITED)
-    assert third.retrieval_mode is not RetrievalMode.HYBRID_HYDE
+        assert (result.retrieval.mode, bool(result.coverage.reranked)) == (
+            RetrievalMode.HYBRID_HYDE,
+            True,
+        )
+        assert result.retrieval.fallback_reason is None
+    assert (bool(third.coverage.reranked), third.retrieval.fallback_reason) == (
+        False,
+        FallbackReason.LLM_RATE_LIMITED,
+    )
+    assert third.retrieval.mode is not RetrievalMode.HYBRID_HYDE
     assert len(world.judge.calls) == 2, "the third search's judge is skipped with its LLM step"
 
 
@@ -897,7 +921,7 @@ async def test_a_top_n_of_200_is_judged_in_one_bounded_call_and_the_rest_keep_th
     sent = len(JUDGE_INSTRUCTIONS) + len(prompt)
     assert -(-sent // CHARS_PER_TOKEN) <= JUDGE_INPUT_TOKEN_BUDGET
     assert JUDGE_INPUT_TOKEN_BUDGET * 2 + judge_max_tokens(window) < LLM_TOKEN_LIMIT
-    assert (result.reranked, result.fallback_reason) == (True, None)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (True, None)
     assert result.coverage.reranked == window
     shown = [r.chunk_id for r in result.results]
     rated = sorted(enumerate(found[:window]), key=lambda pair: -min(pair[0], 10))
@@ -1063,7 +1087,7 @@ async def test_a_library_in_any_script_is_judged_in_one_call_within_the_step_lim
 
     result = await _search(world, limit=5)
 
-    assert (result.reranked, result.fallback_reason) == (True, None)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (True, None)
     ((request, *_),) = world.judge.calls
     assert isinstance(request, ModelRequest)
     prompt = next(str(p.content) for p in request.parts if isinstance(p, UserPromptPart))

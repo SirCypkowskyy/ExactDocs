@@ -347,8 +347,8 @@ async def test_the_top_n_candidates_are_ordered_by_the_reranker_score() -> None:
 
     result = await world.module.search_docs(SearchDocsQuery(library=LIB, query=QUERY, limit=3))
 
-    assert result.reranked is True
-    assert result.fallback_reason is None
+    assert bool(result.coverage.reranked) is True
+    assert result.retrieval.fallback_reason is None
     assert [r.chunk_id for r in result.results] == found[4::-1][:3]
     assert [r.score for r in result.results] == [4.0, 3.0, 2.0]
     assert (result.coverage.reranked, result.coverage.complete) == (5, False)
@@ -435,7 +435,7 @@ async def test_a_library_with_ai_off_is_never_sent_to_the_reranker() -> None:
 
     result = await _search(world)
 
-    assert (result.reranked, result.fallback_reason) == (False, None)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (False, None)
     assert not world.reranker.calls
     assert not world.factory.built
 
@@ -445,7 +445,11 @@ async def test_without_a_reranker_role_nothing_is_reranked() -> None:
 
     result = await _search(world)
 
-    assert (result.reranked, result.coverage.reranked, result.fallback_reason) == (False, 0, None)
+    assert (
+        bool(result.coverage.reranked),
+        result.coverage.reranked,
+        result.retrieval.fallback_reason,
+    ) == (False, 0, None)
     assert not world.reranker.calls
 
 
@@ -461,8 +465,8 @@ async def test_a_reranker_that_times_out_keeps_the_order_and_says_so() -> None:
     result = await _search(world)
 
     assert [r.chunk_id for r in result.results] == found
-    assert (result.reranked, result.coverage.reranked) == (False, 0)
-    assert result.fallback_reason is FallbackReason.RERANKER_TIMEOUT
+    assert (bool(result.coverage.reranked), result.coverage.reranked) == (False, 0)
+    assert result.retrieval.fallback_reason is FallbackReason.RERANKER_TIMEOUT
 
 
 @pytest.mark.parametrize(
@@ -481,7 +485,10 @@ async def test_a_failed_reranker_keeps_the_order_and_says_so(reranker: ScriptedR
     result = await _search(world)
 
     assert [r.chunk_id for r in result.results] == found
-    assert (result.reranked, result.fallback_reason) == (False, FallbackReason.RERANKER_FAILED)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (
+        False,
+        FallbackReason.RERANKER_FAILED,
+    )
 
 
 async def test_a_profile_that_cannot_rerank_keeps_the_order_and_says_so() -> None:
@@ -490,7 +497,10 @@ async def test_a_profile_that_cannot_rerank_keeps_the_order_and_says_so() -> Non
 
     result = await _search(world)
 
-    assert (result.reranked, result.fallback_reason) == (False, FallbackReason.RERANKER_FAILED)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (
+        False,
+        FallbackReason.RERANKER_FAILED,
+    )
 
 
 async def test_a_failed_reranker_is_logged_without_the_query(
@@ -514,8 +524,8 @@ async def test_an_earlier_fallback_reason_is_kept_when_reranking_fails_too() -> 
         SearchDocsQuery(library=LIB, query=QUERY, mode="hybrid")
     )
 
-    assert result.fallback_reason is FallbackReason.EMBEDDING_IN_PROGRESS
-    assert result.reranked is False
+    assert result.retrieval.fallback_reason is FallbackReason.EMBEDDING_IN_PROGRESS
+    assert bool(result.coverage.reranked) is False
 
 
 async def test_a_reranker_that_cannot_be_built_keeps_the_order_and_says_so(
@@ -528,7 +538,10 @@ async def test_a_reranker_that_cannot_be_built_keeps_the_order_and_says_so(
     result = await _search(world)
 
     assert [r.chunk_id for r in result.results] == found
-    assert (result.reranked, result.fallback_reason) == (False, FallbackReason.RERANKER_FAILED)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (
+        False,
+        FallbackReason.RERANKER_FAILED,
+    )
     assert "could not be built (SealedTextUnreadableError)" in caplog.text
     assert not world.reranker.calls
 
@@ -577,7 +590,10 @@ async def test_a_library_reranking_on_a_local_profile_gets_the_local_timeout(
 
     result = await _search(world)
 
-    assert (result.reranked, result.fallback_reason) == (False, FallbackReason.RERANKER_TIMEOUT)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (
+        False,
+        FallbackReason.RERANKER_TIMEOUT,
+    )
     assert world.factory.built == [("cpu", "tiny-reranker")]
     assert "did not answer within 0.05s" in caplog.text
 
@@ -588,7 +604,10 @@ async def test_building_the_reranker_counts_toward_its_timeout() -> None:
 
     result = await _search(world)
 
-    assert (result.reranked, result.fallback_reason) == (False, FallbackReason.RERANKER_TIMEOUT)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (
+        False,
+        FallbackReason.RERANKER_TIMEOUT,
+    )
 
 
 @pytest.mark.parametrize(
@@ -620,7 +639,10 @@ async def test_a_reranker_profile_that_cannot_be_read_keeps_the_order_and_says_s
     result = await _search(world)
 
     assert [r.chunk_id for r in result.results] == found
-    assert (result.reranked, result.fallback_reason) == (False, FallbackReason(reason))
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (
+        False,
+        FallbackReason(reason),
+    )
     assert not world.factory.built
     assert "s3cret" not in caplog.text
     if failure is not None:
@@ -644,7 +666,7 @@ async def test_the_reranker_profile_is_read_once_per_search(
 
     result = await _search(world)
 
-    assert result.reranked is True
+    assert bool(result.coverage.reranked) is True
     assert reads == [ModelRole.RERANKER]
 
 
@@ -706,7 +728,10 @@ async def test_a_closed_http_client_keeps_the_order_and_says_so(
     result = await _search(world)
 
     assert [r.chunk_id for r in result.results] == found
-    assert (result.reranked, result.fallback_reason) == (False, FallbackReason.RERANKER_FAILED)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (
+        False,
+        FallbackReason.RERANKER_FAILED,
+    )
     assert "RuntimeError" in caplog.text
     assert QUERY not in caplog.text.replace("retrieval", "")
 
@@ -727,7 +752,10 @@ async def test_whatever_a_reranker_raises_keeps_the_order_and_names_only_its_kin
 
     result = await _search(world)
 
-    assert (result.reranked, result.fallback_reason) == (False, FallbackReason.RERANKER_FAILED)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (
+        False,
+        FallbackReason.RERANKER_FAILED,
+    )
     assert f"it failed ({kind})" in caplog.text
     assert "client closed" not in caplog.text
 
@@ -740,7 +768,10 @@ async def test_a_partly_installed_sdk_keeps_the_order_and_says_so(
 
     result = await _search(world)
 
-    assert (result.reranked, result.fallback_reason) == (False, FallbackReason.RERANKER_FAILED)
+    assert (bool(result.coverage.reranked), result.retrieval.fallback_reason) == (
+        False,
+        FallbackReason.RERANKER_FAILED,
+    )
     assert "could not be built (ImportError)" in caplog.text
     assert "openai" not in caplog.text
 
