@@ -29,7 +29,7 @@ from exactdocs.bootstrap import cli, instance_lock
 from exactdocs.bootstrap import move_to_postgres as move
 from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE, KEY_FILE
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
-from exactdocs.bootstrap.database import StartupError
+from exactdocs.bootstrap.database import StartupError, schema_head
 from exactdocs.bootstrap.instance_lock import instance_exclusively, instance_lock_path
 from exactdocs.bootstrap.move_to_postgres import (
     MoveError,
@@ -604,6 +604,27 @@ async def test_a_value_only_the_previous_key_opens_is_reported(
     summary = await move_to_postgres(settings, target.url)
 
     assert summary.previous_key_needed
+
+
+@integration.POSTGRES
+async def test_ai_spend_past_two_to_the_31_moves_and_reads_back(
+    instance: Instance, target: PostgresDatabase
+) -> None:
+    with _sqlite(instance.database) as db:  # the ledger's counters are bigint since #722
+        db.execute(
+            "INSERT INTO retrieval_ai_spend (scope_kind, scope_id, window_kind, window_start,"
+            " input_tokens, output_tokens, usd_micros, local_tokens) VALUES"
+            " ('instance', '', 'month', '2026-11', 5000000000, 2147483648, 3000000000,"
+            " 4000000000)"
+        )
+
+    await move_to_postgres(instance.settings, target.url)
+
+    assert _query(
+        target,
+        "SELECT input_tokens, output_tokens, usd_micros, local_tokens FROM retrieval_ai_spend",
+    ) == [(5_000_000_000, 2_147_483_648, 3_000_000_000, 4_000_000_000)]
+    assert _query(target, "SELECT version_num FROM alembic_version") == [(schema_head(),)]
 
 
 @integration.POSTGRES
