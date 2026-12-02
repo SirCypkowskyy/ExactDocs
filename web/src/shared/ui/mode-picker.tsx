@@ -184,8 +184,14 @@ export function ModePicker(props: Single | Multiple) {
                     <Info aria-hidden="true" />
                   </IconButton>
                 </PopoverTrigger>
-                <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)]">
-                  <h3 className="text-body font-semibold">{text.name}</h3>
+                <PopoverContent
+                  align="end"
+                  aria-labelledby={`${id}-${mode}-about`}
+                  className="w-80 max-w-[calc(100vw-2rem)]"
+                >
+                  <h3 id={`${id}-${mode}-about`} className="text-body font-semibold">
+                    {text.name}
+                  </h3>
                   <dl className="mt-2 flex flex-col gap-2.5 text-small">
                     {(["does", "helps", "costs", "benchmark"] as const).map((part) => (
                       <div key={part}>
