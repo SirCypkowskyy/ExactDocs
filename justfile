@@ -124,6 +124,10 @@ retrieval-bench *args:
 retrieval-grid *args:
     uv run python packages/exactdocs/evals/run_retrieval_grid.py {{ args }}
 
+# Retrieval variants: eval-only changes to the default search (query, tokens, weights, rerankers, fusion, result size), each tested against it on one part of the golden set (docs/evals/retrieval-variants.md)
+retrieval-variants *args:
+    uv run python packages/exactdocs/evals/run_retrieval_variants.py {{ args }}
+
 # Text scorer: calibrate scoring from a result's text against chunk-ID scoring on BM25 (docs/evals/text-scoring.md)
 text-bench *args:
     uv run python packages/exactdocs/evals/run_text_bench.py {{ args }}

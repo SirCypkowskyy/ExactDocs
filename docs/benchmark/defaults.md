@@ -135,6 +135,11 @@ Each names the issue whose benchmark found it; none has an issue of its own yet.
   (#490, [Golden set](golden-set.md)), but no person has reviewed them. The intervals measure
   sampling noise only (which cases happen to be in the set), not mistakes in the cases.
 - **Gaps in the matrix.** Every hosted configuration is unmeasured (#347).
+- **Rerankers and result size (#732, #734, #735).** On the golden set's held-out part a current
+  reranker over BM25's first 32 chunks lifts rank 1 by 13.5 points
+  (`gte-reranker-modernbert-base`, p 0.002) to 22.6 (an LLM judge), and lets a search return
+  three chunks, 28% of today's text, with no metric significantly worse
+  ([Rerankers, the query and result size](retrieval/variants.md)). Nothing ships from it yet.
 - **Eval-only variants.** The grid's best variant, hybrid on bge-small at `h6` grouped by
   article, leads BM25 at `default` by 3.8 points of recall@5 (p 0.013), under the 5-point
   margin, and loses within every token budget

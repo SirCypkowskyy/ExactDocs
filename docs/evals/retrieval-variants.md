@@ -1,0 +1,94 @@
+# Retrieval variants
+
+!!! abstract "TL;DR"
+    - `just retrieval-variants` changes the **search** and nothing else: the words matched, how
+      tokens are cut and stemmed, the column weights, a reranker, how two halves are fused, and
+      how much is returned (#732, #734, #735).
+    - It keeps the corpus as the importer stored it and builds the index in process, as ExactDocs'
+      SQLite index is built, so its plain variant gives every case the rank the app gives it.
+    - Each variant is tested against the shipped search by the benchmark's paired tests, on one
+      part of the golden set: settings are chosen with `--part tuning`, results published from
+      `--part held-out`.
+    - A reranker or an embedding model never becomes a dependency: its scores are read from a
+      file that `variant_scores.py` writes.
+
+The [retrieval benchmark](retrieval-benchmark.md) measures what ExactDocs ships, and the
+[grid](retrieval-grid.md) cuts and embeds the corpus other ways. This tool is for the questions
+between them: what a change to the search itself would do. Nothing in it changes what ExactDocs
+ships.
+
+```bash
+just retrieval-variants --offline --part tuning                       # choose settings here
+just retrieval-variants --offline --part held-out --scores <folder>   # publish from here
+just retrieval-variants --offline --part tuning --only 'content-*,news-*'
+```
+
+## What a run does
+
+1. It imports every pinned version at the `default` chunking into a temporary model-free instance
+   and reads back the chunks the importer stored.
+2. It indexes them in an in-memory SQLite FTS5 table with ExactDocs' columns, tokenizer and
+   weights. A file that is the same in two versions is indexed once, as ExactDocs stores a blob's
+   chunks once, so the BM25 statistics are those of the app's index. Ties are broken by chunk ID,
+   as in the app.
+3. Each variant of `packages/exactdocs/evals/golden/variants.yaml` searches the version a case
+   asks, takes BM25's best 50 chunks, applies its settings and returns its chunks, grouped by
+   article as `search_docs` groups them.
+4. Each case is scored by chunk ID with the benchmark's own rows
+   ([metrics](retrieval-benchmark.md#metrics)), and each variant is tested against the first one
+   in the file, the shipped search.
+
+The report is `<out>/retrieval-variants.json` and `.md` (default `reports/evals/variants/`), in
+the retrieval benchmark's format. A test holds the plain variant to the rank the app's own search
+gives each case.
+
+## The settings
+
+A setting left out is the shipped search's.
+
+| Setting | Values | What it does |
+|---|---|---|
+| `query` | `all`, `content` | `content` leaves the question's filler out of the query (`how`, `do`, `i`, `the`, `what` ...: `TERM_HASH_STOP_WORDS`) |
+| `tokens` | `indexed`, `clean` | `clean` indexes the heading, path and text as whole words without a leading dot or a trailing full stop or dash: `.safeParse()` as `safeparse` |
+| `stem` | `true` | FTS5's `porter` stemmer in front of the tokenizer |
+| `weights` | four numbers | the heading, path, text and identifiers weights (20, 4, 1 and 0.1 as shipped) |
+| `news_weight` | 0 to 1 | multiplies the BM25 score of a chunk whose article path looks like a blog post, a changelog or release notes, unless the question asks what changed (`changed`, `still`, `upgrade`, a version ...) |
+| `rerank`, `rerank_top_n` | a scores file, a depth | the first `rerank_top_n` chunks (32 unless given) are reordered by the scores in `<scores>/<rerank>.json`; the rest keep their order |
+| `dense`, `fusion`, `rrf_k`, `alpha` | a scores file, `rrf` or `convex` | BM25's chunks are fused with a dense ranking read from a file: by reciprocal rank fusion, or by `alpha` times the dense score plus the rest times BM25's, each scaled to 0..1 over its own half |
+| `results` | 1 to 50 | how many chunks are returned (10 as the benchmark asks) |
+| `min_score_ratio` | 0 to 1 | only the chunks scoring at least this share of the first one's BM25 score are returned |
+| `token_budget` | tokens | chunks are returned best first while they fit; the first always is |
+| `group_by` | `article`, `chunk` | as `search_docs` groups |
+
+## Scores files
+
+A variant with `rerank` or `dense` reads what a model said from `<scores>/<name>.json`: per case
+and chunk ID a score, and per case the time scoring took. Without the file the variant is reported
+unavailable. The latency of a reranked variant is the in-process search plus that recorded time.
+
+`--candidates <file>` writes every case's BM25 candidates with their text.
+`packages/exactdocs/evals/variant_scores.py` scores them with a local cross-encoder, a
+Cohere-compatible `/rerank` endpoint or an LLM judge behind an OpenAI-compatible endpoint, and
+writes the scores file:
+
+```bash
+just retrieval-variants --offline --only none --candidates candidates.json
+uv run --with sentence-transformers python packages/exactdocs/evals/variant_scores.py \
+  cross-encoder Alibaba-NLP/gte-reranker-modernbert-base candidates.json scores/gte-modernbert-base.json
+RERANK_API_KEY=... uv run python packages/exactdocs/evals/variant_scores.py \
+  cohere jina-reranker-v3 candidates.json scores/jina-reranker-v3.json --url https://api.jina.ai/v1/rerank
+JUDGE_API_KEY=... uv run python packages/exactdocs/evals/variant_scores.py \
+  judge anthropic/claude-haiku-5.5 candidates.json scores/judge-haiku-5.5.json \
+  --url https://openrouter.ai/api/v1/chat/completions --cut 3000
+```
+
+The judge is asked with ExactDocs' own judge instructions. A hosted run costs money and is started
+by hand, never in CI. The scores behind the recorded run are kept in
+`packages/exactdocs/evals/results/variant-scores/`, so its results can be computed again without a
+model.
+
+## When it runs
+
+By hand. The tests (`tests/evals/test_retrieval_variants.py`) run every setting on a few chunks
+and the command on the tiny corpus, with scores written by the test. The recorded run is on
+[Rerankers, the query and result size](../benchmark/retrieval/variants.md).
