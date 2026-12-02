@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
-import { type ApiPath, getJson } from "@/shared/lib/http";
+import { type ApiPath, getJson, sendJson } from "@/shared/lib/http";
 import { AI_KEY } from "@/shared/lib/query-keys";
-import type { AiUsage, Health } from "../model/notices";
+import type { AiUsage, Health, ReleaseCheck } from "../model/notices";
 
 /*
  * What the banner polls. Once a minute while the tab is visible: TanStack Query stops the interval
@@ -35,3 +35,15 @@ export const aiUsageQueryOptions = () =>
     queryFn: ({ signal }) => getJson<AiUsage>("/v1/ai/usage", { signal }),
     ...polling,
   });
+
+/** The release check (#736): whether it is on, and the newer release it found. Operators only. */
+export const releaseCheckQueryOptions = () =>
+  queryOptions({
+    queryKey: ["instance", "release-check"] as const,
+    queryFn: ({ signal }) => getJson<ReleaseCheck>("/v1/instance/release-check", { signal }),
+    ...polling,
+  });
+
+/** Switch the release check on or off (409 when the server's configuration sets it). */
+export const setReleaseCheck = (enabled: boolean) =>
+  sendJson<ReleaseCheck>("PUT", "/v1/instance/release-check", { enabled });

@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Check, Copy, TriangleAlert, X } from "lucide-react";
+import { ArrowRight, Check, Copy, ExternalLink, TriangleAlert, X } from "lucide-react";
 import { type ReactNode, useId, useRef } from "react";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { relativeTime } from "@/shared/lib/time";
@@ -8,7 +8,12 @@ import { useFlash } from "@/shared/lib/use-flash";
 import { useNow } from "@/shared/lib/use-now";
 import { cn } from "@/shared/lib/utils";
 import { IconButton } from "@/shared/ui/button";
-import { aiUsageQueryOptions, healthQueryOptions } from "../api/instance-status";
+import { guideUrl } from "@/shared/ui/page-help";
+import {
+  aiUsageQueryOptions,
+  healthQueryOptions,
+  releaseCheckQueryOptions,
+} from "../api/instance-status";
 import { useDismissed } from "../hooks/use-dismissed";
 import { messages } from "../messages";
 import { dismissKey, type Notice, noticesOf } from "../model/notices";
@@ -25,10 +30,30 @@ const action =
 /** What the banner tells operators to run where the server runs. */
 const REINDEX = "exactdocs reindex";
 
+/** A link out of the app, in a new tab, said so to screen readers. */
+function Away({ href, children }: { href: string; children: ReactNode }) {
+  const t = useMessages(messages);
+  return (
+    <a href={href} target="_blank" rel="noopener noreferrer" className={action}>
+      {children}
+      <ExternalLink aria-hidden="true" data-icon-motion="out" />
+      <span className="sr-only">{t.footer.newTab}</span>
+    </a>
+  );
+}
+
 function NoticeAction({ notice }: { notice: Notice }) {
   const t = useMessages(messages);
   const c = useMessages(common);
   const [copied, flash] = useFlash(2000);
+  if (notice.kind === "release") {
+    return (
+      <>
+        <Away href={notice.notes}>{t.release.notes}</Away>{" "}
+        <Away href={guideUrl("deployment/upgrading/")}>{t.release.upgrade}</Away>
+      </>
+    );
+  }
   if (notice.kind === "reindex") {
     // The fix happens on the server: the action hands over the command.
     const copy = () => {
@@ -70,6 +95,8 @@ function NoticeText({ notice }: { notice: Notice }): ReactNode {
         notice.window,
         relativeTime(notice.resetsAt, now, language, { future: true }),
       );
+    case "release":
+      return t.release.text(notice.version, notice.running);
   }
 }
 
@@ -119,11 +146,14 @@ export function InstanceBanner({ operator }: { operator: boolean }) {
   const t = useMessages(messages);
   const health = useQuery({ ...healthQueryOptions(), enabled: operator });
   const usage = useQuery({ ...aiUsageQueryOptions(), enabled: operator });
+  const release = useQuery({ ...releaseCheckQueryOptions(), enabled: operator });
   const { dismissed, dismiss } = useDismissed();
   const region = useRef<HTMLDivElement>(null);
   if (!operator) return null;
 
-  const notices = noticesOf(health.data, usage.data).filter((n) => !dismissed.has(dismissKey(n)));
+  const notices = noticesOf(health.data, usage.data, release.data).filter(
+    (n) => !dismissed.has(dismissKey(n)),
+  );
 
   function onDismiss(notice: Notice, index: number) {
     dismiss(dismissKey(notice));

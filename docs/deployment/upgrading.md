@@ -6,6 +6,7 @@
     - On PostgreSQL, stop every process first.
     - A release that says **Requires reindex** needs `exactdocs reindex`, which runs while the server serves.
     - External index backends are rebuilt from the database with `exactdocs index rebuild`.
+    - The release check, off by default, tells operators in the web UI when a newer release is out.
 
 On PostgreSQL, stop every process first (see [PostgreSQL](postgresql.md)).
 
@@ -54,3 +55,23 @@ A **DuckDB** file is the exception to "while the server keeps serving": it is op
 only, so stop the server, run `exactdocs index check` or `rebuild`, and start it again (the
 command is refused, naming the server's process, while it runs). See
 [DuckDB](../configuration/index-backends/duckdb.md).
+
+## Hearing about a new release
+
+The release check is off by default. Switched on, with `EXACTDOCS_UPDATE_CHECK=true` (or
+`update_check = true` in `exactdocs.toml`) or with *Release check* on *Overview* in the web UI,
+the server asks PyPI for the latest ExactDocs release and shows operators a banner in the web UI
+when it is newer, with links to its release notes and to this page. A dismissed banner comes back
+for the next release only.
+
+- **What is asked:** `GET https://pypi.org/pypi/exactdocs/json`, with `User-Agent:
+  ExactDocs/<version>` and no other information about the instance.
+- **How often:** at most once a day for the whole instance (the time is kept in the database),
+  with a 5-second timeout. A failure is logged at `INFO` and changes nothing.
+- **Through what:** the instance's outbound proxy and CA bundle, as git uses them
+  ([Outbound connections](../configuration/outbound.md)).
+- **What counts:** a stable release newer than the running one, compared as PEP 440 versions. A
+  development build and pre-releases show nothing.
+
+Set in the configuration, the switch cannot be changed in the web UI. Operators can read the same
+report at `GET /api/v1/instance/release-check`. See [the decision](../decisions/release-check.md).
