@@ -1161,6 +1161,7 @@
               "description": "Why a search was answered by a cheaper mode than the one it would have used.",
               "enum": [
                 "mode_unavailable",
+                "mode_not_allowed",
                 "embedding_in_progress",
                 "llm_budget_reached",
                 "llm_rate_limited",
@@ -1605,6 +1606,7 @@
               "description": "Why a search was answered by a cheaper mode than the one it would have used.",
               "enum": [
                 "mode_unavailable",
+                "mode_not_allowed",
                 "embedding_in_progress",
                 "llm_budget_reached",
                 "llm_rate_limited",
