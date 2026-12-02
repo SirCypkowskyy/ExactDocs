@@ -198,6 +198,9 @@ class RepositoryTooLargeError(ValidationError):
             limit: The most bytes (or files, with ``files``) accepted.
             files: Whether ``limit`` counts files, not bytes.
         """
+        self.limit = limit
+        self.files = files
+        self.setting = FETCH_FILES_SETTING if files else FETCH_BYTES_SETTING
         if files:
             super().__init__(
                 f"the fetch holds more than {limit} files ({FETCH_FILES_SETTING}): "
@@ -208,6 +211,25 @@ class RepositoryTooLargeError(ValidationError):
                 f"the selected files are larger than {_size(limit)} ({FETCH_BYTES_SETTING}): "
                 "raise that setting, or import fewer paths"
             )
+
+
+class FilesOverBudgetError(ValidationError):
+    """The files a caller fetched by path are more than its own budget for them.
+
+    Not a setting's limit (that is ``RepositoryTooLargeError``): the importer turns the files
+    away as over what is left of the version's image budget.
+    """
+
+    code = "files_over_budget"
+
+    def __init__(self, budget: int) -> None:
+        """Name the budget that was exceeded.
+
+        Args:
+            budget: The most bytes the files could add up to.
+        """
+        super().__init__(f"the files are larger than their budget of {_size(budget)}")
+        self.budget = budget
 
 
 class TreeTooLargeError(ValidationError):

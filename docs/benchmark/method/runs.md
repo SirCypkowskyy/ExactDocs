@@ -18,6 +18,7 @@ from the recorded runs.
 | quick tests of all three benchmarks and the text scorer | every pull request (`uv run pytest`, `uv run behave`) | stand-ins only, tiny local corpora |
 | `just golden-validate` rules | every pull request (pytest) | none |
 | ingestion benchmark `--check` | by hand: the manual *Eval* workflow (`eval.yml`) | none |
+| write-turn benchmark | by hand (`just write-turn-bench`, with `--postgres-url` for PostgreSQL);<br/>a small run on every pull request (`uv run pytest`) | none |
 | retrieval benchmark, BM25 at `default`, `--check` | by hand: the manual *Eval* workflow (`eval.yml`) | none |
 | retrieval benchmark with local models | by hand (`just retrieval-bench --offline`) | local, pulled with `exactdocs models pull` |
 | retrieval benchmark, hosted configurations | by hand: the manual *Retrieval eval (real providers)* workflow (`eval-providers.yml`),<br/>with the `benchmark` input ticked | hosted |
@@ -65,7 +66,7 @@ versions where the right code differs. The task format, the sandbox and the comm
 The tables on the benchmark pages are not typed by hand. Each page holds generated blocks between
 `<!-- bench:<name> -->` and `<!-- /bench -->` markers, and `just bench-pages` refills them from
 `packages/exactdocs/evals/results/ingestion.json`, `retrieval.json`, `agent.json`,
-`grounded-docs.json`, `harness-bench.json`, `coding-tasks.json`, the grid's
+`grounded-docs.json`, `harness-bench.json`, `coding-tasks.json`, `write-turns.json`, the grid's
 `retrieval-grid-rank1.json`, `retrieval-grid-grouped.json` and `retrieval-grid-variants.json` and the golden set, with the benchmarks' own Markdown renderers. Everything outside the markers is
 prose.
 

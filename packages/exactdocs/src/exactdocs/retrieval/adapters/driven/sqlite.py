@@ -211,7 +211,8 @@ ai_providers = Table(
 )
 
 # The spend ledger (docs/decisions/ai-retrieval/cost.md, *Cost and budgets*): one row per scope and
-# UTC window, added to atomically. US dollars are whole millionths, so additions stay exact.
+# UTC window, added to atomically. US dollars are whole millionths, so additions stay exact; the
+# counters are 64-bit, as the budgets they are compared with (PostgreSQL's integer stopped at 2^31).
 ai_spend = Table(
     "retrieval_ai_spend",
     metadata,
@@ -219,13 +220,13 @@ ai_spend = Table(
     Column("scope_id", Text, primary_key=True),
     Column("window_kind", Text, primary_key=True),  # SpendWindow value
     Column("window_start", Text, primary_key=True),  # ISO date, UTC
-    Column("input_tokens", Integer, nullable=False, server_default="0"),
-    Column("output_tokens", Integer, nullable=False, server_default="0"),
-    Column("requests", Integer, nullable=False, server_default="0"),
-    Column("usd_micros", Integer, nullable=False, server_default="0"),
-    Column("unpriced", Integer, nullable=False, server_default="0"),  # requests without a price
+    Column("input_tokens", BigInteger, nullable=False, server_default="0"),
+    Column("output_tokens", BigInteger, nullable=False, server_default="0"),
+    Column("requests", BigInteger, nullable=False, server_default="0"),
+    Column("usd_micros", BigInteger, nullable=False, server_default="0"),
+    Column("unpriced", BigInteger, nullable=False, server_default="0"),  # requests without a price
     # Of the tokens, those of in-process (local) models: no token budget counts them (#284).
-    Column("local_tokens", Integer, nullable=False, server_default="0"),
+    Column("local_tokens", BigInteger, nullable=False, server_default="0"),
 )
 # HyDE's hypothetical answers (#94), by the searched manifest, the `llm` model and a SHA-256 of
 # the normalized query (never its text). A changed version has a new manifest, so a new key; the

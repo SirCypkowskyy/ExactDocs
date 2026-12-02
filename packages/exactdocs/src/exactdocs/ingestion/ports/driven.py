@@ -487,8 +487,10 @@ class GitGateway(Protocol):
 
         Like ``fetch`` (same folder rules, verbatim files, credentials, errors), but nothing else
         is checked out, not even the README, and the download is bounded by ``max_bytes``:
-        ``RepositoryTooLargeError`` when a server sends more. Paths are literal, never patterns.
-        A path the commit does not have is simply absent from the folder.
+        ``FilesOverBudgetError`` when a server sends more. What the repository needs besides the
+        files (its trees, its index) does not count against ``max_bytes``. The fetch limits still
+        hold: ``RepositoryTooLargeError``, naming the setting, when one is hit first. Paths are
+        literal, never patterns. A path the commit does not have is simply absent from the folder.
 
         Args:
             repository: The repository.

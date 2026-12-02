@@ -341,6 +341,44 @@ async def test_the_sql_ledger_adds_up_across_concurrent_writers(engine: AsyncEng
     assert {r.requests for r in rows if r.window is SpendWindow.DAY} == {20}
 
 
+async def test_the_sql_ledger_counts_past_32_bits_in_one_window(engine: AsyncEngine) -> None:
+    """A month's spend past 2^31 micro-dollars and tokens keeps counting (#722)."""
+    big = 2**31 - 1_000  # about $2,147 or 2.1 billion tokens: PostgreSQL's integer held no more
+    month = SpendKey(
+        scope_kind="instance",
+        scope_id="",
+        window=SpendWindow.MONTH,
+        window_start=SpendWindow.MONTH.start(T0),
+    )
+    entry = SpendEntry(
+        scope_kind=month.scope_kind,
+        scope_id=month.scope_id,
+        window=month.window,
+        window_start=month.window_start,
+        input_tokens=big,
+        output_tokens=big,
+        requests=big,
+        usd_micros=big,
+        unpriced=big,
+        local_tokens=big,
+    )
+    for ledger in (SqliteSpendLedger(engine=engine), InMemorySpendLedger()):
+        await ledger.add([entry])
+        await ledger.add([entry])  # the window passes 2^31 here
+        await ledger.add([replace(entry, usd_micros=3_000_000_000)])  # one entry past it alone
+
+        row = (await ledger.get([month]))[month]
+
+        assert (
+            row.input_tokens,
+            row.output_tokens,
+            row.requests,
+            row.unpriced,
+            row.local_tokens,
+        ) == (3 * big,) * 5, type(ledger)
+        assert row.usd_micros == 2 * big + 3_000_000_000, type(ledger)
+
+
 async def test_embedding_sources_are_read_on_every_sql_database(container: Container) -> None:
     await container.retrieval.index_manifest(
         IndexManifestCommand(
