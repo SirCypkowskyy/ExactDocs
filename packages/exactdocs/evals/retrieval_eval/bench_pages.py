@@ -29,7 +29,8 @@ from load_bench.report import LoadReport
 from load_bench.report import body as load_body
 from retrieval_eval import bench_history
 from retrieval_eval.dataset import GoldenKind
-from retrieval_eval.golden import load_cases, load_corpus
+from retrieval_eval.golden import load_cases, load_corpus, load_golden
+from retrieval_eval.golden_failures import FAILURES_FILE, failures_block, load_failures
 from retrieval_eval.golden_review import load_review, review_block
 from retrieval_eval.grid_cli import GridReport
 from retrieval_eval.grid_cli import page_block as grid_block
@@ -166,6 +167,31 @@ def retrieval_blocks(report: RetrievalBenchReport) -> dict[str, str]:
         "defaults": defaults.removeprefix("## Recommended defaults").strip(),
         "retrieval": ("## Every configuration" + rest).strip(),
     }
+
+
+def failures_block_of(report: RetrievalBenchReport) -> str:
+    """Why the recorded run's default search did not put an answer first (``failures.yaml``).
+
+    Args:
+        report: The recorded retrieval run.
+
+    Returns:
+        The Markdown; a note when the reading is of another run than the recorded one.
+    """
+    failures = load_failures()
+    if failures.run.get("golden") != report.golden:
+        return (
+            f"The reading in `{FAILURES_FILE.name}` is of the golden set "
+            f"`{failures.run.get('golden')}`; the recorded run is of `{report.golden}`. "
+            "Read the failures again."
+        )
+    result = next(
+        r
+        for r in report.results
+        if (r.configuration, r.chunking)
+        == (failures.run["configuration"], failures.run["chunking"])
+    )
+    return failures_block(failures, load_golden().cases, result)
 
 
 def agent_blocks(report: BenchReport) -> dict[str, str]:
@@ -349,6 +375,7 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
     rows = history(results) if rows is None else rows
     return {
         "golden": golden_block(),
+        "retrieval-failures": failures_block_of(retrieval),
         "golden-review": review_block(load_review()),
         "ingestion": ingestion_block(ingestion),
         **retrieval_blocks(retrieval),

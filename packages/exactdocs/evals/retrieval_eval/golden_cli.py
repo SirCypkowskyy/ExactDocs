@@ -14,6 +14,9 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Final
 
+import yaml
+from pydantic_evals import Dataset
+
 from exactdocs.bootstrap.container import Container
 from exactdocs.catalog.dtos import (
     ChunkingIn,
@@ -26,11 +29,13 @@ from exactdocs.ingestion.constants import IMPORT_JOB
 from exactdocs.ingestion.models import Job, JobId, ProblemCode, RefKind
 from exactdocs_kernel import SystemClock
 from fixture_import import importer
+from retrieval_eval.dataset import Answer, CaseInfo, Question, fingerprint
 from retrieval_eval.fixture import model_free_container
 from retrieval_eval.golden import (
     CASES_DIR,
     CORPUS_FILE,
     Corpus,
+    GoldenCase,
     Project,
     default_cache_dir,
     fetch,
@@ -39,10 +44,26 @@ from retrieval_eval.golden import (
     schema_problems,
     section_problems,
 )
+from retrieval_eval.golden_failures import FAILURES_FILE, failure_problems, load_failures
 from retrieval_eval.golden_review import REVIEW_FILE, review_file_problems
+from retrieval_eval.golden_split import (
+    SPLIT_FILE,
+    SPLIT_SEED,
+    Split,
+    draw_split,
+    load_split,
+    split_problems,
+)
 
 IMPORT_REPORT: Final[Path] = Path("reports/evals/golden-import.json")
 """Where ``import`` writes what it imported, by default."""
+SPLIT_HEADER: Final[str] = (
+    "# The golden set's held-out part (#732): results are published from these cases, and\n"
+    "# settings are chosen on the others. Drawn once by `just golden-split`\n"
+    "# (retrieval_eval/golden_split.py); see docs/evals/golden-set.md. Do not tune on a case\n"
+    "# listed here.\n"
+)
+"""The comment ``split`` writes at the top of ``split.yaml``."""
 
 
 @dataclass(
@@ -182,7 +203,10 @@ def _parser() -> argparse.ArgumentParser:
         prog="golden",
         description="The golden set over pinned upstream docs (docs/evals/golden-set.md).",
     )
-    parser.add_argument("command", choices=["fetch", "validate", "import"])
+    parser.add_argument("command", choices=["fetch", "validate", "import", "split"])
+    parser.add_argument(
+        "--seed", type=int, default=SPLIT_SEED, help="split: the random seed (default: %(default)s)"
+    )
     parser.add_argument(
         "--cache-dir",
         type=Path,
@@ -239,6 +263,7 @@ def _validate(corpus: Corpus, cases_dir: Path, repos: dict[str, Path], projects:
     cases, problems = load_cases(cases_dir)
     problems += schema_problems(cases, corpus)
     problems += review_file_problems(cases, cases_dir.parent / REVIEW_FILE.name)
+    problems += part_file_problems([case for _, case in cases], cases_dir.parent)
     wanted = {p.id for p in selected(corpus, projects)}
     checked = [(project, case) for project, case in cases if project in wanted]
     problems += section_problems(checked, corpus, repos)
@@ -249,6 +274,50 @@ def _validate(corpus: Corpus, cases_dir: Path, repos: dict[str, Path], projects:
         return 1
     files = len({project for project, _ in cases})
     sys.stdout.write(f"golden set: {len(cases)} cases in {files} files, every section exists\n")
+    return 0
+
+
+def part_file_problems(cases: Sequence[GoldenCase], folder: Path) -> list[str]:
+    """Check ``split.yaml`` and ``failures.yaml`` beside the case files, where they exist.
+
+    Args:
+        cases: The golden set.
+        folder: The folder holding both files.
+
+    Returns:
+        The problems of the recorded split and of the recorded failure reading.
+    """
+    problems = []
+    if (path := folder / SPLIT_FILE.name).exists():
+        problems += split_problems(cases, load_split(path))
+    if (path := folder / FAILURES_FILE.name).exists():
+        problems += failure_problems(load_failures(path), cases)
+    return problems
+
+
+def _split(cases_dir: Path, seed: int) -> int:
+    """Draw the tuning and held-out split and record it beside the case files.
+
+    Args:
+        cases_dir: The case files.
+        seed: The random seed.
+
+    Returns:
+        The exit code: 1 when a case file does not load.
+    """
+    cases, problems = load_cases(cases_dir)
+    if problems:
+        sys.stderr.write("\n".join(problems) + "\n")
+        return 1
+    golden = [case for _, case in cases]
+    dataset = Dataset[Question, Answer, CaseInfo](name="golden", cases=golden)
+    split = Split(seed=seed, drawn_from=fingerprint(dataset), held_out=draw_split(golden, seed))
+    path = cases_dir.parent / SPLIT_FILE.name
+    text = yaml.safe_dump(split.model_dump(), sort_keys=False, allow_unicode=True, width=1000)
+    path.write_text(SPLIT_HEADER + text, encoding="utf-8")
+    sys.stdout.write(
+        f"{path}: {len(split.held_out)} held-out cases of {len(golden)}, seed {seed}\n"
+    )
     return 0
 
 
@@ -300,6 +369,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         The exit code.
     """
     args = _parser().parse_args(argv)
+    if args.command == "split":
+        return _split(args.cases, args.seed)
     corpus = load_corpus(args.corpus)
     projects = selected(corpus, args.projects)
     try:
