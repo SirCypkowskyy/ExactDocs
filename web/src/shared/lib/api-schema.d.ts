@@ -5495,7 +5495,8 @@ export interface components {
             readonly instance_mode: components["schemas"]["RetrievalMode"] | null;
             /**
              * Modes
-             * @description Every mode: whether it can run now, and whether the caller's own account may use it.
+             * @description Every mode: whether it can run now. `allowed` is always true here: a rule is written for
+             *     other accounts, whatever the operator's own account may use.
              */
             readonly modes: readonly components["schemas"]["ModeStatusOut"][];
         };

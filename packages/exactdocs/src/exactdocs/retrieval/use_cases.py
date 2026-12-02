@@ -4141,7 +4141,8 @@ class ListModeRulesUseCase:
         return ModeRulesOut(
             rules=[ModeRuleOut.from_model(rule) for rule in await self.modes.policy.rules()],
             instance_mode=self.modes.instance_mode,
-            modes=ModeStatusOut.all_of(await self.modes.for_caller("", LibraryAi())),
+            # Not limited to the operator's own account: a rule is written for other accounts.
+            modes=ModeStatusOut.all_of(await self.modes.registry("", LibraryAi())),
         )
 
 

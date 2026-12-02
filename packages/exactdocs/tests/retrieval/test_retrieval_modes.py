@@ -954,3 +954,14 @@ async def test_an_accounts_own_mode_is_stored_replaced_and_cleared(
     await mode_settings.set_account_mode(ME, None)
 
     assert await mode_settings.account_mode(ME) is None
+
+
+async def test_an_operator_limited_by_a_rule_still_sees_every_mode_to_write_rules_with() -> None:
+    limited = _rule(ROLE, "admin", BM25)
+    world = await _build(EMBEDDING, searcher=_member(role="admin"), mode_rules=(limited,))
+
+    listed = await world.module.list_mode_rules(ListModeRulesQuery())
+    own = await world.module.get_account_retrieval(GetAccountRetrievalQuery(account=ME))
+
+    assert all(status.allowed for status in listed.modes)
+    assert [status.mode for status in own.modes if status.allowed] == [BM25]

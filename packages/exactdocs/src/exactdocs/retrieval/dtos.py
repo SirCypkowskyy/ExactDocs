@@ -1826,7 +1826,8 @@ class ModeRulesOut(_Dto):
     instance_mode: RetrievalMode | None
     """The instance's setting (`EXACTDOCS_AI__MODE`); null: the best mode configured."""
     modes: list[ModeStatusOut]
-    """Every mode: whether it can run now, and whether the caller's own account may use it."""
+    """Every mode: whether it can run now. `allowed` is always true here: a rule is written for
+    other accounts, whatever the operator's own account may use."""
 
 
 class ListModeRulesQuery(_Dto):
