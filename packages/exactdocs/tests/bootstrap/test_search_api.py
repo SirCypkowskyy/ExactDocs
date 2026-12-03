@@ -240,7 +240,10 @@ async def test_rest_search_all_takes_a_mode_and_several_libraries(
     too_many = await signed_in.get(url, params={"q": "x", "library": many})
 
     assert bm25.status_code == 200
-    assert (bm25.json()["retrieval_mode"], bm25.json()["fallback_reason"]) == ("bm25", None)
+    assert (bm25.json()["retrieval"]["mode"], bm25.json()["retrieval"].get("fallback_reason")) == (
+        "bm25",
+        None,
+    )
     assert bm25.json()["libraries_without_vectors"] == []
     # No embedding model here: the vector modes are not available, and the error says why.
     assert vector.status_code == 422

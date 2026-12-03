@@ -44,6 +44,10 @@ LOCAL_COMMANDS: Final[frozenset[str]] = frozenset(
         "user reset-password",
         "ai check",
         "ai estimate",
+        # The mode rules need an operator's session over REST, like the accounts (#731).
+        "ai modes list",
+        "ai modes allow",
+        "ai modes reset",
         "index check",
         "index rebuild",
         "models pull",
@@ -897,11 +901,12 @@ SECRETS_REFUSED_IN_FILE: Final[frozenset[str]] = frozenset(
 )
 """Top-level settings the configuration file may not hold: secrets come from the environment."""
 NAMED_MODEL_KINDS: Final[frozenset[str]] = frozenset(
-    {"anthropic", "google", "google-vertex", "openai"}
+    {"anthropic", "google", "google-vertex", "openai", "system-one"}
 )
 """Provider kinds whose API serves the models pydantic-ai's profiles name (#421): a model they
 do not know to think takes no thinking level. Behind every other kind (an OpenAI-compatible
-endpoint) a model pydantic-ai does not know gets ``reasoning_effort`` all the same."""
+endpoint) a model pydantic-ai does not know gets ``reasoning_effort`` all the same. The System
+One API's decision models take none either."""
 DEFAULT_BASE_URLS: Final[dict[str, str]] = {
     "openai": "https://api.openai.com/v1",
     "openrouter": "https://openrouter.ai/api/v1",
@@ -963,7 +968,9 @@ CHECK_PROMPT: Final[str] = "Reply with the single word OK."
 CHECK_MAX_TOKENS: Final[int] = 16
 """Output cap of a chat model check."""
 CHECK_TEXT: Final[str] = "ExactDocs connectivity check"
-"""What a check embeds, and reranks against itself."""
+"""What a check embeds, reranks against itself, and has a decision model judge."""
+CHECK_QUESTION: Final[str] = "Is this text a connectivity check?"
+"""The one yes/no question ``exactdocs ai check`` asks a decision model in the ``judge`` role."""
 WINDOW_RESET_GRACE_SECONDS: Final[float] = 5.0
 """Embedding is queued again this long after each UTC midnight, once the spend windows reset."""
 
@@ -1039,11 +1046,31 @@ at the same speed (#278)."""
 PINNED_MODEL_REVISIONS: Final[dict[str, str]] = {
     "BAAI/bge-small-en-v1.5": "aa8f8b060edb00e03bfdd08813a2949946c8ba55",
     "Xenova/ms-marco-MiniLM-L-6-v2": "a09144355adeed5f58c8ed011d209bf8ee5a1fec",
+    "Alibaba-NLP/gte-reranker-modernbert-base": "f7481e6055501a30fb19d090657df9ec1f79ab2c",
+    "Alibaba-NLP/gte-reranker-modernbert-base-int8": "f7481e6055501a30fb19d090657df9ec1f79ab2c",
 }
-"""The Hub commit each default model is pulled at (Qdrant/bge-small-en-v1.5-onnx-Q of
-2026-09-24, Xenova/ms-marco-MiniLM-L-6-v2 of 2025-06-30): a pull is reproducible, and a model
-pulled at another commit is refused until it is pulled again. Other models are pulled at the
-commit ``main`` points to then, which the marker records."""
+"""The Hub commit each default or recommended model is pulled at (Qdrant/bge-small-en-v1.5-onnx-Q
+of 2026-09-24, Xenova/ms-marco-MiniLM-L-6-v2 of 2025-06-30, gte-reranker-modernbert-base of
+2025-07-04): a pull is reproducible, and a model pulled at another commit is refused until it is
+pulled again. Other models are pulled at the commit ``main`` points to then, which the marker
+records."""
+MODERNBERT_RERANKER: Final[str] = "Alibaba-NLP/gte-reranker-modernbert-base"
+"""The recommended local cross-encoder (#744): 150M parameters, Apache-2.0, 8,192-token window.
+On the golden set's held-out part it lifts BM25's recall@1 from 69.9% to 83.5% (#735)."""
+MODERNBERT_RERANKER_INT8: Final[str] = f"{MODERNBERT_RERANKER}-int8"
+"""The same model quantized to 8 bits (its repository's ``onnx/model_int8.onnx``)."""
+CUSTOM_CROSS_ENCODERS: Final[dict[str, tuple[str, str, float]]] = {
+    MODERNBERT_RERANKER: (MODERNBERT_RERANKER, "onnx/model.onnx", 0.6),
+    MODERNBERT_RERANKER_INT8: (MODERNBERT_RERANKER, "onnx/model_int8.onnx", 0.15),
+}
+"""Cross-encoders fastembed does not list, registered with it when it is imported: model ->
+(Hub repository, ONNX file in it, size in GB). The model's own repository ships the ONNX export."""
+CROSS_ENCODER_MAX_TOKENS: Final[dict[str, int]] = {
+    MODERNBERT_RERANKER: 1024,
+    MODERNBERT_RERANKER_INT8: 1024,
+}
+"""Token window a cross-encoder reads per query and candidate, where it is shorter than the
+model's own: ModernBERT's 8,192 tokens cost time and were not what was measured (1,024, #735)."""
 LOCAL_PROFILE: Final[str] = "local"
 """The profile name the docs' ``local:<model>`` roles use."""
 LOCAL_PROFILE_HINT: Final[str] = "EXACTDOCS_AI__PROVIDERS__LOCAL__KIND=local"
@@ -1057,3 +1084,20 @@ HUB_FILES: Final[tuple[str, ...]] = (
 """The tokenizer and configuration files fetched with a model's ONNX file."""
 TOKENIZER_FILES: Final[tuple[str, ...]] = ("tokenizer.json", "tokenizer_config.json")
 """Files a pulled model must have besides its ONNX file (the others are optional)."""
+
+# ---------------------------------------------------------------- release_check (#736)
+RELEASE_SOURCE: Final[str] = "https://pypi.org/pypi/exactdocs/json"
+"""Where the release check asks for the latest stable release: PyPI's JSON API for the package
+(``info.version``), the index ``uvx exactdocs`` installs from."""
+RELEASE_NOTES: Final[str] = "https://github.com/SirCypkowskyy/ExactDocs/releases/tag/v{version}"
+"""The release notes of a release, by its version."""
+RELEASE_CHECK_EVERY: Final[float] = 86_400.0
+"""Seconds between two requests for the latest release: at most one a day, across restarts and
+processes (the time of the last one is kept in the database)."""
+RELEASE_CHECK_POLL_SECONDS: Final[float] = 3_600.0
+"""How often a server looks whether a request for the latest release is due (no request unless
+the check is on and the last one is a day old)."""
+RELEASE_CHECK_TIMEOUT: Final[float] = 5.0
+"""Seconds the request for the latest release may take, connecting included."""
+RELEASE_CHECK_STOP_SECONDS: Final[float] = 5.0
+"""How long a stopping server waits for a release check in flight before it stops without it."""

@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from exactdocs.bootstrap.constants import PINNED_MODEL_REVISIONS
+from exactdocs.bootstrap.models_pull import default_models
 
 ROOT = Path(__file__).parents[4]
 # deploy/ is not a package: load the script (the one shared ML list) as a namespace.
@@ -337,7 +337,7 @@ def test_every_default_model_has_a_pinned_onnx_digest() -> None:
         name.rsplit("/", 1)[0].removesuffix("/onnx") for name in check_artifacts.MODEL_SHA256
     }
 
-    assert folders == set(PINNED_MODEL_REVISIONS)
+    assert folders == set(default_models())
     assert all(len(d) == 64 for d in check_artifacts.MODEL_SHA256.values())
 
 

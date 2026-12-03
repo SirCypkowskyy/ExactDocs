@@ -99,6 +99,8 @@ from exactdocs.retrieval.constants import (
 from exactdocs.retrieval.models import (
     AnthropicPlatform,
     AzureAuth,
+    ModeRule,
+    ModeRuleKind,
     RerankWith,
     RetrievalMode,
     ThinkingLevel,
@@ -230,7 +232,7 @@ class RerankerSettings(RoleSettings):
     """`EXACTDOCS_AI__RERANKER__TIMEOUT`: seconds a search gives the reranker, to be built and to
     answer (reading the candidates' text is not counted). Unset: 2 s, or 5 s when the search's
     reranker runs on a `local` profile, the instance's or a library's own (a CPU is slower); after
-    that, or on any reranker error, results keep their order (`reranked: false`,
+    that, or on any reranker error, results keep their order (no `rerank` step,
     `fallback_reason` `reranker_timeout` or `reranker_failed`)."""
 
 
@@ -240,7 +242,7 @@ class JudgeSettings(ChatRoleSettings):
     timeout: float = Field(default=DEFAULT_JUDGE_TIMEOUT, gt=0, le=MAX_JUDGE_TIMEOUT)
     """`EXACTDOCS_AI__JUDGE__TIMEOUT`: seconds a search gives the judge, to be built and to rate
     every candidate in its one call (10 s by default); after that, or on any error or refused
-    ratings, results keep their order (`reranked: false`, `fallback_reason` `reranker_timeout` or
+    ratings, results keep their order (no `judge` step, `fallback_reason` `reranker_timeout` or
     `reranker_failed`)."""
 
 
@@ -381,6 +383,61 @@ class HydeSettings(BaseModel):
     `llm` model no longer configured."""
 
 
+class ModeRuleSettings(BaseModel):
+    """Which retrieval modes accounts may use (``[ai.mode_rules]``, #731).
+
+    An account that no rule matches may use every mode. One that rules match may use what its
+    role's rule and its groups' rules list, together, and always `bm25`. Rules set here show
+    read-only in the UI and over REST, and win over a stored rule for the same role or group.
+    """
+
+    model_config = ConfigDict(use_attribute_docstrings=True, frozen=True, extra="forbid")
+
+    roles: dict[Literal["admin", "user"], list[RetrievalMode]] = Field(default_factory=dict)
+    """`[ai.mode_rules.roles]` (or `EXACTDOCS_AI__MODE_RULES__ROLES` as JSON): the modes each
+    account role may use, e.g. `user = ["bm25", "hybrid"]`. An operator (`admin`) is limited only
+    by a rule for `admin` or for one of its groups."""
+    groups: dict[str, list[RetrievalMode]] = Field(default_factory=dict)
+    """`[ai.mode_rules.groups]` (or `EXACTDOCS_AI__MODE_RULES__GROUPS` as JSON): the modes the
+    members of each group may use, e.g. `contractors = ["bm25"]`. A group is named as ExactDocs
+    stores it, with the provider's `group_prefix`, as on a library's sharing page."""
+
+    @field_validator("roles", "groups")
+    @classmethod
+    def _some_mode(cls, value: dict[str, list[RetrievalMode]]) -> dict[str, list[RetrievalMode]]:
+        """Refuse a rule that names nobody or lists no mode.
+
+        Args:
+            value: The modes by role or group.
+
+        Returns:
+            The value unchanged.
+
+        Raises:
+            ValueError: A name is blank or padded, or its list is empty.
+        """
+        for name, modes in value.items():
+            if not name or name != name.strip():
+                msg = "a mode rule names a role or a group, not blank or padded"
+                raise ValueError(msg)
+            if not modes:
+                msg = f"the mode rule of {name!r} lists no mode; bm25 alone is the least"
+                raise ValueError(msg)
+        return value
+
+    def rules(self) -> tuple[ModeRule, ...]:
+        """Turn the section into read-only mode rules.
+
+        Returns:
+            One rule per role, then one per group, each sorted by name.
+        """
+        return tuple(
+            ModeRule(kind=kind, subject=name, modes=frozenset(modes), configured=True)
+            for kind, named in ((ModeRuleKind.ROLE, self.roles), (ModeRuleKind.GROUP, self.groups))
+            for name, modes in sorted(named.items())
+        )
+
+
 class AgenticCacheSettings(BaseModel):
     """The agentic answer cache (``EXACTDOCS_AI__AGENTIC_CACHE__<FIELD>``, ``[ai.agentic_cache]``).
 
@@ -418,13 +475,17 @@ class AiSettings(BaseModel):
 
     mode: RetrievalMode | None = None
     """`EXACTDOCS_AI__MODE`: the retrieval mode of every search that names none, for libraries
-    without their own: `bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`. Unset (or
+    without their own and accounts without their own: `bm25`, `vector`, `hybrid`, `hybrid_hyde`
+    or `agentic`. Unset (or
     `auto`): the best default mode the configured models allow: BM25 until the eval suite makes
     another mode a
     default (docs/evals/gates.md). A mode whose model is not configured falls back to
     the best one, and the results say so (`fallback_reason` `mode_unavailable`).
     """
 
+    mode_rules: ModeRuleSettings = Field(default_factory=ModeRuleSettings)
+    """Which modes each account role and group may use (`[ai.mode_rules]`); none by default, so
+    every account may use every mode."""
     providers: dict[str, ProviderSettings] = Field(default_factory=dict)
     """Named provider profiles (`EXACTDOCS_AI__PROVIDERS__<NAME>__...`); read-only over REST."""
     embedding: EmbeddingRoleSettings = Field(default_factory=EmbeddingRoleSettings)
@@ -439,7 +500,8 @@ class AiSettings(BaseModel):
     rerank_with: RerankWith = RerankWith.CROSS_ENCODER
     """`EXACTDOCS_AI__RERANK_WITH`: what reranks the searches of libraries without their own
     choice: `cross_encoder` (the `reranker` role, the default: cheaper) or `judge` (the `judge`
-    role, else the `llm` role: an LLM rates every candidate in one call, counted against the
+    role, else the `llm` role: an LLM rates every candidate in one call, or a decision model on
+    a `system-one` profile gives each a probability in one call; both counted against the
     budgets). The judge reranks only when chosen; chosen without a judge, the cross-encoder
     reranks when there is one."""
     hyde: HydeSettings = Field(default_factory=HydeSettings)
@@ -1250,6 +1312,11 @@ class Settings(BaseSettings):
     """Serve Prometheus metrics at `/metrics` (request, search and job metrics, LLM usage once the
     AI modes exist; no query text, library or caller), behind the Host allowlist. `serve` only;
     with `EXACTDOCS_TELEMETRY=otlp` too, the same metrics also go to the collector.
+    """
+    update_check: bool | None = None
+    """Ask PyPI once a day for the latest stable ExactDocs release (through the outbound proxy)
+    and tell operators in the web UI when it is newer. Unset: off until an operator switches it on
+    in the web UI (*Overview*); set here, the web UI cannot change it. Off, nothing is asked.
     """
     metrics_token: SecretStr | None = None
     """When set, `/metrics` answers only `Authorization: Bearer <this token>` (401 otherwise).

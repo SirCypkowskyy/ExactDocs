@@ -31,3 +31,8 @@ Feature: The agent benchmark compares documentation arms
     When the agent benchmark runs the arms "none" and "exactdocs"
     Then that question is graded as an error in both arms and left out of the accuracy and the paired tests
     And a resumed run asks only that question again
+
+  Scenario: A change to what the tools return is measured before it ships
+    When the agent benchmark runs the "exactdocs" arm as shipped and with the shape "full100+few"
+    Then the shaped configuration is compared with the shipped one on the same questions
+    And the comparison covers accuracy, tool calls, the tokens of the tool results and the input tokens

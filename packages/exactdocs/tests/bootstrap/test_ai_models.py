@@ -86,6 +86,8 @@ POISON = {
     "GOOGLE_CLOUD_PROJECT": "env-gcp-project",
     "GOOGLE_CLOUD_LOCATION": "env-gcp-location",
     "DEEPSEEK_API_KEY": "env-deepseek-key",
+    "SYSTEM_ONE_API_KEY": "env-system-one-key",
+    "SYSTEM_ONE_BASE_URL": "https://env-system-one.invalid",
     "HTTPS_PROXY": "http://env-proxy.invalid:3128",
     "OPENAI_CUSTOM_HEADERS": "Authorization: Bearer env-custom-openai\napi-key: env-custom-azure",
     "ANTHROPIC_CUSTOM_HEADERS": "x-api-key: env-custom-anthropic\nAuthorization: Bearer env-custom",
@@ -281,6 +283,69 @@ async def test_a_tei_profile_serves_neither_chat_nor_embeddings(fake: FakeGatewa
     with pytest.raises(ProviderUnsupportedError, match="no embeddings"):
         await models.embedder(profile, "m")
     assert not fake.seen
+
+
+async def test_a_system_one_judge_check_asks_a_decision_model_one_question(
+    fake: FakeGateway, tmp_path: Path
+) -> None:
+    key_file = tmp_path / "key"
+    key_file.write_text("s1-key\n")
+    profile = ProviderProfile(
+        name="jev",
+        kind=ProviderKind.SYSTEM_ONE,
+        base_url=fake.url,
+        key=KeySource.FILE,
+        key_file=str(key_file),
+    )
+    models = PydanticAiModels()
+
+    check = await models.check(profile, "jev-latest", ModelRole.JUDGE, thinking=ThinkingLevel.HIGH)
+    chat = await models.chat_model(profile, "jev-latest")
+
+    assert check.ok, check.error
+    assert check.served_model == "jev-latest-served", "the model the API says answered"
+    (seen,) = fake.seen
+    assert seen.path == "/v1/systemone"
+    assert seen.headers["authorization"] == "Bearer s1-key"
+    assert set(seen.body) == {"model", "state", "questions"}, "no thinking or sampling setting"
+    assert [q["type"] for q in seen.body["questions"].values()] == ["noul"]
+    assert isinstance(chat, InstrumentedModel)
+    assert chat.instrumentation_settings.include_content is False
+    assert await models.thinking_unsupported(profile, "jev-latest") == (
+        "system-one serves it without a thinking or reasoning setting"
+    )
+
+
+async def test_a_keyless_system_one_server_never_gets_the_hosts_key(fake: FakeGateway) -> None:
+    # Ollama and basal take no key: the placeholder is sent, never SYSTEM_ONE_API_KEY.
+    profile = ProviderProfile(name="local-s1", kind=ProviderKind.SYSTEM_ONE, base_url=fake.v1)
+
+    check = await PydanticAiModels().check(profile, "nimble", ModelRole.JUDGE)
+
+    assert check.ok, check.error
+    (seen,) = fake.seen
+    assert seen.path == "/v1/systemone", "a base URL may end with /v1"
+    assert seen.headers["authorization"] == "Bearer unused"
+
+
+async def test_a_system_one_profile_serves_the_judge_role_only(fake: FakeGateway) -> None:
+    profile = ProviderProfile(name="jev", kind=ProviderKind.SYSTEM_ONE, base_url=fake.url)
+    models = PydanticAiModels()
+
+    as_llm = await models.check(profile, "jev-latest", ModelRole.LLM)
+
+    assert not as_llm.ok
+    assert "Text output is not supported" in (as_llm.error or "")
+    with pytest.raises(ProviderUnsupportedError, match="no embeddings"):
+        await models.embedder(profile, "jev-latest")
+    with pytest.raises(ProviderUnsupportedError, match="has no rerank API"):
+        await models.reranker(profile, "jev-latest")
+    assert not fake.seen
+
+
+def test_a_system_one_profile_needs_its_base_url() -> None:
+    with pytest.raises(InvalidProviderError, match="needs base_url"):
+        ProviderProfile(name="jev", kind=ProviderKind.SYSTEM_ONE)
 
 
 async def test_claude_gets_the_profiles_key_and_endpoint(fake: FakeGateway) -> None:

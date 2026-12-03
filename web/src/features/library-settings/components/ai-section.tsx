@@ -12,10 +12,12 @@ import {
   type ThinkingLevel,
 } from "@/shared/lib/ai-queries";
 import { useLanguage } from "@/shared/lib/i18n";
+import type { RetrievalMode } from "@/shared/lib/retrieval-modes";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
+import { ModePicker } from "@/shared/ui/mode-picker";
 import { pill, pillTone } from "@/shared/ui/recipes";
 import { SelectField } from "@/shared/ui/select-field";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -30,7 +32,6 @@ import {
   instanceThinking,
   type LibraryRetrieval,
   MAX_RERANK_TOP_N,
-  modeOptions,
   modeSource,
   OVERRIDABLE,
   type OverridableRole,
@@ -291,23 +292,28 @@ function AiForm({
           {t.useAi}
         </label>
         {off && <p className="fade-in -mt-3 text-body text-muted-foreground">{t.offNote}</p>}
-        <SelectField
+        <ModePicker
           id="ai-mode"
-          label={t.mode}
-          value={draft.mode}
-          error={errors.mode}
+          legend={t.mode}
           hint={t.modeHint}
-          onChange={(e) => edit({ mode: e.target.value })}
-        >
-          <option value="">
-            {r.instance_mode ? t.instanceDefault(t.modes[r.instance_mode]) : t.bestAvailable}
-          </option>
-          {modeOptions(r, draft, language).map((o) => (
-            <option key={o.value} value={o.value} disabled={o.disabled}>
-              {o.label}
-            </option>
-          ))}
-        </SelectField>
+          error={errors.mode}
+          // With AI off (now, or as stored) only BM25 runs, whatever models the instance has.
+          modes={
+            off || !r.ai_enabled
+              ? r.modes.map((m) =>
+                  m.mode === "bm25"
+                    ? m
+                    : { ...m, available: false, missing_roles: [], vector_store: true },
+                )
+              : r.modes
+          }
+          offReason={off ? t.aiOffReason : t.saveFirst}
+          value={draft.mode as RetrievalMode | ""}
+          onChange={(mode) => edit({ mode })}
+          inherit={{
+            label: r.instance_mode ? t.instanceDefault(t.modes[r.instance_mode]) : t.bestAvailable,
+          }}
+        />
         <details
           open={advanced || failedAdvanced}
           onToggle={(e) => setAdvanced(e.currentTarget.open)}

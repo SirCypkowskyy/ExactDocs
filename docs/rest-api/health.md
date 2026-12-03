@@ -7,6 +7,7 @@
     - `GET /readyz` is readiness: 200 when the database answers at this version's schema
       revision, else 503.
     - Only exact `GET`/`HEAD` requests on these paths skip the `Host` check.
+    - The latest release is reported to operators at `/api/v1/instance/release-check`, not here.
 
 ## Endpoints
 
@@ -53,3 +54,15 @@ Both probes keep their budget while a database statement is still running.
 !!! note "`Host` check"
     Only exact `GET`/`HEAD` requests on these paths skip the `Host` check
     ([Deployment](../deployment/health-checks.md)).
+
+## The latest release (operators)
+
+The probes never say whether a newer release is out: they need no sign-in, and liveness must not
+wait for a session lookup. Operators read it from the release check, with a signed-in session:
+
+| Method | Path | Purpose |
+|---|---|---|
+| `GET` | `/api/v1/instance/release-check` | `enabled`, `configured`, the `running` version, the `latest` stable release found (`null` while off), `update_available`, its `release_notes` and `checked_at` |
+| `PUT` | `/api/v1/instance/release-check` | `{"enabled": true}` switches it on (and asks at once when due); 409 `release_check_configured` when `EXACTDOCS_UPDATE_CHECK` is set |
+
+See [Hearing about a new release](../deployment/upgrading.md#hearing-about-a-new-release).

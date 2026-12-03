@@ -110,7 +110,7 @@ def _search(context: Context, query: str) -> list[dict]:
     )
     assert response.status_code == HTTPStatus.OK, response.text
     body = response.json()
-    assert body["retrieval_mode"] == "bm25", body
+    assert body["retrieval"]["mode"] == "bm25", body
     return body["results"]
 
 

@@ -65,6 +65,7 @@ from exactdocs.retrieval.constants import (
     UNKNOWN_MANIFEST_GRACE,
 )
 from exactdocs.retrieval.dtos import (
+    AccountRetrievalOut,
     AiUsageOut,
     AnswerAvailabilityOut,
     AnswerLibraryOut,
@@ -96,6 +97,7 @@ from exactdocs.retrieval.dtos import (
     FinishedEmbeddingOut,
     FinishEmbeddingCommand,
     ForgetLibraryCommand,
+    GetAccountRetrievalQuery,
     GetChunkSetsQuery,
     GetLibraryRetrievalQuery,
     IndexDriftOut,
@@ -106,8 +108,13 @@ from exactdocs.retrieval.dtos import (
     LibraryMatchOut,
     LibraryRetrievalOut,
     LibrarySearchResultOut,
+    ListModeRulesQuery,
     ModelCheckOut,
     ModelChecksOut,
+    ModeRuleOut,
+    ModeRulesOut,
+    ModesOut,
+    ModeStatusOut,
     OpenEmbeddingSpaceCommand,
     ProviderListOut,
     ProviderNameQuery,
@@ -120,14 +127,17 @@ from exactdocs.retrieval.dtos import (
     RebuiltVersionsOut,
     RemoveChunksCommand,
     RemovedChunks,
+    RemoveModeRuleCommand,
     ResolvedLibraryOut,
     ResolveLibraryIdQuery,
     ResolveLibraryIdResult,
     ResolveLibraryNameQuery,
     RetagArticlesCommand,
     RetaggedChunks,
+    RetrievalOut,
     RoleListOut,
     RoleOut,
+    SaveModeRuleCommand,
     SaveProviderCommand,
     ScopeUsageOut,
     SearchAllQuery,
@@ -136,6 +146,7 @@ from exactdocs.retrieval.dtos import (
     SearchDocsResult,
     SearchIndexStateOut,
     SearchResultOut,
+    SetAccountRetrievalCommand,
     SetChunkOut,
     SetLibraryRetrievalCommand,
     SetRoleThinkingCommand,
@@ -156,6 +167,7 @@ from exactdocs.retrieval.errors import (
     AiBudgetReachedError,
     ArticleNotFoundError,
     ChunkNotFoundError,
+    ConfiguredModeRuleError,
     EmbeddingFailedError,
     HypothesisCacheError,
     IndexBackendUnavailableError,
@@ -165,6 +177,7 @@ from exactdocs.retrieval.errors import (
     LibraryAccessDeniedError,
     LlmBudgetReachedError,
     LlmFailedError,
+    ModeNotAllowedError,
     MovedSection,
     NothingToCheckError,
     ProviderExistsError,
@@ -182,6 +195,7 @@ from exactdocs.retrieval.errors import (
     UnknownEmbeddingSpaceError,
     UnknownIndexVersionError,
     UnknownLibraryError,
+    UnknownModeRuleError,
     UnknownProviderError,
     VectorDimensionError,
     VectorStoreUnavailableError,
@@ -244,6 +258,9 @@ from exactdocs.retrieval.models import (
     ModelRef,
     ModelRole,
     ModeRegistry,
+    ModeRule,
+    ModeRuleKind,
+    ModeSource,
     NameMatch,
     NativeRanking,
     Outline,
@@ -282,6 +299,7 @@ from exactdocs.retrieval.models import (
     VectorCoverage,
     VectorHit,
     VersionDrift,
+    allowed_modes,
     article_chunk_rows,
     article_groups,
     as_float32,
@@ -336,6 +354,7 @@ from exactdocs.retrieval.ports.driven import (
     LibraryVersions,
     ModelFactory,
     ModelRoles,
+    ModeSettings,
     NativeHybrid,
     NativeRerank,
     Prices,
@@ -346,6 +365,7 @@ from exactdocs.retrieval.ports.driven import (
     RoleThinkingLevels,
     SearchableVersions,
     SearchBackend,
+    Searchers,
     SearchIndex,
     SearchIndexMaintenance,
     SearchSpan,
@@ -1095,12 +1115,121 @@ class GetSpendHistoryUseCase:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class NoModeSettings:
+    """Implements ``ports.driven.ModeSettings`` for a process that stores none (tests, evals)."""
+
+    async def rules(self) -> Sequence[ModeRule]:
+        """Read nothing.
+
+        Returns:
+            No rule.
+        """
+        return ()
+
+    async def save_rule(self, rule: ModeRule) -> None:
+        """Store nothing.
+
+        Args:
+            rule: The rule.
+        """
+        del rule
+
+    async def remove_rule(self, kind: ModeRuleKind, subject: str) -> bool:
+        """Delete nothing.
+
+        Args:
+            kind: ``role`` or ``group``.
+            subject: The role or the group.
+
+        Returns:
+            False.
+        """
+        del kind, subject
+        return False
+
+    async def account_mode(self, account: str) -> RetrievalMode | None:
+        """Find nothing.
+
+        Args:
+            account: The account's ID.
+
+        Returns:
+            ``None``.
+        """
+        del account
+        return None
+
+    async def set_account_mode(self, account: str, mode: RetrievalMode | None) -> None:
+        """Store nothing.
+
+        Args:
+            account: The account's ID.
+            mode: The mode.
+        """
+        del account, mode
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ModePolicy:
+    """Which modes the account searching may use, and the default it chose for itself (#731).
+
+    The rules are the configuration file's (``[ai.mode_rules]``), then the stored ones; a stored
+    rule for a role or group the configuration names is ignored. They are read at every search,
+    so a change counts at the next one.
+    """
+
+    settings: ModeSettings = field(default_factory=NoModeSettings)
+    """The stored rules and the accounts' own modes."""
+    searchers: Searchers | None = None
+    """Who is searching; without it nobody is known, so no rule limits anyone."""
+    configured: tuple[ModeRule, ...] = ()
+    """The configuration file's rules, read-only."""
+
+    async def rules(self) -> list[ModeRule]:
+        """List the rules in force.
+
+        Returns:
+            The configured rules, then the stored ones whose role or group no configured rule
+            names.
+        """
+        named = {(rule.kind, rule.subject) for rule in self.configured}
+        stored = [r for r in await self.settings.rules() if (r.kind, r.subject) not in named]
+        return [*self.configured, *stored]
+
+    async def allowed(self) -> frozenset[RetrievalMode] | None:
+        """Work out the modes the account of the current request may use.
+
+        Returns:
+            The modes its role's and its groups' rules allow, together, with BM25; ``None``
+            (every mode) when no rule matches it, when there is no rule, or when no person made
+            the request.
+        """
+        rules = await self.rules()
+        if not rules or self.searchers is None:  # nobody is asked about while nothing limits
+            return None
+        return allowed_modes(rules, await self.searchers.current())
+
+    async def own(self, account: str | None) -> RetrievalMode | None:
+        """Read the default mode an account chose for its own searches.
+
+        Args:
+            account: The account searching; ``None`` for a stdio MCP process.
+
+        Returns:
+            Its mode, or ``None``.
+        """
+        return None if account is None else await self.settings.account_mode(account)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class RetrievalModes:
     """Picks the mode of a search and runs its pipeline (RET-06, MCP-05).
 
-    The mode is the call's, else the library's, else the instance's, else the best one that can
-    run: a mode can run when a pipeline is registered for it and the model roles it needs are
-    configured. Roles and library settings are read at every search, so changes count at once.
+    The mode is the call's, else the account's own, else the library's, else the instance's, else
+    the best one that can run, each only when it can run and the account searching may use it
+    (#731): a mode can run when a pipeline is registered for it and the model roles it needs are
+    configured. Roles, library settings and mode rules are read at every search, so changes
+    count at once.
     """
 
     pipelines: Mapping[RetrievalMode, RetrievalPipeline]
@@ -1156,6 +1285,39 @@ class RetrievalModes:
     chunks: ChunkRepository | None = None
     """Reads the chunks a mode other than ``bm25`` found, to keep those holding the query's quoted
     phrases (#695); without it, only the full-text index applies them."""
+    policy: ModePolicy = field(default_factory=ModePolicy)
+    """The mode rules and the accounts' own modes (#731); by default nothing limits anyone."""
+
+    async def for_caller(self, library: str, ai: LibraryAi | None = None) -> ModeRegistry:
+        """Say which modes the account of the current request may name for a library's searches.
+
+        Args:
+            library: The library, any letter case; empty for the instance's own roles.
+            ai: The library's overrides; ``None``: the stored.
+
+        Returns:
+            ``registry`` limited to what the account's mode rules allow.
+        """
+        return replace(await self.registry(library, ai), allowed=await self.policy.allowed())
+
+    providers: AiProviders | None = None
+    """Names the model of each role, for the result's ``retrieval`` (#730); without it a result
+    names its steps and no model."""
+
+    def model_names(self, roles: Collection[ModelRole], ai: LibraryAi) -> dict[ModelRole, str]:
+        """Name the model each of ``roles`` uses under a library's overrides; no I/O.
+
+        Args:
+            roles: The roles configured now.
+            ai: The library's overrides (the defaults outside any library).
+
+        Returns:
+            The model of each role, as its provider spells it (no profile name).
+        """
+        if self.providers is None:
+            return {}
+        bound = {role: bind_role(role, self.providers.roles, ai) for role in roles}
+        return {role: b.ref.model for role, b in bound.items() if b is not None}
 
     async def registry(self, library: str, ai: LibraryAi | None = None) -> ModeRegistry:
         """Say which modes can run now for a library's searches.
@@ -1176,30 +1338,41 @@ class RetrievalModes:
             roles=roles, pipelines=frozenset(self.pipelines), vector_store=vector_store
         )
 
-    async def choose(self, *, asked: str | None, library: str) -> ModeChoice:
+    async def choose(
+        self, *, asked: str | None, library: str, caller: str | None = None
+    ) -> ModeChoice:
         """Pick the mode of a search of ``library``.
 
         Args:
             asked: The mode the call names, if any.
             library: The library searched, any letter case.
+            caller: The account searching, for its own default mode; ``None`` for a stdio MCP
+                process.
 
         Returns:
             The mode, whether to rerank and how many candidates, and why a setting was
             skipped. A call that names a mode that cannot run now fails with
-            ``UnavailableModeError``.
+            ``UnavailableModeError``, one the account may not use with ``ModeNotAllowedError``.
         """
         ai = await self.library_modes.ai_of(library)  # read once per search
-        registry = await self.registry(library, ai)
-        if asked is not None:  # checked first: the library's setting does not matter then
+        registry = await self.for_caller(library, ai)
+        if asked is not None:  # checked first: no setting matters then
             choice = registry.choose(asked=asked, library=None, instance=None)
         else:
             choice = registry.choose(
                 asked=None,
+                account=await self.policy.own(caller),
                 library=await self.library_modes.mode_of(library),
                 instance=self.instance_mode,
             )
         reranker = self.reranker_of(registry.roles, ai)
-        choice = replace(choice, library_ai=ai, rerank=reranker is not None, reranker=reranker)
+        choice = replace(
+            choice,
+            library_ai=ai,
+            rerank=reranker is not None,
+            reranker=reranker,
+            models=self.model_names(registry.roles, ai),
+        )
         if reranker is None:
             return choice
         return replace(choice, rerank_top_n=self.rerank_top_n(ai))
@@ -2052,7 +2225,7 @@ class SearchDocsUseCase:
         await _require(self.access, query.library, Access.READ)
         # Built only to refuse a whitespace-only query (EmptySearchTextError).
         text = SearchText(value=query.query)
-        choice = await self.modes.choose(asked=query.mode, library=query.library)
+        choice = await self.modes.choose(asked=query.mode, library=query.library, caller=caller)
         with self.tracer.span(
             SEARCH_DOCS,
             mode=choice.mode.value,
@@ -2139,15 +2312,18 @@ class SearchDocsUseCase:
             library=version.library,
             version=version.version,
             commit_sha=version.commit_sha,
-            retrieval_mode=answer.mode,
-            reranked=answer.reranked > 0,
+            retrieval=RetrievalOut.of(
+                choice,
+                answer.mode,
+                reason=answer.fallback_reason,
+                cache_hit=answer.cache_hit,
+                reranked=answer.reranked > 0,
+            ),
             coverage=CoverageOut(
                 candidates=answer.candidates - vanished,
                 reranked=answer.reranked,
                 complete=answer.complete,
             ),
-            fallback_reason=answer.fallback_reason,
-            cache_hit=answer.cache_hit,
             results=results,
             notes=notes,
         )
@@ -2280,13 +2456,13 @@ class SearchAllLibrariesUseCase:
             The results across libraries and the matches per library.
         """
         text = SearchText(value=query.query)
-        mode = await self._mode(query.mode)
+        mode = await self._mode(query.mode, caller)
         libraries = ",".join(query.chosen) or None
         with self.tracer.span(
             SEARCH_ALL, mode=mode.value, query=text.value, library=libraries
         ) as whole:
             result = await self._search(query, text, mode, caller)
-            whole.answered_by(result.retrieval_mode.value)
+            whole.answered_by(result.retrieval.mode.value)
             return result
 
     def _hybrid(self) -> HybridPipeline | None:
@@ -2298,34 +2474,50 @@ class SearchAllLibrariesUseCase:
         found = None if self.modes is None else self.modes.pipelines.get(RetrievalMode.HYBRID)
         return found if isinstance(found, HybridPipeline) else None
 
-    async def _mode(self, asked: str | None) -> RetrievalMode:
-        """Check the mode a call asked for; ``bm25`` when it names none.
+    async def _mode(self, asked: str | None, caller: str | None) -> RetrievalMode:
+        """Check the mode a call asked for; without one, the account's own, else ``bm25``.
 
         Args:
             asked: The mode as the caller wrote it, if any.
+            caller: The account searching, for its own default mode.
 
         Returns:
-            The mode.
+            The mode. The account's own mode counts only when it can search across libraries
+            now and the account may use it; ``bm25`` answers otherwise, as it does with no mode.
 
         Raises:
             UnavailableModeError: The mode is unknown, cannot search across libraries
                 (``hybrid_hyde``, ``agentic``), or cannot run now (no embedding model, or the
                 vector store cannot load).
+            ModeNotAllowedError: The account searching may not use the mode.
         """
-        if asked is None:
+        policy = ModePolicy() if self.modes is None else self.modes.policy
+        own = await policy.own(caller) if asked is None else None
+        if asked is None and own is None:
             return RetrievalMode.BM25
         hybrid = self._hybrid()
         configured = None if hybrid is None else await hybrid.runs.configured()
         store = hybrid is not None and await hybrid.vectors.available()
         vectors = configured is not None and store
+        limit = await policy.allowed()
         across = [RetrievalMode.BM25, RetrievalMode.VECTOR, RetrievalMode.HYBRID]
-        available = [m.value for m in across if vectors or not m.needs_vectors]
+        usable = [
+            m
+            for m in across
+            if (vectors or not m.needs_vectors)
+            and (limit is None or m in limit or m is RetrievalMode.BM25)
+        ]
+        available = [m.value for m in usable]
+        if asked is None:
+            return own if own is not None and own in usable else RetrievalMode.BM25
         try:
             mode = RetrievalMode(asked.strip().lower())
         except ValueError:
             raise UnavailableModeError(asked, available, []) from None
-        if mode.value in available:
+        if mode in usable:
             return mode
+        if limit is not None and mode not in limit:
+            raise ModeNotAllowedError(asked, available)
         if mode in across:
             missing = [ModelRole.EMBEDDING.value] if configured is None else []
             raise UnavailableModeError(asked, available, missing, vector_store=store)
@@ -2433,18 +2625,48 @@ class SearchAllLibrariesUseCase:
         ranked, candidates, complete = _ranked_across(answered, found_hits, near, limit)
         results = await self._results(ranked, scope, text.value, answered)
         return SearchAllResult(
-            retrieval_mode=answered,
-            reranked=False,
+            retrieval=self._report(query, mode, answered, near.reason),
             coverage=_coverage_across(
                 query, results, candidates - (len(ranked) - len(results)), complete=complete
             ),
-            fallback_reason=near.reason,
             libraries_searched=len(searched),
             libraries_omitted=omitted,
             libraries_without_vectors=list(near.without),
             libraries=_facets(counts, searched),
             results=_shown_across(query, results),
         )
+
+    def _report(
+        self,
+        query: SearchAllQuery,
+        mode: RetrievalMode,
+        answered: RetrievalMode,
+        reason: FallbackReason | None,
+    ) -> RetrievalOut:
+        """Say how the search ran: the mode, who chose it and the embedding model, if it ran.
+
+        Args:
+            query: The search as asked.
+            mode: The mode it set out to run.
+            answered: The mode that answered.
+            reason: Why BM25 answered instead, if it did.
+
+        Returns:
+            The result's ``retrieval``.
+        """
+        embedding = {ModelRole.EMBEDDING}  # the one model a search across libraries can use
+        choice = ModeChoice(
+            mode=mode,
+            rerank=False,
+            # Without a mode in the call, only the account's own makes it anything but BM25.
+            source=ModeSource.CALL
+            if query.mode
+            else ModeSource.DEFAULT
+            if mode is RetrievalMode.BM25
+            else ModeSource.ACCOUNT,
+            models={} if self.modes is None else self.modes.model_names(embedding, LibraryAi()),
+        )
+        return RetrievalOut.of(choice, answered, reason=reason)
 
     async def _bm25(
         self,
@@ -3646,8 +3868,9 @@ class QueryDocsUseCase:
         ref = rest[0] if rest else None
         library = f"/{owner}/{repo}"
         await _require(self.access, library, Access.READ)
-        # context7's tool has no mode argument: the library's mode, else the instance's (C7-02).
-        choice = await self.modes.choose(asked=None, library=library)
+        # context7's tool has no mode argument: the account's own mode, else the library's,
+        # else the instance's (C7-02).
+        choice = await self.modes.choose(asked=None, library=library, caller=caller)
         with self.tracer.span(
             QUERY_DOCS, mode=choice.mode.value, query=text.value, library=library, ref=ref
         ) as whole:
@@ -3762,6 +3985,7 @@ async def _library_retrieval(
         effective_mode=choice.mode,
         fallback_reason=choice.fallback_reason,
         available_modes=list(registry.available()),
+        modes=ModeStatusOut.all_of(replace(registry, allowed=await modes.policy.allowed())),
         configured_roles=[r for r in ModelRole if r in registry.roles],
         ai_enabled=ai.enabled,
         llm=_ref_text(ai.llm),
@@ -3815,6 +4039,23 @@ class GetLibraryRetrievalUseCase:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class ListModesUseCase:
+    """Implements ``ports.driving.ListModes``."""
+
+    modes: RetrievalModes
+    """The instance's pipelines, roles and vector store."""
+
+    async def __call__(self) -> ModesOut:
+        """Read the instance's own roles and say which modes they run; no library is read.
+
+        Returns:
+            The modes available with the instance's roles that the account of the current
+            request may use (its mode rules, #731).
+        """
+        return ModesOut(modes=list((await self.modes.for_caller("", LibraryAi())).usable()))
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SetLibraryRetrievalUseCase:
     """Implements ``ports.driving.SetLibraryRetrieval``."""
 
@@ -3833,7 +4074,9 @@ class SetLibraryRetrievalUseCase:
         """Validate the settings against what can run with them, then store them.
 
         A thinking level of the library's own that its model cannot take is refused too
-        (``ThinkingUnsupportedError``, from ``AiProviders.refuse_unsupported_thinking``).
+        (``ThinkingUnsupportedError``, from ``AiProviders.refuse_unsupported_thinking``), and so
+        is a mode new to the library that the caller's own account may not use
+        (``ModeNotAllowedError``, from ``ModeRegistry.check``).
 
         Args:
             command: The library, its mode and its AI overrides.
@@ -3878,9 +4121,167 @@ class SetLibraryRetrievalUseCase:
         mode = None
         if command.mode is not None:
             mode = (await self.modes.registry(library, ai)).check(command.mode)
+            # A mode the caller may not use can stay as it is stored, never be newly set (#731).
+            if mode is not await self.modes.library_modes.mode_of(library):
+                (await self.modes.for_caller(library, ai)).check(command.mode)
         await self.modes.library_modes.save(library, mode, ai)
         await self.answers.forget_library(library)  # its settings may change what the agent finds
         return await _library_retrieval(self.modes, library, mode, ai)
+
+
+async def _account_retrieval(modes: RetrievalModes, account: str) -> AccountRetrievalOut:
+    """Describe an account's own mode and what its searches may use now.
+
+    Args:
+        modes: The instance's modes and the mode policy.
+        account: The account: the caller's.
+
+    Returns:
+        Its own mode, the mode a search without one runs in on a library with no mode of its
+        own, and each mode's state for the instance's own roles.
+    """
+    registry = await modes.for_caller("", LibraryAi())
+    own = await modes.policy.own(account)
+    choice = registry.choose(asked=None, account=own, library=None, instance=modes.instance_mode)
+    return AccountRetrievalOut(
+        mode=own,
+        instance_mode=modes.instance_mode,
+        effective_mode=choice.mode,
+        fallback_reason=choice.fallback_reason,
+        limited=registry.allowed is not None,
+        modes=ModeStatusOut.all_of(registry),
+    )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class GetAccountRetrievalUseCase:
+    """Implements ``ports.driving.GetAccountRetrieval``."""
+
+    modes: RetrievalModes
+    """The instance's modes and the mode policy."""
+
+    async def __call__(self, query: GetAccountRetrievalQuery) -> AccountRetrievalOut:
+        """Read the account's own mode and the modes it may use.
+
+        Args:
+            query: The account.
+
+        Returns:
+            Its own mode, the effective mode and each mode's state.
+        """
+        return await _account_retrieval(self.modes, query.account)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SetAccountRetrievalUseCase:
+    """Implements ``ports.driving.SetAccountRetrieval``."""
+
+    modes: RetrievalModes
+    """The instance's modes and the mode policy."""
+
+    async def __call__(self, command: SetAccountRetrievalCommand) -> AccountRetrievalOut:
+        """Store the account's own default mode, or clear it.
+
+        The mode must be one the account may use and that the instance's own roles can run
+        now (``ModeRegistry.check`` refuses it otherwise). One that stops being either later is
+        skipped at search time, with a fallback reason.
+
+        Args:
+            command: The account and its mode.
+
+        Returns:
+            Its own mode, the effective mode and each mode's state.
+        """
+        mode = None
+        if command.mode is not None:
+            mode = (await self.modes.for_caller("", LibraryAi())).check(command.mode)
+        await self.modes.policy.settings.set_account_mode(command.account, mode)
+        return await _account_retrieval(self.modes, command.account)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ListModeRulesUseCase:
+    """Implements ``ports.driving.ListModeRules``."""
+
+    modes: RetrievalModes
+    """The instance's modes and the mode policy."""
+
+    async def __call__(self, query: ListModeRulesQuery) -> ModeRulesOut:
+        """List the rules in force and each mode's state for the instance's own roles.
+
+        Args:
+            query: Nothing to choose.
+
+        Returns:
+            The rules, configured ones first, and the modes.
+        """
+        del query
+        return ModeRulesOut(
+            rules=[ModeRuleOut.from_model(rule) for rule in await self.modes.policy.rules()],
+            instance_mode=self.modes.instance_mode,
+            # Not limited to the operator's own account: a rule is written for other accounts.
+            modes=ModeStatusOut.all_of(await self.modes.registry("", LibraryAi())),
+        )
+
+
+def _refuse_configured(policy: ModePolicy, kind: ModeRuleKind, subject: str) -> None:
+    """Refuse to change a rule the configuration file sets.
+
+    Args:
+        policy: The mode policy.
+        kind: ``role`` or ``group``.
+        subject: The role or the group.
+
+    Raises:
+        ConfiguredModeRuleError: The configuration file sets that rule.
+    """
+    if any(rule.kind is kind and rule.subject == subject for rule in policy.configured):
+        raise ConfiguredModeRuleError(kind.value, subject)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SaveModeRuleUseCase:
+    """Implements ``ports.driving.SaveModeRule``."""
+
+    policy: ModePolicy
+    """The mode rules."""
+
+    async def __call__(self, command: SaveModeRuleCommand) -> ModeRuleOut:
+        """Store the rule of a role or a group, replacing the one it had.
+
+        Args:
+            command: The role or group, and its modes.
+
+        Returns:
+            The rule stored (``InvalidModeRuleError`` from ``ModeRule`` for a role that is not
+            an account role, ``ConfiguredModeRuleError`` for a rule of the configuration file).
+        """
+        rule = ModeRule(kind=command.kind, subject=command.subject, modes=frozenset(command.modes))
+        _refuse_configured(self.policy, rule.kind, rule.subject)
+        await self.policy.settings.save_rule(rule)
+        return ModeRuleOut.from_model(rule)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RemoveModeRuleUseCase:
+    """Implements ``ports.driving.RemoveModeRule``."""
+
+    policy: ModePolicy
+    """The mode rules."""
+
+    async def __call__(self, command: RemoveModeRuleCommand) -> None:
+        """Remove the stored rule of a role or a group.
+
+        Args:
+            command: The role or the group.
+
+        Raises:
+            UnknownModeRuleError: No rule is stored for it (``ConfiguredModeRuleError`` when the
+                configuration file sets it).
+        """
+        _refuse_configured(self.policy, command.kind, command.subject)
+        if not await self.policy.settings.remove_rule(command.kind, command.subject):
+            raise UnknownModeRuleError(command.kind.value, command.subject)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -5895,6 +6296,18 @@ def _quoted(quote: str | None, content: str) -> str | None:
     return model_text(wanted, MAX_QUOTE_CHARS)
 
 
+def _may_use_agent(allowed: frozenset[RetrievalMode] | None) -> bool:
+    """Say whether an account's mode rules let it run the agent.
+
+    Args:
+        allowed: The modes the account may use; ``None``: every mode.
+
+    Returns:
+        True without a limit, or when ``agentic`` is among the allowed modes.
+    """
+    return allowed is None or RetrievalMode.AGENTIC in allowed
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GetAnswerAvailabilityUseCase:
     """Implements ``ports.driving.GetAnswerAvailability``."""
@@ -5905,9 +6318,11 @@ class GetAnswerAvailabilityUseCase:
     """Runs the agent; without it no answer can run."""
     bounds: AgentBounds = field(default_factory=AgentBounds)
     """The run's limits."""
+    policy: ModePolicy = field(default_factory=ModePolicy)
+    """The mode rules: an answer is an agentic search, so it needs the ``agentic`` mode."""
 
     async def __call__(self) -> AnswerAvailabilityOut:
-        """Say whether the instance's ``llm`` role resolves to a profile.
+        """Say whether the instance's ``llm`` role resolves and the caller may use the agent.
 
         Returns:
             Whether answers can run, why not, and the tool-call limit.
@@ -5917,6 +6332,8 @@ class GetAnswerAvailabilityUseCase:
             reason = "this build cannot run the agent"
         elif await self.providers.profile_for(ModelRole.LLM, "", LibraryAi()) is None:
             reason = "no llm role is configured"
+        elif not _may_use_agent(await self.policy.allowed()):
+            reason = "the agentic mode is not allowed for your account"
         return AnswerAvailabilityOut(
             available=reason is None, reason=reason, max_tool_calls=self.bounds.max_tool_calls
         )
@@ -5961,6 +6378,8 @@ class AnswerQuestionUseCase:
     """Times the run, without the question."""
     reads: AgentReads = field(default_factory=UnrecordedAgentReads)
     """The runs' trace: every read the agent made."""
+    policy: ModePolicy = field(default_factory=ModePolicy)
+    """The mode rules: an answer is an agentic search, so it needs the ``agentic`` mode."""
 
     async def __call__(
         self,
@@ -5981,12 +6400,17 @@ class AnswerQuestionUseCase:
 
         Raises:
             UnavailableModeError: No ``llm`` role resolves, or this build cannot run the agent.
+            ModeNotAllowedError: The caller's mode rules leave out ``agentic``.
         """
         text = SearchText(value=query.question)
         found = await self.providers.profile_for(ModelRole.LLM, "", LibraryAi())
+        agentic = RetrievalMode.AGENTIC.value
         if self.answerer is None or found is None:
-            agentic = RetrievalMode.AGENTIC.value
             raise UnavailableModeError(agentic, [], [ModelRole.LLM.value])
+        limit = await self.policy.allowed()
+        if not _may_use_agent(limit):
+            allowed = sorted({RetrievalMode.BM25.value, *(m.value for m in limit or ())})
+            raise ModeNotAllowedError(agentic, allowed)
         libraries = ",".join(query.chosen) or None
         with self.tracer.span(
             ANSWER_STAGE, mode=RetrievalMode.AGENTIC.value, query=text.value, library=libraries

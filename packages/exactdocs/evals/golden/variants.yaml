@@ -1,0 +1,86 @@
+# Eval-only variants of the default search (#732, #734, #735): `just retrieval-variants` runs each
+# on one part of the golden set and tests it against the first, the shipped search. A setting left
+# out is the shipped one. docs/evals/retrieval-variants.md explains each. Every setting below was
+# chosen on the tuning part. Nothing here changes what ExactDocs ships.
+
+variants:
+  - name: bm25
+
+  # The query and the index (#732)
+  - {name: content-words, query: content}
+  - {name: clean-tokens, tokens: clean}
+  - {name: stemmed, stem: true}
+  - {name: content-words+clean-tokens, query: content, tokens: clean}
+  - {name: content-words+clean-tokens+stemmed, query: content, tokens: clean, stem: true}
+  - {name: identifiers-0.5, weights: [20, 4, 1, 0.5]}
+  - {name: content-words+identifiers-0.5, query: content, weights: [20, 4, 1, 0.5]}
+  - {name: heading-10, weights: [10, 4, 1, 0.1]}
+
+  # Blog posts, changelogs and release notes ranked lower unless the question asks what changed
+  - {name: news-0.8, news_weight: 0.8}
+  - {name: content-words+news-0.8, query: content, news_weight: 0.8}
+
+  # Rerankers over the first 32 chunks (#735). A reranker's scores are read from
+  # <scores>/<rerank>.json (variant_scores.py); without the file the variant is unavailable.
+  - {name: rerank:minilm-l6, rerank: minilm-l6}
+  - {name: rerank:minilm-l6+heading, rerank: minilm-l6+heading}
+  - {name: rerank:gte-modernbert-base, rerank: gte-modernbert-base}
+  - {name: rerank:gte-modernbert-base+heading, rerank: gte-modernbert-base+heading}
+  - {name: rerank:bge-reranker-v2-m3, rerank: bge-reranker-v2-m3}
+  - {name: rerank:jina-reranker-v3, rerank: jina-reranker-v3}
+  - {name: rerank:judge-haiku-5.5, rerank: judge-haiku-5.5}
+  - {name: rerank:system-one, rerank: system-one}  # needs the owner's key (#735, #738)
+  - {name: rerank:gte-modernbert-base@10, rerank: gte-modernbert-base, rerank_top_n: 10}
+  - {name: rerank:gte-modernbert-base@20, rerank: gte-modernbert-base, rerank_top_n: 20}
+  - {name: rerank:gte-modernbert-base@50, rerank: gte-modernbert-base, rerank_top_n: 50}
+  - name: rerank:gte-modernbert-base+content-words+news-0.8
+    rerank: gte-modernbert-base
+    query: content
+    news_weight: 0.8
+
+  # Hybrid search on bge-small: the query prefix its model card asks for, and how the halves are
+  # fused. A dense ranking is read from <scores>/<dense>.json.
+  - {name: hybrid:bge-small, dense: dense-bge-small}  # RRF with k 60, as ExactDocs fuses
+  - {name: hybrid:bge-small+query-prefix, dense: dense-bge-small+prefix}
+  - {name: hybrid:bge-small/rrf-20, dense: dense-bge-small, rrf_k: 20}
+  - {name: hybrid:bge-small/convex-0.5, dense: dense-bge-small, fusion: convex, alpha: 0.5}
+  - name: hybrid:bge-small+query-prefix/convex-0.5
+    dense: dense-bge-small+prefix
+    fusion: convex
+    alpha: 0.5
+  - {name: dense:bge-small, dense: dense-bge-small, fusion: convex, alpha: 1.0}
+  - {name: dense:bge-small+query-prefix, dense: dense-bge-small+prefix, fusion: convex, alpha: 1.0}
+  # How much is returned (#734): fewer results, a cut where the scores fall away, a token budget
+  - {name: one-chunk-per-result, group_by: chunk}
+  - {name: results-5, results: 5}
+  - {name: results-3, results: 3}
+  - {name: results-2, results: 2}
+  - {name: results-1, results: 1}
+  - {name: score-0.5, min_score_ratio: 0.5}
+  - {name: score-0.6, min_score_ratio: 0.6}
+  - {name: score-0.7, min_score_ratio: 0.7}
+  - {name: budget-3000, token_budget: 3000}
+  - {name: budget-2000, token_budget: 2000}
+  - {name: budget-1000, token_budget: 1000}
+
+  # The same after a reranker: how few results a reranked search can return
+  - {name: rerank:gte-modernbert-base/results-5, rerank: gte-modernbert-base, results: 5}
+  - {name: rerank:gte-modernbert-base/results-3, rerank: gte-modernbert-base, results: 3}
+  - {name: rerank:gte-modernbert-base/results-2, rerank: gte-modernbert-base, results: 2}
+  - {name: rerank:gte-modernbert-base/results-1, rerank: gte-modernbert-base, results: 1}
+  - {name: rerank:gte-modernbert-base/budget-2000, rerank: gte-modernbert-base, token_budget: 2000}
+  - {name: rerank:gte-modernbert-base/budget-1000, rerank: gte-modernbert-base, token_budget: 1000}
+  - {name: rerank:bge-reranker-v2-m3/results-5, rerank: bge-reranker-v2-m3, results: 5}
+  - {name: rerank:bge-reranker-v2-m3/results-3, rerank: bge-reranker-v2-m3, results: 3}
+  - {name: rerank:bge-reranker-v2-m3/results-1, rerank: bge-reranker-v2-m3, results: 1}
+  - {name: rerank:minilm-l6/results-5, rerank: minilm-l6, results: 5}
+  - {name: rerank:minilm-l6/results-3, rerank: minilm-l6, results: 3}
+  - {name: rerank:minilm-l6/results-1, rerank: minilm-l6, results: 1}
+  - {name: rerank:jina-reranker-v3/results-5, rerank: jina-reranker-v3, results: 5}
+  - {name: rerank:jina-reranker-v3/results-3, rerank: jina-reranker-v3, results: 3}
+  - {name: rerank:jina-reranker-v3/results-2, rerank: jina-reranker-v3, results: 2}
+  - {name: rerank:jina-reranker-v3/results-1, rerank: jina-reranker-v3, results: 1}
+  - {name: rerank:judge-haiku-5.5/results-5, rerank: judge-haiku-5.5, results: 5}
+  - {name: rerank:judge-haiku-5.5/results-3, rerank: judge-haiku-5.5, results: 3}
+  - {name: rerank:judge-haiku-5.5/results-2, rerank: judge-haiku-5.5, results: 2}
+  - {name: rerank:judge-haiku-5.5/results-1, rerank: judge-haiku-5.5, results: 1}

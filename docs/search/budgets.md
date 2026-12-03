@@ -45,7 +45,7 @@ Reaching a limit degrades search; it never breaks it:
 
 - the LLM step is skipped, and the result names the cheaper mode with
   `fallback_reason: llm_budget_reached` (or `llm_rate_limited`);
-- a paid rerank is skipped (`reranked: false`). A rerank that ran counts one request and its
+- a paid rerank is skipped (no `rerank` step). A rerank that ran counts one request and its
   tokens, estimated at 4 characters per token since rerank endpoints report none;
 - an `embed` job of a paid model stops before its next batch with `ai_budget_reached` and is queued
   again after the window resets (each UTC midnight, by one server process, a few minutes after at
@@ -62,7 +62,8 @@ model it does not know gets `input_usd_per_mtok` and `output_usd_per_mtok` under
   rule existed (local ones included, since older rows do not say which model spent them) stay
   counted until their day or month window resets.
 - Self-hosted endpoints (`ollama`, `vllm`, a TEI reranker) count as paid and are never priced from
-  another provider's list. With a US dollar budget, give them a price of 0
+  another provider's list. A `system-one` profile's model is priced only when it is one of
+  TypeSafe's (Jev); a decision model you run yourself is unpriced. With a US dollar budget, give them a price of 0
   (`input_usd_per_mtok = 0`) if they cost nothing.
 - A US dollar budget together with a configured model that has no price is refused at start.
 

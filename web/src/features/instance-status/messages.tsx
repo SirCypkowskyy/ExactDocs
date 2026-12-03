@@ -3,8 +3,8 @@ import { defineMessages } from "@/shared/lib/i18n";
 const code = (text: string) => <code className="font-mono text-small break-all">{text}</code>;
 
 /**
- * The instance banner's words (operators only; `resets` is a relative time, "in 5 hours") and the
- * footer's on every page.
+ * The instance banner's words (operators only; `resets` is a relative time, "in 5 hours"), the
+ * release check's switch on Overview, and the footer's on every page.
  */
 export const messages = defineMessages(
   {
@@ -44,6 +44,20 @@ export const messages = defineMessages(
         `The instance's AI budget for ${window === "day" ? "today" : "this month"} is reached. Searches skip their paid AI steps until it resets ${resets}.`,
       action: "Usage and budgets",
     },
+    release: {
+      text: (version: string, running: string) =>
+        `ExactDocs ${version} is out; this server runs ${running}.`,
+      notes: "Release notes",
+      upgrade: "How to upgrade",
+    },
+    releaseCheck: {
+      label: "Release check",
+      description:
+        "Once a day, ask PyPI for the latest ExactDocs release, through the instance's outbound proxy, and tell operators here when it is newer. The request carries nothing but the ExactDocs version.",
+      configured:
+        "Set by update_check in the server's configuration (EXACTDOCS_UPDATE_CHECK or exactdocs.toml); change it there.",
+      failed: "The switch could not be saved. Try again.",
+    },
   },
   {
     footer: {
@@ -81,6 +95,19 @@ export const messages = defineMessages(
       text: (window, resets) =>
         `${window === "day" ? "Dzienny" : "Miesięczny"} budżet AI instancji został wyczerpany. Wyszukiwania pomijają płatne kroki AI, dopóki się nie odnowi (${resets}).`,
       action: "Użycie i budżety",
+    },
+    release: {
+      text: (version, running) => `Wydano ExactDocs ${version}; ten serwer działa na ${running}.`,
+      notes: "Informacje o wydaniu",
+      upgrade: "Jak zaktualizować",
+    },
+    releaseCheck: {
+      label: "Sprawdzanie wydań",
+      description:
+        "Raz dziennie pytaj PyPI o najnowsze wydanie ExactDocs, przez wychodzące proxy instancji, i informuj tu operatorów, gdy jest nowsze. Zapytanie nie niesie nic poza wersją ExactDocs.",
+      configured:
+        "Ustawione przez update_check w konfiguracji serwera (EXACTDOCS_UPDATE_CHECK lub exactdocs.toml); zmień je tam.",
+      failed: "Nie udało się zapisać zmiany. Spróbuj ponownie.",
     },
   },
 );

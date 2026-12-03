@@ -59,6 +59,7 @@ from retrieval_eval.golden import (
 )
 from retrieval_eval.golden_cli import import_corpus, selected
 from retrieval_eval.golden_run import golden_retriever, held_match, run_golden
+from retrieval_eval.golden_split import PARTS, SPLIT_FILE, load_split, part_of
 from retrieval_eval.ingestion_cli import CONFIGURATIONS, Configuration, held_headings
 from retrieval_eval.retrieval_bench import (
     Budget,
@@ -673,6 +674,12 @@ def _parser() -> argparse.ArgumentParser:
         help="fail when a result got worse than in this recorded report "
         "(default: the one in the repository)",
     )
+    parser.add_argument(
+        "--part",
+        choices=PARTS,
+        help="ask only one part of the golden set: `tuning` to choose settings, `held-out` to "
+        "publish a result (evals/golden/split.yaml; default: the whole set)",
+    )
     parser.add_argument("--corpus", type=Path, default=CORPUS_FILE, help=argparse.SUPPRESS)
     parser.add_argument("--cases", type=Path, default=CASES_DIR, help=argparse.SUPPRESS)
     return parser
@@ -707,6 +714,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     golden = load_golden(args.cases)
     golden.cases = [c for c in golden.cases if c.inputs.project in {p.id for p in projects}]
+    if args.part is not None:
+        golden = part_of(golden, args.part, load_split(args.cases.parent / SPLIT_FILE.name))
     environment_settings = Settings()
     report = asyncio.run(
         bench(
@@ -721,7 +730,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             allow_providers=args.allow_providers,
             only=_names(args.configs),
         )
-    )
+    ).model_copy(update={"part": args.part})
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "retrieval.json").write_text(report.model_dump_json(indent=2) + "\n", "utf-8")
     summary = markdown(report)

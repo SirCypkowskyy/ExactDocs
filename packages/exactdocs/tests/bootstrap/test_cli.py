@@ -225,3 +225,40 @@ def test_user_disable_refuses_the_last_admin_and_an_unknown_name(
 
     assert "last enabled admin" in str(last.value.code)
     assert "no account" in str(unknown.value.code)
+
+
+def modes(*args: str) -> None:
+    cli.app(["ai", "modes", *args], exit_on_error=False, result_action="return_value")
+
+
+def test_ai_modes_sets_lists_and_resets_a_groups_rule(capsys: pytest.CaptureFixture[str]) -> None:
+    modes("allow", "bm25", "hybrid", "--group", "contractors")
+    modes("allow", "bm25", "--role", "user")
+    modes("list")
+    modes("reset", "--role", "user")
+    modes("list")
+
+    out, _ = capsys.readouterr()
+    assert "The group 'contractors' may use: bm25, hybrid." in out
+    assert "bm25: available" in out
+    assert "hybrid: off (needs the embedding role)" in out
+    assert out.count("role user: bm25\n") == 1  # listed once, gone after the reset
+    assert out.count("group contractors: bm25, hybrid\n") == 2
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [
+        (("allow", "bm25"), "name one of --role"),
+        (("allow", "bm25", "--role", "user", "--group", "g"), "name one of --role"),
+        (("allow", "semantic", "--role", "user"), "name at least one mode of: bm25"),
+        (("allow", "--role", "user"), "name at least one mode of: bm25"),
+        (("allow", "bm25", "--role", "owner"), "a mode rule's role is one of: admin, user"),
+        (("reset", "--group", "nobody"), "no mode rule is stored for the group 'nobody'"),
+    ],
+)
+def test_ai_modes_says_what_is_wrong(args: tuple[str, ...], message: str) -> None:
+    with pytest.raises(SystemExit) as raised:
+        modes(*args)
+
+    assert message in str(raised.value.code)

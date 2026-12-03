@@ -29,7 +29,8 @@ from load_bench.report import LoadReport
 from load_bench.report import body as load_body
 from retrieval_eval import bench_history
 from retrieval_eval.dataset import GoldenKind
-from retrieval_eval.golden import load_cases, load_corpus
+from retrieval_eval.golden import load_cases, load_corpus, load_golden
+from retrieval_eval.golden_failures import FAILURES_FILE, failures_block, load_failures
 from retrieval_eval.golden_review import load_review, review_block
 from retrieval_eval.grid_cli import GridReport
 from retrieval_eval.grid_cli import page_block as grid_block
@@ -52,6 +53,14 @@ GRID_GROUPED: Final[str] = "retrieval-grid-grouped.json"
 """The recorded run of the grid's app cells grouped by article and not (#575), in ``RESULTS``."""
 GRID_VARIANTS: Final[str] = "retrieval-grid-variants.json"
 """The recorded run of the grid's windows, baselines, h6 hybrid cells and bge-base (#494)."""
+VARIANTS: Final[str] = "retrieval-variants.json"
+"""The recorded run of the search variants on the held-out part (#732)."""
+VARIANT_SECTIONS: Final[tuple[str, ...]] = (
+    "## Every configuration",
+    "## Against the budget's default",
+    "## Within a token budget",
+)
+"""What the variants page shows of that report."""
 GRID_DEFAULTS: Final[str] = "retrieval-grid-defaults.json"
 """The recorded run behind the local default's h6 and bge-base decisions (#656, #684)."""
 BLOCK: Final[re.Pattern[str]] = re.compile(
@@ -166,6 +175,45 @@ def retrieval_blocks(report: RetrievalBenchReport) -> dict[str, str]:
         "defaults": defaults.removeprefix("## Recommended defaults").strip(),
         "retrieval": ("## Every configuration" + rest).strip(),
     }
+
+
+def failures_block_of(report: RetrievalBenchReport) -> str:
+    """Why the recorded run's default search did not put an answer first (``failures.yaml``).
+
+    Args:
+        report: The recorded retrieval run.
+
+    Returns:
+        The Markdown; a note when the reading is of another run than the recorded one.
+    """
+    failures = load_failures()
+    if failures.run.get("golden") != report.golden:
+        return (
+            f"The reading in `{FAILURES_FILE.name}` is of the golden set "
+            f"`{failures.run.get('golden')}`; the recorded run is of `{report.golden}`. "
+            "Read the failures again."
+        )
+    result = next(
+        r
+        for r in report.results
+        if (r.configuration, r.chunking)
+        == (failures.run["configuration"], failures.run["chunking"])
+    )
+    return failures_block(failures, load_golden().cases, result)
+
+
+def variants_block(report: RetrievalBenchReport) -> str:
+    """The search variants' tables: every variant, each against the shipped search, and size.
+
+    Args:
+        report: The recorded variants run.
+
+    Returns:
+        The Markdown, its headings one level down.
+    """
+    summary = retrieval_markdown(report)
+    parts = [f"##{heading}\n\n{_section(summary, heading)}" for heading in VARIANT_SECTIONS]
+    return "\n\n".join(parts).replace("the budget's default", "the shipped search")
 
 
 def agent_blocks(report: BenchReport) -> dict[str, str]:
@@ -346,9 +394,20 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
         if path.exists()
         else {}
     )
+    path = results / VARIANTS
+    variants = (
+        {
+            "retrieval-variants": variants_block(
+                RetrievalBenchReport.model_validate_json(path.read_text("utf-8"))
+            )
+        }
+        if path.exists()
+        else {}
+    )
     rows = history(results) if rows is None else rows
     return {
         "golden": golden_block(),
+        "retrieval-failures": failures_block_of(retrieval),
         "golden-review": review_block(load_review()),
         "ingestion": ingestion_block(ingestion),
         **retrieval_blocks(retrieval),
@@ -357,6 +416,7 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
         **rank_one,
         **write_turns,
         **load,
+        **variants,
         **{
             f"history-{family}": bench_history.table(rows, family)
             for family in bench_history.COLUMNS

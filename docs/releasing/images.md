@@ -163,7 +163,7 @@ with no model configured: the `-ai` and `-local` images stay BM25 servers until 
 - The `-local` one runs `deploy/smoke_local.py` inside a container started with
   **`--network none`** and the default models on the embedding and reranker roles. It imports the
   fixture, waits for the version to be embedded, and the search must answer with
-  `retrieval_mode` `hybrid` and `reranked: true`.
+  `retrieval.mode` `hybrid` and a `rerank` step.
 
 **CI time.**
 

@@ -20,7 +20,11 @@ just retrieval-bench --offline                          # + every local model th
 just retrieval-bench --configs 'bm25*,hybrid:bge-small*' --chunkings default,h2 --projects zod
 just retrieval-bench --out packages/exactdocs/evals/results    # refresh the recorded run
 just retrieval-bench --configs bm25 --chunkings default --check   # what the Eval workflow runs
+just retrieval-bench --offline --configs bm25 --part held-out      # one part of the golden set (#732)
 ```
+
+`--part tuning` or `--part held-out` asks only that part of the golden set
+([The split](golden-set.md#the-split)): choose settings on the first, publish from the second.
 
 ## What a run does
 

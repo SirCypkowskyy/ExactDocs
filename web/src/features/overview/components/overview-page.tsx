@@ -1,7 +1,7 @@
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { LayoutDashboard } from "lucide-react";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { formatMoney } from "@/shared/lib/format";
 import { formatNumber, type Language, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { usePageTitle } from "@/shared/lib/use-page-title";
@@ -155,7 +155,8 @@ function TopLibraries({ usage }: { usage: UseQueryResult<UsageStats> }) {
 }
 
 /** Admin → Overview: stat tiles, chart cards and what needs attention (blocks-map §5.2). */
-export function OverviewPage() {
+/** `children`: the instance's settings under the blocks (a route composes them from other features). */
+export function OverviewPage({ children }: { children?: ReactNode }) {
   const t = useMessages(overviewMessages);
   const language = useLanguage();
   const heading = usePageTitle(t.title);
@@ -263,6 +264,7 @@ export function OverviewPage() {
           </div>
         </section>
         <NeedsAttention />
+        {children}
       </div>
     </Page>
   );

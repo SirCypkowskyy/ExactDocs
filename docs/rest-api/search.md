@@ -4,7 +4,8 @@
     - `PUT .../retrieval` sets a library's default search mode, AI switch, model overrides,
       reranking, budgets and `repo_guidance`.
     - A search's own `mode` always wins. Modes that need a model never fail for it: they fall back
-      and say why in `fallback_reason`.
+      and say why in the result's [`retrieval`](../mcp/results.md#how-a-search-ran-retrieval)
+      (`fallback_reason`, with the mode that was `wanted`).
     - `GET /search` ranks the default versions of many libraries at once (`bm25`, `vector` or
       `hybrid`).
     - `POST /answer` has an agent read the chosen libraries and write a cited answer;
@@ -128,7 +129,8 @@ Returns the settings with:
 ## Search modes on one version
 
 A search's own `mode` (`GET /libraries/{owner}/{repo}/search?mode=`) always wins. An unavailable
-one is a 422 `mode_unavailable` as well.
+one is a 422 `mode_unavailable` as well, and one the caller's account may not use a 403
+`mode_not_allowed` ([Who may use which mode](../search/mode-rules.md)).
 
 ### `hybrid`
 
@@ -162,7 +164,7 @@ and falls back exactly as `hybrid` does. It is never a default.
 !!! info "Budgets and rate limits"
     A budget or the LLM search rate limit never fails a search. One that would run an LLM step
     answers in the best mode without one, with `fallback_reason` `llm_budget_reached` or
-    `llm_rate_limited`. A paid rerank over budget is skipped (`reranked: false`,
+    `llm_rate_limited`. A paid rerank over budget is skipped (no `rerank` step,
     `fallback_reason: llm_budget_reached`).
 
 ## Search across libraries
@@ -185,12 +187,12 @@ may read (and the API token's library scope allows), or of the chosen ones.
 - A library with AI off, or whose default version is not embedded with the current model yet, is
   left out of the vector ranking and named in `libraries_without_vectors`.
 - When no searched version can be ranked by vectors, or the model fails, BM25 answers with
-  `retrieval_mode: bm25` and `fallback_reason` (`embedding_in_progress`, `embedding_unavailable`,
+  `retrieval.mode` `bm25` and `fallback_reason` (`embedding_in_progress`, `embedding_unavailable`,
   `vector_store_unavailable`, `llm_budget_reached`).
 - The query embedding counts to the embedding budget, the instance and the caller, never to a
   library.
 - `libraries` counts BM25 matches per library over every readable library whatever the mode.
-- Nothing is reranked (`reranked: false`).
+- Nothing is reranked.
 
 ## Agentic answer
 
@@ -282,8 +284,8 @@ A run that falls back is answered by the best mode without an LLM step.
 
 ### The agentic cache
 
-A question that asks again what one answered agentically before is answered from that answer with
-`cache_hit: true`. Every other search has `false`.
+A question that asks again what one answered agentically before is answered from that answer: its
+`retrieval.steps` are `answer_cache` in place of `explorer`.
 
 - "Asks again" means the same content words in the same order, numbers and negations. With an
   embedding model, its cosine confirms it at `[ai.agentic_cache] threshold`.
@@ -291,18 +293,17 @@ A question that asks again what one answered agentically before is answered from
   limits.
 - Its chunks are checked again against the version and the tags.
 - It calls no LLM and uses no budget.
-- `query-docs` and the MCP tools carry `cache_hit` too.
 
 ## Reranking
 
 With a `reranker` role (RET-02), a search's best candidates are reordered by the reranker.
 
-- `reranked: true`, `coverage.reranked` counts them, and each reranked result's `score` is the
-  reranker's.
+- `retrieval.steps` ends with `rerank` and the reranker's model, `coverage.reranked` counts them,
+  and each reranked result's `score` is the reranker's.
 - When `limit` is more than the top N, the reranked results come first and the rest follow in the
   mode's order with the mode's scores, which are not comparable with the reranker's.
 - A reranker that times out or fails never fails the search. Results keep the mode's order with
-  `reranked: false` and `fallback_reason` `reranker_timeout` or `reranker_failed`, unless the mode
+  no `rerank` step and `fallback_reason` `reranker_timeout` or `reranker_failed`, unless the mode
   itself fell back, whose reason is kept.
 
 ### With the judge

@@ -174,6 +174,28 @@ export const messages = defineMessages(
       region: "Notifications",
       close: "Close toast",
     },
+    /** How a search ran (`RetrievalLine`): who chose the mode, and each step by name. */
+    retrieval: {
+      label: "How this search ran",
+      insteadOf: (wanted: ReactNode) => <>instead of {wanted}</>,
+      source: {
+        call: "the mode this search asked for",
+        account: "your account's setting",
+        library: "the library's setting",
+        instance: "the instance's setting",
+        default: "the default mode",
+      },
+      steps: {
+        full_text: "full-text",
+        vectors: "vectors",
+        fusion: "fusion",
+        hyde: "HyDE",
+        explorer: "agent",
+        answer_cache: "answer cache",
+        rerank: "reranker",
+        judge: "LLM judge",
+      },
+    },
   },
   {
     table: {
@@ -343,6 +365,27 @@ export const messages = defineMessages(
     toasts: {
       region: "Powiadomienia",
       close: "Zamknij powiadomienie",
+    },
+    retrieval: {
+      label: "Jak przebiegło to wyszukiwanie",
+      insteadOf: (wanted) => <>zamiast {wanted}</>,
+      source: {
+        call: "tryb wybrany w tym wyszukiwaniu",
+        account: "ustawienie Twojego konta",
+        library: "ustawienie biblioteki",
+        instance: "ustawienie instancji",
+        default: "tryb domyślny",
+      },
+      steps: {
+        full_text: "pełnotekstowe",
+        vectors: "wektory",
+        fusion: "fuzja",
+        hyde: "HyDE",
+        explorer: "agent",
+        answer_cache: "pamięć odpowiedzi",
+        rerank: "reranker",
+        judge: "sędzia LLM",
+      },
     },
   },
 );

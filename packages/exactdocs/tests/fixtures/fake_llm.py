@@ -17,6 +17,13 @@ call; ``FakeGateway.chat_broken`` does the same for chat completions. A chat com
 an output tool (the LLM judge, #96) is answered with a call of it that rates each
 ``<candidate id="...">`` of the prompt, the last one best (as the reranker does); with
 ``FakeGateway.judge_rogue`` set, the ratings also name an ID the prompt did not hold.
+
+It is also a stand-in of the System One API (#735): ``POST /v1/systemone`` in the shape of
+TypeSafe's OpenAPI document (``https://api.typesafe.ai/openapi.json``, 0.2.0), a ``state`` and
+named ``questions`` in, ``model``, ``answers`` and ``usage`` out. Every question must be a
+``noul``; each is answered with a probability, the last one asked the highest. With
+``judge_rogue`` set, the last question gets no answer, as a server that answers something
+unusable. Nothing reaches TypeSafe.
 """
 
 import hashlib
@@ -104,6 +111,38 @@ def _judged(body: dict[str, Any], *, rogue: bool) -> dict[str, Any] | None:
             }
         ],
         "usage": {"prompt_tokens": 50, "completion_tokens": 10, "total_tokens": 60},
+    }
+
+
+SYSTEM_ONE_INPUT_TOKENS = 120
+"""Input tokens the stand-in System One API reports for a request."""
+
+
+def _decided(body: dict[str, Any], *, rogue: bool) -> dict[str, Any] | None:
+    """Answer a System One request: one probability per yes/no question, the last the highest.
+
+    Args:
+        body: The request (``model``, ``state``, ``questions``).
+        rogue: Leave the last question unanswered.
+
+    Returns:
+        The response, or ``None`` for a request the API would refuse (no question, or one that
+        is not a ``noul``).
+    """
+    questions = body.get("questions") or {}
+    if not questions or any(q.get("type") != "noul" for q in questions.values()):
+        return None
+    asked = list(questions)
+    answers = {
+        name: {"type": "noul", "noul": score}
+        for name, score in zip(asked, reversed_scores(len(asked)), strict=True)
+    }
+    if rogue:
+        del answers[asked[-1]]
+    return {
+        "model": f"{body.get('model', 'unknown')}-served",
+        "answers": answers,
+        "usage": {"input_tokens": SYSTEM_ONE_INPUT_TOKENS, "output_tokens": len(answers)},
     }
 
 
@@ -210,6 +249,8 @@ def _answer(
     model = body.get("model", "unknown")
     if "/broken/" in path:
         return None
+    if path.endswith("/systemone"):
+        return _decided(body, rogue=rogue)
     if path.endswith("/chat/completions"):
         return _judged(body, rogue=rogue) or _chat(model)
     if path.endswith("/embeddings"):

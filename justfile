@@ -99,6 +99,10 @@ golden-validate *args:
 golden-import *args:
     uv run python packages/exactdocs/evals/run_golden.py import {{ args }}
 
+# Golden set: draw the tuning and held-out split again and record it in evals/golden/split.yaml (docs/evals/golden-set.md)
+golden-split *args:
+    uv run python packages/exactdocs/evals/run_golden.py split {{ args }}
+
 # Golden set review: `sample` draws the seeded review sample and its sheet, `checks` measures the whole set's wording, `summary` (docs/evals/golden-set.md)
 golden-review *args:
     uv run python packages/exactdocs/evals/run_golden_review.py {{ args }}
@@ -119,6 +123,10 @@ retrieval-bench *args:
 # Retrieval grid: chunking, context and embedding variants and plain baselines on the golden set, resumable (docs/evals/retrieval-grid.md)
 retrieval-grid *args:
     uv run python packages/exactdocs/evals/run_retrieval_grid.py {{ args }}
+
+# Retrieval variants: eval-only changes to the default search (query, tokens, weights, rerankers, fusion, result size), each tested against it on one part of the golden set (docs/evals/retrieval-variants.md)
+retrieval-variants *args:
+    uv run python packages/exactdocs/evals/run_retrieval_variants.py {{ args }}
 
 # Text scorer: calibrate scoring from a result's text against chunk-ID scoring on BM25 (docs/evals/text-scoring.md)
 text-bench *args:
