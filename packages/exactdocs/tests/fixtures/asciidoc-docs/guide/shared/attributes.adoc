@@ -1,0 +1,6 @@
+// Attributes every guide includes, as Keycloak's document-attributes.adoc does.
+:project_name: Acme Server
+:project_version: 4.2
+:project_community: true
+:project_product!:
+:quickstartRepo_link: https://example.com/acme/quickstarts

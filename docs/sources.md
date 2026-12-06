@@ -80,14 +80,20 @@ editors that use it (VS Code's YAML extension, for one) complete and check the f
       same cleaning), so a later import keeps it.
     - Plan shows a changed one as an update of the library, and it queues no job.
     - Left out, the README (or `context7.json`) still names and describes the library.
-- Supported formats: Markdown (`.md`, `.mdx`) and reStructuredText (`.rst`, the Sphinx source
-  of `doc/build/` or `docs/`).
+- Supported formats: Markdown (`.md`, `.mdx`), reStructuredText (`.rst`, the Sphinx source
+  of `doc/build/` or `docs/`) and AsciiDoc (`.adoc`, `.asciidoc`: Keycloak's `docs/guides`,
+  Spring, Hibernate, Quarkus).
     - A `.txt` file is read as reStructuredText, but only when an `include_paths` entry names
       `.txt` (`doc/**/*.txt`), so a folder never brings in `requirements.txt`.
-    - Both formats in one library are imported into the same version.
-    - Files that reStructuredText `include` / `literalinclude` must be inside the selected paths to
-      be read; one that is not is listed as a `markup` problem and the article is imported without
-      it.
+    - Every format in one library is imported into the same version.
+    - Files that reStructuredText `include` / `literalinclude` or AsciiDoc `include::` name must be
+      inside the selected paths to be read; one that is not is listed as a `markup` problem and the
+      article is imported without it (an AsciiDoc article also says `Not included: ...` where it
+      was).
+    - AsciiDoc attributes (`:name: value`, also from an included file such as Keycloak's
+      `document-attributes.adoc`) are substituted for `{name}`; one the repository does not define
+      stays as written. `ifdef` / `ifndef` / `ifeval` are evaluated on them. Nothing is run:
+      Asciidoctor extensions and attributes set by a build (`-a name=value`) are not known.
 - `chunking` takes the fields of the library settings' `chunking` as a whole set: what it
   leaves out takes its default, `split_level` 3 and `max_chars` 4,000 since #381 (6 and no bound
   before).

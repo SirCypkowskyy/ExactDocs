@@ -39,7 +39,24 @@ from docutils.core import publish_doctree
 from docutils.parsers.rst import Directive, directives, roles
 from docutils.parsers.rst.states import Inliner
 
-from exactdocs.ingestion.constants import MAX_INCLUDE_DEPTH, MAX_MARKUP_REASON
+from exactdocs.ingestion.adapters.driven.markdown_writer import (
+    code_span,
+    dedented,
+    escape,
+    fence,
+    inline_first,
+    joined,
+    prefixed,
+    slug,
+    table_row,
+    wrapped,
+)
+from exactdocs.ingestion.constants import (
+    MAX_INCLUDE_DEPTH,
+    MAX_MARKUP_REASON,
+    RESTRUCTUREDTEXT_SUFFIXES,
+)
+from exactdocs.ingestion.constants._markdown_writer import _PARAGRAPH_START, _TRANSITION
 from exactdocs.ingestion.constants._restructuredtext import (
     _ADMONITION_TITLES,
     _ADMONITIONS,
@@ -60,7 +77,6 @@ from exactdocs.ingestion.constants._restructuredtext import (
     _HIDDEN,
     _HIGHLIGHT_ATTRIBUTE,
     _HIGHLIGHT_CONF,
-    _INLINE_SPECIAL,
     _LANGUAGE_TOKEN,
     _LINE_LENGTH_LIMIT,
     _LINES_SPEC,
@@ -72,15 +88,11 @@ from exactdocs.ingestion.constants._restructuredtext import (
     _NBSP,
     _NO_LANGUAGE,
     _OPTION_LINE,
-    _PARAGRAPH_START,
     _PY_ROLES,
     _REF_ATTRIBUTE,
     _ROLE_TEXT,
-    _SLUG_DROP,
     _TEXT_ROLES,
     _TITLED_ATTRIBUTE,
-    _TRANSITION,
-    _UNDERSCORE_EDGE,
     _UNKNOWN_DIRECTIVE,
     _UNKNOWN_ROLE,
 )
@@ -788,6 +800,11 @@ class RestructuredTextConverter:
         """The converter's version and docutils' (its parse decides the output)."""
         return f"restructuredtext {_CONVERTER_VERSION}, docutils {docutils.__version__}"
 
+    @property
+    def suffixes(self) -> tuple[str, ...]:
+        """The file suffixes it converts: ``.rst``, ``.txt``."""
+        return RESTRUCTUREDTEXT_SUFFIXES
+
     def convert(self, path: str, source: str, files: IncludedFiles) -> ConvertedArticle:
         """Convert one reStructuredText file; see the ``MarkupConverter`` port.
 
@@ -809,7 +826,7 @@ class RestructuredTextConverter:
             body = _Writer(context, document).write()
         except Exception:
             logger.warning("could not convert %s from reStructuredText", path, exc_info=True)
-            body = _fence(source, "rst") + "\n"
+            body = fence(source, "rst") + "\n"
             return ConvertedArticle(
                 body=body, problems=("not valid reStructuredText; imported as plain text",)
             )
@@ -891,159 +908,6 @@ def _problems(context: _Context) -> tuple[str, ...]:
     if len(text) > MAX_MARKUP_REASON:
         text = text[: MAX_MARKUP_REASON - 1] + "…"
     return (text,)
-
-
-def _longest_backticks(text: str) -> int:
-    """Length of the longest run of backticks in ``text``.
-
-    Args:
-        text: Any text.
-
-    Returns:
-        The length (0 without backticks).
-    """
-    return max((len(run) for run in re.findall(r"`+", text)), default=0)
-
-
-def _fence(code: str, language: str) -> str:
-    """Write a fenced code block that no backtick run in the code can close.
-
-    Args:
-        code: The code.
-        language: Its language ('' for none).
-
-    Returns:
-        The fenced block.
-    """
-    tick = "`" * max(3, _longest_backticks(code) + 1)
-    code = code.strip("\n")
-    return f"{tick}{language}\n{code}\n{tick}" if code else f"{tick}{language}\n{tick}"
-
-
-def _code_span(text: str) -> str:
-    """Write inline code that no backtick run in it can close.
-
-    Args:
-        text: The code (newlines become spaces).
-
-    Returns:
-        The code span ('' for no code).
-    """
-    text = text.replace("\n", " ")
-    if not text:
-        return ""
-    tick = "`" * (_longest_backticks(text) + 1)
-    pad = " " if text.startswith("`") or text.endswith("`") or text.strip() != text else ""
-    return f"{tick}{pad}{text}{pad}{tick}"
-
-
-def _escape(text: str) -> str:
-    """Escape running text so Markdown reads it as text (newlines become spaces).
-
-    Args:
-        text: Plain text.
-
-    Returns:
-        The Markdown.
-    """
-    text = _INLINE_SPECIAL.sub(lambda m: "\\" + m[0], text.replace("\n", " "))
-    return _UNDERSCORE_EDGE.sub(r"\\_", text)
-
-
-def _slug(text: str, used: set[str]) -> str:
-    """GitHub's heading slug, as the Markdown chunker and the reader compute it.
-
-    Args:
-        text: The heading's plain text.
-        used: Slugs issued in this article; the new one is added.
-
-    Returns:
-        The slug, unique within the article.
-    """
-    base = _SLUG_DROP.sub("", text.lower()).replace(" ", "-")
-    slug, n = base, 0
-    while slug in used:
-        n += 1
-        slug = f"{base}-{n}"
-    used.add(slug)
-    return slug
-
-
-def _prefixed(text: str, first: str, rest: str) -> str:
-    """Prefix the first line of a block with ``first`` and the others with ``rest``.
-
-    Blank lines get ``rest`` without its trailing spaces.
-
-    Args:
-        text: The block.
-        first: The first line's prefix.
-        rest: The other lines' prefix.
-
-    Returns:
-        The block, prefixed.
-    """
-    lines = text.split("\n")
-    out = [first + lines[0]]
-    out.extend((rest + line) if line else rest.rstrip() for line in lines[1:])
-    return "\n".join(out)
-
-
-def _inline_first(blocks: list[str], label: str) -> list[str]:
-    """Put a label before the first block: on its line when that is a one-line paragraph.
-
-    Args:
-        blocks: The blocks.
-        label: The label, as Markdown.
-
-    Returns:
-        The blocks, the label first.
-    """
-    if blocks and "\n" not in blocks[0] and not blocks[0].startswith(("```", ">", "- ", "|")):
-        return [f"{label}: {blocks[0]}", *blocks[1:]]
-    return [label, *blocks]
-
-
-def _wrapped(marker: str, text: str) -> str:
-    """Wrap inline Markdown in emphasis markers (spaces at its ends stay outside).
-
-    Args:
-        marker: ``*`` or ``**``.
-        text: The content.
-
-    Returns:
-        The emphasis, or the text when it is blank.
-    """
-    stripped = text.strip()
-    if not stripped:
-        return text
-    lead = text[: len(text) - len(text.lstrip())]
-    trail = text[len(text.rstrip()) :]
-    return f"{lead}{marker}{stripped}{marker}{trail}"
-
-
-def _row(cells: Sequence[str]) -> str:
-    """Write a pipe table row.
-
-    Args:
-        cells: The cells, as Markdown.
-
-    Returns:
-        The row.
-    """
-    return "| " + " | ".join(cells) + " |"
-
-
-def _dedented(lines: list[str]) -> list[str]:
-    """Remove the indentation the lines share.
-
-    Args:
-        lines: The lines.
-
-    Returns:
-        The lines, dedented.
-    """
-    width = min((len(x) - len(x.lstrip()) for x in lines if x.strip()), default=0)
-    return [x[width:] for x in lines]
 
 
 def _role_shown(node: nodes.problematic) -> str | None:
@@ -1145,7 +1009,7 @@ class _Writer:
         for section in document.findall(nodes.section):
             title = section.next_node(nodes.title)
             text = self._plain(title) if title is not None else ""
-            anchor = _slug(text, used)
+            anchor = slug(text, used)
             for key in (*section["names"], *section["ids"]):
                 self._anchors.setdefault(key, anchor)
                 self._titles.setdefault(key, text)
@@ -1188,7 +1052,7 @@ class _Writer:
         for kind in type(node).__mro__:
             if (write := self._block_writers.get(kind)) is not None:
                 return write(node, level)
-        return [_escape(node.astext())] if node.astext().strip() else []
+        return [escape(node.astext())] if node.astext().strip() else []
 
     def _none(self, node: nodes.Node, level: int) -> list[str]:
         """Write nothing: a target, a substitution definition, a title met on its own...
@@ -1272,14 +1136,14 @@ class _Writer:
         """
         del level
         if isinstance(node, nodes.doctest_block):
-            return [_fence(node.astext(), _DOCTEST_LANGUAGE)]
+            return [fence(node.astext(), _DOCTEST_LANGUAGE)]
         if isinstance(node, nodes.math_block):
-            return [_fence(node.astext(), _MATH_LANGUAGE)]
+            return [fence(node.astext(), _MATH_LANGUAGE)]
         language = node.get("language")
         if language is None:
             classes = [c for c in node.get("classes", []) if c != "code"]
             language = _language(classes[0]) if classes else self._highlight
-        return [_fence(node.astext(), language)]
+        return [fence(node.astext(), language)]
 
     def _list(self, node: nodes.Element, level: int) -> list[str]:
         """Write a bullet or numbered list; tight when every item is one line.
@@ -1296,8 +1160,8 @@ class _Writer:
         for n, item in enumerate(node.children):
             marker = "- " if start is None else f"{start + n}. "
             text = "\n\n".join(self._all(item.children, level))
-            items.append(_prefixed(text, marker, " " * len(marker)))
-        return [_joined(items)] if items else []
+            items.append(prefixed(text, marker, " " * len(marker)))
+        return [joined(items)] if items else []
 
     def _definitions(self, node: nodes.definition_list, level: int) -> list[str]:
         """Write a definition list as a list of ``**term**: definition`` items.
@@ -1318,8 +1182,8 @@ class _Writer:
             )
             definition = item.next_node(nodes.definition)
             blocks = self._all(definition.children, level) if definition is not None else []
-            items.append(_prefixed("\n\n".join(_inline_first(blocks, f"**{term}**")), "- ", "  "))
-        return [_joined(items)] if items else []
+            items.append(prefixed("\n\n".join(inline_first(blocks, f"**{term}**")), "- ", "  "))
+        return [joined(items)] if items else []
 
     def _fields(self, node: nodes.field_list, level: int) -> list[str]:
         """Write a field list (``:param x: ...``) as a list of ``**name**: body`` items.
@@ -1336,8 +1200,8 @@ class _Writer:
             name, body = item.next_node(nodes.field_name), item.next_node(nodes.field_body)
             label = f"**{self._inline(name).strip()}**" if name is not None else ""
             blocks = self._all(body.children, level) if body is not None else []
-            items.append(_prefixed("\n\n".join(_inline_first(blocks, label)), "- ", "  "))
-        return [_joined(items)] if items else []
+            items.append(prefixed("\n\n".join(inline_first(blocks, label)), "- ", "  "))
+        return [joined(items)] if items else []
 
     def _options(self, node: nodes.option_list, level: int) -> list[str]:
         """Write a command-line option list as a list of ``--opt: description`` items.
@@ -1355,10 +1219,10 @@ class _Writer:
                 item.next_node(nodes.option_group),
                 item.next_node(nodes.description),
             )
-            names = ", ".join(_code_span(o.astext()) for o in group.children) if group else ""
+            names = ", ".join(code_span(o.astext()) for o in group.children) if group else ""
             blocks = self._all(description.children, level) if description is not None else []
-            items.append(_prefixed("\n\n".join(_inline_first(blocks, names)), "- ", "  "))
-        return [_joined(items)] if items else []
+            items.append(prefixed("\n\n".join(inline_first(blocks, names)), "- ", "  "))
+        return [joined(items)] if items else []
 
     def _quote(self, node: nodes.block_quote, level: int) -> list[str]:
         """Write a block quote (with its attribution).
@@ -1376,7 +1240,7 @@ class _Writer:
                 blocks.append(f"— {self._inline(child)}")
             else:
                 blocks.extend(self._blocks(child, level))
-        return [_prefixed("\n\n".join(blocks), "> ", "> ")] if blocks else []
+        return [prefixed("\n\n".join(blocks), "> ", "> ")] if blocks else []
 
     def _line_block(self, node: nodes.line_block, level: int) -> list[str]:
         """Write a line block: each line kept, with a hard break; nested ones indented.
@@ -1432,7 +1296,7 @@ class _Writer:
         grid = self._grid([*head, *body], width)
         if not grid:
             return []
-        lines = [_row(grid[0]), _row(["---"] * width), *(_row(r) for r in grid[1:])]
+        lines = [table_row(grid[0]), table_row(["---"] * width), *(table_row(r) for r in grid[1:])]
         title = node.next_node(nodes.title)
         caption = [f"**{self._inline(title).strip()}**"] if title is not None else []
         return [*caption, "\n".join(lines)]
@@ -1480,11 +1344,11 @@ class _Writer:
             if isinstance(child, nodes.paragraph):
                 parts.append(self._inline(child))
             elif isinstance(child, nodes.literal_block):
-                parts.append(_code_span(child.astext()))
+                parts.append(code_span(child.astext()))
             elif isinstance(child, nodes.bullet_list | nodes.enumerated_list):
-                parts.append("; ".join(_escape(i.astext()) for i in child.children))
+                parts.append("; ".join(escape(i.astext()) for i in child.children))
             else:
-                parts.append(_escape(child.astext()))
+                parts.append(escape(child.astext()))
         return " ".join(p.strip() for p in parts if p.strip()).replace("|", "\\|")
 
     def _admonition(self, node: nodes.Element, level: int) -> list[str]:
@@ -1504,9 +1368,9 @@ class _Writer:
         title = node.next_node(nodes.title)
         body = self._all([c for c in node.children if not isinstance(c, nodes.title)], level)
         if title is not None:
-            body = _inline_first(body, f"**{self._inline(title).strip()}**")
+            body = inline_first(body, f"**{self._inline(title).strip()}**")
         alert = "\n".join([f"[!{_ADMONITIONS.get(kind, 'NOTE')}]", "\n\n".join(body)]).rstrip()
-        return [_prefixed(alert, "> ", "> ")]
+        return [prefixed(alert, "> ", "> ")]
 
     def _topic(self, node: nodes.Element, level: int) -> list[str]:
         """Write a topic or sidebar: its title in bold, then its body.
@@ -1566,7 +1430,7 @@ class _Writer:
         if "://" not in uri and not uri.startswith("data:"):
             path = self._context.resolve(uri)
             uri = self._context.link(path) if path else uri
-        alt = _escape(str(node.get("alt", "")))
+        alt = escape(str(node.get("alt", "")))
         target = f"<{uri}>" if re.search(r"[\s()<>]", uri) else uri
         return f"![{alt}]({target})"
 
@@ -1583,7 +1447,7 @@ class _Writer:
         blocks: list[str] = []
         for child in node.children:
             if isinstance(child, nodes.caption):
-                blocks.append(_wrapped("*", self._inline(child)))
+                blocks.append(wrapped("*", self._inline(child)))
             else:
                 blocks.extend(self._blocks(child, level))
         return blocks
@@ -1599,7 +1463,7 @@ class _Writer:
             The blocks.
         """
         label = node.next_node(nodes.label)
-        name = f"\\[{_escape(label.astext() if label is not None else '')}\\]"
+        name = f"\\[{escape(label.astext() if label is not None else '')}\\]"
         body = self._all([c for c in node.children if not isinstance(c, nodes.label)], level)
         return [f"{name} {body[0]}", *body[1:]] if body else [name]
 
@@ -1645,13 +1509,13 @@ class _Writer:
             argument = f"{argument} {rest.pop(0).strip()}".strip()
         while rest and rest[0].strip() and _OPTION_LINE.match(rest[0]):
             rest.pop(0)
-        content = "\n".join(_dedented(rest)).strip("\n")
-        blocks = [_escape(argument)] if argument else []
+        content = "\n".join(dedented(rest)).strip("\n")
+        blocks = [escape(argument)] if argument else []
         context = self._context
         if not content:
             return blocks
         if context.fragments >= _MAX_FRAGMENT_DEPTH:
-            return [*blocks, _fence(content, "rst")]
+            return [*blocks, fence(content, "rst")]
         context.fragments += 1
         try:
             fragment = _parse(content, context)
@@ -1671,7 +1535,7 @@ class _Writer:
         for kind in type(node).__mro__:
             if (write := self._inline_writers.get(kind)) is not None:
                 return write(node)
-        return _escape(node.astext())
+        return escape(node.astext())
 
     def _children(self, node: nodes.Node) -> str:
         """Write an element's inline children.
@@ -1693,7 +1557,7 @@ class _Writer:
         Returns:
             The Markdown.
         """
-        return _escape(node.astext())
+        return escape(node.astext())
 
     def _literal(self, node: nodes.Node) -> str:
         """Write inline code (a literal, a default-role reference, inline math).
@@ -1704,7 +1568,7 @@ class _Writer:
         Returns:
             The code span.
         """
-        return _code_span(node.astext())
+        return code_span(node.astext())
 
     def _emphasis(self, node: nodes.Node) -> str:
         """Write emphasis or strong emphasis.
@@ -1715,7 +1579,7 @@ class _Writer:
         Returns:
             The Markdown.
         """
-        return _wrapped("**" if isinstance(node, nodes.strong) else "*", self._children(node))
+        return wrapped("**" if isinstance(node, nodes.strong) else "*", self._children(node))
 
     def _bracketed(self, node: nodes.Node) -> str:
         """Write a footnote or citation reference as ``[label]``.
@@ -1726,7 +1590,7 @@ class _Writer:
         Returns:
             The Markdown.
         """
-        return f"\\[{_escape(node.astext())}\\]"
+        return f"\\[{escape(node.astext())}\\]"
 
     def _nothing(self, node: nodes.Node) -> str:
         """Write nothing for a message or an unresolved substitution.
@@ -1752,10 +1616,10 @@ class _Writer:
         if (label := node.get(_REF_ATTRIBUTE)) is not None:
             anchor = self._anchors.get(label)
             if anchor is None:
-                return _escape(node.astext())
+                return escape(node.astext())
             text = node.astext() if node.get(_TITLED_ATTRIBUTE) else self._titles[label]
-            return f"[{_escape(text)}](#{anchor})"
-        text = self._children(node) or _escape(node.get("refuri", ""))
+            return f"[{escape(text)}](#{anchor})"
+        text = self._children(node) or escape(node.get("refuri", ""))
         if uri := node.get("refuri"):
             target = f"<{uri}>" if re.search(r"[\s()<>]", uri) else uri
             return f"[{text}]({target})"
@@ -1784,8 +1648,8 @@ class _Writer:
             The Markdown.
         """
         if isinstance(node, nodes.problematic) and (shown := _role_shown(node)) is not None:
-            return _code_span(shown)
-        return _escape(node.astext())
+            return code_span(shown)
+        return escape(node.astext())
 
     def _plain(self, node: nodes.Node) -> str:
         """The text a heading shows, as markdown-it will read it back (for its anchor).
@@ -1805,15 +1669,3 @@ class _Writer:
             else:
                 parts.append(child.astext().replace("\n", " "))
         return "".join(parts).strip()
-
-
-def _joined(items: Sequence[str]) -> str:
-    """Join list items: tight when each is one line, else with blank lines between.
-
-    Args:
-        items: The items, as Markdown.
-
-    Returns:
-        The list.
-    """
-    return ("\n" if all("\n" not in item for item in items) else "\n\n").join(items)
