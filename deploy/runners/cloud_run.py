@@ -1,0 +1,471 @@
+"""Deploy, inspect or remove the one-shot Cloud Run runners on Google Cloud (#756).
+
+Usage:
+    python deploy/runners/cloud_run.py secrets  --project PROJECT
+    python deploy/runners/cloud_run.py deploy   --project PROJECT [--region europe-west1]
+    python deploy/runners/cloud_run.py status   --project PROJECT [--region europe-west1]
+    python deploy/runners/cloud_run.py teardown --project PROJECT [--region europe-west1]
+
+`secrets` keeps the two values in the gitignored `.env.runners` file and copies them into Secret
+Manager: it generates the webhook secret and asks for the GitHub token on the terminal. The script
+never prints a secret value. See docs/releasing/runners.md "Cloud Run runners".
+"""
+
+import argparse
+import getpass
+import hashlib
+import json
+import re
+import secrets as random_secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections.abc import Callable, Sequence
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCES = ROOT / "deploy" / "runners" / "cloudrun"
+PREFIX = "exactdocs-ci"
+REPOSITORY = PREFIX  # the Artifact Registry repository
+DISPATCHER = f"{PREFIX}-dispatcher"
+RUNNER = f"{PREFIX}-runner"
+BUILDER = f"{PREFIX}-builder"
+TOKEN_SECRET = f"{PREFIX}-github-token"
+WEBHOOK_SECRET = f"{PREFIX}-webhook-secret"
+APIS = [
+    "run.googleapis.com",
+    "cloudbuild.googleapis.com",
+    "artifactregistry.googleapis.com",
+    "secretmanager.googleapis.com",
+    "iam.googleapis.com",
+]
+RUNNER_SIZE = ["--cpu=4", "--memory=16Gi", "--task-timeout=2h", "--max-retries=0", "--tasks=1"]
+"""One task per execution. The longest Docker-free CI job has a 45-minute timeout. The container's
+filesystem is in memory, so the memory also holds the checkout, the venv and the caches."""
+IDLE_TIMEOUT = 600
+"""Seconds a runner waits for its job before it exits (runner/entrypoint.sh)."""
+DEFAULT_ACTORS = ("dependabot[bot]",)
+"""Served besides the repository owner. Dependabot's pull requests come from this repository's
+branches, run with a read-only token and no secrets, and get their CI on these runners too."""
+
+ENV_FILE = ROOT / ".env.runners"
+ENV_KEYS = {
+    TOKEN_SECRET: "EXACTDOCS_CI_GITHUB_TOKEN",
+    WEBHOOK_SECRET: "EXACTDOCS_CI_WEBHOOK_SECRET",
+}
+
+
+def gcloud(*args: str, check: bool = True, stdin: str | None = None) -> tuple[int, str]:
+    """Run gcloud and return (exit code, stdout); stderr goes to the console, stdin unechoed."""
+    exe = shutil.which("gcloud")
+    if exe is None:
+        raise SystemExit("gcloud is not on PATH")
+    print("+ gcloud " + " ".join(args), flush=True)
+    result = subprocess.run(
+        [exe, *args], input=stdin, stdout=subprocess.PIPE, text=True, check=False
+    )
+    if check and result.returncode != 0:
+        raise SystemExit(f"gcloud {' '.join(args[:2])} failed ({result.returncode})")
+    return result.returncode, result.stdout.strip()
+
+
+def exists(*args: str) -> bool:
+    """Whether a `gcloud ... describe` finds the resource."""
+    code, _ = gcloud(*args, "--format=value(name)", check=False)
+    return code == 0
+
+
+def github_repository() -> str:
+    """owner/name of the `origin` remote."""
+    git = shutil.which("git") or "git"
+    url = subprocess.run(
+        [git, "-C", str(ROOT), "remote", "get-url", "origin"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    match = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$", url)
+    if match is None:
+        raise SystemExit(f"cannot read owner/name from origin {url}")
+    return match.group(1)
+
+
+def image_tag(source: Path) -> str:
+    """Tag an image with the hash of its build context, so unrelated commits reuse the image."""
+    digest = hashlib.sha256()
+    files = [p for p in source.rglob("*") if p.is_file() and "__pycache__" not in p.parts]
+    for path in sorted(files):
+        digest.update(path.relative_to(source).as_posix().encode() + b"\0")
+        digest.update(path.read_bytes().replace(b"\r\n", b"\n") + b"\0")
+    return digest.hexdigest()[:16]
+
+
+class Config:
+    """Names derived from the project and the region."""
+
+    def __init__(self, project: str, region: str) -> None:
+        self.project = project
+        self.region = region
+        self.p = f"--project={project}"
+        self.r = f"--region={region}"
+        registry = f"{region}-docker.pkg.dev/{project}/{REPOSITORY}"
+        self.runner_image = f"{registry}/runner:{image_tag(SOURCES / 'runner')}"
+        self.dispatcher_image = f"{registry}/dispatcher:{image_tag(SOURCES / 'dispatcher')}"
+        self.job_name = f"projects/{project}/locations/{region}/jobs/{RUNNER}"
+        self.bucket = f"gs://{project}-{PREFIX}-builds"
+
+    def account(self, name: str) -> str:
+        """The email of one of the service accounts."""
+        return f"{name}@{self.project}.iam.gserviceaccount.com"
+
+
+def read_env(path: Path) -> dict[str, str]:
+    """The KEY=value lines of an env file (none if it does not exist)."""
+    values = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            key, sep, value = line.partition("=")
+            if sep and not key.lstrip().startswith("#"):
+                values[key.strip()] = value.strip()
+    return values
+
+
+def write_env(path: Path, key: str, value: str) -> None:
+    """Set one key in an env file, keeping the other lines."""
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    lines = [line for line in lines if line.partition("=")[0].strip() != key]
+    path.write_text("\n".join([*lines, f"{key}={value}"]) + "\n", encoding="utf-8")
+
+
+def store_secrets(
+    cfg: Config,
+    env_file: Path = ENV_FILE,
+    ask: Callable[[str], str] = getpass.getpass,
+    *,
+    prompt: bool = True,
+) -> None:
+    """Fill the env file and create the Secret Manager secrets that are missing.
+
+    The webhook secret is generated; the GitHub token is asked for on the terminal.
+    """
+    env = read_env(env_file)
+    if not env.get(ENV_KEYS[WEBHOOK_SECRET]):
+        write_env(env_file, ENV_KEYS[WEBHOOK_SECRET], random_secrets.token_hex(32))
+        print(f"Generated {ENV_KEYS[WEBHOOK_SECRET]} in {env_file.name}.", flush=True)
+    if not env.get(ENV_KEYS[TOKEN_SECRET]):
+        if not prompt:
+            print(f"{ENV_KEYS[TOKEN_SECRET]} is not in {env_file.name}; run without --no-prompt.")
+        else:
+            token = ask("GitHub token (input hidden): ").strip()
+            if token:
+                write_env(env_file, ENV_KEYS[TOKEN_SECRET], token)
+    env = read_env(env_file)
+    gcloud("services", "enable", "secretmanager.googleapis.com", cfg.p)
+    for secret, key in ENV_KEYS.items():
+        if not env.get(key):
+            continue
+        if exists("secrets", "describe", secret, cfg.p):
+            print(f"Secret {secret} already exists; left unchanged. Add a version to rotate it.")
+            continue
+        gcloud(
+            "secrets",
+            "create",
+            secret,
+            "--replication-policy=automatic",
+            "--data-file=-",
+            cfg.p,
+            "--format=none",
+            stdin=env[key],
+        )
+
+
+def build(cfg: Config, image: str, source: Path, machine: str | None) -> None:
+    """Build and push one image with Cloud Build, running as the builder account."""
+    options = {"logging": "GCS_ONLY"}  # logs in the staging bucket, so `submit` can stream them
+    if machine:
+        options["machineType"] = machine
+    config = {
+        "steps": [{"name": "gcr.io/cloud-builders/docker", "args": ["build", "-t", image, "."]}],
+        "images": [image],
+        "serviceAccount": f"projects/{cfg.project}/serviceAccounts/{cfg.account(BUILDER)}",
+        "options": options,
+        "logsBucket": f"{cfg.bucket}/logs",
+        "timeout": "3600s",
+    }
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "cloudbuild.json"
+        path.write_text(json.dumps(config), encoding="utf-8")
+        gcloud(
+            "builds",
+            "submit",
+            str(source),
+            f"--config={path}",
+            f"--region={cfg.region}",
+            f"--gcs-source-staging-dir={cfg.bucket}/source",
+            cfg.p,
+        )
+
+
+def _accounts_and_storage(cfg: Config) -> None:
+    if not exists(
+        "artifacts", "repositories", "describe", REPOSITORY, f"--location={cfg.region}", cfg.p
+    ):
+        gcloud(
+            "artifacts",
+            "repositories",
+            "create",
+            REPOSITORY,
+            "--repository-format=docker",
+            f"--location={cfg.region}",
+            "--description=ExactDocs CI runner images",
+            cfg.p,
+        )
+    for name, title in (
+        (DISPATCHER, "ExactDocs CI dispatcher"),
+        (RUNNER, "ExactDocs CI runner (no roles)"),
+        (BUILDER, "ExactDocs CI image builder"),
+    ):
+        if not exists("iam", "service-accounts", "describe", cfg.account(name), cfg.p):
+            gcloud("iam", "service-accounts", "create", name, f"--display-name={title}", cfg.p)
+    if not exists("storage", "buckets", "describe", cfg.bucket, cfg.p):
+        gcloud(
+            "storage",
+            "buckets",
+            "create",
+            cfg.bucket,
+            f"--location={cfg.region}",
+            "--uniform-bucket-level-access",
+            cfg.p,
+        )
+    # Cloud Build runs as its own account, so the project's default compute account needs no role.
+    builder = f"--member=serviceAccount:{cfg.account(BUILDER)}"
+    gcloud(
+        "projects",
+        "add-iam-policy-binding",
+        cfg.project,
+        builder,
+        "--role=roles/logging.logWriter",
+        "--condition=None",
+        "--format=none",
+    )
+    # Cloud Build reads the logs bucket itself (storage.buckets.get), which object roles do not
+    # grant. The binding is on this bucket only.
+    gcloud(
+        "storage",
+        "buckets",
+        "add-iam-policy-binding",
+        cfg.bucket,
+        builder,
+        "--role=roles/storage.admin",
+        cfg.p,
+        "--format=none",
+    )
+    gcloud(
+        "artifacts",
+        "repositories",
+        "add-iam-policy-binding",
+        REPOSITORY,
+        f"--location={cfg.region}",
+        builder,
+        "--role=roles/artifactregistry.writer",
+        cfg.p,
+        "--format=none",
+    )
+
+
+def deploy(cfg: Config, actors: Sequence[str] = DEFAULT_ACTORS) -> None:
+    """Create everything that is missing, build changed images, deploy the job and the service."""
+    gcloud("projects", "describe", cfg.project, "--format=value(projectId)")
+    gcloud("services", "enable", *APIS, cfg.p)
+    _accounts_and_storage(cfg)
+    # Images are tagged with the hash of their sources, so a rerun reuses unchanged images.
+    for image, source, machine in (
+        (cfg.runner_image, "runner", "E2_HIGHCPU_8"),
+        (cfg.dispatcher_image, "dispatcher", None),
+    ):
+        if not exists("artifacts", "docker", "images", "describe", image, cfg.p):
+            build(cfg, image, SOURCES / source, machine)
+    gcloud(
+        "run",
+        "jobs",
+        "deploy",
+        RUNNER,
+        f"--image={cfg.runner_image}",
+        f"--service-account={cfg.account(RUNNER)}",
+        f"--set-env-vars=RUNNER_IDLE_TIMEOUT={IDLE_TIMEOUT}",
+        *RUNNER_SIZE,
+        cfg.r,
+        cfg.p,
+    )
+    gcloud(
+        "run",
+        "jobs",
+        "add-iam-policy-binding",
+        RUNNER,
+        f"--member=serviceAccount:{cfg.account(DISPATCHER)}",
+        "--role=roles/run.jobsExecutorWithOverrides",
+        cfg.r,
+        cfg.p,
+        "--format=none",
+    )
+    missing = [
+        s for s in (TOKEN_SECRET, WEBHOOK_SECRET) if not exists("secrets", "describe", s, cfg.p)
+    ]
+    if missing:
+        raise SystemExit(
+            "The runner job is ready. Create these secrets (docs/releasing/runners.md), "
+            f"then run deploy again: {', '.join(missing)}"
+        )
+    for secret in (TOKEN_SECRET, WEBHOOK_SECRET):
+        gcloud(
+            "secrets",
+            "add-iam-policy-binding",
+            secret,
+            f"--member=serviceAccount:{cfg.account(DISPATCHER)}",
+            "--role=roles/secretmanager.secretAccessor",
+            "--condition=None",
+            cfg.p,
+            "--format=none",
+        )
+    gcloud(
+        "run",
+        "deploy",
+        DISPATCHER,
+        f"--image={cfg.dispatcher_image}",
+        f"--service-account={cfg.account(DISPATCHER)}",
+        # GitHub cannot send Google identity tokens, and an allUsers binding is often blocked by
+        # domain-restricted sharing. The webhook signature authenticates every request instead.
+        "--no-invoker-iam-check",
+        "--min-instances=0",
+        "--max-instances=2",
+        "--cpu=1",
+        "--memory=256Mi",
+        "--concurrency=10",
+        dispatcher_env(github_repository(), cfg.job_name, actors),
+        f"--set-secrets=GITHUB_TOKEN={TOKEN_SECRET}:latest,WEBHOOK_SECRET={WEBHOOK_SECRET}:latest",
+        cfg.r,
+        cfg.p,
+    )
+    _, url = gcloud(
+        "run", "services", "describe", DISPATCHER, "--format=value(status.url)", cfg.r, cfg.p
+    )
+    print(
+        f"\nWebhook payload URL: {url}\nEvents: Workflow jobs only. Content type: application/json."
+    )
+
+
+def dispatcher_env(repository: str, job_name: str, actors: Sequence[str]) -> str:
+    """``--set-env-vars`` for the dispatcher, delimited by ``;``: the actors hold commas."""
+    values = {
+        "GITHUB_REPOSITORY": repository,
+        "RUNNER_JOB": job_name,
+        "ALLOWED_ACTORS": ",".join(actors),
+    }
+    if any(";" in value for value in values.values()):
+        raise SystemExit("a dispatcher setting contains ';'")
+    return "--set-env-vars=^;^" + ";".join(f"{key}={value}" for key, value in values.items())
+
+
+def status(cfg: Config) -> None:
+    """The dispatcher's URL and the last runner executions."""
+    gcloud(
+        "run",
+        "services",
+        "describe",
+        DISPATCHER,
+        "--format=value(status.url)",
+        cfg.r,
+        cfg.p,
+        check=False,
+    )
+    gcloud(
+        "run",
+        "jobs",
+        "executions",
+        "list",
+        f"--job={RUNNER}",
+        "--limit=10",
+        "--format=table(name.basename(),status.startTime,status.completionTime,"
+        "status.succeededCount,status.failedCount)",
+        cfg.r,
+        cfg.p,
+        check=False,
+    )
+
+
+def teardown(cfg: Config) -> None:
+    """Delete what `deploy` created; the secrets, the webhook and the token stay."""
+    gcloud("run", "services", "delete", DISPATCHER, "--quiet", cfg.r, cfg.p, check=False)
+    gcloud("run", "jobs", "delete", RUNNER, "--quiet", cfg.r, cfg.p, check=False)
+    gcloud(
+        "artifacts",
+        "repositories",
+        "delete",
+        REPOSITORY,
+        f"--location={cfg.region}",
+        "--quiet",
+        cfg.p,
+        check=False,
+    )
+    for secret in (TOKEN_SECRET, WEBHOOK_SECRET):
+        gcloud(
+            "secrets",
+            "remove-iam-policy-binding",
+            secret,
+            f"--member=serviceAccount:{cfg.account(DISPATCHER)}",
+            "--role=roles/secretmanager.secretAccessor",
+            "--condition=None",
+            cfg.p,
+            "--format=none",
+            check=False,
+        )
+    gcloud("storage", "rm", "--recursive", cfg.bucket, cfg.p, check=False)
+    gcloud(
+        "projects",
+        "remove-iam-policy-binding",
+        cfg.project,
+        f"--member=serviceAccount:{cfg.account(BUILDER)}",
+        "--role=roles/logging.logWriter",
+        "--condition=None",
+        "--format=none",
+        check=False,
+    )
+    for name in (DISPATCHER, RUNNER, BUILDER):
+        gcloud(
+            "iam", "service-accounts", "delete", cfg.account(name), "--quiet", cfg.p, check=False
+        )
+    print(
+        f"\nLeft in place: the secrets {TOKEN_SECRET} and {WEBHOOK_SECRET}, the repository "
+        "webhook and the enabled APIs. Delete them as docs/releasing/runners.md describes."
+    )
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    """Parse the command line and run one command."""
+    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser.add_argument("command", choices=["secrets", "deploy", "status", "teardown"])
+    parser.add_argument("--project", required=True)
+    parser.add_argument("--region", default="europe-west1")
+    parser.add_argument(
+        "--allow-actor",
+        action="append",
+        dest="actors",
+        help="deploy: a login served besides the repository owner (repeatable; "
+        f"default: {', '.join(DEFAULT_ACTORS)})",
+    )
+    parser.add_argument(
+        "--no-prompt", action="store_true", help="secrets: do not ask for the GitHub token"
+    )
+    args = parser.parse_args(argv)
+    cfg = Config(args.project, args.region)
+    if args.command == "secrets":
+        store_secrets(cfg, prompt=not args.no_prompt)
+    elif args.command == "deploy":
+        deploy(cfg, args.actors or DEFAULT_ACTORS)
+    else:
+        {"status": status, "teardown": teardown}[args.command](cfg)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

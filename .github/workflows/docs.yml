@@ -3,7 +3,8 @@
 # Runners (docs/releasing/runners.md "CI/CD and runners"), switched by the repository variable RUNNER_MODE
 # (Settings -> Secrets and variables -> Actions -> Variables): GitHub-hosted ubuntu-24.04 in
 # `hybrid` (the default, also when unset), our GCP self-hosted ARM64 runners [self-hosted, linux,
-# ARM64, exactdocs, gcp] in `self-hosted` (the current setting: docs/decisions/ci-runners.md).
+# ARM64, exactdocs, gcp] in `self-hosted` (the current setting: docs/decisions/ci-runners.md), a
+# one-shot Cloud Run runner [self-hosted, linux, X64, exactdocs, cloudrun] in `ephemeral` (#756).
 #   Only a pull request's build follows RUNNER_MODE. The build that is deployed and the deploy (which
 #   holds the Pages OIDC token) always run on a fresh GitHub-hosted VM, without the Actions caches
 #   (pnpm, uv) a self-hosted job could have written (docs/decisions/ci-runners.md "Security").
@@ -52,7 +53,7 @@ concurrency:
 jobs:
   build:
     name: Build site
-    runs-on: ${{ (vars.RUNNER_MODE == 'self-hosted' && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (vars.RUNNER_MODE == 'ephemeral' && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","X64","exactdocs","cloudrun"]') || (vars.RUNNER_MODE == 'self-hosted' && github.event_name == 'pull_request' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
