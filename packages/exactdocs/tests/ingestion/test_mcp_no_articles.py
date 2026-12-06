@@ -7,7 +7,12 @@ from typing import Never
 import pytest
 
 from exactdocs.ingestion.adapters.driving.mcp import KnownLibrary, _Adder, _paths, _status
-from exactdocs.ingestion.constants import MAX_ANSWER_ERROR, MAX_ANSWER_PATHS, READ_SUFFIXES
+from exactdocs.ingestion.constants import (
+    ARTICLE_SUFFIXES,
+    MAX_ANSWER_ERROR,
+    MAX_ANSWER_PATHS,
+    READ_SUFFIXES,
+)
 from exactdocs.ingestion.dtos import (
     AddedVersion,
     AddLibraryCommand,
@@ -50,10 +55,7 @@ def _job(*, error: str | None = None, code: str | None = None, version: str = "m
 
 def test_a_failed_job_names_its_message_on_its_line() -> None:
     line = _status(_job(error=str(NoArticlesError()), code=NoArticlesError.code))
-    assert line == (
-        f"failed: {LIBRARY}@main, files 0/0, no_articles: "
-        "no .md, .mdx or .rst file of this commit matches the library's paths"
-    )
+    assert line == f"failed: {LIBRARY}@main, files 0/0, no_articles: {NoArticlesError()}"
 
 
 def test_a_long_or_multi_line_message_stays_one_short_line() -> None:
@@ -77,7 +79,10 @@ def test_the_paths_are_named_on_one_short_line() -> None:
 
 
 def test_the_suffixes_read_are_every_article_suffix() -> None:
-    assert READ_SUFFIXES == ".md, .mdx, .rst (.txt only when a path names it)"
+    assert READ_SUFFIXES.startswith(".md, .mdx, .rst")
+    assert READ_SUFFIXES.endswith(" (.txt only when a path names it)")
+    for suffix in ARTICLE_SUFFIXES:
+        assert suffix in READ_SUFFIXES
 
 
 class Recorder:

@@ -3,11 +3,8 @@
 import re
 from typing import Final
 
-from exactdocs.ingestion.constants._restructuredtext import (
-    EXPLICIT_SUFFIXES,
-    MARKDOWN_SUFFIXES,
-    RESTRUCTUREDTEXT_SUFFIXES,
-)
+from exactdocs.ingestion.constants._models import ARTICLE_SUFFIXES
+from exactdocs.ingestion.constants._restructuredtext import EXPLICIT_SUFFIXES
 
 DEFAULT_MCP_IMPORT_HOSTS: Final[tuple[str, ...]] = (
     "github.com",
@@ -35,9 +32,7 @@ MAX_ANSWER_ERROR: Final[int] = 300
 MAX_ANSWER_PATHS: Final[int] = 300
 """The most characters of a library's paths an answer repeats (#754)."""
 READ_SUFFIXES: Final[str] = (
-    ", ".join(
-        s for s in (*MARKDOWN_SUFFIXES, *RESTRUCTUREDTEXT_SUFFIXES) if s not in EXPLICIT_SUFFIXES
-    )
+    ", ".join(s for s in ARTICLE_SUFFIXES if s not in EXPLICIT_SUFFIXES)
     + f" ({', '.join(EXPLICIT_SUFFIXES)} only when a path names it)"
 )
 """The file types an import reads, as ``import_status`` names them after ``no_articles`` (#754)."""
