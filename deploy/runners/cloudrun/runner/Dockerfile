@@ -15,10 +15,11 @@ ENV DEBIAN_FRONTEND=noninteractive
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # What the CI jobs call besides their setup actions: git, python3 (deploy/behave_shards.py), jq,
-# a compiler for a source-only wheel, and zstd for the Actions cache.
+# a compiler for a source-only wheel, zstd for the Actions cache, and ssh-keygen, which the
+# deploy key checks call (tests/bootstrap/test_secret_box.py, tests/ingestion/test_credentials.py).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
-      build-essential ca-certificates curl git jq python3 unzip xz-utils zstd \
+      build-essential ca-certificates curl git jq openssh-client python3 unzip xz-utils zstd \
  && rm -rf /var/lib/apt/lists/*
 
 COPY --from=hadolint /bin/hadolint /usr/local/bin/hadolint
