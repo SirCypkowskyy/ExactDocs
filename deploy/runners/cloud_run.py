@@ -15,6 +15,7 @@ import argparse
 import getpass
 import hashlib
 import json
+import os
 import re
 import secrets as random_secrets
 import shutil
@@ -56,6 +57,24 @@ ENV_KEYS = {
 }
 
 
+def gcloud_command(exe: str) -> list[str]:
+    """How to start gcloud: on Windows its Python, not ``gcloud.cmd``.
+
+    A ``.cmd`` file runs in cmd.exe, which reads ``^``, ``(``, ``)``, ``&`` and ``|`` in the
+    arguments (``--format=value(name)``). ``gcloud.cmd`` only starts ``lib/gcloud.py`` with the
+    SDK's Python (``CLOUDSDK_PYTHON``, else the bundled one), so the script does that itself.
+    """
+    if not exe.lower().endswith((".cmd", ".bat")):
+        return [exe]
+    sdk = Path(exe).resolve().parent.parent
+    bundled = sdk / "platform" / "bundledpython" / "python.exe"
+    python = os.environ.get("CLOUDSDK_PYTHON") or (str(bundled) if bundled.is_file() else "")
+    entry = sdk / "lib" / "gcloud.py"
+    if not python or not entry.is_file():
+        raise SystemExit(f"cannot find gcloud's Python next to {exe}; set CLOUDSDK_PYTHON")
+    return [python, str(entry)]
+
+
 def gcloud(*args: str, check: bool = True, stdin: str | None = None) -> tuple[int, str]:
     """Run gcloud and return (exit code, stdout); stderr goes to the console, stdin unechoed."""
     exe = shutil.which("gcloud")
@@ -63,7 +82,7 @@ def gcloud(*args: str, check: bool = True, stdin: str | None = None) -> tuple[in
         raise SystemExit("gcloud is not on PATH")
     print("+ gcloud " + " ".join(args), flush=True)
     result = subprocess.run(
-        [exe, *args], input=stdin, stdout=subprocess.PIPE, text=True, check=False
+        [*gcloud_command(exe), *args], input=stdin, stdout=subprocess.PIPE, text=True, check=False
     )
     if check and result.returncode != 0:
         raise SystemExit(f"gcloud {' '.join(args[:2])} failed ({result.returncode})")
@@ -328,6 +347,11 @@ def deploy(cfg: Config, actors: Sequence[str] = DEFAULT_ACTORS) -> None:
             cfg.p,
             "--format=none",
         )
+    env_file = Path(tempfile.mkdtemp()) / "dispatcher-env.yaml"
+    # JSON is YAML; the file holds no secret (those come from Secret Manager).
+    env_file.write_text(
+        json.dumps(dispatcher_env(github_repository(), cfg.job_name, actors)), encoding="utf-8"
+    )
     gcloud(
         "run",
         "deploy",
@@ -342,7 +366,7 @@ def deploy(cfg: Config, actors: Sequence[str] = DEFAULT_ACTORS) -> None:
         "--cpu=1",
         "--memory=256Mi",
         "--concurrency=10",
-        dispatcher_env(github_repository(), cfg.job_name, actors),
+        f"--env-vars-file={env_file}",
         f"--set-secrets=GITHUB_TOKEN={TOKEN_SECRET}:latest,WEBHOOK_SECRET={WEBHOOK_SECRET}:latest",
         cfg.r,
         cfg.p,
@@ -355,16 +379,13 @@ def deploy(cfg: Config, actors: Sequence[str] = DEFAULT_ACTORS) -> None:
     )
 
 
-def dispatcher_env(repository: str, job_name: str, actors: Sequence[str]) -> str:
-    """``--set-env-vars`` for the dispatcher, delimited by ``;``: the actors hold commas."""
-    values = {
+def dispatcher_env(repository: str, job_name: str, actors: Sequence[str]) -> dict[str, str]:
+    """The dispatcher's settings, for ``--env-vars-file`` (no delimiter, no shell reads them)."""
+    return {
         "GITHUB_REPOSITORY": repository,
         "RUNNER_JOB": job_name,
         "ALLOWED_ACTORS": ",".join(actors),
     }
-    if any(";" in value for value in values.values()):
-        raise SystemExit("a dispatcher setting contains ';'")
-    return "--set-env-vars=^;^" + ";".join(f"{key}={value}" for key, value in values.items())
 
 
 def status(cfg: Config) -> None:

@@ -349,13 +349,29 @@ def test_the_runner_has_the_hadolint_that_ci_pins() -> None:
 
 
 def test_the_dispatcher_gets_its_settings_in_one_flag() -> None:
-    flag = cloud_run.dispatcher_env("Owner/Repo", "projects/p/jobs/j", ["dependabot[bot]", "bot2"])
-    assert flag == (
-        "--set-env-vars=^;^GITHUB_REPOSITORY=Owner/Repo;RUNNER_JOB=projects/p/jobs/j;"
-        "ALLOWED_ACTORS=dependabot[bot],bot2"
-    )
-    env = dict(item.split("=", 1) for item in flag.removeprefix("--set-env-vars=^;^").split(";"))
+    env = cloud_run.dispatcher_env("Owner/Repo", "projects/p/jobs/j", ["dependabot[bot]", "bot2"])
+    assert env == {
+        "GITHUB_REPOSITORY": "Owner/Repo",
+        "RUNNER_JOB": "projects/p/jobs/j",
+        "ALLOWED_ACTORS": "dependabot[bot],bot2",
+    }
     assert dispatcher.settings({**env, "GITHUB_TOKEN": "t", "WEBHOOK_SECRET": "s"})
+
+
+def test_gcloud_starts_without_cmd_exe_on_windows(tmp_path: Path) -> None:
+    assert cloud_run.gcloud_command("/usr/bin/gcloud") == ["/usr/bin/gcloud"]
+    sdk = tmp_path / "google-cloud-sdk"
+    (sdk / "bin").mkdir(parents=True)
+    (sdk / "lib").mkdir()
+    (sdk / "platform" / "bundledpython").mkdir(parents=True)
+    (sdk / "bin" / "gcloud.cmd").write_text("@echo off\n", encoding="utf-8")
+    (sdk / "lib" / "gcloud.py").write_text("", encoding="utf-8")
+    (sdk / "platform" / "bundledpython" / "python.exe").write_bytes(b"")
+    command = cloud_run.gcloud_command(str(sdk / "bin" / "gcloud.cmd"))
+    assert command == [
+        str((sdk / "platform" / "bundledpython" / "python.exe").resolve()),
+        str((sdk / "lib" / "gcloud.py").resolve()),
+    ]
 
 
 def test_an_image_tag_changes_only_with_its_sources(tmp_path: Path) -> None:
