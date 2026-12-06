@@ -83,3 +83,36 @@ Feature: Adding libraries from an MCP client
     Given the admin added "fixture/docs-repo" over MCP
     When the admin calls add_docs with source "https://gitlab.com/fixture/docs-repo"
     Then the answer is the error "library_exists" naming "/fixture/docs-repo"
+
+  Scenario: An import that found no articles says why, with the library's paths and the file types read
+    Given the admin added "fixture/docs-repo" over MCP with the paths "nothing-here/"
+    When the imports finish
+    And the admin calls import_status with that job
+    Then the answer starts "failed: /fixture/docs-repo@main, files 0/0, no_articles"
+    And the answer names the error's message, the paths "nothing-here/" and the suffixes ".md, .mdx, .rst"
+
+  Scenario: The creator of a library with no imported article replaces its paths over MCP
+    Given the admin added "fixture/docs-repo" over MCP with the paths "nothing-here/"
+    And the imports finish
+    When the admin calls add_docs with source "/fixture/docs-repo" and the paths "docs/"
+    Then the answer has the line "paths of /fixture/docs-repo: docs/"
+    And the answer queues the import of "main" again
+    And the library "/fixture/docs-repo" has the paths "docs/"
+    When the imports finish
+    And the admin calls import_status with that job
+    Then the answer is one line starting "succeeded: /fixture/docs-repo@main, files"
+
+  Scenario: Someone who may not configure the library cannot replace its paths
+    Given the admin added "fixture/docs-repo" over MCP with the paths "nothing-here/"
+    And the imports finish
+    And "bob" belongs to the creator group "docs-admins"
+    When "bob" calls add_docs with source "/fixture/docs-repo" and the paths "docs/"
+    Then the answer is an error
+    And the library "/fixture/docs-repo" has the paths "nothing-here/"
+
+  Scenario: The paths of a library with articles are still changed in the web UI
+    Given the admin added "fixture/docs-repo" over MCP
+    And the imports finish
+    When the admin calls add_docs with source "/fixture/docs-repo" and the paths "docs/"
+    Then the answer is the error "validation_error"
+    And the answer says the paths are changed in the web UI

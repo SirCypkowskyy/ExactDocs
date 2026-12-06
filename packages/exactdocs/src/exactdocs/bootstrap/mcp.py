@@ -227,6 +227,9 @@ def _register_adding(mcp: FastMCP, container: Container) -> None:
             id=found.id,
             source_url=found.source_url,
             versions={v.ref: v.commit_sha for v in found.versions},
+            include_paths=tuple(found.settings.include_paths),
+            exclude_paths=tuple(found.settings.exclude_paths),
+            tag_rules=tuple((r.pattern, r.tag) for r in found.settings.tag_rules),
         )
 
     async def resolve_name(name: str) -> str:
@@ -249,6 +252,7 @@ def _register_adding(mcp: FastMCP, container: Container) -> None:
         add_library=ingestion.add_library,
         add_version=ingestion.add_version,
         sync_library=ingestion.sync_library,
+        update_library_settings=ingestion.update_library_settings,
         get_job=ingestion.get_job,
         list_jobs=ingestion.list_jobs,
         list_library_jobs=ingestion.list_library_jobs,

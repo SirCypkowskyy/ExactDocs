@@ -17,8 +17,8 @@ entry in the access log). The job list shows it came over MCP.
 
 | Tool | What it does |
 |---|---|
-| `add_docs(source, ref?, paths?)` | A new repository becomes a library (with the paths of its `context7.json`, unless `paths` is given); a `ref` of an indexed library becomes a version; no `ref` re-syncs the library's moved branches |
-| `import_status(job_id?)` | One line for the job: its state, the files done of the total, and the error code if it failed<br/>Without a job ID, the caller's five latest jobs |
+| `add_docs(source, ref?, paths?)` | A new repository becomes a library (with the paths of its `context7.json`, unless `paths` is given); a `ref` of an indexed library becomes a version; no `ref` re-syncs the library's moved branches; `paths` for a library with no imported version replace its paths and import it again |
+| `import_status(job_id?)` | One line for the job: its state, the files done of the total, and the error code and message if it failed; after `no_articles` also the library's paths and the file types read<br/>Without a job ID, the caller's five latest jobs |
 
 ## Who sees them
 
@@ -52,11 +52,28 @@ their next request, and an agent without it spends no tokens on their schemas.
 | An indexed library and a `ref` it has | Nothing is queued | `already indexed: /fastapi/fastapi@0.115.0 (a1b2c3d)` |
 | A `ref` whose import is queued or running | Nothing is queued | `already importing: /fastapi/fastapi@0.115.0, job <id> (running)` |
 | An indexed library and no `ref` | Its moved branches are queued, as a sync | one line per version: `master: queued, job <id>` |
+| A library with no imported version and `paths` (its import found no articles) | Its include paths are replaced, then the `ref` is queued again (no `ref`: every ref whose import failed) | `paths of /keycloak/keycloak: docs/guides/`, then `queued /keycloak/keycloak@main (a1b2c3d), job <id>` |
 
 A `ref` that differs from a tag only by a leading `v` (`0.115.0` for `v0.115.0`) is read as that
-tag. `paths` (at most 20 globs) applies to a new library only; change an indexed library's paths
-in the web UI. Each answer starts with the notice that ref names and other repository text are
-untrusted data.
+tag. `paths` (at most 20 globs) applies to a new library, or to one with no imported version,
+such as a library whose first import failed with `no_articles` (#754). Replacing the paths needs
+the library's `admin` role, as in the web UI; its exclude paths, tag rules and chunking stay. An
+indexed library's paths are changed in the web UI. Each answer starts with the notice that ref
+names and other repository text are untrusted data.
+
+## When an import finds no articles
+
+`import_status` names a failed job's error code and its message. After `no_articles` it also
+names the library's include paths and the file types an import reads, so an agent can tell a
+wrong path from a format ExactDocs does not read:
+
+```text
+failed: /keycloak/keycloak@main, files 0/0, no_articles: no .md, .mdx or .rst file of this commit matches the library's paths; paths: none set; reads .md, .mdx, .rst (.txt only when a path names it); add_docs with this library and new paths replaces them
+```
+
+With a path that matches article files, `add_docs(source="/keycloak/keycloak", paths=[...])`
+replaces the paths and queues the import again. When the repository has no file of a type
+ExactDocs reads, no path helps.
 
 ## Which sources are refused
 

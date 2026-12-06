@@ -29,11 +29,15 @@ from pydantic import Field
 from exactdocs.ingestion.constants import (
     ACTIVE_JOB_STATES,
     HTTPS_PORT,
+    IMPORT_JOB,
+    MAX_ANSWER_ERROR,
+    MAX_ANSWER_PATHS,
     MAX_ANSWER_REF,
     MAX_MCP_PATH,
     MAX_MCP_PATHS,
     MAX_MCP_SOURCE,
     MAX_STATUS_JOBS,
+    READ_SUFFIXES,
     SHORTHAND_HOST,
     STATUS_SCAN,
 )
@@ -47,11 +51,14 @@ from exactdocs.ingestion.dtos import (
     ListLibraryJobsQuery,
     SyncedVersion,
     SyncLibraryCommand,
+    TagRuleIn,
+    UpdateLibrarySettingsCommand,
 )
 from exactdocs.ingestion.errors import (
     InvalidRepositoryUrlError,
     LibraryExistsError,
     LibraryIdTakenError,
+    NoArticlesError,
     SourceNotAllowedError,
     SourceProblem,
     UnknownLibraryError,
@@ -59,7 +66,7 @@ from exactdocs.ingestion.errors import (
     VersionExistsError,
     VersionImportingError,
 )
-from exactdocs.ingestion.models import RepositoryUrl, SyncStatus
+from exactdocs.ingestion.models import JobState, RepositoryUrl, SyncStatus
 from exactdocs.ingestion.ports.driving import (
     AddLibrary,
     AddVersion,
@@ -67,6 +74,7 @@ from exactdocs.ingestion.ports.driving import (
     ListJobs,
     ListLibraryJobs,
     SyncLibrary,
+    UpdateLibrarySettings,
 )
 from exactdocs_kernel import (
     LIBRARY_ID_PATTERN,
@@ -103,6 +111,12 @@ class KnownLibrary:
     """The repository it imports from."""
     versions: Mapping[str, str] = field(default_factory=dict)
     """The commit of each imported version, by ref."""
+    include_paths: Sequence[str] = ()
+    """Its include paths, as stored; empty: every article file."""
+    exclude_paths: Sequence[str] = ()
+    """Its exclude paths, as stored."""
+    tag_rules: Sequence[tuple[str, str]] = ()
+    """Its tag rules, as stored: (pattern, tag)."""
 
 
 def parse_source(text: str, *, hosts: Collection[str]) -> Source:
@@ -204,6 +218,7 @@ def register_tools(
     add_library: AddLibrary,
     add_version: AddVersion,
     sync_library: SyncLibrary,
+    update_library_settings: UpdateLibrarySettings,
     get_job: GetJob,
     list_jobs: ListJobs,
     list_library_jobs: ListLibraryJobs,
@@ -221,6 +236,7 @@ def register_tools(
         add_library: Creates a library and queues its import.
         add_version: Queues the import of another version.
         sync_library: Re-syncs a library's branches.
+        update_library_settings: Replaces the paths of a library with no imported version.
         get_job: Reads one job.
         list_jobs: Lists the newest jobs the caller may read.
         list_library_jobs: Lists a library's jobs, for the import already in progress.
@@ -235,6 +251,7 @@ def register_tools(
         add_library=add_library,
         add_version=add_version,
         sync_library=sync_library,
+        update_library_settings=update_library_settings,
         list_library_jobs=list_library_jobs,
         find_library=find_library,
         resolve_library_name=resolve_library_name,
@@ -281,20 +298,25 @@ def register_tools(
             list[Annotated[str, Field(min_length=1, max_length=MAX_MCP_PATH)]] | None,
             Field(
                 max_length=MAX_MCP_PATHS,
-                description="Include globs for a new library; empty: its context7.json's",
+                description=(
+                    "Include globs for a new library, or to replace those of a library with no "
+                    "imported version (after a failed import); empty: its context7.json's"
+                ),
             ),
         ] = None,
     ) -> ToolResult:
         """Queue the import of a library, or of a version of one, when docs are missing or stale.
 
         A new repository becomes a library; a ref of an indexed library becomes a version; no ref
-        re-syncs its moved branches. A repeated call queues nothing and names what is there. The
-        import runs in the background: follow it with `import_status`.
+        re-syncs its moved branches. A repeated call queues nothing and names what is there. Paths
+        for a library with no imported version (its import found no articles) replace its paths
+        and queue the import again. The import runs in the background: follow it with
+        `import_status`.
 
         Args:
             source: The repository or the library.
             ref: The version to add.
-            paths: What a new library imports.
+            paths: What a new library, or one with no imported version, imports.
 
         Returns:
             The notice, then one line per version.
@@ -322,9 +344,10 @@ def register_tools(
             ),
         ] = None,
     ) -> ToolResult:
-        """Say how an import goes: its state, files done of total, and the error code if it failed.
+        """Say how an import goes: its state, files done of total, and the error if it failed.
 
-        Search the version once it is `succeeded`.
+        Search the version once it is `succeeded`. After `no_articles` the answer also names the
+        library's paths and the file types an import reads: fix the paths with `add_docs`.
 
         Args:
             job_id: The job.
@@ -333,7 +356,8 @@ def register_tools(
             The notice, then one line per job.
         """
         if job_id is not None:
-            return _answer([_status(await get_job(GetJobQuery(job_id=job_id)))])
+            job = await get_job(GetJobQuery(job_id=job_id))
+            return _answer([await _explained(job)])
         account = caller()
         page = await list_jobs(ListJobsQuery(limit=STATUS_SCAN))
         # shortcut: only the newest STATUS_SCAN jobs are looked at; filter by person in the
@@ -343,7 +367,29 @@ def register_tools(
             for job in page.jobs
             if account is not None and job.created_by is not None and job.created_by.id == account
         ][:MAX_STATUS_JOBS]
-        return _answer([_status(job, with_id=True) for job in mine] or ["no jobs of yours"])
+        lines = [await _explained(job, with_id=True) for job in mine]
+        return _answer(lines or ["no jobs of yours"])
+
+    async def _explained(job: JobSummary, *, with_id: bool = False) -> str:
+        """A job's line; after ``no_articles`` also the library's paths and the types read.
+
+        Args:
+            job: The job.
+            with_id: Name the job too (in a list).
+
+        Returns:
+            The line.
+        """
+        line = _status(job, with_id=with_id)
+        if job.error_code != NoArticlesError.code:
+            return line
+        known = await find_library(job.library)
+        if known is None:
+            return line
+        return (
+            f"{line}; {_paths(known.include_paths)}; reads {READ_SUFFIXES}; "
+            "add_docs with this library and new paths replaces them"
+        )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -356,6 +402,8 @@ class _Adder:
     """Queues the import of another version."""
     sync_library: SyncLibrary
     """Re-syncs a library's branches."""
+    update_library_settings: UpdateLibrarySettings
+    """Replaces the paths of a library with no imported version."""
     list_library_jobs: ListLibraryJobs
     """Lists a library's jobs."""
     find_library: Callable[[str], Awaitable[KnownLibrary | None]]
@@ -373,7 +421,7 @@ class _Adder:
         Args:
             text: The source.
             ref: The version, if any.
-            paths: Include globs for a new library, if any.
+            paths: Include globs for a new library, or one with no imported version, if any.
 
         Returns:
             One line per version.
@@ -382,7 +430,7 @@ class _Adder:
             UnknownLibraryError: The source names no library the caller may read.
             LibraryExistsError: The URL's library ID is another repository's, or a library's the
                 caller cannot read.
-            ValidationError: Paths were given for a library that exists.
+            ValidationError: Paths were given for a library with an imported version.
         """
         source = parse_source(text, hosts=self.hosts)
         library = source.library or await self.resolve_library_name(source.name or "")
@@ -402,8 +450,13 @@ class _Adder:
         elif known is None:
             raise UnknownLibraryError(library)
         if paths:
-            message = "paths apply to a new library only: change them in the web UI"
-            raise ValidationError(message)
+            if known.versions:
+                message = (
+                    "paths apply to a new library, or to one with no imported version: change "
+                    "them in the web UI"
+                )
+                raise ValidationError(message)
+            return await self._replace_paths(known, ref, paths)
         if ref is None:
             return await self._sync(known)
         return await self._add_version(known, ref)
@@ -428,6 +481,55 @@ class _Adder:
             ),
         )
         return [_queued(added.library_id, added.ref, added.commit_sha, added.job_id)]
+
+    async def _replace_paths(
+        self, known: KnownLibrary, ref: str | None, paths: list[str]
+    ) -> list[str]:
+        """Replace the include paths of a library with no imported version, then import again.
+
+        The exclude paths and tag rules stay. ``update_library_settings`` refuses a caller who
+        may not configure the library. With no ``ref`` the refs whose import failed are queued
+        again, newest first.
+
+        Args:
+            known: The library; it has no imported version.
+            ref: The version to import; ``None`` for the refs whose import failed.
+            paths: The new include paths.
+
+        Returns:
+            The paths as stored, then one line per version.
+        """
+        updated = await self.update_library_settings(
+            UpdateLibrarySettingsCommand(
+                library=known.id,
+                include_paths=paths,
+                exclude_paths=list(known.exclude_paths),
+                tag_rules=[TagRuleIn(pattern=p, tag=tag) for p, tag in known.tag_rules],
+            )
+        )
+        lines = [f"paths of {known.id}: {', '.join(updated.include_paths)}"[:MAX_ANSWER_PATHS]]
+        refs = [ref] if ref is not None else await self._failed_refs(known.id)
+        if not refs:
+            return [*lines, *await self._busy(known.id, None)]
+        for each in refs:
+            lines.extend(await self._add_version(known, each))
+        return lines
+
+    async def _failed_refs(self, library: str) -> list[str]:
+        """The refs of the library's failed imports, newest first, each once.
+
+        Args:
+            library: The library ID.
+
+        Returns:
+            The refs.
+        """
+        page = await self.list_library_jobs(
+            ListLibraryJobsQuery(
+                library=library, state=[JobState.FAILED], kind=[IMPORT_JOB], limit=MAX_STATUS_JOBS
+            )
+        )
+        return list(dict.fromkeys(job.version for job in page.jobs if job.version))
 
     async def _add_version(self, known: KnownLibrary, ref: str) -> list[str]:
         """Queue a version unless it is indexed or importing already.
@@ -602,8 +704,22 @@ def _synced(version: SyncedVersion) -> str:
     return ", ".join(parts)
 
 
+def _paths(paths: Sequence[str]) -> str:
+    """Name a library's include paths on one line, at most ``MAX_ANSWER_PATHS`` characters.
+
+    Args:
+        paths: The paths.
+
+    Returns:
+        ``paths: ...``, or that none is set.
+    """
+    if not paths:
+        return "paths: none set"
+    return f"paths: {' '.join(', '.join(paths).split())}"[:MAX_ANSWER_PATHS]
+
+
 def _status(job: JobSummary, *, with_id: bool = False) -> str:
-    """One line for a job: state, library and version, files done of total, the error code.
+    """One line for a job: state, library and version, files done of total, the error.
 
     Args:
         job: The job.
@@ -615,7 +731,8 @@ def _status(job: JobSummary, *, with_id: bool = False) -> str:
     target = job.library + (f"@{_ref(job.version)}" if job.version else "")
     parts = [f"{job.state}: {target}", f"files {job.done}/{job.total}"]
     if job.error_code:
-        parts.append(job.error_code)
+        message = " ".join((job.error or "").split())[:MAX_ANSWER_ERROR]
+        parts.append(f"{job.error_code}: {message}" if message else job.error_code)
     if with_id:
         parts.append(f"job {job.id}")
     return ", ".join(parts)
