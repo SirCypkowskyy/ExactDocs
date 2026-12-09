@@ -16,7 +16,7 @@ export interface Span {
   code: boolean;
 }
 
-export interface Line {
+interface Line {
   key: number;
   spans: Span[];
 }

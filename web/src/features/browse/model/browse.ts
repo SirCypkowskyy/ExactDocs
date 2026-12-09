@@ -31,7 +31,7 @@ export interface BrowseSearch {
 }
 
 /** The version the page resolved, handed to the search slots (the `search` slice renders them). */
-export interface VersionScope {
+interface VersionScope {
   ref: string;
   sha: string;
   /** The other imported versions, newest first. */
@@ -188,7 +188,7 @@ export function orderVersions(versions: readonly Version[]): Version[] {
   return [...versions.filter((v) => v.is_default), ...tags, ...others];
 }
 
-export interface Resolved {
+interface Resolved {
   version: Version | undefined;
   /** The ref the URL asked for when the library has no such version. */
   missing: string | undefined;
@@ -315,7 +315,7 @@ export function showFileName(title: string, name: string): boolean {
 }
 
 /** What the picker offers about the default: pin the shown version, and/or drop the pin. */
-export interface PinChoices {
+interface PinChoices {
   /** Pin `current`: it stays the default when a higher release is imported. */
   pin: boolean;
   /** Drop the pin: the default follows the default-version rule again. */

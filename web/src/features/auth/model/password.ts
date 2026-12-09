@@ -12,7 +12,7 @@ export const PASSWORD_FIELDS = ["current", "next", "confirm"] as const;
 export type PasswordField = (typeof PASSWORD_FIELDS)[number];
 export type PasswordErrors = Partial<Record<PasswordField, string>>;
 
-export interface PasswordValues {
+interface PasswordValues {
   current: string;
   next: string;
   confirm: string;
@@ -33,7 +33,7 @@ export function validatePasswordChange(
 }
 
 /** What went wrong with a change, and where: a field's own error, or the alert above the form. */
-export interface PasswordProblem {
+interface PasswordProblem {
   message?: string;
   fields?: PasswordErrors;
   link?: { href: "/sign-in"; label: string };

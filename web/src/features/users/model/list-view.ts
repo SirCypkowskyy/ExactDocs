@@ -49,7 +49,7 @@ export function parseUsersView(search: Record<string, unknown>): UsersView {
 }
 
 /** What `GET /v1/users` filters and sorts by: the view without its page and size. */
-export interface UsersFilters {
+interface UsersFilters {
   q?: string;
   role?: readonly string[];
   /** Absent with both states picked: that is no filter at all. */

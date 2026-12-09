@@ -4,7 +4,7 @@ import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language, messagesFor } from "@/shared/lib/i18n";
 import { messages } from "../messages";
 
-export type ModelCheck = components["schemas"]["ModelCheckOut"];
+type ModelCheck = components["schemas"]["ModelCheckOut"];
 export type ModelChecks = components["schemas"]["ModelChecksOut"];
 export type EmbeddingProgress = components["schemas"]["EmbeddingProgressOut"];
 export type SpaceProgress = components["schemas"]["EmbeddingSpaceProgressOut"];
