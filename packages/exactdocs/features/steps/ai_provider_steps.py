@@ -220,7 +220,7 @@ def step_every_role(context: Context, name: str) -> None:
     )
     _wait_for_embedding(context)  # until then, a version answers BM25 (#91)
     before = context.client.get(SEARCH, params={"q": "retry_policy"})
-    assert before.json()["retrieval_mode"] == "hybrid", before.text
+    assert before.json()["retrieval"]["mode"] == "hybrid", before.text
     assert corp.seen, "with AI on, the stand-in pipeline reaches the gateway"
     corp.seen.clear()
 
@@ -263,7 +263,7 @@ def step_nothing_sent(context: Context) -> None:
 def step_answer_mode(context: Context, mode: str) -> None:
     for response in context.searches:
         assert response.status_code == HTTPStatus.OK, response.text
-        assert response.json()["retrieval_mode"] == mode, response.text
+        assert response.json()["retrieval"]["mode"] == mode, response.text
 
 
 @given("no AI provider is configured")

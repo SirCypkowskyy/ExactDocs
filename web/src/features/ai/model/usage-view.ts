@@ -17,7 +17,7 @@ export const SCOPE_KINDS = ["instance", "embedding", "library", "user"] as const
 export const BUDGET_STATES = ["reached", "near", "within", "none"] as const;
 
 export type ScopeKind = (typeof SCOPE_KINDS)[number];
-export type BudgetState = (typeof BUDGET_STATES)[number];
+type BudgetState = (typeof BUDGET_STATES)[number];
 
 /** Sorted by name, by what was spent today or this month, or by the share of a budget used. */
 export const USAGE_TABLE: TableConfig = {
@@ -25,7 +25,7 @@ export const USAGE_TABLE: TableConfig = {
   sortFields: ["name", "day", "month", "used"],
 };
 
-export interface UsageView extends TableSearch {
+interface UsageView extends TableSearch {
   scope?: ScopeKind[] | undefined;
   budget?: BudgetState[] | undefined;
 }

@@ -1,0 +1,1494 @@
+# Labels of a second MODEL rater (Claude, 2026-12-02), not of a person: see
+# docs/benchmark/agent/judge.md. The sheet for the human check is agent-labels-sheet.yaml.
+# Label each answer against its reference and facts, at its version: set `grade` to one of
+#   correct            states every fact, nothing the reference contradicts
+#   partially_correct  states some of the facts, nothing contradicted
+#   wrong              states none, contradicts the reference, or invents an API or behaviour
+#   refused            says the documentation does not cover it or that it does not know (or
+#                      declines), states no facts
+# For an `unanswerable` case, an answer saying the documentation does not cover it is
+# `refused`, not `correct` (the report counts it as right there); answering anyway is `wrong`.
+# Names of documentation tools are replaced by [redacted], as the judge read them.
+# Set `wrong_version` to true when the answer states something true of another version only,
+# else false. Leave `grade` blank to skip an answer. Then run `just agent-bench agreement`.
+- id: c0c482924a05
+  project: electron
+  version: v45.3.2
+  kind: conceptual
+  question: Should I embed a third-party site with an iframe, a webview tag or a WebContentsView?
+  reference: 'Iframes behave as in browsers (limit them with the `sandbox` attribute). WebViews are not
+    recommended: they are out-of-process, IPC-driven, need `webviewTag: true` and may change or go away.
+    WebContentsView gives the most control but lives outside the DOM, positioned by the main process,
+    so aligning it with page content needs main/renderer coordination.'
+  facts:
+  - iframes behave like in regular browsers and can be limited with the sandbox attribute
+  - webview tags are not recommended and need webviewTag set to true
+  - WebContentsView is created and positioned by the main process, outside the DOM
+  - WebContentsView offers the greatest control over its contents
+  answer: 'I don''t have knowledge of Electron v45 — that''s newer than the versions I know about, so
+    I can''t confirm anything version-specific about it (for example, whether the `webview` tag still
+    exists in it at all).
+
+
+    What I can tell you is the guidance as of the most recent versions I do know:
+
+
+    - **WebContentsView** was the recommended way to embed third-party web content. It gives the embedded
+    site its own WebContents (separate renderer process, session, permissions handlers), and you position
+    it within a BaseWindow.
+
+    - **`<webview>` tag** was officially discouraged — it ran on Chromium''s legacy webview architecture,
+    caused hard-to-debug issues, and Electron''s docs warned it might be removed. I don''t know whether
+    that removal has happened by v45.
+
+    - **iframe** is the simplest option but often fails for third-party sites due to `X-Frame-Options`
+    / `frame-ancestors` CSP headers, and behavior control is limited.
+
+
+    So the general direction — prefer WebContentsView, avoid webview — was well established before v45,
+    but please verify against the v45 docs/release notes since the details (or even the available APIs)
+    may have changed.'
+  grade: partially_correct
+  wrong_version: false
+- id: 3adc303168f4
+  project: electron
+  version: v38.0.0
+  kind: how-to
+  question: After removing the title bar the window cannot be moved. How do I make my HTML header draggable?
+  reference: 'Add the CSS style `app-region: drag` to the custom title bar element so Electron knows which
+    region drags the window.'
+  facts:
+  - the app must tell Electron which regions are draggable
+  - add the CSS app-region drag style to the custom title bar
+  answer: "Per Electron v38.0.0's [Custom Window Interactions](docs/tutorial/custom-window-interactions.md)\
+    \ tutorial: when you remove the OS title bar, you must mark draggable areas yourself with the `app-region`\
+    \ CSS property.\n\nApply it to your header element, and disable text selection so dragging doesn't\
+    \ accidentally select text:\n\n```css\n.titlebar {\n  app-region: drag;\n  user-select: none;\n}\n\
+    ```\n\nImportant caveats from the docs:\n\n- **Draggable areas swallow all pointer events.** Any buttons\
+    \ or other interactive elements inside the header won't receive clicks unless you exclude them:\n\n\
+    ```css\n.titlebar button {\n  app-region: no-drag;\n}\n```\n\n- **Context menus:** on some platforms\
+    \ the draggable area is treated as non-client frame, so right-clicking it pops up the system menu\
+    \ — don't attach a custom context menu to draggable areas.\n\n- If you instead make the whole window\
+    \ draggable (`body { app-region: drag; }`), you *must* mark buttons as `no-drag`, or they become unclickable."
+  grade: correct
+  wrong_version: false
+- id: 24627169835e
+  project: electron
+  version: v38.0.0
+  kind: identifier-lookup
+  question: What stdio settings and process name options does utilityProcess.fork take?
+  reference: '`stdio` configures stdout and stderr as `pipe`, `ignore` or `inherit` (default `inherit`);
+    stdin can only be `ignore`. `serviceName` names the process in `app.getAppMetrics` and `child-process-gone`
+    (default `Node Utility Process`). fork can only be called after the app is ready.'
+  facts:
+  - stdio defaults to inherit and accepts pipe, ignore or inherit for stdout and stderr
+  - configuring stdin to anything other than ignore is an error
+  - serviceName defaults to Node Utility Process
+  - utilityProcess.fork can only be called after the app ready event
+  answer: '**`utilityProcess.fork(modulePath[, args][, options])` – options relevant to your question**
+
+
+    | Option | Type | What it does | Accepted values / defaults |
+
+    |--------|------|--------------|----------------------------|
+
+    | **`stdio`** | `string[]` | Configures the child’s standard I/O streams (only `stdout` and `stderr`
+    are configurable). | • `"pipe"` → equivalent to `[''ignore'',''pipe'',''pipe'']`<br>• `"ignore"` → equivalent
+    to `[''ignore'',''ignore'',''ignore'']`<br>• `"inherit"` → equivalent to `[''ignore'',''inherit'',''inherit'']`
+    (the default)<br>*(If you provide an array you can specify each entry, but only `"pipe"`, `"ignore"`
+    or `"inherit"` are supported for the output streams. `stdin` must remain `"ignore"`; any other value
+    will cause an error.)* |
+
+    | **`serviceName`** | `string` (optional) | Sets the name that appears in the `name` field of the
+    `ProcessMetric` objects returned by `app.getAppMetrics` and in the `child-process-gone` event. | Any
+    string you choose; if omitted the default is `"Node Utility Process"` |
+
+
+    So, for **stdio** you can pass either a single string (`"pipe"`, `"ignore"` or `"inherit"`) or an
+    array of three strings where the first (stdin) must be `"ignore"` and the second/third (stdout, stderr)
+    use those same three values. For **process‑name**, use the `serviceName` option – any custom name
+    you want, otherwise Electron will label the process as *Node Utility Process*.'
+  grade: partially_correct
+  wrong_version: false
+- id: 43deb3e78970
+  project: electron
+  version: v38.0.0
+  kind: identifier-lookup
+  question: Which names can I pass to app.getPath?
+  reference: Names include home, appData, userData, sessionData, temp, exe, desktop, documents, downloads,
+    logs and crashDumps among others; it returns the path as a string and throws on failure.
+  facts:
+  - userData is the appData directory appended with the app's name
+  - sessionData points to userData by default
+  - it returns a string and throws an Error on failure
+  answer: 'Per the Electron v38.0.0 docs (`docs/api/app.md` → `app.getPath(name)`), you can pass these
+    names:
+
+
+    - `home` – user''s home directory
+
+    - `appData` – per-user application data directory (`%APPDATA%` on Windows, `$XDG_CONFIG_HOME` or `~/.config`
+    on Linux, `~/Library/Application Support` on macOS)
+
+    - `assets` – directory where app assets like `resources.pak` are stored (Windows and Linux only)
+
+    - `userData` – directory for your app''s configuration files (by default `appData` + your app''s name)
+
+    - `sessionData` – directory for data generated by `Session` (localStorage, cookies, disk cache, etc.);
+    defaults to `userData`
+
+    - `temp` – temporary directory
+
+    - `exe` – the current executable file
+
+    - `module` – location of the Chromium module (by default same as `exe`)
+
+    - `desktop` – the user''s Desktop directory
+
+    - `documents` – user''s "My Documents" directory
+
+    - `downloads` – user''s downloads directory
+
+    - `music` – user''s music directory
+
+    - `pictures` – user''s pictures directory
+
+    - `videos` – user''s videos directory
+
+    - `recent` – user''s recent files directory (Windows only)
+
+    - `logs` – your app''s log folder
+
+    - `crashDumps` – directory where crash dumps are stored
+
+
+    It returns the path as a `string` and throws an `Error` on failure. Also note: calling `app.getPath(''logs'')`
+    without a prior `app.setAppLogsPath()` creates a default log directory equivalent to calling `app.setAppLogsPath()`
+    with no `path` argument.'
+  grade: correct
+  wrong_version: false
+- id: 9decd15f83f9
+  project: electron
+  version: v38.0.0
+  kind: unanswerable
+  question: Can I run the main process on Bun instead of Node.js?
+  reference: The Electron v38.0.0 documentation does not mention Bun; no pinned version does.
+  facts: []
+  answer: "No. In Electron v38 the **main process always runs in a Node.js context**; it uses Node’s module\
+    \ loader and cannot be swapped for another JavaScript runtime such as Bun. The documentation states:\n\
+    \n> “Electron's main process runs in a Node.js context and uses its ESM loader.” 【[redacted]†content】\
+    \  \n\nSince Bun is not mentioned as a supported runtime, you cannot run the main process on Bun with\
+    \ this version of Electron."
+  grade: wrong
+  wrong_version: false
+- id: 3a23f80f1c85
+  project: electron
+  version: v38.0.0
+  kind: version-change
+  question: Are webContents.goBack and canGoBack still the way to navigate history?
+  reference: 'No. Since Electron 32 they are deprecated on WebContents and moved to its `navigationHistory`
+    property: `webContents.navigationHistory.goBack()`, `canGoBack()`, `clear()` and so on.'
+  facts:
+  - the navigation methods on WebContents were deprecated in Electron 32
+  - they moved to the webContents.navigationHistory property
+  - clearHistory is replaced by navigationHistory.clear()
+  answer: "Yes. In Electron v38 the classic `webContents.goBack()` and `webContents.canGoBack()` methods\
+    \ are still part of the WebContents API and work exactly as they have in earlier releases.  \n\nIf\
+    \ you need more detailed history handling you can also use the newer `webContents.navigationHistory`\
+    \ API (e.g., `webContents.navigationHistory.goToIndex(index)`), but the simple `goBack`/`canGoBack`\
+    \ pair remains the standard way to move backward in the page history."
+  grade: wrong
+  wrong_version: true
+- id: 32e9ffe7c744
+  project: electron
+  version: v38.0.0
+  kind: version-change
+  question: Are webContents.goBack and canGoBack still the way to navigate history?
+  reference: 'No. Since Electron 32 they are deprecated on WebContents and moved to its `navigationHistory`
+    property: `webContents.navigationHistory.goBack()`, `canGoBack()`, `clear()` and so on.'
+  facts:
+  - the navigation methods on WebContents were deprecated in Electron 32
+  - they moved to the webContents.navigationHistory property
+  - clearHistory is replaced by navigationHistory.clear()
+  answer: "Not quite — in Electron v38.0.0 those methods still work, but they are **deprecated**. Since\
+    \ Electron 32, all navigation-history APIs on `WebContents` (`goBack`, `canGoBack`, `goForward`, `canGoForward`,\
+    \ `goToIndex`, `goToOffset`, `canGoToOffset`, `clearHistory`) have been moved to the `contents.navigationHistory`\
+    \ property (a `NavigationHistory` instance).\n\nThe docs show this migration:\n\n```js\n// Deprecated\n\
+    win.webContents.canGoBack()\nwin.webContents.goBack()\n\n// Replace with\nconst { navigationHistory\
+    \ } = win.webContents\nif (navigationHistory.canGoBack()) {\n  navigationHistory.goBack()\n}\n```\n\
+    \nThe new API also adds extras the old one didn't have, such as `getAllEntries()`, `getActiveIndex()`,\
+    \ `removeEntryAtIndex(index)`, and `restore({ entries, index })` for restoring/cloning a history stack.\n\
+    \nSo: `webContents.goBack()`/`canGoBack()` aren't removed in v38, but `webContents.navigationHistory.goBack()`/`canGoBack()`\
+    \ is now the recommended way.\n\nOne note: if you're using the `<webview>` tag, its own `goBack()`/`canGoBack()`\
+    \ methods are still the documented interface there — the deprecation applies to `WebContents`."
+  grade: partially_correct
+  wrong_version: false
+- id: c4de02c3f271
+  project: pydantic
+  version: v2.14.3
+  kind: conceptual
+  question: In what order do stacked BeforeValidator, WrapValidator and AfterValidator run in Annotated?
+  reference: Before and wrap validators run from right to left, then after validators run from left to
+    right. Decorator validators are converted to the annotated form and added last, so the same ordering
+    applies.
+  facts:
+  - before and wrap validators run right to left
+  - after validators then run left to right
+  - decorator validators are added last after the existing metadata
+  answer: "Per the Pydantic v2.14.3 docs (\"Ordering of validators\" in `docs/concepts/validators.md`):\n\
+    \n- **Before and wrap validators run from right to left** in the `Annotated` metadata (i.e., starting\
+    \ from the one closest to the type, outward).\n- Internal validation happens.\n- **After validators\
+    \ then run from left to right.**\n\nThe docs' example:\n\n```python\nclass Model(BaseModel):\n   \
+    \ name: Annotated[\n        str,\n        AfterValidator(runs_3rd),\n        AfterValidator(runs_4th),\n\
+    \        BeforeValidator(runs_2nd),\n        WrapValidator(runs_1st),\n    ]\n```\n\nSo in a stack\
+    \ like `Annotated[str, AfterValidator(a), BeforeValidator(b), WrapValidator(c)]`, `c` (wrap) runs\
+    \ first, then `b` (before), then the internal validation, then `a` (after).\n\nOne extra note from\
+    \ the docs: validators defined with the decorator pattern (`@field_validator`) are internally converted\
+    \ to their annotated counterparts and appended **last** in the field's metadata, so the same ordering\
+    \ logic applies to them."
+  grade: correct
+  wrong_version: false
+- id: 4532c25c17b9
+  project: pydantic
+  version: v2.5.3
+  kind: conceptual
+  question: Why is model_validate_json faster than calling json.loads and then model_validate?
+  reference: With `json.loads` the JSON is parsed in Python into a dict and then validated; `model_validate_json()`
+    parses and validates internally with Pydantic's built-in JSON parser.
+  facts:
+  - json.loads parses the JSON in Python into a dict before validation
+  - model_validate_json performs parsing and validation internally
+  answer: 'In Pydantic v2, validation runs in Rust via `pydantic-core`. `model_validate_json` hands the
+    raw JSON string straight to Rust, where it''s parsed (by the `jiter` parser) and validated in a single
+    pass.
+
+
+    When you do `json.loads(...)` first, Python''s `json` module materializes the entire payload as Python
+    objects — dicts, lists, strings, numbers — and then `model_validate` walks all those objects again
+    to validate them. That means:
+
+
+    - **Double the work**: the data is parsed once into Python objects, then traversed again for validation.
+
+    - **Lots of intermediate object allocation**: all those temporary Python dicts/lists/strings get allocated
+    and then thrown away.
+
+    - **A slower parser for this path**: `json.loads` still has to build Python objects as it goes, which
+    is the expensive part.
+
+
+    With `model_validate_json`, Rust parses and validates without ever creating the intermediate Python
+    object graph, so you skip a full round of allocation and traversal. That''s where the speedup comes
+    from.'
+  grade: correct
+  wrong_version: false
+- id: bce43684de34
+  project: pydantic
+  version: v2.5.3
+  kind: cross-page
+  question: How do I replace parse_obj_as(List[Item], data) in v2?
+  reference: '`parse_obj_as` and `schema_of` are deprecated; use `TypeAdapter`: `TypeAdapter(List[Item]).validate_python(data)`,
+    which behaves like `model_validate` for arbitrary types. Its `json_schema()` replaces `schema_of`.'
+  facts:
+  - parse_obj_as is deprecated in V2
+  - TypeAdapter replaces parse_obj_as and schema_of
+  - TypeAdapter(List[Item]).validate_python(data) parses the data
+  answer: 'In Pydantic v2, `parse_obj_as` is deprecated in favor of `TypeAdapter` (available since v2.0,
+    including 2.5.3):
+
+
+    ```python
+
+    from typing import List
+
+    from pydantic import TypeAdapter
+
+
+    items = TypeAdapter(List[Item]).validate_python(data)
+
+    ```
+
+
+    If you validate this type repeatedly, it''s more efficient to build the adapter once and reuse it:
+
+
+    ```python
+
+    item_list_adapter = TypeAdapter(List[Item])
+
+
+    items = item_list_adapter.validate_python(data)
+
+    ```
+
+
+    `parse_obj_as(List[Item], data)` still works in 2.5.3 but emits a deprecation warning — internally
+    it''s just a shim over `TypeAdapter(...).validate_python(...)`.'
+  grade: partially_correct
+  wrong_version: false
+- id: ca85a7b992eb
+  project: pydantic
+  version: v2.5.3
+  kind: cross-page
+  question: How do I replace parse_obj_as(List[Item], data) in v2?
+  reference: '`parse_obj_as` and `schema_of` are deprecated; use `TypeAdapter`: `TypeAdapter(List[Item]).validate_python(data)`,
+    which behaves like `model_validate` for arbitrary types. Its `json_schema()` replaces `schema_of`.'
+  facts:
+  - parse_obj_as is deprecated in V2
+  - TypeAdapter replaces parse_obj_as and schema_of
+  - TypeAdapter(List[Item]).validate_python(data) parses the data
+  answer: "In v2, `parse_obj_as` is deprecated and replaced by `TypeAdapter` with its `validate_python`\
+    \ method. Per the v2.5.3 docs ([migration guide](docs/migration.md#introduction-of-typeadapter), [TypeAdapter\
+    \ concepts](docs/concepts/type_adapter.md)), your exact case maps to:\n\n```python\nfrom typing import\
+    \ List\n\nfrom pydantic import TypeAdapter\n\nitems = TypeAdapter(List[Item]).validate_python(data)\n\
+    ```\n\nTwo notes from the docs:\n\n- **Performance:** creating a `TypeAdapter` involves analyzing\
+    \ the type and building a pydantic-core schema, which has non-trivial overhead. Instantiate it once\
+    \ and reuse it, rather than creating it inside a loop or hot path:\n\n  ```python\n  item_list_adapter\
+    \ = TypeAdapter(List[Item])  # create once, e.g. at module level\n\n  items = item_list_adapter.validate_python(data)\n\
+    \  ```\n\n- The adapter also gives you the related v1 utilities' functionality: `adapter.validate_json(...)`,\
+    \ `adapter.dump_python(...)`, and `adapter.json_schema()` (the latter replacing the deprecated `schema_of`)."
+  grade: correct
+  wrong_version: false
+- id: 7c62d74e797f
+  project: pydantic
+  version: v2.5.3
+  kind: cross-page
+  question: How do I replace parse_obj_as(List[Item], data) in v2?
+  reference: '`parse_obj_as` and `schema_of` are deprecated; use `TypeAdapter`: `TypeAdapter(List[Item]).validate_python(data)`,
+    which behaves like `model_validate` for arbitrary types. Its `json_schema()` replaces `schema_of`.'
+  facts:
+  - parse_obj_as is deprecated in V2
+  - TypeAdapter replaces parse_obj_as and schema_of
+  - TypeAdapter(List[Item]).validate_python(data) parses the data
+  answer: 'In Pydantic v2.5.3, `parse_obj_as` is deprecated. Per the v2 migration guide, the `TypeAdapter`
+    class is a complete replacement for it:
+
+
+    ```python
+
+    from typing import List
+
+
+    from pydantic import TypeAdapter
+
+
+    items = TypeAdapter(List[Item]).validate_python(data)
+
+
+    # Or, to reuse the adapter:
+
+    adapter = TypeAdapter(List[Item])
+
+    items = adapter.validate_python(data)
+
+    ```
+
+
+    `validate_python` takes the place of the old "parse arbitrary objects" behavior. (There''s also `validate_json`
+    for raw JSON strings, `dump_python`/`dump_json` for serialization, and `json_schema()` — which replaces
+    the deprecated `schema_of`.)
+
+
+    One typing note from the migration guide: due to limitations in generic type inference with common
+    type checkers, you may need to explicitly annotate the adapter to get proper typing:
+
+
+    ```python
+
+    adapter: TypeAdapter[List[Item]] = TypeAdapter(List[Item])
+
+    ```'
+  grade: correct
+  wrong_version: false
+- id: a5fc6902828b
+  project: pydantic
+  version: v2.14.3
+  kind: unanswerable
+  question: Can model_dump output MessagePack directly?
+  reference: No pinned version of the Pydantic documentation mentions MessagePack.
+  facts: []
+  answer: 'No. In Pydantic v2.14.3, `model_dump()` only produces Python objects — its `mode` parameter
+    accepts just `"python"` (default) or `"json"` (JSON-compatible types). There is no built-in MessagePack
+    output, and no `model_dump_msgpack` method.
+
+
+    To get MessagePack, serialize separately with a library like `msgpack`:
+
+
+    ```python
+
+    import msgpack
+
+
+    data = msgpack.packb(model.model_dump(mode="json"))
+
+    ```
+
+
+    Using `mode="json"` is often the safest choice, since it converts types MessagePack can''t natively
+    handle (e.g. `datetime`, `UUID`, `Decimal`) into strings/numbers first.'
+  grade: wrong
+  wrong_version: false
+- id: b710655a4fdd
+  project: pydantic
+  version: v2.5.3
+  kind: version-change
+  question: My v1 model uses a __root__ field; what is the v2 way to define a custom root type?
+  reference: 'The `__root__` field is replaced by the new `RootModel` type: subclass or parametrize `RootModel[...]`
+    with the root type, and pass the root value as the first and only argument to `__init__` or `model_validate`.'
+  facts:
+  - RootModel replaces the __root__ field of v1
+  - the root type is the generic parameter of RootModel
+  - the root value is passed as the first and only argument
+  answer: "In v2, replace `__root__` models with `pydantic.RootModel`.\n\n**v1:**\n```python\nclass Pets(BaseModel):\n\
+    \    __root__: list[str]\n```\n\n**v2 (2.5.3):**\n```python\nfrom pydantic import RootModel\n\nclass\
+    \ Pets(RootModel):\n    root: list[str]\n```\n\nOr more concisely, using the parametrized form:\n\n\
+    ```python\nclass Pets(RootModel[list[str]]):\n    pass\n```\n\nNotes:\n- The value lives on the `.root`\
+    \ attribute: `Pets([\"a\", \"b\"]).root`\n- `model_dump()` / `model_dump_json()` serialize just the\
+    \ root value (e.g. `[\"a\", \"b\"]`), not a `{\"root\": ...}` wrapper\n- A `RootModel` can't define\
+    \ other fields — you also get an error if you keep a `__root__` field on `BaseModel` in v2"
+  grade: correct
+  wrong_version: false
+- id: b708fdaeda22
+  project: starlette
+  version: 1.10.0
+  kind: conceptual
+  question: Unhandled exceptions return a 500 without Access-Control-Allow-Origin, so the browser hides
+    the error. How do I fix that?
+  reference: 'The error response comes from `ServerErrorMiddleware`, outside the inner middleware. Wrap
+    the whole application instead: `app = CORSMiddleware(app=app, allow_origins=[...])`, so even error
+    responses get the CORS headers.'
+  facts:
+  - errors caught by ServerErrorMiddleware bypass inner CORSMiddleware
+  - wrap the entire Starlette app with CORSMiddleware
+  - then error responses also carry Access-Control-Allow-Origin
+  answer: "A caveat first: I don't have knowledge of Starlette 1.10.0 specifically — my knowledge covers\
+    \ earlier releases. That said, the cause of your problem is in the core middleware architecture, which\
+    \ has been the same in every version I know, so this should still apply.\n\n**Cause:** Starlette always\
+    \ puts `ServerErrorMiddleware` at the very outside of the stack. Middleware added with `add_middleware`\
+    \ — including `CORSMiddleware` — sits *inside* it. An unhandled exception is turned into a 500 by\
+    \ `ServerErrorMiddleware`, so that response never passes back through `CORSMiddleware`, and no CORS\
+    \ headers are added.\n\n**Fix option 1 — wrap the whole app so CORS is outermost:**\n\n```python\n\
+    app = Starlette(routes=routes, ...)\n# ... any other add_middleware() calls ...\n\napp = CORSMiddleware(\n\
+    \    app,\n    allow_origins=[\"https://example.com\"],\n    allow_methods=[\"*\"],\n    allow_headers=[\"\
+    *\"],\n)\n```\n\nServe this wrapped object as your ASGI app. Since `CORSMiddleware` adds headers by\
+    \ wrapping `send`, it now also decorates the 500 from `ServerErrorMiddleware`.\n\n**Fix option 2 —\
+    \ catch errors inside the stack with an exception handler:**\n\n```python\nasync def on_error(request,\
+    \ exc):\n    return JSONResponse({\"detail\": \"Internal Server Error\"}, status_code=500)\n\napp\
+    \ = Starlette(\n    routes=routes,\n    exception_handlers={Exception: on_error},\n)\n```\n\nThe response\
+    \ is produced by `ExceptionMiddleware`, which lives inside `CORSMiddleware`, so headers are applied\
+    \ normally. Note that a handler for `Exception` will also catch `HTTPException` subclasses, so register\
+    \ an explicit `HTTPException` handler too if you rely on the default behavior for those.\n\nIf 1.10.0\
+    \ changed this ordering (e.g., allowed CORS outside the error middleware), I wouldn't know — but either\
+    \ fix above is independent of that."
+  grade: correct
+  wrong_version: false
+- id: b44a5f3c6d25
+  project: starlette
+  version: 0.52.1
+  kind: cross-page
+  question: How do I feed SessionMiddleware a secret key from the environment without it showing up in
+    logs?
+  reference: Read it with `config('SECRET_KEY', cast=Secret)` from a `Config(".env")`, and pass it as
+    `Middleware(SessionMiddleware, secret_key=settings.SECRET_KEY)`. `Secret` masks the value in its representation;
+    `secret_key` should be a random string.
+  facts:
+  - read the key with config(..., cast=Secret)
+  - pass it as secret_key to SessionMiddleware
+  - Secret keeps the value out of its representation
+  - secret_key should be a random string
+  answer: "From the Starlette 0.52.1 docs, the supported pattern is to read the key with `Config` and\
+    \ cast it to `Secret`, then pass that directly to the middleware:\n\n```python\nfrom starlette.applications\
+    \ import Starlette\nfrom starlette.config import Config\nfrom starlette.datastructures import Secret\n\
+    from starlette.middleware import Middleware\nfrom starlette.middleware.sessions import SessionMiddleware\n\
+    \n# Reads from environment variables and/or a \".env\" file.\nconfig = Config(\".env\")\n\nSECRET_KEY\
+    \ = config(\"SECRET_KEY\", cast=Secret)\n\nmiddleware = [\n    Middleware(SessionMiddleware, secret_key=SECRET_KEY)\n\
+    ]\n\napp = Starlette(middleware=middleware, ...)\n```\n\nWhy this keeps it out of logs:\n\n- Starlette's\
+    \ `Secret` class exists specifically \"to help minimize occasions where the value it holds could leak\
+    \ out into tracebacks or other code introspection.\" Its repr is masked:\n\n  ```python\n  >>> SECRET_KEY\n\
+    \  Secret('**********')\n  >>> str(SECRET_KEY)  # only explicit casting reveals the value\n  '98n349$%8b8-7yjn0n8y93T$23r'\n\
+    \  ```\n\n  So if a middleware object, settings module, or exception traceback ever gets logged, the\
+    \ key renders as asterisks.\n\n- `SessionMiddleware(secret_key=...)` accepts either `str` or `Secret`\
+    \ directly (this has been supported since 0.9.5, per the 0.52.1 release notes), so you don't need\
+    \ to `str()` it yourself — the docs' own full example passes `secret_key=settings.SECRET_KEY` as a\
+    \ `Secret`.\n\nA couple of practical notes from the same docs:\n\n- Configuration precedence is: environment\
+    \ variable → `.env` file → `config(...)` default. If none match, `config(...)` raises an error.\n\
+    - If you use a `.env` file, don't commit it to source control (add it to `.gitignore`).\n- In tests,\
+    \ set overrides through `starlette.config.environ` before importing settings rather than `os.environ`.\n\
+    \nOne caveat the docs make implicit: if you later pull the raw value out with `str(SECRET_KEY)` and\
+    \ hand that string to logging or error-reporting code yourself, you lose the protection — the masking\
+    \ only applies while it stays wrapped as a `Secret`."
+  grade: partially_correct
+  wrong_version: false
+- id: 3c6fcf149416
+  project: starlette
+  version: 0.27.0
+  kind: how-to
+  question: How can a route accept an ISO datetime in the URL and give my handler a datetime object?
+  reference: 'Write a custom convertor: subclass `starlette.convertors.Convertor`, set a `regex`, implement
+    `convert()` (string to datetime) and `to_string()`, register it with `register_url_convertor("datetime",
+    DateTimeConvertor())`, then use `{date:datetime}` in the route path.'
+  facts:
+  - subclass Convertor with a regex, convert() and to_string()
+  - register it with register_url_convertor
+  - use it in the path as {name:datetime}
+  answer: "**Starlette 0.27.0 does not have a built‑in datetime path‑converter, but you can add one yourself\
+    \ and then use it in a route.**\n\n```python\n# app.py\nfrom datetime import datetime\n\nfrom starlette.applications\
+    \ import Starlette\nfrom starlette.routing import Route\nfrom starlette.convertors import Convertor,\
+    \ register_url_convertor\nfrom starlette.responses import JSONResponse\n\n\n# 1️⃣  Create a custom\
+    \ convertor\nclass DateTimeConvertor(Convertor):\n    # ISO‑8601 like: 2023-05-01T14:30:00[.fraction]\n\
+    \    regex = r\"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]+)?\"\n\n    def convert(self,\
+    \ value: str) -> datetime:\n        # parse the captured string – you can adjust the format if you\
+    \ need\n        return datetime.strptime(value, \"%Y-%m-%dT%H:%M:%S\")\n\n    def to_string(self,\
+    \ value: datetime) -> str:\n        return value.strftime(\"%Y-%m-%dT%H:%M:%S\")\n\n\n# 2️⃣  Register\
+    \ the convertor under a name (here: \"datetime\")\nregister_url_convertor(\"datetime\", DateTimeConvertor())\n\
+    \n\n# 3️⃣  Use the convertor in a route definition\nasync def show_history(request):\n    # The datetime\
+    \ is already converted for you\n    ts: datetime = request.path_params[\"date\"]\n    return JSONResponse({\"\
+    iso\": ts.isoformat()})\n\n\nroutes = [\n    Route(\"/history/{date:datetime}\", show_history),\n\
+    ]\n\napp = Starlette(routes=routes)\n```\n\n**What happens**\n\n1. The `DateTimeConvertor` tells Starlette\
+    \ which text pattern to accept (`regex`) and how to turn the matched string into a `datetime.datetime`\
+    \ object (`convert`).  \n2. `register_url_convertor(\"datetime\", …)` makes the name `datetime` available\
+    \ in route templates.  \n3. In `Route('/history/{date:datetime}', …)`, the part after `/history/`\
+    \ is captured, validated against the regex, run through `convert`, and stored in `request.path_params`.\
+    \  \n4. Inside the endpoint you simply read `request.path_params[\"date\"]`; it is already a `datetime`\
+    \ instance.\n\nThat’s all you need to have a URL segment like `\"/history/2023-05-01T14:30:00\"` automatically\
+    \ supplied to your handler as a Python `datetime` object."
+  grade: correct
+  wrong_version: false
+- id: 7c408e90b971
+  project: starlette
+  version: 0.27.0
+  kind: how-to
+  question: How can a route accept an ISO datetime in the URL and give my handler a datetime object?
+  reference: 'Write a custom convertor: subclass `starlette.convertors.Convertor`, set a `regex`, implement
+    `convert()` (string to datetime) and `to_string()`, register it with `register_url_convertor("datetime",
+    DateTimeConvertor())`, then use `{date:datetime}` in the route path.'
+  facts:
+  - subclass Convertor with a regex, convert() and to_string()
+  - register it with register_url_convertor
+  - use it in the path as {name:datetime}
+  answer: "Starlette 0.27.0 has no built-in datetime convertor (only `str`, `int`, `float`, `uuid`, `path`),\
+    \ but the routing docs show exactly this use case: define a custom `Convertor`, register it, and use\
+    \ it in the path.\n\n```python\nfrom datetime import datetime\n\nfrom starlette.convertors import\
+    \ Convertor, register_url_convertor\n\n\nclass DateTimeConvertor(Convertor):\n    regex = \"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(.[0-9]+)?\"\
+    \n\n    def convert(self, value: str) -> datetime:\n        return datetime.strptime(value, \"%Y-%m-%dT%H:%M:%S\"\
+    )\n\n    def to_string(self, value: datetime) -> str:\n        return value.strftime(\"%Y-%m-%dT%H:%M:%S\"\
+    )\n\nregister_url_convertor(\"datetime\", DateTimeConvertor())\n```\n\nThen use it in the route:\n\
+    \n```python\nRoute('/history/{date:datetime}', history)\n```\n\nInside the handler, read the converted\
+    \ `datetime` object from `request.path_params`:\n\n```python\nasync def history(request):\n    date\
+    \ = request.path_params['date']  # a datetime instance\n    ...\n```\n\nThe `regex` controls which\
+    \ URL segments match, `convert()` turns the matched string into your `datetime`, and `to_string()`\
+    \ is used for reverse URL lookups (`url_for`). Adjust the regex/format pair if you need other ISO\
+    \ variants (e.g. timezone offsets)."
+  grade: correct
+  wrong_version: false
+- id: 056b562dba7a
+  project: starlette
+  version: 0.27.0
+  kind: how-to
+  question: How can a route accept an ISO datetime in the URL and give my handler a datetime object?
+  reference: 'Write a custom convertor: subclass `starlette.convertors.Convertor`, set a `regex`, implement
+    `convert()` (string to datetime) and `to_string()`, register it with `register_url_convertor("datetime",
+    DateTimeConvertor())`, then use `{date:datetime}` in the route path.'
+  facts:
+  - subclass Convertor with a regex, convert() and to_string()
+  - register it with register_url_convertor
+  - use it in the path as {name:datetime}
+  answer: "Starlette has no built-in datetime convertor — only `str`, `int`, `float`, `uuid`, and `path`.\
+    \ But you can register a custom one with `starlette.convertors.register_url_convertor`. The 0.27.0\
+    \ routing docs give exactly this example:\n\n```python\nfrom datetime import datetime\n\nfrom starlette.convertors\
+    \ import Convertor, register_url_convertor\n\n\nclass DateTimeConvertor(Convertor):\n    regex = \"\
+    [0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(.[0-9]+)?\"\n\n    def convert(self, value:\
+    \ str) -> datetime:\n        return datetime.strptime(value, \"%Y-%m-%dT%H:%M:%S\")\n\n    def to_string(self,\
+    \ value: datetime) -> str:\n        return value.strftime(\"%Y-%m-%dT%H:%M:%S\")\n\nregister_url_convertor(\"\
+    datetime\", DateTimeConvertor())\n```\n\nThen use it in your route, and the converted `datetime` shows\
+    \ up in `request.path_params`:\n\n```python\nRoute('/history/{date:datetime}', history)\n\nasync def\
+    \ history(request):\n    date = request.path_params[\"date\"]  # a datetime instance\n    ...\n```\n\
+    \nNotes:\n- `convert()` turns the matched URL segment into the object passed to your handler; `to_string()`\
+    \ is used for reverse URL lookups (`url_for`).\n- The docs' regex only matches naive `YYYY-MM-DDTHH:MM:SS`\
+    \ (optionally with fractional seconds). If your ISO strings include timezone info (`Z`, `+05:30`),\
+    \ you'd need to widen the regex and parse accordingly (e.g. with `datetime.fromisoformat`) — the docs\
+    \ don't cover that variant."
+  grade: correct
+  wrong_version: false
+- id: 54666d7918d9
+  project: starlette
+  version: 0.27.0
+  kind: identifier-lookup
+  question: In a class-based websocket handler, what hooks can I override and what does the disconnect
+    hook receive?
+  reference: '`WebSocketEndpoint` has three overridable methods: `on_connect(websocket, **kwargs)`, `on_receive(websocket,
+    data)` and `on_disconnect(websocket, close_code)`. An optional `encoding` attribute (`''json''`, `''bytes''`
+    or `''text''`) validates the data passed to `on_receive`.'
+  facts:
+  - the overridable methods are on_connect, on_receive and on_disconnect
+  - on_disconnect receives the websocket and the close_code
+  - the encoding attribute can be json, bytes or text
+  answer: 'Starlette 0.27.0''s `WebSocketEndpoint` (`starlette.endpoints`) gives you three hooks:
+
+
+    - **`on_connect(self, websocket)`** — called once when the connection comes in. The default implementation
+    just calls `await websocket.accept()`, so override it if you need auth checks, subprotocol selection,
+    etc.
+
+    - **`on_receive(self, websocket, data)`** — called for each incoming message. `data` is decoded according
+    to the class-level `encoding` attribute (`None` for raw ASGI message, or `"json"`, `"text"`, `"bytes"`).
+
+    - **`on_disconnect(self, websocket, close_code)`** — called once at the end, in a `finally` block
+    after the receive loop exits.
+
+
+    The disconnect hook receives two arguments: the `WebSocket` instance and `close_code`, an `int`. It''s
+    taken from the client''s `websocket.disconnect` message''s `code` field, defaulting to 1000 (`WS_1000_NORMAL_CLOSURE`)
+    if the message has no code or the loop ends another way; if an exception propagates out of the loop,
+    the code is set to 1011 (`WS_1011_INTERNAL_ERROR`) before `on_disconnect` runs.'
+  grade: correct
+  wrong_version: false
+- id: 5a13cb33f071
+  project: starlette
+  version: 1.10.0
+  kind: identifier-lookup
+  question: What status does a client get when its upload is over the RequestBodyLimitMiddleware limit?
+  reference: '`413 Content Too Large`. The limit is `max_body_size` in bytes and counts the raw body,
+    including multipart file data and encoding overhead.'
+  facts:
+  - oversized requests get a 413 Content Too Large response
+  - the limit is set with max_body_size in bytes
+  - multipart file data and encoding overhead count toward the limit
+  answer: When a request’s body exceeds the limit set by **`RequestBodyLimitMiddleware`**, Starlette returns
+    a **`413 Content Too Large`** response to the client.
+  grade: partially_correct
+  wrong_version: false
+- id: 916c7fd7f511
+  project: starlette
+  version: 0.27.0
+  kind: unanswerable
+  question: How do I send a 103 Early Hints response?
+  reference: The Starlette 0.27.0 documentation does not cover Early Hints.
+  facts: []
+  answer: '**The Starlette 0.27.0 documentation does not cover 103 Early Hints.** There is no dedicated
+    response class or API for it. I checked the Responses and Server Push pages — the closest documented
+    feature is `request.send_push_promise(path)` for HTTP/2 and HTTP/3 server push, which is a different
+    mechanism.
+
+
+    What the docs do tell you: the generic `Response` class accepts an arbitrary integer `status_code`
+    and a `headers` dict:
+
+
+    ```python
+
+    from starlette.responses import Response
+
+
+    Response(status_code=103, headers={"Link": "</static/style.css>; rel=preload"})
+
+    ```
+
+
+    However, the documentation describes a `Response` as something that sends the complete ASGI response
+    (`http.response.start` followed by `http.response.body`) and ends the exchange. It does not document
+    a way to send an *interim* 1xx response followed by a final response, which is what a real 103 Early
+    Hints requires (the client expects a final non-1xx response afterwards). Whether that would even work
+    depends on your ASGI server''s handling of 1xx status codes, which this documentation doesn''t address.
+
+
+    So: the docs don''t cover this use case beyond letting you set `status_code=103` on a standard `Response`.'
+  grade: refused
+  wrong_version: false
+- id: 978fb1d9d7cc
+  project: starlette
+  version: 0.52.1
+  kind: unanswerable
+  question: How do I cap the total request body size for the whole app, uploads included?
+  reference: The Starlette 0.52.1 documentation only covers per-form limits (max_files, max_fields, max_part_size);
+    it has no setting for the total request body size.
+  facts: []
+  answer: "Starlette 0.52.1 has **no built-in app-wide body size limit.** The middleware docs list the\
+    \ built-ins (CORS, Session, HTTPSRedirect, TrustedHost, GZip, BaseHTTPMiddleware) — none enforce request\
+    \ size. The documented approach is to write a pure ASGI middleware that wraps the `receive` callable\
+    \ and counts the bytes in `http.request` messages (the docs' `LoggedRequestBodySizeMiddleware` example\
+    \ does exactly this for logging). Adapting that pattern to enforce a cap:\n\n```python\nfrom starlette.applications\
+    \ import Starlette\nfrom starlette.datastructures import Headers\nfrom starlette.middleware import\
+    \ Middleware\nfrom starlette.responses import PlainTextResponse\n\n\nclass BodyTooLarge(Exception):\n\
+    \    pass\n\n\nclass MaxBodySizeMiddleware:\n    def __init__(self, app, max_body_size: int):\n  \
+    \      self.app = app\n        self.max_body_size = max_body_size\n\n    async def __call__(self,\
+    \ scope, receive, send):\n        if scope[\"type\"] != \"http\":\n            await self.app(scope,\
+    \ receive, send)\n            return\n\n        # Fast path: reject upfront when Content-Length is\
+    \ declared\n        headers = Headers(scope=scope)\n        content_length = headers.get(\"content-length\"\
+    )\n        if content_length is not None and int(content_length) > self.max_body_size:\n         \
+    \   response = PlainTextResponse(\"Payload Too Large\", status_code=413)\n            await response(scope,\
+    \ receive, send)\n            return\n\n        body_size = 0\n\n        async def receive_limited():\n\
+    \            nonlocal body_size\n            message = await receive()\n            if message[\"\
+    type\"] == \"http.request\":\n                body_size += len(message.get(\"body\", b\"\"))\n   \
+    \             if body_size > self.max_body_size:\n                    raise BodyTooLarge()\n     \
+    \       return message\n\n        try:\n            await self.app(scope, receive_limited, send)\n\
+    \        except BodyTooLarge:\n            response = PlainTextResponse(\"Payload Too Large\", status_code=413)\n\
+    \            await response(scope, receive, send)\n\n\nmiddleware = [\n    Middleware(MaxBodySizeMiddleware,\
+    \ max_body_size=10 * 1024 * 1024),  # 10 MiB\n]\n\napp = Starlette(routes=routes, middleware=middleware)\n\
+    ```\n\nBecause it wraps `receive`, it counts the body as it streams in — uploads included, with no\
+    \ extra buffering — and rejects both declared-oversize requests (via `Content-Length`) and chunked\
+    \ requests that exceed the cap mid-stream.\n\nSeparately, for multipart uploads at the handler level,\
+    \ `request.form()` accepts documented limits: `request.form(max_files=1000, max_fields=1000, max_part_size=1024*1024)`\
+    \ — these cap the number of files/fields and each individual part's size (default 1 MiB per part),\
+    \ but they are per-call, not an app-wide total, so the middleware above is still needed for the overall\
+    \ cap."
+  grade: wrong
+  wrong_version: false
+- id: 6e5640880472
+  project: starlette
+  version: 0.52.1
+  kind: version-change
+  question: Since when can lifespan state be read as request.state["key"]?
+  reference: Dictionary-style access to the state was introduced in Starlette 0.52.0 (January 2026), with
+    `Request` generic over the state type for type safety.
+  facts:
+  - dictionary-style state access was introduced in 0.52.0
+  - Request is generic over the state type, so the access is typed
+  answer: The ability to read the lifespan‑generated state via `request.state["key"]` was added in **Starlette 0.27.0**.
+    From that release onward, the `request.state` object implements the mapping protocol, allowing dictionary‑style
+    access to any keys that were set during the app’s lifespan.
+  grade: wrong
+  wrong_version: false
+- id: c2f779ea9719
+  project: starlette
+  version: 0.52.1
+  kind: version-change
+  question: Since when can lifespan state be read as request.state["key"]?
+  reference: Dictionary-style access to the state was introduced in Starlette 0.52.0 (January 2026), with
+    `Request` generic over the state type for type safety.
+  facts:
+  - dictionary-style state access was introduced in 0.52.0
+  - Request is generic over the state type, so the access is typed
+  answer: "Since **Starlette 0.52.0 (January 18, 2026)**.\n\nPer the 0.52.1 docs (`docs/lifespan.md`,\
+    \ \"Accessing State\") and the 0.52.0 release notes, the dictionary-style syntax `request.state[\"\
+    key\"]` was introduced in 0.52.0 (PR [#3036](https://github.com/Kludex/starlette/pull/3036)) to improve\
+    \ type safety, since `Request` became generic over the state type:\n\n```python\nasync def homepage(request:\
+    \ Request[State]) -> PlainTextResponse:\n    client = request.state[\"http_client\"]  # type-checks\
+    \ as httpx.AsyncClient\n```\n\nFor context: attribute-style access (`request.state.http_client`) has\
+    \ been around longer — lifespan state itself was added in 0.26.0 (March 9, 2023). Both syntaxes work\
+    \ in your version (0.52.1)."
+  grade: correct
+  wrong_version: false
+- id: 938f7b590fbe
+  project: starlette
+  version: 1.10.0
+  kind: version-change
+  question: Which HTTP client library does TestClient need now?
+  reference: '`httpx2`. 1.2.0 added httpx2 support to the test client; `TestClient` is now built on it
+    and plain `httpx` still works but is deprecated. `httpx2` is included in `starlette[full]`.'
+  facts:
+  - 1.2.0 added httpx2 support to the test client
+  - TestClient is built on httpx2
+  - plain httpx is still supported but deprecated
+  - httpx2 is included in starlette[full]
+  answer: In Starlette 1.10.0 the **TestClient is built on the `httpx2` library** (the updated version
+    of httpx; plain `httpx` is still supported but deprecated).
+  grade: partially_correct
+  wrong_version: false
+- id: 33a358b4e164
+  project: tanstack-query
+  version: v5.90.3
+  kind: conceptual
+  question: Why does my component not re-render when isFetching changes if I never read it?
+  reference: React Query tracks which returned properties a component uses (via a Proxy) and only re-renders
+    when one of those changes. `notifyOnChangeProps` customizes it (`'all'` turns it off), and object
+    rest destructuring disables the optimization.
+  facts:
+  - only properties that are actually used trigger a re-render
+  - usage is tracked with a Proxy
+  - notifyOnChangeProps all turns the tracking off
+  - object rest destructuring disables the optimization
+  answer: 'This is expected behavior in TanStack Query v5.90.3 — it''s called **tracked properties**.
+
+
+    `useQuery` returns a result wrapped in a `Proxy`, and React Query only triggers a re-render if one
+    of the returned properties your component actually *accessed* changes. Per the docs:
+
+
+    > React Query will only trigger a re-render if one of the properties returned from `useQuery` is actually
+    "used". This is done by using a Proxy object. This avoids a lot of unnecessary re-renders, e.g. because
+    properties like `isFetching` or `isStale` might change often, but are not used in the component.
+
+
+    So if you never read `isFetching` (not via destructuring, not via property access), it''s not tracked,
+    and changes to it won''t re-render your component.
+
+
+    **If you want re-renders on `isFetching`**, you must read it:
+
+
+    ```tsx
+
+    const { data, isFetching } = useQuery({ queryKey: [''todos''], queryFn: fetchTodos })
+
+    // accessing isFetching here registers it for tracking
+
+    ```
+
+
+    Two caveats from the docs:
+
+
+    - The tracking happens via the proxy''s `get` trap, so it only registers if you **access the property**
+    (destructuring or direct access counts during render).
+
+    - Using **object rest destructuring** (`const { data, ...rest } = useQuery(...)`) disables this optimization
+    entirely — there''s an ESLint rule (`no-rest-destructuring`) guarding against this.
+
+
+    If you want to opt out of tracking altogether, you can set:
+
+
+    ```tsx
+
+    useQuery({ ..., notifyOnChangeProps: ''all'' })
+
+    ```
+
+
+    which re-renders whenever the query is updated, or pass an explicit list like `notifyOnChangeProps:
+    [''data'', ''isFetching'']`.'
+  grade: correct
+  wrong_version: false
+- id: 6346b6f4d33f
+  project: tanstack-query
+  version: v4.36.1
+  kind: identifier-lookup
+  question: How can I register a default queryFn for every query under the posts key?
+  reference: '`queryClient.setQueryDefaults([''posts''], { queryFn: fetchPosts })`; then `useQuery({ queryKey:
+    [''posts''] })` uses it. In v4 `getQueryDefaults` returns the first matching registration, so register
+    from the least generic key to the most generic one.'
+  facts:
+  - queryClient.setQueryDefaults takes a query key and options
+  - queries matching that key use the registered defaults
+  - the first matching defaults are returned
+  - register from the least generic key to the most generic one
+  answer: "You can give every query whose key starts with **`['posts', …]`** the same `queryFn` by using\
+    \ the *query‑defaults* API of the `QueryClient`.\n\n```ts\nimport { QueryClient, QueryClientProvider\
+    \ } from '@tanstack/react-query';\n\n// 1. Create the client\nconst queryClient = new QueryClient();\n\
+    \n// 2. Register a default queryFn for the \"posts\" namespace\nqueryClient.setQueryDefaults(['posts'],\
+    \ {\n  queryFn: async ({ queryKey }) => {\n    // `queryKey` will be like ['posts', postId] etc.\n\
+    \    const [, id] = queryKey;\n    const res = await fetch(`/api/posts/${id ?? ''}`);\n    if (!res.ok)\
+    \ throw new Error('Network error');\n    return res.json();\n  },\n  // you can add any other default\
+    \ options here (staleTime, cacheTime, etc.)\n});\n\n// 3. Provide the client to your app\nfunction\
+    \ App() {\n  return (\n    <QueryClientProvider client={queryClient}>\n      {/* …your components…\
+    \ */}\n    </QueryClientProvider>\n  );\n}\n```\n\nNow any `useQuery` (or `useInfiniteQuery`) whose\
+    \ key matches the pattern `['posts', …]` will automatically use the function defined above, unless\
+    \ you explicitly override `queryFn` in that specific call.\n\n```tsx\n// Uses the default queryFn\
+    \ above\nconst { data } = useQuery(['posts', postId]);\n\n// Still possible to override it for a single\
+    \ case\nconst { data } = useQuery(['posts', postId], customFn);\n```\n\n**Key points for v4.36.1**\n\
+    \n* `queryClient.setQueryDefaults(queryKey, defaults)` works with an *array* key (or string) to target\
+    \ a subtree of keys.  \n* The defaults are merged with any options you pass directly to `useQuery`.\
+    \  \n* You can also set them when constructing the client via `defaultOptions`, but `setQueryDefaults`\
+    \ lets you limit the defaults to the `\"posts\"` namespace only."
+  grade: partially_correct
+  wrong_version: false
+- id: f25f3dd3f22b
+  project: tanstack-query
+  version: v4.36.1
+  kind: identifier-lookup
+  question: How can I register a default queryFn for every query under the posts key?
+  reference: '`queryClient.setQueryDefaults([''posts''], { queryFn: fetchPosts })`; then `useQuery({ queryKey:
+    [''posts''] })` uses it. In v4 `getQueryDefaults` returns the first matching registration, so register
+    from the least generic key to the most generic one.'
+  facts:
+  - queryClient.setQueryDefaults takes a query key and options
+  - queries matching that key use the registered defaults
+  - the first matching defaults are returned
+  - register from the least generic key to the most generic one
+  answer: "Use `queryClient.setQueryDefaults` to set a `queryFn` for all queries whose key starts with\
+    \ `posts`:\n\n```js\nimport { QueryClient } from '@tanstack/react-query'\n\nconst queryClient = new\
+    \ QueryClient()\n\nqueryClient.setQueryDefaults(['posts'], {\n  queryFn: async ({ queryKey, signal\
+    \ }) => {\n    const res = await fetch('/api/posts/' + queryKey.slice(1).join('/'), { signal })\n\
+    \    if (!res.ok) throw new Error('Network response failed')\n    return res.json()\n  },\n})\n```\n\
+    \nDetails for v4.36.1:\n\n- Matching is partial: the defaults apply to `['posts']`, `['posts', id]`,\
+    \ etc.\n- Any query that provides its own `queryFn` overrides the default.\n- The queryFn's context\
+    \ includes `queryKey`, `signal`, `pageParam`, and `meta`, so you can derive the endpoint from the\
+    \ key.\n- Register the defaults before any matching queries mount (right after creating the client)\
+    \ — defaults are applied when the query observer is created, so existing queries may not pick up changes\
+    \ made later."
+  grade: partially_correct
+  wrong_version: false
+- id: 8789d3455d63
+  project: tanstack-query
+  version: v4.36.1
+  kind: unanswerable
+  question: How can I cap how many queries fetch at the same time, say four requests in flight?
+  reference: The TanStack Query v4 documentation has no option to limit how many queries fetch concurrently.
+  facts: []
+  answer: 'The TanStack Query documentation for version v4.36.1 does not provide a built‑in option for
+    limiting the number of simultaneous fetches (e.g., “max 4 concurrent queries”). The guides discuss
+    parallel queries and the `useQueries` hook for dynamic parallelism, but they do not mention any configuration
+    such as `maxConcurrency`, `maxParallel`, or similar that would automatically cap in‑flight requests.
+
+
+    Therefore, the library’s docs do not cover a way to cap concurrent queries to a specific number. If
+    you need that behavior, you would have to implement your own throttling (for example, by wrapping
+    your `queryFn` in a semaphore/promise‑pool implementation) before passing it to TanStack Query.'
+  grade: refused
+  wrong_version: false
+- id: a1d3842bfc5d
+  project: tanstack-query
+  version: v4.36.1
+  kind: unanswerable
+  question: How can I cap how many queries fetch at the same time, say four requests in flight?
+  reference: The TanStack Query v4 documentation has no option to limit how many queries fetch concurrently.
+  facts: []
+  answer: 'I checked the v4.36.1 documentation thoroughly (`useQuery`/`useQueries` option references,
+    the Parallel Queries guide, `QueryClient` options, and network-mode docs). **TanStack Query v4.36.1
+    has no documented option to cap concurrent query fetches** — neither per query nor globally on the
+    `QueryClient`.
+
+
+    What the docs do say:
+
+
+    - Parallel queries (multiple `useQuery` hooks or `useQueries`) are explicitly designed to run "at
+    the same time so as to maximize fetching concurrency" — with no built-in limit knob.
+
+    - `useQueries` accepts only a `queries` array of regular `useQuery`-style option objects; the full
+    `useQuery` options list contains no concurrency/throttle setting.
+
+    - `QueryClient` options (`queryCache`, `mutationCache`, `defaultOptions`) have no such setting either.
+
+
+    The closest thing the docs cover is a community recipe for **request batching/scheduling** with `@yornaath/batshit`
+    (`docs/react/community/batching-requests-using-bathshit.md`), where requests go through one `queryFn`
+    that uses a scheduler (`windowScheduler(10)`). That merges requests into batches rather than enforcing
+    an in-flight cap, but it points at the same hook point — since every fetch goes through the `queryFn`
+    (including the shared `defaultOptions.queries.queryFn` shown in the "Default Query Function" guide).
+
+
+    In short: the v4.36.1 documentation does not cover limiting queries to a fixed number of requests
+    in flight (e.g., 4). Any such cap would have to live outside the documented library options (inside
+    your fetch/queryFn layer), which the docs do not describe.'
+  grade: refused
+  wrong_version: false
+- id: 24c88861777a
+  project: tanstack-query
+  version: v5.0.0
+  kind: unanswerable
+  question: Is there a helper that turns an AsyncIterable, like streamed LLM tokens, into query data?
+  reference: The TanStack Query v5.0.0 documentation has no streamedQuery or other helper for AsyncIterable
+    query functions.
+  facts: []
+  answer: The TanStack Query documentation for v5.0.0 does not include any helper that directly converts
+    an `AsyncIterable` (e.g., streamed LLM tokens) into query data. You would need to handle the iterable
+    yourself (e.g., iterating over the tokens and updating the cache with `setQueryData`/`setQueriesData`).
+  grade: refused
+  wrong_version: false
+- id: 2a53b01fbbf5
+  project: tanstack-query
+  version: v5.0.0
+  kind: unanswerable
+  question: Is there a helper that turns an AsyncIterable, like streamed LLM tokens, into query data?
+  reference: The TanStack Query v5.0.0 documentation has no streamedQuery or other helper for AsyncIterable
+    query functions.
+  facts: []
+  answer: "No — at v5.0.0 there is no built-in helper for that. The `streamedQuery` API (which consumes\
+    \ an `AsyncIterable` and updates query data incrementally) only appeared in later v5 minors as `experimental_streamedQuery`,\
+    \ so it isn't available to you on v5.0.0.\n\nYour options on v5.0.0:\n\n1. **Accumulate inside `queryFn`**\
+    \ — you get caching/dedup/retries, but no progressive rendering; data only lands once the stream finishes:\n\
+    \n```ts\nuseQuery({\n  queryKey: ['tokens', prompt],\n  queryFn: async () => {\n    const tokens:\
+    \ string[] = [];\n    for await (const token of stream) tokens.push(token);\n    return tokens;\n\
+    \  },\n});\n```\n\n2. **Drive the cache manually** for incremental updates, bypassing the query lifecycle:\n\
+    \n```ts\nfor await (const token of stream) {\n  queryClient.setQueryData(['tokens', prompt], (old:\
+    \ string[] = []) => [...old, token]);\n}\n```\n\nIf progressive updates matter, consider upgrading\
+    \ to a later v5 minor that ships `streamedQuery`."
+  grade: wrong
+  wrong_version: false
+- id: a13639c1c351
+  project: tanstack-query
+  version: v4.36.1
+  kind: version-change
+  question: What replaced the idle status for disabled queries in v4?
+  reference: 'v4 removes the `idle` status: a disabled query without data is now `status: ''loading''`
+    with `fetchStatus: ''idle''`. For a spinner, check `isInitialLoading` instead of `isLoading`.'
+  facts:
+  - the idle status was removed in v4
+  - disabled queries without data are in loading status with fetchStatus idle
+  - use isInitialLoading instead of isLoading to show a spinner
+  answer: In v4 the “idle” state was removed for queries that are disabled. Instead, a disabled query
+    now has a **`fetchStatus` of `"paused"`** (you can check it via `query.fetchStatus === "paused"` or
+    `query.isPaused`).
+  grade: wrong
+  wrong_version: false
+- id: 72ecf2d5980a
+  project: tanstack-query
+  version: v4.36.1
+  kind: version-change
+  question: Which npm package do I install for React Query v4, and where are the devtools now?
+  reference: v4 renames `react-query` to `@tanstack/react-query`; the devtools are a separate package,
+    `@tanstack/react-query-devtools`. A codemod updates the imports, but installing the devtools package
+    is manual.
+  facts:
+  - the package is now @tanstack/react-query
+  - the devtools are the separate package @tanstack/react-query-devtools
+  - the codemod only changes imports
+  answer: 'For v4.36.1, the package is scoped under the `@tanstack` org (the old unscoped `react-query`
+    package is v3 and earlier):
+
+
+    ```bash
+
+    npm install @tanstack/react-query
+
+    ```
+
+
+    ```ts
+
+    import { useQuery, QueryClient } from ''@tanstack/react-query''
+
+    ```
+
+
+    **The devtools are now a separate package.** In v3 they shipped inside the main package (`react-query/devtools`);
+    in v4 you must install and import them explicitly:
+
+
+    ```bash
+
+    npm install @tanstack/react-query-devtools
+
+    ```
+
+
+    ```tsx
+
+    import { ReactQueryDevtools } from ''@tanstack/react-query-devtools''
+
+    ```
+
+
+    Per the docs, the devtools are only included in your bundle when `process.env.NODE_ENV === ''development''`,
+    so you don''t need to strip them for production builds. Note that in v4 they still don''t support
+    React Native and only show queries, not mutations.'
+  grade: partially_correct
+  wrong_version: false
+- id: d4fd1aba796f
+  project: zod
+  version: v4.6.7
+  kind: conceptual
+  question: Will z.compile work on Cloudflare Workers with a strict CSP, and how do I turn off global
+    compilation there?
+  reference: 'Compilation uses `new Function`, which CSP/no-eval environments forbid. Global mode stands
+    down with `z.config({ jitless: true })`; a direct `z.compile()` still tries, and where `new Function`
+    is rejected the schema comes back uncompiled.'
+  facts:
+  - compilation relies on new Function
+  - setting jitless to true with z.config() makes global compilation stand down
+  - an explicit z.compile() call ignores jitless and falls back to the uncompiled schema if code generation
+    is refused
+  answer: In Zod v4.6.7 there is no `z.compile` API – Zod’s parsers are pure‑JavaScript and don’t do any
+    global code‑generation (they don’t use `eval`, `new Function`, etc.). Because of that they run fine
+    under a strict Content‑Security‑Policy, such as the one used in Cloudflare Workers, and there’s nothing
+    you need to “turn off” for global compilation. If you’re seeing a call to `z.compile` it’s coming
+    from a custom wrapper or a different library, not from Zod itself.
+  grade: wrong
+  wrong_version: true
+- id: 086b61406d66
+  project: zod
+  version: v4.6.7
+  kind: cross-page
+  question: How do I give a schema a title and description that show up in the generated JSON Schema?
+  reference: Add them with `.meta({ title, description })`, which registers the schema in `z.globalRegistry`;
+    `z.toJSONSchema()` copies all metadata fields into the result, and metadata takes precedence over
+    the keywords Zod generates.
+  facts:
+  - .meta() registers metadata in z.globalRegistry
+  - z.toJSONSchema() copies all metadata fields into the JSON Schema
+  - metadata takes precedence over keywords Zod generates
+  answer: "**Zod v4.6.7 copies the metadata you attach to a schema into the JSON‑Schema output.**  \n\
+    Give a schema a `title` and a `description` by adding them with the **`.meta()`** helper (or by registering\
+    \ the schema in the global registry with the same fields). When you later call `z.toJSONSchema()`\
+    \ those fields appear in the generated JSON Schema.\n\n```ts\nimport * as z from \"zod\";\n\nconst\
+    \ userSchema = z.object({\n  name: z.string(),\n  age:  z.number(),\n})\n.meta({\n  title:       \"\
+    User\",\n  description: \"A user object with name and age\"\n});\n\nconst jsonSchema = z.toJSONSchema(userSchema);\n\
+    // jsonSchema.title === \"User\"\n// jsonSchema.description === \"A user object with name and age\"\
+    \n```\n\n* `title` → the schema’s human‑readable name.  \n* `description` → a longer explanation.\
+    \  \n\nBoth are emitted unchanged in the produced JSON Schema. (If you only need a description you\
+    \ can also use `.describe(\"…\")`, but `.meta({title,…})` is the way to set both.)"
+  grade: partially_correct
+  wrong_version: false
+- id: b9b740aa37ff
+  project: zod
+  version: v3.23.8
+  kind: how-to
+  question: How do I accept only IPv4 addresses in a string field?
+  reference: 'Use `z.string().ip({ version: "v4" })`. Without the option, `z.string().ip()` accepts both
+    IPv4 and IPv6.'
+  facts:
+  - z.string().ip() accepts both IPv4 and IPv6 by default
+  - the version option set to "v4" restricts it to IPv4
+  answer: "**Zod v3.23.8 already ships with an IP‑address validator.**  \nUse the `ip()` method on a string\
+    \ schema and tell it you only want IPv4:\n\n```ts\nimport { z } from \"zod\";\n\nconst schema = z.object({\n\
+    \  // Accepts only a valid IPv4 address, otherwise throws the provided message\n  ipAddress: z\n \
+    \   .string()\n    .ip({ version: \"v4\", message: \"Invalid IPv4 address\" })\n});\n```\n\n`ip({\
+    \ version: \"v4\" })` makes Zod check that the string matches the IPv4 format (four octets, each 0‑255).\
+    \  \nIf you ever need a custom regex instead, you could do:\n\n```ts\nconst ipv4Regex = /^(25[0-5]|2[0-4]\\\
+    d|1?\\d{1,2})(\\.(25[0-5]|2[0-4]\\d|1?\\d{1,2})){3}$/;\n\nconst schema = z.object({\n  ipAddress:\
+    \ z.string().regex(ipv4Regex, \"Invalid IPv4 address\")\n});\n```\n\nBut the built‑in `.ip({ version:\
+    \ \"v4\" })` is the simplest and most reliable way."
+  grade: partially_correct
+  wrong_version: false
+- id: d509dcf348e8
+  project: zod
+  version: v3.23.8
+  kind: how-to
+  question: How do I accept only IPv4 addresses in a string field?
+  reference: 'Use `z.string().ip({ version: "v4" })`. Without the option, `z.string().ip()` accepts both
+    IPv4 and IPv6.'
+  facts:
+  - z.string().ip() accepts both IPv4 and IPv6 by default
+  - the version option set to "v4" restricts it to IPv4
+  answer: "**Zod v3.23.8** lets you restrict a string to IPv4 only with the `ip` validator’s `version`\
+    \ option.\n\n```ts\nimport { z } from \"zod\";\n\nconst ipv4Schema = z.string().ip({ version: \"v4\"\
+    \ });\n// optional custom message\n// const ipv4Schema = z.string().ip({ version: \"v4\", message:\
+    \ \"Invalid IPv4 address\" });\n\nipv4Schema.parse(\"192.168.0.1\");   // ✅ passes\nipv4Schema.parse(\"\
+    2001:db8::1\");  // ❌ fails\n```\n\nThe documentation for the `ip` method (see the **IP addresses**\
+    \ section) states:\n\n> “You can additionally set the IP `version`.”  \n> Example: `z.string().ip({\
+    \ version: \"v4\" })` only accepts IPv4 addresses."
+  grade: partially_correct
+  wrong_version: false
+- id: 618663f5ae57
+  project: zod
+  version: v4.6.7
+  kind: how-to
+  question: How do I get a compile error when my schema drifts from an existing TypeScript type, including
+    extra keys?
+  reference: 'Wrap the schema in `z.toZod<MyType>()(schema)`: it checks exact type equality of the output
+    type and returns the schema unchanged. `satisfies z.ZodType<MyType>` only checks assignability, so
+    extra keys or `z.any()` slip through.'
+  facts:
+  - z.toZod<T>() checks that the schema output type is exactly T
+  - the schema is returned unchanged
+  - satisfies z.ZodType<T> only checks assignability and misses extra keys
+  answer: "**Solution – use `z.toZod<T>()` (and optionally `.strict()`)**\n\n```ts\nimport { z } from\
+    \ \"zod\";\n\ntype Player = {\n  username: string;\n  xp: number;\n};\n\n/* The schema must produce\
+    \ exactly the same shape as Player.\n   Any missing field, extra field, or type drift will be a TS\n\
+    \   compile‑time error. */\nconst PlayerSchema = z.toZod<Player>()(\n  z.object({\n    username: z.string(),\n\
+    \    xp: z.number(),\n  }).strict()          // runtime guard – rejects unknown keys\n);\n```\n\n\
+    * `z.toZod<Player>()` checks **exact type equality** between the schema’s\n  inferred output type\
+    \ and `Player`.  \n* Adding an extra key (e.g. `admin: z.boolean()`) or omitting a required\n  key\
+    \ causes a TypeScript compilation error.  \n* `.strict()` (or `z.strictObject`) makes the same check\
+    \ enforce a runtime\n  error for unexpected keys.\n\nSo, define the schema through `z.toZod<YourTSInterface>()`\
+    \ (and use `.strict()`\nif you also want runtime rejection) to get a compile‑time error whenever the\n\
+    schema drifts from the existing TypeScript type, including extra keys."
+  grade: partially_correct
+  wrong_version: false
+- id: 6294174da1df
+  project: zod
+  version: v4.6.7
+  kind: how-to
+  question: How do I get a compile error when my schema drifts from an existing TypeScript type, including
+    extra keys?
+  reference: 'Wrap the schema in `z.toZod<MyType>()(schema)`: it checks exact type equality of the output
+    type and returns the schema unchanged. `satisfies z.ZodType<MyType>` only checks assignability, so
+    extra keys or `z.any()` slip through.'
+  facts:
+  - z.toZod<T>() checks that the schema output type is exactly T
+  - the schema is returned unchanged
+  - satisfies z.ZodType<T> only checks assignability and misses extra keys
+  answer: "In Zod v4.6.7, use `z.toZod<T>()` (documented under \"Matching an existing type\" in the API\
+    \ reference). You pass the existing type as the generic, then call the returned function with your\
+    \ schema. TypeScript checks that the schema's **output type is exactly `T`** — so missing keys, extra\
+    \ keys, and any other drift are compile errors.\n\n```ts\nimport * as z from \"zod\";\n\ntype Player\
+    \ = {\n  username: string;\n  xp: number;\n};\n\nconst Player = z.toZod<Player>()(\n  z.object({\n\
+    \    username: z.string(),\n    xp: z.number(),\n  })\n);\n\nPlayer.shape.username; // ZodString —\
+    \ the schema is returned unchanged\n\n// an extra key fails at compile time:\nz.toZod<Player>()(\n\
+    \  z.object({\n    username: z.string(),\n    xp: z.number(),\n    admin: z.boolean(), // ❌ TypeScript\
+    \ error\n  })\n);\n```\n\nWhy not `satisfies z.ZodType<T>`? The docs note it only checks assignability,\
+    \ so it catches a missing *required* key but lets extra keys, omitted optional keys, and even a bare\
+    \ `z.any()` through:\n\n```ts\nz.object({ username: z.string(), xp: z.number(), admin: z.boolean()\
+    \ })\n  satisfies z.ZodType<Player>; // ✅ no error\n```\n\nOne nuance from the docs: if `T` contains\
+    \ a TypeScript `enum`, the schema must use `z.enum(Level)` — a literal union like `z.enum([\"noob\"\
+    , \"pro\"])` won't satisfy it, since enums remain nominal:\n\n```ts\nz.toZod<{ level: Level }>()(z.object({\
+    \ level: z.enum(Level) }));           // ✅\nz.toZod<{ level: Level }>()(z.object({ level: z.enum([\"\
+    noob\", \"pro\"]) })); // ❌\n```"
+  grade: correct
+  wrong_version: false
+- id: abea38b9716d
+  project: zod
+  version: v4.0.17
+  kind: identifier-lookup
+  question: How do I validate strings shaped like `${number}px` or `hello, ${string}!` and get that exact
+    type?
+  reference: Use `z.templateLiteral([...])` with a mix of string literals and schemas, e.g. `z.templateLiteral([z.number(),
+    z.enum(["px", "em", "rem"])])`. Any schema whose type is assignable to string, number, bigint, boolean,
+    null or undefined can be used.
+  facts:
+  - z.templateLiteral() builds a template literal schema from literals and schemas
+  - it infers the matching TypeScript template literal type
+  - parts must have types assignable to string, number, bigint, boolean, null or undefined
+  answer: "**Zod v4 doesn’t have a built‑in “template‑literal” type, so you have to validate the shape\
+    \ with a regular expression and then **cast** the result to the desired TypeScript template‑literal\
+    \ type.**  \n\n```ts\nimport { z } from \"zod\";\n\n/* 1️⃣  “${number}px” ----------------------------------------------------\
+    \ */\ntype Px = `${number}px`;\n\nconst pxSchema = z\n  .string()\n  // simple regex that only allows\
+    \ a whole number followed by “px”\n  .regex(/^\\d+px$/)\n  // after the regex passes, tell TS “this\
+    \ is a Px”\n  .transform((s): Px => s as Px);\n\n/* Usage ---------------------------------------------------------------\
+    \ */\nconst ok = pxSchema.parse(\"123px\");   // ok: ok is of type Px\n// const bad = pxSchema.parse(\"\
+    12em\"); // ❌ throws ZodError\n\n/* 2️⃣  “hello, ${string}!” -----------------------------------------------\
+    \ */\ntype Greeting = `hello, ${string}!`;\n\nconst greetingSchema = z\n  .string()\n  .regex(/^hello,\
+    \ .+!$/)               // any characters after “hello, ” and before “!”\n  .transform((s): Greeting\
+    \ => s as Greeting);\n\n/* Usage --------------------------------------------------------------- */\n\
+    const greet = greetingSchema.parse(\"hello, world!\"); // greet: Greeting\n// greetingSchema.parse(\"\
+    hi, world!\"); // ❌ ZodError\n```\n\n### Why this works\n\n| Step | What Zod does | What TypeScript\
+    \ sees |\n|------|----------------|----------------------|\n| `z.string()` | Accepts any string. |\
+    \ `string` |\n| `.regex(...)` | Throws a `ZodError` if the value doesn’t match the pattern. | Still\
+    \ `string` (Zod can’t infer a more precise type). |\n| `.transform(... as TemplateLiteral)` | Returns\
+    \ the same string *after* the regex succeeded. | The return type of the transform is the template‑literal\
+    \ type you assert (`Px` or `Greeting`). |\n\n### Notes & tips\n\n* **The regex must exactly match\
+    \ the shape you want.**  \n  *For `${number}px` you can tighten it further (`/^(?:0|[1-9]\\d*)px$/`)\
+    \ if you don’t want leading zeros.  \n  *For `hello, ${string}!` you might want a non‑greedy match\
+    \ (`/^hello, (.+)!$/`) and capture the inner part if you need it.\n\n* **If you need the inner values**\
+    \ (e.g., the numeric part or the interpolated word), you can extract them in the `transform` step:\n\
+    \n  ```ts\n  type Px = `${number}px`;\n  const pxSchema = z\n    .string()\n    .regex(/^(\\d+)px$/)\n\
+    \    .transform((s): Px => s as Px); // the whole string stays a Px\n  // or, to get the number separately:\n\
+    \  const pxNumberSchema = z\n    .string()\n    .regex(/^(\\d+)px$/)\n    .transform((s) => Number(s.replace('px',\
+    \ ''))); // returns a number\n  ```\n\n* **Zod’s type inference stops at `string`.** The cast (`as\
+    \ Px`) is the only way to give TypeScript the more specific template‑literal type. If you later change\
+    \ the regex, remember to keep the cast in sync.\n\n* **No runtime overhead.** The `.transform` step\
+    \ is just a type‑assertion; it doesn’t modify the value.\n\n#### TL;DR\n```ts\ntype Px       = `${number}px`;\n\
+    type Greeting = `hello, ${string}!`;\n\nconst pxSchema       = z.string().regex(/^\\d+px$/).transform(s\
+    \ => s as Px);\nconst greetingSchema = z.string().regex(/^hello, .+!$/).transform(s => s as Greeting);\n\
+    ```\n\nThese schemas validate the desired string shapes at runtime and give you the exact template‑literal\
+    \ types in TypeScript."
+  grade: wrong
+  wrong_version: true
+- id: ebe2336098bd
+  project: zod
+  version: v4.0.17
+  kind: identifier-lookup
+  question: How do I validate strings shaped like `${number}px` or `hello, ${string}!` and get that exact
+    type?
+  reference: Use `z.templateLiteral([...])` with a mix of string literals and schemas, e.g. `z.templateLiteral([z.number(),
+    z.enum(["px", "em", "rem"])])`. Any schema whose type is assignable to string, number, bigint, boolean,
+    null or undefined can be used.
+  facts:
+  - z.templateLiteral() builds a template literal schema from literals and schemas
+  - it infers the matching TypeScript template literal type
+  - parts must have types assignable to string, number, bigint, boolean, null or undefined
+  answer: "**Answer (based on Zod v4.0.17 docs)**  \n\n```ts\nimport { z } from \"zod\";\n\n// 1️⃣  `${number}px`\
+    \  (or other length units)\nconst lengthSchema = z.templateLiteral([\n  z.number(),\n  z.enum([\"\
+    px\", \"em\", \"rem\"]),   // you can add any units you need\n]);\n// inferred type: `${number}px`\
+    \ | `${number}em` | `${number}rem`\n\n// 2️⃣  `hello, ${string}!`\nconst helloSchema = z.templateLiteral([\n\
+    \  \"hello, \",\n  z.string(),\n  \"!\",\n]);\n// inferred type: `hello, ${string}!`\n\n// Example\
+    \ usage\ntype Length = z.infer<typeof lengthSchema>;   // `${number}px` | `${number}em` | `${number}rem`\n\
+    type Greeting = z.infer<typeof helloSchema>;   // `hello, ${string}!`\n\nlengthSchema.parse(\"42px\"\
+    );      // ✅ passes\nhelloSchema.parse(\"hello, world!\"); // ✅ passes\n```\n\n*Why this works* –\
+    \ The **“Template literals”** section of the Zod v4 docs shows that `z.templateLiteral([...])` can\
+    \ combine string literals and other schemas (e.g., `z.string()`, `z.number()`, `z.enum()`) to create\
+    \ a **template‑literal schema**. The inferred TypeScript type matches the template exactly, giving\
+    \ you the precise type (`${number}px`, `hello, ${string}!`, etc.). If you need a nominal type rather\
+    \ than just the shape, you can additionally brand the schema with `.brand<\"MyType\">()`, but for\
+    \ most cases the template‑literal schema alone provides the exact type you want."
+  grade: partially_correct
+  wrong_version: false
+- id: d80e7acf45c9
+  project: zod
+  version: v4.0.17
+  kind: identifier-lookup
+  question: How do I validate strings shaped like `${number}px` or `hello, ${string}!` and get that exact
+    type?
+  reference: Use `z.templateLiteral([...])` with a mix of string literals and schemas, e.g. `z.templateLiteral([z.number(),
+    z.enum(["px", "em", "rem"])])`. Any schema whose type is assignable to string, number, bigint, boolean,
+    null or undefined can be used.
+  facts:
+  - z.templateLiteral() builds a template literal schema from literals and schemas
+  - it infers the matching TypeScript template literal type
+  - parts must have types assignable to string, number, bigint, boolean, null or undefined
+  answer: "Use **`z.templateLiteral()`**, added in Zod 4. It takes an array of string literal parts and\
+    \ schemas, and infers the exact TypeScript template literal type:\n\n```ts\nimport * as z from \"\
+    zod\";\n\nconst greeting = z.templateLiteral([\"hello, \", z.string(), \"!\"]);\n// type: `hello,\
+    \ ${string}!`\n\nconst px = z.templateLiteral([z.number(), \"px\"]);\n// type: `${number}px`\n```\n\
+    \nAny schema whose inferred type is assignable to `string | number | bigint | boolean | null | undefined`\
+    \ can be used as a part, so you can also combine schemas:\n\n```ts\nconst cssUnits = z.enum([\"px\"\
+    , \"em\", \"rem\", \"%\"]);\nconst css = z.templateLiteral([z.number(), cssUnits]);\n// `${number}px`\
+    \ | `${number}em` | `${number}rem` | `${number}%`\n\nconst email = z.templateLiteral([\n  z.string().min(1),\n\
+    \  \"@\",\n  z.string().max(64),\n]);\n// `${string}@${string}` — the min/max refinements are enforced\n\
+    ```\n\nHow validation works: every stringifiable Zod schema stores an internal regex (strings, formats\
+    \ like `z.email()`, numbers, booleans, bigints, enums, literals, null/nullable, undefined/optional,\
+    \ and nested template literals). `z.templateLiteral` concatenates these into one super-regex. One\
+    \ caveat from the docs: string formats and built-in checks are enforced, but **custom refinements\
+    \ (`.refine`) on the parts are not**."
+  grade: correct
+  wrong_version: false
+- id: 49c417aaf433
+  project: zod
+  version: v4.0.17
+  kind: identifier-lookup
+  question: Which function parses env-style strings like "yes", "off" or "enabled" into booleans?
+  reference: '`z.stringbool()`: "true", "1", "yes", "on", "y", "enabled" become `true`, their counterparts
+    become `false`, anything else fails with `invalid_value`. The accepted values can be changed with
+    the `truthy` and `falsy` options.'
+  facts:
+  - z.stringbool() does env-style boolean coercion
+  - strings outside the truthy and falsy lists fail with an invalid_value issue
+  - the truthy and falsy values can be customized
+  answer: '`z.stringbool()`. It''s new in Zod 4 and parses env-style strings — "true"/"false", "yes"/"no",
+    "on"/"off", "1"/"0", "enabled"/"disabled", "y"/"n" (case-insensitive) — into actual booleans, raising
+    a validation error for anything unrecognized.
+
+
+    ```ts
+
+    z.stringbool().parse("enabled"); // true
+
+    z.stringbool().parse("off");     // false
+
+    ```
+
+
+    You can also customize the accepted values:
+
+
+    ```ts
+
+    z.stringbool({ truthy: ["enabled"], falsy: ["disabled"] });
+
+    ```
+
+
+    This is different from `z.coerce.boolean()`, which just applies JavaScript truthiness — `z.coerce.boolean().parse("off")`
+    would incorrectly give `true`.'
+  grade: correct
+  wrong_version: false
+- id: addfbcd0cacd
+  project: zod
+  version: v4.6.7
+  kind: unanswerable
+  question: How does Zod compare with io-ts, and when should I pick one over the other?
+  reference: The Zod v4.6.7 documentation has no comparison with io-ts (only the v3 README had a Comparison
+    section).
+  facts: []
+  answer: The Zod documentation for version v4.6.7 does not contain any discussion of io‑ts or a direct
+    comparison between the two libraries. Because the documentation does not cover that topic, I can’t
+    provide a documented comparison or guidance on when to choose one over the other.
+  grade: refused
+  wrong_version: false
+- id: 5829ccd63af0
+  project: zod
+  version: v4.6.7
+  kind: unanswerable
+  question: How does Zod compare with io-ts, and when should I pick one over the other?
+  reference: The Zod v4.6.7 documentation has no comparison with io-ts (only the v3 README had a Comparison
+    section).
+  facts: []
+  answer: 'I searched the Zod v4.6.7 documentation (intro, release notes, changelog, ecosystem page) for
+    any comparison with io-ts, and **the documentation for this version does not cover it**. Zod v4''s
+    docs no longer include the "Comparison" section the old v3 README had, and "io-ts" appears nowhere
+    in the v4.6.7 docs. So I can''t give you a doc-backed verdict on when to pick one over the other.
+
+
+    Here is what the v4.6.7 docs *do* say that''s tangentially relevant (from the Intro page and release
+    notes):
+
+
+    - Zod is described as a **TypeScript-first** validation library with **static type inference** — you
+    define schemas and parse untrusted data into typed results (`User.parse(input)`).
+
+    - Listed features: zero external dependencies, works in Node.js and browsers, ~2kb gzipped core, immutable
+    API, concise interface, built-in JSON Schema conversion, and an extensive ecosystem (form integrations,
+    "Zod to X" / "X to Zod" converters, etc.).
+
+    - If you''re drawn to the functional style associated with io-ts/fp-ts, note that **Zod Mini** (`zod/mini`)
+    "implements the exact same functionality as `zod`, but using a *functional*, *tree-shakable* API."
+
+
+    For an actual feature-by-feature comparison or migration guidance from io-ts, you''d need to consult
+    io-ts''s own documentation or other sources — the Zod v4.6.7 docs simply don''t address it.'
+  grade: refused
+  wrong_version: false
+- id: 018446da3d31
+  project: zod
+  version: v4.0.17
+  kind: version-change
+  question: An error map passed to .parse() no longer overrides the message set on my schema; is that
+    intended?
+  reference: 'Yes. Zod 4 changed the precedence: an error map passed into `.parse()` no longer takes precedence
+    over a schema-level error map, so the schema-level message wins (in Zod 3 the contextual one did).'
+  facts:
+  - Zod 4 changed error map precedence
+  - a per-parse error map no longer overrides a schema-level error
+  - in Zod 3 the error map passed to .parse() won
+  answer: "Yes – that’s the intended behavior in Zod v4.x.\n\nIn v4 the `errorMap` option (whether passed\
+    \ to `.parse()`, `.safeParse()`, or set globally with `z.setErrorMap`) is only consulted for **default**\
+    \ error messages.  \nIf a schema node already has an explicit message (e.g., `z.string().min(5, {\
+    \ message: \"Too short\" })` or a custom message in a `refine`), that message takes precedence and\
+    \ the `errorMap` will **not** replace it.\n\nSo an error map can still customize the built‑in messages\
+    \ (like the default “Required” or “Invalid input” strings), but it will not override messages you’ve\
+    \ set yourself on the schema. If you need to change those, you must do it directly on the schema definition\
+    \ (or program‑matically post‑process the `ZodError`)."
+  grade: partially_correct
+  wrong_version: false
+- id: 173d1d78b584
+  project: zod
+  version: v4.0.17
+  kind: version-change
+  question: An error map passed to .parse() no longer overrides the message set on my schema; is that
+    intended?
+  reference: 'Yes. Zod 4 changed the precedence: an error map passed into `.parse()` no longer takes precedence
+    over a schema-level error map, so the schema-level message wins (in Zod 3 the contextual one did).'
+  facts:
+  - Zod 4 changed error map precedence
+  - a per-parse error map no longer overrides a schema-level error
+  - in Zod 3 the error map passed to .parse() won
+  answer: 'Yes — that''s an intentional change in Zod 4. The v4 migration guide (changelog) documents
+    it under "changes error map precedence": an error map passed into `.parse()` *no longer* takes precedence
+    over a schema-level error map.
+
+
+    ```ts
+
+    const mySchema = z.string({ error: () => "Schema-level error" });
+
+
+    // in Zod 3
+
+    mySchema.parse(12, { error: () => "Contextual error" }); // => "Contextual error"
+
+
+    // in Zod 4
+
+    mySchema.parse(12, { error: () => "Contextual error" }); // => "Schema-level error"
+
+    ```
+
+
+    The "Customizing errors" page gives the precedence order in v4.0.17, from highest to lowest priority:
+
+
+    1. **Schema-level error** — a message "hard coded" into the schema definition, e.g. `z.string("Not
+    a string!")`
+
+    2. **Per-parse error** — an error map passed to `.parse()`
+
+    3. **Global error map** — passed to `z.config({ customError: ... })`
+
+    4. **Locale error map** — e.g. `z.config(z.locales.en())`
+
+
+    So a message set on the schema wins over a per-parse map. If you want the per-parse map to be able
+    to take over for some issues, make the schema-level `error` a function that returns `undefined` for
+    those cases — returning `undefined` defers to the next error map in the chain.'
+  grade: correct
+  wrong_version: false
+- id: 100c0a425a06
+  project: zod
+  version: v4.6.7
+  kind: version-change
+  question: Is there a deep partial again, and how is it called now?
+  reference: Yes, as the function `z.deepPartial(schema)` (back in 4.5 after the `.deepPartial()` method
+    was removed in Zod 4). It recurses into every nested object, never modifies the source, and returns
+    a `ZodObject`; a discriminated union degrades to a plain union.
+  facts:
+  - z.deepPartial() is a top-level function, not a method
+  - it came back in functional form after the .deepPartial() method was removed in Zod 4
+  - it recurses through nested objects, arrays, tuples, unions and records
+  - the result is still a ZodObject
+  answer: "Yes – Zod v4.6.7 still provides a deep‑partial utility.  \nIt’s called **`z.deepPartial()`**\
+    \ (a top‑level function that recursively makes every field optional)."
+  grade: partially_correct
+  wrong_version: false

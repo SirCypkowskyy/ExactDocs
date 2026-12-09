@@ -513,7 +513,7 @@ async def test_a_paraphrase_only_the_vectors_find_is_returned() -> None:
 
     result = await _search(world, "repeat failed requests")
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.HYBRID, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (RetrievalMode.HYBRID, None)
     # "backoff" shares no word with the query: only the vectors could bring it in.
     assert "Resilience/S1" in _texts(result)[:3]
     backoff = next(r for r in result.results if r.heading_path[1] == "S1")
@@ -526,7 +526,7 @@ async def test_an_exact_identifier_still_ranks_first() -> None:
 
     hybrid = await _search(world, "RetryPolicy")
 
-    assert hybrid.retrieval_mode is RetrievalMode.HYBRID
+    assert hybrid.retrieval.mode is RetrievalMode.HYBRID
     assert _texts(hybrid)[0] == _texts(bm25)[0] == "Resilience/S0"
     assert hybrid.results[0].highlights, "the BM25 hit keeps its marked snippet"
 
@@ -547,7 +547,7 @@ async def test_a_synonym_no_chunk_shares_a_word_with_is_found_by_the_vectors() -
 
     result = await _search(world, "repeat")
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.HYBRID, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (RetrievalMode.HYBRID, None)
     assert _texts(result)[:2] == ["Resilience/S0", "Resilience/S1"]
     assert result.results[0].highlights == []  # nothing to mark: only the vectors matched
     assert world.models.queries == ["repeat"]
@@ -559,7 +559,7 @@ async def test_an_identifier_the_version_lacks_gets_only_chunks_of_the_version()
     result = await _search(world, "podman")
 
     # No similarity floor: the nearest chunks come back, but only ever the version's.
-    assert result.retrieval_mode is RetrievalMode.HYBRID
+    assert result.retrieval.mode is RetrievalMode.HYBRID
     assert result.results
     assert {r.commit_sha for r in result.results} == {"2" * 40}
     assert world.models.queries == ["podman"]
@@ -580,7 +580,7 @@ async def test_the_tag_filter_applies_to_both_halves() -> None:
 
     result = await _search(world, "token", tags=["security"])
 
-    assert result.retrieval_mode is RetrievalMode.HYBRID
+    assert result.retrieval.mode is RetrievalMode.HYBRID
     assert all(r.tags == ["security"] for r in result.results)
     # "Store credentials in the vault" has no "token": only the vector half could return it.
     assert _texts(result) == ["Auth/S0", "Auth/S1"]
@@ -591,7 +591,7 @@ async def test_a_tag_no_chunk_has_answers_nothing_in_both_halves() -> None:
 
     result = await _search(world, "retry", tags=["nothing-has-this"])
 
-    assert (result.retrieval_mode, result.results) == (RetrievalMode.HYBRID, [])
+    assert (result.retrieval.mode, result.results) == (RetrievalMode.HYBRID, [])
 
 
 async def test_a_reranker_reorders_the_fused_candidates_after_the_hybrid_pipeline() -> None:
@@ -601,7 +601,11 @@ async def test_a_reranker_reorders_the_fused_candidates_after_the_hybrid_pipelin
 
     result = await _search(world, "repeat failed requests")
 
-    assert (result.retrieval_mode, result.reranked, result.fallback_reason) == (
+    assert (
+        result.retrieval.mode,
+        bool(result.coverage.reranked),
+        result.retrieval.fallback_reason,
+    ) == (
         RetrievalMode.HYBRID,
         True,
         None,
@@ -615,6 +619,38 @@ async def test_a_reranker_reorders_the_fused_candidates_after_the_hybrid_pipelin
     assert fused.results == result.results
     names = world.tracer.names
     assert names.index("search_docs.embed_query") < names.index("search_docs.rerank")
+
+
+async def test_a_quoted_phrase_keeps_only_the_hybrid_results_that_hold_it() -> None:
+    world = await _embedded_world()
+    unquoted = await _search(world, "failed call")
+
+    result = await _search(world, '"failed call"')
+
+    # #695: the vector half brings sections without the phrase; a phrase filters every result.
+    assert len(unquoted.results) > 1
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (RetrievalMode.HYBRID, None)
+    assert _texts(result) == ["Resilience/S0"]
+    assert result.results[0].highlights, "BM25 found it: its snippet stays marked"
+
+
+async def test_a_quoted_phrase_no_section_holds_answers_nothing_in_hybrid() -> None:
+    world = await _embedded_world()
+
+    result = await _search(world, '"call failed"')
+
+    assert (result.retrieval.mode, result.results) == (RetrievalMode.HYBRID, [])
+
+
+async def test_query_docs_keeps_only_the_sections_that_hold_a_quoted_phrase() -> None:
+    world = await _embedded_world()
+
+    result = await world.module.query_docs(
+        QueryDocsQuery(library_id=f"{LIB}/v2", query='"failed call" retry')
+    )
+
+    assert result.retrieval_mode is RetrievalMode.HYBRID
+    assert [s.content for s in result.sections] == [GUIDE["resilience"][0]]
 
 
 async def test_query_docs_runs_the_same_pipeline() -> None:
@@ -661,8 +697,8 @@ async def test_a_failing_or_slow_embedding_answers_bm25_never_fails(behaviour: s
 
     result = await _search(world, "RetryPolicy")
 
-    assert result.retrieval_mode is RetrievalMode.BM25
-    assert result.fallback_reason is FallbackReason.EMBEDDING_UNAVAILABLE
+    assert result.retrieval.mode is RetrievalMode.BM25
+    assert result.retrieval.fallback_reason is FallbackReason.EMBEDDING_UNAVAILABLE
     assert _texts(result)[0] == "Resilience/S0"
 
 
@@ -687,7 +723,7 @@ async def test_a_key_that_cannot_be_opened_answers_bm25_and_logs_only_the_class(
     with caplog.at_level(logging.WARNING, logger="exactdocs.retrieval.use_cases"):
         result = await _search(world, "RetryPolicy")
 
-    assert (result.retrieval_mode, result.fallback_reason) == (
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
         RetrievalMode.BM25,
         FallbackReason.EMBEDDING_UNAVAILABLE,
     )
@@ -714,7 +750,7 @@ async def test_a_used_up_budget_answers_bm25_without_embedding_the_query(scope_k
 
     result = await _search(world, "RetryPolicy")
 
-    assert (result.retrieval_mode, result.fallback_reason) == (
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
         RetrievalMode.BM25,
         FallbackReason.LLM_BUDGET_REACHED,
     )
@@ -740,7 +776,7 @@ async def test_a_local_query_embedding_runs_under_a_used_up_token_budget() -> No
 
     result = await _search(world, "repeat failed requests")
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.HYBRID, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (RetrievalMode.HYBRID, None)
     assert world.models.queries == ["repeat failed requests"]
     (today,) = [
         r
@@ -758,7 +794,7 @@ async def test_a_budget_not_reached_lets_the_query_be_embedded() -> None:
 
     result = await _search(world, "RetryPolicy")
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.HYBRID, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (RetrievalMode.HYBRID, None)
 
 
 async def test_a_version_not_embedded_yet_answers_bm25_without_embedding_the_query() -> None:
@@ -767,7 +803,7 @@ async def test_a_version_not_embedded_yet_answers_bm25_without_embedding_the_que
 
     result = await _search(world, "RetryPolicy")
 
-    assert (result.retrieval_mode, result.fallback_reason) == (
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
         RetrievalMode.BM25,
         FallbackReason.EMBEDDING_IN_PROGRESS,
     )
@@ -829,7 +865,7 @@ async def test_hybrid_is_not_the_default_until_the_eval_makes_it_one() -> None:
 
     result = await _search(world, "RetryPolicy")
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.BM25, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (RetrievalMode.BM25, None)
     assert world.models.queries == []
 
 
@@ -890,7 +926,7 @@ async def test_a_vector_backend_answers_with_the_same_results_for_the_same_score
         for mode in ["vector", "hybrid"]:
             here = await _search(database, query, mode=mode)
             there = await _search(external, query, mode=mode)
-            assert there.retrieval_mode.value == mode, there
+            assert there.retrieval.mode.value == mode, there
             assert [r.chunk_id for r in there.results] == [r.chunk_id for r in here.results]
             assert [r.score for r in there.results] == pytest.approx(
                 [r.score for r in here.results], abs=1e-6
@@ -903,7 +939,7 @@ async def test_a_native_hybrid_backend_ranks_the_hybrid_search_itself() -> None:
 
     result = await _search(world, "repeat failed requests", limit=50)
 
-    assert (result.retrieval_mode, result.fallback_reason) == (RetrievalMode.HYBRID, None)
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (RetrievalMode.HYBRID, None)
     assert "Resilience/S1" in _texts(result)[:3]  # found by its vector alone, as with RRF
     assert {r.commit_sha for r in result.results} == {"2" * 40}  # never the other version
 
@@ -915,7 +951,7 @@ async def test_a_vector_backend_that_does_not_answer_falls_back_to_bm25() -> Non
 
     for mode in ["hybrid", "vector"]:
         result = await _search(world, "RetryPolicy", mode=mode)
-        assert (result.retrieval_mode, result.fallback_reason) == (
+        assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
             RetrievalMode.BM25,
             FallbackReason.VECTOR_STORE_UNAVAILABLE,
         )
@@ -999,7 +1035,11 @@ async def test_a_reranked_hybrid_search_is_reranked_by_the_backends_own_ranker()
 
     result = await _search(world, "repeat failed requests", limit=50)
 
-    assert (result.retrieval_mode, result.reranked, result.fallback_reason) == (
+    assert (
+        result.retrieval.mode,
+        bool(result.coverage.reranked),
+        result.retrieval.fallback_reason,
+    ) == (
         RetrievalMode.HYBRID,
         True,
         None,
@@ -1011,13 +1051,25 @@ async def test_a_reranked_hybrid_search_is_reranked_by_the_backends_own_ranker()
     assert {r.commit_sha for r in result.results} == {"2" * 40}  # never the other version
 
 
+async def test_a_quoted_phrase_counts_only_the_kept_hits_the_backend_reranked() -> None:
+    # #695 review: the phrase filter dropped hits but left the backend's reranked count as it was.
+    backend = RerankingHere()
+    world = await _embedded_world(vector_backend=backend, reranker=True)
+
+    result = await _search(world, '"failed call" repeat', limit=50)
+
+    assert (result.retrieval.mode, bool(result.coverage.reranked)) == (RetrievalMode.HYBRID, True)
+    assert _texts(result) == ["Resilience/S0"]
+    assert result.coverage.reranked == len(result.results) == 1
+
+
 async def test_a_search_that_does_not_ask_for_reranking_is_not_reranked_by_the_backend() -> None:
     backend = RerankingHere()
     world = await _embedded_world(vector_backend=backend)  # no reranker: the flag is off
 
     result = await _search(world, "repeat failed requests")
 
-    assert (result.retrieval_mode, result.reranked) == (RetrievalMode.HYBRID, False)
+    assert (result.retrieval.mode, bool(result.coverage.reranked)) == (RetrievalMode.HYBRID, False)
     assert backend.asked == ["hybrid"]
 
 
@@ -1027,7 +1079,11 @@ async def test_an_answer_the_backend_could_not_rerank_is_reranked_by_exactdocs()
 
     result = await _search(world, "repeat failed requests")
 
-    assert (result.retrieval_mode, result.reranked, result.fallback_reason) == (
+    assert (
+        result.retrieval.mode,
+        bool(result.coverage.reranked),
+        result.retrieval.fallback_reason,
+    ) == (
         RetrievalMode.HYBRID,
         True,
         None,
@@ -1041,7 +1097,7 @@ async def test_a_backend_without_its_own_ranker_leaves_reranking_to_exactdocs() 
 
     result = await _search(world, "repeat failed requests")
 
-    assert (result.retrieval_mode, result.reranked) == (RetrievalMode.HYBRID, True)
+    assert (result.retrieval.mode, bool(result.coverage.reranked)) == (RetrievalMode.HYBRID, True)
     assert world.factory.cross_encoder.seen  # today's behaviour
 
 
@@ -1051,7 +1107,7 @@ async def test_a_hit_of_another_version_the_ranker_returns_is_dropped() -> None:
 
     result = await _search(world, "repeat failed requests", limit=50)
 
-    assert result.reranked
+    assert bool(result.coverage.reranked)
     assert {r.commit_sha for r in result.results} == {"2" * 40}
     assert "x" not in {r.chunk_id for r in result.results}
     assert result.coverage.reranked == len(result.results)
@@ -1064,7 +1120,7 @@ async def test_a_backend_ranker_that_does_not_answer_falls_back_to_bm25() -> Non
 
     result = await _search(world, "RetryPolicy")
 
-    assert (result.retrieval_mode, result.fallback_reason) == (
+    assert (result.retrieval.mode, result.retrieval.fallback_reason) == (
         RetrievalMode.BM25,
         FallbackReason.VECTOR_STORE_UNAVAILABLE,
     )

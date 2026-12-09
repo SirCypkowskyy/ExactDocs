@@ -5,8 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { TestRouter } from "@/shared/lib/test-router";
 import { TooltipProvider } from "@/shared/ui/tooltip";
-import { aiUsageQueryOptions, healthQueryOptions, POLL_MS } from "./api/instance-status";
-import { InstanceBanner } from "./index";
+import {
+  aiUsageQueryOptions,
+  healthQueryOptions,
+  POLL_MS,
+  releaseCheckQueryOptions,
+} from "./api/instance-status";
+import { InstanceBanner, ReleaseCheckSetting } from "./index";
 import { type AiUsage, noticesOf } from "./model/notices";
 
 const NOW = Date.parse("2026-11-24T12:00:00Z");
@@ -18,6 +23,25 @@ interface State {
   reached?: ("day" | "month")[];
   /** The day window's start, to move to the next day. */
   day?: string;
+  /** A newer release the release check found. */
+  latest?: string;
+  /** `update_check` is set in the server's configuration. */
+  configured?: boolean;
+}
+
+function releaseOf({ latest, configured = false }: State) {
+  return {
+    enabled: latest !== undefined || configured,
+    configured,
+    running: "0.11.0",
+    latest: latest ?? null,
+    update_available: latest !== undefined,
+    release_notes:
+      latest === undefined
+        ? null
+        : `https://github.com/SirCypkowskyy/ExactDocs/releases/tag/v${latest}`,
+    checked_at: null,
+  };
 }
 
 const budget = (window: "day" | "month", reached: boolean, day = "2026-11-24") => ({
@@ -86,6 +110,7 @@ function serve(state: State) {
       });
     }
     if (path === "/api/v1/ai/usage") return Response.json(usageOf(state));
+    if (path === "/api/v1/instance/release-check") return Response.json(releaseOf(state));
     return Response.json({ error: "not_found" }, { status: 404 });
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -137,6 +162,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   sessionStorage.clear();
+  localStorage.clear();
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -179,7 +205,11 @@ describe("which notices the instance raises", () => {
   });
 
   it("polls once a minute, and not while the tab is hidden", () => {
-    for (const options of [healthQueryOptions(), aiUsageQueryOptions()]) {
+    for (const options of [
+      healthQueryOptions(),
+      aiUsageQueryOptions(),
+      releaseCheckQueryOptions(),
+    ]) {
       expect(options.refetchInterval).toBe(POLL_MS);
       expect(POLL_MS).toBe(60_000);
       expect(options.refetchIntervalInBackground).toBe(false);
@@ -199,7 +229,7 @@ describe("the instance banner", () => {
   it("stays empty on a healthy instance", async () => {
     const fetchMock = serve({});
     const { container } = renderBanner();
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
     await screen.findByRole("heading", { name: "Libraries" });
     // The live region waits, empty and unnamed: no extra status on every page.
     expect(container.querySelector('[aria-live="polite"]')).toBeEmptyDOMElement();
@@ -321,11 +351,48 @@ describe("the instance banner", () => {
     expect(within(status).queryByText(/Hybrid search is off/)).not.toBeInTheDocument();
   });
 
+  it("names a newer release, links to its notes and the upgrade guide, and keeps it dismissed", async () => {
+    serve({ latest: "0.12.0" });
+    const user = userEvent.setup();
+    const { unmount } = renderBanner();
+    const status = await region();
+    expect(
+      await within(status).findByText("ExactDocs 0.12.0 is out; this server runs 0.11.0."),
+    ).toBeInTheDocument();
+    expect(within(status).getByRole("link", { name: /Release notes/ })).toHaveAttribute(
+      "href",
+      "https://github.com/SirCypkowskyy/ExactDocs/releases/tag/v0.12.0",
+    );
+    expect(within(status).getByRole("link", { name: /How to upgrade/ })).toHaveAttribute(
+      "href",
+      "https://sircypkowskyy.github.io/ExactDocs/deployment/upgrading/",
+    );
+
+    await user.click(within(status).getByRole("button", { name: "Dismiss" }));
+    expect(within(status).queryByText(/0\.12\.0 is out/)).not.toBeInTheDocument();
+    unmount();
+
+    // A new browser session still keeps 0.12.0 away; the next release shows again.
+    sessionStorage.clear();
+    serve({ latest: "0.12.0", reindex: true });
+    const { unmount: again } = renderBanner();
+    expect(await screen.findByText(/The search index needs a rebuild/)).toBeInTheDocument();
+    expect(screen.queryByText(/0\.12\.0 is out/)).not.toBeInTheDocument();
+    again();
+    serve({ latest: "0.13.0" });
+    renderBanner();
+    expect(await screen.findByText(/ExactDocs 0\.13\.0 is out/)).toBeInTheDocument();
+  });
+
   it("speaks Polish", async () => {
     setPreferences({ language: "pl" });
-    serve({ reindex: true, vector: "vector", reached: ["day"] });
+    serve({ reindex: true, vector: "vector", reached: ["day"], latest: "0.12.0" });
     renderBanner();
     const status = await screen.findByRole("status", { name: "Komunikaty instancji" });
+    expect(
+      await within(status).findByText("Wydano ExactDocs 0.12.0; ten serwer działa na 0.11.0."),
+    ).toBeInTheDocument();
+    expect(within(status).getByRole("link", { name: /Jak zaktualizować/ })).toBeInTheDocument();
     expect(
       await within(status).findByText(/Po aktualizacji indeks wyszukiwania trzeba przebudować/),
     ).toBeInTheDocument();
@@ -339,6 +406,42 @@ describe("the instance banner", () => {
       ),
     ).toBeInTheDocument();
     expect(within(status).getByRole("link", { name: /Użycie i budżety/ })).toBeInTheDocument();
-    expect(within(status).getAllByRole("button", { name: "Zamknij komunikat" })).toHaveLength(2);
+    expect(within(status).getAllByRole("button", { name: "Zamknij komunikat" })).toHaveLength(3);
+  });
+});
+
+describe("the release check's switch", () => {
+  function renderSetting() {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <ReleaseCheckSetting />
+      </QueryClientProvider>,
+    );
+  }
+
+  it("is off by default and switches the check on", async () => {
+    const fetchMock = serve({});
+    fetchMock.mockImplementation(async (_input: string, init?: RequestInit) => {
+      if (init?.method === "PUT") {
+        expect(JSON.parse(String(init.body))).toEqual({ enabled: true });
+        return Response.json(releaseOf({ latest: "0.12.0" }));
+      }
+      return Response.json(releaseOf({}));
+    });
+    const user = userEvent.setup();
+    renderSetting();
+    const toggle = await screen.findByRole("switch", { name: "Release check" });
+    await waitFor(() => expect(toggle).toBeEnabled());
+    expect(toggle).not.toBeChecked();
+    await user.click(toggle);
+    await waitFor(() => expect(toggle).toBeChecked());
+  });
+
+  it("cannot change a check the server's configuration sets", async () => {
+    serve({ configured: true });
+    renderSetting();
+    expect(await screen.findByText(/Set by update_check/)).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Release check" })).toBeDisabled();
   });
 });

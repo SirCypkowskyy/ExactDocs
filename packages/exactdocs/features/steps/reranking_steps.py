@@ -112,17 +112,17 @@ def _body(context: Context) -> dict[str, Any]:
 @then('results arrive in the unreranked order with "reranked: false" and a fallback reason')
 def step_unreranked(context: Context) -> None:
     body = _body(context)
-    assert body["reranked"] is False, body
+    assert bool(body["coverage"]["reranked"]) is False, body
     assert body["coverage"]["reranked"] == 0, body
-    assert body["fallback_reason"] == "reranker_timeout", body
+    assert body["retrieval"].get("fallback_reason") == "reranker_timeout", body
     assert [r["chunk_id"] for r in body["results"]] == context.unreranked[:LIMIT], body
 
 
 def _reranked(context: Context, top_n: int) -> None:
     body = _body(context)
     sent = context.unreranked[:top_n]
-    assert body["reranked"] is True, body
-    assert body["fallback_reason"] is None, body
+    assert bool(body["coverage"]["reranked"]) is True, body
+    assert body["retrieval"].get("fallback_reason") is None, body
     assert body["coverage"]["reranked"] == len(sent), body
     expected = [*reversed(sent), *context.unreranked[top_n:]][:LIMIT]
     assert [r["chunk_id"] for r in body["results"]] == expected, body

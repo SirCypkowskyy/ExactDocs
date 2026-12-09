@@ -1,18 +1,23 @@
 """Steps for the sources file: the real CLI against a server on a loopback port."""
 
+import json
 import tempfile
 import time
 from contextlib import ExitStack
 from http import HTTPStatus
 from pathlib import Path
 
+import jsonschema
+import yaml
 from behave import given, then, when
 from behave.runner import Context
 
+from exactdocs.ingestion.dtos import SourceLibrary
 from steps.cli_library_steps import JOB_SECONDS, run
 from steps.cli_login_steps import HORSE
 
 FILE = "exactdocs.sources.yaml"
+SCHEMA = Path(__file__).parents[4] / "docs" / "schemas" / "exactdocs.sources.schema.json"
 
 
 def _admin(context: Context) -> None:
@@ -116,10 +121,10 @@ def step_no_changes(context: Context) -> None:
     assert [j["id"] for j in after] == [j["id"] for j in context.jobs_before]
 
 
-@given('the instance also has the library "{library}", which the file does not declare')
-def step_other_library(context: Context, library: str) -> None:
+def _add_by_hand(context: Context, library: str, ref: str) -> None:
+    """Add a library in the API, as the UI does, and wait for its import."""
     _admin(context)
-    body = {"url": context.fixture_repo.file_url, "library_id": library, "ref": "v1.4.0"}
+    body = {"url": context.fixture_repo.file_url, "library_id": library, "ref": ref}
     response = context.client.post("/api/v1/libraries", json=body)
     assert response.status_code == HTTPStatus.CREATED, response.text
     deadline = time.monotonic() + JOB_SECONDS  # removing it waits for no import
@@ -130,6 +135,79 @@ def step_other_library(context: Context, library: str) -> None:
             break
         time.sleep(0.05)
     assert job["state"] == "succeeded", job
+
+
+def _wait_for_imports(context: Context, library: str) -> None:
+    """Wait until no job of the library is queued or running, and its first import succeeded."""
+    deadline = time.monotonic() + JOB_SECONDS
+    jobs: list[dict] = []
+    while time.monotonic() < deadline:
+        jobs = _manual_jobs(context, library)
+        if jobs and all(j["state"] not in {"queued", "running"} for j in jobs):
+            break
+        time.sleep(0.05)
+    assert jobs, library
+    assert all(j["state"] == "succeeded" for j in jobs), jobs
+
+
+@given('the instance also has the library "{library}", which the file does not declare')
+def step_other_library(context: Context, library: str) -> None:
+    _add_by_hand(context, library, "v1.4.0")
+
+
+@given("an instance with a library declared by tag rule and another added by hand with one branch")
+def step_declared_and_by_hand(context: Context) -> None:
+    with context.sources_file.open("a", encoding="utf-8") as file:
+        file.write("    tag_rules:\n      - {pattern: 'docs/api/**', tag: API}\n")
+    run(context, f"exactdocs sources apply {context.sources_file}")
+    assert context.exit_code == 0, (context.exit_code, context.errors, context.output)
+    _wait_for_imports(context, "/fixture/docs-repo")
+    _add_by_hand(context, "/fixture/other-repo", "main")
+
+
+@given('an owner titled "{library}" "{title}" by hand')
+def step_titled_by_hand(context: Context, library: str, title: str) -> None:
+    _admin(context)
+    response = context.client.patch(f"/api/v1/libraries{library}", json={"title": title})
+    assert response.status_code == HTTPStatus.OK, response.text
+
+
+@when('the admin runs "exactdocs sources export"')
+def step_export(context: Context) -> None:
+    run(context, "exactdocs sources export")
+
+
+@then("it prints a sources file that declares both libraries with their settings")
+def step_exported(context: Context) -> None:
+    assert context.exit_code == 0, (context.exit_code, context.errors, context.output)
+    exported = yaml.safe_load(context.output)
+    jsonschema.validate(exported, json.loads(SCHEMA.read_text(encoding="utf-8")))
+    entries = {SourceLibrary.model_validate(e).library_id(): e for e in exported["libraries"]}
+    assert list(entries) == ["/fixture/docs-repo", "/fixture/other-repo"], exported
+    declared, by_hand = entries["/fixture/docs-repo"], entries["/fixture/other-repo"]
+    assert "id" not in declared, declared  # the URL gives it
+    assert by_hand["id"] == "/fixture/other-repo", by_hand
+    assert declared["url"] == by_hand["url"] == context.fixture_repo.file_url, exported
+    assert declared["refs"] == by_hand["refs"] == ["main"], exported
+    assert declared["include_paths"] == ["docs"], declared
+    assert declared["tag_rules"] == [{"pattern": "docs/api/**", "tag": "api"}], declared
+    assert declared["auto_sync"]["tag_pattern"] == "v*", declared
+    assert "title" not in declared, declared  # named by its README, not by an owner
+    assert by_hand["include_paths"] == [], by_hand
+    assert by_hand["auto_sync"] is False, by_hand
+    assert by_hand["title"] == "Other docs", by_hand
+    assert {"chunking", "exclude_paths", "tag_rules"} <= set(by_hand), by_hand
+
+
+@then('"exactdocs sources plan" with that file against the same instance plans no change')
+def step_exported_plans_nothing(context: Context) -> None:
+    exported = context.sources_file.with_name("exported.sources.yaml")
+    exported.write_text(context.output, encoding="utf-8")
+    run(context, f"exactdocs sources plan {exported}")
+    assert context.exit_code == 0, (context.exit_code, context.errors, context.output)
+    assert "No changes." in context.output, context.output
+    assert _section(context.output, "unchanged") == ["/fixture/docs-repo", "/fixture/other-repo"]
+    assert _section(context.output, "update") == [], context.output
 
 
 @then('"{library}" is listed under "{section}" and still exists')

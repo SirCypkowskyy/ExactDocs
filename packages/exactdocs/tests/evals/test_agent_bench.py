@@ -121,15 +121,12 @@ async def test_the_recorder_keeps_full_reads_and_search_modes_only() -> None:
     await recorder.take(
         "search_docs",
         {
-            "retrieval_mode": "bm25",
-            "fallback_reason": "mode_unavailable",
+            "retrieval": {"mode": "bm25", "fallback_reason": "mode_unavailable"},
             "results": [{"chunk_id": "s"}],
         },
         call_tool,
     )
-    await recorder.take(
-        "search_docs", {"retrieval_mode": "bm25", "fallback_reason": None}, call_tool
-    )
+    await recorder.take("search_docs", {"retrieval": {"mode": "bm25"}}, call_tool)
     await recorder.take("list_libraries", {"libraries": []}, call_tool)
 
     assert resolved == ["c-9"]

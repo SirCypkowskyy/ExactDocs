@@ -4,8 +4,9 @@ import os
 import signal
 import threading
 from collections.abc import AsyncGenerator, Callable, Mapping
-from contextlib import asynccontextmanager, nullcontext
+from contextlib import ExitStack, asynccontextmanager, nullcontext
 from dataclasses import dataclass, field, replace
+from functools import partial
 from pathlib import Path
 from typing import Any, Self
 
@@ -47,6 +48,7 @@ from exactdocs.bootstrap.bridges import (
     CatalogVersionPublisher,
     IdentityAccessPolicy,
     IdentityLeaderboardPeople,
+    IdentitySearchers,
     RetrievalChunkIndex,
     RetrievalCollector,
     RetrievalGuidancePolicy,
@@ -90,11 +92,14 @@ from exactdocs.bootstrap.database import (
 from exactdocs.bootstrap.embedding import SaveProviderThenEmbed, requeue_daily
 from exactdocs.bootstrap.executors import PostgresExecutorSlots
 from exactdocs.bootstrap.index_backends import DriftWatch, IndexBackends, build_index_backends
+from exactdocs.bootstrap.instance_lock import using_instance
 from exactdocs.bootstrap.library_filters import ListLibrariesByAi, ListLibrariesBySync
 from exactdocs.bootstrap.library_texts import CatalogLibraryTexts
 from exactdocs.bootstrap.local_models import LocalModels
 from exactdocs.bootstrap.open_access import OpenAccess
 from exactdocs.bootstrap.outbound import describe as describe_outbound
+from exactdocs.bootstrap.outbound import routed_transport
+from exactdocs.bootstrap.release_check import ReleaseCheck, checking
 from exactdocs.bootstrap.repo_guidance import SetRetrievalThenReprocess
 from exactdocs.bootstrap.search_engine import PostgresSearchChoice
 from exactdocs.bootstrap.secret_box import FernetSecretBox, derived_key, read_key_file
@@ -194,6 +199,7 @@ from exactdocs.retrieval.adapters.driven.sqlite import (
     SqliteChunkRepository,
     SqliteHypothesisCache,
     SqliteLibraryModes,
+    SqliteModeSettings,
     SqliteProviderProfiles,
     SqliteRoleThinkingLevels,
     SqliteSpendLedger,
@@ -219,6 +225,7 @@ from exactdocs.retrieval.ports.driven import (
     ModelFactory,
     ModelRoles,
     RetrievalPipeline,
+    Searchers,
     SpendLedger,
 )
 from exactdocs.retrieval.ports.driving import SaveProvider, SetLibraryRetrieval
@@ -704,6 +711,7 @@ def _build_read_side(
     agent_reads: AgentReads | None = None,
     access: IdentityAccessPolicy | OpenAccess | None = None,
     index_backends: IndexBackends | None = None,
+    searchers: Searchers | None = None,
 ) -> _ReadSide:
     """Build the catalog and retrieval modules: everything the read-only MCP tools use.
 
@@ -731,6 +739,8 @@ def _build_read_side(
             everyone may do everything (a process the owner runs).
         index_backends: The external search and vector backends (#352); by default those the
             settings name.
+        searchers: Who is searching, for the mode rules (``IdentitySearchers``, #731); none: no
+            rule limits anyone (a process the owner runs).
 
     Returns:
         The two modules (``StartupError`` when the AI configuration is invalid, or a backend
@@ -847,6 +857,9 @@ def _build_read_side(
             get_instruction_files=catalog.get_instruction_files
         ),
         access=access,
+        mode_settings=SqliteModeSettings(engine=engine),
+        searchers=searchers,
+        mode_rules=settings.ai.mode_rules.rules(),
         search_backend=backends.search,
         vector_backend=backends.vectors,
         stored_vectors=vectors,
@@ -1085,7 +1098,10 @@ class ReadOnlyContainer:
         if not self._run.acquire(blocking=False):
             message = "this container is already running; run it once"
             raise RuntimeError(message)
+        instance = ExitStack()
         try:
+            # It writes AI spend: a move to PostgreSQL must not copy while it runs (#698).
+            instance.enter_context(using_instance(self.engine, required=False))
             await check_schema_is_current(self.engine)
             if self.search_choice is not None:  # it may not make the BM25 index: it only reads
                 await self.search_choice.choose(create=False)
@@ -1101,6 +1117,7 @@ class ReadOnlyContainer:
                 finally:
                     await self.spend_engine.dispose()
             finally:
+                instance.close()
                 self._run.release()
 
 
@@ -1155,6 +1172,8 @@ class Container:
     drift: DriftWatch | None = field(default=None, repr=False)
     """Compares the external backends with the database while the server runs; ``None`` when
     every index lives in the database."""
+    release_check: ReleaseCheck = field(repr=False)
+    """Asks for the latest ExactDocs release while the server runs, when it is on (#736)."""
     _run: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
     """Held for the duration of ``running()``: a lock, so a run in another thread (a
     TestClient's event loop) is refused as well.
@@ -1234,6 +1253,11 @@ class Container:
             engine,
             settings,
             access=_access_policy(identity.module),
+            searchers=IdentitySearchers(
+                get_memberships=identity.module.get_memberships,
+                caller=current_account_id,
+                external_identity=current_external_identity,
+            ),
             ai_box=_secret_box(settings, AI_KEYS_PURPOSE),
             hyde_key=_hyde_cache_key(settings, create=True),
             agent_cache_key=_agent_cache_key(settings, create=True),
@@ -1362,6 +1386,11 @@ class Container:
             work_owner=work_owner,
             sign_in_client=identity.client,
             index_backends=read.index_backends,
+            release_check=ReleaseCheck(
+                engine=engine,
+                configured=settings.update_check,
+                transport=partial(routed_transport, outbound_network(settings)),
+            ),
             drift=DriftWatch(check=read.retrieval.check_external_indexes)
             if read.index_backends.search is not None or read.index_backends.vectors is not None
             else None,
@@ -1544,7 +1573,10 @@ class Container:
         if not self._run.acquire(blocking=False):
             message = "this container is already running; run it once (or through its app)"
             raise RuntimeError(message)
+        instance = ExitStack()
         try:
+            # Held while it runs: a move to PostgreSQL refuses meanwhile (#698).
+            instance.enter_context(using_instance(self.engine))
             _log_outbound(self.settings)
             await migrate(self.engine)
             await warn_unless_session(self.engine)  # a transaction-mode pooler (#279)
@@ -1582,6 +1614,7 @@ class Container:
                                 every=self.settings.auth.revalidate_poll_seconds,
                             ),
                             self._drift_watched(),
+                            checking(self.release_check),
                         ):
                             yield
                     else:
@@ -1594,4 +1627,5 @@ class Container:
                 await self.index_backends.close()
                 await self.engine.dispose()
             finally:
+                instance.close()
                 self._run.release()

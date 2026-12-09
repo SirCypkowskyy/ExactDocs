@@ -11,7 +11,7 @@ ExactDocs reads the standard proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_
 `NO_PROXY`, in upper or lower case, lower case winning) and the standard CA bundle variables
 (`SSL_CERT_FILE`, then `REQUESTS_CA_BUNDLE`, then `CURL_CA_BUNDLE`) once, and every outbound
 client takes them from there: git, model downloads, AI providers, index backends, sign-in
-providers, the OpenTelemetry exporter and the command-line client. Each `EXACTDOCS_` variable
+providers, the OpenTelemetry exporter, the release check and the command-line client. Each `EXACTDOCS_` variable
 below replaces its standard one, so ExactDocs can use another proxy than the rest of the machine.
 [Behind a corporate proxy](../deployment/corporate-proxy.md) shows complete setups.
 

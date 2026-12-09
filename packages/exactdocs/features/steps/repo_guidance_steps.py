@@ -119,7 +119,10 @@ def step_open_directory(context: Context) -> None:
     )
     assert response.status_code == HTTPStatus.OK, response.text
     body = response.json()
-    assert (body["retrieval_mode"], body["fallback_reason"]) == ("agentic", None), body
+    assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (
+        "agentic",
+        None,
+    ), body
     assert body["results"], body
     context.result = body
 

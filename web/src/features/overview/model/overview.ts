@@ -21,7 +21,7 @@ export type OverviewDays = (typeof OVERVIEW_DAYS)[number];
 const DEFAULT_DAYS: OverviewDays = 30;
 
 /** The page's view in the URL: `days=7|90` (30 is the default and left out). */
-export interface OverviewView {
+interface OverviewView {
   days?: OverviewDays | undefined;
 }
 
@@ -93,7 +93,7 @@ export function todayOf(stats: JobStats): { total: number; failed: number } {
 }
 
 /** Libraries, and the versions and articles they hold, over every page of `GET /libraries`. */
-export interface LibraryCounts {
+interface LibraryCounts {
   libraries: number;
   versions: number;
   articles: number;

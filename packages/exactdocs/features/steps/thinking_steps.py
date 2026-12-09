@@ -84,7 +84,10 @@ def step_hyde_search(context: Context) -> None:
     )
     assert context.response.status_code == HTTPStatus.OK, context.response.text
     body = context.response.json()
-    assert (body["retrieval_mode"], body["fallback_reason"]) == ("hybrid_hyde", None), body
+    assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (
+        "hybrid_hyde",
+        None,
+    ), body
 
 
 @then('the model is called with Google\'s thinking level "{level}"')
@@ -117,7 +120,7 @@ def step_library_judge(context: Context, level: str) -> None:
 def step_judged_search(context: Context) -> None:
     context.response = context.client.get(SEARCH, params={"q": QUERY, "ref": "v1.4.0"})
     assert context.response.status_code == HTTPStatus.OK, context.response.text
-    assert context.response.json()["reranked"] is True, context.response.text
+    assert bool(context.response.json()["coverage"]["reranked"]) is True, context.response.text
 
 
 @then('the judge is called with reasoning effort "{level}"')

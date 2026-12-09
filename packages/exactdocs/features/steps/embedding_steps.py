@@ -178,7 +178,7 @@ def step_embedded_with(context: Context, model: str) -> None:
     assert all(job["state"] == "succeeded" for job in jobs), jobs
     (space,) = _spaces(context)
     assert (space.spec.model, space.state) == (model, SpaceState.ACTIVE), space
-    assert _search(context)["retrieval_mode"] == "hybrid"
+    assert _search(context)["retrieval"]["mode"] == "hybrid"
     context.first_space = space
 
 
@@ -212,7 +212,7 @@ def step_reembedded(context: Context, model: str) -> None:
     estimate = context.client.get("/api/v1/ai/embedding/estimate")
     assert estimate.status_code == HTTPStatus.OK, estimate.text
     assert estimate.json()["chunks"] == 0, estimate.text  # every version is covered
-    assert _search(context)["retrieval_mode"] == "hybrid"
+    assert _search(context)["retrieval"]["mode"] == "hybrid"
 
 
 @then(
@@ -222,7 +222,10 @@ def step_reembedded(context: Context, model: str) -> None:
 def step_until_covered(context: Context, model: str, mode: str, reason: str) -> None:
     del model
     for body in context.during:
-        assert (body["retrieval_mode"], body["fallback_reason"]) == (mode, reason), body
+        assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (
+            mode,
+            reason,
+        ), body
         assert body["results"], "BM25 answered while the new model embedded"
 
 

@@ -139,7 +139,10 @@ def _search(context: Context, ref: str) -> list[dict]:
     response = context.client.get(SEARCH, params={"q": QUERY, "ref": ref, "mode": "vector"})
     assert response.status_code == HTTPStatus.OK, response.text
     body = response.json()
-    assert (body["retrieval_mode"], body["fallback_reason"]) == ("vector", None), body
+    assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (
+        "vector",
+        None,
+    ), body
     assert body["version"] == ref, body
     for result in body["results"]:
         assert result["commit_sha"] == context.commits[ref], result

@@ -7,12 +7,12 @@ import math
 import re
 import struct
 import unicodedata
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from datetime import UTC, date, datetime, timedelta
 from enum import IntEnum, StrEnum
 from itertools import groupby
-from typing import NewType, NoReturn
+from typing import NewType, NoReturn, Self
 from urllib.parse import urlsplit, urlunsplit
 
 from exactdocs.retrieval.constants import (
@@ -27,6 +27,7 @@ from exactdocs.retrieval.constants import (
     _UNFOLDED_S_ENDINGS,
     _UNFOLDED_WORDS,
     _WORD,
+    ACCOUNT_ROLES,
     AGENT_CACHE_FORMAT,
     AGENT_CACHE_TERM_HASH_CHARS,
     BMP_MAX,
@@ -52,6 +53,7 @@ from exactdocs.retrieval.constants import (
     DENSE_CHARS_PER_TOKEN,
     DENSE_RUN,
     DNS_LABEL,
+    DOTTED_I_FOLDED,
     EMBEDDING_INPUT_FORMAT,
     GUIDANCE_ANGLES,
     GUIDANCE_CUT,
@@ -92,6 +94,8 @@ from exactdocs.retrieval.constants import (
     MICROS_PER_USD,
     MIN_AGENT_REPEATED_CALLS,
     MONTHS_PER_YEAR,
+    PHRASE_OTHER_CHARACTER,
+    PHRASE_WORD,
     PROFILE_NAME,
     QUESTION_ARTICLES,
     QUESTION_DIRECTIONS,
@@ -103,6 +107,7 @@ from exactdocs.retrieval.constants import (
     QUESTION_SYMBOL_SPELLINGS,
     QUESTION_SYMBOLS,
     QUESTION_WORDS,
+    QUOTED_PHRASE,
     RATE_LIMIT_BELOW_ONE,
     REPEATED_CALLS_TOO_LOW,
     REPLAY_RETAIN_DAYS,
@@ -135,10 +140,12 @@ from exactdocs.retrieval.errors import (
     InvalidEmbeddingSpaceError,
     InvalidJudgmentError,
     InvalidModelRefError,
+    InvalidModeRuleError,
     InvalidProviderError,
     InvalidSpendHistoryError,
     InvalidVectorError,
     LibraryBudgetAboveInstanceError,
+    ModeNotAllowedError,
     UnavailableModeError,
     UnknownLibraryNameError,
     UnknownSpendKeyError,
@@ -657,6 +664,139 @@ def search_terms(query: str) -> list[str]:
         The terms, in order.
     """
     return list(dict.fromkeys(identifier_tokens(query).split()))
+
+
+def phrase_runs(text: str) -> tuple[str, ...]:
+    """Return the runs of word characters of a text as typed: what ``phrase_words`` reads.
+
+    A run is a stretch of letters, digits, marks and ``-_.``, NFC-normalized, that holds a
+    letter or a digit (``--`` is none). One regular expression cuts the text (linear in its
+    length); the combining marks it holds, if any, join that expression's word characters.
+
+    Args:
+        text: A phrase, a heading or a chunk's text.
+
+    Returns:
+        The runs, in order, with their letter case and punctuation.
+    """
+    text = unicodedata.normalize("NFC", text)
+    marks = "".join(c for c in set(PHRASE_OTHER_CHARACTER.findall(text)) if _is_mark(c))
+    cut = re.compile(rf"[\w.\-{re.escape(marks)}]+") if marks else PHRASE_WORD
+    return tuple(run for run in cut.findall(text) if run.strip("_.-"))
+
+
+def phrase_words(text: str) -> tuple[str, ...]:
+    """Return the words of a text as a quoted phrase is matched by: whole, never by their parts.
+
+    A word is a run of letters, digits, marks and ``-_.`` (``phrase_runs``), casefolded (the
+    dotted capital ``İ`` as a plain ``i``, as the database indexes lowercase it), without
+    its leading dots and trailing dots or dashes (``large.`` and ``large...`` are ``large``,
+    ``.env`` is ``env``), as ``identifier_tokens`` writes it whole. Its parts (``retry`` and
+    ``policy`` of ``retry_policy``) are left out: they would make words that are not next to
+    each other look adjacent.
+
+    Args:
+        text: A phrase, a heading or a chunk's text.
+
+    Returns:
+        The words, in order.
+    """
+    return tuple(
+        run.lstrip(".").rstrip(".-").casefold().replace(DOTTED_I_FOLDED, "i")
+        for run in phrase_runs(text)
+    )
+
+
+def quoted_phrases(query: str) -> tuple[str, ...]:
+    """Return the phrases a query quotes: what stands between each pair of quotes (#695).
+
+    Straight double quotes (``"too large"``) or curly ones (``“too large”``, as a word processor
+    or a chat window types them) pair from the left; one that is never closed is a plain
+    character (and, like any punctuation, no part of a term). Only a phrase of two words or more
+    (``phrase_words``) is one: a quoted single word (``"repository_too_large"``) is that word,
+    matched as if unquoted. A phrase only narrows what matches: the query's terms
+    (``search_terms``) are the same with or without the quotes, and rank the matches as they
+    always do.
+
+    Args:
+        query: The query text.
+
+    Returns:
+        The distinct phrases, as typed (stripped), in order; empty when there is none.
+    """
+    found = ((m.group(1) or m.group(2) or "").strip() for m in QUOTED_PHRASE.finditer(query))
+    return tuple(dict.fromkeys(p for p in found if len(phrase_words(p)) > 1))
+
+
+def _spaced(words: Sequence[str]) -> str:
+    """Write words with a space before, between and after them, for a containment test.
+
+    Words never hold a space, so a phrase's spaced words stand in a text's exactly when the
+    phrase's words stand in the text's next to each other, in order.
+
+    Args:
+        words: Words (``phrase_words``).
+
+    Returns:
+        The spaced text.
+    """
+    return f" {' '.join(words)} "
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class QuotedPhrases:
+    """The phrases a query quotes (#695), each cut into words once per query (``phrase_words``).
+
+    A section holds them when every phrase stands, its words next to each other and in order, in
+    one of the parts a reader sees, each on its own (a phrase never runs from the heading into
+    the text), as the full-text indexes match them: the section's own heading, its ancestor
+    headings (``Guide / Install``) and its text. Checking a section costs one pass over its text.
+    """
+
+    texts: tuple[str, ...] = ()
+    """The phrases as typed (``quoted_phrases``), in order."""
+    words: tuple[str, ...] = ()
+    """Each phrase's words, spaced for a containment test (``_spaced``), in the same order."""
+
+    @classmethod
+    def of(cls, query: str) -> Self:
+        """Read the phrases a query quotes.
+
+        Args:
+            query: The query text.
+
+        Returns:
+            Its phrases; none (false) when it quotes none.
+        """
+        texts = quoted_phrases(query)
+        return cls(texts=texts, words=tuple(_spaced(phrase_words(t)) for t in texts))
+
+    def __bool__(self) -> bool:
+        """Tell whether the query quotes any phrase.
+
+        Returns:
+            True when it does.
+        """
+        return bool(self.words)
+
+    def held_by(self, heading_path: Sequence[str], content: str) -> bool:
+        """Tell whether a section holds every phrase, each in its heading, ancestors or text.
+
+        Args:
+            heading_path: The section's headings, outermost first.
+            content: The section's text.
+
+        Returns:
+            True when every phrase stands in one of the parts (always, for no phrase).
+        """
+        if not self.words:
+            return True
+        parts = [
+            _spaced(phrase_words(heading_path[-1] if heading_path else "")),
+            _spaced(phrase_words(" / ".join(heading_path[:-1]))),
+            _spaced(phrase_words(content)),
+        ]
+        return all(any(phrase in part for part in parts) for phrase in self.words)
 
 
 def leading_hit(chunk_id: ChunkId, score: float, content: str, terms: Collection[str]) -> SearchHit:
@@ -1189,7 +1329,8 @@ class ModelRole(StrEnum):
     LLM = "llm"
     """Writes hypothetical answers (HyDE) and drives the agentic explorer."""
     JUDGE = "judge"
-    """An LLM that grades candidates (#96); the ``llm`` role when it is not set."""
+    """An LLM that grades candidates (#96), or a decision model that gives each the probability
+    that it answers the query (#735); the ``llm`` role when it is not set."""
 
     @property
     def thinks(self) -> bool:
@@ -1228,7 +1369,8 @@ class RerankWith(StrEnum):
     """The ``reranker`` role: a cross-encoder behind an endpoint or in process. Cheaper, so the
     default."""
     JUDGE = "judge"
-    """The ``judge`` role: an LLM rates every candidate in one call."""
+    """The ``judge`` role: an LLM rates every candidate in one call, or a decision model behind
+    a ``system-one`` profile gives each a probability in one call."""
 
 
 def pick_reranker(roles: Collection[ModelRole], wanted: RerankWith) -> RerankWith | None:
@@ -1250,6 +1392,61 @@ def pick_reranker(roles: Collection[ModelRole], wanted: RerankWith) -> RerankWit
     if ModelRole.RERANKER in roles:
         return RerankWith.CROSS_ENCODER
     return None
+
+
+class RetrievalStep(StrEnum):
+    """One thing a search did to find or order its results; a result lists those that ran (#730)."""
+
+    FULL_TEXT = "full_text"
+    """The full-text index ranked the version's chunks (BM25)."""
+    VECTORS = "vectors"
+    """The vector store ranked them by the embedding of the query (or of HyDE's answer)."""
+    FUSION = "fusion"
+    """The full-text and the vector ranking were fused into one."""
+    HYDE = "hyde"
+    """An LLM wrote a hypothetical answer whose embedding searched the vectors."""
+    EXPLORER = "explorer"
+    """An LLM agent browsed the version and picked the chunks."""
+    ANSWER_CACHE = "answer_cache"
+    """The agentic answer cache answered a question asked before: no agent ran."""
+    RERANK = "rerank"
+    """A cross-encoder reordered the best candidates."""
+    JUDGE = "judge"
+    """An LLM judge rated the best candidates and reordered them."""
+
+    @property
+    def role(self) -> ModelRole | None:
+        """Name the model role that runs this step.
+
+        Returns:
+            The role, or ``None`` for a step no model runs.
+        """
+        match self:
+            case RetrievalStep.VECTORS:
+                return ModelRole.EMBEDDING
+            case RetrievalStep.HYDE | RetrievalStep.EXPLORER:
+                return ModelRole.LLM
+            case RetrievalStep.RERANK:
+                return ModelRole.RERANKER
+            case RetrievalStep.JUDGE:
+                return ModelRole.JUDGE
+            case _:
+                return None
+
+
+class ModeSource(StrEnum):
+    """Who chose the mode a search set out to run (#730); #731 adds the account and its policy."""
+
+    CALL = "call"
+    """The call named it (the ``mode`` argument)."""
+    ACCOUNT = "account"
+    """The default the account searching chose for itself (#731)."""
+    LIBRARY = "library"
+    """The library's setting."""
+    INSTANCE = "instance"
+    """The instance's setting (``EXACTDOCS_AI__MODE``)."""
+    DEFAULT = "default"
+    """Nobody: the best mode that can run now."""
 
 
 class RetrievalMode(StrEnum):
@@ -1279,6 +1476,26 @@ class RetrievalMode(StrEnum):
                 return frozenset({ModelRole.LLM})
 
     @property
+    def steps(self) -> tuple[RetrievalStep, ...]:
+        """List what this mode's pipeline does, in order; a rerank comes after, on any mode.
+
+        Returns:
+            The steps.
+        """
+        hybrid = (RetrievalStep.FULL_TEXT, RetrievalStep.VECTORS, RetrievalStep.FUSION)
+        match self:
+            case RetrievalMode.BM25:
+                return (RetrievalStep.FULL_TEXT,)
+            case RetrievalMode.VECTOR:
+                return (RetrievalStep.VECTORS,)
+            case RetrievalMode.HYBRID:
+                return hybrid
+            case RetrievalMode.HYBRID_HYDE:
+                return (RetrievalStep.HYDE, *hybrid)
+            case RetrievalMode.AGENTIC:
+                return (RetrievalStep.EXPLORER,)
+
+    @property
     def needs_vectors(self) -> bool:
         """Say whether this mode searches the vector store (``vector`` and the hybrid ones do).
 
@@ -1297,11 +1514,105 @@ class RetrievalMode(StrEnum):
         return ModelRole.LLM in self.roles
 
 
+class ModeRuleKind(StrEnum):
+    """Whom a mode rule is for (#731)."""
+
+    ROLE = "role"
+    """Every account with one account role: ``admin`` or ``user``."""
+    GROUP = "group"
+    """Every member of one group, named as ExactDocs stores it (``group_prefix`` included)."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Searcher:
+    """The account a search runs for, as mode rules see it: its role and its groups."""
+
+    role: str
+    """Its account role: ``admin`` or ``user``."""
+    groups: frozenset[str] = frozenset()
+    """Its groups, as ExactDocs stores them; none for a local account."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ModeRule:
+    """The retrieval modes the accounts of one role, or the members of one group, may use (#731).
+
+    An account that no rule matches may use every mode. One that rules match may use what they
+    list, together (``allowed_modes``), and always ``bm25``.
+    """
+
+    kind: ModeRuleKind
+    """Whether ``subject`` is an account role or a group."""
+    subject: str
+    """``admin`` or ``user``, or the group's name as ExactDocs stores it."""
+    modes: frozenset[RetrievalMode]
+    """The modes it allows."""
+    configured: bool = False
+    """Set by the configuration file (``[ai.mode_rules]``), so read-only."""
+
+    def __post_init__(self) -> None:
+        """Check that the rule names somebody and at least one mode.
+
+        Raises:
+            InvalidModeRuleError: The subject is blank, padded or not an account role, or no
+                mode is listed.
+        """
+        if not self.subject or self.subject != self.subject.strip():
+            msg = "a mode rule names a role or a group, not blank or padded"
+            raise InvalidModeRuleError(msg)
+        if self.kind is ModeRuleKind.ROLE and self.subject not in ACCOUNT_ROLES:
+            msg = f"a mode rule's role is one of: {', '.join(ACCOUNT_ROLES)}"
+            raise InvalidModeRuleError(msg)
+        if not self.modes:
+            msg = "a mode rule lists at least one mode; bm25 alone is the least"
+            raise InvalidModeRuleError(msg)
+
+    def matches(self, searcher: Searcher) -> bool:
+        """Tell whether the rule applies to an account.
+
+        Args:
+            searcher: The account's role and groups.
+
+        Returns:
+            Whether its role or one of its groups is the rule's subject.
+        """
+        if self.kind is ModeRuleKind.ROLE:
+            return self.subject == searcher.role
+        return self.subject in searcher.groups
+
+
+def allowed_modes(
+    rules: Iterable[ModeRule], searcher: Searcher | None
+) -> frozenset[RetrievalMode] | None:
+    """Work out the modes an account may use: what its role's and its groups' rules allow, together.
+
+    Rules only add to each other (there is no deny), and ``bm25`` is always allowed, so a search
+    can always be answered.
+
+    Args:
+        rules: The mode rules in force.
+        searcher: The account searching; ``None`` for work no person started.
+
+    Returns:
+        The allowed modes; ``None`` (every mode) when no rule matches the account.
+    """
+    if searcher is None:
+        return None
+    matching = [rule.modes for rule in rules if rule.matches(searcher)]
+    if not matching:
+        return None
+    return frozenset({RetrievalMode.BM25}).union(*matching)
+
+
 class FallbackReason(StrEnum):
     """Why a search was answered by a cheaper mode than the one it would have used."""
 
     MODE_UNAVAILABLE = "mode_unavailable"
-    """The library's or the instance's mode needs a model role that is not configured now."""
+    """The account's, the library's or the instance's mode needs a model role that is not
+    configured now."""
+    MODE_NOT_ALLOWED = "mode_not_allowed"
+    """The account's, the library's or the instance's mode is one the account searching may not
+    use (an operator's mode rules, #731): the next setting, else the best allowed mode answered."""
     EMBEDDING_IN_PROGRESS = "embedding_in_progress"
     """The version is not embedded with the current model yet."""
     LLM_BUDGET_REACHED = "llm_budget_reached"
@@ -1341,6 +1652,15 @@ class ModeChoice:
     """A reranker is configured: the best candidates are reordered after the pipeline."""
     fallback_reason: FallbackReason | None = None
     """Why the library's or the instance's mode was skipped, if it was."""
+    source: ModeSource = ModeSource.DEFAULT
+    """Who chose the mode the search set out to run: ``wanted`` when a setting was skipped, else
+    ``mode``."""
+    wanted: RetrievalMode | None = None
+    """The mode a setting named, or the one a limit skipped, when ``mode`` is a cheaper one;
+    ``None``: ``mode`` is the mode that was wanted."""
+    models: Mapping[ModelRole, str] = field(default_factory=dict)
+    """The model of each role configured for the library, as its provider spells it, read with
+    the roles by ``RetrievalModes.choose``: a result names the models of the steps that ran."""
     reranker: RerankWith | None = None
     """What reorders them (``rerank``): the cross-encoder or the judge; set by
     ``RetrievalModes.choose`` from the library's choice, ``None`` without reranking."""
@@ -1387,7 +1707,9 @@ class ModeChoice:
         Returns:
             The cheaper choice, reranking as before.
         """
-        return replace(self, mode=self.cheaper, fallback_reason=reason)
+        return replace(
+            self, mode=self.cheaper, fallback_reason=reason, wanted=self.wanted or self.mode
+        )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1407,6 +1729,28 @@ class ModeRegistry:
     """The vector store can search here; without it no mode that ``needs_vectors`` runs."""
     defaults: tuple[RetrievalMode, ...] = tuple(RetrievalMode(m) for m in DEFAULT_MODE_ORDER)
     """The modes a search may default to, best first (``DEFAULT_MODE_ORDER``); BM25 last."""
+    allowed: frozenset[RetrievalMode] | None = None
+    """The modes the account searching may use (``allowed_modes``, #731); ``None``: every mode.
+    BM25 is always allowed."""
+
+    def is_allowed(self, mode: RetrievalMode) -> bool:
+        """Say whether the account searching may use ``mode``.
+
+        Args:
+            mode: The mode to check.
+
+        Returns:
+            True without a limit, for BM25, and for a mode the account's rules list.
+        """
+        return self.allowed is None or mode is RetrievalMode.BM25 or mode in self.allowed
+
+    def usable(self) -> tuple[RetrievalMode, ...]:
+        """List the modes the account searching may name now.
+
+        Returns:
+            The modes that can run and are allowed, in ``RetrievalMode`` order (BM25 first).
+        """
+        return tuple(m for m in self.available() if self.is_allowed(m))
 
     def missing_roles(self, mode: RetrievalMode) -> tuple[ModelRole, ...]:
         """Name the roles ``mode`` needs that are not configured.
@@ -1462,12 +1806,13 @@ class ModeRegistry:
         """Pick the default when nothing is set: the first of ``defaults`` that can run.
 
         Only modes the eval suite made eligible are defaults (``DEFAULT_MODE_ORDER``): today
-        BM25 alone, so hybrid runs only when a call, a library or the instance chooses it.
+        BM25 alone, so hybrid runs only when a call, an account, a library or the instance
+        chooses it.
 
         Returns:
-            The best available default.
+            The best default that can run and that the account searching may use.
         """
-        return next(m for m in self.defaults if self.is_available(m))
+        return next(m for m in self.defaults if self.is_available(m) and self.is_allowed(m))
 
     def check(self, name: str) -> RetrievalMode:
         """Turn a mode name (any letter case) into a mode that can run now.
@@ -1480,12 +1825,15 @@ class ModeRegistry:
 
         Raises:
             UnavailableModeError: The name is unknown, or the mode cannot run now.
+            ModeNotAllowedError: The account searching may not use the mode.
         """
-        available = [m.value for m in self.available()]
+        available = [m.value for m in self.usable()]
         try:
             mode = RetrievalMode(name.strip().lower())
         except ValueError:
             raise UnavailableModeError(name, available, []) from None
+        if not self.is_allowed(mode):
+            raise ModeNotAllowedError(name, available)
         if not self.is_available(mode):
             missing = [r.value for r in self.missing_roles(mode)]
             raise UnavailableModeError(
@@ -1497,12 +1845,15 @@ class ModeRegistry:
         """Say why a configured mode cannot run.
 
         Args:
-            mode: The library's or the instance's mode, not available now.
+            mode: The account's, the library's or the instance's mode, not usable now.
 
         Returns:
+            ``mode_not_allowed`` when the account searching may not use it,
             ``vector_store_unavailable`` when only the vector store is missing, else
             ``mode_unavailable``.
         """
+        if not self.is_allowed(mode):
+            return FallbackReason.MODE_NOT_ALLOWED
         if self.blocked_by_vector_store(mode):
             return FallbackReason.VECTOR_STORE_UNAVAILABLE
         return FallbackReason.MODE_UNAVAILABLE
@@ -1513,43 +1864,68 @@ class ModeRegistry:
         asked: str | None,
         library: RetrievalMode | None,
         instance: RetrievalMode | None,
+        account: RetrievalMode | None = None,
     ) -> ModeChoice:
-        """Pick the mode: the call's, else the library's, else the instance's, else the best.
+        """Pick the mode: the call's, else the account's, the library's, the instance's, the best.
+
+        Every step counts only when the mode can run and the account searching may use it
+        (``allowed``).
 
         Args:
             asked: The mode the call asked for, if any.
             library: The library's setting, if any.
             instance: The instance's setting, if any.
+            account: The default the account searching chose for itself, if any (#731).
 
         Returns:
             The choice; ``fallback_reason`` says why a setting was skipped (the first one
-            skipped), or ``vector_store_unavailable`` when the best mode would have been a
-            hybrid one but the vector store is down. A call that asks for a mode that cannot
-            run fails (``check``).
+            skipped: ``mode_not_allowed``, ``mode_unavailable``...), or
+            ``vector_store_unavailable`` when the best mode would have been a hybrid one but the
+            vector store is down. A call that asks for a mode that cannot run, or that the
+            account may not use, fails (``check``).
         """
         rerank = ModelRole.RERANKER in self.roles
         if asked is not None:
             mode = self.check(asked)
-            return ModeChoice(mode=mode, rerank=rerank, cheaper=self.cheaper_than(mode))
+            return ModeChoice(
+                mode=mode, rerank=rerank, source=ModeSource.CALL, cheaper=self.cheaper_than(mode)
+            )
         reason: FallbackReason | None = None
-        for setting in (library, instance):
+        source, wanted = ModeSource.DEFAULT, None
+        settings = (
+            (account, ModeSource.ACCOUNT),
+            (library, ModeSource.LIBRARY),
+            (instance, ModeSource.INSTANCE),
+        )
+        for setting, named_by in settings:
             if setting is None:
                 continue
-            if self.is_available(setting):
+            if source is ModeSource.DEFAULT:  # the first setting is what the search set out to run
+                source = named_by
+            if self.is_available(setting) and self.is_allowed(setting):
                 return ModeChoice(
                     mode=setting,
                     rerank=rerank,
                     fallback_reason=reason,
+                    source=source,
+                    wanted=wanted,
                     cheaper=self.cheaper_than(setting),
                 )
             reason = reason or self._skipped(setting)
+            wanted = wanted or setting
         best = self.best()
         if reason is None and not self.vector_store:
             with_store = replace(self, vector_store=True)
             if with_store.best() != best:
                 reason = FallbackReason.VECTOR_STORE_UNAVAILABLE
+                wanted = with_store.best()
         return ModeChoice(
-            mode=best, rerank=rerank, fallback_reason=reason, cheaper=self.cheaper_than(best)
+            mode=best,
+            rerank=rerank,
+            fallback_reason=reason,
+            source=source,
+            wanted=wanted,
+            cheaper=self.cheaper_than(best),
         )
 
     def cheaper_than(self, mode: RetrievalMode) -> RetrievalMode:
@@ -1565,8 +1941,13 @@ class ModeRegistry:
             The mode without the LLM step.
         """
         no_llm = self.without_llm()
-        if mode is RetrievalMode.HYBRID_HYDE and no_llm.is_available(RetrievalMode.HYBRID):
-            return RetrievalMode.HYBRID
+        hybrid = RetrievalMode.HYBRID
+        if (
+            mode is RetrievalMode.HYBRID_HYDE
+            and no_llm.is_available(hybrid)
+            and self.is_allowed(hybrid)
+        ):
+            return hybrid
         return no_llm.best()
 
     def without_llm(self) -> ModeRegistry:
@@ -1768,8 +2149,9 @@ class JudgeRating:
 
     id: str
     """The positional ID it rated (``c1`` ...); validated against the candidates it was given."""
-    score: int
-    """0 (unrelated) to ``JUDGE_MAX_SCORE`` (answers the query)."""
+    score: float
+    """0 (unrelated) to ``JUDGE_MAX_SCORE`` (answers the query): a whole number from a chat
+    model, a decision model's probability times ``JUDGE_MAX_SCORE``."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1937,6 +2319,29 @@ def judge_prompt(query: str, candidates: Sequence[JudgedCandidate]) -> str:
     return "\n".join(parts)
 
 
+def decision_state(query: str, candidates: Sequence[JudgedCandidate]) -> dict[str, object]:
+    """Build what a decision model judges (#735): the query and each candidate's text.
+
+    The state is sent as JSON, so nothing is escaped; the query and each text are cut to the
+    judge's limits. Candidates are named by position (``c1`` ...), as in ``judge_prompt``, and
+    ``DECISION_QUESTION`` asks about each by that name. Nothing else is sent: no chunk ID, no
+    library, no version.
+
+    Args:
+        query: The query text.
+        candidates: The candidates, best first as the search found them.
+
+    Returns:
+        ``query`` and ``candidates`` (each candidate's text by its positional ID).
+    """
+    return {
+        "query": query[:MAX_JUDGE_QUERY_CHARS],
+        "candidates": {
+            judge_id(i): c.text[:MAX_JUDGE_DOCUMENT_CHARS] for i, c in enumerate(candidates)
+        },
+    }
+
+
 def judged_scores(
     candidates: Sequence[JudgedCandidate], ratings: Sequence[JudgeRating]
 ) -> tuple[float, ...]:
@@ -1958,7 +2363,7 @@ def judged_scores(
         InvalidJudgmentError: The ratings are not exactly one bounded score per candidate.
     """
     given = {judge_id(i): i for i in range(len(candidates))}
-    scores: dict[int, int] = {}
+    scores: dict[int, float] = {}
     for rating in ratings:
         position = given.get(rating.id)
         if position is None:
@@ -1967,8 +2372,8 @@ def judged_scores(
             raise InvalidJudgmentError(JUDGE_RATED_TWICE)
         if (
             isinstance(rating.score, bool)
-            or not isinstance(rating.score, int)
-            or not 0 <= rating.score <= JUDGE_MAX_SCORE
+            or not isinstance(rating.score, int | float)
+            or not 0 <= rating.score <= JUDGE_MAX_SCORE  # never true of NaN
         ):
             raise InvalidJudgmentError(JUDGE_OUT_OF_BOUNDS)
         scores[position] = rating.score
@@ -2259,6 +2664,10 @@ class ProviderKind(StrEnum):
     TEI = "tei"
     """Hugging Face Text Embeddings Inference serving a reranker (``POST /rerank``): the
     ``reranker`` role only."""
+    SYSTEM_ONE = "system-one"
+    """A decision model behind the System One API (``POST <base_url>/v1/systemone``, #735):
+    TypeSafe's Jev, the decision models Ollama runs, basal. It answers typed questions with
+    probabilities and writes no text: the ``judge`` role only."""
     LOCAL = "local"
     """Models in this process (fastembed, the ``[local]`` extra, #245): no endpoint at all."""
 
@@ -2313,16 +2722,19 @@ class ProviderKind(StrEnum):
         """Say whether the kind can serve the embedding role.
 
         Returns:
-            False for Anthropic (no embedding API) and TEI (served here as a reranker).
+            False for Anthropic (no embedding API), TEI (served here as a reranker) and the
+            System One API (decision models).
         """
-        return self not in {ProviderKind.ANTHROPIC, ProviderKind.TEI}
+        return self not in {ProviderKind.ANTHROPIC, ProviderKind.TEI, ProviderKind.SYSTEM_ONE}
 
     @property
     def has_chat(self) -> bool:
         """Say whether the kind can serve the ``llm`` and ``judge`` roles.
 
         Returns:
-            False for TEI, which serves a reranker only.
+            False for TEI, which serves a reranker only. True for the System One API, whose
+            decision models serve the ``judge`` role and no other: they write no text, so every
+            call of the ``llm`` role fails on one.
         """
         return self is not ProviderKind.TEI
 
@@ -4642,7 +5054,11 @@ def question_terms(query: str) -> tuple[str, ...]:
 
 
 def question_guards(query: str) -> tuple[str, ...]:
-    """Name what two questions must share exactly: their numbers, versions and negations.
+    """Name what two questions must share exactly: numbers, versions, negations and phrases.
+
+    A quoted phrase (#695) narrows what the agent may pick (``QuotedPhrases``), so a question
+    with one never shares an answer with one without it or with another phrase; quotes leave
+    ``question_terms`` as they are.
 
     Args:
         query: The question, as the caller sent it.
@@ -4650,13 +5066,14 @@ def question_guards(query: str) -> tuple[str, ...]:
     Returns:
         Its numbers and versions in order, sign included, its words with a digit (``python3``,
         ``e42``) in order, then its ``QUESTION_POLARITY_WORDS`` sorted (a re-ask may move
-        them); repeated ones kept.
+        them); repeated ones kept; then its quoted phrases' words, each in quotes, sorted.
     """
     tokens = _question_tokens(query)
     numbers = [t for t, kind in tokens if kind == "number"]
     digits = [t for t, kind in tokens if kind == "word" and any(c.isdigit() for c in t)]
     polarity = sorted(t for t, kind in tokens if kind == "word" and t in QUESTION_POLARITY_WORDS)
-    return (*numbers, *digits, *polarity)
+    phrases = sorted({f'"{words.strip()}"' for words in QuotedPhrases.of(query).words})
+    return (*numbers, *digits, *polarity, *phrases)
 
 
 def dense_similarity(first: Sequence[float], second: Sequence[float]) -> float:

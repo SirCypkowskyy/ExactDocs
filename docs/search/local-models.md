@@ -15,7 +15,12 @@ fetched once, by the one command that contacts the Hugging Face Hub:
 ```bash
 exactdocs models pull        # BAAI/bge-small-en-v1.5 (67 MB) and Xenova/ms-marco-MiniLM-L-6-v2 (92 MB)
 exactdocs models pull BAAI/bge-base-en-v1.5   # or any fastembed embedding model or cross-encoder
+exactdocs models pull Alibaba-NLP/gte-reranker-modernbert-base   # the recommended reranker, 600 MB
 ```
+
+`Alibaba-NLP/gte-reranker-modernbert-base` (and its 8-bit `-int8`, 150 MB) ranks better than
+MiniLM but needs a GPU or many cores: on 2 CPU cores a search waits 8 to 40 s for it
+([Which cross-encoder](reranking.md#which-cross-encoder)).
 
 ```toml
 [ai.providers.local]                    # EXACTDOCS_AI__PROVIDERS__LOCAL__KIND=local: required,
@@ -58,8 +63,9 @@ the command work offline.
 ## Pinned revisions
 
 The two defaults are pulled at a fixed Hub commit (bge-small's `aa8f8b06`,
-MiniLM's `a0914435`), so a pull, and the `-local` image, are reproducible. The marker records the
-commit of every model. A default model pulled at another commit is refused at start (pull it
+MiniLM's `a0914435`), so a pull, and the `-local` image, are reproducible, and so is
+`gte-reranker-modernbert-base` (`f7481e60`), which the image does not hold. The marker records the
+commit of every model. A pinned model pulled at another commit is refused at start (pull it
 again); other models are pulled at whatever commit `main` points to at the time.
 
 ## What the pull asks the Hub

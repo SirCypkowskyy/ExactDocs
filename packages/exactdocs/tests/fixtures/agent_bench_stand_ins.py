@@ -17,14 +17,21 @@ from typing import Any, Final
 from fastmcp import FastMCP
 from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.mcp import MCPToolset
-from pydantic_ai.messages import ModelMessage, ModelResponse
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+)
 from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.toolsets import AbstractToolset
 from pydantic_evals import Case
 
+from agent_bench import shapes
 from agent_bench.arms import CONTEXT7, GROUNDED_DOCS, NONE, Arm
-from agent_bench.harness import Recorder, RetrievalConfig, record_tool_call, recorded_call
+from agent_bench.harness import Recorder, RetrievalConfig, recorded_call
 from agent_bench.models import chat_model
 from agent_bench.offline import OFFLINE_JUDGE
 from agent_bench.servers import grounded_docs_hook
@@ -40,6 +47,8 @@ CHUNKS: Final[tuple[dict[str, Any], ...]] = (
         "article_path": "docs/guide.md",
         "heading_path": ["Guide", "Install"],
         "chunk_id": "v1-install",
+        "position": 0,
+        "total": 1,
         "content": "Install the package with pip install demo, then import it.",
     },
     {
@@ -48,6 +57,8 @@ CHUNKS: Final[tuple[dict[str, Any], ...]] = (
         "article_path": "docs/start.md",
         "heading_path": ["Guide", "Setup"],
         "chunk_id": "v2-setup",
+        "position": 0,
+        "total": 1,
         "content": "Install the package with uv add demo; pip is no longer documented.",
     },
 )
@@ -77,13 +88,17 @@ def docs_server() -> FastMCP:
     def search_docs(library: str, ref: str, query: str, limit: int = 3) -> dict[str, Any]:
         """Search one version of a library."""
         found = [
-            {"chunk_id": c["chunk_id"], "snippet": c["content"]}
+            {
+                **{k: v for k, v in c.items() if k != "content"},
+                "snippet": c["content"],
+                "score": 1.0,
+            }
             for c in CHUNKS
             if c["library"] == library
             and c["version"] == ref
             and _words(query) & _words(c["content"])
         ]
-        return {"retrieval_mode": "bm25", "fallback_reason": None, "results": found[:limit]}
+        return {"retrieval": {"mode": "bm25"}, "results": found[:limit]}
 
     @server.tool
     def read_chunk(chunk_id: str) -> dict[str, Any]:
@@ -228,12 +243,11 @@ async def stand_in_tools(
 
     Args:
         arm: The arm.
-        config: Its configuration (unused: each stand-in has one).
+        config: Its configuration: the ``exactdocs`` stand-in takes its shape (#733).
 
     Yields:
         The toolsets: none for ``none``.
     """
-    del config
     if arm.name == NONE:
         yield []
         return
@@ -244,9 +258,48 @@ async def stand_in_tools(
             grounded_docs_hook(GROUNDED_CORPUS, {GROUNDED_LIBRARY: LIBRARY}),
         ),
     }
-    server, hook = servers.get(arm.name, (docs_server, record_tool_call))
+    shaped = shapes.hook(shapes.parse(config.shape if config else ""))
+    server, hook = servers.get(arm.name, (docs_server, shaped))
     async with MCPToolset(server(), process_tool_call=hook, id=arm.name) as tools:
         yield [tools]
+
+
+SEARCHING: Final[str] = "searching"
+"""A stand-in agent that reads any shape: ``searching_models`` resolves it."""
+
+
+def _search_once(messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+    """Search once with the question, then answer with whatever the tool handed over.
+
+    Args:
+        messages: The run so far.
+        info: The run's tools.
+
+    Returns:
+        The search, then its result as the answer: JSON as shipped, text under a shape (#733).
+    """
+    returned = [p for m in messages for p in m.parts if isinstance(p, ToolReturnPart)]
+    if returned:
+        return ModelResponse(parts=[TextPart(str(returned[-1].content))])
+    asked = " ".join(str(getattr(part, "content", "")) for part in messages[0].parts)
+    version = asked.split("version ", 1)[1].split(".", 1)[0]
+    args = {"library": LIBRARY, "ref": version, "query": asked}
+    search = next(t for t in info.function_tools if t.name == "search_docs")
+    if "detail" in search.parameters_json_schema["properties"]:  # only a shape with it offers it
+        args["detail"] = "detailed"
+    return ModelResponse(parts=[ToolCallPart("search_docs", args)])
+
+
+def searching_models(name: str) -> Model | str:
+    """Resolve model names, ``SEARCHING`` to the stand-in that reads any shape.
+
+    Args:
+        name: A model's name.
+
+    Returns:
+        The model.
+    """
+    return FunctionModel(_search_once) if name == SEARCHING else chat_model(name)
 
 
 def _case(name: str, version: str, kind: str, hits: list[Hit], facts: list[str]) -> GoldenCase:

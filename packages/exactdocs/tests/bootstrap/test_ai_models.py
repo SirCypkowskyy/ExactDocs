@@ -27,6 +27,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from google.oauth2.credentials import Credentials
 from pydantic import ValidationError
 from pydantic_ai import Embedder
+from pydantic_ai.exceptions import DeprecatedModelWarning
 from pydantic_ai.models.instrumented import InstrumentationSettings, InstrumentedModel
 
 from exactdocs.bootstrap import ai_models, ai_sdk
@@ -86,6 +87,8 @@ POISON = {
     "GOOGLE_CLOUD_PROJECT": "env-gcp-project",
     "GOOGLE_CLOUD_LOCATION": "env-gcp-location",
     "DEEPSEEK_API_KEY": "env-deepseek-key",
+    "SYSTEM_ONE_API_KEY": "env-system-one-key",
+    "SYSTEM_ONE_BASE_URL": "https://env-system-one.invalid",
     "HTTPS_PROXY": "http://env-proxy.invalid:3128",
     "OPENAI_CUSTOM_HEADERS": "Authorization: Bearer env-custom-openai\napi-key: env-custom-azure",
     "ANTHROPIC_CUSTOM_HEADERS": "x-api-key: env-custom-anthropic\nAuthorization: Bearer env-custom",
@@ -283,6 +286,69 @@ async def test_a_tei_profile_serves_neither_chat_nor_embeddings(fake: FakeGatewa
     assert not fake.seen
 
 
+async def test_a_system_one_judge_check_asks_a_decision_model_one_question(
+    fake: FakeGateway, tmp_path: Path
+) -> None:
+    key_file = tmp_path / "key"
+    key_file.write_text("s1-key\n")
+    profile = ProviderProfile(
+        name="jev",
+        kind=ProviderKind.SYSTEM_ONE,
+        base_url=fake.url,
+        key=KeySource.FILE,
+        key_file=str(key_file),
+    )
+    models = PydanticAiModels()
+
+    check = await models.check(profile, "jev-latest", ModelRole.JUDGE, thinking=ThinkingLevel.HIGH)
+    chat = await models.chat_model(profile, "jev-latest")
+
+    assert check.ok, check.error
+    assert check.served_model == "jev-latest-served", "the model the API says answered"
+    (seen,) = fake.seen
+    assert seen.path == "/v1/systemone"
+    assert seen.headers["authorization"] == "Bearer s1-key"
+    assert set(seen.body) == {"model", "state", "questions"}, "no thinking or sampling setting"
+    assert [q["type"] for q in seen.body["questions"].values()] == ["noul"]
+    assert isinstance(chat, InstrumentedModel)
+    assert chat.instrumentation_settings.include_content is False
+    assert await models.thinking_unsupported(profile, "jev-latest") == (
+        "system-one serves it without a thinking or reasoning setting"
+    )
+
+
+async def test_a_keyless_system_one_server_never_gets_the_hosts_key(fake: FakeGateway) -> None:
+    # Ollama and basal take no key: the placeholder is sent, never SYSTEM_ONE_API_KEY.
+    profile = ProviderProfile(name="local-s1", kind=ProviderKind.SYSTEM_ONE, base_url=fake.v1)
+
+    check = await PydanticAiModels().check(profile, "nimble", ModelRole.JUDGE)
+
+    assert check.ok, check.error
+    (seen,) = fake.seen
+    assert seen.path == "/v1/systemone", "a base URL may end with /v1"
+    assert seen.headers["authorization"] == "Bearer unused"
+
+
+async def test_a_system_one_profile_serves_the_judge_role_only(fake: FakeGateway) -> None:
+    profile = ProviderProfile(name="jev", kind=ProviderKind.SYSTEM_ONE, base_url=fake.url)
+    models = PydanticAiModels()
+
+    as_llm = await models.check(profile, "jev-latest", ModelRole.LLM)
+
+    assert not as_llm.ok
+    assert "Text output is not supported" in (as_llm.error or "")
+    with pytest.raises(ProviderUnsupportedError, match="no embeddings"):
+        await models.embedder(profile, "jev-latest")
+    with pytest.raises(ProviderUnsupportedError, match="has no rerank API"):
+        await models.reranker(profile, "jev-latest")
+    assert not fake.seen
+
+
+def test_a_system_one_profile_needs_its_base_url() -> None:
+    with pytest.raises(InvalidProviderError, match="needs base_url"):
+        ProviderProfile(name="jev", kind=ProviderKind.SYSTEM_ONE)
+
+
 async def test_claude_gets_the_profiles_key_and_endpoint(fake: FakeGateway) -> None:
     profile = ProviderProfile(
         name="claude", kind=ProviderKind.ANTHROPIC, base_url=fake.url, key=KeySource.ENVIRONMENT
@@ -403,7 +469,7 @@ async def test_vertex_calls_the_profiles_project_and_location(
         adc=True,
     )
 
-    await PydanticAiModels().check(profile, "gemini-2.5-flash", ModelRole.LLM)
+    await PydanticAiModels().check(profile, "gemini-4-hydrogen", ModelRole.LLM)
 
     (seen,) = official.seen
     assert "/projects/acme-ml/locations/europe-west4/" in seen.path
@@ -987,7 +1053,9 @@ async def test_vertex_gemini_4_gets_googles_thinking_level(
 
 
 async def test_gemini_2_5_gets_a_thinking_budget(fake: FakeGateway) -> None:
-    body = await _thinking_body(fake, ProviderKind.GOOGLE, "gemini-2.5-flash", "/", LOW)
+    # gemini-2.5-flash is past its retirement date; it still gets a budget while Google routes it.
+    with pytest.warns(DeprecatedModelWarning):
+        body = await _thinking_body(fake, ProviderKind.GOOGLE, "gemini-2.5-flash", "/", LOW)
 
     assert body["generationConfig"]["thinkingConfig"]["thinking_budget"] == 2048, body
 
@@ -995,7 +1063,8 @@ async def test_gemini_2_5_gets_a_thinking_budget(fake: FakeGateway) -> None:
 async def test_claude_with_adaptive_thinking_gets_its_effort(fake: FakeGateway) -> None:
     body = await _thinking_body(fake, ProviderKind.ANTHROPIC, "claude-sonnet-5-5", "", LOW)
 
-    assert body["thinking"] == {"type": "adaptive"}, body
+    # pydantic-ai adds its own keys (display) to the block; only ours are checked
+    assert body["thinking"]["type"] == "adaptive", body
     assert body["output_config"] == {"effort": "low"}, body
 
 
@@ -1004,7 +1073,7 @@ async def test_older_claude_gets_a_budget_with_room_above_the_answers_cap(
 ) -> None:
     body = await _thinking_body(fake, ProviderKind.ANTHROPIC, "claude-haiku-4-5", "", LOW)
 
-    assert body["thinking"] == {"type": "enabled", "budget_tokens": 2048}, body
+    assert body["thinking"].items() >= {"type": "enabled", "budget_tokens": 2048}.items(), body
     assert body["max_tokens"] == CHECK_MAX_TOKENS + 2048, "the budget counts toward max_tokens"
 
 

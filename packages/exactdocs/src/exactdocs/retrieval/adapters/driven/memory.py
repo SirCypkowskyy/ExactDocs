@@ -46,14 +46,18 @@ from exactdocs.retrieval.models import (
     ManifestChunk,
     ManifestHit,
     ModelRole,
+    ModeRule,
+    ModeRuleKind,
     PendingArticle,
     PendingChunks,
     ProviderProfile,
+    QuotedPhrases,
     RebuiltIndex,
     Removed,
     RetrievalMode,
     SearchableVersion,
     SearchEngine,
+    Searcher,
     SearchHit,
     SearchIndexState,
     SectionRef,
@@ -370,6 +374,8 @@ class InMemoryChunkRepository:
 class InMemorySearchIndex:
     """Reference ``ports.driven.SearchIndex``: a term-count score, not BM25.
 
+    A chunk matches any of the query's terms and holds every quoted phrase (``QuotedPhrases``).
+
     It reads the chunk rows of the repository it is built on, so it forgets a chunk set when the
     repository does, as the SQLite index does. Headings weigh ten times the body.
 
@@ -407,6 +413,7 @@ class InMemorySearchIndex:
             The hits, best first.
         """
         terms = search_terms(query)
+        phrases = QuotedPhrases.of(query)
         hits: list[SearchHit] = []
         for row in self.chunks.rows.get(manifest_id, {}).values():
             if row.chunk_set not in self.indexed or row.chunk_set not in self.chunks.chunk_sets:
@@ -417,7 +424,7 @@ class InMemorySearchIndex:
             heading = Counter(identifier_tokens(" ".join(chunk.heading_path)).split())
             body = Counter(identifier_tokens(chunk.content).split())
             score = sum(10 * heading[t] + body[t] for t in terms)
-            if score:
+            if score and phrases.held_by(chunk.heading_path, chunk.content):
                 hits.append(_hit(row.chunk_id, float(score), chunk.content, terms))
         hits.sort(key=lambda h: (-h.score, h.chunk_id))
         return hits[:limit]
@@ -601,6 +608,85 @@ class InMemoryRoleThinkingLevels:
             self.stored.pop(role, None)
         else:
             self.stored[role] = level
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class InMemoryModeSettings:
+    """Implements ``ports.driven.ModeSettings`` in dicts."""
+
+    stored: dict[tuple[ModeRuleKind, str], ModeRule] = field(default_factory=dict)
+    """Rule by kind and subject."""
+    accounts: dict[str, RetrievalMode] = field(default_factory=dict)
+    """Own default mode by account ID."""
+
+    async def rules(self) -> list[ModeRule]:
+        """Read every stored rule.
+
+        Returns:
+            The rules, roles before groups, each kind sorted by subject.
+        """
+        return sorted(
+            self.stored.values(), key=lambda rule: (rule.kind is ModeRuleKind.GROUP, rule.subject)
+        )
+
+    async def save_rule(self, rule: ModeRule) -> None:
+        """Replace the rule of the role or group.
+
+        Args:
+            rule: The rule.
+        """
+        self.stored[rule.kind, rule.subject] = rule
+
+    async def remove_rule(self, kind: ModeRuleKind, subject: str) -> bool:
+        """Delete the rule of a role or a group.
+
+        Args:
+            kind: ``role`` or ``group``.
+            subject: The role or the group.
+
+        Returns:
+            Whether there was one.
+        """
+        return self.stored.pop((kind, subject), None) is not None
+
+    async def account_mode(self, account: str) -> RetrievalMode | None:
+        """Read an account's own default mode.
+
+        Args:
+            account: The account's ID.
+
+        Returns:
+            The mode, or ``None``.
+        """
+        return self.accounts.get(account)
+
+    async def set_account_mode(self, account: str, mode: RetrievalMode | None) -> None:
+        """Store an account's own default mode, or clear it.
+
+        Args:
+            account: The account's ID.
+            mode: The mode, or ``None``.
+        """
+        if mode is None:
+            self.accounts.pop(account, None)
+        else:
+            self.accounts[account] = mode
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class StaticSearchers:
+    """Implements ``ports.driven.Searchers`` with one fixed account (tests)."""
+
+    searcher: Searcher | None = None
+    """Who every request is from; ``None``: nobody."""
+
+    async def current(self) -> Searcher | None:
+        """Describe the account of the current request.
+
+        Returns:
+            The fixed one.
+        """
+        return self.searcher
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

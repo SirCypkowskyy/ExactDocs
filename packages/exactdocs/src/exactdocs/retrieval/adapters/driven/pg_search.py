@@ -26,6 +26,7 @@ from exactdocs.retrieval.constants import (
     _PG_BM25_RENAME,
     _PG_COUNT_BM25,
     _PG_EXTENSION,
+    _PG_PHRASES,
     _PG_QUERY,
     _PG_SEARCH_BM25,
     _PG_SEARCH_MATCH,
@@ -48,6 +49,8 @@ from exactdocs.retrieval.models import (
     SearchIndexState,
     TagFilter,
     highlights,
+    phrase_words,
+    quoted_phrases,
     search_terms,
 )
 
@@ -98,26 +101,28 @@ class SearchTable(Protocol):
         ...
 
 
-def _statements(template: str) -> dict[tuple[object, bool], Any]:
-    """Return the statement of each tag condition, with and without whole identifiers.
+def _statements(template: str) -> dict[tuple[object, bool, bool], Any]:
+    """Return the statement of each tag condition, with and without whole identifiers or phrases.
 
     Args:
-        template: The SQL, with ``{match}``, ``{query}`` and ``{tags}`` slots.
+        template: The SQL, with ``{match}``, ``{query}``, ``{tags}`` and ``{phrases}`` slots.
 
     Returns:
-        One statement per ``POSTGRES_TAG_CONDITIONS`` key and whether the query has a whole
-        identifier, with the manifests bound as a list.
+        One statement per ``POSTGRES_TAG_CONDITIONS`` key, whether the query has a whole
+        identifier and whether it quotes a phrase, with the manifests bound as a list.
     """
     return {
-        (match, whole): text(
+        (match, whole, phrased): text(
             template.format(
                 match=_PG_SEARCH_MATCH_WHOLE if whole else _PG_SEARCH_MATCH,
                 query=_PG_QUERY,
                 tags=sql,
+                phrases=_PG_PHRASES if phrased else "",
             )
         ).bindparams(bindparam("manifests", expanding=True))
         for match, sql in POSTGRES_TAG_CONDITIONS.items()
         for whole in (False, True)
+        for phrased in (False, True)
     }
 
 
@@ -303,12 +308,12 @@ class PgSearchIndex:
         terms = search_terms(query)
         if not terms or not manifest_ids:
             return []
-        params = self._params(terms, manifest_ids, tag_filter) | {
+        params = self._params(terms, query, manifest_ids, tag_filter) | {
             "headline": POSTGRES_HEADLINE,
             "words": POSTGRES_SNIPPET_WORDS,
             "limit": limit,
         }
-        search = _searches[tag_filter.match if tag_filter.tags else None, bool(params["whole"])]
+        search = _searches[self._key(params, tag_filter)]
         async with self.engine.begin() as connection:
             for statement in PG_SEARCH_QUIET_SCANS:
                 await connection.exec_driver_sql(statement)
@@ -342,8 +347,8 @@ class PgSearchIndex:
         terms = search_terms(query)
         if not terms or not manifest_ids:
             return {}
-        params = self._params(terms, manifest_ids, tag_filter)
-        count = _counts[tag_filter.match if tag_filter.tags else None, bool(params["whole"])]
+        params = self._params(terms, query, manifest_ids, tag_filter)
+        count = _counts[self._key(params, tag_filter)]
         async with self.engine.begin() as connection:
             for statement in PG_SEARCH_QUIET_SCANS:
                 await connection.exec_driver_sql(statement)
@@ -389,18 +394,34 @@ class PgSearchIndex:
         return rebuilt
 
     @staticmethod
+    def _key(params: Mapping[str, object], tag_filter: TagFilter) -> tuple[object, bool, bool]:
+        """Return which prepared statement a search or count runs (``_statements``).
+
+        Args:
+            params: Its parameters (``_params``).
+            tag_filter: Tags the chunks must have.
+
+        Returns:
+            The tag match, whether the query has whole identifiers and whether it quotes phrases.
+        """
+        match = tag_filter.match if tag_filter.tags else None
+        return match, bool(params["whole"]), "phrases" in params
+
+    @staticmethod
     def _params(
-        terms: Sequence[str], manifest_ids: Sequence[str], tag_filter: TagFilter
+        terms: Sequence[str], query: str, manifest_ids: Sequence[str], tag_filter: TagFilter
     ) -> dict[str, object]:
         """Return the parameters every search and count binds.
 
         Args:
             terms: The query's search terms.
+            query: What the caller typed, whose quoted phrases are bound (``phrases``).
             manifest_ids: The manifests searched.
             tag_filter: Tags the chunks must have.
 
         Returns:
-            The parameters.
+            The parameters; ``phrases``, ``phrase_words`` and their casefolded ``folded`` and
+            ``folded_words`` only when the query quotes a phrase.
         """
         params: dict[str, object] = {
             "terms": list(terms),
@@ -410,4 +431,12 @@ class PgSearchIndex:
         }
         if tag_filter.tags:
             params["tags"] = json.dumps(list(tag_filter.tags))
+        if phrases := quoted_phrases(query):
+            folded = [" ".join(phrase_words(p)) for p in phrases]
+            params |= {
+                "phrases": list(phrases),
+                "phrase_words": " ".join(phrases),
+                "folded": folded,
+                "folded_words": " ".join(folded),
+            }
         return params

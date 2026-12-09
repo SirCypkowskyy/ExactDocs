@@ -94,7 +94,7 @@ export function pipelineSteps(
 /** The role that reranks the library's searches now, if one does. */
 const RERANK_ROLE: Record<RerankWith, ModelRole> = { cross_encoder: "reranker", judge: "judge" };
 
-export interface RoleInUse {
+interface RoleInUse {
   role: ModelRole;
   model: string | undefined;
   from: "library" | "instance";
@@ -119,7 +119,7 @@ export function rolesInUse(r: LibraryRetrieval, roles: readonly AiRole[] | undef
 }
 
 /** One override as edited: no profile means the instance's model. */
-export interface RoleDraft {
+interface RoleDraft {
   profile: string;
   model: string;
 }
@@ -225,25 +225,6 @@ export function bodyOf(d: RetrievalDraft): LibraryRetrievalBody {
 
 export function sameDraft(a: RetrievalDraft, b: RetrievalDraft): boolean {
   return JSON.stringify(bodyOf(a)) === JSON.stringify(bodyOf(b));
-}
-
-/**
- * The modes the select offers. Only what can run: the server's list, or BM25 alone once AI is
- * switched off in the form. A stored mode that can no longer run stays visible, marked.
- */
-export function modeOptions(
-  r: LibraryRetrieval,
-  d: RetrievalDraft,
-  language: Language = currentLanguage(),
-) {
-  const words = messagesFor(retrievalMessages, language);
-  const available: readonly RetrievalMode[] = d.aiEnabled ? r.available_modes : ["bm25"];
-  const options = available.map((m) => ({ value: m, label: words.modes[m], disabled: false }));
-  const stored = r.mode;
-  if (stored && !available.includes(stored)) {
-    options.push({ value: stored, label: words.cantRunNow(words.modes[stored]), disabled: true });
-  }
-  return options;
 }
 
 /**

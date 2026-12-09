@@ -12,6 +12,10 @@
       ([The local default decided](retrieval/local-default.md)): hybrid at `h6` (94.0%, p 0.12),
       bge-base at `default` (94.0%, p 0.12) and the grid's `h6` cell grouped by article (95.1%,
       p 0.013) all stay under the margin. The default does not change (#656, #684).
+    - **Local reranker:** where an operator turns reranking on, configure
+      `gte-reranker-modernbert-base` on a GPU (through TEI) or a CPU with many cores, MiniLM on
+      a small CPU. Reranking stays off by default: its recall@5 gain (+3.8, p 0.031) is under the
+      5-point margin (#744).
     - **Hosted models:** not measured yet; the local recommendation applies.
     - From the retrieval run recorded on 26 and 27 November 2026, every result grouped by article
       as `search_docs` returns it (#575).
@@ -103,6 +107,21 @@ Keep **BM25 at `default`**.
 - **The cross-encoder** on BM25 at `default` reaches 93.6% recall@5 (p 0.21 against BM25) and
   76.4% recall@1 (p 0.04), at about 15 s per question on that VM. It adds nothing on hybrid, and
   at `h2` it loses recall.
+- **Which reranker (#744).** On the golden set's held-out part, over BM25's first 32 chunks at
+  `default`, `gte-reranker-modernbert-base` puts the answer first for 83.5% of the questions
+  (+13.5 points, p 0.002) and in the first five for 97.0% (+3.8, p 0.031), against 76.7% and
+  94.0% for MiniLM ([Rerankers, the query and result size](retrieval/variants.md)).
+    - ExactDocs runs it in process as `local:Alibaba-NLP/gte-reranker-modernbert-base`; its own
+      search reaches the same 83.5% and 97.0%. The 8-bit `-int8` reaches 80.5% (+10.5, p 0.017) and 95.5%.
+    - It is slow on a CPU: 19.3 s per search (p50) for the full model and 10.4 s for the 8-bit one
+      on an M1 Pro's CPU, 21.6 s and 8.4 s on 2 Grace cores, where MiniLM takes 2.5 s
+      ([Which cross-encoder](../search/reranking.md#which-cross-encoder)). On a small CPU the
+      search times out waiting for it and keeps BM25's order, so MiniLM stays the one to use
+      there.
+    - **It does not become the `local` default.** The rule is recall@5: 3.8 points is under the
+      5-point margin, though rank 1 gains 13.5 points. Reranking stays off unless configured, and
+      the default model `exactdocs models pull` fetches stays MiniLM. No default changed, so no
+      decision record was written.
 
 ## Hosted models
 
@@ -135,6 +154,11 @@ Each names the issue whose benchmark found it; none has an issue of its own yet.
   (#490, [Golden set](golden-set.md)), but no person has reviewed them. The intervals measure
   sampling noise only (which cases happen to be in the set), not mistakes in the cases.
 - **Gaps in the matrix.** Every hosted configuration is unmeasured (#347).
+- **Rerankers and result size (#732, #734, #735).** On the golden set's held-out part a current
+  reranker over BM25's first 32 chunks lifts rank 1 by 13.5 points
+  (`gte-reranker-modernbert-base`, p 0.002) to 22.6 (an LLM judge), and lets a search return
+  three chunks, 28% of today's text, with no metric significantly worse
+  ([Rerankers, the query and result size](retrieval/variants.md)). Nothing ships from it yet.
 - **Eval-only variants.** The grid's best variant, hybrid on bge-small at `h6` grouped by
   article, leads BM25 at `default` by 3.8 points of recall@5 (p 0.013), under the 5-point
   margin, and loses within every token budget

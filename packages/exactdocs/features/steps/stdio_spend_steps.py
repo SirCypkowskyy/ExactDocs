@@ -96,7 +96,7 @@ def step_stdio_spends(context: Context) -> None:
         process.stdin.close()
         _, stderr = process.communicate(timeout=60)
     result = found["result"]["structuredContent"]
-    assert result["reranked"] is True, (found, stderr)
+    assert bool(result["coverage"]["reranked"]) is True, (found, stderr)
 
 
 @when("the HTTP server reads the AI usage")

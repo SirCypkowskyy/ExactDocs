@@ -58,8 +58,13 @@ from exactdocs.retrieval.models import (
     IndexDrift,
     IndexKind,
     KeySource,
+    ModeChoice,
     ModelCheck,
     ModelRole,
+    ModeRegistry,
+    ModeRule,
+    ModeRuleKind,
+    ModeSource,
     Outline,
     OutlineNode,
     ProfileOrigin,
@@ -72,6 +77,7 @@ from exactdocs.retrieval.models import (
     RerankWith,
     ResultGrouping,
     RetrievalMode,
+    RetrievalStep,
     RoleSource,
     SearchableVersion,
     SearchEngine,
@@ -386,6 +392,91 @@ class CoverageOut(_Dto):
     """False when more matches exist than `limit` allowed."""
 
 
+class RetrievalStepOut(_Dto):
+    """One thing a search did, with the model that did it."""
+
+    step: RetrievalStep
+    """`full_text` (the full-text index, BM25), `vectors` (nearest chunks by embedding), `fusion`
+    (both rankings fused), `hyde` (an LLM wrote a hypothetical answer to search the vectors
+    with), `explorer` (an LLM agent browsed the version and picked the chunks), `answer_cache`
+    (a cached agentic answer: no agent ran), `rerank` (a cross-encoder reordered the best
+    candidates) or `judge` (an LLM judge did)."""
+    model: str | None = Field(default=None, exclude_if=operator.not_)
+    """The model that ran the step, as its provider names it; absent when no model did."""
+
+
+class RetrievalOut(_Dto):
+    """How a search ran: the mode, who chose it, what ran, and why a cheaper mode answered."""
+
+    mode: RetrievalMode
+    """The mode that answered."""
+    source: ModeSource
+    """Who chose the mode the search set out to run (`wanted` if present, else `mode`): `call`
+    (the `mode` argument), `account` (the default the account searching chose for itself),
+    `library` (the library's setting), `instance` (the instance's) or `default` (nobody: the
+    best mode that can run). A setting the account may not use is skipped: `wanted` names it
+    and `fallback` says `mode_not_allowed`."""
+    steps: list[RetrievalStepOut]
+    """What ran, in order, each with its model."""
+    wanted: RetrievalMode | None = Field(default=None, exclude_if=operator.not_)
+    """The mode the search set out to run, when a cheaper one answered; absent otherwise."""
+    fallback_reason: FallbackReason | None = Field(default=None, exclude_if=operator.not_)
+    """Why a cheaper mode answered than `wanted`, or why nothing reranked (`reranker_timeout`,
+    `reranker_failed`); absent when the search ran as chosen."""
+
+    @classmethod
+    def of(
+        cls,
+        choice: ModeChoice,
+        mode: RetrievalMode,
+        *,
+        reason: FallbackReason | None,
+        cache_hit: bool = False,
+        reranked: bool = False,
+    ) -> Self:
+        """Report a search from the choice it ran with and what answered.
+
+        Args:
+            choice: The mode chosen, who chose it and the models of the library's roles.
+            mode: The mode that answered.
+            reason: Why a cheaper mode answered or nothing reranked, if so.
+            cache_hit: The agentic answer cache answered: no agent ran.
+            reranked: A reranker reordered candidates.
+
+        Returns:
+            The report.
+        """
+        steps = [RetrievalStep.ANSWER_CACHE] if cache_hit else list(mode.steps)
+        ran = [RetrievalStepOut(step=s, model=_model_of(choice, s)) for s in steps]
+        if reranked and choice.reranker is None:  # a backend's own reranker: no role of ours
+            ran.append(RetrievalStepOut(step=RetrievalStep.RERANK))
+        elif reranked:
+            judged = choice.reranker is RerankWith.JUDGE
+            step = RetrievalStep.JUDGE if judged else RetrievalStep.RERANK
+            ran.append(RetrievalStepOut(step=step, model=_model_of(choice, step)))
+        wanted = choice.wanted or choice.mode
+        return cls(
+            mode=mode,
+            source=choice.source,
+            steps=ran,
+            wanted=None if wanted is mode else wanted,
+            fallback_reason=reason,
+        )
+
+
+def _model_of(choice: ModeChoice, step: RetrievalStep) -> str | None:
+    """Name the model that runs a step under a choice.
+
+    Args:
+        choice: The choice, with the models of the library's roles.
+        step: The step.
+
+    Returns:
+        The model, or ``None`` when no model runs the step or its name is not known.
+    """
+    return None if step.role is None else choice.models.get(step.role)
+
+
 class SearchDocsResult(_Dto):
     """Results of one search, best first, with the version and the way they were found."""
 
@@ -399,18 +490,11 @@ class SearchDocsResult(_Dto):
     """The exact ref that answered (the default version when none was asked)."""
     commit_sha: str
     """The commit the version was imported at."""
-    retrieval_mode: RetrievalMode
-    """The mode that answered (the call's, the library's, the instance's, or the best one)."""
-    reranked: bool
-    """A reranker reordered the candidates."""
+    retrieval: RetrievalOut
+    """How the search ran: the mode that answered, who chose it, the steps with their models
+    and, when a cheaper mode answered than the one chosen, which and why."""
     coverage: CoverageOut
     """How much of the index the answer stands on."""
-    fallback_reason: FallbackReason | None = Field(default=None)
-    """Set when a cheaper mode answered than the one that would have: says why."""
-    cache_hit: bool = False
-    """An agentic search answered from the agentic answer cache: a similar question of the same
-    version, filter and model was answered before, so no agent ran. Its results were checked
-    against this version and filter again."""
     results: list[SearchResultOut]
     """The results, best first, or grouped by article (`group`); empty when nothing matched."""
 
@@ -475,15 +559,12 @@ class SearchAllResult(_Dto):
 
     notice: str = Field(default=NOTICE)
     """Untrusted-content notice; read it before the results."""
-    retrieval_mode: RetrievalMode
-    """The mode that answered: the one asked for, or `bm25` when the vectors could not be used
-    (`fallback_reason` says why)."""
-    reranked: bool
-    """A reranker reordered the candidates."""
+    retrieval: RetrievalOut
+    """How the search ran: the mode that answered (the one asked for, or `bm25` when the vectors
+    could not be used, with `wanted` and `fallback_reason`), who chose it and the steps with
+    their models."""
     coverage: CoverageOut
     """How much of the index the answer stands on."""
-    fallback_reason: FallbackReason | None = Field(default=None)
-    """Set when BM25 answered a `vector` or `hybrid` search: says why."""
     libraries_searched: int
     """Libraries whose default version was searched for `libraries`' counts: every readable one
     (up to a cap), the chosen ones included. With libraries chosen, `results` come from those
@@ -1646,6 +1727,9 @@ class LibraryRetrievalOut(_Dto):
     (`mode_unavailable`), or the vector store cannot be loaded (`vector_store_unavailable`)."""
     available_modes: list[RetrievalMode]
     """The modes a call or a setting may name now."""
+    modes: list[ModeStatusOut] = Field(default_factory=list)
+    """Every mode: whether it can run for this library now (and which model role it lacks), and
+    whether the calling account may use it (#731)."""
     configured_roles: list[ModelRole]
     """The model roles this library's searches may use now (none with AI off)."""
     ai_enabled: bool = True
@@ -1683,6 +1767,183 @@ class LibraryRetrievalOut(_Dto):
     keep their files; the other changes apply at the next search."""
 
 
+class ModeStatusOut(_Dto):
+    """Whether one retrieval mode can be chosen now, and why not (#731)."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    mode: RetrievalMode
+    """The mode."""
+    available: bool
+    """It can run now: its model roles are configured and, if it needs one, the vector store
+    loads."""
+    allowed: bool
+    """The calling account may use it: no mode rule limits the account, or its role's and
+    groups' rules list the mode. `bm25` is always allowed."""
+    missing_roles: list[ModelRole]
+    """The model roles it needs that are not configured (`embedding`, `llm`); empty when none
+    is missing."""
+    vector_store: bool = True
+    """False: its roles are configured, but the vector store cannot be loaded here."""
+
+    @classmethod
+    def all_of(cls, registry: ModeRegistry) -> list[Self]:
+        """Describe every mode for one registry.
+
+        Args:
+            registry: What can run, and what the calling account may use.
+
+        Returns:
+            One entry per mode, in ``RetrievalMode`` order.
+        """
+        return [
+            cls(
+                mode=mode,
+                available=registry.is_available(mode),
+                allowed=registry.is_allowed(mode),
+                missing_roles=list(registry.missing_roles(mode)),
+                vector_store=not registry.blocked_by_vector_store(mode),
+            )
+            for mode in RetrievalMode
+        ]
+
+
+class GetAccountRetrievalQuery(_Dto):
+    """Whose own default mode to read."""
+
+    account: str = Field(max_length=MAX_NAME)
+    """The account's ID: the caller's."""
+
+
+class SetAccountRetrievalCommand(_Dto):
+    """Set (or clear, with no ``mode``) the mode an account's own searches use by default."""
+
+    account: str = Field(max_length=MAX_NAME)
+    """The account's ID: the caller's."""
+    mode: str | None = Field(default=None, max_length=MAX_NAME)
+    """`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`: one the account may use and that
+    can run now. Empty: no default of its own."""
+
+    @field_validator("mode", mode="before")
+    @classmethod
+    def _blank_is_none(cls, value: object) -> object:
+        """Treat a blank mode as none.
+
+        Args:
+            value: The raw mode.
+
+        Returns:
+            ``None`` for blank text, otherwise the value unchanged.
+        """
+        return None if isinstance(value, str) and not value.strip() else value
+
+
+class AccountRetrievalOut(_Dto):
+    """An account's own default mode, and what its searches may use (#731)."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    mode: RetrievalMode | None
+    """The default the account chose for its own searches, in the web UI and through its tokens;
+    null: none, so the library's mode applies, else the instance's."""
+    instance_mode: RetrievalMode | None
+    """The instance's setting (`EXACTDOCS_AI__MODE`); null: the best mode configured."""
+    effective_mode: RetrievalMode
+    """The mode its searches without `mode` run in now, on a library with no mode of its own."""
+    fallback_reason: FallbackReason | None = Field(default=None)
+    """Set when its own or the instance's mode was skipped: it cannot run now
+    (`mode_unavailable`, `vector_store_unavailable`) or the account may no longer use it
+    (`mode_not_allowed`)."""
+    limited: bool
+    """A mode rule of its role or of one of its groups limits the account; false: it may use
+    every mode."""
+    modes: list[ModeStatusOut]
+    """Every mode: whether it can run now and whether this account may use it."""
+
+
+class ModeRuleOut(_Dto):
+    """The retrieval modes the accounts of one role, or the members of one group, may use."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    kind: ModeRuleKind
+    """`role`: every account with that account role. `group`: every member of that group."""
+    subject: str
+    """`admin` or `user`, or the group's name as ExactDocs stores it (with the provider's
+    `group_prefix`)."""
+    modes: list[RetrievalMode]
+    """The modes it allows, in the modes' own order. `bm25` is allowed whether listed or not."""
+    configured: bool
+    """Set in the configuration file (`[ai.mode_rules]`), so read-only here."""
+
+    @classmethod
+    def from_model(cls, rule: ModeRule) -> Self:
+        """Describe a rule.
+
+        Args:
+            rule: The rule.
+
+        Returns:
+            The DTO.
+        """
+        return cls(
+            kind=rule.kind,
+            subject=rule.subject,
+            modes=[mode for mode in RetrievalMode if mode in rule.modes],
+            configured=rule.configured,
+        )
+
+
+class ModeRulesOut(_Dto):
+    """Every mode rule, and what each mode needs to run on this instance."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    rules: list[ModeRuleOut]
+    """The rules: the configuration file's first, then the stored ones; roles before groups."""
+    instance_mode: RetrievalMode | None
+    """The instance's setting (`EXACTDOCS_AI__MODE`); null: the best mode configured."""
+    modes: list[ModeStatusOut]
+    """Every mode: whether it can run now. `allowed` is always true here: a rule is written for
+    other accounts, whatever the operator's own account may use."""
+
+
+class ListModeRulesQuery(_Dto):
+    """List the mode rules (operators)."""
+
+
+class SaveModeRuleCommand(_Dto):
+    """Set the modes a role's accounts or a group's members may use, replacing its rule."""
+
+    kind: ModeRuleKind
+    """`role` or `group`."""
+    subject: str = Field(min_length=1, max_length=MAX_NAME)
+    """`admin` or `user`, or the group's name as ExactDocs stores it (with the provider's
+    `group_prefix`, as on a library's sharing page)."""
+    modes: list[RetrievalMode] = Field(min_length=1, max_length=len(RetrievalMode))
+    """The modes allowed; at least one. A mode this instance cannot run yet may be listed: it
+    counts once its model is configured."""
+
+
+class RemoveModeRuleCommand(_Dto):
+    """Remove the mode rule of a role or a group."""
+
+    kind: ModeRuleKind
+    """`role` or `group`."""
+    subject: str = Field(min_length=1, max_length=MAX_NAME)
+    """The role or the group whose rule goes."""
+
+
+class ModesOut(_Dto):
+    """The retrieval modes the instance can run now, whatever library is searched (#730)."""
+
+    modes: list[RetrievalMode]
+    """The modes a search of one library may name: each has a pipeline, the instance's own
+    models cover its roles and, if it searches vectors, the vector store loads, and the calling
+    account's mode rules allow it (#731). A library with AI off runs fewer, one with models of
+    its own may run more."""
+
+
 class ForgetLibraryCommand(_Dto):
     """A library was removed: drop what retrieval stores for it (its mode and AI overrides)."""
 
@@ -1706,12 +1967,14 @@ class SaveProviderCommand(_Dto):
     """True: fail with `provider_exists` when it exists; false: replace it (or create it)."""
     kind: str = Field(max_length=MAX_NAME)
     """`openai-compatible`, `openai`, `openrouter`, `anthropic`, `azure`, `google-vertex`,
-    `google`, `ollama`, `vllm`, `litellm`, `local`, or one of pydantic-ai's OpenAI-API providers
-    (`deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`, `heroku`,
-    `nebius`, `ovhcloud`, `sambanova`, `alibaba`).
+    `google`, `ollama`, `vllm`, `litellm`, `tei`, `system-one` (a decision model behind
+    `POST /v1/systemone`, the `judge` role only), `local`, or one of pydantic-ai's OpenAI-API
+    providers (`deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`,
+    `heroku`, `nebius`, `ovhcloud`, `sambanova`, `alibaba`).
     """
     base_url: str | None = Field(default=None, max_length=MAX_URL)
-    """The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm` and `azure`."""
+    """The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm`, `tei`,
+    `system-one` and `azure`."""
     api_key: SecretStr | None = Field(default=None, max_length=MAX_KEY)
     """The key, sealed with the instance's secret key and never returned. Omitted: keep the stored
     key (see `keep_key`); a profile without a key sends the placeholder `unused`.

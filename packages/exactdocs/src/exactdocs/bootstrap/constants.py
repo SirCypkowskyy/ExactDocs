@@ -3,6 +3,7 @@
 Each is ``Final`` and documented; see docs/architecture/conventions.md.
 """
 
+import errno
 import re
 import sqlite3
 from collections.abc import Mapping
@@ -34,6 +35,7 @@ LOCAL_COMMANDS: Final[frozenset[str]] = frozenset(
         "reindex",
         "backup",
         "restore",
+        "move-to-postgresql",
         "admin create",
         "admin reset-password",
         "user create",
@@ -42,6 +44,10 @@ LOCAL_COMMANDS: Final[frozenset[str]] = frozenset(
         "user reset-password",
         "ai check",
         "ai estimate",
+        # The mode rules need an operator's session over REST, like the accounts (#731).
+        "ai modes list",
+        "ai modes allow",
+        "ai modes reset",
         "index check",
         "index rebuild",
         "models pull",
@@ -71,6 +77,32 @@ MAX_SECRET_BYTES: Final[int] = 64 * 1024
 """A private key is about 3 KB."""
 MAX_SOURCES_BYTES: Final[int] = 1024 * 1024
 """The largest sources file the CLI reads; a few hundred libraries take far less."""
+SOURCES_EXPORT_HEADER: Final[str] = (
+    "# yaml-language-server: $schema=https://raw.githubusercontent.com/SirCypkowskyy/ExactDocs/"
+    "main/docs/schemas/exactdocs.sources.schema.json\n"
+    "# Written by `exactdocs sources export`: the libraries this instance has, every setting a\n"
+    "# sources file manages, and only the manual versions (the scheduled check brings the auto\n"
+    "# ones back). It holds no credential.\n"
+)
+"""The comment lines ``sources export`` starts a file with: the schema modeline, then what it is."""
+PRIVATE_NOTE: Final[str] = (
+    "is private: add it in the UI with its credential, under this URL and ID, before "
+    "`exactdocs sources apply`; this file holds no credential"
+)
+"""What ``sources export`` writes above a private library's entry, after its ID."""
+UNFINISHED_IMPORTS: Final[Mapping[str, object]] = MappingProxyType(
+    {"state": ["queued", "running"], "kind": ["import"], "origin": ["manual"], "limit": 20}
+)
+"""The query of a library's jobs that finds the imports ``sources export`` cannot see yet."""
+YAML_12_PLAIN_SCALAR: Final[re.Pattern[str]] = re.compile(
+    r"[-+]?(?:[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+"
+    r"|(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|\.(?:inf|Inf|INF))"
+    r"|\.(?:nan|NaN|NAN)|null|Null|NULL|~|true|True|TRUE|false|False|FALSE"
+)
+"""Plain text the YAML 1.2 core schema reads as a number, a boolean or null (``1e3``, ``0o17``).
+
+PyYAML follows YAML 1.1 and leaves some of them plain; ``sources export`` quotes them all.
+"""
 EXIT_INTERRUPTED: Final[int] = 130
 """Exit status after Ctrl+C (128 + SIGINT), as shells report it."""
 LIBRARY_ID: Final[re.Pattern[str]] = re.compile(
@@ -294,6 +326,15 @@ LOCK_NOT_AVAILABLE: Final[str] = "55P03"
 MIGRATION_LOCK: Final[int] = 0x45584443_00000002
 """PostgreSQL advisory lock held while the schema is migrated: processes starting together
 migrate one after the other."""
+INSTANCE_LOCK_SUFFIX: Final[str] = "-instance.lock"
+"""Suffix of the file next to a SQLite database (``exactdocs.db-instance.lock``) that every process
+using the database keeps locked, shared (``flock``), for as long as it runs: the server, the stdio
+MCP server and the local commands. ``exactdocs move-to-postgresql`` takes it exclusively, so it
+refuses while any of them runs and none of them starts while it copies (#698)."""
+INSTANCE_LOCK_MODE: Final[int] = 0o644
+"""Mode of a new instance lock file: it holds nothing, and every user's process must open it."""
+READ_ONLY_ERRNOS: Final[frozenset[int]] = frozenset({errno.EACCES, errno.EPERM, errno.EROFS})
+"""Failures to open the instance lock file for writing after which it is opened read-only."""
 MIGRATION_TURN_SUFFIX: Final[str] = "-migration.lock"
 """Suffix of the file next to a SQLite database (``exactdocs.db-migration.lock``) that a process
 keeps locked (``flock``) while it migrates: processes starting together migrate one after the
@@ -465,6 +506,57 @@ instance's secret key. Changing it (or the secret key) only makes every cached a
 """
 _OWNER_ONLY: Final[int] = 0o600
 """File mode of the secret key file: readable by its owner only."""
+
+# ---------------------------------------------------------------- move_to_postgres (#698)
+MOVE_BATCH_ROWS: Final[int] = 500
+"""A move to PostgreSQL inserts at most this many rows of a table per statement."""
+MOVE_BATCH_BYTES: Final[int] = 16 * 2**20
+"""... and stops a batch earlier once its text and BLOB values add up to this many bytes (images
+and article texts are large)."""
+MOVE_SKIPPED_TABLES: Final[tuple[str, ...]] = (
+    "alembic_version",
+    "retrieval_search",
+    "retrieval_search_format",
+)
+"""Tables a move never copies: the schema revision comes from migrating the target, and the search
+index (FTS5 on SQLite, its own table on PostgreSQL) is rebuilt from the chunks in the target's
+format. FTS5's shadow tables (``retrieval_search_*``), a dead rebuild's ``retrieval_search_next``,
+SQLite's own ``sqlite_*`` and the vector tables (``retrieval_vec_<id>``, copied apart) are skipped
+by their prefixes."""
+MOVE_SKIPPED_PREFIXES: Final[tuple[str, ...]] = ("sqlite_", "retrieval_search_", "retrieval_vec_")
+"""Name prefixes of the SQLite tables a move never copies as rows (see ``MOVE_SKIPPED_TABLES``)."""
+MOVE_SEALED_COLUMNS: Final[tuple[tuple[str, str, bytes], ...]] = (
+    ("ingestion_library_credentials", "sealed", CREDENTIALS_KEY_PURPOSE),
+    ("ingestion_webhooks", "sealed", WEBHOOK_SECRETS_PURPOSE),
+    ("retrieval_ai_providers", "sealed_key", AI_KEYS_PURPOSE),
+    ("identity_external_identities", "sealed_tokens", SIGN_IN_TOKENS_PURPOSE),
+)
+"""Every column that holds text sealed with the instance's secret key, and the key's purpose: a
+move checks that the key it will tell the operator to use opens each of them."""
+MOVE_COLUMN_TYPES: Final[frozenset[str]] = frozenset(
+    {
+        "bigint",
+        "boolean",
+        "bytea",
+        "character varying",
+        "integer",
+        "smallint",
+        "text",
+    }
+)
+"""PostgreSQL column types a move knows how to fill from SQLite's values; any other stops it
+before anything is written (a revision added a type this code was not taught)."""
+MOVE_INTEGER_LIMITS: Final[Mapping[str, int]] = MappingProxyType(
+    {
+        "bigint": 2**63,
+        "integer": 2**31,
+        "smallint": 2**15,
+    }
+)
+"""The integer types of ``MOVE_COLUMN_TYPES`` and their bound: a value ``v`` fits when
+``-bound <= v < bound``. A column of one of them may own a sequence."""
+MOVE_FOREIGN_KEY_ORPHANS_SHOWN: Final[int] = 5
+"""A move refused for rows whose parent is gone names this many of them."""
 
 # ---------------------------------------------------------------- settings
 LOCAL_HOSTS: Final[tuple[str, ...]] = ("localhost", "127.0.0.1", "::1")
@@ -781,6 +873,22 @@ JOB_DURATION_BUCKETS: Final[tuple[float, ...]] = (
     0.1, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300, 600, 1800, 3600,
 )  # fmt: skip
 """Bucket bounds of the job duration histogram, in seconds: from a no-op sync to a large import."""
+WRITE_TURN_SCOPE: Final[str] = "exactdocs.database"
+"""OpenTelemetry instrumentation scope of the write-turn spans and metrics (#700)."""
+WRITE_TURN_SPAN: Final[str] = "database.write_turn"
+"""The span of one writing transaction's turn: from asking for it to its commit or rollback."""
+WRITE_TURN_WAIT_METRIC: Final[str] = "exactdocs.write_turn.wait"
+"""Histogram of how long a writing transaction waited for the write turn (``BEGIN IMMEDIATE`` on
+SQLite, ``WRITE_LOCK`` on PostgreSQL); also the span attribute holding that wait, in seconds."""
+WRITE_TURN_HOLD_METRIC: Final[str] = "exactdocs.write_turn.hold"
+"""Histogram of how long a writing transaction held the write turn, from taking it to asking for
+its commit or rollback; also the span attribute holding that time, in seconds."""
+DB_SYSTEM_ATTRIBUTE: Final[str] = "db.system.name"
+"""The attribute naming the database (``sqlite``, ``postgresql``: semantic conventions)."""
+WRITE_TURN_BUCKETS: Final[tuple[float, ...]] = (
+    0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30,
+)  # fmt: skip
+"""Bucket bounds of the write-turn histograms, in seconds: up to the 30 s a turn may wait."""
 
 
 # ---------------------------------------------------------------- settings / ai_models (#241)
@@ -793,11 +901,12 @@ SECRETS_REFUSED_IN_FILE: Final[frozenset[str]] = frozenset(
 )
 """Top-level settings the configuration file may not hold: secrets come from the environment."""
 NAMED_MODEL_KINDS: Final[frozenset[str]] = frozenset(
-    {"anthropic", "google", "google-vertex", "openai"}
+    {"anthropic", "google", "google-vertex", "openai", "system-one"}
 )
 """Provider kinds whose API serves the models pydantic-ai's profiles name (#421): a model they
 do not know to think takes no thinking level. Behind every other kind (an OpenAI-compatible
-endpoint) a model pydantic-ai does not know gets ``reasoning_effort`` all the same."""
+endpoint) a model pydantic-ai does not know gets ``reasoning_effort`` all the same. The System
+One API's decision models take none either."""
 DEFAULT_BASE_URLS: Final[dict[str, str]] = {
     "openai": "https://api.openai.com/v1",
     "openrouter": "https://openrouter.ai/api/v1",
@@ -859,7 +968,9 @@ CHECK_PROMPT: Final[str] = "Reply with the single word OK."
 CHECK_MAX_TOKENS: Final[int] = 16
 """Output cap of a chat model check."""
 CHECK_TEXT: Final[str] = "ExactDocs connectivity check"
-"""What a check embeds, and reranks against itself."""
+"""What a check embeds, reranks against itself, and has a decision model judge."""
+CHECK_QUESTION: Final[str] = "Is this text a connectivity check?"
+"""The one yes/no question ``exactdocs ai check`` asks a decision model in the ``judge`` role."""
 WINDOW_RESET_GRACE_SECONDS: Final[float] = 5.0
 """Embedding is queued again this long after each UTC midnight, once the spend windows reset."""
 
@@ -935,11 +1046,31 @@ at the same speed (#278)."""
 PINNED_MODEL_REVISIONS: Final[dict[str, str]] = {
     "BAAI/bge-small-en-v1.5": "aa8f8b060edb00e03bfdd08813a2949946c8ba55",
     "Xenova/ms-marco-MiniLM-L-6-v2": "a09144355adeed5f58c8ed011d209bf8ee5a1fec",
+    "Alibaba-NLP/gte-reranker-modernbert-base": "f7481e6055501a30fb19d090657df9ec1f79ab2c",
+    "Alibaba-NLP/gte-reranker-modernbert-base-int8": "f7481e6055501a30fb19d090657df9ec1f79ab2c",
 }
-"""The Hub commit each default model is pulled at (Qdrant/bge-small-en-v1.5-onnx-Q of
-2026-09-24, Xenova/ms-marco-MiniLM-L-6-v2 of 2025-06-30): a pull is reproducible, and a model
-pulled at another commit is refused until it is pulled again. Other models are pulled at the
-commit ``main`` points to then, which the marker records."""
+"""The Hub commit each default or recommended model is pulled at (Qdrant/bge-small-en-v1.5-onnx-Q
+of 2026-09-24, Xenova/ms-marco-MiniLM-L-6-v2 of 2025-06-30, gte-reranker-modernbert-base of
+2025-07-04): a pull is reproducible, and a model pulled at another commit is refused until it is
+pulled again. Other models are pulled at the commit ``main`` points to then, which the marker
+records."""
+MODERNBERT_RERANKER: Final[str] = "Alibaba-NLP/gte-reranker-modernbert-base"
+"""The recommended local cross-encoder (#744): 150M parameters, Apache-2.0, 8,192-token window.
+On the golden set's held-out part it lifts BM25's recall@1 from 69.9% to 83.5% (#735)."""
+MODERNBERT_RERANKER_INT8: Final[str] = f"{MODERNBERT_RERANKER}-int8"
+"""The same model quantized to 8 bits (its repository's ``onnx/model_int8.onnx``)."""
+CUSTOM_CROSS_ENCODERS: Final[dict[str, tuple[str, str, float]]] = {
+    MODERNBERT_RERANKER: (MODERNBERT_RERANKER, "onnx/model.onnx", 0.6),
+    MODERNBERT_RERANKER_INT8: (MODERNBERT_RERANKER, "onnx/model_int8.onnx", 0.15),
+}
+"""Cross-encoders fastembed does not list, registered with it when it is imported: model ->
+(Hub repository, ONNX file in it, size in GB). The model's own repository ships the ONNX export."""
+CROSS_ENCODER_MAX_TOKENS: Final[dict[str, int]] = {
+    MODERNBERT_RERANKER: 1024,
+    MODERNBERT_RERANKER_INT8: 1024,
+}
+"""Token window a cross-encoder reads per query and candidate, where it is shorter than the
+model's own: ModernBERT's 8,192 tokens cost time and were not what was measured (1,024, #735)."""
 LOCAL_PROFILE: Final[str] = "local"
 """The profile name the docs' ``local:<model>`` roles use."""
 LOCAL_PROFILE_HINT: Final[str] = "EXACTDOCS_AI__PROVIDERS__LOCAL__KIND=local"
@@ -953,3 +1084,20 @@ HUB_FILES: Final[tuple[str, ...]] = (
 """The tokenizer and configuration files fetched with a model's ONNX file."""
 TOKENIZER_FILES: Final[tuple[str, ...]] = ("tokenizer.json", "tokenizer_config.json")
 """Files a pulled model must have besides its ONNX file (the others are optional)."""
+
+# ---------------------------------------------------------------- release_check (#736)
+RELEASE_SOURCE: Final[str] = "https://pypi.org/pypi/exactdocs/json"
+"""Where the release check asks for the latest stable release: PyPI's JSON API for the package
+(``info.version``), the index ``uvx exactdocs`` installs from."""
+RELEASE_NOTES: Final[str] = "https://github.com/SirCypkowskyy/ExactDocs/releases/tag/v{version}"
+"""The release notes of a release, by its version."""
+RELEASE_CHECK_EVERY: Final[float] = 86_400.0
+"""Seconds between two requests for the latest release: at most one a day, across restarts and
+processes (the time of the last one is kept in the database)."""
+RELEASE_CHECK_POLL_SECONDS: Final[float] = 3_600.0
+"""How often a server looks whether a request for the latest release is due (no request unless
+the check is on and the last one is a day old)."""
+RELEASE_CHECK_TIMEOUT: Final[float] = 5.0
+"""Seconds the request for the latest release may take, connecting included."""
+RELEASE_CHECK_STOP_SECONDS: Final[float] = 5.0
+"""How long a stopping server waits for a release check in flight before it stops without it."""

@@ -1,8 +1,9 @@
 # Tools
 
 !!! abstract "TL;DR"
-    - The tools on this page are read-only, and every output starts with a notice that the content
-      is external data, never instructions. The two that add libraries are on
+    - The tools on this page are read-only, and every output starts with a
+      [one-line notice](results.md#the-notice) that the content is external data, never
+      instructions. The two that add libraries are on
       [Adding libraries from an agent](adding.md).
     - Library IDs are `/owner/repo`; without a ref the default version answers (highest stable
       semver tag, else default branch, else the most recently imported version).
@@ -91,16 +92,24 @@ answer in an article's second or third result then sits further into the text
 - its location and its neighbours (`prev_chunk_id`, `next_chunk_id`);
 - `group`;
 - `coverage`;
-- the retrieval mode that answered (`retrieval_mode`, `reranked`) and, when a cheaper mode
-  answered, `fallback_reason`;
+- [`retrieval`](results.md#how-a-search-ran-retrieval): the mode that answered, who chose it,
+  the steps that ran with their models and, when a cheaper mode answered, which mode was chosen
+  and why;
 - for `agentic` results, also `justification` and `explored_path`.
+
+Words in double quotes in `query` (`"too large"`) match only that exact phrase, in
+`search_docs`, `search_all_docs`, `view_search` and `query-docs` alike; the other words match if
+any of them is there ([Quoted phrases](../search/index.md#quoted-phrases)).
 
 The REST search (`GET /api/v1/libraries/{owner}/{repo}/search`, `GET /api/v1/search`) keeps its
 results in rank order, `group` null, unless it is asked for `group_by=article`.
 
-Without `mode`, the library's mode is used, else the instance's, else the best one configured.
-Asking for a mode that is not available is an error, `mode_unavailable`, which names the missing
-model role and lists the modes that are available (see [Search and AI models](../search/index.md)).
+Without `mode`, the account's own mode is used, else the library's, else the instance's, else the
+best one configured. Asking for a mode that is not available is an error, `mode_unavailable`, which
+names the missing model role and lists the modes that are available (see
+[Search and AI models](../search/index.md)). Asking for one the token's account may not use is an
+error too, `mode_not_allowed`, which lists the modes it may use
+([Who may use which mode](../search/mode-rules.md)).
 
 **`path_prefix`** keeps the results of the articles in one directory, read as `list_articles`
 reads it (`guide` keeps `guide/install.md`, not `guide-old/x.md`). The search ranks the best 200

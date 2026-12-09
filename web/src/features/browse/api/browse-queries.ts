@@ -51,7 +51,7 @@ export interface VersionArgs {
   sha: string;
 }
 
-export interface ListArgs extends VersionArgs {
+interface ListArgs extends VersionArgs {
   tags: readonly string[];
   /** A folder (`docs/guide`), or empty for the whole version. */
   prefix: string;

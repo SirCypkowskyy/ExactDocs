@@ -69,7 +69,9 @@ def _body(context: Context) -> dict[str, Any]:
 @then('mode "{mode}" answered without a fallback')
 def step_answered(context: Context, mode: str) -> None:
     body = _body(context)
-    assert (body["retrieval_mode"], body["fallback_reason"]) == (mode, None), body
+    assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (mode, None), (
+        body
+    )
     assert body["results"], body
 
 
@@ -112,7 +114,10 @@ def step_every_from(context: Context, ref: str) -> None:
 @then('BM25 answered across the libraries with fallback reason "{reason}"')
 def step_bm25_fallback(context: Context, reason: str) -> None:
     body = _body(context)
-    assert (body["retrieval_mode"], body["fallback_reason"]) == ("bm25", reason), body
+    assert (body["retrieval"]["mode"], body["retrieval"].get("fallback_reason")) == (
+        "bm25",
+        reason,
+    ), body
     assert body["results"], body
     for result in body["results"]:
         assert result["vector_rank"] is None, result

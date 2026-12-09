@@ -157,7 +157,9 @@ score 0.85 to 0.96, as real paraphrases do, so no threshold separates them.
 
     **Guards:** signed numbers and versions in order; words with digits such as `python3`; and the
     polarity words `not`, `no`, `never`, `without`..., with `n't`, `cannot` and the
-    apostrophe-less `dont`, `cant`... read as `not`.
+    apostrophe-less `dont`, `cant`... read as `not`; and the quoted phrases (#695), which narrow
+    the agent's picks: `"too large" import` never shares an answer with `too large import` or
+    with `too "large import"`.
 
     **Terms:** the content words in order.
 
@@ -175,13 +177,14 @@ score 0.85 to 0.96, as real paraphrases do, so no threshold separates them.
     Order is compared as is, so a swap of any relation ("A with B", "A than B", "from v1 to v2")
     misses without a rule per word, and a re-ask in another word order misses too (accepted).
 
-`AGENT_CACHE_FORMAT` is 4: rows of an earlier term format are another scope.
+`AGENT_CACHE_FORMAT` is 5 (5: the explorer's instructions and the guards name quoted phrases,
+#695): rows of an earlier format are another scope.
 
 ### Serving and storing
 
 - `AgenticPipeline.run` turns a hit's picks into hits through the same `_answer` as a fresh run
   (looked up again in the manifest under the filter).
-- It marks `PipelineAnswer.cache_hit` (`cache_hit` in `search_docs` and `query_docs`) and counts
+- It marks `PipelineAnswer.cache_hit` (the `answer_cache` step of a result's `retrieval`) and counts
   `exactdocs.ai.cache_hits` (`SearchTracer.cache_hit`, labels cache and mode only).
 - A miss runs the agent and stores its kept picks, with justifications and explored paths, under the
   lookup's scope and question. It embeds the question then if the lookup did not (once per search).

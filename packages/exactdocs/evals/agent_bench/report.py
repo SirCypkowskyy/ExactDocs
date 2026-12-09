@@ -26,6 +26,7 @@ from agent_bench.harness import (
 )
 from agent_bench.judge import ERROR, GRADE, GRADES, NO_ANSWER, WRONG_VERSION
 from agent_bench.redact import scrub
+from exactdocs.retrieval.constants import CHARS_PER_TOKEN
 from retrieval_eval.dataset import Question
 from retrieval_eval.stats import DEFAULT as DEFAULT_STATS
 from retrieval_eval.stats import (
@@ -114,6 +115,19 @@ class QuestionResult(_Model):
     """The agent's answer, as it gave it (the judge read it with the arms' names removed)."""
     judge_reason: str = ""
     """The judge's reason (or what failed)."""
+
+    @property
+    def tool_result_tokens(self) -> float | None:
+        """The estimated tokens of every tool result the model was handed for this question.
+
+        Returns:
+            Their characters / ``CHARS_PER_TOKEN``; ``None`` when a call that succeeded has no
+            recorded size (a run recorded before #733).
+        """
+        sizes = [call.result_chars for call in self.tool_calls if call.error is None]
+        if any(size is None for size in sizes):
+            return None
+        return sum(size or 0 for size in sizes) / CHARS_PER_TOKEN
 
     @property
     def net_seconds(self) -> float:
@@ -259,6 +273,13 @@ class CellSummary(_Model):
     """The retrieval configuration this cell is tested against: its arm's first, for the same
     agent model (#489). None for that configuration itself."""
     versus_reference: PairedTest | None = None
+    tool_result_tokens: Spread | None = None
+    """Estimated tokens of the tool results handed to the model, per question (#734); ``None``
+    when the run did not record their sizes."""
+    reference_costs: dict[str, PairedTest] = Field(default_factory=dict)
+    """This cell against ``reference`` on the same questions, by a paired permutation test:
+    ``tool_calls``, ``tool_result_tokens`` (where both recorded them), ``input_tokens`` and
+    ``output_tokens``."""
     """McNemar's test (mid-p) of this cell's accuracy against ``reference``'s, on the questions
     both answered."""
     versus: list[ArmComparison] = Field(default_factory=list)
@@ -602,6 +623,7 @@ def summarize(
     right_refusals = sum(r.grade == REFUSED for r in unanswerable)
     thought = [r for r in kept if r.thinking_tokens is not None]
     seconds = [r.net_seconds for r in kept]
+    sized = [t for r in kept if (t := r.tool_result_tokens) is not None]
     return CellSummary(
         agent_model=agent_model,
         arm=arm,
@@ -637,6 +659,7 @@ def summarize(
         thinking_estimated=any(r.thinking_estimated for r in thought),
         usd=spread(priced, digits=6) if len(priced) == len(kept) else None,
         tool_calls=spread([float(len(r.tool_calls)) for r in kept]),
+        tool_result_tokens=spread(sized, digits=1) if len(sized) == len(kept) else None,
         provider_retries=sum(r.provider_retries for r in rows),
         retry_seconds=round(sum(r.retry_seconds for r in rows), 3),
         retrieval_modes=dict(Counter(m for r in kept for m in r.retrieval_modes)),
@@ -697,7 +720,31 @@ def against_reference(
         test = paired_binary(
             [accurate(theirs[c]) for c in common], [accurate(mine[c]) for c in common], method
         )
-        tested.append(cell.model_copy(update={"reference": reference, "versus_reference": test}))
+        pairs = [(theirs[c], mine[c]) for c in common]
+        costs: dict[str, Callable[[QuestionResult], float | None]] = {
+            "tool_calls": lambda r: float(len(r.tool_calls)),
+            "tool_result_tokens": lambda r: r.tool_result_tokens,
+            "input_tokens": lambda r: float(r.input_tokens),
+            "output_tokens": lambda r: float(r.output_tokens),
+        }
+        measured = {}
+        for name, cost in costs.items():
+            both = [
+                (a, b)
+                for t, m in pairs
+                if (a := cost(t)) is not None and (b := cost(m)) is not None
+            ]
+            if both and (paired := paired_mean([a for a, _ in both], [b for _, b in both], method)):
+                measured[name] = paired
+        tested.append(
+            cell.model_copy(
+                update={
+                    "reference": reference,
+                    "versus_reference": test,
+                    "reference_costs": measured,
+                }
+            )
+        )
     return tested
 
 
@@ -1114,12 +1161,15 @@ def _versus_reference(report: BenchReport) -> list[str]:
         (
             "Accuracy against the arm's first retrieval configuration, for the same agent model "
             "and the questions both answered: the difference in points, its paired bootstrap "
-            "interval and the p-value of McNemar's test (mid-p). "
-            f"**Bold**: significant at {method.alpha:.0%}."
+            "interval and the p-value of McNemar's test (mid-p); tool calls and tokens by a "
+            f"paired sign-flip permutation test. **Bold**: significant at {method.alpha:.0%}."
         ),
         "",
-        "| Agent model | Arm | Against | Accuracy difference | Gained / lost | p |",
-        "|---|---|---|---|---|---|",
+        (
+            "| Agent model | Arm | Against | Accuracy difference | Gained / lost | p "
+            "| Tool calls | Tool-result tokens | Input tokens | Output tokens |"
+        ),
+        "|---|---|---|---|---|---|---|---|---|---|",
     ]
     for c in tested:
         test = c.versus_reference
@@ -1130,7 +1180,46 @@ def _versus_reference(report: BenchReport) -> list[str]:
         lines.append(
             f"| `{c.agent_model}` | {arm_label(c)} | {c.reference} "
             f"| {shown} [{test.interval.low * 100:+.1f}, {test.interval.high * 100:+.1f}] "
-            f"| {test.gained} / {test.lost} | {test.p_value:.2g} |"
+            f"| {test.gained} / {test.lost} | {test.p_value:.2g} "
+            f"| {_paired(c.reference_costs.get('tool_calls'), 1, 2)} "
+            f"| {_paired(c.reference_costs.get('tool_result_tokens'), 1, 0)} "
+            f"| {_paired(c.reference_costs.get('input_tokens'), 1, 0)} "
+            f"| {_paired(c.reference_costs.get('output_tokens'), 1, 0)} |"
+        )
+    return lines
+
+
+def _tool_results(report: BenchReport) -> list[str]:
+    """The size of what the tools handed the model, per arm that recorded it (#734).
+
+    Args:
+        report: The run.
+
+    Returns:
+        The lines; none when no cell recorded its tool results' sizes.
+    """
+    cells = [c for c in report.cells if c.tool_result_tokens is not None and c.tool_calls]
+    if not any(c.tool_result_tokens and c.tool_result_tokens.mean for c in cells):
+        return []
+    lines = [
+        "",
+        "## Tool results",
+        "",
+        (
+            "Estimated tokens (characters / 4) of the tool results the model was handed, per "
+            "question, and of the tool list every model request carries."
+        ),
+        "",
+        "| Agent model | Arm | Tool calls | Tool-result tokens | Tool list tokens |",
+        "|---|---|---|---|---|",
+    ]
+    for c in cells:
+        about = report.meta.servers.get(arm_label(c), {})
+        listed = about.get("tool_list_chars")
+        tools = f"{int(listed) // CHARS_PER_TOKEN:,}" if listed else "n/a"
+        lines.append(
+            f"| `{c.agent_model}` | {arm_label(c)} | {_cost(c.tool_calls, 2)} "
+            f"| {_cost(c.tool_result_tokens, 0)} | {tools} |"
         )
     return lines
 
@@ -1219,6 +1308,7 @@ def markdown(report: BenchReport) -> str:
         "",
         *_costs(report),
     ]
+    lines += _tool_results(report)
     lines += _versus_arms(report)
     lines += _versus_reference(report)
     for title, field in (("kind", "by_kind"), ("project", "by_project")):

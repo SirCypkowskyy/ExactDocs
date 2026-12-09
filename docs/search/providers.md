@@ -57,6 +57,7 @@ unless `NO_PROXY` lists its endpoint. The instance's CA bundle (`EXACTDOCS_CA_BU
 | `ollama`, `vllm`, `litellm` | self-hosted servers |
 | `deepseek`, `together`, `fireworks`, `cerebras`, `github`, `vercel`, `moonshotai`, `heroku`, `nebius`, `ovhcloud`, `sambanova`, `alibaba` | pydantic-ai's OpenAI-API providers |
 | `tei` | Text Embeddings Inference serving a reranker; the `reranker` role only |
+| `system-one` | a decision model behind `POST <base_url>/v1/systemone` (TypeSafe's Jev, Ollama, basal): a base URL and an optional key; the `judge` role only. See [Decision model](reranking.md#decision-model-system-one-api) |
 | `local` | models in this process; see [Local models](local-models.md) |
 
 Groq, Mistral, Cohere, xAI and Bedrock are reached through their OpenAI-compatible endpoint or
@@ -66,7 +67,7 @@ through LiteLLM.
 
 Every SDK client gets its endpoint, key (`unused` for a profile without one), project, region and
 API version from the profile, and nothing else. `OPENAI_API_KEY`, `OPENAI_BASE_URL`,
-`ANTHROPIC_API_KEY`, `AZURE_OPENAI_*`, `GOOGLE_*` and similar variables are never read, and each
+`ANTHROPIC_API_KEY`, `AZURE_OPENAI_*`, `GOOGLE_*`, `SYSTEM_ONE_*` and similar variables are never read, and each
 profile's HTTP client refuses any scheme, host or port but its own endpoint's.
 `OPENAI_CUSTOM_HEADERS` and `ANTHROPIC_CUSTOM_HEADERS` are removed from the process before any SDK
 client is built, because the SDKs would let them replace a profile's key.
@@ -112,10 +113,10 @@ budgets described below.
 
 <figure class="xd-shot" markdown>
 
-![The AI page: a google-vertex profile named gcp, used for the embedding role with gemini-embedding-001; the embedding space at 100%, 199,071 of 199,071 chunks and 34 of 34 versions; and today's and this month's usage of the instance, the embedding runs and the first libraries, with the instance's daily and monthly budgets.](../assets/screenshots/ai-light.webp#only-light){ loading=lazy }
-![The AI page: a google-vertex profile named gcp, used for the embedding role with gemini-embedding-001; the embedding space at 100%, 199,071 of 199,071 chunks and 34 of 34 versions; and today's and this month's usage of the instance, the embedding runs and the first libraries, with the instance's daily and monthly budgets.](../assets/screenshots/ai-dark.webp#only-dark){ loading=lazy }
+![The AI page: an openai-compatible profile named gateway, used for the embedding role with demo-embedding; the embedding space at 100%, 136 of 136 chunks and 4 of 4 versions; and today's and this month's usage of the instance, the embedding runs and both libraries, with no budgets set.](../assets/screenshots/ai-light.webp#only-light){ loading=lazy }
+![The AI page: an openai-compatible profile named gateway, used for the embedding role with demo-embedding; the embedding space at 100%, 136 of 136 chunks and 4 of 4 versions; and today's and this month's usage of the instance, the embedding runs and both libraries, with no budgets set.](../assets/screenshots/ai-dark.webp#only-dark){ loading=lazy }
 
-<figcaption>The <em>AI</em> page, with Gemini embeddings on Vertex AI.</figcaption>
+<figcaption>The <em>AI</em> page, with a stand-in embedding model behind an OpenAI-compatible gateway.</figcaption>
 
 </figure>
 

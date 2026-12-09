@@ -1,6 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 
-export interface SearchPatch {
+interface SearchPatch {
   q?: string | undefined;
   tags?: string | undefined;
   match?: "all" | undefined;

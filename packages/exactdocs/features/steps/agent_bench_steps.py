@@ -31,7 +31,13 @@ from agent_bench.harness import AgentRun, RetrievalConfig, bench_dataset
 from agent_bench.judge import PROMPT_HEAD, AnswerJudge, judge_agent
 from agent_bench.offline import OFFLINE_AGENTS, OFFLINE_JUDGE, OFFLINE_THINKING, offline_verdict
 from agent_bench.report import QuestionResult, results_of
-from agent_bench_stand_ins import FlakyProvider, golden, stand_in_tools
+from agent_bench_stand_ins import (
+    SEARCHING,
+    FlakyProvider,
+    golden,
+    searching_models,
+    stand_in_tools,
+)
 from retrieval_eval.dataset import Question
 
 FAILING = "install the package now"
@@ -64,8 +70,14 @@ def step_flaky(context: Context) -> None:
     context.models = FlakyProvider(on=FAILING)
 
 
-def _run(context: Context, arms: str, done: dict[JobKey, QuestionResult] | None = None) -> None:
+def _run(
+    context: Context,
+    arms: str,
+    done: dict[JobKey, QuestionResult] | None = None,
+    shape: str = "",
+) -> None:
     context.arms = arms.split(",")
+    shaped = [RetrievalConfig.parse(f"shaped:mode=bm25,shape={shape}")] if shape else []
     context.report = asyncio.run(
         run_bench(
             context.cases,
@@ -74,7 +86,7 @@ def _run(context: Context, arms: str, done: dict[JobKey, QuestionResult] | None 
             agent_models=context.agent_models,
             judge_model=OFFLINE_JUDGE,
             arms=parse_arms([arms]),
-            retrieval=[RetrievalConfig.parse("bm25:mode=bm25")],
+            retrieval=[RetrievalConfig.parse("bm25:mode=bm25"), *shaped],
             work_dir=context.bench_dir,
             max_requests=MAX_REQUESTS,
             concurrency=3,
@@ -89,6 +101,33 @@ def _run(context: Context, arms: str, done: dict[JobKey, QuestionResult] | None 
 @when("the agent benchmark runs the arms {arms}")
 def step_run(context: Context, arms: str) -> None:
     _run(context, ",".join(re.findall(r'"([^"]+)"', arms)))
+
+
+@when('the agent benchmark runs the "exactdocs" arm as shipped and with the shape "{shape}"')
+def step_run_shaped(context: Context, shape: str) -> None:
+    context.agent_models, context.models = [SEARCHING], searching_models  # reads text results
+    _run(context, EXACTDOCS, shape=shape)
+
+
+@then("the shaped configuration is compared with the shipped one on the same questions")
+def step_shaped_compared(context: Context) -> None:
+    shipped, shaped = context.report.cells
+    assert (shipped.retrieval, shaped.retrieval, shaped.reference) == ("bm25", "shaped", "bm25")
+    assert shipped.versus_reference is None
+    assert shaped.versus_reference.cases == CASES
+    assert context.report.meta.retrieval["shaped"]["shape"] == "full100+few"
+    context.shaped = shaped
+
+
+@then(
+    "the comparison covers accuracy, tool calls, the tokens of the tool results and the input "
+    "tokens"
+)
+def step_shaped_costs(context: Context) -> None:
+    assert context.shaped.versus_reference.test == "mcnemar-mid-p"
+    costs = context.shaped.reference_costs
+    assert {"tool_calls", "tool_result_tokens", "input_tokens"} <= set(costs)
+    assert all(test.cases == CASES for test in costs.values())
 
 
 @then("each arm gets the same prompt, the same usage limits and only its own tools")

@@ -22,6 +22,7 @@ from exactdocs.bootstrap.constants import (
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.mcp import build_mcp
 from exactdocs.bootstrap.probes import ProbeAwareHostCheck, build_probes
+from exactdocs.bootstrap.release_check import build_release_router
 from exactdocs.bootstrap.rest import SetupGuard, add_error_handlers, error_responses, v1_openapi
 from exactdocs.bootstrap.telemetry import build_metrics_router, is_untraced, start_telemetry
 from exactdocs.bootstrap.usage_meter import UsageMeter, counted
@@ -148,6 +149,16 @@ def _include_session_routers(v1: APIRouter, container: Container) -> identity_ht
                 caller=session_caller, action="reads the instance's usage"
             ),
         )
+    )
+    v1.include_router(
+        build_release_router(check=container.release_check),
+        dependencies=[
+            Depends(
+                identity_http.build_operator(
+                    caller=session_caller, action="switches the release check"
+                )
+            )
+        ],
     )
     v1.include_router(
         identity_http.build_account_router(
@@ -298,6 +309,47 @@ def _include_reading_routers(
     )
 
 
+def _include_mode_routers(
+    protected: APIRouter,
+    container: Container,
+    *,
+    caller: Callable[..., Awaitable[str]],
+    session_caller: identity_http.CurrentCaller,
+) -> None:
+    """Add the routes of an account's own retrieval mode and of the mode rules (#731).
+
+    An account's own mode is its own to set, by session or API token. The rules are a signed-in
+    operator's, like the rest of ``/ai``.
+
+    Args:
+        protected: The router of the routes that need a caller.
+        container: The wired domains.
+        caller: The dependency naming the request's account (session or API token).
+        session_caller: The dependency that requires a signed-in session.
+    """
+    protected.include_router(
+        retrieval_http.build_account_retrieval_router(
+            get_account_retrieval=container.retrieval.get_account_retrieval,
+            set_account_retrieval=container.retrieval.set_account_retrieval,
+            caller=caller,
+        )
+    )
+    protected.include_router(
+        retrieval_http.build_mode_rules_router(
+            list_mode_rules=container.retrieval.list_mode_rules,
+            save_mode_rule=container.retrieval.save_mode_rule,
+            remove_mode_rule=container.retrieval.remove_mode_rule,
+        ),
+        dependencies=[
+            Depends(
+                identity_http.build_operator(
+                    caller=session_caller, action="manages the retrieval mode rules"
+                )
+            )
+        ],
+    )
+
+
 def create_app(container: Container) -> FastAPI:
     """Build the single HTTP service: REST API, MCP (Streamable HTTP) and the web UI.
 
@@ -429,6 +481,7 @@ def create_app(container: Container) -> FastAPI:
             set_library_retrieval=container.set_library_retrieval,
         )
     )
+    _include_mode_routers(protected, container, caller=caller_id, session_caller=session_caller)
     # Instance-wide settings and spend (provider keys and URLs, every library's budgets): for a
     # signed-in operator only, as ``/users`` is. A library role is no reason to reach them.
     protected.include_router(

@@ -83,10 +83,8 @@ function mount(path: string, options: Options = {}) {
           library: "/acme/payments",
           version: url.searchParams.get("ref"),
           commit_sha: SHA,
-          retrieval_mode: "lexical",
-          reranked: false,
+          retrieval: { mode: "bm25", source: "default", steps: [{ step: "full_text" }] },
           coverage: { candidates: 1, reranked: 0, complete: true },
-          fallback_reason: null,
           results,
         });
       }
@@ -105,8 +103,7 @@ function mount(path: string, options: Options = {}) {
         if (options.empty) results.length = 0;
         return Response.json({
           notice: "",
-          retrieval_mode: "bm25",
-          reranked: false,
+          retrieval: { mode: "bm25", source: "default", steps: [{ step: "full_text" }] },
           coverage: { candidates: results.length, reranked: 0, complete: options.complete ?? true },
           libraries_searched: 2,
           libraries_omitted: options.omitted ?? 0,
@@ -164,6 +161,9 @@ describe("searching all libraries", () => {
     expect(payments).toHaveTextContent("commit 2af418f");
     expect(screen.getByRole("heading", { name: /fixture\/docs-repo/ })).toBeVisible();
     expect(screen.getByText(/in 2 libraries/)).toBeVisible();
+    expect(screen.getByText(/How this search ran/)).toHaveTextContent(
+      "How this search ran: bm25 · the default mode · full-text",
+    );
   });
 
   it("links a result to its library and version at the anchor", async () => {

@@ -41,6 +41,7 @@ from exactdocs.ingestion.constants import (
 from exactdocs.ingestion.errors import (
     CheckoutUnreadableError,
     CredentialsRequiredError,
+    FilesOverBudgetError,
     ImportNotPinnedError,
     ImportTooLargeError,
     NoArticlesError,
@@ -119,6 +120,9 @@ class Checkout:
     after_write: Callable[[Path], None] = lambda _: None
     open: bool = False  # inside ``fetch``
     bounded: bool = False  # ``fetch_files`` raises when its files add up to more than max_bytes
+    fetch_limit: int | None = None  # ``EXACTDOCS_MAX_FETCH_BYTES``, for ``fetch_files``
+    tree_bytes: int = 0  # what every ``fetch_files`` holds besides its files: trees, index
+    no_file_error: Exception | None = None  # what a ``fetch_files`` of no file raises
 
     @asynccontextmanager
     async def fetch(
@@ -162,8 +166,13 @@ class Checkout:
         del repository, commit_sha, refs, credential
         self.extra.append((list(paths), max_bytes))
         assert self.tmp is not None
-        if self.bounded and sum(len(self.elsewhere.get(n, b"")) for n in paths) > max_bytes:
-            raise RepositoryTooLargeError(max_bytes)  # what the real gateway's watchdog does
+        if self.no_file_error is not None and not paths:
+            raise self.no_file_error
+        size = sum(len(self.elsewhere.get(n, b"")) for n in paths)
+        if self.fetch_limit is not None and self.tree_bytes + size > self.fetch_limit:
+            raise RepositoryTooLargeError(self.fetch_limit)  # the admin's limit tripped
+        if self.bounded and size > max_bytes:
+            raise FilesOverBudgetError(max_bytes)  # what the real gateway's watchdog does
         folder = self.tmp / f"second{len(self.extra)}"  # one per call
         folder.mkdir()
         for name in paths:
@@ -1731,6 +1740,74 @@ async def test_outside_images_too_big_for_the_budget_are_skipped_not_fatal(
     assert problems["docs/media/huge.png"] == "too_large"
     assert problems["docs/media/010.png"] == "image_budget"
     assert len(world.gateway.extra) > 1  # fetched in batches, the big batch halved
+    reasons = {p: r for p, _, r in world.progress.problems}
+    assert (
+        reasons["docs/media/huge.png"] == "larger than what is left of the version's image budget"
+    )
+
+
+async def test_an_outside_image_over_the_fetch_limit_names_that_setting(tmp_path: Path) -> None:
+    """The admin's ``EXACTDOCS_MAX_FETCH_BYTES``, not the image budget, turned it away (#703)."""
+    names = [f"docs/media/{n:02}.png" for n in range(5)]
+    page = " ".join(f"![]({n.removeprefix('docs/')})" for n in [*names, "docs/media/big.png"])
+    world = build_world(
+        tmp_path,
+        {"docs/a.md": page.encode()},
+        elsewhere=dict.fromkeys(names, PNG) | {"docs/media/big.png": PNG + b"b" * 500},
+    )
+    world.gateway.bounded = True
+    world.gateway.fetch_limit = 200  # far below the image budget
+
+    await world.run(make_job(), world.progress)
+
+    assert [i.path for i in world.catalog.stored[0].images] == names
+    [(path, code, reason)] = world.progress.problems
+    assert (path, code) == ("docs/media/big.png", "too_large")
+    assert reason == "over the fetch limit EXACTDOCS_MAX_FETCH_BYTES"  # no promise (#703)
+    assert world.gateway.extra.count(([], 0)) == 1  # no file fits: halved, asked once (#717)
+
+
+async def test_outside_images_stop_when_the_fetch_limit_trips_before_any_image(
+    tmp_path: Path,
+) -> None:
+    """The setting trips before any image: no halving down to single images (#717)."""
+    names = [f"docs/media/{n:03}.png" for n in range(120)]  # three batches
+    pages = {
+        f"docs/{a}.md": " ".join(f"![]({n.removeprefix('docs/')})" for n in part).encode()
+        for a, part in (("a", names[:60]), ("b", names[60:]))  # at most 100 per article
+    }
+    world = build_world(tmp_path, pages, elsewhere=dict.fromkeys(names, PNG))
+    world.gateway.bounded = True
+    world.gateway.fetch_limit = 200
+    world.gateway.tree_bytes = 1000  # every fetch of the commit, even of no file, is too big
+
+    await world.run(make_job(), world.progress)
+
+    assert world.catalog.stored[0].images == ()
+    assert len(world.gateway.extra) == 2  # the first batch, then one fetch of no file
+    reason = "over the fetch limit EXACTDOCS_MAX_FETCH_BYTES"
+    assert world.progress.problems == [(n, "too_large", reason) for n in names]
+
+
+async def test_a_files_budget_error_on_the_fetch_of_no_file_still_halves(tmp_path: Path) -> None:
+    """Only a setting tripped without a file skips the rest; the step does not fail (#717)."""
+    names = [f"docs/media/{n:02}.png" for n in range(5)]
+    page = " ".join(f"![]({n.removeprefix('docs/')})" for n in [*names, "docs/media/big.png"])
+    world = build_world(
+        tmp_path,
+        {"docs/a.md": page.encode()},
+        elsewhere=dict.fromkeys(names, PNG) | {"docs/media/big.png": PNG + b"b" * 500},
+    )
+    world.gateway.bounded = True
+    world.gateway.fetch_limit = 200
+    world.gateway.no_file_error = FilesOverBudgetError(0)
+
+    await world.run(make_job(), world.progress)
+
+    assert [i.path for i in world.catalog.stored[0].images] == names
+    [(path, code, _)] = world.progress.problems
+    assert (path, code) == ("docs/media/big.png", "too_large")
+    assert world.gateway.extra.count(([], 0)) == 1
 
 
 async def test_a_symlinked_image_is_not_followed(tmp_path: Path) -> None:

@@ -4,18 +4,29 @@ Every model loads from its own folder in ``EXACTDOCS_MODELS_DIR`` (``specific_mo
 ``local_files_only``): fastembed 0.9.1 returns that folder before any Hub code runs, so loading
 never reaches the Hugging Face Hub (``HF_HUB_OFFLINE`` is not needed, and not set; the
 socket-blocked tests prove it). ``exactdocs models pull`` uses the same model
-lists to know which files to fetch; it is the only command that downloads.
+lists to know which files to fetch; it is the only command that downloads. Cross-encoders
+fastembed does not list (``CUSTOM_CROSS_ENCODERS``) are added to its list on import.
 """
 
 import importlib
 from pathlib import Path
 
 from fastembed import TextEmbedding
+from fastembed.common.model_description import ModelSource
 from fastembed.rerank.cross_encoder import TextCrossEncoder
+from fastembed.rerank.cross_encoder.onnx_text_cross_encoder import OnnxTextCrossEncoder
 
+from exactdocs.bootstrap.constants import CROSS_ENCODER_MAX_TOKENS, CUSTOM_CROSS_ENCODERS
 from exactdocs.bootstrap.local_models import LocalModelInfo
 from exactdocs.retrieval.constants import LOCAL_MODEL_ERRORS
 from exactdocs.retrieval.models import ModelRole
+
+_listed = {str(m["model"]).lower() for m in TextCrossEncoder.list_supported_models()}
+for _model, (_repository, _file, _size) in CUSTOM_CROSS_ENCODERS.items():
+    if _model.lower() not in _listed:  # a newer fastembed may list it itself
+        TextCrossEncoder.add_custom_model(
+            _model, ModelSource(hf=_repository), model_file=_file, size_in_gb=_size
+        )
 
 
 def errors() -> tuple[type[Exception], ...]:
@@ -101,9 +112,12 @@ def load_cross_encoder(
         arena: Keep ONNX Runtime's CPU memory arena.
 
     Returns:
-        The model, its ONNX session open.
+        The model, its ONNX session open, reading at most ``CROSS_ENCODER_MAX_TOKENS`` tokens.
+
+    Raises:
+        TypeError: The window cannot be capped (fastembed changed); the model is not served.
     """
-    return TextCrossEncoder(
+    loaded = TextCrossEncoder(
         model,
         cache_dir=str(cache_dir),
         specific_model_path=str(folder),
@@ -111,3 +125,10 @@ def load_cross_encoder(
         threads=threads,
         enable_cpu_mem_arena=arena,
     )
+    window = {k.lower(): v for k, v in CROSS_ENCODER_MAX_TOKENS.items()}.get(model.lower())
+    if window is not None:
+        onnx = loaded.model
+        if not isinstance(onnx, OnnxTextCrossEncoder) or onnx.tokenizer is None:
+            raise TypeError(type(onnx).__name__)  # a fastembed that changed: refused at load
+        onnx.tokenizer.enable_truncation(max_length=window)
+    return loaded

@@ -6,7 +6,7 @@ export type SearchResults = components["schemas"]["SearchDocsResult"];
 export type SearchHit = components["schemas"]["SearchResultOut"];
 export type TagMatch = "any" | "all";
 
-export interface Piece {
+interface Piece {
   /** Where it starts in the snippet (in characters): a stable key. */
   at: number;
   text: string;

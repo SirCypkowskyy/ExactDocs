@@ -119,6 +119,8 @@ _CONFIG: Final[str] = """\
 \tpartialclonefilter = blob:none
 """
 """Git config of a fetch's repository: no hooks, no automatic maintenance, partial clone."""
+_NOTHING: Final[str] = "!/*"
+"""A sparse-checkout line that selects no file."""
 _ATTRIBUTES: Final[str] = "* -text -filter -ident !eol !working-tree-encoding\n"
 """Git attributes that keep every file byte for byte as committed."""
 _TOO_BIG: Final[str] = "the repository advertises too many refs"
@@ -246,4 +248,8 @@ _ENTRY_FIELDS: Final[int] = 3
 _MAX_LINK_BYTES: Final[int] = 1024
 """The longest link target followed."""
 _GIT_OVERHEAD: Final[int] = 4 * 2**20
-""".git of a one-commit, blob-less fetch: trees, refs, config."""
+"""Room for what git writes beside a download's files: the new pack's index, refs, logs.
+
+What is on disk before the download (the trees, the index of every path) is measured and added
+on its own (``read_file``, ``read_files``, ``fetch_files``), not counted in this room.
+"""

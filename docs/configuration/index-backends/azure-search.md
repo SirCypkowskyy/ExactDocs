@@ -124,8 +124,8 @@ is asked for as it always is, by the reranker role ([Reranker](../../search/rera
 search (`hybrid`, and `hybrid_hyde`'s native query) of a library that reranks is then one Azure
 request: the same hybrid query (the words, the vector, the filters to the version and the tags,
 before ranking), with `semanticConfiguration` and the query's own text as `semanticQuery`. Azure
-reranks its best 50 results; the result says `reranked: true`, its scores are the ranker's (0 to
-4), and ExactDocs' reranker is not called for that search (no cross-encoder or judge call, nothing
+reranks its best 50 results; the result's `retrieval.steps` end with `rerank`, its scores are the
+ranker's (0 to 4), and ExactDocs' reranker is not called for that search (no cross-encoder or judge call, nothing
 recorded against ExactDocs' budgets; a budget that already turned the search's reranking off,
 `llm_budget_reached`, turns Azure's off too). Searches the semantic ranker does not answer are reranked
 as before by ExactDocs' reranker: `bm25` and `vector` searches, the search across libraries, and

@@ -56,6 +56,7 @@ from exactdocs.bootstrap.mcp import build_stdio_mcp
 from exactdocs.bootstrap.mcp_config import Client, render
 from exactdocs.bootstrap.models_pull import default_models, hub_downloader
 from exactdocs.bootstrap.models_pull import pull as pull_models
+from exactdocs.bootstrap.move_to_postgres import MoveError, MoveSummary, move_to_postgres
 from exactdocs.bootstrap.outbound import publish as publish_outbound
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.telemetry import start_telemetry
@@ -74,11 +75,17 @@ from exactdocs.retrieval.dtos import (
     EmbeddingEstimateOut,
     ExternalIndexScope,
     IndexDriftOut,
+    ListModeRulesQuery,
     ModelChecksOut,
+    ModeRuleOut,
+    ModeRulesOut,
     RebuiltIndexOut,
     RebuiltVersionsOut,
+    RemoveModeRuleCommand,
+    SaveModeRuleCommand,
     SearchIndexStateOut,
 )
+from exactdocs.retrieval.models import ModeRuleKind, RetrievalMode
 from exactdocs_kernel import DomainError
 
 app = App(name="exactdocs", version=__version__, help="Version-accurate docs for AI agents.")
@@ -903,6 +910,37 @@ def sources_apply(
     _call(work())
 
 
+@sources.command(name="export")
+def sources_export(
+    *,
+    output: Annotated[
+        str | None,
+        Parameter(name=["--output", "-o"], help="Write the file here instead of to stdout."),
+    ] = None,
+    force: Annotated[bool, Parameter(help="Replace the --output file if it exists.")] = False,
+    url: UrlOption = None,
+    token: TokenOption = None,
+) -> None:
+    """Write the instance's libraries as a sources file that plans no change against it.
+
+    Every library you can see, by ID, with every setting a sources file manages and its manual
+    versions as refs. It holds no credential: a private library gets a comment instead.
+
+    Args:
+        output: Write the file here instead of to stdout.
+        force: Replace the --output file if it exists.
+        url: Server URL (default: EXACTDOCS_URL, config).
+        token: ExactDocs API token (default: EXACTDOCS_TOKEN, config); not a git token.
+    """
+
+    async def work() -> None:
+        """Export the libraries."""
+        async with _api(url, token) as api:
+            await lib.export_sources(api, output=output, force=force)
+
+    _call(work())
+
+
 tokens = App(name="token", help="API tokens; they need your password, not a token.")
 app.command(tokens)
 
@@ -1309,10 +1347,14 @@ def _run[T](work: Coroutine[object, object, T]) -> T:
         What the work returned.
 
     Raises:
-        SystemExit: The input is invalid (the password is never echoed), or a domain error.
+        SystemExit: The input is invalid (the password is never echoed), a domain error, or the
+            instance cannot start (a move to PostgreSQL holds it, an old database...).
     """
     try:
         return asyncio.run(work)
+    except StartupError as exc:
+        message = f"exactdocs: {exc}"
+        raise SystemExit(message) from exc
     except ValidationError as exc:
         # Pydantic's message would echo the rejected password; say only what is wrong.
         fields = ", ".join(str(error["loc"][0]) for error in exc.errors())
@@ -1690,6 +1732,158 @@ async def _ai_estimate(settings: Settings) -> EmbeddingEstimateOut:
         return await container.retrieval.estimate_embedding()
 
 
+ai_modes = App(
+    name="modes",
+    help="Which retrieval modes each account role and group may use (local: opens the database).",
+)
+ai.command(ai_modes)
+
+ModeRole = Annotated[
+    str | None, Parameter(name="--role", help="The account role the rule is for: admin or user.")
+]
+ModeGroup = Annotated[
+    str | None,
+    Parameter(
+        name="--group",
+        help="The group the rule is for, named as ExactDocs stores it (with the provider's "
+        "group_prefix, as on a library's sharing page).",
+    ),
+]
+
+
+def _mode_subject(role: str | None, group: str | None) -> tuple[ModeRuleKind, str]:
+    """Read whom a mode rule is for from `--role` or `--group`.
+
+    Args:
+        role: The `--role` flag.
+        group: The `--group` flag.
+
+    Returns:
+        The kind and the role or group.
+
+    Raises:
+        SystemExit: Neither or both were given.
+    """
+    if (role is None) == (group is None):
+        message = "exactdocs: name one of --role (admin or user) or --group"
+        raise SystemExit(message)
+    return (ModeRuleKind.ROLE, role) if role is not None else (ModeRuleKind.GROUP, group or "")
+
+
+@ai_modes.command(name="list")
+def ai_modes_list() -> None:
+    """Print each mode's state on this instance and the mode rules in force.
+
+    Local: reads this server's settings and database, so run it where the server runs. An
+    account that no rule matches may use every mode; one that rules match may use what its
+    role's and its groups' rules list, together, and always bm25.
+    """
+    found = _run(_mode_rules(Settings()))
+    for status in found.modes:
+        needs = f" (needs the {' and '.join(status.missing_roles)} role)"
+        note = "" if status.available else needs if status.missing_roles else " (cannot run now)"
+        sys.stdout.write(
+            f"{status.mode.value}: {'available' if status.available else 'off'}{note}\n"
+        )
+    if not found.rules:
+        sys.stdout.write("No mode rule: every account may use every mode.\n")
+    for rule in found.rules:
+        origin = "  (configuration file)" if rule.configured else ""
+        sys.stdout.write(
+            f"{rule.kind.value} {rule.subject}: {', '.join(m.value for m in rule.modes)}{origin}\n"
+        )
+
+
+@ai_modes.command(name="allow", usage="Usage: exactdocs ai modes allow [OPTIONS] MODE...")
+def ai_modes_allow(
+    *mode: Annotated[
+        str,
+        Parameter(name="MODE", help="bm25, vector, hybrid, hybrid_hyde or agentic; one or more."),
+    ],
+    role: ModeRole = None,
+    group: ModeGroup = None,
+) -> None:
+    """Set the modes the accounts of a role, or the members of a group, may use.
+
+    Replaces the role's or the group's rule and applies from the next search: a call that names
+    another mode is refused, and a default the account may not use falls back. bm25 is always
+    allowed. Local: opens the database in the data directory, so run it where the server runs.
+
+    Args:
+        mode: The modes allowed.
+        role: The account role the rule is for.
+        group: The group the rule is for.
+
+    Raises:
+        SystemExit: No mode, an unknown one, or not exactly one of `--role` and `--group`.
+    """
+    kind, subject = _mode_subject(role, group)
+    try:
+        command = SaveModeRuleCommand(kind=kind, subject=subject, modes=list(mode))
+    except ValidationError:
+        message = f"exactdocs: name at least one mode of: {', '.join(RetrievalMode)}"
+        raise SystemExit(message) from None
+    saved = _run(_save_mode_rule(Settings(), command))
+    modes = ", ".join(m.value for m in saved.modes)
+    sys.stdout.write(f"The {kind.value} {subject!r} may use: {modes}.\n")
+
+
+@ai_modes.command(name="reset")
+def ai_modes_reset(*, role: ModeRole = None, group: ModeGroup = None) -> None:
+    """Remove the mode rule of a role or a group, so it no longer limits anyone.
+
+    Local: opens the database in the data directory, so run it where the server runs.
+
+    Args:
+        role: The account role whose rule goes.
+        group: The group whose rule goes.
+    """
+    kind, subject = _mode_subject(role, group)
+    _run(_remove_mode_rule(Settings(), RemoveModeRuleCommand(kind=kind, subject=subject)))
+    sys.stdout.write(f"Removed the mode rule of the {kind.value} {subject!r}.\n")
+
+
+async def _mode_rules(settings: Settings) -> ModeRulesOut:
+    """Read the mode rules from the local database.
+
+    Args:
+        settings: The server's settings.
+
+    Returns:
+        The rules and each mode's state.
+    """
+    container = _build(settings)
+    async with container.running(jobs=False):  # migrates first, as `serve` would
+        return await container.retrieval.list_mode_rules(ListModeRulesQuery())
+
+
+async def _save_mode_rule(settings: Settings, command: SaveModeRuleCommand) -> ModeRuleOut:
+    """Store a mode rule in the local database.
+
+    Args:
+        settings: The server's settings.
+        command: The role or group, and its modes.
+
+    Returns:
+        The rule stored.
+    """
+    container = _build(settings)
+    async with container.running(jobs=False):  # the server runs the jobs
+        return await container.retrieval.save_mode_rule(command)
+
+
+async def _remove_mode_rule(settings: Settings, command: RemoveModeRuleCommand) -> None:
+    """Remove a mode rule from the local database.
+
+    Args:
+        settings: The server's settings.
+        command: The role or the group.
+    """
+    container = _build(settings)
+    async with container.running(jobs=False):  # the server runs the jobs
+        await container.retrieval.remove_mode_rule(command)
+
+
 models = App(
     name="models",
     help="Local models (exactdocs[local]): fetched once by `pull`, never at run time.",
@@ -1863,6 +2057,90 @@ def restore(
         )
     if summary.reindex_required:
         sys.stdout.write("The search index is in an older format: run `exactdocs reindex`.\n")
+
+
+@app.command
+def move_to_postgresql(
+    url: Annotated[
+        str,
+        Parameter(
+            help="The empty PostgreSQL database: postgresql://user@host/database (the password "
+            "from PGPASSWORD or ~/.pgpass keeps it off the command line)."
+        ),
+    ],
+) -> None:
+    """Copy this SQLite instance into an empty PostgreSQL database; nothing is imported again.
+
+    Local: reads the SQLite instance's data directory (EXACTDOCS_DATA_DIR), so run it where the
+    instance runs, with every ExactDocs process stopped. Libraries, versions, chunks, vectors (when
+    the database has pgvector), settings, accounts, API tokens, repository credentials, job
+    history, usage and AI spend come along. Refused: an instance any ExactDocs process still uses,
+    a database that is not empty, an unfinished job, rows whose parent is missing, and a secret
+    key that does not open the stored credentials; a failed move leaves the database empty. The
+    SQLite instance is left as it was. Then start every process with EXACTDOCS_DATABASE_URL set to
+    the database and EXACTDOCS_SECRET_KEY set to this instance's key.
+
+    Args:
+        url: The empty PostgreSQL database: postgresql://user@host/database (the password
+            from PGPASSWORD or ~/.pgpass keeps it off the command line).
+
+    Raises:
+        SystemExit: The move was refused or failed; the database holds nothing of it.
+    """
+    settings = Settings()
+    try:
+        summary = asyncio.run(move_to_postgres(settings, url))
+    except MoveError as exc:
+        message = f"exactdocs: {exc}"
+        raise SystemExit(message) from exc
+    _report_move(summary)
+    if summary.search_error is not None:
+        raise SystemExit(EXIT_FAILED)
+
+
+def _report_move(summary: MoveSummary) -> None:
+    """Say what a move copied, and what the operator does next.
+
+    Args:
+        summary: What the move did.
+    """
+    rows = sum(summary.rows.values())
+    sys.stdout.write(
+        f"Copied {summary.source} (schema {summary.schema_revision}) into {summary.target}: "
+        f"{rows} rows in {len(summary.rows)} tables, every count checked.\n"
+    )
+    if summary.vectors:
+        sys.stdout.write(f"Copied {summary.vectors} vectors into pgvector.\n")
+    if summary.vectors_dropped:
+        sys.stdout.write(
+            f"{summary.vectors_dropped} vectors were not copied: the database has no pgvector "
+            "(a superuser runs CREATE EXTENSION vector in it). Their embedding spaces are retired: "
+            "once pgvector is there, the configured embedding model embeds every version again.\n"
+        )
+    if summary.search_error is None:
+        sys.stdout.write(f"Search index rebuilt: {summary.search_entries} chunks.\n")
+    else:
+        sys.stdout.write(
+            f"The data is in place, but the search index could not be built "
+            f"({summary.search_error}): run `exactdocs reindex` with the PostgreSQL settings "
+            "before serving.\n"
+        )
+    key = (
+        "the EXACTDOCS_SECRET_KEY this command ran with"
+        if summary.key_source == "EXACTDOCS_SECRET_KEY"
+        else f"the key in {summary.key_source} (EXACTDOCS_SECRET_KEY=$(cat {summary.key_source}))"
+    )
+    sys.stdout.write(
+        f"Start every process with EXACTDOCS_DATABASE_URL set to that database and "
+        f"EXACTDOCS_SECRET_KEY set to {key}: the stored credentials open only with it. Job step "
+        "history (jobs.sqlite) is not carried over. The SQLite instance is unchanged: keep it "
+        "until the PostgreSQL one serves.\n"
+    )
+    if summary.previous_key_needed:
+        sys.stdout.write(
+            "Some stored credentials open only with EXACTDOCS_SECRET_KEY_PREVIOUS: set it to the "
+            "same previous key on every PostgreSQL process too, until they are sent again.\n"
+        )
 
 
 async def _reindex(settings: Settings) -> tuple[SearchIndexStateOut, RebuiltIndexOut]:

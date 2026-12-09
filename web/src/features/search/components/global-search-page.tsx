@@ -11,6 +11,7 @@ import { LibraryCombobox } from "@/shared/ui/library-combobox";
 import { LibraryMark } from "@/shared/ui/library-mark";
 import { EmptyState, Page, PageHeader } from "@/shared/ui/page";
 import { kbd } from "@/shared/ui/recipes";
+import { RetrievalLine } from "@/shared/ui/retrieval-line";
 import { Commit } from "@/shared/ui/route";
 import { globalSearchQueryOptions } from "../api/global-search-queries";
 import { searchHelp } from "../help";
@@ -251,6 +252,7 @@ function Notes({ data, library }: { data: GlobalResults; library: string | undef
           )}
         </p>
       )}
+      <RetrievalLine retrieval={data.retrieval} className="mt-4" />
     </>
   );
 }

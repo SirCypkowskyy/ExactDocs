@@ -77,6 +77,8 @@ from exactdocs.retrieval.models import (
     ManifestChunk,
     ModelRef,
     ModelRole,
+    ModeRule,
+    ModeRuleKind,
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,
@@ -199,6 +201,23 @@ role_settings = Table(
     Column("role", Text, primary_key=True),
     Column("thinking", Text),  # ThinkingLevel value
 )
+# The modes the accounts of a role or the members of a group may use (#731): one row per role
+# or group, `modes` a JSON list of RetrievalMode values.
+mode_rules = Table(
+    "retrieval_mode_rules",
+    metadata,
+    Column("kind", Text, primary_key=True),  # ModeRuleKind value
+    Column("subject", Text, primary_key=True),  # `admin` / `user`, or the stored group name
+    Column("modes", Text, nullable=False),
+)
+# The default mode an account chose for its own searches (#731); no row: none. The account ID is
+# held by value (no cross-domain foreign key).
+account_modes = Table(
+    "retrieval_account_modes",
+    metadata,
+    Column("account_id", Text, primary_key=True),
+    Column("mode", Text, nullable=False),  # RetrievalMode value
+)
 # Provider profiles managed over the REST API. The key is sealed by the secret box (its own HKDF
 # purpose); every other field is JSON in `settings`, as `ProviderProfile` names them.
 ai_providers = Table(
@@ -211,7 +230,8 @@ ai_providers = Table(
 )
 
 # The spend ledger (docs/decisions/ai-retrieval/cost.md, *Cost and budgets*): one row per scope and
-# UTC window, added to atomically. US dollars are whole millionths, so additions stay exact.
+# UTC window, added to atomically. US dollars are whole millionths, so additions stay exact; the
+# counters are 64-bit, as the budgets they are compared with (PostgreSQL's integer stopped at 2^31).
 ai_spend = Table(
     "retrieval_ai_spend",
     metadata,
@@ -219,13 +239,13 @@ ai_spend = Table(
     Column("scope_id", Text, primary_key=True),
     Column("window_kind", Text, primary_key=True),  # SpendWindow value
     Column("window_start", Text, primary_key=True),  # ISO date, UTC
-    Column("input_tokens", Integer, nullable=False, server_default="0"),
-    Column("output_tokens", Integer, nullable=False, server_default="0"),
-    Column("requests", Integer, nullable=False, server_default="0"),
-    Column("usd_micros", Integer, nullable=False, server_default="0"),
-    Column("unpriced", Integer, nullable=False, server_default="0"),  # requests without a price
+    Column("input_tokens", BigInteger, nullable=False, server_default="0"),
+    Column("output_tokens", BigInteger, nullable=False, server_default="0"),
+    Column("requests", BigInteger, nullable=False, server_default="0"),
+    Column("usd_micros", BigInteger, nullable=False, server_default="0"),
+    Column("unpriced", BigInteger, nullable=False, server_default="0"),  # requests without a price
     # Of the tokens, those of in-process (local) models: no token budget counts them (#284).
-    Column("local_tokens", Integer, nullable=False, server_default="0"),
+    Column("local_tokens", BigInteger, nullable=False, server_default="0"),
 )
 # HyDE's hypothetical answers (#94), by the searched manifest, the `llm` model and a SHA-256 of
 # the normalized query (never its text). A changed version has a new manifest, so a new key; the
@@ -1077,6 +1097,116 @@ class SqliteRoleThinkingLevels:
                 await connection.execute(
                     insert(role_settings).values(role=role.value, thinking=level.value)
                 )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SqliteModeSettings:
+    """Implements ``ports.driven.ModeSettings`` in the mode rules' and account modes' tables."""
+
+    engine: AsyncEngine
+    """The application database."""
+
+    async def rules(self) -> list[ModeRule]:
+        """Read every stored rule; a mode this build does not know is left out of its rule.
+
+        Returns:
+            The rules, roles before groups, each kind sorted by subject; a rule left with no
+            known mode is skipped.
+        """
+        async with self.engine.connect() as connection:
+            rows = (await connection.execute(select(mode_rules))).all()
+        found = [
+            ModeRule(kind=ModeRuleKind(row.kind), subject=row.subject, modes=modes)
+            for row in rows
+            if row.kind in ModeRuleKind and (modes := _stored_modes(row.modes))
+        ]
+        return sorted(found, key=lambda rule: (rule.kind is ModeRuleKind.GROUP, rule.subject))
+
+    async def save_rule(self, rule: ModeRule) -> None:
+        """Replace the rule of the role or group.
+
+        Args:
+            rule: The rule.
+        """
+        async with self.engine.execution_options(begin_immediate=True).begin() as connection:
+            await connection.execute(_rule_of(rule.kind, rule.subject))
+            await connection.execute(
+                insert(mode_rules).values(
+                    kind=rule.kind.value,
+                    subject=rule.subject,
+                    modes=json.dumps(sorted(mode.value for mode in rule.modes)),
+                )
+            )
+
+    async def remove_rule(self, kind: ModeRuleKind, subject: str) -> bool:
+        """Delete the rule of a role or a group.
+
+        Args:
+            kind: ``role`` or ``group``.
+            subject: The role or the group.
+
+        Returns:
+            Whether there was one.
+        """
+        async with self.engine.execution_options(begin_immediate=True).begin() as connection:
+            return (await connection.execute(_rule_of(kind, subject))).rowcount > 0
+
+    async def account_mode(self, account: str) -> RetrievalMode | None:
+        """Read an account's own default mode; one this build does not know counts as unset.
+
+        Args:
+            account: The account's ID.
+
+        Returns:
+            The mode, or ``None``.
+        """
+        statement = select(account_modes.c.mode).where(account_modes.c.account_id == account)
+        async with self.engine.connect() as connection:
+            text = (await connection.execute(statement)).scalar_one_or_none()
+        return RetrievalMode(text) if text in RetrievalMode else None
+
+    async def set_account_mode(self, account: str, mode: RetrievalMode | None) -> None:
+        """Replace an account's row; no mode deletes it.
+
+        Args:
+            account: The account's ID.
+            mode: The mode, or ``None``.
+        """
+        async with self.engine.execution_options(begin_immediate=True).begin() as connection:
+            await connection.execute(
+                delete(account_modes).where(account_modes.c.account_id == account)
+            )
+            if mode is not None:
+                await connection.execute(
+                    insert(account_modes).values(account_id=account, mode=mode.value)
+                )
+
+
+def _stored_modes(text: str) -> frozenset[RetrievalMode]:
+    """Read a rule's stored modes; one this build does not know is left out.
+
+    Args:
+        text: The JSON list of ``RetrievalMode`` values.
+
+    Returns:
+        The modes.
+    """
+    return frozenset(RetrievalMode(mode) for mode in json.loads(text) if mode in RetrievalMode)
+
+
+def _rule_of(kind: ModeRuleKind, subject: str) -> Delete:
+    """Build the statement that deletes one role's or group's rule.
+
+    Args:
+        kind: ``role`` or ``group``.
+        subject: The role or the group.
+
+    Returns:
+        The delete.
+    """
+    return delete(mode_rules).where(
+        mode_rules.c.kind == kind.value, mode_rules.c.subject == subject
+    )
 
 
 def _stored_thinking(text: str | None) -> ThinkingLevel | None:

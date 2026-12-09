@@ -24,10 +24,10 @@ export const JOB_ORIGINS = ["manual", "auto"] as const;
 /** "Queued within" presets of the date filter. */
 export const QUEUED_WITHIN = ["24h", "7d", "30d"] as const;
 
-export type JobState = (typeof JOB_STATES)[number];
-export type JobKind = (typeof JOB_KINDS)[number];
-export type JobOrigin = (typeof JOB_ORIGINS)[number];
-export type QueuedWithin = (typeof QUEUED_WITHIN)[number];
+type JobState = (typeof JOB_STATES)[number];
+type JobKind = (typeof JOB_KINDS)[number];
+type JobOrigin = (typeof JOB_ORIGINS)[number];
+type QueuedWithin = (typeof QUEUED_WITHIN)[number];
 
 /** The jobs table (DataTable v2): sortable by the API's fields, newest first by default. */
 export const JOBS_TABLE: TableConfig = {
@@ -68,7 +68,7 @@ const WITHIN_MS: Record<QueuedWithin, number> = {
 };
 
 /** What `GET /v1/jobs` filters and sorts by: the view without its page and size. */
-export interface JobsFilters {
+interface JobsFilters {
   q?: string;
   state?: readonly string[];
   kind?: readonly string[];

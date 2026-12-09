@@ -16,6 +16,17 @@ Feature: Search is hybrid: BM25 and vectors fused with reciprocal rank fusion
     Then the result says retrieval mode "hybrid"
     And no chunk from another version is returned
 
+  Scenario: A result says how the search ran
+    Given every chunk of "v1.4.0" is embedded
+    When an agent searches "how do I retry failed calls"
+    Then the result says the instance chose "hybrid" and names its steps with the embedding model "terms"
+
+  Scenario: A quoted phrase keeps only the results that hold it, the vectors' included
+    Given every chunk of "v1.4.0" is embedded
+    When an agent searches for the quoted phrase "failed calls"
+    Then the result says retrieval mode "hybrid"
+    And every result holds the words "failed calls" next to each other
+
   Scenario: Exact identifiers still come first
     Given every chunk of "v1.4.0" is embedded
     When an agent searches "RetryPolicy"
@@ -26,3 +37,4 @@ Feature: Search is hybrid: BM25 and vectors fused with reciprocal rank fusion
     And the embedding provider refuses every call
     When an agent searches "how do I retry failed calls"
     Then BM25 answers with fallback reason "embedding_unavailable"
+    And the result says "hybrid" was the mode chosen
