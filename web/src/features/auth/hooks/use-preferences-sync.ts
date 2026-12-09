@@ -24,7 +24,7 @@ const PATH = "/v1/account/preferences";
 const SAVE_DELAY_MS = 500;
 
 type AccountPreferences = { saved: boolean; preferences: Preferences };
-export type PreferencesSyncStatus = "browser" | "saving" | "saved" | "unavailable" | "error";
+type PreferencesSyncStatus = "browser" | "saving" | "saved" | "unavailable" | "error";
 type Status = PreferencesSyncStatus;
 
 let status: Status = "browser";

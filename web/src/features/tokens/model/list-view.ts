@@ -19,11 +19,11 @@ export const TOKEN_EXPIRIES = ["expired", "soon", "never"] as const;
 /** The last-use filter's choices. */
 export const TOKEN_USES = ["recent", "never"] as const;
 
-export type TokenScope = (typeof TOKEN_SCOPES)[number];
+type TokenScope = (typeof TOKEN_SCOPES)[number];
 /** A token's expiry as the filter sorts it ("later": more than a week away). */
-export type TokenExpiry = (typeof TOKEN_EXPIRIES)[number] | "later";
+type TokenExpiry = (typeof TOKEN_EXPIRIES)[number] | "later";
 /** A token's last use as the filter sorts it ("older": more than 30 days ago). */
-export type TokenUse = (typeof TOKEN_USES)[number] | "older";
+type TokenUse = (typeof TOKEN_USES)[number] | "older";
 
 /** The token table (DataTable v2, client mode): newest first, no page larger than the cap. */
 export const TOKENS_TABLE: TableConfig = {
@@ -33,7 +33,7 @@ export const TOKENS_TABLE: TableConfig = {
   maxRows: MAX_TOKENS,
 };
 
-export interface TokensView extends TableSearch {
+interface TokensView extends TableSearch {
   libraries?: TokenScope[] | undefined;
   expires?: (typeof TOKEN_EXPIRIES)[number][] | undefined;
   used?: (typeof TOKEN_USES)[number][] | undefined;

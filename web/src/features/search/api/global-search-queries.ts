@@ -6,7 +6,7 @@ import type { GlobalResults } from "../model/global";
 
 const SEARCH_LIMIT = 20;
 
-export interface GlobalArgs {
+interface GlobalArgs {
   q: string;
   /** `/owner/repo`: narrows the hits; the facet counts stay whole. */
   library: string | undefined;
