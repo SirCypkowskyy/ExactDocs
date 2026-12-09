@@ -456,7 +456,7 @@ def build_router(
             Query(max_length=MAX_TAGS, description="Repeat or comma-separate."),
         ] = None,
         tags_match: TagMatch = TagMatch.ANY,
-        limit: Annotated[int, Query(ge=1, le=50)] = 5,
+        limit: Annotated[int | None, Query(ge=1, le=50)] = None,
         mode: Annotated[
             str | None,
             Query(
@@ -492,7 +492,8 @@ def build_router(
             ref: The exact version; the default version without one.
             tags: Only chunks of articles so tagged.
             tags_match: `any` or `all` of the tags.
-            limit: How many results at most.
+            limit: How many results at most; without one, 3 when a reranker reordered them,
+                else 5.
             mode: The retrieval mode; the default without one.
             group_by: `chunk` (best first) or `article` (grouped by article).
             searcher: The account searching.

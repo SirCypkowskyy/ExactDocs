@@ -13100,7 +13100,7 @@ export interface operations {
                 /** @description Repeat or comma-separate. */
                 readonly tags?: readonly string[] | null;
                 readonly tags_match?: components["schemas"]["exactdocs__retrieval__models__TagMatch"];
-                readonly limit?: number;
+                readonly limit?: number | null;
                 /** @description `bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`, if available (422 `mode_unavailable` otherwise) and allowed for your account (403 `mode_not_allowed` otherwise). Default: your account's own mode, else the library's, else the instance's, else the best one configured. */
                 readonly mode?: string | null;
                 /** @description `chunk` (default here): the results best first. `article`: the same results grouped by article, as MCP's `search_docs` returns them (each result's `group`). */

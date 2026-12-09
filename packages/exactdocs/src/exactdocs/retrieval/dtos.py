@@ -147,8 +147,8 @@ class SearchDocsQuery(_Dto):
     """Only chunks of articles so tagged. Case-insensitive; a comma separates tags."""
     tags_match: TagMatch = Field(default=TagMatch.ANY)
     """`any`: at least one of `tags`; `all`: every one."""
-    limit: int = Field(default=5, ge=1, le=50)
-    """How many results to return, best first."""
+    limit: int | None = Field(default=None, ge=1, le=50)
+    """How many results to return, best first; none: 3 when a reranker reordered them, else 5."""
     mode: str | None = Field(default=None, max_length=MAX_NAME)
     """`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`, if configured; default: the
     library's mode, else the instance's, else the best one configured.

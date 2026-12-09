@@ -427,6 +427,16 @@ async def test_query_docs_is_reranked_too() -> None:
     assert [s.content for s in result.sections[:3]] == SECTIONS[2::-1]
 
 
+async def test_query_docs_budget_is_a_thousand_tokens_reranked_and_three_thousand_not() -> None:
+    reranked = await _world(limits=RerankLimits(top_n=3))
+    unreranked = await _world(roles=InstanceRoles())
+
+    small = await reranked.module.query_docs(QueryDocsQuery(library_id=LIB, query=QUERY))
+    large = await unreranked.module.query_docs(QueryDocsQuery(library_id=LIB, query=QUERY))
+
+    assert (small.budget_chars, large.budget_chars) == (4_000, 12_000)
+
+
 async def test_a_library_with_ai_off_is_never_sent_to_the_reranker() -> None:
     world = await _world()
     await world.module.set_library_retrieval(
@@ -451,6 +461,43 @@ async def test_without_a_reranker_role_nothing_is_reranked() -> None:
         result.retrieval.fallback_reason,
     ) == (False, 0, None)
     assert not world.reranker.calls
+
+
+# ---------------------------------------------------------------- default result size (#734)
+
+
+async def test_a_reranked_search_without_a_limit_returns_its_best_three() -> None:
+    world = await _world(limits=RerankLimits(top_n=8))
+
+    result = await world.module.search_docs(SearchDocsQuery(library=LIB, query=QUERY))
+
+    assert len(result.results) == 3
+    assert result.coverage.complete is False
+
+
+async def test_an_unreranked_search_without_a_limit_returns_five() -> None:
+    world = await _world(roles=InstanceRoles())
+
+    result = await world.module.search_docs(SearchDocsQuery(library=LIB, query=QUERY))
+
+    assert len(result.results) == 5
+
+
+async def test_a_search_whose_reranker_failed_returns_five_without_a_limit() -> None:
+    world = await _world(limits=RerankLimits(top_n=8), reranker=ScriptedReranker(scores=[1.0]))
+
+    result = await world.module.search_docs(SearchDocsQuery(library=LIB, query=QUERY))
+
+    assert result.retrieval.fallback_reason is FallbackReason.RERANKER_FAILED
+    assert len(result.results) == 5
+
+
+async def test_a_reranked_search_still_returns_the_limit_it_asks_for() -> None:
+    world = await _world(limits=RerankLimits(top_n=8))
+
+    result = await world.module.search_docs(SearchDocsQuery(library=LIB, query=QUERY, limit=50))
+
+    assert len(result.results) == len(SECTIONS)
 
 
 # ---------------------------------------------------------------- failures never fail a search

@@ -17,6 +17,9 @@
       a small CPU. Reranking stays off by default: its recall@5 gain (+3.8, p 0.031) is under the
       5-point margin (#744).
     - **Hosted models:** not measured yet; the local recommendation applies.
+    - **Result size:** with a reranker a search returns 3 results (`query-docs`: 1,000 tokens),
+      about 970 tokens and 28% of ten BM25 chunks, with no quality metric worse. Without one,
+      `query-docs` returns 3,000 tokens (about 2,400) and `search_docs` 5 results (#734).
     - From the retrieval run recorded on 26 and 27 November 2026, every result grouped by article
       as `search_docs` returns it (#575).
 
@@ -134,6 +137,22 @@ Until then, the local recommendation applies.[^agent-results]
 
 [^agent-results]: The first [agent results](agent/index.md), open-weight agents on Ollama Cloud with
     ExactDocs on BM25, measure the agent, not a hosted retrieval model.
+
+## Result size
+
+What a search returns by default, measured on the held-out part as whole chunks, estimated tokens
+(characters / 4) per question ([How little a search can return](retrieval/variants.md#how-little-a-search-can-return-734);
+decision: [Smaller search results by default](../decisions/result-size.md)):
+
+| Configuration | Default size | tokens / question | recall@1 | recall@5 | MRR |
+|---|---|---:|---|---|---|
+| BM25, before #734 | 10 chunks | 3,435 | 69.9% | 93.2% | 0.798 |
+| BM25, `query-docs` | 3,000 tokens | 2,436 | 69.2% | 91.7% | 0.786 |
+| BM25, `search_docs` | 5 results | 1,626 | 69.2% | *89.5%* | *0.779* |
+| a reranker (`gte-reranker-modernbert-base`) | 3 results, or 1,000 tokens in `query-docs` | 971 / 783 | **80.5%** / **79.7%** | 92.5% / 90.2% | **0.863** / 0.847 |
+
+Against BM25's ten chunks: **bold** significantly better, *italic* significantly worse. A caller
+can still pass a `limit` up to 50, and an operator can set `EXACTDOCS_QUERY_DOCS_TOKEN_BUDGET`.
 
 ## Known weak spots
 

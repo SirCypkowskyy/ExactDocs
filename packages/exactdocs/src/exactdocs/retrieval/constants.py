@@ -137,8 +137,17 @@ PATH_PREFIX_POOL: Final[int] = 200
 (#573): the backends filter tags natively, not paths, so a prefix narrows a deeper ranking. When
 the pool was cut short, the result is not ``complete``. Equal to ``MAX_RERANK_TOP_N``, a depth
 every pipeline already serves."""
-DEFAULT_QUERY_DOCS_TOKEN_BUDGET: Final[int] = 10_000
-"""Size budget of a ``query-docs`` answer, in estimated tokens, when the caller names none."""
+DEFAULT_QUERY_DOCS_TOKEN_BUDGET: Final[int] = 3_000
+"""Size budget of a ``query-docs`` answer, in estimated tokens, when the operator sets none and no
+reranker reordered the chunks: the mildest cut with no significant loss on BM25 (#734)."""
+RERANKED_QUERY_DOCS_TOKEN_BUDGET: Final[int] = 1_000
+"""Size budget of a ``query-docs`` answer when the operator sets none and a reranker reordered the
+chunks: about three of them, a third of the 10,000 of before #734 with no significant loss."""
+DEFAULT_SEARCH_LIMIT: Final[int] = 5
+"""Results of a ``search_docs`` call that names no ``limit`` when no reranker reordered them."""
+RERANKED_SEARCH_LIMIT: Final[int] = 3
+"""Results of a ``search_docs`` call that names no ``limit`` when a reranker reordered them (#734).
+"""
 
 # ---------------------------------------------------------------- use_cases (external indexes)
 EXTERNAL_WRITE_ATTEMPTS: Final[int] = 4
