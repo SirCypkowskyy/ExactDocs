@@ -49,6 +49,13 @@ Feature: An import publishes a complete version or nothing
     When "v1.3.0" is imported again
     Then "/fixture/docs-repo/v1.3.0" lists the same articles and chunks as before
 
+  Scenario: An unexpanded Markdown include is a visible markup problem
+    Given branch "include-warning" adds "docs/guide/include.md" with an unexpanded Markdown include ".tmp_examples/models_recursive.md"
+    When "docs/guide/include.md" of the fixture repository at "include-warning" is imported
+    Then the import succeeds
+    And the job lists "docs/guide/include.md" as imported with a markup problem naming ".tmp_examples/models_recursive.md" and "unexpanded Markdown include"
+    And "/fixture/docs-repo/include-warning" has the article "docs/guide/include.md"
+
   Scenario: Exclusions win over inclusions
     When "docs/**" of the fixture repository at "v1.3.0" is imported excluding "docs/archive/**"
     Then "/fixture/docs-repo/v1.3.0" has no article "docs/archive/old-release.md"

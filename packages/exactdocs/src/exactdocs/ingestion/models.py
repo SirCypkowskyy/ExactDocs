@@ -67,6 +67,7 @@ from exactdocs.ingestion.constants import (
     MAX_LOGO_PIXELS,
     MAX_LOGO_SIDE,
     MAX_LOGO_SVG_ELEMENTS,
+    MAX_MARKUP_REASON,
     MAX_PREVIOUS_VERSION_CHARS,
     MAX_PREVIOUS_VERSIONS,
     MAX_README_LOGOS,
@@ -107,6 +108,7 @@ from exactdocs.ingestion.constants._models import (
     _LOGO_NAME,
     _LOGO_WORDS,
     _LOOPBACK,
+    _MARKDOWN_INCLUDE,
     _MAX_BRANCH,
     _MAX_IMAGE_DEPTH,
     _MAX_KEY,
@@ -326,6 +328,38 @@ def parse_article(path: str, source: str) -> ParsedArticle:
         problems=(*problems, *declared_problems),
         images=image_paths(path, body),
     )
+
+
+def markdown_include_problems(body: str) -> tuple[str, ...]:
+    """List the markdown-include targets left unexpanded in an article's prose.
+
+    Fenced, indented and inline code are examples rather than include directives. A repeated
+    target produces one problem, and each reason stays within the common markup-reason limit.
+
+    Args:
+        body: The article's Markdown body.
+
+    Returns:
+        One problem per distinct include target, in document order.
+    """
+    if "{!" not in body:
+        return ()
+    targets = dict.fromkeys(
+        target
+        for token in _markdown.parse(body)
+        if token.type == "inline"
+        for child in token.children or ()
+        if child.type == "text"
+        for match in _MARKDOWN_INCLUDE.finditer(child.content)
+        if (target := match["target"].strip())
+    )
+    problems = []
+    for target in targets:
+        reason = f"unexpanded Markdown include: {target}"
+        problems.append(
+            reason if len(reason) <= MAX_MARKUP_REASON else reason[: MAX_MARKUP_REASON - 1] + "…"
+        )
+    return tuple(problems)
 
 
 def _declared(front_matter: Mapping[str, Any]) -> tuple[tuple[str, ...], list[str]]:
@@ -954,7 +988,8 @@ class ProblemCode(StrEnum):
     """The instruction files (repo guidance) could not be read; the version has none."""
     MARKUP = "markup"
     """The article was imported, but some of its markup was not converted: an unknown
-    reStructuredText directive or role (kept as text), or an include that could not be read."""
+    reStructuredText directive or role (kept as text), or an include that could not be read or
+    was left unexpanded."""
 
     @property
     def is_skip(self) -> bool:

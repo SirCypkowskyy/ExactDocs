@@ -229,6 +229,7 @@ from exactdocs.ingestion.models import (
     is_restructuredtext,
     is_unordered,
     logo_candidates,
+    markdown_include_problems,
     parse_article,
     parse_context7,
     parse_push,
@@ -3765,8 +3766,9 @@ def _parse(
     """Parse the files read, unless an earlier import stored them; list every file's problems.
 
     A file skipped while reading, or that cannot be parsed, is left out with a problem; an
-    article imported with notes on its front matter is listed with them. A converted
-    (reStructuredText) file is taken as it is, its notes listed as markup problems.
+    article imported with notes on its front matter is listed with them, and unexpanded Markdown
+    includes are listed as markup problems. A converted (reStructuredText) file is taken as it
+    is, its notes listed as markup problems too.
 
     Args:
         paths: The batch's files.
@@ -3799,6 +3801,9 @@ def _parse(
         loaded.append((path, blob_sha, parsed))
         # The article is imported; the note is listed.
         problems.extend((shown, code, note) for note in parsed.problems)
+        problems.extend(
+            (shown, ProblemCode.MARKUP, note) for note in markdown_include_problems(parsed.body)
+        )
     return loaded, problems
 
 
