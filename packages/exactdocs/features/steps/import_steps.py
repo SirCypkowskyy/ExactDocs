@@ -295,6 +295,7 @@ def step_add_markdown_include(context: Context, branch: str, path: str, target: 
     context.fixture_git("add", path, cwd=repo)
     context.fixture_git("-c", "user.name=Fixture", "-c", "user.email=f@exactdocs.invalid",
                         "commit", "-q", "-m", "docs: add a Markdown include", cwd=repo)  # fmt: skip
+    context.fixture_git("checkout", "-q", "main", cwd=repo)
 
 
 @when('"{paths}" of the fixture repository at "{ref}" is imported excluding "{exclusion}"')
