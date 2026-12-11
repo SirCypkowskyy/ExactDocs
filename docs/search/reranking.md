@@ -65,7 +65,8 @@ stop.
 
 Use **`Alibaba-NLP/gte-reranker-modernbert-base`** (150M parameters, Apache-2.0) where it has a
 GPU, through TEI, or a CPU with many cores to itself. Keep `Xenova/ms-marco-MiniLM-L-6-v2` on a
-small CPU (#744).
+small CPU (#744). For a hosted reranker, `jina-reranker-v3` (Jina's base URL above) and an LLM
+judge were measured too ([Recommended defaults](../benchmark/defaults.md#hosted-models)).
 
 On the golden set's held-out part (133 answerable questions), over BM25's first 32 chunks at
 `default`:
