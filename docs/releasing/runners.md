@@ -188,8 +188,9 @@ sources are in `deploy/runners/cloudrun/` and `deploy/runners/cloud_run.py`.
    Cloud Run service (`deploy/runners/cloudrun/dispatcher/dispatcher.py`, standard library only).
 3. The dispatcher checks the `X-Hub-Signature-256` header against the webhook secret and drops
    requests without a valid signature. It ignores other events, other repositories and every job
-   that does not ask for the `cloudrun` label or asks for a label the runner lacks (the VMs' jobs
-   among them).
+   that asks for a label the runner lacks (the VMs' jobs among them). GitHub gives a job to any
+   runner that has all of its labels, so a job that asks for only some of them (`[self-hosted]`,
+   say) goes through the same checks as a `cloudrun` job.
 4. It reads the job's run from the GitHub API. The run's `head_repository` must be this
    repository, so a fork's code never gets a runner, and the webhook's sender and the run's
    triggering actor must be the repository owner or an allowed actor (`dependabot[bot]` by
@@ -198,7 +199,11 @@ sources are in `deploy/runners/cloudrun/` and `deploy/runners/cloud_run.py`.
    a runner started for someone else's job.
 5. It asks GitHub for a just-in-time runner configuration
    (`POST /repos/{owner}/{repo}/actions/runners/generate-jitconfig`) named `cloudrun-<job id>`.
-   A redelivered webhook gets HTTP 409 for the same name and starts nothing.
+   A redelivered webhook gets HTTP 409 for the same name and starts nothing. Once that runner
+   has finished, GitHub has removed it and a redelivery starts a new one, which takes another
+   queued job or stops after 10 minutes. The dispatcher does not check that the job is still
+   queued: runners take any job with their labels, so the job may already be running on a
+   runner started for another job, whose own job then needs this runner.
 6. It starts one execution of the Cloud Run job `exactdocs-ci-runner` and passes the
    configuration in `JIT_CONFIG`. If the start fails, it deletes the runner it registered.
 7. The container runs `run.sh --jitconfig` from the pinned Actions runner

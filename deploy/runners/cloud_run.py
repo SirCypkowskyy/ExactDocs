@@ -63,6 +63,12 @@ def gcloud_command(exe: str) -> list[str]:
     A ``.cmd`` file runs in cmd.exe, which reads ``^``, ``(``, ``)``, ``&`` and ``|`` in the
     arguments (``--format=value(name)``). ``gcloud.cmd`` only starts ``lib/gcloud.py`` with the
     SDK's Python (``CLOUDSDK_PYTHON``, else the bundled one), so the script does that itself.
+
+    Returns:
+        The command line that starts gcloud, before its arguments.
+
+    Raises:
+        SystemExit: gcloud's Python or ``lib/gcloud.py`` cannot be found.
     """
     if not exe.lower().endswith((".cmd", ".bat")):
         return [exe]
@@ -76,7 +82,14 @@ def gcloud_command(exe: str) -> list[str]:
 
 
 def gcloud(*args: str, check: bool = True, stdin: str | None = None) -> tuple[int, str]:
-    """Run gcloud and return (exit code, stdout); stderr goes to the console, stdin unechoed."""
+    """Run gcloud; stderr goes to the console, stdin is not echoed.
+
+    Returns:
+        The exit code and the stripped stdout.
+
+    Raises:
+        SystemExit: gcloud is not on PATH, or it failed and ``check`` is set.
+    """
     exe = shutil.which("gcloud")
     if exe is None:
         raise SystemExit("gcloud is not on PATH")
@@ -90,13 +103,24 @@ def gcloud(*args: str, check: bool = True, stdin: str | None = None) -> tuple[in
 
 
 def exists(*args: str) -> bool:
-    """Whether a `gcloud ... describe` finds the resource."""
+    """Whether a `gcloud ... describe` finds the resource.
+
+    Returns:
+        True when the describe command succeeds.
+    """
     code, _ = gcloud(*args, "--format=value(name)", check=False)
     return code == 0
 
 
 def github_repository() -> str:
-    """owner/name of the `origin` remote."""
+    """The GitHub repository of the `origin` remote.
+
+    Returns:
+        Its owner/name.
+
+    Raises:
+        SystemExit: the remote's URL is not a GitHub repository.
+    """
     git = shutil.which("git") or "git"
     url = subprocess.run(
         [git, "-C", str(ROOT), "remote", "get-url", "origin"],
@@ -111,7 +135,11 @@ def github_repository() -> str:
 
 
 def image_tag(source: Path) -> str:
-    """Tag an image with the hash of its build context, so unrelated commits reuse the image."""
+    """Tag an image with the hash of its build context, so unrelated commits reuse the image.
+
+    Returns:
+        The first 16 hex digits of the SHA-256 of the context's paths and contents.
+    """
     digest = hashlib.sha256()
     files = [p for p in source.rglob("*") if p.is_file() and "__pycache__" not in p.parts]
     for path in sorted(files):
@@ -135,12 +163,20 @@ class Config:
         self.bucket = f"gs://{project}-{PREFIX}-builds"
 
     def account(self, name: str) -> str:
-        """The email of one of the service accounts."""
+        """The email of one of the service accounts.
+
+        Returns:
+            ``name@project.iam.gserviceaccount.com``.
+        """
         return f"{name}@{self.project}.iam.gserviceaccount.com"
 
 
 def read_env(path: Path) -> dict[str, str]:
-    """The KEY=value lines of an env file (none if it does not exist)."""
+    """The KEY=value lines of an env file.
+
+    Returns:
+        The values by key; none if the file does not exist.
+    """
     values = {}
     if path.exists():
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -227,6 +263,7 @@ def build(cfg: Config, image: str, source: Path, machine: str | None) -> None:
 
 
 def _accounts_and_storage(cfg: Config) -> None:
+    """Create the image repository, the service accounts and the build bucket; grant roles."""
     if not exists(
         "artifacts", "repositories", "describe", REPOSITORY, f"--location={cfg.region}", cfg.p
     ):
@@ -294,7 +331,11 @@ def _accounts_and_storage(cfg: Config) -> None:
 
 
 def deploy(cfg: Config, actors: Sequence[str] = DEFAULT_ACTORS) -> None:
-    """Create everything that is missing, build changed images, deploy the job and the service."""
+    """Create everything that is missing, build changed images, deploy the job and the service.
+
+    Raises:
+        SystemExit: a gcloud command failed, or the secrets do not exist yet.
+    """
     gcloud("projects", "describe", cfg.project, "--format=value(projectId)")
     gcloud("services", "enable", *APIS, cfg.p)
     _accounts_and_storage(cfg)
@@ -380,7 +421,11 @@ def deploy(cfg: Config, actors: Sequence[str] = DEFAULT_ACTORS) -> None:
 
 
 def dispatcher_env(repository: str, job_name: str, actors: Sequence[str]) -> dict[str, str]:
-    """The dispatcher's settings, for ``--env-vars-file`` (no delimiter, no shell reads them)."""
+    """The dispatcher's settings, for ``--env-vars-file`` (no delimiter, no shell reads them).
+
+    Returns:
+        The environment variables by name.
+    """
     return {
         "GITHUB_REPOSITORY": repository,
         "RUNNER_JOB": job_name,

@@ -117,17 +117,36 @@ def test_the_cloud_run_runners_are_picked_only_in_ephemeral_mode(runs_on: str | 
 
 
 def _needs_docker(job: dict[str, Any]) -> bool:
-    """Service containers, a Docker action, or a step line that runs the docker CLI."""
-    if "services" in job:
+    """Service containers, a job container, a Docker action or image, or a step line that runs
+    the docker CLI."""
+    if "services" in job or "container" in job:
         return True
     for step in job.get("steps", []):
-        if str(step.get("uses", "")).startswith("docker/"):
+        if str(step.get("uses", "")).startswith(("docker/", "docker://")):
             return True
         if any(
             line.strip().startswith("docker ") for line in str(step.get("run", "")).splitlines()
         ):
             return True
     return False
+
+
+@pytest.mark.parametrize(
+    "job",
+    [
+        {"services": {"postgres": {"image": "postgres"}}},
+        {"container": "python:3.14"},
+        {"steps": [{"uses": "docker/build-push-action@v7"}]},
+        {"steps": [{"uses": "docker://alpine:3"}]},
+        {"steps": [{"run": "uv sync\n  docker run --rm alpine true"}]},
+    ],
+)
+def test_every_way_a_job_uses_docker_is_found(job: dict[str, Any]) -> None:
+    assert _needs_docker(job)
+
+
+def test_a_job_without_docker_is_not_flagged() -> None:
+    assert not _needs_docker({"steps": [{"uses": "actions/checkout@v7"}, {"run": "uv sync"}]})
 
 
 DOCKER_JOBS = {

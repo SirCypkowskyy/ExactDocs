@@ -176,6 +176,15 @@ def test_a_queued_job_with_the_cloud_run_labels_is_ours() -> None:
 
 
 @pytest.mark.parametrize(
+    "labels", [["self-hosted"], ["self-hosted", "Linux", "X64"], ["exactdocs"]]
+)
+def test_a_job_a_cloud_run_runner_could_take_is_ours(labels: list[str]) -> None:
+    """A runner takes any queued job whose labels it all has, ``cloudrun`` or not: a fork's
+    ``[self-hosted]`` job must be refused too, or it could take a runner started for another job."""
+    assert dispatcher.ours("workflow_job", payload(labels=labels), REPO) is not None
+
+
+@pytest.mark.parametrize(
     ("event", "body"),
     [
         ("push", payload()),
@@ -184,6 +193,7 @@ def test_a_queued_job_with_the_cloud_run_labels_is_ours() -> None:
         ("workflow_job", payload(labels=GCP)),  # the VMs' jobs
         ("workflow_job", payload(labels=["ubuntu-24.04"])),
         ("workflow_job", payload(labels=[*CLOUD_RUN, "gpu"])),  # a label the runner lacks
+        ("workflow_job", payload(labels=[])),
         ("workflow_job", payload(job_id="42")),
         ("workflow_job", payload(run_id=None)),
     ],
@@ -273,6 +283,15 @@ def test_a_refused_job_gets_its_run_cancelled(monkeypatch: pytest.MonkeyPatch) -
     assert (status, text) == (202, "refused")
     assert apis.kinds() == ["GET 7", "POST cancel"]
     assert apis.calls[1][1].endswith("/repos/Owner/Repo/actions/runs/7/cancel")
+
+
+def test_a_fork_job_without_the_cloud_run_label_gets_its_run_cancelled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    apis = FakeApis(run(head="someone/Repo", actor="someone"))
+    status, text, _ = post(payload(labels=["self-hosted"], sender="someone"), monkeypatch, apis)
+    assert (status, text) == (202, "refused")
+    assert apis.kinds() == ["GET 7", "POST cancel"]
 
 
 def test_a_run_that_already_finished_is_not_an_error(monkeypatch: pytest.MonkeyPatch) -> None:

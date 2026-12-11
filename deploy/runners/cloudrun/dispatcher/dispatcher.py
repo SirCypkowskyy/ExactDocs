@@ -2,7 +2,7 @@
 
 The service verifies the webhook signature, checks that the job's run comes from this repository
 (not a fork) and from an actor it serves, asks GitHub for a just-in-time runner configuration and
-starts one execution of the runner job with it. A job that asks for the Cloud Run labels but is
+starts one execution of the runner job with it. A job a Cloud Run runner could take that is
 refused gets its run cancelled, so it cannot take a runner started for another job.
 Standard library only, so the image has no third-party dependencies.
 
@@ -30,9 +30,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, ClassVar
 
 RUNNER_LABELS = ("self-hosted", "Linux", "X64", "exactdocs", "cloudrun")
-"""The labels the runner registers with. A job is served only when all of its labels are here."""
-OWN_LABEL = "cloudrun"
-"""A job that asks for this label wants a Cloud Run runner; any other job is none of ours."""
+"""The labels the runner registers with. A job is ours when all of its labels are here."""
 RUNNER_GROUP_ID = 1  # the default runner group of a repository
 GITHUB_API = "https://api.github.com"
 RUN_API = "https://run.googleapis.com/v2"
@@ -52,7 +50,14 @@ class HttpError(Exception):
 
 
 def http_json(method: str, url: str, headers: Mapping[str, str], payload: object = None) -> Any:  # ruff: ignore[any-type] - decoded JSON
-    """Send a request and return the decoded JSON body (``None`` for an empty body)."""
+    """Send a request to GitHub or Google.
+
+    Returns:
+        The decoded JSON body, ``None`` for an empty body.
+
+    Raises:
+        HttpError: the answer is not 2xx.
+    """
     data = None if payload is None else json.dumps(payload).encode()
     request = urllib.request.Request(url, data=data, method=method, headers=dict(headers))  # ruff: ignore[suspicious-url-open-usage] - fixed URLs
     if data is not None:
@@ -66,7 +71,11 @@ def http_json(method: str, url: str, headers: Mapping[str, str], payload: object
 
 
 def signature_ok(secret: str, body: bytes, header: str | None) -> bool:
-    """Whether ``X-Hub-Signature-256`` is the HMAC of the body with the webhook secret."""
+    """Whether ``X-Hub-Signature-256`` is the HMAC of the body with the webhook secret.
+
+    Returns:
+        True for a ``sha256=`` HMAC that matches, compared in constant time.
+    """
     if not secret or not header or not header.startswith("sha256="):
         return False
     expected = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
@@ -74,10 +83,15 @@ def signature_ok(secret: str, body: bytes, header: str | None) -> bool:
 
 
 def ours(event: str | None, payload: Mapping[str, Any], repository: str) -> dict[str, Any] | None:
-    """The queued job of this repository that asks for the Cloud Run labels, or ``None``.
+    """The queued job of this repository that a Cloud Run runner could take, or ``None``.
 
-    A job with a label the runner lacks (another runner's, or a typo) is not ours: a runner
-    started for it would never get it.
+    GitHub gives a job to any runner that has all of its labels, so a job that asks only for
+    ``self-hosted`` is ours too, ``cloudrun`` or not: it must pass the checks, or a fork could
+    take a runner started for another job. A job with a label the runner lacks (another
+    runner's, or a typo) is not ours: a runner started for it would never get it.
+
+    Returns:
+        The payload's ``workflow_job``, or ``None``.
     """
     if event != "workflow_job" or payload.get("action") != "queued":
         return None
@@ -87,7 +101,7 @@ def ours(event: str | None, payload: Mapping[str, Any], repository: str) -> dict
     job = payload.get("workflow_job") or {}
     labels = {str(label).lower() for label in job.get("labels") or []}
     known = {label.lower() for label in RUNNER_LABELS}
-    if OWN_LABEL not in labels or not labels <= known:
+    if not labels or not labels <= known:
         return None
     if not isinstance(job.get("id"), int) or not isinstance(job.get("run_id"), int):
         return None
@@ -95,6 +109,11 @@ def ours(event: str | None, payload: Mapping[str, Any], repository: str) -> dict
 
 
 def _login(user: object) -> str:
+    """The lower-case login of a GitHub user object, or ``""``.
+
+    Returns:
+        The login.
+    """
     return str((user or {}).get("login") or "").lower() if isinstance(user, dict) else ""
 
 
@@ -106,6 +125,9 @@ def refusal(
     The run's code must come from a branch of this repository (``head_repository``): a fork's
     pull request never reaches a Cloud Run runner. The webhook's sender and the run's triggering
     actor must both be the repository owner or one of ``actors``.
+
+    Returns:
+        The reason, or ``None``.
     """
     head = str((run.get("head_repository") or {}).get("full_name") or "")
     if head.lower() != repository.lower():
@@ -122,7 +144,11 @@ def refusal(
 
 
 def github_headers(token: str) -> dict[str, str]:
-    """The headers of every GitHub REST call."""
+    """The headers of every GitHub REST call.
+
+    Returns:
+        The headers, with the token as a bearer token.
+    """
     return {
         "Accept": "application/vnd.github+json",
         "Authorization": f"Bearer {token}",
@@ -134,7 +160,14 @@ def github_headers(token: str) -> dict[str, str]:
 def start(job: Mapping[str, Any], env: Mapping[str, str]) -> str:
     """Create a just-in-time runner for the job and start one runner execution.
 
-    Returns a short status: ``started``, or ``duplicate`` for a redelivered webhook.
+    Returns:
+        ``started``, or ``duplicate`` for a redelivered webhook.
+
+    Raises:
+        HttpError: GitHub or Google refused a call (after removing a registered runner).
+        OSError: a call failed on the network.
+        KeyError: an answer lacked a field.
+        ValueError: an answer was not JSON.
     """
     repository = env["GITHUB_REPOSITORY"]
     headers = github_headers(env["GITHUB_TOKEN"])
@@ -178,7 +211,14 @@ def start(job: Mapping[str, Any], env: Mapping[str, str]) -> str:
 
 
 def handle(payload: Mapping[str, Any], job: Mapping[str, Any], env: Mapping[str, str]) -> str:
-    """Serve one of our queued jobs: start a runner, or refuse it and cancel its run."""
+    """Serve one of our queued jobs: start a runner, or refuse it and cancel its run.
+
+    Returns:
+        ``started``, ``duplicate`` or ``refused``.
+
+    Raises:
+        HttpError: GitHub refused a call (a 409 on the cancel is not an error).
+    """
     repository = env["GITHUB_REPOSITORY"]
     headers = github_headers(env["GITHUB_TOKEN"])
     run = http_json("GET", f"{GITHUB_API}/repos/{repository}/actions/runs/{job['run_id']}", headers)
@@ -200,7 +240,14 @@ def handle(payload: Mapping[str, Any], job: Mapping[str, Any], env: Mapping[str,
 
 
 def settings(environ: Mapping[str, str]) -> dict[str, str]:
-    """Read the configuration; secrets piped into Secret Manager often end with a newline."""
+    """Read the configuration; secrets piped into Secret Manager often end with a newline.
+
+    Returns:
+        The stripped settings by name.
+
+    Raises:
+        SystemExit: a required variable is missing or empty.
+    """
     names = ("GITHUB_REPOSITORY", "GITHUB_TOKEN", "WEBHOOK_SECRET", "RUNNER_JOB")
     values = {name: (environ.get(name) or "").strip() for name in names}
     missing = [name for name, value in values.items() if not value]
