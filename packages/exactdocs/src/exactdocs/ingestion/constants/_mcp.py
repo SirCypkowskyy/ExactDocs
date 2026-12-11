@@ -3,6 +3,9 @@
 import re
 from typing import Final
 
+from exactdocs.ingestion.constants._models import ARTICLE_SUFFIXES
+from exactdocs.ingestion.constants._restructuredtext import EXPLICIT_SUFFIXES
+
 DEFAULT_MCP_IMPORT_HOSTS: Final[tuple[str, ...]] = (
     "github.com",
     "gitlab.com",
@@ -24,6 +27,15 @@ STATUS_SCAN: Final[int] = 100
 """How many of the newest jobs ``import_status`` looks through for the caller's own."""
 MAX_ANSWER_REF: Final[int] = 100
 """The most characters of a ref name an answer repeats; refs are untrusted repository text."""
+MAX_ANSWER_ERROR: Final[int] = 300
+"""The most characters of a failed job's message an answer repeats (#754)."""
+MAX_ANSWER_PATHS: Final[int] = 300
+"""The most characters of a library's paths an answer repeats (#754)."""
+READ_SUFFIXES: Final[str] = (
+    ", ".join(s for s in ARTICLE_SUFFIXES if s not in EXPLICIT_SUFFIXES)
+    + f" ({', '.join(EXPLICIT_SUFFIXES)} only when a path names it)"
+)
+"""The file types an import reads, as ``import_status`` names them after ``no_articles`` (#754)."""
 HTTPS_PORT: Final[int] = 443
 """The only port a source over MCP may name."""
 _SHORTHAND: Final[re.Pattern[str]] = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")

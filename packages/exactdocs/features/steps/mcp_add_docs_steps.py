@@ -21,6 +21,7 @@ from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.constants import SESSION_COOKIE
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli
+from exactdocs.ingestion.errors import NoArticlesError
 from exactdocs.ingestion.models import RepositoryUrl
 from steps import library_roles_steps as roles
 from steps.http_steps import DEMO_COOKIE, store_demo_catalog
@@ -230,6 +231,19 @@ def step_added(context: Context, source: str) -> None:
     context.job = answer.rsplit("job ", 1)[1]
 
 
+@given('the admin added "{source}" over MCP with the paths "{paths}"')
+def step_added_paths(context: Context, source: str, paths: str) -> None:
+    answer = _call(context, "the admin", "add_docs", {"source": source, "paths": paths.split(",")})
+    assert answer.startswith("queued "), answer
+    context.job = answer.rsplit("job ", 1)[1]
+
+
+@when('{who} calls add_docs with source "{source}" and the paths "{paths}"')
+def step_add_paths(context: Context, who: str, source: str, paths: str) -> None:
+    context.calls_before = context.mirrored_git.calls
+    _call(context, who, "add_docs", {"source": source, "paths": paths.split(",")})
+
+
 @when('{who} calls add_docs with source "{source}" and ref "{ref}" again')
 @when('{who} calls add_docs with source "{source}" and ref "{ref}"')
 def step_add_ref(context: Context, who: str, source: str, ref: str) -> None:
@@ -374,3 +388,37 @@ def _error(context: Context, code: str) -> None:
 @then("no git command ran")
 def step_no_git(context: Context) -> None:
     assert context.mirrored_git.calls == context.calls_before, "git was asked"
+
+
+@then('the answer starts "{start}"')
+def step_answer_starts(context: Context, start: str) -> None:
+    assert context.answer.startswith(start), context.answer
+
+
+@then('the answer names the error\'s message, the paths "{paths}" and the suffixes "{suffixes}"')
+def step_no_articles_explained(context: Context, paths: str, suffixes: str) -> None:
+    answer = context.answer
+    assert str(NoArticlesError()) in answer, answer
+    assert f"paths: {paths}" in answer, answer
+    assert suffixes in answer, answer
+    assert "add_docs" in answer, answer
+
+
+@then('the answer queues the import of "{ref}" again')
+def step_queued_again(context: Context, ref: str) -> None:
+    head = f"queued /fixture/docs-repo@{ref} ({_sha(context, ref)}), job "
+    line = next((x for x in context.answer.splitlines() if x.startswith(head)), None)
+    assert line is not None, context.answer
+    context.job = line.removeprefix(head)
+
+
+@then('the library "{library}" has the paths "{paths}"')
+def step_library_paths(context: Context, library: str, paths: str) -> None:
+    found = roles.send_as(context, "GET", f"/api/v1/libraries{library}", session=DEMO_COOKIE)
+    assert found.status_code == HTTPStatus.OK, found.text
+    assert found.json()["settings"]["include_paths"] == paths.split(","), found.json()["settings"]
+
+
+@then("the answer says the paths are changed in the web UI")
+def step_web_ui(context: Context) -> None:
+    assert "web UI" in context.answer, context.answer
