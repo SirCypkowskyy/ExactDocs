@@ -207,7 +207,8 @@ MAX_IMAGES: Final[int] = 1000
 MAX_JOB_PROBLEMS: Final[int] = 1000
 """File problems one job records; more are counted, not kept."""
 MAX_JOB_NOTES: Final[int] = 200
-"""Front matter notes one job records (below ``MAX_JOB_PROBLEMS``); more are dropped."""
+"""Article notes (front matter, markup) one job records (below ``MAX_JOB_PROBLEMS``); more are
+dropped."""
 IMAGE_TYPES: Final[tuple[str, ...]] = (
     "image/png",
     "image/jpeg",

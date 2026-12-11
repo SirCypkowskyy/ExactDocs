@@ -1118,13 +1118,14 @@ def test_a_job_lists_a_bounded_number_of_skipped_files() -> None:
     assert job.skipped_count == MAX_JOB_PROBLEMS + 50
 
 
-def test_front_matter_notes_are_capped_apart_and_never_crowd_out_skips() -> None:
+@pytest.mark.parametrize("note", [ProblemCode.FRONT_MATTER, ProblemCode.MARKUP])
+def test_notes_are_capped_apart_and_never_crowd_out_skips(note: ProblemCode) -> None:
     job = make_job()
     for i in range(MAX_JOB_NOTES + 30):
-        job = job.with_problem(f"n/{i}.md", ProblemCode.FRONT_MATTER, "note")
+        job = job.with_problem(f"n/{i}.md", note, "note")
     for i in range(MAX_JOB_PROBLEMS + 5):
         job = job.with_problem(f"docs/{i}.md", ProblemCode.BINARY, "skipped")
-    job = job.with_problem("late.md", ProblemCode.FRONT_MATTER, "ignored")  # notes are full
+    job = job.with_problem("late.md", note, "ignored")  # notes are full
 
     assert job.notes == MAX_JOB_NOTES
     assert job.skipped_count == MAX_JOB_PROBLEMS + 5

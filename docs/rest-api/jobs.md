@@ -181,7 +181,7 @@ Asking again while it stops answers the same job.
 
 - Text is decoded as UTF-8, then UTF-16/32 announced by a byte order mark, then Windows-1252
   (which covers Latin-1 files).
-- At most 1000 skips and 200 `front_matter` notes are listed.
+- At most 1000 skips and 200 `front_matter` or `markup` notes are listed.
 
 !!! warning "New codes may be added"
     Clients must treat an unknown `code` as a generic problem, using `is_skip` to tell skips from

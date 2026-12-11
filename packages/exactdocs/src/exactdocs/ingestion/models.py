@@ -1002,6 +1002,11 @@ class ProblemCode(StrEnum):
             ProblemCode.INSTRUCTION_FILES,
         }
 
+    @property
+    def is_article_note(self) -> bool:
+        """Whether it is a per-article note, listed up to ``MAX_JOB_NOTES`` apart from skips."""
+        return self in {ProblemCode.FRONT_MATTER, ProblemCode.MARKUP}
+
 
 class SyncErrorCode(StrEnum):
     """Why a re-sync could not bring a version up to date; stable, clients may branch on it.
@@ -1236,8 +1241,8 @@ class Job:
         """Record a problem with a file; the job goes on.
 
         Skips are kept up to ``MAX_JOB_PROBLEMS``, then counted in one ``truncated`` marker.
-        Notes (``front_matter``) have a separate, lower ``MAX_JOB_NOTES`` and are dropped beyond
-        it, so they can never crowd skips out.
+        Notes on imported articles (``front_matter``, ``markup``) have a separate, lower
+        ``MAX_JOB_NOTES`` and are dropped beyond it, so they can never crowd skips out.
 
         Args:
             path: The file's repository path.
@@ -1247,7 +1252,7 @@ class Job:
         Returns:
             The job with the problem recorded, counted or dropped.
         """
-        if code is ProblemCode.FRONT_MATTER:
+        if code.is_article_note:
             if self.notes >= MAX_JOB_NOTES:
                 return self
             problem = FileProblem(path=path, code=code, reason=reason)
