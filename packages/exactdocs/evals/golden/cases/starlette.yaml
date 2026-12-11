@@ -16,6 +16,7 @@ cases:
     facts:
     - an async context manager is passed as the lifespan argument of Starlette
     - code before the yield runs at startup, code after it at shutdown
+    extra_facts:
     - no request is served until the lifespan has run
 
 - name: 'starlette 1.10.0: Can I still register startup handlers with on_startup or @app.on_event?'
@@ -32,6 +33,7 @@ cases:
     facts:
     - on_startup and on_shutdown were removed in 1.0.0rc1
     - the on_event() decorator was removed too
+    extra_facts:
     - the lifespan parameter replaces them
 
 - name: 'starlette 0.52.1: What is the default max_age of SessionMiddleware?'
@@ -48,6 +50,7 @@ cases:
     facts:
     - max_age is the session expiry time in seconds
     - it defaults to 2 weeks
+    extra_facts:
     - None makes the cookie last as long as the browser session
 
 - name: 'starlette 0.52.1: Since when can lifespan state be read as request.state["key"]?'
@@ -64,6 +67,7 @@ cases:
       2026), with `Request` generic over the state type for type safety.
     facts:
     - dictionary-style state access was introduced in 0.52.0
+    extra_facts:
     - Request is generic over the state type, so the access is typed
 
 - name: 'starlette 0.52.1: How do I create an HTTP client once at startup and use it in my request handlers?'
@@ -81,6 +85,7 @@ cases:
     facts:
     - the lifespan yields a dictionary of state
     - handlers read the state from request.state
+    extra_facts:
     - the request gets a shallow copy of the lifespan state
 
 - name: 'starlette 0.27.0: How do I send a 103 Early Hints response?'
@@ -110,6 +115,7 @@ cases:
     facts:
     - request.client is a named two-tuple
     - request.client.host holds the hostname or IP address
+    extra_facts:
     - request.client.port holds the port
     - either item may be None
 
@@ -144,6 +150,7 @@ cases:
     facts:
     - the overridable methods are on_connect, on_receive and on_disconnect
     - on_disconnect receives the websocket and the close_code
+    extra_facts:
     - the encoding attribute can be json, bytes or text
 
 - name: 'starlette 0.27.0: How can a route accept an ISO datetime in the URL and give my handler a datetime object?'
@@ -178,8 +185,9 @@ cases:
       By default `TestClient` raises any exception from the application. Create it with
       `TestClient(app, raise_server_exceptions=False)` to get the 500 response instead.
     facts:
-    - TestClient raises application exceptions by default
     - pass raise_server_exceptions=False to get the 500 response
+    extra_facts:
+    - TestClient raises application exceptions by default
 
 - name: 'starlette 0.27.0: How do I restrict an endpoint to admins and hide it with a 404 from everyone else?'
   inputs:
@@ -196,6 +204,7 @@ cases:
     facts:
     - the requires decorator takes one or several required scopes
     - status_code=404 replaces the default 403 response
+    extra_facts:
     - by default 403 is returned when permissions are not granted
 
 - name: 'starlette 0.27.0: How do I serve the static assets that ship inside an installed Python package?'
@@ -213,6 +222,7 @@ cases:
       give a tuple such as `('bootstrap4', 'static')` to use another directory.
     facts:
     - StaticFiles takes a packages argument listing Python packages
+    extra_facts:
     - by default it looks for a statics directory in each package
     - a tuple of package and directory name changes that directory
 
@@ -232,6 +242,7 @@ cases:
     facts:
     - BaseHTTPMiddleware prevents ContextVar changes from propagating upwards
     - a value set in the endpoint is not visible in the middleware
+    extra_facts:
     - pure ASGI middleware avoids the limitation
 
 - name: 'starlette 0.27.0: What is the difference between raising HTTPException and an unexpected error in Starlette?'
@@ -267,6 +278,7 @@ cases:
       across requests.
     facts:
     - ASGI middleware should be stateless
+    extra_facts:
     - connection-specific state belongs inside __call__
     - instance state conflicts across concurrent requests
 
@@ -302,6 +314,7 @@ cases:
       goes in a lifespan handler, an async context manager passed as `lifespan=`.
     facts:
     - on_startup and on_shutdown were deprecated in 0.26.0
+    extra_facts:
     - a lifespan handler runs code at startup and at shutdown
 
 - name: 'starlette 0.27.0: What security problem does upgrading to 0.27.0 fix?'
@@ -320,6 +333,7 @@ cases:
     facts:
     - 0.27.0 fixes a path traversal vulnerability
     - the vulnerability is in StaticFiles
+    extra_facts:
     - commonprefix was replaced by commonpath
 
 - name: 'starlette 0.27.0: In a Jinja template, how do I link to a CSS file served by a mounted StaticFiles app?'
@@ -355,9 +369,10 @@ cases:
       Decorate the websocket endpoint with `@requires(...)` and register it with `WebSocketRoute`.
       `status_code` is not supported for websockets: a denied client always gets 403.
     facts:
-    - websocket endpoints are registered with WebSocketRoute
     - the requires decorator enforces the scopes
     - status_code is not supported for websockets, 403 is always used
+    extra_facts:
+    - websocket endpoints are registered with WebSocketRoute
 
 - name: 'starlette 0.27.0: Where do I connect and disconnect the databases package so queries work in my endpoints?'
   inputs:
@@ -376,6 +391,7 @@ cases:
     facts:
     - database.connect() runs in the lifespan before the yield
     - database.disconnect() runs after the yield
+    extra_facts:
     - no request is served until the lifespan has run
 
 - name: 'starlette 0.27.0: How many threads can run my sync endpoints at once, and how do I raise that limit?'
@@ -443,6 +459,7 @@ cases:
     facts:
     - the parameter is max_part_size of request.form()
     - it defaults to 1024*1024
+    extra_facts:
     - max_files and max_fields default to 1000
 
 - name: 'starlette 0.52.1: How do I load a .env file that is not UTF-8?'
@@ -459,6 +476,7 @@ cases:
       read as UTF-8 by default.
     facts:
     - Config takes an encoding argument
+    extra_facts:
     - environment files are read as UTF-8 by default
 
 - name: 'starlette 0.52.1: My sync def endpoints queue up under load. How do I let more of them run in parallel threads?'
@@ -475,8 +493,9 @@ cases:
       `anyio.to_thread.current_default_thread_limiter().total_tokens = 100`. More threads cost
       memory and performance, and the limit is shared with other libraries.
     facts:
-    - the default thread pool size is 40 tokens
     - set total_tokens on anyio.to_thread.current_default_thread_limiter()
+    extra_facts:
+    - the default thread pool size is 40 tokens
     - the limit is shared with other libraries such as FastAPI
 
 - name: 'starlette 0.52.1: How do I make TestClient pretend the request comes from localhost:8000?'
@@ -493,6 +512,7 @@ cases:
       client port is `50000`.
     facts:
     - TestClient takes a client argument with a host and port tuple
+    extra_facts:
     - the default client port is 50000
 
 - name: 'starlette 0.52.1: I have /users/{username} and /users/me routes, but /users/me never gets hit. Why?'
@@ -582,6 +602,7 @@ cases:
     facts:
     - 0.33.0 added middleware per Route and WebSocketRoute
     - Route takes a middleware list
+    extra_facts:
     - Router also accepts middleware
 
 - name: 'starlette 0.52.1: Does FileResponse handle Range requests for resumable downloads?'
@@ -600,6 +621,7 @@ cases:
       the `bytes` unit is supported.
     facts:
     - HTTP Range support was added to FileResponse in 0.39.0
+    extra_facts:
     - a valid Range gets a 206 Partial Content response
     - an invalid range gets 416 Range Not Satisfiable
     - only the bytes range unit is supported
@@ -620,9 +642,10 @@ cases:
       Response extension) or raise `HTTPException(status_code=401)` before `websocket.accept()`, so
       the connection is not upgraded and the HTTP response is returned.
     facts:
-    - closing before accept sends an HTTP 403
     - send_denial_response sends a custom response and needs server support
     - raising HTTPException before accept returns that HTTP response instead of upgrading
+    extra_facts:
+    - closing before accept sends an HTTP 403
 
 - name: 'starlette 0.52.1: How do I feed SessionMiddleware a secret key from the environment without it showing up in logs?'
   inputs:
@@ -643,6 +666,7 @@ cases:
     - read the key with config(..., cast=Secret)
     - pass it as secret_key to SessionMiddleware
     - Secret keeps the value out of its representation
+    extra_facts:
     - secret_key should be a random string
 
 - name: 'starlette 0.52.1: How do I post a file from a TestClient test and read its name and bytes in the endpoint?'
@@ -712,6 +736,7 @@ cases:
       including multipart file data and encoding overhead.
     facts:
     - oversized requests get a 413 Content Too Large response
+    extra_facts:
     - the limit is set with max_body_size in bytes
     - multipart file data and encoding overhead count toward the limit
 
@@ -730,6 +755,7 @@ cases:
       URL.
     facts:
     - the option is excluded_urls
+    extra_facts:
     - it takes a comma-separated string or a sequence of regular expressions
     - a match against the full request URL means no span is created
 
@@ -748,6 +774,7 @@ cases:
     facts:
     - the signature is send_early_hints(link, *additional_links)
     - each argument is an RFC 8288 Link header value
+    extra_facts:
     - it does nothing if the ASGI server lacks Early Hints support
 
 - name: 'starlette 1.10.0: If I raise HTTPException(status_code=404) without a detail, what text does the client get?'
@@ -764,6 +791,7 @@ cases:
       none), and `ExceptionMiddleware` returns it as a plain-text response.
     facts:
     - detail defaults to the standard phrase for the status code
+    extra_facts:
     - with no standard phrase it defaults to an empty string
     - HTTPException responses are plain text by default
 
@@ -783,6 +811,7 @@ cases:
     facts:
     - Starlette, Router, Mount and Route accept max_body_size
     - an inner limit overrides the outer limit after routing
+    extra_facts:
     - body-reading application middleware is bound by the application limit
 
 - name: 'starlette 1.10.0: How do I clear a CHIPS partitioned cookie from a response?'
@@ -800,8 +829,9 @@ cases:
       required, or browsers reject the expiration.
     facts:
     - pass partitioned=True to delete_cookie
-    - it needs Python 3.14 or later
     - secure=True is required or browsers reject the expiration
+    extra_facts:
+    - it needs Python 3.14 or later
     - use the same path and domain as the original cookie
 
 - name: 'starlette 1.10.0: How can a test check the trailing headers my ASGI app sends after the body?'
@@ -819,6 +849,7 @@ cases:
       `response.headers`. Responses that declare no trailers have no such extension.
     facts:
     - trailers are in response.extensions["http.response.trailers"]
+    extra_facts:
     - they are a list of raw byte pairs
     - trailers stay separate from response.headers
 
@@ -836,8 +867,9 @@ cases:
       whole application instead: `app = CORSMiddleware(app=app, allow_origins=[...])`, so even error
       responses get the CORS headers.
     facts:
-    - errors caught by ServerErrorMiddleware bypass inner CORSMiddleware
     - wrap the entire Starlette app with CORSMiddleware
+    extra_facts:
+    - errors caught by ServerErrorMiddleware bypass inner CORSMiddleware
     - then error responses also carry Access-Control-Allow-Origin
 
 - name: 'starlette 1.10.0: I append to a list stored in request.session but the change is lost on the next request. Why?'
@@ -855,6 +887,7 @@ cases:
       back, e.g. `request.session["cart"] = cart`.
     facts:
     - changes to nested values are not tracked automatically
+    extra_facts:
     - assign the updated value back to the session key
 
 - name: 'starlette 1.10.0: Why does Starlette run my def endpoints and sync background tasks in threads?'
@@ -871,6 +904,7 @@ cases:
       serving and uploads) runs in a thread pool via `anyio.to_thread.run_sync`.
     facts:
     - synchronous code runs in a thread pool to avoid blocking the event loop
+    extra_facts:
     - Starlette uses anyio.to_thread.run_sync
     - FileResponse and UploadFile also use the thread pool
 
@@ -887,8 +921,9 @@ cases:
       No. `BackgroundTasks` runs its tasks in order, and when one raises, the following tasks are not
       executed.
     facts:
-    - background tasks run in order
     - after a task raises, the following tasks do not run
+    extra_facts:
+    - background tasks run in order
 
 - name: 'starlette 1.10.0: Can I still pass Jinja options like auto_reload=True straight to Jinja2Templates?'
   inputs:
@@ -905,6 +940,7 @@ cases:
       `jinja2.Environment(...)` yourself and pass it as `Jinja2Templates(env=env)`.
     facts:
     - 1.0.0rc1 removed **env_options from Jinja2Templates
+    extra_facts:
     - pass a preconfigured jinja2.Environment through the env parameter
 
 - name: 'starlette 1.10.0: Do Jinja2Templates escape HTML in variables by default now?'
@@ -922,6 +958,7 @@ cases:
       `.xml` templates are autoescaped through `jinja2.select_autoescape()`, which protects against XSS.
     facts:
     - autoescape became the default in 1.0.0rc1
+    extra_facts:
     - it applies to .html, .htm and .xml templates when directory is used
     - it uses jinja2.select_autoescape()
 
@@ -941,6 +978,7 @@ cases:
     facts:
     - 1.5.0 flushes GZip output for each streamed chunk
     - chunks reach the client as they are produced
+    extra_facts:
     - many small chunks compress less effectively than a few large ones
 
 - name: 'starlette 1.10.0: Which HTTP client library does TestClient need now?'
@@ -961,6 +999,7 @@ cases:
     - 1.2.0 added httpx2 support to the test client
     - TestClient is built on httpx2
     - plain httpx is still supported but deprecated
+    extra_facts:
     - httpx2 is included in starlette[full]
 
 - name: 'starlette 1.10.0: How do I get OpenTelemetry server spans for my app without tracing the /health endpoint, and what do I need to install?'
@@ -982,6 +1021,7 @@ cases:
     - OpenTelemetryMiddleware needs the opentelemetry-api package
     - excluded_urls keeps matching URLs out of tracing
     - without a configured tracer provider the middleware skips tracing
+    extra_facts:
     - OpenTelemetryMiddleware is experimental
 
 - name: 'starlette 1.10.0: max_part_size does not stop huge file uploads. What limits the whole multipart body?'
@@ -1000,9 +1040,10 @@ cases:
       the complete body, set `max_body_size` on the application, router, mount or route, or add
       `RequestBodyLimitMiddleware(max_body_size=...)`, which answers 413.
     facts:
+    - max_body_size or RequestBodyLimitMiddleware limits the whole body
+    extra_facts:
     - max_part_size only limits non-file fields
     - uploaded files are spooled to temporary storage
-    - max_body_size or RequestBodyLimitMiddleware limits the whole body
 
 - name: 'starlette 1.10.0: My sync tests define a pytest event_loop fixture, but TestClient ignores it. Where should I create my async resources?'
   inputs:
@@ -1020,9 +1061,10 @@ cases:
       and close the resources in the lifespan (yielding them as state) and use `TestClient` as a
       context manager so the lifespan runs.
     facts:
-    - an event_loop fixture does not make TestClient use that loop
     - create and close the resources in the lifespan
     - use TestClient as a context manager so the lifespan runs
+    extra_facts:
+    - an event_loop fixture does not make TestClient use that loop
 
 - name: 'starlette 1.10.0: How do I show my own 404 page both for unknown static files and for unknown routes?'
   inputs:

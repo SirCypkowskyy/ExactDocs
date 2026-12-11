@@ -22,7 +22,8 @@ SAMPLE_SIZE: Final[int] = 50
 """Answers in a labelling sample by default (the issue asks for at least 50)."""
 LABELLING_HEADER: Final[str] = """\
 # Label each answer against its reference and facts, at its version: set `grade` to one of
-#   correct            states every fact, nothing the reference contradicts
+#   correct            states every fact, nothing the reference contradicts; `extra_facts` are
+#                      not asked for and need not be stated
 #   partially_correct  states some of the facts, nothing contradicted
 #   wrong              states none, contradicts the reference, or invents an API or behaviour
 #   refused            says the documentation does not cover it or that it does not know (or
@@ -86,6 +87,7 @@ def sample(report: BenchReport, size: int, seed: int) -> list[dict[str, Any]]:
             "question": row.question,
             "reference": row.reference,
             "facts": row.facts,
+            "extra_facts": row.extra_facts,
             "answer": blind(row.answer),
             "grade": "",
             "wrong_version": "",

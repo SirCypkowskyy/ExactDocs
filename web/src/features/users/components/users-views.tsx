@@ -11,7 +11,7 @@ import { messages } from "../messages";
  * tabs when the text size leaves no room for them on one row (#576).
  */
 
-export type UsersViewName = "accounts" | "tokens" | "rules";
+type UsersViewName = "accounts" | "tokens" | "rules";
 
 const VIEWS: readonly {
   name: UsersViewName;

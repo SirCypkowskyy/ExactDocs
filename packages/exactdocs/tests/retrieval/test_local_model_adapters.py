@@ -104,12 +104,13 @@ def executor() -> Iterator[ThreadPoolExecutor]:
 
 
 def _embeddings(
-    model: FakeEmbedding, executor: ThreadPoolExecutor, batch_size: int = 2
+    model: FakeEmbedding,
+    executor: ThreadPoolExecutor,
+    batch_size: int = 2,
+    name: str = "offline:sentence-transformers/all-MiniLM-L6-v2",
 ) -> Embeddings:
     handle = LocalEmbedder(model=model, dimensions=2, executor=executor, query_executor=executor)
-    return LocalEmbeddingModels().bind(
-        handle, name="offline:BAAI/bge-small-en-v1.5", dimensions=None, batch_size=batch_size
-    )
+    return LocalEmbeddingModels().bind(handle, name=name, dimensions=None, batch_size=batch_size)
 
 
 async def test_documents_are_embedded_in_batches_with_their_tokens_counted(
@@ -134,6 +135,44 @@ async def test_a_query_is_embedded_as_a_query(executor: ThreadPoolExecutor) -> N
     assert model.calls == [("query", ["retry failed calls"])]
     assert embedded.vectors == ((18.0, 0.0),)
     assert (embedded.input_tokens, embedded.requests) == (5, 1)
+
+
+RETRIEVAL_INSTRUCTION = "Represent this sentence for searching relevant passages: "
+
+
+@pytest.mark.parametrize(
+    ("model_name", "instruction"),
+    [
+        # The query instruction each model card gives (#745); passages take none.
+        ("BAAI/bge-small-en-v1.5", RETRIEVAL_INSTRUCTION),
+        ("BAAI/bge-base-en-v1.5", RETRIEVAL_INSTRUCTION),
+        ("BAAI/bge-large-en-v1.5", RETRIEVAL_INSTRUCTION),
+        ("BAAI/bge-small-en", RETRIEVAL_INSTRUCTION),
+        ("BAAI/bge-base-en", RETRIEVAL_INSTRUCTION),
+        ("BAAI/bge-small-zh-v1.5", "为这个句子生成表示以用于检索相关文章\N{FULLWIDTH COLON}"),
+        ("snowflake/snowflake-arctic-embed-xs", RETRIEVAL_INSTRUCTION),
+        ("snowflake/snowflake-arctic-embed-s", RETRIEVAL_INSTRUCTION),
+        ("Snowflake/snowflake-arctic-embed-m", RETRIEVAL_INSTRUCTION),
+        ("snowflake/snowflake-arctic-embed-m-long", RETRIEVAL_INSTRUCTION),
+        ("snowflake/snowflake-arctic-embed-l", RETRIEVAL_INSTRUCTION),
+        ("mixedbread-ai/mxbai-embed-large-v1", RETRIEVAL_INSTRUCTION),
+        ("sentence-transformers/all-MiniLM-L6-v2", ""),
+        ("nomic-ai/nomic-embed-text-v1.5", ""),
+    ],
+)
+async def test_a_query_gets_its_model_cards_instruction_and_documents_get_none(
+    executor: ThreadPoolExecutor, model_name: str, instruction: str
+) -> None:
+    model = FakeEmbedding()
+    embeddings = _embeddings(model, executor, name=f"offline:{model_name}")
+
+    await embeddings.embed_query("retry failed calls")
+    await embeddings.embed_documents(["retry failed calls"])
+
+    assert model.calls == [
+        ("query", [f"{instruction}retry failed calls"]),
+        ("passage", ["retry failed calls"]),
+    ]
 
 
 async def test_a_failing_model_is_an_embedding_error_that_retrying_will_not_fix(

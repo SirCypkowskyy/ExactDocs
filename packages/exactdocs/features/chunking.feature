@@ -34,3 +34,9 @@ Feature: Heading-based chunks
     Then there is a chunk with the heading path "Async Tests > HTTPX"
     And that chunk has the anchor "httpx"
     And that chunk still holds its heading as written
+
+  Scenario: A MkDocs admonition's indented body is Markdown, not code
+    Given the article "upgrade.md" has a MkDocs admonition with a "python" example in its body
+    When I chunk the article "upgrade.md"
+    Then its only chunk names the code language "python"
+    And that chunk holds the admonition as written

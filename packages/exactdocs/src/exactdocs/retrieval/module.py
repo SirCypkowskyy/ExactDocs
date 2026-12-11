@@ -6,7 +6,6 @@ from typing import Self
 from exactdocs.retrieval.constants import (
     DEFAULT_AGENT_CACHE_TTL_DAYS,
     DEFAULT_EMBEDDING_BATCH,
-    DEFAULT_QUERY_DOCS_TOKEN_BUDGET,
     EXTERNAL_WRITE_RETRY_SECONDS,
     HYDE_CACHE_TTL_DAYS,
     HYDE_TIMEOUT,
@@ -447,7 +446,7 @@ class RetrievalModule:
         suggestions: ArticleSuggestions | None = None,
         known_versions: LibraryVersions | None = None,
         clock: Clock | None = None,
-        query_docs_token_budget: int = DEFAULT_QUERY_DOCS_TOKEN_BUDGET,
+        query_docs_token_budget: int | None = None,
         tracer: SearchTracer | None = None,
         vectors: VectorIndex | None = None,
         embedding_models: EmbeddingModels | None = None,
@@ -526,7 +525,8 @@ class RetrievalModule:
                 ``v`` finds its version, and a ref that names none is told them (#605). Without
                 it only the exact ref answers.
             clock: The time; the system clock without it.
-            query_docs_token_budget: Size budget of a ``query-docs`` answer, in estimated tokens.
+            query_docs_token_budget: Size budget of a ``query-docs`` answer, in estimated tokens;
+                ``None``: 1,000 when a reranker reordered the chunks, else 3,000.
             tracer: Observes every search and its stages; nothing is recorded without it.
             vectors: The vector store; no hybrid mode runs without it.
             embedding_models: Wraps the embedder the factory builds; nothing is embedded

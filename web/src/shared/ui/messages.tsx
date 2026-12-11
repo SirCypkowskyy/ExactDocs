@@ -118,8 +118,8 @@ export const messages = defineMessages(
       hint: (folder: ReactNode, glob: ReactNode): ReactNode => (
         <>
           One per line, relative to the repository root: a folder ({folder}), a file or a glob (
-          {glob}). Empty means every Markdown and reStructuredText (.rst) file. A .txt file needs a
-          path that names .txt. Leaving a path out always wins.
+          {glob}). Empty means every Markdown, reStructuredText (.rst) and AsciiDoc (.adoc) file. A
+          .txt file needs a path that names .txt. Leaving a path out always wins.
         </>
       ),
     },
@@ -308,9 +308,9 @@ export const messages = defineMessages(
       hint: (folder, glob) => (
         <>
           Jedna na wiersz, względem katalogu głównego repozytorium: folder ({folder}), plik lub
-          wzorzec glob ({glob}). Puste pole oznacza wszystkie pliki Markdown i reStructuredText
-          (.rst). Plik .txt wymaga ścieżki, która wprost wskazuje .txt. Pominięcie ścieżki ma zawsze
-          pierwszeństwo.
+          wzorzec glob ({glob}). Puste pole oznacza wszystkie pliki Markdown, reStructuredText
+          (.rst) i AsciiDoc (.adoc). Plik .txt wymaga ścieżki, która wprost wskazuje .txt.
+          Pominięcie ścieżki ma zawsze pierwszeństwo.
         </>
       ),
     },

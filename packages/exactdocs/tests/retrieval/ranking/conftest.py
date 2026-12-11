@@ -8,11 +8,12 @@ The engines on a server are integration cases (#507, ``ENGINE_MARKS``): they run
 ``postgres_fts_c`` runs it again on a database in the ``C`` locale. ``pg_search`` (ParadeDB's BM25)
 runs with ``EXACTDOCS_TEST_PG_SEARCH=1`` (a server with the extension, as CI's ParadeDB); the app
 chooses it by itself, as in production, and the suite checks that it did.
-``hybrid`` is FTS5 fused with sqlite-vec vectors (RRF), every version embedded by the in-process
-term-hash stand-in (``offline_embedding``): the fusion must keep every expected section where BM25
-puts it. ``hybrid_pg`` is the same on PostgreSQL (full-text search and pgvector), when the server
-is set. An engine in ``VECTOR_ENGINES`` always has a vector half, so a case that expects no answer
-only asks that nothing of another version comes back (the eval's rule for ``hits: []``).
+``hybrid`` is FTS5 fused with sqlite-vec vectors (``convex_fusion``), every version embedded by
+the in-process term-hash stand-in (``offline_embedding``): the fusion must keep every expected
+section where BM25 puts it. ``hybrid_pg`` is the same on PostgreSQL (full-text search and
+pgvector), when the server is set. An engine in ``VECTOR_ENGINES`` always has a vector half, so a
+case that expects no answer only asks that nothing of another version comes back (the eval's rule
+for ``hits: []``).
 ``elasticsearch`` and ``opensearch`` (#354) put the search index in that cluster when
 ``EXACTDOCS_TEST_<NAME>_URL`` is set, and ``hybrid_elasticsearch`` / ``hybrid_opensearch`` the
 vector index too (the engine's native hybrid query); each engine gets its own index prefix, its

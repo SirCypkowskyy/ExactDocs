@@ -23,7 +23,11 @@
 | [Role rules](role-rules.md) | How provider groups, role values and GitHub organizations and teams become roles |
 | [Retrieval mode rules](retrieval-mode-rules.md) | Who may use which retrieval mode, the order a search picks its mode in, and what a refusal does |
 | [The one-line notice and the `retrieval` field](retrieval-report.md) | What every result's notice says, how a search result reports the mode, its steps and models, and why the fields it replaced were removed at once |
+| [Hybrid fusion](hybrid-fusion.md) | How hybrid search fuses its halves |
 | [The release check](release-check.md) | Why the check for a newer release is off by default, asks PyPI, and goes through the instance's proxy |
+| [Smaller search results by default](result-size.md) | Three results or 1,000 tokens after a reranker, five results or 3,000 tokens without one |
+| [Paths that differ only in letter case](case-twin-paths.md) | Why an import on a case-insensitive disk leaves both twins out and lists them, rather than importing both |
+| [The judge grades on the facts a question asks for](judge-asked-facts.md) | How golden facts are split into asked and extra, what the agent benchmark's judge sees, and how recorded answers are judged again |
 
 ## All decisions
 
@@ -37,6 +41,7 @@
 | Git | The **system `git` binary** (in the Docker image; documented requirement for `uvx`), for `--filter=blob:none`, shallow fetch and sparse checkout |
 | REST API | `/api/v1`, described by OpenAPI; the **only** API the web UI and the CLI use |
 | Data location | Docker: `/data`; `uvx`: the platform user-data directory; stdio MCP uses the same default path |
+| Platforms (see [Supported platforms](../getting-started/index.md#supported-platforms)) | **Linux and macOS** natively; Windows through Docker or WSL2. Native Windows is refused at startup with one line, not ported: file locks use `fcntl` and git runs in its own process group (`killpg`), and a port would need `msvcrt` locks and Job Objects for a platform Docker and WSL2 already cover. CI tests Linux only (#775) |
 | Agent stack (see [AI retrieval decisions](ai-retrieval.md)) | `pydantic-ai-slim` 2.73.0 + [`pydantic-ai-harness`](https://pydantic.dev/docs/ai/harness/) 0.73.0 and `pydantic-monty` (Code Mode without the harness's `[codemode]` extra, which pulls an unused search client), pinned to matching versions, in an optional `exactdocs[ai]` extra;<br/>never imported when no LLM or embedding model is configured |
 | Web UI auth (diagram: [Authentication](../flows/authentication.md)) | Server **session cookie** (HttpOnly); API tokens are for MCP, REST and the CLI |
 | MCP auth | API tokens verified by a FastMCP `TokenVerifier` (the token acts as its user);<br/>with ACL-01, FastMCP OAuth/OIDC (`OIDCProxy`) is combined with API tokens via `MultiAuth`, so web hosts (Claude, ChatGPT) can connect;<br/>OAuth discovery routes (`/.well-known/...`) are served at the root |
@@ -66,3 +71,4 @@
 | Role rules ([details](role-rules.md)) | A rule maps a provider's group, role value, GitHub organization or team to `instance_admin`, `create_libraries` or a library role;<br/>library roles computed at every request (never written as grants), instance admin stored and recomputed at sign-in and each membership check;<br/>rules for every library leave out private libraries; a rule matches only its provider's accounts; role values in their own table |
 | Default library role ([setting](../configuration/sign-in/index.md#let-every-account-read-every-library)) | `[auth] default_library_role`, `viewer` only, is a configured role rule of source `everyone` that matches every enabled account (local, any provider, Cloudflare Access) on every library that is not private;<br/>worked out at every request like the other rules, so nothing to clean up when it is removed; never creation or instance admin. Built in #664 |
 | Retrieval mode rules ([details](retrieval-mode-rules.md)) | A mode rule per account role or group, kept by retrieval (identity only names the role and groups);<br/>matching rules add up, `bm25` always allowed, no rule means every mode, no exception for operators;<br/>the mode is the call's, the account's own, the library's, the instance's, the best available;<br/>a call for a mode that is not allowed is refused (`mode_not_allowed`), a default falls back. Built in #731 |
+| Hybrid fusion ([details](hybrid-fusion.md)) | Convex, not RRF; query instructions on queries only |

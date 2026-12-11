@@ -21,7 +21,7 @@ export type CheckedRepository = components["schemas"]["CheckedRepository"];
 export type AddedLibrary = components["schemas"]["AddedLibrary"];
 export type AddLibraryCommand = components["schemas"]["AddLibraryCommand"];
 type ProblemCode = components["schemas"]["ProblemCode"];
-export type FileProblem = components["schemas"]["FileProblemSummary"];
+type FileProblem = components["schemas"]["FileProblemSummary"];
 export type RepositoryPreview = components["schemas"]["RepositoryPreview"];
 export type Context7 = components["schemas"]["Context7Out"];
 export type PreviewCommand = components["schemas"]["PreviewRepositoryCommand"];
@@ -190,7 +190,7 @@ type SkipReasons = (typeof addMessages)["en"]["skipReasons"];
 const skipReason = (code: string, language: Language) =>
   SKIP_CODES.has(code) ? addMessages[language].skipReasons[code as keyof SkipReasons] : undefined;
 
-export interface SkipGroup {
+interface SkipGroup {
   code: string;
   label: string;
   /** True when the code is one we have words for; otherwise each file shows the server's sentence. */

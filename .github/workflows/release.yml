@@ -16,9 +16,10 @@
 # arm64 on ubuntu-24.04-arm, both native), PyPI, the multi-arch index and its signature and the
 # GitHub Release. The jobs that only gate it are switched by the repository variable RUNNER_MODE
 # (Settings -> Secrets and variables -> Actions -> Variables):
-#   hybrid (default, also when unset): the GCP self-hosted ARM64 runners [self-hosted, linux, ARM64,
-#     exactdocs, gcp] run the eval, the integration pytest and behave suites (when asked for) and
-#     the arm64 scans; GitHub-hosted ubuntu-24.04 runs the amd64 scans (natively), the integration
+#   hybrid (default, also when unset): GitHub-hosted runners run the eval and the arm64 scans
+#     (ubuntu-24.04-arm) and the amd64 scans (ubuntu-24.04), both natively, so a release needs no
+#     self-hosted runner; the GCP runners [self-hosted, linux, ARM64, exactdocs, gcp] run only the
+#     integration pytest and behave suites (when asked for); ubuntu-24.04 runs the integration
 #     image, uvx and browser jobs (when asked for).
 #   self-hosted (the current setting): those jobs all on the GCP runners. The amd64 scans are
 #     cross-built there (QEMU runs only the runtime stage's apt-get, never Python) and checked
@@ -115,8 +116,8 @@ jobs:
   eval:
     name: Retrieval eval
     needs: meta
-    runs-on: [self-hosted, linux, ARM64, exactdocs, gcp]
-    # On the self-hosted runner in both modes: nothing in it needs x86. A few minutes.
+    runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04-arm' }}
+    # ARM64 in both modes (nothing in it needs x86): the GCP runners, else GitHub-hosted. A few minutes.
     timeout-minutes: 30
     services:
       postgres:
@@ -134,7 +135,7 @@ jobs:
       FORCE_COLOR: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: ${{ runner.environment == 'github-hosted' }}
       - name: Install
@@ -205,7 +206,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
       - name: Build the web UI into the package
@@ -214,7 +215,7 @@ jobs:
           pnpm install --frozen-lockfile
           pnpm build
           cp -r dist ../packages/exactdocs/src/exactdocs/_web
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - run: uv build --all-packages --out-dir dist
@@ -270,7 +271,7 @@ jobs:
     permissions:
       id-token: write # PyPI trusted publishing, no API token stored anywhere
     steps:
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -296,7 +297,7 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -323,7 +324,7 @@ jobs:
   image-scan:
     name: Scan image (${{ matrix.variant }}, ${{ matrix.arch }})
     needs: meta
-    runs-on: ${{ (matrix.arch == 'arm64' || vars.RUNNER_MODE == 'self-hosted') && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 90
     strategy:
       fail-fast: false # one variant's finding must not hide another's

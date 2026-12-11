@@ -14,6 +14,9 @@
       invention, because it sees the reference and not the documentation.
     - So on these 60 questions accuracy can hardly move with the tools' shape. Tool calls and
       tokens can ([Result shapes](result-shapes.md)).
+    - Judged again on the facts each question asks for, with the answering sections' text (#749):
+      29 of the 46 now count, 26 of the 32 the golden case asked too much of and both of the
+      judge's errors. `gpt-oss:120b` misses 14 of 60 and `kimi-k3` 3.
 
 The run is the recorded one ([Runs](runs.md)): 60 questions, two agent models, `exactdocs` with
 BM25, judged by `glm-5.3`. Each case is in [Every wrong answer](failure-cases.md).
@@ -83,7 +86,8 @@ What the agent had of the missing fact's section, over these 32 answers:
   only the unasked fact (a security checklist, a release note); the agent never searched for
   it.
 - With these, the ambiguous case and the judge's two errors counted as right, `gpt-oss:120b`
-  answers 50 of 60 and `kimi-k3` 59 of 60. That is a reading, not a judged number.
+  answers 50 of 60 and `kimi-k3` 59 of 60. That is a reading, not a judged number; judged
+  again, it is 46 and 57 ([below](#judged-again-749)).
 
 ### Answered a question the docs do not cover
 
@@ -141,10 +145,41 @@ More on the judge: [The judge, checked](judge.md).
 - Grounded Docs' result was not recorded either, so "what its tool returned that ours did not"
   is read from its calls, not from its text: one search, no read, and the fact in the answer.
 
+## Judged again (#749)
+
+Each golden case now lists the facts its question asks for apart from the others
+([the rule](../../evals/golden-set.md#asked-and-extra-facts)), and the judge grades `correct` on
+the asked ones with the answering sections' text in front of it
+([The judge](../../evals/agent-bench.md#the-judge)). The same 46 answers, graded again by
+`glm-5.3` on 2026-12-11:
+
+| Cause above | Answers | Now `correct` | `partially_correct` | `wrong` | No answer |
+|---|---|---|---|---|---|
+| The golden case asks more than the question | 32 | 26 | 3 | 3 | |
+| The golden case is ambiguous | 1 | 1 | | | |
+| The judge is wrong | 2 | 2 | | | |
+| Answered a question the docs do not cover | 6 | | | 6 | |
+| Found, not read | 3 | | 3 | | |
+| Read it and still left a fact out | 1 | | 1 | | |
+| Tool error | 1 | | | | 1 |
+
+- Both of the judge's errors are fixed. The `--ignore-scripts` answer is `correct`: the judge
+  reads `npx install-electron --no` in the section's text and states it as an extra fact.
+- Three of the 32 stay short of a fact the rule counts as asked: `webviewTag: true` for a
+  question that names the webview tag, and the release that added `httpx2` to a question that
+  asks what TestClient needs *now* (twice). #733's reading counted these facts as unasked.
+- Three of the 32 are now `wrong`. In two, the judge, with the documentation in hand, found a
+  detail the answer added that the docs do not have: a mypy check of `frozen` in Pydantic 1.10,
+  a close code of 0 for a WebSocket. In the third, an `app.getPath` answer listed the names and
+  stated none of the asked facts about `userData` and `sessionData`.
+- The rest is what the tools can change: the 6 answers to questions the version does not cover,
+  the 3 answered from snippets, the tool error and the incomplete read. That is 10 of
+  `gpt-oss:120b`'s 14 misses and 1 of `kimi-k3`'s 3.
+
 ## What follows
 
-- **For the benchmark:** grade against the facts the question asks for, or stop telling the
-  agent to answer briefly. As it is, 70% of the misses say nothing about the tool.
+- **For the benchmark:** done in #749. `correct` counts the facts the question asks for, and
+  completeness reports the others.
 - **For the tools:** say when a search found nothing good, and put the answering text in the
   search result. Both are measured as eval-only shapes on [Result shapes](result-shapes.md).
 - **Not found here:** a retrieval miss, a wrong-version read, a request limit. `kimi-k3` once

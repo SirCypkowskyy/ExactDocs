@@ -45,6 +45,25 @@ def test_a_recorded_agent_run_with_the_context7_arm_is_not_published() -> None:
         agent_blocks(with_context7)
 
 
+def test_the_run_block_says_when_the_answers_were_judged_again() -> None:
+    report = BenchReport.model_validate_json((RESULTS / "agent.json").read_text("utf-8"))
+    meta = report.meta.model_copy(
+        update={
+            "judge_model": "openrouter:z-ai/glm-5.3",
+            "rejudged_at": "2026-12-11T10:00:00+00:00",
+            "first_judge_model": "ollama:glm-5.3",
+        }
+    )
+
+    run = agent_blocks(report.model_copy(update={"meta": meta}))["agent-run"]
+
+    assert (
+        "judge `openrouter:z-ai/glm-5.3`, which judged the answers to the answerable questions "
+        "again on 2026-12-11" in run
+    )
+    assert "the unanswerable ones keep `ollama:glm-5.3`'s grades" in run
+
+
 def test_a_recorded_coding_run_with_the_context7_arm_is_not_published() -> None:
     def load[T: BaseModel](model: type[T], name: str) -> T:
         return model.model_validate_json((RESULTS / name).read_text("utf-8"))

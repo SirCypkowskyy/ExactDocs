@@ -58,8 +58,8 @@ RUN pnpm build
 # Built natively on the build platform and cross-installed for the target one (wheels for
 # TARGETARCH): Python 3.14 crashes under QEMU user-mode emulation, and native is much faster.
 # The venv's interpreter symlink points at /usr/local/bin/python3, present in the runtime image.
-FROM --platform=$BUILDPLATFORM ghcr.io/astral-sh/uv:0.13.10@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
-FROM --platform=$BUILDPLATFORM python:3.14-slim-trixie@sha256:f1b121a95d6295f7291a0fda8280f747efd657bd055e7c1f156936ed2dc5a112 AS builder
+FROM --platform=$BUILDPLATFORM ghcr.io/astral-sh/uv:0.13.13@sha256:b22461f453ec935bce4a4c3f81f6a0b108868936a28d19ba268187a561bb27af AS uv
+FROM --platform=$BUILDPLATFORM python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58 AS builder
 COPY --from=uv /uv /uvx /usr/local/bin/
 ARG TARGETARCH
 RUN case "$TARGETARCH" in \
@@ -91,18 +91,23 @@ RUN uv export --frozen --no-emit-workspace --no-dev --package exactdocs \
 
 # The virtualenv's third-party packages, one stage per variant, each on top of the smaller one:
 # uv skips what is installed already, so [ai] adds only its own packages.
+# Each also deletes files its wheels ship that nothing runs, to stay inside the size budgets
+# (docs/releasing/images.md): psycopg-binary's Cython-generated C sources (7.4 MB) and
+# google-genai's own test suite (4.1 MB).
 FROM builder AS deps
 COPY --from=export /requirements.txt /tmp/requirements.txt
 RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     uv venv /app/.venv \
     && VIRTUAL_ENV=/app/.venv uv pip install --no-deps -r /tmp/requirements.txt \
-      --python-platform "$(cat /tmp/python-platform)"
+      --python-platform "$(cat /tmp/python-platform)" \
+    && find /app/.venv/lib/python3.14/site-packages/psycopg_binary -name '*.c' -delete
 
 FROM deps AS deps-ai
 COPY --from=export /requirements-ai.txt /tmp/requirements-ai.txt
 RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     VIRTUAL_ENV=/app/.venv uv pip install --no-deps -r /tmp/requirements-ai.txt \
-      --python-platform "$(cat /tmp/python-platform)"
+      --python-platform "$(cat /tmp/python-platform)" \
+    && rm -rf /app/.venv/lib/python3.14/site-packages/google/genai/tests
 
 FROM deps-ai AS deps-local
 COPY --from=export /requirements-ai-local.txt /tmp/requirements-ai-local.txt
@@ -175,7 +180,7 @@ RUN --mount=type=cache,target=/models-cache,id=exactdocs-models,sharing=locked \
 # --- Debian package indexes for the runtime. The trixie apt verifies them with sqv, which fails
 # under QEMU ("No good signature"), so this native stage runs `apt-get update` (adding the target
 # architecture) and the runtime stage installs from these lists without updating.
-FROM --platform=$BUILDPLATFORM python:3.14-slim-trixie@sha256:f1b121a95d6295f7291a0fda8280f747efd657bd055e7c1f156936ed2dc5a112 AS apt-lists
+FROM --platform=$BUILDPLATFORM python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58 AS apt-lists
 ARG TARGETARCH
 # A cached layer keeps the package set of the first build; the release passes a new value (the
 # date) so that it installs the current Debian security updates.
@@ -188,7 +193,7 @@ RUN : "$DEBIAN_REFRESH" \
 # docker/setup-qemu-action); only apt-get, dpkg, rm and find run there, never Python (which
 # crashes under QEMU). The release builds each architecture natively on its own runner, except
 # in RUNNER_MODE self-hosted, where it cross-builds amd64 this way on the ARM64 runner (#478).
-FROM python:3.14-slim-trixie@sha256:f1b121a95d6295f7291a0fda8280f747efd657bd055e7c1f156936ed2dc5a112 AS runtime-tools
+FROM python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58 AS runtime-tools
 # Debian package versions are not pinned (hadolint DL3008): security fixes arrive with each build.
 # git and openssh-client are for the importer, tini is PID 1 (reaps git children, forwards signals).
 # git depends on the full Perl (50 MB) only for scripts the importer never runs (git svn, send-email,

@@ -20,6 +20,11 @@ GitHub-hosted `ubuntu-24.04`.
 | Tooling | Docker + buildx + compose + QEMU (amd64 images are emulated), git, gh, jq; uv, Node and pnpm come from setup actions |
 | Provisioning | Terraform in the maintainer's private infrastructure repository; a startup script installs the toolchain, the pinned runner binary and its systemd service, and registers the VM once |
 
+With `RUNNER_MODE=ephemeral`, CI and a pull request's docs build run on one-shot Cloud Run
+runners instead (`cloudrun/`, deployed with `cloud_run.py`): a container per job, labelled
+`self-hosted`, `Linux`, `X64`, `exactdocs`, `cloudrun`. Setup, security and cost are in
+docs/releasing/runners.md, *Cloud Run runners*.
+
 The earlier LXD VMs on the maintainer's workstation and their `create-vms.sh` / `register.sh`
 are gone. Any runner registered without the `gcp` label gets no job.
 

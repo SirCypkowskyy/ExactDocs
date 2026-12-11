@@ -17,6 +17,9 @@ name: CI
 #   self-hosted (the current setting: docs/decisions/ci-runners.md): every job on our GCP
 #     self-hosted ARM64 runners [self-hosted, linux, ARM64, exactdocs, gcp], with fewer shards
 #     (pytest three instead of six, behave two instead of three): shards queue on the self-hosted runners (four 2-vCPU VMs since 28 November 2026).
+#   ephemeral (#756): every job on a one-shot Cloud Run runner [self-hosted, linux, X64, exactdocs,
+#     cloudrun], started for that job and gone after it (docs/releasing/runners.md "Cloud Run
+#     runners"), with the hosted runners' shards: Cloud Run starts as many as are queued.
 #   A pull request from a fork always runs on GitHub-hosted runners, whatever RUNNER_MODE says: a
 #   fork's code never reaches the self-hosted machines through these jobs. (A fork can still edit
 #   runs-on in its own copy, so approval for outside contributors stays on in the settings.)
@@ -44,12 +47,12 @@ env:
 jobs:
   lint:
     name: Lint (ruff, ty, hadolint)
-    runs-on: ${{ (vars.RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (vars.RUNNER_MODE == 'ephemeral' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","X64","exactdocs","cloudrun"]') || (vars.RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The GitHub Actions cache only on hosted runners: the GCP VMs keep ~/.cache/uv (tests/ci/test_runners.py).
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: ${{ runner.environment == 'github-hosted' }}
       - name: Install
@@ -60,12 +63,20 @@ jobs:
         run: uv run ruff check --output-format=github .
       - name: ty
         run: uv run ty check --output-format=github
-      # Lints the Dockerfile; no image is built.
+      # Lints the Dockerfiles; no image is built. The Cloud Run runners have no Docker: their image
+      # holds the binary of the same pinned hadolint image (deploy/runners/cloudrun/runner/Dockerfile).
       - name: hadolint
         run: |
-          docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml:ro" \
-            hadolint/hadolint:v2.14.0@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e \
-            < deploy/Dockerfile
+          if command -v docker > /dev/null; then
+            hadolint=(docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml:ro"
+              hadolint/hadolint:v2.14.0@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e /bin/hadolint)
+          else
+            hadolint=(hadolint --config .hadolint.yaml)
+          fi
+          for dockerfile in deploy/Dockerfile deploy/runners/cloudrun/*/Dockerfile; do
+            echo "$dockerfile"
+            "${hadolint[@]}" - < "$dockerfile"
+          done
 
   # The suite without the integration tests (deselected by default: tests/fixtures/integration.py),
   # split by pytest-split into groups of about the same time, from the durations recorded in
@@ -73,7 +84,7 @@ jobs:
   # its coverage data; the `python` job combines them.
   pytest:
     name: pytest (${{ matrix.group }}/${{ strategy.job-total }})
-    runs-on: ${{ (vars.RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (vars.RUNNER_MODE == 'ephemeral' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","X64","exactdocs","cloudrun"]') || (vars.RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
     # About 6 minutes each of six on GitHub-hosted runners; about 20 each of three on the 2-vCPU GCP runners.
     timeout-minutes: 40
     strategy:
@@ -102,7 +113,7 @@ jobs:
       EXACTDOCS_TEST_MODELS_DIR: /nonexistent/models
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: ${{ runner.environment == 'github-hosted' }}
       - name: Install
@@ -128,7 +139,7 @@ jobs:
   # .behave_durations; refresh them with `just bdd-durations`).
   behave:
     name: behave (${{ matrix.group }}/${{ strategy.job-total }})
-    runs-on: ${{ (vars.RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (vars.RUNNER_MODE == 'ephemeral' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","X64","exactdocs","cloudrun"]') || (vars.RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
     # About 7 minutes each of three on GitHub-hosted runners; about 18 each of two on the GCP runners.
     timeout-minutes: 45
     strategy:
@@ -153,7 +164,7 @@ jobs:
       EXACTDOCS_TEST_WEAVIATE_URL: http://127.0.0.1:9
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: ${{ runner.environment == 'github-hosted' }}
       - name: Install
@@ -179,14 +190,14 @@ jobs:
   # make a network namespace, CPU, memory and time limits).
   coding-tasks:
     name: Coding tasks (references pass, other versions fail)
-    runs-on: ${{ (vars.RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (vars.RUNNER_MODE == 'ephemeral' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","X64","exactdocs","cloudrun"]') || (vars.RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: ${{ runner.environment == 'github-hosted' }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
       - name: Install
@@ -217,7 +228,7 @@ jobs:
     steps:
       # The sources the coverage report names.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: pytest-*
@@ -254,7 +265,7 @@ jobs:
 
   web:
     name: Web (biome, fallow, react-doctor, vitest, build)
-    runs-on: ${{ (vars.RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ (vars.RUNNER_MODE == 'ephemeral' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","X64","exactdocs","cloudrun"]') || (vars.RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
     timeout-minutes: 20
     defaults:
       run:
@@ -264,7 +275,7 @@ jobs:
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
           cache: pnpm

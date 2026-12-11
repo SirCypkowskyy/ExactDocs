@@ -2,7 +2,7 @@ import { API_BASE_URL } from "@/shared/config/env";
 import type { components, paths } from "./api-schema";
 
 /** The API's error envelope: a stable code, a sentence, and per-field problems. */
-export type ErrorBody = components["schemas"]["ErrorResponse"];
+type ErrorBody = components["schemas"]["ErrorResponse"];
 
 type StripBase<P> = P extends `${typeof API_BASE_URL}${infer Rest}` ? Rest : never;
 /** A `{param}` accepts any string (`/v1/tokens/abc`); that is loose: callers must encode it. */
@@ -47,7 +47,7 @@ export type QueryOf<P extends keyof paths> = NonNullable<
  * Query parameters; `undefined`, `null` and empty arrays are left out. An array is comma-joined,
  * which the API reads as separate values, so a value containing a comma would be split in two.
  */
-export type Query = Record<string, string | number | readonly string[] | null | undefined>;
+type Query = Record<string, string | number | readonly string[] | null | undefined>;
 
 function queryString(query: Query | undefined): string {
   const params = new URLSearchParams();

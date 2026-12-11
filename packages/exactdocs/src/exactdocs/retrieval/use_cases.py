@@ -24,6 +24,7 @@ from exactdocs.retrieval.constants import (
     DEFAULT_BM25_CACHE_THRESHOLD,
     DEFAULT_EMBEDDING_BATCH,
     DEFAULT_QUERY_DOCS_TOKEN_BUDGET,
+    DEFAULT_SEARCH_LIMIT,
     EXTERNAL_HIT_MARGIN,
     EXTERNAL_PAGE,
     EXTERNAL_WRITE_ATTEMPTS,
@@ -49,6 +50,8 @@ from exactdocs.retrieval.constants import (
     QUERY_EMBEDDING_TIMEOUT,
     QUERY_HITS_CAP,
     READ_BEFORE_STOP,
+    RERANKED_QUERY_DOCS_TOKEN_BUDGET,
+    RERANKED_SEARCH_LIMIT,
     RRF_DEPTH,
     RULE_FRAMING_CHARS,
     RULES_FRAMING_CHARS,
@@ -63,6 +66,7 @@ from exactdocs.retrieval.constants import (
     SPEND_SCOPE_USER,
     TOKENS_PER_MILLION,
     UNKNOWN_MANIFEST_GRACE,
+    WHOLE_FIRST_CHUNK_TOKEN_CAP,
 )
 from exactdocs.retrieval.dtos import (
     AccountRetrievalOut,
@@ -306,11 +310,12 @@ from exactdocs.retrieval.models import (
     bind_role,
     caller_audience,
     checked_vector,
+    convex_fusion,
+    convex_fusion_across_manifests,
     current_space,
     embedding_spend,
     embedding_text,
     estimated_usd,
-    fuse_across_manifests,
     index_entry,
     judge_window,
     judged_scores,
@@ -323,7 +328,6 @@ from exactdocs.retrieval.models import (
     outline,
     pick_reranker,
     rank_matches,
-    reciprocal_rank_fusion,
     reorder,
     search_terms,
     source_link,
@@ -2271,15 +2275,15 @@ class SearchDocsUseCase:
             version=version,
             query=text.value,
             tag_filter=tag_filter,
-            limit=query.limit,
+            limit=query.limit or DEFAULT_SEARCH_LIMIT,
         )
         mode = choice.mode.value
         prefix = query.path_prefix
         # A prefix narrows a deeper ranking (the backends filter tags, not paths); the agentic
         # explorer is not asked for more picks than shown, only its picks are filtered.
-        pool = query.limit
+        pool = query.limit or DEFAULT_SEARCH_LIMIT
         if prefix and choice.mode is not RetrievalMode.AGENTIC:
-            pool = max(query.limit, PATH_PREFIX_POOL)
+            pool = max(pool, PATH_PREFIX_POOL)
         with self.tracer.span(f"{SEARCH_DOCS}.rank", mode=mode) as rank:
             answer = await self.modes.run(choice, version, text.value, tag_filter, pool)
             rank.answered_by(answer.mode.value)
@@ -2293,7 +2297,9 @@ class SearchDocsUseCase:
             with self.tracer.span(f"{SEARCH_DOCS}.{stage}", mode=answer.mode.value):
                 answer, reread = await self.modes.rerank(choice, version, text.value, answer)
             read = {**read, **reread}
-        answer = answer.cut(query.limit)
+        # Unasked, a reranked answer is cut to its best three: as good as ten unreranked (#734).
+        default = RERANKED_SEARCH_LIMIT if answer.reranked > 0 else DEFAULT_SEARCH_LIMIT
+        answer = answer.cut(query.limit or default)
         if answer.fallback_reason is not None:
             self.tracer.fallback(mode=answer.mode.value, reason=answer.fallback_reason.value)
         with self.tracer.span(f"{SEARCH_DOCS}.chunks", mode=answer.mode.value):
@@ -2918,9 +2924,9 @@ def _ranked_across(
             return kept, len(near.hits), len(near.hits) <= limit
         case RetrievalMode.HYBRID:
             by_key = {(f.manifest_id, f.hit.chunk_id): f.hit for f in found}
-            fused = fuse_across_manifests(
-                [(f.manifest_id, f.hit.chunk_id) for f in found[:RRF_DEPTH]],
-                [(m, h.chunk_id) for m, h in near.hits],
+            fused = convex_fusion_across_manifests(
+                [((f.manifest_id, f.hit.chunk_id), f.hit.score) for f in found[:RRF_DEPTH]],
+                [((m, h.chunk_id), 1.0 - h.distance) for m, h in near.hits],
             )
             kept = [
                 _Ranked(
@@ -3781,7 +3787,9 @@ def _cost(section: DocSectionOut) -> int:
     )
 
 
-def _pack(sections: Sequence[DocSectionOut], room: int) -> list[DocSectionOut]:
+def _pack(
+    sections: Sequence[DocSectionOut], room: int, *, first_room: int | None = None
+) -> list[DocSectionOut]:
     """Take sections in order while they fit ``room``; a chunk that never could becomes a pointer.
 
     A chunk is never cut. One that merely finds the room used up is skipped, and a smaller one
@@ -3790,11 +3798,16 @@ def _pack(sections: Sequence[DocSectionOut], room: int) -> list[DocSectionOut]:
     Args:
         sections: The sections, best first.
         room: The characters left for them.
+        first_room: The most the first section may take whole, even past ``room``; the rest
+            fill what is left. None: the first is packed like the rest.
 
     Returns:
         The sections kept, in order, some of them pointers.
     """
     used, kept = 0, []
+    if first_room is not None and sections and _cost(sections[0]) <= first_room:
+        used, kept = _cost(sections[0]), [sections[0]]
+        sections = sections[1:]
     for section in sections:
         shown = section if _cost(section) <= room else section.as_pointer()
         if used + _cost(shown) <= room:
@@ -3837,8 +3850,9 @@ class QueryDocsUseCase:
     known: LibraryVersions | None = None
     """The library's imported versions: a ref with or without a leading ``v`` finds its version,
     and a ref that names none is told them (#605); only the exact ref without it."""
-    token_budget: int = DEFAULT_QUERY_DOCS_TOKEN_BUDGET
-    """Size budget of an answer, in estimated tokens."""
+    token_budget: int | None = None
+    """Size budget of an answer, in estimated tokens; ``None``: ``RERANKED_QUERY_DOCS_TOKEN_BUDGET``
+    when a reranker reordered the chunks, else ``DEFAULT_QUERY_DOCS_TOKEN_BUDGET`` (#734)."""
     tracer: SearchTracer = field(default_factory=UntracedSearches)
     """Observes the search and its stages (traces); records nothing by default."""
     access: AccessPolicy
@@ -3939,12 +3953,25 @@ class QueryDocsUseCase:
         ]
         if query.language:
             sections = language_first(sections, lambda s: s.code_languages, query.language)
-        budget = self.token_budget * CHARS_PER_TOKEN
+        tokens = self.token_budget or (
+            RERANKED_QUERY_DOCS_TOKEN_BUDGET
+            if answer.reranked > 0
+            else DEFAULT_QUERY_DOCS_TOKEN_BUDGET
+        )
+        budget = tokens * CHARS_PER_TOKEN
         room = budget - len(NOTICE) - FOOTER_CHARS - sum(len(n) + 1 for n in notes)
         rules = _fit_rules(version.rules, room // RULES_SHARE)
         if rules:
             room -= RULES_FRAMING_CHARS + sum(RULE_FRAMING_CHARS + len(r) for r in rules)
-        kept = _pack(sections, room)
+        # A default budget is the measured one (#734), up to the answer size before it; an
+        # operator's budget stays a hard cap.
+        kept = _pack(
+            sections,
+            room,
+            first_room=None
+            if self.token_budget
+            else room + WHOLE_FIRST_CHUNK_TOKEN_CAP * CHARS_PER_TOKEN - budget,
+        )
         return QueryDocsResult(
             library=version.library,
             version=version.version,
@@ -5414,19 +5441,18 @@ def _bm25_answer(
 class HybridPipeline:
     """Implements ``ports.driven.RetrievalPipeline`` for ``hybrid`` (RET-01): BM25 and vectors.
 
-    The best ``RRF_DEPTH`` chunks of each half, both scoped to the version's manifest, are fused
-    with reciprocal rank fusion (``k`` = ``RRF_K``), so exact identifiers BM25 finds stay first
-    and paraphrases only the vectors find come in. The vector half always runs, also when BM25
-    matches nothing (a synonym the docs never use): there is no similarity floor, so a hybrid
-    answer holds the nearest chunks of the version that pass the tag filter. The vectors are
-    those of ``request.space``,
-    the space the gate checked covers the version, and the query is embedded by the configured
-    model, which must be the one that made that space. When the vectors cannot be used the
-    search still answers, with BM25 and a ``fallback_reason``: ``embedding_in_progress`` while
-    the space does not match the configured model (a switch of models), ``embedding_unavailable``
-    when the model failed, timed out or could not be built (an unopenable key), and
-    ``vector_store_unavailable`` when the store cannot search. Cancellation still propagates.
-    Nothing of a library with AI off is sent.
+    The best ``RRF_DEPTH`` chunks of each half, both scoped to the version's manifest, are fused by
+    a convex combination of their scores, each scaled to 0..1 (``convex_fusion``, #745), so exact
+    identifiers BM25 finds stay near the top and paraphrases only the vectors find come in. The
+    vector half always runs, also when BM25 matches nothing (a synonym the docs never use): there is
+    no similarity floor, so a hybrid answer holds the nearest chunks of the version that pass the
+    tag filter. The vectors are those of ``request.space``, the space the gate checked covers the
+    version, and the query is embedded by the configured model, which must be the one that made that
+    space. When the vectors cannot be used the search still answers, with BM25 and a
+    ``fallback_reason``: ``embedding_in_progress`` while the space does not match the configured
+    model (a switch of models), ``embedding_unavailable`` when the model failed, timed out or could
+    not be built (an unopenable key), and ``vector_store_unavailable`` when the store cannot search.
+    Cancellation still propagates. Nothing of a library with AI off is sent.
     """
 
     search: SearchIndex
@@ -5443,7 +5469,7 @@ class HybridPipeline:
     """Seconds to wait for the query's embedding before answering with BM25."""
     native: NativeHybrid | None = None
     """An external vector backend that fuses keyword and vector search itself (#352); it then
-    ranks instead of reciprocal rank fusion. ``None``: the two halves are fused here."""
+    ranks instead of ``convex_fusion``. ``None``: the two halves are fused here."""
     reranks: NativeRerank | None = None
     """The same backend when it also reranks with a ranker of its own (#473, Azure AI Search's
     semantic ranker): a search that asks for reranking (``request.rerank``) is then reranked by
@@ -5484,7 +5510,7 @@ class HybridPipeline:
         # One more than is fused tells whether the BM25 half was cut short.
         depth = max(RRF_DEPTH, request.limit) + 1
         found = await self.search.search(manifest, request.query, request.tag_filter, depth)
-        near = await self._nearest(request, embed, mode)
+        near = await self._nearest_hits(request, embed, mode, RRF_DEPTH)
         if isinstance(near, FallbackReason):
             return _bm25_answer(found, request.limit, near)
         return await self._fused(request, found, near, mode)
@@ -5612,22 +5638,6 @@ class HybridPipeline:
             reranked=0,
             complete=len(near) <= request.limit,
         )
-
-    async def _nearest(
-        self, request: PipelineRequest, embed: str, mode: RetrievalMode
-    ) -> list[ChunkId] | FallbackReason:
-        """Embed ``embed`` and rank the version's chunks by their vectors' distance to it.
-
-        Args:
-            request: The search; its ``space`` is the one searched.
-            embed: The text embedded: the query, or HyDE's hypothetical answer.
-            mode: The mode searching, which labels the embedding's span.
-
-        Returns:
-            The best ``RRF_DEPTH`` chunks, nearest first, or why the vectors cannot be used.
-        """
-        near = await self._nearest_hits(request, embed, mode, RRF_DEPTH)
-        return near if isinstance(near, FallbackReason) else [h.chunk_id for h in near]
 
     async def _nearest_hits(
         self, request: PipelineRequest, embed: str, mode: RetrievalMode, depth: int
@@ -5774,7 +5784,7 @@ class HybridPipeline:
         self,
         request: PipelineRequest,
         found: Sequence[SearchHit],
-        near: Sequence[ChunkId],
+        near: Sequence[VectorHit],
         mode: RetrievalMode,
     ) -> PipelineAnswer:
         """Fuse the top ``RRF_DEPTH`` of both halves and give each kept chunk its snippet.
@@ -5788,7 +5798,10 @@ class HybridPipeline:
         Returns:
             The fused answer; ``candidates`` counts the chunks of both halves, once each.
         """
-        fused = reciprocal_rank_fusion([h.chunk_id for h in found[:RRF_DEPTH]], near)
+        fused = convex_fusion(
+            [(h.chunk_id, h.score) for h in found[:RRF_DEPTH]],
+            [(h.chunk_id, 1.0 - h.distance) for h in near],
+        )
         by_id = {h.chunk_id: h for h in found}
         kept = fused[: request.limit]
         only_vectors = [f.chunk_id for f in kept if f.chunk_id not in by_id]

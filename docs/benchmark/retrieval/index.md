@@ -24,7 +24,7 @@ the default each budget gets is on [Recommended defaults](../defaults.md).
 | Page | What it holds |
 |---|---|
 | [Why the first result is wrong](failures.md) | the 78 questions BM25 at `default` does not answer first, each with its cause (#732) |
-| [Rerankers, the query and result size](variants.md) | rerankers, query and index variants, fusion and how little a search can return, on the held-out part (#732, #734, #735) |
+| [Rerankers, the query and result size](variants.md) | rerankers, query and index variants, fusion and how little a search can return, on the held-out part (#732, #734, #735); the fusion and query instruction confirmed in the app (#745) |
 | [Every result](results.md) | every configuration at every chunking, against the budget's default, within a token budget, per kind, project and model |
 | [Rank 1 at no more context](rank-one.md) | the grid's variants for rank 1 (#575): what they found |
 | [Rank 1: every table](rank-one-tables.md) | the grid's tables behind it |
@@ -76,7 +76,8 @@ those of a 2-vCPU VM; the cross-encoder takes about six times as long per questi
     workflow (`.github/workflows/eval-providers.yml`) with the `benchmark` input ticked, or
     locally with `--allow-providers`
     ([Running the hosted part](../../evals/retrieval-runs.md#running-the-hosted-part)). None of them is in the recorded
-    run.
+    run. Hosted rerankers over BM25, Jina's and an LLM judge, were measured apart from it on the
+    held-out part ([Rerankers, the query and result size](variants.md#rerankers-735)).
 
 <!-- bench:retrieval-run -->
 - Golden set: 321 cases, fingerprint `sha256:100484c7ccdb1b89`, projects starlette, pydantic, tanstack-query, zod, electron.

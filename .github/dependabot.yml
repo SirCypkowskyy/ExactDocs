@@ -43,7 +43,8 @@ updates:
     schedule: { interval: weekly }
     target-branch: develop
   - package-ecosystem: docker
-    directory: /deploy
+    # The image, and the Cloud Run runners' two images (#756).
+    directories: [/deploy, /deploy/runners/cloudrun/runner, /deploy/runners/cloudrun/dispatcher]
     schedule: { interval: weekly }
     target-branch: develop
   # The coding tasks' environments pin one old library version each on purpose (the evals check

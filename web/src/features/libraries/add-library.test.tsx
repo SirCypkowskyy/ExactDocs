@@ -668,7 +668,7 @@ describe("add library flow, review fixes", () => {
     await addDefault();
     const box = await screen.findByLabelText("Only these paths");
     await waitFor(() => expect(box).toHaveFocus());
-    expect(box).toHaveAccessibleDescription(/No Markdown files match/);
+    expect(box).toHaveAccessibleDescription(/No documentation files match/);
   });
 
   it("gives each path box its own message", async () => {

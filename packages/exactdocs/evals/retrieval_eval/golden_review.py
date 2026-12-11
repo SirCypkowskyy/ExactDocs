@@ -952,6 +952,7 @@ def sheet_markdown(
             f"- Reference: {expected.reference if expected else ''}",
             "- Facts:",
             *(f"  - {f}" for f in (expected.facts if expected else [])),
+            *(f"  - {f} (extra)" for f in (expected.extra_facts if expected else [])),
             "- Sections:",
         ]
         sections = {s.key: s for s in (texts or {}).get((project_id, version), [])}

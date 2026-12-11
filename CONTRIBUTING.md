@@ -3,7 +3,14 @@
 ## Setup
 
 Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.14), Node 26 LTS, pnpm 12,
-[just](https://just.systems). On Windows, recipes run in Git Bash.
+[just](https://just.systems). The server and its tests run on Linux and macOS
+([Supported platforms](docs/getting-started/index.md#supported-platforms)); on Windows, work
+inside WSL2, with the checkout on the Linux filesystem.
+
+On macOS, use uv's own Python: `uv python install 3.14`, then `just setup`. Without it, uv takes a
+Python already on your `PATH` over downloading one, and Homebrew's CPython 3.14.3 fails two tests
+that pass on uv's build ([#774](https://github.com/SirCypkowskyy/ExactDocs/issues/774)). Delete a
+`.venv` made with Homebrew's Python before `just setup`.
 
 ```bash
 just setup        # uv sync --all-groups + pnpm install

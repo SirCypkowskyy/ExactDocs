@@ -50,7 +50,7 @@ export function parseAllTokensView(search: Record<string, unknown>): AllTokensVi
 }
 
 /** What `GET /v1/users/tokens` filters and sorts by: the view without its page and size. */
-export interface AllTokensFilters {
+interface AllTokensFilters {
   q?: string;
   owner_id?: string;
   expired?: boolean;

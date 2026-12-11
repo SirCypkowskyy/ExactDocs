@@ -80,6 +80,9 @@ reranker and the search agent are given of a chunk.
   parts as long as fit. A fence, table or list is never cut, and a single longer block is a chunk of
   its own.
 - A heading is never left alone: the first part holds it and the block after it.
+- A MkDocs admonition (`!!! note "Title"` and its body indented four spaces) is one block, never
+  cut (#769). Its body is parsed as Markdown, not as an indented code block, so its fences name
+  their languages; a heading in it takes no anchor, as in the web reader. The text is not changed.
 - Nor is an MDX component or block HTML element cut (`<Tabs>` ... `</Tabs>`, `<details>`):
     - CommonMark ends an HTML block at a blank line, so the chunker counts the open JSX components
       and block tags across top-level HTML blocks;

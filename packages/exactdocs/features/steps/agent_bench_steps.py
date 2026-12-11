@@ -38,7 +38,9 @@ from agent_bench_stand_ins import (
     searching_models,
     stand_in_tools,
 )
+from fixture_repo import git
 from retrieval_eval.dataset import Question
+from retrieval_eval.golden import Corpus, PinnedVersion, fetch
 
 FAILING = "install the package now"
 """Part of the question the provider fails on."""
@@ -255,7 +257,8 @@ def step_judge(context: Context) -> None:
             parts=[ToolCallPart(info.output_tools[0].name, verdict.model_dump(mode="json"))]
         )
 
-    dataset = bench_dataset(context.cases[:1], context.corpus)
+    repos = getattr(context, "repos", None)
+    dataset = bench_dataset(context.cases[:1], context.corpus, repos)
     dataset.add_evaluator(AnswerJudge(judge=judge_agent(FunctionModel(judge))))
 
     async def task(question: Question) -> AgentRun:
@@ -267,17 +270,103 @@ def step_judge(context: Context) -> None:
     context.judge_prompts = seen
 
 
-@then("the judge sees the question, reference and answer only, with tool and product names removed")
+@then("the judge sees the case and the answer only, with tool and product names removed")
 def step_blind(context: Context) -> None:
     [prompt] = context.judge_prompts
     case = json.loads(prompt.removeprefix(PROMPT_HEAD))
-    assert set(case) == {"library", "version", "kind", "question", "reference", "facts", "answer"}
+    assert set(case) == {
+        "library",
+        "version",
+        "kind",
+        "question",
+        "reference",
+        "facts",
+        "extra_facts",
+        "documentation",
+        "answer",
+    }
     for name in ("ExactDocs", "search_docs", "read_chunk", "exactdocs", "bm25", "offline"):
         assert name not in prompt, name
     assert "install the package with pip install demo" in case["answer"]
     [row] = context.judged
     assert row.grade == "correct"
     assert row.answer == context.answer  # the report keeps the answer as given
+
+
+GUIDE = """# Guide
+
+## Install
+
+Install the package with `pip install demo`, then import it.
+
+## Configure
+
+Settings live in demo.toml next to the project.
+"""
+"""The stand-in docs at v1: the how-to's answering section and a sibling."""
+
+
+@given(
+    "a case whose facts include one its question does not ask for, and its docs at the pinned "
+    "commit"
+)
+def step_extra_fact(context: Context) -> None:
+    upstream = context.bench_dir / "upstream"
+    (upstream / "docs").mkdir(parents=True)
+    (upstream / "docs" / "guide.md").write_text(GUIDE, encoding="utf-8")
+    git("init", "-q", "-b", "main", "--template=", str(upstream))
+    git("add", "-A", cwd=upstream)
+    git(
+        "commit",
+        "-q",
+        "--no-verify",
+        "-m",
+        "v1",
+        cwd=upstream,
+        GIT_AUTHOR_NAME="A",
+        GIT_AUTHOR_EMAIL="a@example.com",
+        GIT_COMMITTER_NAME="A",
+        GIT_COMMITTER_EMAIL="a@example.com",
+    )
+    [project] = context.corpus.projects
+    project = project.model_copy(
+        update={
+            "repository": str(upstream),
+            "versions": [PinnedVersion(name="v1", commit=git("rev-parse", "HEAD", cwd=upstream))],
+        }
+    )
+    context.corpus = Corpus(projects=[project])
+    context.repos = {"demo": fetch(project, context.bench_dir / "cache")}
+    name, case = context.cases[0]
+    assert case.expected_output is not None
+    case.expected_output = case.expected_output.model_copy(
+        update={"extra_facts": ["settings live in demo.toml"]}
+    )
+    context.cases = [(name, case)]
+
+
+@when("a brief answer stating only what the question asks is judged")
+def step_brief(context: Context) -> None:
+    context.answer = "Install the package with pip install demo."
+    step_judge(context)
+
+
+@then("it is graded correct, and the fact it left out lowers only its completeness")
+def step_correct_brief(context: Context) -> None:
+    [row] = context.judged
+    assert row.grade == "correct"
+    assert row.completeness is not None
+    assert 0 < row.completeness < 1
+
+
+@then("the judge sees the answering section's text as the pinned version has it")
+def step_documentation(context: Context) -> None:
+    [prompt] = context.judge_prompts
+    case = json.loads(prompt.removeprefix(PROMPT_HEAD))
+    assert case["documentation"] == [
+        "## Install\n\nInstall the package with `pip install demo`, then import it.\n\n"
+    ]
+    assert case["extra_facts"] == ["settings live in demo.toml"]
 
 
 @then(

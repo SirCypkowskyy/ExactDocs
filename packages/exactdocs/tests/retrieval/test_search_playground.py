@@ -57,6 +57,7 @@ from exactdocs.retrieval.models import (
     SearchableVersion,
     SourceHost,
     ThinkingLevel,
+    convex_fusion_across_manifests,
     fuse_across_manifests,
     identifier_tokens,
 )
@@ -372,6 +373,24 @@ def test_the_same_chunk_in_two_manifests_is_two_fused_results() -> None:
     assert [(f.manifest_id, f.chunk_id) for f in fused] == [("m2", same), ("m1", same)]
     assert (fused[0].bm25_rank, fused[0].vector_rank) == (2, 1)
     assert (fused[1].bm25_rank, fused[1].vector_rank) == (1, None)
+
+
+def test_convex_fusion_keeps_the_same_chunk_in_two_manifests_apart() -> None:
+    same = ChunkId("c")
+
+    other = ChunkId("o")
+
+    fused = convex_fusion_across_manifests(
+        [(("m1", same), 4.0), (("m2", same), 3.0), (("m1", other), 1.0)], [(("m2", same), 0.8)]
+    )
+
+    assert [(f.manifest_id, f.chunk_id) for f in fused] == [
+        ("m2", same),
+        ("m1", same),
+        ("m1", other),
+    ]
+    assert [f.score for f in fused] == pytest.approx([1 / 3 + 0.5, 0.5, 0.0])
+    assert (fused[0].bm25_rank, fused[0].vector_rank) == (2, 1)
 
 
 # ---------------------------------------------------------------- vector mode, one version

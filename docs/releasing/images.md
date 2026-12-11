@@ -3,8 +3,8 @@
 !!! abstract "TL;DR"
     - The wheel and the base image hold no models and no ML libraries (RUN-02). AI retrieval comes
       in two more image variants, `-ai` and `-local`, built from the same `deploy/Dockerfile`.
-    - Budgets: wheel 5 MB, `base` 410 MB, `ai` 560 MB, `local` 950 MB. The base image is at
-      404.1 MB on arm64, about 1.5% under its budget.
+    - Budgets: wheel 5 MB, `base` 410 MB, `ai` 560 MB, `local` 950 MB. On arm64 `base` is at
+      402.7 MB and `ai` at 550.0 MB, both about 1.8% under their budgets.
     - arm64 images come out larger than amd64 ones, so arm64 is the one that gets close to a
       budget. Pull request CI does not check it: a release or a dry run does.
     - Raising a budget needs a reason in the PR; dropping a dependency to stay inside it is the
@@ -59,9 +59,9 @@ The sizes land in the job summary.
 | Artifact | Budget | Now (arm64) | Now (amd64) |
 |---|---|---|---|
 | wheel (with the UI) | 5 MB | 0.9 MB (CI, PR #237) | |
-| image `base` (`<v>`) | 410 MB | 404.1 MB (CI, PR #464)<br/>387.1 MB before MCP Apps (PR #285) | 353.0 MB |
-| image `ai` (`<v>-ai`: `exactdocs[ai]`) | 560 MB | 520.4 MB (CI, PR #285: +133 MB) | 492.0 MB |
-| image `local` (`<v>-local`: `exactdocs[ai,local]` + default models) | 950 MB | 866.5 MB (CI, PR #285: +479 MB, of which 159 MB are the models) | 847.9 MB |
+| image `base` (`<v>`) | 410 MB | 402.7 MB (v0.13.0, [dropped files](#dropped-files-since-v0130))<br/>387.1 MB before MCP Apps (PR #285) | 368.4 MB |
+| image `ai` (`<v>-ai`: `exactdocs[ai]`) | 560 MB | 550.0 MB (v0.13.0)<br/>520.4 MB at PR #285 (+133 MB) | 521.6 MB |
+| image `local` (`<v>-local`: `exactdocs[ai,local]` + default models) | 950 MB | 901.2 MB (v0.13.0)<br/>866.5 MB at PR #285 (+479 MB, of which 159 MB are the models) | about 890 MB |
 
 An image's size is its unpacked file bytes, `du -sxb /` in the container, which does not depend on
 the image store.
@@ -208,6 +208,7 @@ a built image: its installed distributions, its model files and its default mode
 | [E10-07 (#87), telemetry](#telemetry-since-e10-07-87) | 400 MB | 384.4 MB |
 | [E10-08 (#88), Prometheus](#prometheus-since-e10-08-88) | 400 MB | about +0.6 MB |
 | [MCP Apps (#115)](#410-mb-since-mcp-apps-115) | 410 MB | 404.1 MB |
+| [v0.13.0, dropped files](#dropped-files-since-v0130) | 410 MB | 402.7 MB (410.1 MB before) |
 
 ### 375 MB, not 300 MB
 
@@ -279,3 +280,21 @@ About +0.6 MB.
   extra, so every install gets them.
 - The headroom is now about 1.5 %: the next dependency that needs room must first look for
   something to drop.
+
+### Dropped files since v0.13.0
+
+402.7 MB (`base`) and 550.0 MB (`ai`) on arm64.
+
+- The v0.13.0 release dry run measured `base` at 410.1 MB and `ai` at 561.6 MB on arm64, both over
+  budget (409.7 and 557.0 MB at v0.12.0).
+- What grew since v0.12.0:
+    - `base`, +0.4 MB: ExactDocs' own code and Debian's glibc and OpenSSL security updates;
+    - `ai`, +4.6 MB more: pydantic-ai 2.73 to 2.78 (+2.5 MB), pydantic-ai-harness 0.73 to 0.78
+      (+1.4 MB) and google-genai 2.33 to 2.34 (+0.5 MB).
+- The budgets stay. Instead the Dockerfile deletes files that wheels ship and nothing runs:
+    - psycopg-binary's Cython-generated C sources (`_psycopg.c`, `pq.c`, 7.4 MB), in every
+      variant. Python loads only the compiled extensions next to them;
+    - google-genai's own test suite (`google/genai/tests`, 4.1 MB), in `ai` and `local`.
+- The headroom is about 1.8 % for both. Next candidates, should a dependency need room: the other
+  third-party `tests` directories (greenlet, regex, jsonschema, croniter: about 2.6 MB) and
+  Cython and C++ sources (uvloop, httptools, greenlet: about 0.6 MB).

@@ -72,8 +72,8 @@ Asking a version Context7 lacks queues it for indexing, so coverage can change b
 ### The budget
 
 Context7's API takes no size budget, so each response is cut where ExactDocs' `query-docs` would
-stop (`TOKEN_BUDGET`, 10,000 estimated tokens, 4 characters each). The results are kept best first
-while their text fits.
+stopped before #734 (`TOKEN_BUDGET`, 10,000 estimated tokens, 4 characters each), so the runs
+stay comparable. The results are kept best first while their text fits.
 
 ### The results
 

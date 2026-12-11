@@ -134,8 +134,8 @@ one is a 422 `mode_unavailable` as well, and one the caller's account may not us
 
 ### `hybrid`
 
-- Fuses the version's 50 best BM25 chunks with its 50 nearest by vector (reciprocal rank fusion,
-  `k` = 60).
+- Fuses the version's 50 best BM25 chunks with its 50 nearest by vector: each half's scores are
+  scaled to 0..1 and weighed evenly, so a hit's `score` is between 0 and 1.
 - `coverage.candidates` counts the chunks of both, once each.
 - The vector half always runs, so a word no chunk of the version contains still gets the
   version's nearest chunks (never another version's).
@@ -183,7 +183,7 @@ may read (and the API token's library scope allows), or of the chosen ones.
   (1-based; `null` where that ranking did not hold it).
 - `vector` embeds the query once and ranks the chunks of every searched version the configured
   model has embedded, nearest first. `score` is the cosine similarity.
-- `hybrid` fuses that ranking with the BM25 one (RRF, `k` = 60, 50 of each).
+- `hybrid` fuses that ranking with the BM25 one (scaled scores weighed evenly, 50 of each).
 - A library with AI off, or whose default version is not embedded with the current model yet, is
   left out of the vector ranking and named in `libraries_without_vectors`.
 - When no searched version can be ranked by vectors, or the model fails, BM25 answers with

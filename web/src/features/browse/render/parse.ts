@@ -54,7 +54,7 @@ md.core.ruler.push("heading_attributes", (state) => {
   });
 });
 
-export interface HeadingAnchor {
+interface HeadingAnchor {
   text: string;
   anchor: string;
   /** Only top-level headings start a chunk; the others (in quotes, lists) still take a slug. */

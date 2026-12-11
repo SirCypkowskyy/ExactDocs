@@ -1434,7 +1434,7 @@ class NativeHybrid(Protocol):
 
     Its entries carry the chunk text (``IndexEntry.content``), so a backend that can rank both
     (Weaviate, Elasticsearch, Azure AI Search...) implements this and ``hybrid`` asks it once
-    instead of fusing BM25 and the vectors with reciprocal rank fusion. Without it, ExactDocs
+    instead of fusing BM25 and the vectors with ``convex_fusion``. Without it, ExactDocs
     fuses the two halves itself, as with the database.
     """
 

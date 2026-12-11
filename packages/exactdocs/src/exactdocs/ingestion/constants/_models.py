@@ -4,6 +4,7 @@ import re
 from datetime import timedelta
 from typing import Final, Literal, NewType
 
+from exactdocs.ingestion.constants._asciidoc import ASCIIDOC_SUFFIXES
 from exactdocs.ingestion.constants._restructuredtext import (
     MARKDOWN_SUFFIXES,
     RESTRUCTUREDTEXT_SUFFIXES,
@@ -15,7 +16,7 @@ PARSER_VERSION: Final[int] = 3
 """Bump on any change to the sanitizer or the parser. It feeds the chunking-config hash (E4-02), so
 a fix here re-chunks stored articles instead of reusing stale chunk sets.
 """
-CHUNKER_VERSION: Final[int] = 2
+CHUNKER_VERSION: Final[int] = 3
 """Bump on any change to how a chunker cuts articles. Like PARSER_VERSION it feeds the config hash.
 """
 MERGED_HEADINGS_VERSION: Final[int] = 1
@@ -75,6 +76,9 @@ _FRONT_MATTER: Final[re.Pattern[str]] = re.compile(
     r"\A---[ \t]*\r?\n(?:(?P<yaml>.*?)\r?\n)?---[ \t]*(?:\r?\n|\Z)", re.DOTALL
 )
 """A YAML front matter block at the start of an article."""
+_MARKDOWN_INCLUDE: Final[re.Pattern[str]] = re.compile(r"\{!(?P<target>[^{}\r\n]+?)!\}")
+"""A markdown-include directive and its target, without a line break or a brace, so text between
+two separate braces (``{!open} or {close!}``, common in MDX) is not taken for one."""
 _NO_ALIASES: Final[str] = "anchors and aliases are not allowed"
 """Why front matter with YAML anchors or aliases is refused (they can blow up in size)."""
 MAX_TAG_RULES: Final[int] = 64
@@ -158,9 +162,12 @@ stays within hosted embedding models' input (8,191 tokens for OpenAI's). It is i
 so changing it cuts every library again at its next import or re-chunk."""
 _SHA_PREFIX: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{7,64}")
 """An abbreviated or full commit SHA."""
-ARTICLE_SUFFIXES: Final[tuple[str, ...]] = (*MARKDOWN_SUFFIXES, *RESTRUCTUREDTEXT_SUFFIXES)
-"""File suffixes of articles (Markdown, reStructuredText): everything else in a repository is
-ignored."""
+CONVERTED_SUFFIXES: Final[tuple[str, ...]] = (*RESTRUCTUREDTEXT_SUFFIXES, *ASCIIDOC_SUFFIXES)
+"""File suffixes of articles in another markup (reStructuredText, AsciiDoc): a ``MarkupConverter``
+writes them as Markdown before they are chunked."""
+ARTICLE_SUFFIXES: Final[tuple[str, ...]] = (*MARKDOWN_SUFFIXES, *CONVERTED_SUFFIXES)
+"""File suffixes of articles (Markdown, reStructuredText, AsciiDoc): everything else in a
+repository is ignored."""
 _MAX_PATTERNS: Final[int] = 64
 """Path patterns a library's settings may hold."""
 _MAX_PATTERN: Final[int] = 256
@@ -205,7 +212,8 @@ MAX_IMAGES: Final[int] = 1000
 MAX_JOB_PROBLEMS: Final[int] = 1000
 """File problems one job records; more are counted, not kept."""
 MAX_JOB_NOTES: Final[int] = 200
-"""Front matter notes one job records (below ``MAX_JOB_PROBLEMS``); more are dropped."""
+"""Article notes (front matter, markup) one job records (below ``MAX_JOB_PROBLEMS``); more are
+dropped."""
 IMAGE_TYPES: Final[tuple[str, ...]] = (
     "image/png",
     "image/jpeg",

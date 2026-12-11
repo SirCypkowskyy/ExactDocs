@@ -18,7 +18,7 @@ export const IMPORTED_WITHIN = ["24h", "7d", "30d", "older"] as const;
 /** The state of a library's latest sync (its newest import or refresh job), `sync_state`. */
 export const SYNC_STATES = ["queued", "running", "succeeded", "failed", "cancelled"] as const;
 
-export type ImportedWithin = (typeof IMPORTED_WITHIN)[number];
+type ImportedWithin = (typeof IMPORTED_WITHIN)[number];
 
 /** The libraries table (DataTable v2): sortable by the API's fields; the API sorts by ID unless told. */
 export const LIBRARIES_TABLE: TableConfig = {
@@ -53,7 +53,7 @@ const WITHIN_MS: Record<ImportedWithin, number> = {
 };
 
 /** What `GET /v1/libraries` filters and sorts by: the view without its page and size. */
-export interface ListFilters {
+interface ListFilters {
   q?: string;
   sort?: string;
   ai_enabled?: boolean;
