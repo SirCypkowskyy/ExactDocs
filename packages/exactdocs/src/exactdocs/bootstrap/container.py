@@ -148,6 +148,7 @@ from exactdocs.identity.adapters.driven.sqlite import (
 )
 from exactdocs.identity.models import LibraryCreationPolicy, LibraryRole
 from exactdocs.ingestion import IngestionModule, TagLocks, collect_job, import_job
+from exactdocs.ingestion.adapters.driven.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.adapters.driven.dbos import (
     DbosCheckpoints,
     DbosJobQueue,
@@ -1302,7 +1303,7 @@ class Container:
             max_images_bytes=settings.max_images_bytes,
             checkpoints=DbosCheckpoints(),
             batch_files=settings.import_batch_files,
-            converter=RestructuredTextConverter(),
+            converters=(RestructuredTextConverter(), AsciiDocConverter()),
             tag_locks=tag_locks,
             imported_tags=CatalogImportedTags(
                 get_version_tags=read.catalog.get_version_tags,

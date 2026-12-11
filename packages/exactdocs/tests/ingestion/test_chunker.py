@@ -1023,7 +1023,64 @@ def test_a_repeated_heading_after_a_merge_takes_the_next_occurrence_for_every_pa
     _check_identities(chunks, body)
 
 
+# Issue #769: a MkDocs admonition's indented body is Markdown, not an indented code block.
+ADMONITION_BODY = (
+    "    Install it with `pip install example==1.2` **before** you upgrade.\n"
+    "\n"
+    "    - check the version\n"
+    "    - read the changelog\n"
+    "\n"
+    "    ```python\n"
+    "    import example\n"
+    "    ```\n"
+)
+
+
+# The marker lines of Python-Markdown's admonition syntax reference.
+ADMONITION_MARKERS = {
+    "titled": '!!! warning "Check the version"',
+    "untitled": "!!! note",
+    "no title shown": '!!! important ""',
+    "extra classes": '!!! danger highlight blink "Don\'t try this at home"',
+    "no space": "!!!tip",
+}
+
+
+@pytest.mark.parametrize("gap", ["\n", ""], ids=["blank-line", "no-blank-line"])
+@pytest.mark.parametrize("marker", ADMONITION_MARKERS.values(), ids=ADMONITION_MARKERS.keys())
+def test_an_admonition_body_is_markdown_and_never_split(marker: str, gap: str) -> None:
+    admonition = f"{marker}\n{gap}{ADMONITION_BODY}"
+    body = f"# Upgrade\n\nIntro.\n\n{admonition}\nAfter.\n"
+    chunker = MarkdownChunker(ChunkingConfig(max_section_chars=20))
+    chunks = chunker.chunk(parse_article("a.md", body))
+
+    (holding,) = [c for c in chunks if "!!!" in c.content]
+    assert holding.content == admonition + "\n"  # one block, verbatim
+    assert holding.code_languages == ("python",)  # its fence is a fence, not indented code
+    assert "".join(c.content for c in chunks) == body
+    _check_never_split(chunker, body)
+
+
+def test_the_reported_admonition_keeps_its_prose_body_with_its_marker() -> None:
+    admonition = (
+        '!!! warning "Check the version"\n\n'
+        "    Install the compatible release with `pip install example==1.2`.\n"
+    )
+    chunks = _chunks(ChunkingConfig(max_section_chars=20), f"# Upgrade\n\n{admonition}\nAfter.\n")
+
+    assert [c.content for c in chunks] == ["# Upgrade\n\n" + admonition + "\n", "After.\n"]
+
+
+def test_indented_code_outside_an_admonition_stays_code(chunker: Chunker) -> None:
+    body = "# A\n\n!!! note\n\nNot in it.\n\n    ```python\n    not_a_fence()\n    ```\n"
+
+    assert chunker.chunk(parse_article("a.md", body))[0].code_languages == ()
+
+
 _RANDOM_BLOCKS: list[Callable[[random.Random], str]] = [
+    lambda r: (
+        '!!! note "T"\n\n' + "    word\n\n" * r.randint(1, 10) + "    ```py\n    x\n    ```\n\n"
+    ),
     lambda r: "word " * r.randint(1, 30) + "\n\n",
     lambda r: "```py\n" + "x = 1\n\n" * r.randint(1, 20) + "```\n\n",
     lambda r: "| a |\n|---|\n" + "| b |\n" * r.randint(1, 10) + "\n",

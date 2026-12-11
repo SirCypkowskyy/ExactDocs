@@ -59,7 +59,7 @@ library IDs match context7's, so an agent already set up for context7 only needs
   every search runs inside one version. In every configuration of the
   [benchmark](docs/benchmark/index.md), none of the 321 questions got a chunk of another version.
 - Results are the original text. Markdown and MDX come back as written (Sphinx
-  reStructuredText is converted to Markdown on import), with the file path, the heading, the
+  reStructuredText and AsciiDoc are converted to Markdown on import), with the file path, the heading, the
   commit SHA and a link to the file on your git host.
 - It reads your repositories, public or private: GitHub, GitLab, Bitbucket, Gitea or any git
   server. You choose the folders and files, and it imports only those.
@@ -121,7 +121,7 @@ libraries and a stand-in embedding model.</sub>
 
 ```bash
 docker run -d --name exactdocs -p 3000:3000 -v exactdocs-data:/data ghcr.io/sircypkowskyy/exactdocs:latest
-# or, without Docker (needs git on your PATH)
+# or, without Docker, on Linux, macOS or WSL2 (needs git on your PATH)
 uvx exactdocs serve
 ```
 
@@ -227,7 +227,7 @@ checks, upgrades, backups, PostgreSQL, Supabase and observability, and
 v0.6.0, the first public release, has everything this README describes: version-pinned import and
 search, hybrid, vector and agentic retrieval, PostgreSQL, user accounts with sign-in and library
 roles, webhooks, the sources file and the CLI. Later: `llms.txt` and website crawling, docs resolved
-from package registries and lockfiles, prebuilt index snapshots, and AsciiDoc and notebooks. The
+from package registries and lockfiles, prebuilt index snapshots, and notebooks. The
 [user stories](docs/user-stories.md) and the [delivery plan](docs/plan/index.md) have the details.
 
 ## Development

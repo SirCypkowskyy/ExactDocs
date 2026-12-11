@@ -5,6 +5,12 @@ from typing import Final
 
 _LINE: Final[re.Pattern[str]] = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+")
 """Markdown-it numbers lines by , and only (not U+2028, U+0085 and the like)"""
+_ADMONITION_MARKER: Final[re.Pattern[str]] = re.compile(r'!!! ?[\w-]+(?: +[\w-]+)*(?: +".*")? *$')
+"""The first line of a MkDocs admonition, as Python-Markdown's ``admonition`` reads it: ``!!!``, its
+type, any extra classes and an optional quoted title (#769). ``???`` and ``===`` are other
+extensions."""
+_CODE_INDENT: Final[int] = 4
+"""Columns of indent that start an indented code block, and that an admonition's body takes."""
 _ANCHOR_DROP: Final[re.Pattern[str]] = re.compile(r"[^\w\- ]")
 """Characters a heading anchor drops (as GitHub does)."""
 _ATTRIBUTE_LIST: Final[re.Pattern[str]] = re.compile(

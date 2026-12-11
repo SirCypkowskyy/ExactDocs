@@ -4,6 +4,8 @@ from collections.abc import Sequence
 from enum import StrEnum
 
 from exactdocs.ingestion.constants import (
+    ARTICLE_SUFFIXES,
+    EXPLICIT_SUFFIXES,
     FETCH_BYTES_SETTING,
     FETCH_FILES_SETTING,
     TREE_LISTING_SETTING,
@@ -620,8 +622,10 @@ class NoArticlesError(ValidationError):
     code = "no_articles"
 
     def __init__(self) -> None:
-        """Create the error with its fixed message."""
-        super().__init__("no .md, .mdx or .rst file of this commit matches the library's paths")
+        """Create the error with its fixed message, naming every format ExactDocs reads."""
+        *first, last = [s for s in ARTICLE_SUFFIXES if s not in EXPLICIT_SUFFIXES]
+        named = f"{', '.join(first)} or {last}"
+        super().__init__(f"no {named} file of this commit matches the library's paths")
 
 
 class ImportTooLargeError(ValidationError):

@@ -1036,7 +1036,7 @@ def import_job(
     batch_files: int = DEFAULT_IMPORT_BATCH_FILES,
     guidance: GuidancePolicy | None = None,
     files: RepositoryFiles | None = None,
-    converter: MarkupConverter | None = None,
+    converters: Sequence[MarkupConverter] = (),
     logos: LibraryLogos | None = None,
 ) -> tuple[Mapping[JobKind, JobHandler], Mapping[JobKind, RecoveryHook]]:
     """Return the ``handlers`` and ``recovery_hooks`` that make the module import versions.
@@ -1049,9 +1049,9 @@ def import_job(
     ``checkpoints`` makes the import's steps durable (one per ``batch_files`` files parsed and
     chunked); without it an interrupted import starts over. ``guidance`` says which libraries
     keep their ``AGENTS.md`` / ``CLAUDE.md`` files with each version (RET-08), read with
-    ``files``; without both none do. ``converter`` writes reStructuredText articles as Markdown;
-    without it they are skipped. ``logos`` keeps the default version's logo (#504), read with
-    ``files``; without both none is looked for.
+    ``files``; without both none do. ``converters`` write reStructuredText and AsciiDoc articles
+    as Markdown; an article none takes is skipped. ``logos`` keeps the default version's logo
+    (#504), read with ``files``; without both none is looked for.
 
     Args:
         gateway: Fetches a commit's files.
@@ -1073,7 +1073,7 @@ def import_job(
         batch_files: Files parsed and chunked per durable step.
         guidance: Which libraries keep their instruction files.
         files: Reads the instruction files.
-        converter: Writes reStructuredText articles as Markdown.
+        converters: Write articles in other markups as Markdown, by file suffix.
         logos: Keeps the logo of a library's default version.
 
     Returns:
@@ -1096,7 +1096,7 @@ def import_job(
         tag_locks=tag_locks,
         guidance=guidance,
         files=files,
-        converter=converter,
+        converters=converters,
         logos=logos,
     )
     # A cancelled job stops before its next step; each step leaves nothing half done.
