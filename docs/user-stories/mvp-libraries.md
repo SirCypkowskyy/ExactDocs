@@ -130,6 +130,13 @@
         - `:class:` / `:func:` / `:meth:`... are code, `:ref:` links to a section of the same file (else its title or label as text), `:doc:` links to the `.rst` file
         - substitutions are replaced. An unknown directive keeps its argument and content as text, an unknown role its text as code, and the file gets a `markup` problem
         - nothing about a file's markup fails the import. Markdown and reStructuredText under the selected paths are imported into the same version.
+- **[IMP-07]** As a user, I want a documentation set in AsciiDoc (Keycloak's `docs/guides`, Spring, Hibernate, Quarkus) imported like Markdown, because those projects write nothing else (#752).
+    - Acceptance:
+        - `.adoc` and `.asciidoc` files are articles, with no paths set and when paths match them; they are written as the Markdown the chunker takes, so section titles (`=`, `==`...) are the outline and the chunk boundaries, and search, `read_article` and the outline work as for Markdown
+        - `include::` reads files of the fetched paths (relative to the including file, with `lines`, `tags`, `leveloffset`, `indent`), at most 8 levels deep; one that cannot be read is named in the article and listed as a `markup` problem
+        - attributes defined in the repository are substituted, an undefined one stays as written; `ifdef` / `ifndef` / `ifeval` are evaluated; comments are dropped
+        - listings keep their language (`[source,java]`, `:source-language:`), admonitions become GitHub alerts, tables pipe tables, `<<xref>>` a link to the section, `xref:` a link to the other file
+        - the `no_articles` message names every format read.
 - **[IMP-05]** As ExactDocs, I want an import to be all-or-nothing per version and resumable after a restart, because readers must never see half a version, and a crash must not restart a large import from zero.
     - Acceptance:
         - while (re)importing, the previous state keeps being served and is swapped atomically when done

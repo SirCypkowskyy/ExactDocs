@@ -696,7 +696,7 @@ class Chunker(Protocol):
 
 
 class IncludedFiles(Protocol):
-    """Reads the repository files a reStructuredText article includes, within import limits."""
+    """Reads the repository files an article in another markup includes, within import limits."""
 
     def read(self, path: str) -> str | IncludeRefused:
         """Return a file's text, or why it is not read.
@@ -714,11 +714,16 @@ class IncludedFiles(Protocol):
 
 
 class MarkupConverter(Protocol):
-    """Writes an article in another markup (reStructuredText) as the Markdown the chunker takes."""
+    """Writes an article in another markup (reStructuredText, AsciiDoc) as Markdown to chunk."""
 
     @property
     def version(self) -> str:
         """The converter's identity: in a converted article's key, so a new one converts again."""
+        ...
+
+    @property
+    def suffixes(self) -> tuple[str, ...]:
+        """The file suffixes (lowercase) of the articles it converts."""
         ...
 
     def convert(self, path: str, source: str, files: IncludedFiles) -> ConvertedArticle:

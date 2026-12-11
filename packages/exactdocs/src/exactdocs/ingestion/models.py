@@ -38,6 +38,7 @@ from exactdocs.ingestion.constants import (
     CHUNKER_VERSION,
     CHUNKERS,
     CONTEXT7_MAX_BYTES,
+    CONVERTED_SUFFIXES,
     DEFAULT_CHUNKER,
     DEFAULT_INTERVAL_MINUTES,
     DEFAULT_KEEP_LAST,
@@ -530,6 +531,18 @@ def _title(declared: object, body: str, path: str) -> str:
     return PurePosixPath(path).stem
 
 
+def needs_conversion(path: str) -> bool:
+    """Tell whether an article is in another markup (reStructuredText, AsciiDoc), not Markdown.
+
+    Args:
+        path: The article's repository path.
+
+    Returns:
+        True when a ``MarkupConverter`` writes it as Markdown first.
+    """
+    return path.lower().endswith(CONVERTED_SUFFIXES)
+
+
 def is_restructuredtext(path: str) -> bool:
     """Tell whether an article is reStructuredText (``.rst``, ``.txt``), not Markdown.
 
@@ -552,7 +565,7 @@ class IncludeRefused:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ConvertedArticle:
-    """A reStructuredText article written as Markdown (``MarkupConverter``)."""
+    """An article in another markup written as Markdown (``MarkupConverter``)."""
 
     body: str
     """The Markdown the chunker cuts and the reader shows."""
@@ -561,7 +574,7 @@ class ConvertedArticle:
 
 
 def converted_article(path: str, converted: ConvertedArticle) -> ParsedArticle:
-    """Make the article of a converted reStructuredText file: its title is its first H1.
+    """Make the article of a converted file (reStructuredText, AsciiDoc): its title is its first H1.
 
     It has no front matter, tags or description; its problems are the conversion's.
 
@@ -585,7 +598,7 @@ def converted_article(path: str, converted: ConvertedArticle) -> ParsedArticle:
 def converted_key(path: str, source: str, read: Sequence[tuple[str, str]], converter: str) -> str:
     """Key a converted article by everything its Markdown depends on, as a blob SHA would.
 
-    A reStructuredText article's text depends on its path (relative links) and on every file
+    A converted article's text depends on its path (relative links) and on every file
     its includes read, not only on its own bytes, and must never share a key with a Markdown
     file of the same bytes: chunk sets and stored contents are found by this key.
 
@@ -954,7 +967,8 @@ class ProblemCode(StrEnum):
     """The instruction files (repo guidance) could not be read; the version has none."""
     MARKUP = "markup"
     """The article was imported, but some of its markup was not converted: an unknown
-    reStructuredText directive or role (kept as text), or an include that could not be read."""
+    reStructuredText directive or role (kept as text), or an include (reStructuredText, AsciiDoc)
+    that could not be read."""
 
     @property
     def is_skip(self) -> bool:
@@ -2149,18 +2163,19 @@ def _clean_pattern(raw: str) -> str:
 class PathSelection:
     """Which repository files are articles: ``include`` minus ``exclude``, only articles' suffixes.
 
-    Articles are ``.md``/``.mdx`` (Markdown) and ``.rst`` (reStructuredText) files, and ``.txt``
-    files (read as reStructuredText) that an include pattern naming ``.txt`` selects (#435).
+    Articles are ``.md``/``.mdx`` (Markdown), ``.rst`` (reStructuredText) and
+    ``.adoc``/``.asciidoc`` (AsciiDoc) files, and ``.txt`` files (read as reStructuredText) that
+    an include pattern naming ``.txt`` selects (#435).
     Patterns are repo-relative with ``/`` (an absolute path, ``..`` or a backslash is refused) and
     **case-sensitive**: ``Docs/`` does not match ``docs/``. Only the suffix is
     case-insensitive. ``docs/`` is a folder and all below it, ``docs`` a file or a folder, ``*``
     and ``?`` stay within one name, ``**`` as a whole name crosses folders, ``{a,b}`` is a choice
     (not nestable; ``{}`` matches nothing; a lone ``}`` is a plain character). No ``include``
-    means every ``.md``/``.mdx``/``.rst`` file. An exclusion always wins.
+    means every article file of those kinds. An exclusion always wins.
     """
 
     include: tuple[str, ...] = ()
-    """Patterns of what to import; empty: every ``.md``/``.mdx``/``.rst`` file."""
+    """Patterns of what to import; empty: every article file (``.md``, ``.rst``, ``.adoc``...)."""
     exclude: tuple[str, ...] = ()
     """Patterns of what to leave out; they win over ``include``."""
 
