@@ -51,6 +51,9 @@ class MirroredGit:
 
         return call
 
+    def left_out(self, folder: Path) -> tuple[str, ...]:
+        return self.git.left_out(folder)  # reads a fetch's result: no repository, not a call
+
 
 def _app(context: Context) -> TestClient:
     """Serve the app the scenario configured, once, at its first request."""
