@@ -19,6 +19,7 @@ cases:
     facts:
     - .safeParse does not throw when validation fails
     - it returns success true with data, or success false with a ZodError
+    extra_facts:
     - the result is a discriminated union on success
 
 - name: 'zod v4.6.7: How do I turn a string input into a number before validating it?'
@@ -34,6 +35,7 @@ cases:
       is `unknown` unless a generic parameter is given.
     facts:
     - z.coerce.number() coerces the input with Number(input)
+    extra_facts:
     - the input type of a coerced schema is unknown by default
 
 - name: 'zod v4.0.17: What should I use instead of .strict() and .passthrough() on objects?'
@@ -50,6 +52,7 @@ cases:
     facts:
     - .strict() is replaced by z.strictObject()
     - .passthrough() is replaced by z.looseObject()
+    extra_facts:
     - the old methods remain available as legacy
 
 - name: 'zod v4.6.7: How do I get error messages in French and print a ZodError as readable text?'
@@ -96,6 +99,7 @@ cases:
       irrelevant, since all keys count as known.
     facts:
     - .catchall() takes a schema that all unknown keys are validated against
+    extra_facts:
     - an unknown key that fails the catchall schema makes parsing throw
     - with .catchall() the passthrough, strip and strict settings no longer apply
 
@@ -114,6 +118,7 @@ cases:
       static only and does not change what `.parse` returns.
     facts:
     - .brand<T>() simulates nominal typing for the inferred type
+    extra_facts:
     - the brand is added to the inferred type with an intersection type
     - branding has no effect on the runtime result of .parse
 
@@ -131,6 +136,7 @@ cases:
       `as const` objects; the underlying object is available as `.enum`.
     facts:
     - z.nativeEnum() validates against an existing TypeScript enum
+    extra_facts:
     - it also works for as const objects
     - the underlying enum object is exposed through the .enum property
 
@@ -167,6 +173,7 @@ cases:
       values can be changed with the `truthy` and `falsy` options.
     facts:
     - z.stringbool() does env-style boolean coercion
+    extra_facts:
     - strings outside the truthy and falsy lists fail with an invalid_value issue
     - the truthy and falsy values can be customized
 
@@ -186,6 +193,7 @@ cases:
     facts:
     - z.templateLiteral() builds a template literal schema from literals and schemas
     - it infers the matching TypeScript template literal type
+    extra_facts:
     - parts must have types assignable to string, number, bigint, boolean, null or undefined
 
 - name: 'zod v4.0.17: How do I turn a ZodError into a nested object that mirrors my schema so I can read errors per field?'
@@ -221,6 +229,7 @@ cases:
     facts:
     - .apply() incorporates an external function into the method chain
     - the function receives the schema and returns a schema
+    extra_facts:
     - additional arguments to .apply() are passed to the function
 
 - name: 'zod v4.6.7: I need a record that validates keys ending in _phone but leaves other keys alone; what do I use?'
@@ -237,8 +246,9 @@ cases:
       do not match the key schema, it passes non-matching keys through unchanged. Combine it
       with an object via `.and()` to model pattern properties.
     facts:
-    - z.record() errors on keys that do not match the key schema
     - z.looseRecord() passes non-matching keys through unchanged
+    extra_facts:
+    - z.record() errors on keys that do not match the key schema
     - it is useful combined with intersections for pattern properties
 
 - name: 'zod v4.6.7: Is there a built-in validator for international bank account numbers?'
@@ -256,6 +266,7 @@ cases:
       uppercase), and does not consult the country registry.
     facts:
     - z.iban() validates an IBAN
+    extra_facts:
     - it verifies the ISO 7064 MOD 97-10 checksum
     - spaces and lowercase letters are rejected
     - the country registry is not consulted, so country-specific lengths are not enforced
@@ -279,6 +290,7 @@ cases:
     facts:
     - the refinement goes on the object schema
     - the path option of .refine sets the error path
+    extra_facts:
     - the resulting issue has code custom and path ["confirm"]
 
 - name: 'zod v3.23.8: How do I write a schema for categories that contain nested subcategories of the same type?'
@@ -296,9 +308,10 @@ cases:
       categorySchema.array()) })`. The recursive type cannot be inferred, so it is given as a
       type hint.
     facts:
-    - the type of a recursive schema cannot be statically inferred
     - the type must be defined manually and given as a z.ZodType type hint
     - z.lazy() is used for the self-reference
+    extra_facts:
+    - the type of a recursive schema cannot be statically inferred
 
 - name: 'zod v3.23.8: How do I stop later refinements from running once an earlier check has failed?'
   inputs:
@@ -313,9 +326,10 @@ cases:
       Use `.superRefine`, call `ctx.addIssue({ ..., fatal: true })` and return `z.NEVER`. By
       default parsing continues after a failed refinement and all chained refinements run.
     facts:
-    - by default all chained refinements run even after one fails
     - pass fatal true to ctx.addIssue
     - return z.NEVER from the superRefine function
+    extra_facts:
+    - by default all chained refinements run even after one fails
 
 - name: 'zod v3.23.8: z.coerce.date() accepts null and z.coerce.bigint() throws on null; how do I restrict what gets coerced?'
   inputs:
@@ -332,6 +346,7 @@ cases:
       validation instead of being coerced or throwing an uncaught error.
     facts:
     - .pipe() chains a constrained input schema into a coercing schema
+    extra_facts:
     - with a constrained input, null fails safeParse instead of being coerced
     - this also avoids coercions that throw uncaught errors, as with z.coerce.bigint()
 
@@ -348,8 +363,9 @@ cases:
       Use `z.string().ip({ version: "v4" })`. Without the option, `z.string().ip()` accepts
       both IPv4 and IPv6.
     facts:
-    - z.string().ip() accepts both IPv4 and IPv6 by default
     - the version option set to "v4" restricts it to IPv4
+    extra_facts:
+    - z.string().ip() accepts both IPv4 and IPv6 by default
 
 - name: 'zod v4.0.17: How do I validate an uploaded image so it is a PNG or JPEG under 1 MB?'
   inputs:
@@ -385,6 +401,7 @@ cases:
     facts:
     - .meta() registers the schema in z.globalRegistry
     - calling .meta() without arguments retrieves the metadata
+    extra_facts:
     - metadata is tied to a specific schema instance, not to schemas derived from it
 
 - name: 'zod v4.6.7: How do I parse an ISO string into a Date and also turn the Date back into the string when sending it?'
@@ -405,6 +422,7 @@ cases:
     - z.codec() defines a bidirectional transformation between an input and an output schema
     - .decode() runs forward from input to output
     - .encode() runs backward from output to input
+    extra_facts:
     - codecs were introduced in zod 4.1
 
 - name: 'zod v4.6.7: How can I make sure a schema on my hot path really got compiled instead of silently falling back?'
@@ -421,8 +439,9 @@ cases:
       checks, `z.xor()`, recursive schemas, `z.coerce.*`, ...) come back uncompiled; with
       `strict` it throws `ZodCompileAsyncError` or `ZodCompileUnsupportedError` instead.
     facts:
-    - by default z.compile() returns the original schema when it cannot compile it
     - the strict option makes it throw instead of falling back
+    extra_facts:
+    - by default z.compile() returns the original schema when it cannot compile it
     - async schemas throw ZodCompileAsyncError and other unsupported ones ZodCompileUnsupportedError
 
 - name: 'zod v4.6.7: How do I get a compile error when my schema drifts from an existing TypeScript type, including extra keys?'
@@ -440,6 +459,7 @@ cases:
       assignability, so extra keys or `z.any()` slip through.
     facts:
     - z.toZod<T>() checks that the schema output type is exactly T
+    extra_facts:
     - the schema is returned unchanged
     - satisfies z.ZodType<T> only checks assignability and misses extra keys
 
@@ -458,8 +478,9 @@ cases:
       After: every schema tracks an input and an output type, and `z.infer` returns the
       output type (it equals `z.output`). Use `z.input` for the type before the transform.
     facts:
-    - each schema tracks both an input and an output type
     - z.infer returns the output type
+    extra_facts:
+    - each schema tracks both an input and an output type
     - z.input extracts the input type
 
 - name: 'zod v3.23.8: Why can I not call .email() on a string schema after .transform()?'
@@ -477,6 +498,7 @@ cases:
     facts:
     - .transform() returns an instance of ZodEffects
     - the result is not a ZodString, so string methods are unavailable
+    extra_facts:
     - built-in string methods must be applied before any transforms
 
 - name: 'zod v3.23.8: What do I gain from z.discriminatedUnion over a plain z.union of objects?'
@@ -514,6 +536,7 @@ cases:
     facts:
     - .default() returns the default only when the input is undefined
     - .catch() returns the catch value when parsing fails
+    extra_facts:
     - both can take a function that is re-executed for each value
 
 - name: 'zod v3.23.8: Why are keys I did not declare missing from the object returned by parse?'
@@ -531,6 +554,7 @@ cases:
       `.strict()` to throw on them.
     facts:
     - object schemas strip unrecognized keys during parsing by default
+    extra_facts:
     - .passthrough() keeps unknown keys
     - .strict() makes unknown keys an error
 
@@ -550,9 +574,10 @@ cases:
       for front-end bundles under strict size constraints.
     facts:
     - on the backend Zod's bundle size is not meaningful, even on Lambda
+    - regular Zod is recommended unless bundle size constraints are uncommonly strict
+    extra_facts:
     - regular Zod is roughly 17kb gzipped
     - that corresponds to about a 0.6ms increase in cold start time
-    - regular Zod is recommended unless bundle size constraints are uncommonly strict
 
 - name: 'zod v4.0.17: Why was Zod 4 first shipped inside zod@3.25 under a subpath instead of as zod@4.0.0?'
   inputs:
@@ -572,6 +597,7 @@ cases:
       and the `"zod/v4"` subpath stays available forever.
     facts:
     - libraries that accept user-defined schemas would have to make breaking changes too
+    extra_facts:
     - Zod 4 was first exported at the "zod/v4" subpath of zod@3.25.0, with Zod 3 at the root
     - the root later switched to Zod 4 with zod@4.0.0
     - the "zod/v4" subpath remains available forever
@@ -594,6 +620,7 @@ cases:
     - a check-level error has the highest priority
     - a schema-level error is the fallback for checks that define no error
     - a per-parse error map has lower priority than schema-level errors
+    extra_facts:
     - the global error map and then the locale error map come last
 
 - name: 'zod v4.6.7: Why does .encode() throw a plain Error instead of a ZodError when my schema has a .transform()?'
@@ -613,6 +640,7 @@ cases:
     facts:
     - .transform() implements a unidirectional transformation
     - any transform in the schema makes encode throw a runtime error
+    extra_facts:
     - the error is not a ZodError
 
 - name: 'zod v4.6.7: Will z.compile work on Cloudflare Workers with a strict CSP, and how do I turn off global compilation there?'
@@ -649,9 +677,10 @@ cases:
       must match the output type. In Zod 3 the default was parsed and matched the input type.
       Use `.prefault("tuna")` ("pre-parse default") to get the old behaviour.
     facts:
+    - .prefault() replicates the old behavior
+    extra_facts:
     - in Zod 4 .default() short-circuits and must match the output type
     - in Zod 3 the default value was parsed and matched the input type
-    - .prefault() replicates the old behavior
 
 - name: 'zod v4.0.17: z.record(z.string()) used to work; why is it rejected now?'
   inputs:
@@ -686,6 +715,7 @@ cases:
     facts:
     - Zod 4 changed error map precedence
     - a per-parse error map no longer overrides a schema-level error
+    extra_facts:
     - in Zod 3 the error map passed to .parse() won
 
 - name: 'zod v4.0.17: Do I still need z.lazy and a hand-written type for a recursive object schema?'
@@ -705,6 +735,7 @@ cases:
     facts:
     - recursive keys are defined with a getter
     - the recursive type is inferred without a manual type annotation
+    extra_facts:
     - the result is a plain ZodObject, so .pick(), .partial() and .extend() work
     - passing cyclical data into a recursive schema causes an infinite loop
 
@@ -722,9 +753,10 @@ cases:
       after `.refine()`; in Zod 4 refinements are stored inside the schema itself, so
       `z.string().refine(...).min(5)` works.
     facts:
+    - in Zod 4 refinements live inside the schemas, so the chain works
+    extra_facts:
     - in Zod 3 refinements were stored in a ZodEffects wrapper class
     - so methods like .min() could not follow .refine() in Zod 3
-    - in Zod 4 refinements live inside the schemas, so the chain works
 
 - name: 'zod v4.6.7: Can a record use z.number() as its key schema, and what does it accept?'
   inputs:
@@ -759,6 +791,7 @@ cases:
       infinite loop.
     facts:
     - recursive schemas accept cyclical inputs
+    extra_facts:
     - the output graph mirrors the cycles of the input
     - Zod Mini must register a memoizer with z.config before defining schemas
 
@@ -777,9 +810,10 @@ cases:
       was accepted in 4.4 and earlier; `local: true` still allows it). To accept both, use
       `z.union([z.iso.datetime(), z.iso.datetime({ precision: -1 })])`.
     facts:
+    - a union with z.iso.datetime() at precision -1 accepts both forms
+    extra_facts:
     - z.iso.datetime() now requires seconds, as RFC 3339 mandates
     - minute-precision input such as 2020-01-01T06:15Z was accepted in 4.4
-    - a union with z.iso.datetime() at precision -1 accepts both forms
     - the local option still admits datetimes without seconds
 
 - name: 'zod v4.6.7: An object with an a: z.unknown() field now fails when a is missing; did that change?'
@@ -799,6 +833,7 @@ cases:
     - z.unknown() and z.any() are no longer key-optional in the inferred type
     - since v4.4.0 a missing key fails at parse time
     - Zod 4.0 to 4.3 accepted a missing key
+    extra_facts:
     - .optional() allows the key to be absent
 
 - name: 'zod v4.6.7: Is there a deep partial again, and how is it called now?'
@@ -818,6 +853,7 @@ cases:
     facts:
     - z.deepPartial() is a top-level function, not a method
     - it came back in functional form after the .deepPartial() method was removed in Zod 4
+    extra_facts:
     - it recurses through nested objects, arrays, tuples, unions and records
     - the result is still a ZodObject
 
@@ -840,6 +876,7 @@ cases:
     facts:
     - .meta() registers metadata in z.globalRegistry
     - z.toJSONSchema() copies all metadata fields into the JSON Schema
+    extra_facts:
     - metadata takes precedence over keywords Zod generates
 
 - name: 'zod v4.6.7: After switching to zod/mini every issue message just says "Invalid input"; how do I get real messages, in Polish for example?'
@@ -856,10 +893,11 @@ cases:
       Zod Mini loads no locale, so messages default to "Invalid input". Load one from
       `zod/locales` with `z.config(...)`, e.g. `z.config(en())`; Polish is available as `pl`.
     facts:
-    - Zod Mini does not load the English locale automatically
-    - without a locale every issue message is "Invalid input"
     - a locale from zod/locales is loaded with z.config
     - pl is the Polish locale
+    extra_facts:
+    - Zod Mini does not load the English locale automatically
+    - without a locale every issue message is "Invalid input"
 
 - name: 'zod v4.6.7: How do I get per-field error messages for a flat form when safeParse fails?'
   inputs:
@@ -876,10 +914,11 @@ cases:
       it to `z.flattenError(result.error)` to get `formErrors` (top-level errors) and
       `fieldErrors` (an array of messages per field).
     facts:
-    - .safeParse() returns a result object instead of throwing
     - on failure the result holds a ZodError
     - z.flattenError() returns formErrors and fieldErrors
     - fieldErrors holds an array of messages for each field
+    extra_facts:
+    - .safeParse() returns a result object instead of throwing
 
 - name: 'zod v4.6.7: Can Zod build a schema from an existing JSON Schema, and does it enforce uniqueItems?'
   inputs:
@@ -897,8 +936,9 @@ cases:
       duplicates), plus min/maxProperties, contains and min/maxContains.
     facts:
     - z.fromJSONSchema() converts a JSON Schema into a Zod schema
-    - z.fromJSONSchema() is experimental
     - uniqueItems is supported since zod 4.6
+    extra_facts:
+    - z.fromJSONSchema() is experimental
     - array uniqueness is structural
 
 - name: 'zod v4.6.7: How do I compile every schema in my Node app automatically, and what does it cost in bundle size?'
@@ -920,9 +960,10 @@ cases:
       7 KB gzipped (28 KB minified); bundles that never use it pay nothing.
     facts:
     - import "zod/compile" enables compilation for every schema defined after it
-    - schemas are compiled lazily on their first parse
     - it can be loaded with node --import zod/compile
     - the compiler adds about 7 KB gzipped to the bundle
+    extra_facts:
+    - schemas are compiled lazily on their first parse
 
 - name: 'zod v4.0.17: My User and Post schemas reference each other; how do I emit them as separate JSON Schemas linked with $ref?'
   inputs:
@@ -942,6 +983,7 @@ cases:
     facts:
     - z.toJSONSchema() accepts a registry and returns one JSON Schema per registered schema
     - schemas reference each other with $ref
+    extra_facts:
     - schemas without a registered id are ignored
     - registering two schemas with the same id throws an Error
 
@@ -962,8 +1004,9 @@ cases:
       property: only Zod 4 schemas have it.
     facts:
     - the peer dependency range is "^3.25.0 || ^4.0.0"
-    - zod 3.25.0 and later contain both Zod 3 and Zod 4 at subpaths
     - a Zod 4 schema has a _zod property and a Zod 3 schema does not
+    extra_facts:
+    - zod 3.25.0 and later contain both Zod 3 and Zod 4 at subpaths
 
 - name: 'zod v4.0.17: How do I define a validated async function now that z.function() has no .args() and .returns()?'
   inputs:
@@ -983,6 +1026,7 @@ cases:
     - z.function() takes input and output schemas up front
     - input must be an array or a ZodTuple
     - .implementAsync() defines an async function
+    extra_facts:
     - z.function() no longer returns a Zod schema
 
 - name: 'zod v4.0.17: How do I add length limits and a custom refine to a string in zod/mini, and why are they not methods there?'

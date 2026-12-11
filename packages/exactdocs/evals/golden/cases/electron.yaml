@@ -47,6 +47,7 @@ cases:
     facts:
     - userData is the appData directory appended with the app's name
     - sessionData points to userData by default
+    extra_facts:
     - it returns a string and throws an Error on failure
 
 - name: 'electron v30.0.0: What is context isolation and is it enabled by default?'
@@ -93,6 +94,7 @@ cases:
     facts:
     - require can load electron's renderer modules such as contextBridge and ipcRenderer
     - only the events, timers and url Node.js built-ins can be required
+    extra_facts:
     - Buffer, process, setImmediate and clearImmediate are available as polyfilled globals
     - the preload cannot be split into CommonJS modules, so a bundler is needed
 
@@ -112,8 +114,9 @@ cases:
       window's webContents, ideally before any `loadURL()` or `loadFile()`; it returns a Promise.
     facts:
     - restore takes entries from a prior getAllEntries() call and an optional index
-    - without an index the last (newest) entry is loaded
     - it should be called before loadURL() or loadFile()
+    extra_facts:
+    - without an index the last (newest) entry is loaded
     - it returns a Promise that resolves when the selected entry has finished loading
 
 - name: 'electron v45.3.2: How do I wipe the saved bounds of a window that uses state persistence?'
@@ -133,6 +136,7 @@ cases:
     facts:
     - the method is the static BaseWindow.clearPersistedState(name)
     - it takes the window name given in the constructor options
+    extra_facts:
     - it removes persisted bounds, display mode and work area information
     - it logs a warning when the name is empty or no saved state exists
 
@@ -153,6 +157,7 @@ cases:
     - stdio defaults to inherit and accepts pipe, ignore or inherit for stdout and stderr
     - configuring stdin to anything other than ignore is an error
     - serviceName defaults to Node Utility Process
+    extra_facts:
     - utilityProcess.fork can only be called after the app ready event
 
 - name: 'electron v38.0.0: What value makes -electron-corner-smoothing match the operating system?'
@@ -169,6 +174,7 @@ cases:
       and Linux.
     facts:
     - the system-ui keyword matches the OS design language
+    extra_facts:
     - system-ui is 60% on macOS
     - system-ui is 0% on Windows and Linux
 
@@ -188,6 +194,7 @@ cases:
       Sparkle's `BinaryDelta create`.
     facts:
     - an update entry can carry a delta object with from_version, url, sha256 and size
+    extra_facts:
     - the patch is used only when from_version equals the running app's CFBundleVersion
     - on any failure the full ZIP is downloaded in the same check
     - patches are created with Sparkle's BinaryDelta create
@@ -208,6 +215,7 @@ cases:
     facts:
     - the cookieEncryption fuse is disabled by default
     - its @electron/fuses option is FuseV1Options.EnableCookieEncryption
+    extra_facts:
     - enabling it is one-way; disabling it again leaves the cookie store corrupt
 
 - name: 'electron v30.0.0: What does requestSingleInstanceLock return and what should my app do with it?'
@@ -226,6 +234,7 @@ cases:
     facts:
     - it returns true when this process obtained the lock and is the primary instance
     - it returns false when another instance holds the lock, and the app should quit immediately
+    extra_facts:
     - an optional additionalData object is sent to the first instance
 
 - name: 'electron v45.3.2: What does safeStorage.decryptStringAsync resolve with?'
@@ -242,9 +251,10 @@ cases:
       decrypted string, and `shouldReEncrypt`, which says whether the data should be re-encrypted
       because the key was rotated or a new key is available.
     facts:
-    - it takes the encrypted data as a Buffer
     - it resolves with an object whose result field is the decrypted string
     - shouldReEncrypt says whether the data should be re-encrypted after key rotation
+    extra_facts:
+    - it takes the encrypted data as a Buffer
 
 - name: 'electron v45.3.2: How do I make my main window reopen with the same size and position after a restart?'
   inputs:
@@ -263,6 +273,7 @@ cases:
     facts:
     - set windowStatePersistence to true in the window constructor options
     - the window needs a unique name, which identifies the saved state
+    extra_facts:
     - position, size and display mode are restored on creation and saved when they change
     - an object with bounds and displayMode chooses what is persisted
 
@@ -316,6 +327,7 @@ cases:
       renderer and CSS rules using `prefers-color-scheme` update accordingly.
     facts:
     - set the themeSource property of the nativeTheme module
+    extra_facts:
     - the value is propagated to the renderer process
     - CSS prefers-color-scheme rules update accordingly
 
@@ -335,6 +347,7 @@ cases:
       `await` anything that must run before the app's `ready` event (such as `app.setPath`).
     facts:
     - the file must end in .mjs or the nearest package.json must set type module
+    extra_facts:
     - the main process uses the Node.js ESM loader
     - ES modules load asynchronously, so await promises that must finish before ready
 
@@ -354,6 +367,7 @@ cases:
     facts:
     - on Windows and Linux the window controls are added back with the titleBarOverlay option
     - titleBarOverlay true is the simplest way
+    extra_facts:
     - on macOS a hidden title bar keeps the traffic light controls
 
 - name: 'electron v38.0.0: After removing the title bar the window cannot be moved. How do I make my HTML header draggable?'
@@ -388,6 +402,7 @@ cases:
     facts:
     - use the --unpack option of asar pack
     - for example asar pack app app.asar --unpack *.node
+    extra_facts:
     - the unpacked files go into an app.asar.unpacked folder shipped together with app.asar
 
 - name: 'electron v30.0.0: How do I turn off the sandbox for just one window?'
@@ -405,6 +420,7 @@ cases:
       `nodeIntegration: true` also disables the sandbox for that renderer.
     facts:
     - set sandbox false in the window's webPreferences
+    extra_facts:
     - enabling nodeIntegration also disables sandboxing for that renderer
 
 - name: 'electron v30.0.0: Why does Electron split an app into several processes instead of one?'
@@ -424,6 +440,7 @@ cases:
     facts:
     - in a single-process design one crashing or hanging site affects the whole application
     - Chrome renders each tab in its own process to limit the harm of buggy or malicious pages
+    extra_facts:
     - Electron apps have a main process and renderer processes, like Chrome's browser and renderer processes
 
 - name: 'electron v30.0.0: Should I use child_process.fork or a utility process for CPU-heavy work, and why?'
@@ -459,6 +476,7 @@ cases:
       unsupported there; bundle the preload code instead and load Electron with `require('electron')`.
     facts:
     - sandboxed preload scripts run as plain JavaScript without an ESM context
+    extra_facts:
     - use a bundler for external modules in a sandboxed preload
     - the electron API is still loaded with require('electron')
 
@@ -518,6 +536,7 @@ cases:
     - GPU accelerated mode supports WebGL and 3D CSS animations
     - useSharedTexture true copies frames into GPU shared textures; false (the default) uses a CPU shared memory bitmap
     - the software output device renders on the CPU and is faster than the shared memory bitmap mode
+    extra_facts:
     - software mode is enabled by calling app.disableHardwareAcceleration()
 
 - name: 'electron v45.3.2: Should I embed a third-party site with an iframe, a webview tag or a WebContentsView?'
@@ -558,8 +577,9 @@ cases:
       line only security fixes; after that the line is end-of-life.
     facts:
     - the latest three stable major versions are supported
-    - only the latest minor release of each supported series gets fixes
     - the oldest supported release line receives only security fixes
+    extra_facts:
+    - only the latest minor release of each supported series gets fixes
 
 - name: 'electron v45.3.2: How does a renderer''s LanguageModel.prompt() call end up in my own local model?'
   inputs:
@@ -599,6 +619,7 @@ cases:
     facts:
     - require in a sandboxed preload now only loads electron
     - Buffer, setImmediate and clearImmediate are no longer in scope
+    extra_facts:
     - Web APIs such as EventTarget, URL and Uint8Array or a bundled polyfill replace them
     - preloads for renderers with sandbox false keep the full Node.js environment
 
@@ -616,8 +637,9 @@ cases:
       web `navigator.clipboard` API, or expose specific helpers from a preload script with
       `contextBridge` without handing the clipboard API to untrusted content.
     facts:
-    - the clipboard module is no longer exposed to renderer processes since Electron 44
     - renderers should use navigator.clipboard
+    extra_facts:
+    - the clipboard module is no longer exposed to renderer processes since Electron 44
     - advanced needs can be met by exposing helpers from a preload with contextBridge
 
 - name: 'electron v45.3.2: What replaced clipboard.writeHTML and readImage?'
@@ -634,9 +656,10 @@ cases:
       `ClipboardItem` keyed by `text/html`; read images with `clipboard.read()` and the `image/*`
       MIME type. `read()` resolves to `ClipboardItem[]` and `write()` returns `Promise<void>`.
     facts:
-    - writeHTML, readImage and the other narrow helpers were removed in Electron 44
     - clipboard.write() with the text/html MIME type replaces writeHTML
     - clipboard.read() with an image MIME type replaces readImage
+    extra_facts:
+    - writeHTML, readImage and the other narrow helpers were removed in Electron 44
     - read and write now return Promises, matching navigator.clipboard
 
 - name: 'electron v45.3.2: Our CI installs with npm --ignore-scripts. Does the Electron binary still get downloaded?'
@@ -656,6 +679,7 @@ cases:
     facts:
     - the electron package no longer downloads the binary in a postinstall script
     - the binary is downloaded the first time the electron bin script runs
+    extra_facts:
     - npx install-electron downloads it on demand
     - ELECTRON_SKIP_BINARY_DOWNLOAD is no longer supported
 
@@ -675,8 +699,9 @@ cases:
       `defaultPath`.
     facts:
     - since Electron 43 dialogs without defaultPath open in the Downloads folder
-    - the home directory is used when Downloads does not exist
     - the OS no longer tracks and restores the last-used directory
+    extra_facts:
+    - the home directory is used when Downloads does not exist
     - track the last-used directory yourself and pass it as defaultPath
 
 - name: 'electron v38.0.0: Are webContents.goBack and canGoBack still the way to navigate history?'
@@ -693,6 +718,7 @@ cases:
       property: `webContents.navigationHistory.goBack()`, `canGoBack()`, `clear()` and so on.
     facts:
     - the navigation methods on WebContents were deprecated in Electron 32
+    extra_facts:
     - they moved to the webContents.navigationHistory property
     - clearHistory is replaced by navigationHistory.clear()
 
@@ -709,9 +735,10 @@ cases:
       Electron 38 removed the `ELECTRON_OZONE_PLATFORM_HINT` variable because the `--ozone-platform`
       default changed to `auto`; set `XDG_SESSION_TYPE=wayland` instead.
     facts:
-    - ELECTRON_OZONE_PLATFORM_HINT was removed in Electron 38
     - the default of the ozone platform flag changed to auto
     - use the XDG_SESSION_TYPE=wayland environment variable
+    extra_facts:
+    - ELECTRON_OZONE_PLATFORM_HINT was removed in Electron 38
 
 - name: 'electron v38.0.0: An unhandled promise rejection no longer kills my utility process. Is that intended?'
   inputs:
@@ -728,6 +755,7 @@ cases:
       behavior.
     facts:
     - since Electron 37 an unhandled rejection only warns with an error message
+    extra_facts:
     - previously the utility process crashed
     - an unhandledRejection handler that calls process.exit(1) restores the old behavior
 
@@ -761,8 +789,9 @@ cases:
       Electron 30 removed `inputFormType` from the `context-menu` params of WebContents; use the new
       `formControlType` property.
     facts:
-    - inputFormType was removed from the context-menu params in Electron 30
     - formControlType replaces it
+    extra_facts:
+    - inputFormType was removed from the context-menu params in Electron 30
 
 - name: 'electron v30.0.0: Did BrowserView.setAutoResize change behavior on macOS in Electron 30?'
   inputs:
@@ -778,9 +807,10 @@ cases:
       autoresizing versus a custom algorithm on Windows and Linux, is now the same on all platforms,
       so macOS-specific workarounds are no longer needed.
     facts:
-    - in Electron 30 BrowserView is a wrapper around WebContentsView
     - setAutoResize used macOS autoresizing before, and a custom algorithm on Windows and Linux
     - autoresizing behavior is now standardized across all platforms
+    extra_facts:
+    - in Electron 30 BrowserView is a wrapper around WebContentsView
 
 - name: 'electron v30.0.0: BrowserView is deprecated. What do I replace it with and how do I place the new view in a window?'
   inputs:
@@ -802,6 +832,7 @@ cases:
     - the BrowserView class is deprecated and replaced by WebContentsView
     - a WebContentsView is added with win.contentView.addChildView()
     - setBounds positions the view inside the window
+    extra_facts:
     - content is loaded through view.webContents, for example loadURL
 
 - name: 'electron v38.0.0: file.path is undefined on files from an input element. How do I get the real path on disk?'
@@ -819,8 +850,9 @@ cases:
       (from a preload, exposed through contextBridge); it returns the path, an empty string for a
       File built in JS, and throws if the argument is not a File.
     facts:
-    - File.path was removed in Electron 32
     - webUtils.getPathForFile(file) returns the file system path
+    extra_facts:
+    - File.path was removed in Electron 32
     - it returns an empty string for a File not backed by a file on disk
     - the breaking-changes example calls it in a preload exposed with contextBridge
 
@@ -843,6 +875,7 @@ cases:
     facts:
     - registerPreloadScript replaces the deprecated setPreloads
     - the registration takes type (frame or service-worker), an optional id and an absolute filePath
+    extra_facts:
     - it returns the ID of the registered script
     - frame preloads registered on the session run before the WebContents' own preload
 
@@ -863,9 +896,10 @@ cases:
       decryptStringAsync()`, whose result is an object with `result`; data encrypted with
       `encryptString()` can still be decrypted with `decryptStringAsync()`.
     facts:
-    - the synchronous methods are deprecated and will be removed in Electron 46
     - isAsyncEncryptionAvailable, encryptStringAsync and decryptStringAsync replace them
     - decryptStringAsync resolves to an object whose result is the plaintext
+    extra_facts:
+    - the synchronous methods are deprecated and will be removed in Electron 46
     - data encrypted with encryptString can be decrypted with decryptStringAsync
 
 - name: 'electron v45.3.2: Walk me through serving the renderer''s Prompt API from a model in a utility process.'
@@ -889,6 +923,7 @@ cases:
     - the utility process calls localAIHandler.setPromptAPIHandler and returns a LanguageModelUtility subclass
     - the main process forks it with utilityProcess.fork and registers it with ses.registerLocalAIHandler
     - the window needs enableBlinkFeatures set to AIPromptAPI
+    extra_facts:
     - passing null to registerLocalAIHandler clears the handler
 
 - name: 'electron v45.3.2: How do I put plain text and HTML on the clipboard in one go from the main process?'
@@ -909,6 +944,7 @@ cases:
     - a ClipboardItem maps MIME types such as text/plain and text/html to payloads
     - clipboard.write takes an array of ClipboardItem objects and returns Promise<void>
     - all entries in a single write() call are committed atomically
+    extra_facts:
     - string payloads are UTF-8 encoded and Blob payloads supply raw bytes
 
 - name: 'electron v30.0.0: On Windows, how does my already-running app receive the URL when a myapp:// link is clicked?'
@@ -927,10 +963,11 @@ cases:
       `app.requestSingleInstanceLock()` (quit if it fails), and handle `second-instance`: the URL is
       the last element of the second instance's command line. macOS uses `open-url` instead.
     facts:
-    - the app registers the protocol with app.setAsDefaultProtocolClient
     - Windows and Linux emit second-instance instead of open-url
     - the deep link URL is the last element of the second instance's command line
     - the app must take the single instance lock and quit if it does not get it
+    extra_facts:
+    - the app registers the protocol with app.setAsDefaultProtocolClient
 
 - name: 'electron v45.3.2: How can my code tell that Electron restored a window''s saved state, and what does that state include?'
   inputs:
@@ -948,9 +985,10 @@ cases:
       the bounds (x, y, width, height) and display mode (maximized, fullscreen, kiosk).
     facts:
     - the persisted-state-restored event is emitted after the saved state is restored
-    - it is only emitted when windowStatePersistence is enabled
     - the state includes the window bounds x, y, width and height
     - the state includes the display mode, maximized, fullscreen or kiosk
+    extra_facts:
+    - it is only emitted when windowStatePersistence is enabled
 
 - name: 'electron v30.0.0: How do I call a main-process function from the renderer and await its result without exposing ipcRenderer?'
   inputs:
@@ -972,6 +1010,7 @@ cases:
     - the main process registers the channel with ipcMain.handle
     - the preload exposes a one-purpose function that calls ipcRenderer.invoke
     - contextBridge.exposeInMainWorld puts the API on window[apiKey]
+    extra_facts:
     - errors thrown in handle reach the renderer with only their message property
 
 - name: 'electron v38.0.0: How do I stop people from running my packaged app as plain Node with ELECTRON_RUN_AS_NODE?'
@@ -994,6 +1033,7 @@ cases:
     facts:
     - the runAsNode fuse decides whether ELECTRON_RUN_AS_NODE is respected and is enabled by default
     - flip it off with flipFuses from @electron/fuses and FuseV1Options.RunAsNode set to false
+    extra_facts:
     - runAsNode and nodeCliInspect can be used to execute commands through the application
     - with the fuse disabled process.fork in the main process does not work, so utility processes are recommended
 

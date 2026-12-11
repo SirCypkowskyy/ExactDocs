@@ -92,6 +92,7 @@ The whole corpus imports in about 20 seconds.
       query is unused, after which its data is garbage collected.
     facts:
     - cacheTime is renamed to gcTime
+    extra_facts:
     - it only takes effect once a query is no longer used
     - after that time the unused data is garbage collected
 ```
@@ -102,7 +103,8 @@ The whole corpus imports in about 20 seconds.
 | `metadata.kind` | exactly one kind (below) |
 | `expected_output.hits` | the sections that answer it (below) |
 | `expected_output.reference` | a short reference answer, as the pinned docs give it; for an unanswerable case, a sentence saying the version does not cover it |
-| `expected_output.facts` | the short facts a correct answer must contain, each checkable on its own; none for an unanswerable case |
+| `expected_output.facts` | the short facts a correct answer must contain, each checkable on its own: those the question asks for ([below](#asked-and-extra-facts)); none for an unanswerable case |
+| `expected_output.extra_facts` | the facts a complete answer also holds that the question does not ask for; optional, none for an unanswerable case |
 
 The kinds:
 
@@ -114,6 +116,33 @@ The kinds:
 | `version-change` | what changed in or by this version |
 | `cross-page` | needs sections of at least two articles |
 | `unanswerable` | this version's docs do not answer it |
+
+### Asked and extra facts
+
+The agent benchmark grades `correct` on `facts` and reports `extra_facts` only in a completeness
+score (#749). The split follows the question's words, mechanically and conservatively:
+
+1. A fact is **asked** when the question explicitly asks for it: it answers what the question
+   names as wanted (the thing after *what*, *which*, *how*, *where*, *when*, *since when*,
+   *why*, *can I*, *does*, *is*). When the question asks for several things, a fact answering any
+   of them is asked.
+2. For a how-to, the steps or the API that does it are asked. For a yes-or-no question, the fact
+   that gives the yes or the no is asked; what to use instead is asked only when the question asks
+   for it. For "what changed", the change itself is asked.
+3. A fact the answer would be wrong or misleading without (the unit of a default, say) is asked.
+4. A fact is **extra** when the question does not name it: a default nobody asked for, a caveat,
+   a limit, an error case, a related option or API, the version that added it (unless the
+   question asks when), the reason (unless it asks why), a consequence or a tip.
+5. When in doubt, asked. Every answerable case asks at least one fact. A fact that bundles an
+   asked part with an extra one ("removed in 1.0.0rc1") is asked.
+
+So `What happened to the cacheTime option?` asks for the rename; when it takes effect and what
+happens after are extra.
+
+The 267 answerable cases were split by this rule in #749: 535 of their 843 facts are asked, and
+212 cases have extra facts. A second labeller re-split a random 20% (53 cases, 166 facts) without
+seeing the first split: they agreed on 50 of the 53 cases and 162 of the 166 facts (Cohen's
+kappa 0.95). Every disagreement was a fact one of them kept as asked under rule 5.
 
 ### Expected sections
 
@@ -146,7 +175,7 @@ Every case file must load as the dataset's models, and every case must:
 - have a unique `name`, a golden `kind`, the `project` its file is named after, and a `version`
   the manifest pins;
 - have a reference answer;
-- name sections and facts unless it is `unanswerable`, and neither when it is;
+- name sections and facts unless it is `unanswerable`, and neither (nor extra facts) when it is;
 - name sections of the case's own version only, none of them twice;
 - start with a part (an alternative follows the part it answers, or the file does not load);
 - for `cross-page`, need parts of two articles or more, alternatives aside;
