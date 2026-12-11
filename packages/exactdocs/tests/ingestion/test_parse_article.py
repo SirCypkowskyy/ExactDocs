@@ -177,6 +177,10 @@ def test_front_matter_of_every_fixture_is_json_serialisable(name: str) -> None:
         ("`{!examples/inline.md!}`\n", []),
         ("Value {!open} or {close!}\n", []),
         ("{!a.md!} and {!b.md!}\n", ["a.md", "b.md"]),
+        # A MkDocs admonition body is prose, not an indented code block (#769).
+        ("!!! note\n\n    {!admonition.md!}\n", ["admonition.md"]),
+        ("!!! note\n    First.\n\n    {!second.md!}\n", ["second.md"]),
+        ("!!! note\n    ```md\n    {!fenced.md!}\n    ```\n", []),
     ],
 )
 def test_markdown_include_problems_ignore_code_and_repeats(source: str, targets: list[str]) -> None:

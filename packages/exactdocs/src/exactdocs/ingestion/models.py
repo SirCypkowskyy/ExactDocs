@@ -30,6 +30,7 @@ from xml.parsers import expat
 
 import yaml
 from markdown_it import MarkdownIt
+from markdown_it.rules_block import StateBlock
 from markdown_it.token import Token
 
 from exactdocs.ingestion.constants import (
@@ -91,6 +92,7 @@ from exactdocs.ingestion.constants import (
     TAGS,
     JobKind,
 )
+from exactdocs.ingestion.constants._chunker import _ADMONITION_MARKER, _CODE_INDENT
 from exactdocs.ingestion.constants._models import (
     _ALWAYS_INVISIBLE,
     _BAD_REF_CHARS,
@@ -207,8 +209,50 @@ _FrontMatterLoader.yaml_implicit_resolvers = {
     first: [(tag, regexp) for tag, regexp in resolvers if tag != "tag:yaml.org,2002:timestamp"]
     for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
 }
+
+
+# markdown-it calls every block rule with ``silent`` positional.
+def admonition_block(state: StateBlock, start: int, end: int, silent: bool) -> bool:  # ruff: ignore[boolean-type-hint-positional-argument]
+    """Parse a MkDocs ``!!!`` admonition: its marker line, then the lines indented four more.
+
+    The body ends at the first non-blank line indented less; it is parsed as nested blocks, so the
+    admonition is one top-level block. Like a paragraph, it cannot interrupt one.
+
+    Args:
+        state: markdown-it's block state.
+        start: The line that may open an admonition.
+        end: One past the last line this rule may take.
+        silent: Only tell whether one starts here.
+
+    Returns:
+        True when an admonition starts at ``start``.
+    """
+    marker = state.src[state.bMarks[start] + state.tShift[start] : state.eMarks[start]]
+    code = state.sCount[start] - state.blkIndent >= _CODE_INDENT  # an indented code block
+    if code or not _ADMONITION_MARKER.match(marker):
+        return False
+    if silent:
+        return True
+    indent, last = state.blkIndent + _CODE_INDENT, start
+    for line in range(start + 1, end):
+        if not state.isEmpty(line):
+            if state.sCount[line] < indent:
+                break
+            last = line
+    state.push("admonition_open", "div", 1).map = [start, last + 1]
+    saved = state.blkIndent, state.lineMax
+    state.blkIndent, state.lineMax = indent, last + 1
+    state.md.block.tokenize(state, start + 1, last + 1)
+    state.blkIndent, state.lineMax = saved
+    state.push("admonition_close", "div", -1)
+    state.line = last + 1
+    return True
+
+
 _markdown = MarkdownIt("commonmark")
 _readme_markdown = MarkdownIt("commonmark").enable("table")  # a table is not a description
+_include_markdown = MarkdownIt("commonmark")  # an admonition body is prose, so includes count
+_include_markdown.block.ruler.before("paragraph", "admonition", admonition_block)
 
 
 def malformed_front_matter_length(body: str) -> int:
@@ -347,7 +391,7 @@ def markdown_include_problems(body: str) -> tuple[str, ...]:
         return ()
     targets = dict.fromkeys(
         target
-        for token in _markdown.parse(body)
+        for token in _include_markdown.parse(body)
         if token.type == "inline"
         for child in token.children or ()
         if child.type == "text"

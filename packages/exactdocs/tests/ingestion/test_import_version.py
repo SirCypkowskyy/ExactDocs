@@ -2400,6 +2400,25 @@ async def test_asciidoc_is_imported_beside_markdown_with_its_includes_and_attrib
     assert guide.blob_sha != git_blob_sha(files["docs/guide.adoc"])
 
 
+async def test_an_asciidoc_include_that_cannot_be_read_is_a_capped_markup_note(
+    tmp_path: Path,
+) -> None:
+    files = {"docs/guide.adoc": b"= Guide\n\ninclude::missing.adoc[]\n"}
+    world = build_world(
+        tmp_path, files, converters=(RestructuredTextConverter(), AsciiDocConverter())
+    )
+
+    await world.run(make_job(), world.progress)
+
+    assert [a.path for a in world.catalog.stored[0].articles] == ["docs/guide.adoc"]
+    ((path, code, reason),) = world.progress.problems
+    assert (path, code) == ("docs/guide.adoc", ProblemCode.MARKUP)
+    assert "missing.adoc" in reason
+    # Not a skip: it shares MAX_JOB_NOTES with the other notes on imported articles.
+    assert ProblemCode.MARKUP.is_article_note
+    assert not ProblemCode.MARKUP.is_skip
+
+
 async def test_without_an_asciidoc_converter_asciidoc_is_skipped_with_a_reason(
     tmp_path: Path,
 ) -> None:
