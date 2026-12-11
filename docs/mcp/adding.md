@@ -69,7 +69,7 @@ wrong path from a format ExactDocs does not read. It offers `add_docs` only whil
 has no imported version:
 
 ```text
-failed: /keycloak/keycloak@main, files 0/0, no_articles: no .md, .mdx or .rst file of this commit matches the library's paths; paths: none set; reads .md, .mdx, .rst (.txt only when a path names it); add_docs with this library and new paths replaces them
+failed: /keycloak/keycloak@main, files 0/0, no_articles: no .md, .mdx, .rst, .adoc or .asciidoc file of this commit matches the library's paths; paths: none set; reads .md, .mdx, .rst, .adoc, .asciidoc (.txt only when a path names it); add_docs with this library and new paths replaces them
 ```
 
 With a path that matches article files, `add_docs(source="/keycloak/keycloak", paths=[...])`

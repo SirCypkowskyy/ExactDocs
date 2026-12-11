@@ -101,7 +101,7 @@ def test_no_articles_does_not_offer_add_docs_once_a_version_is_imported() -> Non
 
 
 def test_the_suffixes_read_are_every_article_suffix() -> None:
-    assert READ_SUFFIXES.startswith(".md, .mdx, .rst")
+    assert READ_SUFFIXES.startswith(".md, .mdx, .rst, .adoc, .asciidoc")
     assert READ_SUFFIXES.endswith(" (.txt only when a path names it)")
     for suffix in ARTICLE_SUFFIXES:
         assert suffix in READ_SUFFIXES

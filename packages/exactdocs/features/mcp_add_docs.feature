@@ -89,7 +89,7 @@ Feature: Adding libraries from an MCP client
     When the imports finish
     And the admin calls import_status with that job
     Then the answer starts "failed: /fixture/docs-repo@main, files 0/0, no_articles"
-    And the answer names the error's message, the paths "nothing-here/" and the suffixes ".md, .mdx, .rst"
+    And the answer names the error's message, the paths "nothing-here/" and the suffixes ".md, .mdx, .rst, .adoc, .asciidoc"
 
   Scenario: The creator of a library with no imported article replaces its paths over MCP
     Given the admin added "fixture/docs-repo" over MCP with the paths "nothing-here/"
