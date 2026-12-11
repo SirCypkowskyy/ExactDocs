@@ -3,7 +3,7 @@
 # uv, Node.js and pnpm come from the workflows' setup actions, as on GitHub-hosted runners.
 # packages/exactdocs/tests/ci/test_cloud_run_runner.py checks the pins below.
 # CI's lint job runs hadolint without Docker here: the binary of the image ci.yml pins.
-FROM hadolint/hadolint:v2.14.0@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e AS hadolint
+FROM hadolint/hadolint:v2.16.1@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d AS hadolint
 
 FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d1503ecc7c391
 
