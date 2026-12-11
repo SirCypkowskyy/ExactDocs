@@ -28,7 +28,7 @@ import { useSyncExternalStore } from "react";
 export type Theme = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 export type Contrast = "standard" | "more";
-export type TextSpacing = "standard" | "wide";
+type TextSpacing = "standard" | "wide";
 export type Motion = "system" | "reduced" | "full";
 export type Font = "default" | "hyperlegible" | "dyslexic" | "system";
 /** The languages the UI is written in. */

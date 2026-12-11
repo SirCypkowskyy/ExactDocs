@@ -44,7 +44,7 @@ const WITHIN_MS: Record<ImportedWithin, number> = {
 };
 
 /** What `GET .../versions` filters and sorts by: the view without its page and size. */
-export interface VersionsFilters {
+interface VersionsFilters {
   q?: string;
   kind?: readonly string[];
   origin?: readonly string[];

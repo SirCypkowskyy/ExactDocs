@@ -32,7 +32,7 @@ export const parseSharingView = (search: Record<string, unknown>): SharingView =
 });
 
 /** What `GET .../grants` filters and sorts by: the view without its page and size. */
-export interface GrantsFilters {
+interface GrantsFilters {
   q?: string;
   kind?: readonly string[];
   role?: readonly string[];

@@ -17,7 +17,7 @@ export const ARTICLES_TABLE: TableConfig = {
  * (its results replace the table), so the table's text filter lives in `filter` and is handed to
  * the table as its `q`.
  */
-export interface ArticlesView extends TableSearch {
+interface ArticlesView extends TableSearch {
   tags?: string[] | undefined;
   prefix?: string | undefined;
 }

@@ -6,7 +6,7 @@ import { BROWSE_KEY } from "./query-keys";
 type TagList = components["schemas"]["TagList"];
 
 /** One version of one library, as the tag facets need it. */
-export interface TagsArgs {
+interface TagsArgs {
   owner: string;
   repo: string;
   ref: string;
