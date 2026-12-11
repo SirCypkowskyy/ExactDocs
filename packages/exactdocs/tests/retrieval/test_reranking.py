@@ -261,6 +261,7 @@ async def _world(
     roles: InstanceRoles | None = None,
     limits: RerankLimits | None = None,
     reranker: ScriptedReranker | None = None,
+    sections: Sequence[str] = SECTIONS,
 ) -> World:
     chunks = InMemoryChunkRepository()
     index = InMemorySearchIndex(chunks=chunks)
@@ -315,7 +316,7 @@ async def _world(
                         )
                     ],
                 )
-                for i, text in enumerate(SECTIONS)
+                for i, text in enumerate(sections)
             ],
         )
     )
@@ -436,6 +437,15 @@ async def test_query_docs_budget_is_a_thousand_tokens_reranked_and_three_thousan
     large = await unreranked.module.query_docs(QueryDocsQuery(library_id=LIB, query=QUERY))
 
     assert (small.budget_chars, large.budget_chars) == (4_000, 12_000)
+
+
+async def test_query_docs_returns_the_best_chunk_whole_even_past_the_default_budget() -> None:
+    big = "Retry " + "x" * 5_000  # over the 4,000 characters of 1,000 tokens; BM25 ranks it last
+    world = await _world(limits=RerankLimits(top_n=9), sections=[*SECTIONS, big])
+
+    result = await world.module.query_docs(QueryDocsQuery(library_id=LIB, query=QUERY))
+
+    assert (result.budget_chars, result.sections[0].content) == (4_000, big)
 
 
 async def test_a_library_with_ai_off_is_never_sent_to_the_reranker() -> None:

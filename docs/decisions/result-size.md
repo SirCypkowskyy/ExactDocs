@@ -53,10 +53,12 @@ three of them would lose recall.
 - **With a reranker the target is met.** Three reranked chunks are 28% of ten BM25 chunks, with
   rank 1 10.5 points better and no metric significantly worse. `query-docs` packs whole chunks
   into a budget, so it gets the budget of the same size: a 1,000-token budget filled best first
-  behaves like three chunks. The shipped budget also pays for the notice and footer (about 60
-  tokens) and up to a quarter for the library's rules, so 700 to 940 tokens are left for chunks,
-  and a first chunk larger than that becomes a `read_chunk` pointer. The measured budget kept the
-  first chunk whole and counted chunk text only.
+  behaves like three chunks. As in the measurement, the best chunk always comes whole, even when
+  it alone is over the budget, and the rest fill what is left. The shipped budget also pays for
+  the notice and footer (about 60 tokens) and up to a quarter for the library's rules, which the
+  measured one did not, so the chunks after the first get 700 to 940 tokens. An operator's
+  `EXACTDOCS_QUERY_DOCS_TOKEN_BUDGET` stays a hard cap: a chunk over it is a `read_chunk`
+  pointer.
 - **Without a reranker the target is not met.** Every way to return less than about 2,400 tokens
   loses recall@5 or MRR. `query-docs` takes the mildest cut that measured with no loss on
   recall@1, recall@5 or MRR, a budget of 3,000 tokens (2,436 returned, 29% less); it loses

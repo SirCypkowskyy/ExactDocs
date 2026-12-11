@@ -3786,7 +3786,9 @@ def _cost(section: DocSectionOut) -> int:
     )
 
 
-def _pack(sections: Sequence[DocSectionOut], room: int) -> list[DocSectionOut]:
+def _pack(
+    sections: Sequence[DocSectionOut], room: int, *, first_whole: bool = False
+) -> list[DocSectionOut]:
     """Take sections in order while they fit ``room``; a chunk that never could becomes a pointer.
 
     A chunk is never cut. One that merely finds the room used up is skipped, and a smaller one
@@ -3795,11 +3797,15 @@ def _pack(sections: Sequence[DocSectionOut], room: int) -> list[DocSectionOut]:
     Args:
         sections: The sections, best first.
         room: The characters left for them.
+        first_whole: Keep the first section whole even past ``room``; the rest fill what is left.
 
     Returns:
         The sections kept, in order, some of them pointers.
     """
     used, kept = 0, []
+    if first_whole and sections:
+        used, kept = _cost(sections[0]), [sections[0]]
+        sections = sections[1:]
     for section in sections:
         shown = section if _cost(section) <= room else section.as_pointer()
         if used + _cost(shown) <= room:
@@ -3955,7 +3961,8 @@ class QueryDocsUseCase:
         rules = _fit_rules(version.rules, room // RULES_SHARE)
         if rules:
             room -= RULES_FRAMING_CHARS + sum(RULE_FRAMING_CHARS + len(r) for r in rules)
-        kept = _pack(sections, room)
+        # A default budget is the measured one (#734); an operator's budget stays a hard cap.
+        kept = _pack(sections, room, first_whole=self.token_budget is None)
         return QueryDocsResult(
             library=version.library,
             version=version.version,
