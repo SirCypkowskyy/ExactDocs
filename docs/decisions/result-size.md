@@ -90,5 +90,7 @@ three of them would lose recall.
   at a cost in nDCG@10.
 - The Context7 comparison keeps its 10,000-token cut (`TOKEN_BUDGET` in
   `evals/retrieval_eval/context7.py`), so its recorded runs stay comparable.
-- Still to measure, with paid model calls: the agent benchmark's accuracy and tool-result tokens
-  with these defaults (the second scenario of #734), and the reranked default on the agent side.
+- On the agent benchmark (the second scenario of #734), the reranked default left accuracy
+  level for `claude-haiku-5.5` and `gpt-oss-120b` and cut Haiku's tool-result tokens by 17%;
+  `gpt-oss-120b`, which names its own `limit`, read no fewer
+  ([The smaller default](../benchmark/agent/result-shapes.md#the-smaller-default-734)).

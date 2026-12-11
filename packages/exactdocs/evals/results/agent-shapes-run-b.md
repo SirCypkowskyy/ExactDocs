@@ -4,11 +4,11 @@
 
 ## Quality
 
-| Agent model | Arm | Accuracy | Correct | Partial | Wrong | Refused | No answer | Errors | Wrong for the version | Refused, answerable | Correct refusals, unanswerable | Read the answer | Read another version | Tool calls/q |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `openrouter:anthropic/claude-sonnet-5.5` | none | 45.0 % [31.7, 56.7] | 25 | 17 | 14 | 4 | 0 | 0 | 4 (6.7 % [1.7, 13.3]) | 2 (4.0 % [0.0, 10.0]) | 2 (20.0 % [0.0, 50.0]) | n/a (no tools) | 0 | 0.0 [0.0, 0.0] |
-| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (bm25) | 71.7 % [60.0, 83.3] | 34 | 15 | 2 | 9 | 0 | 0 | 0 (0.0 % [0.0, 0.0]) | 0 (0.0 % [0.0, 0.0]) | 9 (90.0 % [70.0, 100.0]) | 40.0 % [26.0, 54.0] | 0 | 2.95 [2.733, 3.167] |
-| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (full1000) | 85.0 % [75.0, 93.3] | 41 | 9 | 0 | 10 | 0 | 0 | 0 (0.0 % [0.0, 0.0]) | 0 (0.0 % [0.0, 0.0]) | 10 (100.0 % [100.0, 100.0]) | 56.0 % [42.0, 70.0] | 1 | 2.183 [2.017, 2.367] |
+| Agent model | Arm | Accuracy | Correct | Partial | Wrong | Refused | No answer | Errors | Wrong for the version | Refused, answerable | Correct refusals, unanswerable | Read the answer | Read another version | Tool calls/q | Completeness |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `openrouter:anthropic/claude-sonnet-5.5` | none | 53.3 % [40.0, 65.0] | 30 | 7 | 20 | 3 | 0 | 0 | 8 (13.3 % [5.0, 21.7]) | 1 (2.0 % [0.0, 6.0]) | 2 (20.0 % [0.0, 50.0]) | n/a (no tools) | 0 | 0.0 [0.0, 0.0] | 75.5 % [66.7, 83.7] |
+| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (bm25) | 93.3 % [86.7, 98.3] | 47 | 3 | 1 | 9 | 0 | 0 | 0 (0.0 % [0.0, 0.0]) | 0 (0.0 % [0.0, 0.0]) | 9 (90.0 % [70.0, 100.0]) | 40.0 % [26.0, 54.0] | 0 | 2.95 [2.733, 3.167] | 90.8 % [86.0, 95.2] |
+| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (full1000) | 91.7 % [85.0, 98.3] | 45 | 2 | 3 | 10 | 0 | 0 | 0 (0.0 % [0.0, 0.0]) | 0 (0.0 % [0.0, 0.0]) | 10 (100.0 % [100.0, 100.0]) | 56.0 % [42.0, 70.0] | 1 | 2.183 [2.017, 2.367] | 93.0 % [88.0, 97.2] |
 
 ## Tool errors
 
@@ -45,8 +45,8 @@ Each arm against `none` (and `exactdocs`), for the same agent model and the case
 
 | Agent model | Arm | Against | Cases | Accuracy (points) | Gained / lost | Wall time (s) | Time ratio | Output tokens | Output ratio | Input tokens |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (bm25) | none | 60 | **+26.7** [+13.3, +40.0]; p 0.00049 | 19 / 3 | **+1.8** [+1.4, +2.1]; p 0.0001 | 1.4x | **+61** [+16, +106]; p 0.012 | 1.12x | **+33,591** [+31,606, +35,574]; p 0.0001 |
-| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (full1000) | none | 60 | **+40.0** [+26.7, +53.3]; p 1.6e-06 | 26 / 2 | **+0.9** [+0.7, +1.2]; p 0.0001 | 1.21x | +20 [-18, +58]; p 0.33 | 1.04x | **+25,366** [+23,846, +27,029]; p 0.0001 |
+| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (bm25) | none | 60 | **+40.0** [+26.7, +53.3]; p 4.2e-07 | 25 / 1 | **+1.8** [+1.4, +2.1]; p 0.0001 | 1.4x | **+61** [+16, +106]; p 0.012 | 1.12x | **+33,591** [+31,606, +35,574]; p 0.0001 |
+| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (full1000) | none | 60 | **+38.3** [+23.3, +53.3]; p 8.4e-06 | 26 / 3 | **+0.9** [+0.7, +1.2]; p 0.0001 | 1.21x | +20 [-18, +58]; p 0.33 | 1.04x | **+25,366** [+23,846, +27,029]; p 0.0001 |
 
 In brackets: the 95% interval, a percentile bootstrap over the questions (10,000 resamples, seed 489); with a few dozen questions per kind or project, theirs are wide.
 
@@ -56,23 +56,23 @@ Accuracy against the arm's first retrieval configuration, for the same agent mod
 
 | Agent model | Arm | Against | Accuracy difference | Gained / lost | p | Tool calls | Tool-result tokens | Input tokens | Output tokens |
 |---|---|---|---|---|---|---|---|---|---|
-| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (full1000) | bm25 | **+13.3** [+3.3, +23.3] | 9 / 1 | 0.012 | **-0.77** [-0.97, -0.57]; p 0.0001 | **-490** [-676, -292]; p 0.0001 | **-8,225** [-9,835, -6,608]; p 0.0001 | **-41** [-70, -14]; p 0.0058 |
+| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (full1000) | bm25 | -1.7 [-8.3, +5.0] | 2 / 3 | 0.69 | **-0.77** [-0.97, -0.57]; p 0.0001 | **-490** [-676, -292]; p 0.0001 | **-8,225** [-9,835, -6,608]; p 0.0001 | **-41** [-70, -14]; p 0.0058 |
 
 ## Accuracy per kind
 
 | Agent model | Arm | conceptual | cross-page | how-to | identifier-lookup | unanswerable | version-change |
 |---|---|---|---|---|---|---|---|
-| `openrouter:anthropic/claude-sonnet-5.5` | none | 70.0 % [40.0, 100.0] (10) | 50.0 % [20.0, 80.0] (10) | 80.0 % [50.0, 100.0] (10) | 30.0 % [0.0, 60.0] (10) | 20.0 % [0.0, 50.0] (10) | 20.0 % [0.0, 50.0] (10) |
-| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (bm25) | 100.0 % [100.0, 100.0] (10) | 60.0 % [30.0, 90.0] (10) | 90.0 % [70.0, 100.0] (10) | 70.0 % [40.0, 100.0] (10) | 90.0 % [70.0, 100.0] (10) | 20.0 % [0.0, 50.0] (10) |
-| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (full1000) | 100.0 % [100.0, 100.0] (10) | 60.0 % [30.0, 90.0] (10) | 90.0 % [70.0, 100.0] (10) | 70.0 % [40.0, 100.0] (10) | 100.0 % [100.0, 100.0] (10) | 90.0 % [70.0, 100.0] (10) |
+| `openrouter:anthropic/claude-sonnet-5.5` | none | 60.0 % [30.0, 90.0] (10) | 30.0 % [0.0, 60.0] (10) | 80.0 % [50.0, 100.0] (10) | 70.0 % [40.0, 100.0] (10) | 20.0 % [0.0, 50.0] (10) | 60.0 % [30.0, 90.0] (10) |
+| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (bm25) | 100.0 % [100.0, 100.0] (10) | 90.0 % [70.0, 100.0] (10) | 100.0 % [100.0, 100.0] (10) | 100.0 % [100.0, 100.0] (10) | 90.0 % [70.0, 100.0] (10) | 80.0 % [50.0, 100.0] (10) |
+| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (full1000) | 100.0 % [100.0, 100.0] (10) | 90.0 % [70.0, 100.0] (10) | 70.0 % [40.0, 100.0] (10) | 100.0 % [100.0, 100.0] (10) | 100.0 % [100.0, 100.0] (10) | 90.0 % [70.0, 100.0] (10) |
 
 ## Accuracy per project
 
 | Agent model | Arm | electron | pydantic | starlette | tanstack-query | zod |
 |---|---|---|---|---|---|---|
-| `openrouter:anthropic/claude-sonnet-5.5` | none | 25.0 % [0.0, 50.0] (12) | 66.7 % [41.7, 91.7] (12) | 41.7 % [16.7, 66.7] (12) | 50.0 % [25.0, 75.0] (12) | 41.7 % [16.7, 66.7] (12) |
-| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (bm25) | 41.7 % [16.7, 66.7] (12) | 75.0 % [50.0, 100.0] (12) | 83.3 % [58.3, 100.0] (12) | 75.0 % [50.0, 100.0] (12) | 83.3 % [58.3, 100.0] (12) |
-| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (full1000) | 75.0 % [50.0, 100.0] (12) | 83.3 % [58.3, 100.0] (12) | 75.0 % [50.0, 100.0] (12) | 91.7 % [75.0, 100.0] (12) | 100.0 % [100.0, 100.0] (12) |
+| `openrouter:anthropic/claude-sonnet-5.5` | none | 41.7 % [16.7, 66.7] (12) | 75.0 % [50.0, 100.0] (12) | 33.3 % [8.3, 58.3] (12) | 58.3 % [33.3, 83.3] (12) | 58.3 % [33.3, 83.3] (12) |
+| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (bm25) | 75.0 % [50.0, 100.0] (12) | 100.0 % [100.0, 100.0] (12) | 91.7 % [75.0, 100.0] (12) | 100.0 % [100.0, 100.0] (12) | 100.0 % [100.0, 100.0] (12) |
+| `openrouter:anthropic/claude-sonnet-5.5` | exactdocs (full1000) | 83.3 % [58.3, 100.0] (12) | 83.3 % [58.3, 100.0] (12) | 91.7 % [75.0, 100.0] (12) | 100.0 % [100.0, 100.0] (12) | 100.0 % [100.0, 100.0] (12) |
 
 ## Documentation servers
 

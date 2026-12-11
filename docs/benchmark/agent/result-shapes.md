@@ -16,10 +16,14 @@
       answerable one. A "weak match" line by missing query words fires on 36% of the
       answerable ones: too noisy to ship as it is.
     - With models, whole chunks under 1,000 tokens cut input tokens by 19% to 27% for all
-      three agents. Accuracy rose 13.3 points for `claude-sonnet-5.5` (p = 0.012) and did not
-      change significantly for the other two (+8.3 and -8.3): [below](#with-models).
+      three agents, and no accuracy changed significantly (-1.7 to -3.3 points), judged on the
+      facts each question asks for (#749): [below](#with-models).
     - The instructions candidate changed no accuracy in this harness, and the nothing-found
       line is not shown to matter.
+    - The shipped smaller default (#734: 3 results after a reranker) asked again with two
+      agents: accuracy not worse for either, tool-result tokens 17% lower for
+      `claude-haiku-5.5` (p = 0.044) and not lower for `gpt-oss-120b`, which reads whole
+      articles: [below](#the-smaller-default-734).
 
 ## The shapes
 
@@ -138,9 +142,11 @@ judge (the recorded run's judge model, another host), thinking `medium`, ExactDo
 run, so the shaped answers are compared with that day's `bm25` answers, not with the recorded
 run's. The reports are `evals/results/agent-shapes-run-a.json` and `-run-b.json`.
 
-These runs were judged on the old rubric, which needed every listed fact. They have not been
-judged again on the facts each question asks for (#749), so their accuracies are not comparable
-with the recorded run's on [Every table](results.md).
+Both runs were judged again on 11 December 2026 with `just agent-bench rejudge`, by the same
+judge, on the facts each question asks for and with the answering sections' text (#749), as the
+recorded run on [Every table](results.md) was. The answers, tool calls and costs are as recorded;
+the unanswerable questions keep their first grades. The first judgement needed every listed fact
+and gave lower accuracies: `bm25` was 41.7%, 75.0% and 71.7% for the three agents.
 
 Against `bm25` (the server as shipped) on the same questions: accuracy by McNemar's test, the
 rest by a paired permutation test. **Bold**: significant at 5%. No correction for the nine
@@ -148,47 +154,107 @@ comparisons.
 
 | Agent | Shape | Accuracy | Against `bm25` | Gained / lost | Tool calls | Tool-result tokens | Input tokens |
 |---|---|---|---|---|---|---|---|
-| `gpt-oss-120b` | `bm25` | 41.7% [30.0, 55.0] | | | 4.17 | 7,931 | 39,986 |
-| | `full1000` | 50.0% [36.7, 63.3] | +8.3 [-1.7, +18.3], p 0.11 | 7 / 2 | -0.20, p 0.52 | -1,466, p 0.12 | **-7,681** [-15,310, -1,104], p 0.035 |
-| | `hints` | 36.7% [25.0, 50.0] | -5.0 [-15.0, +5.0], p 0.34 | 3 / 6 | +0.28, p 0.26 | +89, p 0.91 | +3,529, p 0.37 |
-| | `full1000+few+nothing+hints` | 46.7% [33.3, 58.4] | +5.0 [-5.0, +15.0], p 0.34 | 6 / 3 | **+1.00** [+0.27, +1.83], p 0.013 | **-2,645** [-4,677, -552], p 0.013 | **-11,375** [-19,537, -2,967], p 0.0058 |
-| `claude-haiku-5.5` | `bm25` | 75.0% [63.3, 85.0] | | | 3.80 | 2,852 | 36,472 |
-| | `full1000` | 66.7% [55.0, 78.3] | -8.3 [-20.0, +5.0], p 0.21 | 5 / 10 | **-1.15** [-1.40, -0.90], p 0.0001 | **-812** [-1,149, -512], p 0.0001 | **-9,708** [-12,215, -7,475], p 0.0001 |
-| | `hints` | 75.0% [63.3, 85.0] | +0.0 [-10.0, +10.0], p 1 | 4 / 4 | **+0.68** [+0.45, +0.97], p 0.0001 | +225, p 0.29 | **+4,704** [+2,074, +7,941], p 0.0009 |
-| | `full1000+few+nothing+hints` | 66.7% [55.0, 78.3] | -8.3 [-20.0, +5.0], p 0.21 | 5 / 10 | **-0.73** [-1.00, -0.47], p 0.0001 | **-648** [-972, -333], p 0.0001 | **-21,092** [-22,696, -19,474], p 0.0001 |
-| `claude-sonnet-5.5` | `bm25` | 71.7% [60.0, 83.3] | | | 2.95 | 2,618 | 33,731 |
-| | `full1000` | 85.0% [75.0, 93.3] | **+13.3** [+3.3, +23.3], p 0.012 | 9 / 1 | **-0.77** [-0.97, -0.57], p 0.0001 | **-490** [-676, -292], p 0.0001 | **-8,225** [-9,835, -6,608], p 0.0001 |
+| `gpt-oss-120b` | `bm25` | 80.0% [70.0, 90.0] | | | 4.17 | 7,931 | 39,986 |
+| | `full1000` | 78.3% [66.7, 88.3] | -1.7 [-13.3, +10.0], p 0.79 | 6 / 7 | -0.20, p 0.52 | -1,466, p 0.12 | **-7,681** [-15,310, -1,104], p 0.035 |
+| | `hints` | 73.3% [61.7, 83.3] | -6.7 [-18.3, +3.3], p 0.27 | 4 / 8 | +0.28, p 0.26 | +89, p 0.91 | +3,529, p 0.37 |
+| | `full1000+few+nothing+hints` | 75.0% [63.3, 85.0] | -5.0 [-16.7, +6.7], p 0.42 | 5 / 8 | **+1.00** [+0.27, +1.83], p 0.013 | **-2,645** [-4,677, -552], p 0.013 | **-11,375** [-19,537, -2,967], p 0.0058 |
+| `claude-haiku-5.5` | `bm25` | 90.0% [81.7, 96.7] | | | 3.80 | 2,852 | 36,472 |
+| | `full1000` | 86.7% [78.3, 95.0] | -3.3 [-11.7, +5.0], p 0.45 | 2 / 4 | **-1.15** [-1.40, -0.90], p 0.0001 | **-812** [-1,149, -512], p 0.0001 | **-9,708** [-12,215, -7,475], p 0.0001 |
+| | `hints` | 85.0% [75.0, 93.3] | -5.0 [-13.3, +3.3], p 0.29 | 2 / 5 | **+0.68** [+0.45, +0.97], p 0.0001 | +225, p 0.29 | **+4,704** [+2,074, +7,941], p 0.0009 |
+| | `full1000+few+nothing+hints` | 90.0% [81.7, 96.7] | +0.0 [-8.3, +8.3], p 1 | 3 / 3 | **-0.73** [-1.00, -0.47], p 0.0001 | **-648** [-972, -333], p 0.0001 | **-21,092** [-22,696, -19,474], p 0.0001 |
+| `claude-sonnet-5.5` | `bm25` | 93.3% [86.7, 98.3] | | | 2.95 | 2,618 | 33,731 |
+| | `full1000` | 91.7% [85.0, 98.3] | -1.7 [-8.3, +5.0], p 0.69 | 2 / 3 | **-0.77** [-0.97, -0.57], p 0.0001 | **-490** [-676, -292], p 0.0001 | **-8,225** [-9,835, -6,608], p 0.0001 |
 
-Without documentation the three answered 10.0%, 28.3% and 45.0%.
+Without documentation the three answered 18.3%, 50.0% and 53.3%.
 
 ### What the runs say
 
 - **`full1000` costs less with every model.** Input tokens fell by 7,700 to 9,700 a question
   (19% to 27%), significantly for all three. The two Claude models made about one tool call
   fewer and read 19% and 28% fewer tokens of tool results.
-- **Accuracy went three ways:** up 13.3 points for Sonnet (significant on its own, one of
-  nine tests), up 8.3 for `gpt-oss-120b` and down 8.3 for Haiku, neither significant. On 60
-  questions that is "not shown worse", and not a gain to count on.
-- **Why Haiku lost ten.** With the chunk in the search result it stopped after one search:
-  `read_chunk` calls fell from 65 to 1. Seven of the ten lost answers are right and lack a
-  fact the question does not ask for, the same pattern as in
-  [the failure report](failures.md#the-golden-case-asks-more-than-the-question). One was
-  graded `wrong` for "inventing" `npx install-electron --no`, which the pinned documentation
-  has; one for an option the pinned documentation names only in an old migration guide. One
-  answered an unanswerable question.
+- **Accuracy did not change significantly** for any agent or shape: -1.7 to -3.3 points with
+  `full1000`, -5.0 to -6.7 with `hints`. On 60 questions that is "not shown worse". The first
+  judgement's +13.3 for Sonnet and -8.3 for Haiku were the old rubric's: it counted facts the
+  question does not ask for.
+- **Haiku stopped reading.** With the chunk in the search result it stopped after one search:
+  `read_chunk` calls fell from 65 to 1. The old rubric marked ten of its answers down for
+  that, seven of them right but without a fact the question does not ask for
+  ([the failure report](failures.md#the-golden-case-asks-more-than-the-question)). Judged on
+  the asked facts it lost four and gained two.
 - **`hints` did not help.** The instructions candidate changed no accuracy and made both
   models search more (131 searches against 89 for Haiku). In this harness the agent is
   already told to search, so the text's main job, getting a model to search at all, is not
   tested here.
 - **The combined shape** adds four tools and the nothing-found line to `full1000`. Its input
-  fell furthest (58% for Haiku: the tool list is on every request), and accuracy moved as
-  with `full1000`. `gpt-oss-120b` made one call more with it: without `view_article` and
+  fell furthest (58% for Haiku: the tool list is on every request), and accuracy did not
+  change significantly. `gpt-oss-120b` made one call more with it: without `view_article` and
   `list_articles` it used `read_chunk` 46 times.
 - **The nothing-found line is not shown to matter:** right refusals on the 10 unanswerable
   questions were 10 with it and 9 without for Haiku, 6 and 8 for `gpt-oss-120b`.
 
 Tool-result tokens a question, the measure of #734: 2,618 to 2,852 for the Claude models as
 shipped, 2,040 to 2,128 with `full1000`. A third of today's would be about 900.
+
+## The smaller default (#734)
+
+#768 made a search that names no size smaller: after a reranker `search_docs` returns 3 results
+instead of 5 and `query-docs` answers within 1,000 tokens instead of 10,000; without one
+`search_docs` keeps 5 and `query-docs` gets 3,000 ([Smaller search results by
+default](../../decisions/result-size.md)). The second scenario of #734 asks whether an agent is as
+accurate with that, and reads fewer tokens of tool results.
+
+The same 60 questions, asked on 11 December 2026 through OpenRouter, ExactDocs at `64d8bbab878f`
+(`develop` with #768, #781 and #745), one run for both configurations of a model:
+
+- `bm25`: the server with no reranker, as most instances run it. For the recorded agents it
+  differs from the server before #768 only in `query-docs`' budget, which they called once in
+  about 650 calls in the runs above.
+- `rerank`: the same with `jina-reranker-v3` as the reranker (Jina's API, `top_n` 32, a 10 s
+  timeout), so every default search returns 3 results. The local
+  `gte-reranker-modernbert-base` takes 10 to 20 s a search on this Mac's CPU and would time
+  out; the default size is the same whichever reranker reorders.
+- Agents `openai/gpt-oss-120b` and `anthropic/claude-haiku-5.5`, judge `z-ai/glm-5.3`, thinking
+  `medium`, as in the runs above. All three are paid models: OpenRouter has no free variant of
+  any of them. `claude-sonnet-5.5` did not run: both of its configurations cost about $9, over
+  what the budget had left.
+- Jina's API answered 15 of the first run's 209 reranked searches with HTTP 429 (all zod, the
+  largest chunks), and those searches kept BM25's 5 results. The 9 questions they touched were
+  asked again one at a time (`--resume`), with no failure.
+
+The report is `evals/results/agent-result-size.json`. Against `bm25` on the same questions,
+accuracy by McNemar's test, the rest by a paired permutation test; **bold** significant at 5%:
+
+| Agent | Configuration | Accuracy | Against `bm25` | Gained / lost | Tool calls | Tool-result tokens | Input tokens |
+|---|---|---|---|---|---|---|---|
+| `gpt-oss-120b` | `bm25` | 73.3% [61.7, 83.3] | | | 3.82 | 7,572 | 34,575 |
+| | `rerank` | 78.3% [68.3, 88.3] | +5.0 [-5.0, +15.0], p 0.34 | 6 / 3 | +0.25, p 0.46 | +863 [-1,204, +3,052], p 0.46 | +3,187, p 0.58 |
+| `claude-haiku-5.5` | `bm25` | 90.0% [81.7, 96.7] | | | 3.70 | 3,148 | 37,148 |
+| | `rerank` | 91.7% [83.3, 98.3] | +1.7 [-5.0, +8.3], p 0.69 | 3 / 2 | -0.05, p 0.78 | **-533** [-1,110, -48], p 0.044 | -1,609, p 0.2 |
+
+Tool-result tokens a question by tool (characters / 4 of what each call returned):
+
+| Agent | Configuration | Searches with no `limit` | tokens each | Searches with a `limit` | `read_article` and `view_article` |
+|---|---|---|---|---|---|
+| `gpt-oss-120b` | `bm25` | 14 | 899 | 97 | 5,378 a question |
+| | `rerank` | 35 | 633 | 84 | 6,417 a question |
+| `claude-haiku-5.5` | `bm25` | 57 | 993 | 36 | 699 a question |
+| | `rerank` | 60 | 630 | 33 | 483 a question |
+
+What it says:
+
+- **Accuracy is not worse** with the smaller default, for either agent; both gained a little,
+  neither significantly.
+- **Haiku read 17% fewer tokens of tool results** (533 a question, p = 0.044). A search it left
+  at the default fell from 993 tokens to 630, and it did not search or read more to make up.
+- **`gpt-oss-120b` read no fewer.** It names a `limit` (10 or 20) on most searches, so the
+  default reaches few of them, and most of its tool results are whole articles. Those varied
+  more between the two runs (5,378 and 6,417 tokens a question) than the searches could save.
+- A default search after the reranker is about 630 tokens as JSON, against about 1,000 for five
+  results; as compact text it would be smaller still ([One search](#one-search), #748).
+
+So the scenario holds for an agent that leaves the size to the server, and not for one that
+picks its own. The criterion of a smallest size on the agent benchmark is open: only 3 results
+ran here, and `claude-sonnet-5.5` did not.
 
 ## Not measured
 
