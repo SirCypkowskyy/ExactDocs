@@ -85,7 +85,7 @@ Settings that are rarely changed, with the reference row that describes each:
 | `EXACTDOCS_IMPORT_BATCH_FILES` | `100` | [Server and imports](server.md#server-and-imports) |
 | `EXACTDOCS_JOB_POLL_SECONDS` | `1` | [Server and imports](server.md#server-and-imports) |
 | `EXACTDOCS_AUTO_SYNC_SCHEDULE` | `0 * * * * *` | [Server and imports](server.md#server-and-imports) |
-| `EXACTDOCS_QUERY_DOCS_TOKEN_BUDGET` | `10000` | [Server and imports](server.md#server-and-imports) |
+| `EXACTDOCS_QUERY_DOCS_TOKEN_BUDGET` | unset (1,000 reranked, else 3,000) | [Server and imports](server.md#server-and-imports) |
 | `EXACTDOCS_DBOS_SYSTEM_SCHEMA` | `dbos` | [Storage and database](storage.md) |
 | `EXACTDOCS_MODELS_DIR` | `<data dir>/models` | [Storage and database](storage.md) |
 | `EXACTDOCS_SECURE_COOKIES` | `false` | [Security and the secret key](security.md) |
