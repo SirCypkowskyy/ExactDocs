@@ -76,7 +76,8 @@ those of a 2-vCPU VM; the cross-encoder takes about six times as long per questi
     workflow (`.github/workflows/eval-providers.yml`) with the `benchmark` input ticked, or
     locally with `--allow-providers`
     ([Running the hosted part](../../evals/retrieval-runs.md#running-the-hosted-part)). None of them is in the recorded
-    run.
+    run. Hosted rerankers over BM25, Jina's and an LLM judge, were measured apart from it on the
+    held-out part ([Rerankers, the query and result size](variants.md#rerankers-735)).
 
 <!-- bench:retrieval-run -->
 - Golden set: 321 cases, fingerprint `sha256:100484c7ccdb1b89`, projects starlette, pydantic, tanstack-query, zod, electron.
