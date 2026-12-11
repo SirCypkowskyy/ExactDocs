@@ -8,7 +8,7 @@ import type { SearchResults, TagMatch } from "../model/search";
 /** One screen of hits; the API allows 50. */
 const SEARCH_LIMIT = 20;
 
-export interface SearchArgs {
+interface SearchArgs {
   owner: string;
   repo: string;
   ref: string;

@@ -29,7 +29,7 @@ const LINK_ERRORS = [
 ] as const;
 type LinkErrorCode = (typeof LINK_ERRORS)[number];
 
-export interface LinkProblem {
+interface LinkProblem {
   message: string;
   link?: { href: string; label: string };
 }

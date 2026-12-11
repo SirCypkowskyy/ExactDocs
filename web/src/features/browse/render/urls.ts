@@ -79,7 +79,7 @@ export function blobUrl(
   return `${base}/${BLOB[host]}/${sha}/${encode(path)}`;
 }
 
-export type LinkTarget =
+type LinkTarget =
   | { kind: "hash"; href: string }
   | { kind: "external"; href: string }
   | { kind: "doc"; path: string; hash: string }

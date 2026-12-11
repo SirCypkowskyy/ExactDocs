@@ -94,7 +94,7 @@ export function pipelineSteps(
 /** The role that reranks the library's searches now, if one does. */
 const RERANK_ROLE: Record<RerankWith, ModelRole> = { cross_encoder: "reranker", judge: "judge" };
 
-export interface RoleInUse {
+interface RoleInUse {
   role: ModelRole;
   model: string | undefined;
   from: "library" | "instance";
@@ -119,7 +119,7 @@ export function rolesInUse(r: LibraryRetrieval, roles: readonly AiRole[] | undef
 }
 
 /** One override as edited: no profile means the instance's model. */
-export interface RoleDraft {
+interface RoleDraft {
   profile: string;
   model: string;
 }
