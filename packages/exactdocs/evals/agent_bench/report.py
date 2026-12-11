@@ -24,7 +24,7 @@ from agent_bench.harness import (
     grounded,
     read_other_versions,
 )
-from agent_bench.judge import ERROR, GRADE, GRADES, NO_ANSWER, WRONG_VERSION
+from agent_bench.judge import COMPLETENESS, ERROR, GRADE, GRADES, NO_ANSWER, WRONG_VERSION
 from agent_bench.redact import scrub
 from exactdocs.retrieval.constants import CHARS_PER_TOKEN
 from retrieval_eval.dataset import Question
@@ -78,12 +78,17 @@ class QuestionResult(_Model):
     reference: str = ""
     """The case's reference answer."""
     facts: list[str] = Field(default_factory=list)
-    """The facts a correct answer must contain."""
+    """The facts a correct answer must contain (those the question asks for)."""
+    extra_facts: list[str] = Field(default_factory=list)
+    """The facts a complete answer also holds, which the question does not ask for."""
     grade: str
     """One of ``judge.GRADES``, ``no_answer`` (the agent never answered) or ``error`` (the
     provider or the judge failed)."""
     wrong_version: bool = False
     """The judge found something true of another version only."""
+    completeness: float | None = None
+    """The share of the case's facts, asked and extra, the answer states (0 without an answer);
+    ``None`` for an unanswerable case, a provider failure and runs judged before #749."""
     grounded: bool | None = None
     """The agent read every answering section; ``None`` when the case has none."""
     other_versions_read: list[str] = Field(default_factory=list)
@@ -208,6 +213,9 @@ class CellSummary(_Model):
     """How many questions got each grade (``no_answer`` and ``error`` included)."""
     accuracy: float
     """Share graded correct (``refused`` on an unanswerable case counts)."""
+    completeness: float | None = None
+    """Mean share of the facts, asked and extra, the answers state, over the answerable
+    questions judged since #749; ``None`` when none was."""
     wrong_version: int
     """Answers the judge found wrong for the version (true of another version only)."""
     wrong_version_share: float | None = None
@@ -347,6 +355,10 @@ class RunMeta(_Model):
     resumed: int = 0
     """Questions kept from an earlier run of the same command (``--resume``), not asked again:
     they ran at that run's commit and time."""
+    rejudged_at: str | None = None
+    """When the answers to the cases with facts were judged again by ``judge_model``
+    (``rejudge``, #749), without asking the agents again; the unanswerable cases keep the run's
+    own judgement. ``None`` when the run's own judge graded every answer."""
 
 
 class BenchReport(_Model):
@@ -387,6 +399,7 @@ def results_of(
             continue
         label = case.labels.get(GRADE)
         wrong = case.assertions.get(WRONG_VERSION)
+        share = case.scores.get(COMPLETENESS)
         failures = "; ".join(f"{f.name}: {f.error_message}" for f in case.evaluator_failures)
         rows.append(
             QuestionResult(
@@ -400,8 +413,10 @@ def results_of(
                 question=case.inputs.query,
                 reference=info.reference,
                 facts=info.facts,
+                extra_facts=info.extra_facts,
                 grade=label.value if label else ERROR,
                 wrong_version=bool(wrong and wrong.value),
+                completeness=float(share.value) if share else None,
                 grounded=grounded(info, run) if traced(arm) else None,
                 other_versions_read=read_other_versions(case.inputs, info, run),
                 tool_calls=run.tool_calls,
@@ -435,6 +450,7 @@ def results_of(
                 question=failure.inputs.query,
                 reference=info.reference if info else "",
                 facts=info.facts if info else [],
+                extra_facts=info.extra_facts if info else [],
                 grade=ERROR,
                 judge_reason=scrub(f"the task failed: {failure.error_message}"),
             )
@@ -581,6 +597,7 @@ def _intervals(rows: Sequence[QuestionResult]) -> dict[str, Interval]:
     answerable = [r for r in rows if r.kind != UNANSWERABLE]
     columns = {
         "accuracy": [float(accurate(r)) for r in rows],
+        "completeness": [r.completeness for r in rows if r.completeness is not None],
         "grounded_share": [float(r.grounded) for r in rows if r.grounded is not None],
         "wrong_version_share": [float(r.wrong_version) for r in rows],
         "refused_answerable_share": [float(r.grade == REFUSED) for r in answerable],
@@ -624,6 +641,7 @@ def summarize(
     thought = [r for r in kept if r.thinking_tokens is not None]
     seconds = [r.net_seconds for r in kept]
     sized = [t for r in kept if (t := r.tool_result_tokens) is not None]
+    complete = [r.completeness for r in kept if r.completeness is not None]
     return CellSummary(
         agent_model=agent_model,
         arm=arm,
@@ -632,6 +650,7 @@ def summarize(
         answered=len(kept),
         grades={grade: counts[grade] for grade in (*GRADES, NO_ANSWER, ERROR)},
         accuracy=round(sum(accurate(r) for r in kept) / len(kept), 3) if kept else 0.0,
+        completeness=round(statistics.fmean(complete), 3) if complete else None,
         wrong_version=sum(r.wrong_version for r in kept),
         wrong_version_share=_share(sum(r.wrong_version for r in kept), len(kept)),
         refused_answerable=refused,
@@ -945,9 +964,9 @@ def _quality(report: BenchReport) -> list[str]:
             "| Agent model | Arm | Accuracy | Correct | Partial | Wrong | Refused | No answer "
             "| Errors | Wrong for the version | Refused, answerable "
             "| Correct refusals, unanswerable | Read the answer | Read another version "
-            "| Tool calls/q |"
+            "| Tool calls/q | Completeness |"
         ),
-        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for c in report.cells:
         shares = c.intervals
@@ -976,7 +995,8 @@ def _quality(report: BenchReport) -> list[str]:
             f"| `{c.agent_model}` | {arm_label(c)} | {accuracy} | {c.grades['correct']} "
             f"| {c.grades['partially_correct']} | {c.grades['wrong']} | {c.grades['refused']} "
             f"| {c.grades[NO_ANSWER]} | {c.grades[ERROR]} | {wrong} | {refused} | {right} "
-            f"| {read} | {other} | {calls} |"
+            f"| {read} | {other} | {calls} "
+            f"| {_pct(c.completeness)}{_ci(shares.get('completeness'))} |"
         )
     return lines
 

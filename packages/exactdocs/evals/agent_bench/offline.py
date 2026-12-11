@@ -326,24 +326,30 @@ def offline_verdict(case: dict[str, Any]) -> Verdict:
         case: What ``judge.judge_prompt`` sends, parsed.
 
     Returns:
-        The verdict: an answer saying the documentation does not cover it is refused (right for
-        an unanswerable case), and an unanswerable case answered anyway is wrong.
+        The verdict, graded on the asked facts, with every fact found (extra ones too) counted:
+        an answer saying the documentation does not cover it is refused (right for an
+        unanswerable case), and an unanswerable case answered anyway is wrong.
     """
     answer = case["answer"]
     refused = bool(REFUSALS.search(answer))
     if not case["facts"]:
         grade = "refused" if refused else "wrong"
-        return Verdict(grade=grade, wrong_version=False, reason="stand-in: unanswerable case")
+        reason = "stand-in: unanswerable case"
+        return Verdict(grade=grade, wrong_version=False, facts_stated=0, reason=reason)
     if refused:
-        return Verdict(grade="refused", wrong_version=False, reason="stand-in: says not covered")
+        reason = "stand-in: says not covered"
+        return Verdict(grade="refused", wrong_version=False, facts_stated=0, reason=reason)
     words = _words(answer)
-    found = 0
-    for fact in case["facts"]:
+
+    def stated(fact: str) -> bool:
         wanted = _words(fact)
-        found += bool(wanted) and len(wanted & words) * 2 >= len(wanted)
+        return bool(wanted) and len(wanted & words) * 2 >= len(wanted)
+
+    found = sum(map(stated, case["facts"]))
+    extra = sum(map(stated, case.get("extra_facts", [])))
     grade = "correct" if found == len(case["facts"]) else "partially_correct" if found else "wrong"
     reason = f"stand-in: {found} of {len(case['facts'])} facts found by word overlap"
-    return Verdict(grade=grade, wrong_version=False, reason=reason)
+    return Verdict(grade=grade, wrong_version=False, facts_stated=found + extra, reason=reason)
 
 
 def offline_judge() -> FunctionModel:

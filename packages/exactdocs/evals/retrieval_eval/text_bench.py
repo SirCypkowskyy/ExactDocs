@@ -172,7 +172,7 @@ class TextRow(_Model):
     """Estimated tokens of the results up to and including the first that answers a section the
     case lists; None when none is in the top 10."""
     facts: int
-    """The facts the case lists."""
+    """The facts the case lists, extra facts included."""
     facts_found: int
     """Of those, how many the returned text holds (``facts_found``)."""
 
@@ -295,7 +295,8 @@ def text_row(case: GoldenCase, answer: TextAnswer, index: SectionIndex) -> TextR
         The row.
     """
     expected = case.expected_output.hits if case.expected_output else []
-    facts = [f for f in (case.expected_output.facts if case.expected_output else []) if f.strip()]
+    golden = case.expected_output
+    facts = [f for f in (golden.facts + golden.extra_facts if golden else []) if f.strip()]
     matches = index.match_all(answer.texts)
     verdicts = [m.verdict(case.inputs.version) for m in matches]
     rank = min((r for r in first_ranks(expected, matches) if r is not None), default=None)
@@ -734,7 +735,11 @@ def _facts_bounds(
     ceiling: list[float] = []
     control: list[float] = []
     for i, case in enumerate(answerable):
-        facts = case.expected_output.facts if case.expected_output else []
+        facts = (
+            case.expected_output.facts + case.expected_output.extra_facts
+            if case.expected_output
+            else []
+        )
         index = indexes[case.inputs.project or ""]
         expected = case.expected_output.hits if case.expected_output else []
         own = "\n\n".join(

@@ -21,6 +21,7 @@ from typing import Final
 
 import yaml
 from pydantic_ai import Agent
+from pydantic_ai.exceptions import AgentRunError
 from pydantic_ai.models import Model
 from pydantic_evals import Case, Dataset
 
@@ -32,6 +33,7 @@ from agent_bench.harness import (
     SHAPE_KEY,
     AgentRun,
     ArmTools,
+    BenchDataset,
     BenchInfo,
     Recorder,
     RetrievalConfig,
@@ -39,7 +41,18 @@ from agent_bench.harness import (
     bench_dataset,
     only_its_tools,
 )
-from agent_bench.judge import ERROR, AnswerJudge, judge_agent
+from agent_bench.judge import (
+    COMPLETENESS,
+    ERROR,
+    GRADE,
+    NO_ANSWER,
+    WRONG_VERSION,
+    AnswerJudge,
+    Verdict,
+    completeness,
+    judge_agent,
+    judged,
+)
 from agent_bench.models import (
     DEFAULT_RETRIES,
     chat_model,
@@ -90,6 +103,9 @@ SAMPLE: Final[Path] = Path("reports/evals/agent-bench-labels.yaml")
 """Where ``sample`` writes the labelling sample by default."""
 ROWS_SUFFIX: Final[str] = ".rows.jsonl"
 """The checkpoint next to the report: one finished question per line, for ``--resume``."""
+REJUDGE_SUFFIX: Final[str] = ".rejudge.jsonl"
+"""The checkpoint of a ``rejudge``, next to the report it writes; kept only when the judge failed
+on an answer, so that the next ``rejudge`` judges only those again."""
 DEFAULT_RETRIEVAL: Final[tuple[str, ...]] = ("bm25:mode=bm25", "hybrid:mode=hybrid")
 """The retrieval configurations when none is given. Without an embedding model, ``hybrid``
 falls back to BM25 (the report shows ``bm25 (mode_unavailable)``)."""
@@ -365,7 +381,7 @@ async def run_bench(
     """
     started_at = datetime.now(UTC).isoformat(timespec="seconds")
     commit = git("rev-parse", "HEAD", cwd=Path(__file__).parent, check=False)  # the one it runs
-    dataset = bench_dataset(cases, corpus)
+    dataset = bench_dataset(cases, corpus, repos)
     projects = [p for p in corpus.projects if p.id in {project for project, _ in cases}]
     servers = ArmServers(
         projects=projects,
@@ -468,6 +484,146 @@ async def run_bench(
     )
 
 
+async def rejudge(
+    report: BenchReport,
+    dataset: BenchDataset,
+    judge: Agent[None, Verdict],
+    *,
+    judge_model: str,
+    concurrency: int = 1,
+    checkpoint: Path | None = None,
+    retrieval: Sequence[str] = (),
+    agent_models: Sequence[str] = (),
+) -> BenchReport:
+    """Judge a recorded run's answers again, with each case as the golden set states it now (#749).
+
+    The agents are not asked again: every answer, tool call and cost stays as recorded. Each
+    question gets the case's facts, extra facts and reference, a new grade, wrong-version flag,
+    reason and completeness. A run that ended without an answer keeps its grade, and so does a
+    case with no facts (unanswerable): the judge would see nothing new about it. The cells and
+    their tests are computed again from the new grades.
+
+    Args:
+        report: The recorded run.
+        dataset: Its cases (``harness.bench_dataset``, with the answering sections).
+        judge: The judge.
+        judge_model: The judge's model name, for the report.
+        concurrency: Answers judged at once.
+        checkpoint: Where each judged question is appended; questions it already holds (and
+            the judge did not fail on) are not judged again.
+        retrieval: Keep only the cells of these retrieval configurations (every cell when
+            empty); the others are left out of the result.
+        agent_models: Keep only the cells of these agent models (every cell when empty).
+
+    Returns:
+        The run, judged again.
+
+    Raises:
+        ValueError: A question's case is not in ``dataset``.
+    """
+    kept = [
+        c
+        for c in report.cells
+        if (not retrieval or c.retrieval in retrieval)
+        and (not agent_models or c.agent_model in agent_models)
+    ]
+    questions = [
+        q
+        for q in report.questions
+        if any(
+            (q.agent_model, q.arm, q.retrieval) == (c.agent_model, c.arm, c.retrieval) for c in kept
+        )
+    ]
+    cases = {case.name: case for case in dataset.cases}
+    if missing := sorted({q.case for q in questions} - cases.keys()):
+        message = f"cases not in the golden set: {'; '.join(missing)}"
+        raise ValueError(message)
+    done = {k: r for k, r in load_rows(checkpoint).items() if counted(r)} if checkpoint else {}
+    gate = asyncio.Semaphore(concurrency)
+
+    async def again(row: QuestionResult) -> QuestionResult:
+        """Judge one recorded answer.
+
+        Args:
+            row: The recorded question.
+
+        Returns:
+            Its record with the new judgement.
+
+        Raises:
+            ValueError: The case has no metadata.
+        """
+        key = (row.agent_model, row.arm, row.retrieval, row.case)
+        if key in done:
+            return done[key]
+        case = cases[row.case]
+        info = case.metadata
+        if info is None:  # bench_dataset sets it
+            message = f"{row.case}: no case metadata"
+            raise ValueError(message)
+        update: dict[str, object] = {
+            "reference": info.reference,
+            "facts": info.facts,
+            "extra_facts": info.extra_facts,
+        }
+        if not info.facts:
+            return row.model_copy(update=update)
+        if not row.answer and row.grade in {NO_ANSWER, ERROR}:
+            share = completeness(info, 0) if row.grade == NO_ANSWER else None
+            return row.model_copy(update=update | {"completeness": share})
+        async with gate:
+            try:
+                labels = await judged(judge, case.inputs, info, AgentRun(answer=row.answer))
+            except AgentRunError as error:  # left out of the rates, judged again next time
+                failed = {"grade": ERROR, "completeness": None, "judge_reason": f"judge: {error}"}
+                new = row.model_copy(update=update | failed)
+            else:
+                share = labels.get(COMPLETENESS)
+                new = row.model_copy(
+                    update=update
+                    | {
+                        "grade": labels[GRADE].value,
+                        "wrong_version": bool(labels[WRONG_VERSION].value),
+                        "completeness": share.value if share else None,
+                        "judge_reason": scrub(labels[GRADE].reason or ""),
+                    }
+                )
+        if checkpoint is not None:
+            with checkpoint.open("a", encoding="utf-8") as out:
+                out.write(new.model_dump_json() + "\n")
+        sys.stderr.write(f"agent-bench: rejudged {row.agent_model} {row.arm} {row.case}: ")
+        sys.stderr.write(f"{row.grade} -> {new.grade}\n")
+        return new
+
+    rows = list(await asyncio.gather(*map(again, questions)))
+    stats = report.statistics or DEFAULT_STATS
+    cells = [
+        summarize(
+            c.agent_model,
+            c.retrieval,
+            [
+                r
+                for r in rows
+                if (r.agent_model, r.arm, r.retrieval) == (c.agent_model, c.arm, c.retrieval)
+            ],
+            arm=c.arm,
+        )
+        for c in kept
+    ]
+    meta = report.meta.model_copy(
+        update={
+            "judge_model": judge_model,
+            "rejudged_at": datetime.now(UTC).isoformat(timespec="seconds"),
+        }
+    )
+    return BenchReport(
+        meta=meta,
+        cells=against_arms(against_reference(cells, rows, stats), rows, stats),
+        questions=rows,
+        statistics=stats,
+    )
+
+
 def _key(setup: Setup) -> tuple[str, str]:
     """A setup's arm and retrieval names.
 
@@ -478,6 +634,39 @@ def _key(setup: Setup) -> tuple[str, str]:
         ``(arm, retrieval)``.
     """
     return setup.arm.name, setup.retrieval
+
+
+def _rejudge_parser(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
+    """Add the ``rejudge`` command.
+
+    Args:
+        commands: The subcommands.
+    """
+    again = commands.add_parser(
+        "rejudge",
+        help="judge a recorded run's answers again with the golden set as it is now; the agents "
+        "are not asked again",
+    )
+    again.add_argument("--report", type=Path, default=REPORT, help="the recorded run's JSON report")
+    again.add_argument("--out", type=Path, help="where to write the result (default: --report)")
+    again.add_argument("--judge-model", help="pydantic-ai model name of the judge")
+    again.add_argument("--offline", action="store_true", help=f"the stand-in judge {OFFLINE_JUDGE}")
+    again.add_argument("--concurrency", type=int, default=1, help="answers judged at once")
+    again.add_argument(
+        "--retrieval",
+        action="append",
+        default=[],
+        help="keep only this retrieval configuration's cells, repeat for several (default: all)",
+    )
+    again.add_argument(
+        "--agent-model",
+        action="append",
+        default=[],
+        help="keep only this agent model's cells, repeat for several (default: all)",
+    )
+    again.add_argument("--cache-dir", type=Path, default=default_cache_dir())
+    again.add_argument("--corpus", type=Path, default=CORPUS_FILE, help=argparse.SUPPRESS)
+    again.add_argument("--cases", type=Path, default=CASES_DIR, help=argparse.SUPPRESS)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -605,6 +794,7 @@ def _parser() -> argparse.ArgumentParser:
     shaped.add_argument("--report", type=Path, default=SHAPES_REPORT)
     shaped.add_argument("--corpus", type=Path, default=CORPUS_FILE, help=argparse.SUPPRESS)
     shaped.add_argument("--cases", type=Path, default=CASES_DIR, help=argparse.SUPPRESS)
+    _rejudge_parser(commands)
     labels = commands.add_parser("sample", help="export answers of a report for hand labelling")
     labels.add_argument("--report", type=Path, default=REPORT)
     labels.add_argument("--out", type=Path, default=SAMPLE)
@@ -766,6 +956,57 @@ def _write(report: BenchReport, path: Path) -> None:
         )
 
 
+def _rejudge(args: argparse.Namespace) -> int:
+    """Judge a recorded run again, write the reports and print the Markdown.
+
+    Args:
+        args: The parsed ``rejudge`` arguments.
+
+    Returns:
+        The exit code: 2 for a usage error or a case the golden set lacks, 1 when the corpus
+        cannot be fetched, else 0.
+    """
+    judge_model = OFFLINE_JUDGE if args.offline else args.judge_model
+    loaded, problems = load_cases(args.cases)
+    if not judge_model:
+        problems = [*problems, "give --judge-model, or --offline"]
+    if problems:
+        sys.stderr.write("".join(f"agent-bench: {line}\n" for line in problems))
+        return 2
+    report = BenchReport.model_validate_json(args.report.read_text(encoding="utf-8"))
+    asked = {q.case for q in report.questions}
+    cases = [(project, case) for project, case in loaded if case.name in asked]
+    corpus = load_corpus(args.corpus)
+    projects = {project for project, _ in cases}
+    try:
+        repos = {p.id: fetch(p, args.cache_dir) for p in corpus.projects if p.id in projects}
+    except RuntimeError as error:
+        sys.stderr.write(f"agent-bench: {error}\n")
+        return 1
+    out = args.out or args.report
+    checkpoint = out.with_suffix(REJUDGE_SUFFIX)
+    try:
+        judged_again = asyncio.run(
+            rejudge(
+                report,
+                bench_dataset(cases, corpus, repos),
+                judge_agent(chat_model(judge_model)),
+                judge_model=judge_model,
+                concurrency=args.concurrency,
+                checkpoint=checkpoint,
+                retrieval=args.retrieval,
+                agent_models=args.agent_model,
+            )
+        )
+    except ValueError as error:
+        sys.stderr.write(f"agent-bench: {error}\n")
+        return 2
+    _write(judged_again, out)
+    if not any(q.grade == ERROR and q.answer for q in judged_again.questions):
+        checkpoint.unlink(missing_ok=True)
+    return 0
+
+
 def _replay(args: argparse.Namespace) -> int:
     """Measure the shapes with no model, write the reports and print the Markdown.
 
@@ -841,6 +1082,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run(args)
     if args.command == "replay":
         return _replay(args)
+    if args.command == "rejudge":
+        return _rejudge(args)
     report = BenchReport.model_validate_json(args.report.read_text(encoding="utf-8"))
     if args.command == "sample":
         entries = sample(report, args.size, args.seed)

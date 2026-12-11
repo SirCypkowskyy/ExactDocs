@@ -5,6 +5,7 @@ The unit tests run in CI. The end-to-end test (marked ``eval``) starts ExactDocs
 agents and judge through it under two retrieval configurations.
 """
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,7 @@ from pydantic_evals import Case
 
 from agent_bench.agreement import LABELLING_HEADER, agreement, answer_id, sample
 from agent_bench.arms import parse_arms
-from agent_bench.cli import main, run_bench
+from agent_bench.cli import main, rejudge, run_bench
 from agent_bench.harness import (
     AgentRun,
     BenchInfo,
@@ -27,7 +28,7 @@ from agent_bench.harness import (
     read_other_versions,
     usd,
 )
-from agent_bench.judge import AnswerJudge, judge_agent
+from agent_bench.judge import PROMPT_HEAD, AnswerJudge, judge_agent, judge_prompt
 from agent_bench.offline import OFFLINE_AGENTS, OFFLINE_JUDGE, offline_judge, offline_verdict
 from agent_bench.report import (
     BenchReport,
@@ -193,6 +194,22 @@ def test_a_known_model_is_priced_and_a_stand_in_is_not() -> None:
 # ----------------------------------------------------------------------------------- judge
 
 
+def test_the_judge_sees_the_asked_facts_apart_and_the_answering_sections_verbatim() -> None:
+    section = "## Install\n\nInstall the package with `pip install demo`, then import it.\n"
+    info = _info(
+        facts=["install it with pip install demo"],
+        extra_facts=["settings live in demo.toml"],
+        documentation=[section],
+    )
+    question = Question(query="How do I install it?", version="v1", project="demo")
+
+    case = json.loads(judge_prompt(question, info, "pip install demo").removeprefix(PROMPT_HEAD))
+
+    assert case["facts"] == ["install it with pip install demo"]
+    assert case["extra_facts"] == ["settings live in demo.toml"]
+    assert case["documentation"] == [section]
+
+
 @pytest.mark.parametrize(
     ("answer", "facts", "grade"),
     [
@@ -222,12 +239,35 @@ def test_the_stand_in_judge_grades_by_fact_overlap(
     assert offline_verdict({"answer": answer, "facts": facts}).grade == grade
 
 
-def _golden(name: str, version: str, kind: str, hits: list[Hit], facts: list[str]) -> GoldenCase:
+def test_the_stand_in_judge_grades_on_the_asked_facts_and_counts_every_fact_stated() -> None:
+    brief = offline_verdict(
+        {
+            "answer": "Install the package with pip install demo.",
+            "facts": ["install it with pip install demo"],
+            "extra_facts": ["settings live in demo.toml"],
+        }
+    )
+    assert (brief.grade, brief.facts_stated) == ("correct", 1)
+
+
+def _golden(
+    name: str,
+    version: str,
+    kind: str,
+    hits: list[Hit],
+    facts: list[str],
+    extra_facts: tuple[str, ...] = (),
+) -> GoldenCase:
     return Case(
         name=name,
         inputs=Question(query=name.split(": ", 1)[1], version=version, project="demo"),
         metadata=CaseInfo(kind=kind),  # ty: ignore[invalid-argument-type]
-        expected_output=Answer(hits=hits, reference=f"reference of {name}", facts=facts),
+        expected_output=Answer(
+            hits=hits,
+            reference=f"reference of {name}",
+            facts=facts,
+            extra_facts=list(extra_facts),
+        ),
     )
 
 
@@ -256,6 +296,7 @@ CASES = [
         "how-to",
         [INSTALL],
         ["install it with pip install demo"],
+        ("settings live in demo.toml",),
     ),
     _golden("demo v1: How do I uninstall the package?", "v1", "unanswerable", [], []),
     _golden(
@@ -318,7 +359,11 @@ async def test_the_judge_labels_answers_and_a_run_without_an_answer_is_a_miss_un
     assert first.chunks_read == ["c1@v1"]
     assert first.question == "How do I install the package?"
     assert first.facts == ["install it with pip install demo"]
+    assert first.extra_facts == ["settings live in demo.toml"]
+    assert first.completeness == pytest.approx(0.5)  # right and brief: correct, half complete
     assert by_case[CASES[1].name or ""].grounded is None
+    assert by_case[CASES[1].name or ""].completeness is None  # unanswerable: nothing to state
+    assert by_case[CASES[2].name or ""].completeness == pytest.approx(0)  # no answer, no fact
 
     cell = summarize("offline:read", "bm25", rows)
     assert cell.questions == 3
@@ -332,6 +377,7 @@ async def test_the_judge_labels_answers_and_a_run_without_an_answer_is_a_miss_un
     }
     measured = (cell.accuracy, cell.grounded_share, cell.tool_calls_per_question)
     assert measured == pytest.approx((0.667, 0.5, 0.667))
+    assert cell.completeness == pytest.approx(0.25)
     spent = (cell.tokens_per_question, cell.usd_per_question, cell.seconds_p50)
     assert spent == pytest.approx((40.0, 0.002, 1.5))
     kinds = cell.by_kind
@@ -422,6 +468,17 @@ def test_the_markdown_report_shows_each_cell_and_the_breakdowns() -> None:
     assert "## Accuracy per kind" in text
     assert "## Accuracy per project" in text
     assert "`EXACTDOCS_AI__MODE=bm25`; searches answered by no search" in text
+
+
+def test_the_markdown_report_gives_the_completeness_and_none_for_an_older_judgement() -> None:
+    judged = _row("a").model_copy(update={"completeness": 0.5})
+    lines = markdown(_report([judged, _row("b", agent="m2")])).splitlines()
+    header = next(line for line in lines if line.startswith("| Agent model | Arm | Accuracy"))
+    m1 = next(line for line in lines if line.startswith("| `m1` | exactdocs (bm25) | 100.0 %"))
+    m2 = next(line for line in lines if line.startswith("| `m2` | exactdocs (bm25) | 100.0 %"))
+    assert header.endswith("| Completeness |")
+    assert m1.endswith("| 50.0 % [50.0, 50.0] |")
+    assert m2.endswith("| n/a |")
 
 
 def test_a_cell_counts_its_tool_errors_per_run_and_per_tool() -> None:
@@ -621,6 +678,120 @@ def _commit(repo: Path, tag: str, files: dict[str, str], delete: tuple[str, ...]
     )
     git("tag", tag, cwd=repo)
     return git("rev-parse", "HEAD", cwd=repo)
+
+
+def test_each_case_carries_its_answering_sections_verbatim_from_the_pinned_commit(
+    tmp_path: Path,
+) -> None:
+    upstream = tmp_path / "acme" / "demo"
+    upstream.mkdir(parents=True)
+    git("init", "-q", "-b", "main", "--template=", str(upstream))
+    v1 = _commit(upstream, "v1", {"docs/guide.md": GUIDE_V1})
+    corpus = _corpus(str(upstream), v1=v1)
+    repos = {"demo": fetch(corpus.projects[0], tmp_path / "cache")}
+
+    dataset = bench_dataset([("demo", c) for c in CASES[:2]], corpus, repos)
+
+    answerable, unanswerable = (c.metadata for c in dataset.cases)
+    assert answerable is not None
+    assert unanswerable is not None
+    assert answerable.documentation == [
+        "## Install\n\nInstall the package with `pip install demo`, then import it.\n\n"
+    ]
+    assert unanswerable.documentation == []
+
+
+def test_recorded_answers_are_judged_again_without_asking_the_agent(tmp_path: Path) -> None:
+    upstream = tmp_path / "acme" / "demo"
+    upstream.mkdir(parents=True)
+    git("init", "-q", "-b", "main", "--template=", str(upstream))
+    corpus = _corpus(str(upstream), v1=_commit(upstream, "v1", {"docs/guide.md": GUIDE_V1}))
+    corpus_file = tmp_path / "corpus.yaml"
+    corpus_file.write_text(yaml.safe_dump(corpus.model_dump(mode="json")), encoding="utf-8")
+    cases_dir = tmp_path / "cases"
+    cases_dir.mkdir()
+    cases = [
+        {
+            "name": c.name,
+            "inputs": c.inputs.model_dump(mode="json", exclude_none=True),
+            "metadata": c.metadata.model_dump(mode="json") if c.metadata else {},
+            "expected_output": c.expected_output.model_dump(mode="json", exclude_none=True)
+            if c.expected_output
+            else {},
+        }
+        for c in CASES
+    ]
+    (cases_dir / "demo.yaml").write_text(yaml.safe_dump({"name": "demo", "cases": cases}), "utf-8")
+    brief, refusal, missing = (c.name or "" for c in CASES)
+    recorded = [  # judged under the old rubric: the brief answer lacked the unasked fact
+        _row(brief, grade="partially_correct").model_copy(
+            update={"answer": "Install the package with pip install demo.", "kind": "how-to"}
+        ),
+        _row(refusal, grade="refused", kind="unanswerable").model_copy(
+            update={"answer": "The documentation of v1 does not cover this.", "judge_reason": "r"}
+        ),
+        _row(missing, grade="no_answer", kind="conceptual").model_copy(
+            update={"answer": "", "judge_reason": "no answer: request limit"}
+        ),
+    ]
+    path = tmp_path / "agent.json"
+    path.write_text(_report(recorded).model_dump_json(), encoding="utf-8")
+
+    code = main(
+        [
+            "rejudge",
+            "--offline",
+            "--report",
+            str(path),
+            "--corpus",
+            str(corpus_file),
+            "--cases",
+            str(cases_dir),
+            "--cache-dir",
+            str(tmp_path / "cache"),
+        ]
+    )
+
+    assert code == 0
+    report = BenchReport.model_validate_json(path.read_text(encoding="utf-8"))
+    rows = {r.case: r for r in report.questions}
+    assert (rows[brief].grade, rows[brief].completeness) == ("correct", 0.5)
+    assert rows[brief].extra_facts == ["settings live in demo.toml"]
+    assert (rows[refusal].grade, rows[refusal].completeness) == ("refused", None)
+    assert rows[refusal].judge_reason == "r"  # no facts, no sections: nothing new to judge
+    assert (rows[missing].grade, rows[missing].completeness) == ("no_answer", 0.0)
+    assert rows[missing].judge_reason == "no answer: request limit"
+    assert rows[brief].answer == recorded[0].answer  # the agent was not asked again
+    [cell] = report.cells
+    assert (cell.accuracy, cell.completeness) == pytest.approx((0.667, 0.25))
+    assert report.meta.judge_model == OFFLINE_JUDGE
+    assert report.meta.rejudged_at is not None
+    assert path.with_suffix(".md").read_text(encoding="utf-8").startswith("#")
+
+
+async def test_judging_again_can_keep_only_some_models_and_configurations() -> None:
+    name = CASES[0].name or ""
+    rows = [
+        _row(name).model_copy(update={"answer": "pip install demo"}),
+        _row(name).model_copy(update={"retrieval": "hints", "answer": "pip"}),
+        _row(name, agent="m2").model_copy(update={"answer": "pip"}),
+    ]
+    recorded = _report(rows)
+    recorded = recorded.model_copy(
+        update={"cells": [*recorded.cells, summarize("m1", "hints", rows[1:2])]}
+    )
+
+    again = await rejudge(
+        recorded,
+        bench_dataset([("demo", c) for c in CASES], _corpus()),
+        judge_agent(offline_judge()),
+        judge_model=OFFLINE_JUDGE,
+        retrieval=["bm25"],
+        agent_models=["m1"],
+    )
+
+    assert [(c.agent_model, c.retrieval, c.questions) for c in again.cells] == [("m1", "bm25", 1)]
+    assert [(q.agent_model, q.retrieval) for q in again.questions] == [("m1", "bm25")]
 
 
 @pytest.mark.eval

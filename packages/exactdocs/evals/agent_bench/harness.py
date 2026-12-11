@@ -39,10 +39,13 @@ from agent_bench.retries import RETRIES, RetryLog
 from exactdocs.retrieval.adapters.driven.genai_prices import GenaiPrices
 from exactdocs.retrieval.constants import TOKENS_PER_MILLION
 from fixture_import import embed_fixture
+from fixture_repo import git_bytes
 from retrieval_eval.dataset import Hit, Question, parts_of
 from retrieval_eval.fixture import configured_container
 from retrieval_eval.golden import Corpus, GoldenCase, Project
 from retrieval_eval.golden_cli import ImportedVersion, import_corpus
+from retrieval_eval.text_match import Section as CorpusSection
+from retrieval_eval.text_match import SectionIndex
 
 PROMPT: Final[str] = "My project uses {title} at version {version}.\n\n{query}"
 """The user prompt: what a coding agent knows from the project (the dependency and its version)
@@ -171,7 +174,13 @@ class BenchInfo(_Model):
     reference: str
     """The reference answer."""
     facts: list[str] = Field(default_factory=list)
-    """The facts a correct answer must contain; empty when unanswerable."""
+    """The facts a correct answer must contain (those the question asks for); empty when
+    unanswerable."""
+    extra_facts: list[str] = Field(default_factory=list)
+    """The facts a complete answer also holds, which the question does not ask for."""
+    documentation: list[str] = Field(default_factory=list)
+    """The text of each answering section, verbatim as the pinned version has it, for the judge
+    (#749); empty when unanswerable or not read."""
     hits: list[Hit] = Field(default_factory=list)
     """The sections that answer it."""
 
@@ -425,12 +434,47 @@ def usd(model: str, input_tokens: int, output_tokens: int) -> float | None:
     return (input_tokens * per_input + output_tokens * per_output) / TOKENS_PER_MILLION
 
 
-def bench_dataset(cases: Sequence[tuple[str, GoldenCase]], corpus: Corpus) -> BenchDataset:
+def answering_sections(project: Project, repo: Path, hits: Sequence[Hit]) -> list[str]:
+    """Read the text of a case's answering sections at their pinned commit, for the judge.
+
+    A section is cut as the golden set names it (``text_match.SectionIndex``: every heading, no
+    size bound) and keeps its subsections.
+
+    Args:
+        project: The golden project.
+        repo: Its cached repository (``golden.fetch``).
+        hits: The case's expected sections, alternatives included.
+
+    Returns:
+        Each section's Markdown, verbatim, in the order of ``hits``.
+    """
+    versions: dict[str, dict[str, str]] = {}
+    for hit in hits:
+        raw = git_bytes("show", f"{project.commit(hit.version)}:{hit.article}", cwd=repo)
+        versions.setdefault(hit.version, {})[hit.article] = raw.decode("utf-8-sig", "replace")
+    index = SectionIndex.build(versions)
+    return [
+        index.text_of(
+            CorpusSection(
+                version=hit.version, article=hit.article, heading_path=tuple(hit.heading_path)
+            )
+        )
+        for hit in hits
+    ]
+
+
+def bench_dataset(
+    cases: Sequence[tuple[str, GoldenCase]],
+    corpus: Corpus,
+    repos: Mapping[str, Path] | None = None,
+) -> BenchDataset:
     """Turn golden cases into the benchmark's dataset.
 
     Args:
         cases: ``(project, case)`` pairs (``golden.load_cases``).
         corpus: The corpus manifest, for each project's title and library ID.
+        repos: Each project's cached repository, to give the judge the answering sections'
+            text; without it the cases carry none.
 
     Returns:
         One case per golden case, its expectations in the metadata.
@@ -452,7 +496,11 @@ def bench_dataset(cases: Sequence[tuple[str, GoldenCase]], corpus: Corpus) -> Be
             library=project.library,
             reference=expected.reference or "",
             facts=expected.facts,
+            extra_facts=expected.extra_facts,
             hits=expected.hits,
+            documentation=answering_sections(project, repos[project.id], expected.hits)
+            if repos
+            else [],
         )
         bench.append(Case(name=case.name, inputs=case.inputs, metadata=info))
     return Dataset[Question, AgentRun, BenchInfo](name="golden-agent", cases=bench)
