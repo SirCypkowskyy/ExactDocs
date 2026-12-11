@@ -18,6 +18,7 @@ from typing import Protocol
 from exactdocs.retrieval.constants import (
     LOCAL_EMBEDDING_BATCH,
     LOCAL_MODEL_ERRORS,
+    LOCAL_QUERY_INSTRUCTIONS,
     LOCAL_RERANK_BATCH,
     MAX_EMBEDDING_ERROR,
 )
@@ -48,7 +49,7 @@ class TextEmbeddingModel(Protocol):
     def query_embed(
         self, query: str | Iterable[str], **kwargs: object
     ) -> Iterable[Iterable[float]]:
-        """Embed a query, with the model's query prefix if it has one.
+        """Embed a query (fastembed 0.9.1 adds no prefix for bge or arctic-embed models).
 
         Args:
             query: The query.
@@ -151,7 +152,10 @@ class LocalEmbeddingModels:
             )
             raise ProviderUnsupportedError(profile, reason)
         return LocalEmbeddings(
-            embedder=handle, name=name, batch_size=min(batch_size, LOCAL_EMBEDDING_BATCH)
+            embedder=handle,
+            name=name,
+            batch_size=min(batch_size, LOCAL_EMBEDDING_BATCH),
+            query_instruction=LOCAL_QUERY_INSTRUCTIONS.get(name.partition(":")[2].lower(), ""),
         )
 
 
@@ -165,6 +169,8 @@ class LocalEmbeddings:
     """``<profile>:<model>``."""
     batch_size: int
     """The most texts per call."""
+    query_instruction: str = ""
+    """What the model's card puts in front of a query (``LOCAL_QUERY_INSTRUCTIONS``)."""
 
     async def dimensions(self) -> int:
         """Return the model's vector size (no call: the model fixes it).
@@ -201,7 +207,7 @@ class LocalEmbeddings:
         return EmbeddedTexts(vectors=tuple(vectors), input_tokens=tokens, requests=calls)
 
     async def embed_query(self, text: str) -> EmbeddedTexts:
-        """Embed a query as a query (the model's query prefix, if it has one).
+        """Embed a query as a query, behind the model card's query instruction, if it has one.
 
         Args:
             text: The query.
@@ -230,15 +236,16 @@ class LocalEmbeddings:
         return vectors, model.token_count(texts)
 
     def _query(self, text: str) -> tuple[tuple[tuple[float, ...], ...], int]:
-        """Embed a query (in the executor).
+        """Embed a query behind its instruction (in the executor).
 
         Args:
             text: The query.
 
         Returns:
-            Its one vector and its tokens.
+            Its one vector and its tokens, the instruction's included.
         """
         model = self.embedder.model
+        text = self.query_instruction + text
         vectors = tuple(tuple(float(x) for x in v) for v in model.query_embed(text))
         return vectors[:1], model.token_count(text)
 

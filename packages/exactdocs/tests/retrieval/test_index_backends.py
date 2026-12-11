@@ -298,7 +298,7 @@ async def test_the_vector_tag_filter_applies_before_ranking(vectors: VectorBacke
 
 async def test_native_hybrid_ranks_both_halves_within_the_versions(vectors: VectorBackend) -> None:
     if not isinstance(vectors, NativeHybrid):
-        pytest.skip("this backend leaves hybrid to ExactDocs' reciprocal rank fusion")
+        pytest.skip("this backend leaves hybrid to ExactDocs' own fusion")
     s, v1, v2 = space(), manifest("m1"), manifest("m2", ref="v2")
     await vectors.put(
         s,

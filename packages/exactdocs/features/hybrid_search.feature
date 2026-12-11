@@ -1,4 +1,4 @@
-Feature: Search is hybrid: BM25 and vectors fused with reciprocal rank fusion
+Feature: Search is hybrid: BM25 and vectors fused by their scaled scores
   As an AI coding agent
   I want a question in my own words to find the section that uses other words, in the pinned version
   So that "how do I retry failed calls" finds RetryPolicy, and exact identifiers still come first
