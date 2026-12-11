@@ -248,6 +248,13 @@ def agent_blocks(report: BenchReport) -> dict[str, str]:
             f"`{meta.git_commit[:12]}`.{resumed}"
         ),
         f"- Agents: {agents}; judge `{meta.judge_model}`"
+        + (
+            f", which judged the answers to the answerable questions again on "
+            f"{meta.rejudged_at[:10]} (`rejudge`; the unanswerable ones keep "
+            f"`{meta.first_judge_model}`'s grades)"
+            if meta.rejudged_at
+            else ""
+        )
         + (f"; served by {served}." if served else "."),
         f"- Arms: {arms}; configurations of `exactdocs`: {retrieval}{others}.",
         *(f"- `{name}`: {about.get('server', '?')}." for name, about in meta.servers.items()),

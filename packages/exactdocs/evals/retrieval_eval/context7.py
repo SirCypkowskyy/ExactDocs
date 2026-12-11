@@ -19,7 +19,6 @@ from typing import Any, Final, Literal
 
 from pydantic import BaseModel, ConfigDict
 
-from exactdocs.retrieval.constants import DEFAULT_QUERY_DOCS_TOKEN_BUDGET
 from retrieval_eval.grounded_docs import Baseline, Paired, Recorded
 from retrieval_eval.ingestion import tokens
 from retrieval_eval.stats import Interval, StatsMethod
@@ -35,9 +34,10 @@ CONTEXT_PATH: Final[str] = "/v2/context"
 """The documentation endpoint a question goes to (``type=json``)."""
 API_KEY_VARIABLE: Final[str] = "CONTEXT7_API_KEY"
 """The environment variable holding the API key (a repository secret in the workflow)."""
-TOKEN_BUDGET: Final[int] = DEFAULT_QUERY_DOCS_TOKEN_BUDGET
+TOKEN_BUDGET: Final[int] = 10_000
 """The most text, in estimated tokens, kept of one response: what ExactDocs' ``query-docs``
-returns. Context7's API takes no budget, so its results are cut here, best first."""
+returned before #734 lowered its default, kept so the published runs stay comparable. Context7's
+API takes no budget, so its results are cut here, best first."""
 
 Status = Literal["served", "unverified", "not served", "error"]
 """Whether Context7 serves a pinned version."""

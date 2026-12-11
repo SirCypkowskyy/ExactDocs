@@ -9,6 +9,7 @@ and 2.5.3 from PyPI and runs the real task.
 
 import asyncio
 import shutil
+import sys
 import tempfile
 from pathlib import Path
 
@@ -86,7 +87,9 @@ def step_installed(context: Context) -> None:
     isolation = context.report.meta.isolation
     assert isolation.sandbox == "process"
     assert isolation.cpu.startswith("RLIMIT_CPU")
-    assert isolation.memory.startswith("RLIMIT_DATA")
+    assert isolation.memory.startswith(
+        "memory not limited" if sys.platform == "darwin" else "RLIMIT_DATA"
+    )
     assert "killed" in isolation.time
 
 

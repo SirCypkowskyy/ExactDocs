@@ -148,7 +148,11 @@ class Answer(_Model):
     """Golden set: a short reference answer, as the pinned docs give it (for an unanswerable
     case, that this version does not cover it)."""
     facts: list[str] = Field(default_factory=list)
-    """Golden set: the short facts a correct answer must contain; empty when unanswerable."""
+    """Golden set: the short facts a correct answer must contain, those the question asks for;
+    empty when unanswerable."""
+    extra_facts: list[str] = Field(default_factory=list)
+    """Golden set: facts a complete answer also holds that the question does not ask for (a
+    default, a caveat, a related option); a correct answer need not state them (#749)."""
 
     @model_validator(mode="after")
     def _alternatives_follow_a_part(self) -> Self:

@@ -158,6 +158,9 @@ nav = [
       { "The one-line notice and the retrieval field" = "decisions/retrieval-report.md" },
       { "Hybrid fusion and the query instruction" = "decisions/hybrid-fusion.md" },
       { "The release check" = "decisions/release-check.md" },
+      { "Smaller search results by default" = "decisions/result-size.md" },
+      { "Paths that differ only in letter case" = "decisions/case-twin-paths.md" },
+      { "The judge grades on the asked facts" = "decisions/judge-asked-facts.md" },
     ] },
   ] },
   { "Engineering" = [

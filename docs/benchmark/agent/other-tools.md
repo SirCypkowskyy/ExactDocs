@@ -16,7 +16,7 @@
 
 | Tool | Tools shown | Result format | What one search result holds | Size control | Version | Nothing found |
 |---|---|---|---|---|---|---|
-| ExactDocs | 11 | JSON (structured content) | a snippet of about 140 characters and a chunk ID | `limit` (default 5) | exact `ref`, or the default version | an empty list |
+| ExactDocs | 11 | JSON (structured content) | a snippet of about 140 characters and a chunk ID | `limit` (default 5, 3 after a reranker) | exact `ref`, or the default version | an empty list |
 | [Context7](https://github.com/upstash/context7) | 2 (6 more opt-in) | text | whole snippets with their code | none the model sets | `version` argument or an ID suffix; serves the closest it has and says which | a text telling the model to resolve the library again |
 | [Grounded Docs](https://github.com/arabold/docs-mcp-server) | 6 read-only, 12 in all | text | the match with its parent, one sibling before, two after, up to three children | `limit` (default 5); `read_page` `maxChars` 30,000 | exact, older-or-equal, or an X-range (`5.x`) | "Try to use a different or more general query" |
 | [Ref](https://github.com/ref-tools/ref-tools-mcp) | 2 | text | an overview line and a URL | none; a read is trimmed on the server (its README says to about 5,000 tokens) | none; in the query text | "No results found" |

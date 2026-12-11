@@ -107,7 +107,7 @@ replace it by changing only the server URL. The ExactDocs tools above come on to
         - `language` ranks code examples in that language first
         - uses the instance's retrieval mode (*Next:* the library's, RET-06)
         - *MVP-2:* includes the library's `rules` (from `context7.json`)
-        - the response stays within a configurable size budget (default ~10k tokens, estimated as characters / 4, no tokenizer dependency), enforced in the use case and never by a response-limiting middleware (which would merge content blocks)
+        - the response stays within a configurable size budget (default 1,000 tokens after a reranker, else 3,000 (#734), estimated as characters / 4, no tokenizer dependency), enforced in the use case and never by a response-limiting middleware (which would merge content blocks)
         - a recorded context7 session (both tools, real arguments) replays without errors.
 - **[C7-03]** *(MVP-2)* As a user, I want CLI commands mirroring `ctx7` (`exactdocs library <name> <query>`, `exactdocs docs <libraryId> <query>`), because I want to check from the terminal what my agent would get.
     - Acceptance: output matches the corresponding MCP tool results.

@@ -17,6 +17,13 @@ Feature: A cross-encoder reranker reorders the top candidates
     Then the result says "reranked: true" and the candidates are ordered by the reranker's score
     And the reranker was sent the query and the candidates' chunk text only
 
+  Scenario: A reranked search returns its best three results unless asked for more
+    Given a reranker is configured
+    When an agent searches "how do I retry failed calls" without a limit
+    Then the result says "reranked: true" and holds 3 results
+    When an agent searches "how do I retry failed calls" asking for 8 results
+    Then the result says "reranked: true" and holds 8 results
+
   Scenario: A TEI reranker reorders the top candidates
     Given a TEI reranker is configured
     When an agent searches "how do I retry failed calls"

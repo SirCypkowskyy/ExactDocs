@@ -328,8 +328,15 @@ async def _jobs(args: argparse.Namespace, asked: _Asked) -> tuple[list[Job], set
         judge = AnswerJudge(
             judge=judge_agent(chat_model(args.judge_model, max_retries=args.max_retries))
         )
+        asked_projects = {project for project, _ in picked}
+        repos = {  # the judge reads the answering sections (#749)
+            p.id: fetch(p, args.golden_cache)
+            for p in asked.corpus.projects
+            if p.id in asked_projects
+        }
         jobs += [
-            QuestionJob(case=c, judge=judge) for c in bench_dataset(picked, asked.corpus).cases
+            QuestionJob(case=c, judge=judge)
+            for c in bench_dataset(picked, asked.corpus, repos).cases
         ]
         parts.append(f"{len(picked)} golden questions")
     if not jobs:

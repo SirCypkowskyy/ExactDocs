@@ -48,7 +48,7 @@ A `stale_chunk` error means the version was re-synced: search again for current 
 
 ## Budgets
 
-- Search first with specific terms (identifiers, option names) and the default `limit` (5 for `search_docs`, 10 for `search_all_docs`; at most 50);
+- Search first with specific terms (identifiers, option names) and the default `limit` (5 for `search_docs`, 3 when a reranker ran; 10 for `search_all_docs`; at most 50);
   widen only if the hits miss. `path_prefix` narrows a search to one directory, as in
   `list_articles`.
 - Leave out an argument you do not need rather than sending it empty (an empty one counts as not

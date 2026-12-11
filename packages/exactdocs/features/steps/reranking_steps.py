@@ -104,6 +104,25 @@ def step_agent_searches(context: Context, query: str) -> None:
     context.response = context.client.get(SEARCH, params=params)
 
 
+@when('an agent searches "{query}" without a limit')
+def step_agent_searches_default(context: Context, query: str) -> None:
+    context.query = query
+    context.response = context.client.get(SEARCH, params={"q": query})
+
+
+@when('an agent searches "{query}" asking for {limit:d} results')
+def step_agent_searches_limit(context: Context, query: str, limit: int) -> None:
+    context.query = query
+    context.response = context.client.get(SEARCH, params={"q": query, "limit": limit})
+
+
+@then('the result says "reranked: true" and holds {count:d} results')
+def step_reranked_count(context: Context, count: int) -> None:
+    body = _body(context)
+    assert body["coverage"]["reranked"] > 0, body["coverage"]
+    assert len(body["results"]) == count, len(body["results"])
+
+
 def _body(context: Context) -> dict[str, Any]:
     assert context.response.status_code == HTTPStatus.OK, context.response.text
     return context.response.json()

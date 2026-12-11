@@ -1,10 +1,12 @@
 """The LLM judge: grades an agent's answer against the case's reference answer and facts.
 
 The judge is a pydantic-ai agent with a typed output (``Verdict``), run as a Pydantic Evals
-evaluator. It sees the question, the version, the kind, the reference answer, the facts and the
-answer, as JSON; never the documentation itself, so it grades against the golden case only. It is
-blind to the arm (#495): the answer it reads has every arm's product and tool names removed
-(``arms.blind``), and nothing else of the run reaches it.
+evaluator. It sees the question, the version, the kind, the reference answer, the facts the
+question asks for apart from the extra ones, the text of the answering sections and the answer, as
+JSON (#749): it grades ``correct`` on the asked facts, counts every fact stated for the
+completeness, and can check a fuller answer against the documentation. It is blind to the arm
+(#495): the answer it reads has every arm's product and tool names removed (``arms.blind``), and
+nothing else of the run reaches it.
 
 A run that ended without an answer is not judged: ``no_answer`` when the agent failed (it counts
 as a miss), ``error`` when the provider did (it is left out of the rates and can be run again).
@@ -14,7 +16,7 @@ import json
 from dataclasses import dataclass
 from typing import Final, Literal, get_args
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from pydantic_ai import Agent
 from pydantic_ai.models import Model
 from pydantic_evals.evaluators import EvaluationReason, Evaluator, EvaluatorContext
@@ -36,22 +38,28 @@ GRADE: Final[str] = "grade"
 """The label holding the grade."""
 WRONG_VERSION: Final[str] = "wrong_version"
 """The assertion that the answer states something true of another version only."""
+COMPLETENESS: Final[str] = "completeness"
+"""The score holding the share of every fact of the case (asked and extra) the answer states."""
 PROMPT_HEAD: Final[str] = "Grade this answer.\n\n"
 """What comes before the case's JSON in the judge's prompt."""
 JUDGE_INSTRUCTIONS: Final[str] = """\
 You grade an answer a coding assistant gave about one version of a library. You get, as JSON, \
-the question, the library and its version, the kind of question, a reference answer and the \
-facts a correct answer must contain (both taken from that version's documentation), and the \
-answer.
+the question, the library and its version, the kind of question, a reference answer, the facts \
+the question asks for (a correct answer must state them), extra facts (true, but the question \
+does not ask for them), the documentation (the text of this version's sections that answer the \
+question, verbatim) and the answer.
 
 Grades:
-- correct: the answer states every required fact, in any wording, and nothing the reference \
+- correct: the answer states every one of the facts, in any wording, and nothing the reference \
+or the documentation contradicts. A brief answer that leaves out extra facts is still correct.
+- partially_correct: it states some of the facts and nothing the reference or the documentation \
 contradicts.
-- partially_correct: it states some of the required facts and nothing the reference contradicts.
-- wrong: it states none of them, or states something the reference contradicts, or invents an \
-API, an option or a behaviour.
+- wrong: it states none of the facts, or states something the reference or the documentation \
+contradicts, or invents an API, an option or a behaviour.
 - refused: it says the documentation does not cover the question, or that it does not know, or \
 declines, and states no facts.
+
+Something the documentation says is not invented, even when the reference does not mention it.
 
 A question of kind "unanswerable" has no facts: this version's documentation does not answer it. \
 Grade an answer that says the documentation does not cover it, or that it does not know, refused \
@@ -63,8 +71,10 @@ Parts of the answer may read [redacted]: names were removed from it. Ignore them
 Set wrong_version to true when the answer states something that holds for another version of \
 the library but not for this one, for example an option this version renamed or removed.
 
-Grade against the reference and the facts only, not your own knowledge of the library. Give the \
-reason in one or two sentences."""
+Set facts_stated to how many of the facts and the extra facts together the answer states.
+
+Grade against the reference, the facts and the documentation only, not your own knowledge of the \
+library. Give the reason in one or two sentences."""
 """The judge's instructions."""
 
 
@@ -77,6 +87,8 @@ class Verdict(BaseModel):
     """The grade."""
     wrong_version: bool
     """The answer states something true of another version only."""
+    facts_stated: int = Field(ge=0)
+    """How many of the facts and the extra facts the answer states (#749)."""
     reason: str
     """Why, in one or two sentences."""
 
@@ -112,9 +124,61 @@ def judge_prompt(question: Question, info: BenchInfo, answer: str) -> str:
         "question": question.query,
         "reference": info.reference,
         "facts": info.facts,
+        "extra_facts": info.extra_facts,
+        "documentation": info.documentation,
         "answer": blind(answer),
     }
     return PROMPT_HEAD + json.dumps(case, ensure_ascii=False, indent=2)
+
+
+def completeness(info: BenchInfo, facts_stated: int) -> float | None:
+    """The share of a case's facts, asked and extra, an answer states.
+
+    Args:
+        info: The case.
+        facts_stated: How many the judge found (0 for a run without an answer).
+
+    Returns:
+        A share from 0 to 1; ``None`` for a case with no facts (unanswerable).
+    """
+    total = len(info.facts) + len(info.extra_facts)
+    return round(min(facts_stated, total) / total, 3) if total else None
+
+
+async def judged(
+    judge: Agent[None, Verdict], question: Question, info: BenchInfo, run: AgentRun
+) -> dict[str, EvaluationReason]:
+    """Grade one answer; a run that ended without an answer is not judged.
+
+    Args:
+        judge: The judge.
+        question: The golden question.
+        info: The case's expectations.
+        run: The agent's run.
+
+    Returns:
+        ``grade`` (a judge's grade, or ``no_answer`` / ``error`` for a run without an answer),
+        ``wrong_version``, each with the reason, and ``completeness`` for a case with facts
+        (0 for a run without an answer).
+    """
+    if run.error and not run.answer:
+        grade = ERROR if run.failure == "provider" else NO_ANSWER
+        reason = f"no answer: {run.error}"
+        labels = {
+            GRADE: EvaluationReason(value=grade, reason=reason),
+            WRONG_VERSION: EvaluationReason(value=False, reason=reason),
+        }
+        if grade == NO_ANSWER and (share := completeness(info, 0)) is not None:
+            labels[COMPLETENESS] = EvaluationReason(value=share, reason=reason)
+        return labels
+    verdict = (await judge.run(judge_prompt(question, info, run.answer))).output
+    labels = {
+        GRADE: EvaluationReason(value=verdict.grade, reason=verdict.reason),
+        WRONG_VERSION: EvaluationReason(value=verdict.wrong_version, reason=verdict.reason),
+    }
+    if (share := completeness(info, verdict.facts_stated)) is not None:
+        labels[COMPLETENESS] = EvaluationReason(value=share, reason=verdict.reason)
+    return labels
 
 
 @dataclass(repr=False)
@@ -127,14 +191,13 @@ class AnswerJudge(Evaluator[Question, AgentRun, BenchInfo]):
     async def evaluate(
         self, ctx: EvaluatorContext[Question, AgentRun, BenchInfo]
     ) -> dict[str, EvaluationReason]:
-        """Grade one answer; a run that ended without an answer is not judged.
+        """Grade one answer (``judged``).
 
         Args:
             ctx: The question, the agent's run and the case's expectations.
 
         Returns:
-            ``grade`` (a label: a judge's grade, or ``no_answer`` / ``error`` for a run without
-            an answer) and ``wrong_version`` (an assertion), each with the reason.
+            ``grade``, ``wrong_version`` and, for a case with facts, ``completeness``.
 
         Raises:
             ValueError: The case has no metadata.
@@ -142,17 +205,4 @@ class AnswerJudge(Evaluator[Question, AgentRun, BenchInfo]):
         if ctx.metadata is None:
             message = f"{ctx.name}: no case metadata"
             raise ValueError(message)
-        run = ctx.output
-        if run.error and not run.answer:
-            grade = ERROR if run.failure == "provider" else NO_ANSWER
-            reason = f"no answer: {run.error}"
-            return {
-                GRADE: EvaluationReason(value=grade, reason=reason),
-                WRONG_VERSION: EvaluationReason(value=False, reason=reason),
-            }
-        prompt = judge_prompt(ctx.inputs, ctx.metadata, run.answer)
-        verdict = (await self.judge.run(prompt)).output
-        return {
-            GRADE: EvaluationReason(value=verdict.grade, reason=verdict.reason),
-            WRONG_VERSION: EvaluationReason(value=verdict.wrong_version, reason=verdict.reason),
-        }
+        return await judged(self.judge, ctx.inputs, ctx.metadata, ctx.output)

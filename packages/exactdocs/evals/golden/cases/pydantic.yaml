@@ -15,6 +15,7 @@ cases:
       `model_config` dict instead of a nested `class Config`.'
     facts:
     - orm_mode is renamed to from_attributes
+    extra_facts:
     - config is set with a model_config dict; class Config is deprecated
 
 - name: 'pydantic v1.10.22: How do I create a model from an ORM object?'
@@ -64,6 +65,7 @@ cases:
     facts:
     - lax mode is the default and coerces values when possible
     - strict mode raises a validation error instead of coercing
+    extra_facts:
     - strict mode may allow looser rules for JSON input, such as strings for dates
 
 - name: 'pydantic v1.10.22: How do I include a property in serialization with @computed_field?'
@@ -93,6 +95,7 @@ cases:
     facts:
     - the Config option is extra
     - extra set to forbid makes validation fail when extra attributes are passed
+    extra_facts:
     - the default is Extra.ignore, which silently ignores them
 
 - name: 'pydantic v1.10.22: What validator argument applies it to every element of a List instead of the whole list?'
@@ -109,6 +112,7 @@ cases:
       of a `List`, `Dict`, `Set` and so on rather than to the whole object.
     facts:
     - the keyword argument is each_item=True
+    extra_facts:
     - it applies the validator to individual values of containers such as List, Dict or Set
 
 - name: 'pydantic v1.10.22: Which method builds a model from already-trusted data while skipping validation?'
@@ -126,6 +130,7 @@ cases:
       which fields were originally set.
     facts:
     - the method is construct()
+    extra_facts:
     - construct() performs no validation and can create invalid models
     - it is generally around 30x faster than full validation
     - the optional _fields_set argument sets which fields count as set
@@ -143,6 +148,7 @@ cases:
       The error type is `int_from_float`, raised when a `float` value is provided for an `int` field.
     facts:
     - the error type is int_from_float
+    extra_facts:
     - it is raised when a float is given for an int field
 
 - name: 'pydantic v2.5.3: How do I map a field to the first element of a nested list in the input?'
@@ -160,6 +166,7 @@ cases:
     facts:
     - AliasPath specifies a path of keys and indexes to the value
     - it is passed as validation_alias in Field
+    extra_facts:
     - AliasChoices gives a choice of several aliases
 
 - name: 'pydantic v2.5.3: What is the error code when a model defines both class Config and model_config?'
@@ -174,8 +181,9 @@ cases:
     reference: >-
       Defining both raises a `PydanticUserError` with the code `config-both`, at class definition.
     facts:
-    - a PydanticUserError is raised
     - its code is config-both
+    extra_facts:
+    - a PydanticUserError is raised
 
 - name: 'pydantic v2.14.3: Which config keys decide whether input may use the field name, the alias, or both?'
   inputs:
@@ -194,6 +202,7 @@ cases:
     facts:
     - validate_by_alias is True by default
     - validate_by_name is False by default
+    extra_facts:
     - by_alias and by_name can be passed per call to the validation methods
 
 - name: 'pydantic v2.14.3: What annotation drops invalid items from a list instead of failing the whole list?'
@@ -210,6 +219,7 @@ cases:
       silently omitted and the valid ones kept, instead of a `ValidationError` for the whole collection.
     facts:
     - the annotation is OnErrorOmit
+    extra_facts:
     - items failing validation are silently omitted and valid ones kept
     - it was added in v2.6
 
@@ -227,6 +237,7 @@ cases:
       synthesized `__init__`, unless the model's `extra` config is `'forbid'`.
     facts:
     - the setting is init_forbid_extra
+    extra_facts:
     - it defaults to False
     - otherwise the plugin adds **kwargs Any unless extra is set to forbid
 
@@ -265,8 +276,9 @@ cases:
       `@validator`, usually together with `pre=True`, since otherwise the default `None` would be
       validated and fail.
     facts:
-    - by default validators are not called when a value is not supplied
     - always=True makes the validator always run
+    extra_facts:
+    - by default validators are not called when a value is not supplied
     - it is often combined with pre=True
 
 - name: 'pydantic v1.10.22: How do I install pydantic without the compiled binaries to keep the environment small?'
@@ -301,6 +313,7 @@ cases:
     facts:
     - set extra='allow' in model_config
     - the extra fields are stored in __pydantic_extra__
+    extra_facts:
     - annotating __pydantic_extra__ makes the extra values validated
 
 - name: 'pydantic v2.5.3: How do I validate a list of TypedDicts without defining a BaseModel?'
@@ -318,6 +331,7 @@ cases:
     facts:
     - TypeAdapter validates arbitrary types without a BaseModel
     - validation is done with validate_python
+    extra_facts:
     - TypeAdapter also serializes and generates JSON schema
 
 - name: 'pydantic v2.14.3: How do I make validation of a big list stop at the first bad item?'
@@ -335,6 +349,7 @@ cases:
       validation stops at the first failing item, which is faster but reports fewer errors.
     facts:
     - apply the FailFast annotation to the collection type
+    extra_facts:
     - validation stops as soon as an item fails
     - you trade error information for performance
     - FailFast is available since v2.8
@@ -355,6 +370,7 @@ cases:
       `validate_python()` or `validate_strings()`. It only works on `TypeAdapter`, not `BaseModel`.
     facts:
     - pass experimental_allow_partial to the TypeAdapter validation methods
+    extra_facts:
     - the trailing-strings mode keeps an incomplete string at the end
     - it is only supported on TypeAdapter, not on BaseModel
     - partial validation is experimental
@@ -375,9 +391,10 @@ cases:
       gets `deprecated: true`.
     facts:
     - use the deprecated parameter of Field
-    - it accepts a message string, a warnings.deprecated instance or a boolean
     - accessing the field emits a runtime deprecation warning
     - the generated JSON schema sets the deprecated keyword
+    extra_facts:
+    - it accepts a message string, a warnings.deprecated instance or a boolean
 
 - name: 'pydantic v2.14.3: My Lambda fails with no module named pydantic_core._pydantic_core; how should I package pydantic?'
   inputs:
@@ -395,9 +412,10 @@ cases:
       --python-version <runtime> --only-binary=:all: --upgrade pydantic`, and check that the compiled
       library's suffix matches the Lambda Python version.
     facts:
-    - the error indicates pydantic was installed incorrectly for the platform
     - install with pip --platform matching the Lambda runtime and only pre-built binary wheels
     - the Python version must match the Lambda runtime
+    extra_facts:
+    - the error indicates pydantic was installed incorrectly for the platform
 
 - name: 'pydantic v2.14.3: How do I give a TypedDict its own pydantic config without type checker errors?'
   inputs:
@@ -414,6 +432,7 @@ cases:
     facts:
     - use the @with_config decorator
     - with_config avoids type checker errors with TypedDict
+    extra_facts:
     - the alternative is the __pydantic_config__ class attribute
 
 # ---------------------------------------------------------------- conceptual
@@ -434,6 +453,7 @@ cases:
     facts:
     - an annotation-only Optional field is optional
     - Optional with an ellipsis default is required but accepts None
+    extra_facts:
     - since v1.2 the two forms are no longer equivalent
 
 - name: 'pydantic v1.10.22: Why did my Union[int, str] field turn "1" into an int, and how do I stop that?'
@@ -452,6 +472,7 @@ cases:
     facts:
     - by default the Union members are tried in order and coercion applies
     - Config.smart_union checks all types before trying to coerce
+    extra_facts:
     - smart_union is slower and does not support compound types yet
 
 - name: 'pydantic v1.10.22: When does __post_init__ run compared to __post_init_post_parse__ on a pydantic dataclass?'
@@ -470,6 +491,7 @@ cases:
     facts:
     - __post_init__ executes before validation
     - __post_init_post_parse__ executes after validation
+    extra_facts:
     - InitVar fields are passed to both hooks
 
 - name: 'pydantic v2.5.3: How does v2 pick the Union member when the input could match several of them?'
@@ -489,6 +511,7 @@ cases:
     - smart mode is the default union mode in v2
     - an exact type match wins immediately
     - otherwise the leftmost strict match is preferred over a lax match
+    extra_facts:
     - if every member fails, all the errors are returned
 
 - name: 'pydantic v2.5.3: What is the difference between before, after, wrap and plain validators?'
@@ -543,6 +566,7 @@ cases:
       they set their own config.
     facts:
     - config is not propagated to nested Pydantic models or dataclasses
+    extra_facts:
     - config is propagated to stdlib dataclasses and TypedDicts
     - a stdlib type with its own config keeps it
 
@@ -560,9 +584,10 @@ cases:
       `super().__init__(**kwargs)`, and validation parameters such as strictness, extra behavior and
       context are lost. Prefer after validators or `model_post_init()`.
     facts:
+    - validation parameters such as strictness, extra behavior and context are lost
+    extra_facts:
     - a custom __init__ is called by all validation methods
     - it must call super().__init__
-    - validation parameters such as strictness, extra behavior and context are lost
     - model_post_init or after validators are the recommended alternatives
 
 - name: 'pydantic v2.14.3: In what order do stacked BeforeValidator, WrapValidator and AfterValidator run in Annotated?'
@@ -581,6 +606,7 @@ cases:
     facts:
     - before and wrap validators run right to left
     - after validators then run left to right
+    extra_facts:
     - decorator validators are added last after the existing metadata
 
 - name: 'pydantic v2.14.3: On Python 3.14, can a model annotation refer to a name defined later?'
@@ -596,8 +622,9 @@ cases:
       Yes. Since Python 3.14 annotations are no longer evaluated eagerly, so an annotation can reference
       objects that are not yet defined when it is written.
     facts:
-    - Python 3.14 does not evaluate annotations eagerly
     - annotations can reference objects not yet defined
+    extra_facts:
+    - Python 3.14 does not evaluate annotations eagerly
 
 # ---------------------------------------------------------------- version-change
 
@@ -618,6 +645,7 @@ cases:
     facts:
     - dict() is replaced by model_dump()
     - parse_obj() is replaced by model_validate()
+    extra_facts:
     - the old method names still work but emit DeprecationWarning
 
 - name: 'pydantic v2.5.3: My v1 model uses a __root__ field; what is the v2 way to define a custom root type?'
@@ -637,6 +665,7 @@ cases:
     facts:
     - RootModel replaces the __root__ field of v1
     - the root type is the generic parameter of RootModel
+    extra_facts:
     - the root value is passed as the first and only argument
 
 - name: 'pydantic v2.5.3: Where did BaseSettings go after upgrading to v2?'
@@ -653,6 +682,7 @@ cases:
       classmethod was removed; customise the settings sources to parse values yourself.
     facts:
     - BaseSettings moved to the separate pydantic-settings package
+    extra_facts:
     - the parse_env_var classmethod was removed
 
 - name: 'pydantic v2.5.3: Is a field typed Optional[str] with no default still optional after upgrading from v1?'
@@ -671,6 +701,7 @@ cases:
     facts:
     - an Optional field without a default is required in V2
     - it still accepts None as a value
+    extra_facts:
     - this is a breaking change from V1
     - fields annotated Any no longer have a default of None
 
@@ -692,6 +723,7 @@ cases:
     - the Field argument regex is replaced by pattern
     - V2 uses the Rust regex crate instead of Python's re
     - the Rust crate does not support look-arounds and backreferences
+    extra_facts:
     - the regex_engine config setting switches back to Python's regex library
 
 - name: 'pydantic v2.5.3: Does a TypeError raised inside a validator still turn into a ValidationError?'
@@ -708,8 +740,9 @@ cases:
       No. In V1 a `TypeError` in a validator was wrapped into a `ValidationError`; in V2 it propagates
       as a `TypeError`, for all validation decorators.
     facts:
-    - in V1 a TypeError in a validator became a ValidationError
     - in V2 the TypeError is no longer converted and is raised as is
+    extra_facts:
+    - in V1 a TypeError in a validator became a ValidationError
     - this applies to all validation decorators
 
 - name: 'pydantic v2.5.3: How do I port a ConstrainedInt subclass to v2?'
@@ -725,8 +758,9 @@ cases:
       The `Constrained*` classes were removed; replace them with `Annotated[<type>, Field(...)]`, e.g.
       `MyInt = Annotated[int, Field(ge=0)]`. For `ConstrainedStr` use `StringConstraints`.
     facts:
-    - the Constrained classes were removed in V2
     - replace them with Annotated and Field constraints
+    extra_facts:
+    - the Constrained classes were removed in V2
     - StringConstraints replaces ConstrainedStr
 
 - name: 'pydantic v2.14.3: v1 accepted 10.2 for an int field; what does v2 do with it?'
@@ -743,9 +777,10 @@ cases:
       when its decimal part is zero (10.0 becomes 10); 10.2 raises a `ValidationError` of type
       `int_from_float`.
     facts:
-    - V1 accepted any float value for an int field
     - V2 converts floats to int only when the decimal part is zero
     - a fractional float raises an int_from_float validation error
+    extra_facts:
+    - V1 accepted any float value for an int field
 
 - name: 'pydantic v2.14.3: Can I import from pydantic.v1 while my project is still pinned to pydantic 1.x?'
   inputs:
@@ -762,6 +797,7 @@ cases:
     facts:
     - the pydantic.v1 namespace is available in V1 as of 1.10.17
     - replace pydantic<2 with pydantic>=1.10.17
+    extra_facts:
     - imports change from pydantic.<module> to pydantic.v1.<module>
 
 - name: 'pydantic v2.14.3: Does Pydantic still ship a Hypothesis plugin?'
@@ -778,6 +814,7 @@ cases:
       removed temporarily and may come back in a future release.
     facts:
     - Pydantic v2.0 dropped the built-in Hypothesis plugin
+    extra_facts:
     - the removal is described as temporary and the plugin may return
 
 - name: 'pydantic v2.14.3: Is there something newer than SerializeAsAny for dumping all fields of a subclass instance?'
@@ -797,6 +834,7 @@ cases:
     facts:
     - polymorphic serialization was added in v2.13
     - it is enabled with the polymorphic_serialization config setting or runtime argument
+    extra_facts:
     - it only applies to Pydantic models and Pydantic dataclasses
 
 # ---------------------------------------------------------------- cross-page
@@ -816,8 +854,9 @@ cases:
       schema is customised by adding a `__modify_schema__` classmethod to the same class, which may also
       take a `field` argument (an `Optional[ModelField]`).
     facts:
-    - __get_validators__ is a classmethod that provides the validators for the type
     - the __modify_schema__ classmethod customises the generated schema
+    extra_facts:
+    - __get_validators__ is a classmethod that provides the validators for the type
     - __modify_schema__ can take an optional field argument
 
 - name: 'pydantic v1.10.22: How do I make a model immutable and hashable, and will mypy catch assignments?'
@@ -838,8 +877,9 @@ cases:
     facts:
     - allow_mutation = False makes changing attributes raise errors
     - frozen = True also generates a __hash__ method
-    - mutable values such as a dict field can still be changed
     - the mypy plugin reports an error when assigning to a field with allow_mutation False
+    extra_facts:
+    - mutable values such as a dict field can still be changed
 
 - name: 'pydantic v1.10.22: My @validate_arguments function takes an argument of my own plain class; how do I allow it?'
   inputs:
@@ -858,6 +898,7 @@ cases:
     facts:
     - validate_arguments takes a config keyword argument, a class or a dict
     - arbitrary_types_allowed allows arbitrary user types
+    extra_facts:
     - arbitrary types are validated with an isinstance check
 
 - name: 'pydantic v2.5.3: How do I replace parse_obj_as(List[Item], data) in v2?'
@@ -875,9 +916,10 @@ cases:
       `TypeAdapter(List[Item]).validate_python(data)`, which behaves like `model_validate` for arbitrary
       types. Its `json_schema()` replaces `schema_of`.
     facts:
-    - parse_obj_as is deprecated in V2
     - TypeAdapter replaces parse_obj_as and schema_of
     - TypeAdapter(List[Item]).validate_python(data) parses the data
+    extra_facts:
+    - parse_obj_as is deprecated in V2
 
 - name: 'pydantic v2.5.3: How do I port a v1 @validator that used each_item=True and the field argument?'
   inputs:
@@ -915,9 +957,10 @@ cases:
       fields), to avoid accidental leaks. Annotate the field as `SerializeAsAny[User]` to serialize it as
       if typed `Any` and restore the old duck-typing behavior.
     facts:
+    - SerializeAsAny restores the duck-typing serialization behavior
+    extra_facts:
     - V2 only includes the fields defined on the annotated type of the field
     - V1 included all fields of the subclass instance
-    - SerializeAsAny restores the duck-typing serialization behavior
 
 - name: 'pydantic v2.14.3: How do I make a whole model strict but let one field still coerce, and can I go strict for a single call?'
   inputs:
@@ -957,6 +1000,7 @@ cases:
     - call logfire.instrument_pydantic(record='failure') before defining or importing the models
     - failed validations become individual warning records
     - records contain the rejected values from the structured errors
+    extra_facts:
     - successful validations are only collected as metrics
 
 - name: 'pydantic v2.14.3: How do I set up a tagged union of models, and why is it faster than a plain union?'
@@ -980,6 +1024,7 @@ cases:
     - each model has a common field typed with Literal values
     - the union is declared with Field(discriminator=...)
     - only the selected member is validated, which is more efficient and gives fewer errors
+    extra_facts:
     - the JSON schema gets the OpenAPI discriminator attribute
 
 - name: 'pydantic v2.14.3: On Lambda I get No package metadata was found for email-validator; what is it and how do I fix it?'
@@ -1019,8 +1064,9 @@ cases:
       `TypeAdapter` validation methods (v2.10, experimental).
     facts:
     - pydantic_core.from_json with allow_partial=True parses incomplete JSON
-    - allow_partial is False by default and then raises a parsing error
     - experimental_allow_partial on TypeAdapter methods validates partial data
+    extra_facts:
+    - allow_partial is False by default and then raises a parsing error
 
 # ---------------------------------------------------------------- unanswerable
 

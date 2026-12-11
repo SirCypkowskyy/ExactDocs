@@ -24,7 +24,13 @@ Feature: The agent benchmark compares documentation arms
   Scenario: The judge does not know the arm
     Given an answer that names ExactDocs and its tools
     When the answer is judged
-    Then the judge sees the question, reference and answer only, with tool and product names removed
+    Then the judge sees the case and the answer only, with tool and product names removed
+
+  Scenario: A right, brief answer is not a miss
+    Given a case whose facts include one its question does not ask for, and its docs at the pinned commit
+    When a brief answer stating only what the question asks is judged
+    Then it is graded correct, and the fact it left out lowers only its completeness
+    And the judge sees the answering section's text as the pinned version has it
 
   Scenario: A provider failure is not a wrong answer
     Given the provider fails on one question

@@ -3,22 +3,25 @@
 !!! abstract "TL;DR"
     - First run on 2026-11-24: 60 golden questions, two agent models, each with no docs (`none`)
       and with only the ExactDocs MCP tools (`exactdocs`), judged by `glm-5.3`.
-    - With ExactDocs, accuracy rose significantly for both: `gpt-oss:120b` from 13.3% to 40.0%
-      (+26.7 points [+15.0, +40.0], p = 7.6e-05; 43.3% in the first run), `kimi-k3` from 33.3% to
-      83.3% (+50.0 points [+38.3, +63.3], p = 9.3e-10; 85.0% in the first run).
-    - With ExactDocs two answers of the 120 were true of another version only; without, 15 of
-      `gpt-oss:120b`'s 60 answers and 5 of `kimi-k3`'s were.
-    - Grounded Docs, added on 2026-11-25 on the same questions: as accurate as ExactDocs on these
-      60 (`gpt-oss:120b` 45.0%, +5.0 points [-5.0, +16.7], p = 0.39; `kimi-k3` 81.7%, -1.7 points
-      [-11.7, +8.3], p = 0.77), with fewer tool calls, and 2 answers wrong for the version.
-    - Tools that take loose arguments (#573, 2026-11-25): asked again, `gpt-oss:120b`'s ExactDocs
-      runs hit a tool error in 1 of 60 instead of 21, and one ended without an answer instead of
-      two; its accuracy did not change (41.7% against 43.3%, 5 gained, 6 lost, p = 0.77).
-    - Search results grouped by article (#575) and `read_article`'s text (#588), 2026-11-25: asked
-      again, both models were as accurate with ExactDocs as before (`gpt-oss:120b` 40.0% against
-      41.7%, p = 0.77; `kimi-k3` 83.3% against 85.0%, p = 0.75) with significantly fewer tool calls
-      (4.0 against 4.7 and 4.5 against 5.5 a question); `kimi-k3` also wrote 10% fewer output
-      tokens (p = 0.012).
+    - Judged again on 2026-12-11 (#749), on the facts each question asks for and with the
+      answering sections' text: with ExactDocs `gpt-oss:120b` answered 76.7% against 23.3%
+      without docs (+53.3 points [+38.3, +66.7], p = 1e-08), `kimi-k3` 95.0% against 53.3%
+      (+41.7 points [+30.0, +55.0], p = 3e-08). The old rubric needed every listed fact and gave
+      40.0% against 13.3% and 83.3% against 33.3%.
+    - With ExactDocs 3 answers of the 120 were true of another version only; without, 15 of
+      `gpt-oss:120b`'s 60 answers and 7 of `kimi-k3`'s were.
+    - Grounded Docs, added on 2026-11-25 on the same questions, is level with ExactDocs on these
+      60 (`gpt-oss:120b` 75.0%, -1.7 points [-15.0, +11.7], p = 0.8; `kimi-k3` 91.7%, -3.3
+      points [-10.0, +3.3], p = 0.38), with fewer tool calls.
+    - Tools that take loose arguments (#573, 2026-11-25), judged on the old rubric: asked again,
+      `gpt-oss:120b`'s ExactDocs runs hit a tool error in 1 of 60 instead of 21, and one ended
+      without an answer instead of two; its accuracy did not change (41.7% against 43.3%, 5
+      gained, 6 lost, p = 0.77).
+    - Search results grouped by article (#575) and `read_article`'s text (#588), 2026-11-25, on the
+      old rubric: asked again, both models were as accurate with ExactDocs as before
+      (`gpt-oss:120b` 40.0% against 41.7%, p = 0.77; `kimi-k3` 83.3% against 85.0%, p = 0.75) with
+      significantly fewer tool calls (4.0 against 4.7 and 4.5 against 5.5 a question); `kimi-k3`
+      also wrote 10% fewer output tokens (p = 0.012).
     - Context7's arm is built but has not run: no API key, and Upstash's Terms of Service do not
       allow benchmarks without its express permission (section C.8).
     - The judge is not checked against hand labels yet, and Ollama Cloud's usage limit kept the run
@@ -34,7 +37,9 @@ question with each **documentation arm**:
 - **only Grounded Docs' tools**, over its own index of the same pinned versions (`grounded-docs`);
 - **only the official Context7 MCP server's tools** (`context7`).
 
-An LLM judge, blind to the arm, grades every answer against the case's reference and facts.
+An LLM judge, blind to the arm, grades every answer against the case's reference, the facts its
+question asks for and the text of the sections that answer it; the other facts give a
+completeness score ([The judge](../../evals/agent-bench.md#the-judge)).
 
 !!! warning "The `context7` arm has not run"
     It is built and tested (against the official server, `@upstash/context7-mcp` 4.5.0, with a

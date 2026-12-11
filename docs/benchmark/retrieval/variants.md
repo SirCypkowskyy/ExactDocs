@@ -17,9 +17,12 @@
       way to return less reaches a third without losing answers.
     - Query and index changes help rank 1 by 3 to 6 points each; only stemming (+6.0, p 0.035) is
       significant alone, and on the tuning part it lost rank 1. None is proposed as a default yet.
-    - Each winner has a follow-up issue. #745 measured the fusion and the query instruction again
-      in the app and ships both: hybrid on bge-small now puts the answer first for 79.0%
-      (+9.0 points over BM25, p 0.007).
+    - The result size shipped: with a reranker a search returns 3 results or 1,000 tokens by
+      default, without one `query-docs` returns 3,000 tokens
+      ([Smaller search results by default](../../decisions/result-size.md), #734). So did the
+      fusion and the query instruction, measured again in the app (#745): hybrid on bge-small now
+      puts the answer first for 79.0% (+9.0 points over BM25, p 0.007). Each other winner has a
+      follow-up issue.
 
 The [failure reading](failures.md) found that most questions the default search does not answer
 first already have the answer in the first results. This page measures what moves it up, and how
@@ -135,7 +138,9 @@ Against BM25's ten chunks: **bold** significantly better, *italic* significantly
   (726 tokens) are at or above today's ten on every metric.
 - **The smallest size with no significant loss** on any quality metric is therefore 2 chunks,
   650 to 730 tokens, after any of the three strong rerankers. One chunk loses recall@5 with the
-  cross-encoders.
+  cross-encoders. Three chunks shipped as the reranked default, for the margin; without a
+  reranker `query-docs` takes the 3,000-token budget
+  ([Smaller search results by default](../../decisions/result-size.md)).
 - **Grouping by article is what hides the answer behind text** (#575). One chunk per result puts
   the answer within 1,000 tokens for 80.5% against 41.3%, and loses 15 points at rank 1 as scored
   per result. Ordering a group's text is not a retrieval variant; it is measured with the agent
