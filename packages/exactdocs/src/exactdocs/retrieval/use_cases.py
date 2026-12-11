@@ -310,11 +310,12 @@ from exactdocs.retrieval.models import (
     bind_role,
     caller_audience,
     checked_vector,
+    convex_fusion,
+    convex_fusion_across_manifests,
     current_space,
     embedding_spend,
     embedding_text,
     estimated_usd,
-    fuse_across_manifests,
     index_entry,
     judge_window,
     judged_scores,
@@ -327,7 +328,6 @@ from exactdocs.retrieval.models import (
     outline,
     pick_reranker,
     rank_matches,
-    reciprocal_rank_fusion,
     reorder,
     search_terms,
     source_link,
@@ -2924,9 +2924,9 @@ def _ranked_across(
             return kept, len(near.hits), len(near.hits) <= limit
         case RetrievalMode.HYBRID:
             by_key = {(f.manifest_id, f.hit.chunk_id): f.hit for f in found}
-            fused = fuse_across_manifests(
-                [(f.manifest_id, f.hit.chunk_id) for f in found[:RRF_DEPTH]],
-                [(m, h.chunk_id) for m, h in near.hits],
+            fused = convex_fusion_across_manifests(
+                [((f.manifest_id, f.hit.chunk_id), f.hit.score) for f in found[:RRF_DEPTH]],
+                [((m, h.chunk_id), 1.0 - h.distance) for m, h in near.hits],
             )
             kept = [
                 _Ranked(
@@ -5441,19 +5441,18 @@ def _bm25_answer(
 class HybridPipeline:
     """Implements ``ports.driven.RetrievalPipeline`` for ``hybrid`` (RET-01): BM25 and vectors.
 
-    The best ``RRF_DEPTH`` chunks of each half, both scoped to the version's manifest, are fused
-    with reciprocal rank fusion (``k`` = ``RRF_K``), so exact identifiers BM25 finds stay first
-    and paraphrases only the vectors find come in. The vector half always runs, also when BM25
-    matches nothing (a synonym the docs never use): there is no similarity floor, so a hybrid
-    answer holds the nearest chunks of the version that pass the tag filter. The vectors are
-    those of ``request.space``,
-    the space the gate checked covers the version, and the query is embedded by the configured
-    model, which must be the one that made that space. When the vectors cannot be used the
-    search still answers, with BM25 and a ``fallback_reason``: ``embedding_in_progress`` while
-    the space does not match the configured model (a switch of models), ``embedding_unavailable``
-    when the model failed, timed out or could not be built (an unopenable key), and
-    ``vector_store_unavailable`` when the store cannot search. Cancellation still propagates.
-    Nothing of a library with AI off is sent.
+    The best ``RRF_DEPTH`` chunks of each half, both scoped to the version's manifest, are fused by
+    a convex combination of their scores, each scaled to 0..1 (``convex_fusion``, #745), so exact
+    identifiers BM25 finds stay near the top and paraphrases only the vectors find come in. The
+    vector half always runs, also when BM25 matches nothing (a synonym the docs never use): there is
+    no similarity floor, so a hybrid answer holds the nearest chunks of the version that pass the
+    tag filter. The vectors are those of ``request.space``, the space the gate checked covers the
+    version, and the query is embedded by the configured model, which must be the one that made that
+    space. When the vectors cannot be used the search still answers, with BM25 and a
+    ``fallback_reason``: ``embedding_in_progress`` while the space does not match the configured
+    model (a switch of models), ``embedding_unavailable`` when the model failed, timed out or could
+    not be built (an unopenable key), and ``vector_store_unavailable`` when the store cannot search.
+    Cancellation still propagates. Nothing of a library with AI off is sent.
     """
 
     search: SearchIndex
@@ -5470,7 +5469,7 @@ class HybridPipeline:
     """Seconds to wait for the query's embedding before answering with BM25."""
     native: NativeHybrid | None = None
     """An external vector backend that fuses keyword and vector search itself (#352); it then
-    ranks instead of reciprocal rank fusion. ``None``: the two halves are fused here."""
+    ranks instead of ``convex_fusion``. ``None``: the two halves are fused here."""
     reranks: NativeRerank | None = None
     """The same backend when it also reranks with a ranker of its own (#473, Azure AI Search's
     semantic ranker): a search that asks for reranking (``request.rerank``) is then reranked by
@@ -5511,7 +5510,7 @@ class HybridPipeline:
         # One more than is fused tells whether the BM25 half was cut short.
         depth = max(RRF_DEPTH, request.limit) + 1
         found = await self.search.search(manifest, request.query, request.tag_filter, depth)
-        near = await self._nearest(request, embed, mode)
+        near = await self._nearest_hits(request, embed, mode, RRF_DEPTH)
         if isinstance(near, FallbackReason):
             return _bm25_answer(found, request.limit, near)
         return await self._fused(request, found, near, mode)
@@ -5639,22 +5638,6 @@ class HybridPipeline:
             reranked=0,
             complete=len(near) <= request.limit,
         )
-
-    async def _nearest(
-        self, request: PipelineRequest, embed: str, mode: RetrievalMode
-    ) -> list[ChunkId] | FallbackReason:
-        """Embed ``embed`` and rank the version's chunks by their vectors' distance to it.
-
-        Args:
-            request: The search; its ``space`` is the one searched.
-            embed: The text embedded: the query, or HyDE's hypothetical answer.
-            mode: The mode searching, which labels the embedding's span.
-
-        Returns:
-            The best ``RRF_DEPTH`` chunks, nearest first, or why the vectors cannot be used.
-        """
-        near = await self._nearest_hits(request, embed, mode, RRF_DEPTH)
-        return near if isinstance(near, FallbackReason) else [h.chunk_id for h in near]
 
     async def _nearest_hits(
         self, request: PipelineRequest, embed: str, mode: RetrievalMode, depth: int
@@ -5801,7 +5784,7 @@ class HybridPipeline:
         self,
         request: PipelineRequest,
         found: Sequence[SearchHit],
-        near: Sequence[ChunkId],
+        near: Sequence[VectorHit],
         mode: RetrievalMode,
     ) -> PipelineAnswer:
         """Fuse the top ``RRF_DEPTH`` of both halves and give each kept chunk its snippet.
@@ -5815,7 +5798,10 @@ class HybridPipeline:
         Returns:
             The fused answer; ``candidates`` counts the chunks of both halves, once each.
         """
-        fused = reciprocal_rank_fusion([h.chunk_id for h in found[:RRF_DEPTH]], near)
+        fused = convex_fusion(
+            [(h.chunk_id, h.score) for h in found[:RRF_DEPTH]],
+            [(h.chunk_id, 1.0 - h.distance) for h in near],
+        )
         by_id = {h.chunk_id: h for h in found}
         kept = fused[: request.limit]
         only_vectors = [f.chunk_id for f in kept if f.chunk_id not in by_id]

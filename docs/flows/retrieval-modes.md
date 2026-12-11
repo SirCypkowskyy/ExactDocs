@@ -10,8 +10,8 @@
       falls back to a cheaper mode and says why in `fallback_reason`.
     - A reranker that times out or fails never fails the search: the mode's order is kept.
 
-Every mode is built: BM25, `vector`, `hybrid` (BM25 and vectors fused with reciprocal rank fusion,
-\#92), `hybrid_hyde` (#94) and `agentic` (#98), and so is reranking (#93).
+Every mode is built: BM25, `vector`, `hybrid` (BM25 and vectors fused by their scaled scores,
+\#92, #745), `hybrid_hyde` (#94) and `agentic` (#98), and so is reranking (#93).
 [Search and AI models](../search/index.md) describes each.
 
 ## Which mode answers

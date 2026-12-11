@@ -1,4 +1,4 @@
-"""RET-01: hybrid search fuses BM25 and vectors (RRF), within the pinned version only.
+"""RET-01: hybrid search fuses BM25 and vectors (convex, #745), within the pinned version only.
 
 The embedding model is in process (``ConceptModels`` below): words of one concept share a
 dimension, so "repeat" is near "retry" the way a real model makes paraphrases near, and no
@@ -65,6 +65,7 @@ from exactdocs.retrieval.models import (
     SpendWindow,
     TagFilter,
     ThinkingLevel,
+    convex_fusion,
     identifier_tokens,
     reciprocal_rank_fusion,
 )
@@ -503,6 +504,26 @@ def test_rrf_ties_go_to_bm25_first() -> None:
     fused = reciprocal_rank_fusion([a], [b])
 
     assert [f.chunk_id for f in fused] == [a, b]
+
+
+def test_convex_fusion_scales_each_half_to_0_1_and_weighs_them_evenly() -> None:
+    a, b, c, d = ChunkId("a"), ChunkId("b"), ChunkId("c"), ChunkId("d")
+
+    fused = convex_fusion([(a, 10.0), (b, 6.0), (c, 2.0)], [(b, 0.9), (d, 0.5)])
+
+    assert [f.chunk_id for f in fused] == [b, a, c, d]
+    assert [f.score for f in fused] == pytest.approx([0.75, 0.5, 0.0, 0.0])
+    assert (fused[0].bm25_rank, fused[0].vector_rank) == (2, 1)
+    assert (fused[3].bm25_rank, fused[3].vector_rank) == (None, 2)
+
+
+def test_convex_fusion_ties_go_to_bm25_first() -> None:
+    a, b = ChunkId("z-bm25"), ChunkId("a-vectors")
+
+    fused = convex_fusion([(a, 3.0)], [(b, 0.2)])
+
+    assert [f.chunk_id for f in fused] == [a, b]
+    assert [f.score for f in fused] == [0.5, 0.5]
 
 
 # ---------------------------------------------------------------- hybrid answers

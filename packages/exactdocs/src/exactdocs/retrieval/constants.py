@@ -1637,6 +1637,10 @@ RRF_K: Final[int] = 60
 """Reciprocal rank fusion's ``k``: a chunk scores ``1 / (k + rank)`` in each half it is in."""
 RRF_DEPTH: Final[int] = 50
 """How many of each half (BM25, vectors) are fused; a search asks for at most 50 results."""
+FUSION_WEIGHT: Final[float] = 0.5
+"""The vector half's weight when ExactDocs fuses the halves itself (``convex_fusion``); BM25's is
+the rest. Chosen among 0.3, 0.5 and 0.7 on the golden set's tuning part (#743) and confirmed
+over reciprocal rank fusion in the app on the held-out part (#745)."""
 VECTOR_SNIPPET_WORDS: Final[int] = 24
 """Words of a chunk's start shown as the snippet of a chunk only the vectors found (BM25 marks
 the matches of the others), as FTS5's ``snippet(..., 24)``: a shorter text is returned whole."""
@@ -2189,6 +2193,28 @@ LOCAL_EMBEDDING_BATCH: Final[int] = 16
 text to its longest, and ONNX Runtime's working memory grows with it. Embedding the fixture
 library with bge-small peaked at 636 MB in batches of 64 and 510 MB in batches of 16, and took
 3.2 s instead of 4.3 s (#278)."""
+_RETRIEVAL_INSTRUCTION: Final[str] = "Represent this sentence for searching relevant passages: "
+"""The query instruction of the English bge, arctic-embed and mxbai model cards."""
+LOCAL_QUERY_INSTRUCTIONS: Final[Mapping[str, str]] = MappingProxyType(
+    {
+        "baai/bge-small-en-v1.5": _RETRIEVAL_INSTRUCTION,
+        "baai/bge-base-en-v1.5": _RETRIEVAL_INSTRUCTION,
+        "baai/bge-large-en-v1.5": _RETRIEVAL_INSTRUCTION,
+        "baai/bge-small-en": _RETRIEVAL_INSTRUCTION,
+        "baai/bge-base-en": _RETRIEVAL_INSTRUCTION,
+        "baai/bge-small-zh-v1.5": "为这个句子生成表示以用于检索相关文章\N{FULLWIDTH COLON}",
+        "snowflake/snowflake-arctic-embed-xs": _RETRIEVAL_INSTRUCTION,
+        "snowflake/snowflake-arctic-embed-s": _RETRIEVAL_INSTRUCTION,
+        "snowflake/snowflake-arctic-embed-m": _RETRIEVAL_INSTRUCTION,
+        "snowflake/snowflake-arctic-embed-m-long": _RETRIEVAL_INSTRUCTION,
+        "snowflake/snowflake-arctic-embed-l": _RETRIEVAL_INSTRUCTION,
+        "mixedbread-ai/mxbai-embed-large-v1": _RETRIEVAL_INSTRUCTION,
+    }
+)
+"""What a local embedding model's card puts in front of a query, by its name in lower case
+(#745). fastembed 0.9.1's ``query_embed`` adds none for these models, and their cards put nothing
+in front of a passage, so chunks are embedded as before. Models whose cards prefix passages too
+(e5, nomic) are left out: their chunks would need embedding again."""
 LOCAL_RERANK_TIMEOUT: Final[float] = 5.0
 """The reranker timeout when a search's reranker (the instance's, or a library's own) runs on a
 ``local`` profile and none is set: a CPU reranks 32 long candidates in about 0.2 to 2 s, more on

@@ -7,8 +7,8 @@
       the next call.
     - The mode is the call's, else the library's, else the instance's (`EXACTDOCS_AI__MODE`), else
       the best of `DEFAULT_MODE_ORDER`, which lists only `bm25` yet.
-    - `hybrid` fuses the 50 best BM25 hits and the 50 nearest chunks by reciprocal rank fusion
-      (`k` = 60); ties go to BM25's order.
+    - `hybrid` fuses the 50 best BM25 hits and the 50 nearest chunks by their scores, each
+      scaled to 0..1 and weighed evenly (#745); ties go to BM25's order.
     - The pipeline never fails a search: BM25 answers instead, with a `fallback_reason`.
 
 ## Profiles and roles (#241)
@@ -134,12 +134,18 @@ with sqlite-vec, PostgreSQL with pgvector).
 1. It asks the `SearchIndex` for the version's best `RRF_DEPTH` (50) BM25 hits.
 2. It embeds the query with the configured model (`Embeddings.embed_query`, in a
    `<search>.embed_query` span without the query text, within `QUERY_EMBEDDING_TIMEOUT` seconds).
+   A local model whose card asks for a query instruction gets it in front of the query
+   (`LOCAL_QUERY_INSTRUCTIONS`, #745); chunks never get one.
    A paid embedding model is first checked against the budgets of the embedding, instance, library
    and caller scopes, and its usage is recorded once to the same rows through `AiSpend.record`.
 3. It asks `VectorIndex.nearest` for the 50 nearest chunks of the same manifest in
    `PipelineRequest.space`.
-4. It fuses the two rankings with reciprocal rank fusion (`reciprocal_rank_fusion`, `k` = 60). Ties
-   go to BM25's order, so an exact identifier stays first.
+4. It fuses the two halves by a convex combination (`convex_fusion`): each half's scores (BM25's,
+   and the vectors' cosine similarity) are scaled to 0..1 over that half, and a chunk scores
+   `FUSION_WEIGHT` (0.5) times its vector score plus the rest times its BM25 score, 0 for a half
+   it is not in. Ties go to BM25's order. It replaced reciprocal rank fusion (`k` = 60), which put
+   the answer first less often on the golden set ([Hybrid fusion](../../decisions/hybrid-fusion.md)).
+   A native hybrid backend still fuses with its own ranker.
 
 Rules:
 
