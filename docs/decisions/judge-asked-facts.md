@@ -8,8 +8,8 @@
       quote of the documentation is not taken for an invention.
     - Recorded answers are judged again with `just agent-bench rejudge`, not run again. The
       unanswerable cases keep their grade.
-    - The judge stays `glm-5.3` with its default thinking. The recorded run was judged again;
-      #733's runs were not yet.
+    - The judge stays `glm-5.3` with its default thinking. The recorded run was judged again,
+      and #733's runs after it (#734).
 
 | | |
 |---|---|
@@ -60,9 +60,10 @@ the default stays.
 
 **What was judged again.** A judgement cost about $0.006, mostly its thinking tokens, against a
 $3 budget. All 299 answerable answers of the recorded run were judged again ($1.82). #733's runs
-(`agent-shapes-run-a.json`, `-run-b.json`) were not: the provider account ran out of credit on
-the first of them, and they keep the old rubric's grades. `rejudge --agent-model --retrieval
---out` judges part of a run when the budget allows only that.
+(`agent-shapes-run-a.json`, `-run-b.json`) were not at first: the provider account ran out of
+credit on the first of them. They were judged again later the same day, with the same judge, for
+#734 ([Result shapes](../benchmark/agent/result-shapes.md#with-models)). `rejudge
+--agent-model --retrieval --out` judges part of a run when the budget allows only that.
 
 ## Consequences
 
