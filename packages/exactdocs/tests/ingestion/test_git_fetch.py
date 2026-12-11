@@ -12,6 +12,7 @@ import pytest
 from exactdocs.ingestion.adapters.driven.git_cli import (
     GitCli,
     MissingGit,
+    _remove_twins,
     sparse_patterns,
     sweep_stale_fetches,
 )
@@ -71,6 +72,8 @@ def fast_import(origin: Path, paths: list[str], content: bytes, others: dict[str
     """
     origin.mkdir(parents=True)
     git("init", "-q", "-b", "main", cwd=origin)
+    # Else, on a case-insensitive disk, fast-import folds paths that differ only in case into one.
+    git("config", "core.ignorecase", "false", cwd=origin)
     git("config", "uploadpack.allowFilter", "true", cwd=origin)
     git("config", "uploadpack.allowAnySHA1InWant", "true", cwd=origin)
     blobs = [content, *others.values()]
@@ -755,6 +758,59 @@ async def test_sparse_patterns_never_hide_a_file_the_selection_picks(
         fetched = {p for p in files(folder) if selection.selects(p)}
 
     assert fetched == {p for p in TREE if selection.selects(p)}
+
+
+def case_insensitive(folder: Path) -> bool:
+    folder.mkdir(parents=True, exist_ok=True)
+    probe = folder / "case-probe"
+    probe.touch()
+    try:
+        return (folder / "CASE-PROBE").exists()
+    finally:
+        probe.unlink()
+
+
+async def test_paths_that_differ_only_in_case_are_never_mixed_up(
+    tmp_path: Path, gateway: GitCli, work: Path
+) -> None:
+    """#773: a disk that cannot hold both paths apart holds neither, and the fetch names them."""
+    twins = {"guide/Guide.md": b"UPPER\n", "guide/guide.md": b"lower\n"}
+    # Checked out after Docs/a.md, docs/b.md lands in its folder on such a disk: Docs/b.md.
+    others = {"guide/other.md": b"other\n", "Docs/a.md": b"a\n", "docs/b.md": b"b\n"}
+    pinned = fast_import(tmp_path / "origin", [], b"", twins | others)
+    selection = PathSelection.of(["guide/", "docs/", "Docs/"])
+
+    async with gateway.fetch(repository((tmp_path / "origin").as_uri()), pinned, selection) as dir_:
+        on_disk = {p: (dir_ / p).read_bytes() for p in files(dir_) if p != "README.md"}
+        left_out = sorted(gateway.left_out(dir_))
+
+    if case_insensitive(work):
+        assert left_out == ["docs/b.md", "guide/Guide.md", "guide/guide.md"]
+        assert on_disk == {"guide/other.md": b"other\n", "Docs/a.md": b"a\n"}
+    else:
+        assert left_out == []
+        assert on_disk == twins | others
+
+
+def test_twins_are_removed_on_any_disk_when_they_share_a_file_or_lack_their_name(
+    tmp_path: Path,
+) -> None:
+    """What a case-folding disk does, on any disk: one file under two paths, one path missing.
+
+    A hard link stands in for ``Guide.md`` and ``guide.md`` held as one file.
+    """
+    (tmp_path / "guide").mkdir()
+    (tmp_path / "guide/one.md").write_text("one\n")
+    (tmp_path / "guide/two.md").hardlink_to(tmp_path / "guide/one.md")
+    (tmp_path / "guide/other.md").write_text("other\n")
+    (tmp_path / "Docs").mkdir()
+    (tmp_path / "Docs/a.md").write_text("a\n")  # git wrote docs/b.md elsewhere: not on disk
+    paths = ["Docs/a.md", "docs/b.md", "guide/one.md", "guide/other.md", "guide/two.md"]
+
+    removed = _remove_twins(tmp_path, paths)
+
+    assert removed == ("docs/b.md", "guide/one.md", "guide/two.md")
+    assert files(tmp_path) == {"Docs/a.md", "guide/other.md"}
 
 
 async def test_fetch_files_checks_out_exactly_the_named_paths(

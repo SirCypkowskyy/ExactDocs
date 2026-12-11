@@ -72,6 +72,10 @@ class Repository:
     async def fetch_files(self, *_: object, **__: object) -> AsyncGenerator[Path]:
         yield self.tmp  # never asked for: the articles reference no image
 
+    def left_out(self, folder: Path) -> tuple[str, ...]:
+        del folder
+        return ()
+
 
 @dataclass(slots=True)
 class CountingChunker:

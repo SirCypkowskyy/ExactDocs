@@ -123,6 +123,11 @@ class Checkout:
     fetch_limit: int | None = None  # ``EXACTDOCS_MAX_FETCH_BYTES``, for ``fetch_files``
     tree_bytes: int = 0  # what every ``fetch_files`` holds besides its files: trees, index
     no_file_error: Exception | None = None  # what a ``fetch_files`` of no file raises
+    left: tuple[str, ...] = ()  # what ``left_out`` names: paths the disk could not hold apart
+
+    def left_out(self, folder: Path) -> tuple[str, ...]:
+        del folder
+        return self.left
 
     @asynccontextmanager
     async def fetch(
@@ -972,6 +977,26 @@ async def test_a_file_name_that_is_not_utf8_is_skipped_with_a_printable_path(
     assert code == ProblemCode.BAD_FILE_NAME
     assert path.isprintable()
     path.encode()  # would raise on a lone surrogate
+
+
+async def test_paths_the_checkout_left_out_are_listed_as_problems_not_dropped(
+    tmp_path: Path,
+) -> None:
+    """#773: twins a case-insensitive disk cannot hold apart are named, never silently lost."""
+    world = build_world(tmp_path, {"docs/ok.md": INSTALL.encode()})
+    world.gateway.left = ("docs/Guide.md", "docs/guide.md", "src/Main.py", "src/main.py")
+
+    await world.run(make_job(), world.progress)
+
+    assert [a.path for a in world.catalog.stored[0].articles] == ["docs/ok.md"]
+    reason = (
+        "its path differs from another file's only in letter case (in its name or a folder's), "
+        "which this server's disk cannot keep apart"
+    )
+    assert world.progress.problems == [
+        ("docs/Guide.md", ProblemCode.UNREADABLE, reason),
+        ("docs/guide.md", ProblemCode.UNREADABLE, reason),
+    ]
 
 
 @pytest.mark.skipif(os.geteuid() == 0, reason="root reads everything")
