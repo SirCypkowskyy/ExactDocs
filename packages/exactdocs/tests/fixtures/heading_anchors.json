@@ -159,6 +159,14 @@
         "a",
         "a-1"
       ]
+    },
+    {
+      "name": "a heading in a MkDocs admonition takes no slug",
+      "markdown": "# Usage\n\n!!! tip \"Usage\"\n\n    ## Usage\n\n    Text.\n\n## Usage\n",
+      "anchors": [
+        "usage",
+        "usage-1"
+      ]
     }
   ]
 }

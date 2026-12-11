@@ -16,7 +16,10 @@
       `gte-reranker-modernbert-base` on a GPU (through TEI) or a CPU with many cores, MiniLM on
       a small CPU. Reranking stays off by default: its recall@5 gain (+3.8, p 0.031) is under the
       5-point margin (#744).
-    - **Hosted models:** not measured yet; the local recommendation applies.
+    - **Hosted reranker:** where an operator turns reranking on with a hosted model, Jina's
+      `jina-reranker-v3` and an LLM judge both reach 97.7% recall@5 (+4.5, p 0.016), under the
+      5-point margin, so reranking stays off by default (#735). Hosted embedding models, HyDE and
+      agentic search are not measured yet; for them the local recommendation applies.
     - **Result size:** with a reranker a search returns 3 results (`query-docs`: 1,000 tokens),
       about 970 tokens and 28% of ten BM25 chunks, with no quality metric worse. Without one,
       `query-docs` returns 3,000 tokens (about 2,400) and `search_docs` 5 results (#734).
@@ -128,12 +131,38 @@ Keep **BM25 at `default`**.
 
 ## Hosted models
 
+The `hosted` row of the table above is still empty: it comes from the recorded retrieval run, and
+no hosted configuration is in it. Hosted rerankers were measured apart from it, on the golden
+set's held-out part over BM25's first 32 chunks at `default`
+([Rerankers, the query and result size](retrieval/variants.md#rerankers-735)).
+
+**Hosted reranker.** Where an operator turns reranking on with a hosted model, use either of the
+two measured:
+
+- **`jina-reranker-v3`** through the Cohere-compatible reranker, with Jina's base URL
+  ([Reranker](../search/reranking.md#reranker)): first result right for 87.2% (+17.3 points,
+  p < 0.001), recall@5 97.7% (+4.5, p 0.016), 0.6 s per search (p50). It read about 11,000 tokens
+  per search, and the API reports no price. It was measured through Jina's API, not through
+  ExactDocs' reranker.
+- **An LLM judge** (`claude-haiku-5.5`), with `rerank_with = "judge"`
+  ([LLM judge](../search/reranking.md#llm-judge)): first result right for 92.5% (+22.6, p < 0.001),
+  recall@5 97.7% (+4.5, p 0.016), 2.9 s per search (p50), about $1.86 per 1,000 searches, counted
+  against the spend limits. It ran with ExactDocs' judge instructions, each candidate cut at
+  3,000 characters where ExactDocs cuts at 2,000.
+
+Neither becomes a default: 4.5 points of recall@5 is under the 5-point margin, the rule that keeps
+the local reranker off too. The judge's lead at rank 1 (92.5% against 87.2% for Jina's and 83.5%
+for `gte-reranker-modernbert-base`) is not a reason to prefer it yet: each reranker was tested
+against BM25 only, not against the others, and agents wrote the golden cases, so a language-model
+judge may be helped by agreeing with how the expected sections were chosen. The System One
+decision model (#738) has no scores yet.
+
 !!! warning "Not measured yet"
-    No hosted embedding model, LLM judge, HyDE or agentic configuration has run on the golden set.
-    A run of the manual *Retrieval eval (real providers)* workflow (`eval-providers.yml`) with the
+    No hosted embedding model, HyDE or agentic configuration has run on the golden set. A run of
+    the manual *Retrieval eval (real providers)* workflow (`eval-providers.yml`) with the
     `benchmark` input ticked produces the numbers.
 
-Until then, the local recommendation applies.[^agent-results]
+Until then, the local recommendation applies to them.[^agent-results]
 
 [^agent-results]: The first [agent results](agent/index.md), open-weight agents on Ollama Cloud with
     ExactDocs on BM25, measure the agent, not a hosted retrieval model.
@@ -172,7 +201,8 @@ Each names the issue whose benchmark found it; none has an issue of its own yet.
   an independent agent review of 90 cases found 25.6% of them wrong in some way and fixed them
   (#490, [Golden set](golden-set.md)), but no person has reviewed them. The intervals measure
   sampling noise only (which cases happen to be in the set), not mistakes in the cases.
-- **Gaps in the matrix.** Every hosted configuration is unmeasured (#347).
+- **Gaps in the matrix.** Every hosted configuration except the two rerankers is unmeasured
+  (#347, #735).
 - **Rerankers and result size (#732, #734, #735).** On the golden set's held-out part a current
   reranker over BM25's first 32 chunks lifts rank 1 by 13.5 points
   (`gte-reranker-modernbert-base`, p 0.002) to 22.6 (an LLM judge), and lets a search return

@@ -144,7 +144,7 @@
             }
           ],
           "default": null,
-          "description": "Folders, files or globs to import; empty: every `.md`/`.mdx`/`.rst` file (the repository's\n`context7.json` does not fill in a managed empty list). Left out: not managed.",
+          "description": "Folders, files or globs to import; empty: every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc`\nfile (the repository's `context7.json` does not fill in a managed empty list). Left out: not\nmanaged.",
           "title": "Include Paths"
         },
         "exclude_paths": {

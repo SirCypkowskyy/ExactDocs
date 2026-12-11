@@ -46,16 +46,6 @@ _OPTION_LINE: Final[re.Pattern[str]] = re.compile(r"^\s*:[\w-]+:(\s|$)")
 """A directive option line (``:linenos:``, ``:caption: x``)."""
 _LINES_SPEC: Final[re.Pattern[str]] = re.compile(r"^\s*(\d*)\s*(-?)\s*(\d*)\s*$")
 """One item of ``literalinclude``'s ``:lines:`` (``3``, ``3-5``, ``3-``, ``-5``)."""
-_SLUG_DROP: Final[re.Pattern[str]] = re.compile(r"[^\w\- ]")
-"""Characters a heading anchor drops (as GitHub does, and the Markdown chunker)."""
-_PARAGRAPH_START: Final[re.Pattern[str]] = re.compile(
-    r"^(?:[#>+=|~-]|\d{1,9}[.)](?:\s|$)|\*(?:\s|$))"
-)
-"""A paragraph start Markdown would read as a heading, quote, list, rule or table: escaped."""
-_INLINE_SPECIAL: Final[re.Pattern[str]] = re.compile(r"[\\`*\[\]]|<(?=[A-Za-z/!?])|&(?=#?\w+;)")
-"""Characters escaped in running text so it stays text in Markdown."""
-_UNDERSCORE_EDGE: Final[re.Pattern[str]] = re.compile(r"(?<![^\W_])_|_(?![^\W_])")
-"""An underscore not inside a word (``_private``, ``x_``): it could open or close emphasis."""
 _PY_ROLES: Final[frozenset[str]] = frozenset(
     {
         "class",
@@ -256,8 +246,6 @@ _TITLED_ATTRIBUTE: Final[str] = "exactdocs_titled"
 """Marks a ``:ref:`` reference that has an explicit title (else the section's title is shown)."""
 _CONTEXT_SETTING: Final[str] = "exactdocs_context"
 """The docutils setting that carries a conversion's context to the directives and roles."""
-_TRANSITION: Final[str] = "* * *"
-"""A transition: never ``---``, so a body never starts with what looks like front matter."""
 _MAX_HEADING_LEVEL: Final[int] = 6
 """Markdown's deepest heading; deeper sections are shown at this level."""
 _LINE_LENGTH_LIMIT: Final[int] = 100_000
