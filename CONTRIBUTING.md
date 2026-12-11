@@ -3,7 +3,9 @@
 ## Setup
 
 Requirements: [uv](https://docs.astral.sh/uv/) (it installs Python 3.14), Node 26 LTS, pnpm 12,
-[just](https://just.systems). On Windows, recipes run in Git Bash.
+[just](https://just.systems). On Windows, recipes run in Git Bash. uv takes a Python 3.14 already
+on the system over downloading its own, and not every build passes the tests (Homebrew's 3.14.3
+fails the garbage-collector ones): `uv python install 3.14` gets uv's build, the one CI uses.
 
 ```bash
 just setup        # uv sync --all-groups + pnpm install

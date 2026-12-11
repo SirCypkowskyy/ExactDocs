@@ -118,7 +118,7 @@ Two sandboxes enforce the same `Limits`, and every report says how (`isolation`)
 |---|---|---|
 | network | `--network none` | a new network namespace (`unshare -n`, or `-rn` without root) with only a down loopback; where the kernel allows none, it says `not isolated` and `run` refuses |
 | CPU | `--cpus` (1) and `--ulimit cpu` (180 s) | `RLIMIT_CPU` per process (180 s); cores not limited |
-| memory | `--memory` with swap (1.5 GiB, cgroup) | `RLIMIT_DATA` per process (1.5 GiB) |
+| memory | `--memory` with swap (1.5 GiB, cgroup) | `RLIMIT_DATA` per process (1.5 GiB); not limited on macOS, which refuses a data limit below the address space a process already maps |
 | time | wall limit (180 s), the container killed | wall limit (180 s), the process group killed |
 | processes | `--pids-limit` (256) | not limited (`RLIMIT_NPROC` counts every process of the user) |
 | files | read-only root, only the workspace writable, the environment and its runtime mounted read-only, `--cap-drop ALL`, `no-new-privileges` | not hidden; `HOME` and `TMPDIR` inside the workspace |

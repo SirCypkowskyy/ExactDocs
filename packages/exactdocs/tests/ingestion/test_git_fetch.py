@@ -64,7 +64,8 @@ def fast_import(origin: Path, paths: list[str], content: bytes, others: dict[str
     """Commit ``paths`` (one shared blob) and ``others`` into a new repository at ``origin``.
 
     ``git fast-import`` writes no file of the commit: tens of thousands of paths take a second.
-    The repository allows blob-less fetches, like a real host.
+    The repository allows blob-less fetches, like a real host, and keeps paths that differ only
+    in case apart even on a filesystem that ignores case.
 
     Returns:
         The commit's SHA.
@@ -73,6 +74,7 @@ def fast_import(origin: Path, paths: list[str], content: bytes, others: dict[str
     git("init", "-q", "-b", "main", cwd=origin)
     git("config", "uploadpack.allowFilter", "true", cwd=origin)
     git("config", "uploadpack.allowAnySHA1InWant", "true", cwd=origin)
+    git("config", "core.ignorecase", "false", cwd=origin)
     blobs = [content, *others.values()]
     stream = [
         *(b"blob\nmark :%d\ndata %d\n%b\n" % (n, len(b), b) for n, b in enumerate(blobs, 1)),
@@ -719,6 +721,8 @@ TREE = [
     "!bang/b.md", "#hash.md", "br[ack]et.md", "bracket.md", "sp ace/s.md", "notes.txt",
     "app/[locale]/x.md", "app/l/x.md",
 ]  # fmt: skip
+CASE_TWINS = {p for p in TREE if [q.lower() for q in TREE].count(p.lower()) > 1}
+"""``README.md`` and ``readme.md``: one file on a filesystem that ignores case (#773)."""
 PIECES = [
     "docs", "docs/", "docs/**", "docs/*.md", "docs/**/*.md", "**/x.md", "*/x.md", "{a,b}/x.md",
     "{docs,guide}/", "docs/archive/", "**/readme.md", "*.md", "README.md", "src/", "!bang/",
@@ -729,7 +733,18 @@ PIECES = [
 
 @pytest.fixture(scope="module")
 def tree_repo(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, str]:
-    return commit_tree(tmp_path_factory.mktemp("tree"), dict.fromkeys(TREE, "# t\n"))
+    origin = tmp_path_factory.mktemp("tree") / "origin"
+    return origin, fast_import(origin, TREE, b"# t\n", {})
+
+
+def ignores_case(folder: Path) -> bool:
+    """Tell whether the filesystem holding ``folder`` takes ``A`` and ``a`` for one name."""
+    probe = folder / "CaseProbe"
+    probe.touch()
+    try:
+        return (folder / "caseprobe").exists()
+    finally:
+        probe.unlink()
 
 
 def selections() -> list[tuple[list[str], list[str]]]:
@@ -754,7 +769,11 @@ async def test_sparse_patterns_never_hide_a_file_the_selection_picks(
     async with gateway.fetch(repository(origin.as_uri()), pinned, selection) as folder:
         fetched = {p for p in files(folder) if selection.selects(p)}
 
-    assert fetched == {p for p in TREE if selection.selects(p)}
+    expected = {p for p in TREE if selection.selects(p)}
+    if ignores_case(origin.parent):  # the twins cannot both be on disk here; see #773
+        fetched -= CASE_TWINS
+        expected -= CASE_TWINS
+    assert fetched == expected
 
 
 async def test_fetch_files_checks_out_exactly_the_named_paths(
