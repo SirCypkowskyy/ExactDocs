@@ -121,7 +121,7 @@ libraries and a stand-in embedding model.</sub>
 
 ```bash
 docker run -d --name exactdocs -p 3000:3000 -v exactdocs-data:/data ghcr.io/sircypkowskyy/exactdocs:latest
-# or, without Docker (needs git on your PATH)
+# or, without Docker, on Linux, macOS or WSL2 (needs git on your PATH)
 uvx exactdocs serve
 ```
 

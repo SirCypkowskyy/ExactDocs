@@ -14,4 +14,7 @@ uvx exactdocs serve            # HTTP: web UI + MCP on http://localhost:3000
 uvx exactdocs serve --stdio    # MCP over stdio
 ```
 
+It runs on Linux and macOS. On Windows, run it inside WSL2 or use the Docker image
+([supported platforms](https://sircypkowskyy.github.io/ExactDocs/getting-started/#supported-platforms)).
+
 See the [project README](https://github.com/SirCypkowskyy/ExactDocs) for the full documentation.

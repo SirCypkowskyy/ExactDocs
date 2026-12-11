@@ -2,7 +2,7 @@
 
 !!! abstract "TL;DR"
     - Start the server with one `docker run` or `uvx exactdocs serve`, then open
-      <http://localhost:3000>.
+      <http://localhost:3000>. Linux and macOS run it natively; on Windows, use Docker or WSL2.
     - Until the first admin account exists, every `/api/v1` request gets `403 setup_required`.
       Create the admin on the setup page, with `exactdocs admin create`, or over the API.
     - Add a library from a git URL, a ref and the paths to import. The import runs as a background
@@ -46,6 +46,24 @@ What `uvx exactdocs serve` needs:
 
 An agent that only reads an existing database can use `uvx exactdocs serve --stdio`, which needs
 neither `git` nor a port (see [stdio](../mcp/connect.md#without-a-network-port-stdio)).
+
+### Supported platforms
+
+| Platform | How to run it |
+|---|---|
+| Linux | Docker or `uvx`. CI tests here. |
+| macOS | Docker or `uvx`. |
+| Windows | Docker Desktop, or `uvx` inside WSL2. |
+
+Native Windows is not supported: the server locks files with `fcntl` and runs `git` in its own
+process group, and Windows has neither. There `exactdocs` exits with a message that points to
+this section.
+
+macOS's default APFS volume and the Windows drives WSL2 mounts under `/mnt` are case-insensitive,
+so two paths in a repository that differ only in case (`README.md` and `readme.md`) can't both be
+imported there ([#773](https://github.com/SirCypkowskyy/ExactDocs/issues/773)). A Docker named
+volume and WSL2's own Linux filesystem are case-sensitive. In WSL2, keep `EXACTDOCS_DATA_DIR` on
+the Linux side, as the default `~/.local/share/exactdocs` is, and not under `/mnt/c`.
 
 !!! tip "Image variants"
     The image comes in three variants. All of them run plain BM25 search until you configure a
