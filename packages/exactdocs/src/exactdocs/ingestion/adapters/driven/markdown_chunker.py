@@ -7,6 +7,10 @@ so a fence, table or any other block can never be split. Nor is an MDX component
 element that holds blank lines (``<Tabs>`` ... ``</Tabs>``): CommonMark ends an HTML block at a
 blank line, so the chunker counts the open tags itself and cuts nowhere while one is open.
 
+A MkDocs admonition (``!!! note "Title"`` and its body indented four spaces) is one block whose
+body is parsed as Markdown, so it is never split and its fences name their languages; CommonMark
+alone reads the body as an indented code block (#769). The text itself is never changed.
+
 A link reference definition (``[x]: https://...``) is a block like any other: a cut can leave it
 in another chunk than the text that uses it, as a cut at a heading always could.
 """
@@ -18,15 +22,18 @@ from dataclasses import dataclass, field, replace
 
 import markdown_it
 from markdown_it import MarkdownIt
+from markdown_it.rules_block import StateBlock
 from markdown_it.token import Token
 
 from exactdocs.ingestion import models
 from exactdocs.ingestion.constants import DEFAULT_CHUNKER
 from exactdocs.ingestion.constants._chunker import (
+    _ADMONITION,
     _ANCHOR_DROP,
     _ATTRIBUTE_ID,
     _ATTRIBUTE_LIST,
     _BLOCK_TAGS,
+    _CODE_INDENT,
     _HTML_COMMENT,
     _HTML_TAG,
     _LANGUAGE,
@@ -35,7 +42,46 @@ from exactdocs.ingestion.constants._chunker import (
 from exactdocs.ingestion.errors import InvalidChunkingConfigError
 from exactdocs.ingestion.models import ArticleChunk, ChunkHeading, ChunkingConfig, ParsedArticle
 
+
+# markdown-it calls every block rule with ``silent`` positional.
+def _admonition(state: StateBlock, start: int, end: int, silent: bool) -> bool:  # ruff: ignore[boolean-type-hint-positional-argument]
+    """Parse a MkDocs ``!!!`` admonition: its marker line, then the lines indented four more.
+
+    The body ends at the first non-blank line indented less; it is parsed as nested blocks, so the
+    admonition is one top-level block. Like a paragraph, it cannot interrupt one.
+
+    Args:
+        state: markdown-it's block state.
+        start: The line that may open an admonition.
+        end: One past the last line this rule may take.
+        silent: Only tell whether one starts here.
+
+    Returns:
+        True when an admonition starts at ``start``.
+    """
+    marker = state.src[state.bMarks[start] + state.tShift[start] : state.eMarks[start]]
+    if state.sCount[start] - state.blkIndent >= _CODE_INDENT or not _ADMONITION.match(marker):
+        return False
+    if silent:
+        return True
+    indent, last = state.blkIndent + _CODE_INDENT, start
+    for line in range(start + 1, end):
+        if not state.isEmpty(line):
+            if state.sCount[line] < indent:
+                break
+            last = line
+    state.push("admonition_open", "div", 1).map = [start, last + 1]
+    saved = state.blkIndent, state.lineMax
+    state.blkIndent, state.lineMax = indent, last + 1
+    state.md.block.tokenize(state, start + 1, last + 1)
+    state.blkIndent, state.lineMax = saved
+    state.push("admonition_close", "div", -1)
+    state.line = last + 1
+    return True
+
+
 _markdown = MarkdownIt("commonmark").enable("table")
+_markdown.block.ruler.before("paragraph", "admonition", _admonition)
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- grows as lines come
@@ -391,6 +437,7 @@ def _sections(tokens: list[Token], line_count: int, skip: int) -> list[_Section]
     stack: list[tuple[int, str]] = []
     anchors: set[str] = set()
     depth = 0  # MDX components and block HTML elements open at this point
+    hidden = _in_admonitions(tokens)
     for i, token in enumerate(tokens):
         if token.level == 0 and token.type == "heading_open":
             depth = 0
@@ -405,7 +452,10 @@ def _sections(tokens: list[Token], line_count: int, skip: int) -> list[_Section]
         if token.type == "fence" and token.map and token.map[0] >= skip:
             if language := _fence_language(token.info):
                 sections[-1].fences.append((token.map[0], language))
-        elif token.type == "heading_open" and token.map and token.map[0] >= skip:
+        # The web reader gives a heading in an admonition no anchor, so neither does the chunker.
+        elif (
+            token.type == "heading_open" and i not in hidden and token.map and token.map[0] >= skip
+        ):
             given = _attribute_id(tokens[i + 1])
             text = _plain(tokens[i + 1])
             anchor = _anchor(text, anchors) if given is None else given  # every heading takes one
@@ -426,6 +476,24 @@ def _sections(tokens: list[Token], line_count: int, skip: int) -> list[_Section]
                 )
             )
     return sections
+
+
+def _in_admonitions(tokens: list[Token]) -> set[int]:
+    """The indexes of the tokens inside an admonition (its own open and close tokens excluded).
+
+    Args:
+        tokens: The body's markdown-it tokens.
+
+    Returns:
+        Their indexes.
+    """
+    inside, found = 0, set()
+    for i, token in enumerate(tokens):
+        if token.type in {"admonition_open", "admonition_close"}:
+            inside += token.nesting
+        elif inside:
+            found.add(i)
+    return found
 
 
 def _fence_language(info: str) -> str | None:
