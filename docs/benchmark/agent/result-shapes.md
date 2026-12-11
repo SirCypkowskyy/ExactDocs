@@ -138,6 +138,10 @@ judge (the recorded run's judge model, another host), thinking `medium`, ExactDo
 run, so the shaped answers are compared with that day's `bm25` answers, not with the recorded
 run's. The reports are `evals/results/agent-shapes-run-a.json` and `-run-b.json`.
 
+These runs were judged on the old rubric, which needed every listed fact. They have not been
+judged again on the facts each question asks for (#749), so their accuracies are not comparable
+with the recorded run's on [Every table](results.md).
+
 Against `bm25` (the server as shipped) on the same questions: accuracy by McNemar's test, the
 rest by a paired permutation test. **Bold**: significant at 5%. No correction for the nine
 comparisons.

@@ -23,6 +23,7 @@
 | [Role rules](role-rules.md) | How provider groups, role values and GitHub organizations and teams become roles |
 | [Retrieval mode rules](retrieval-mode-rules.md) | Who may use which retrieval mode, the order a search picks its mode in, and what a refusal does |
 | [The one-line notice and the `retrieval` field](retrieval-report.md) | What every result's notice says, how a search result reports the mode, its steps and models, and why the fields it replaced were removed at once |
+| [The judge grades on the facts a question asks for](judge-asked-facts.md) | How golden facts are split into asked and extra, what the agent benchmark's judge sees, and how recorded answers are judged again |
 | [The release check](release-check.md) | Why the check for a newer release is off by default, asks PyPI, and goes through the instance's proxy |
 
 ## All decisions

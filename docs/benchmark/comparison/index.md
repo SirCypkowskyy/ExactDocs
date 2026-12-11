@@ -7,8 +7,9 @@
       BM25 (recall@5 87.3%, p 0.073), and ExactDocs' hybrid search with the same model is ahead
       (93.3%, significant).
     - **Agents** (60 questions, two models): ExactDocs and Grounded Docs both lift accuracy far
-      above no docs (`kimi-k3`: 83.3% and 81.7% against 33.3%) and are level with each other;
-      Grounded Docs needs fewer tool calls and less time.
+      above no docs (`kimi-k3`: 95.0% and 91.7% against 53.3%, judged on the facts each question
+      asks for, #749) and are level with each other; Grounded Docs needs fewer tool calls and less
+      time.
     - **Coding tasks** (six tasks): Codex CLI and OpenCode, with and without ExactDocs. Every
       difference is within noise at this size.
     - **Not measured yet**: Context7 in any benchmark (#493): Upstash's Terms of Service do not allow

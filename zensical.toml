@@ -157,6 +157,7 @@ nav = [
       { "Retrieval mode rules" = "decisions/retrieval-mode-rules.md" },
       { "The one-line notice and the retrieval field" = "decisions/retrieval-report.md" },
       { "The release check" = "decisions/release-check.md" },
+      { "The judge grades on the asked facts" = "decisions/judge-asked-facts.md" },
     ] },
   ] },
   { "Engineering" = [

@@ -9,6 +9,9 @@
     - #573's tools that take loose arguments removed `gpt-oss:120b`'s tool errors. Accuracy did not
       change (5 questions gained, 6 lost, p = 0.77).
     - #575 then grouped search results by article, and #588 gave the model `read_article`'s text.
+    - Every number on this page is as the run's own judge gave it, on the old rubric: `correct`
+      needed every listed fact. The recorded run was judged again on 2026-12-11 on the facts each
+      question asks for (#749); its numbers are on [Every table](results.md).
 
 The recorded run, its settings and how it went are on [Runs](runs.md#the-run); the newest
 numbers are on [Every table](results.md).

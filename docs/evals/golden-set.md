@@ -142,7 +142,7 @@ happens after are extra.
 The 267 answerable cases were split by this rule in #749: 535 of their 843 facts are asked, and
 212 cases have extra facts. A second labeller re-split a random 20% (53 cases, 166 facts) without
 seeing the first split: they agreed on 50 of the 53 cases and 162 of the 166 facts (Cohen's
-kappa 0.95). Every disagreement was a fact one of them kept as asked under rule 5.
+kappa 0.95).
 
 ### Expected sections
 
