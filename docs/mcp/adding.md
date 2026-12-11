@@ -52,7 +52,7 @@ their next request, and an agent without it spends no tokens on their schemas.
 | An indexed library and a `ref` it has | Nothing is queued | `already indexed: /fastapi/fastapi@0.115.0 (a1b2c3d)` |
 | A `ref` whose import is queued or running | Nothing is queued | `already importing: /fastapi/fastapi@0.115.0, job <id> (running)` |
 | An indexed library and no `ref` | Its moved branches are queued, as a sync | one line per version: `master: queued, job <id>` |
-| A library with no imported version and `paths` (its import found no articles) | Its include paths are replaced, then the `ref` is queued again (no `ref`: every ref whose import failed) | `paths of /keycloak/keycloak: docs/guides/`, then `queued /keycloak/keycloak@main (a1b2c3d), job <id>` |
+| A library with no imported version and `paths` (its import found no articles) | Its include paths are replaced, then the `ref` is queued again (no `ref`: the refs of its five latest failed imports) | `paths of /keycloak/keycloak: docs/guides/`, then `queued /keycloak/keycloak@main (a1b2c3d), job <id>` |
 
 A `ref` that differs from a tag only by a leading `v` (`0.115.0` for `v0.115.0`) is read as that
 tag. `paths` (at most 20 globs) applies to a new library, or to one with no imported version,
@@ -65,7 +65,8 @@ names and other repository text are untrusted data.
 
 `import_status` names a failed job's error code and its message. After `no_articles` it also
 names the library's include paths and the file types an import reads, so an agent can tell a
-wrong path from a format ExactDocs does not read:
+wrong path from a format ExactDocs does not read. It offers `add_docs` only while the library
+has no imported version:
 
 ```text
 failed: /keycloak/keycloak@main, files 0/0, no_articles: no .md, .mdx or .rst file of this commit matches the library's paths; paths: none set; reads .md, .mdx, .rst (.txt only when a path names it); add_docs with this library and new paths replaces them

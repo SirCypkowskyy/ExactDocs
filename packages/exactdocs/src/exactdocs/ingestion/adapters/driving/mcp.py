@@ -310,8 +310,8 @@ def register_tools(
         A new repository becomes a library; a ref of an indexed library becomes a version; no ref
         re-syncs its moved branches. A repeated call queues nothing and names what is there. Paths
         for a library with no imported version (its import found no articles) replace its paths
-        and queue the import again. The import runs in the background: follow it with
-        `import_status`.
+        and queue the import again; that needs the library's admin role. The import runs in the
+        background: follow it with `import_status`.
 
         Args:
             source: The repository or the library.
@@ -384,12 +384,7 @@ def register_tools(
         if job.error_code != NoArticlesError.code:
             return line
         known = await find_library(job.library)
-        if known is None:
-            return line
-        return (
-            f"{line}; {_paths(known.include_paths)}; reads {READ_SUFFIXES}; "
-            "add_docs with this library and new paths replaces them"
-        )
+        return line if known is None else _no_articles(line, known)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -488,8 +483,9 @@ class _Adder:
         """Replace the include paths of a library with no imported version, then import again.
 
         The exclude paths and tag rules stay. ``update_library_settings`` refuses a caller who
-        may not configure the library. With no ``ref`` the refs whose import failed are queued
-        again, newest first.
+        may not configure the library. With no ``ref`` the refs of its latest failed imports
+        (``MAX_STATUS_JOBS``) are queued again, newest first; one the repository no longer has
+        is named, not queued.
 
         Args:
             known: The library; it has no imported version.
@@ -498,6 +494,9 @@ class _Adder:
 
         Returns:
             The paths as stored, then one line per version.
+
+        Raises:
+            UnknownRefError: The ``ref`` given names nothing in the repository.
         """
         updated = await self.update_library_settings(
             UpdateLibrarySettingsCommand(
@@ -512,7 +511,13 @@ class _Adder:
         if not refs:
             return [*lines, *await self._busy(known.id, None)]
         for each in refs:
-            lines.extend(await self._add_version(known, each))
+            try:
+                lines.extend(await self._add_version(known, each))
+            except UnknownRefError:
+                if ref is not None:
+                    raise
+                # a failed ref the repository no longer has must not stop the others
+                lines.append(f"not queued: {known.id}@{_ref(each)}, {UnknownRefError.code}")
         return lines
 
     async def _failed_refs(self, library: str) -> list[str]:
@@ -716,6 +721,25 @@ def _paths(paths: Sequence[str]) -> str:
     if not paths:
         return "paths: none set"
     return f"paths: {' '.join(', '.join(paths).split())}"[:MAX_ANSWER_PATHS]
+
+
+def _no_articles(line: str, known: KnownLibrary) -> str:
+    """Add the library's paths and the types read to a ``no_articles`` line.
+
+    ``add_docs`` is offered only while the library has no imported version: after that it
+    refuses new paths.
+
+    Args:
+        line: The job's line.
+        known: Its library.
+
+    Returns:
+        The line.
+    """
+    line = f"{line}; {_paths(known.include_paths)}; reads {READ_SUFFIXES}"
+    if known.versions:
+        return line
+    return f"{line}; add_docs with this library and new paths replaces them"
 
 
 def _status(job: JobSummary, *, with_id: bool = False) -> str:

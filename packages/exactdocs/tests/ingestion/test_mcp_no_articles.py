@@ -6,7 +6,13 @@ from typing import Never
 
 import pytest
 
-from exactdocs.ingestion.adapters.driving.mcp import KnownLibrary, _Adder, _paths, _status
+from exactdocs.ingestion.adapters.driving.mcp import (
+    KnownLibrary,
+    _Adder,
+    _no_articles,
+    _paths,
+    _status,
+)
 from exactdocs.ingestion.constants import (
     ARTICLE_SUFFIXES,
     MAX_ANSWER_ERROR,
@@ -25,7 +31,7 @@ from exactdocs.ingestion.dtos import (
     UpdatedLibrarySettings,
     UpdateLibrarySettingsCommand,
 )
-from exactdocs.ingestion.errors import NoArticlesError
+from exactdocs.ingestion.errors import NoArticlesError, UnknownRefError
 from exactdocs.ingestion.models import JobState
 from exactdocs_kernel import ValidationError
 
@@ -78,6 +84,22 @@ def test_the_paths_are_named_on_one_short_line() -> None:
     assert len(_paths(["a" * 256] * 20)) == MAX_ANSWER_PATHS
 
 
+def test_no_articles_names_the_paths_and_offers_add_docs_while_nothing_is_imported() -> None:
+    known = KnownLibrary(id=LIBRARY, source_url="https://github.com/keycloak/keycloak")
+    line = _no_articles("failed", known)
+    assert line.startswith(f"failed; paths: none set; reads {READ_SUFFIXES}; ")
+    assert "add_docs" in line
+
+
+def test_no_articles_does_not_offer_add_docs_once_a_version_is_imported() -> None:
+    known = KnownLibrary(
+        id=LIBRARY, source_url="https://github.com/keycloak/keycloak", versions={"main": "abc"}
+    )
+    line = _no_articles("failed", known)
+    assert line.startswith(f"failed; paths: none set; reads {READ_SUFFIXES}")
+    assert "add_docs" not in line  # it would refuse: the paths are changed in the web UI
+
+
 def test_the_suffixes_read_are_every_article_suffix() -> None:
     assert READ_SUFFIXES.startswith(".md, .mdx, .rst")
     assert READ_SUFFIXES.endswith(" (.txt only when a path names it)")
@@ -88,8 +110,9 @@ def test_the_suffixes_read_are_every_article_suffix() -> None:
 class Recorder:
     """Plays every port ``_Adder`` calls; records the commands."""
 
-    def __init__(self, failed: list[str]) -> None:
+    def __init__(self, failed: list[str], gone: frozenset[str] = frozenset()) -> None:
         self.failed = failed
+        self.gone = gone
         self.settings: list[UpdateLibrarySettingsCommand] = []
         self.versions: list[AddVersionCommand] = []
 
@@ -114,6 +137,8 @@ class Recorder:
         return JobList.model_construct(jobs=[_job(version=v) for v in self.failed])
 
     async def add_version(self, command: AddVersionCommand) -> AddedVersion:
+        if command.ref in self.gone:
+            raise UnknownRefError(command.ref)
         self.versions.append(command)
         return AddedVersion.model_construct(
             library_id=command.library, ref=command.ref, commit_sha="abcdef0123", job_id="job-2"
@@ -185,3 +210,13 @@ async def test_paths_for_a_library_with_a_version_are_refused() -> None:
     with pytest.raises(ValidationError, match="web UI"):
         await _adder(recorder, known)(LIBRARY, None, ["docs/"])
     assert recorder.settings == []
+
+
+async def test_a_failed_ref_the_repository_no_longer_has_does_not_stop_the_others() -> None:
+    known = KnownLibrary(id=LIBRARY, source_url="https://github.com/keycloak/keycloak")
+    recorder = Recorder(failed=["gone", "main"], gone=frozenset({"gone"}))
+    lines = await _adder(recorder, known)(LIBRARY, None, ["docs/"])
+    assert lines[1:] == [
+        f"not queued: {LIBRARY}@gone, unknown_ref",
+        f"queued {LIBRARY}@main (abcdef0), job job-2",
+    ]
