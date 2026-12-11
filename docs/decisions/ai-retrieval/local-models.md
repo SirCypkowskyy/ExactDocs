@@ -11,6 +11,8 @@
       within the version's manifest (sqlite-vec 0.1.9 or pgvector `<=>`), with no ANN index.
     - Changing the embedding model creates a new space; until a version is covered it answers BM25
       with `fallback_reason: embedding_in_progress`.
+    - A model whose card asks for a query instruction (bge, arctic-embed, mxbai) gets it in front
+      of each query, never of a chunk (#745).
 
 ## Local and offline models
 
@@ -107,3 +109,30 @@ Measured on 2026-11-07 (Python 3.14, x86_64, site-packages with bytecode, which 
     - Changing only a base URL keeps the space; `exactdocs ai reembed` forces a new one.
 - **What is embedded:** the chunk's article title and heading path, then its text (input format
   1). Queries are embedded as queries where the model distinguishes them.
+
+### What is put in front of a query (#745)
+
+- A local model whose card asks for a query instruction gets it in front of every query it
+  embeds, and nothing in front of a chunk. The instructions are copied from the model cards on
+  the Hugging Face Hub (`LOCAL_QUERY_INSTRUCTIONS`, keyed by the model's name in lower case):
+
+    | Models | In front of a query |
+    |---|---|
+    | `BAAI/bge-small-en-v1.5`, `bge-base-en-v1.5`, `bge-large-en-v1.5`, `bge-small-en`, `bge-base-en` | `Represent this sentence for searching relevant passages: ` |
+    | `BAAI/bge-small-zh-v1.5` | `为这个句子生成表示以用于检索相关文章：` |
+    | `snowflake/snowflake-arctic-embed-xs`, `-s`, `-m`, `-m-long`, `-l` | `Represent this sentence for searching relevant passages: ` |
+    | `mixedbread-ai/mxbai-embed-large-v1` | `Represent this sentence for searching relevant passages: ` |
+    | any other local model | nothing |
+
+- fastembed 0.9.1's `query_embed` adds no instruction for any of these models: for an ONNX
+  model it is `embed` (`TextEmbeddingBase.query_embed`). So ExactDocs adds it before the call.
+- Chunks are embedded as before, so the embedding space, its input format and its vectors stay
+  the same: no reindex and no new embedding. The instruction's tokens count in the query's
+  `input_tokens`.
+- Models whose cards also prefix passages (`intfloat/multilingual-e5-large` with `passage: `,
+  nomic-embed with `search_document: `) are left out: their chunks would need embedding again.
+- Hosted embedding models are left as they were: they go through pydantic-ai's `embed_query`,
+  which already sends a query as a query to the providers that have an input type for it
+  (Cohere, Voyage, Google, Bedrock).
+- HyDE's hypothetical answer goes through the same query embedding, so it gets the instruction
+  too, as it already got a hosted provider's query input type.

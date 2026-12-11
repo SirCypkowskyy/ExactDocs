@@ -30,7 +30,7 @@ retrieval* milestone, and built:
 
 | Page | What it covers |
 |---|---|
-| [Profiles, modes and hybrid search](modes.md) | provider profiles and roles, how a mode is chosen, `hybrid` and reciprocal rank fusion |
+| [Profiles, modes and hybrid search](modes.md) | provider profiles and roles, how a mode is chosen, `hybrid` and its fusion |
 | [HyDE, reranker and LLM judge](hyde-rerank.md) | `hybrid_hyde` and its cache, the cross-encoder reranker, the LLM judge |
 
 ## Local models (#245)

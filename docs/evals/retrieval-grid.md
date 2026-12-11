@@ -71,7 +71,7 @@ returns. Settings:
     - `bm25`: an in-memory SQLite FTS5 table with the columns, weights and tokenizer of ExactDocs'
       index, BM25 statistics over the whole corpus, each search filtered to the version asked;
     - `dense`: cosine to the query over the `embedding` model's vectors;
-    - `hybrid`: both, fused by RRF as ExactDocs fuses them;
+    - `hybrid`: both, fused by RRF as ExactDocs fused them before #745;
     - `grep`: the baseline below.
 - **Prefixes**: the text returned is never prefixed. ExactDocs' own index already weights the
   heading path in its own columns; the prefix adds the title and puts the path in the text.

@@ -17,7 +17,9 @@
       way to return less reaches a third without losing answers.
     - Query and index changes help rank 1 by 3 to 6 points each; only stemming (+6.0, p 0.035) is
       significant alone, and on the tuning part it lost rank 1. None is proposed as a default yet.
-    - None of this changes what ExactDocs ships. Each winner has a follow-up issue.
+    - Each winner has a follow-up issue. #745 measured the fusion and the query instruction again
+      in the app and ships both: hybrid on bge-small now puts the answer first for 79.0%
+      (+9.0 points over BM25, p 0.007).
 
 The [failure reading](failures.md) found that most questions the default search does not answer
 first already have the answer in the first results. This page measures what moves it up, and how
@@ -195,6 +197,12 @@ numbers stand beside the recorded hybrid results, not in their place.
   out: 76.7% against 75.9%). The weight was chosen on the tuning part among 0.3, 0.5 and 0.7.
 - With both, hybrid search on the smallest model reaches 79.0% at rank 1, level with
   `bge-reranker-v2-m3` over BM25 at a few milliseconds per search.
+- **In the app (#745).** ExactDocs' own hybrid search (fastembed on the CPU, SQLite and
+  sqlite-vec) gave the same rank-1 numbers on these questions: 75.9% with RRF, 77.4% convex
+  without the instruction, 79.0% convex with it. Convex against RRF, both with the instruction:
+  +3.0 points (p 0.18), nDCG@10 +0.015 (p 0.14). ExactDocs now fuses by the convex combination
+  and puts the instruction in front of a query
+  ([Hybrid fusion and the query instruction](../../decisions/hybrid-fusion.md)).
 - **Newer embedding models were not measured.** EmbeddingGemma needs an accepted licence on the
   Hub, and arctic-embed, nomic-embed, Qwen3-Embedding and the code-trained models were left out
   for time. On this corpus a reranker moves rank 1 further than any fusion measured.
