@@ -15,8 +15,10 @@
 `.github/workflows/release.yml` (runners: [CI/CD and runners](runners.md)). Every job that builds
 what is published, or publishes it, runs on a fresh GitHub-hosted VM in both runner modes: **meta**,
 **python**, **pypi-kernel**, **pypi**, **image**, **image-publish** and **github-release**
-([Security](../decisions/ci-runners.md#security)). The GCP runners only run the jobs that gate a
-release: **eval**, the arm64 scans (all six scans in `self-hosted` mode) and **integration**.
+([Security](../decisions/ci-runners.md#security)). The jobs that only gate a release, **eval**,
+the six scans and **integration**, run on the GCP runners in `self-hosted` mode; in `hybrid` and
+`ephemeral` mode eval and the scans run on GitHub-hosted runners (`ubuntu-24.04-arm` for ARM64), so a
+release does not need the GCP runners.
 
 
 1. **meta**: validates tag shape and branch, derives version/channel.

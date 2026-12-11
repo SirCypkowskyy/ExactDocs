@@ -41,12 +41,12 @@ workflow says what it does there.
 
 ## Which job runs where
 
-`hybrid` applies when `RUNNER_MODE` is unset or has any other value. `self-hosted` is the
-current setting. "self-hosted" in the table means the GCP VMs; the release's eval and arm64
-scans, the evals and the benchmarks use them in every mode. "Cloud Run" means the one-shot
-runners.
+`hybrid` applies when `RUNNER_MODE` is unset or has any other value, and is the current
+setting. "self-hosted" in the table means the GCP VMs; the manual evals and benchmarks use them in
+every mode. The release's eval and scans and `eval.yml` use them only in `self-hosted` mode, so a
+release needs no GCP runner in `hybrid` or `ephemeral`. "Cloud Run" means the one-shot runners.
 
-| Workflow | `hybrid` | `self-hosted` (current) | `ephemeral` |
+| Workflow | `hybrid` (current) | `self-hosted` | `ephemeral` |
 |---|---|---|---|
 | CI (`ci.yml`): lint, pytest shards, behave, coding tasks, web | every job on `ubuntu-24.04` (six pytest shards) | every job on the GCP runners (three pytest shards, two behave shards) | every job on Cloud Run (six pytest shards, three behave shards) |
 | Integration (`integration.yml`) from its own manual run or a manual CI run | every job on `ubuntu-24.04` | every job on the self-hosted runner | every job on `ubuntu-24.04` |
@@ -54,13 +54,14 @@ runners.
 | Integration from a release dry run: **image**, **image-variants**, **uvx** | `ubuntu-24.04` | self-hosted | `ubuntu-24.04` |
 | Docs (`docs.yml`): **build** of a pull request | `ubuntu-24.04` | self-hosted | Cloud Run |
 | Docs: **build** of a push or manual run (it is deployed), **deploy** | `ubuntu-24.04` | `ubuntu-24.04` | `ubuntu-24.04` |
-| Release (`release.yml`): **eval** | self-hosted | self-hosted | self-hosted |
-| Release: **image-scan**, arm64 legs | self-hosted, native | self-hosted, native | self-hosted, native |
+| Release (`release.yml`): **eval** | `ubuntu-24.04-arm` | self-hosted | `ubuntu-24.04-arm` |
+| Release: **image-scan**, arm64 legs | `ubuntu-24.04-arm`, native | self-hosted, native | `ubuntu-24.04-arm`, native |
 | Release: **image-scan**, amd64 legs | `ubuntu-24.04`, native | self-hosted, cross-built ([below](#self-hosted-mode-what-changes)) | `ubuntu-24.04`, native |
 | Release: **image** (the pushed builds) | `ubuntu-24.04` (amd64), `ubuntu-24.04-arm` (arm64), native | the same | the same |
 | Release: **meta**, **python** (web UI and distributions), **pypi-kernel**, **pypi**, **image-publish** (index, tags, cosign), **github-release** | `ubuntu-24.04` | `ubuntu-24.04` | `ubuntu-24.04` |
 | GHCR retention, `azure-search.yml` | `ubuntu-24.04` | `ubuntu-24.04` | `ubuntu-24.04` |
-| `eval.yml`, `eval-providers.yml`, `agent-bench.yml`<br/>`pinecone.yml`, `retrieval-grid.yml` | self-hosted | self-hosted | self-hosted |
+| `eval.yml` | `ubuntu-24.04-arm` | self-hosted | `ubuntu-24.04-arm` |
+| `eval-providers.yml`, `agent-bench.yml`<br/>`pinecone.yml`, `retrieval-grid.yml` | self-hosted | self-hosted | self-hosted |
 
 ### Why the release is split that way
 
@@ -75,9 +76,10 @@ runners.
 - Their inputs pass between jobs as job outputs, which no other job can change: the
   distributions' `sha256` list and the tag's version. Image digests still travel as artifacts,
   so **image-publish** checks each one's `version`, `revision` and `title` labels before tagging.
-- The eval (a few minutes, timeout 30) and the scans only decide whether a release goes ahead, so
-  they stay on the self-hosted runners. The full eval in `eval.yml` runs there too (up to 75
-  minutes).
+- The eval (a few minutes, timeout 30) and the scans only decide whether a release goes ahead.
+  In `self-hosted` mode they run on the GCP runners; otherwise on GitHub-hosted runners of their
+  own architecture (`ubuntu-24.04-arm`, `ubuntu-24.04`), so a release does not wait for GCP VMs
+  that are not running. The full eval in `eval.yml` follows the same rule (up to 75 minutes).
 - The amd64 scans need x86 to build and check natively in `hybrid`; in `self-hosted` mode they
   are cross-built.
 
@@ -88,12 +90,12 @@ flowchart LR
         ci["CI (every PR and push)<br/>lint, pytest shards, behave, web"]
         integ["Integration (only when started by hand)<br/>python, image, image variants, uvx + browser e2e"]
         docs["Docs<br/>Mermaid check, zensical build --strict"]
-        relh["Release, both modes: meta, python, image (amd64 here, arm64 on ubuntu-24.04-arm),<br/>pypi-kernel, pypi, image-publish, github-release; amd64 image-scan in hybrid"]
+        relh["Release, both modes: meta, python, image (amd64 here, arm64 on ubuntu-24.04-arm),<br/>pypi-kernel, pypi, image-publish, github-release; in hybrid also eval, eval.yml and image-scan (arm64 on ubuntu-24.04-arm)"]
         ret["GHCR retention, azure-search (both modes)"]
     end
     subgraph gcp ["GCP (ARM64): four self-hosted runner VMs"]
-        rels["Release: eval, arm64 image-scan,<br/>integration python (dry run that asks)"]
-        manual["Manual: eval, eval-providers, agent-bench,<br/>pinecone, retrieval-grid"]
+        rels["Release: integration python (dry run that asks);<br/>eval and image-scan in self-hosted mode"]
+        manual["Manual: eval-providers, agent-bench,<br/>pinecone, retrieval-grid (eval in self-hosted mode)"]
     end
     gh -->|PR and push| ci
     gh -->|"manual run: CI with integration, or Integration"| integ
@@ -332,5 +334,5 @@ python deploy/runners/cloud_run.py teardown --project PROJECT_ID
 In *Settings → Secrets and variables → Actions → Variables*, set `RUNNER_MODE` to `hybrid` (or
 delete it) and re-run the workflows. The same goes for leaving `ephemeral` when the dispatcher is
 down: a job that asks for the Cloud Run labels waits for a runner that never comes. Re-runs use the variable's value at the time of the re-run.
-The hard-coded self-hosted jobs (the release's eval and arm64 scans, the evals and benchmarks)
-stay on the GCP runners, and the publishing jobs stay on GitHub-hosted runners in either mode.
+The hard-coded self-hosted jobs (the manual evals and benchmarks other than `eval.yml`) stay on
+the GCP runners, and the publishing jobs stay on GitHub-hosted runners in either mode.

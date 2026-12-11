@@ -16,9 +16,10 @@
 # arm64 on ubuntu-24.04-arm, both native), PyPI, the multi-arch index and its signature and the
 # GitHub Release. The jobs that only gate it are switched by the repository variable RUNNER_MODE
 # (Settings -> Secrets and variables -> Actions -> Variables):
-#   hybrid (default, also when unset): the GCP self-hosted ARM64 runners [self-hosted, linux, ARM64,
-#     exactdocs, gcp] run the eval, the integration pytest and behave suites (when asked for) and
-#     the arm64 scans; GitHub-hosted ubuntu-24.04 runs the amd64 scans (natively), the integration
+#   hybrid (default, also when unset): GitHub-hosted runners run the eval and the arm64 scans
+#     (ubuntu-24.04-arm) and the amd64 scans (ubuntu-24.04), both natively, so a release needs no
+#     self-hosted runner; the GCP runners [self-hosted, linux, ARM64, exactdocs, gcp] run only the
+#     integration pytest and behave suites (when asked for); ubuntu-24.04 runs the integration
 #     image, uvx and browser jobs (when asked for).
 #   self-hosted (the current setting): those jobs all on the GCP runners. The amd64 scans are
 #     cross-built there (QEMU runs only the runtime stage's apt-get, never Python) and checked
@@ -115,8 +116,8 @@ jobs:
   eval:
     name: Retrieval eval
     needs: meta
-    runs-on: [self-hosted, linux, ARM64, exactdocs, gcp]
-    # On the self-hosted runner in both modes: nothing in it needs x86. A few minutes.
+    runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04-arm' }}
+    # ARM64 in both modes (nothing in it needs x86): the GCP runners, else GitHub-hosted. A few minutes.
     timeout-minutes: 30
     services:
       postgres:
@@ -323,7 +324,7 @@ jobs:
   image-scan:
     name: Scan image (${{ matrix.variant }}, ${{ matrix.arch }})
     needs: meta
-    runs-on: ${{ (matrix.arch == 'arm64' || vars.RUNNER_MODE == 'self-hosted') && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     timeout-minutes: 90
     strategy:
       fail-fast: false # one variant's finding must not hide another's
