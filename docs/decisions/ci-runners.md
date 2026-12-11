@@ -11,11 +11,15 @@
     - Nothing that publishes runs on them: the release's build and publish jobs, the docs deploy,
       GHCR retention and the Azure contract suites run on fresh GitHub-hosted VMs in both modes.
     - The VMs are persistent, so a job can see what an earlier one left. That still reaches the
-      release's gates (eval, scans), not what it publishes. Ephemeral runners are the next step.
+      release's gates (eval, scans), not what it publishes.
+    - Since #756, `RUNNER_MODE=ephemeral` runs CI's jobs and a pull request's docs build on
+      one-shot Cloud Run runners instead: a fresh container per job, nothing running between
+      jobs ([Cloud Run runners](../releasing/runners.md#cloud-run-runners)). The Docker jobs
+      keep the VMs or GitHub-hosted runners.
 
 | | |
 |---|---|
-| **Status** | Accepted, 2026-11-26; publishing moved to GitHub-hosted runners 2026-11-29 |
+| **Status** | Accepted, 2026-11-26; publishing moved to GitHub-hosted runners 2026-11-29; Cloud Run runners for the Docker-free jobs added 2026-12-06 (#756) |
 | **Scope** | Every workflow in `.github/workflows/`; the layout is in [CI/CD and runners](../releasing/runners.md) |
 | **Issue** | Refs #533; replaces the hosted-only plan of #537 |
 | **Decided by** | The owner, 2026-11-26 |
@@ -139,5 +143,8 @@ environment (`pypi`, `pypi-exactdocs`), not a runner, so they needed no change.
   plus two for the docs, so a second pull request queues behind the first. A self-hosted job can run up to 5 days.
 - **The arm64 numbers stay comparable.** The recorded benchmark runs were Linux aarch64, as are
   these VMs, though with 2 CPUs instead of 4.
-- **Follow-up:** ephemeral runners, one fresh VM per job and deregistered after it, which removes
-  the shared state that the gates and CI still have.
+- **Follow-up, done for the Docker-free jobs (#756):** one-shot Cloud Run runners, started per
+  job by a webhook and deregistered after it, remove the shared state from CI and a pull request's
+  docs build in `ephemeral` mode. The jobs that need Docker (Integration, the release's eval and
+  image scans, `eval.yml`) still use the VMs or GitHub-hosted runners; one fresh VM per job for
+  them is the next step.

@@ -14,6 +14,7 @@ from typing import Self
 import pytest
 
 from exactdocs.ingestion import use_cases
+from exactdocs.ingestion.adapters.driven.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryCheckpoints,
@@ -422,7 +423,7 @@ def build_world(
     stored: Stored | None = None,
     guidance: GuidancePolicy | None = None,
     reader: RepositoryFiles | None = None,
-    converter: MarkupConverter | None = None,
+    converters: Sequence[MarkupConverter] = (),
     logos: LibraryLogos | None = None,
 ) -> World:
     checkout = tmp_path / "checkout"
@@ -448,7 +449,7 @@ def build_world(
         copier=NoCopier(),
         guidance=guidance,
         files=reader,
-        converter=converter,
+        converters=converters,
         logos=logos,
     )
     run = handlers[kind]
@@ -2223,7 +2224,7 @@ def _rst_world(
         files,
         selection=selection or PathSelection.of(["docs/", "doc/build/"]),
         max_import_bytes=max_import_bytes,
-        converter=RestructuredTextConverter(),
+        converters=(RestructuredTextConverter(),),
     )
 
 
@@ -2360,7 +2361,7 @@ async def test_a_restructuredtext_file_over_the_article_cap_is_skipped_like_mark
         tmp_path,
         {"docs/ok.rst": b"Ok\n==\n", "docs/big.rst": big, "docs/big.md": b"x" * 100},
         max_bytes=50,
-        converter=RestructuredTextConverter(),
+        converters=(RestructuredTextConverter(),),
     )
 
     await world.run(make_job(), world.progress)
@@ -2372,12 +2373,56 @@ async def test_a_restructuredtext_file_over_the_article_cap_is_skipped_like_mark
     }
 
 
+async def test_asciidoc_is_imported_beside_markdown_with_its_includes_and_attributes(
+    tmp_path: Path,
+) -> None:
+    files = {
+        "docs/guide.adoc": (
+            b"= Guide\n:product: Keycloak\ninclude::attrs.adoc[]\n\n"
+            b"{product} {version} starts.\n\n== Start\n\nRun it.\n"
+        ),
+        "docs/attrs.adoc": b":version: 26.0\n",
+        "docs/b.md": b"# B\n",
+    }
+    world = build_world(
+        tmp_path, files, converters=(RestructuredTextConverter(), AsciiDocConverter())
+    )
+
+    await world.run(make_job(), world.progress)
+
+    articles = {a.path: a for a in world.catalog.stored[0].articles}
+    assert set(articles) == {"docs/guide.adoc", "docs/attrs.adoc", "docs/b.md"}
+    guide = articles["docs/guide.adoc"]
+    assert guide.title == "Guide"
+    assert "Keycloak 26.0 starts." in guide.content
+    assert [c.heading_path for c in guide.chunks][-1] == ("Guide", "Start")
+    # The key is not the blob: the included file's text is part of it.
+    assert guide.blob_sha != git_blob_sha(files["docs/guide.adoc"])
+
+
+async def test_without_an_asciidoc_converter_asciidoc_is_skipped_with_a_reason(
+    tmp_path: Path,
+) -> None:
+    world = build_world(
+        tmp_path,
+        {"docs/a.adoc": b"= A\n", "docs/b.md": b"# B\n"},
+        converters=(RestructuredTextConverter(),),
+    )
+
+    await world.run(make_job(), world.progress)
+
+    assert [a.path for a in world.catalog.stored[0].articles] == ["docs/b.md"]
+    assert [(p, c, r) for p, c, r in world.progress.problems] == [
+        ("docs/a.adoc", ProblemCode.UNREADABLE, "AsciiDoc is not converted here")
+    ]
+
+
 async def test_restructuredtext_files_count_toward_the_import_byte_budget(tmp_path: Path) -> None:
     world = build_world(
         tmp_path,
         {"docs/a.rst": b"A\n=\n\n" + b"a" * 60, "docs/b.rst": b"B\n=\n\n" + b"b" * 60},
         max_import_bytes=100,
-        converter=RestructuredTextConverter(),
+        converters=(RestructuredTextConverter(),),
     )
 
     with pytest.raises(ImportTooLargeError):
@@ -2414,7 +2459,7 @@ async def test_an_include_over_the_article_cap_is_a_problem_not_a_failure(
         {"docs/page.rst": page, "docs/big.rst": b"x" * 200},
         selection=PathSelection.of(["docs/page.rst"]),
         max_bytes=100,
-        converter=RestructuredTextConverter(),
+        converters=(RestructuredTextConverter(),),
     )
 
     await world.run(make_job(), world.progress)
@@ -2432,7 +2477,7 @@ async def test_the_includes_of_one_article_share_its_byte_budget(tmp_path: Path)
         {"docs/page.rst": page, "docs/one.rst": b"One " * 20, "docs/two.rst": b"Two " * 20},
         selection=PathSelection.of(["docs/page.rst"]),
         max_bytes=100,
-        converter=RestructuredTextConverter(),
+        converters=(RestructuredTextConverter(),),
     )
 
     await world.run(make_job(), world.progress)

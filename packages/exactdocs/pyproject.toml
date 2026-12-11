@@ -14,6 +14,8 @@ keywords = ["mcp", "documentation", "rag", "ai-agents", "fastmcp"]
 classifiers = [
     "Development Status :: 2 - Pre-Alpha",
     "Framework :: FastAPI",
+    "Operating System :: MacOS",
+    "Operating System :: POSIX :: Linux",
     "Programming Language :: Python :: 3.14",
     "Typing :: Typed",
 ]

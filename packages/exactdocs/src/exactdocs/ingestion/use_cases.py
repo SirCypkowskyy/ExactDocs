@@ -230,6 +230,7 @@ from exactdocs.ingestion.models import (
     is_unordered,
     logo_candidates,
     markdown_include_problems,
+    needs_conversion,
     parse_article,
     parse_context7,
     parse_push,
@@ -2913,8 +2914,9 @@ class ImportVersionUseCase:
     """Says whether the library keeps its instruction files (RET-08); without it none are kept."""
     files: RepositoryFiles | None = None
     """Reads the instruction files (RET-08); without it none are kept."""
-    converter: MarkupConverter | None = None
-    """Writes reStructuredText articles as Markdown (#435); without it they are skipped."""
+    converters: Sequence[MarkupConverter] = ()
+    """Write articles in other markups as Markdown: reStructuredText (#435), AsciiDoc (#752); an
+    article no converter takes is skipped."""
     logos: LibraryLogos | None = None
     """Keeps the default version's logo (#504); without it (or ``files``) none is looked for."""
 
@@ -3602,7 +3604,7 @@ class ImportVersionUseCase:
         files = [
             (path, sha)
             for path, sha, _ in (r for r in read if not isinstance(r, Skip))
-            if not is_restructuredtext(path)  # its key is not its blob: it is converted again
+            if not needs_conversion(path)  # its key is not its blob: it is converted again
         ]
         found = await self._stored(given.library, given.ref, files)
         loaded, problems = _parse(given.paths, read, found)
@@ -3685,10 +3687,10 @@ class ImportVersionUseCase:
     async def _converted(
         self, folder: Path, read: list[tuple[str, str, str] | Skip], used: int
     ) -> tuple[list[tuple[str, str, str | ParsedArticle] | Skip], int]:
-        """Convert the reStructuredText files read into articles, keyed by what they depend on.
+        """Convert the files read in other markups into articles, keyed by what they depend on.
 
-        The files their includes read count toward ``max_import_bytes`` too. Without a converter
-        such a file is skipped.
+        The files their includes read count toward ``max_import_bytes`` too. A file no converter
+        takes is skipped.
 
         Args:
             folder: The checkout's folder.
@@ -3703,20 +3705,22 @@ class ImportVersionUseCase:
         """
         result: list[tuple[str, str, str | ParsedArticle] | Skip] = []
         for item in read:
-            if isinstance(item, Skip) or not is_restructuredtext(item[0]):
+            if isinstance(item, Skip) or not needs_conversion(item[0]):
                 result.append(item)
                 continue
             path, _, text = item
-            if self.converter is None:
-                reason = "reStructuredText is not converted here"
+            lowered = path.lower()
+            converter = next((c for c in self.converters if lowered.endswith(c.suffixes)), None)
+            if converter is None:
+                reason = f"{_markup_name(path)} is not converted here"
                 result.append(Skip(code=ProblemCode.UNREADABLE, reason=reason))
                 continue
             files = _CheckoutFiles(folder=folder, limit=self.max_article_bytes)
-            converted = await asyncio.to_thread(self.converter.convert, path, text, files)
+            converted = await asyncio.to_thread(converter.convert, path, text, files)
             used += files.used
             if used > self.max_import_bytes:
                 raise ImportTooLargeError(self.max_import_bytes)
-            key = converted_key(path, text, files.read_files, self.converter.version)
+            key = converted_key(path, text, files.read_files, converter.version)
             result.append((path, key, converted_article(path, converted)))
         return result, used
 
@@ -4459,6 +4463,18 @@ class Skip:
     """Why, in words for users."""
     path: str = ""
     """The file's repository path, once known."""
+
+
+def _markup_name(path: str) -> str:
+    """Name an article's markup in words for users.
+
+    Args:
+        path: The article's repository path.
+
+    Returns:
+        ``reStructuredText`` or ``AsciiDoc``.
+    """
+    return "reStructuredText" if is_restructuredtext(path) else "AsciiDoc"
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- counts what it read

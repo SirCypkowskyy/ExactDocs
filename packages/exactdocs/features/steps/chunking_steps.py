@@ -99,3 +99,31 @@ def step_chunk_anchor(context: Context, anchor: str) -> None:
 @then("that chunk still holds its heading as written")
 def step_verbatim_heading(context: Context) -> None:
     assert context.chunk.content.startswith("## HTTPX { #httpx }\n"), context.chunk.content
+
+
+# Issue #769: CommonMark read the 4-space-indented body of `!!!` as an indented code block.
+ADMONITION = (
+    "# Upgrade\n\n"
+    '!!! warning "Check the version"\n\n'
+    "    Install it with `pip install example==1.2`.\n\n"
+    "    ```python\n"
+    "    import example\n"
+    "    ```\n"
+)
+
+
+@given('the article "{path}" has a MkDocs admonition with a "{language}" example in its body')
+def step_admonition(context: Context, path: str, language: str) -> None:
+    assert f"```{language}" in ADMONITION
+    context.article = parse_article(path, ADMONITION)
+
+
+@then('its only chunk names the code language "{language}"')
+def step_only_language(context: Context, language: str) -> None:
+    (context.chunk,) = context.chunks
+    assert context.chunk.code_languages == (language,), context.chunk.code_languages
+
+
+@then("that chunk holds the admonition as written")
+def step_admonition_verbatim(context: Context) -> None:
+    assert context.chunk.content == ADMONITION, context.chunk.content

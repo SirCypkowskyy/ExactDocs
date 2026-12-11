@@ -91,4 +91,4 @@ These are good ideas that do not belong to the main loop yet.
 | Prebuilt, signed index snapshots and a public registry of popular libraries | Depends on the registry and a stable index format |
 | Backup LLM ([model fallback](https://pydantic.dev/docs/ai/capabilities/model-fallback/)) and a remote Monty sandbox worker for multi-process setups | Only matters once agentic mode runs in production at scale |
 | Pattern-based prompt-injection flags on imported docs ([defender](https://pydantic.dev/docs/ai/harness/prompt-injection-defender/), no ML model) | Report-only nice-to-have |
-| Other formats: AsciiDoc, Jupyter notebooks (reStructuredText: IMP-06) | Markdown and reStructuredText cover most repositories |
+| Other formats: Jupyter notebooks, DocBook (reStructuredText and AsciiDoc: IMP-06, IMP-07) | Markdown, reStructuredText and AsciiDoc cover most repositories |
