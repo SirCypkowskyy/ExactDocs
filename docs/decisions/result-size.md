@@ -53,7 +53,10 @@ three of them would lose recall.
 - **With a reranker the target is met.** Three reranked chunks are 28% of ten BM25 chunks, with
   rank 1 10.5 points better and no metric significantly worse. `query-docs` packs whole chunks
   into a budget, so it gets the budget of the same size: a 1,000-token budget filled best first
-  behaves like three chunks.
+  behaves like three chunks. The shipped budget also pays for the notice and footer (about 60
+  tokens) and up to a quarter for the library's rules, so 700 to 940 tokens are left for chunks,
+  and a first chunk larger than that becomes a `read_chunk` pointer. The measured budget kept the
+  first chunk whole and counted chunk text only.
 - **Without a reranker the target is not met.** Every way to return less than about 2,400 tokens
   loses recall@5 or MRR. `query-docs` takes the mildest cut that measured with no loss on
   recall@1, recall@5 or MRR, a budget of 3,000 tokens (2,436 returned, 29% less); it loses
@@ -80,8 +83,8 @@ three of them would lose recall.
 
 - An agent on an instance with a reranker reads about a third of the text per search. An agent
   that needs more context passes a larger `limit`, or reads the chunks the result points to.
-- `query-docs` on an instance without a reranker returns less than a third of what it returned
-  before, at a cost in nDCG@10.
+- `query-docs` on an instance without a reranker answers within 3,000 tokens instead of 10,000,
+  at a cost in nDCG@10.
 - The Context7 comparison keeps its 10,000-token cut (`TOKEN_BUDGET` in
   `evals/retrieval_eval/context7.py`), so its recorded runs stay comparable.
 - Still to measure, with paid model calls: the agent benchmark's accuracy and tool-result tokens

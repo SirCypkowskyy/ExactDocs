@@ -535,7 +535,7 @@ def register_tools(
             ref: Exact imported ref; the default version if empty.
             tags: Only articles with these tags.
             tags_match: 'any' or 'all' of tags.
-            limit: How many results to return, best first; 3 or 5 if empty (see above).
+            limit: How many results to return, best first; if empty, 3 after a reranker, else 5.
             path_prefix: Only articles inside this directory.
             mode: Retrieval mode; the default if empty.
 
@@ -599,7 +599,7 @@ def register_tools(
             ref: Exact imported ref; the default version if empty.
             tags: Only articles with these tags.
             tags_match: 'any' or 'all' of tags.
-            limit: How many results to return, best first.
+            limit: How many results to return, best first; if empty, 3 after a reranker, else 5.
             path_prefix: Only articles inside this directory.
 
         Returns:

@@ -10,6 +10,7 @@ import math
 from collections.abc import Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
+from typing import Any
 
 import httpx2
 import pytest
@@ -483,13 +484,35 @@ async def test_an_unreranked_search_without_a_limit_returns_five() -> None:
     assert len(result.results) == 5
 
 
-async def test_a_search_whose_reranker_failed_returns_five_without_a_limit() -> None:
-    world = await _world(limits=RerankLimits(top_n=8), reranker=ScriptedReranker(scores=[1.0]))
+FAILED_RERANKERS = [
+    ({"scores": [1.0]}, FallbackReason.RERANKER_FAILED),
+    ({"hang": True}, FallbackReason.RERANKER_TIMEOUT),
+]
+
+
+@pytest.mark.parametrize(("failure", "reason"), FAILED_RERANKERS)
+async def test_a_search_whose_reranker_failed_returns_five_without_a_limit(
+    failure: dict[str, Any], reason: FallbackReason
+) -> None:
+    reranker = ScriptedReranker(**failure)
+    world = await _world(limits=RerankLimits(top_n=8, timeout=0.05), reranker=reranker)
 
     result = await world.module.search_docs(SearchDocsQuery(library=LIB, query=QUERY))
 
-    assert result.retrieval.fallback_reason is FallbackReason.RERANKER_FAILED
+    assert result.retrieval.fallback_reason is reason
     assert len(result.results) == 5
+
+
+@pytest.mark.parametrize(("failure", "reason"), FAILED_RERANKERS)
+async def test_query_docs_whose_reranker_failed_gets_three_thousand_tokens(
+    failure: dict[str, Any], reason: FallbackReason
+) -> None:
+    reranker = ScriptedReranker(**failure)
+    world = await _world(limits=RerankLimits(top_n=8, timeout=0.05), reranker=reranker)
+
+    result = await world.module.query_docs(QueryDocsQuery(library_id=LIB, query=QUERY))
+
+    assert (result.fallback_reason, result.budget_chars) == (reason, 12_000)
 
 
 async def test_a_reranked_search_still_returns_the_limit_it_asks_for() -> None:
