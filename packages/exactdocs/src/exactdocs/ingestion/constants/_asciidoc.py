@@ -18,6 +18,14 @@ _MAX_ATTRIBUTE_PASSES: Final[int] = 4
 """How many times a line's ``{name}`` references are substituted (a value may name another)."""
 _MAX_CONDITIONALS: Final[int] = 64
 """How deep ``ifdef``/``ifndef``/``ifeval`` blocks may nest."""
+_MAX_SUBSTITUTED: Final[int] = 2 * 2**20
+"""How many characters attribute references may put into one article; past that they stay as
+written, so attributes that name each other cannot multiply the text."""
+_MAX_COLUMNS: Final[int] = 64
+"""The widest table written as a pipe table (and the largest cell repeat); a wider one is kept as
+text."""
+_MAX_INDENT: Final[int] = 16
+"""The most spaces an include's ``indent`` puts before each line."""
 
 _ADMONITIONS: Final[dict[str, str]] = {
     "NOTE": "NOTE",

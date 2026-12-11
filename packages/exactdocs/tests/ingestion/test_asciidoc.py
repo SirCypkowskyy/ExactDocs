@@ -277,6 +277,21 @@ def test_an_include_that_cannot_be_read_is_named_in_the_article_and_its_problems
     )
 
 
+def test_an_include_in_a_comment_block_is_not_read() -> None:
+    files = Files({"docs/guides/secret.adoc": "Leaked.\n"})
+    source = "Shown.\n\n////\ninclude::secret.adoc[]\n////\n"
+    converted = AsciiDocConverter().convert(PAGE, source, files)
+    assert converted.body == "Shown.\n"
+    assert files.asked == []
+
+
+def test_an_include_in_a_listing_that_cannot_be_read_says_so_in_the_code() -> None:
+    converted = convert("[source,java]\n----\ninclude::Missing.java[]\n----\n")
+    assert converted.body == (
+        "```java\nNot included: Missing.java (not among the imported files).\n```\n"
+    )
+
+
 def test_includes_never_leave_the_repository_or_loop() -> None:
     files = {"docs/guides/self.adoc": "Again.\n\ninclude::self.adoc[]\n"}
     converted = convert(
@@ -342,6 +357,22 @@ def test_an_include_takes_its_lines_and_tags() -> None:
     assert blocks[2] == "```\npackage x;\nclass Main {\n```"
     assert "tag::" not in blocks[3]
     assert "void run() {}" in blocks[3]
+
+
+def test_tag_wildcards_select_tagged_or_untagged_lines() -> None:
+    files = {
+        "docs/guides/t.txt": (
+            "u1\n// tag::x[]\nt1\n// end::x[]\n// tag::y[]\nt2\n// end::y[]\nu2\n"
+        )
+    }
+
+    def lines(tags: str) -> str:
+        return body(f"----\ninclude::t.txt[tags={tags}]\n----\n", files)
+
+    assert lines("!*") == "```\nu1\nu2\n```\n"  # only what is outside tags
+    assert lines("*;!y") == "```\nt1\n```\n"  # tagged regions, not y, nothing untagged
+    assert lines("**;!y") == "```\nu1\nt1\nu2\n```\n"
+    assert lines("!y") == "```\nu1\nt1\nu2\n```\n"
 
 
 def test_an_include_moves_its_section_titles_by_the_level_offset() -> None:
@@ -755,6 +786,48 @@ def test_unclosed_blocks_and_odd_input_never_raise() -> None:
     ):
         converted = convert(source)
         assert isinstance(converted.body, str)
+
+
+def test_attributes_that_multiply_each_other_stop_growing() -> None:
+    lines = [":a0: xxxxxxxxxx"]
+    lines += [f":a{n + 1}: " + f"{{a{n}}}" * 10 for n in range(7)]  # 10**8 characters
+    converted = convert("\n".join(lines) + "\n\n{a7}\n")
+    assert len(converted.body) < 4 * 2**20
+    assert "{a" in converted.body  # past the budget references stay as written
+    assert "attribute references" in converted.problems[0]
+
+
+def test_huge_table_spans_and_repeats_are_cut_to_the_table() -> None:
+    text = body("|===\n|a |b\n.1000000000+|x |y\n1000000000.1000000000+|z\n100000000*|w\n|===\n")
+    assert text.startswith("| a | b |\n| --- | --- |\n| x | y |\n")
+    assert len(text) < 2000
+
+
+def test_a_table_wider_than_the_limit_is_kept_as_text() -> None:
+    for source in (
+        '[cols="100000000*"]\n|===\n|a\n|===\n',
+        "|===\n" + "|c" * 1000 + "\n|===\n",
+        ",===\n" + "a," * 1000 + "\n" + "b\n" * 1000 + ",===\n",
+    ):
+        converted = convert(source)
+        assert converted.body.startswith("```asciidoc\n")
+        assert len(converted.body) < 2 * len(source) + 100
+        assert "table wider than" in converted.problems[0]
+
+
+def test_a_cols_count_in_other_digits_does_not_break_the_article() -> None:
+    converted = convert('[cols="²"]\n|===\n|a |b\n|===\n')
+    assert converted.body.startswith("| a |")  # a table, not the article as plain text
+    assert converted.problems == ()
+
+
+def test_an_include_indent_is_bounded_and_only_takes_digits() -> None:
+    files = {"docs/guides/a.txt": "x\n"}
+    huge = body("----\ninclude::a.txt[indent=1000000000]\n----\n", files)
+    assert huge == "```\n" + " " * 16 + "x\n```\n"
+    odd = convert("== Title\n\n----\ninclude::a.txt[indent=²]\n----\n", files)
+    assert odd.body.startswith("## Title")
+    assert odd.problems == ()
 
 
 def test_deeply_nested_blocks_are_kept_as_text() -> None:

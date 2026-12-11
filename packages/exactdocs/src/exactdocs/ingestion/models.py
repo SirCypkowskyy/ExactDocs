@@ -2163,18 +2163,19 @@ def _clean_pattern(raw: str) -> str:
 class PathSelection:
     """Which repository files are articles: ``include`` minus ``exclude``, only articles' suffixes.
 
-    Articles are ``.md``/``.mdx`` (Markdown) and ``.rst`` (reStructuredText) files, and ``.txt``
-    files (read as reStructuredText) that an include pattern naming ``.txt`` selects (#435).
+    Articles are ``.md``/``.mdx`` (Markdown), ``.rst`` (reStructuredText) and
+    ``.adoc``/``.asciidoc`` (AsciiDoc) files, and ``.txt`` files (read as reStructuredText) that
+    an include pattern naming ``.txt`` selects (#435).
     Patterns are repo-relative with ``/`` (an absolute path, ``..`` or a backslash is refused) and
     **case-sensitive**: ``Docs/`` does not match ``docs/``. Only the suffix is
     case-insensitive. ``docs/`` is a folder and all below it, ``docs`` a file or a folder, ``*``
     and ``?`` stay within one name, ``**`` as a whole name crosses folders, ``{a,b}`` is a choice
     (not nestable; ``{}`` matches nothing; a lone ``}`` is a plain character). No ``include``
-    means every ``.md``/``.mdx``/``.rst`` file. An exclusion always wins.
+    means every article file of those kinds. An exclusion always wins.
     """
 
     include: tuple[str, ...] = ()
-    """Patterns of what to import; empty: every ``.md``/``.mdx``/``.rst`` file."""
+    """Patterns of what to import; empty: every article file (``.md``, ``.rst``, ``.adoc``...)."""
     exclude: tuple[str, ...] = ()
     """Patterns of what to leave out; they win over ``include``."""
 

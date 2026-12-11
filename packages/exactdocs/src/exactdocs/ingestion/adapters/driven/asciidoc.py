@@ -92,9 +92,12 @@ from exactdocs.ingestion.constants._asciidoc import (
     _MARK,
     _MARKED,
     _MAX_ATTRIBUTE_PASSES,
+    _MAX_COLUMNS,
     _MAX_CONDITIONALS,
     _MAX_HEADING_LEVEL,
+    _MAX_INDENT,
     _MAX_NESTING,
+    _MAX_SUBSTITUTED,
     _MONOSPACE,
     _PASSTHROUGH,
     _PLACEHOLDER,
@@ -129,6 +132,8 @@ class _Context:
     """The attributes defined so far, by name."""
     notes: list[str] = field(default_factory=list)
     """What was not converted (an include that could not be read), in order."""
+    budget: int = _MAX_SUBSTITUTED
+    """How many more characters attribute references may put in."""
 
     @property
     def folder(self) -> str:
@@ -157,7 +162,13 @@ class _Context:
             if match[1]:  # \{name}: written as is (the backslash goes in the inline pass)
                 return match[0]
             found = self.attributes.get(match[2].lower(), _BUILTIN_ATTRIBUTES.get(match[2]))
-            return match[0] if found is None else found
+            if found is None:
+                return match[0]
+            if len(found) > self.budget:
+                self.notes.append(f"attribute references past {_MAX_SUBSTITUTED} characters")
+                return match[0]
+            self.budget -= len(found)
+            return found
 
         for _ in range(_MAX_ATTRIBUTE_PASSES):
             if "{" not in text:
@@ -306,6 +317,8 @@ class _Preprocessor:
                 state.active.append(False)
             return True
         if all(state.active) and (include := _INCLUDE.match(line)) and not include[1]:
+            if (state.delimiter or "").startswith("////"):
+                return True  # inside a comment block: dropped unread
             inside = state.verbatim or state.delimiter is not None
             state.out.extend(
                 self._include(include[2], include[3], state.source, state.chain, verbatim=inside)
@@ -470,10 +483,12 @@ class _Preprocessor:
             if optional:
                 return []
             self.context.notes.append(f"include {path or target}: {refused}")
-            return [] if verbatim else ["", f"Not included: {target} ({refused}).", ""]
+            said = f"Not included: {target} ({refused})."
+            return [said] if verbatim else ["", said, ""]
         lines = _selected(text.splitlines(), named)
-        if (indent := named.get("indent", "")).isdigit():
-            lines = [" " * int(indent) + x if x.strip() else x for x in dedented(lines)]
+        if (indent := named.get("indent", "")).isascii() and indent.isdigit():
+            spaces = " " * min(int(indent), _MAX_INDENT)
+            lines = [spaces + x if x.strip() else x for x in dedented(lines)]
         saved = self.leveloffset
         if offset := re.fullmatch(r"\s*([+-]?)(\d+)\s*", named.get("leveloffset", "")):
             number = int(offset[2]) * (-1 if offset[1] == "-" else 1)
@@ -537,10 +552,11 @@ def _tagged(lines: list[str], names: list[str]) -> list[str]:
     Returns:
         The lines kept, without the tag markers.
     """
-    wanted = {n for n in names if not n.startswith("!") and n not in {"*", "**"}}
+    positive = [n for n in names if not n.startswith("!")]
+    wanted = {n for n in positive if n not in {"*", "**"}}
     unwanted = {n[1:] for n in names if n.startswith("!")}
-    untagged = not names or "**" in names or (not wanted and bool(unwanted))
-    tagged = not names or "*" in names or "**" in names
+    untagged = not positive or "**" in positive  # only exclusions: they start from ``**``
+    tagged = "*" not in unwanted and (not positive or "*" in positive or "**" in positive)
     kept: list[str] = []
     open_tags: list[str] = []
     for line in lines:
@@ -554,7 +570,7 @@ def _tagged(lines: list[str], names: list[str]) -> list[str]:
             (tag not in unwanted for tag in reversed(open_tags) if tag in wanted | unwanted), None
         )
         if decided is None:
-            decided = (tagged or untagged) if open_tags else untagged
+            decided = tagged if open_tags else untagged
         if decided:
             kept.append(line)
     return kept
@@ -1109,16 +1125,21 @@ class _Writer:
         first = next((n for n, x in enumerate(inner) if x.strip()), None)
         if first is None:
             return []
+        rows: list[list[str]] = []
         if form in {"csv", "tsv", "dsv"}:
             rows = self._delimited_rows(inner, form, separator)
             width = max((len(r) for r in rows), default=0)
-            grid = [[*r, *[""] * (width - len(r))] for r in rows]
         else:
-            cells = self._cells("\n".join(inner[first:]), separator, depth)
             width = _width(named.get("cols", "")) or len(
                 self._cells(inner[first], separator, depth)
             )
-            grid = _grid(cells, width or 1)
+        if width > _MAX_COLUMNS:
+            self._context.notes.append(f"table wider than {_MAX_COLUMNS} columns, kept as text")
+            return [fence("\n".join(inner), "asciidoc")]
+        if form in {"csv", "tsv", "dsv"}:
+            grid = [[*r, *[""] * (width - len(r))] for r in rows]
+        else:
+            grid = _grid(self._cells("\n".join(inner[first:]), separator, depth), width or 1)
         if not grid:
             return []
         width = len(grid[0])
@@ -1163,7 +1184,7 @@ class _Writer:
             if n > 0:
                 style = specifier[0][-1:] if specifier and specifier[0] else ""
                 written = self._cell(body, style, depth)
-                repeat = int(specifier[1]) if specifier and specifier[1] else 1
+                repeat = min(int(specifier[1]), _MAX_COLUMNS) if specifier and specifier[1] else 1
                 across = int(specifier[2]) if specifier and specifier[2] else 1
                 down = int(specifier[3]) if specifier and specifier[3] else 1
                 cells.extend([(written, across, down)] * repeat)
@@ -1427,7 +1448,7 @@ def _width(columns: str) -> int:
     """
     if not columns.strip():
         return 0
-    if columns.strip().isdigit():
+    if columns.strip().isdecimal():
         return int(columns.strip())
     count = 0
     for entry in re.split(r"[,;]", columns):
@@ -1455,9 +1476,8 @@ def _grid(cells: Sequence[tuple[str, int, int]], width: int) -> list[list[str]]:
         while len(grid) <= row:
             grid.append([""] * width)
         grid[row][column] = text
-        spanned |= {
-            (row + r, column + c) for r in range(down) for c in range(across) if column + c < width
-        }
+        wide, tall = min(across, width - column), min(down, len(cells))  # the rest is outside
+        spanned |= {(row + r, column + c) for r in range(tall) for c in range(wide)}
     return grid
 
 
