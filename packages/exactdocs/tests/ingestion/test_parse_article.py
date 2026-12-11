@@ -175,6 +175,8 @@ def test_front_matter_of_every_fixture_is_json_serialisable(name: str) -> None:
         ("```markdown\n{!examples/fenced.md!}\n```\n", []),
         ("    {!examples/indented.md!}\n", []),
         ("`{!examples/inline.md!}`\n", []),
+        ("Value {!open} or {close!}\n", []),
+        ("{!a.md!} and {!b.md!}\n", ["a.md", "b.md"]),
     ],
 )
 def test_markdown_include_problems_ignore_code_and_repeats(source: str, targets: list[str]) -> None:

@@ -18,8 +18,6 @@ a fix here re-chunks stored articles instead of reusing stale chunk sets.
 CHUNKER_VERSION: Final[int] = 2
 """Bump on any change to how a chunker cuts articles. Like PARSER_VERSION it feeds the config hash.
 """
-_MARKDOWN_INCLUDE: Final[re.Pattern[str]] = re.compile(r"\{!(?P<target>[^\r\n]+?)!\}")
-"""A markdown-include directive and its target, without a line break."""
 MERGED_HEADINGS_VERSION: Final[int] = 1
 """Bump on any change to the heading records of chunks that hold more than one heading (#251). It
 feeds the hash of the configs that can merge headings (a split level above h6, or ``min_chars``),
@@ -77,6 +75,9 @@ _FRONT_MATTER: Final[re.Pattern[str]] = re.compile(
     r"\A---[ \t]*\r?\n(?:(?P<yaml>.*?)\r?\n)?---[ \t]*(?:\r?\n|\Z)", re.DOTALL
 )
 """A YAML front matter block at the start of an article."""
+_MARKDOWN_INCLUDE: Final[re.Pattern[str]] = re.compile(r"\{!(?P<target>[^{}\r\n]+?)!\}")
+"""A markdown-include directive and its target, without a line break or a brace, so text between
+two separate braces (``{!open} or {close!}``, common in MDX) is not taken for one."""
 _NO_ALIASES: Final[str] = "anchors and aliases are not allowed"
 """Why front matter with YAML anchors or aliases is refused (they can blow up in size)."""
 MAX_TAG_RULES: Final[int] = 64
