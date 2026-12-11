@@ -752,7 +752,7 @@ def _job(row: Row) -> Job:
         done=row.done,
         total=row.total,
         problems=problems,
-        notes=sum(p.code is ProblemCode.FRONT_MATTER for p in problems),
+        notes=sum(p.code.is_article_note for p in problems),
         chunked=row.chunked,
         reused=row.reused,
         parsed=row.parsed,

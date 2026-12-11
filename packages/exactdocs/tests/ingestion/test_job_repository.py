@@ -69,6 +69,7 @@ async def test_every_field_survives_a_round_trip(repository: JobRepository) -> N
         .parsing(parsed=3, taken=5)
         .with_problem("assets/logo.png", ProblemCode.BINARY, "binary file")
         .with_problem("guide/ünï.md", ProblemCode.UNDECODABLE, "not text")
+        .with_problem("guide/models.md", ProblemCode.MARKUP, "unexpanded Markdown include: x.md")
         .failed("boom", T0 + timedelta(seconds=9, microseconds=7), code="tag_moved")
     )
 

@@ -1,4 +1,5 @@
-# hadolint configuration for deploy/Dockerfile (CI: "Docker image" job, and the release).
+# hadolint configuration for deploy/Dockerfile and the Cloud Run runners' images
+# (deploy/runners/cloudrun/*/Dockerfile): CI's lint job, and the release.
 ignored:
   # Debian packages are not pinned to a version: the base image is pinned by digest, and the
   # runtime must pick up security fixes of git/openssh/tini with every rebuild, not stay on a

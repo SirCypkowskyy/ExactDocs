@@ -7,8 +7,8 @@
     - Each benchmark's *Every run* page lists every recorded run, back to the first, and sorts and
       filters it: [ingestion](ingestion/history.md), [retrieval](retrieval/history.md),
       [agent](agent/history.md), [comparison](comparison/history.md), [search load](load/history.md).
-    - Hosted models are not measured yet; every recommendation so far is for no models or local
-      models ([Recommended defaults](defaults.md)).
+    - Of the hosted models only two rerankers are measured, Jina's and an LLM judge; every default
+      so far is for no models or local models ([Recommended defaults](defaults.md)).
 
 How ExactDocs is measured, on what data, with what results, and which configuration it
 recommends because of them. The benchmarks of E13 (#344) run on real projects' documentation at

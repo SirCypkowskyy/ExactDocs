@@ -30,6 +30,7 @@ from xml.parsers import expat
 
 import yaml
 from markdown_it import MarkdownIt
+from markdown_it.rules_block import StateBlock
 from markdown_it.token import Token
 
 from exactdocs.ingestion.constants import (
@@ -38,6 +39,7 @@ from exactdocs.ingestion.constants import (
     CHUNKER_VERSION,
     CHUNKERS,
     CONTEXT7_MAX_BYTES,
+    CONVERTED_SUFFIXES,
     DEFAULT_CHUNKER,
     DEFAULT_INTERVAL_MINUTES,
     DEFAULT_KEEP_LAST,
@@ -67,6 +69,7 @@ from exactdocs.ingestion.constants import (
     MAX_LOGO_PIXELS,
     MAX_LOGO_SIDE,
     MAX_LOGO_SVG_ELEMENTS,
+    MAX_MARKUP_REASON,
     MAX_PREVIOUS_VERSION_CHARS,
     MAX_PREVIOUS_VERSIONS,
     MAX_README_LOGOS,
@@ -89,6 +92,7 @@ from exactdocs.ingestion.constants import (
     TAGS,
     JobKind,
 )
+from exactdocs.ingestion.constants._chunker import _ADMONITION_MARKER, _CODE_INDENT
 from exactdocs.ingestion.constants._models import (
     _ALWAYS_INVISIBLE,
     _BAD_REF_CHARS,
@@ -107,6 +111,7 @@ from exactdocs.ingestion.constants._models import (
     _LOGO_NAME,
     _LOGO_WORDS,
     _LOOPBACK,
+    _MARKDOWN_INCLUDE,
     _MAX_BRANCH,
     _MAX_IMAGE_DEPTH,
     _MAX_KEY,
@@ -204,8 +209,50 @@ _FrontMatterLoader.yaml_implicit_resolvers = {
     first: [(tag, regexp) for tag, regexp in resolvers if tag != "tag:yaml.org,2002:timestamp"]
     for first, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
 }
+
+
+# markdown-it calls every block rule with ``silent`` positional.
+def admonition_block(state: StateBlock, start: int, end: int, silent: bool) -> bool:  # ruff: ignore[boolean-type-hint-positional-argument]
+    """Parse a MkDocs ``!!!`` admonition: its marker line, then the lines indented four more.
+
+    The body ends at the first non-blank line indented less; it is parsed as nested blocks, so the
+    admonition is one top-level block. Like a paragraph, it cannot interrupt one.
+
+    Args:
+        state: markdown-it's block state.
+        start: The line that may open an admonition.
+        end: One past the last line this rule may take.
+        silent: Only tell whether one starts here.
+
+    Returns:
+        True when an admonition starts at ``start``.
+    """
+    marker = state.src[state.bMarks[start] + state.tShift[start] : state.eMarks[start]]
+    code = state.sCount[start] - state.blkIndent >= _CODE_INDENT  # an indented code block
+    if code or not _ADMONITION_MARKER.match(marker):
+        return False
+    if silent:
+        return True
+    indent, last = state.blkIndent + _CODE_INDENT, start
+    for line in range(start + 1, end):
+        if not state.isEmpty(line):
+            if state.sCount[line] < indent:
+                break
+            last = line
+    state.push("admonition_open", "div", 1).map = [start, last + 1]
+    saved = state.blkIndent, state.lineMax
+    state.blkIndent, state.lineMax = indent, last + 1
+    state.md.block.tokenize(state, start + 1, last + 1)
+    state.blkIndent, state.lineMax = saved
+    state.push("admonition_close", "div", -1)
+    state.line = last + 1
+    return True
+
+
 _markdown = MarkdownIt("commonmark")
 _readme_markdown = MarkdownIt("commonmark").enable("table")  # a table is not a description
+_include_markdown = MarkdownIt("commonmark")  # an admonition body is prose, so includes count
+_include_markdown.block.ruler.before("paragraph", "admonition", admonition_block)
 
 
 def malformed_front_matter_length(body: str) -> int:
@@ -326,6 +373,38 @@ def parse_article(path: str, source: str) -> ParsedArticle:
         problems=(*problems, *declared_problems),
         images=image_paths(path, body),
     )
+
+
+def markdown_include_problems(body: str) -> tuple[str, ...]:
+    """List the markdown-include targets left unexpanded in an article's prose.
+
+    Fenced, indented and inline code are examples rather than include directives. A repeated
+    target produces one problem, and each reason stays within the common markup-reason limit.
+
+    Args:
+        body: The article's Markdown body.
+
+    Returns:
+        One problem per distinct include target, in document order.
+    """
+    if "{!" not in body:
+        return ()
+    targets = dict.fromkeys(
+        target
+        for token in _include_markdown.parse(body)
+        if token.type == "inline"
+        for child in token.children or ()
+        if child.type == "text"
+        for match in _MARKDOWN_INCLUDE.finditer(child.content)
+        if (target := match["target"].strip())
+    )
+    problems = []
+    for target in targets:
+        reason = f"unexpanded Markdown include: {target}"
+        problems.append(
+            reason if len(reason) <= MAX_MARKUP_REASON else reason[: MAX_MARKUP_REASON - 1] + "…"
+        )
+    return tuple(problems)
 
 
 def _declared(front_matter: Mapping[str, Any]) -> tuple[tuple[str, ...], list[str]]:
@@ -530,6 +609,18 @@ def _title(declared: object, body: str, path: str) -> str:
     return PurePosixPath(path).stem
 
 
+def needs_conversion(path: str) -> bool:
+    """Tell whether an article is in another markup (reStructuredText, AsciiDoc), not Markdown.
+
+    Args:
+        path: The article's repository path.
+
+    Returns:
+        True when a ``MarkupConverter`` writes it as Markdown first.
+    """
+    return path.lower().endswith(CONVERTED_SUFFIXES)
+
+
 def is_restructuredtext(path: str) -> bool:
     """Tell whether an article is reStructuredText (``.rst``, ``.txt``), not Markdown.
 
@@ -552,7 +643,7 @@ class IncludeRefused:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ConvertedArticle:
-    """A reStructuredText article written as Markdown (``MarkupConverter``)."""
+    """An article in another markup written as Markdown (``MarkupConverter``)."""
 
     body: str
     """The Markdown the chunker cuts and the reader shows."""
@@ -561,7 +652,7 @@ class ConvertedArticle:
 
 
 def converted_article(path: str, converted: ConvertedArticle) -> ParsedArticle:
-    """Make the article of a converted reStructuredText file: its title is its first H1.
+    """Make the article of a converted file (reStructuredText, AsciiDoc): its title is its first H1.
 
     It has no front matter, tags or description; its problems are the conversion's.
 
@@ -585,7 +676,7 @@ def converted_article(path: str, converted: ConvertedArticle) -> ParsedArticle:
 def converted_key(path: str, source: str, read: Sequence[tuple[str, str]], converter: str) -> str:
     """Key a converted article by everything its Markdown depends on, as a blob SHA would.
 
-    A reStructuredText article's text depends on its path (relative links) and on every file
+    A converted article's text depends on its path (relative links) and on every file
     its includes read, not only on its own bytes, and must never share a key with a Markdown
     file of the same bytes: chunk sets and stored contents are found by this key.
 
@@ -954,7 +1045,8 @@ class ProblemCode(StrEnum):
     """The instruction files (repo guidance) could not be read; the version has none."""
     MARKUP = "markup"
     """The article was imported, but some of its markup was not converted: an unknown
-    reStructuredText directive or role (kept as text), or an include that could not be read."""
+    reStructuredText directive or role (kept as text), an include (reStructuredText, AsciiDoc)
+    that could not be read, or a Markdown include left unexpanded."""
 
     @property
     def is_skip(self) -> bool:
@@ -966,6 +1058,11 @@ class ProblemCode(StrEnum):
             ProblemCode.CONTEXT7,
             ProblemCode.INSTRUCTION_FILES,
         }
+
+    @property
+    def is_article_note(self) -> bool:
+        """Whether it is a per-article note, listed up to ``MAX_JOB_NOTES`` apart from skips."""
+        return self in {ProblemCode.FRONT_MATTER, ProblemCode.MARKUP}
 
 
 class SyncErrorCode(StrEnum):
@@ -1201,8 +1298,8 @@ class Job:
         """Record a problem with a file; the job goes on.
 
         Skips are kept up to ``MAX_JOB_PROBLEMS``, then counted in one ``truncated`` marker.
-        Notes (``front_matter``) have a separate, lower ``MAX_JOB_NOTES`` and are dropped beyond
-        it, so they can never crowd skips out.
+        Notes on imported articles (``front_matter``, ``markup``) have a separate, lower
+        ``MAX_JOB_NOTES`` and are dropped beyond it, so they can never crowd skips out.
 
         Args:
             path: The file's repository path.
@@ -1212,7 +1309,7 @@ class Job:
         Returns:
             The job with the problem recorded, counted or dropped.
         """
-        if code is ProblemCode.FRONT_MATTER:
+        if code.is_article_note:
             if self.notes >= MAX_JOB_NOTES:
                 return self
             problem = FileProblem(path=path, code=code, reason=reason)
@@ -2149,18 +2246,19 @@ def _clean_pattern(raw: str) -> str:
 class PathSelection:
     """Which repository files are articles: ``include`` minus ``exclude``, only articles' suffixes.
 
-    Articles are ``.md``/``.mdx`` (Markdown) and ``.rst`` (reStructuredText) files, and ``.txt``
-    files (read as reStructuredText) that an include pattern naming ``.txt`` selects (#435).
+    Articles are ``.md``/``.mdx`` (Markdown), ``.rst`` (reStructuredText) and
+    ``.adoc``/``.asciidoc`` (AsciiDoc) files, and ``.txt`` files (read as reStructuredText) that
+    an include pattern naming ``.txt`` selects (#435).
     Patterns are repo-relative with ``/`` (an absolute path, ``..`` or a backslash is refused) and
     **case-sensitive**: ``Docs/`` does not match ``docs/``. Only the suffix is
     case-insensitive. ``docs/`` is a folder and all below it, ``docs`` a file or a folder, ``*``
     and ``?`` stay within one name, ``**`` as a whole name crosses folders, ``{a,b}`` is a choice
     (not nestable; ``{}`` matches nothing; a lone ``}`` is a plain character). No ``include``
-    means every ``.md``/``.mdx``/``.rst`` file. An exclusion always wins.
+    means every article file of those kinds. An exclusion always wins.
     """
 
     include: tuple[str, ...] = ()
-    """Patterns of what to import; empty: every ``.md``/``.mdx``/``.rst`` file."""
+    """Patterns of what to import; empty: every article file (``.md``, ``.rst``, ``.adoc``...)."""
     exclude: tuple[str, ...] = ()
     """Patterns of what to leave out; they win over ``include``."""
 

@@ -1,0 +1,67 @@
+include::../shared/attributes.adoc[]
+= Configuring TLS for {project_name}
+Acme Docs Team
+:description: How to serve {project_name} over HTTPS.
+
+{project_name} {project_version} serves HTTPS once a keystore is configured.
+Values such as {not_defined} are shown as written.
+
+ifeval::[{project_community} == true]
+Community builds read the keystore from the `conf/` folder.
+endif::[]
+ifdef::project_product[]
+Product-only: the keystore comes from the vault.
+endif::[]
+ifndef::project_product[]
+No vault is needed for the community build.
+endif::[]
+
+[[keystores]]
+== Keystores
+
+A keystore holds the server certificate and its private key.
+See <<truststores>> for the certificates the server trusts.
+
+include::partials/keystore-formats.adoc[leveloffset=+2]
+
+.Starting with a keystore
+[source,bash,subs="attributes+"]
+----
+bin/acme.sh start --https-key-store-file=conf/server.keystore # <1>
+# {project_name} {project_version}
+----
+<1> The path is relative to the installation folder.
+
+NOTE: The keystore password is read from the `KS_PASSWORD` variable.
+
+=== Configuring the keystore in code
+
+[source,java]
+----
+include::examples/TlsSetup.java[tags=configure]
+----
+
+[[truststores]]
+== Truststores
+
+[WARNING]
+====
+Never disable certificate checks in production.
+====
+
+.TLS options
+[cols="1,1,2",options="header"]
+|===
+|Option |Default |Description
+
+|`https-port`
+|8443
+|The port HTTPS listens on.
+
+|`https-protocols`
+|TLSv1.3
+|The protocols *allowed*, comma separated.
+|===
+
+* Back to <<keystores,the keystores>>.
+* Quickstarts: {quickstartRepo_link}[the quickstart repository].

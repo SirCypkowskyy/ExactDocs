@@ -147,7 +147,7 @@ export const addMessages = defineMessages(
         "One of the paths isn't valid. Use folders, files or globs like docs/ or docs/**/*.md.",
       invalidTag: (hint: string) => `A tag isn't valid. ${hint}`,
       noArticles:
-        "No Markdown files match these paths. Widen them, or clear them to take every .md, .mdx and .rst file.",
+        "No documentation files match these paths. Widen them, or clear them to take every .md, .mdx, .rst and .adoc file.",
       refused: "Check the form and try again. The server refused something in it.",
       importing: "Already being imported.",
       versionExists: "Already a version of this library.",
@@ -307,7 +307,7 @@ export const addMessages = defineMessages(
         "Jedna ze ścieżek jest nieprawidłowa. Użyj folderów, plików lub wzorców glob, np. docs/ lub docs/**/*.md.",
       invalidTag: (hint) => `Tag jest nieprawidłowy. ${hint}`,
       noArticles:
-        "Żaden plik Markdown nie pasuje do tych ścieżek. Poszerz je albo wyczyść, aby objąć wszystkie pliki .md, .mdx i .rst.",
+        "Żaden plik dokumentacji nie pasuje do tych ścieżek. Poszerz je albo wyczyść, aby objąć wszystkie pliki .md, .mdx, .rst i .adoc.",
       refused: "Sprawdź formularz i spróbuj ponownie. Serwer odrzucił część danych.",
       importing: "Ta wersja jest już importowana.",
       versionExists: "To już jest wersja tej biblioteki.",

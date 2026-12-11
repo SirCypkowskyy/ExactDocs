@@ -24,6 +24,7 @@
 | [Retrieval mode rules](retrieval-mode-rules.md) | Who may use which retrieval mode, the order a search picks its mode in, and what a refusal does |
 | [The one-line notice and the `retrieval` field](retrieval-report.md) | What every result's notice says, how a search result reports the mode, its steps and models, and why the fields it replaced were removed at once |
 | [The release check](release-check.md) | Why the check for a newer release is off by default, asks PyPI, and goes through the instance's proxy |
+| [Paths that differ only in letter case](case-twin-paths.md) | Why an import on a case-insensitive disk leaves both twins out and lists them, rather than importing both |
 
 ## All decisions
 
@@ -37,6 +38,7 @@
 | Git | The **system `git` binary** (in the Docker image; documented requirement for `uvx`), for `--filter=blob:none`, shallow fetch and sparse checkout |
 | REST API | `/api/v1`, described by OpenAPI; the **only** API the web UI and the CLI use |
 | Data location | Docker: `/data`; `uvx`: the platform user-data directory; stdio MCP uses the same default path |
+| Platforms (see [Supported platforms](../getting-started/index.md#supported-platforms)) | **Linux and macOS** natively; Windows through Docker or WSL2. Native Windows is refused at startup with one line, not ported: file locks use `fcntl` and git runs in its own process group (`killpg`), and a port would need `msvcrt` locks and Job Objects for a platform Docker and WSL2 already cover. CI tests Linux only (#775) |
 | Agent stack (see [AI retrieval decisions](ai-retrieval.md)) | `pydantic-ai-slim` 2.73.0 + [`pydantic-ai-harness`](https://pydantic.dev/docs/ai/harness/) 0.73.0 and `pydantic-monty` (Code Mode without the harness's `[codemode]` extra, which pulls an unused search client), pinned to matching versions, in an optional `exactdocs[ai]` extra;<br/>never imported when no LLM or embedding model is configured |
 | Web UI auth (diagram: [Authentication](../flows/authentication.md)) | Server **session cookie** (HttpOnly); API tokens are for MCP, REST and the CLI |
 | MCP auth | API tokens verified by a FastMCP `TokenVerifier` (the token acts as its user);<br/>with ACL-01, FastMCP OAuth/OIDC (`OIDCProxy`) is combined with API tokens via `MultiAuth`, so web hosts (Claude, ChatGPT) can connect;<br/>OAuth discovery routes (`/.well-known/...`) are served at the root |
