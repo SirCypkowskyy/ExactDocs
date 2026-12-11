@@ -24,6 +24,7 @@ from exactdocs.retrieval.constants import (
     DEFAULT_BM25_CACHE_THRESHOLD,
     DEFAULT_EMBEDDING_BATCH,
     DEFAULT_QUERY_DOCS_TOKEN_BUDGET,
+    DEFAULT_SEARCH_LIMIT,
     EXTERNAL_HIT_MARGIN,
     EXTERNAL_PAGE,
     EXTERNAL_WRITE_ATTEMPTS,
@@ -49,6 +50,8 @@ from exactdocs.retrieval.constants import (
     QUERY_EMBEDDING_TIMEOUT,
     QUERY_HITS_CAP,
     READ_BEFORE_STOP,
+    RERANKED_QUERY_DOCS_TOKEN_BUDGET,
+    RERANKED_SEARCH_LIMIT,
     RRF_DEPTH,
     RULE_FRAMING_CHARS,
     RULES_FRAMING_CHARS,
@@ -63,6 +66,7 @@ from exactdocs.retrieval.constants import (
     SPEND_SCOPE_USER,
     TOKENS_PER_MILLION,
     UNKNOWN_MANIFEST_GRACE,
+    WHOLE_FIRST_CHUNK_TOKEN_CAP,
 )
 from exactdocs.retrieval.dtos import (
     AccountRetrievalOut,
@@ -2271,15 +2275,15 @@ class SearchDocsUseCase:
             version=version,
             query=text.value,
             tag_filter=tag_filter,
-            limit=query.limit,
+            limit=query.limit or DEFAULT_SEARCH_LIMIT,
         )
         mode = choice.mode.value
         prefix = query.path_prefix
         # A prefix narrows a deeper ranking (the backends filter tags, not paths); the agentic
         # explorer is not asked for more picks than shown, only its picks are filtered.
-        pool = query.limit
+        pool = query.limit or DEFAULT_SEARCH_LIMIT
         if prefix and choice.mode is not RetrievalMode.AGENTIC:
-            pool = max(query.limit, PATH_PREFIX_POOL)
+            pool = max(pool, PATH_PREFIX_POOL)
         with self.tracer.span(f"{SEARCH_DOCS}.rank", mode=mode) as rank:
             answer = await self.modes.run(choice, version, text.value, tag_filter, pool)
             rank.answered_by(answer.mode.value)
@@ -2293,7 +2297,9 @@ class SearchDocsUseCase:
             with self.tracer.span(f"{SEARCH_DOCS}.{stage}", mode=answer.mode.value):
                 answer, reread = await self.modes.rerank(choice, version, text.value, answer)
             read = {**read, **reread}
-        answer = answer.cut(query.limit)
+        # Unasked, a reranked answer is cut to its best three: as good as ten unreranked (#734).
+        default = RERANKED_SEARCH_LIMIT if answer.reranked > 0 else DEFAULT_SEARCH_LIMIT
+        answer = answer.cut(query.limit or default)
         if answer.fallback_reason is not None:
             self.tracer.fallback(mode=answer.mode.value, reason=answer.fallback_reason.value)
         with self.tracer.span(f"{SEARCH_DOCS}.chunks", mode=answer.mode.value):
@@ -3781,7 +3787,9 @@ def _cost(section: DocSectionOut) -> int:
     )
 
 
-def _pack(sections: Sequence[DocSectionOut], room: int) -> list[DocSectionOut]:
+def _pack(
+    sections: Sequence[DocSectionOut], room: int, *, first_room: int | None = None
+) -> list[DocSectionOut]:
     """Take sections in order while they fit ``room``; a chunk that never could becomes a pointer.
 
     A chunk is never cut. One that merely finds the room used up is skipped, and a smaller one
@@ -3790,11 +3798,16 @@ def _pack(sections: Sequence[DocSectionOut], room: int) -> list[DocSectionOut]:
     Args:
         sections: The sections, best first.
         room: The characters left for them.
+        first_room: The most the first section may take whole, even past ``room``; the rest
+            fill what is left. None: the first is packed like the rest.
 
     Returns:
         The sections kept, in order, some of them pointers.
     """
     used, kept = 0, []
+    if first_room is not None and sections and _cost(sections[0]) <= first_room:
+        used, kept = _cost(sections[0]), [sections[0]]
+        sections = sections[1:]
     for section in sections:
         shown = section if _cost(section) <= room else section.as_pointer()
         if used + _cost(shown) <= room:
@@ -3837,8 +3850,9 @@ class QueryDocsUseCase:
     known: LibraryVersions | None = None
     """The library's imported versions: a ref with or without a leading ``v`` finds its version,
     and a ref that names none is told them (#605); only the exact ref without it."""
-    token_budget: int = DEFAULT_QUERY_DOCS_TOKEN_BUDGET
-    """Size budget of an answer, in estimated tokens."""
+    token_budget: int | None = None
+    """Size budget of an answer, in estimated tokens; ``None``: ``RERANKED_QUERY_DOCS_TOKEN_BUDGET``
+    when a reranker reordered the chunks, else ``DEFAULT_QUERY_DOCS_TOKEN_BUDGET`` (#734)."""
     tracer: SearchTracer = field(default_factory=UntracedSearches)
     """Observes the search and its stages (traces); records nothing by default."""
     access: AccessPolicy
@@ -3939,12 +3953,25 @@ class QueryDocsUseCase:
         ]
         if query.language:
             sections = language_first(sections, lambda s: s.code_languages, query.language)
-        budget = self.token_budget * CHARS_PER_TOKEN
+        tokens = self.token_budget or (
+            RERANKED_QUERY_DOCS_TOKEN_BUDGET
+            if answer.reranked > 0
+            else DEFAULT_QUERY_DOCS_TOKEN_BUDGET
+        )
+        budget = tokens * CHARS_PER_TOKEN
         room = budget - len(NOTICE) - FOOTER_CHARS - sum(len(n) + 1 for n in notes)
         rules = _fit_rules(version.rules, room // RULES_SHARE)
         if rules:
             room -= RULES_FRAMING_CHARS + sum(RULE_FRAMING_CHARS + len(r) for r in rules)
-        kept = _pack(sections, room)
+        # A default budget is the measured one (#734), up to the answer size before it; an
+        # operator's budget stays a hard cap.
+        kept = _pack(
+            sections,
+            room,
+            first_room=None
+            if self.token_budget
+            else room + WHOLE_FIRST_CHUNK_TOKEN_CAP * CHARS_PER_TOKEN - budget,
+        )
         return QueryDocsResult(
             library=version.library,
             version=version.version,

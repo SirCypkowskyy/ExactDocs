@@ -4,11 +4,14 @@ import os
 import shutil
 import signal
 import socket
+import subprocess  # ruff: ignore[suspicious-subprocess-import]
 import sys
 import threading
 import time
+from asyncio.subprocess import Process
 from collections.abc import Iterator
 from pathlib import Path
+from typing import cast
 
 import pytest
 
@@ -192,7 +195,7 @@ async def test_a_helper_that_outlives_git_is_killed_too(tmp_path: Path) -> None:
 
 def open_files() -> int:
     """File descriptors this process has open."""
-    return len(list(Path("/proc/self/fd").iterdir()))
+    return len(list(Path("/dev/fd").iterdir()))  # on Linux a link to /proc/self/fd
 
 
 async def test_a_timed_out_call_leaves_no_pipe_open(tmp_path: Path) -> None:
@@ -353,6 +356,18 @@ async def test_a_flood_of_refs_is_cut_off_at_once_and_reported(tmp_path: Path) -
 
     assert time.monotonic() - started < 5  # not the 30 s timeout
     assert await gone(marker), processes_mentioning(marker)
+
+
+def test_killing_a_group_left_with_only_a_zombie_is_not_an_error() -> None:
+    # macOS answers EPERM, not ESRCH, when every process in the group is an unreaped zombie
+    # (#771). Popen, because asyncio's child watcher would reap the leader first.
+    process = subprocess.Popen([sys.executable, "-c", ""], start_new_session=True)
+    try:
+        os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOWAIT)  # exited, not reaped
+
+        git_cli._kill_group(cast("Process", process))  # ruff: ignore[private-member-access]
+    finally:
+        process.wait()
 
 
 async def test_only_a_few_git_processes_run_at_once(tmp_path: Path) -> None:

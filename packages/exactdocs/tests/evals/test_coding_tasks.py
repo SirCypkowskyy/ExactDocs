@@ -187,9 +187,8 @@ async def test_the_sandbox_kills_a_command_at_its_wall_limit(tmp_path: Path) -> 
     assert ran.seconds < 10
 
 
-async def test_the_sandbox_limits_cpu_time_and_memory(tmp_path: Path) -> None:
-    sandbox = ProcessSandbox()
-    spin = await sandbox.run(
+async def test_the_sandbox_limits_cpu_time(tmp_path: Path) -> None:
+    spin = await ProcessSandbox().run(
         [sys.executable, "-c", "while True: pass"],
         cwd=tmp_path,
         writable=tmp_path,
@@ -197,7 +196,16 @@ async def test_the_sandbox_limits_cpu_time_and_memory(tmp_path: Path) -> None:
         env={"PATH": "/usr/bin:/bin"},
         limits=Limits(wall_seconds=30, cpu_seconds=1),
     )
-    hog = await sandbox.run(
+
+    assert not spin.timed_out
+    assert spin.exit_code is not None
+    assert spin.exit_code != 0  # SIGXCPU, then SIGKILL
+    assert spin.seconds < 20
+
+
+@pytest.mark.skipif(sys.platform == "darwin", reason="macOS refuses RLIMIT_DATA: not limited")
+async def test_the_sandbox_limits_memory(tmp_path: Path) -> None:
+    hog = await ProcessSandbox().run(
         [sys.executable, "-c", "b = bytearray(1024 * 1024 * 1024); print('allocated')"],
         cwd=tmp_path,
         writable=tmp_path,
@@ -206,10 +214,6 @@ async def test_the_sandbox_limits_cpu_time_and_memory(tmp_path: Path) -> None:
         limits=Limits(wall_seconds=30, memory_mb=256),
     )
 
-    assert not spin.timed_out
-    assert spin.exit_code is not None
-    assert spin.exit_code != 0  # SIGXCPU, then SIGKILL
-    assert spin.seconds < 20
     assert hog.exit_code != 0
     assert "MemoryError" in hog.output
     assert "allocated" not in hog.output.splitlines()

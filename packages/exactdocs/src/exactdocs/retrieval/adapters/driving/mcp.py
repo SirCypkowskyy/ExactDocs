@@ -506,7 +506,7 @@ def register_tools(
             Field(max_length=MAX_TAGS, description="Only articles with these tags"),
         ] = None,
         tags_match: Annotated[TagMatch, Field(description="'any' or 'all' of tags")] = TagMatch.ANY,
-        limit: SearchLimit = 5,
+        limit: SearchLimit | None = None,
         path_prefix: PathPrefix = "",
         mode: Annotated[
             str | None,
@@ -524,7 +524,8 @@ def register_tools(
         It never falls back to another version; pass `ref` to pin one (a ref that misses or adds
         only a leading `v` is read as that version, noted). `path_prefix` keeps the articles of
         one directory, as `list_articles` does. An empty optional argument counts as not given;
-        a library name is resolved to its ID; a `limit` out of range is clamped.
+        a library name is resolved to its ID; a `limit` out of range is clamped. Without a
+        `limit` it returns 3 results when a reranker reordered them, else 5.
         Words in double quotes ("too large") match only that exact phrase, in every mode; the
         other words match if any of them is there.
 
@@ -534,7 +535,7 @@ def register_tools(
             ref: Exact imported ref; the default version if empty.
             tags: Only articles with these tags.
             tags_match: 'any' or 'all' of tags.
-            limit: How many results to return, best first.
+            limit: How many results to return, best first; if empty, 3 after a reranker, else 5.
             path_prefix: Only articles inside this directory.
             mode: Retrieval mode; the default if empty.
 
@@ -587,7 +588,7 @@ def register_tools(
             Field(max_length=MAX_TAGS, description="Only articles with these tags"),
         ] = None,
         tags_match: Annotated[TagMatch, Field(description="'any' or 'all' of tags")] = TagMatch.ANY,
-        limit: SearchLimit = 5,
+        limit: SearchLimit | None = None,
         path_prefix: PathPrefix = "",
     ) -> ToolResult:
         """Search one library version and show the results as UI (the description is the tool's).
@@ -598,7 +599,7 @@ def register_tools(
             ref: Exact imported ref; the default version if empty.
             tags: Only articles with these tags.
             tags_match: 'any' or 'all' of tags.
-            limit: How many results to return, best first.
+            limit: How many results to return, best first; if empty, 3 after a reranker, else 5.
             path_prefix: Only articles inside this directory.
 
         Returns:

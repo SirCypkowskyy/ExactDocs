@@ -10,6 +10,7 @@ import math
 from collections.abc import Sequence
 from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass, field
+from typing import Any
 
 import httpx2
 import pytest
@@ -260,6 +261,7 @@ async def _world(
     roles: InstanceRoles | None = None,
     limits: RerankLimits | None = None,
     reranker: ScriptedReranker | None = None,
+    sections: Sequence[str] = SECTIONS,
 ) -> World:
     chunks = InMemoryChunkRepository()
     index = InMemorySearchIndex(chunks=chunks)
@@ -314,7 +316,7 @@ async def _world(
                         )
                     ],
                 )
-                for i, text in enumerate(SECTIONS)
+                for i, text in enumerate(sections)
             ],
         )
     )
@@ -427,6 +429,34 @@ async def test_query_docs_is_reranked_too() -> None:
     assert [s.content for s in result.sections[:3]] == SECTIONS[2::-1]
 
 
+async def test_query_docs_budget_is_a_thousand_tokens_reranked_and_three_thousand_not() -> None:
+    reranked = await _world(limits=RerankLimits(top_n=3))
+    unreranked = await _world(roles=InstanceRoles())
+
+    small = await reranked.module.query_docs(QueryDocsQuery(library_id=LIB, query=QUERY))
+    large = await unreranked.module.query_docs(QueryDocsQuery(library_id=LIB, query=QUERY))
+
+    assert (small.budget_chars, large.budget_chars) == (4_000, 12_000)
+
+
+async def test_query_docs_returns_the_best_chunk_whole_even_past_the_default_budget() -> None:
+    big = "Retry " + "x" * 5_000  # over the 4,000 characters of 1,000 tokens; BM25 ranks it last
+    world = await _world(limits=RerankLimits(top_n=9), sections=[*SECTIONS, big])
+
+    result = await world.module.query_docs(QueryDocsQuery(library_id=LIB, query=QUERY))
+
+    assert (result.budget_chars, result.sections[0].content) == (4_000, big)
+
+
+async def test_a_best_chunk_over_the_old_10_000_token_budget_is_still_a_pointer() -> None:
+    huge = "Retry " + "x" * 40_000  # over 10,000 tokens: larger than any answer before #734
+    world = await _world(limits=RerankLimits(top_n=9), sections=[*SECTIONS, huge])
+
+    result = await world.module.query_docs(QueryDocsQuery(library_id=LIB, query=QUERY))
+
+    assert (result.sections[0].too_large, result.sections[0].content) == (True, "")
+
+
 async def test_a_library_with_ai_off_is_never_sent_to_the_reranker() -> None:
     world = await _world()
     await world.module.set_library_retrieval(
@@ -451,6 +481,65 @@ async def test_without_a_reranker_role_nothing_is_reranked() -> None:
         result.retrieval.fallback_reason,
     ) == (False, 0, None)
     assert not world.reranker.calls
+
+
+# ---------------------------------------------------------------- default result size (#734)
+
+
+async def test_a_reranked_search_without_a_limit_returns_its_best_three() -> None:
+    world = await _world(limits=RerankLimits(top_n=8))
+
+    result = await world.module.search_docs(SearchDocsQuery(library=LIB, query=QUERY))
+
+    assert len(result.results) == 3
+    assert result.coverage.complete is False
+
+
+async def test_an_unreranked_search_without_a_limit_returns_five() -> None:
+    world = await _world(roles=InstanceRoles())
+
+    result = await world.module.search_docs(SearchDocsQuery(library=LIB, query=QUERY))
+
+    assert len(result.results) == 5
+
+
+FAILED_RERANKERS = [
+    ({"scores": [1.0]}, FallbackReason.RERANKER_FAILED),
+    ({"hang": True}, FallbackReason.RERANKER_TIMEOUT),
+]
+
+
+@pytest.mark.parametrize(("failure", "reason"), FAILED_RERANKERS)
+async def test_a_search_whose_reranker_failed_returns_five_without_a_limit(
+    failure: dict[str, Any], reason: FallbackReason
+) -> None:
+    reranker = ScriptedReranker(**failure)
+    world = await _world(limits=RerankLimits(top_n=8, timeout=0.05), reranker=reranker)
+
+    result = await world.module.search_docs(SearchDocsQuery(library=LIB, query=QUERY))
+
+    assert result.retrieval.fallback_reason is reason
+    assert len(result.results) == 5
+
+
+@pytest.mark.parametrize(("failure", "reason"), FAILED_RERANKERS)
+async def test_query_docs_whose_reranker_failed_gets_three_thousand_tokens(
+    failure: dict[str, Any], reason: FallbackReason
+) -> None:
+    reranker = ScriptedReranker(**failure)
+    world = await _world(limits=RerankLimits(top_n=8, timeout=0.05), reranker=reranker)
+
+    result = await world.module.query_docs(QueryDocsQuery(library_id=LIB, query=QUERY))
+
+    assert (result.fallback_reason, result.budget_chars) == (reason, 12_000)
+
+
+async def test_a_reranked_search_still_returns_the_limit_it_asks_for() -> None:
+    world = await _world(limits=RerankLimits(top_n=8))
+
+    result = await world.module.search_docs(SearchDocsQuery(library=LIB, query=QUERY, limit=50))
+
+    assert len(result.results) == len(SECTIONS)
 
 
 # ---------------------------------------------------------------- failures never fail a search

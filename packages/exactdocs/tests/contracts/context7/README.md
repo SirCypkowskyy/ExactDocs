@@ -42,7 +42,9 @@ golden-text test in `tests/retrieval/test_resolve_library_id.py`.
 Blocks are `### <heading path>`, `Source: <link>`, `Chunk: <id>` and the verbatim text, separated
 by 32 dashes. A chunk too large for the budget is a block with no text, saying to fetch it with
 `read_chunk`. A last line states how many matching chunks did not fit. The budget
-(`EXACTDOCS_QUERY_DOCS_TOKEN_BUDGET`, at least 500) covers the whole payload, notice included, and
+(`EXACTDOCS_QUERY_DOCS_TOKEN_BUDGET`, at least 500; unset, 1,000 tokens after a reranker and
+3,000 without one, and then the best chunk is whole up to 10,000 tokens) covers the whole payload,
+notice included, and
 counts a token as 4 characters; that undercounts CJK text and dense code. `language` reorders the
 best 50 matches; it does not filter.
 

@@ -147,8 +147,8 @@ class SearchDocsQuery(_Dto):
     """Only chunks of articles so tagged. Case-insensitive; a comma separates tags."""
     tags_match: TagMatch = Field(default=TagMatch.ANY)
     """`any`: at least one of `tags`; `all`: every one."""
-    limit: int = Field(default=5, ge=1, le=50)
-    """How many results to return, best first."""
+    limit: int | None = Field(default=None, ge=1, le=50)
+    """How many results to return, best first; none: 3 when a reranker reordered them, else 5."""
     mode: str | None = Field(default=None, max_length=MAX_NAME)
     """`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`, if configured; default: the
     library's mode, else the instance's, else the best one configured.
@@ -1549,7 +1549,8 @@ class QueryDocsResult(_Dto):
     cache_hit: bool = False
     """An agentic search answered from the agentic answer cache (no agent ran)."""
     sections: list[DocSectionOut]
-    """The chunks that fit the budget, best first; one too large on its own is a pointer."""
+    """The chunks that fit the budget, best first; one too large on its own is a pointer. Under a
+    default budget the first is whole up to ``WHOLE_FIRST_CHUNK_TOKEN_CAP``."""
     omitted: int
     """Matching chunks neither shown nor pointed to: the budget was used up."""
     budget_chars: int

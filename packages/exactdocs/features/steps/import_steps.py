@@ -78,6 +78,9 @@ class SwitchableGit:
             raise RepositoryUnreachableError(reason)
         return self.git.fetch_files(*args, **kwargs)  # ty: ignore[invalid-argument-type]
 
+    def left_out(self, folder: Path) -> tuple[str, ...]:
+        return self.git.left_out(folder)
+
 
 class HeldChunker:
     """The real chunker; ``held`` makes cutting wait until it is cleared (it runs in a thread).

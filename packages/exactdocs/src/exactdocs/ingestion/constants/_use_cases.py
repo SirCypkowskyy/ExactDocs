@@ -33,5 +33,10 @@ MAX_CONTROL_RATIO: Final[float] = 0.02
 """Share of control characters above which a decoded file is not text."""
 _NOT_TEXT: Final[str] = "not text in any supported encoding"
 """Why a file that decodes in no supported encoding is skipped."""
+_CASE_CLASH: Final[str] = (
+    "its path differs from another file's only in letter case (in its name or a folder's), "
+    "which this server's disk cannot keep apart"
+)
+"""Why a file the checkout left out (``GitGateway.left_out``) is skipped (#773)."""
 _MAX_DOUBLINGS: Final[int] = 16
 """Most times the wait after failed auto-sync checks doubles."""

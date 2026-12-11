@@ -63,7 +63,7 @@ from exactdocs.ingestion.constants import (
     WEBHOOK_SECRET_BYTES,
     JobKind,
 )
-from exactdocs.ingestion.constants._use_cases import _BOMS, _MAX_DOUBLINGS, _NOT_TEXT
+from exactdocs.ingestion.constants._use_cases import _BOMS, _CASE_CLASH, _MAX_DOUBLINGS, _NOT_TEXT
 from exactdocs.ingestion.dtos import (
     AddedLibrary,
     AddedVersion,
@@ -2965,7 +2965,9 @@ class ImportVersionUseCase:
                     ),
                     stack=stack,
                 )
-                paths = await step("list the selected files", lambda: _list(checkout, source))
+                paths = await step(
+                    "list the selected files", lambda: _list(self.gateway, checkout, source)
+                )
                 articles, wanted = await self._articles(
                     checkout, job.library, job.version, paths, source, chunker, progress
                 )
@@ -3670,8 +3672,12 @@ class ImportVersionUseCase:
         """
         read: list[tuple[str, str, str] | Skip] = []
         used = given.used
+        left = set(self.gateway.left_out(folder))
         for offset, path in enumerate(given.paths, 1):
-            result = await asyncio.to_thread(_load, folder, path, self.max_article_bytes)
+            if path in left:
+                result = Skip(code=ProblemCode.UNREADABLE, reason=_CASE_CLASH)
+            else:
+                result = await asyncio.to_thread(_load, folder, path, self.max_article_bytes)
             if isinstance(result, Skip):
                 read.append(result)
             else:
@@ -3986,10 +3992,11 @@ class _Checkout:
         return self.fetched
 
 
-async def _list(checkout: _Checkout, source: ImportSource) -> list[str]:
-    """List the selected files of the checkout.
+async def _list(gateway: GitGateway, checkout: _Checkout, source: ImportSource) -> list[str]:
+    """List the selected files of the checkout, with the ones it left out (``_read`` skips them).
 
     Args:
+        gateway: Says which files the checkout left out.
         checkout: The commit's checkout.
         source: The library's settings.
 
@@ -4002,8 +4009,9 @@ async def _list(checkout: _Checkout, source: ImportSource) -> list[str]:
     # Only the walk of the checkout is `checkout_unreadable`; a fetch that fails on the disk
     # (full, out of file handles) fails as itself.
     folder = await checkout.folder()
+    left = [path for path in gateway.left_out(folder) if source.selection.selects(path)]
     try:
-        return await asyncio.to_thread(_selected_files, folder, source.selection)
+        return sorted([*await asyncio.to_thread(_selected_files, folder, source.selection), *left])
     except OSError as error:
         raise CheckoutUnreadableError from error
 
