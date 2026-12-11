@@ -28,7 +28,7 @@ from markdown_it.token import Token
 from exactdocs.ingestion import models
 from exactdocs.ingestion.constants import DEFAULT_CHUNKER
 from exactdocs.ingestion.constants._chunker import (
-    _ADMONITION,
+    _ADMONITION_MARKER,
     _ANCHOR_DROP,
     _ATTRIBUTE_ID,
     _ATTRIBUTE_LIST,
@@ -60,7 +60,8 @@ def _admonition(state: StateBlock, start: int, end: int, silent: bool) -> bool: 
         True when an admonition starts at ``start``.
     """
     marker = state.src[state.bMarks[start] + state.tShift[start] : state.eMarks[start]]
-    if state.sCount[start] - state.blkIndent >= _CODE_INDENT or not _ADMONITION.match(marker):
+    code = state.sCount[start] - state.blkIndent >= _CODE_INDENT  # an indented code block
+    if code or not _ADMONITION_MARKER.match(marker):
         return False
     if silent:
         return True
@@ -437,7 +438,7 @@ def _sections(tokens: list[Token], line_count: int, skip: int) -> list[_Section]
     stack: list[tuple[int, str]] = []
     anchors: set[str] = set()
     depth = 0  # MDX components and block HTML elements open at this point
-    hidden = _in_admonitions(tokens)
+    inside = _in_admonitions(tokens)  # tokens in an admonition
     for i, token in enumerate(tokens):
         if token.level == 0 and token.type == "heading_open":
             depth = 0
@@ -454,7 +455,7 @@ def _sections(tokens: list[Token], line_count: int, skip: int) -> list[_Section]
                 sections[-1].fences.append((token.map[0], language))
         # The web reader gives a heading in an admonition no anchor, so neither does the chunker.
         elif (
-            token.type == "heading_open" and i not in hidden and token.map and token.map[0] >= skip
+            token.type == "heading_open" and i not in inside and token.map and token.map[0] >= skip
         ):
             given = _attribute_id(tokens[i + 1])
             text = _plain(tokens[i + 1])

@@ -1036,20 +1036,39 @@ ADMONITION_BODY = (
 )
 
 
+# The marker lines of Python-Markdown's admonition syntax reference.
+ADMONITION_MARKERS = {
+    "titled": '!!! warning "Check the version"',
+    "untitled": "!!! note",
+    "no title shown": '!!! important ""',
+    "extra classes": '!!! danger highlight blink "Don\'t try this at home"',
+    "no space": "!!!tip",
+}
+
+
 @pytest.mark.parametrize("gap", ["\n", ""], ids=["blank-line", "no-blank-line"])
-@pytest.mark.parametrize(
-    "marker", ['!!! warning "Check the version"', "!!! note"], ids=["titled", "untitled"]
-)
+@pytest.mark.parametrize("marker", ADMONITION_MARKERS.values(), ids=ADMONITION_MARKERS.keys())
 def test_an_admonition_body_is_markdown_and_never_split(marker: str, gap: str) -> None:
     admonition = f"{marker}\n{gap}{ADMONITION_BODY}"
     body = f"# Upgrade\n\nIntro.\n\n{admonition}\nAfter.\n"
-    chunks = _chunks(ChunkingConfig(max_section_chars=20), body)
+    chunker = MarkdownChunker(ChunkingConfig(max_section_chars=20))
+    chunks = chunker.chunk(parse_article("a.md", body))
 
     (holding,) = [c for c in chunks if "!!!" in c.content]
     assert holding.content == admonition + "\n"  # one block, verbatim
     assert holding.code_languages == ("python",)  # its fence is a fence, not indented code
     assert "".join(c.content for c in chunks) == body
-    _check_never_split(MarkdownChunker(ChunkingConfig(max_section_chars=20)), body)
+    _check_never_split(chunker, body)
+
+
+def test_the_reported_admonition_keeps_its_prose_body_with_its_marker() -> None:
+    admonition = (
+        '!!! warning "Check the version"\n\n'
+        "    Install the compatible release with `pip install example==1.2`.\n"
+    )
+    chunks = _chunks(ChunkingConfig(max_section_chars=20), f"# Upgrade\n\n{admonition}\nAfter.\n")
+
+    assert [c.content for c in chunks] == ["# Upgrade\n\n" + admonition + "\n", "After.\n"]
 
 
 def test_indented_code_outside_an_admonition_stays_code(chunker: Chunker) -> None:
