@@ -577,7 +577,8 @@ class _ProcessNetwork:
 
         async def kill() -> None:
             """Kill the process group."""
-            with contextlib.suppress(ProcessLookupError):
+            # PermissionError: macOS's answer when only unreaped zombies are left (#771).
+            with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.killpg(process.pid, signal.SIGKILL)
 
         out, err, timed_out = await _supervise(process, limits.wall_seconds, kill)

@@ -722,6 +722,8 @@ TREE = [
     "!bang/b.md", "#hash.md", "br[ack]et.md", "bracket.md", "sp ace/s.md", "notes.txt",
     "app/[locale]/x.md", "app/l/x.md",
 ]  # fmt: skip
+CASE_TWINS = {p for p in TREE if [q.lower() for q in TREE].count(p.lower()) > 1}
+"""``README.md`` and ``readme.md``: a disk that ignores case holds neither (#773)."""
 PIECES = [
     "docs", "docs/", "docs/**", "docs/*.md", "docs/**/*.md", "**/x.md", "*/x.md", "{a,b}/x.md",
     "{docs,guide}/", "docs/archive/", "**/readme.md", "*.md", "README.md", "src/", "!bang/",
@@ -732,7 +734,8 @@ PIECES = [
 
 @pytest.fixture(scope="module")
 def tree_repo(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, str]:
-    return commit_tree(tmp_path_factory.mktemp("tree"), dict.fromkeys(TREE, "# t\n"))
+    origin = tmp_path_factory.mktemp("tree") / "origin"
+    return origin, fast_import(origin, TREE, b"# t\n", {})
 
 
 def selections() -> list[tuple[list[str], list[str]]]:
@@ -748,7 +751,7 @@ def selections() -> list[tuple[list[str], list[str]]]:
 
 @pytest.mark.parametrize(("include", "exclude"), selections())
 async def test_sparse_patterns_never_hide_a_file_the_selection_picks(
-    tree_repo: tuple[Path, str], gateway: GitCli, include: list[str], exclude: list[str]
+    tree_repo: tuple[Path, str], gateway: GitCli, work: Path, include: list[str], exclude: list[str]
 ) -> None:
     """Differential: what git checks out, filtered by ``selects``, equals what ``selects`` picks."""
     origin, pinned = tree_repo
@@ -756,8 +759,15 @@ async def test_sparse_patterns_never_hide_a_file_the_selection_picks(
 
     async with gateway.fetch(repository(origin.as_uri()), pinned, selection) as folder:
         fetched = {p for p in files(folder) if selection.selects(p)}
+        left_out = set(gateway.left_out(folder))
 
-    assert fetched == {p for p in TREE if selection.selects(p)}
+    expected = {p for p in TREE if selection.selects(p)}
+    if case_insensitive(work):  # neither twin on disk; both named when the checkout had them
+        assert fetched == expected - CASE_TWINS
+        assert left_out in (set(), CASE_TWINS)
+    else:
+        assert fetched == expected
+        assert left_out == set()
 
 
 def case_insensitive(folder: Path) -> bool:

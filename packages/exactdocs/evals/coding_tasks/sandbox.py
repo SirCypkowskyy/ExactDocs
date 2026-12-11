@@ -11,10 +11,10 @@ Two sandboxes, the same limits (``Limits``), each saying how it enforced them (`
 - ``ProcessSandbox`` (``--sandbox process``, CI's check of the reference solutions): the command
   runs in a new network namespace (``unshare -n``, or ``unshare -rn`` without root) where only an
   unconfigured loopback exists, under ``setrlimit`` limits (CPU seconds, data segment, file size,
-  open files), in its own process group, killed at the
-  wall limit, with an environment that holds no credential or proxy. It does not hide the host's
-  files. Where no network namespace can be made (some CI kernels), it says so (``network: not
-  isolated``) and ``require_network_isolation`` refuses to run.
+  open files; no data segment limit on macOS, which refuses one), in its own process group,
+  killed at the wall limit, with an environment that holds no credential or proxy. It does not
+  hide the host's files. Where no network namespace can be made (some CI kernels), it says so
+  (``network: not isolated``) and ``require_network_isolation`` refuses to run.
 """
 
 import asyncio
@@ -50,8 +50,11 @@ SAFE_VARIABLES: Final[tuple[str, ...]] = ("LANG", "LC_ALL", "TZ")
 LIMITS_WRAPPER: Final[str] = """\
 import os, resource, sys
 cpu, data, fsize, nofile = (int(v) for v in sys.argv[1:5])
-for which, value in ((resource.RLIMIT_CPU, cpu), (resource.RLIMIT_DATA, data),
-                     (resource.RLIMIT_FSIZE, fsize), (resource.RLIMIT_NOFILE, nofile)):
+limits = [(resource.RLIMIT_CPU, cpu), (resource.RLIMIT_FSIZE, fsize),
+          (resource.RLIMIT_NOFILE, nofile)]
+if sys.platform != "darwin":  # macOS refuses a data limit below the address space already mapped
+    limits.append((resource.RLIMIT_DATA, data))
+for which, value in limits:
     resource.setrlimit(which, (value, value))
 os.execv(sys.argv[6], sys.argv[6:])
 """
@@ -236,7 +239,11 @@ class ProcessSandbox:
                 else "not isolated: no network namespace can be made on this machine"
             ),
             cpu="RLIMIT_CPU per process; cores not limited",
-            memory="RLIMIT_DATA per process; processes not limited",
+            memory=(
+                "memory not limited: macOS refuses RLIMIT_DATA"
+                if sys.platform == "darwin"
+                else "RLIMIT_DATA per process; processes not limited"
+            ),
             time="wall limit; the process group is killed",
             filesystem="not hidden; HOME and TMPDIR inside the workspace",
         )
@@ -297,7 +304,8 @@ class ProcessSandbox:
 
         async def kill() -> None:
             """Kill the command's whole process group."""
-            with contextlib.suppress(ProcessLookupError):
+            # PermissionError: macOS's answer when only unreaped zombies are left (#771).
+            with contextlib.suppress(ProcessLookupError, PermissionError):
                 os.killpg(process.pid, signal.SIGKILL)
 
         return await _supervise(process, limits.wall_seconds, kill, started)

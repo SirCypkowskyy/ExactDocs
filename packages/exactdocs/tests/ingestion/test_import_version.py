@@ -969,6 +969,12 @@ async def test_a_file_name_that_is_not_utf8_is_skipped_with_a_printable_path(
     tmp_path: Path,
 ) -> None:
     odd = os.fsdecode(b"docs/caf\xe9.md")
+    try:
+        (tmp_path / os.fsdecode(b"caf\xe9.md")).touch()
+    except OSError as error:
+        if error.errno != errno.EILSEQ:
+            raise
+        pytest.skip("this filesystem refuses file names that are not UTF-8 (EILSEQ)")
     world = build_world(tmp_path, {odd: INSTALL.encode(), "docs/ok.md": INSTALL.encode()})
 
     await world.run(make_job(), world.progress)

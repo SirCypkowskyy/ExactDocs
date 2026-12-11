@@ -2009,7 +2009,9 @@ def _kill_group(process: Process) -> None:
     Args:
         process: The process.
     """
-    with suppress(ProcessLookupError):
+    # macOS answers EPERM, not ESRCH, when only unreaped zombies are left in the group; the
+    # group is our child's, so EPERM means nothing is left to kill.
+    with suppress(ProcessLookupError, PermissionError):
         if sys.platform == "win32":
             process.kill()
         else:
