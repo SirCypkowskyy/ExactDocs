@@ -23,5 +23,6 @@ def test_native_windows_gets_a_message_instead_of_a_traceback() -> None:
 
     assert done.returncode == 1
     assert "Traceback" not in done.stderr
+    assert len(done.stderr.splitlines()) == 1
     assert "WSL2" in done.stderr
     assert "Docker" in done.stderr

@@ -55,8 +55,8 @@ neither `git` nor a port (see [stdio](../mcp/connect.md#without-a-network-port-s
 | macOS | Docker or `uvx`. |
 | Windows | Docker Desktop, or `uvx` inside WSL2. |
 
-Native Windows is not supported: the server locks files with `fcntl` and runs `git` in its own
-process group, and Windows has neither. There `exactdocs` exits with a message that points to
+Native Windows is not supported: the server locks files with `fcntl` and stops `git` with
+`os.killpg`, and Python on Windows has neither. There `exactdocs` exits with a message that points to
 this section.
 
 macOS's default APFS volume and the Windows drives WSL2 mounts under `/mnt` are case-insensitive,

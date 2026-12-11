@@ -7,8 +7,8 @@ entry points.
 import os
 import sys
 
-# The server locks files with `fcntl` and runs git in its own process group, neither of which
-# native Windows has (#775): say so in one line before the first import that would fail.
+# The server locks files with `fcntl` and stops git with `os.killpg`, and Python on native Windows
+# has neither (#775): say so in one line before the first import that would fail.
 if sys.platform == "win32":  # ruff: ignore[non-empty-init-module]
     message = (
         "ExactDocs runs on Linux and macOS. On Windows, run it with Docker or inside WSL2: "
