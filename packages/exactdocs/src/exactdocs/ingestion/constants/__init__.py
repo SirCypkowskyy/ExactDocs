@@ -4,6 +4,7 @@ Each is ``Final`` and documented (see docs/architecture/conventions.md). Public 
 re-exported here; private ones are imported from their topic module by their only user.
 """
 
+from exactdocs.ingestion.constants._asciidoc import ASCIIDOC_SUFFIXES
 from exactdocs.ingestion.constants._dtos import (
     ERROR_CODE,
     PREVIEW_FILES_DESCRIPTION,
@@ -69,6 +70,7 @@ from exactdocs.ingestion.constants._models import (
     COLLECT_JOB,
     CONTEXT7_FILE,
     CONTEXT7_MAX_BYTES,
+    CONVERTED_SUFFIXES,
     DEFAULT_CHUNKER,
     DEFAULT_GRACE_SECONDS,
     DEFAULT_IMPORT_BATCH_FILES,
@@ -191,6 +193,7 @@ __all__ = [
     "ALLOWED_PROTOCOLS",
     "ANY",
     "ARTICLE_SUFFIXES",
+    "ASCIIDOC_SUFFIXES",
     "CHANGE_JOBS",
     "CHECKED_KINDS",
     "CHUNKERS",
@@ -198,6 +201,7 @@ __all__ = [
     "COLLECT_JOB",
     "CONTEXT7_FILE",
     "CONTEXT7_MAX_BYTES",
+    "CONVERTED_SUFFIXES",
     "DEFAULT_CHUNKER",
     "DEFAULT_GRACE_SECONDS",
     "DEFAULT_IMPORT_BATCH_FILES",

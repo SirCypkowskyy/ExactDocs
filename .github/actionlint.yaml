@@ -1,6 +1,7 @@
 # actionlint (https://github.com/rhysd/actionlint): the self-hosted runners' custom labels
-# (deploy/runners/README.md).
+# (deploy/runners/README.md; cloudrun: the one-shot Cloud Run runners, docs/releasing/runners.md).
 self-hosted-runner:
   labels:
     - exactdocs
     - gcp
+    - cloudrun

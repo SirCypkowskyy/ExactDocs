@@ -72,8 +72,8 @@ version for any of its 321 questions.
 
 ### The original text, with its source
 
-Markdown and MDX come back as written, and Sphinx reStructuredText as the Markdown it was
-converted to on import. Each chunk names its file, heading and commit, and links to the file on
+Markdown and MDX come back as written, and Sphinx reStructuredText and AsciiDoc as the
+Markdown they were converted to on import. Each chunk names its file, heading and commit, and links to the file on
 your git host.
 
 </div>

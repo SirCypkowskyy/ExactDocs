@@ -1,0 +1,5 @@
+= A guide with a missing part
+
+include::partials/missing.adoc[]
+
+The rest of the guide is still here.

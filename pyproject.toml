@@ -197,6 +197,10 @@ ignore = [
 "packages/exactdocs/evals/retrieval_eval/stats.py" = ["suspicious-non-cryptographic-random-usage"]
 # Runs inside the built image (python - < file) to prove sqlite-vec loads there.
 "deploy/check_sqlite_vec.py" = ["implicit-namespace-package"]
+# The Cloud Run runners (#756): a standalone stdlib deploy script that runs gcloud and git with
+# fixed arguments and reports on stdout, and the dispatcher service, which logs to stdout.
+"deploy/runners/cloud_run.py" = ["implicit-namespace-package", "print", "suspicious-subprocess-import", "subprocess-without-shell-equals-true", "raw-string-in-exception", "f-string-in-exception", "raise-vanilla-args"]
+"deploy/runners/cloudrun/dispatcher/dispatcher.py" = ["implicit-namespace-package", "print"]
 # Runs inside the `-local` image (python - < file) to prove it searches with no network (#246).
 "deploy/smoke_local.py" = ["implicit-namespace-package"]
 # CI's behave shards (#507): a standalone stdlib script that prints a group's feature files.
@@ -209,6 +213,8 @@ ignore = [
 "**/tests/ci/test_playwright_setup.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # Collects the suite in a fresh interpreter, as `uv run pytest` does (#507).
 "**/tests/ci/test_integration_tests.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
+# Runs the Cloud Run runner's entrypoint with a fake run.sh (#756).
+"**/tests/ci/test_cloud_run_runner.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # Runs the runners' job-started hook with fake commands on PATH.
 "**/tests/ci/test_runner_hook.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # Runs its span test in a fresh interpreter: a process's tracer provider is set once.

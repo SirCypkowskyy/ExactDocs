@@ -1,5 +1,6 @@
-"""CI runs on our GCP self-hosted runners, a fork's code never reaches them, and nothing that
-publishes (or holds a token that could) runs on them.
+"""CI runs on our GCP self-hosted runners or, with ``RUNNER_MODE=ephemeral``, on one-shot Cloud Run
+runners (#756); a fork's code never reaches either, a job that needs Docker never gets a Cloud Run
+runner, and nothing that publishes (or holds a token that could) runs self-hosted.
 
 See docs/decisions/ci-runners.md and docs/releasing/runners.md.
 """
@@ -15,7 +16,17 @@ ROOT = Path(__file__).resolve().parents[4]
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
 GCP = ["self-hosted", "linux", "ARM64", "exactdocs", "gcp"]
 """The one label set of every self-hosted job: ``gcp`` keeps jobs off any other runner."""
-GCP_IN_EXPRESSION = "fromJSON('" + str(GCP).replace("'", '"').replace(" ", "") + "')"
+CLOUD_RUN = ["self-hosted", "linux", "X64", "exactdocs", "cloudrun"]
+"""The one-shot Cloud Run runners (deploy/runners/cloudrun): no Docker, amd64."""
+
+
+def _in_expression(labels: list[str]) -> str:
+    return "fromJSON('" + str(labels).replace("'", '"').replace(" ", "") + "')"
+
+
+GCP_IN_EXPRESSION = _in_expression(GCP)
+CLOUD_RUN_IN_EXPRESSION = _in_expression(CLOUD_RUN)
+MODES = ("vars.RUNNER_MODE == 'self-hosted'", "vars.RUNNER_MODE == 'ephemeral'")
 NOT_A_FORK = "!github.event.pull_request.head.repo.fork"
 HOSTED = "'ubuntu-24.04'"
 HOSTED_GATES = {"ci.yml:python"}
@@ -76,14 +87,86 @@ RUNS_ON = [pytest.param(job.values[0], id=job.id) for job in JOBS]
 
 
 @pytest.mark.parametrize("runs_on", RUNS_ON)
-def test_every_self_hosted_job_asks_for_the_gcp_runners(runs_on: str | list[str]) -> None:
+def test_every_self_hosted_job_asks_for_the_gcp_or_the_cloud_run_runners(
+    runs_on: str | list[str],
+) -> None:
     if isinstance(runs_on, list):
         assert runs_on == GCP
     else:
-        rest = runs_on.replace(GCP_IN_EXPRESSION, "").replace(
-            "vars.RUNNER_MODE == 'self-hosted'", ""
-        )
+        rest = runs_on.replace(GCP_IN_EXPRESSION, "").replace(CLOUD_RUN_IN_EXPRESSION, "")
+        for mode in MODES:
+            rest = rest.replace(mode, "")
         assert "self-hosted" not in rest, runs_on
+
+
+def _alternatives(runs_on: str) -> list[str]:
+    """The ``a && b || c && d || e`` branches of a runs-on expression."""
+    return [branch.strip() for branch in runs_on.removeprefix("${{").removesuffix("}}").split("||")]
+
+
+@pytest.mark.parametrize("runs_on", RUNS_ON)
+def test_the_cloud_run_runners_are_picked_only_in_ephemeral_mode(runs_on: str | list[str]) -> None:
+    """Turning RUNNER_MODE away from ``ephemeral`` must take every job off Cloud Run, for example
+    while the dispatcher is not deployed (a job would wait for a runner that never comes)."""
+    if not isinstance(runs_on, str) or CLOUD_RUN_IN_EXPRESSION not in runs_on:
+        return
+    for branch in _alternatives(runs_on):
+        if CLOUD_RUN_IN_EXPRESSION in branch:
+            assert "vars.RUNNER_MODE == 'ephemeral' &&" in branch, runs_on
+            assert GCP_IN_EXPRESSION not in branch, runs_on
+
+
+def _needs_docker(job: dict[str, Any]) -> bool:
+    """Service containers, a job container, a Docker action or image, or a step line that runs
+    the docker CLI."""
+    if "services" in job or "container" in job:
+        return True
+    for step in job.get("steps", []):
+        if str(step.get("uses", "")).startswith(("docker/", "docker://")):
+            return True
+        if any(
+            line.strip().startswith("docker ") for line in str(step.get("run", "")).splitlines()
+        ):
+            return True
+    return False
+
+
+@pytest.mark.parametrize(
+    "job",
+    [
+        {"services": {"postgres": {"image": "postgres"}}},
+        {"container": "python:3.14"},
+        {"steps": [{"uses": "docker/build-push-action@v7"}]},
+        {"steps": [{"uses": "docker://alpine:3"}]},
+        {"steps": [{"run": "uv sync\n  docker run --rm alpine true"}]},
+    ],
+)
+def test_every_way_a_job_uses_docker_is_found(job: dict[str, Any]) -> None:
+    assert _needs_docker(job)
+
+
+def test_a_job_without_docker_is_not_flagged() -> None:
+    assert not _needs_docker({"steps": [{"uses": "actions/checkout@v7"}, {"run": "uv sync"}]})
+
+
+DOCKER_JOBS = {
+    f"{path.name}:{name}": job
+    for path in WORKFLOWS
+    for name, job in yaml.safe_load(path.read_text(encoding="utf-8"))["jobs"].items()
+    if _needs_docker(job)
+}
+
+
+def test_the_docker_jobs_are_found() -> None:
+    assert {"integration.yml:python", "integration.yml:image", "release.yml:image-scan"} <= set(
+        DOCKER_JOBS
+    )
+
+
+@pytest.mark.parametrize("job", sorted(DOCKER_JOBS))
+def test_a_job_that_needs_docker_never_gets_a_cloud_run_runner(job: str) -> None:
+    """Cloud Run cannot run Docker: such a job would fail there."""
+    assert "cloudrun" not in str(DOCKER_JOBS[job].get("runs-on")), job
 
 
 @pytest.mark.parametrize(("runs_on", "on"), JOBS)
@@ -99,6 +182,9 @@ def test_a_pull_request_from_a_fork_gets_a_hosted_runner(
     assert isinstance(runs_on, str), runs_on
     assert NOT_A_FORK in runs_on, runs_on
     assert runs_on.endswith(f"|| {HOSTED} }}}}"), runs_on
+    for branch in _alternatives(runs_on):
+        if "self-hosted" in branch:
+            assert NOT_A_FORK in branch, runs_on
 
 
 def test_the_publishing_jobs_exist() -> None:
@@ -144,5 +230,5 @@ SETUP_UV = [
 def test_setup_uv_restores_no_actions_cache_on_the_gcp_runners(enable_cache: object) -> None:
     """The VMs keep ``~/.cache/uv`` between jobs (the job-started hook prunes it); restoring and
     saving the Actions cache on top took up to 3 minutes and 3.5 GB per job. ``auto`` (unset) is
-    off on self-hosted runners too."""
+    off on self-hosted runners too. A Cloud Run runner starts empty and downloads from PyPI."""
     assert enable_cache in {None, False} or ON_HOSTED_ONLY in str(enable_cache), enable_cache
