@@ -419,11 +419,6 @@ def step_library_paths(context: Context, library: str, paths: str) -> None:
     assert found.json()["settings"]["include_paths"] == paths.split(","), found.json()["settings"]
 
 
-@then("the answer is an error")
-def step_any_error(context: Context) -> None:
-    assert context.is_error, context.answer
-
-
 @then("the answer says the paths are changed in the web UI")
 def step_web_ui(context: Context) -> None:
     assert "web UI" in context.answer, context.answer

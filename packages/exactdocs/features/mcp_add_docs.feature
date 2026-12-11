@@ -106,8 +106,9 @@ Feature: Adding libraries from an MCP client
     Given the admin added "fixture/docs-repo" over MCP with the paths "nothing-here/"
     And the imports finish
     And "bob" belongs to the creator group "docs-admins"
+    And "bob" is a contributor of "/fixture/docs-repo"
     When "bob" calls add_docs with source "/fixture/docs-repo" and the paths "docs/"
-    Then the answer is an error
+    Then the answer is the error "forbidden"
     And the library "/fixture/docs-repo" has the paths "nothing-here/"
 
   Scenario: The paths of a library with articles are still changed in the web UI
