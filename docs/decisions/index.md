@@ -24,6 +24,7 @@
 | [Retrieval mode rules](retrieval-mode-rules.md) | Who may use which retrieval mode, the order a search picks its mode in, and what a refusal does |
 | [The one-line notice and the `retrieval` field](retrieval-report.md) | What every result's notice says, how a search result reports the mode, its steps and models, and why the fields it replaced were removed at once |
 | [The release check](release-check.md) | Why the check for a newer release is off by default, asks PyPI, and goes through the instance's proxy |
+| [Paths that differ only in letter case](case-twin-paths.md) | Why an import on a case-insensitive disk leaves both twins out and lists them, rather than importing both |
 | [Smaller search results by default](result-size.md) | Three results or 1,000 tokens after a reranker, five results or 3,000 tokens without one |
 
 ## All decisions

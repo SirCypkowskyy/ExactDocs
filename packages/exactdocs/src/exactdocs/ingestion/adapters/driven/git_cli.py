@@ -40,7 +40,12 @@ SHA is asked for the caller's ref names instead, and the result must still be th
 Content stays verbatim: ``.git/info/attributes`` (which beats the repository's own
 ``.gitattributes``) switches off text/eol conversion, filters, ``$Id$`` expansion and
 ``working-tree-encoding``, and no system attributes are read. File modes and symlink targets are
-lost on purpose. While git runs, a watchdog measures the folder about once a second and kills the
+lost on purpose. On a disk that folds letter case (APFS, NTFS by default), two paths of the
+commit that differ only in case cannot both be checked out: git writes one file under one of the
+names, with either file's text. Every such path is removed from the folder and named by
+``left_out``, so a file is never read under another file's name (#773).
+
+While git runs, a watchdog measures the folder about once a second and kills the
 process group when it holds too many bytes or files, so a hostile server cannot fill the disk.
 The fetch deadline starts once the fetch has a slot (at most ``MAX_FETCHES`` at a time, apart
 from the slots checks use). One data directory has exactly one job runner.
@@ -248,6 +253,10 @@ class GitCli:
     )
     """The proxy, ``NO_PROXY`` and CA bundle git is given (#538): bootstrap passes the instance's;
     by default the standard variables of this process."""
+    removed: dict[Path, tuple[str, ...]] = field(
+        default_factory=dict, init=False, compare=False, repr=False
+    )
+    """What ``left_out`` returns, per open fetch folder."""
 
     @classmethod
     def locate(
@@ -480,12 +489,24 @@ class GitCli:
             try:
                 deadline = asyncio.get_running_loop().time() + self.fetch_timeout
                 auth = _Auth.of(repository, credential)
-                await self._populate(
+                self.removed[folder] = await self._populate(
                     folder, repository.url, commit_sha, sparse, refs, deadline, auth, budget
                 )
                 yield folder
             finally:
+                self.removed.pop(folder, None)
                 shutil.rmtree(folder, ignore_errors=True)
+
+    def left_out(self, folder: Path) -> tuple[str, ...]:
+        """Implement ``GitGateway.left_out``: the paths ``_populate`` removed from ``folder``.
+
+        Args:
+            folder: The folder of an open ``fetch`` or ``fetch_files``.
+
+        Returns:
+            The repository paths, sorted; none on a case-sensitive disk.
+        """
+        return self.removed.get(folder, ())
 
     def _stepper(
         self, folder: Path, url: str, deadline: float, auth: _Auth | None
@@ -544,11 +565,12 @@ class GitCli:
         deadline: float,
         auth: _Auth | None = None,
         budget: int | None = None,
-    ) -> None:
+    ) -> tuple[str, ...]:
         """Fetch the commit into ``folder`` and check out the sparse lines; then measure it.
 
         With a ``budget``, the commit is first checked out with nothing selected (the index of
-        every path, no blob), then the sparse lines are applied under ``_files_limit``.
+        every path, no blob), then the sparse lines are applied under ``_files_limit``. Last, the
+        files a case-insensitive disk could not hold apart are removed (``_leave_out_twins``).
 
         Args:
             folder: An empty folder of the call's own.
@@ -559,6 +581,9 @@ class GitCli:
             deadline: Loop time by which everything must have finished.
             auth: The credential to offer, if any.
             budget: The most bytes the checked-out files may add up to, if any.
+
+        Returns:
+            The paths removed, sorted.
 
         Raises:
             _failure: The checkout failed: ``RepositoryUnreachableError``,
@@ -593,6 +618,39 @@ class GitCli:
             raise RepositoryTooLargeError(self.max_fetch_files, files=True)
         if size > limit:
             raise self._too_large(limit, budget)
+        return await self._leave_out_twins(git, folder, ssh=ssh)
+
+    async def _leave_out_twins(
+        self, git: Callable[..., Awaitable[_Output]], folder: Path, *, ssh: bool
+    ) -> tuple[str, ...]:
+        """Remove the checked-out files that a case-insensitive disk could not hold apart.
+
+        Such a disk keeps one file for ``Guide.md`` and ``guide.md``, under either name and with
+        either text, and puts ``docs/b.md`` in the folder ``Docs`` that ``Docs/a.md`` made. Every
+        path not on disk under its own name, and every path sharing a file with another, is
+        removed. A case-sensitive disk (``.git`` cannot be opened as ``.GIT``) is not looked at.
+
+        Args:
+            git: Runs one git step in ``folder``.
+            folder: The checked-out folder.
+            ssh: Whether the repository is reached over ssh.
+
+        Returns:
+            The paths removed, sorted.
+
+        Raises:
+            TreeTooLargeError: The index lists more than ``max_tree_listing_bytes``.
+            _failure: ``ls-files`` failed, as its output says.
+        """
+        if not await asyncio.to_thread((folder / ".GIT").exists):
+            return ()
+        try:  # the index lists every path of the commit, like a preview's ``ls-tree -r``
+            out = await git("ls-files", "-z", "-t", "-s", cap=self.max_tree_listing_bytes)
+        except _OutputTooBigError:
+            raise TreeTooLargeError(self.max_tree_listing_bytes) from None
+        if out.code:
+            raise _failure(out.stderr, ssh=ssh)
+        return await asyncio.to_thread(_remove_twins, folder, _checked_out(out.stdout))
 
     async def _files_limit(self, folder: Path, budget: int) -> int:
         """Return the most bytes ``folder`` may hold once the files of ``budget`` are checked out.
@@ -1258,6 +1316,18 @@ class MissingGit:
         del repository, commit_sha, paths, max_bytes, refs, credential
         return _no_git()
 
+    def left_out(self, folder: Path) -> tuple[str, ...]:
+        """Nothing: no fetch ever opens a folder.
+
+        Args:
+            folder: A fetch folder.
+
+        Returns:
+            No path.
+        """
+        del folder
+        return ()
+
     async def read_files(
         self,
         repository: RepositoryUrl,
@@ -1527,6 +1597,53 @@ def _tree_files(output: bytearray) -> list[str]:
                 paths.append(output[tab + 1 : end].decode(errors="replace"))
         start = end + 1
     return paths
+
+
+def _checked_out(output: bytearray) -> list[str]:
+    """Parse ``ls-files -z -t -s`` (``tag mode sha stage TAB path``): the files checked out.
+
+    Args:
+        output: What ``ls-files`` printed.
+
+    Returns:
+        The paths of the entries git wrote to disk (tag ``H``, not a submodule), as ``os.walk``
+        names them.
+    """
+    paths = []
+    for entry in bytes(output).split(b"\0"):
+        fields, tab, path = entry.partition(b"\t")
+        # The empty entry after the last NUL has no mode: pad it.
+        tag, mode, *_ = [*fields.decode(errors="replace").split(" "), ""]
+        if tab and tag == "H" and (mode in _FILE_MODES or mode == _LINK_MODE):
+            paths.append(os.fsdecode(path))
+    return paths
+
+
+def _remove_twins(folder: Path, paths: Sequence[str]) -> tuple[str, ...]:
+    """Remove each path not on disk under its own name, or on disk as one file with another.
+
+    Args:
+        folder: The checked-out folder, on a case-insensitive disk.
+        paths: The paths git checked out.
+
+    Returns:
+        The paths removed, sorted.
+    """
+    named = set()
+    for root, dirs, names in os.walk(folder):
+        dirs[:] = [d for d in dirs if d != ".git"] if root == str(folder) else dirs
+        named.update((Path(root) / name).relative_to(folder).as_posix() for name in names)
+    files: dict[tuple[int, int], list[str]] = {}
+    for path in paths:
+        with suppress(OSError):  # not written: a name the disk refuses
+            found = (folder / path).lstat()
+            files.setdefault((found.st_dev, found.st_ino), []).append(path)
+    left = {path for path in paths if path not in named}
+    left.update(path for same in files.values() if len(same) > 1 for path in same)
+    for path in left:
+        if (folder / path).is_file():  # not a folder another path names under another case
+            (folder / path).unlink()
+    return tuple(sorted(left))
 
 
 def _make_folder(work_root: Path | None) -> str:

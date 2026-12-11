@@ -505,6 +505,22 @@ class GitGateway(Protocol):
         """
         ...
 
+    def left_out(self, folder: Path) -> Sequence[str]:
+        """The paths ``fetch`` or ``fetch_files`` checked out but could not keep in ``folder``.
+
+        A disk that folds letter case cannot hold ``Guide.md`` and ``guide.md`` apart, nor
+        ``docs/b.md`` next to ``Docs/a.md``: such paths are absent from the folder rather than
+        present under another file's name or with another file's text. Empty on a case-sensitive
+        disk.
+
+        Args:
+            folder: The folder of a ``fetch`` or ``fetch_files`` still open.
+
+        Returns:
+            The repository paths left out.
+        """
+        ...
+
 
 class RepositoryFiles(Protocol):
     """Read a few files of one commit by path, each on its own (the instruction files, RET-08)."""
