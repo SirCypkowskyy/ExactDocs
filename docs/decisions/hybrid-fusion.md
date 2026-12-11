@@ -79,9 +79,12 @@ only hybrid configuration measured that beats BM25 significantly at rank 1.
 
 - A hybrid hit's `score` is now between 0 and 1 instead of RRF's (0.033 at most). Scores only
   compare within one search, so no client should depend on their size.
-- Queries embedded before this change (an agentic answer cache's question embeddings) were
-  embedded without the instruction; a cached question may miss once and is cached again.
+- The agentic answer cache embeds a question only to confirm a cached one its words already
+  match. Questions cached before this change were embedded without the instruction, and the
+  shared instruction brings two questions' vectors a little closer; the word match still has to
+  pass first, so a wrong hit needs nearly the same words.
 - How it was run: `just retrieval-bench --offline --part held-out --chunkings default --configs
   'bm25,hybrid:bge-small-en-v1.5'` on an Apple M1 Pro (10 CPUs) with no provider, the four arms
   in one run on one embedded corpus (14 minutes of embedding, 2.28 million tokens); the RRF and
-  no-instruction arms by a switch kept out of the code.
+  no-instruction arms by a switch kept out of the code. The shipped code, run again the same way,
+  gave every question the rank the convex-with-instruction arm gave it.

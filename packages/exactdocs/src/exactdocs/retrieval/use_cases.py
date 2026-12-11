@@ -5414,20 +5414,18 @@ def _bm25_answer(
 class HybridPipeline:
     """Implements ``ports.driven.RetrievalPipeline`` for ``hybrid`` (RET-01): BM25 and vectors.
 
-    The best ``RRF_DEPTH`` chunks of each half, both scoped to the version's manifest, are fused
-    by a convex combination of their scores, each scaled to 0..1 (``convex_fusion``, #745), so
-    exact identifiers BM25 finds stay near the top and paraphrases only the vectors find come in.
-    The vector half always runs, also when BM25 matches nothing (a synonym the docs never use):
-    there is no similarity floor, so a hybrid answer holds the nearest chunks of the version that
-    pass the tag filter. The vectors are
-    those of ``request.space``,
-    the space the gate checked covers the version, and the query is embedded by the configured
-    model, which must be the one that made that space. When the vectors cannot be used the
-    search still answers, with BM25 and a ``fallback_reason``: ``embedding_in_progress`` while
-    the space does not match the configured model (a switch of models), ``embedding_unavailable``
-    when the model failed, timed out or could not be built (an unopenable key), and
-    ``vector_store_unavailable`` when the store cannot search. Cancellation still propagates.
-    Nothing of a library with AI off is sent.
+    The best ``RRF_DEPTH`` chunks of each half, both scoped to the version's manifest, are fused by
+    a convex combination of their scores, each scaled to 0..1 (``convex_fusion``, #745), so exact
+    identifiers BM25 finds stay near the top and paraphrases only the vectors find come in. The
+    vector half always runs, also when BM25 matches nothing (a synonym the docs never use): there is
+    no similarity floor, so a hybrid answer holds the nearest chunks of the version that pass the
+    tag filter. The vectors are those of ``request.space``, the space the gate checked covers the
+    version, and the query is embedded by the configured model, which must be the one that made that
+    space. When the vectors cannot be used the search still answers, with BM25 and a
+    ``fallback_reason``: ``embedding_in_progress`` while the space does not match the configured
+    model (a switch of models), ``embedding_unavailable`` when the model failed, timed out or could
+    not be built (an unopenable key), and ``vector_store_unavailable`` when the store cannot search.
+    Cancellation still propagates. Nothing of a library with AI off is sent.
     """
 
     search: SearchIndex
