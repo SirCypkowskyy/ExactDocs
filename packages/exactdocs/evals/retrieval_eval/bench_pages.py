@@ -250,7 +250,8 @@ def agent_blocks(report: BenchReport) -> dict[str, str]:
         f"- Agents: {agents}; judge `{meta.judge_model}`"
         + (
             f", which judged the answers to the answerable questions again on "
-            f"{meta.rejudged_at[:10]} (`rejudge`)"
+            f"{meta.rejudged_at[:10]} (`rejudge`; the unanswerable ones keep "
+            f"`{meta.first_judge_model}`'s grades)"
             if meta.rejudged_at
             else ""
         )

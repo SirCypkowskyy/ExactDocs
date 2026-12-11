@@ -447,20 +447,26 @@ def answering_sections(project: Project, repo: Path, hits: Sequence[Hit]) -> lis
 
     Returns:
         Each section's Markdown, verbatim, in the order of ``hits``.
+
+    Raises:
+        ValueError: A section is not in its article (run ``just golden-validate``).
     """
     versions: dict[str, dict[str, str]] = {}
     for hit in hits:
         raw = git_bytes("show", f"{project.commit(hit.version)}:{hit.article}", cwd=repo)
         versions.setdefault(hit.version, {})[hit.article] = raw.decode("utf-8-sig", "replace")
     index = SectionIndex.build(versions)
-    return [
-        index.text_of(
-            CorpusSection(
-                version=hit.version, article=hit.article, heading_path=tuple(hit.heading_path)
-            )
+    texts = []
+    for hit in hits:
+        path = tuple(hit.heading_path)
+        text = index.text_of(
+            CorpusSection(version=hit.version, article=hit.article, heading_path=path)
         )
-        for hit in hits
-    ]
+        if not text.strip():
+            message = f"{hit.version}:{hit.article} has no section {list(path)}"
+            raise ValueError(message)
+        texts.append(text)
+    return texts
 
 
 def bench_dataset(

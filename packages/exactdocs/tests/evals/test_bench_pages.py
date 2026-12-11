@@ -51,6 +51,7 @@ def test_the_run_block_says_when_the_answers_were_judged_again() -> None:
         update={
             "judge_model": "openrouter:z-ai/glm-5.3",
             "rejudged_at": "2026-12-11T10:00:00+00:00",
+            "first_judge_model": "ollama:glm-5.3",
         }
     )
 
@@ -60,6 +61,7 @@ def test_the_run_block_says_when_the_answers_were_judged_again() -> None:
         "judge `openrouter:z-ai/glm-5.3`, which judged the answers to the answerable questions "
         "again on 2026-12-11" in run
     )
+    assert "the unanswerable ones keep `ollama:glm-5.3`'s grades" in run
 
 
 def test_a_recorded_coding_run_with_the_context7_arm_is_not_published() -> None:

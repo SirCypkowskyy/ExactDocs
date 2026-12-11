@@ -614,6 +614,7 @@ async def rejudge(
         update={
             "judge_model": judge_model,
             "rejudged_at": datetime.now(UTC).isoformat(timespec="seconds"),
+            "first_judge_model": report.meta.first_judge_model or report.meta.judge_model,
         }
     )
     return BenchReport(
@@ -642,31 +643,35 @@ def _rejudge_parser(commands: argparse._SubParsersAction[argparse.ArgumentParser
     Args:
         commands: The subcommands.
     """
-    again = commands.add_parser(
+    command = commands.add_parser(
         "rejudge",
         help="judge a recorded run's answers again with the golden set as it is now; the agents "
         "are not asked again",
     )
-    again.add_argument("--report", type=Path, default=REPORT, help="the recorded run's JSON report")
-    again.add_argument("--out", type=Path, help="where to write the result (default: --report)")
-    again.add_argument("--judge-model", help="pydantic-ai model name of the judge")
-    again.add_argument("--offline", action="store_true", help=f"the stand-in judge {OFFLINE_JUDGE}")
-    again.add_argument("--concurrency", type=int, default=1, help="answers judged at once")
-    again.add_argument(
+    command.add_argument(
+        "--report", type=Path, default=REPORT, help="the recorded run's JSON report"
+    )
+    command.add_argument("--out", type=Path, help="where to write the result (default: --report)")
+    command.add_argument("--judge-model", help="pydantic-ai model name of the judge")
+    command.add_argument(
+        "--offline", action="store_true", help=f"the stand-in judge {OFFLINE_JUDGE}"
+    )
+    command.add_argument("--concurrency", type=int, default=1, help="answers judged at once")
+    command.add_argument(
         "--retrieval",
         action="append",
         default=[],
         help="keep only this retrieval configuration's cells, repeat for several (default: all)",
     )
-    again.add_argument(
+    command.add_argument(
         "--agent-model",
         action="append",
         default=[],
         help="keep only this agent model's cells, repeat for several (default: all)",
     )
-    again.add_argument("--cache-dir", type=Path, default=default_cache_dir())
-    again.add_argument("--corpus", type=Path, default=CORPUS_FILE, help=argparse.SUPPRESS)
-    again.add_argument("--cases", type=Path, default=CASES_DIR, help=argparse.SUPPRESS)
+    command.add_argument("--cache-dir", type=Path, default=default_cache_dir())
+    command.add_argument("--corpus", type=Path, default=CORPUS_FILE, help=argparse.SUPPRESS)
+    command.add_argument("--cases", type=Path, default=CASES_DIR, help=argparse.SUPPRESS)
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -970,6 +975,8 @@ def _rejudge(args: argparse.Namespace) -> int:
     loaded, problems = load_cases(args.cases)
     if not judge_model:
         problems = [*problems, "give --judge-model, or --offline"]
+    if (args.retrieval or args.agent_model) and not args.out:
+        problems = [*problems, "--retrieval and --agent-model drop cells: give --out"]
     if problems:
         sys.stderr.write("".join(f"agent-bench: {line}\n" for line in problems))
         return 2

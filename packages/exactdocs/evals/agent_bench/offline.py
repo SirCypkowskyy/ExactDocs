@@ -342,6 +342,14 @@ def offline_verdict(case: dict[str, Any]) -> Verdict:
     words = _words(answer)
 
     def stated(fact: str) -> bool:
+        """Tell whether the answer holds most of a fact's words.
+
+        Args:
+            fact: A fact of the case.
+
+        Returns:
+            True when at least half its words are in the answer.
+        """
         wanted = _words(fact)
         return bool(wanted) and len(wanted & words) * 2 >= len(wanted)
 

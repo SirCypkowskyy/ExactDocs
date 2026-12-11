@@ -359,6 +359,8 @@ class RunMeta(_Model):
     """When the answers to the cases with facts were judged again by ``judge_model``
     (``rejudge``, #749), without asking the agents again; the unanswerable cases keep the run's
     own judgement. ``None`` when the run's own judge graded every answer."""
+    first_judge_model: str | None = None
+    """The run's own judge, which graded the unanswerable cases, when ``rejudged_at`` is set."""
 
 
 class BenchReport(_Model):

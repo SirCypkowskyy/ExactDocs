@@ -626,6 +626,8 @@ def test_the_cli_exports_a_sample_and_reads_the_labels_back(
             "unknown Grounded Docs configuration 'vectors'",
         ),
         (["run", "--offline", "--thinking", "loud"], "thinking 'loud' is not on, off or one of"),
+        (["rejudge", "--report", "missing.json"], "give --judge-model, or --offline"),
+        (["rejudge", "--offline", "--retrieval", "bm25"], "drop cells: give --out"),
     ],
 )
 def test_the_cli_refuses_an_incomplete_run(
@@ -766,6 +768,7 @@ def test_recorded_answers_are_judged_again_without_asking_the_agent(tmp_path: Pa
     assert (cell.accuracy, cell.completeness) == pytest.approx((0.667, 0.25))
     assert report.meta.judge_model == OFFLINE_JUDGE
     assert report.meta.rejudged_at is not None
+    assert report.meta.first_judge_model == "offline"  # it still grades the unanswerable case
     assert path.with_suffix(".md").read_text(encoding="utf-8").startswith("#")
 
 
