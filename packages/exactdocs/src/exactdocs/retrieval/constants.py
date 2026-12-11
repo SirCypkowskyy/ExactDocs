@@ -143,6 +143,9 @@ reranker reordered the chunks: the mildest cut with no significant loss on BM25 
 RERANKED_QUERY_DOCS_TOKEN_BUDGET: Final[int] = 1_000
 """Size budget of a ``query-docs`` answer when the operator sets none and a reranker reordered the
 chunks: about three of them, with no metric significantly worse than ten BM25 chunks (#734)."""
+WHOLE_FIRST_CHUNK_TOKEN_CAP: Final[int] = 10_000
+"""The whole answer a default ``query-docs`` budget may reach to keep its best chunk whole: the
+default budget before #734, so no default answer is larger than before."""
 DEFAULT_SEARCH_LIMIT: Final[int] = 5
 """Results of a ``search_docs`` call that names no ``limit`` when no reranker reordered them."""
 RERANKED_SEARCH_LIMIT: Final[int] = 3

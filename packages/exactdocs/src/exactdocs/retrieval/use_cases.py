@@ -66,6 +66,7 @@ from exactdocs.retrieval.constants import (
     SPEND_SCOPE_USER,
     TOKENS_PER_MILLION,
     UNKNOWN_MANIFEST_GRACE,
+    WHOLE_FIRST_CHUNK_TOKEN_CAP,
 )
 from exactdocs.retrieval.dtos import (
     AccountRetrievalOut,
@@ -3787,7 +3788,7 @@ def _cost(section: DocSectionOut) -> int:
 
 
 def _pack(
-    sections: Sequence[DocSectionOut], room: int, *, first_whole: bool = False
+    sections: Sequence[DocSectionOut], room: int, *, first_room: int | None = None
 ) -> list[DocSectionOut]:
     """Take sections in order while they fit ``room``; a chunk that never could becomes a pointer.
 
@@ -3797,13 +3798,14 @@ def _pack(
     Args:
         sections: The sections, best first.
         room: The characters left for them.
-        first_whole: Keep the first section whole even past ``room``; the rest fill what is left.
+        first_room: The most the first section may take whole, even past ``room``; the rest
+            fill what is left. None: the first is packed like the rest.
 
     Returns:
         The sections kept, in order, some of them pointers.
     """
     used, kept = 0, []
-    if first_whole and sections:
+    if first_room is not None and sections and _cost(sections[0]) <= first_room:
         used, kept = _cost(sections[0]), [sections[0]]
         sections = sections[1:]
     for section in sections:
@@ -3961,8 +3963,15 @@ class QueryDocsUseCase:
         rules = _fit_rules(version.rules, room // RULES_SHARE)
         if rules:
             room -= RULES_FRAMING_CHARS + sum(RULE_FRAMING_CHARS + len(r) for r in rules)
-        # A default budget is the measured one (#734); an operator's budget stays a hard cap.
-        kept = _pack(sections, room, first_whole=self.token_budget is None)
+        # A default budget is the measured one (#734), up to the answer size before it; an
+        # operator's budget stays a hard cap.
+        kept = _pack(
+            sections,
+            room,
+            first_room=None
+            if self.token_budget
+            else room + WHOLE_FIRST_CHUNK_TOKEN_CAP * CHARS_PER_TOKEN - budget,
+        )
         return QueryDocsResult(
             library=version.library,
             version=version.version,

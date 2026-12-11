@@ -58,7 +58,8 @@ three of them would lose recall.
   the notice and footer (about 60 tokens) and up to a quarter for the library's rules, which the
   measured one did not, so the chunks after the first get 700 to 940 tokens. An operator's
   `EXACTDOCS_QUERY_DOCS_TOKEN_BUDGET` stays a hard cap: a chunk over it is a `read_chunk`
-  pointer.
+  pointer. The best chunk is kept whole only while the answer stays within 10,000 tokens, the
+  default before #734, so no default answer is larger than before.
 - **Without a reranker the target is not met.** Every way to return less than about 2,400 tokens
   loses recall@5 or MRR. `query-docs` takes the mildest cut that measured with no loss on
   recall@1, recall@5 or MRR, a budget of 3,000 tokens (2,436 returned, 29% less); it loses

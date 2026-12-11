@@ -1550,7 +1550,7 @@ class QueryDocsResult(_Dto):
     """An agentic search answered from the agentic answer cache (no agent ran)."""
     sections: list[DocSectionOut]
     """The chunks that fit the budget, best first; one too large on its own is a pointer. Under a
-    default budget the first is always whole."""
+    default budget the first is whole up to ``WHOLE_FIRST_CHUNK_TOKEN_CAP``."""
     omitted: int
     """Matching chunks neither shown nor pointed to: the budget was used up."""
     budget_chars: int

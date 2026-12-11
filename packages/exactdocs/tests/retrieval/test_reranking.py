@@ -448,6 +448,15 @@ async def test_query_docs_returns_the_best_chunk_whole_even_past_the_default_bud
     assert (result.budget_chars, result.sections[0].content) == (4_000, big)
 
 
+async def test_a_best_chunk_over_the_old_10_000_token_budget_is_still_a_pointer() -> None:
+    huge = "Retry " + "x" * 40_000  # over 10,000 tokens: larger than any answer before #734
+    world = await _world(limits=RerankLimits(top_n=9), sections=[*SECTIONS, huge])
+
+    result = await world.module.query_docs(QueryDocsQuery(library_id=LIB, query=QUERY))
+
+    assert (result.sections[0].too_large, result.sections[0].content) == (True, "")
+
+
 async def test_a_library_with_ai_off_is_never_sent_to_the_reranker() -> None:
     world = await _world()
     await world.module.set_library_retrieval(

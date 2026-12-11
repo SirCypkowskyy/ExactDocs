@@ -1279,7 +1279,7 @@ class Settings(BaseSettings):
     """One whole `query-docs` payload, notice included, in tokens counted as characters / 4. That
     undercounts for CJK text and dense code. At least 500: the notice alone is ~100 tokens. Unset:
     1,000 when a reranker reordered the chunks, else 3,000 (#734; 10,000 before), and the best
-    chunk is always whole, even past it.
+    chunk is whole even past it, up to an answer of 10,000 tokens.
     """
     ai: AiSettings = Field(default_factory=AiSettings)
     """AI retrieval (`EXACTDOCS_AI__...`, or `[ai]` in the `EXACTDOCS_CONFIG_FILE` TOML file;

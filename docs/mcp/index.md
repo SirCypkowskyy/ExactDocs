@@ -102,7 +102,8 @@ chunks and 3,000 without one ([Smaller search results by default](../decisions/r
 
 - It only returns whole chunks.
 - Unset, the best chunk always comes whole, even when it alone is over the budget, and the rest
-  fill what is left: the form that was measured. A budget you set is a hard cap.
+  fill what is left: the form that was measured. That stops at 10,000 tokens, the default before
+  #734; a larger best chunk is a pointer. A budget you set is a hard cap.
 - A chunk too large for the budget is listed as a pointer to fetch with `read_chunk`.
 - A last line says how many matching chunks were left out.
 
