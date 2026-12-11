@@ -76,6 +76,9 @@ _FRONT_MATTER: Final[re.Pattern[str]] = re.compile(
     r"\A---[ \t]*\r?\n(?:(?P<yaml>.*?)\r?\n)?---[ \t]*(?:\r?\n|\Z)", re.DOTALL
 )
 """A YAML front matter block at the start of an article."""
+_MARKDOWN_INCLUDE: Final[re.Pattern[str]] = re.compile(r"\{!(?P<target>[^{}\r\n]+?)!\}")
+"""A markdown-include directive and its target, without a line break or a brace, so text between
+two separate braces (``{!open} or {close!}``, common in MDX) is not taken for one."""
 _NO_ALIASES: Final[str] = "anchors and aliases are not allowed"
 """Why front matter with YAML anchors or aliases is refused (they can blow up in size)."""
 MAX_TAG_RULES: Final[int] = 64
@@ -209,7 +212,8 @@ MAX_IMAGES: Final[int] = 1000
 MAX_JOB_PROBLEMS: Final[int] = 1000
 """File problems one job records; more are counted, not kept."""
 MAX_JOB_NOTES: Final[int] = 200
-"""Front matter notes one job records (below ``MAX_JOB_PROBLEMS``); more are dropped."""
+"""Article notes (front matter, markup) one job records (below ``MAX_JOB_PROBLEMS``); more are
+dropped."""
 IMAGE_TYPES: Final[tuple[str, ...]] = (
     "image/png",
     "image/jpeg",

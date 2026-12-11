@@ -4,10 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from exactdocs.ingestion.constants import PARSER_VERSION
+from exactdocs.ingestion.constants import MAX_MARKUP_REASON, PARSER_VERSION
 from exactdocs.ingestion.models import (
     StoredArticle,
     git_blob_sha,
+    markdown_include_problems,
     parse_article,
     sniff_image,
     strip_invisible,
@@ -164,6 +165,35 @@ def test_aliases_are_reported_with_their_line() -> None:
 )
 def test_front_matter_of_every_fixture_is_json_serialisable(name: str) -> None:
     json.dumps(parse_fixture(name).front_matter, allow_nan=False)
+
+
+@pytest.mark.parametrize(
+    ("source", "targets"),
+    [
+        ("# Example\n\n{!examples/model.md!}\n", ["examples/model.md"]),
+        ("{!examples/model.md!}\n\n{!examples/model.md!}\n", ["examples/model.md"]),
+        ("```markdown\n{!examples/fenced.md!}\n```\n", []),
+        ("    {!examples/indented.md!}\n", []),
+        ("`{!examples/inline.md!}`\n", []),
+        ("Value {!open} or {close!}\n", []),
+        ("{!a.md!} and {!b.md!}\n", ["a.md", "b.md"]),
+        # A MkDocs admonition body is prose, not an indented code block (#769).
+        ("!!! note\n\n    {!admonition.md!}\n", ["admonition.md"]),
+        ("!!! note\n    First.\n\n    {!second.md!}\n", ["second.md"]),
+        ("!!! note\n    ```md\n    {!fenced.md!}\n    ```\n", []),
+    ],
+)
+def test_markdown_include_problems_ignore_code_and_repeats(source: str, targets: list[str]) -> None:
+    assert markdown_include_problems(source) == tuple(
+        f"unexpanded Markdown include: {target}" for target in targets
+    )
+
+
+def test_markdown_include_problem_reason_is_bounded() -> None:
+    (problem,) = markdown_include_problems("{!" + "x" * MAX_MARKUP_REASON + "!}")
+
+    assert len(problem) == MAX_MARKUP_REASON
+    assert problem.endswith("…")
 
 
 def test_mdx_imports_exports_and_jsx_stay_as_text() -> None:

@@ -1119,13 +1119,14 @@ def test_a_job_lists_a_bounded_number_of_skipped_files() -> None:
     assert job.skipped_count == MAX_JOB_PROBLEMS + 50
 
 
-def test_front_matter_notes_are_capped_apart_and_never_crowd_out_skips() -> None:
+@pytest.mark.parametrize("note", [ProblemCode.FRONT_MATTER, ProblemCode.MARKUP])
+def test_notes_are_capped_apart_and_never_crowd_out_skips(note: ProblemCode) -> None:
     job = make_job()
     for i in range(MAX_JOB_NOTES + 30):
-        job = job.with_problem(f"n/{i}.md", ProblemCode.FRONT_MATTER, "note")
+        job = job.with_problem(f"n/{i}.md", note, "note")
     for i in range(MAX_JOB_PROBLEMS + 5):
         job = job.with_problem(f"docs/{i}.md", ProblemCode.BINARY, "skipped")
-    job = job.with_problem("late.md", ProblemCode.FRONT_MATTER, "ignored")  # notes are full
+    job = job.with_problem("late.md", note, "ignored")  # notes are full
 
     assert job.notes == MAX_JOB_NOTES
     assert job.skipped_count == MAX_JOB_PROBLEMS + 5
@@ -1933,6 +1934,27 @@ async def test_an_article_taken_from_the_catalog_gets_the_tags_the_rules_give_no
     assert world.catalog.stored[0].articles[0].tags == ("api", "auth")
 
 
+async def test_an_article_taken_from_the_catalog_reports_include_without_reparsing(
+    first: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    text = b"# Models\n\n{!.tmp_examples/models_recursive.md!}\n"
+    files = {"docs/usage/models.md": text}
+    before = await _imported(first, files)
+    world = build_world(first / "second", files, stored=Stored().keep(before))
+    parsed = _counting_parses(monkeypatch)
+
+    await world.run(make_job(), world.progress)
+
+    assert parsed == []
+    assert world.progress.problems == [
+        (
+            "docs/usage/models.md",
+            ProblemCode.MARKUP,
+            "unexpanded Markdown include: .tmp_examples/models_recursive.md",
+        )
+    ]
+
+
 async def test_a_parser_change_parses_every_file_again(
     first: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -2234,6 +2256,30 @@ async def test_markdown_and_restructuredtext_are_imported_into_the_same_version(
     assert articles["docs/auth.md"].title == "Auth"
 
 
+async def test_unexpanded_markdown_includes_are_markup_problems_and_the_article_is_verbatim(
+    tmp_path: Path,
+) -> None:
+    text = (
+        "# Models\n\n"
+        "{!.tmp_examples/models_recursive.md!}\n\n"
+        "{!.tmp_examples/models_recursive.md!}\n\n"
+        "```markdown\n{!.tmp_examples/fenced.md!}\n```\n"
+    )
+    world = build_world(tmp_path, {"docs/usage/models.md": text.encode()})
+
+    await world.run(make_job(), world.progress)
+
+    (article,) = world.catalog.stored[0].articles
+    assert article.content == text
+    assert world.progress.problems == [
+        (
+            "docs/usage/models.md",
+            ProblemCode.MARKUP,
+            "unexpanded Markdown include: .tmp_examples/models_recursive.md",
+        )
+    ]
+
+
 async def test_markup_problems_are_listed_per_file_and_the_article_is_imported(
     tmp_path: Path,
 ) -> None:
@@ -2352,6 +2398,25 @@ async def test_asciidoc_is_imported_beside_markdown_with_its_includes_and_attrib
     assert [c.heading_path for c in guide.chunks][-1] == ("Guide", "Start")
     # The key is not the blob: the included file's text is part of it.
     assert guide.blob_sha != git_blob_sha(files["docs/guide.adoc"])
+
+
+async def test_an_asciidoc_include_that_cannot_be_read_is_a_capped_markup_note(
+    tmp_path: Path,
+) -> None:
+    files = {"docs/guide.adoc": b"= Guide\n\ninclude::missing.adoc[]\n"}
+    world = build_world(
+        tmp_path, files, converters=(RestructuredTextConverter(), AsciiDocConverter())
+    )
+
+    await world.run(make_job(), world.progress)
+
+    assert [a.path for a in world.catalog.stored[0].articles] == ["docs/guide.adoc"]
+    ((path, code, reason),) = world.progress.problems
+    assert (path, code) == ("docs/guide.adoc", ProblemCode.MARKUP)
+    assert "missing.adoc" in reason
+    # Not a skip: it shares MAX_JOB_NOTES with the other notes on imported articles.
+    assert ProblemCode.MARKUP.is_article_note
+    assert not ProblemCode.MARKUP.is_skip
 
 
 async def test_without_an_asciidoc_converter_asciidoc_is_skipped_with_a_reason(
