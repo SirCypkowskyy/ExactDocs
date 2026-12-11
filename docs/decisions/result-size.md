@@ -13,7 +13,7 @@
 |---|---|
 | **Status** | Accepted, 2026-12-09 |
 | **Scope** | The default size of `search_docs`, `view_search`, `GET .../search` and `query-docs` |
-| **Issue** | Closes #734 |
+| **Issue** | #734 |
 | **Decided by** | The owner, from the measurements of #743 and #742 |
 
 ## Context
