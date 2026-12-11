@@ -232,3 +232,22 @@ def test_setup_uv_restores_no_actions_cache_on_the_gcp_runners(enable_cache: obj
     saving the Actions cache on top took up to 3 minutes and 3.5 GB per job. ``auto`` (unset) is
     off on self-hosted runners too. A Cloud Run runner starts empty and downloads from PyPI."""
     assert enable_cache in {None, False} or ON_HOSTED_ONLY in str(enable_cache), enable_cache
+
+
+RELEASE_GATES = {"release.yml:eval", "release.yml:image-scan", "eval.yml:eval"}
+"""Jobs a release waits for: they may pick the GCP runners only in ``self-hosted`` mode, so a
+release never waits for VMs that are not running (#786)."""
+
+
+@pytest.mark.parametrize("runs_on", [job for job in RUNS_ON if job.id in RELEASE_GATES])
+def test_a_release_gate_picks_the_gcp_runners_only_in_self_hosted_mode(
+    runs_on: str | list[str],
+) -> None:
+    assert isinstance(runs_on, str), runs_on
+    for branch in _alternatives(runs_on):
+        if GCP_IN_EXPRESSION in branch:
+            assert branch.startswith("vars.RUNNER_MODE == 'self-hosted' &&"), runs_on
+
+
+def test_the_release_gates_exist() -> None:
+    assert {job.id for job in JOBS} >= RELEASE_GATES

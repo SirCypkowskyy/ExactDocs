@@ -19,8 +19,8 @@ permissions:
 jobs:
   eval:
     name: Retrieval eval
-    runs-on: [self-hosted, linux, ARM64, exactdocs, gcp]
-    # On the self-hosted runner in both modes: the heaviest job, and nothing in it needs x86. The
+    runs-on: ${{ vars.RUNNER_MODE == 'self-hosted' && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04-arm' }}
+    # ARM64 in both modes (nothing in it needs x86): the GCP runners, else GitHub-hosted. The
     # gating steps take about 10 minutes on a 2-4 core runner, the report-only local models most
     # of the rest.
     timeout-minutes: 75
