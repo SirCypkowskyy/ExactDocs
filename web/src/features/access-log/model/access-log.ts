@@ -41,9 +41,9 @@ export const LIBRARY_ACCESS_LOG_TABLE: TableConfig = {
 
 /** "Within" presets of the date filter; a custom range is written `from..to` (days, both kept). */
 export const WHEN_PRESETS = ["24h", "7d", "30d"] as const;
-export type WhenPreset = (typeof WHEN_PRESETS)[number];
+type WhenPreset = (typeof WHEN_PRESETS)[number];
 /** A custom range of days, either end open: `2026-11-01..2026-11-20`, `2026-11-01..`, `..2026-11-20`. */
-export type DayRange = { from?: string | undefined; to?: string | undefined };
+type DayRange = { from?: string | undefined; to?: string | undefined };
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -149,7 +149,7 @@ export function parseLibraryAccessLogView(search: Record<string, unknown>): Acce
 export const isLibraryId = (text: string) => LIBRARY_ID.test(text.trim());
 
 /** What `GET .../access-log` filters and sorts by: the view without its page and size. */
-export interface AccessLogFilters {
+interface AccessLogFilters {
   sort?: string;
   change?: readonly string[];
   library?: string;
@@ -232,7 +232,7 @@ export function accessLogParams(
  * One part of an event's sentence: plain words, or a name set apart (a person, a group, a role).
  * `key` is unique within the sentence.
  */
-export type Part = { key: string; text: string; kind?: "person" | "group" | "role" };
+type Part = { key: string; text: string; kind?: "person" | "group" | "role" };
 
 /**
  * The event as a sentence, split so names and roles can be set apart:

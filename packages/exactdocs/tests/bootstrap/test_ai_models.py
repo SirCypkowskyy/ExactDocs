@@ -27,6 +27,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from google.oauth2.credentials import Credentials
 from pydantic import ValidationError
 from pydantic_ai import Embedder
+from pydantic_ai.exceptions import DeprecatedModelWarning
 from pydantic_ai.models.instrumented import InstrumentationSettings, InstrumentedModel
 
 from exactdocs.bootstrap import ai_models, ai_sdk
@@ -468,7 +469,7 @@ async def test_vertex_calls_the_profiles_project_and_location(
         adc=True,
     )
 
-    await PydanticAiModels().check(profile, "gemini-2.5-flash", ModelRole.LLM)
+    await PydanticAiModels().check(profile, "gemini-4-hydrogen", ModelRole.LLM)
 
     (seen,) = official.seen
     assert "/projects/acme-ml/locations/europe-west4/" in seen.path
@@ -1052,7 +1053,9 @@ async def test_vertex_gemini_4_gets_googles_thinking_level(
 
 
 async def test_gemini_2_5_gets_a_thinking_budget(fake: FakeGateway) -> None:
-    body = await _thinking_body(fake, ProviderKind.GOOGLE, "gemini-2.5-flash", "/", LOW)
+    # gemini-2.5-flash is past its retirement date; it still gets a budget while Google routes it.
+    with pytest.warns(DeprecatedModelWarning):
+        body = await _thinking_body(fake, ProviderKind.GOOGLE, "gemini-2.5-flash", "/", LOW)
 
     assert body["generationConfig"]["thinkingConfig"]["thinking_budget"] == 2048, body
 
@@ -1060,7 +1063,8 @@ async def test_gemini_2_5_gets_a_thinking_budget(fake: FakeGateway) -> None:
 async def test_claude_with_adaptive_thinking_gets_its_effort(fake: FakeGateway) -> None:
     body = await _thinking_body(fake, ProviderKind.ANTHROPIC, "claude-sonnet-5-5", "", LOW)
 
-    assert body["thinking"] == {"type": "adaptive"}, body
+    # pydantic-ai adds its own keys (display) to the block; only ours are checked
+    assert body["thinking"]["type"] == "adaptive", body
     assert body["output_config"] == {"effort": "low"}, body
 
 
@@ -1069,7 +1073,7 @@ async def test_older_claude_gets_a_budget_with_room_above_the_answers_cap(
 ) -> None:
     body = await _thinking_body(fake, ProviderKind.ANTHROPIC, "claude-haiku-4-5", "", LOW)
 
-    assert body["thinking"] == {"type": "enabled", "budget_tokens": 2048}, body
+    assert body["thinking"].items() >= {"type": "enabled", "budget_tokens": 2048}.items(), body
     assert body["max_tokens"] == CHECK_MAX_TOKENS + 2048, "the budget counts toward max_tokens"
 
 

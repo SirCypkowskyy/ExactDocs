@@ -28,9 +28,9 @@ export const LANGUAGES: readonly Language[] = ["en", "pl"];
 
 type Message = string | ((...args: never[]) => ReactNode);
 /** A catalogue: messages, or groups of them. */
-export type Messages = { readonly [key: string]: Message | Messages };
+type Messages = { readonly [key: string]: Message | Messages };
 
-export type Catalog<M> = Readonly<Record<Language, M>>;
+type Catalog<M> = Readonly<Record<Language, M>>;
 
 /** English first (it defines the keys and argument types), then Polish with the same shape. */
 export function defineMessages<M extends Messages>(en: M, pl: NoInfer<M>): Catalog<M> {

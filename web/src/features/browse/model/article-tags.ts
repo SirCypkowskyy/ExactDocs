@@ -7,7 +7,7 @@ export type ManualTag = Article["manual_tags"][number];
 type TagOrigin = Article["tag_origins"][number]["origins"][number];
 
 /** Where the tags of an article come from, as the tag editor shows them (TAG-01). */
-export interface TagGroups {
+interface TagGroups {
   /** Declared in the file's front matter. */
   frontMatter: string[];
   /** Given by the library's path rules. */
