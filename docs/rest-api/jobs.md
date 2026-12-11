@@ -176,11 +176,12 @@ Asking again while it stops answers the same job.
 | `bad_file_name` | true | the file name is not valid UTF-8 |
 | `unparsable` | true | the file was read but could not be parsed or cut into chunks;<br/>the rest of the version is imported |
 | `front_matter` | false | the article was imported, its front matter is malformed or partly ignored |
+| `markup` | false | the article was imported, but some markup was not converted or an include was left unexpanded |
 | `truncated` | false | marker with an empty `path`: more files were skipped than are listed |
 
 - Text is decoded as UTF-8, then UTF-16/32 announced by a byte order mark, then Windows-1252
   (which covers Latin-1 files).
-- At most 1000 skips and 200 `front_matter` notes are listed.
+- At most 1000 skips and 200 `front_matter` or `markup` notes are listed.
 
 !!! warning "New codes may be added"
     Clients must treat an unknown `code` as a generic problem, using `is_skip` to tell skips from

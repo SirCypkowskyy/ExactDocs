@@ -281,6 +281,23 @@ def step_import(context: Context, paths: str, ref: str) -> None:
     import_version(context, ref, include_paths=[paths])
 
 
+@given('branch "{branch}" adds "{path}" with an unexpanded Markdown include "{target}"')
+def step_add_markdown_include(context: Context, branch: str, path: str, target: str) -> None:
+    repo = context.fixture_repo.path
+    context.fixture_git("checkout", "-q", "-b", branch, "next", cwd=repo)
+    article = repo / path
+    article.parent.mkdir(parents=True, exist_ok=True)
+    directive = f"{{!{target}!}}"
+    article.write_text(
+        f"# Generated example\n\n{directive}\n\n{directive}\n\n```markdown\n{directive}\n```\n",
+        encoding="utf-8",
+    )
+    context.fixture_git("add", path, cwd=repo)
+    context.fixture_git("-c", "user.name=Fixture", "-c", "user.email=f@exactdocs.invalid",
+                        "commit", "-q", "-m", "docs: add a Markdown include", cwd=repo)  # fmt: skip
+    context.fixture_git("checkout", "-q", "main", cwd=repo)
+
+
 @when('"{paths}" of the fixture repository at "{ref}" is imported excluding "{exclusion}"')
 def step_import_excluding(context: Context, paths: str, ref: str, exclusion: str) -> None:
     import_version(context, ref, include_paths=[paths], exclude_paths=[exclusion])

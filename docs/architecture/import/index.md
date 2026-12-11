@@ -143,6 +143,8 @@ Details:
       `EXACTDOCS_MAX_ARTICLE_BYTES` (2 MiB), and only valid UTF-8.
     - A skipped file (also an unreadable one or one with a file name that is not UTF-8) is recorded
       as a job problem (the first 1000) and counted as processed.
+    - An unexpanded Markdown `{!path!}` include stays verbatim and is recorded as a `markup`
+      problem naming its target, including when the stored article is reused. No docs build runs.
     - A folder that cannot be listed fails the import.
     - `done`/`total` count the selected files.
 - **Bridges** (`bootstrap/bridges.py`):
