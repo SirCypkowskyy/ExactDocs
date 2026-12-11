@@ -17,6 +17,7 @@ cases:
       query is unused, after which its data is garbage collected.
     facts:
     - cacheTime is renamed to gcTime
+    extra_facts:
     - it only takes effect once a query is no longer used
     - after that time the unused data is garbage collected
 
@@ -35,6 +36,7 @@ cases:
       how long unused or inactive cache data stays in memory.'
     facts:
     - cacheTime defaults to 5 minutes (5 * 60 * 1000 ms)
+    extra_facts:
     - it is Infinity during SSR
     - Infinity disables garbage collection
 
@@ -53,6 +55,7 @@ cases:
     facts:
     - invalidate in the onSuccess option of useMutation
     - call queryClient.invalidateQueries with the todos query key
+    extra_facts:
     - returning the promise from onSuccess keeps the mutation pending until it resolves
 
 - name: 'tanstack-query v5.90.3: Why does my query refetch every time the window gets focus?'
@@ -71,6 +74,7 @@ cases:
     facts:
     - cached data is considered stale by default
     - stale queries are refetched when the window is refocused
+    extra_facts:
     - a longer staleTime avoids the refetches
 
 - name: 'tanstack-query v4.36.1: How do I limit how many pages an infinite query keeps with maxPages?'
@@ -119,6 +123,7 @@ cases:
       takes fetchQuery's options, with `queryKey` required.
     facts:
     - the method is queryClient.ensureQueryData
+    extra_facts:
     - it returns the cached data when the query exists
     - it calls fetchQuery when the query does not exist
     - queryKey is required
@@ -139,6 +144,7 @@ cases:
     facts:
     - queryClient.setQueryDefaults takes a query key and options
     - queries matching that key use the registered defaults
+    extra_facts:
     - the first matching defaults are returned
     - register from the least generic key to the most generic one
 
@@ -159,6 +165,7 @@ cases:
     facts:
     - set keepPreviousData to true on useQuery
     - the last successful data stays available while the new key is fetched
+    extra_facts:
     - isPreviousData tells whether the shown data is the previous data
 
 - name: 'tanstack-query v4.36.1: How do I prefetch queries in getStaticProps or getServerSideProps and hand them to the client in Next.js?'
@@ -234,6 +241,7 @@ cases:
     facts:
     - offlineFirst runs the queryFn once
     - retries are then paused
+    extra_facts:
     - it suits service-worker or HTTP caching
 
 - name: 'tanstack-query v4.36.1: What happens to cached todos after every component using that query unmounts?'
@@ -252,9 +260,10 @@ cases:
       the background; otherwise the data is deleted and garbage collected.
     facts:
     - a cache timeout of cacheTime starts once no instance uses the query
+    - after the timeout the data is garbage collected
+    extra_facts:
     - cacheTime defaults to 5 minutes
     - a new instance before the timeout gets the cached data immediately and refetches in the background
-    - after the timeout the data is garbage collected
 
 - name: 'tanstack-query v4.36.1: After upgrading, useQuery with a plain string key breaks, what changed about keys?'
   inputs:
@@ -288,6 +297,7 @@ cases:
     facts:
     - the idle status was removed in v4
     - disabled queries without data are in loading status with fetchStatus idle
+    extra_facts:
     - use isInitialLoading instead of isLoading to show a spinner
 
 - name: 'tanstack-query v4.36.1: Which npm package do I install for React Query v4, and where are the devtools now?'
@@ -306,6 +316,7 @@ cases:
     facts:
     - the package is now @tanstack/react-query
     - the devtools are the separate package @tanstack/react-query-devtools
+    extra_facts:
     - the codemod only changes imports
 
 - name: 'tanstack-query v4.36.1: How do I save the query cache to localStorage so it survives a reload, and what cacheTime does that need?'
@@ -327,6 +338,7 @@ cases:
     - createSyncStoragePersister with window.localStorage creates the persister
     - the persister is passed to persistQueryClient
     - cacheTime should be the same as or higher than maxAge, which defaults to 24 hours
+    extra_facts:
     - without it cacheTime defaults to 5 minutes and the stored cache is discarded
 
 - name: 'tanstack-query v4.36.1: Without suspense, how do I send query errors to an error boundary and let the user retry?'
@@ -369,6 +381,7 @@ cases:
     - use the refetchPage function
     - only pages for which it returns true are refetched
     - refetchPage can be passed in the filters of queryClient.refetchQueries
+    extra_facts:
     - it only applies to infinite queries
 
 - name: 'tanstack-query v4.36.1: How do I read the variables of all pending mutations with useMutationState?'
@@ -435,6 +448,7 @@ cases:
     facts:
     - suspense, throwOnError, enabled and placeholderData are not accepted
     - data is guaranteed to be defined
+    extra_facts:
     - status is always success
 
 - name: 'tanstack-query v5.0.0: Which useQueries option reduces all query results into a single value?'
@@ -452,6 +466,7 @@ cases:
       results that it does not return are lost.
     facts:
     - the option is combine
+    extra_facts:
     - it receives the array of query results
     - the combined result is structurally shared
     - other properties of the query results are lost
@@ -473,6 +488,7 @@ cases:
     facts:
     - write a small usePrefetchQuery function yourself
     - it calls queryClient.ensureQueryData during render
+    extra_facts:
     - useSuspenseQueries cannot be used because it would block rendering
     - it does not update existing stale data
 
@@ -491,6 +507,7 @@ cases:
       refetch finishes. `variables` are kept on error, so you can show a retry button.
     facts:
     - render the mutation variables while isPending is true
+    extra_facts:
     - return the invalidateQueries promise from onSettled to stay pending until the refetch ends
     - variables are not cleared when the mutation errors
 
@@ -509,8 +526,9 @@ cases:
       `queryClient.getQueryData(groupOptions().queryKey)` is typed instead of `unknown`.
     facts:
     - wrap the options in queryOptions
-    - extracted options without it lose type inference
     - getQueryData with the queryKey from queryOptions is typed
+    extra_facts:
+    - extracted options without it lose type inference
 
 - name: 'tanstack-query v5.0.0: What is a request waterfall and why does it slow pages down?'
   inputs:
@@ -545,8 +563,9 @@ cases:
       cache directly handles them all automatically.
     facts:
     - use variables when the optimistic result is shown in only one place
-    - the variables approach needs no rollback handling
     - update the cache when several places need the update
+    extra_facts:
+    - the variables approach needs no rollback handling
 
 - name: 'tanstack-query v5.0.0: Why does an infinite query refetch all its pages one by one instead of in parallel?'
   inputs:
@@ -564,6 +583,7 @@ cases:
     facts:
     - pages are refetched sequentially starting from the first
     - this avoids stale cursors that cause duplicates or skipped records
+    extra_facts:
     - after removal from the cache only the initial page is requested
 
 - name: 'tanstack-query v5.0.0: useErrorBoundary is rejected after upgrading, what is that option called now?'
@@ -580,6 +600,7 @@ cases:
       confusion with React's `use` prefix for hooks and the ErrorBoundary component.
     facts:
     - useErrorBoundary is renamed to throwOnError in v5
+    extra_facts:
     - the new name is more framework-agnostic and avoids the hook prefix use
 
 - name: 'tanstack-query v5.0.0: keepPreviousData no longer exists, how do I keep the old page while paginating?'
@@ -598,8 +619,9 @@ cases:
       `(previousData) => previousData`, and check `isPlaceholderData`. Unlike before, the status is
       always `success` and `dataUpdatedAt` stays `0`.
     facts:
-    - the keepPreviousData option and isPreviousData flag are removed
     - use placeholderData with keepPreviousData or an identity function
+    extra_facts:
+    - the keepPreviousData option and isPreviousData flag are removed
     - isPlaceholderData replaces isPreviousData
     - placeholderData always puts the query in success status
 
@@ -617,6 +639,7 @@ cases:
       QueryObserver); mutations keep them.
     facts:
     - onSuccess, onError and onSettled are removed from queries in v5
+    extra_facts:
     - mutations still have these callbacks
 
 - name: 'tanstack-query v5.0.0: What do isPending and isLoading mean now that the loading status is gone?'
@@ -636,6 +659,7 @@ cases:
     - the loading status is renamed to pending
     - isLoading is renamed to isPending, for mutations too
     - the new isLoading is isPending && isFetching
+    extra_facts:
     - isInitialLoading is deprecated
 
 - name: 'tanstack-query v5.0.0: In the Next.js app router, how do I prefetch in a Server Component and use the data from useQuery in a client component?'
@@ -657,6 +681,7 @@ cases:
     - prefetch with a new QueryClient in the Server Component
     - pass dehydrate(queryClient) as the state of HydrationBoundary
     - the client component uses useQuery with the same query key
+    extra_facts:
     - HydrationBoundary merges queries into the existing client based on update timestamp
 
 - name: 'tanstack-query v5.0.0: The mutation lives in a form and the list in another component, how do I render the pending item in the list?'
@@ -677,6 +702,7 @@ cases:
     - give the mutation a mutationKey
     - useMutationState with filters on mutationKey and status pending
     - select mutation.state.variables
+    extra_facts:
     - the result is an array because several mutations can run at once
 
 - name: 'tanstack-query v5.0.0: My v4 infinite query defaulted pageParam in the queryFn signature, what must change and how do I say there is no next page?'
@@ -755,8 +781,9 @@ cases:
       `enabled: false`, except that `refetch` from useQuery does not work with it.
     facts:
     - use skipToken as the queryFn
-    - skipToken works the same as enabled false
     - refetch from useQuery does not work with skipToken
+    extra_facts:
+    - skipToken works the same as enabled false
 
 - name: 'tanstack-query v5.90.3: What is the default refetchMode of streamedQuery, and what does it do on refetch?'
   inputs:
@@ -774,6 +801,7 @@ cases:
     facts:
     - refetchMode defaults to reset
     - reset erases the data and returns the query to pending
+    extra_facts:
     - append adds to existing data and replace writes everything when the stream ends
 
 - name: 'tanstack-query v5.90.3: Which function swaps out the timer implementation, and when do I have to call it?'
@@ -792,6 +820,7 @@ cases:
     facts:
     - timeoutManager.setTimeoutProvider sets the timer functions
     - call it before creating a QueryClient or queries
+    extra_facts:
     - different TimeoutProviders cannot cancel each other's timers
 
 - name: 'tanstack-query v5.90.3: Is there a util to test whether a given query matches a set of query filters?'
@@ -808,6 +837,7 @@ cases:
       provided set of query filters.
     facts:
     - the util is matchQuery(filters, query)
+    extra_facts:
     - it returns a boolean telling whether the query matches the filters
 
 - name: 'tanstack-query v5.90.3: How do I queue mutations so that repeated mutate calls run one at a time?'
@@ -825,8 +855,9 @@ cases:
       same `scope.id` run serially; one triggered while another is in progress starts with
       `isPaused: true`, waits in a queue and resumes automatically.
     facts:
-    - mutations run in parallel by default
     - mutations with the same scope.id run in serial
+    extra_facts:
+    - mutations run in parallel by default
     - a queued mutation starts in isPaused true state and resumes automatically
 
 - name: 'tanstack-query v5.90.3: How do I make the error field unknown everywhere without annotating every useQuery?'
@@ -845,6 +876,7 @@ cases:
     facts:
     - amend the Register interface of @tanstack/react-query
     - set defaultError to the desired type, here unknown
+    extra_facts:
     - no generics are needed at the call sites
 
 - name: 'tanstack-query v5.90.3: How do I consume a useQuery result with React.use inside a Suspense boundary?'
@@ -863,6 +895,7 @@ cases:
     facts:
     - set experimental_prefetchInRender to true on the QueryClient
     - call React.use(query.promise) in a component inside a Suspense boundary
+    extra_facts:
     - the feature is experimental
 
 - name: 'tanstack-query v5.90.3: Why does my component not re-render when isFetching changes if I never read it?'
@@ -881,6 +914,7 @@ cases:
     facts:
     - only properties that are actually used trigger a re-render
     - usage is tracked with a Proxy
+    extra_facts:
     - notifyOnChangeProps all turns the tracking off
     - object rest destructuring disables the optimization
 
@@ -919,6 +953,7 @@ cases:
     facts:
     - the top-level result object is not referentially stable
     - it is a new reference on every render
+    extra_facts:
     - data is kept as stable as possible
 
 - name: 'tanstack-query v5.90.3: Where did hashQueryKey go, and why was it renamed?'
@@ -937,6 +972,7 @@ cases:
     facts:
     - hashQueryKey is renamed to hashKey
     - it also hashes mutation keys
+    extra_facts:
     - it can be used in predicates of useIsMutating and useMutationState
 
 - name: 'tanstack-query v5.90.3: I register setQueryDefaults for todo and for todo detail, which applies and in what order should I register them?'
@@ -956,9 +992,10 @@ cases:
       first match and needed the reverse order.
     facts:
     - getQueryDefaults merges all matching registrations
-    - it used to return only the first matching registration
     - register from the most generic key to the least generic one
     - more specific defaults override more generic ones
+    extra_facts:
+    - it used to return only the first matching registration
 
 - name: 'tanstack-query v5.90.3: Do I still need to hand-roll a usePrefetchQuery helper to prefetch above a Suspense boundary?'
   inputs:
@@ -977,6 +1014,7 @@ cases:
       child uses `useSuspenseQuery`.
     facts:
     - usePrefetchQuery and usePrefetchInfiniteQuery are hooks in the library
+    extra_facts:
     - it accepts the options of queryClient.prefetchQuery
     - it returns nothing
     - it is used before a suspense boundary wrapping a component that uses useSuspenseQuery
@@ -1000,6 +1038,7 @@ cases:
     - the value returned from onMutate is passed to onError and onSettled as onMutateResult
     - onMutateResult is the third argument of onError
     - the last callback argument is a context with the QueryClient as context.client
+    extra_facts:
     - roll back by setting the snapshot from onMutateResult back into the cache
 
 - name: 'tanstack-query v5.90.3: How do I stream useSuspenseQuery results from the server in Next.js without prefetching, and what is the cost?'
@@ -1040,10 +1079,11 @@ cases:
       throw manually: `if (error && !isFetching) throw error`. Wrap the error boundary in
       `QueryErrorResetBoundary` and pass its `reset` to `onReset` so retries work.
     facts:
-    - errors are thrown only if there is no data in the cache
-    - throwOnError cannot be changed for useSuspenseQuery
     - throw the error manually when error is set and the query is not fetching
     - QueryErrorResetBoundary resets query errors so the boundary can retry
+    extra_facts:
+    - errors are thrown only if there is no data in the cache
+    - throwOnError cannot be changed for useSuspenseQuery
 
 - name: 'tanstack-query v5.90.3: How do I share one query definition between useQuery, useSuspenseQuery, prefetchQuery and setQueryData?'
   inputs:

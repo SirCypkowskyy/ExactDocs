@@ -301,7 +301,7 @@ def _answer_problems(kind: str | None, version: str, expected: Answer) -> Iterab
     if kind == UNANSWERABLE:
         if expected.hits:
             yield "is unanswerable but expects sections"
-        if expected.facts:
+        if expected.facts or expected.extra_facts:
             yield "is unanswerable but lists facts"
     else:
         if not expected.hits:

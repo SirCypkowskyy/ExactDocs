@@ -104,7 +104,7 @@ Next to them:
 | tokens to first hit | answerable cases with a hit in the top 10 | estimated tokens of the results up to and including the first that answers a section the case lists |
 | recall within 1,000 / 2,000 / 4,000 tokens, whole results | answerable cases | the first result that answers ends within the budget, as the retrieval benchmark measures it ([Within a token budget](retrieval-benchmark.md#within-a-token-budget), #575) |
 | recall within 1,000 / 2,000 / 4,000 tokens, text cut | answerable cases | the text cut at the budget answers: a result within it answers, or the result the budget cuts answers from its part within it (`cut_answers`) |
-| facts found | answerable cases | the share of the case's facts the returned text holds, averaged over the cases |
+| facts found | answerable cases | the share of the case's facts (asked and extra) the returned text holds, averaged over the cases |
 
 [^context]: Tools return very different amounts of text, so a hit costs a different number of
     tokens in each.

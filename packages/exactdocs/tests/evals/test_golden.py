@@ -135,6 +135,12 @@ def _unanswerable(
     return _case(name=name, kind="unanswerable", hits=hits or [], facts=facts or [])
 
 
+def _with_extra(case: GoldenCase, extra_facts: list[str]) -> GoldenCase:
+    assert case.expected_output is not None
+    case.expected_output = case.expected_output.model_copy(update={"extra_facts": extra_facts})
+    return case
+
+
 def test_a_valid_case_and_a_valid_unanswerable_case_have_no_problem(corpus: Corpus) -> None:
     cases = [("demo", _case()), ("demo", _unanswerable(name="demo v1: other"))]
 
@@ -153,6 +159,10 @@ def test_a_valid_case_and_a_valid_unanswerable_case_have_no_problem(corpus: Corp
         (lambda: _case(reference=" "), "has no reference answer"),
         (lambda: _unanswerable(hits=[("v1", "docs/guide.md", ["Guide"])]), "but expects sections"),
         (lambda: _unanswerable(facts=["x"]), "is unanswerable but lists facts"),
+        (
+            lambda: _with_extra(_unanswerable(), ["a default"]),
+            "is unanswerable but lists facts",
+        ),
         (lambda: _case(hits=[]), "expects no section: name them, or make it unanswerable"),
         (lambda: _case(facts=[" "]), "lists no facts a correct answer must contain"),
         (

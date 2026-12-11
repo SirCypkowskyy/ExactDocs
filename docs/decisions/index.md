@@ -26,6 +26,7 @@
 | [The release check](release-check.md) | Why the check for a newer release is off by default, asks PyPI, and goes through the instance's proxy |
 | [Smaller search results by default](result-size.md) | Three results or 1,000 tokens after a reranker, five results or 3,000 tokens without one |
 | [Paths that differ only in letter case](case-twin-paths.md) | Why an import on a case-insensitive disk leaves both twins out and lists them, rather than importing both |
+| [The judge grades on the facts a question asks for](judge-asked-facts.md) | How golden facts are split into asked and extra, what the agent benchmark's judge sees, and how recorded answers are judged again |
 
 ## All decisions
 

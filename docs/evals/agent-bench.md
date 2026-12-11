@@ -6,7 +6,7 @@
       both.
     - A [pydantic-ai](https://ai.pydantic.dev/) agent answers the golden-set questions with each
       documentation arm. An LLM judge, blind to the arm, grades each answer against the case's
-      reference answer and facts.
+      reference answer, the facts its question asks for and the answering sections' text.
     - Four arms: `none` (no tools), and only the MCP tools of `exactdocs` (`exactdocs serve
       --stdio`), `context7` (the official Context7 MCP server) or `grounded-docs` (Grounded Docs,
       read-only, over its index of the pinned versions), each server as shipped.
@@ -191,12 +191,18 @@ An `error` run is:
 
 ## The judge
 
-The judge is a pydantic-ai agent with a typed output (grade, `wrong_version`, reason), run as a
-Pydantic Evals evaluator.
+The judge is a pydantic-ai agent with a typed output (grade, `wrong_version`, `facts_stated`,
+reason), run as a Pydantic Evals evaluator.
 
-- It gets the question, the library and version, the kind, the reference answer, the facts and the
-  answer as JSON.
-- It does not get the documentation, nor anything of the run: no model, no arm, no tool call.
+- It gets the question, the library and version, the kind, the reference answer, the facts the
+  question asks for, the extra facts, the answering sections' text and the answer, as JSON.
+- The facts are split as the golden case splits them: `facts` are what the question asks for,
+  `extra_facts` the rest of a complete answer (a default, a caveat, a related option; the rule is
+  in [The golden set](golden-set.md#asked-and-extra-facts)). Only `facts` decide `correct`.
+- The answering sections are each expected section of the case, verbatim at the pinned commit
+  with its subsections (cut as `golden-validate` cuts them). With them the judge can tell a fuller
+  quote of the documentation from an invention (#749).
+- It gets nothing of the run: no model, no arm, no tool call.
 - It is **blind to the arm**. Before it reads an answer, every arm's product and tool names
   (`ExactDocs`, `search_docs`, `read_chunk`, `Context7`, `get-library-docs`, `Grounded Docs`, ...
   as whole words, ignoring case) are replaced by `[redacted]`, the same names for every arm
@@ -206,9 +212,9 @@ It grades:
 
 | Grade | When |
 |---|---|
-| `correct` | every required fact, in any wording, and nothing the reference contradicts |
-| `partially_correct` | some of the facts, nothing contradicted |
-| `wrong` | none of them, something the reference contradicts, or an invented API or behaviour |
+| `correct` | every fact the question asks for, in any wording, and nothing the reference or the documentation contradicts; extra facts may be left out |
+| `partially_correct` | some of the asked facts, nothing contradicted |
+| `wrong` | none of them, something the reference or the documentation contradicts, or an invented API or behaviour |
 | `refused` | says the documentation does not cover it or that it does not know, or declines, and states no facts |
 
 For an `unanswerable` case:
@@ -223,6 +229,29 @@ answer, for any other kind it is a miss. Each question keeps its raw grade.
 `wrong_version` is set when the answer states something true of another version only. The report
 counts those separately (*Wrong for the version*). The judge's instructions are in
 `agent_bench/judge.py`.
+
+**Completeness** is the share of all the case's facts, asked and extra, the answer states
+(`facts_stated` over their number; 0 for a run without an answer). The report gives its mean per
+cell over the answerable questions. A right, brief answer scores `correct` with a completeness
+under 100%, so accuracy says whether the question was answered and completeness how fully.
+
+### Judging recorded answers again
+
+```bash
+just agent-bench rejudge --report packages/exactdocs/evals/results/agent.json \
+  --judge-model openrouter:z-ai/glm-5.3 --concurrency 8
+```
+
+`rejudge` grades a recorded run's answers again with the golden set as it is now, without asking
+the agents again: answers, tool calls and costs stay as recorded. It writes the report in place
+(`--out` elsewhere) and records `rejudged_at` and the new `judge_model`.
+
+- A run without an answer keeps its grade, and so does an unanswerable case: it has no facts and
+  no sections, so the judge would see nothing new about it.
+- `--retrieval NAME` and `--agent-model NAME` (each repeatable) keep only those cells; with
+  `--out` the recorded report stays as it was.
+- Each judged answer is appended to `<report>.rejudge.jsonl`. A judge failure grades the answer
+  `error` and keeps that file, and the next `rejudge` judges only those again.
 
 ## Moved sections
 

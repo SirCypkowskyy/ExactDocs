@@ -10,8 +10,11 @@
       of Lee et al. the accuracies move by under 3 points: `kimi-k3` 83.3% to 82.6%,
       `gpt-oss:120b` 40.0% to 37.6% with ExactDocs.
     - Agreement says the judge applies its rubric as written. It does not say the rubric is
-      right: the rubric counts a brief, right answer as a miss, and the judge cannot see the
+      right: the rubric counted a brief, right answer as a miss, and the judge could not see the
       documentation ([Why the wrong answers are wrong](failures.md)).
+    - Both are fixed in #749, and the recorded run was judged again. Everything on this page
+      measures the first judgement, on the old rubric. The new grades have not been checked
+      against labels yet.
 
 ## What was done
 
@@ -60,7 +63,8 @@ the estimate `(p + q0 - 1) / (q0 + q1 - 1)`, after Rogan and Gladen (1978): `p` 
 rate, `q1` its sensitivity and `q0` its specificity on a labelled set.
 
 Against the second rater, the judge counted all 24 right answers right (`q1` = 1.00) and 25 of
-the 26 others not right (`q0` = 0.962):
+the 26 others not right (`q0` = 0.962). The accuracies are the first judgement's, on the old
+rubric:
 
 | Agent model | Arm | Judge | Corrected |
 |---|---|---|---|
@@ -88,8 +92,14 @@ rules at its top. To finish #348's criterion:
 
 ## What agreement does not cover
 
-- **The rubric.** Of the 46 `exactdocs` misses, 32 lack only a fact the question does not ask
+- **The rubric.** Of the 46 `exactdocs` misses, 32 lacked only a fact the question does not ask
   for. A rater who follows the rubric agrees with the judge on all of them.
-- **The documentation.** The judge has the reference and the facts. On one answer it called
-  commands that are in the pinned documentation invented. A judge given the answering sections
-  could check a fuller answer against them.
+- **The documentation.** The judge had the reference and the facts. On one answer it called
+  commands that are in the pinned documentation invented.
+
+#749 changed both: `correct` counts the facts the question asks for, and the judge reads the
+answering sections ([The judge](../../evals/agent-bench.md#the-judge)). Judged again, 26 of
+those 32 answers and both of the judge's errors count
+([Judged again](failures.md#judged-again-749)). The sheet `sample` writes now shows each
+answer's extra facts, and its header says they need not be stated. Checking the new grades means
+labelling a new sample against the new rubric: the 50 labels above follow the old one.

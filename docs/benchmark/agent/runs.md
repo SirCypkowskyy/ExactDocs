@@ -15,7 +15,7 @@ on [What each agent run found](findings.md), and the summary on [Agent results](
 
 <!-- bench:agent-run -->
 - Started 2026-11-25T22:04:39+00:00; ExactDocs `0.0.0.post140.dev0+eee1e310` at `345de89ced05`. 347 of the answers were kept from an earlier run of the same command (`--resume`), at its commit and time.
-- Agents: `ollama:gpt-oss:120b`, `ollama:kimi-k3`; judge `ollama:glm-5.3`; served by ollama at `https://ollama.com/v1`.
+- Agents: `ollama:gpt-oss:120b`, `ollama:kimi-k3`; judge `openrouter:z-ai/glm-5.3`, which judged the answers to the answerable questions again on 2026-12-11 (`rejudge`; the unanswerable ones keep `ollama:glm-5.3`'s grades); served by ollama at `https://ollama.com/v1`.
 - Arms: `none`, `exactdocs`, `grounded-docs`; configurations of `exactdocs`: `bm25`; of `grounded-docs`: `full-text`.
 - `exactdocs (bm25)`: exactdocs serve --stdio.
 - `grounded-docs (full-text)`: @arabold/docs-mcp-server 3.4.1 (read-only, HTTP).
