@@ -5,6 +5,7 @@ The agent is the real one (pydantic-ai, harness Code Mode, Monty) on a scripted 
 agent run, which tells a cache hit from a run.
 """
 
+import asyncio
 import logging
 import re
 from collections.abc import AsyncIterator, Collection, Sequence
@@ -1417,13 +1418,16 @@ def _answer(
     )
 
 
-@pytest.fixture(params=["memory", *SQL_BACKENDS])
+@pytest.fixture(params=["memory", "overlay", *SQL_BACKENDS])
 async def cache(request: pytest.FixtureRequest) -> AsyncIterator[AgentAnswerCache]:
-    """Each cache adapter: in memory, and ``retrieval_agentic_answers`` on each SQL database.
+    """Each cache adapter: memory, the read-only overlay and both SQL databases.
 
     Yields:
         The cache.
     """
+    if request.param == "overlay":
+        yield ReadOnlyAgentAnswerCache(shared=InMemoryAgentAnswerCache())
+        return
     if request.param == "memory":
         yield InMemoryAgentAnswerCache()
         return
@@ -1453,7 +1457,7 @@ async def test_every_cache_stores_reads_a_scope_and_replaces_by_question(
 
 
 async def test_every_cache_keeps_the_newest_answers_of_a_scope(cache: AgentAnswerCache) -> None:
-    for i in range(AGENT_CACHE_PER_SCOPE + 2):
+    for i in reversed(range(AGENT_CACHE_PER_SCOPE + 2)):
         await cache.put(_answer(f"question {i}", at=T0 + timedelta(seconds=i)))
 
     found = await cache.scoped(_answer(FIRST).scope)
@@ -1513,3 +1517,73 @@ def test_the_cache_key_is_derived_for_its_own_purpose_and_can_be_turned_off() ->
     assert _agent_cache_key(on, create=False) == derived_key(secret, AGENT_CACHE_PURPOSE)
     assert _agent_cache_key(on, create=False) != derived_key(secret, HYDE_CACHE_PURPOSE)
     assert _agent_cache_key(off, create=False) is None
+
+
+async def test_every_cache_breaks_eviction_ties_by_descending_hash(cache: AgentAnswerCache) -> None:
+    answers = sorted(
+        (_answer(f"tied {i}") for i in range(AGENT_CACHE_PER_SCOPE + 1)),
+        key=lambda a: a.question.question_hash,
+        reverse=True,
+    )
+    for answer in answers:
+        await cache.put(answer)
+    assert await cache.scoped(answers[0].scope) == answers[:-1]
+
+
+async def test_every_cache_ignores_stale_duplicates_and_replaces_exact_ties(
+    cache: AgentAnswerCache,
+) -> None:
+    current = _answer(FIRST)
+    await cache.put(current)
+    await cache.put(replace(current, created_at=T0 - timedelta(seconds=1)))
+    assert await cache.scoped(current.scope) == [current]
+    replacement = replace(current, candidates=12)
+    await cache.put(replacement)
+    assert await cache.scoped(current.scope) == [replacement]
+
+
+async def test_overlay_merges_two_full_stores_before_applying_the_limit() -> None:
+    shared = InMemoryAgentAnswerCache()
+    overlay = ReadOnlyAgentAnswerCache(shared=shared)
+    answers = [
+        _answer(f"question {i}", at=T0 + timedelta(seconds=i))
+        for i in range(2 * AGENT_CACHE_PER_SCOPE)
+    ]
+    for i, answer in enumerate(answers):
+        await (shared if i % 2 else overlay).put(answer)
+    assert await overlay.scoped(answers[0].scope) == answers[::-1][:AGENT_CACHE_PER_SCOPE]
+
+
+async def test_overlay_keeps_newer_shared_answer_and_prefers_local_on_an_exact_tie() -> None:
+    shared = InMemoryAgentAnswerCache()
+    overlay = ReadOnlyAgentAnswerCache(shared=shared)
+    current = _answer(FIRST)
+    await shared.put(current)
+    await overlay.put(replace(current, created_at=T0 - timedelta(seconds=1)))
+    assert await overlay.scoped(current.scope) == [current]
+    local = replace(current, candidates=12)
+    await overlay.put(local)
+    assert await overlay.scoped(current.scope) == [local]
+    assert await shared.scoped(current.scope) == [current]
+
+
+async def test_memory_global_eviction_uses_age_across_scopes() -> None:
+    store = InMemoryAgentAnswerCache(max_entries=1)
+    newest = _answer(FIRST, manifest="v2")
+    oldest = _answer(FIRST, manifest="v1", at=T0 - timedelta(seconds=1))
+    await store.put(newest)
+    await store.put(oldest)
+    assert await store.scoped(oldest.scope) == []
+    assert await store.scoped(newest.scope) == [newest]
+
+
+async def test_every_cache_trims_concurrent_writes_before_they_commit(
+    cache: AgentAnswerCache,
+) -> None:
+    for i in range(AGENT_CACHE_PER_SCOPE - 1):
+        await cache.put(_answer(f"initial {i}"))
+    async with asyncio.timeout(30):
+        await asyncio.gather(
+            *(cache.put(_answer(f"racing {i}", at=T0 + timedelta(seconds=i + 1))) for i in range(8))
+        )
+    assert await cache.forget(["m1"]) == AGENT_CACHE_PER_SCOPE

@@ -1834,7 +1834,7 @@ class SqliteAgentAnswerCache:
         statement = (
             select(agentic_answers)
             .where(_in_scope(scope))
-            .order_by(agentic_answers.c.created_at.desc())
+            .order_by(agentic_answers.c.created_at.desc(), agentic_answers.c.question_hash.desc())
             .limit(self.per_scope)
         )
         async with self.engine.connect() as connection:
@@ -1882,17 +1882,27 @@ class SqliteAgentAnswerCache:
         upsert = upsert.on_conflict_do_update(
             index_elements=[agentic_answers.c[k] for k in keys],
             set_={k: upsert.excluded[k] for k in values if k not in keys},
+            where=upsert.excluded.created_at >= agentic_answers.c.created_at,
         )
         newest = (
             select(agentic_answers.c.question_hash)
             .where(_in_scope(scope))
-            .order_by(agentic_answers.c.created_at.desc())
+            .order_by(agentic_answers.c.created_at.desc(), agentic_answers.c.question_hash.desc())
             .limit(self.per_scope)
         )
         trim = delete(agentic_answers).where(
             _in_scope(scope), agentic_answers.c.question_hash.not_in(newest.scalar_subquery())
         )
         async with self.engine.begin() as connection:
+            if self.engine.dialect.name == "postgresql":
+                # SQLite serializes writers. PostgreSQL must serialize the trim per scope,
+                # otherwise concurrent puts can each leave the other writer's extra row.
+                lock = json.dumps(
+                    ["agentic_answers", scope.manifest_id, scope.model, scope.fingerprint]
+                )
+                await connection.execute(
+                    select(func.pg_advisory_xact_lock(func.hashtextextended(lock, 0)))
+                )
             await connection.execute(upsert)
             await connection.execute(trim)
 

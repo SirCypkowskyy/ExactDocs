@@ -1737,8 +1737,8 @@ class InMemoryAgentAnswerCache:
     """The most answers kept in all."""
     per_scope: int = AGENT_CACHE_PER_SCOPE
     """The most answers kept per scope."""
-    answers: OrderedDict[_AnswerKey, CachedAgentAnswer] = field(default_factory=OrderedDict)
-    """Each answer by its key, oldest stored first."""
+    answers: dict[_AnswerKey, CachedAgentAnswer] = field(default_factory=dict)
+    """The newest answer for each scope and question."""
 
     async def scoped(self, scope: AgentCacheScope) -> Sequence[CachedAgentAnswer]:
         """Read every answer of a scope.
@@ -1750,7 +1750,7 @@ class InMemoryAgentAnswerCache:
             Its answers, newest first.
         """
         found = [a for a in self.answers.values() if _same_scope(a.scope, scope)]
-        return sorted(found, key=lambda a: a.created_at, reverse=True)[: self.per_scope]
+        return sorted(found, key=lambda a: a.retention_key, reverse=True)[: self.per_scope]
 
     async def put(self, answer: CachedAgentAnswer) -> None:
         """Store an answer, replacing one of the same key; trim its scope, then the whole.
@@ -1759,13 +1759,17 @@ class InMemoryAgentAnswerCache:
             answer: The answer.
         """
         key = _answer_key(answer)
-        self.answers.pop(key, None)
+        previous = self.answers.get(key)
+        if previous is not None and previous.retention_key > answer.retention_key:
+            return
         self.answers[key] = answer
-        scoped = [k for k, a in self.answers.items() if _same_scope(a.scope, answer.scope)]
-        for doomed in scoped[: max(0, len(scoped) - self.per_scope)]:
-            del self.answers[doomed]
-        while len(self.answers) > self.max_entries:
-            self.answers.popitem(last=False)
+        scoped = [a for a in self.answers.values() if _same_scope(a.scope, answer.scope)]
+        if len(scoped) > self.per_scope:
+            oldest = min(scoped, key=lambda a: a.retention_key)
+            del self.answers[_answer_key(oldest)]
+        if len(self.answers) > self.max_entries:
+            oldest_key = min(self.answers, key=lambda k: (self.answers[k].retention_key, k))
+            del self.answers[oldest_key]
 
     async def forget(self, manifest_ids: Collection[str]) -> int:
         """Delete the answers of these manifests.
@@ -1859,20 +1863,24 @@ class ReadOnlyAgentAnswerCache:
     """What this process stored."""
 
     async def scoped(self, scope: AgentCacheScope) -> Sequence[CachedAgentAnswer]:
-        """Read this process's answers of a scope, then the shared ones.
+        """Merge the local and shared answers before limiting the scope.
 
         Args:
             scope: The scope.
 
         Returns:
-            Its answers, this process's first, each question once.
+            The newest answer per question, preferring local on an exact tie.
         """
         mine = await self.local.scoped(scope)
-        seen = {a.question.question_hash for a in mine}
-        theirs = [
-            a for a in await self.shared.scoped(scope) if a.question.question_hash not in seen
-        ]
-        return [*mine, *theirs]
+        shared = await self.shared.scoped(scope)
+        # Stable sorting puts the local copy first for an identical timestamp and hash.
+        ranked = sorted([*mine, *shared], key=lambda a: a.retention_key, reverse=True)
+        unique: dict[str, CachedAgentAnswer] = {}
+        for answer in ranked:
+            unique.setdefault(answer.question.question_hash, answer)
+            if len(unique) == AGENT_CACHE_PER_SCOPE:
+                break
+        return list(unique.values())
 
     async def put(self, answer: CachedAgentAnswer) -> None:
         """Keep an answer in this process.

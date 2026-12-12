@@ -1,14 +1,9 @@
 # Decisions
 
 !!! abstract "TL;DR"
-    - One line per technical decision the user stories and the plan rely on: what was chosen, and
-      where the full record is when there is one.
-    - BM25 is FTS5 on SQLite and ParadeDB on PostgreSQL behind one port; persistence is SQLAlchemy
-      Core with one Alembic history; jobs are DBOS workflows.
-    - The REST API under `/api/v1` is the only API the web UI and the CLI use. MCP is stateless
-      Streamable HTTP at `/mcp`, with API tokens, and OAuth once ACL-01 is in.
-    - AI retrieval is opt-in: pydantic-ai provider profiles, sqlite-vec or pgvector, budgets that
-      degrade search and never fail it.
+    - BM25 uses FTS5 or ParadeDB. SQLAlchemy Core shares one Alembic history. DBOS runs jobs.
+    - The UI and CLI use `/api/v1`. MCP uses stateless Streamable HTTP at `/mcp`.
+    - AI retrieval is opt-in. Budget limits degrade search without failing it.
 
 ## Records
 
@@ -23,6 +18,7 @@
 | [Role rules](role-rules.md) | How provider groups, role values and GitHub organizations and teams become roles |
 | [Retrieval mode rules](retrieval-mode-rules.md) | Who may use which retrieval mode, the order a search picks its mode in, and what a refusal does |
 | [The one-line notice and the `retrieval` field](retrieval-report.md) | What every result's notice says, how a search result reports the mode, its steps and models, and why the fields it replaced were removed at once |
+| [Answer cache](answer-cache.md) | Which 200 answers stay in a scope |
 | [Hybrid fusion](hybrid-fusion.md) | How hybrid search fuses its halves |
 | [Identifier parts and prefixes in the full-text index](lexical-search.md) | Why SQLite's index ranks by identifiers split in every column and matches long words as prefixes |
 | [The release check](release-check.md) | Why the check for a newer release is off by default, asks PyPI, and goes through the instance's proxy |
