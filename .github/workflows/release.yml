@@ -63,7 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          persist-credentials: true # the tag check below runs git fetch
+          persist-credentials: false # the tag check's git fetch needs no token: the repository is public
           fetch-depth: 0
       - id: meta
         name: Derive version and channel from the tag
@@ -138,7 +138,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # No Actions cache in a release (zizmor cache-poisoning); the GCP runners keep ~/.cache/uv.
+      # No Actions cache in a release (zizmor cache-poisoning): on hosted runners uv downloads every
+      # package again; the GCP runners keep ~/.cache/uv.
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           enable-cache: false

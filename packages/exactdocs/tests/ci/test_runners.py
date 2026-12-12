@@ -58,7 +58,7 @@ PUBLISHING_SECRET = re.compile(
 )
 
 
-def test_the_gate_jobs_exist() -> None:
+def test_the_always_hosted_jobs_exist() -> None:
     assert {job.id for job in JOBS} >= HOSTED_GATES | HOSTED_CHECKS
 
 
