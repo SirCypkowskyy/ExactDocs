@@ -253,8 +253,10 @@ def answers_differ(before: dict[str, object], after: dict[str, object]) -> list[
     ]
 
 
-def comparable(answers: dict[str, object], formats: tuple[object, object]) -> dict[str, object]:
-    """Keep the answers two releases must serve alike.
+def comparable(
+    answers: dict[str, object], old_format: object, new_format: object
+) -> dict[str, object]:
+    """Keep the answers two releases must serve alike: searches only while the format stays.
 
     A release that builds the search index in a new format ranks on purpose another way (#732:
     identifier parts and prefixes), so its searches are not compared with the previous release's;
@@ -262,12 +264,13 @@ def comparable(answers: dict[str, object], formats: tuple[object, object]) -> di
 
     Args:
         answers: ``served`` by the previous release.
-        formats: The previous release's and this build's search index format (``/api/health``).
+        old_format: The previous release's search index format (``/api/health``).
+        new_format: This build's.
 
     Returns:
         The answers to compare.
     """
-    if formats[0] == formats[1]:
+    if old_format == new_format:
         return answers
     return {name: answer for name, answer in answers.items() if not name.startswith("search ")}
 
@@ -437,10 +440,10 @@ def main() -> int:
             if "search_index_format" not in health:
                 sys.exit(f"the server is not this build (no search_index_format): {health}")
             after = served(api)
-            formats = (old_format, health["search_index_format"])
-            if formats[0] != formats[1]:
-                print(f"search index format {formats[0]} -> {formats[1]}: searches not compared")
-            if changed := answers_differ(comparable(before, formats), after):
+            new_format = health["search_index_format"]
+            if old_format != new_format:
+                print(f"search index format {old_format} -> {new_format}: searches not compared")
+            if changed := answers_differ(comparable(before, old_format, new_format), after):
                 sys.exit("served differently after the upgrade:\n  " + "\n  ".join(changed))
             if missing := missing_notices(after):
                 sys.exit(f"served without the untrusted-content notice: {', '.join(missing)}")

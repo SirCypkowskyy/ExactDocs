@@ -59,15 +59,19 @@ On the tuning part (134): recall@1 73.9% against 71.6% (p 0.45), recall@5 94.8% 
 (p 0.004). Recall within 2,000 and 4,000 tokens is 2.3 and 1.5 points lower on the held-out part,
 neither significant.
 
-Under hybrid search on bge-small with convex fusion, the new BM25 half lifts rank 1 from 78.9% to
-82.0% (p 0.12), MRR by 0.025 (p 0.03) and nDCG@10 by 0.019 (p 0.04).
+Under hybrid search on bge-small with convex fusion, the new BM25 half lifts rank 1 from 79.0% to
+82.0% (p 0.12), MRR by 0.025 (p 0.03) and nDCG@10 by 0.019 (p 0.04), head to head in a side run.
+The app's own retrieval bench (`just retrieval-bench --offline --configs bm25 --part held-out`)
+gives every held-out question the rank the eval's `prefix-all+split-beside` gives it.
 
 The candidates were fixed on the tuning part before the held-out part was asked: the proximity
 boost at its best setting, prefixes alone, split tokens alone, and prefixes with split tokens and
-the identifiers column at 0. That combination won (+9.0 points, p 0.004). Two forms of it were then
+the identifiers column at 0. That combination won (+9.0 points, p 0.004, which also passes a
+Bonferroni bound of 0.007 for the seven variants asked of the held-out part in that run). Two forms of it were then
 measured on both parts because the shipped index has constraints the eval had not: keeping the
 identifiers column at 0.1 (one question fewer at rank 1) and keeping the text as written beside the
-split columns (the same ranks within one question). The shipped form is that last one.
+split columns (the same ranks within one question). The shipped form is that last one; its own
+p 0.012 is a check on a known winner, not a test chosen in advance.
 
 ## Considered options
 
@@ -88,8 +92,8 @@ split columns (the same ranks within one question). The shipped form is that las
 
 - The FTS5 index holds the heading, path and text twice. Its size grows by about the text's
   share (heading and path are short).
-- A search runs a little longer: in the eval, p50 rose from 4 ms to 9 ms on the golden corpus,
-  from the prefix lookups. FTS5 has no prefix index here; one would need its own measurement.
+- A search runs a little longer: in the recorded eval run, p50 rose from 3.5 ms to 6.4 ms and
+  p95 from 6.5 ms to 12.5 ms on the golden corpus, from the prefix lookups. FTS5 has no prefix index here; one would need its own measurement.
 - `count_many` counts prefix matches too, so a search's total can grow.
 - Highlights are computed from the query's words, so a word matched only as a prefix
   (`tokenizers` for `tokenizer`) is not highlighted.

@@ -36,5 +36,5 @@ def test_searches_are_compared_only_while_the_index_format_stays(
 ) -> None:
     answers = {"libraries": [1], "search v1 token": {"results": [1]}}
 
-    assert upgrade_check.comparable(answers, (2, 2)) == answers
-    assert upgrade_check.comparable(answers, (2, 3)) == {"libraries": [1]}
+    assert upgrade_check.comparable(answers, 2, 2) == answers
+    assert upgrade_check.comparable(answers, 2, 3) == {"libraries": [1]}

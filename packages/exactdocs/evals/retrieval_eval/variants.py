@@ -307,7 +307,7 @@ class Index:
             elif tokens == "beside":
                 row |= {
                     w: identifier_tokens(str(row[c]))
-                    for c, w in zip(_COLUMNS, _WORDS, strict=False)
+                    for c, w in zip(_COLUMNS[:3], _WORDS, strict=True)
                 }
             rows[entry] = row
         values = ", ".join(f":{c}" for c in names)

@@ -401,12 +401,12 @@ def ranked_on(
         stack.close()
     return [
         (
-            query,
+            entry,
             version,
             expected,
             [(r["article_path"], r["heading_path"]) for r in body["results"]],
         )
-        for query, version, expected, body in context.ranked
+        for entry, version, expected, body in context.ranked
     ]
 
 
@@ -440,13 +440,13 @@ def step_rank_without_pg_search(context: Context) -> None:
 def step_ranks_as_on_sqlite(context: Context) -> None:
     assert context.postgres_ranked
     wrong = []
-    for (query, version, expected, top), (_, _, _, sqlite_top) in zip(
+    for (entry, version, expected, top), (_, _, _, sqlite_top) in zip(
         context.postgres_ranked, context.sqlite_ranked, strict=True
     ):
         want = None if expected is None else (expected["article"], expected["heading_path"])
-        first = top[0] if top else None
-        if first != want or first != (sqlite_top[0] if sqlite_top else None):
-            wrong.append(f"{query!r} in {version}: wanted {want}, top 5 {top[:5]}")
+        n = entry.get("top_n", 1)
+        if want not in (top[:n] or [None]) or want not in (sqlite_top[:n] or [None]):
+            wrong.append(f"{entry['query']!r} in {version}: wanted {want}, top 5 {top[:5]}")
     assert not wrong, "\n".join(wrong)
 
 

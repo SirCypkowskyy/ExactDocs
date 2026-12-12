@@ -191,7 +191,7 @@ What #743 left out, chosen on the tuning part and asked of the held-out part onc
 | prefix matches for identifiers (`prefix-identifiers`) | 73.7% (+3.8, p 0.18) | 93.2% | 0.818 | 0.755 | nothing |
 | prefix matches for every word of 4 characters or more (`prefix-all`) | 74.4% (+4.5, p 0.12) | 93.2% | 0.824 (p 0.08) | 0.769 | nothing |
 | identifiers split in every column (`split-tokens`) | 75.9% (+6.0, p 0.06) | 93.2% | **0.837** (p 0.03) | **0.778** (p 0.04) | a reindex |
-| both, identifiers column at 0 (`prefix-all+split-tokens+identifiers-0`) | **78.9%** (+9.0, p 0.004) | 92.5% | **0.854** | **0.793** | a reindex |
+| both, identifiers column at 0 (`prefix-all+split-tokens+identifiers-0`) | **79.0%** (+9.0, p 0.004) | 92.5% | **0.854** | **0.793** | a reindex |
 | both, identifiers column at 0.1 (`prefix-all+split-tokens`) | **78.2%** (+8.3, p 0.012) | 93.2% | **0.852** | **0.792** | a reindex |
 | the same, split columns beside the text as written (`prefix-all+split-beside`, **shipped**) | **78.2%** (+8.3, p 0.012) | 94.0% | **0.852** (p 0.004) | **0.792** (p 0.003) | done on start |
 | prefixes and the identifiers column at 1 (`prefix-all+identifiers-1`) | **78.2%** (+8.3, p 0.012) | 92.5% | **0.847** | **0.782** | nothing |
@@ -202,20 +202,24 @@ What #743 left out, chosen on the tuning part and asked of the held-out part onc
   prefix rules. Prefixes with split tokens and the identifiers column at 0 had the best MRR of the
   candidates (0.828 against 0.793) and were the one combination taken to the held-out part.
 - **Held out.** That combination wins: 15 questions gained at rank 1, 3 lost, nothing
-  significantly worse. Splitting identifiers is what moves it; prefixes add about 2 points.
+  significantly worse. The seven variants from `proximity-phrase` to that combination were
+  asked of the held-out part together; p 0.004 also passes a Bonferroni bound of 0.007 for seven tests. Splitting identifiers is what moves it; prefixes add about 2 points.
 - **What ships.** The index cannot hold only split tokens: snippets are cut from the text, and a
   quoted phrase must match words next to each other. So the split heading, path and text sit
   beside them, the ones as written weighted 0, and the identifiers column keeps its 0.1, which
   leaves the weight PostgreSQL derives from it alone. On the tuning part that form gives recall@5
   94.8% (+5.2, 7 gained, none lost, p 0.008) and nDCG@10 0.804 (p 0.004). Within 2,000 and 4,000
-  tokens it is 2.3 and 1.5 points lower held out, neither significant.
+  tokens it is 2.3 and 1.5 points lower held out, neither significant. These two forms were
+  measured after the held-out run, so their p 0.012 is a check on a known winner, not a test
+  chosen in advance; they differ from it by one question at rank 1.
 - **Without a reindex** the identifiers column at 1 with prefixes reaches the same rank 1, but
   recall within 4,000 tokens falls 4.5 points (p 0.09) and within 1,000 tokens on the tuning part
   4.5. Putting only what the text lacks into that column (a word's clean form and its parts) was
   worse on the tuning part at every weight from 0.1 to 2: recall within 1,000 tokens 6.7 points
   lower at 1 (p 0.03). Neither was adopted.
 - **With hybrid search** (bge-small, convex fusion) the new BM25 half puts the answer first for
-  82.0% against 78.9% (+3.0, p 0.12), MRR +0.025 (p 0.03), nDCG@10 +0.019 (p 0.04). Under
+  82.0% against 79.0% (+3.0, p 0.12), MRR +0.025 (p 0.03), nDCG@10 +0.019 (p 0.04), head to head in a
+  side run. Under
   `gte-reranker-modernbert-base` nothing changes, but its scores were recorded for the old
   candidates only.
 
@@ -255,12 +259,12 @@ numbers stand beside the recorded hybrid results, not in their place.
 - **Newer embedding models were not measured.** EmbeddingGemma needs an accepted licence on the
   Hub, and arctic-embed, nomic-embed and Qwen3-Embedding were left out for time. On this corpus a
   reranker moves rank 1 further than any fusion measured.
-- **A code-trained model does not fit on a CPU here.** The one fastembed 0.9.1 offers,
+- **A code-trained model did not fit in an hour here.** The one fastembed 0.9.1 offers,
   `jinaai/jina-embeddings-v2-base-code` (768 dimensions, 8,192-token window), took 521 ms per
   chunk against bge-small's 94 ms on the same 74 chunks of Zod's API page, on this Mac's CPU
-  shared with other jobs. The held-out part's versions hold 10,925 distinct chunks: after 51
-  minutes 10,880 were embedded, shortest first, and the last 45 (the longest) had not finished
-  after 70, so the run was stopped. Hybrid search on it would need a GPU or a hosted model.
+  shared with other jobs. The held-out part's versions hold 10,925 distinct chunks: in 51
+  minutes the 10,880 shortest were embedded (282 ms each on average), and the 45 longest had
+  not finished 19 minutes later, so the run was stopped at 70 minutes. It was not measured.
 
 ## Ruled out, with the reason
 

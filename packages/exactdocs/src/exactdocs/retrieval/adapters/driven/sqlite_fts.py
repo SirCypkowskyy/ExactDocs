@@ -120,7 +120,8 @@ def fts_row(rowid: int, heading_path: Sequence[str], content: str) -> dict[str, 
         The row's column values, by name.
     """
     full = " / ".join(heading_path)
-    heading, path = (heading_path[-1] if heading_path else ""), " / ".join(heading_path[:-1])
+    heading = heading_path[-1] if heading_path else ""
+    path = " / ".join(heading_path[:-1])
     return {
         "rowid": rowid,
         "heading": heading,

@@ -304,16 +304,17 @@ def step_search_table(context: Context) -> None:
                     "tags_match": entry.get("tags_match", "any"),
                 },
             )
-            context.ranked.append((entry["query"], version, expected, context.response.json()))
+            context.ranked.append((entry, version, expected, context.response.json()))
 
 
 @then("its expected section is the top result")
 def step_table_ranked(context: Context) -> None:
     assert context.ranked
     wrong = []
-    for query, version, expected, body in context.ranked:
+    for entry, version, expected, body in context.ranked:
         top = [(r["article_path"], r["heading_path"]) for r in body["results"]]
         want = None if expected is None else (expected["article"], expected["heading_path"])
-        if (top[0] if top else None) != want:
-            wrong.append(f"{query!r} in {version}: wanted {want}, top 5 {top[:5]}")
+        # `top_n` widens "first" for the entries whose answer may share the lead with a peer.
+        if want not in (top[: entry.get("top_n", 1)] or [None]):
+            wrong.append(f"{entry['query']!r} in {version}: wanted {want}, top 5 {top[:5]}")
     assert not wrong, "\n".join(wrong)

@@ -1052,7 +1052,7 @@ async def test_the_search_plan_materializes_the_ranking_and_probes_manifests_by_
     assert "ix_retrieval_manifest_chunks_set (blob_sha=? AND config_hash=?)" in probe[0], steps
     # The snippets are fetched for the ranked survivors: r outside, then a lookup by rowid.
     outer = [s for s in steps if s.startswith(("SCAN r", "SCAN retrieval_search"))]
-    assert outer[-2:] == ["SCAN r", "SCAN retrieval_search VIRTUAL TABLE INDEX 0:=M4"], steps
+    assert outer[-2:] == ["SCAN r", "SCAN retrieval_search VIRTUAL TABLE INDEX 0:=M7"], steps
 
 
 async def test_a_quoted_phrase_narrows_the_scan_of_the_terms_instead_of_driving_it() -> None:
@@ -1077,4 +1077,4 @@ async def test_a_quoted_phrase_narrows_the_scan_of_the_terms_instead_of_driving_
     steps = [row.detail for row in plan]
     assert any(step.startswith("MATERIALIZE phrased") for step in steps), steps
     lookups = [s for s in steps if s.startswith("SCAN retrieval_search") and "=M" in s]
-    assert lookups == ["SCAN retrieval_search VIRTUAL TABLE INDEX 0:=M4"], steps  # snippets only
+    assert lookups == ["SCAN retrieval_search VIRTUAL TABLE INDEX 0:=M7"], steps  # snippets only

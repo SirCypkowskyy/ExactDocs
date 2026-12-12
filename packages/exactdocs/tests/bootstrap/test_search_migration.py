@@ -184,10 +184,14 @@ async def test_the_format_revision_records_the_format_the_index_was_built_in(
 
     state = await SqliteSearchIndex(engine=engine).state()
 
-    assert state.stored_format == 2
+    assert (state.stored_format, state.needs_rebuild) == (
+        2,
+        True,
+    )  # format 3 came with 9c3e5a7f1d24
     async with engine.begin() as connection:
         await connection.run_sync(_alembic, "upgrade", "head")
-    assert (await SqliteSearchIndex(engine=engine).state()).stored_format == FORMAT
+    state = await SqliteSearchIndex(engine=engine).state()
+    assert (state.stored_format, state.needs_rebuild) == (FORMAT, False)
     async with engine.begin() as connection:
         await connection.run_sync(_alembic, "downgrade", AFTER)
         await connection.run_sync(_alembic, "upgrade", FORMAT_REVISION)
