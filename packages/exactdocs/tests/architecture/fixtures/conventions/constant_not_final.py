@@ -2,14 +2,14 @@
 
 from typing import Final
 
-PAGE_SIZE = 20  # expect: constant-not-final
+PAGE_SIZE = 20
 """Items per page."""
-TIMEOUT: float = 2.5  # expect: constant-not-final
+TIMEOUT: float = 2.5
 """Seconds to wait."""
-RETRIES: Final = 3  # expect: constant-not-final
+RETRIES: Final = 3
 """`Final` without the type."""
-LOW = HIGH = 1  # expect: constant-not-final
+LOW = HIGH = 1
 """Chained."""
 if LOW:
-    BRANCHED: int = 3  # expect: constant-not-final
+    BRANCHED: int = 3
     """In a module-level if block."""

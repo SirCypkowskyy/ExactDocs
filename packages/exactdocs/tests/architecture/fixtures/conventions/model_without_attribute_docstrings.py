@@ -4,21 +4,21 @@ from pydantic import BaseModel, ConfigDict
 from pydantic_settings import BaseSettings
 
 
-class Plain(BaseModel):  # expect: model-without-attribute-docstrings
+class Plain(BaseModel):
     """No config at all."""
 
 
-class Frozen(BaseModel):  # expect: model-without-attribute-docstrings
+class Frozen(BaseModel):
     """A config without the flag."""
 
     model_config = ConfigDict(frozen=True)
 
 
-class Child(Frozen):  # expect: model-without-attribute-docstrings
+class Child(Frozen):
     """Inherits a config without the flag."""
 
 
-class Settings(BaseSettings):  # expect: model-without-attribute-docstrings
+class Settings(BaseSettings):
     """Settings are models, too."""
 
 

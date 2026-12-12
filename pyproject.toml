@@ -77,6 +77,7 @@ src = [
     "packages/*/src",
     "packages/*/tests",
     "packages/*/tests/fixtures",
+    "packages/*/tests/architecture",
     "packages/*/features",
     "packages/*/evals",
 ]
@@ -243,7 +244,11 @@ docstring-code-format = true
 # ---------------------------------------------------------------- ty
 [tool.ty.environment]
 python-version = "3.14"
-extra-paths = ["packages/exactdocs/tests/fixtures", "packages/exactdocs/evals"]
+extra-paths = [
+    "packages/exactdocs/tests/architecture",
+    "packages/exactdocs/tests/fixtures",
+    "packages/exactdocs/evals",
+]
 
 [tool.ty.src]
 include = ["packages"]
@@ -268,6 +273,7 @@ rules = { not-callable = "ignore" }
 minversion = "9.0"
 testpaths = ["packages/exactdocs-kernel/tests", "packages/exactdocs/tests"]
 pythonpath = [
+    "packages/exactdocs/tests/architecture",  # archcheck
     "packages/exactdocs/tests/fixtures",  # fixture_repo.py
     "packages/exactdocs/evals",  # retrieval_eval, the retrieval eval suite
 ]

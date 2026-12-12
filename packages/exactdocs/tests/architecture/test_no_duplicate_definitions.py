@@ -13,15 +13,11 @@ implementations are not handled and would be reported as ``<scope>._``.
 
 import ast
 from collections import Counter
-from pathlib import Path
 
 import pytest
 
-PACKAGES = Path(__file__).resolve().parents[3]
-# The built web bundle is generated, not written by hand. The hand-written Alembic revisions
-# under ``migrations/`` are scanned: each defines ``upgrade``/``downgrade`` once per file.
-EXCLUDED_PARTS = {"_web"}
-PROPERTY_ACCESSORS = {"setter", "getter", "deleter"}
+from archcheck import Module, read_sources
+from archcheck.constants import GENERATED_PARTS, PROPERTY_ACCESSORS
 
 
 def _repeatable(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> bool:
@@ -49,16 +45,15 @@ def _repeatable(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> 
     return False
 
 
-def duplicates(source: str) -> list[str]:
+def duplicates(tree: ast.Module) -> list[str]:
     """Return ``<scope>.<name>`` for each name defined more than once in one scope.
 
     Args:
-        source: A module's source code.
+        tree: The parsed module.
 
     Returns:
         The duplicated names, prefixed with their scope (``<module>`` or the class name).
     """
-    tree = ast.parse(source)
     scopes: list[ast.Module | ast.ClassDef] = [tree]
     scopes += [n for n in ast.walk(tree) if isinstance(n, ast.ClassDef)]
     found = []
@@ -80,7 +75,7 @@ def test_checker_reports_a_redefined_function_used_before_it_is_replaced() -> No
         "def f(): ...\nX = f()\ndef f(): ...\n"
         "class C:\n    def m(self): ...\n    def m(self): ...\n"
     )
-    assert duplicates(source) == ["<module>.f", "C.m"]
+    assert duplicates(ast.parse(source)) == ["<module>.f", "C.m"]
 
 
 def test_checker_reports_lookalike_overload_and_foreign_setter() -> None:
@@ -89,7 +84,7 @@ def test_checker_reports_lookalike_overload_and_foreign_setter() -> None:
         "@my_overload\ndef f(): ...\n@my_overload\ndef f(): ...\n"
         "class C:\n    @property\n    def p(self): ...\n    @q.setter\n    def p(self, v): ...\n"
     )
-    assert duplicates(source) == ["<module>.f", "C.p"]
+    assert duplicates(ast.parse(source)) == ["<module>.f", "C.p"]
 
 
 def test_checker_accepts_overloads_and_property_accessors() -> None:
@@ -101,27 +96,18 @@ def test_checker_accepts_overloads_and_property_accessors() -> None:
         "class C:\n    @property\n    def p(self): ...\n    @p.setter\n    def p(self, v): ...\n"
         "    @p.getter\n    def p(self): ...\n"
     )
-    assert duplicates(source) == []
+    assert duplicates(ast.parse(source)) == []
 
 
-def _sources() -> list[Path]:
-    """List the hand-written source files of every package.
-
-    Returns:
-        The ``.py`` files under ``packages/*/src``, generated folders excluded.
-    """
-    return sorted(
-        path
-        for path in PACKAGES.glob("*/src/**/*.py")
-        if not EXCLUDED_PARTS.intersection(path.parts)
-    )
-
-
-@pytest.mark.parametrize("path", _sources(), ids=lambda p: p.relative_to(PACKAGES).as_posix())
-def test_no_duplicate_definitions(path: Path) -> None:
-    """Each function and class name is defined once per module or class body.
+@pytest.mark.parametrize(
+    "module",
+    read_sources(exclude=GENERATED_PARTS),
+    ids=lambda module: module.path.relative_to("packages").as_posix(),
+)
+def test_no_duplicate_definitions(module: Module) -> None:
+    """Handwritten Alembic revisions must also define upgrade and downgrade only once.
 
     Args:
-        path: The source file to check.
+        module: The parsed source, including migrations.
     """
-    assert duplicates(path.read_text(encoding="utf-8")) == []
+    assert duplicates(module.tree) == []
