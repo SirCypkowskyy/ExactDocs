@@ -21587,6 +21587,18 @@
               }
             ],
             "description": "Why a cheaper mode answered than `wanted`, or why nothing reranked (`reranker_timeout`,\n`reranker_failed`); absent when the search ran as chosen."
+          },
+          "weak_match": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weak Match",
+            "description": "True when the reranker's best score is under the threshold measured for it: the version's\ndocs may not answer the query, so check the results before relying on them. False when the\nbest match clears it. Absent when nothing reranked or the reranker has no measured\nthreshold: then nothing is known either way."
           }
         },
         "additionalProperties": false,

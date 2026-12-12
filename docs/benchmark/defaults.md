@@ -190,7 +190,9 @@ Each names the issue whose benchmark found it; none has an issue of its own yet.
 - **No "no answer" signal.** `search_docs` returned results for all 54 unanswerable cases in
   every configuration (0% empty), so an agent cannot tell from the results that a version's docs
   do not cover its question. Scores are comparable only within one search and no mode applies a
-  relevance threshold. Found by the retrieval benchmark (#347).
+  relevance threshold. Found by the retrieval benchmark (#347). A search reranked by a model with a
+  measured threshold now says so with `retrieval.weak_match` (#747,
+  [Weak matches](../search/weak-matches.md)); without a reranker there is still no signal.
 - **Multi-page answers.** On `cross-page` questions one page of the answer usually comes back and
   the others often do not (section recall@5 25 to 29 points below recall@5 for BM25 and hybrid at
   `default`). Found by #347.

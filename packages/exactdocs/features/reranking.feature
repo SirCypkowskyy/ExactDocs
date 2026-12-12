@@ -34,3 +34,19 @@ Feature: A cross-encoder reranker reorders the top candidates
     And the admin sets the library's rerank top N to 3
     When an agent searches "how do I retry failed calls"
     Then the result says "reranked: true" and only the top 3 candidates were sent to the reranker
+
+  Scenario: A reranked search says when nothing matches well
+    Given a reranker with a measured threshold that scores every candidate under it
+    When an agent searches "how do I retry failed calls"
+    Then the result says the best match is weak
+    And the results are still returned
+
+  Scenario: A reranked search whose best match clears the threshold says so
+    Given a reranker with a measured threshold is configured
+    When an agent searches "how do I retry failed calls"
+    Then the result says the best match is not weak
+
+  Scenario: Without a measured threshold a search says nothing about how well it matched
+    Given a reranker is configured
+    When an agent searches "how do I retry failed calls"
+    Then the result says the best match is unknown

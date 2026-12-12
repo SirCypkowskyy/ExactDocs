@@ -41,6 +41,7 @@ The server instructions, which a client reads once when it connects, spell it ou
 | `steps` | what ran, in order; each is `{"step": ...}` with `model` when a model ran it |
 | `wanted` | only when a cheaper mode answered: the mode the search set out to run, the one `source` chose |
 | `fallback_reason` | only when a cheaper mode answered or nothing reranked: [why](../search/index.md#retrieval-modes) |
+| `weak_match` | only when a reranker with a measured threshold reordered the results: `true` when even the best one scored under it (the version may not document the answer), `false` when it cleared it ([Weak matches](../search/weak-matches.md)) |
 
 The steps:
 
@@ -135,7 +136,7 @@ A reranker that fails or times out changes no mode, so there is a reason and no 
 ```
 
 `view_search` says the same in its text and its UI, in one line: `mode hybrid (instance): full_text
-+ vectors (bge-small-en-v1.5) + fusion`. The web UI shows that line under the results of a search
++ vectors (bge-small-en-v1.5) + fusion`, with `; weak match` at the end when `weak_match` is true. The web UI shows that line under the results of a search
 and in the playground.
 
 ## The `mode` argument lists what can run

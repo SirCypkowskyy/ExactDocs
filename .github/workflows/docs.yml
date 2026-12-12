@@ -57,6 +57,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           # The tags, for the footer's version below.
           fetch-tags: true
       - name: The footer's version is the latest stable release
@@ -68,14 +69,14 @@ jobs:
           grep -n '^release = ' zensical.toml
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          enable-cache: ${{ github.event_name == 'pull_request' && runner.environment == 'github-hosted' }}
+          enable-cache: ${{ github.event_name == 'pull_request' && runner.environment == 'github-hosted' }} # zizmor: ignore[cache-poisoning] pull requests only, never the deployed build
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: deploy/mermaid-check/package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
-          cache: ${{ github.event_name == 'pull_request' && 'pnpm' || '' }}
+          cache: ${{ github.event_name == 'pull_request' && 'pnpm' || '' }} # zizmor: ignore[cache-poisoning] pull requests only, never the deployed build
           cache-dependency-path: deploy/mermaid-check/pnpm-lock.yaml
       - name: Every Mermaid diagram parses and no ASCII art is left (README, docs/, web/README.md, ...)
         run: |

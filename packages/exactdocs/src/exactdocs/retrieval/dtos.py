@@ -430,6 +430,11 @@ class RetrievalOut(_Dto):
     fallback_reason: FallbackReason | None = Field(default=None, exclude_if=operator.not_)
     """Why a cheaper mode answered than `wanted`, or why nothing reranked (`reranker_timeout`,
     `reranker_failed`); absent when the search ran as chosen."""
+    weak_match: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    """True when the reranker's best score is under the threshold measured for it: the version's
+    docs may not answer the query, so check the results before relying on them. False when the
+    best match clears it. Absent when nothing reranked or the reranker has no measured
+    threshold: then nothing is known either way."""
 
     @classmethod
     def of(
@@ -440,6 +445,7 @@ class RetrievalOut(_Dto):
         reason: FallbackReason | None,
         cache_hit: bool = False,
         reranked: bool = False,
+        weak_match: bool | None = None,
     ) -> Self:
         """Report a search from the choice it ran with and what answered.
 
@@ -449,6 +455,7 @@ class RetrievalOut(_Dto):
             reason: Why a cheaper mode answered or nothing reranked, if so.
             cache_hit: The agentic answer cache answered: no agent ran.
             reranked: A reranker reordered candidates.
+            weak_match: Whether the reranker's best score is under its threshold, if measured.
 
         Returns:
             The report.
@@ -468,6 +475,7 @@ class RetrievalOut(_Dto):
             steps=ran,
             wanted=None if wanted is mode else wanted,
             fallback_reason=reason,
+            weak_match=weak_match,
         )
 
 
