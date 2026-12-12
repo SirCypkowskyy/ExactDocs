@@ -63,6 +63,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: true # the tag check below runs git fetch
           fetch-depth: 0
       - id: meta
         name: Derive version and channel from the tag
@@ -135,9 +136,12 @@ jobs:
       FORCE_COLOR: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # No Actions cache in a release (zizmor cache-poisoning); the GCP runners keep ~/.cache/uv.
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          enable-cache: ${{ runner.environment == 'github-hosted' }}
+          enable-cache: false
       - name: Install
         run: uv sync --locked
       - name: Retrieval eval (BM25 gating, hybrid on term-hash)
@@ -184,7 +188,7 @@ jobs:
     name: Integration
     needs: meta
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.integration }}
-    uses: ./.github/workflows/integration.yml
+    uses: ./.github/workflows/integration.yml # zizmor: ignore[self-repository] actionlint does not read $/ yet (rhysd/actionlint#711)
     with:
       release: true
 
@@ -203,12 +207,15 @@ jobs:
       UV_DYNAMIC_VERSIONING_BYPASS: ${{ needs.meta.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           package_json_file: web/package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: web/.nvmrc
+          package-manager-cache: false
       - name: Build the web UI into the package
         working-directory: web
         run: |
@@ -220,9 +227,11 @@ jobs:
           enable-cache: false
       - run: uv build --all-packages --out-dir dist
       - name: Check versions and bundled UI
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
         run: |
           set -euo pipefail
-          v='${{ needs.meta.outputs.version }}'
+          v=$VERSION
           ls dist
           test -f "dist/exactdocs-$v-py3-none-any.whl"
           test -f "dist/exactdocs_kernel-$v-py3-none-any.whl"
@@ -243,8 +252,10 @@ jobs:
           # An exact twine: the release build runs no tool at a version it was not tested with.
           uvx twine==7.0.0 check --strict dist/*
       - name: Smoke test the wheel like uvx would
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
         run: |
-          uv run --isolated --no-project --find-links dist --with "exactdocs==${{ needs.meta.outputs.version }}" exactdocs --version
+          uv run --isolated --no-project --find-links dist --with "exactdocs==$VERSION" exactdocs --version
       - id: sums
         name: Hash the distributions
         working-directory: dist
@@ -333,6 +344,8 @@ jobs:
         arch: [amd64, arm64]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       # Hosted runners start with little free disk; -local, the build cache and the scan's
       # `docker save` copy need several GB. Never on the self-hosted runner.
       - name: Free disk space
@@ -377,7 +390,7 @@ jobs:
           ${{ matrix.variant }} ${NO_PYTHON:+"$NO_PYTHON"}
       # Trivy reads the saved image's files and runs nothing in it, so emulation does not matter.
       - name: Trivy scan
-        uses: ./.github/actions/trivy-gate
+        uses: ./.github/actions/trivy-gate # zizmor: ignore[self-repository] actionlint does not read $/ yet (rhysd/actionlint#711)
         with:
           image: exactdocs:scan-${{ matrix.variant }}-${{ matrix.arch }}
           report-name: trivy-report-${{ matrix.variant }}-${{ matrix.arch }}
@@ -407,6 +420,8 @@ jobs:
         arch: [amd64, arm64]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Free disk space
         run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -557,7 +572,10 @@ jobs:
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
       - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
       - name: Sign image (keyless)
-        run: cosign sign --yes "${{ needs.meta.outputs.image }}@${{ steps.index.outputs.digest }}"
+        env:
+          IMAGE: ${{ needs.meta.outputs.image }}
+          DIGEST: ${{ steps.index.outputs.digest }}
+        run: cosign sign --yes "$IMAGE@$DIGEST"
 
   github-release:
     name: GitHub Release
@@ -582,12 +600,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ github.ref_name }}
+          CHANNEL: ${{ needs.meta.outputs.channel }}
         run: |
           set -euo pipefail
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" dist/* --clobber
           else
             flags=(--verify-tag --generate-notes)
-            [[ '${{ needs.meta.outputs.channel }}' == dev ]] && flags+=(--prerelease) || flags+=(--latest)
+            [[ "$CHANNEL" == dev ]] && flags+=(--prerelease) || flags+=(--latest)
             gh release create "$TAG" dist/* "${flags[@]}"
           fi

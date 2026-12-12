@@ -32,6 +32,9 @@ HOSTED = "'ubuntu-24.04'"
 HOSTED_GATES = {"ci.yml:python"}
 """Gate jobs that only read their ``needs`` and run no repository code: always GitHub-hosted, so
 they never wait in the self-hosted queue after the jobs they gate have passed."""
+HOSTED_CHECKS = {"audit.yml:workflow-audit", "audit.yml:dependency-review"}
+"""Checks that read the repository and run none of its code (#784): always GitHub-hosted, a fork's
+pull request included."""
 PUBLISHING = {
     "release.yml:meta",
     "release.yml:python",
@@ -56,7 +59,7 @@ PUBLISHING_SECRET = re.compile(
 
 
 def test_the_gate_jobs_exist() -> None:
-    assert {job.id for job in JOBS} >= HOSTED_GATES
+    assert {job.id for job in JOBS} >= HOSTED_GATES | HOSTED_CHECKS
 
 
 def _privileged(job: dict[str, Any], workflow: dict[str, Any]) -> bool:
@@ -174,7 +177,7 @@ def test_a_pull_request_from_a_fork_gets_a_hosted_runner(
     runs_on: str | list[str], on: dict[str, Any], request: pytest.FixtureRequest
 ) -> None:
     assert "pull_request_target" not in on
-    if request.node.callspec.id in HOSTED_GATES | PUBLISHING:
+    if request.node.callspec.id in HOSTED_GATES | HOSTED_CHECKS | PUBLISHING:
         test_a_publishing_job_runs_only_on_hosted_runners(runs_on)
         return
     if "pull_request" not in on:

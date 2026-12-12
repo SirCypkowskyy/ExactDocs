@@ -32,6 +32,13 @@ The fast checks are the parallel jobs of `ci.yml`:
 *Python (ruff, ty, pytest, behave)* is the check branch protection requires. The coverage total is
 in the job summary, and the data in the `python-reports` artifact.
 
+Every pull request also runs `audit.yml` (#784), on GitHub-hosted runners:
+
+| Job | What it runs |
+|---|---|
+| *Workflow audit (zizmor)* | [zizmor](https://docs.zizmor.sh/) on `.github/workflows` and `.github/actions`; a finding fails the job and is annotated on its line. Fix it, or ignore it inline with a reason (`# zizmor: ignore[<audit>] <why>`) when the pattern is intentional |
+| *Dependency review* | [dependency-review-action](https://github.com/actions/dependency-review-action): a dependency the pull request adds or changes that has a high or critical advisory fails the job; chromadb's server-side advisories are allowed (#622) |
+
 ### Durations
 
 - **`.test_durations`** holds the time of every fast test, from a default run with
