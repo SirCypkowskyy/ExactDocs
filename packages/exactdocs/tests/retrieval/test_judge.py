@@ -577,6 +577,32 @@ async def test_a_library_that_chooses_the_judge_is_reranked_by_it() -> None:
     assert world.factory.chats == [("corp", "judge-mini")]
 
 
+@pytest.mark.parametrize(("rating", "weak"), [(8, True), (9, False)])
+async def test_a_judge_with_a_measured_threshold_says_whether_the_best_match_is_weak(
+    rating: int, weak: bool
+) -> None:
+    # Measured on the golden set (#747): a best rating under 9 of 10 is weak.
+    measured = ModelRef(profile="corp", model="anthropic/claude-haiku-5.5")
+    world = await _world(roles=InstanceRoles(reranker=CROSS, judge=measured))
+    await _choose_judge(world)
+    world.judge.score = rating
+
+    result = await _search(world)
+
+    assert result.retrieval.weak_match is weak
+    assert len(result.results) == 3
+
+
+async def test_a_judge_without_a_measured_threshold_says_nothing_of_the_match() -> None:
+    world = await _world()
+    await _choose_judge(world)
+
+    result = await _search(world)
+
+    assert bool(result.coverage.reranked) is True
+    assert result.retrieval.weak_match is None
+
+
 async def test_the_instance_may_choose_the_judge_and_a_library_the_cross_encoder() -> None:
     world = await _world(rerank_with=RerankWith.JUDGE)
 

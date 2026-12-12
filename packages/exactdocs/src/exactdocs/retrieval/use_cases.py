@@ -332,6 +332,7 @@ from exactdocs.retrieval.models import (
     search_terms,
     source_link,
     spend_entries,
+    weak_match,
 )
 from exactdocs.retrieval.ports.driven import (
     AccessPolicy,
@@ -1882,8 +1883,13 @@ class Reranking:
                 version.library,
             )
             return _fallen_back(answer, FallbackReason.RERANKER_FAILED)
+        # In process (fastembed) a cross-encoder gives its logit; elsewhere its sigmoid.
+        weak = weak_match(ref.model, max(scores), logit=profile.kind is ProviderKind.LOCAL)
         return replace(
-            answer, hits=(*reorder(kept, scores), *answer.hits[len(kept) :]), reranked=len(kept)
+            answer,
+            hits=(*reorder(kept, scores), *answer.hits[len(kept) :]),
+            reranked=len(kept),
+            weak_match=weak,
         )
 
     async def _judged(
@@ -1948,6 +1954,7 @@ class Reranking:
             answer,
             hits=(*reorder(judged, scores), *kept[window:], *answer.hits[len(kept) :]),
             reranked=window,
+            weak_match=weak_match(choice.models.get(ModelRole.JUDGE), max(scores)),
         )
 
     async def _judge_scores(
@@ -2324,6 +2331,7 @@ class SearchDocsUseCase:
                 reason=answer.fallback_reason,
                 cache_hit=answer.cache_hit,
                 reranked=answer.reranked > 0,
+                weak_match=answer.weak_match,
             ),
             coverage=CoverageOut(
                 candidates=answer.candidates - vanished,

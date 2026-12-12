@@ -151,6 +151,17 @@ DEFAULT_SEARCH_LIMIT: Final[int] = 5
 RERANKED_SEARCH_LIMIT: Final[int] = 3
 """Results of a ``search_docs`` call that names no ``limit`` when a reranker reordered them (#734).
 """
+WEAK_MATCH_BELOW: Final[Mapping[str, float]] = {
+    "gte-reranker-modernbert-base": 0.89,
+    "bge-reranker-v2-m3": 0.46,
+    "jina-reranker-v3": 0.32,
+    "claude-haiku-5.5": 0.9,
+}
+"""A reranked search's best match is weak under this score of its reranker (#747), by model name
+without an ``org/`` prefix, in lower case: set on the golden set's tuning part so that 90% of the
+answerable questions clear it (docs/decisions/weak-match.md, ``evals/weak_match.py``). A
+cross-encoder's score is its sigmoid, as sentence-transformers and TEI give it; a judge's is its
+rating over ``JUDGE_MAX_SCORE``. A reranker not listed gives no signal."""
 
 # ---------------------------------------------------------------- use_cases (external indexes)
 EXTERNAL_WRITE_ATTEMPTS: Final[int] = 4

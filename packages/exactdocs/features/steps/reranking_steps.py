@@ -27,6 +27,8 @@ LIMIT = 5
 """What the agent asks for: fewer than the candidates reranked."""
 DEFAULT_TOP_N = 32
 KEY = "rr-key-never-shown"
+MEASURED = "jina-reranker-v3"
+"""A reranker with a weak-match threshold (#747); ``rerank-v3.5`` has none."""
 
 
 def _results(context: Context, limit: int) -> list[dict[str, Any]]:
@@ -36,7 +38,11 @@ def _results(context: Context, limit: int) -> list[dict[str, Any]]:
 
 
 def _serve_with_reranker(
-    context: Context, kind: str, path: str = "", timeout: float | None = None
+    context: Context,
+    kind: str,
+    path: str = "",
+    timeout: float | None = None,
+    model: str = "rerank-v3.5",
 ) -> None:
     """Remember the unreranked order, then serve the same data with a reranker on a fake gateway.
 
@@ -45,12 +51,13 @@ def _serve_with_reranker(
         kind: The profile's kind (``openai-compatible`` or ``tei``).
         path: The base URL's path on the gateway (``/v2``, ``/slow/v2``).
         timeout: The reranker's timeout, in seconds; the default when ``None``.
+        model: The reranker's model name.
     """
     context.unreranked = [r["chunk_id"] for r in _results(context, 50)]
     stack = ExitStack()
     context.add_cleanup(stack.close)
     context.reranker = stack.enter_context(gateway())
-    role: dict[str, object] = {"model": "rr:rerank-v3.5"}
+    role: dict[str, object] = {"model": f"rr:{model}"}
     if timeout is not None:
         role["timeout"] = timeout
     ai = AiSettings.model_validate(
@@ -80,6 +87,16 @@ def step_slow_reranker(context: Context) -> None:
 @given("a reranker is configured")
 def step_reranker(context: Context) -> None:
     _serve_with_reranker(context, "openai-compatible", "/v2")
+
+
+@given("a reranker with a measured threshold that scores every candidate under it")
+def step_weak_reranker(context: Context) -> None:
+    _serve_with_reranker(context, "openai-compatible", "/weak/v2", model=MEASURED)
+
+
+@given("a reranker with a measured threshold is configured")
+def step_measured_reranker(context: Context) -> None:
+    _serve_with_reranker(context, "openai-compatible", "/v2", model=MEASURED)
 
 
 @given("a TEI reranker is configured")
@@ -181,3 +198,29 @@ def step_sent(context: Context) -> None:
     assert call.body["documents"] == texts, call.body
     for document in call.body["documents"]:
         assert "fixture/docs-repo" not in document, document
+
+
+@then("the result says the best match is weak")
+def step_weak(context: Context) -> None:
+    body = _body(context)
+    assert body["coverage"]["reranked"] > 0, body
+    assert body["retrieval"].get("weak_match") is True, body["retrieval"]
+
+
+@then("the results are still returned")
+def step_still_returned(context: Context) -> None:
+    assert len(_body(context)["results"]) == LIMIT, context.response.text
+
+
+@then("the result says the best match is not weak")
+def step_not_weak(context: Context) -> None:
+    body = _body(context)
+    assert body["coverage"]["reranked"] > 0, body
+    assert body["retrieval"].get("weak_match") is False, body["retrieval"]
+
+
+@then("the result says nothing about how well it matched")
+def step_no_signal(context: Context) -> None:
+    body = _body(context)
+    assert body["coverage"]["reranked"] > 0, body
+    assert "weak_match" not in body["retrieval"], body["retrieval"]

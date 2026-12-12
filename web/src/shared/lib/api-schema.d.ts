@@ -6507,6 +6507,14 @@ export interface components {
              *     `reranker_failed`); absent when the search ran as chosen.
              */
             readonly fallback_reason?: components["schemas"]["FallbackReason"] | null;
+            /**
+             * Weak Match
+             * @description True when the reranker's best score is under the threshold measured for it: the version's
+             *     docs may not answer the query, so check the results before relying on them. False when the
+             *     best match clears it. Absent when nothing reranked or the reranker has no measured
+             *     threshold: then nothing is known either way.
+             */
+            readonly weak_match?: boolean | null;
         };
         /**
          * RetrievalStep

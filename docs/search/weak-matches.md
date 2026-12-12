@@ -1,0 +1,51 @@
+# Weak matches
+
+!!! abstract "TL;DR"
+    - A reranked search says `weak_match: true` in its `retrieval` when even its best result
+      scored under the threshold measured for the reranker: the version's docs may not answer
+      the query. The results are still returned.
+    - Four rerankers have a threshold: `gte-reranker-modernbert-base`, `bge-reranker-v2-m3`,
+      `jina-reranker-v3` and `claude-haiku-5.5` as the judge.
+    - Any other reranker, and a search nothing reranked, says nothing: no `weak_match` field.
+
+No search comes back empty for a question its version does not answer: there is always a closest
+chunk. A reranker's score of that closest chunk tells the two apart far better than BM25's score
+does ([Rerankers, the query and result size](../benchmark/retrieval/variants.md)), so a search
+that a measured reranker reordered says how its best match scored:
+
+```json
+{
+  "mode": "bm25",
+  "source": "default",
+  "steps": [{"step": "full_text"}, {"step": "rerank", "model": "Alibaba-NLP/gte-reranker-modernbert-base"}],
+  "weak_match": true
+}
+```
+
+- `true`: the best score is under the reranker's threshold. Check the results before relying on
+  them, or say the docs do not cover it.
+- `false`: the best score clears it.
+- absent: nothing reranked, or the reranker has no measured threshold. Nothing is known.
+
+`view_search` ends its line with `; weak match` when it is true. The REST search
+(`GET .../search`) carries the same field.
+
+## The thresholds
+
+Each was set on the golden set's tuning part so that 90% of the answerable questions clear it,
+and tested on the held-out part (133 answerable questions, 28 unanswerable):
+
+| Reranker | Weak under | Unanswerable flagged | Answerable flagged |
+|---|---:|---|---|
+| `gte-reranker-modernbert-base` | 0.89 | 78.6% | 12.8% |
+| `bge-reranker-v2-m3` | 0.46 | 75.0% | 10.5% |
+| `jina-reranker-v3` | 0.32 | 71.4% | 10.5% |
+| `claude-haiku-5.5` as the judge | 0.9 (a rating of 9 of 10) | 100% | 5.3% |
+
+A threshold belongs to the model, whatever runs it: in process, TEI or an endpoint. The model name
+is matched without its `org/` prefix and in any letter case. An in-process cross-encoder gives its
+logit, and the threshold is compared in the same scale. The 8-bit ModernBERT export, MiniLM (which
+separates no better than BM25), Cohere's models and decision models have none.
+
+How they were set, what they were measured on and how to add one:
+[A weak best match after reranking](../decisions/weak-match.md).

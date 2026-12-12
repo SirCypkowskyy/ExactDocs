@@ -1522,6 +1522,18 @@
               ],
               "default": null,
               "description": "The mode the search set out to run, when a cheaper one answered; absent otherwise."
+            },
+            "weak_match": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "True when the reranker's best score is under the threshold measured for it: the version's\ndocs may not answer the query, so check the results before relying on them. False when the\nbest match clears it. Absent when nothing reranked or the reranker has no measured\nthreshold: then nothing is known either way."
             }
           },
           "required": [
@@ -1969,6 +1981,18 @@
               ],
               "default": null,
               "description": "The mode the search set out to run, when a cheaper one answered; absent otherwise."
+            },
+            "weak_match": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "True when the reranker's best score is under the threshold measured for it: the version's\ndocs may not answer the query, so check the results before relying on them. False when the\nbest match clears it. Absent when nothing reranked or the reranker has no measured\nthreshold: then nothing is known either way."
             }
           },
           "required": [

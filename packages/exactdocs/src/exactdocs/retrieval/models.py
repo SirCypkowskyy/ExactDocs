@@ -131,6 +131,7 @@ from exactdocs.retrieval.constants import (
     SUPPLEMENTARY_TOKENS,
     TOKENS_PER_MILLION,
     VECTOR_SNIPPET_WORDS,
+    WEAK_MATCH_BELOW,
 )
 from exactdocs.retrieval.errors import (
     AmbiguousLibraryNameError,
@@ -2167,6 +2168,9 @@ class PipelineAnswer:
     """Why a cheaper mode answered, if one did."""
     cache_hit: bool = False
     """The agentic answer cache answered: no agent ran for this search."""
+    weak_match: bool | None = None
+    """The reranker's best score is under its threshold (``weak_match``); ``None`` when nothing
+    reranked or its reranker has no measured threshold."""
 
     def cut(self, limit: int) -> PipelineAnswer:
         """Keep the best ``limit`` hits of an answer that holds more (the reranker's top N).
@@ -2492,6 +2496,26 @@ def reorder(hits: Sequence[SearchHit], scores: Sequence[float]) -> tuple[SearchH
         *(replace(hit, score=score) for hit, score in head),
         *hits[len(scores) :],
     )
+
+
+def weak_match(model: str | None, best: float, *, logit: bool = False) -> bool | None:
+    """Tell whether a reranked search's best score is under its reranker's threshold (#747).
+
+    Args:
+        model: The reranker's or the judge's model, as its provider spells it.
+        best: The best score it gave.
+        logit: The score is the cross-encoder's logit (in process), not its sigmoid.
+
+    Returns:
+        True when the best match is weak, False when not, ``None`` when the model has no
+        measured threshold (``WEAK_MATCH_BELOW``).
+    """
+    below = WEAK_MATCH_BELOW.get((model or "").rsplit("/", 1)[-1].lower())
+    if below is None:
+        return None
+    if logit:
+        below = math.log(below / (1 - below))
+    return best < below
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
