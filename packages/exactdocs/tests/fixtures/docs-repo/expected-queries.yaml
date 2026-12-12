@@ -57,9 +57,11 @@ queries:
   - query: ACME-4021
     expected:
       v1.4.0: {article: docs/reference/errors.md, heading_path: [Errors, ACME-4021]}
-  # A tag-filtered query: unfiltered, "Rotating tokens" (guide/auth.md, no tags) wins.
+  # A tag-filtered query: unfiltered, "Rotating tokens" (guide/auth.md, no tags) wins. Filtered,
+  # the tagged article's intro and "Issue a token" both fit; FTS5 ranks the intro first since #732.
   - query: tokens
     tags: [auth]
+    top_n: 2
     expected:
       v1.3.0: &token {article: docs/api/auth.md, heading_path: [Authentication API, Issue a token]}
       v1.4.0: *token

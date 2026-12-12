@@ -24,6 +24,7 @@ import time
 from collections.abc import Mapping, Sequence
 from contextlib import closing
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 from typing import Final, Literal, Self
 
@@ -32,9 +33,11 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from exactdocs.retrieval.adapters.driven.sqlite_fts import fts_row
 from exactdocs.retrieval.constants import (
+    FTS_COLUMNS,
     HEADING_WEIGHT,
     IDENTIFIERS_WEIGHT,
     PATH_WEIGHT,
+    PREFIX_MIN,
     RRF_DEPTH,
     RRF_K,
     TERM_HASH_STOP_WORDS,
@@ -43,6 +46,8 @@ from exactdocs.retrieval.constants import (
 from exactdocs.retrieval.models import (
     ChunkId,
     article_groups,
+    identifier_tokens,
+    phrase_runs,
     phrase_words,
     reciprocal_rank_fusion,
     search_terms,
@@ -99,8 +104,11 @@ CHANGE_WORDS: Final[re.Pattern[str]] = re.compile(
 )
 """Words of a question that asks what changed: such a question keeps news pages at full score."""
 _COLUMNS: Final[tuple[str, ...]] = ("heading", "path", "text", "identifiers")
+"""The columns of every table but ``tokens: beside``'s, which has the shipped ``FTS_COLUMNS``."""
+_WEIGHTS: Final[tuple[float, ...]] = (HEADING_WEIGHT, PATH_WEIGHT, TEXT_WEIGHT, IDENTIFIERS_WEIGHT)
+"""The shipped weights of ``_COLUMNS``."""
 _SEARCH: Final[str] = (
-    "SELECT held.chunk, -bm25(entries, ?, ?, ?, ?) AS score FROM entries "
+    "SELECT held.chunk, -bm25(entries, {weights}) AS score FROM entries "
     "JOIN held ON held.entry = entries.rowid WHERE entries MATCH ? AND held.version = ? "
     "ORDER BY score DESC, held.chunk_id LIMIT ?"
 )
@@ -119,13 +127,30 @@ class Variant(_Model):
     """Its name in the report."""
     query: Literal["all", "content"] = "all"
     """``content`` leaves the question's filler (``TERM_HASH_STOP_WORDS``) out of the query."""
-    tokens: Literal["indexed", "clean"] = "indexed"
+    tokens: Literal["indexed", "clean", "split", "beside"] = "indexed"
     """``clean`` indexes the heading, path and text as whole words without a leading dot or a
-    trailing full stop or dash (``phrase_words``): ``.safeParse()`` as ``safeparse``."""
+    trailing full stop or dash (``phrase_words``): ``.safeParse()`` as ``safeparse``. ``split``
+    indexes them as the identifiers column is (``identifier_tokens``): each word whole and then
+    its parts, ``retryPolicy`` as ``retrypolicy retry policy``. ``beside`` keeps the
+    heading, path and text as indexed, for snippets and quoted phrases, and ranks by three more
+    columns that hold them split, as ``split`` does (the first three weigh nothing)."""
+    proximity: int | None = None
+    """Boost the chunks that hold a pair of neighbouring words of the question (filler left out)
+    in the heading, path or text: next to each other at 0 (a phrase), else within that many
+    tokens (``NEAR``). The pairs' own BM25 score, times ``proximity_weight``, is added to each of
+    BM25's chunks. None: no boost."""
+    proximity_weight: float = 1.0
+    """What the pairs' BM25 score counts for against the terms'; at 1 it is as if the pairs were
+    more terms of the query (FTS5's BM25 adds up its phrases)."""
+    prefix: Literal["none", "identifiers", "all"] = "none"
+    """Match a term as the start of a token too: only a word written as an identifier (with
+    ``_``, ``.``, ``-`` inside, a case change, a letter and a digit, or a ``(`` after it), or
+    every term of ``PREFIX_MIN`` characters or more."""
     stem: bool = False
     """Stem the tokens with FTS5's ``porter``."""
-    weights: tuple[float, float, float, float] | None = None
-    """The heading, path, text and identifiers weights; None: the shipped ones."""
+    weights: tuple[float, ...] | None = None
+    """The columns' weights in table order: heading, path, text and identifiers, or with
+    ``tokens: beside`` the seven of ``FTS_COLUMNS``; None: the shipped ones."""
     news_weight: float = 1.0
     """What a chunk's BM25 score is multiplied by when its article looks like a blog post, a
     changelog or release notes (``NEWS_PATH``), unless the question asks what changed
@@ -164,6 +189,9 @@ class Variant(_Model):
         """
         if self.min_score_ratio is not None and (self.rerank or self.dense):
             message = f"variant {self.name!r}: min_score_ratio reads BM25's scores only"
+            raise ValueError(message)
+        if self.weights is not None and len(self.weights) != len(_columns(self.tokens)):
+            message = f"variant {self.name!r}: one weight per column of {_columns(self.tokens)}"
             raise ValueError(message)
         return self
 
@@ -263,7 +291,8 @@ class Index:
             return self.tables[tokens, stem]
         database = sqlite3.connect(":memory:")
         tokenizer = f"porter {TOKENIZER}" if stem else TOKENIZER
-        columns = ", ".join(_COLUMNS)
+        names = _columns(tokens)
+        columns = ", ".join(names)
         database.execute(
             f'CREATE VIRTUAL TABLE entries USING fts5({columns}, tokenize="{tokenizer}")'
         )
@@ -279,10 +308,12 @@ class Index:
             row = fts_row(entry + 1, stored.chunk.heading_path, stored.chunk.content)
             if tokens == "clean":
                 row |= {c: " ".join(phrase_words(str(row[c]))) for c in _COLUMNS[:3]}
-            rows[entry] = row
+            elif tokens == "split":
+                row |= {c: identifier_tokens(str(row[c])) for c in _COLUMNS[:3]}
+            rows[entry] = row  # `beside`: the shipped row, as `fts_row` writes it
+        values = ", ".join(f":{c}" for c in names)
         database.executemany(
-            "INSERT INTO entries (rowid, heading, path, text, identifiers) "
-            "VALUES (:rowid, :heading, :path, :text, :identifiers)",
+            f"INSERT INTO entries (rowid, {columns}) VALUES (:rowid, {values})",  # ruff: ignore[hardcoded-sql-expression]
             list(rows.values()),
         )
         database.execute("CREATE INDEX held_version ON held (version, entry)")
@@ -299,16 +330,20 @@ class Index:
         Returns:
             ``(chunk, score)`` of the best ``RRF_DEPTH`` chunks, best first.
         """
-        terms = search_terms(case.inputs.query)
-        if variant.query == "content":
-            terms = [t for t in terms if t not in TERM_HASH_STOP_WORDS] or terms
-        if not terms:
+        match = _match(variant, case.inputs.query)
+        if match is None:
             return []
-        match = " OR ".join('"' + t.replace('"', '""') + '"' for t in terms)
-        weights = variant.weights or (HEADING_WEIGHT, PATH_WEIGHT, TEXT_WEIGHT, IDENTIFIERS_WEIGHT)
+        weights = variant.weights or (
+            tuple(w for _, w in FTS_COLUMNS) if variant.tokens == "beside" else _WEIGHTS
+        )
+        search = _SEARCH.format(weights=", ".join("?" * len(weights)))
         version = f"{case.inputs.project}/{case.inputs.version}"
         with closing(self._table(variant.tokens, stem=variant.stem).cursor()) as cursor:
-            found = list(cursor.execute(_SEARCH, (*weights, match, version, RRF_DEPTH)))
+            found = list(cursor.execute(search, (*weights, match, version, RRF_DEPTH)))
+            pairs = _pairs(variant, case.inputs.query)
+            if pairs is not None and found:
+                boost = cursor.execute(search, (*weights, pairs, version, len(self.chunks)))
+                found = _boosted(found, dict(boost), variant.proximity_weight)
         if variant.news_weight >= 1.0 or CHANGE_WORDS.search(case.inputs.query):
             return found
         weighed = [
@@ -319,6 +354,124 @@ class Index:
             for at, score in found
         ]
         return sorted(weighed, key=lambda x: -x[1])
+
+
+def _quoted(term: str) -> str:
+    """Quote a term as an FTS5 string.
+
+    Args:
+        term: The term.
+
+    Returns:
+        The FTS5 string.
+    """
+    return '"' + term.replace('"', '""') + '"'
+
+
+def _identifiers(query: str) -> set[str]:
+    """Find the words of a question written as identifiers.
+
+    Args:
+        query: The question.
+
+    Returns:
+        Each such word whole, as ``identifier_tokens`` writes it.
+    """
+    found = set()
+    for run in phrase_runs(query):
+        tokens = identifier_tokens(run).split()
+        if tokens and (len(tokens) > 1 or run.startswith(".") or f"{run}(" in query):
+            found.add(tokens[0])
+    return found
+
+
+def _columns(tokens: str) -> tuple[str, ...]:
+    """Return the columns of the table a ``Variant.tokens`` builds, in order.
+
+    Args:
+        tokens: ``Variant.tokens``.
+
+    Returns:
+        ``FTS_COLUMNS``' names for ``beside``, else ``_COLUMNS``.
+    """
+    return tuple(name for name, _ in FTS_COLUMNS) if tokens == "beside" else _COLUMNS
+
+
+def _boosted(
+    found: list[tuple[int, float]], boost: dict[int, float], weight: float
+) -> list[tuple[int, float]]:
+    """Add the neighbouring words' BM25 score to each chunk's (``Variant.proximity``).
+
+    Args:
+        found: ``(chunk, score)``, best first.
+        boost: The pairs' score of each chunk that holds one.
+        weight: ``Variant.proximity_weight``.
+
+    Returns:
+        ``(chunk, score)`` with the boost added, best first.
+    """
+    return sorted(((at, s + weight * boost.get(at, 0.0)) for at, s in found), key=lambda x: -x[1])
+
+
+def _match(variant: Variant, query: str) -> str | None:
+    """Write the FTS5 query of a question as the variant searches.
+
+    Args:
+        variant: The variant (``query``, ``prefix``).
+        query: The question.
+
+    Returns:
+        The terms OR-ed, each also as a prefix where the variant says so; None when there is
+        no term.
+    """
+    terms = search_terms(query)
+    if variant.query == "content":
+        terms = [t for t in terms if t not in TERM_HASH_STOP_WORDS] or terms
+    if not terms:
+        return None
+    named = _identifiers(query) if variant.prefix == "identifiers" else set()
+    parts = []
+    for term in terms:
+        parts.append(_quoted(term))
+        if term in named or (variant.prefix == "all" and len(term) >= PREFIX_MIN):
+            parts.append(f"{_quoted(term)} *")
+            if variant.tokens == "indexed":  # the indexed text keeps a leading dot (`.strict`)
+                parts.append(f"{_quoted('.' + term)} *")
+    return " OR ".join(parts)
+
+
+def _pairs(variant: Variant, query: str) -> str | None:
+    """Write the FTS5 query of the pairs of neighbouring words of a question.
+
+    Args:
+        variant: The variant (``proximity``).
+        query: The question.
+
+    Returns:
+        Each pair of words next to each other in the question, neither of them filler, matched in
+        the heading, path or text as a phrase or within ``proximity`` tokens, OR-ed; None when
+        the variant asks for none or the question has none.
+    """
+    if variant.proximity is None:
+        return None
+    words = phrase_words(query)
+    parts = []
+    for first, second in pairwise(words):
+        if first in TERM_HASH_STOP_WORDS or second in TERM_HASH_STOP_WORDS:
+            continue
+        # the indexed tokens keep a leading dot and a trailing full stop (`.strict`, `keys.`)
+        forms = [
+            (head, tail)
+            for head in dict.fromkeys((first, f".{first}"))
+            for tail in dict.fromkeys((second, f"{second}."))
+        ]
+        pairs = (
+            [_quoted(f"{h} {t}") for h, t in forms]
+            if variant.proximity == 0
+            else [f"NEAR({_quoted(h)} {_quoted(t)}, {variant.proximity})" for h, t in forms]
+        )
+        parts.append("{heading path text} : (" + " OR ".join(pairs) + ")")
+    return " OR ".join(parts) or None
 
 
 def _scaled(scores: Mapping[str, float]) -> dict[str, float]:

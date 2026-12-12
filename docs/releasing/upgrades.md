@@ -36,7 +36,12 @@ which column) bumps `FORMAT`. Then:
 
 !!! note "Column changes"
     A change of the index's *columns* is an Alembic revision that rebuilds the table on start
-    instead, because the search queries name them.
+    instead, because the search queries name them. Format 3 (#732) was one: revision
+    `9c3e5a7f1d24` adds the split heading, path and text and refills the index when the server
+    starts, with no command ([Identifier parts and prefixes](../decisions/lexical-search.md)).
+    libSQL's search backend holds the same table. It is not in ExactDocs' database, so no
+    revision reaches it: the backend rebuilds a table of older columns from its own rows when it
+    opens.
 
 ## The CI upgrade test
 
@@ -46,7 +51,9 @@ started by hand (see [Fast and integration tests](tests.md#when-ci-runs-them)).
 1. The newest stable release from PyPI starts on an empty data directory and imports the fixture
    docs repository at two tags.
 2. This build starts on the same directory. It must migrate it to its head revision and serve the
-   same libraries, articles and search results to the same API token.
+   same libraries, articles and search results to the same API token. When the search index
+   format changed between the two (`search_index_format` in `/api/health`), the ranking changed
+   on purpose and searches are not compared.
 3. Last, `exactdocs reindex` runs while that server keeps answering searches.
 
 Run it locally with `python3 deploy/upgrade_check.py` (`--previous X.Y.Z` to pick the release).
