@@ -105,10 +105,32 @@ Against BM25's ten chunks: *italic* significantly worse, **bold** significantly 
 - The agent benchmark runs on pydantic-ai, whose agents get the structured content. Its
   `served` shape hands them the text as the server sends it, for the run with models that #748
   still asks for.
-- Measured with no model on the 60 recorded questions, BM25 without a reranker
-  ([Result shapes](../benchmark/agent/result-shapes.md#the-shipped-text-748)): the scripted policy
-  reaches the answer in 2.0 tool calls instead of 3.5, as with `full1000`, and an estimated 8,200
-  fewer input tokens; its tool results to the answer are as large as before (1,856 tokens against
-  1,878, p 0.85). One search is 1,862 tokens against 1,101 as JSON and 1,046 with `full1000`: on
-  these questions the 3,000-token budget held the whole answer no more often than 1,000 (62%
-  both), and showed slightly more of the answering sections (77% against 73%).
+
+## Measured with no model
+
+The agent benchmark's `served` shape renders what the server sends with the server's own function
+([Result shapes](../benchmark/agent/result-shapes.md)). Replayed with no model on its 60 questions
+and the scripted policy of #733 (BM25, so the 3,000-token budget), on 12 December 2026:
+
+| Shape | Search result tokens | Answer whole in the result | Answering sections' text shown | Tool calls to the answer | Tool-result tokens | Estimated input tokens | Recorded searches: tokens per question |
+|---|---|---|---|---|---|---|---|
+| `json` | 1,101 | 0% | 17% | 3.48 | 1,878 | 22,380 | 2,931 |
+| `full1000` | 1,046 | 62% | 73% | 2.00 | 1,197 | 13,557 | 2,086 |
+| `served` | 1,862 | 62% | 77% | 2.00 | 1,856 | 14,216 | 4,019 |
+
+Against `json` on the same questions: `served` needs 1.48 calls fewer (p 0.0001) and an estimated
+8,163 input tokens fewer (p 0.0001); its tool-result tokens to the answer do not differ (-21
+[-242, +211], p 0.85); one search is 761 tokens larger (p 0.0001). The tool list is 4,082 tokens
+here, against 3,894 in #733's runs: tools and descriptions added since, `detail` among them.
+
+- **On these questions 3,000 tokens holds the answer no more often than 1,000.** It shows a little
+  more of the answering sections, and costs 816 tokens more a search. The budget was chosen on the
+  held-out part of the golden set instead, where 1,000 tokens without a reranker loses 12 points
+  of recall@5.
+- **The recorded agents' searches would cost more**: 4,019 tokens a question against 2,931. Many
+  asked for 10 or 20 results, and every one of those fills its 3,000 tokens.
+- The run with models that #748 asks for (`shape=served` on the three agents) is still to do.
+
+The report is `evals/results/agent-shapes-served.json`; the run is `just agent-bench replay
+--shape json --shape full1000 --shape served --recorded evals/results/agent.json`.
+

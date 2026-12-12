@@ -666,27 +666,32 @@ async def _served(result: Mapping[str, Any], read: Call, detail: Detail) -> Shap
         hit["chunk_id"]: await read(READ_CHUNK, {"chunk_id": hit["chunk_id"]})
         for hit in result.get("results", [])
     }
+    # shortcut: the structured content has no rank, so score order stands in for it; they differ
+    # only when a reranker scored fewer hits than were asked for (`limit` over its top N).
+    best_first = sorted(result.get("results", []), key=lambda hit: -hit["score"])
     found = SearchDocsResult.model_validate(
         {
             **result,
             "results": [
-                {**hit, "content": chunks[hit["chunk_id"]]["content"]}
-                for hit in result.get("results", [])
+                {**hit, "content": chunks[hit["chunk_id"]]["content"], "rank": rank}
+                for rank, hit in enumerate(best_first)
             ],
         }
     )
     notes = [f"Notes: {' '.join(result['notes'])}"] if result.get("notes") else []
     text = "\n\n".join([found.notice, format_search(found, detail=detail), *notes])
-    delivered = [
-        Delivered(
-            chunk_id=hit.chunk_id,
-            article=hit.article_path,
-            heading_path=tuple(hit.heading_path),
-            shown=len(hit.content) if f"]\n{hit.content}" in text else 0,
-            total=len(hit.content),
+    delivered = []
+    for hit in found.results:
+        listed = f"[chunk {hit.chunk_id}, part {hit.position + 1} of {hit.total}] not shown"
+        delivered.append(
+            Delivered(
+                chunk_id=hit.chunk_id,
+                article=hit.article_path,
+                heading_path=tuple(hit.heading_path),
+                shown=0 if listed in text else len(hit.content),
+                total=len(hit.content),
+            )
         )
-        for hit in sorted(found.results, key=lambda r: -r.score)
-    ]
     return Shaped(
         text=text,
         delivered=tuple(delivered),

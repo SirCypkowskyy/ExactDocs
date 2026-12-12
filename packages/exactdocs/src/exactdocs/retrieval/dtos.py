@@ -348,6 +348,9 @@ class SearchResultOut(_Dto):
     content: str = Field(default="", exclude=True)
     """The chunk's whole text, for ``search_docs``' text (#748). Never serialized: the REST
     API's and the structured content's results keep their shape."""
+    rank: int = Field(default=0, exclude=True)
+    """0-based rank in the search, before any grouping, for ``search_docs``' text (#748): scores
+    mix two scales when a reranker scored only its top N. Never serialized."""
 
     @classmethod
     def from_models(cls, version: SearchableVersion, stored: StoredChunk, hit: SearchHit) -> Self:

@@ -9,8 +9,11 @@ from exactdocs.retrieval.dtos import SearchDocsResult
 SHA = "c" * 40
 
 
-def result(score: float, size: int, *, name: str, article: str = "docs/a.md") -> dict[str, Any]:
+def result(
+    score: float, size: int, *, name: str, article: str = "docs/a.md", rank: int | None = None
+) -> dict[str, Any]:
     return {
+        "rank": round(-score * 1000) if rank is None else rank,  # best first, as the search ranked
         "chunk_id": f"id-{name}",
         "article_path": article,
         "heading_path": ["Guide", name],
@@ -58,6 +61,19 @@ def test_the_text_holds_whole_chunks_best_first_whatever_their_article() -> None
     assert "1. docs/a.md > Guide > alpha [chunk id-alpha, part 1 of 2]\naaaaaaaaaa" in text
     assert "2. docs/b.md > Guide > beta [chunk id-beta, part 1 of 2]\nbbbbbbbbbb" in text
     assert NOT_SHOWN not in text
+
+
+def test_the_text_follows_the_search_s_rank_not_scores_of_two_scales() -> None:
+    # A reranker scored only its top N; the hit after them keeps a larger BM25 score.
+    found = search(
+        result(0.9, 10, name="alpha", rank=0),
+        result(12.0, 10, name="beta", rank=1),
+        reranked=1,
+    )
+
+    text = format_search(found)
+
+    assert text.index("[chunk id-alpha") < text.index("[chunk id-beta")
 
 
 def test_the_text_leaves_out_null_fields_offsets_and_repeated_shas_and_links() -> None:

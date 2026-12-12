@@ -4,6 +4,7 @@
 its text.
 """
 
+import math
 from collections.abc import Callable, Sequence
 from typing import Annotated, Any, Literal
 
@@ -297,7 +298,7 @@ def format_retrieval(retrieval: RetrievalOut) -> str:
     return f"{line}; {instead}{retrieval.fallback_reason}"
 
 
-def search_budget(result: SearchDocsResult, detail: Detail) -> int:
+def _search_budget(result: SearchDocsResult, detail: Detail) -> int:
     """The tokens of whole chunks a search's text carries (#748).
 
     Args:
@@ -319,11 +320,11 @@ def search_budget(result: SearchDocsResult, detail: Detail) -> int:
 def format_search(result: SearchDocsResult, *, detail: Detail = "concise") -> str:
     """The text a model reads of a search: whole chunks, best first, within a budget (#748).
 
-    The results come best first whatever their article. Each chunk comes whole while the chunks
-    so far fit ``search_budget``; the best one comes whole even past it, up to
-    ``WHOLE_FIRST_CHUNK_TOKEN_CAP``. A chunk that does not fit is listed with its chunk ID, and a
-    smaller one after it may still fit. No null fields, highlight offsets, or commit SHA and
-    source link per result: the structured content keeps those. Paths and headings are untrusted
+    The results come in the search's rank, best first whatever their article. Each chunk comes
+    whole while the chunks so far fit ``_search_budget``; the best one comes whole even past it,
+    up to ``WHOLE_FIRST_CHUNK_TOKEN_CAP``. A chunk that does not fit is listed with its chunk
+    ID, and a smaller one after it may still fit. No null fields, highlight offsets, or commit SHA
+    and source link per result: the structured content keeps those. Paths and headings are untrusted
     repository text, flattened to one line; the chunks are verbatim.
 
     Args:
@@ -340,10 +341,10 @@ def format_search(result: SearchDocsResult, *, detail: Detail = "concise") -> st
     )
     if not result.coverage.complete:
         head += f" {MORE_MATCHES}"
-    room = search_budget(result, detail) * CHARS_PER_TOKEN
+    room = _search_budget(result, detail) * CHARS_PER_TOKEN
     first_room = WHOLE_FIRST_CHUNK_TOKEN_CAP * CHARS_PER_TOKEN
     blocks, left_out = [head], False
-    best_first = sorted(result.results, key=lambda r: -r.score)  # stable: ties keep their order
+    best_first = sorted(result.results, key=lambda r: r.rank)
     for rank, found in enumerate(best_first, 1):
         size = len(found.content)
         line = (
@@ -355,7 +356,7 @@ def format_search(result: SearchDocsResult, *, detail: Detail = "concise") -> st
             blocks.append(f"{line}\n{found.content}")
         else:
             left_out = True
-            blocks.append(f"{line} not shown, about {-(-size // CHARS_PER_TOKEN)} tokens")
+            blocks.append(f"{line} not shown, about {math.ceil(size / CHARS_PER_TOKEN)} tokens")
     if left_out:
         blocks.append(NOT_SHOWN)
     return "\n\n".join(blocks)

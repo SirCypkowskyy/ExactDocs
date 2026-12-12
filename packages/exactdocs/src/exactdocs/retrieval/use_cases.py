@@ -2307,8 +2307,10 @@ class SearchDocsUseCase:
         # A chunk gone since the search (the manifest was collected) leaves no result, and is not
         # counted as a candidate either, so results and coverage stay consistent.
         results = [
-            SearchResultOut.from_models(version, stored[hit.chunk_id], hit)
-            for hit in answer.hits
+            SearchResultOut.from_models(version, stored[hit.chunk_id], hit).model_copy(
+                update={"rank": rank}
+            )
+            for rank, hit in enumerate(answer.hits)
             if hit.chunk_id in stored
         ]
         vanished = len(answer.hits) - len(results)
