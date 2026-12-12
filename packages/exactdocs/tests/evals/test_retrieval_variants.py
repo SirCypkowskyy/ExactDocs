@@ -191,6 +191,9 @@ def test_a_dense_ranking_is_fused_by_rank_or_by_scaled_score(index: Index) -> No
     assert by_score[0] == "events"  # alpha 1: the dense half alone decides
     lexical = Variant(name="h", dense="e", fusion="convex", alpha=0.0)
     assert _ids(index, lexical, case, {"e": dense})[0] == _ids(index, Variant(name="b"), case)[0]
+    shallow = _ids(index, Variant(name="h", dense="e", depth=1), case, {"e": dense})
+    words = _ids(index, Variant(name="b"), case)
+    assert set(shallow) == {words[0], "events"}  # each half hands over its best one only
 
 
 def test_less_is_returned_by_count_by_score_and_by_budget(index: Index) -> None:
@@ -240,9 +243,18 @@ def test_the_command_tests_every_variant_against_the_shipped_search(tmp_path: Pa
 
     out = tmp_path / "first"
     assert (
-        main([*run, "--out", str(out), "--only", "one", "--candidates", str(tmp_path / "c.json")])
+        main(
+            [
+                *run,
+                *("--out", str(out), "--only", "one"),
+                *("--candidates", str(tmp_path / "c.json"), "--chunks", str(tmp_path / "k.json")),
+            ]
+        )
         == 0
     )
+    corpus = json.loads((tmp_path / "k.json").read_text("utf-8"))
+    assert {"name", "query", "project", "version"} <= set(corpus["cases"][0])
+    assert {"chunk_id", "project", "version", "text"} <= set(corpus["chunks"][0])
     listed = json.loads((tmp_path / "c.json").read_text("utf-8"))
     best = listed[0]["candidates"][0]
     assert {"chunk_id", "article", "heading_path", "text"} <= set(best)

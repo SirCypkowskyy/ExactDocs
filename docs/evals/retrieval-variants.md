@@ -58,6 +58,7 @@ A setting left out is the shipped search's.
 | `news_weight` | 0 to 1 | multiplies the BM25 score of a chunk whose article path looks like a blog post, a changelog or release notes, unless the question asks what changed (`changed`, `still`, `upgrade`, a version ...) |
 | `rerank`, `rerank_top_n` | a scores file, a depth | the first `rerank_top_n` chunks (32 unless given) are reordered by the scores in `<scores>/<rerank>.json`; the rest keep their order |
 | `dense`, `fusion`, `rrf_k`, `alpha` | a scores file, `rrf` or `convex` | BM25's chunks are fused with a dense ranking read from a file: by reciprocal rank fusion, or by `alpha` times the dense score plus the rest times BM25's, each scaled to 0..1 over its own half |
+| `depth` | chunks | how many chunks each half hands to the fusion: BM25's best and the dense ranking's best (50 as shipped, `RRF_DEPTH`); BM25 alone and a reranker's candidates are taken at this depth too |
 | `results` | 1 to 50 | how many chunks are returned (10 as the benchmark asks) |
 | `min_score_ratio` | 0 to 1 | only the chunks scoring at least this share of the first one's BM25 score are returned |
 | `token_budget` | tokens | chunks are returned best first while they fit; the first always is |
@@ -83,6 +84,19 @@ RERANK_API_KEY=... uv run python packages/exactdocs/evals/variant_scores.py \
 JUDGE_API_KEY=... uv run python packages/exactdocs/evals/variant_scores.py \
   judge anthropic/claude-haiku-5.5 candidates.json scores/judge-haiku-5.5.json \
   --url https://openrouter.ai/api/v1/chat/completions --cut 3000
+```
+
+A dense ranking is written the same way from every chunk of the versions asked, which
+`--chunks <file>` lists with the text ExactDocs embeds (the heading path, then the chunk; the
+stored chunks hold no article title). `dense` embeds them with fastembed on the CPU, as
+ExactDocs' local embedder does, behind the prefixes the model card asks for, and keeps each case's
+best `--depth` chunks by cosine:
+
+```bash
+just retrieval-variants --offline --only none --chunks chunks.json
+uv run python packages/exactdocs/evals/variant_scores.py dense nomic-ai/nomic-embed-text-v1.5 \
+  chunks.json scores/dense-nomic-embed-v1.5.json --depth 50 --window 512 \
+  --query-prefix 'search_query: ' --passage-prefix 'search_document: '
 ```
 
 The judge is asked with ExactDocs' own judge instructions. A hosted run costs money and is started
