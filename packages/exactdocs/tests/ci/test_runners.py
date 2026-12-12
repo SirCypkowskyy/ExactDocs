@@ -55,10 +55,6 @@ PUBLISHING_SECRET = re.compile(
 )
 
 
-def test_the_gate_jobs_exist() -> None:
-    assert {job.id for job in JOBS} >= HOSTED_GATES
-
-
 def _privileged(job: dict[str, Any], workflow: dict[str, Any]) -> bool:
     """A write scope in the job's permissions (or the workflow's, which a job without its own
     inherits), or a publishing secret anywhere in the job."""
@@ -175,10 +171,10 @@ def test_a_pull_request_from_a_fork_gets_a_hosted_runner(
 ) -> None:
     assert "pull_request_target" not in on
     if request.node.callspec.id in HOSTED_GATES | PUBLISHING:
-        test_a_publishing_job_runs_only_on_hosted_runners(runs_on)
+        _hosted_only(runs_on)
         return
-    if "pull_request" not in on:
-        return
+    if "pull_request" not in on or (isinstance(runs_on, str) and runs_on in HOSTED_LABELS):
+        return  # a plain hosted label cannot send a fork to our runners
     assert isinstance(runs_on, str), runs_on
     assert NOT_A_FORK in runs_on, runs_on
     assert runs_on.endswith(f"|| {HOSTED} }}}}"), runs_on
@@ -187,12 +183,7 @@ def test_a_pull_request_from_a_fork_gets_a_hosted_runner(
             assert NOT_A_FORK in branch, runs_on
 
 
-def test_the_publishing_jobs_exist() -> None:
-    assert {job.id for job in JOBS} >= PUBLISHING
-
-
-@pytest.mark.parametrize("runs_on", [job for job in RUNS_ON if job.id in PUBLISHING])
-def test_a_publishing_job_runs_only_on_hosted_runners(runs_on: str | list[str]) -> None:
+def _hosted_only(runs_on: str | list[str]) -> None:
     """A plain hosted label, or an expression that can only pick hosted ones."""
     if isinstance(runs_on, str) and runs_on.startswith("${{"):
         assert "self-hosted" not in runs_on, runs_on
@@ -200,6 +191,11 @@ def test_a_publishing_job_runs_only_on_hosted_runners(runs_on: str | list[str]) 
         assert set(re.findall(r"'([^']+)'", runs_on)) <= HOSTED_LABELS | {"arm64"}, runs_on
     else:
         assert runs_on in HOSTED_LABELS, runs_on
+
+
+@pytest.mark.parametrize("runs_on", [job for job in RUNS_ON if job.id in PUBLISHING])
+def test_a_publishing_job_runs_only_on_hosted_runners(runs_on: str | list[str]) -> None:
+    _hosted_only(runs_on)
 
 
 @pytest.mark.parametrize("runs_on", RUNS_ON)
@@ -249,5 +245,10 @@ def test_a_release_gate_picks_the_gcp_runners_only_in_self_hosted_mode(
             assert branch.startswith("vars.RUNNER_MODE == 'self-hosted' &&"), runs_on
 
 
-def test_the_release_gates_exist() -> None:
-    assert {job.id for job in JOBS} >= RELEASE_GATES
+@pytest.mark.parametrize(
+    "listed",
+    [HOSTED_GATES, PUBLISHING, RELEASE_GATES],
+    ids=["hosted gates", "publishing", "release gates"],
+)
+def test_every_listed_job_exists(listed: set[str]) -> None:
+    assert {job.id for job in JOBS} >= listed

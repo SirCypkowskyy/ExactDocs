@@ -26,6 +26,7 @@ behind it, is on [Recommended defaults](../benchmark/defaults.md).
 | Cap what models may spend | [Budgets and rate limits](budgets.md) |
 | Limit modes per role or group, or pick your own default | [Who may use which mode](mode-rules.md) |
 | Rerank results with a cross-encoder or an LLM | [Reranker and LLM judge](reranking.md) |
+| Know when a reranked search found nothing that matches well | [Weak matches](weak-matches.md) |
 | Let an agent browse the docs | [Agentic search](agentic.md) |
 | Answer repeated questions from a cache | [Re-asked questions](answer-cache.md) |
 | Run models with no network | [Local models](local-models.md) |

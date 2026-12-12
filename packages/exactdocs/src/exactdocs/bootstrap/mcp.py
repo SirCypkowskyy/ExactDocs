@@ -317,6 +317,9 @@ def _build(
             "and a ref that misses or adds only a leading v is read as that version (the "
             "result's notes say so). view_article and view_search show an article or search "
             "results to the user as UI in hosts that support MCP Apps, with a text fallback. "
+            "A reranked search's retrieval.weak_match true means even its best match scored "
+            "under the threshold measured for its reranker: the version may not document the "
+            "answer, so check the results before relying on them; absent means unknown. "
             + NOTICE_IN_FULL
         ),
         auth=auth,

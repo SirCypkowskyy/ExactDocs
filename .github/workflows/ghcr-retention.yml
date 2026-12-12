@@ -7,6 +7,7 @@
 name: GHCR retention
 
 on:
+  # zizmor: ignore[dangerous-triggers] Release runs from a tag or by hand, never a pull request, and this checks out no code
   workflow_run:
     workflows: [Release]
     types: [completed]
@@ -23,9 +24,7 @@ concurrency:
   group: ghcr-retention
   cancel-in-progress: false
 
-permissions:
-  contents: read
-  packages: write
+permissions: {}
 
 env:
   KEEP_DEV: 5
@@ -48,6 +47,9 @@ jobs:
       github.event_name != 'workflow_run' ||
       (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
     strategy:
       max-parallel: 1 # one deletion at a time on the same package
       matrix:
@@ -85,6 +87,9 @@ jobs:
   leftovers:
     needs: cleanup
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
     steps:
       # A running Release pushes its platform images by digest (untagged) and tags them into
       # multi-arch indexes later, in image-publish; re-running only image-publish reuses them.

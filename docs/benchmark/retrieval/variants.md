@@ -101,7 +101,9 @@ answerable questions from the unanswerable ones far better than BM25's does. The
 ROC curve of the best score, on the tuning and held-out parts: BM25 0.81 and 0.84, MiniLM 0.80
 and 0.86, `bge-reranker-v2-m3` 0.87 and 0.92, the ModernBERT reranker 0.93 and 0.92, the judge
 1.00 and 0.99. At a threshold that keeps 90% of the answerable questions, BM25's score flags half
-of the unanswerable ones, the ModernBERT reranker's 79% and the judge's all of them.
+of the unanswerable ones, the ModernBERT reranker's 79% and the judge's all of them. #747 turned
+this into `retrieval.weak_match`, with a threshold per reranker
+([A weak best match after reranking](../../decisions/weak-match.md)).
 
 ## How little a search can return (#734)
 

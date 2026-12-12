@@ -298,10 +298,13 @@ def format_retrieval(retrieval: RetrievalOut) -> str:
     Returns:
         The mode, who chose it and the steps with their models, e.g. ``mode hybrid (library):
         full_text + vectors (bge-small) + fusion``, then ``; instead of hybrid_hyde:
-        llm_unavailable`` when a cheaper mode answered, or the reason alone when nothing reranked.
+        llm_unavailable`` when a cheaper mode answered, or the reason alone when nothing reranked,
+        and ``; weak match`` when the reranker's best score is under its threshold.
     """
     steps = " + ".join(f"{s.step} ({s.model})" if s.model else s.step for s in retrieval.steps)
     line = f"mode {retrieval.mode} ({retrieval.source}): {steps}"
+    if retrieval.weak_match:
+        line += "; weak match"
     if retrieval.fallback_reason is None:
         return line
     instead = f"instead of {retrieval.wanted}: " if retrieval.wanted else ""
