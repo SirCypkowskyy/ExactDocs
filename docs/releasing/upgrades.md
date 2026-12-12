@@ -39,6 +39,9 @@ which column) bumps `FORMAT`. Then:
     instead, because the search queries name them. Format 3 (#732) was one: revision
     `9c3e5a7f1d24` adds the split heading, path and text and refills the index when the server
     starts, with no command ([Identifier parts and prefixes](../decisions/lexical-search.md)).
+    libSQL's search backend holds the same table. It is not in ExactDocs' database, so no
+    revision reaches it: the backend rebuilds a table of older columns from its own rows when it
+    opens.
 
 ## The CI upgrade test
 

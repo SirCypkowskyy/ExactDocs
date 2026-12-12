@@ -20,6 +20,7 @@ from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.models import parse_article
 from exactdocs.retrieval.dtos import ArticleChunksIn, ChunkHeadingIn, ChunkIn, IndexManifestCommand
 from exactdocs_kernel import respelled_note
+from expected_queries import leads
 from fixture_repo import git_bytes
 from steps.http_steps import step_running
 
@@ -314,7 +315,6 @@ def step_table_ranked(context: Context) -> None:
     for entry, version, expected, body in context.ranked:
         top = [(r["article_path"], r["heading_path"]) for r in body["results"]]
         want = None if expected is None else (expected["article"], expected["heading_path"])
-        # `top_n` widens "first" for the entries whose answer may share the lead with a peer.
-        if want not in (top[: entry.get("top_n", 1)] or [None]):
+        if not leads(entry, want, top):
             wrong.append(f"{entry['query']!r} in {version}: wanted {want}, top 5 {top[:5]}")
     assert not wrong, "\n".join(wrong)

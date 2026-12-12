@@ -33,6 +33,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from exactdocs.retrieval.adapters.driven.sqlite_fts import fts_row
 from exactdocs.retrieval.constants import (
+    FTS_COLUMNS,
     HEADING_WEIGHT,
     IDENTIFIERS_WEIGHT,
     PATH_WEIGHT,
@@ -103,8 +104,9 @@ CHANGE_WORDS: Final[re.Pattern[str]] = re.compile(
 )
 """Words of a question that asks what changed: such a question keeps news pages at full score."""
 _COLUMNS: Final[tuple[str, ...]] = ("heading", "path", "text", "identifiers")
-_WORDS: Final[tuple[str, ...]] = ("heading_words", "path_words", "text_words")
-"""The columns ``tokens: beside`` adds: the heading, path and text split."""
+"""The columns of every table but ``tokens: beside``'s, which has the shipped ``FTS_COLUMNS``."""
+_WEIGHTS: Final[tuple[float, ...]] = (HEADING_WEIGHT, PATH_WEIGHT, TEXT_WEIGHT, IDENTIFIERS_WEIGHT)
+"""The shipped weights of ``_COLUMNS``."""
 _SEARCH: Final[str] = (
     "SELECT held.chunk, -bm25(entries, {weights}) AS score FROM entries "
     "JOIN held ON held.entry = entries.rowid WHERE entries MATCH ? AND held.version = ? "
@@ -146,8 +148,9 @@ class Variant(_Model):
     every term of ``PREFIX_MIN`` characters or more."""
     stem: bool = False
     """Stem the tokens with FTS5's ``porter``."""
-    weights: tuple[float, float, float, float] | None = None
-    """The heading, path, text and identifiers weights; None: the shipped ones."""
+    weights: tuple[float, ...] | None = None
+    """The columns' weights in table order: heading, path, text and identifiers, or with
+    ``tokens: beside`` the seven of ``FTS_COLUMNS``; None: the shipped ones."""
     news_weight: float = 1.0
     """What a chunk's BM25 score is multiplied by when its article looks like a blog post, a
     changelog or release notes (``NEWS_PATH``), unless the question asks what changed
@@ -186,6 +189,9 @@ class Variant(_Model):
         """
         if self.min_score_ratio is not None and (self.rerank or self.dense):
             message = f"variant {self.name!r}: min_score_ratio reads BM25's scores only"
+            raise ValueError(message)
+        if self.weights is not None and len(self.weights) != len(_columns(self.tokens)):
+            message = f"variant {self.name!r}: one weight per column of {_columns(self.tokens)}"
             raise ValueError(message)
         return self
 
@@ -285,7 +291,7 @@ class Index:
             return self.tables[tokens, stem]
         database = sqlite3.connect(":memory:")
         tokenizer = f"porter {TOKENIZER}" if stem else TOKENIZER
-        names = (*_COLUMNS, *_WORDS) if tokens == "beside" else _COLUMNS
+        names = _columns(tokens)
         columns = ", ".join(names)
         database.execute(
             f'CREATE VIRTUAL TABLE entries USING fts5({columns}, tokenize="{tokenizer}")'
@@ -304,12 +310,7 @@ class Index:
                 row |= {c: " ".join(phrase_words(str(row[c]))) for c in _COLUMNS[:3]}
             elif tokens == "split":
                 row |= {c: identifier_tokens(str(row[c])) for c in _COLUMNS[:3]}
-            elif tokens == "beside":
-                row |= {
-                    w: identifier_tokens(str(row[c]))
-                    for c, w in zip(_COLUMNS[:3], _WORDS, strict=True)
-                }
-            rows[entry] = row
+            rows[entry] = row  # `beside`: the shipped row, as `fts_row` writes it
         values = ", ".join(f":{c}" for c in names)
         database.executemany(
             f"INSERT INTO entries (rowid, {columns}) VALUES (:rowid, {values})",  # ruff: ignore[hardcoded-sql-expression]
@@ -332,20 +333,17 @@ class Index:
         match = _match(variant, case.inputs.query)
         if match is None:
             return []
-        weights = variant.weights or (HEADING_WEIGHT, PATH_WEIGHT, TEXT_WEIGHT, IDENTIFIERS_WEIGHT)
-        if variant.tokens == "beside":  # the split columns rank; the first three weigh nothing
-            weights = (0, 0, 0, weights[3], *weights[:3])
+        weights = variant.weights or (
+            tuple(w for _, w in FTS_COLUMNS) if variant.tokens == "beside" else _WEIGHTS
+        )
         search = _SEARCH.format(weights=", ".join("?" * len(weights)))
         version = f"{case.inputs.project}/{case.inputs.version}"
         with closing(self._table(variant.tokens, stem=variant.stem).cursor()) as cursor:
             found = list(cursor.execute(search, (*weights, match, version, RRF_DEPTH)))
             pairs = _pairs(variant, case.inputs.query)
             if pairs is not None and found:
-                boost = dict(cursor.execute(search, (*weights, pairs, version, len(self.chunks))))
-                found = sorted(
-                    ((at, s + variant.proximity_weight * boost.get(at, 0.0)) for at, s in found),
-                    key=lambda x: -x[1],
-                )
+                boost = cursor.execute(search, (*weights, pairs, version, len(self.chunks)))
+                found = _boosted(found, dict(boost), variant.proximity_weight)
         if variant.news_weight >= 1.0 or CHANGE_WORDS.search(case.inputs.query):
             return found
         weighed = [
@@ -385,6 +383,34 @@ def _identifiers(query: str) -> set[str]:
         if tokens and (len(tokens) > 1 or run.startswith(".") or f"{run}(" in query):
             found.add(tokens[0])
     return found
+
+
+def _columns(tokens: str) -> tuple[str, ...]:
+    """Return the columns of the table a ``Variant.tokens`` builds, in order.
+
+    Args:
+        tokens: ``Variant.tokens``.
+
+    Returns:
+        ``FTS_COLUMNS``' names for ``beside``, else ``_COLUMNS``.
+    """
+    return tuple(name for name, _ in FTS_COLUMNS) if tokens == "beside" else _COLUMNS
+
+
+def _boosted(
+    found: list[tuple[int, float]], boost: dict[int, float], weight: float
+) -> list[tuple[int, float]]:
+    """Add the neighbouring words' BM25 score to each chunk's (``Variant.proximity``).
+
+    Args:
+        found: ``(chunk, score)``, best first.
+        boost: The pairs' score of each chunk that holds one.
+        weight: ``Variant.proximity_weight``.
+
+    Returns:
+        ``(chunk, score)`` with the boost added, best first.
+    """
+    return sorted(((at, s + weight * boost.get(at, 0.0)) for at, s in found), key=lambda x: -x[1])
 
 
 def _match(variant: Variant, query: str) -> str | None:

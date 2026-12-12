@@ -25,6 +25,7 @@ from sqlalchemy.engine import make_url
 
 from databases import SECRET_KEY, postgres_database
 from exactdocs.bootstrap.settings import Settings
+from expected_queries import leads
 from steps.http_steps import running_with
 from steps.search_steps import import_versions, step_search_table
 
@@ -444,8 +445,7 @@ def step_ranks_as_on_sqlite(context: Context) -> None:
         context.postgres_ranked, context.sqlite_ranked, strict=True
     ):
         want = None if expected is None else (expected["article"], expected["heading_path"])
-        n = entry.get("top_n", 1)
-        if want not in (top[:n] or [None]) or want not in (sqlite_top[:n] or [None]):
+        if not (leads(entry, want, top) and leads(entry, want, sqlite_top)):
             wrong.append(f"{entry['query']!r} in {version}: wanted {want}, top 5 {top[:5]}")
     assert not wrong, "\n".join(wrong)
 

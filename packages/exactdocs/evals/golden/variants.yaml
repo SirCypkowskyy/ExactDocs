@@ -30,6 +30,9 @@ variants:
   # text as written (which snippets and quoted phrases need), or no reindex at all
   - {name: prefix-all+split-tokens, prefix: all, tokens: split}
   - {name: prefix-all+split-beside, prefix: all, tokens: beside}  # the search since #732
+  # The same without the identifiers column: its words are in the split columns too (weights in
+  # FTS_COLUMNS order: heading, path, text, identifiers, then the split heading, path and text)
+  - {name: prefix-all+split-beside+identifiers-0, prefix: all, tokens: beside, weights: [0, 0, 0, 0, 20, 4, 1]}
   - {name: prefix-all+identifiers-1, prefix: all, weights: [20, 4, 1, 1]}
 
   # Blog posts, changelogs and release notes ranked lower unless the question asks what changed

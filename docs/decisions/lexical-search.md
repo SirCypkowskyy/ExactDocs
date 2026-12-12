@@ -9,12 +9,14 @@
     - On the golden set's held-out part BM25 puts the answer first for 78.2% of questions against
       69.9% (+8.3 points, p 0.012), and no metric is significantly worse.
     - The index is rebuilt by an Alembic revision when the server starts. Nothing is fetched or
-      imported again and no command is needed. PostgreSQL's index does not change.
+      imported again and no command is needed. The libSQL backend gets the same columns and
+      matching, and rebuilds its table from its own rows when it opens. PostgreSQL's index does
+      not change.
 
 | | |
 |---|---|
 | **Status** | Accepted, 2026-12-12 |
-| **Scope** | `retrieval_search` (FTS5) and its revision `9c3e5a7f1d24`, `FORMAT` 3, `fts_row`, `_match` and `PREFIX_MIN` in the SQLite adapter |
+| **Scope** | `retrieval_search` (FTS5) and its revision `9c3e5a7f1d24`, `FORMAT` 3, `FTS_COLUMNS` and `PREFIX_MIN` in the retrieval constants, `fts_row` and `fts_match` in the SQLite adapter, and libSQL's `<prefix>_search`, which is built from them |
 | **Issue** | #732 |
 | **Decided by** | The owner's rule for choices in E16: the best retrieval quality that does not make ExactDocs harder to set up. A reindex is acceptable when it runs by itself |
 
@@ -87,20 +89,28 @@ p 0.012 is a check on a known winner, not a test chosen in advance.
   at 1, 0.5 or 0.25 of the terms' weight). Every setting lost rank 1 on the tuning part or stayed
   level; the best one gained 2.3 points held out (p 0.34). Not adopted.
 - **Prefixes alone.** +4.5 points held out (p 0.12): not a win.
+- **Dropping the identifiers column** in this rebuild, since the split columns hold its words
+  too (`prefix-all+split-beside+identifiers-0`). Against the shipped form it lost a little on both
+  parts and gained nothing: tuning recall@1 73.1% against 73.9% (p 0.5) and MRR 0.827 against
+  0.831; held-out recall@1 level, recall@5 92.5% against 94.0% (p 0.25) and MRR 0.850 against
+  0.852. Kept, at 0.1.
 
 ## Consequences
 
-- The FTS5 index holds the heading, path and text twice. Its size grows by about the text's
-  share (heading and path are short).
-- A search runs a little longer: in the recorded eval run, p50 rose from 3.5 ms to 6.4 ms and
-  p95 from 6.5 ms to 12.5 ms on the golden corpus, from the prefix lookups. FTS5 has no prefix index here; one would need its own measurement.
+- The FTS5 index holds the text three times: as written, split, and in the identifiers column.
+  Its size grows by about the text's share (heading and path are short).
+- A search runs a little longer: in the recorded eval run, p50 rose from 3.5 ms to 6.1 ms and
+  p95 from 5.9 ms to 11.7 ms on the golden corpus, from the prefix lookups. FTS5 has no prefix index here; one would need its own measurement.
 - `count_many` counts prefix matches too, so a search's total can grow.
 - Highlights are computed from the query's words, so a word matched only as a prefix
   (`tokenizers` for `tokenizer`) is not highlighted.
 - Scores change scale. They only compare within one search.
-- PostgreSQL (full-text search and `pg_search`), DuckDB, libSQL and the external indexes keep
-  their own tokenization and were not measured. The libSQL index reads `fts_row`'s first four
-  columns only.
+- libSQL's search backend is the same FTS5 index on a server or a file. Its table, rows, weights
+  and match come from `FTS_COLUMNS`, `fts_row` and `fts_match`, the ones SQLite's index uses, so
+  it ranks the same. A table an older build made is rebuilt from its own rows (the heading, path
+  and text every format keeps) when the backend opens, with no command.
+- PostgreSQL (full-text search and `pg_search`), DuckDB and the other external indexes keep their
+  own tokenization and were not measured.
 - The eval's plain `bm25` variant stays the search before this change, so the recorded tables keep
   their baseline; `prefix-all+split-beside` is the search shipped now, and a test holds it to the
   app's own ranks.

@@ -253,9 +253,7 @@ def answers_differ(before: dict[str, object], after: dict[str, object]) -> list[
     ]
 
 
-def comparable(
-    answers: dict[str, object], old_format: object, new_format: object
-) -> dict[str, object]:
+def comparable(answers: dict[str, object], *, searches: bool) -> dict[str, object]:
     """Keep the answers two releases must serve alike: searches only while the format stays.
 
     A release that builds the search index in a new format ranks on purpose another way (#732:
@@ -264,13 +262,12 @@ def comparable(
 
     Args:
         answers: ``served`` by the previous release.
-        old_format: The previous release's search index format (``/api/health``).
-        new_format: This build's.
+        searches: Whether both releases report the same search index format (``/api/health``).
 
     Returns:
         The answers to compare.
     """
-    if old_format == new_format:
+    if searches:
         return answers
     return {name: answer for name, answer in answers.items() if not name.startswith("search ")}
 
@@ -441,9 +438,9 @@ def main() -> int:
                 sys.exit(f"the server is not this build (no search_index_format): {health}")
             after = served(api)
             new_format = health["search_index_format"]
-            if old_format != new_format:
+            if not (same := old_format == new_format):
                 print(f"search index format {old_format} -> {new_format}: searches not compared")
-            if changed := answers_differ(comparable(before, old_format, new_format), after):
+            if changed := answers_differ(comparable(before, searches=same), after):
                 sys.exit("served differently after the upgrade:\n  " + "\n  ".join(changed))
             if missing := missing_notices(after):
                 sys.exit(f"served without the untrusted-content notice: {', '.join(missing)}")

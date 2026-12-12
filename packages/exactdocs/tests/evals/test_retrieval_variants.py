@@ -100,6 +100,12 @@ def test_clean_tokens_find_a_method_written_with_its_dot_and_stemming_an_ending(
     assert _ids(index, text_only(stem=True), _case("validate handler")) == ["events"]
 
 
+def test_weights_are_one_per_column_of_the_variant_s_table() -> None:
+    assert Variant(name="v", tokens="beside", weights=(0, 0, 0, 0, 20, 4, 1)).weights
+    with pytest.raises(ValueError, match="one weight per column"):
+        Variant(name="v", tokens="beside", weights=(20, 4, 1, 0))
+
+
 def _single(*chunks: Chunk) -> Index:
     return Index.of({("demo", "v1"): {f"{c.chunk_id}.md": [c] for c in chunks}})
 

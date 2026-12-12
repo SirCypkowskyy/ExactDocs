@@ -1,5 +1,5 @@
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from typing import Any
@@ -12,17 +12,18 @@ from exactdocs.retrieval.constants import (
     _CREATE_NEXT,
     _CREATE_NEXT_TRIGGER,
     _CREATE_TRIGGER,
+    _FTS_INSERT,
     _SEARCH,
     FORMAT,
-    HEADING_WEIGHT,
-    IDENTIFIERS_WEIGHT,
-    PATH_WEIGHT,
+    FTS5_TABLE,
+    FTS_COLUMNS,
+    FTS_NAMES,
+    FTS_WEIGHTS,
     PHRASE_CONDITION,
     PHRASED,
     PREFIX_MIN,
     REBUILD_BATCH,
     TAG_CONDITIONS,
-    TEXT_WEIGHT,
 )
 from exactdocs.retrieval.models import (
     ChunkId,
@@ -45,10 +46,7 @@ from exactdocs.retrieval.models import (
 # created by an Alembic revision in `exactdocs.bootstrap`. Its rowid is `retrieval_chunks.id`,
 # the explicit INTEGER PRIMARY KEY, so one entry exists per stored chunk, not per manifest, and
 # neither VACUUM nor a table rebuild can detach an entry from its chunk. The tokenizer keeps
-# `-_.` inside a token (see `identifier_tokens`). Columns: heading, path, text, identifiers, and
-# the first three split into identifier parts (heading_words, path_words, text_words, #732): the
-# split ones rank, the ones as written serve snippets and quoted phrases. Column weights: see
-# `HEADING_WEIGHT` and the others in `exactdocs.retrieval.constants`.
+# `-_.` inside a token (see `identifier_tokens`). Columns and their weights: `FTS_COLUMNS`.
 
 
 _chunks_after = text(
@@ -61,10 +59,9 @@ _not_in_next = text(
     WHERE NOT EXISTS (SELECT 1 FROM retrieval_search_next s WHERE s.rowid = c.id)
     """
 )
+_values = ", ".join(f":{name}" for name, _ in FTS_COLUMNS)
 _insert_next = text(
-    "INSERT INTO retrieval_search_next (rowid, heading, path, text, identifiers, heading_words, "
-    "path_words, text_words) VALUES (:rowid, :heading, :path, :text, :identifiers, "
-    ":heading_words, :path_words, :text_words)"
+    _FTS_INSERT.format(table="retrieval_search_next", columns=FTS_NAMES, values=_values)
 )
 
 _missing = text(
@@ -74,11 +71,7 @@ _missing = text(
       AND NOT EXISTS (SELECT 1 FROM retrieval_search s WHERE s.rowid = c.id)
     """
 )
-_insert = text(
-    "INSERT INTO retrieval_search (rowid, heading, path, text, identifiers, heading_words, "
-    "path_words, text_words) VALUES (:rowid, :heading, :path, :text, :identifiers, "
-    ":heading_words, :path_words, :text_words)"
-)
+_insert = text(_FTS_INSERT.format(table="retrieval_search", columns=FTS_NAMES, values=_values))
 
 
 def _statements(template: str, *, phrased: bool = False) -> dict[object, Any]:
@@ -96,6 +89,7 @@ def _statements(template: str, *, phrased: bool = False) -> dict[object, Any]:
         match: text(
             template.format(
                 tags=sql,
+                weights=FTS_WEIGHTS,
                 phrased=PHRASED if phrased else "",
                 phrases=PHRASE_CONDITION if phrased else "",
             )
@@ -109,7 +103,9 @@ _phrase_searches = _statements(_SEARCH, phrased=True)
 
 
 def fts_row(rowid: int, heading_path: Sequence[str], content: str) -> dict[str, object]:
-    """Return the values of one `retrieval_search` row (migrations freeze their own copy).
+    """Return the values of one row of the FTS5 index, by `FTS_COLUMNS` name.
+
+    libSQL's index holds the same rows; migrations freeze their own copy.
 
     Args:
         rowid: The chunk's row ID in ``retrieval_chunks``.
@@ -146,22 +142,23 @@ def _rows(chunks: Sequence[Any]) -> list[dict[str, object]]:
     return [fts_row(c.id, json.loads(c.heading_path), c.content) for c in chunks]
 
 
-def _match(query: str) -> str | None:
-    """FTS5 query: every word as a quoted string, and as a prefix too when it is long, OR-ed.
+def fts_match(terms: Iterable[str]) -> str | None:
+    """FTS5 query: every term as a quoted string, and as a prefix too when it is long, OR-ed.
 
-    Words only hold letters, digits, marks and ``-_.``, so they are quoted for good measure and
-    nothing a user typed can reach FTS5's query syntax (`NEAR`, `"`, `(`, `col:`); the only
-    operator is the prefix ``*`` this function adds after a word of ``PREFIX_MIN`` characters or
-    more (#732). A word matching whole counts twice, as a word and as a prefix.
+    Terms (``search_terms``) only hold letters, digits, marks and ``-_.``, so they are quoted for
+    good measure and nothing a user typed can reach FTS5's query syntax (`NEAR`, `"`, `(`,
+    `col:`); the only operator is the prefix ``*`` this function adds after a term of
+    ``PREFIX_MIN`` characters or more (#732). A term matching whole counts twice, as a word and as
+    a prefix. SQLite's index and libSQL's match the same way.
 
     Args:
-        query: The query text.
+        terms: The query's terms.
 
     Returns:
-        The FTS5 query, or ``None`` when there is no word.
+        The FTS5 query, or ``None`` when there is no term.
     """
     parts = []
-    for term in search_terms(query):
+    for term in terms:
         quoted = '"' + term.replace('"', '""') + '"'
         parts += [quoted, f"{quoted} *"] if len(term) >= PREFIX_MIN else [quoted]
     return " OR ".join(parts) or None
@@ -294,16 +291,10 @@ class SqliteSearchIndex:
         Returns:
             The hits, best first, each naming its manifest.
         """
-        match = _match(query)
+        match = fts_match(search_terms(query))
         if match is None or not manifest_ids:
             return []
-        params = self._params(match, query, manifest_ids, tag_filter) | {
-            "heading_weight": HEADING_WEIGHT,
-            "path_weight": PATH_WEIGHT,
-            "text_weight": TEXT_WEIGHT,
-            "identifiers_weight": IDENTIFIERS_WEIGHT,
-            "limit": limit,
-        }
+        params = self._params(match, query, manifest_ids, tag_filter) | {"limit": limit}
         statements = _phrase_searches if "phrased" in params else _searches
         statement = statements[tag_filter.match if tag_filter.tags else None]
         async with self.engine.connect() as connection:
@@ -335,7 +326,7 @@ class SqliteSearchIndex:
         Returns:
             How many chunks match, by manifest ID.
         """
-        match = _match(query)
+        match = fts_match(search_terms(query))
         if match is None or not manifest_ids:
             return {}
         params = self._params(match, query, manifest_ids, tag_filter)
@@ -378,7 +369,7 @@ class SqliteSearchIndex:
                 "DROP TRIGGER IF EXISTS retrieval_chunks_search_next_delete"
             )
             await connection.exec_driver_sql("DROP TABLE IF EXISTS retrieval_search_next")
-            await connection.exec_driver_sql(_CREATE_NEXT)
+            await connection.exec_driver_sql(_CREATE_NEXT.format(fts5=FTS5_TABLE))
             await connection.exec_driver_sql(_CREATE_NEXT_TRIGGER)
         after = 0
         while True:

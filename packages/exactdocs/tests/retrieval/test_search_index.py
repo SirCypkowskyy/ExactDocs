@@ -108,6 +108,10 @@ V14 = {
 }
 
 
+FTS5_ENGINES = {"sqlite", "external:libsql", "external:libsql_file"}
+"""The engines of the FTS5 index (`FTS_COLUMNS`): SQLite's own and libSQL's, ranked alike."""
+
+
 @dataclass(frozen=True, slots=True)
 class World:
     retrieval: RetrievalModule
@@ -967,9 +971,9 @@ async def test_a_section_naming_a_term_outranks_the_sub_sections_under_it(world:
     assert both.snippet.startswith("If the port")  # the ancestors still count
 
 
-async def test_a_word_finds_the_longer_words_it_begins_on_sqlite(world: World) -> None:
-    if world.engine != "sqlite":
-        pytest.skip("prefix matches were measured and shipped for SQLite's FTS5 index (#732)")
+async def test_a_word_finds_the_longer_words_it_begins_on_fts5(world: World) -> None:
+    if world.engine not in FTS5_ENGINES:
+        pytest.skip("prefix matches were measured and shipped for the FTS5 index (#732)")
     await world.index(
         "m1",
         "main",
@@ -985,11 +989,11 @@ async def test_a_word_finds_the_longer_words_it_begins_on_sqlite(world: World) -
     assert await world.find("m1", "tok") == []  # shorter than PREFIX_MIN: whole words only
 
 
-async def test_an_identifier_s_parts_weigh_as_much_as_the_column_they_stand_in_on_sqlite(
+async def test_an_identifier_s_parts_weigh_as_much_as_the_column_they_stand_in_on_fts5(
     world: World,
 ) -> None:
-    if world.engine != "sqlite":
-        pytest.skip("identifiers split in every column were measured for SQLite's FTS5 (#732)")
+    if world.engine not in FTS5_ENGINES:
+        pytest.skip("identifiers split in every column were measured for the FTS5 index (#732)")
     await world.index(
         "m1",
         "main",

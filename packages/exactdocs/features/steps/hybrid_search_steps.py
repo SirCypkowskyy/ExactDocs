@@ -96,8 +96,9 @@ def step_identifier_first(context: Context, identifier: str) -> None:
     assert bm25.status_code == HTTPStatus.OK, bm25.text
     first = bm25.json()["results"][0]
     # The section named for the identifier (`Retry policy` or `retry_policy`, holding it).
+    parts = identifier_tokens(identifier).casefold().split()[1:]
     heading = identifier_tokens(first["heading_path"][-1]).casefold().split()
-    assert identifier_tokens(identifier).casefold().split()[1:] == heading[-2:], first
+    assert heading[-len(parts) :] == parts, first
     assert hybrid["results"][0]["chunk_id"] == first["chunk_id"], (hybrid, first)
 
 

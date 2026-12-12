@@ -54,7 +54,7 @@ A setting left out is the shipped search's.
 | `prefix` | `none`, `identifiers`, `all` | a term also matches as the start of a longer token (FTS5's `"term" *`): only a word written as an identifier (`_`, `.` or `-` inside, a case change, a letter and a digit, a `(` after it), or every term of 4 characters or more (`PREFIX_MIN`) |
 | `proximity`, `proximity_weight` | a window, a weight | the pairs of neighbouring words of the question, filler left out, are searched as phrases (0) or within that many tokens (`NEAR`), in the heading, path or text; their BM25 score times the weight is added to BM25's chunks |
 | `stem` | `true` | FTS5's `porter` stemmer in front of the tokenizer |
-| `weights` | four numbers | the heading, path, text and identifiers weights (20, 4, 1 and 0.1 as shipped) |
+| `weights` | one number per column, in table order | the heading, path, text and identifiers weights (20, 4, 1 and 0.1 as shipped); with `tokens: beside` the seven of `FTS_COLUMNS` (0, 0, 0, 0.1, 20, 4 and 1 as shipped) |
 | `news_weight` | 0 to 1 | multiplies the BM25 score of a chunk whose article path looks like a blog post, a changelog or release notes, unless the question asks what changed (`changed`, `still`, `upgrade`, a version ...) |
 | `rerank`, `rerank_top_n` | a scores file, a depth | the first `rerank_top_n` chunks (32 unless given) are reordered by the scores in `<scores>/<rerank>.json`; the rest keep their order |
 | `dense`, `fusion`, `rrf_k`, `alpha` | a scores file, `rrf` or `convex` | BM25's chunks are fused with a dense ranking read from a file: by reciprocal rank fusion, or by `alpha` times the dense score plus the rest times BM25's, each scaled to 0..1 over its own half |
