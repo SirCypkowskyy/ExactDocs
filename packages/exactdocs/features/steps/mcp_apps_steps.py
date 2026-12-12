@@ -144,5 +144,7 @@ def step_renders_results(context: Context) -> None:
 def step_results_fallback(context: Context) -> None:
     notice, text = (block.text for block in context.mcp_result.content)
     assert notice == NOTICE
-    positions = [text.index(f"Chunk: {r['chunk_id']}") for r in context.searched["results"]]
+    # search_docs' text (#748): best first whatever the article, unlike the grouped data
+    best_first = sorted(context.searched["results"], key=lambda r: -r["score"])
+    positions = [text.index(f"[chunk {r['chunk_id']}") for r in best_first]
     assert positions == sorted(positions), "best first, as search_docs ranks them"
