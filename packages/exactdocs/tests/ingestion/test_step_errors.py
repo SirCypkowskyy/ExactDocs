@@ -24,7 +24,12 @@ import pytest
 
 import exactdocs
 import exactdocs_kernel
-from exactdocs.ingestion.errors import RepositoryTooLargeError, TreeTooLargeError
+from exactdocs.ingestion.errors import (
+    InvalidRepositoryUrlError,
+    RepositoryTooLargeError,
+    TreeTooLargeError,
+    UrlProblem,
+)
 from exactdocs_kernel import DomainError, NotFoundError
 
 ROOTS = (Path(exactdocs_kernel.__file__).parent, Path(exactdocs.__file__).parent)
@@ -201,3 +206,28 @@ def test_a_size_error_keeps_its_code_and_the_setting_it_names(
     copy = _round_trip(error)
 
     assert (type(copy), copy.code, str(copy)) == (type(error), "repository_too_large", str(error))
+
+
+def test_recorded_error_paths_still_resolve_to_the_errors_we_round_trip() -> None:
+    # Runtime discovery alone misses the old name after an error is moved or removed.
+    historical = Path(__file__).with_name("jobs-12-errors.txt").read_text().splitlines()
+    assert len(set(historical)) == 201
+    for path in historical:
+        module, _, name = path.rpartition(".")
+        error = getattr(importlib.import_module(module), name)
+        assert error in ERRORS, path
+
+
+def test_a_jobs_12_error_still_decodes_with_its_attributes() -> None:
+    # Protocol 4 from c5bc0a96. A self-round-trip cannot detect a moved _rebuild function.
+    payload = (
+        b"\x80\x04\x95\xbe\x00\x00\x00\x00\x00\x00\x00\x8c\x17exactdocs_kernel.errors"
+        b"\x94\x8c\x08_rebuild\x94\x93\x94\x8c\x1aexactdocs.ingestion.errors\x94"
+        b"\x8c\x19InvalidRepositoryUrlError\x94\x93\x94\x8c!not a usable git URL: it is empty"
+        b"\x94\x85\x94\x86\x94R\x94}\x94\x8c\x07problem\x94h\x03\x8c\nUrlProblem"
+        b"\x94\x93\x94\x8c\x0bit is empty\x94\x85\x94R\x94sb."
+    )
+    error = pickle.loads(payload)  # ruff: ignore[suspicious-pickle-usage]  # literal above
+    assert isinstance(error, InvalidRepositoryUrlError)
+    assert error.problem is UrlProblem.EMPTY
+    assert error.args == ("not a usable git URL: it is empty",)

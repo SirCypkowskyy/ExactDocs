@@ -10,8 +10,11 @@ until both are done: bump the version and record the new fingerprint here.
 import dataclasses
 import enum
 import hashlib
+import importlib
 import json
+import pickle  # ruff: ignore[suspicious-pickle-import]  # fixed, trusted fixture
 import typing
+from pathlib import Path
 
 from exactdocs.ingestion.constants import STEPS_VERSION
 from exactdocs.ingestion.models import (
@@ -116,3 +119,24 @@ def test_the_fingerprint_sees_a_changed_field() -> None:
 
     After.__qualname__ = Before.__qualname__
     assert fingerprint((Before,)) != fingerprint((After,))
+
+
+def test_jobs_12_types_still_resolve_at_their_stored_paths() -> None:
+    names = Path(__file__).with_name("jobs-12-types.txt").read_text().splitlines()
+    assert STEPS_VERSION == "jobs-12"
+    assert len(names) == 27
+    assert sorted(shape(ROOTS)) == names
+    for name in names:
+        module, _, symbol = name.rpartition(".")
+        stored = getattr(importlib.import_module(module), symbol)
+        assert f"{stored.__module__}.{stored.__qualname__}" == name
+
+
+def test_a_jobs_12_rename_still_decodes() -> None:
+    # GitRename from c5bc0a96, protocol 4. Never load a pickle supplied at runtime.
+    payload = (
+        b"\x80\x04\x95>\x00\x00\x00\x00\x00\x00\x00\x8c\x1aexactdocs.ingestion.models"
+        b"\x94\x8c\tGitRename\x94\x93\x94)\x81\x94]\x94(\x8c\x01a\x94\x8c\x01b\x94K_eb."
+    )
+    restored = pickle.loads(payload)  # ruff: ignore[suspicious-pickle-usage]  # literal above
+    assert restored == GitRename(old_path="a", new_path="b", similarity=95)

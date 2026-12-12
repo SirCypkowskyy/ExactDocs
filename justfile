@@ -73,6 +73,10 @@ test-durations:
 arch:
     uv run pytest packages/exactdocs/tests/architecture -q
 
+# Compare the offline results of two trusted local commits with the current fixture
+compare-revisions base head="HEAD":
+    uv run --frozen python packages/exactdocs/tests/fixtures/compare_revisions.py {{quote(base)}} {{quote(head)}}
+
 # Acceptance scenarios (behave); e.g. `just bdd packages/exactdocs/features/search.feature`
 bdd *args:
     uv run behave {{ args }}

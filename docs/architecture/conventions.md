@@ -92,3 +92,22 @@
 
 [^conventions]: An AST checker over `packages/*/src`, with a bad and a good fixture per rule. Every
     function must be documented.
+
+## Comparing a move
+
+Run `just compare-revisions origin/develop HEAD` after committing the move. Both arguments
+must be trusted local Git revisions. The command runs code from each in a fresh process with
+the same installed dependencies and the current checkout's fixture and probes. It reads
+the committed source trees, so edits in the working tree are invisible.
+
+The comparison includes the generated OpenAPI document, MCP tool definitions and three calls,
+the packaged resource paths and contents in the source tree, and every query in the retrieval
+dataset. It checks ranked results in order, then checks the packed response with hybrid
+configured and no model available. The response must say why it fell back. The fixture fixes
+the import clock to make timestamps repeatable. No model or remote repository is needed.
+A difference prints its field path and fails the command.
+
+Run `just arch` and `just test packages/exactdocs/tests/ingestion/test_step_results.py
+packages/exactdocs/tests/ingestion/test_step_errors.py` too. These check the public enum
+identities, stored type and error paths, and two historical pickle samples. A move that
+changes a stored type needs an explicit [job upgrade](jobs/index.md) decision.
