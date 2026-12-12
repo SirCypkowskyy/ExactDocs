@@ -4,9 +4,10 @@ import hmac
 import logging
 import math
 import secrets
-from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
+from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
+from functools import partial
 from typing import Literal
 from uuid import uuid7
 
@@ -177,6 +178,7 @@ from exactdocs.identity.models import (
     Session,
     SignInAttempt,
     SignInPolicy,
+    SignInRules,
     SubjectKind,
     Username,
     access_username_candidates,
@@ -185,6 +187,7 @@ from exactdocs.identity.models import (
     effective_role,
     hash_token,
     instance_role_by_rules,
+    instance_roles_after_edit,
     known_sign_in_key,
     safe_return_to,
     username_candidates,
@@ -738,13 +741,21 @@ class IdentifyAccessCallerUseCase:
             return None
         if account.role != role or now - link.checked_at >= ACCESS_LINK_REFRESH:
             until = now + ACCESS_LINK_LIFETIME
-            await self.externals.record_check(
-                replace(
-                    link, signed_in_at=now, checked_at=now, next_check_at=until, access_until=until
-                ),
-                role=role,
-                groups=frozenset(),
-            )
+            try:
+                await self.externals.record_check(
+                    replace(
+                        link,
+                        signed_in_at=now,
+                        checked_at=now,
+                        next_check_at=until,
+                        access_until=until,
+                    ),
+                    role=role,
+                    groups=frozenset(),
+                )
+            except LastOperatorError:
+                await self.externals.revoke(account.id, now)
+                return None
         return replace(account, role=role)
 
     async def _create_account(
@@ -785,9 +796,9 @@ class IdentifyAccessCallerUseCase:
             outcome = await self.externals.create_linked_account(
                 account, replace(identity, account_id=account.id), frozenset()
             )
-            if outcome == "created":
+            if isinstance(outcome, Account):
                 logger.info("Cloudflare Access: created account %r", username.value)
-                return account
+                return outcome
             if outcome == "already_linked":
                 return await self._person(policy, claims)
         logger.warning("Cloudflare Access: no free username for a person's first visit")
@@ -1849,6 +1860,7 @@ class FinishExternalSignInUseCase:
             The account, with its role as of now.
 
         Raises:
+            LastOperatorError: The only enabled admin lost its provider entitlement.
             ExternalSignInFailedError: The link names an account that does not exist.
             AccountDisabledError: The linked account is disabled.
             NotAllowedError: The provider puts the person in no allowed group (their access, if
@@ -1873,7 +1885,7 @@ class FinishExternalSignInUseCase:
                 await self._end_access(account.id, now)
             logger.info("external sign-in through %s refused: not in an allowed group", policy.name)
             raise NotAllowedError
-        role = await _policy_role(self.rules, policy, claims)
+        role = _sign_in_rules(self.rules, policy, claims)
         groups = policy.stored_groups(claims.groups)
         sealed = None if grant.refresh_token is None else self.box.seal(grant.refresh_token)
         identity = ExternalIdentity(
@@ -1888,13 +1900,17 @@ class FinishExternalSignInUseCase:
             access_until=policy.access_until(now, refreshable=sealed is not None),
         )
         if account is not None:
-            await self.externals.record_check(
-                replace(identity, account_id=account.id),
-                role=role,
-                groups=groups,
-                roles=claims.roles,
-            )
-            return replace(account, role=role)
+            try:
+                committed = await self.externals.record_check(
+                    replace(identity, account_id=account.id),
+                    role=role,
+                    groups=groups,
+                    roles=claims.roles,
+                )
+            except LastOperatorError:
+                await self._end_access(account.id, now)
+                raise
+            return replace(account, role=committed)
         return await self._create_account(policy, grant, identity, role=role, groups=groups)
 
     async def _linked_sign_in(
@@ -1941,7 +1957,7 @@ class FinishExternalSignInUseCase:
         grant: ExternalGrant,
         identity: ExternalIdentity,
         *,
-        role: Role,
+        role: Role | SignInRules,
         groups: frozenset[str],
     ) -> Account:
         """Create the account of a first sign-in (just in time), linked to the identity.
@@ -1953,7 +1969,7 @@ class FinishExternalSignInUseCase:
             policy: The provider's policy.
             grant: The validated claims and the refresh token.
             identity: The link to store (its account id is filled in here).
-            role: The new account's role.
+            role: The configured policy to evaluate during insertion.
             groups: The new account's groups.
 
         Returns:
@@ -1971,15 +1987,15 @@ class FinishExternalSignInUseCase:
                 id=AccountId(uuid7().hex),
                 username=username,
                 password_hash=None,
-                role=role,
+                role=Role.USER,
                 created_at=identity.signed_in_at,
             )
             linked = replace(identity, account_id=account.id)
             outcome = await self.externals.create_linked_account(
-                account, linked, groups, grant.claims.roles
+                account, linked, groups, grant.claims.roles, role_policy=role
             )
-            if outcome == "created":
-                return account
+            if isinstance(outcome, Account):
+                return outcome
             if outcome == "already_linked":
                 return await self._account_for(policy, grant)  # the link exists now
         raise UsernameUnavailableError([c.value for c in candidates])
@@ -2328,20 +2344,40 @@ class RevalidateExternalAccountsUseCase:
         if not policy.admits(claims.groups):
             logger.info("an account left the allowed groups of %s: access ended", policy.name)
             return await self._revoke(link)
+        return await self._extend(link, policy, grant, refresh_token)
+
+    async def _extend(
+        self, link: ExternalIdentity, policy: SignInPolicy, grant: ExternalGrant, refresh_token: str
+    ) -> str:
+        """Store fresh claims unless the link changed or the last admin would be lost.
+
+        Args:
+            link: Claimed origin.
+            policy: Provider policy.
+            grant: Newly verified claims.
+            refresh_token: Current token when the provider did not rotate it.
+
+        Returns:
+            Extended, superseded or revoked.
+        """
+        claims = grant.claims
         now = self.clock.now()
-        stored = await self.externals.record_revalidation(
-            link,
-            replace(
+        try:
+            stored = await self.externals.record_revalidation(
                 link,
-                sealed_tokens=self.box.seal(grant.refresh_token or refresh_token),
-                checked_at=now,
-                next_check_at=now + policy.revalidate_every,
-                access_until=policy.access_until(now, refreshable=True),
-            ),
-            role=await _policy_role(self.rules, policy, claims),
-            groups=policy.stored_groups(claims.groups),
-            roles=claims.roles,
-        )
+                replace(
+                    link,
+                    sealed_tokens=self.box.seal(grant.refresh_token or refresh_token),
+                    checked_at=now,
+                    next_check_at=now + policy.revalidate_every,
+                    access_until=policy.access_until(now, refreshable=True),
+                ),
+                role=_sign_in_rules(self.rules, policy, claims),
+                groups=policy.stored_groups(claims.groups),
+                roles=claims.roles,
+            )
+        except LastOperatorError:
+            return await self._revoke(link)
         if not stored:
             # A disable, a revocation or a sign-in changed the link while the provider
             # answered: its state is newer than this answer, so the answer is dropped.
@@ -2507,6 +2543,24 @@ class RoleRules:
                 if role is not None and (library not in roles or role.rank > roles[library].rank):
                     roles[library] = role
         return roles
+
+
+def _sign_in_rules(
+    rules: RoleRules | None, policy: SignInPolicy, claims: ExternalClaims
+) -> SignInRules | Role:
+    """Capture only static policy before the repository takes its write turn.
+
+    Args:
+        rules: Configured and stored role sources.
+        policy: Provider policy.
+        claims: Verified claims.
+
+    Returns:
+        Configured rules, or the provider role when no rule store is used.
+    """
+    if rules is None:
+        return policy.role_for(claims.groups)
+    return SignInRules(configured=tuple(rules.configured()), policies=rules.policies)
 
 
 async def _policy_role(
@@ -3300,63 +3354,25 @@ class RuleAdmin:
             raise NotAnOperatorError(ROLE_RULES_ACTION)
         return caller.id
 
-    def decision(
-        self, rule: RoleRule, actor: AccountId, change: AccessChange
-    ) -> RecomputeRoles | None:
-        """Plan the decision to run inside the write turn for an instance rule.
+    def admin_rule_check(self, rule: RoleRule, actor: AccountId) -> RecomputeRoles | None:
+        """Bind the static inputs to the domain check for the repository.
 
         Args:
-            rule: The immutable rule being added or removed.
-            actor: The caller to recheck under the lock.
-            change: Which edit to describe if refused.
+            rule: Rule being added or removed.
+            actor: Operator to recheck during the write.
 
         Returns:
-            A synchronous decision, or ``None`` when no account role can change.
+            A role check for instance rules, otherwise None.
         """
         if rule.grant is not RuleGrant.INSTANCE_ADMIN:
             return None
-        policies = self.rules.policies
-        configured = self.rules.configured()
-
-        def decide(
-            stored: Sequence[RoleRule],
-            accounts: Sequence[Account],
-            memberships: Mapping[AccountId, Memberships],
-        ) -> Mapping[AccountId, Role]:
-            """Compute roles from the proposed state or reject the entire edit.
-
-            Args:
-                stored: The stored rules after the proposed edit.
-                accounts: All accounts at the start of the write.
-                memberships: Origin provider and claims at that same point.
-
-            Returns:
-                New roles for accounts created by the affected provider.
-
-            Raises:
-                NotAnOperatorError: The caller lost access before the edit.
-                LastOperatorError: No enabled admin would remain.
-            """
-            if not any(a.id == actor and not a.is_disabled and a.is_operator for a in accounts):
-                raise NotAnOperatorError(ROLE_RULES_ACTION)
-            rules = [*configured, *stored]
-            roles = {
-                account: instance_role_by_rules(rules, found, policies)
-                for account, found in memberships.items()
-                if found.provider == rule.provider and rule.provider in policies
-            }
-            if not any(
-                not a.is_disabled and roles.get(a.id, a.role) is Role.ADMIN for a in accounts
-            ):
-                msg = (
-                    "applying this rule now would leave no enabled admin"
-                    if change is AccessChange.RULE_ADDED
-                    else "removing this rule would leave no enabled admin"
-                )
-                raise LastOperatorError(msg)
-            return roles
-
-        return decide
+        return partial(
+            instance_roles_after_edit,
+            configured=tuple(self.rules.configured()),
+            policies=self.rules.policies,
+            provider=rule.provider,
+            actor=actor,
+        )
 
     async def record(self, change: AccessChange, rule: RoleRule, actor: str) -> None:
         """Log a rule change.
@@ -3483,8 +3499,8 @@ class AddRoleRuleUseCase:
             created_by=actor,
             created_at=self.admin.clock.now(),
         )
-        decide = self.admin.decision(rule, actor, AccessChange.RULE_ADDED)
-        if not await rules.stored.add(rule, recompute=decide):
+        check_roles = self.admin.admin_rule_check(rule, actor)
+        if not await rules.stored.add(rule, recompute=check_roles):
             raise RoleRuleExistsError
         await self.admin.record(AccessChange.RULE_ADDED, rule, actor)
         return await self.admin.summary(rule)
@@ -3520,8 +3536,8 @@ class RemoveRoleRuleUseCase:
             raise ConfiguredRuleError
         if rule is None or rules.stored is None:
             raise UnknownRoleRuleError
-        decide = self.admin.decision(rule, actor, AccessChange.RULE_REMOVED)
-        if await rules.stored.remove(rule.id, recompute=decide) is None:
+        check_roles = self.admin.admin_rule_check(rule, actor)
+        if await rules.stored.remove(rule.id, recompute=check_roles) is None:
             raise UnknownRoleRuleError
         await self.admin.record(AccessChange.RULE_REMOVED, rule, actor)
 

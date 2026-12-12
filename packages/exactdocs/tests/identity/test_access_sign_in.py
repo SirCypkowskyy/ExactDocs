@@ -223,6 +223,9 @@ async def test_admin_emails_decide_the_role_at_every_visit(world: World) -> None
         access_policy=AccessPolicy(team_domain=TEAM),
     )
 
+    with pytest.raises(NotSignedInError):
+        await rebuilt.identify_access_caller("t1")
+    await world.add_local("another-admin", role=Role.ADMIN)
     again = await rebuilt.identify_access_caller("t1")
 
     assert (again.id, again.role) == (boss.id, "user")

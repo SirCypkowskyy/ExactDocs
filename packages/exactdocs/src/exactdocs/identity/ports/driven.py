@@ -20,8 +20,10 @@ from exactdocs.identity.models import (
     Preferences,
     Role,
     RoleRule,
+    RoleSnapshot,
     Session,
     SignInAttempt,
+    SignInRules,
     SubjectKind,
     Username,
 )
@@ -555,7 +557,7 @@ class SignInAttemptRepository(Protocol):
         ...
 
 
-LinkOutcome = Literal["created", "username_taken", "already_linked"]
+type LinkOutcome = Account | Literal["username_taken", "already_linked"]
 """What became of storing a new account with its link: stored, refused because the username is
 taken, or refused because another sign-in linked the identity first."""
 
@@ -649,6 +651,8 @@ class ExternalIdentityRepository(Protocol):
         identity: ExternalIdentity,
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
+        *,
+        role_policy: SignInRules | Role | None = None,
     ) -> LinkOutcome:
         """Store a new account, its link, its groups and its roles, all or nothing.
 
@@ -657,9 +661,10 @@ class ExternalIdentityRepository(Protocol):
             identity: Its link.
             groups: Its groups, as ExactDocs stores them.
             roles: Its role claim values.
+            role_policy: Evaluate the role during insertion, defaulting to the supplied role.
 
         Returns:
-            ``created``; ``username_taken`` when another account has the username;
+            The created account; ``username_taken`` when another account has the username;
             ``already_linked`` when the identity was linked meanwhile (nothing is stored).
         """
         ...
@@ -668,10 +673,10 @@ class ExternalIdentityRepository(Protocol):
         self,
         identity: ExternalIdentity,
         *,
-        role: Role,
+        role: Role | SignInRules,
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
-    ) -> None:
+    ) -> Role:
         """Store a successful sign-in or revalidation, in one transaction.
 
         The link's times and tokens, the account's role, its groups and its role claim values
@@ -679,9 +684,12 @@ class ExternalIdentityRepository(Protocol):
 
         Args:
             identity: The link as it is now.
-            role: The account's role now.
+            role: Policy to evaluate under the lock, or a fixed provider role.
             groups: The account's groups now, as ExactDocs stores them.
             roles: The account's role claim values now.
+
+        Returns:
+            The role committed with this sign-in.
         """
         ...
 
@@ -690,7 +698,7 @@ class ExternalIdentityRepository(Protocol):
         claimed: ExternalIdentity,
         checked: ExternalIdentity,
         *,
-        role: Role,
+        role: Role | SignInRules,
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
     ) -> bool:
@@ -706,7 +714,7 @@ class ExternalIdentityRepository(Protocol):
         Args:
             claimed: The link as ``claim_due`` returned it.
             checked: The link after the check.
-            role: The account's role now.
+            role: Policy to evaluate under the lock, or a fixed provider role.
             groups: The account's groups now, as ExactDocs stores them.
             roles: The account's role claim values now.
 
@@ -791,7 +799,7 @@ class ExternalIdentityRepository(Protocol):
 
 
 type RecomputeRoles = Callable[
-    [Sequence[RoleRule], Sequence[Account], Mapping[AccountId, Memberships]],
+    [RoleSnapshot],
     Mapping[AccountId, Role],
 ]
 """Given the proposed stored rules, accounts and memberships in one write turn, return the

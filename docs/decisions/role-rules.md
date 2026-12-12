@@ -10,7 +10,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted, 2026-11-27 |
+| **Status** | Accepted, 2026-11-27. Partly superseded by [Admin rule edits](admin-rule-edits.md) |
 | **Scope** | Identity: `RoleRules`, library roles, creation and instance admin; see [Role rules](../architecture/identity/role-rules.md) and their [configuration](../configuration/sign-in/role-rules.md) |
 | **Issue** | Refs #577 (rules in #627, REST in #628, UI in #629) |
 | **Decided by** | Proposed in #627 |
@@ -52,6 +52,7 @@ the app is restricted there or GitHub doesn't answer, and it never blocks a sign
 organization or team costs one extra GitHub API call per check.
 
 **Last admin.** [Admin rule edits](admin-rule-edits.md) supersedes the original check before
-the write. The rule and the resulting account roles now commit together.
+the write. The rule and the resulting account roles now commit together. Sign-in and
+revalidation use the current rules and cannot demote the last enabled admin.
 
 **Access log.** Rule events have an empty library, so they show only in the operators' log.

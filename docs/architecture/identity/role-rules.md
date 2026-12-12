@@ -37,7 +37,8 @@ library or on chosen ones.
       highest of direct grants, group grants and matching rules.
     - Creation: at every request, in `CanCreateLibrary`, beside `[auth.library_creation]`.
       `IdentityAccessPolicy.can_create` is unchanged.
-    - Instance admin: at sign-in and revalidation (`_policy_role`), stored as the account's role.
+    - Instance admin: `sign_in_role` evaluates fresh claims under the same write lock as rule
+      changes. Losing the last enabled admin would end access and refuse the role update.
 - **Private libraries.** A rule for every library leaves out private ones
   (`identity_private_libraries`, the `PrivateLibraries` port). Ingestion tells identity
   (`AccessPolicy.set_private`, bridged to `MarkLibraryPrivate`) before it stores a token or deploy
@@ -55,7 +56,7 @@ library or on chosen ones.
   with `role_claim`) and no duplicate (checked in the repository's write turn).
 - **Instance roles at once.** When an operator adds or removes an `instance_admin` rule,
   the repository stages the change and passes the proposed rules, accounts and memberships to
-  the decision from `RuleAdmin`. It rechecks the caller, recomputes roles for accounts created by
+  `instance_roles_after_edit`. It rechecks the caller, recomputes roles for accounts created by
   that provider and refuses to leave no enabled admin (`LastOperatorError`). Adding a rule can
   demote an account whose role went stale after a configuration change. The repository
   [commits the rule and account roles together](../../decisions/admin-rule-edits.md).

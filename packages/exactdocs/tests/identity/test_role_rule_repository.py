@@ -14,14 +14,22 @@ from exactdocs.identity.adapters.driven.memory import (
     InMemoryAccountRepository,
     InMemoryExternalIdentityRepository,
     InMemoryPrivateLibraries,
-    InMemoryRoleRuleRepository,
 )
 from exactdocs.identity.adapters.driven.sqlite import (
     SqlitePrivateLibraries,
     SqliteRoleRuleRepository,
 )
-from exactdocs.identity.models import AccountId, RoleRule, RuleGrant, RuleSource
+from exactdocs.identity.models import (
+    Account,
+    AccountId,
+    Role,
+    RoleRule,
+    RuleGrant,
+    RuleSource,
+    Username,
+)
 from exactdocs.identity.ports import PrivateLibraries, RoleRuleRepository
+from role_editors import NOW, Editors, member
 
 AT = datetime(2026, 11, 26, 9, 0, 0, 123456, tzinfo=UTC)
 
@@ -37,7 +45,7 @@ async def stores(request: pytest.FixtureRequest) -> AsyncIterator[Stores]:
     if request.param == "memory":
         externals = InMemoryExternalIdentityRepository(accounts=InMemoryAccountRepository())
         yield Stores(
-            rules=InMemoryRoleRuleRepository(externals=externals),
+            rules=externals.role_repository(),
             private=InMemoryPrivateLibraries(),
         )
         return
@@ -92,3 +100,28 @@ async def test_libraries_are_private_until_said_otherwise(stores: Stores) -> Non
     await stores.private.set_private("/acme/b", private=False)
 
     assert await stores.private.private_among({"/acme/a", "/acme/b", "/acme/c"}) == {"/acme/a"}
+
+
+async def test_role_write_only_touches_origin_accounts(editors: Editors) -> None:
+    await member(editors, "alice", Role.USER)
+    local = Account(
+        id=AccountId("bob"),
+        username=Username("bob"),
+        password_hash="hash",
+        role=Role.USER,
+        created_at=NOW,
+    )
+    await editors.first.accounts.add(local)
+    stored = editors.first.rules.stored
+    assert stored is not None
+    rule = RoleRule(
+        id="rule",
+        provider="corp",
+        source=RuleSource.GROUP,
+        value="alice",
+        grant=RuleGrant.INSTANCE_ADMIN,
+    )
+    assert await stored.add(
+        rule, recompute=lambda *_: {AccountId("alice"): Role.ADMIN, local.id: Role.ADMIN}
+    )
+    assert [a.role for a in await editors.second.accounts.list_all()] == [Role.ADMIN, Role.USER]

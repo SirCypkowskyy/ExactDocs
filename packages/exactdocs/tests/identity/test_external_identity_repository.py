@@ -102,7 +102,7 @@ async def test_a_linked_account_is_stored_with_its_link_and_groups(stores: Store
         alice, link("u-1", alice.id), frozenset({"b", "a"})
     )
 
-    assert outcome == "created"
+    assert outcome == alice
     assert await stores.accounts.get(Username("alice")) == alice
     assert await stores.externals.get(ISSUER, "u-1") == link("u-1", alice.id)
     assert await stores.externals.get_for_account(alice.id) == link("u-1", alice.id)
@@ -144,8 +144,8 @@ async def test_concurrent_first_sign_ins_of_one_identity_link_it_once(stores: St
         )
     )
 
-    assert outcomes.count("created") == 1
-    assert set(outcomes) <= {"created", "already_linked"}
+    assert sum(isinstance(result, Account) for result in outcomes) == 1
+    assert outcomes.count("already_linked") == len(candidates) - 1
     assert len(await stores.accounts.list_all()) == 1
 
 

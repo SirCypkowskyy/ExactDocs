@@ -1,157 +1,79 @@
 """Rule edits and account roles commit together, even across separate SQL pools (#811)."""
 
 import asyncio
-from collections.abc import AsyncIterator
-from dataclasses import dataclass, replace
-from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from sqlalchemy import event
-from sqlalchemy.ext.asyncio import AsyncEngine
 
-from databases import SQL_BACKENDS
-from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import open_database
-from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.adapters.driven import memory
-from exactdocs.identity.adapters.driven.sqlite import (
-    SqliteAccountRepository,
-    SqliteExternalIdentityRepository,
-    SqliteRoleRuleRepository,
-)
-from exactdocs.identity.dtos import AddRoleRuleCommand, RemoveRoleRuleCommand
-from exactdocs.identity.errors import LastOperatorError, NotAnOperatorError
+from exactdocs.identity.errors import NotAnOperatorError
 from exactdocs.identity.models import (
-    Account,
     AccountId,
-    ExternalIdentity,
     Role,
-    RoleRule,
-    RuleGrant,
-    RuleSource,
-    SignInPolicy,
-    Username,
 )
 from exactdocs.identity.use_cases import (
-    AddRoleRuleUseCase,
-    RemoveRoleRuleUseCase,
-    RoleRules,
     RuleAdmin,
 )
-from exactdocs_kernel.clock import SystemClock
-
-NOW = datetime(2026, 12, 12, tzinfo=UTC)
-POLICY = SignInPolicy(
-    name="corp",
-    display_name="Corp",
-    allow_any_user=True,
-    revalidate_every=timedelta(hours=1),
-    grace=timedelta(days=1),
-)
+from role_editors import NOW, AccountMap, Editors, grant, member, memory_editors, remove, two_admins
 
 
-@dataclass
-class Editors:
-    first: RuleAdmin
-    second: RuleAdmin
-    log: memory.InMemoryAccessLog
-    externals: memory.InMemoryExternalIdentityRepository | SqliteExternalIdentityRepository
-    engine: AsyncEngine | None = None
+async def race_writers(
+    editors: Editors, monkeypatch: pytest.MonkeyPatch, left, right
+) -> list[bool]:
+    """Stop both callers at the repository boundary, after authorization and rule lookup."""
+    gate = asyncio.Barrier(2)
+    turns = set()
+    stored = editors.first.rules.stored
+    assert stored is not None
+    original_remove = type(stored).remove
+    original_disable = type(editors.second.accounts).set_disabled_at
+
+    async def synchronized_remove(*args, **kwargs):
+        await gate.wait()
+        return await original_remove(*args, **kwargs)
+
+    async def synchronized_disable(*args, **kwargs):
+        await gate.wait()
+        return await original_disable(*args, **kwargs)
+
+    monkeypatch.setattr(type(stored), "remove", synchronized_remove)
+    monkeypatch.setattr(type(editors.second.accounts), "set_disabled_at", synchronized_disable)
+
+    def observe_lock(conn, _cursor, statement, *_):
+        if statement == "BEGIN IMMEDIATE" or "pg_advisory_xact_lock(" in statement:
+            turns.add(conn.engine.pool)
+
+    for engine in (editors.engine, editors.other):
+        if engine is not None:
+            event.listen(engine.sync_engine, "before_cursor_execute", observe_lock)
+    async with asyncio.timeout(15):
+        outcomes = await asyncio.gather(left(), right())
+    if editors.engine is not None:
+        # SQLite DELETE alone can serialize writers. Check both pools actually took the turn.
+        assert len(turns) == 2
+    return list(outcomes)
 
 
-def sql_editor(engine: AsyncEngine, log: memory.InMemoryAccessLog) -> RuleAdmin:
-    return RuleAdmin(
-        accounts=SqliteAccountRepository(engine=engine),
-        rules=RoleRules(policies={"corp": POLICY}, stored=SqliteRoleRuleRepository(engine=engine)),
-        log=log,
-        clock=SystemClock(),
-    )
+async def test_memory_role_edits_do_not_yield_to_another_writer() -> None:
+    editors = memory_editors()
+    tick = asyncio.Event()
+    asyncio.get_running_loop().call_soon(tick.set)
+    alice, _ = await two_admins(editors)
+    assert await remove(editors.first, "alice", alice)
+    assert not await editors.second.accounts.set_disabled_at(AccountId("bob"), NOW)
+    assert not tick.is_set()
 
 
-@pytest.fixture(params=["memory", *SQL_BACKENDS])
-async def editors(request: pytest.FixtureRequest) -> AsyncIterator[Editors]:
-    log = memory.InMemoryAccessLog()
-    if request.param == "memory":
-        accounts = memory.InMemoryAccountRepository()
-        externals = memory.InMemoryExternalIdentityRepository(accounts=accounts)
-        admin = RuleAdmin(
-            accounts=accounts,
-            rules=RoleRules(
-                policies={"corp": POLICY},
-                stored=memory.InMemoryRoleRuleRepository(externals=externals),
-            ),
-            log=log,
-            clock=SystemClock(),
-        )
-        yield Editors(admin, admin, log, externals)
-        return
-    if request.param == "postgres":
-        request.getfixturevalue("on_postgres")
-    container = Container.build(Settings())
-    async with container.running(jobs=False):
-        other = open_database(Settings())
-        try:
-            yield Editors(
-                sql_editor(container.engine, log),
-                sql_editor(other, log),
-                log,
-                SqliteExternalIdentityRepository(engine=container.engine),
-                container.engine,
-            )
-        finally:
-            await other.dispose()
-
-
-async def member(editors: Editors, name: str, role: Role) -> None:
-    account = Account(
-        id=AccountId(name), username=Username(name), role=role, created_at=NOW, password_hash=None
-    )
-    link = ExternalIdentity(
-        issuer="https://idp.example.com",
-        subject=name,
-        account_id=account.id,
-        provider="corp",
-        sealed_tokens="sealed",
-        signed_in_at=NOW,
-        checked_at=NOW,
-        next_check_at=NOW + timedelta(hours=1),
-        access_until=NOW + timedelta(hours=25),
-    )
-    assert (
-        await editors.externals.create_linked_account(account, link, frozenset({name})) == "created"
-    )
-
-
-async def grant(admin: RuleAdmin, group: str) -> str:
-    added = await AddRoleRuleUseCase(admin=admin)(
-        AddRoleRuleCommand(
-            caller_id="alice", provider="corp", source="group", value=group, grant="instance_admin"
-        )
-    )
-    return added.id
-
-
-async def remove(admin: RuleAdmin, caller: str, rule_id: str) -> bool:
-    try:
-        await RemoveRoleRuleUseCase(admin=admin)(
-            RemoveRoleRuleCommand(caller_id=caller, rule_id=rule_id)
-        )
-    except LastOperatorError:
-        return False
-    return True
-
-
-async def two_admins(editors: Editors) -> tuple[str, str]:
-    await member(editors, "alice", Role.ADMIN)
-    await member(editors, "bob", Role.USER)
-    return await grant(editors.first, "alice"), await grant(editors.first, "bob")
-
-
-async def test_two_removals_keep_one_rule_and_its_admin(editors: Editors) -> None:
+async def test_two_removals_keep_one_rule_and_its_admin(
+    editors: Editors, monkeypatch: pytest.MonkeyPatch
+) -> None:
     alice, bob = await two_admins(editors)
-    outcomes = await asyncio.gather(
-        remove(editors.first, "alice", alice), remove(editors.second, "bob", bob)
+    outcomes = await race_writers(
+        editors,
+        monkeypatch,
+        lambda: remove(editors.first, "alice", alice),
+        lambda: remove(editors.second, "bob", bob),
     )
     assert outcomes.count(True) == 1
     [rule] = await editors.first.rules.in_force()
@@ -160,11 +82,15 @@ async def test_two_removals_keep_one_rule_and_its_admin(editors: Editors) -> Non
     assert len(editors.log.events) == 3
 
 
-async def test_disable_and_removal_cannot_take_both_admins(editors: Editors) -> None:
+async def test_disable_and_removal_cannot_take_both_admins(
+    editors: Editors, monkeypatch: pytest.MonkeyPatch
+) -> None:
     alice, _ = await two_admins(editors)
-    outcomes = await asyncio.gather(
-        remove(editors.first, "alice", alice),
-        editors.second.accounts.set_disabled_at(AccountId("bob"), NOW),
+    outcomes = await race_writers(
+        editors,
+        monkeypatch,
+        lambda: remove(editors.first, "alice", alice),
+        lambda: editors.second.accounts.set_disabled_at(AccountId("bob"), NOW),
     )
     assert outcomes.count(True) == 1
     enabled = [
@@ -176,16 +102,13 @@ async def test_disable_and_removal_cannot_take_both_admins(editors: Editors) -> 
     )
 
 
-def fail_role_write(editors: Editors, monkeypatch: pytest.MonkeyPatch) -> None:
+def fail_role_write(editors: Editors) -> None:
     message = "role write failed"
     if editors.engine is None:
-
-        def fail_replace(account: Any, **changes: Any) -> Any:
-            if isinstance(account, Account) and changes.get("role") is not account.role:
-                raise RuntimeError(message)
-            return replace(account, **changes)
-
-        monkeypatch.setattr(memory, "replace", fail_replace)
+        accounts = editors.first.accounts
+        assert isinstance(accounts, memory.InMemoryAccountRepository)
+        assert isinstance(accounts.accounts, AccountMap)
+        accounts.accounts.fail_writes = True
     else:
 
         @event.listens_for(editors.engine.sync_engine, "before_cursor_execute")
@@ -194,11 +117,9 @@ def fail_role_write(editors: Editors, monkeypatch: pytest.MonkeyPatch) -> None:
                 raise RuntimeError(message)
 
 
-async def test_failed_role_write_rolls_back_removal(
-    editors: Editors, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_failed_role_write_rolls_back_removal(editors: Editors) -> None:
     alice, bob = await two_admins(editors)
-    fail_role_write(editors, monkeypatch)
+    fail_role_write(editors)
     with pytest.raises(RuntimeError, match="role write failed"):
         await remove(editors.first, "alice", alice)
     assert {r.id for r in await editors.second.rules.in_force()} == {alice, bob}
@@ -206,13 +127,11 @@ async def test_failed_role_write_rolls_back_removal(
     assert len(editors.log.events) == 2
 
 
-async def test_failed_role_write_rolls_back_addition(
-    editors: Editors, monkeypatch: pytest.MonkeyPatch
-) -> None:
+async def test_failed_role_write_rolls_back_addition(editors: Editors) -> None:
     await member(editors, "alice", Role.ADMIN)
     alice = await grant(editors.first, "alice")
     await member(editors, "bob", Role.USER)
-    fail_role_write(editors, monkeypatch)
+    fail_role_write(editors)
     with pytest.raises(RuntimeError, match="role write failed"):
         await grant(editors.first, "bob")
     assert [r.id for r in await editors.second.rules.in_force()] == [alice]
@@ -235,31 +154,6 @@ async def test_access_log_failure_reaches_caller_after_commit(
         await remove(editors.first, "alice", alice)
     assert [r.id for r in await editors.second.rules.in_force()] == [bob]
     assert [a.role for a in await editors.second.accounts.list_all()] == [Role.USER, Role.ADMIN]
-
-
-async def test_role_write_only_touches_origin_accounts(editors: Editors) -> None:
-    await member(editors, "alice", Role.USER)
-    local = Account(
-        id=AccountId("bob"),
-        username=Username("bob"),
-        password_hash="hash",
-        role=Role.USER,
-        created_at=NOW,
-    )
-    await editors.first.accounts.add(local)
-    stored = editors.first.rules.stored
-    assert stored is not None
-    rule = RoleRule(
-        id="rule",
-        provider="corp",
-        source=RuleSource.GROUP,
-        value="alice",
-        grant=RuleGrant.INSTANCE_ADMIN,
-    )
-    assert await stored.add(
-        rule, recompute=lambda *_: {AccountId("alice"): Role.ADMIN, local.id: Role.ADMIN}
-    )
-    assert [a.role for a in await editors.second.accounts.list_all()] == [Role.ADMIN, Role.USER]
 
 
 async def test_operator_disabled_before_write_cannot_add_a_rule(

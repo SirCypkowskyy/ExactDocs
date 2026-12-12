@@ -55,6 +55,7 @@ from exactdocs.identity.errors import (
     IdentityLinkedElsewhereError,
     InvalidCredentialsError,
     InvalidTokenError,
+    LastOperatorError,
     LastSignInMethodError,
     LinkRefusedError,
     NoLinkedAccountError,
@@ -79,6 +80,7 @@ from exactdocs.identity.models import (
     ProviderIcon,
     Role,
     SignInPolicy,
+    SignInRules,
     Username,
     safe_return_to,
     username_candidates,
@@ -526,6 +528,8 @@ async def test_two_concurrent_first_sign_ins_end_up_on_one_account() -> None:
             identity: ExternalIdentity,
             groups: frozenset[str],
             roles: frozenset[str] = frozenset(),
+            *,
+            role_policy: SignInRules | Role | None = None,
         ) -> LinkOutcome:
             if not self.raced:  # the other sign-in wins first
                 self.raced = True
@@ -537,8 +541,10 @@ async def test_two_concurrent_first_sign_ins_end_up_on_one_account() -> None:
                     created_at=START,
                 )
                 won = replace(identity, account_id=winner.id)
-                assert await self.inner.create_linked_account(winner, won, groups) == "created"
-            return await self.inner.create_linked_account(account, identity, groups, roles)
+                assert await self.inner.create_linked_account(winner, won, groups) == winner
+            return await self.inner.create_linked_account(
+                account, identity, groups, roles, role_policy=role_policy
+            )
 
     world = build(externals=Racing)
     world.provider.add("u-1", "alice")
@@ -581,6 +587,7 @@ async def test_a_refused_sign_in_ends_the_access_the_account_had() -> None:
 
 
 async def test_groups_and_role_follow_the_provider_at_every_sign_in(world: World) -> None:
+    await local_session(world, role=Role.ADMIN)
     world.provider.add("u-1", "alice", "payments", "exactdocs-admins")
     first = await sign_in(world, "u-1")
     world.provider.add("u-1", "alice", "ops")
@@ -606,12 +613,20 @@ def test_a_policy_must_admit_someone_on_purpose() -> None:
         policy(name="Corp")
 
 
-async def test_demoting_the_last_admin_is_not_blocked(world: World) -> None:
+async def test_losing_the_last_admin_group_refuses_sign_in_and_ends_access(world: World) -> None:
     world.provider.add("u-1", "alice", "exactdocs-admins")
     await sign_in(world, "u-1")  # the only admin of the instance
     world.provider.add("u-1", "alice")
 
-    assert (await sign_in(world, "u-1")).role == "user"
+    with pytest.raises(LastOperatorError):
+        await sign_in(world, "u-1")
+    [account] = await world.accounts.list_all()
+    assert account.is_operator
+    assert not world.sessions.sessions
+    link = await world.externals.get(ISSUER, "u-1")
+    assert link
+    assert link.access_until == world.clock.at
+    assert link.sealed_tokens is None
 
 
 async def test_a_disabled_account_stays_disabled(world: World) -> None:
@@ -726,6 +741,7 @@ async def test_nothing_is_due_before_the_interval(world: World) -> None:
 
 
 async def test_a_due_check_refreshes_groups_role_and_access(world: World) -> None:
+    await local_session(world, role=Role.ADMIN)
     world.provider.add("u-1", "alice", "exactdocs-admins", "payments")
     account = await sign_in(world, "u-1")
     world.provider.add("u-1", "alice", "ops")
