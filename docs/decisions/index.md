@@ -1,13 +1,9 @@
 # Decisions
 
 !!! abstract "TL;DR"
-    - Each row links to the full decision when available.
-    - BM25 is FTS5 on SQLite and ParadeDB on PostgreSQL behind one port; persistence is SQLAlchemy
-      Core with one Alembic history; jobs are DBOS workflows.
-    - The REST API under `/api/v1` is the only API the web UI and the CLI use. MCP is stateless
-      Streamable HTTP at `/mcp`, with API tokens, and OAuth once ACL-01 is in.
-    - AI retrieval is opt-in: pydantic-ai provider profiles, sqlite-vec or pgvector, budgets that
-      degrade search and never fail it.
+    - BM25 uses FTS5 or ParadeDB. SQLAlchemy Core shares one Alembic history. DBOS runs jobs.
+    - The UI and CLI use `/api/v1`. MCP uses stateless Streamable HTTP at `/mcp`.
+    - AI retrieval is opt-in. Budget limits degrade search without failing it.
 
 ## Records
 
