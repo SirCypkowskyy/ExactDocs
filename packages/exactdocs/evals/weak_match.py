@@ -58,7 +58,12 @@ def flagged(best: Sequence[float], below: float) -> float:
 
 
 def _part(
-    best: Mapping[str, float], unanswerable: set[str], held: set[str], *, held_out: bool, kind: bool
+    best: Mapping[str, float],
+    unanswerable: set[str],
+    held: set[str],
+    *,
+    held_out: bool,
+    unanswered: bool,
 ) -> list[float]:
     """Pick the best scores of one part's answerable or unanswerable questions.
 
@@ -67,12 +72,14 @@ def _part(
         unanswerable: The unanswerable cases.
         held: The held-out cases.
         held_out: The held-out part, else the tuning part.
-        kind: The unanswerable questions, else the answerable ones.
+        unanswered: The unanswerable questions, else the answerable ones.
 
     Returns:
         Their best scores.
     """
-    return [s for n, s in best.items() if (n in held) == held_out and (n in unanswerable) == kind]
+    return [
+        s for n, s in best.items() if (n in held) == held_out and (n in unanswerable) == unanswered
+    ]
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -105,11 +112,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     for path in args.scores:
         said = json.loads(path.read_text("utf-8"))["scores"]
         best = {name: max(said[name][i] for i in first[name] if i in said[name]) for name in names}
-        below = threshold(_part(best, unanswerable, held, held_out=False, kind=False))
+        below = threshold(_part(best, unanswerable, held, held_out=False, unanswered=False))
+        # Tuning hits, tuning false alarms, held-out hits, held-out false alarms.
         rates = [
-            f"{flagged(_part(best, unanswerable, held, held_out=h, kind=k), below):.1%}"
+            f"{flagged(_part(best, unanswerable, held, held_out=h, unanswered=u), below):.1%}"
             for h in (False, True)
-            for k in (True, False)
+            for u in (True, False)
         ]
         sys.stdout.write(
             f"{path.stem}: under {below:g}; tuning hits {rates[0]}, false alarms {rates[1]}; "

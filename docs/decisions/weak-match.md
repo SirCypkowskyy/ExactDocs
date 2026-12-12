@@ -60,7 +60,9 @@ cannot give, so neither gets one.
 
 **A threshold is the model's, not the provider's.** The table is keyed by the model name without an
 `org/` prefix, in lower case, so `Alibaba-NLP/gte-reranker-modernbert-base` matches whether it runs
-in process, under TEI or behind another endpoint. The scores were recorded with
+in process, under TEI or behind another endpoint. The judge is listed both as OpenRouter
+(`anthropic/claude-haiku-5.5`) and as Anthropic's API (`claude-haiku-5-5`) spell it; another
+spelling gets no signal, which fails safe. The scores were recorded with
 sentence-transformers, which gives a cross-encoder's sigmoid. TEI gives the same unless asked for
 raw scores, which ExactDocs never asks. In process, fastembed gives the logit, so the threshold is
 turned into its logit (`log(t / (1 - t))`) before the comparison. The judge's score is its rating
@@ -74,9 +76,13 @@ over 10, so its threshold is 0.9.
 - The thresholds hold for the conditions they were measured in: BM25's candidates at the default
   chunking, the chunk text alone, a window of 1,024 tokens for the cross-encoders, 3,000 characters
   per candidate for the judge (a search sends it 2,000), and these five projects' docs. A hybrid
-  search reranks other candidates, and TEI reads up to 8,192 tokens. Neither was measured.
+  search reranks other candidates, and TEI reads up to 8,192 tokens. A library that lowers its
+  rerank top N, or a judge that fits fewer than 32 candidates in its call, takes the best of fewer
+  candidates, which leans towards "weak". None of these was measured.
+- `query-docs` reranks too but answers in text without a `retrieval` object, so it carries no
+  signal.
 - A new reranker gets a threshold only from recorded scores on the tuning part: record them with
-  `variant_scores.py`, run `weak_match.py`, add the line to `WEAK_MATCH_BELOW` and to the table
-  above.
+  `variant_scores.py`, run `weak_match.py`, and add the line to `WEAK_MATCH_BELOW`, to the table
+  above and to the one in [Weak matches](../search/weak-matches.md).
 - Whether agents answer unanswerable questions wrongly less often with the signal is for the agent
   benchmark (#733) to measure; it needs paid runs and is still open.

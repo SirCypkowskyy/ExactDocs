@@ -28,7 +28,8 @@ that a measured reranker reordered says how its best match scored:
 - absent: nothing reranked, or the reranker has no measured threshold. Nothing is known.
 
 `view_search` ends its line with `; weak match` when it is true. The REST search
-(`GET .../search`) carries the same field.
+(`GET .../search`) carries the same field. `query-docs` answers in text and has no `retrieval`, so
+it does not carry it.
 
 ## The thresholds
 
@@ -42,9 +43,11 @@ and tested on the held-out part (133 answerable questions, 28 unanswerable):
 | `jina-reranker-v3` | 0.32 | 71.4% | 10.5% |
 | `claude-haiku-5.5` as the judge | 0.9 (a rating of 9 of 10) | 100% | 5.3% |
 
-A threshold belongs to the model, whatever runs it: in process, TEI or an endpoint. The model name
-is matched without its `org/` prefix and in any letter case. An in-process cross-encoder gives its
-logit, and the threshold is compared in the same scale. The 8-bit ModernBERT export, MiniLM (which
+A threshold belongs to the model, whether it runs in process, under TEI or behind an endpoint. The
+model name is matched without its `org/` prefix and in any letter case (the judge as
+`claude-haiku-5.5` or `claude-haiku-5-5`); a name spelled otherwise, such as a Bedrock model ID,
+gets no signal. An in-process cross-encoder gives its logit, and the threshold is compared in the
+same scale. The 8-bit ModernBERT export, MiniLM (which
 separates no better than BM25), Cohere's models and decision models have none.
 
 How they were set, what they were measured on and how to add one:
