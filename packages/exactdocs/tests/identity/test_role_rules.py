@@ -1,7 +1,7 @@
 """Role rules (#577): GitHub organizations, teams, groups and role values mapped to roles."""
 
-from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, timedelta
+from dataclasses import dataclass, replace
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -50,8 +50,6 @@ from exactdocs.identity.errors import (
 )
 from exactdocs.identity.models import (
     AccountId,
-    ExternalClaims,
-    ExternalGrant,
     LibraryCreationPolicy,
     LibraryRole,
     Memberships,
@@ -63,62 +61,11 @@ from exactdocs.identity.models import (
     default_library_role_rule,
 )
 from exactdocs.identity.module import IdentityModule
+from exactdocs.identity.ports.driven import RecomputeRoles
 from exactdocs.identity.use_cases import RoleRules
+from role_provider import Box, Clock, Hasher, Provider
 
-ISSUER = "https://idp.example.com"
 DOCS, OTHER, SECRET = "/acme/docs", "/acme/other", "/acme/secret"
-
-
-@dataclass(slots=True)
-class Clock:
-    at: datetime = datetime(2026, 11, 26, 9, 0, tzinfo=UTC)
-
-    def now(self) -> datetime:
-        return self.at
-
-
-class Hasher:
-    async def hash(self, password: str) -> str:
-        return password
-
-    async def verify(self, password_hash: str, password: str) -> bool:
-        return password_hash == password
-
-
-class Box:
-    def seal(self, plaintext: str) -> str:
-        return plaintext
-
-    def open(self, sealed: str) -> str:
-        return sealed
-
-
-@dataclass(slots=True)
-class Provider:
-    """Trusts any code; answers with whoever the test scripted, now."""
-
-    people: dict[str, ExternalClaims] = field(default_factory=dict)
-    next_subject: str = ""
-
-    def add(self, subject: str, *, groups: frozenset[str] = frozenset(), roles=frozenset()):
-        self.people[subject] = ExternalClaims(
-            issuer=ISSUER, subject=subject, username=subject, groups=groups, roles=roles
-        )
-        self.next_subject = subject
-
-    async def authorization_url(self, *, state: str, nonce: str, code_verifier: str) -> str:
-        del nonce, code_verifier
-        return f"{ISSUER}/authorize?state={state}"
-
-    async def exchange(self, *, code: str, code_verifier: str, nonce: str) -> ExternalGrant:
-        del code, code_verifier, nonce
-        return ExternalGrant(claims=self.people[self.next_subject], refresh_token="refresh")
-
-    async def verify_id_token(self, id_token: str) -> ExternalClaims:
-        return self.people[id_token]
-
-    async def refresh(self, refresh_token: str, *, subject: str) -> ExternalGrant:
-        return ExternalGrant(claims=self.people[subject], refresh_token=refresh_token)
 
 
 @dataclass(slots=True)
@@ -166,7 +113,7 @@ class World:
             grant=grant,
             **more,
         )
-        assert await self.rules.add(rule)
+        assert await self.rules.add(rule, recompute=None)
         return rule
 
 
@@ -189,7 +136,8 @@ def build(
     clock = Clock()
     accounts = InMemoryAccountRepository()
     provider = Provider()
-    rules = InMemoryRoleRuleRepository()
+    externals = InMemoryExternalIdentityRepository(accounts=accounts)
+    rules = externals.role_repository
     private = InMemoryPrivateLibraries()
     grants = InMemoryLibraryGrantRepository()
     log = InMemoryAccessLog()
@@ -200,7 +148,7 @@ def build(
         tokens=InMemoryTokenRepository(),
         hasher=Hasher(),
         failures=InMemoryFailedSignInLog(),
-        externals=InMemoryExternalIdentityRepository(accounts=accounts),
+        externals=externals,
         library_grants=grants,
         preferences=InMemoryPreferencesRepository(),
         access_log=log,
@@ -438,7 +386,7 @@ async def test_removing_a_rule_takes_effect_at_the_next_request() -> None:
     member = await world.sign_in("u1", groups=frozenset({"writers"}))
     assert await world.roles(member, DOCS) == {DOCS: "contributor"}
 
-    await world.rules.remove(rule.id)
+    await world.rules.remove(rule.id, recompute=None)
 
     assert await world.roles(member, DOCS) == {}
 
@@ -489,6 +437,7 @@ async def test_an_oauth_identity_cannot_claim_another_providers_rules() -> None:
 
 async def test_an_admin_rule_makes_an_admin_and_the_next_check_takes_it_back() -> None:
     world = build()
+    await operator(world)
     await world.add(RuleSource.GROUP, "platform-admins", RuleGrant.INSTANCE_ADMIN)
     account = await world.sign_in("u1", groups=frozenset({"platform-admins"}))
     assert await world.role(account) is Role.ADMIN
@@ -538,9 +487,12 @@ async def test_the_stored_rules_refuse_a_duplicate() -> None:
         id="x", provider="corp", source=RuleSource.GROUP, value="w", grant=RuleGrant.VIEWER
     )
 
-    assert not await world.rules.add(again)
+    assert not await world.rules.add(again, recompute=None)
     assert await world.rules.add(
-        RoleRule(id="y", provider="corp", source=RuleSource.GROUP, value="w", grant=RuleGrant.ADMIN)
+        RoleRule(
+            id="y", provider="corp", source=RuleSource.GROUP, value="w", grant=RuleGrant.ADMIN
+        ),
+        recompute=None,
     )
 
 
@@ -895,12 +847,12 @@ class NoStoredRules:
         message = "a local account's rules need no stored rule"
         raise AssertionError(message)
 
-    async def add(self, rule: RoleRule) -> bool:
-        del rule
+    async def add(self, rule: RoleRule, *, recompute: RecomputeRoles | None) -> bool:
+        del rule, recompute
         return False
 
-    async def remove(self, rule_id: str) -> RoleRule | None:
-        del rule_id
+    async def remove(self, rule_id: str, *, recompute: RecomputeRoles | None) -> RoleRule | None:
+        del rule_id, recompute
 
 
 async def test_a_local_account_is_matched_without_reading_the_stored_rules() -> None:

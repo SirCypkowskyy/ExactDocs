@@ -435,7 +435,8 @@ class FinishExternalSignIn(Protocol):
 
     A sign-in refuses with ``ExternalSignInFailedError`` (forged, replayed, expired or invalid),
     ``SignInCancelledError``, ``NotAllowedError``, ``NoLinkedAccountError``,
-    ``AccountDisabledError``, ``UsernameUnavailableError``, ``ProviderAccessRevokedError`` or
+    ``AccountDisabledError``, ``LastOperatorError``, ``UsernameUnavailableError``,
+    ``ProviderAccessRevokedError`` or
     ``ProviderUnavailableError``; no session is created then. A link (an attempt started by
     ``StartAccountLink``) creates no session either way; once its attempt is found, a refusal is
     a ``LinkRefusedError`` naming where the browser goes back to.
@@ -452,6 +453,10 @@ class FinishExternalSignIn(Protocol):
 
         Returns:
             The new session, and where to send the browser.
+
+        Raises:
+            AccountDisabledError: The linked account is disabled.
+            LastOperatorError: The provider would demote the last enabled admin.
         """
         ...
 
