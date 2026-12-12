@@ -1,8 +1,8 @@
 # Supply-chain checks on every pull request (#784):
 #   workflow-audit: zizmor on the workflows and the composite actions (template injection,
 #     dangerous triggers, persisted credentials, broad permissions, cache poisoning). A finding
-#     fails the job and is annotated on its file and line. Fix it, or, when the pattern is
-#     intentional, ignore it inline with a reason: `# zizmor: ignore[<audit>] <why>`.
+#     fails the job and is annotated on its file and line; how to fix or ignore one is in
+#     docs/releasing/tests.md "The fast checks".
 #   dependency-review: a dependency the pull request adds or bumps (uv.lock, web/pnpm-lock.yaml,
 #     the actions, ...) that has a high or critical advisory fails the job, which names the advisory.
 #     Dependabot alerts only cover what has already landed.

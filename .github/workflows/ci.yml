@@ -316,4 +316,4 @@ jobs:
   integration:
     name: Integration
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.integration }}
-    uses: ./.github/workflows/integration.yml # zizmor: ignore[self-repository] actionlint does not read $/ yet (rhysd/actionlint#711)
+    uses: ./.github/workflows/integration.yml

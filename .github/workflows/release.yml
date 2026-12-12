@@ -189,7 +189,7 @@ jobs:
     name: Integration
     needs: meta
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.integration }}
-    uses: ./.github/workflows/integration.yml # zizmor: ignore[self-repository] actionlint does not read $/ yet (rhysd/actionlint#711)
+    uses: ./.github/workflows/integration.yml
     with:
       release: true
 
@@ -206,6 +206,7 @@ jobs:
       sha256: ${{ steps.sums.outputs.sha256 }}
     env:
       UV_DYNAMIC_VERSIONING_BYPASS: ${{ needs.meta.outputs.version }}
+      VERSION: ${{ needs.meta.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -228,16 +229,13 @@ jobs:
           enable-cache: false
       - run: uv build --all-packages --out-dir dist
       - name: Check versions and bundled UI
-        env:
-          VERSION: ${{ needs.meta.outputs.version }}
         run: |
           set -euo pipefail
-          v=$VERSION
           ls dist
-          test -f "dist/exactdocs-$v-py3-none-any.whl"
-          test -f "dist/exactdocs_kernel-$v-py3-none-any.whl"
+          test -f "dist/exactdocs-$VERSION-py3-none-any.whl"
+          test -f "dist/exactdocs_kernel-$VERSION-py3-none-any.whl"
           # The bundled UI with its third-party notices, the LICENSE, size and requirements.
-          python3 deploy/check_artifacts.py wheel "dist/exactdocs-$v-py3-none-any.whl"
+          python3 deploy/check_artifacts.py wheel "dist/exactdocs-$VERSION-py3-none-any.whl"
           # Every wheel and sdist carries the LICENSE (license-files, #533).
           python3 - dist/*.whl dist/*.tar.gz <<'PY'
           import sys, tarfile, zipfile
@@ -253,8 +251,6 @@ jobs:
           # An exact twine: the release build runs no tool at a version it was not tested with.
           uvx twine==7.0.0 check --strict dist/*
       - name: Smoke test the wheel like uvx would
-        env:
-          VERSION: ${{ needs.meta.outputs.version }}
         run: |
           uv run --isolated --no-project --find-links dist --with "exactdocs==$VERSION" exactdocs --version
       - id: sums
@@ -391,7 +387,7 @@ jobs:
           ${{ matrix.variant }} ${NO_PYTHON:+"$NO_PYTHON"}
       # Trivy reads the saved image's files and runs nothing in it, so emulation does not matter.
       - name: Trivy scan
-        uses: ./.github/actions/trivy-gate # zizmor: ignore[self-repository] actionlint does not read $/ yet (rhysd/actionlint#711)
+        uses: ./.github/actions/trivy-gate
         with:
           image: exactdocs:scan-${{ matrix.variant }}-${{ matrix.arch }}
           report-name: trivy-report-${{ matrix.variant }}-${{ matrix.arch }}

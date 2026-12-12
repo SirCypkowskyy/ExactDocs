@@ -36,7 +36,7 @@ Every pull request also runs `audit.yml` (#784), on GitHub-hosted runners:
 
 | Job | What it runs |
 |---|---|
-| *Workflow audit (zizmor)* | [zizmor](https://docs.zizmor.sh/) on `.github/workflows` and `.github/actions`; a finding fails the job and is annotated on its line. Fix it, or ignore it inline with a reason (`# zizmor: ignore[<audit>] <why>`) when the pattern is intentional |
+| *Workflow audit (zizmor)* | [zizmor](https://docs.zizmor.sh/) on `.github/workflows` and `.github/actions`; a finding fails the job and is annotated on its line. Fix it, or, when the pattern is intentional, ignore it inline with a reason (`# zizmor: ignore[<audit>] <why>`); a rule ignored for whole files goes in `.github/zizmor.yml` with its reason |
 | *Dependency review* | [dependency-review-action](https://github.com/actions/dependency-review-action): a dependency the pull request adds or changes that has a high or critical advisory fails the job; chromadb's server-side advisories are allowed (#622) |
 
 ### Durations

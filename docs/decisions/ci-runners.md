@@ -120,7 +120,8 @@ environment (`pypi`, `pypi-exactdocs`), not a runner, so they needed no change.
   release, which runs from a tag or a manual run, and it checks out no code.
 - **Read-only `GITHUB_TOKEN` by default.** Jobs that need more ask for it.
 - **The workflows are audited.** `audit.yml` runs [zizmor](https://docs.zizmor.sh/) on every
-  pull request (#784); a finding fails it unless it is fixed or ignored inline with a reason.
+  pull request (#784), with the repository-wide ignores in `.github/zizmor.yml`; how to handle a
+  finding is in [Fast and integration tests](../releasing/tests.md#the-fast-checks).
 - **No GCP identity on the VMs.** A job that takes over a VM gets no credentials for the GCP
   project.
 

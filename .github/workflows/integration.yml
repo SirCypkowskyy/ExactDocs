@@ -429,7 +429,7 @@ jobs:
           python3 deploy/check_artifacts.py wheel "$RUNNER_TEMP"/dist/exactdocs-*.whl
       # Fails on a fixable CRITICAL/HIGH finding; accepted ones are in .trivyignore (docs/releasing/image-scan.md).
       - name: Trivy scan
-        uses: ./.github/actions/trivy-gate # zizmor: ignore[self-repository] actionlint does not read $/ yet (rhysd/actionlint#711)
+        uses: ./.github/actions/trivy-gate
         with:
           image: exactdocs:ci
       # The release also ships amd64; on the GitHub-hosted runners (#468) this stage is native, on
@@ -591,13 +591,13 @@ jobs:
           exit "$status"
       - name: Trivy scan (-ai)
         if: ${{ !cancelled() }}
-        uses: ./.github/actions/trivy-gate # zizmor: ignore[self-repository] actionlint does not read $/ yet (rhysd/actionlint#711)
+        uses: ./.github/actions/trivy-gate
         with:
           image: exactdocs:ci-ai
           report-name: trivy-report-ai
       - name: Trivy scan (-local)
         if: ${{ !cancelled() }}
-        uses: ./.github/actions/trivy-gate # zizmor: ignore[self-repository] actionlint does not read $/ yet (rhysd/actionlint#711)
+        uses: ./.github/actions/trivy-gate
         with:
           image: exactdocs:ci-local
           report-name: trivy-report-local
