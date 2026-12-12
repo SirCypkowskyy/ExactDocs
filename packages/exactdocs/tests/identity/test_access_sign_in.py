@@ -422,3 +422,18 @@ def test_the_module_needs_both_the_verifier_and_the_policy() -> None:
             clock=Clock(),
             access_verifier=FakeVerifier(),
         )
+
+
+async def test_disable_wins_while_access_refreshes_a_link(world: World, monkeypatch) -> None:
+    token = world.person("t1", "alice@example.com")
+    alice = await world.identity.identify_access_caller(token)
+    world.clock.at += timedelta(hours=2)
+    original = type(world.links).record_check
+
+    async def disable_before_refresh(*args, **kwargs):
+        assert await world.accounts.set_disabled_at(AccountId(alice.id), world.clock.now())
+        return await original(*args, **kwargs)
+
+    monkeypatch.setattr(type(world.links), "record_check", disable_before_refresh)
+    with pytest.raises(NotSignedInError):
+        await world.identity.identify_access_caller(token)

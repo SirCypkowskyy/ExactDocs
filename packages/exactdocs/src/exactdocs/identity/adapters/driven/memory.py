@@ -71,27 +71,6 @@ class InMemoryAccountRepository:
         self.accounts[account.username] = account
         return True
 
-    def current_accounts(self) -> tuple[Account, ...]:
-        """Read all accounts without yielding the current turn.
-
-        Returns:
-            A snapshot of immutable accounts.
-        """
-        return tuple(self.accounts.values())
-
-    def apply_roles(self, roles: Mapping[AccountId, Role]) -> None:
-        """Stage the whole batch before publishing any account changes.
-
-        Args:
-            roles: Approved replacements.
-        """
-        updates = {
-            name: replace(account, role=roles[account.id])
-            for name, account in self.accounts.items()
-            if account.id in roles and account.role is not roles[account.id]
-        }
-        self.accounts.update(updates)
-
     async def list_all(self) -> list[Account]:
         """Return every account, oldest first (then by username).
 
@@ -176,6 +155,33 @@ class InMemoryAccountRepository:
             account.last_active_at is None or account.last_active_at < hour
         ):
             self.accounts[account.username] = replace(account, last_active_at=hour)
+
+
+def _current_accounts(store: InMemoryAccountRepository) -> tuple[Account, ...]:
+    """Read all accounts without yielding the current turn.
+
+    Args:
+        store: The account repository shared by both writers.
+
+    Returns:
+        A snapshot of immutable accounts.
+    """
+    return tuple(store.accounts.values())
+
+
+def _apply_roles(store: InMemoryAccountRepository, roles: Mapping[AccountId, Role]) -> None:
+    """Stage the whole batch before publishing any account changes.
+
+    Args:
+        store: The account repository shared by both writers.
+        roles: Approved replacements.
+    """
+    updates = {
+        name: replace(account, role=roles[account.id])
+        for name, account in store.accounts.items()
+        if account.id in roles and account.role is not roles[account.id]
+    }
+    store.accounts.update(updates)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -546,25 +552,22 @@ class InMemoryExternalIdentityRepository:
     roles: dict[AccountId, frozenset[str]] = field(default_factory=dict)
     """Each linked account's role claim values."""
 
-    _rules: dict[str, RoleRule] = field(default_factory=dict)
-    """Shared rule storage for this instance's external accounts."""
+    role_repository: InMemoryRoleRuleRepository = field(init=False, repr=False, compare=False)
+    """The rule store shared by edits and sign-in."""
 
-    def role_repository(self) -> InMemoryRoleRuleRepository:
-        """Bind the rule editor to the same storage sign-in reads.
-
-        Returns:
-            The rule repository for these accounts.
-        """
-        return InMemoryRoleRuleRepository(
-            accounts=self.accounts, memberships=self._memberships, rules=self._rules
+    def __post_init__(self) -> None:
+        """Bind the rule editor to these accounts and origin memberships."""
+        repository = InMemoryRoleRuleRepository(
+            accounts=self.accounts, memberships=self._memberships, rules={}
         )
+        object.__setattr__(self, "role_repository", repository)
 
     def _sign_in_role(
         self,
         identity: ExternalIdentity,
         groups: frozenset[str],
         roles: frozenset[str],
-        policy: SignInRules | Role,
+        policy: SignInRules,
     ) -> Role:
         """Resolve the role before publishing the identity changes.
 
@@ -580,8 +583,8 @@ class InMemoryExternalIdentityRepository:
         found = Memberships(provider=identity.provider, groups=groups, roles=roles)
         return sign_in_role(
             RoleSnapshot(
-                stored=tuple(self._rules.values()),
-                accounts=self.accounts.current_accounts(),
+                stored=tuple(self.role_repository.rules.values()),
+                accounts=_current_accounts(self.accounts),
                 memberships={identity.account_id: found},
             ),
             identity.account_id,
@@ -690,7 +693,7 @@ class InMemoryExternalIdentityRepository:
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
         *,
-        role_policy: SignInRules | Role | None = None,
+        role_policy: SignInRules,
     ) -> LinkOutcome:
         """Store a new account, its link, its groups and its roles, all or nothing.
 
@@ -699,17 +702,14 @@ class InMemoryExternalIdentityRepository:
             identity: Its link.
             groups: Its groups.
             roles: Its role claim values.
-            role_policy: Evaluate the role during insertion, defaulting to the supplied role.
+            role_policy: The configured policy to evaluate during the write.
 
         Returns:
             The created account, ``username_taken`` or ``already_linked``.
         """
         if (identity.issuer, identity.subject) in self.links:
             return "already_linked"
-        if role_policy is not None:
-            account = replace(
-                account, role=self._sign_in_role(identity, groups, roles, role_policy)
-            )
+        account = replace(account, role=self._sign_in_role(identity, groups, roles, role_policy))
         if not await self.accounts.add(account):
             return "username_taken"
         self.links[identity.issuer, identity.subject] = identity
@@ -721,7 +721,7 @@ class InMemoryExternalIdentityRepository:
         self,
         identity: ExternalIdentity,
         *,
-        role: Role | SignInRules,
+        role_policy: SignInRules,
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
     ) -> Role:
@@ -729,15 +729,15 @@ class InMemoryExternalIdentityRepository:
 
         Args:
             identity: The link as it is now.
-            role: Policy to evaluate under the lock, or a fixed provider role.
+            role_policy: The configured policy to evaluate during the write.
             groups: The account's groups now.
             roles: The account's role claim values now.
 
         Returns:
             The role committed with this sign-in.
         """
-        authorized = self._sign_in_role(identity, groups, roles, role)
-        self.accounts.apply_roles({identity.account_id: authorized})
+        authorized = self._sign_in_role(identity, groups, roles, role_policy)
+        _apply_roles(self.accounts, {identity.account_id: authorized})
         self.links[identity.issuer, identity.subject] = identity
         self.groups[identity.account_id] = groups
         self.roles[identity.account_id] = roles
@@ -748,7 +748,7 @@ class InMemoryExternalIdentityRepository:
         claimed: ExternalIdentity,
         checked: ExternalIdentity,
         *,
-        role: Role | SignInRules,
+        role_policy: SignInRules,
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
     ) -> bool:
@@ -757,7 +757,7 @@ class InMemoryExternalIdentityRepository:
         Args:
             claimed: The link as ``claim_due`` returned it.
             checked: The link after the check.
-            role: Policy to evaluate under the lock, or a fixed provider role.
+            role_policy: The configured policy to evaluate during the write.
             groups: The account's groups now.
             roles: The account's role claim values now.
 
@@ -770,7 +770,7 @@ class InMemoryExternalIdentityRepository:
             return False
         if _revision(current) != _revision(claimed):
             return False
-        await self.record_check(checked, role=role, groups=groups, roles=roles)
+        await self.record_check(checked, role_policy=role_policy, groups=groups, roles=roles)
         return True
 
     async def revoke(self, account_id: AccountId, now: datetime) -> None:
@@ -950,12 +950,13 @@ class InMemoryRoleRuleRepository:
         if recompute is not None:
             snapshot = RoleSnapshot(
                 stored=tuple(proposed.values()),
-                accounts=self.accounts.current_accounts(),
+                accounts=_current_accounts(self.accounts),
                 memberships=self.memberships(),
             )
             roles = recompute(snapshot)
-            self.accounts.apply_roles(
-                {key: value for key, value in roles.items() if key in snapshot.memberships}
+            _apply_roles(
+                self.accounts,
+                {key: value for key, value in roles.items() if key in snapshot.memberships},
             )
         self.rules.clear()
         self.rules.update(proposed)

@@ -652,7 +652,7 @@ class ExternalIdentityRepository(Protocol):
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
         *,
-        role_policy: SignInRules | Role | None = None,
+        role_policy: SignInRules,
     ) -> LinkOutcome:
         """Store a new account, its link, its groups and its roles, all or nothing.
 
@@ -661,11 +661,15 @@ class ExternalIdentityRepository(Protocol):
             identity: Its link.
             groups: Its groups, as ExactDocs stores them.
             roles: Its role claim values.
-            role_policy: Evaluate the role during insertion, defaulting to the supplied role.
+            role_policy: The configured policy to evaluate during the write.
 
         Returns:
             The created account; ``username_taken`` when another account has the username;
             ``already_linked`` when the identity was linked meanwhile (nothing is stored).
+
+        Raises:
+            AccountDisabledError: A disable won the write turn.
+            LastOperatorError: The change would demote the last enabled admin.
         """
         ...
 
@@ -673,7 +677,7 @@ class ExternalIdentityRepository(Protocol):
         self,
         identity: ExternalIdentity,
         *,
-        role: Role | SignInRules,
+        role_policy: SignInRules,
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
     ) -> Role:
@@ -684,12 +688,16 @@ class ExternalIdentityRepository(Protocol):
 
         Args:
             identity: The link as it is now.
-            role: Policy to evaluate under the lock, or a fixed provider role.
+            role_policy: The configured policy to evaluate during the write.
             groups: The account's groups now, as ExactDocs stores them.
             roles: The account's role claim values now.
 
         Returns:
             The role committed with this sign-in.
+
+        Raises:
+            AccountDisabledError: A disable won the write turn.
+            LastOperatorError: The change would demote the last enabled admin.
         """
         ...
 
@@ -698,7 +706,7 @@ class ExternalIdentityRepository(Protocol):
         claimed: ExternalIdentity,
         checked: ExternalIdentity,
         *,
-        role: Role | SignInRules,
+        role_policy: SignInRules,
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
     ) -> bool:
@@ -714,12 +722,16 @@ class ExternalIdentityRepository(Protocol):
         Args:
             claimed: The link as ``claim_due`` returned it.
             checked: The link after the check.
-            role: Policy to evaluate under the lock, or a fixed provider role.
+            role_policy: The configured policy to evaluate during the write.
             groups: The account's groups now, as ExactDocs stores them.
             roles: The account's role claim values now.
 
         Returns:
             ``True`` when stored; ``False`` when the link had changed (nothing is stored).
+
+        Raises:
+            AccountDisabledError: A disable won the write turn.
+            LastOperatorError: The change would demote the last enabled admin.
         """
         ...
 
@@ -826,6 +838,10 @@ class RoleRuleRepository(Protocol):
 
         Returns:
             ``True`` when stored; ``False`` for a duplicate (nothing is stored).
+
+        Raises:
+            NotAnOperatorError: The editor lost admin access before the write.
+            LastOperatorError: The edit would leave no enabled admin.
         """
         ...
 
@@ -838,6 +854,10 @@ class RoleRuleRepository(Protocol):
 
         Returns:
             The rule removed, or ``None`` when none has that ID.
+
+        Raises:
+            NotAnOperatorError: The editor lost admin access before the write.
+            LastOperatorError: The edit would leave no enabled admin.
         """
         ...
 

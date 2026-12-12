@@ -1,4 +1,4 @@
-"""Rule edits and account roles commit together, even across separate SQL pools (#811)."""
+"""Shared account, provider and connection fixtures for identity write races."""
 
 from collections import UserDict
 from collections.abc import AsyncIterator
@@ -26,6 +26,7 @@ from exactdocs.identity.models import (
     ExternalIdentity,
     Role,
     SignInPolicy,
+    SignInRules,
     Username,
 )
 from exactdocs.identity.use_cases import (
@@ -85,7 +86,7 @@ def memory_editors() -> Editors:
         accounts=accounts,
         rules=RoleRules(
             policies={"corp": POLICY},
-            stored=externals.role_repository(),
+            stored=externals.role_repository,
         ),
         log=log,
         clock=SystemClock(),
@@ -95,12 +96,12 @@ def memory_editors() -> Editors:
 
 @pytest.fixture(params=["memory", *SQL_BACKENDS])
 async def editors(request: pytest.FixtureRequest) -> AsyncIterator[Editors]:
-    log = memory.InMemoryAccessLog()
     if request.param == "memory":
         yield memory_editors()
         return
     if request.param == "postgres":
         request.getfixturevalue("on_postgres")
+    log = memory.InMemoryAccessLog()
     container = Container.build(Settings())
     async with container.running(jobs=False):
         other = open_database(Settings())
@@ -133,7 +134,10 @@ async def member(editors: Editors, name: str, role: Role) -> None:
         access_until=NOW + timedelta(hours=25),
     )
     assert (
-        await editors.externals.create_linked_account(account, link, frozenset({name})) == account
+        await editors.externals.create_linked_account(
+            account, link, frozenset({name}), role_policy=SignInRules(fixed=account.role)
+        )
+        == account
     )
 
 

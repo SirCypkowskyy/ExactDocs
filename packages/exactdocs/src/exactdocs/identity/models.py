@@ -1330,10 +1330,12 @@ class RoleSnapshot:
 class SignInRules:
     """Configured policy only. The repository supplies live stored rules at write time."""
 
-    configured: tuple[RoleRule, ...]
+    configured: tuple[RoleRule, ...] = ()
     """Rules from the configuration file."""
-    policies: Mapping[str, SignInPolicy]
+    policies: Mapping[str, SignInPolicy] = field(default_factory=dict)
     """How each provider matches claims."""
+    fixed: Role | None = None
+    """A provider role independent of stored rules, such as a Cloudflare email match."""
 
 
 def keeps_an_enabled_admin(accounts: Iterable[Account], roles: Mapping[AccountId, Role]) -> bool:
@@ -1352,8 +1354,7 @@ def keeps_an_enabled_admin(accounts: Iterable[Account], roles: Mapping[AccountId
 def instance_roles_after_edit(
     snapshot: RoleSnapshot,
     *,
-    configured: tuple[RoleRule, ...],
-    policies: Mapping[str, SignInPolicy],
+    policy: SignInRules,
     provider: str | None,
     actor: AccountId,
 ) -> dict[AccountId, Role]:
@@ -1361,8 +1362,7 @@ def instance_roles_after_edit(
 
     Args:
         snapshot: Proposed stored rules and current accounts and memberships.
-        configured: Rules from the configuration file.
-        policies: Policies by provider name.
+        policy: Configured rules and provider policies.
         provider: Provider whose rule changed.
         actor: Account requesting the edit.
 
@@ -1375,11 +1375,11 @@ def instance_roles_after_edit(
     """
     if not any(a.id == actor and not a.is_disabled and a.is_operator for a in snapshot.accounts):
         raise NotAnOperatorError(ROLE_RULES_ACTION)
-    rules = (*configured, *snapshot.stored)
+    rules = (*policy.configured, *snapshot.stored)
     roles = {
-        account: instance_role_by_rules(rules, found, policies)
+        account: instance_role_by_rules(rules, found, policy.policies)
         for account, found in snapshot.memberships.items()
-        if found.provider == provider and provider in policies
+        if found.provider == provider and provider in policy.policies
     }
     if not keeps_an_enabled_admin(snapshot.accounts, roles):
         msg = "changing this rule would leave no enabled admin"
@@ -1387,7 +1387,7 @@ def instance_roles_after_edit(
     return roles
 
 
-def sign_in_role(snapshot: RoleSnapshot, account_id: AccountId, policy: SignInRules | Role) -> Role:
+def sign_in_role(snapshot: RoleSnapshot, account_id: AccountId, policy: SignInRules) -> Role:
     """Evaluate the provider answer against the rules at the time of the write.
 
     Args:
@@ -1403,8 +1403,8 @@ def sign_in_role(snapshot: RoleSnapshot, account_id: AccountId, policy: SignInRu
         LastOperatorError: The only enabled operator would lose its role.
     """
     role = (
-        policy
-        if isinstance(policy, Role)
+        policy.fixed
+        if policy.fixed is not None
         else instance_role_by_rules(
             (*policy.configured, *snapshot.stored),
             snapshot.memberships[account_id],

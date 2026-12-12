@@ -750,10 +750,10 @@ class IdentifyAccessCallerUseCase:
                         next_check_at=until,
                         access_until=until,
                     ),
-                    role=role,
+                    role_policy=SignInRules(fixed=role),
                     groups=frozenset(),
                 )
-            except LastOperatorError:
+            except AccountDisabledError, LastOperatorError:
                 await self.externals.revoke(account.id, now)
                 return None
         return replace(account, role=role)
@@ -794,7 +794,10 @@ class IdentifyAccessCallerUseCase:
                 created_at=now,
             )
             outcome = await self.externals.create_linked_account(
-                account, replace(identity, account_id=account.id), frozenset()
+                account,
+                replace(identity, account_id=account.id),
+                frozenset(),
+                role_policy=SignInRules(fixed=role),
             )
             if isinstance(outcome, Account):
                 logger.info("Cloudflare Access: created account %r", username.value)
@@ -1885,7 +1888,7 @@ class FinishExternalSignInUseCase:
                 await self._end_access(account.id, now)
             logger.info("external sign-in through %s refused: not in an allowed group", policy.name)
             raise NotAllowedError
-        role = _sign_in_rules(self.rules, policy, claims)
+        role_policy = _sign_in_rules(self.rules, policy, claims)
         groups = policy.stored_groups(claims.groups)
         sealed = None if grant.refresh_token is None else self.box.seal(grant.refresh_token)
         identity = ExternalIdentity(
@@ -1903,7 +1906,7 @@ class FinishExternalSignInUseCase:
             try:
                 committed = await self.externals.record_check(
                     replace(identity, account_id=account.id),
-                    role=role,
+                    role_policy=role_policy,
                     groups=groups,
                     roles=claims.roles,
                 )
@@ -1911,7 +1914,9 @@ class FinishExternalSignInUseCase:
                 await self._end_access(account.id, now)
                 raise
             return replace(account, role=committed)
-        return await self._create_account(policy, grant, identity, role=role, groups=groups)
+        return await self._create_account(
+            policy, grant, identity, role_policy=role_policy, groups=groups
+        )
 
     async def _linked_sign_in(
         self,
@@ -1957,7 +1962,7 @@ class FinishExternalSignInUseCase:
         grant: ExternalGrant,
         identity: ExternalIdentity,
         *,
-        role: Role | SignInRules,
+        role_policy: SignInRules,
         groups: frozenset[str],
     ) -> Account:
         """Create the account of a first sign-in (just in time), linked to the identity.
@@ -1969,7 +1974,7 @@ class FinishExternalSignInUseCase:
             policy: The provider's policy.
             grant: The validated claims and the refresh token.
             identity: The link to store (its account id is filled in here).
-            role: The configured policy to evaluate during insertion.
+            role_policy: The configured policy to evaluate during insertion.
             groups: The new account's groups.
 
         Returns:
@@ -1992,7 +1997,7 @@ class FinishExternalSignInUseCase:
             )
             linked = replace(identity, account_id=account.id)
             outcome = await self.externals.create_linked_account(
-                account, linked, groups, grant.claims.roles, role_policy=role
+                account, linked, groups, grant.claims.roles, role_policy=role_policy
             )
             if isinstance(outcome, Account):
                 return outcome
@@ -2372,7 +2377,7 @@ class RevalidateExternalAccountsUseCase:
                     next_check_at=now + policy.revalidate_every,
                     access_until=policy.access_until(now, refreshable=True),
                 ),
-                role=_sign_in_rules(self.rules, policy, claims),
+                role_policy=_sign_in_rules(self.rules, policy, claims),
                 groups=policy.stored_groups(claims.groups),
                 roles=claims.roles,
             )
@@ -2547,7 +2552,7 @@ class RoleRules:
 
 def _sign_in_rules(
     rules: RoleRules | None, policy: SignInPolicy, claims: ExternalClaims
-) -> SignInRules | Role:
+) -> SignInRules:
     """Capture only static policy before the repository takes its write turn.
 
     Args:
@@ -2559,7 +2564,7 @@ def _sign_in_rules(
         Configured rules, or the provider role when no rule store is used.
     """
     if rules is None:
-        return policy.role_for(claims.groups)
+        return SignInRules(fixed=policy.role_for(claims.groups))
     return SignInRules(configured=tuple(rules.configured()), policies=rules.policies)
 
 
@@ -3368,8 +3373,9 @@ class RuleAdmin:
             return None
         return partial(
             instance_roles_after_edit,
-            configured=tuple(self.rules.configured()),
-            policies=self.rules.policies,
+            policy=SignInRules(
+                configured=tuple(self.rules.configured()), policies=self.rules.policies
+            ),
             provider=rule.provider,
             actor=actor,
         )
@@ -3450,6 +3456,10 @@ class AddRoleRuleUseCase:
     Library roles and creation follow at the next request. An ``instance_admin`` rule also
     sets the role of every account its provider created now, from the memberships of their latest
     check, so nobody has to sign in again.
+
+    Raises:
+        NotAnOperatorError: The caller lacks admin access at authorization or commit.
+        LastOperatorError: The edit would leave no enabled admin.
     """
 
     admin: RuleAdmin
@@ -3513,6 +3523,10 @@ class RemoveRoleRuleUseCase:
     Library roles and creation end at the next request. Removing an ``instance_admin`` rule
     also sets the role of every account its provider created now; it is refused when no enabled
     admin would remain.
+
+    Raises:
+        NotAnOperatorError: The caller lacks admin access at authorization or commit.
+        LastOperatorError: The edit would leave no enabled admin.
     """
 
     admin: RuleAdmin

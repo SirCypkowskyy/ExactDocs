@@ -1339,7 +1339,7 @@ class SqliteExternalIdentityRepository:
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
         *,
-        role_policy: SignInRules | Role | None = None,
+        role_policy: SignInRules,
     ) -> LinkOutcome:
         """Store the account, its link, its groups and its roles in one transaction.
 
@@ -1352,18 +1352,15 @@ class SqliteExternalIdentityRepository:
             identity: Its link.
             groups: Its groups.
             roles: Its role claim values.
-            role_policy: Evaluate the role during insertion, defaulting to the supplied role.
+            role_policy: The configured policy to evaluate during the write.
 
         Returns:
             The created account, ``username_taken`` or ``already_linked``.
         """
         try:
             async with self.engine.execution_options(begin_immediate=True).begin() as connection:
-                if role_policy is not None:
-                    authorized = await _sign_in_role(
-                        connection, identity, groups, roles, role_policy
-                    )
-                    account = replace(account, role=authorized)
+                authorized = await _sign_in_role(connection, identity, groups, roles, role_policy)
+                account = replace(account, role=authorized)
                 await _insert_origin(connection, account, identity, groups, roles)
         except IntegrityError:
             if await self.get(identity.issuer, identity.subject) is not None:
@@ -1375,7 +1372,7 @@ class SqliteExternalIdentityRepository:
         self,
         identity: ExternalIdentity,
         *,
-        role: Role | SignInRules,
+        role_policy: SignInRules,
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
     ) -> Role:
@@ -1383,7 +1380,7 @@ class SqliteExternalIdentityRepository:
 
         Args:
             identity: The link as it is now.
-            role: Policy to evaluate under the lock, or a fixed provider role.
+            role_policy: The configured policy to evaluate during the write.
             groups: The account's groups now.
             roles: The account's role claim values now.
 
@@ -1399,7 +1396,7 @@ class SqliteExternalIdentityRepository:
         )
         account = update(accounts).where(accounts.c.id == identity.account_id)
         async with self.engine.execution_options(begin_immediate=True).begin() as connection:
-            authorized = await _sign_in_role(connection, identity, groups, roles, role)
+            authorized = await _sign_in_role(connection, identity, groups, roles, role_policy)
             await connection.execute(link.values(values))
             await connection.execute(account.values(role=authorized.value))
             await _replace_groups(connection, identity.account_id, groups, roles)
@@ -1410,7 +1407,7 @@ class SqliteExternalIdentityRepository:
         claimed: ExternalIdentity,
         checked: ExternalIdentity,
         *,
-        role: Role | SignInRules,
+        role_policy: SignInRules,
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
     ) -> bool:
@@ -1426,7 +1423,7 @@ class SqliteExternalIdentityRepository:
         Args:
             claimed: The link as ``claim_due`` returned it.
             checked: The link after the check.
-            role: Policy to evaluate under the lock, or a fixed provider role.
+            role_policy: The configured policy to evaluate during the write.
             groups: The account's groups now.
             roles: The account's role claim values now.
 
@@ -1455,7 +1452,7 @@ class SqliteExternalIdentityRepository:
         async with self.engine.execution_options(begin_immediate=True).begin() as connection:
             if (await connection.execute(link.values(values))).rowcount != 1:
                 return False
-            authorized = await _sign_in_role(connection, checked, groups, roles, role)
+            authorized = await _sign_in_role(connection, checked, groups, roles, role_policy)
             await connection.execute(account.values(role=authorized.value))
             await _replace_groups(connection, claimed.account_id, groups, roles)
         return True
@@ -1647,7 +1644,7 @@ async def _sign_in_role(
     identity: ExternalIdentity,
     groups: frozenset[str],
     roles: frozenset[str],
-    policy: SignInRules | Role,
+    policy: SignInRules,
 ) -> Role:
     """Read the signing account and the enabled admins in the current write turn.
 
@@ -1671,7 +1668,7 @@ async def _sign_in_role(
     )
     found = Memberships(provider=identity.provider, groups=groups, roles=roles)
     snapshot = RoleSnapshot(
-        stored=tuple(await _stored(connection)) if isinstance(policy, SignInRules) else (),
+        stored=tuple(await _stored(connection)) if policy.fixed is None else (),
         accounts=tuple(map(_account, rows)),
         memberships={identity.account_id: found},
     )

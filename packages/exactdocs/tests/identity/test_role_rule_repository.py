@@ -45,7 +45,7 @@ async def stores(request: pytest.FixtureRequest) -> AsyncIterator[Stores]:
     if request.param == "memory":
         externals = InMemoryExternalIdentityRepository(accounts=InMemoryAccountRepository())
         yield Stores(
-            rules=externals.role_repository(),
+            rules=externals.role_repository,
             private=InMemoryPrivateLibraries(),
         )
         return

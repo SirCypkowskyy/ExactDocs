@@ -529,7 +529,7 @@ async def test_two_concurrent_first_sign_ins_end_up_on_one_account() -> None:
             groups: frozenset[str],
             roles: frozenset[str] = frozenset(),
             *,
-            role_policy: SignInRules | Role | None = None,
+            role_policy: SignInRules,
         ) -> LinkOutcome:
             if not self.raced:  # the other sign-in wins first
                 self.raced = True
@@ -541,7 +541,12 @@ async def test_two_concurrent_first_sign_ins_end_up_on_one_account() -> None:
                     created_at=START,
                 )
                 won = replace(identity, account_id=winner.id)
-                assert await self.inner.create_linked_account(winner, won, groups) == winner
+                assert (
+                    await self.inner.create_linked_account(
+                        winner, won, groups, role_policy=SignInRules(fixed=winner.role)
+                    )
+                    == winner
+                )
             return await self.inner.create_linked_account(
                 account, identity, groups, roles, role_policy=role_policy
             )

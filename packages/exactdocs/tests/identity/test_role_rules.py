@@ -137,7 +137,7 @@ def build(
     accounts = InMemoryAccountRepository()
     provider = Provider()
     externals = InMemoryExternalIdentityRepository(accounts=accounts)
-    rules = externals.role_repository()
+    rules = externals.role_repository
     private = InMemoryPrivateLibraries()
     grants = InMemoryLibraryGrantRepository()
     log = InMemoryAccessLog()
