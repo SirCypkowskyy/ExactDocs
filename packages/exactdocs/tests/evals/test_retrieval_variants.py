@@ -101,12 +101,12 @@ def test_clean_tokens_find_a_method_written_with_its_dot_and_stemming_an_ending(
     assert _ids(index, text_only(stem=True), _case("validate handler")) == ["events"]
 
 
-def test_the_recorded_variants_files_load() -> None:
-    hybrid = load_variants(VARIANTS_FILE.with_name("variants-hybrid.yaml"))
+def test_the_recorded_variants_file_loads_with_one_name_per_variant() -> None:
+    declared = load_variants(VARIANTS_FILE)
 
-    assert load_variants()[0].name == "bm25"
-    assert hybrid[0].name == "hybrid:bge-small-cpu"  # what the hybrid rows are tested against
-    assert len({v.name for v in hybrid}) == len(hybrid)
+    assert declared[0].name == "bm25"
+    assert len({v.name for v in declared}) == len(declared)
+    assert "hybrid:bge-small-cpu" in {v.name for v in declared}  # what --against picks
 
 
 def test_weights_are_one_per_column_of_the_variant_s_table() -> None:
@@ -290,6 +290,16 @@ def test_the_command_tests_every_variant_against_the_shipped_search(tmp_path: Pa
     assert by_name["reranked"].budget == "local"
     assert by_name["reranked"].rows[0].search_ms >= 250.0  # the reranker's recorded time counts
     assert (out / f"{REPORT_NAME}.md").read_text("utf-8").startswith("# Retrieval variants")
+
+    out = tmp_path / "against"
+    assert main([*run, "--out", str(out), "--against", "content", "--only", "bm25"]) == 0
+    report = RetrievalBenchReport.model_validate_json(
+        (out / f"{REPORT_NAME}.json").read_text("utf-8")
+    )
+    assert [r.configuration for r in report.results] == ["content", "bm25"]
+    assert report.results[1].versus_default is not None
+    assert report.results[1].versus_default.configuration == "content"
+    assert main([*run, "--out", str(out), "--against", "nothing"]) == 2
 
     # the search shipped since #732 gives each case the rank the app's own search gives it
     plain = ["--configs", "bm25", "--chunkings", "default", "--part", "held-out"]

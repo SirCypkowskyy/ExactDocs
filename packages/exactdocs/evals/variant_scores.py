@@ -1,20 +1,15 @@
 """Score the candidates of ``just retrieval-variants --candidates`` with a reranker (#735).
 
 The variants tool reads a reranker's scores from a file, so a model it needs is never a
-dependency of ExactDocs. This script writes such a file, for one of three kinds of reranker or
-for a dense ranking:
+dependency of ExactDocs. This script writes such a file, for one of three kinds of reranker:
 
 - ``cross-encoder``: a local cross-encoder, run by sentence-transformers on the best device;
 - ``cohere``: a Cohere-compatible ``/rerank`` endpoint (Jina, Cohere, Voyage), its key in
   ``RERANK_API_KEY``;
 - ``judge``: an LLM behind an OpenAI-compatible endpoint, asked with the judge's own instructions,
-  its key in ``JUDGE_API_KEY``;
-- ``dense``: a local embedding model run by fastembed on the CPU, as ExactDocs runs one, over
-  every chunk ``--chunks`` wrote, with the query and passage prefixes its model card asks for; it
-  keeps each case's best ``--depth`` chunks by cosine.
+  its key in ``JUDGE_API_KEY``.
 
-It times the scoring of each case's candidates (for ``dense``, embedding the query), one case at
-a time. Run it with the extra
+It times the scoring of each case's candidates, one case at a time. Run it with the extra
 packages it needs, never in CI::
 
     uv run --with sentence-transformers python packages/exactdocs/evals/variant_scores.py
@@ -30,7 +25,7 @@ import re
 import sys
 import time
 import urllib.request
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from importlib import import_module
 from pathlib import Path
 from typing import Any, Final
@@ -194,67 +189,6 @@ def judge(model: str, url: str, cut: int) -> Scorer:
     return score
 
 
-def dense(
-    model: str,
-    corpus: dict[str, Any],
-    *,
-    depth: int,
-    query_prefix: str,
-    passage_prefix: str,
-    window: int | None,
-) -> tuple[dict[str, dict[str, float]], dict[str, float], dict[str, str | int | float]]:
-    """Rank every case's version by cosine to the question with a local embedding model.
-
-    Args:
-        model: Its name, as fastembed lists it.
-        corpus: What ``just retrieval-variants --chunks`` wrote.
-        depth: The chunks kept per case, best first.
-        query_prefix: What the model card puts in front of a query.
-        passage_prefix: What it puts in front of a passage.
-        window: The most tokens of a passage read; None: the model's own limit.
-
-    Returns:
-        The scores by case and chunk ID, the time embedding each question took, and how it ran.
-    """
-    numpy = import_module("numpy")
-    embedder = import_module("fastembed").TextEmbedding(model)
-    tokenizer = getattr(embedder.model, "tokenizer", None)  # an ONNX model's, loaded
-    if window is not None and tokenizer is not None:
-        tokenizer.enable_truncation(max_length=window)
-    texts = sorted({c["text"] for c in corpus["chunks"]}, key=len)  # less padding per batch
-    started = time.perf_counter()
-    vectors = numpy.array(
-        list(embedder.passage_embed([passage_prefix + t for t in texts], batch_size=16))
-    )
-    indexed = time.perf_counter() - started
-    vectors /= numpy.linalg.norm(vectors, axis=1, keepdims=True)
-    at = {t: i for i, t in enumerate(texts)}
-    scores: dict[str, dict[str, float]] = {}
-    latency: dict[str, float] = {}
-    for case in corpus["cases"]:
-        wanted = (case["project"], case["version"])
-        found = [c for c in corpus["chunks"] if (c["project"], c["version"]) == wanted]
-        started = time.perf_counter()
-        query = numpy.array(next(iter(embedder.query_embed(query_prefix + case["query"]))))
-        latency[case["name"]] = round((time.perf_counter() - started) * 1000, 1)
-        near = vectors[[at[c["text"]] for c in found]] @ (query / numpy.linalg.norm(query))
-        scores[case["name"]] = {
-            found[i]["chunk_id"]: float(near[i])
-            for i in sorted(range(len(found)), key=lambda i: -near[i])[:depth]
-        }
-    about: dict[str, str | int | float] = {
-        "kind": "dense",
-        "depth": depth,
-        "query_prefix": query_prefix,
-        "passage_prefix": passage_prefix,
-        "window": window or 0,
-        "device": "cpu",
-        "texts": len(texts),
-        "index_seconds": round(indexed, 1),
-    }
-    return scores, latency, about
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     """Score every case's candidates and write the scores file.
 
@@ -265,33 +199,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         The exit code.
     """
     parser = argparse.ArgumentParser(prog="variant-scores", description=__doc__)
-    parser.add_argument("kind", choices=["cross-encoder", "cohere", "judge", "dense"])
+    parser.add_argument("kind", choices=["cross-encoder", "cohere", "judge"])
     parser.add_argument("model")
-    parser.add_argument("candidates", type=Path, help="what --candidates (dense: --chunks) wrote")
+    parser.add_argument("candidates", type=Path, help="what --candidates wrote")
     parser.add_argument("out", type=Path, help="the scores file, <scores folder>/<name>.json")
     parser.add_argument("--url", default="", help="the endpoint of cohere and judge")
-    parser.add_argument(
-        "--depth", type=int, default=32, help="candidates scored per case; dense: chunks kept"
-    )
-    parser.add_argument("--window", type=int, help="local: tokens read (cross-encoder: 1024)")
-    parser.add_argument("--query-prefix", default="", help="dense: the model card's query prefix")
-    parser.add_argument("--passage-prefix", default="", help="dense: its passage prefix")
+    parser.add_argument("--depth", type=int, default=32, help="candidates scored per case")
+    parser.add_argument("--window", type=int, default=1024, help="cross-encoder: tokens read")
     parser.add_argument("--batch", type=int, default=8, help="cross-encoder: candidates per pass")
     parser.add_argument("--cut", type=int, default=8000, help="hosted: characters per candidate")
     parser.add_argument("--heading", action="store_true", help="put the heading path first")
     args = parser.parse_args(argv)
-    if args.kind == "dense":
-        scores, latency, about = dense(
-            args.model,
-            json.loads(args.candidates.read_text("utf-8")),
-            depth=args.depth,
-            query_prefix=args.query_prefix,
-            passage_prefix=args.passage_prefix,
-            window=args.window,
-        )
-        return _write(args.out, args.model, about, scores, latency)
     score = (
-        cross_encoder(args.model, args.window or 1024, args.batch)
+        cross_encoder(args.model, args.window, args.batch)
         if args.kind == "cross-encoder"
         else (cohere if args.kind == "cohere" else judge)(args.model, args.url, args.cut)
     )
@@ -308,33 +228,30 @@ def main(argv: Sequence[str] | None = None) -> int:
         latency[case["name"]] = round((time.perf_counter() - started) * 1000, 1)
         scores[case["name"]] = {c["chunk_id"]: s for c, s in zip(found, said, strict=True)}
     about = {"kind": args.kind, "depth": args.depth, "heading": args.heading}
-    return _write(args.out, args.model, about, scores, latency)
+    write_scores(args.out, args.model, about, scores, latency)
+    return 0
 
 
-def _write(
+def write_scores(
     out: Path,
     model: str,
-    about: dict[str, Any],
-    scores: dict[str, dict[str, float]],
-    latency: dict[str, float],
-) -> int:
-    """Write the scores file.
+    about: Mapping[str, object],
+    scores: Mapping[str, Mapping[str, float]],
+    latency: Mapping[str, float],
+) -> None:
+    """Write a scores file, as ``retrieval_eval.variants.Scores`` reads it.
 
     Args:
-        out: The scores file.
+        out: The file, ``<scores folder>/<name>.json``.
         model: The model's name.
         about: How it ran.
-        scores: By case and chunk ID.
-        latency: By case, in milliseconds.
-
-    Returns:
-        The exit code.
+        scores: By case name, then chunk ID; higher is better.
+        latency: By case name, in milliseconds.
     """
     record = {"model": model, "about": about, "scores": scores, "latency_ms": latency}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(record), "utf-8")
     sys.stdout.write(f"{out}: {len(scores)} cases\n")
-    return 0
 
 
 if __name__ == "__main__":

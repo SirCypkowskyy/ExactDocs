@@ -7,9 +7,9 @@
     - It keeps the corpus as the importer stored it and builds the index in process, as ExactDocs'
       SQLite index is built. Its plain variant is the search before #732 (index format 2);
       `prefix: all` with `tokens: beside` gives every case the rank the app gives it now.
-    - Each variant is tested against the shipped search by the benchmark's paired tests, on one
-      part of the golden set: settings are chosen with `--part tuning`, results published from
-      `--part held-out`.
+    - Each variant is tested against the shipped search, or the variant `--against` names, by
+      the benchmark's paired tests, on one part of the golden set: settings are chosen with
+      `--part tuning`, results published from `--part held-out`.
     - A reranker or an embedding model never becomes a dependency: its scores are read from a
       file that `variant_scores.py` writes.
 
@@ -37,7 +37,8 @@ just retrieval-variants --offline --part tuning --only 'content-*,news-*'
    article as `search_docs` groups them.
 4. Each case is scored by chunk ID with the benchmark's own rows
    ([metrics](retrieval-benchmark.md#metrics)), and each variant is tested against the first one
-   in the file, the shipped search.
+   in the file, the shipped search, or against the variant `--against <name>` names (which then
+   runs first, whatever `--only` picks).
 
 The report is `<out>/retrieval-variants.json` and `.md` (default `reports/evals/variants/`), in
 the retrieval benchmark's format. A test holds the plain variant to the rank the app's own search
@@ -86,22 +87,23 @@ JUDGE_API_KEY=... uv run python packages/exactdocs/evals/variant_scores.py \
   --url https://openrouter.ai/api/v1/chat/completions --cut 3000
 ```
 
-A dense ranking is written the same way from every chunk of the versions asked, which
-`--chunks <file>` lists with the text ExactDocs embeds (the heading path, then the chunk; the
-stored chunks hold no article title). `dense` embeds them with fastembed on the CPU, as
-ExactDocs' local embedder does, behind the prefixes the model card asks for, and keeps each case's
-best `--depth` chunks by cosine:
+A dense ranking is written from every chunk of the versions asked, which `--chunks <file>` lists
+with the text ExactDocs embeds (the heading path, then the chunk; the stored chunks hold no
+article title). `run_dense_scores.py` embeds them with ExactDocs' own local embedder, a model
+pulled with `exactdocs models pull` and bound as the app binds it, so a query gets the
+instruction the app puts in front of it for that model. It keeps each case's best `--depth`
+chunks by cosine. Only what the app cannot set is an option: `--query-prefix` for a model the app
+gives no instruction (it refuses one that has an instruction), `--passage-prefix`, and
+`--window`, the most tokens of a chunk read (it fails when the model's tokenizer cannot be
+reached rather than run without it):
 
 ```bash
 just retrieval-variants --offline --only none --chunks chunks.json
-uv run python packages/exactdocs/evals/variant_scores.py dense nomic-ai/nomic-embed-text-v1.5 \
+exactdocs models pull nomic-ai/nomic-embed-text-v1.5
+uv run python packages/exactdocs/evals/run_dense_scores.py nomic-ai/nomic-embed-text-v1.5 \
   chunks.json scores/dense-nomic-embed-v1.5.json --depth 50 --window 512 \
   --query-prefix 'search_query: ' --passage-prefix 'search_document: '
 ```
-
-`packages/exactdocs/evals/golden/variants-hybrid.yaml` holds the hybrid rows of #732 with
-hybrid search as shipped first, so `--variants` with it tests each of them against that instead
-of BM25.
 
 The judge is asked with ExactDocs' own judge instructions. A hosted run costs money and is started
 by hand, never in CI. The scores behind the recorded run are kept in

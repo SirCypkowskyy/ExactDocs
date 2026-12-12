@@ -207,7 +207,9 @@ class Variant(_Model):
 
 
 def load_variants(path: Path = VARIANTS_FILE) -> list[Variant]:
-    """Read a variants file: the first variant is the one the others are tested against.
+    """Read a variants file.
+
+    The first variant is the one the others are tested against, unless ``--against`` names another.
 
     Args:
         path: The YAML file (``variants: [...]``).
@@ -868,6 +870,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--variants", type=Path, default=VARIANTS_FILE, help="the variants file")
     parser.add_argument("--only", default="*", help="comma-separated names or shell patterns")
+    parser.add_argument(
+        "--against", help="the variant every other is tested against (default: the first)"
+    )
     parser.add_argument("--part", choices=PARTS, help="ask one part of the golden set")
     parser.add_argument("--scores", type=Path, help="the folder of recorded model scores")
     parser.add_argument(
@@ -896,9 +901,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         argv: The arguments; ``sys.argv`` by default.
 
     Returns:
-        The exit code: 1 when the corpus cannot be fetched.
+        The exit code: 1 when the corpus cannot be fetched, 2 when ``--against`` names no variant.
     """
     args = _parser().parse_args(argv)
+    declared = load_variants(args.variants)
+    against = [v for v in declared if v.name == (args.against or declared[0].name)]
+    if not against:
+        sys.stderr.write(f"--against {args.against}: no such variant in {args.variants}\n")
+        return 2
     projects = selected(load_corpus(args.corpus), args.projects)
     try:
         repos = {p.id: fetch(p, args.cache_dir, offline=args.offline) for p in projects}
@@ -909,10 +919,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     golden.cases = [c for c in golden.cases if c.inputs.project in {p.id for p in projects}]
     if args.part is not None:
         golden = part_of(golden, args.part, load_split(args.cases.parent / SPLIT_FILE.name))
-    declared = load_variants(args.variants)
     patterns = [p.strip() for p in args.only.split(",") if p.strip()]
-    picked = [declared[0]] + [
-        v for v in declared[1:] if any(fnmatch.fnmatchcase(v.name, p) for p in patterns)
+    picked = against + [
+        v
+        for v in declared
+        if v is not against[0] and any(fnmatch.fnmatchcase(v.name, p) for p in patterns)
     ]
     scores = load_scores(args.scores)
     index = Index.of(asyncio.run(read_corpus(projects, repos)))
