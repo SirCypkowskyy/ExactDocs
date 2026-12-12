@@ -14,9 +14,10 @@
 
 | Record | What it decides |
 |---|---|
-| [AI retrieval decisions](ai-retrieval.md) | Embeddings, rerankers and LLMs on top of BM25, and sign-in for the Teams milestone |
-| [Documentation pages stay under 16 KiB](page-size.md) | When a docs page is split, and how its old anchors keep working |
-| [Benchmark history](benchmark-history.md) | Where every benchmark run is kept and how the *Every run* pages show it |
+| [AI retrieval](ai-retrieval.md) | Models, ranking and Teams sign-in |
+| [PR comparisons](pr-comparison.md) | Declaring contract changes |
+| [16 KiB page limit](page-size.md) | Page splits and old anchors |
+| [Benchmark history](benchmark-history.md) | Where to find every run |
 | [Eval environments and Dependabot](eval-environments-dependabot.md) | Why Dependabot leaves the coding tasks' pinned environments alone |
 | [Adding libraries over MCP](mcp-write-tools.md) | The `add_docs` and `import_status` tools, and who sees them |
 | [CI runs on our GCP self-hosted runners](ci-runners.md) | Where CI jobs run, and why forks and publishing never use our runners |

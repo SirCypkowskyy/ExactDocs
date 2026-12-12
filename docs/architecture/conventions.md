@@ -95,19 +95,29 @@
 
 ## Comparing a move
 
-Run `just compare-revisions origin/develop HEAD` after committing the move. Both arguments
-must be trusted local Git revisions. The command runs code from each in a fresh process with
-the same installed dependencies and the current checkout's fixture and probes. It reads
-the committed source trees, so edits in the working tree are invisible.
+Run `just compare-revisions "$(git merge-base origin/develop HEAD)" HEAD` after committing.
+The [required CI comparison](../decisions/pr-comparison.md) uses the PR's merge base and head.
+Use trusted local commits. Each runs in a separate interpreter against the same dependencies,
+fixture and workload. Uncommitted application edits are invisible.
 
-The comparison includes the generated OpenAPI document, MCP tool definitions and three calls,
-the packaged resource paths and contents in the source tree, and every query in the retrieval
-dataset. It checks ranked results in order, then checks the packed response with hybrid
-configured and no model available. The response must say why it fell back. The fixture fixes
-the import clock to make timestamps repeatable. No model or remote repository is needed.
-A difference prints its field path and fails the command.
+The comparison covers generated OpenAPI, MCP definitions keyed by tool name and three calls,
+then every retrieval question. It checks ordered BM25 hits and packed responses with hybrid
+configured and no model available. The fixture fixes the import clock. No remote model is used.
 
-Run `just arch` and `just test packages/exactdocs/tests/ingestion/test_step_results.py
-packages/exactdocs/tests/ingestion/test_step_errors.py` too. These check the public enum
-identities, stored type and error paths, and two historical pickle samples. A move that
-changes a stored type needs an explicit [job upgrade](jobs/index.md) decision.
+The probe records `WEB_DIST`, `MIGRATIONS` and `SKILL_PATH` relative to the extracted packages.
+It hashes committed resources including migration Python files. Other Python source, bytecode
+and uncommitted web builds stay out of those hashes. All probe imports must resolve on both
+revisions, including the bridges, importer and driven adapters used by `fixture_import.py`.
+A missing import identifies the affected revision and fails the comparison.
+
+For a move, fix every reported difference. For an intentional behavior change, review the
+fields, copy the printed JSON to `packages/exactdocs/tests/fixtures/archcompare/intentional-change.json`
+and fill in `reason`. Commit that file and rerun. CI requires the exact fields and digest of
+the changed values. A declaration inherited from the base grants no permission.
+
+Run `just arch` and the ingestion tests in `test_step_results.py` and `test_step_errors.py`
+as well. The named compatibility exception is `tests/ingestion/jobs-12-types.txt` under
+`packages/exactdocs`. Only the replay test may resolve the listed private step classes
+dynamically to verify historical pickle paths. A stored type change requires an explicit
+[job upgrade](jobs/index.md) decision. `tests/bootstrap/test_model_free.py` checks startup
+imports separately.

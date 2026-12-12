@@ -1,59 +1,89 @@
 """Small regressions that aggregate retrieval metrics and AST comparisons miss."""
 
-import ast
+import copy
 import importlib
 import json
 from enum import Enum
-from pathlib import Path
-from typing import Any
 
 import pytest
+import yaml
 
-from compare_revisions import differences
-
-
-def answer(word: str) -> dict[str, Any]:
-    return {"score": 1.0, "rows": {"v1/client": [{"id": "a", "text": word}, {"id": "b"}]}}
-
-
-def test_an_identical_function_can_deliver_different_text() -> None:
-    before = "WORD = 'old'\ndef render(): return WORD"
-    after = before.replace("old", "new")
-    assert ast.compare(ast.parse(before).body[1], ast.parse(after).body[1])
-    old, new = ast.parse(before).body[0], ast.parse(after).body[0]
-    assert isinstance(old, ast.Assign)
-    assert isinstance(new, ast.Assign)
-    one = answer(ast.literal_eval(old.value))
-    two = answer(ast.literal_eval(new.value))
-    assert one["score"] == two["score"]
-    assert differences(one, two) == ["rows.v1/client[0].text: 'old' -> 'new'"]
+from archcompare import differences
+from archcompare.constants import ENUM_NAMES, ROOT
+from archcompare.diff import allowance, permits
+from archcompare.snapshot import commit, extract, pair, snapshot
+from fixture_repo import build
 
 
-@pytest.mark.parametrize("change", ["order", "missing", "extra", "type"])
-def test_query_comparison_requires_every_result_in_order(change: str) -> None:
-    before = answer("same")
-    after = answer("same")
-    assert not differences(before, after)
-    hits = after["rows"]["v1/client"]
-    if change == "order":
-        hits.reverse()
-    elif change == "missing":
-        hits.pop()
-    elif change == "extra":
-        hits.append({"id": "c"})
-    else:
-        hits[0]["text"] = None
-    assert any("v1/client" in item for item in differences(before, after))
+@pytest.fixture(scope="module")
+def observed(tmp_path_factory: pytest.TempPathFactory):
+    """Change one constant in a second extraction of the same revision."""
+    root = tmp_path_factory.mktemp("comparison")
+    sha = commit("HEAD")
+    first = extract(sha, root / "base")
+    second = extract(sha, root / "head")
+    path = second / "packages/exactdocs-kernel/src/exactdocs_kernel/constants.py"
+    source = path.read_text()
+    original = 'CLAMPED: Final[str] = "'
+    assert source.count(original) == 1
+    path.write_text(source.replace(original, original + "Changed. "))
+    return pair(first, second, build(root / "fixture"))
+
+
+def test_a_kernel_text_change_reaches_named_mcp_tool_definitions(observed) -> None:
+    before, after = observed
+    changes = differences(before, after)
+    assert changes
+    assert all(c.startswith("mcp.definitions.") and "description" in c for c in changes)
+    assert any("search_docs" in c and "Changed." in c for c in changes)
+
+
+def test_changed_packed_text_is_visible_when_rankings_stay_identical(observed) -> None:
+    queries = observed[0]["queries"]
+    key = next(name for name, row in queries.items() if row["packed"]["sections"])
+    original = queries[key]
+    changed = copy.deepcopy(original)
+    changed["packed"]["sections"][0]["content"] += "!"
+    assert original["ranked"] == changed["ranked"]
+    (change,) = differences({key: original}, {key: changed})
+    assert change.startswith(f"{key}.packed.sections[0].content:")
+
+
+def test_a_non_enum_component_rename_is_visible_even_with_regenerated_json(observed) -> None:
+    document = observed[0]["openapi"]
+    changed = copy.deepcopy(document)
+    schemas = changed["components"]["schemas"]
+    name = next(k for k, v in schemas.items() if v.get("type") == "object")
+    schemas["Renamed"] = schemas.pop(name)
+    assert {d.split(": ")[0] for d in differences(document, changed)} == {
+        f"components.schemas.{name}",
+        "components.schemas.Renamed",
+    }
+
+
+def test_only_a_fresh_explanation_of_the_exact_change_can_pass() -> None:
+    changes = differences({"x": 1}, {"x": 2})
+    request = allowance(changes)
+    assert not permits(changes, None, request)
+    request["reason"] = "The maximum is now two."
+    assert permits(changes, None, request)
+    assert not permits(changes, request, request)
+    assert not permits(differences({"x": 1}, {"x": 3}), None, request)
+    assert not permits([*changes, "y: added"], None, request)
+    assert not permits([], None, request)
+    assert permits([], request, request)
+
+
+def test_query_comparison_requires_every_result_in_order() -> None:
+    rows = [{"id": "a", "score": 1}, {"id": "b"}]
+    for changed in [rows[::-1], rows[:1], rows * 2, [{"id": "a", "score": True}, rows[1]]]:
+        assert differences({"queries": rows}, {"queries": changed})
 
 
 def test_openapi_enum_components_keep_their_public_names() -> None:
-    schema = Path(__file__).parents[4] / "web/openapi.json"
+    schema = ROOT / "web/openapi.json"
     components = json.loads(schema.read_text())["components"]["schemas"]
-    for domain, names in {
-        "catalog": ("RefKind", "TagMatch", "VersionOrigin"),
-        "ingestion": ("RefKind", "VersionOrigin"),
-        "retrieval": ("TagMatch",),
-    }.items():
+    for domain, names in ENUM_NAMES.items():
         module = importlib.import_module(f"exactdocs.{domain}.models")
         for name in names:
             enum = getattr(module, name)
@@ -61,3 +91,34 @@ def test_openapi_enum_components_keep_their_public_names() -> None:
             assert enum.__module__ == module.__name__
             assert enum.__qualname__ == name
             assert f"exactdocs__{domain}__models__{name}" in components
+
+
+def test_resources_cover_source_relative_locations_and_migration_code(observed) -> None:
+    result = observed[0]
+    assert set(result["paths"]) == {"migrations", "web", "skill"}
+    assert result["paths"]["skill"] in result["resources"]
+    directory = result["paths"]["migrations"]
+    assert any(
+        p.startswith(directory + "/versions/") and p.endswith(".py") for p in result["resources"]
+    )
+
+
+def test_an_import_failure_is_a_named_probe_error(tmp_path) -> None:
+    root = extract(commit("HEAD"), tmp_path / "source")
+    file = root / "packages/exactdocs/src/exactdocs/bootstrap/container.py"
+    file.write_text('raise ImportError("the container moved")')
+    assert snapshot(root, tmp_path) == {"probe_error": "the container moved"}
+
+
+def test_the_required_check_compares_the_merge_base_with_the_pr_head() -> None:
+    jobs = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text())["jobs"]
+    assert "lint" in jobs["python"]["needs"]
+    steps = jobs["lint"]["steps"]
+    checkout = next(s for s in steps if s.get("uses", "").startswith("actions/checkout"))
+    assert checkout["with"]["fetch-depth"] == 0
+    check = next(s for s in steps if "compare_revisions.py" in s.get("run", ""))
+    assert "pull_request" in check["if"]
+    assert "github.event.pull_request.base.sha" in check["env"]["BASE_SHA"]
+    assert "github.event.pull_request.head.sha" in check["env"]["HEAD_SHA"]
+    assert 'git merge-base "$BASE_SHA" "$HEAD_SHA"' in check["run"]
+    assert 'compare_revisions.py "$base" "$HEAD_SHA"' in check["run"]

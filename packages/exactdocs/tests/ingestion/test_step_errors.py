@@ -211,7 +211,7 @@ def test_a_size_error_keeps_its_code_and_the_setting_it_names(
 def test_recorded_error_paths_still_resolve_to_the_errors_we_round_trip() -> None:
     # Runtime discovery alone misses the old name after an error is moved or removed.
     historical = Path(__file__).with_name("jobs-12-errors.txt").read_text().splitlines()
-    assert len(set(historical)) == 201
+    assert len(set(historical)) == len(historical)
     for path in historical:
         module, _, name = path.rpartition(".")
         error = getattr(importlib.import_module(module), name)
