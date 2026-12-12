@@ -3,10 +3,11 @@
 import ast
 from collections.abc import Iterator
 
-from archcheck._finding import Finding
 from archcheck._index import Index
+from archcheck._layout import Layout
 from archcheck._statements import statements
 from archcheck.constants import BRIDGE_CLASSES, BRIDGE_DIRECTIONS, BRIDGE_ROOT
+from archcheck.diagnostic import Violation
 from archcheck.module import Module
 
 
@@ -19,15 +20,17 @@ def _side(target: str) -> tuple[str, str] | None:
     Returns:
         The domain and side for a recognized reference.
     """
-    match target.split("."):
-        case ["exactdocs", domain, "ports", "driven", *_] | ["exactdocs", domain, "models", *_]:
-            return domain, "consumer"
-        case ["exactdocs", domain, "ports", "driving", *_] | ["exactdocs", domain, "dtos", *_]:
-            return domain, "provider"
+    location = Layout.parse(target)
+    if location.root != "exactdocs" or location.domain == "bootstrap":
+        return None
+    if location.layer == "models" or (location.layer == "ports" and location.side == "driven"):
+        return location.domain, "consumer"
+    if location.layer == "dtos" or (location.layer == "ports" and location.side == "driving"):
+        return location.domain, "provider"
     return None
 
 
-def bridges(module: Module, index: Index) -> Iterator[tuple[str, list[list[str]], list[Finding]]]:
+def bridges(module: Module, index: Index) -> Iterator[tuple[str, list[list[str]], list[Violation]]]:
     """Group each bridge's referenced roles and report prohibited directions.
 
     Args:
@@ -37,24 +40,41 @@ def bridges(module: Module, index: Index) -> Iterator[tuple[str, list[list[str]]
     Yields:
         Bridge class, edges and diagnostics.
     """
-    if not module.name.startswith("exactdocs.bootstrap."):
+    if module.domain != "bootstrap":
         return
     inside = module.name == BRIDGE_ROOT or module.name.startswith(BRIDGE_ROOT + ".")
     for node in statements(module.tree):
         if not isinstance(node, ast.ClassDef):
             continue
-        if not inside and not _implements_port(node):
-            continue
-        evidence = {_side(ref) or _side(index.resolve(ref)) for _, ref in index.uses(module, node)}
+        # Outside the registry, require both sides on fields. Provider decorators
+        # often use unrelated domain enums inside their methods.
+        scopes = (
+            [node]
+            if inside or node.name in BRIDGE_CLASSES
+            else [field.annotation for field in node.body if isinstance(field, ast.AnnAssign)]
+        )
+        evidence = {
+            _side(ref) or _side(index.resolve(ref))
+            for scope in scopes
+            for _, ref in index.uses(module, scope)
+        }
         consumers = {item[0] for item in evidence if item and item[1] == "consumer"}
         providers = {item[0] for item in evidence if item and item[1] == "provider"}
         edges = {(c, p) for c in consumers for p in providers if c != p}
-        if not inside and not edges and node.name not in BRIDGE_CLASSES:
+        if (
+            not inside
+            and node.name not in BRIDGE_CLASSES
+            and (
+                not edges
+                or node.name == "Container"
+                or _wraps_provider(node, module, index, providers)
+            )
+        ):
             continue
         findings = []
         if not inside or not edges:
             findings.append(
-                Finding(
+                Violation(
                     path=str(module.path),
                     line=node.lineno,
                     rule="bridge-location" if not inside else "bridge-unresolved",
@@ -63,7 +83,7 @@ def bridges(module: Module, index: Index) -> Iterator[tuple[str, list[list[str]]
             )
         for consumer, provider in edges - BRIDGE_DIRECTIONS:
             findings.append(
-                Finding(
+                Violation(
                     path=str(module.path),
                     line=node.lineno,
                     rule="bridge-direction",
@@ -73,13 +93,25 @@ def bridges(module: Module, index: Index) -> Iterator[tuple[str, list[list[str]]
         yield node.name, [list(edge) for edge in sorted(edges)], findings
 
 
-def _implements_port(node: ast.ClassDef) -> bool:
-    """Distinguish a registered implementation from incidental type references.
+def _wraps_provider(node: ast.ClassDef, module: Module, index: Index, providers: set[str]) -> bool:
+    """Identify callable decorators accepting their wrapped provider's own DTO.
 
     Args:
-        node: Candidate implementation.
+        node: Unregistered composition-root class.
+        module: Enclosing module.
+        index: Import bindings.
+        providers: Domains supplying the driving ports.
 
     Returns:
-        Whether the class is registered or documents a driven implementation.
+        True for a decorator of the provider's interface.
     """
-    return node.name in BRIDGE_CLASSES or ".ports.driven." in (ast.get_docstring(node) or "")
+    for method in node.body:
+        if (
+            isinstance(method, (ast.FunctionDef, ast.AsyncFunctionDef))
+            and method.name == "__call__"
+        ):
+            for _, target in index.uses(module, method.args):
+                layout = Layout.parse(target)
+                if layout.domain in providers and layout.layer == "dtos":
+                    return True
+    return False

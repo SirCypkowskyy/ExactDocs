@@ -1,110 +1,115 @@
 """Non-blocking structural inventory for the architecture baseline."""
 
-from dataclasses import asdict
-from typing import Any
+from collections import Counter
 
 from archcheck._bridges import bridges
 from archcheck._builders import builders
-from archcheck._finding import Finding
+from archcheck._domain_metrics import DomainMetrics
+from archcheck._graph import edges
 from archcheck._index import Index
-from archcheck._layers import domain, edges
+from archcheck._module_metrics import ModuleMetrics
+from archcheck._report import Report
 from archcheck._shape import inspect_shape
 from archcheck.constants import MAX_IN, MAX_LINES, MAX_OUT
+from archcheck.diagnostic import Violation
 from archcheck.module import Module
 
 
-def analyze(modules: list[Module]) -> dict[str, Any]:
+def analyze(modules: list[Module]) -> Report:
     """Collect measurements and diagnostics before applying any debt allowance.
 
     Args:
         modules: All source modules included in the report.
 
     Returns:
-        JSON-compatible inventory.
+        Typed inventory.
     """
     index = Index(modules)
     findings = []
-    rows: dict[str, dict[str, Any]] = {}
+    dependencies = {}
     factories = {}
     links = {}
-    domains = {domain(module.name): set() for module in modules}
+    domains: dict[str, set[str]] = {module.domain: set() for module in modules}
+    callers: Counter[str] = Counter()
+    consumers: Counter[str] = Counter()
     for module in modules:
-        size = module.source.count("\n") + int(
-            bool(module.source) and not module.source.endswith("\n")
-        )
         direct, resolved, violations = edges(module, index)
         findings.extend(violations)
         findings.extend(inspect_shape(module, index))
         for bridge, directions, issues in bridges(module, index):
             if bridge in links:
                 findings.append(
-                    Finding(path=str(module.path), line=1, rule="duplicate-bridge", symbol=bridge)
+                    Violation(path=str(module.path), line=1, rule="duplicate-bridge", symbol=bridge)
                 )
             links[bridge] = directions
             findings.extend(issues)
         for name, metrics, issues in builders(module, index):
             factories[name] = metrics
             findings.extend(issues)
-        rows[module.name] = {
-            "path": str(module.path),
-            "lines": size,
-            "direct": sorted(direct),
-            "resolved": sorted(resolved),
-        }
-        owner = domain(module.name)
-        domains[owner].update(domain(other) for other in direct if domain(other) != owner)
-        if size > MAX_LINES:
+        dependencies[module.name] = (direct, resolved)
+        callers.update(direct)
+        consumers.update(resolved)
+        domains[module.domain].update(
+            index.files[name].domain for name in direct if index.files[name].domain != module.domain
+        )
+        if module.lines > MAX_LINES:
             findings.append(
-                Finding(
+                Violation(
                     path=str(module.path),
                     line=MAX_LINES + 1,
                     rule="module-size",
                     symbol="lines",
-                    value=size,
+                    value=module.lines,
                 )
             )
-    signals = _fan(rows)
-    return {
-        "modules": rows,
-        "bridges": links,
-        "signals": [asdict(item) for item in sorted(signals)],
-        "builders": factories,
-        "domains": {
-            name: {
-                "imports": sorted(targets),
-                "in": sum(name in others for others in domains.values()),
-                "out": len(targets),
-            }
+    rows = {}
+    signals = []
+    for module in modules:
+        direct, resolved = dependencies[module.name]
+        row = ModuleMetrics(
+            path=str(module.path),
+            lines=module.lines,
+            direct=sorted(direct),
+            resolved=sorted(resolved),
+            direct_in=callers[module.name],
+            direct_out=len(direct),
+            resolved_in=consumers[module.name],
+            resolved_out=len(resolved),
+        )
+        rows[module.name] = row
+        signals.extend(_fan(row))
+    return Report(
+        modules=rows,
+        bridges=links,
+        signals=sorted(signals),
+        builders=factories,
+        domains={
+            name: DomainMetrics(
+                imports=sorted(targets),
+                incoming=sum(name in others for others in domains.values()),
+                outgoing=len(targets),
+            )
             for name, targets in domains.items()
         },
-        "diagnostics": [asdict(item) for item in sorted(findings)],
-    }
+        diagnostics=sorted(findings),
+    )
 
 
-def _fan(rows: dict[str, dict[str, Any]]) -> list[Finding]:
-    """Record exact inbound and outbound counts for both graphs.
+def _fan(row: ModuleMetrics) -> list[Violation]:
+    """Report fan thresholds without modifying the measured row.
 
     Args:
-        rows: Metrics indexed by module.
+        row: Completed statistics.
 
     Returns:
-        Advisory thresholds crossed by each module.
+        Advisory thresholds crossed on either graph.
     """
-    signals = []
-    for graph in ("direct", "resolved"):
-        reverse = {name: set() for name in rows}
-        for name, row in rows.items():
-            for target in row[graph]:
-                reverse[target].add(name)
-        for name, row in rows.items():
-            row[graph + "_in"] = len(reverse[name])
-            row[graph + "_out"] = len(row[graph])
-            for side, limit in (("in", MAX_IN), ("out", MAX_OUT)):
-                value = row[graph + "_" + side]
-                if value > limit:
-                    signals.append(
-                        Finding(
-                            path=row["path"], line=1, rule="fan-" + side, symbol=graph, value=value
-                        )
-                    )
-    return signals
+    return [
+        Violation(path=row.path, line=1, rule="fan-" + side, symbol=graph, value=value)
+        for graph, incoming, outgoing in (
+            ("direct", row.direct_in, row.direct_out),
+            ("resolved", row.resolved_in, row.resolved_out),
+        )
+        for side, value, limit in (("in", incoming, MAX_IN), ("out", outgoing, MAX_OUT))
+        if value > limit
+    ]

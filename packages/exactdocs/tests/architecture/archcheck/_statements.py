@@ -16,13 +16,29 @@ def statements(tree: ast.AST) -> Iterator[ast.stmt]:
     Yields:
         Statements in the same lexical scope.
     """
-    for node in ast.iter_child_nodes(tree):
-        if isinstance(node, ast.stmt):
-            yield node
-        if isinstance(node, (ast.stmt, ast.ExceptHandler, ast.match_case)) and not isinstance(
-            node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
-        ):
-            yield from statements(node)
+    for body in bodies(tree):
+        yield from body
+
+
+def bodies(tree: ast.AST) -> Iterator[list[ast.stmt]]:
+    """Visit statement lists in one scope without losing adjacent docstrings.
+
+    Args:
+        tree: Module, class, function or nested control flow.
+
+    Yields:
+        Each statement block once.
+    """
+    for _, value in ast.iter_fields(tree):
+        if not isinstance(value, list) or not value:
+            continue
+        if isinstance(value[0], ast.stmt):
+            yield value
+        for child in value:
+            if isinstance(child, (ast.stmt, ast.ExceptHandler, ast.match_case)) and not isinstance(
+                child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+            ):
+                yield from bodies(child)
 
 
 def assignments(node: ast.stmt) -> Iterator[tuple[str, ast.expr]]:

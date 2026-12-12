@@ -18,7 +18,7 @@ def scan(files: dict[str, str]):
 
 
 def rules(body: str, path: str = "exactdocs/catalog/service.py") -> set[str]:
-    return {item["rule"] for item in scan({path: body})["diagnostics"]}
+    return {item.rule for item in scan({path: body}).diagnostics}
 
 
 @pytest.mark.parametrize(("lines", "ending"), [(300, ""), (300, "\n"), (301, ""), (301, "\r\n")])
@@ -84,8 +84,8 @@ table = {'a': widget.c.name}
 cache = {}
 kind = NewType('Kind', str)
 """
-    found = scan({"exactdocs/catalog/adapters/driven/views.py": body})["diagnostics"]
-    assert {v["symbol"] for v in found if v["rule"] == "misplaced-constant"} == {
+    found = scan({"exactdocs/catalog/adapters/driven/views.py": body}).diagnostics
+    assert {v.symbol for v in found if v.rule == "misplaced-constant"} == {
         "KEY",
         "value",
         "names",
@@ -113,13 +113,13 @@ def test_import_chains_distinguish_direct_and_resolved_owners() -> None:
         "exactdocs/catalog/adapters/driven/sql.py": "class Sql: ...",
     }
     result = scan(files)
-    row = result["modules"]["exactdocs.catalog.use_cases"]
-    assert row["direct"] == ["exactdocs.catalog.adapters.driven.sql", "exactdocs.catalog.models"]
-    assert row["resolved"] == [
+    row = result.modules["exactdocs.catalog.use_cases"]
+    assert row.direct == ["exactdocs.catalog.adapters.driven.sql", "exactdocs.catalog.models"]
+    assert row.resolved == [
         "exactdocs.catalog.adapters.driven.sql",
         "exactdocs.catalog.models._thing",
     ]
-    assert {v["rule"] for v in result["diagnostics"]} == {"outward-import"}
+    assert {v.rule for v in result.diagnostics} == {"outward-import"}
 
 
 @pytest.mark.parametrize(
@@ -137,11 +137,11 @@ def test_private_modules_stay_local_and_private_symbols_stay_in_their_file(body:
         "archcheck/public.py": "",
         "archcheck/test.py": body,
     }
-    found = scan(files)["diagnostics"]
+    found = scan(files).diagnostics
     if body == "from ._leaf import Public":
         assert not found
     else:
-        assert any(v["rule"] == "private-symbol" for v in found)
+        assert any(v.rule == "private-symbol" for v in found)
 
 
 def test_imports_across_private_and_domain_boundaries() -> None:
@@ -161,7 +161,7 @@ def test_imports_across_private_and_domain_boundaries() -> None:
         "external-core",
         "adapter-peer",
         "export-mismatch",
-    } <= {v["rule"] for v in scan(files)["diagnostics"]}
+    } <= {v.rule for v in scan(files).diagnostics}
 
 
 @pytest.mark.parametrize(
@@ -186,7 +186,7 @@ def test_new_checker_meets_its_own_rules() -> None:
         for f in (here / "archcheck").rglob("*.py")
     }
     assert files
-    assert scan(files)["diagnostics"] == []
+    assert scan(files).diagnostics == []
 
 
 @pytest.mark.parametrize("part", ["bridges.py", "bridges/_catalog.py"])
@@ -198,7 +198,7 @@ def test_bridge_aliases_work_in_either_layout(part: str) -> None:
         "    thing: wanted.Thing\n    offer: Offered\n"
     )
     result = scan({f"exactdocs/bootstrap/{part}": source})
-    assert result["bridges"] == {"CatalogReader": [["retrieval", "catalog"]]}
+    assert result.bridges == {"CatalogReader": [["retrieval", "catalog"]]}
     assert "bridge-location" in rules(
         source.replace("retrieval.models", "retrieval.ports.driven"), "exactdocs/bootstrap/other.py"
     )
@@ -208,7 +208,7 @@ def test_bridge_aliases_work_in_either_layout(part: str) -> None:
 
 
 def test_empty_package_and_hidden_names_are_not_a_public_interface() -> None:
-    assert "missing-exports" in rules("", "exactdocs/catalog/__init__.py")
+    assert not rules("", "exactdocs/catalog/__init__.py")
     assert "invalid-export" in rules(
         "from ._thing import _value\n__all__=['_value']", "exactdocs/catalog/__init__.py"
     )
@@ -222,10 +222,10 @@ def test_fan_counts_unique_destinations_and_callers_behind_facades() -> None:
             **{f"client{i}.py": "from pkg import x, y" for i in range(11)},
         }
     )
-    assert result["modules"]["pkg"]["direct_in"] == 11
-    assert result["modules"]["pkg.impl"]["resolved_in"] == 12
-    assert result["modules"]["client0"]["resolved_out"] == 1
-    assert {(s["symbol"], s["value"]) for s in result["signals"]} == {
+    assert result.modules["pkg"].direct_in == 11
+    assert result.modules["pkg.impl"].resolved_in == 12
+    assert result.modules["client0"].resolved_out == 1
+    assert {(s.symbol, s.value) for s in result.signals} == {
         ("direct", 11),
         ("resolved", 12),
     }
@@ -233,7 +233,7 @@ def test_fan_counts_unique_destinations_and_callers_behind_facades() -> None:
 
 def test_alias_cycles_terminate_and_keep_the_direct_dependency() -> None:
     result = scan({"a.py": "from b import x", "b.py": "from a import x"})
-    assert result["modules"]["a"]["direct"] == ["b"]
+    assert result.modules["a"].direct == ["b"]
 
 
 def test_a_driven_port_cannot_reach_the_transport_contract() -> None:
@@ -247,7 +247,7 @@ def test_a_driven_port_cannot_reach_the_transport_contract() -> None:
 
 def test_debt_preserves_repeated_occurrences_on_one_line() -> None:
     result = scan({"pkg/a.py": "LIMIT = 1; LIMIT = 2"})
-    assert [r["symbol"] for r in result["diagnostics"]] == ["LIMIT", "LIMIT"]
+    assert [r.symbol for r in result.diagnostics] == ["LIMIT", "LIMIT"]
 
 
 def test_a_partial_export_list_cannot_hide_a_computed_entry() -> None:

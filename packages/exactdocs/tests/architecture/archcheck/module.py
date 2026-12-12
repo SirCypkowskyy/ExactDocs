@@ -4,6 +4,7 @@ import ast
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
+from archcheck._layout import Layout
 from archcheck.diagnostic import Violation
 
 
@@ -28,15 +29,62 @@ class Module:
             parts.pop()
         return ".".join(parts)
 
-    def violation(self, line: int, *, rule: str, message: str) -> Violation:
+    @property
+    def layout(self) -> Layout:
+        """Shared interpretation of this module's import path."""
+        return Layout.parse(self.name)
+
+    @property
+    def domain(self) -> str:
+        """Owning domain."""
+        return self.layout.domain
+
+    @property
+    def layer(self) -> str:
+        """Domain layer."""
+        return self.layout.layer
+
+    @property
+    def side(self) -> str:
+        """Port or adapter direction."""
+        return self.layout.side
+
+    @property
+    def lines(self) -> int:
+        """Count LF separators and a nonempty unterminated tail."""
+        return self.source.count("\n") + int(bool(self.source) and not self.source.endswith("\n"))
+
+    @property
+    def is_constants(self) -> bool:
+        """Constants module or a member of its package."""
+        return "constants" in self.name.split(".")
+
+    @property
+    def exports(self) -> tuple[str, ...] | None:
+        """Names explicitly listed in a literal package interface."""
+        for node in self.tree.body:
+            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                if not any(isinstance(t, ast.Name) and t.id == "__all__" for t in targets):
+                    continue
+                if isinstance(node.value, (ast.List, ast.Tuple)):
+                    return tuple(
+                        item.value
+                        for item in node.value.elts
+                        if isinstance(item, ast.Constant) and isinstance(item.value, str)
+                    )
+        return None
+
+    def violation(self, line: int, *, rule: str, message: str, symbol: str = "") -> Violation:
         """Attach this module's repository path to a diagnostic.
 
         Args:
             line: The offending line.
             rule: The rule name.
             message: Guidance for the author.
+            symbol: Binding for debt comparisons.
 
         Returns:
             A diagnostic at this location.
         """
-        return Violation(path=str(self.path), line=line, rule=rule, message=message)
+        return Violation(path=str(self.path), line=line, rule=rule, message=message, symbol=symbol)

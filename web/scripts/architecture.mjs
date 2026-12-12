@@ -3,6 +3,7 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { posix } from "node:path";
 import ts from "ts-compiler";
+import policy from "./constants.json" with { type: "json" };
 
 function local(path) {
   return path.replace(/^\//, "");
@@ -91,6 +92,22 @@ function shape(file, add) {
       if (nested) add(node, "nested-class", node.name?.text ?? "<anonymous>");
       else classes.push(node);
     }
+    if (!constants && ts.isEnumDeclaration(node)) add(node, "misplaced-constant", node.name.text);
+    if (
+      !constants &&
+      ts.isPropertyDeclaration(node) &&
+      node.initializer &&
+      node.modifiers?.some((m) => m.kind === ts.SyntaxKind.StaticKeyword) &&
+      (/^_*[A-Z][A-Z0-9_]*$/.test(node.name.getText()) ||
+        (node.modifiers.some((m) => m.kind === ts.SyntaxKind.ReadonlyKeyword) &&
+          fixed(node.initializer)))
+    ) {
+      add(
+        node,
+        "misplaced-constant",
+        [node.parent.name?.text ?? "<anonymous>", node.name.getText()].join("."),
+      );
+    }
     if (!nested && ts.isFunctionDeclaration(node)) helpers.push(node);
     if (!nested && ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
       const value = unwrap(node.initializer);
@@ -101,7 +118,7 @@ function shape(file, add) {
           ? !value.properties.length
           : ts.isArrayLiteralExpression(value) && !value.elements.length;
         if (
-          /^_*[A-Z][A-Z0-9_]*$/.test(node.name.text) ||
+          (!empty && /^_*[A-Z][A-Z0-9_]*$/.test(node.name.text)) ||
           (Boolean(node.parent.flags & ts.NodeFlags.Const) && !empty && fixed(value))
         )
           add(node, "misplaced-constant", node.name.text);
@@ -144,7 +161,9 @@ function dependencies(file, checker, files, add) {
       if (
         parts[i].startsWith("_") &&
         // TanStack names pathless route layouts with a leading underscore.
-        !(local(file.fileName) === "src/routeTree.gen.ts" && target.startsWith("src/routes/")) &&
+        !(
+          Object.hasOwn(policy.generated, local(file.fileName)) && target.startsWith("src/routes/")
+        ) &&
         !local(file.fileName).startsWith(`${parts.slice(0, i).join("/")}/`)
       ) {
         add(node, "private-module", target);
@@ -215,10 +234,10 @@ export function analyze(files) {
         value: 1,
       });
     const lines = text.split("\n").length - Number(!text || text.endsWith("\n"));
-    if (lines > 300)
+    if (lines > policy.limits.MAX_LINES && !Object.hasOwn(policy.generated, path))
       diagnostics.push({
         path: `web/${path}`,
-        line: 301,
+        line: policy.limits.MAX_LINES + 1,
         rule: "module-size",
         symbol: "lines",
         value: lines,
@@ -233,8 +252,8 @@ export function analyze(files) {
       ).length;
       row[`${graph}_out`] = row[graph].length;
       for (const [side, limit] of [
-        ["in", 10],
-        ["out", 15],
+        ["in", policy.limits.MAX_IN],
+        ["out", policy.limits.MAX_OUT],
       ]) {
         const value = row[`${graph}_${side}`];
         if (value > limit)

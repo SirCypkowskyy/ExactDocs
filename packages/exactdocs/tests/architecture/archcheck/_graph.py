@@ -1,0 +1,144 @@
+"""Collect direct imports and resolved origins without executing source."""
+
+import ast
+from collections.abc import Iterator
+
+from archcheck._index import Index
+from archcheck._layers import forbidden
+from archcheck._privacy import privacy
+from archcheck._statements import dotted, imports
+from archcheck._syntax import definitions
+from archcheck.diagnostic import Violation
+from archcheck.module import Module
+
+
+def edges(module: Module, index: Index) -> tuple[set[str], set[str], list[Violation]]:
+    """Collect each dependency once while retaining each offending import.
+
+    Args:
+        module: Importing module.
+        index: Workspace bindings.
+
+    Returns:
+        Direct destinations, resolved owners and violations.
+    """
+    direct: set[str] = set()
+    resolved: set[str] = set()
+    findings = []
+    for line, target, named in _imports_and_uses(module, index):
+        origin = index.resolve(target)
+        if named:
+            destination = (
+                target
+                if target in index.files and target == origin and target.startswith(named + ".")
+                else named
+            )
+            if destination in index.files and destination != module.name:
+                direct.add(destination)
+        if (owner := index.owner(origin)) and owner != module.name:
+            resolved.add(owner)
+        issues = _issues(module, index, target, named, origin)
+        findings.extend(
+            Violation(path=str(module.path), line=line, rule=issue, symbol=target or named)
+            for issue in set(issues)
+        )
+    return direct, resolved, findings
+
+
+def _issues(module: Module, index: Index, target: str, named: str, origin: str) -> Iterator[str]:
+    """Check the public path once and layer directions on both sides of a facade.
+
+    Args:
+        module: Importing module.
+        index: Workspace bindings.
+        target: Named symbol or attribute.
+        named: Module in the import statement.
+        origin: Fully resolved reference.
+
+    Yields:
+        Rule names broken by this binding.
+    """
+    if not target:
+        yield "dynamic-import"
+        return
+    if target.endswith(".*"):
+        yield "wildcard-import"
+    if _deep(module, named):
+        yield "deep-reexport"
+    if reason := privacy(module, target, index):
+        yield reason
+    for candidate in {named or target, origin}:
+        if issue := forbidden(module, candidate):
+            yield issue
+
+
+def _references(module: Module) -> Iterator[tuple[int, str, str]]:
+    """Collect import statements and supported dynamic forms.
+
+    Args:
+        module: Parsed module.
+
+    Yields:
+        Line, target or empty string for dynamic, and direct import.
+    """
+    for node in ast.walk(module.tree):
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            for _, target, named in imports(module, node):
+                yield node.lineno, named if isinstance(node, ast.Import) else target, named
+        if isinstance(node, ast.Call) and dotted(node.func) in {
+            "__import__",
+            "importlib.import_module",
+            "import_module",
+        }:
+            if (
+                node.args
+                and isinstance(node.args[0], ast.Constant)
+                and isinstance(node.args[0].value, str)
+            ):
+                yield node.lineno, node.args[0].value, node.args[0].value
+            else:
+                scope = ""
+                for owner, name, _ in definitions(module.tree):
+                    if owner.lineno <= node.lineno <= (owner.end_lineno or owner.lineno):
+                        scope = name + "."
+                yield node.lineno, "", scope + ast.unparse(node)
+
+
+def _deep(module: Module, named: str) -> bool:
+    """Detect re-exports skipping the direct child interface.
+
+    Args:
+        module: Importer.
+        named: Imported module.
+
+    Returns:
+        Whether an initializer reaches past a direct child.
+    """
+    return (
+        module.path.stem == "__init__"
+        and named.startswith(module.name + ".")
+        and "." in named[len(module.name) + 1 :]
+    )
+
+
+def _imports_and_uses(module: Module, index: Index) -> Iterator[tuple[int, str, str]]:
+    """Include explicit imports and paths reached via module attributes.
+
+    Args:
+        module: Importer.
+        index: All registered modules.
+
+    Yields:
+        Line, target and direct module for each occurrence.
+    """
+    visited = set()
+    for line, target, named in _references(module):
+        visited.add(target)
+        yield line, target, named
+    for line, target in index.uses(module, module.tree):
+        owner = index.owner(target)
+        # A method on an imported type adds no second import of that type.
+        first = target.removeprefix(owner + ".").partition(".")[0]
+        if owner and target not in visited and f"{owner}.{first}" not in visited:
+            visited.add(target)
+            yield line, target, ""

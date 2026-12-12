@@ -1,80 +1,154 @@
-"""Check module-level constant declarations."""
+"""Identify constants once, then apply the existing convention checks."""
 
 import ast
 from collections.abc import Iterator
-from pathlib import PurePosixPath
 
 from archcheck._context import Context
-from archcheck._syntax import followed_by_docstring, name_of
-from archcheck.constants import CONSTANT_NAME, TYPE_FACTORIES
+from archcheck._index import Index
+from archcheck._statements import assignments, bodies, dotted
+from archcheck._syntax import definitions, followed_by_docstring, name_of
+from archcheck.constants import CONSTANT_NAME, ENUM_BASES, LITERAL_CALLS, TYPE_FACTORIES
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
 
 
-def _is_constants_module(path: PurePosixPath) -> bool:
-    """Tell whether constants may be defined in ``path``.
+def _fixed(value: ast.expr, names: dict[str, str]) -> bool:
+    """Recognize closed literal expressions without evaluating constructors.
 
     Args:
-        path: The module's path.
+        value: Expression on the right of a binding.
+        names: Imports and shadowed names.
 
     Returns:
-        True for ``constants.py`` and for any module inside a ``constants/`` package.
+        Whether the expression describes a fixed value.
     """
-    return path.name == "constants.py" or "constants" in path.parts[:-1]
+    if isinstance(value, ast.Constant):
+        return value.value is not Ellipsis
+    if isinstance(value, (ast.List, ast.Tuple, ast.Set, ast.Dict, ast.JoinedStr)):
+        return all(
+            _fixed(item, names)
+            for item in ast.iter_child_nodes(value)
+            if isinstance(item, ast.expr)
+        )
+    if isinstance(value, (ast.UnaryOp, ast.FormattedValue)):
+        return _fixed(value.operand if isinstance(value, ast.UnaryOp) else value.value, names)
+    if isinstance(value, ast.BinOp):
+        return _fixed(value.left, names) and _fixed(value.right, names)
+    if isinstance(value, ast.Call):
+        root, _, tail = dotted(value.func).partition(".")
+        target = ".".join(filter(None, (names.get(root, root), tail)))
+        return target in LITERAL_CALLS and all(
+            _fixed(item, names) for item in [*value.args, *(k.value for k in value.keywords)]
+        )
+    return False
 
 
-def _module_bodies(body: list[ast.stmt]) -> Iterator[list[ast.stmt]]:
-    """The module body and the bodies of its top-level ``if``/``try``/``with`` blocks.
+def _type_or_registry(value: ast.expr, names: dict[str, str]) -> bool:
+    """Recognize type constructors, generic aliases and mutable registries.
 
     Args:
-        body: A module body (or a block's body, for the recursion).
+        value: Assigned expression.
+        names: Imported aliases.
 
-    Yields:
-        Each statement list whose assignments define module-level names.
+    Returns:
+        True for declarations or state which must stay with their owner.
     """
-    yield body
-    for node in body:
-        blocks: list[list[ast.stmt]] = []
-        match node:
-            case ast.If(body=then, orelse=orelse):
-                blocks = [then, orelse]
-            case ast.Try(body=tried, orelse=orelse, finalbody=final, handlers=handlers):
-                blocks = [tried, orelse, final, *(handler.body for handler in handlers)]
-            case ast.With(body=inner):
-                blocks = [inner]
-        for block in blocks:
-            yield from _module_bodies(block)
+    if isinstance(value, ast.Call):
+        factory = name_of(value.func)
+        if (names.get(factory) or factory).split(".")[-1] in TYPE_FACTORIES:
+            return True
+    if isinstance(value, ast.Subscript) and name_of(value.value) in {
+        "dict",
+        "list",
+        "tuple",
+        "set",
+        "frozenset",
+        "Mapping",
+        "Sequence",
+        "Callable",
+        "Literal",
+        "Union",
+        "Optional",
+    }:
+        return True
+    return bool(
+        (isinstance(value, ast.List) and not value.elts)
+        or (isinstance(value, ast.Dict) and not value.keys)
+    )
 
 
-def _assignments(tree: ast.Module) -> Iterator[tuple[ast.stmt, bool, str, bool, bool]]:
-    """Module-level assignments to names, one per assigned name.
-
-    ``A, B = 1, 2`` and ``A = B = 1`` yield both names (as untyped), and assignments inside
-    top-level ``if``/``try``/``with`` blocks count. Type definitions (``NewType``, ``TypeVar``)
-    are not values and are skipped.
+def _classification(
+    module: Module,
+    node: ast.stmt,
+    name: str,
+    value: ast.expr,
+    names: dict[str, str],
+    *,
+    member: bool,
+) -> tuple[bool, bool] | None:
+    """Distinguish current mandatory declarations from additional report-only debt.
 
     Args:
-        tree: The parsed module.
+        module: Parsed file.
+        node: Assignment.
+        name: Bound identifier.
+        value: Assigned expression.
+        names: Imported constructors and shadowed names.
+        member: Whether the binding belongs to a class.
+
+    Returns:
+        Whether typed and whether enforced now, or None for a non-constant.
+    """
+    annotation = node.annotation if isinstance(node, ast.AnnAssign) else None
+    hint = name_of(annotation) if annotation else ""
+    kind = (names.get(hint) or hint).split(".")[-1]
+    if kind == "Final":
+        return isinstance(annotation, ast.Subscript), not member
+    if kind == "TypeAlias" or (name.startswith("__") and name.endswith("__")):
+        return None
+    if _type_or_registry(value, names):
+        return None
+    if member:
+        return (False, False) if CONSTANT_NAME.fullmatch(name) else None
+    if module.is_constants or CONSTANT_NAME.fullmatch(name):
+        return False, True
+    return (False, False) if _fixed(value, names) else None
+
+
+def constants_in(
+    module: Module, names: dict[str, str]
+) -> Iterator[tuple[ast.stmt, str, bool, bool, bool]]:
+    """Find fixed bindings, keeping class fields and enum members out of module debt.
+
+    Args:
+        module: Source file.
+        names: Visible module bindings.
 
     Yields:
-        The statement, whether a docstring follows it, the name, whether it is annotated
-        ``Final`` and whether that annotation names the type (``Final[int]``).
+        Statement, qualified name and flags for documentation, type and enforcement.
     """
-    for body in _module_bodies(tree.body):
-        for node, documented in followed_by_docstring(body):
-            match node:
-                case ast.AnnAssign(target=ast.Name(id=name), annotation=annotation):
-                    final = name_of(annotation) == "Final"
-                    typed = final and isinstance(annotation, ast.Subscript)
-                    yield node, documented, name, final, typed
-                case ast.Assign(value=ast.Call(func=func)) if name_of(func) in TYPE_FACTORIES:
-                    continue
-                case ast.Assign(targets=targets):
-                    for target in targets:
-                        names = target.elts if isinstance(target, ast.Tuple) else [target]
-                        for each in names:
-                            if isinstance(each, ast.Name):
-                                yield node, documented, each.id, False, False
+    if module.domain == "bootstrap" and module.layer == "migrations":
+        return
+    scopes: list[tuple[ast.AST, str]] = [(module.tree, "")]
+    for cls, qualified, _ in definitions(module.tree):
+        if isinstance(cls, ast.ClassDef) and not any(
+            (names.get(name_of(b)) or name_of(b)).split(".")[-1] in ENUM_BASES for b in cls.bases
+        ):
+            scopes.append((cls, qualified + "."))
+    for scope, prefix in scopes:
+        for body in bodies(scope):
+            for node, documented in followed_by_docstring(body):
+                values = assignments(node)
+                if (
+                    isinstance(node, ast.AnnAssign)
+                    and node.value is None
+                    and isinstance(node.target, ast.Name)
+                ):
+                    values = iter([(node.target.id, ast.Constant(value=Ellipsis))])
+                for name, value in values:
+                    flags = _classification(module, node, name, value, names, member=bool(prefix))
+                    if flags is not None:
+                        yield node, prefix + name, documented, *flags
 
 
 def check(module: Module, context: Context) -> Iterator[Violation]:
@@ -88,25 +162,28 @@ def check(module: Module, context: Context) -> Iterator[Violation]:
         Each violation in this module.
     """
     del context
-    in_constants = _is_constants_module(module.path)
-    for node, documented, name, final, typed in _assignments(module.tree):
-        if name == "__all__" or not (final or in_constants or CONSTANT_NAME.match(name)):
+    names = Index.scope(module, module.tree)
+    for node, name, documented, typed, enforced in constants_in(module, names):
+        if not enforced:
             continue
-        if not in_constants:
+        if not module.is_constants:
             yield module.violation(
                 node.lineno,
+                symbol=name,
                 rule="constant-outside-constants",
                 message=f"move `{name}` to the package's `constants.py` (or `constants/`)",
             )
         if not typed:
             yield module.violation(
                 node.lineno,
+                symbol=name,
                 rule="constant-not-final",
                 message=f"annotate `{name}` as `Final[<type>]`",
             )
         if not documented:
             yield module.violation(
                 node.lineno,
+                symbol=name,
                 rule="constant-without-docstring",
                 message=f'add a """docstring""" on the line after `{name}`',
             )

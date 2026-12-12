@@ -2,16 +2,16 @@
 
 import ast
 from collections.abc import Iterator
-from typing import Any
 
-from archcheck._finding import Finding
+from archcheck._builder_metrics import BuilderMetrics
 from archcheck._index import Index
 from archcheck._syntax import definitions, name_of
 from archcheck.constants import MAX_OUT
+from archcheck.diagnostic import Violation
 from archcheck.module import Module
 
 
-def builders(module: Module, index: Index) -> Iterator[tuple[str, dict[str, Any], list[Finding]]]:
+def builders(module: Module, index: Index) -> Iterator[tuple[str, BuilderMetrics, list[Violation]]]:
     """Measure flat and packaged builders, including class methods.
 
     Args:
@@ -21,11 +21,10 @@ def builders(module: Module, index: Index) -> Iterator[tuple[str, dict[str, Any]
     Yields:
         Qualified builder name, metrics and excesses.
     """
-    parts = module.name.split(".")
-    if len(parts) < 3 or parts[2] not in {"module", "container"}:
+    if module.domain != "bootstrap" and module.layer not in {"module", "container"}:
         return
     for node, name, method in definitions(module.tree):
-        if isinstance(node, ast.ClassDef) or not node.name.lstrip("_").startswith("build"):
+        if isinstance(node, ast.ClassDef) or not _builds(node):
             continue
         args = node.args
         positional = [*args.posonlyargs, *args.args]
@@ -47,8 +46,35 @@ def builders(module: Module, index: Index) -> Iterator[tuple[str, dict[str, Any]
             module.name,
         }
         findings = [
-            Finding(path=str(module.path), line=node.lineno, rule=metric, symbol=name, value=count)
+            Violation(
+                path=str(module.path), line=node.lineno, rule=metric, symbol=name, value=count
+            )
             for metric, count in (("builder-inputs", width), ("builder-origins", len(owners)))
             if count > MAX_OUT
         ]
-        yield f"{module.name}.{name}", {"inputs": width, "origins": sorted(owners)}, findings
+        yield (
+            f"{module.name}.{name}",
+            BuilderMetrics(inputs=width, origins=sorted(owners)),
+            findings,
+        )
+
+
+def _builds(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Include factories that delegate to builders under a different name.
+
+    Args:
+        node: Definition in the composition root or a domain module.
+
+    Returns:
+        Whether its name or construction calls identify it as a builder.
+    """
+    if node.name.lstrip("_").startswith("build"):
+        return True
+    for child in ast.walk(node):
+        if isinstance(child, ast.Call) and name_of(child.func).lstrip("_").startswith("build"):
+            return True
+        if isinstance(child, ast.Return) and isinstance(child.value, ast.Call):
+            constructor = name_of(child.value.func).lstrip("_")
+            if constructor[:1].isupper():
+                return True
+    return False

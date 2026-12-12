@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { analyze } from "./architecture.mjs";
 
 function rules(body, path = "src/features/search/example.tsx") {
@@ -65,4 +66,24 @@ it("follows namespace reads through a facade and catches private names", () => {
   expect(
     result.diagnostics.some((v) => v.rule === "private-symbol" && v.path === "web/src/app/use.ts"),
   ).toBe(true);
+});
+
+it("measures generated files but exempts only the two named outputs from size debt", () => {
+  const long = "// generated\n".repeat(301);
+  for (const path of ["src/shared/lib/api-schema.d.ts", "src/routeTree.gen.ts"])
+    expect(rules(long, path)).toEqual([]);
+  expect(rules(long, "src/unrelated.gen.ts")).toEqual(["module-size"]);
+});
+
+it("reports static data and enum declarations with their owners", () => {
+  const file = "class Widget { static LIMIT=3; value=42; } enum Mode { On }";
+  expect(analyze({ "src/shared/widget.ts": file }).diagnostics.map((d) => d.symbol)).toEqual([
+    "Widget.LIMIT",
+    "Mode",
+  ]);
+});
+
+it("passes its own checks", () => {
+  const script = readFileSync("scripts/architecture.mjs", "utf8");
+  expect(rules(script, "scripts/architecture.ts")).toEqual([]);
 });

@@ -1,6 +1,7 @@
 """Write the non-blocking Python inventory for review."""
 
 import json
+from dataclasses import asdict
 from pathlib import Path
 
 from archcheck import read_sources
@@ -14,7 +15,12 @@ def main() -> None:
     output.parent.mkdir(exist_ok=True)
     modules = read_sources(exclude=GENERATED_PARTS)
     assert {"exactdocs", "exactdocs-kernel"} <= {m.path.parts[1] for m in modules}
-    result = analyze(modules)
+    report = analyze(modules)
+    result = asdict(report)
+    result["domains"] = {
+        name: {"imports": row.imports, "in": row.incoming, "out": row.outgoing}
+        for name, row in report.domains.items()
+    }
     output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
 
 

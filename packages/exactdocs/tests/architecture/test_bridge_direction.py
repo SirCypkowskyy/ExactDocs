@@ -21,16 +21,20 @@ def bridge_edges(source: str) -> dict[str, set[tuple[str, str]]]:
     module = parse(PurePosixPath("exactdocs/bootstrap/bridges.py"), source)
     return {
         name: {(consumer, provider) for consumer, provider in pairs}
-        for name, pairs in analyze([module])["bridges"].items()
+        for name, pairs in analyze([module]).bridges.items()
     }
 
 
 @pytest.fixture(scope="module")
 def observed():
     result = analyze(read_sources())
-    errors = [d for d in result["diagnostics"] if "bridge" in d["rule"]]
+    errors = [
+        d
+        for d in result.diagnostics
+        if d.rule.startswith("bridge-") or d.rule == "duplicate-bridge"
+    ]
     assert not errors, errors
-    return result["bridges"]
+    return result.bridges
 
 
 def test_every_bridge_points_from_a_consumer_to_a_provider_that_is_allowed(observed) -> None:

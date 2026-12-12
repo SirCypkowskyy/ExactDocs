@@ -42,15 +42,17 @@
       lock) are not constants: they stay with the adapter that uses them and are named in lower
       case.
     - Lower case is reserved for such objects. A fixed value (a number, a string, a pattern, a set
-      or mapping of literals) is a constant whatever its name, and the checker only sees it when it
-      is `UPPER_CASE` or `Final`, so write it that way.
+      or mapping of literals) is a constant whatever its name. The report flags lower-case
+      fixed data as well as uppercase and `Final` declarations. The existing mandatory checks
+      retain their scope until the baseline is in place.
     - Enum members and `__all__` are not constants.
     - A chained assignment (`A = B = 1`) and an assignment in a module-level `if`/`try`/`with`
       block define constants too.
-- **Private by default.** A module, function, class or constant that is not part of its package's
-  public API is private (`_name`); what other packages use is re-exported by the package's
-  `__init__.py` and listed in `__all__`. Within a domain, a private name may be imported from the
-  module that owns it (a private constant from `constants`).
+- **Private by default.** A private module belongs to its domain. For example, ingestion may
+  import its own `constants._asciidoc` and `models._user`. A private constant can be imported
+  within the domain. Other private symbols stay in the defining module. Callers outside a
+  domain, including bootstrap, use names re-exported by a package's `__init__.py` and listed
+  in `__all__`. An empty package marker needs no export list. Domains still cannot import peers.
 - **Docstrings everywhere, Google style.** Every function, method and nested function has one,
   private ones included (ruff's own rules skip them). It lists every parameter under `Args:`
   (`self`/`cls` excluded), the result under `Returns:` (`Yields:` for a generator; a property
@@ -82,20 +84,31 @@ build. `just arch` still enforces the existing Python rules, checks the checker 
 bridge directions and optional backend factories in both flat modules and packages. Run
 `pnpm test scripts/architecture.test.mjs` in `web/` for the TypeScript fixtures.
 
-- **Scope.** Python includes `packages/*/src` and handwritten migrations, excluding the bundled
-  `_web` tree. TypeScript includes TS and TSX in `web/src`, including generated routes and schema
-  declarations. Test directories and test and spec files stay outside this inventory.
+- **Scope.** Python includes `packages/*/src` except the bundled `_web` tree. Alembic
+  migrations still count for size and dependencies. Their historical values and required
+  metadata stay in the migration. The constants check also exempts `__version__`, type
+  declarations and empty mutable registries. The web inventory covers TS and TSX in
+  `web/src`, excluding test directories and test and spec files.
 - **Size.** Count each LF and one final nonempty unterminated line. A CRLF counts once.
   Comments and blank lines count. The ceiling is 300 physical lines, even for one definition.
+  The two generated web files still appear in the report. Only `src/routeTree.gen.ts` and
+  `src/shared/lib/api-schema.d.ts` are exempt from size debt. The two analyzers read shared
+  thresholds from `web/scripts/constants.json`, which also lists the exact paths and reasons.
 - **Responsibilities.** Keep one class per file and keep free functions separate from classes.
   A Python declaration module may group related models, DTOs, Protocols or errors by capability.
-  Reviewers still judge whether those declarations share a topic. Put fixed data in `constants`.
-  The report recognizes lower-case literal tables as well as uppercase bindings. Empty mutable
-  registries and calls to arbitrary factories need human judgment.
-- **Dependencies.** Compare `direct` imports with `resolved` origins behind aliases and re-exports.
-  The counts use distinct first-party modules. `domains` summarizes direct edges. `signals`
-  highlight more than 10 callers or 15 dependencies for review. Python also lists builders
-  with more than 15 inputs or 15 first-party origins and records runtime bridge directions.
+  Models may expose public pure business functions. Private helpers belong elsewhere and DTO
+  modules have no free functions. Error reasons and warnings may accompany related errors.
+  Reviewers judge purity and whether declarations share one topic.
+- **Dependencies.** Compare `direct` imports with `resolved` origins behind re-exports. Both
+  count distinct first-party modules. `domains` summarizes direct edges. `signals` highlight
+  more than 10 callers or 15 dependencies for review. In bootstrap and each domain's module
+  or container, the report measures functions named `build*` or `_build*`, functions calling
+  them and functions directly returning a constructor call (a capitalized name). It flags more
+  than 15 inputs or 15 first-party origins.
+- **Boundaries.** ArchUnit and the report share framework patterns. A capability port without
+  a direction, such as `ports/_search.py`, follows the driven restriction on importing DTOs.
+  A `ports/__init__.py` may re-export both sides. Registered bridges are checked wherever they
+  move. For other bootstrap classes the report looks for both sides on annotated fields.
 - **Limits.** The analyzers parse source without loading the app. Computed imports are flagged
   when recognized. Arbitrary runtime aliases and monkeypatches can change the graph.
   The web script uses the locked TypeScript 5.9 compiler API through the development alias
