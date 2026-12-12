@@ -511,6 +511,33 @@ class SearchDocsResult(_Dto):
     imported version it names but for a leading `v`. Absent when it was read as sent."""
 
 
+class RankedChunkOut(_Dto):
+    """A result of a search with its chunk's whole text, for ``search_docs``' text (#748)."""
+
+    result: SearchResultOut
+    """The result."""
+    content: str
+    """Its chunk's whole text."""
+
+
+class SearchDocsTextResult(_Dto):
+    """A search as ``search_docs``' text needs it (#748): never sent as JSON.
+
+    The structured content and the REST API send ``found``; the text carries the chunks whole,
+    in the search's rank, within ``token_budget``.
+    """
+
+    found: SearchDocsResult
+    """The search's results, as the structured content sends them."""
+    ranked: list[RankedChunkOut]
+    """The same results with their chunks, in the search's rank (before any grouping): scores
+    mix two scales when a reranker scored only its top N."""
+    token_budget: int
+    """Size of the text, in estimated tokens: the operator's, else ``text_budget``'s."""
+    whole_first: bool
+    """Whether the best chunk may come whole past the budget: not under an operator's budget."""
+
+
 class LibrarySearchResultOut(SearchResultOut):
     """A result of a search across libraries: also names the library and version it came from."""
 

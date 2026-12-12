@@ -91,7 +91,13 @@ CHARS_PER_TOKEN: Final[int] = 4
 POINTER_TEXT: Final[str] = "Too large for the size budget; fetch it with read_chunk."
 """Stands in for a chunk too large for the size budget."""
 MORE_MATCHES: Final[str] = "More matches exist than the limit allowed."
-"""What ``view_search`` says, in its text and its UI, when the limit cut the results."""
+"""What ``search_docs`` and ``view_search`` say, in their text and the UI, when the limit cut the
+results."""
+NOT_SHOWN: Final[str] = (
+    "The results not shown did not fit the size budget: read one with read_chunk and its chunk "
+    "ID, or search again with detail 'detailed'."
+)
+"""Closes a search's text when some results were listed without their chunk (#748)."""
 
 # ---------------------------------------------------------------- errors
 MAX_DATA_CHARS: Final[int] = 200
@@ -139,13 +145,17 @@ the pool was cut short, the result is not ``complete``. Equal to ``MAX_RERANK_TO
 every pipeline already serves."""
 DEFAULT_QUERY_DOCS_TOKEN_BUDGET: Final[int] = 3_000
 """Size budget of a ``query-docs`` answer, in estimated tokens, when the operator sets none and no
-reranker reordered the chunks: the mildest cut with no significant loss on BM25 (#734)."""
+reranker reordered the chunks: the mildest cut with no significant loss on BM25 (#734). Also the
+chunk text a ``search_docs`` text carries whole without a reranker (#748)."""
 RERANKED_QUERY_DOCS_TOKEN_BUDGET: Final[int] = 1_000
 """Size budget of a ``query-docs`` answer when the operator sets none and a reranker reordered the
-chunks: about three of them, with no metric significantly worse than ten BM25 chunks (#734)."""
+chunks: about three of them, with no metric significantly worse than ten BM25 chunks (#734). Also
+the chunk text a ``search_docs`` text carries whole after a reranker (#748)."""
 WHOLE_FIRST_CHUNK_TOKEN_CAP: Final[int] = 10_000
 """The whole answer a default ``query-docs`` budget may reach to keep its best chunk whole: the
-default budget before #734, so no default answer is larger than before."""
+default budget before #734, so no default answer is larger than before. In a ``search_docs`` text
+(#748), the most its best chunk may take to come whole, and the budget of ``detail`` ``detailed``.
+"""
 DEFAULT_SEARCH_LIMIT: Final[int] = 5
 """Results of a ``search_docs`` call that names no ``limit`` when no reranker reordered them."""
 RERANKED_SEARCH_LIMIT: Final[int] = 3

@@ -12,7 +12,7 @@ from agent_bench.arms import parse_arms
 from agent_bench.cli import JobKey, main, run_bench
 from agent_bench.harness import RetrievalConfig, bench_dataset
 from agent_bench.offline import OFFLINE_JUDGE
-from agent_bench.replay import Server, markdown, replay
+from agent_bench.replay import Server, markdown, replay, searched
 from agent_bench.report import BenchReport, QuestionResult
 from agent_bench.report import markdown as report_markdown
 from agent_bench_stand_ins import (
@@ -38,8 +38,10 @@ def _hit(chunk_id: str, score: float, snippet: str, **extra: Any) -> dict[str, A
         "total": 2,
         "prev_chunk_id": None,
         "next_chunk_id": "next",
+        "anchor": "",
         "commit_sha": "a" * 40,
         "source_url": None,
+        "tags": [],
         "highlights": [{"start": 0, "end": 3}],
         "score": score,
         "snippet": snippet,
@@ -53,7 +55,7 @@ RESULT: dict[str, Any] = {
     "version": "v1",
     "commit_sha": "a" * 40,
     "retrieval": {"mode": "bm25", "source": "default", "steps": [{"step": "full_text"}]},
-    "coverage": {"candidates": 9, "complete": False},
+    "coverage": {"candidates": 9, "reranked": 0, "complete": False},
     "results": [
         _hit("long", 1.0, "The needle is here.", group=1),
         _hit("short", 2.0, "A short section.", group=2),
@@ -109,6 +111,30 @@ async def test_full_fills_the_budget_with_whole_chunks_best_first() -> None:
         shapes.parse("full5"), "needle", {**RESULT, "results": RESULT["results"][:1]}, _read, 5
     )
     assert f"(20 of {len(LONG)} chars shown)" in cut.text  # the best one is cut, never dropped
+
+
+async def test_served_is_the_text_the_server_sends_a_client_that_reads_text() -> None:
+    async def server(name: str, args: dict[str, Any]) -> dict[str, Any]:
+        if name == "read_chunk":
+            return {"notice": "Untrusted.", **await _read(name, args)}
+        return RESULT
+
+    found = await searched(shapes.parse("served"), server, {"query": "needle"})
+
+    notice, text = found.text.split("\n\n", 1)
+    assert notice == "Untrusted."
+    assert text.startswith(f"2 results from {LIBRARY} version v1 (commit {'a' * 40}, mode bm25")
+    assert [d.chunk_id for d in found.delivered] == ["short", "long"]  # by score, not by group
+    assert [d.whole for d in found.delivered] == [True, True]  # 3,000 tokens without a reranker
+    assert [c["chunk_id"] for c in found.chunks] == ["short", "long"]
+    assert text.index("A short section. All of it.") < text.index(LONG)
+
+
+def test_served_takes_no_budget_and_no_other_results_form() -> None:
+    assert shapes.parse("served+few").served
+    for wrong in ("served1000", "served+full", "served+signal"):
+        with pytest.raises(ValueError, match="shape"):
+            shapes.parse(wrong)
 
 
 async def test_passage_shows_the_paragraphs_around_the_match() -> None:

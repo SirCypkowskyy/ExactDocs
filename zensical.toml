@@ -164,6 +164,7 @@ nav = [
       { "Paths that differ only in letter case" = "decisions/case-twin-paths.md" },
       { "The judge grades on the asked facts" = "decisions/judge-asked-facts.md" },
       { "A weak best match after reranking" = "decisions/weak-match.md" },
+      { "Whole sections in the search result" = "decisions/search-text.md" },
     ] },
   ] },
   { "Engineering" = [

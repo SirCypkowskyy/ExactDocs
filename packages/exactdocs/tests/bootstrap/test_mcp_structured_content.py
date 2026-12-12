@@ -223,14 +223,15 @@ async def test_view_search_gives_a_model_every_result_its_text_fallback_lists(
     text = viewed.content[1].text
     model_input = _map_mcp_call_tool_result(viewed)
     for result in found:
-        for value in (
+        listed = (
             " > ".join(result["heading_path"]),
             result["article_path"],
-            result["source_url"],
             result["chunk_id"],  # for read_chunk: the text fallback had it, the UI did not (#587)
-            result["snippet"],
-        ):
+            result["snippet"],  # part of the whole chunk the text holds (#748)
+        )
+        for value in listed:
             assert value in text, value
+        for value in (*listed, result["source_url"]):
             assert holds(model_input, value), value
 
 
