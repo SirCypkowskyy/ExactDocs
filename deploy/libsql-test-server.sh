@@ -31,8 +31,8 @@ printf '%s.%s' "$header" "$claims" > "$keys/signed"
 signature=$(openssl pkeyutl -sign -rawin -inkey "$keys/key.pem" -in "$keys/signed" | b64url)
 token="$header.$claims.$signature"
 
-docker run -d --name "$name" -e SQLD_AUTH_JWT_KEY="$public" -p 127.0.0.1::8080 "$image" >/dev/null
-port=$(docker port "$name" 8080/tcp | head -n1 | cut -d: -f2)
+port=$("$(dirname "$0")/free-ports.sh") # not `-p 127.0.0.1::8080`: see free-ports.sh
+docker run -d --name "$name" -e SQLD_AUTH_JWT_KEY="$public" -p "127.0.0.1:$port:8080" "$image" >/dev/null
 url="http://127.0.0.1:${port}"
 
 for _ in $(seq 60); do

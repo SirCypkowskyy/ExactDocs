@@ -17,13 +17,11 @@ name=${1:?usage: milvus-test-server.sh <container name>}
 # (the `milvus` extra) talks to. Bump it with the extra, at least 14 days after it is pushed.
 image=milvusdb/milvus:v3.0.5@sha256:b9b79b4a284b41cd12d60abc418310f84621fa4c977d409b38f501519a7ccf8a
 
-docker run -d --name "$name" -p 127.0.0.1::19530 -p 127.0.0.1::9091 \
+{ read -r port; read -r health; } < <("$(dirname "$0")/free-ports.sh" 2) # see free-ports.sh
+docker run -d --name "$name" -p "127.0.0.1:$port:19530" -p "127.0.0.1:$health:9091" \
   -e ETCD_USE_EMBED=true -e ETCD_DATA_DIR=/var/lib/milvus/etcd \
   -e COMMON_STORAGETYPE=local -e DEPLOY_MODE=STANDALONE \
   "$image" milvus run standalone >/dev/null
-
-port=$(docker port "$name" 19530/tcp | head -n1 | cut -d: -f2)
-health=$(docker port "$name" 9091/tcp | head -n1 | cut -d: -f2)
 
 for _ in $(seq 180); do
   if curl -sf "http://127.0.0.1:${health}/healthz" >/dev/null 2>&1; then

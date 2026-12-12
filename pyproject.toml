@@ -217,6 +217,8 @@ ignore = [
 "**/tests/ci/test_cloud_run_runner.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # Runs the runners' job-started hook with fake commands on PATH.
 "**/tests/ci/test_runner_hook.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
+# Runs the test-server scripts with a fake docker and curl on PATH (#817).
+"**/tests/ci/test_test_server_ports.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # Runs its span test in a fresh interpreter: a process's tracer provider is set once.
 "**/tests/retrieval/test_agentic_search.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # Runs the app behind a socket guard in a fresh interpreter, with the SDKs' variables set.

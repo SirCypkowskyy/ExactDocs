@@ -15,6 +15,7 @@ name=${1:?usage: supabase-test-db.sh <container name>}
 # Supabase projects run. Bump it with the release, at least 14 days after it is pushed.
 image=supabase/postgres:17.11.0.008@sha256:fef2654e52424e2748b1cd6763b73afcb2618c6ec696bd3af5ad572687be1dc7
 password=$(openssl rand -hex 16)
+port=$("$(dirname "$0")/free-ports.sh") # not `-p 127.0.0.1::5432`: see free-ports.sh
 
 # The image has no openssl (17.11 is built with Nix): the certificate is made here, mounted
 # read-only, and copied inside where only the server's user can read the key (never in `-e`,
@@ -25,14 +26,13 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
   -keyout "$certs/server.key" -out "$certs/server.crt" 2>/dev/null
 chmod 755 "$certs" # the key stays 0600: root in the container reads it, then hands it over
 
-docker run -d --name "$name" -e POSTGRES_PASSWORD="$password" -p 127.0.0.1::5432 \
+docker run -d --name "$name" -e POSTGRES_PASSWORD="$password" -p "127.0.0.1:$port:5432" \
   -v "$certs:/certs:ro" --entrypoint bash "$image" -c '
     install -m 644 -o postgres /certs/server.crt /tmp/server.crt
     install -m 600 -o postgres /certs/server.key /tmp/server.key
     exec docker-entrypoint.sh postgres -D /etc/postgresql \
       -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key' >/dev/null
 
-port=$(docker port "$name" 5432/tcp | head -n1 | cut -d: -f2)
 url="postgresql://postgres:${password}@127.0.0.1:${port}/postgres?sslmode=require"
 
 # The image runs its own migrations on a temporary server first: wait for the real one, which
