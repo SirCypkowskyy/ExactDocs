@@ -289,6 +289,9 @@ importers:
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
+      ts-compiler:
+        specifier: npm:typescript@5.9.3
+        version: typescript@5.9.3
       typescript:
         specifier: 7.0.2
         version: 7.0.2

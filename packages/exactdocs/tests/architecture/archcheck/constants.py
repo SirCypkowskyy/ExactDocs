@@ -73,3 +73,90 @@ RETURNS_SECTIONS: Final[set[str]] = {"Returns", "Return"}
 """Headings that document a return value."""
 YIELDS_SECTIONS: Final[set[str]] = {"Yields", "Yield"}
 """Headings that document yielded values."""
+
+MAX_LINES: Final[int] = 300
+"""Physical lines allowed in one module, including a final unterminated line."""
+MAX_OUT: Final[int] = 15
+"""Review threshold for outgoing dependencies and builder inputs."""
+MAX_IN: Final[int] = 10
+"""Review threshold for incoming dependencies."""
+LAYERS: Final[tuple[str, ...]] = (
+    "constants",
+    "errors",
+    "models",
+    "dtos",
+    "ports",
+    "use_cases",
+    "module",
+)
+"""Allowed dependency order, from innermost to outermost."""
+LITERAL_CALLS: Final[set[str]] = {
+    "re.compile",
+    "types.MappingProxyType",
+    "datetime.timedelta",
+    "frozenset",
+    "pathlib.Path",
+    "pathlib.PurePath",
+    "pathlib.PurePosixPath",
+}
+"""Known constructors for immutable bindings with fixed arguments."""
+BRIDGE_ROOT: Final[str] = "exactdocs.bootstrap.bridges"
+"""Flat module or package defining cross-domain adapters."""
+BRIDGE_DIRECTIONS: Final[set[tuple[str, str]]] = {
+    ("retrieval", "catalog"),
+    ("ingestion", "catalog"),
+    ("ingestion", "retrieval"),
+    ("catalog", "identity"),
+    ("retrieval", "identity"),
+    ("ingestion", "identity"),
+    ("usage", "identity"),
+}
+"""Runtime domain edges, from consumer to provider."""
+DATA_BASES: Final[set[str]] = {
+    "BaseModel",
+    "RootModel",
+    "BaseSettings",
+    "TypedDict",
+    "NamedTuple",
+    "Enum",
+    "IntEnum",
+    "StrEnum",
+    "Flag",
+    "IntFlag",
+}
+"""Data and enumeration bases recognized on declaration layers."""
+
+BRIDGE_CLASSES: Final[set[str]] = {
+    "CatalogActiveManifests",
+    "CatalogArticleSuggestions",
+    "CatalogArticleTitles",
+    "CatalogCollector",
+    "CatalogCreationIds",
+    "CatalogDefaultVersions",
+    "CatalogImportedTags",
+    "CatalogInstructionFiles",
+    "CatalogKnownLibraries",
+    "CatalogLibraries",
+    "CatalogLibraryIds",
+    "CatalogLibraryLogos",
+    "CatalogLibrarySettings",
+    "CatalogLibrarySources",
+    "CatalogLibraryVersions",
+    "CatalogManualTags",
+    "CatalogNewLibraries",
+    "CatalogRemovals",
+    "CatalogRenamedPaths",
+    "CatalogSearchableVersions",
+    "CatalogStoredArticles",
+    "CatalogVersionArticles",
+    "CatalogVersionCopier",
+    "CatalogVersionPublisher",
+    "IdentityAccessPolicy",
+    "IdentityLeaderboardPeople",
+    "IdentitySearchers",
+    "RetrievalChunkIndex",
+    "RetrievalCollector",
+    "RetrievalGuidancePolicy",
+    "RetrievalVersionEmbedder",
+}
+"""Registered bridge implementations. A move cannot silently drop one."""

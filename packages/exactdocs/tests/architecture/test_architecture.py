@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 from archunitpython import CheckOptions, assert_passes, project_files
 
+from archcheck.constants import LAYERS
+
 ROOT = Path(__file__).resolve().parents[2]
 SRC = str(ROOT / "src")
 KERNEL_SRC = str(ROOT.parent / "exactdocs-kernel" / "src")
@@ -24,8 +26,6 @@ DOMAINS = sorted(
 REQUIRED = {"__init__", "models", "dtos", "ports", "use_cases", "adapters", "module"}
 OPTIONAL = {"errors", "constants"}
 
-# Inner -> outer. A layer may import only layers that come before it in this list.
-LAYERS = ["constants", "errors", "models", "dtos", "ports", "use_cases", "module"]
 # Layers are optional per domain (e.g. `errors`) and may be a module or a package.
 _ALLOW_EMPTY = CheckOptions(allow_empty_tests=True)
 DATABASE_LIBRARIES = ["sqlalchemy*", "alembic*", "aiosqlite*", "turso_serverless*"]

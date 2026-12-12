@@ -1,0 +1,68 @@
+import { analyze } from "./architecture.mjs";
+
+function rules(body, path = "src/features/search/example.tsx") {
+  return analyze({ [path]: body }).diagnostics.map((d) => d.rule);
+}
+
+describe("source architecture", () => {
+  it("counts LF lines, including a nonempty tail", () => {
+    expect(rules("// note\u2028text\r\n".repeat(300))).toEqual([]);
+    expect(rules(`${"// note\n".repeat(300)}// last`)).toContain("module-size");
+  });
+  it("finds fixed data through annotations and satisfies, leaving components alone", () => {
+    const body = `
+    export const LIMIT: number = read();
+    export const byCode = {ok: [1,2], off: false} as const satisfies Table;
+    const Icon = () => <div />;
+    const cache = {};
+    const parser = makeParser();
+  `;
+    expect(rules(body)).toEqual(["misplaced-constant", "misplaced-constant"]);
+    expect(rules(body, "src/features/search/constants.tsx")).not.toContain("misplaced-constant");
+  });
+  it("catches classes, arrow helpers and nested classes", () => {
+    const body = "class One {} class Two {} const f=()=>{ class Nested {} };";
+    expect(rules(body)).toEqual(
+      expect.arrayContaining(["extra-class", "class-helper", "nested-class"]),
+    );
+  });
+  it("follows aliased package exports and flags a feature's private path", () => {
+    const result = analyze({
+      "src/features/search/index.ts": 'export {item as search} from "./_leaf";',
+      "src/features/search/_leaf.ts": "export function item(){}",
+      "src/app/a.ts": 'import {search as get} from "@/features/search"; get();',
+      "src/app/b.ts": 'import {item} from "../features/search/_leaf";',
+    });
+    expect(result.modules["src/app/a.ts"].direct).toEqual(["src/features/search/index.ts"]);
+    expect(result.modules["src/app/a.ts"].resolved).toEqual(["src/features/search/_leaf.ts"]);
+    expect(result.diagnostics.map((v) => v.rule)).toEqual(
+      expect.arrayContaining(["feature-interface", "private-module"]),
+    );
+  });
+});
+
+it("keeps features separate and counts distinct cross-feature imports", () => {
+  const result = analyze({
+    "src/features/docs/index.ts": 'import {a,b} from "@/features/search";',
+    "src/features/search/index.ts": "export function a(){} export function b(){}",
+  });
+  expect(result.domains["features/docs"]).toEqual({ imports: ["features/search"], in: 0, out: 1 });
+  expect(result.domains["features/search"].in).toBe(1);
+  expect(result.diagnostics.map((v) => v.rule)).toEqual(["feature-peer"]);
+});
+
+it("distinguishes mutable state from fixed module data", () => {
+  expect(rules("let busy = false; let count = 0; count++;")).toEqual([]);
+});
+
+it("follows namespace reads through a facade and catches private names", () => {
+  const result = analyze({
+    "src/shared/index.ts": 'export {_read} from "./data";',
+    "src/shared/data.ts": "export function _read(){}",
+    "src/app/use.ts": 'import * as facade from "@/shared"; facade._read()',
+  });
+  expect(result.modules["src/app/use.ts"].resolved).toContain("src/shared/data.ts");
+  expect(
+    result.diagnostics.some((v) => v.rule === "private-symbol" && v.path === "web/src/app/use.ts"),
+  ).toBe(true);
+});

@@ -69,6 +69,11 @@ test-integration *args:
 test-durations:
     uv run pytest --store-durations --clean-durations -q
 
+# Report source architecture debt without suppressing existing checks
+arch-report:
+    uv run python packages/exactdocs/tests/architecture/report_modules.py
+    cd {{ web }} && node scripts/architecture.mjs
+
 # Architecture rules only (ArchUnitPython)
 arch:
     uv run pytest packages/exactdocs/tests/architecture -q

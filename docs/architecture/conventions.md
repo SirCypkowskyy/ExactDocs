@@ -74,13 +74,40 @@
   them to status codes in one place (`bootstrap/http.py`); MCP returns them as tool errors.
 - **Async all the way.** Ports are `async`; synchronous libraries are wrapped in adapters.
 
+## Source architecture report
+
+Run `just arch-report` from the repository root. Read `reports/architecture-python.json`
+and `reports/architecture-web.json`. These inventories show existing debt without failing the
+build. `just arch` still enforces the existing Python rules, checks the checker itself and verifies
+bridge directions and optional backend factories in both flat modules and packages. Run
+`pnpm test scripts/architecture.test.mjs` in `web/` for the TypeScript fixtures.
+
+- **Scope.** Python includes `packages/*/src` and handwritten migrations, excluding the bundled
+  `_web` tree. TypeScript includes TS and TSX in `web/src`, including generated routes and schema
+  declarations. Test directories and test and spec files stay outside this inventory.
+- **Size.** Count each LF and one final nonempty unterminated line. A CRLF counts once.
+  Comments and blank lines count. The ceiling is 300 physical lines, even for one definition.
+- **Responsibilities.** Keep one class per file and keep free functions separate from classes.
+  A Python declaration module may group related models, DTOs, Protocols or errors by capability.
+  Reviewers still judge whether those declarations share a topic. Put fixed data in `constants`.
+  The report recognizes lower-case literal tables as well as uppercase bindings. Empty mutable
+  registries and calls to arbitrary factories need human judgment.
+- **Dependencies.** Compare `direct` imports with `resolved` origins behind aliases and re-exports.
+  The counts use distinct first-party modules. `domains` summarizes direct edges. `signals`
+  highlight more than 10 callers or 15 dependencies for review. Python also lists builders
+  with more than 15 inputs or 15 first-party origins and records runtime bridge directions.
+- **Limits.** The analyzers parse source without loading the app. Computed imports are flagged
+  when recognized. Arbitrary runtime aliases and monkeypatches can change the graph.
+  The web script uses the locked TypeScript 5.9 compiler API through the development alias
+  `ts-compiler`. The app still builds with the TypeScript 7 CLI.
+
 ## What enforces it
 
 | Rule | Enforced by |
 |---|---|
 | Domain isolation, layer direction, adapter rules, framework-free core,<br/>no cycles, kernel purity | ArchUnitPython,<br/>`packages/exactdocs/tests/architecture/test_architecture.py` |
 | Fixed module set per domain, driving/driven split | same file (filesystem check) |
-| Bridges point one way: retrieval to catalog,<br/>ingestion to catalog / retrieval | `test_bridge_direction.py` |
+| Registered bridges form an acyclic graph of approved domain pairs | `test_bridge_direction.py` |
 | No domain imports `cryptography` (the secret box is bootstrap's) | `test_architecture.py` |
 | No `abc.ABC`, no relative imports, every ruff rule incl. preview,<br/>Google docstrings that document every returned value and raised exception | ruff[^ruff] |
 | Constants placement, `Final` and docstrings; docstrings on every function<br/>with complete `Args:` / `Returns:`; field docstrings; `use_attribute_docstrings`;<br/>dataclass flags and exception markers | `test_conventions.py`[^conventions] |

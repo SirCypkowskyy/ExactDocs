@@ -1,4 +1,4 @@
-"""Bridges in `bootstrap/bridges.py` point one way: see docs/architecture/domains.md.
+"""Flat or packaged bootstrap bridges point one way: see docs/architecture/domains.md.
 
 A bridge class implements the consumer's driven port (it imports the consumer's `models` or
 `ports.driven`) by calling the provider's driving port (it imports the provider's `ports.driving`
@@ -6,70 +6,45 @@ or `dtos`). The allowed edges, consumer -> provider, follow the dependency order
 catalog < retrieval < ingestion, which also rules out cycles.
 """
 
-import ast
 from graphlib import TopologicalSorter
-from pathlib import Path
+from pathlib import PurePosixPath
 
 import pytest
 
-BRIDGES = Path(__file__).resolve().parents[2] / "src" / "exactdocs" / "bootstrap" / "bridges.py"
-ALLOWED = {
-    ("retrieval", "catalog"),
-    ("ingestion", "catalog"),
-    ("ingestion", "retrieval"),
-    # Library roles (E12-05): identity provides, and has no dependency of its own.
-    ("catalog", "identity"),
-    ("retrieval", "identity"),
-    ("ingestion", "identity"),
-    # Usage counts (#510): who opted in to the people leaderboard, and library roles.
-    ("usage", "identity"),
-}
-CONSUMER_MODULES = {"models", "ports.driven"}
-PROVIDER_MODULES = {"ports.driving", "dtos"}
+from archcheck import parse, read_sources
+from archcheck.constants import BRIDGE_CLASSES, BRIDGE_DIRECTIONS
+from archcheck.report import analyze
 
 
 def bridge_edges(source: str) -> dict[str, set[tuple[str, str]]]:
-    """Map each class in `source` to its (consumer, provider) edges, read from its imports."""
-    tree = ast.parse(source)
-    imported: dict[str, tuple[str, str]] = {}  # name -> (domain, module inside the domain)
-    for node in tree.body:
-        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("exactdocs."):
-            domain, _, module = (node.module or "").removeprefix("exactdocs.").partition(".")
-            imported.update({alias.asname or alias.name: (domain, module) for alias in node.names})
-    edges: dict[str, set[tuple[str, str]]] = {}
-    for cls in (n for n in tree.body if isinstance(n, ast.ClassDef)):
-        used = {
-            imported[n.id] for n in ast.walk(cls) if isinstance(n, ast.Name) and n.id in imported
-        }
-        consumers = {domain for domain, module in used if module in CONSUMER_MODULES}
-        providers = {domain for domain, module in used if module in PROVIDER_MODULES}
-        edges[cls.name] = {(c, p) for c in consumers for p in providers}
-    return edges
-
-
-def test_every_bridge_points_from_a_consumer_to_a_provider_that_is_allowed() -> None:
-    edges = bridge_edges(BRIDGES.read_text())
-
-    assert edges, "bridges.py has no bridge"
-    for name, found in edges.items():
-        assert found, f"{name} does not connect a consumer's port to a provider's use case"
-        assert found <= ALLOWED, (
-            f"{name} goes against the bridge direction: {sorted(found - ALLOWED)}"
-        )
-
-
-def test_the_allowed_edges_have_no_cycle() -> None:
-    graph: dict[str, set[str]] = {}
-    for consumer, provider in ALLOWED:
-        graph.setdefault(consumer, set()).add(provider)
-
-    TopologicalSorter(graph).prepare()  # raises CycleError on any cycle, however long
-
-
-def test_the_catalog_bridge_is_read_as_retrieval_to_catalog() -> None:
-    assert bridge_edges(BRIDGES.read_text())["CatalogSearchableVersions"] == {
-        ("retrieval", "catalog")
+    """Read the same class-level evidence in fixtures and production."""
+    module = parse(PurePosixPath("exactdocs/bootstrap/bridges.py"), source)
+    return {
+        name: {(consumer, provider) for consumer, provider in pairs}
+        for name, pairs in analyze([module])["bridges"].items()
     }
+
+
+@pytest.fixture(scope="module")
+def observed():
+    result = analyze(read_sources())
+    errors = [d for d in result["diagnostics"] if "bridge" in d["rule"]]
+    assert not errors, errors
+    return result["bridges"]
+
+
+def test_every_bridge_points_from_a_consumer_to_a_provider_that_is_allowed(observed) -> None:
+    assert set(observed) == BRIDGE_CLASSES
+    actual = {(c, p) for pairs in observed.values() for c, p in pairs}
+    assert actual == BRIDGE_DIRECTIONS
+    graph = TopologicalSorter()
+    for consumer, provider in actual:
+        graph.add(consumer, provider)
+    graph.prepare()
+
+
+def test_the_catalog_bridge_is_read_as_retrieval_to_catalog(observed) -> None:
+    assert observed["CatalogSearchableVersions"] == [["retrieval", "catalog"]]
 
 
 @pytest.mark.parametrize(
@@ -86,4 +61,4 @@ def test_a_bridge_against_the_direction_is_caught(consumer: str, provider: str) 
     (found,) = bridge_edges(source).values()
 
     assert found == {(consumer, provider)}
-    assert not found <= ALLOWED
+    assert not found <= BRIDGE_DIRECTIONS

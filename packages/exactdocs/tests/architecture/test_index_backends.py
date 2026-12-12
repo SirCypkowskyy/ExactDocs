@@ -8,10 +8,12 @@ without the extra, or with it and the backend not configured, never imports them
 
 import ast
 import tomllib
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 
+from archcheck import Index, parse, read_sources
+from archcheck.constants import GENERATED_PARTS
 from exactdocs.bootstrap.constants import INDEX_BACKENDS
 from exactdocs.bootstrap.index_kinds import IndexBackendKind
 
@@ -21,13 +23,14 @@ KINDS = list(INDEX_BACKENDS.values())
 
 
 def _module_path(module: str) -> Path:
-    return SRC / Path(*module.split(".")).with_suffix(".py")
+    path = SRC / Path(*module.split("."))
+    return path / "__init__.py" if path.is_dir() else path.with_suffix(".py")
 
 
-def _imported(path: Path) -> set[str]:
+def _imported(tree: ast.Module) -> set[str]:
     """The modules a module imports, and each of their parents (``from a.b import c``: a, a.b)."""
     names: set[str] = set()
-    for node in ast.walk(ast.parse(path.read_text("utf-8"))):
+    for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             modules = [alias.name for alias in node.names]
         elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
@@ -40,31 +43,61 @@ def _imported(path: Path) -> set[str]:
     return names
 
 
-def _importers(package: str) -> list[Path]:
-    """The modules importing a package, or a namespace's sub-package (``azure.search``)."""
-    return sorted(p for p in SRC.rglob("*.py") if package in _imported(p))
+@pytest.fixture(scope="module")
+def workspace() -> Index:
+    return Index(read_sources(exclude=GENERATED_PARTS))
 
 
-def test_the_scanner_finds_importers() -> None:
-    assert _module_path("exactdocs.bootstrap.database") in _importers("sqlalchemy")
-    assert _module_path("exactdocs.bootstrap.ai_sdk") in _importers("azure.identity")
+@pytest.fixture(scope="module")
+def importers(workspace: Index) -> dict[str, set[Path]]:
+    """Include nested SDK imports without reparsing every file for each backend."""
+    result: dict[str, set[Path]] = {}
+    for module in workspace.files.values():
+        path = ROOT.parents[1] / module.path
+        if path.is_relative_to(SRC):
+            for package in _imported(module.tree):
+                result.setdefault(package, set()).add(path)
+    return result
+
+
+def test_the_scanner_finds_importers(importers: dict[str, set[Path]]) -> None:
+    assert _module_path("exactdocs.bootstrap.database") in importers["sqlalchemy"]
+    assert _module_path("exactdocs.bootstrap.ai_sdk") in importers["azure.identity"]
+
+
+def defines_factory(workspace: Index, module: str, factory: str) -> bool:
+    resolved = workspace.resolve(f"{module}.{factory}")
+    owner, _, name = resolved.rpartition(".")
+    if owner != module and not owner.startswith(module + "."):
+        return False
+    return owner in workspace.files and any(
+        isinstance(node, ast.FunctionDef) and node.name == name
+        for node in workspace.files[owner].tree.body
+    )
 
 
 @pytest.mark.parametrize("kind", KINDS, ids=[k.name for k in KINDS])
-def test_a_backend_has_an_adapter_module_defining_its_factories(kind: IndexBackendKind) -> None:
+def test_a_backend_has_an_adapter_module_defining_its_factories(
+    kind: IndexBackendKind, workspace: Index
+) -> None:
     path = _module_path(kind.module)
     assert path.is_relative_to(SRC / "exactdocs" / "retrieval" / "adapters" / "driven"), path
-    defined = {
-        node.name
-        for node in ast.parse(path.read_text("utf-8")).body
-        if isinstance(node, ast.FunctionDef)
-    }
-    assert {f for f in (kind.search, kind.vectors) if f} <= defined
+    for factory in (kind.search, kind.vectors):
+        if factory:
+            assert defines_factory(workspace, kind.module, factory)
+
+
+def test_a_packaged_backend_must_reexport_its_factory() -> None:
+    module = parse(PurePosixPath("pkg/backend/_factory.py"), "def open_index(): ...")
+    for body, expected in [("", False), ("from ._factory import open_index as build", True)]:
+        public = parse(PurePosixPath("pkg/backend/__init__.py"), body)
+        assert defines_factory(Index([module, public]), "pkg.backend", "build") is expected
 
 
 @pytest.mark.parametrize("kind", KINDS, ids=[k.name for k in KINDS])
 def test_a_backends_extra_is_declared_and_imported_by_its_adapter_alone(
     kind: IndexBackendKind,
+    importers: dict[str, set[Path]],
 ) -> None:
     if kind.extra is None:
         assert not kind.packages, "packages come from an extra"
@@ -72,4 +105,8 @@ def test_a_backends_extra_is_declared_and_imported_by_its_adapter_alone(
     project = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]
     assert kind.extra in project["optional-dependencies"], kind.extra
     for package in kind.packages:
-        assert _importers(package) in ([], [_module_path(kind.module)]), package
+        adapter = _module_path(kind.module)
+        for importer in importers.get(package, set()):
+            assert importer == adapter or (
+                adapter.name == "__init__.py" and importer.is_relative_to(adapter.parent)
+            ), (package, importer)
