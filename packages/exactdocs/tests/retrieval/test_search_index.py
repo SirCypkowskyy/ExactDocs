@@ -967,6 +967,45 @@ async def test_a_section_naming_a_term_outranks_the_sub_sections_under_it(world:
     assert both.snippet.startswith("If the port")  # the ancestors still count
 
 
+async def test_a_word_finds_the_longer_words_it_begins_on_sqlite(world: World) -> None:
+    if world.engine != "sqlite":
+        pytest.skip("prefix matches were measured and shipped for SQLite's FTS5 index (#732)")
+    await world.index(
+        "m1",
+        "main",
+        {
+            "a.md": ("a", [section("Parsing", "Tokenizers cut the text into tokens.")]),
+            "b.md": ("b", [section("Other", "unrelated words")]),
+        },
+    )
+
+    assert [h.snippet for h in await world.find("m1", "tokenizer")] == [
+        "Tokenizers cut the text into tokens."
+    ]
+    assert await world.find("m1", "tok") == []  # shorter than PREFIX_MIN: whole words only
+
+
+async def test_an_identifier_s_parts_weigh_as_much_as_the_column_they_stand_in_on_sqlite(
+    world: World,
+) -> None:
+    if world.engine != "sqlite":
+        pytest.skip("identifiers split in every column were measured for SQLite's FTS5 (#732)")
+    await world.index(
+        "m1",
+        "main",
+        {
+            "a.md": ("a", [section("Calls", "A retry policy decides when a retry policy waits.")]),
+            "b.md": ("b", [section("retryPolicy", "Set it on the client.")]),
+            **{f"f{i}.md": (f"f{i}", [section(f"Other {i}", f"unrelated {i}")]) for i in range(5)},
+        },
+    )
+
+    first, second = await world.find("m1", "retry policy")
+
+    assert first.snippet == "Set it on the client."  # the heading names it, in parts
+    assert first.score > second.score
+
+
 async def test_bm25_prefers_the_shorter_chunk_with_the_same_term(world: World) -> None:
     if world.counts_terms:
         pytest.skip("the memory reference only counts terms; the database engines normalise length")

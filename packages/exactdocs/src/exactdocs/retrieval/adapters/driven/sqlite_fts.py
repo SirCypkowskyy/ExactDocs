@@ -19,6 +19,7 @@ from exactdocs.retrieval.constants import (
     PATH_WEIGHT,
     PHRASE_CONDITION,
     PHRASED,
+    PREFIX_MIN,
     REBUILD_BATCH,
     TAG_CONDITIONS,
     TEXT_WEIGHT,
@@ -44,8 +45,10 @@ from exactdocs.retrieval.models import (
 # created by an Alembic revision in `exactdocs.bootstrap`. Its rowid is `retrieval_chunks.id`,
 # the explicit INTEGER PRIMARY KEY, so one entry exists per stored chunk, not per manifest, and
 # neither VACUUM nor a table rebuild can detach an entry from its chunk. The tokenizer keeps
-# `-_.` inside a token (see `identifier_tokens`). Columns: heading, path, text, identifiers.
-# Column weights: see `HEADING_WEIGHT` and the others in `exactdocs.retrieval.constants`.
+# `-_.` inside a token (see `identifier_tokens`). Columns: heading, path, text, identifiers, and
+# the first three split into identifier parts (heading_words, path_words, text_words, #732): the
+# split ones rank, the ones as written serve snippets and quoted phrases. Column weights: see
+# `HEADING_WEIGHT` and the others in `exactdocs.retrieval.constants`.
 
 
 _chunks_after = text(
@@ -59,8 +62,9 @@ _not_in_next = text(
     """
 )
 _insert_next = text(
-    "INSERT INTO retrieval_search_next (rowid, heading, path, text, identifiers) "
-    "VALUES (:rowid, :heading, :path, :text, :identifiers)"
+    "INSERT INTO retrieval_search_next (rowid, heading, path, text, identifiers, heading_words, "
+    "path_words, text_words) VALUES (:rowid, :heading, :path, :text, :identifiers, "
+    ":heading_words, :path_words, :text_words)"
 )
 
 _missing = text(
@@ -71,8 +75,9 @@ _missing = text(
     """
 )
 _insert = text(
-    "INSERT INTO retrieval_search (rowid, heading, path, text, identifiers) "
-    "VALUES (:rowid, :heading, :path, :text, :identifiers)"
+    "INSERT INTO retrieval_search (rowid, heading, path, text, identifiers, heading_words, "
+    "path_words, text_words) VALUES (:rowid, :heading, :path, :text, :identifiers, "
+    ":heading_words, :path_words, :text_words)"
 )
 
 
@@ -115,12 +120,16 @@ def fts_row(rowid: int, heading_path: Sequence[str], content: str) -> dict[str, 
         The row's column values, by name.
     """
     full = " / ".join(heading_path)
+    heading, path = (heading_path[-1] if heading_path else ""), " / ".join(heading_path[:-1])
     return {
         "rowid": rowid,
-        "heading": heading_path[-1] if heading_path else "",
-        "path": " / ".join(heading_path[:-1]),
+        "heading": heading,
+        "path": path,
         "text": content,
         "identifiers": identifier_tokens(f"{full}\n{content}"),
+        "heading_words": identifier_tokens(heading),
+        "path_words": identifier_tokens(path),
+        "text_words": identifier_tokens(content),
     }
 
 
@@ -137,18 +146,24 @@ def _rows(chunks: Sequence[Any]) -> list[dict[str, object]]:
 
 
 def _match(query: str) -> str | None:
-    """FTS5 query: every word as a quoted string, OR-ed; ``None`` when there is no word.
+    """FTS5 query: every word as a quoted string, and as a prefix too when it is long, OR-ed.
 
     Words only hold letters, digits, marks and ``-_.``, so they are quoted for good measure and
-    nothing a user typed can reach FTS5's query syntax (`NEAR`, `*`, `"`, `(`, `col:`).
+    nothing a user typed can reach FTS5's query syntax (`NEAR`, `"`, `(`, `col:`); the only
+    operator is the prefix ``*`` this function adds after a word of ``PREFIX_MIN`` characters or
+    more (#732). A word matching whole counts twice, as a word and as a prefix.
 
     Args:
         query: The query text.
 
     Returns:
-        The FTS5 query, or ``None``.
+        The FTS5 query, or ``None`` when there is no word.
     """
-    return " OR ".join('"' + term.replace('"', '""') + '"' for term in search_terms(query)) or None
+    parts = []
+    for term in search_terms(query):
+        quoted = '"' + term.replace('"', '""') + '"'
+        parts += [quoted, f"{quoted} *"] if len(term) >= PREFIX_MIN else [quoted]
+    return " OR ".join(parts) or None
 
 
 def _string(words: Sequence[str]) -> str:

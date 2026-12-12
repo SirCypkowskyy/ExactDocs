@@ -105,9 +105,10 @@ The revisions run on both:
 
 `retrieval.adapters.driven.postgres_fts`:
 
-- `retrieval_search` keeps FTS5's four columns per chunk (a cascading foreign key replaces the
-  delete trigger) and a generated `tsvector` with the `simple` configuration, labels A to D for
-  heading, path, text and identifiers.
+- `retrieval_search` keeps FTS5's heading, path, text and identifiers columns per chunk (a
+  cascading foreign key replaces the delete trigger) and a generated `tsvector` with the `simple`
+  configuration, labels A to D for heading, path, text and identifiers. FTS5's columns split into
+  identifier parts (#732, [record](../decisions/lexical-search.md)) are not mirrored here.
 - Ranking: `ts_rank_cd` over FTS5's weights scaled to 0..1 and length normalisation 1, plus the
   rank of the query's identifiers (`retry_policy`) matched as whole words, as BM25 weighs a rare
   whole token high. Snippets come from `ts_headline`.

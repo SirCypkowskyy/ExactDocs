@@ -253,6 +253,25 @@ def answers_differ(before: dict[str, object], after: dict[str, object]) -> list[
     ]
 
 
+def comparable(answers: dict[str, object], formats: tuple[object, object]) -> dict[str, object]:
+    """Keep the answers two releases must serve alike.
+
+    A release that builds the search index in a new format ranks on purpose another way (#732:
+    identifier parts and prefixes), so its searches are not compared with the previous release's;
+    the libraries and articles still are, and ``check_reindex`` still holds the searches steady.
+
+    Args:
+        answers: ``served`` by the previous release.
+        formats: The previous release's and this build's search index format (``/api/health``).
+
+    Returns:
+        The answers to compare.
+    """
+    if formats[0] == formats[1]:
+        return answers
+    return {name: answer for name, answer in answers.items() if not name.startswith("search ")}
+
+
 def missing_notices(answers: dict[str, object]) -> list[str]:
     """Name the answers this build serves without the untrusted-content notice.
 
@@ -407,6 +426,7 @@ def main() -> int:
         step(f"exactdocs {previous} (PyPI): import {LIBRARY} at {', '.join(REFS)}")
         with running(old_cmd, env, api) as health:
             old_revision = health["schema_revision"]
+            old_format = health.get("search_index_format")
             import_fixture(api, docs.http_url)
             before = served(api)
 
@@ -417,7 +437,10 @@ def main() -> int:
             if "search_index_format" not in health:
                 sys.exit(f"the server is not this build (no search_index_format): {health}")
             after = served(api)
-            if changed := answers_differ(before, after):
+            formats = (old_format, health["search_index_format"])
+            if formats[0] != formats[1]:
+                print(f"search index format {formats[0]} -> {formats[1]}: searches not compared")
+            if changed := answers_differ(comparable(before, formats), after):
                 sys.exit("served differently after the upgrade:\n  " + "\n  ".join(changed))
             if missing := missing_notices(after):
                 sys.exit(f"served without the untrusted-content notice: {', '.join(missing)}")

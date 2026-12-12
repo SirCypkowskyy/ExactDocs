@@ -24,6 +24,7 @@
 | [Retrieval mode rules](retrieval-mode-rules.md) | Who may use which retrieval mode, the order a search picks its mode in, and what a refusal does |
 | [The one-line notice and the `retrieval` field](retrieval-report.md) | What every result's notice says, how a search result reports the mode, its steps and models, and why the fields it replaced were removed at once |
 | [Hybrid fusion](hybrid-fusion.md) | How hybrid search fuses its halves |
+| [Identifier parts and prefixes in the full-text index](lexical-search.md) | Why SQLite's index ranks by identifiers split in every column and matches long words as prefixes |
 | [The release check](release-check.md) | Why the check for a newer release is off by default, asks PyPI, and goes through the instance's proxy |
 | [Smaller search results by default](result-size.md) | Three results or 1,000 tokens after a reranker, five results or 3,000 tokens without one |
 | [Paths that differ only in letter case](case-twin-paths.md) | Why an import on a case-insensitive disk leaves both twins out and lists them, rather than importing both |
@@ -36,7 +37,7 @@
 | BM25 engine (diagram: [Retrieval modes](../flows/retrieval-modes.md)) | SQLite **FTS5** locally, **ParadeDB** (`pg_search`) on PostgreSQL, behind one search port, with a shared ranking test suite and a custom tokenizer for identifiers (SRCH-01) |
 | Version storage (diagram: [data model](../architecture/data-model.md)) | A version is a **manifest** (article path, tags, blob SHA) pointing at shared content;<br/>chunks are **deduplicated by (git blob SHA, chunking-config hash)**;<br/>the commit SHA lives on the version. Many tags and re-syncs stay cheap |
 | Library settings | Paths, tag rules and chunking are **per library**;<br/>editing them re-processes every version of the library (cheap thanks to dedup), so versions stay comparable |
-| Identifier tokenizer | Done **in Python before indexing**: expanded tokens (`camelCase` → `camel case`, `snake_case`, `--flag`, `pkg.mod.fn`) go into an extra indexed column, identical on FTS5 and pg_search |
+| Identifier tokenizer | Done **in Python before indexing**: expanded tokens (`camelCase` → `camel case`, `snake_case`, `--flag`, `pkg.mod.fn`) go into an extra indexed column, identical on FTS5 and pg_search. Since #732 FTS5 also ranks by the heading, path and text split this way ([record](lexical-search.md)) |
 | Chunker | Behind a port;<br/>the default adapter is **markdown-it-py** (issue #27: Chonkie's Markdown recipe needs the Hugging Face Hub and network, which breaks RUN-02, so it was dropped);<br/>heading-path and never-split guarantees are tested on the fixture repo whatever chunker is used |
 | Git | The **system `git` binary** (in the Docker image; documented requirement for `uvx`), for `--filter=blob:none`, shallow fetch and sparse checkout |
 | REST API | `/api/v1`, described by OpenAPI; the **only** API the web UI and the CLI use |

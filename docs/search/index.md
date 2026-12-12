@@ -34,7 +34,7 @@ behind it, is on [Recommended defaults](../benchmark/defaults.md).
 
 | Mode | Needs | What it does |
 |---|---|---|
-| `bm25` | nothing | Full-text search: SQLite FTS5, or on PostgreSQL `pg_search` or full-text search.<br/>Identifiers are indexed whole and by their parts (`camelCase`, `snake_case`, `pkg.mod.fn`) |
+| `bm25` | nothing | Full-text search: SQLite FTS5, or on PostgreSQL `pg_search` or full-text search.<br/>Identifiers are indexed whole and by their parts (`camelCase`, `snake_case`, `pkg.mod.fn`).<br/>On SQLite a word of four characters or more also finds the longer words it begins (`tokenizer` finds `tokenizers`) |
 | `vector` | an embedding model | Vector search alone: the version's chunks nearest to the query's embedding, with no BM25 half.<br/>Never a default; for comparing what the embedding model finds on its own |
 | `hybrid` | an embedding model | BM25 and vector search fused by their scores, each scaled to 0..1 and weighed evenly (the top 50 of each), within the version |
 | `hybrid_hyde` | an embedding model and an LLM | HyDE: the LLM writes a short hypothetical answer, whose embedding searches the vector half while BM25 keeps the query.<br/>Cached per query, version and model |

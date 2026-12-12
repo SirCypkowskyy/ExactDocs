@@ -1089,19 +1089,23 @@ TERM_HASH_BIAS: Final[float] = 0.01
 """The constant first value of a term-hash vector, so a text without terms is not all zeros."""
 
 # ---------------------------------------------------------------- adapters.driven.sqlite_fts
-FORMAT: Final[int] = 2
+FORMAT: Final[int] = 3
 """The format this build writes, stored in `retrieval_search_format` by every rebuild. Bump it when
 what an entry holds changes but the table keeps its columns (`fts_row`, `identifier_tokens`, the
 tokenizer): old entries keep answering, built the old way, until `exactdocs reindex`, and the
 release notes say "requires reindex" (docs/releasing/upgrades.md). A change of columns needs an
-Alembic revision that rebuilds the table instead (as a91c4e7b3d02 did), since these queries name
-them.
+Alembic revision that rebuilds the table instead (as a91c4e7b3d02 and 9c3e5a7f1d24 did), since
+these queries name them. Format 3 (#732, 9c3e5a7f1d24) added the heading, path and text split
+into identifier parts (`heading_words`, `path_words`, `text_words`).
 """
+PREFIX_MIN: Final[int] = 4
+"""The shortest query term that also matches as the start of a longer token (`tokenizer` finds
+`tokenizers`, #732); a shorter one would match too much."""
 REBUILD_BATCH: Final[int] = 500
 """Chunks per write transaction while the new index is built."""
 _CREATE_NEXT: Final[str] = """
     CREATE VIRTUAL TABLE retrieval_search_next USING fts5(
-        heading, path, text, identifiers,
+        heading, path, text, identifiers, heading_words, path_words, text_words,
         tokenize = "unicode61 tokenchars '-_.'"
     )
 """
@@ -1127,8 +1131,8 @@ _CREATE_TRIGGER: Final[str] = """
 _SEARCH: Final[str] = """
     WITH {phrased} ranked AS MATERIALIZED (
         SELECT c.id AS id, mc.manifest_id AS manifest_id, mc.chunk_id AS chunk_id,
-               -bm25(retrieval_search, :heading_weight, :path_weight, :text_weight,
-                     :identifiers_weight) AS score
+               -bm25(retrieval_search, 0, 0, 0, :identifiers_weight, :heading_weight,
+                     :path_weight, :text_weight) AS score
         FROM retrieval_search
         JOIN retrieval_chunks c ON c.id = retrieval_search.rowid
         JOIN retrieval_manifest_chunks mc
@@ -1147,8 +1151,10 @@ _SEARCH: Final[str] = """
 """
 """Rank first and cut to LIMIT, then build snippets for the survivors only (``{tags}``: the tag
 condition; ``{phrased}`` and ``{phrases}``: `PHRASED` and `PHRASE_CONDITION`, or nothing).
-MATERIALIZED and CROSS JOIN pin that order: left to itself the planner can scan the FTS table on
-the outside and re-run the ranking for every match (seconds instead of milliseconds).
+The heading, path and text as written weigh nothing: they serve the snippet and quoted phrases,
+and the same three split into identifier parts rank (#732). MATERIALIZED and CROSS JOIN pin that
+order: left to itself the planner can scan the FTS table on the outside and re-run the ranking
+for every match (seconds instead of milliseconds).
 """
 _COUNT: Final[str] = """
     SELECT mc.manifest_id AS manifest_id, count(*) AS matches
