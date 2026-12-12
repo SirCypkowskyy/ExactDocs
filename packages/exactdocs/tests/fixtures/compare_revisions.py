@@ -25,6 +25,7 @@ def main() -> int:
     args = parser.parse_args()
     base, head = commit(args.base), commit(args.head)
     sys.stdout.write(f"Comparing {base} with {head}\n")
+    sys.stdout.flush()
     with TemporaryDirectory() as work:
         root = Path(work).resolve()
         before, after = pair(
@@ -38,9 +39,9 @@ def main() -> int:
     changes = differences(before, after)
     for change in changes[:30]:
         sys.stdout.write(change[:320] + "\n")
-    rows = differences(before["queries"], after["queries"])
+    query_changes = sum(change.startswith("queries.") for change in changes)
     sys.stdout.write(
-        f"{len(before['queries'])} queries, {len(rows)} query differences, "
+        f"{len(before['queries'])} queries, {query_changes} query differences, "
         f"{len(changes)} differences total\n"
     )
     if permits(changes, approval(base), approval(head)):

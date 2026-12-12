@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from fastmcp import Client
 
-from archcompare.constants import EPOCH, TOOL_CALLS
+from archcompare.constants import EPOCH, FIXTURE_URI, TOOL_CALLS
 
 
 def write(output: Path, data: dict[str, Any]) -> None:
@@ -41,9 +41,9 @@ try:  # ruff: ignore[too-many-statements-in-try-clause]
     from exactdocs_kernel import SystemClock
     from fixture_import import LIBRARY, import_fixture
     from fixture_repo import DocsRepo
+    from retrieval_eval.dataset import load_dataset
+    from retrieval_eval.evaluators import RECALL_AT
 except ImportError as exc:
-    if __name__ != "__main__":
-        raise
     write(Path(sys.argv[1]), {"probe_error": str(exc)})
     raise SystemExit(0) from exc
 
@@ -57,9 +57,6 @@ async def queries(container: Container) -> dict[str, Any]:
     Returns:
         Ordered hits and packed sections keyed by dataset case.
     """
-    from retrieval_eval.dataset import load_dataset  # ruff: ignore[import-outside-top-level]
-    from retrieval_eval.evaluators import RECALL_AT  # ruff: ignore[import-outside-top-level]
-
     results = {}
     for case in load_dataset().cases:
         question = case.inputs
@@ -165,12 +162,11 @@ def capture(repository: Path) -> dict[str, Any]:
         and path.suffix != ".pyc"
         and (path.suffix != ".py" or path.is_relative_to(MIGRATIONS))
     }
-    return results
+    # The same URL occurs in both structured fields and embedded JSON text.
+    return json.loads(
+        json.dumps(results, allow_nan=False).replace(repository.as_uri(), FIXTURE_URI)
+    )
 
 
 if __name__ == "__main__":
-    try:
-        result = capture(Path(sys.argv[2]))
-    except ImportError as exc:
-        result = {"probe_error": str(exc)}
-    write(Path(sys.argv[1]), result)
+    write(Path(sys.argv[1]), capture(Path(sys.argv[2])))

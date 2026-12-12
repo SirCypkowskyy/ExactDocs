@@ -12,6 +12,8 @@ PACKAGE: Final[Path] = FIXTURES.parents[1]
 """Application package containing the retrieval dataset."""
 ROOT: Final[Path] = PACKAGE.parents[1]
 """Checkout from which to read committed objects."""
+FIXTURE_URI: Final[str] = "file:///exactdocs-fixture"
+"""Stable source URL in structured responses and their rendered text."""
 SNAPSHOT: Final[str] = "snapshot.json"
 """Output filename within each isolated run."""
 ALLOWANCE: Final[str] = "packages/exactdocs/tests/fixtures/archcompare/intentional-change.json"
