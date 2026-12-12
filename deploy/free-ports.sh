@@ -4,6 +4,8 @@
 # Docker (`-p 127.0.0.1::<port>`): Docker 28.0 (GitHub's ubuntu-24.04 image) offers the first ports
 # of its range for that address even when containers already publish them on 0.0.0.0, and gives up
 # after 10 tries; the Python integration job's service containers hold more than that.
+# shortcut: the ports are free when printed, not reserved; another process could take one before
+# `docker run` binds it. Fine for one CI job; reserve them (or move to Docker 28.3+) if that bites.
 set -euo pipefail
 exec python3 - "${1:-1}" <<'PY'
 import socket
