@@ -37,6 +37,8 @@ RUN useradd --create-home runner \
 COPY entrypoint.sh /opt/actions-runner/entrypoint.sh
 RUN chmod 755 /opt/actions-runner/entrypoint.sh
 
+# Cloud Run runs the image as this named user; nothing here checks a numeric UID (DL3066).
+# hadolint ignore=DL3066
 USER runner
 WORKDIR /home/runner
 ENTRYPOINT ["/opt/actions-runner/entrypoint.sh"]
