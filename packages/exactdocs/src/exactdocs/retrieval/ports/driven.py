@@ -800,7 +800,9 @@ class Reranker(Protocol):
             documents: The candidates' text, best first as the search found them.
 
         Returns:
-            One score per document, in their order; higher is more relevant.
+            One score per document, in their order; higher is more relevant. A cross-encoder's
+            is from 0 to 1, its sigmoid, as TEI and sentence-transformers give it: the
+            thresholds of ``WEAK_MATCH_BELOW`` are in that scale.
 
         Raises:
             RerankerError: The call failed, or its answer cannot be used.

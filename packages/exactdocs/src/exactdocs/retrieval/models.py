@@ -131,6 +131,7 @@ from exactdocs.retrieval.constants import (
     SUPPLEMENTARY_TOKENS,
     TOKENS_PER_MILLION,
     VECTOR_SNIPPET_WORDS,
+    WEAK_MATCH_BELOW,
 )
 from exactdocs.retrieval.errors import (
     AmbiguousLibraryNameError,
@@ -2167,6 +2168,9 @@ class PipelineAnswer:
     """Why a cheaper mode answered, if one did."""
     cache_hit: bool = False
     """The agentic answer cache answered: no agent ran for this search."""
+    weak_match: bool | None = None
+    """The reranker's best score is under its threshold (``weak_match``); ``None`` when nothing
+    reranked or its reranker has no measured threshold."""
 
     def cut(self, limit: int) -> PipelineAnswer:
         """Keep the best ``limit`` hits of an answer that holds more (the reranker's top N).
@@ -2492,6 +2496,35 @@ def reorder(hits: Sequence[SearchHit], scores: Sequence[float]) -> tuple[SearchH
         *(replace(hit, score=score) for hit, score in head),
         *hits[len(scores) :],
     )
+
+
+def model_key(model: str) -> str:
+    """Spell a model's name the way the tables keyed by model spell it.
+
+    Args:
+        model: The model, as its provider spells it (``Alibaba-NLP/gte-reranker-modernbert-base``,
+            ``anthropic/claude-haiku-5.5``, ``claude-haiku-5-5``).
+
+    Returns:
+        Its name without an ``org/`` prefix, in lower case, with ``.`` as ``-``
+        (``claude-haiku-5-5``), so providers' spellings of one model meet.
+    """
+    return model.rsplit("/", 1)[-1].lower().replace(".", "-")
+
+
+def weak_match(model: str | None, best: float) -> bool | None:
+    """Tell whether a reranked search's best score is under its reranker's threshold (#747).
+
+    Args:
+        model: The reranker's or the judge's model, as its provider spells it.
+        best: The best score it gave, from 0 to 1.
+
+    Returns:
+        True when the best match is weak, False when not, ``None`` when the model has no
+        measured threshold (``WEAK_MATCH_BELOW``).
+    """
+    below = WEAK_MATCH_BELOW.get(model_key(model or ""))
+    return None if below is None else best < below
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

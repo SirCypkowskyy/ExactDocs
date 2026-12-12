@@ -5,7 +5,8 @@ Embeddings (``/v1/chat/completions``, ``/v1/embeddings``), Anthropic Messages (`
 the Cohere-compatible rerank (``.../rerank`` with ``documents``) and TEI's ``/rerank`` (with
 ``texts``). A reranker scores the documents in the reverse of the order they were sent (the last
 one best), so a test can tell a reranked order from the order it sent. A path with ``/broken/``
-answers 404; one with ``/slow/`` answers after ``SLOW_SECONDS`` (a reranker that times out). It
+answers 404; one with ``/slow/`` answers after ``SLOW_SECONDS`` (a reranker that times out); one
+with ``/weak/`` scores every document a hundredth as high (no match clears a threshold). It
 records every request (method, path, headers, body), so a test can see what was sent and with
 which credentials. A second instance serves as a trap: pointed to by ``OPENAI_BASE_URL`` and the
 like, it must receive nothing. Given a ``hold`` event, it answers embedding requests only once the
@@ -201,17 +202,19 @@ class FakeGateway:
         return f"{self.url}/v1"
 
 
-def _rerank(body: dict[str, Any]) -> dict[str, Any] | list[Any]:
+def _rerank(body: dict[str, Any], *, weak: bool = False) -> dict[str, Any] | list[Any]:
     """Answer a rerank in the dialect of its body, best first.
 
     Args:
         body: TEI's (``texts``) or the Cohere-compatible one (``documents``).
+        weak: Score every document a hundredth of its usual score (a ``/weak/`` path).
 
     Returns:
         TEI's bare list of ``index`` and ``score``, or Cohere's ``results``.
     """
     tei = "texts" in body
     scores = reversed_scores(len(body["texts"] if tei else body.get("documents", [])))
+    scores = [s / 100 for s in scores] if weak else scores
     ranked = sorted(enumerate(scores), key=lambda pair: -pair[1])
     if tei:
         return [{"index": i, "score": score} for i, score in ranked]
@@ -290,7 +293,7 @@ def _rerank_or_gemini(path: str, body: dict[str, Any]) -> dict[str, Any] | list[
         The answer, or ``None`` for a path the gateway does not serve.
     """
     if path.endswith("/rerank"):
-        return _rerank(body)
+        return _rerank(body, weak="/weak/" in path)
     if not path.endswith(":generateContent"):
         return None
     return {

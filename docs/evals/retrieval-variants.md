@@ -87,6 +87,15 @@ by hand, never in CI. The scores behind the recorded run are kept in
 `packages/exactdocs/evals/results/variant-scores/`, so its results can be computed again without a
 model.
 
+The same files set each reranker's weak-match threshold (#747,
+[Weak matches](../search/weak-matches.md)). `weak_match.py` prints it, with the share of
+unanswerable and answerable questions it flags on each part:
+
+```bash
+uv run python packages/exactdocs/evals/weak_match.py candidates.json \
+  packages/exactdocs/evals/results/variant-scores/gte-modernbert-base.json
+```
+
 ## When it runs
 
 By hand. The tests (`tests/evals/test_retrieval_variants.py`) run every setting on a few chunks
