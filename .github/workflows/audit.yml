@@ -1,0 +1,56 @@
+# Supply-chain checks on every pull request (#784):
+#   workflow-audit: zizmor on the workflows and the composite actions (template injection,
+#     dangerous triggers, persisted credentials, broad permissions, cache poisoning). A finding
+#     fails the job and is annotated on its file and line; how to fix or ignore one is in
+#     docs/releasing/tests.md "The fast checks".
+#   dependency-review: a dependency the pull request adds or bumps (uv.lock, web/pnpm-lock.yaml,
+#     the actions, ...) that has a high or critical advisory fails the job, which names the advisory.
+#     Dependabot alerts only cover what has already landed.
+# Both run on GitHub-hosted runners in every RUNNER_MODE: they read the repository and run none of
+# its code, and a fork's pull request gets them too.
+name: Audit
+
+on:
+  pull_request:
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  workflow-audit:
+    name: Workflow audit (zizmor)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          inputs: .github/workflows .github/actions
+          version: 1.33.1
+          # Annotations and the job log, no SARIF upload (that needs security-events: write).
+          advanced-security: false
+          annotations: true
+
+  dependency-review:
+    name: Dependency review
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          # Development dependencies too (the build and test tools run in CI), and those a lockfile
+          # gives no scope.
+          fail-on-scopes: runtime, development, unknown
+          # chromadb's server-side advisories: ExactDocs uses only the client, and no release fixes
+          # them yet (#622).
+          allow-ghsas: GHSA-f4j7-r4q5-qw2c, GHSA-36p7-vc44-83pf, GHSA-2wm9-hf6c-p5cr, GHSA-xph7-9rjv-w5fr
