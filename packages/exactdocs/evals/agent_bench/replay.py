@@ -260,6 +260,9 @@ async def searched(shape: shapes.Shape, server: shapes.Call, args: dict[str, Any
         The text and what each result showed; for the server's own results, its JSON and its
         snippets.
     """
+    if shape.served:
+        detail = "detailed" if args.get("detail") == "detailed" else "concise"
+        return await shapes.served_search(await server(SEARCH, args), server, detail)
     raw = await server(SEARCH, args)
     if shape.results != shapes.JSON:
         return await shapes.search_text(

@@ -37,7 +37,7 @@ on the same questions ([Running the agent benchmark](../../evals/agent-bench-run
 | `text` | search results and chunks as compact text: no null fields, highlight offsets, repeated commit SHAs or URLs; the server's snippets |
 | `passage<N>` | text; each result carries the paragraphs of its chunk around the match, N tokens shared between the results |
 | `full<N>` | text; the results carry whole chunks, best chunk first whatever its article, until N tokens are filled; the rest are listed with their chunk IDs |
-| `served` | `search_docs` and `read_chunk` as the server sends their text since #748, which a client that reads the text blocks hands its model (pydantic-ai hands it the structured content, so the harness renders the text with the server's own function) |
+| `served` | `search_docs` and `read_chunk` as the server sends their text (#748), as a client that reads the text blocks shows them; the harness renders it with the server's own function. No budget; only with `few`, `brief`, `hints` |
 | `detail` | `search_docs` takes `detail`: `concise`, or `detailed` for three times the budget |
 | `nothing` | a search with no result says the version may not cover it, and what to do |
 | `signal` | `nothing`, and a line naming the query words no result contains |

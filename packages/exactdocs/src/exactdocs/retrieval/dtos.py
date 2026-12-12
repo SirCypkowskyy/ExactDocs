@@ -345,12 +345,6 @@ class SearchResultOut(_Dto):
     """Grouped by article (`group_by` `article`): the 1-based rank of this result's article.
     An article's results come together, best first, and its group takes the place of its best
     result. Null when the results are not grouped."""
-    content: str = Field(default="", exclude=True)
-    """The chunk's whole text, for ``search_docs``' text (#748). Never serialized: the REST
-    API's and the structured content's results keep their shape."""
-    rank: int = Field(default=0, exclude=True)
-    """0-based rank in the search, before any grouping, for ``search_docs``' text (#748): scores
-    mix two scales when a reranker scored only its top N. Never serialized."""
 
     @classmethod
     def from_models(cls, version: SearchableVersion, stored: StoredChunk, hit: SearchHit) -> Self:
@@ -382,7 +376,6 @@ class SearchResultOut(_Dto):
             highlights=[Span(start=a, end=b) for a, b in hit.highlights],
             justification=hit.justification,
             explored_path=list(hit.explored_path),
-            content=chunk.content,
         )
 
 
@@ -516,6 +509,33 @@ class SearchDocsResult(_Dto):
     notes: list[str] = Field(default_factory=list, exclude_if=operator.not_)
     """How the request was read where it differs from what was sent: a ref read as the one
     imported version it names but for a leading `v`. Absent when it was read as sent."""
+
+
+class RankedChunkOut(_Dto):
+    """A result of a search with its chunk's whole text, for ``search_docs``' text (#748)."""
+
+    result: SearchResultOut
+    """The result."""
+    content: str
+    """Its chunk's whole text."""
+
+
+class SearchDocsTextResult(_Dto):
+    """A search as ``search_docs``' text needs it (#748): never sent as JSON.
+
+    The structured content and the REST API send ``found``; the text carries the chunks whole,
+    in the search's rank, within ``token_budget``.
+    """
+
+    found: SearchDocsResult
+    """The search's results, as the structured content sends them."""
+    ranked: list[RankedChunkOut]
+    """The same results with their chunks, in the search's rank (before any grouping): scores
+    mix two scales when a reranker scored only its top N."""
+    token_budget: int
+    """Size of the text, in estimated tokens: the operator's, else ``text_budget``'s."""
+    whole_first: bool
+    """Whether the best chunk may come whole past the budget: not under an operator's budget."""
 
 
 class LibrarySearchResultOut(SearchResultOut):

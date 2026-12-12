@@ -12,7 +12,7 @@ from agent_bench.arms import parse_arms
 from agent_bench.cli import JobKey, main, run_bench
 from agent_bench.harness import RetrievalConfig, bench_dataset
 from agent_bench.offline import OFFLINE_JUDGE
-from agent_bench.replay import Server, markdown, replay
+from agent_bench.replay import Server, markdown, replay, searched
 from agent_bench.report import BenchReport, QuestionResult
 from agent_bench.report import markdown as report_markdown
 from agent_bench_stand_ins import (
@@ -114,7 +114,12 @@ async def test_full_fills_the_budget_with_whole_chunks_best_first() -> None:
 
 
 async def test_served_is_the_text_the_server_sends_a_client_that_reads_text() -> None:
-    found = await shapes.search_text(shapes.parse("served"), "needle", RESULT, _read, 0)
+    async def server(name: str, args: dict[str, Any]) -> dict[str, Any]:
+        if name == "read_chunk":
+            return {"notice": "Untrusted.", **await _read(name, args)}
+        return RESULT
+
+    found = await searched(shapes.parse("served"), server, {"query": "needle"})
 
     notice, text = found.text.split("\n\n", 1)
     assert notice == "Untrusted."
@@ -122,9 +127,14 @@ async def test_served_is_the_text_the_server_sends_a_client_that_reads_text() ->
     assert [d.chunk_id for d in found.delivered] == ["short", "long"]  # by score, not by group
     assert [d.whole for d in found.delivered] == [True, True]  # 3,000 tokens without a reranker
     assert [c["chunk_id"] for c in found.chunks] == ["short", "long"]
-    assert LONG in text
-    with pytest.raises(ValueError, match="served"):
-        shapes.parse("served+signal")
+    assert text.index("A short section. All of it.") < text.index(LONG)
+
+
+def test_served_takes_no_budget_and_no_other_results_form() -> None:
+    assert shapes.parse("served+few").served
+    for wrong in ("served1000", "served+full", "served+signal"):
+        with pytest.raises(ValueError, match="shape"):
+            shapes.parse(wrong)
 
 
 async def test_passage_shows_the_paragraphs_around_the_match() -> None:

@@ -85,12 +85,13 @@ manifest, renames, removing or pinning a version) stay exact.
 
 **`search_docs`' text** is what a model reads (#748). The results come best first, whatever their
 article, as compact text: one line per result with its article, headings, chunk ID and its part of
-the article, then its chunk whole and verbatim. The chunks fill a budget of 1,000 tokens when a
-reranker reordered the results and 3,000 without one, the budgets of `query-docs`; the best chunk
-comes whole even past it, up to 10,000 tokens. A result that does not fit is listed with its chunk
-ID and size, for `read_chunk`, and a smaller one after it may still fit. `detail: "detailed"` raises
-the budget to 10,000 tokens. The commit SHA is said once, and there are no null fields, highlight
-offsets or source links:
+the article, then its chunk whole and verbatim. The text fits a budget of 1,000 tokens when a
+reranker reordered the results and 3,000 without one, packed by the same rule as `query-docs`:
+the best chunk comes whole even past it, up to a 10,000-token text. A result that does not fit is
+listed with its chunk ID and size, for `read_chunk`, and a smaller one after it may still fit.
+`detail: "detailed"` raises the budget to 10,000 tokens. An operator's
+`EXACTDOCS_QUERY_DOCS_TOKEN_BUDGET` sizes it instead, as a hard cap. The commit SHA is said once,
+and there are no null fields, highlight offsets or source links:
 
 ```text
 2 results from /acme/payments version v1.4.0 (commit 3fb0656f..., mode bm25 (default): full_text).

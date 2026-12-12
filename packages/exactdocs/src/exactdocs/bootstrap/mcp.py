@@ -375,7 +375,7 @@ def _build(
     )
     retrieval_mcp.register_tools(
         mcp,
-        search_docs=reads.search_docs,
+        search_docs_text=reads.search_docs_text,
         search_all_libraries=reads.search_all_libraries,
         read_chunk=reads.read_chunk,
         article_outline=retrieval.article_outline,

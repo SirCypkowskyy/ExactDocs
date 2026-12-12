@@ -23,7 +23,6 @@ from exactdocs.retrieval.constants import (
     DEFAULT_AGENT_CACHE_TTL_DAYS,
     DEFAULT_BM25_CACHE_THRESHOLD,
     DEFAULT_EMBEDDING_BATCH,
-    DEFAULT_QUERY_DOCS_TOKEN_BUDGET,
     DEFAULT_SEARCH_LIMIT,
     EXTERNAL_HIT_MARGIN,
     EXTERNAL_PAGE,
@@ -50,7 +49,6 @@ from exactdocs.retrieval.constants import (
     QUERY_EMBEDDING_TIMEOUT,
     QUERY_HITS_CAP,
     READ_BEFORE_STOP,
-    RERANKED_QUERY_DOCS_TOKEN_BUDGET,
     RERANKED_SEARCH_LIMIT,
     RRF_DEPTH,
     RULE_FRAMING_CHARS,
@@ -66,7 +64,6 @@ from exactdocs.retrieval.constants import (
     SPEND_SCOPE_USER,
     TOKENS_PER_MILLION,
     UNKNOWN_MANIFEST_GRACE,
-    WHOLE_FIRST_CHUNK_TOKEN_CAP,
 )
 from exactdocs.retrieval.dtos import (
     AccountRetrievalOut,
@@ -126,6 +123,7 @@ from exactdocs.retrieval.dtos import (
     PrunedHypothesesOut,
     QueryDocsQuery,
     QueryDocsResult,
+    RankedChunkOut,
     ReadChunkQuery,
     RebuiltIndexOut,
     RebuiltVersionsOut,
@@ -148,6 +146,7 @@ from exactdocs.retrieval.dtos import (
     SearchAllResult,
     SearchDocsQuery,
     SearchDocsResult,
+    SearchDocsTextResult,
     SearchIndexStateOut,
     SearchResultOut,
     SetAccountRetrievalCommand,
@@ -232,6 +231,7 @@ from exactdocs.retrieval.models import (
     ChunkKey,
     ChunkSet,
     ChunkSetKey,
+    Detail,
     DocTarget,
     DriftKind,
     EmbeddedTexts,
@@ -268,6 +268,7 @@ from exactdocs.retrieval.models import (
     NameMatch,
     NativeRanking,
     Outline,
+    Packed,
     PendingChunks,
     PipelineAnswer,
     PipelineRequest,
@@ -313,6 +314,7 @@ from exactdocs.retrieval.models import (
     convex_fusion,
     convex_fusion_across_manifests,
     current_space,
+    default_token_budget,
     embedding_spend,
     embedding_text,
     estimated_usd,
@@ -326,12 +328,14 @@ from exactdocs.retrieval.models import (
     name_match,
     named_library,
     outline,
+    pack,
     pick_reranker,
     rank_matches,
     reorder,
     search_terms,
     source_link,
     spend_entries,
+    text_budget,
     weak_match,
 )
 from exactdocs.retrieval.ports.driven import (
@@ -2231,6 +2235,22 @@ class SearchDocsUseCase:
         Returns:
             The results of the one version searched.
         """
+        found, _ = await self.with_chunks(query, caller=caller)
+        return found
+
+    async def with_chunks(
+        self, query: SearchDocsQuery, *, caller: str | None = None
+    ) -> tuple[SearchDocsResult, list[RankedChunkOut]]:
+        """Search as ``__call__`` does, and keep the results' chunks in the search's rank (#748).
+
+        Args:
+            query: The search.
+            caller: The account searching; ``None`` for a stdio MCP process.
+
+        Returns:
+            The results, and the same results with their chunks' text, best first before any
+            grouping.
+        """
         await _require(self.access, query.library, Access.READ)
         # Built only to refuse a whitespace-only query (EmptySearchTextError).
         text = SearchText(value=query.query)
@@ -2251,7 +2271,7 @@ class SearchDocsUseCase:
         choice: ModeChoice,
         whole: SearchSpan,
         caller: str | None,
-    ) -> SearchDocsResult:
+    ) -> tuple[SearchDocsResult, list[RankedChunkOut]]:
         """Resolve the version, rank its chunks and load the shown ones, one span per stage.
 
         Args:
@@ -2262,8 +2282,8 @@ class SearchDocsUseCase:
             caller: The account searching.
 
         Returns:
-            The results of the one version searched; a ref that names no version raises
-            ``_asked_version``'s error.
+            The results of the one version searched, and the same with their chunks in the
+            search's rank; a ref that names no version raises ``_asked_version``'s error.
         """
         mode = choice.mode.value
         with self.tracer.span(f"{SEARCH_DOCS}.version", mode=mode):
@@ -2311,14 +2331,15 @@ class SearchDocsUseCase:
             stored = await _chunks_of(self.chunks, version, answer, read)
         # A chunk gone since the search (the manifest was collected) leaves no result, and is not
         # counted as a candidate either, so results and coverage stay consistent.
-        results = [
-            SearchResultOut.from_models(version, stored[hit.chunk_id], hit).model_copy(
-                update={"rank": rank}
+        ranked = [
+            RankedChunkOut(
+                result=SearchResultOut.from_models(version, stored[hit.chunk_id], hit),
+                content=stored[hit.chunk_id].chunk.content,
             )
-            for rank, hit in enumerate(answer.hits)
+            for hit in answer.hits
             if hit.chunk_id in stored
         ]
-        vanished = len(answer.hits) - len(results)
+        results = [r.result for r in ranked]
         if query.group_by is ResultGrouping.ARTICLE:
             results = _grouped(results, lambda r: r.article_path)
         return SearchDocsResult(
@@ -2334,12 +2355,45 @@ class SearchDocsUseCase:
                 weak_match=answer.weak_match,
             ),
             coverage=CoverageOut(
-                candidates=answer.candidates - vanished,
+                candidates=answer.candidates - (len(answer.hits) - len(ranked)),
                 reranked=answer.reranked,
                 complete=answer.complete,
             ),
             results=results,
             notes=notes,
+        ), ranked
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SearchDocsTextUseCase:
+    """Implements ``ports.driving.SearchDocsText``."""
+
+    search: SearchDocsUseCase
+    """Runs the search."""
+    token_budget: int | None = None
+    """Size of the text, in estimated tokens, as for ``query-docs`` (a hard cap); ``None``:
+    ``text_budget``'s, the best chunk whole up to ``WHOLE_FIRST_CHUNK_TOKEN_CAP``."""
+
+    async def __call__(
+        self, query: SearchDocsQuery, *, detail: Detail = "concise", caller: str | None = None
+    ) -> SearchDocsTextResult:
+        """Search, and say how much of the chunks the text may carry.
+
+        Args:
+            query: The search.
+            detail: How much text the call asked for; an operator's budget overrides it.
+            caller: The account searching; ``None`` for a stdio MCP process.
+
+        Returns:
+            The results, their chunks in the search's rank, and the text's budget.
+        """
+        found, ranked = await self.search.with_chunks(query, caller=caller)
+        return SearchDocsTextResult(
+            found=found,
+            ranked=ranked,
+            token_budget=self.token_budget
+            or text_budget(detail, reranked=found.coverage.reranked > 0),
+            whole_first=not self.token_budget,
         )
 
 
@@ -3795,35 +3849,6 @@ def _cost(section: DocSectionOut) -> int:
     )
 
 
-def _pack(
-    sections: Sequence[DocSectionOut], room: int, *, first_room: int | None = None
-) -> list[DocSectionOut]:
-    """Take sections in order while they fit ``room``; a chunk that never could becomes a pointer.
-
-    A chunk is never cut. One that merely finds the room used up is skipped, and a smaller one
-    after it may still fit.
-
-    Args:
-        sections: The sections, best first.
-        room: The characters left for them.
-        first_room: The most the first section may take whole, even past ``room``; the rest
-            fill what is left. None: the first is packed like the rest.
-
-    Returns:
-        The sections kept, in order, some of them pointers.
-    """
-    used, kept = 0, []
-    if first_room is not None and sections and _cost(sections[0]) <= first_room:
-        used, kept = _cost(sections[0]), [sections[0]]
-        sections = sections[1:]
-    for section in sections:
-        shown = section if _cost(section) <= room else section.as_pointer()
-        if used + _cost(shown) <= room:
-            kept.append(shown)
-            used += _cost(shown)
-    return kept
-
-
 def _fit_rules(rules: Sequence[str], room: int) -> list[str]:
     """Take the library's rules in order until one does not fit ``room``; they precede any chunk.
 
@@ -3961,25 +3986,26 @@ class QueryDocsUseCase:
         ]
         if query.language:
             sections = language_first(sections, lambda s: s.code_languages, query.language)
-        tokens = self.token_budget or (
-            RERANKED_QUERY_DOCS_TOKEN_BUDGET
-            if answer.reranked > 0
-            else DEFAULT_QUERY_DOCS_TOKEN_BUDGET
+        budget = CHARS_PER_TOKEN * (
+            self.token_budget or default_token_budget(reranked=answer.reranked > 0)
         )
-        budget = tokens * CHARS_PER_TOKEN
         room = budget - len(NOTICE) - FOOTER_CHARS - sum(len(n) + 1 for n in notes)
         rules = _fit_rules(version.rules, room // RULES_SHARE)
         if rules:
             room -= RULES_FRAMING_CHARS + sum(RULE_FRAMING_CHARS + len(r) for r in rules)
         # A default budget is the measured one (#734), up to the answer size before it; an
         # operator's budget stays a hard cap.
-        kept = _pack(
-            sections,
-            room,
-            first_room=None
-            if self.token_budget
-            else room + WHOLE_FIRST_CHUNK_TOKEN_CAP * CHARS_PER_TOKEN - budget,
+        packed = pack(
+            [(_cost(s), _cost(s.as_pointer())) for s in sections],
+            budget,
+            overhead=budget - room,
+            whole_first=not self.token_budget,
         )
+        kept = [
+            section if what is Packed.WHOLE else section.as_pointer()
+            for section, what in zip(sections, packed, strict=True)
+            if what is not Packed.LEFT_OUT
+        ]
         return QueryDocsResult(
             library=version.library,
             version=version.version,

@@ -12,7 +12,7 @@ from dataclasses import dataclass, field, fields, replace
 from datetime import UTC, date, datetime, timedelta
 from enum import IntEnum, StrEnum
 from itertools import groupby
-from typing import NewType, NoReturn, Self
+from typing import Literal, NewType, NoReturn, Self
 from urllib.parse import urlsplit, urlunsplit
 
 from exactdocs.retrieval.constants import (
@@ -43,6 +43,7 @@ from exactdocs.retrieval.constants import (
     DEFAULT_AGENT_TOOL_CALLS,
     DEFAULT_JUDGE_TIMEOUT,
     DEFAULT_MODE_ORDER,
+    DEFAULT_QUERY_DOCS_TOKEN_BUDGET,
     DEFAULT_REQUEST_TIMEOUT,
     DEFAULT_RERANK_TIMEOUT,
     DEFAULT_RERANK_TOP_N,
@@ -112,6 +113,7 @@ from exactdocs.retrieval.constants import (
     RATE_LIMIT_BELOW_ONE,
     REPEATED_CALLS_TOO_LOW,
     REPLAY_RETAIN_DAYS,
+    RERANKED_QUERY_DOCS_TOKEN_BUDGET,
     RRF_K,
     SANDBOX_NOT_BELOW_TIMEOUT,
     SEARCH_DOCS,
@@ -132,6 +134,7 @@ from exactdocs.retrieval.constants import (
     TOKENS_PER_MILLION,
     VECTOR_SNIPPET_WORDS,
     WEAK_MATCH_BELOW,
+    WHOLE_FIRST_CHUNK_TOKEN_CAP,
 )
 from exactdocs.retrieval.errors import (
     AmbiguousLibraryNameError,
@@ -1380,6 +1383,87 @@ def article_groups(articles: Sequence[str]) -> list[tuple[int, int]]:
         rank.setdefault(article, len(rank) + 1)
     order = sorted(range(len(articles)), key=lambda i: (rank[articles[i]], i))
     return [(i, rank[articles[i]]) for i in order]
+
+
+type Detail = Literal["concise", "detailed"]
+"""How much text a ``search_docs`` call asks for: ``concise`` (the default budget) or ``detailed``
+(up to ``WHOLE_FIRST_CHUNK_TOKEN_CAP``)."""
+
+
+def default_token_budget(*, reranked: bool) -> int:
+    """The size of an answer of whole chunks when no operator set one, in estimated tokens (#734).
+
+    Args:
+        reranked: Whether a reranker reordered the chunks.
+
+    Returns:
+        ``RERANKED_QUERY_DOCS_TOKEN_BUDGET`` after a reranker, else
+        ``DEFAULT_QUERY_DOCS_TOKEN_BUDGET``.
+    """
+    return RERANKED_QUERY_DOCS_TOKEN_BUDGET if reranked else DEFAULT_QUERY_DOCS_TOKEN_BUDGET
+
+
+def text_budget(detail: Detail, *, reranked: bool) -> int:
+    """The size of ``search_docs``' text when no operator set a budget, in estimated tokens (#748).
+
+    Args:
+        detail: How much text the call asked for.
+        reranked: Whether a reranker reordered the results.
+
+    Returns:
+        ``WHOLE_FIRST_CHUNK_TOKEN_CAP`` for ``detailed``, else ``default_token_budget``.
+    """
+    return (
+        WHOLE_FIRST_CHUNK_TOKEN_CAP
+        if detail == "detailed"
+        else default_token_budget(reranked=reranked)
+    )
+
+
+class Packed(StrEnum):
+    """What becomes of one chunk packed into an answer's budget."""
+
+    WHOLE = "whole"
+    """It comes whole."""
+    POINTER = "pointer"
+    """It could never fit, so it is named without its text."""
+    LEFT_OUT = "left_out"
+    """It would fit, but the room was used up before it."""
+
+
+def pack(
+    sizes: Sequence[tuple[int, int]], budget: int, *, overhead: int = 0, whole_first: bool
+) -> list[Packed]:
+    """Decide which chunks of an answer come whole, best first, within its budget (#734, #748).
+
+    A chunk is never cut. One that finds the room used up is left out, and a smaller one after it
+    may still fit; one too big for the budget is a pointer while the pointer fits. With
+    ``whole_first`` (a default budget) the best chunk comes whole even past the budget, while the
+    whole answer stays within ``WHOLE_FIRST_CHUNK_TOKEN_CAP``; without it (an operator's budget)
+    the budget is a hard cap.
+
+    Args:
+        sizes: Each chunk's characters whole and as a pointer, best first.
+        budget: The characters of the whole answer.
+        overhead: Its characters besides the chunks.
+        whole_first: Whether the best chunk may come whole past the budget.
+
+    Returns:
+        What becomes of each chunk, in order.
+    """
+    room = budget - overhead
+    first_room = WHOLE_FIRST_CHUNK_TOKEN_CAP * CHARS_PER_TOKEN - overhead if whole_first else room
+    used, packed = 0, []
+    for i, (whole, pointer) in enumerate(sizes):
+        if used + whole <= room or (i == 0 and whole <= first_room):
+            packed.append(Packed.WHOLE)
+            used += whole
+        elif whole > room and used + pointer <= room:
+            packed.append(Packed.POINTER)
+            used += pointer
+        else:
+            packed.append(Packed.LEFT_OUT)
+    return packed
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

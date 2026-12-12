@@ -14,6 +14,7 @@ from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.mcp import build_mcp
 from exactdocs.ingestion.models import parse_article
 from exactdocs_kernel import NOTICE
+from steps.mcp_steps import ranked
 from steps.search_steps import read_version
 
 APP_MIME_TYPE = "text/html;profile=mcp-app"
@@ -39,6 +40,7 @@ def _as_app_host(context: Context, tool: str, arguments: dict[str, Any]) -> None
             return renderer.mime_type, result, searched
 
     context.renderer_mime_type, context.mcp_result, context.searched = asyncio.run(go())
+    context.mcp_call = (tool, arguments)
 
 
 def _nodes(node: dict[str, Any]) -> Iterator[dict[str, Any]]:
@@ -144,7 +146,6 @@ def step_renders_results(context: Context) -> None:
 def step_results_fallback(context: Context) -> None:
     notice, text = (block.text for block in context.mcp_result.content)
     assert notice == NOTICE
-    # search_docs' text (#748): best first whatever the article, unlike the grouped data
-    best_first = sorted(context.searched["results"], key=lambda r: -r["score"])
-    positions = [text.index(f"[chunk {r['chunk_id']}") for r in best_first]
+    # search_docs' text (#748): in the search's rank whatever the article, unlike the grouped data
+    positions = [text.index(f"[chunk {i}") for i in ranked(context, context.mcp_call[1])]
     assert positions == sorted(positions), "best first, as search_docs ranks them"

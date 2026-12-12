@@ -12,6 +12,7 @@ from fastmcp import Client
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.mcp import build_mcp
 from exactdocs.retrieval.constants import MODE_SUMMARIES
+from exactdocs.retrieval.dtos import SearchDocsQuery
 from exactdocs_kernel import MAX_NOTICE, NOTICE, NOTICE_IN_FULL
 
 LIBRARY = "/fixture/docs-repo"
@@ -36,6 +37,7 @@ def call_tool(
             return await mcp.call_tool(tool, arguments, raise_on_error=raise_on_error)
 
     result = asyncio.run(go())
+    context.mcp_call = (tool, arguments)
     context.mcp_result = result
     context.mcp_data = result.structured_content
 
@@ -280,6 +282,20 @@ def step_modes_on_offer(context: Context, tool: str, mode: str) -> None:
     assert not any(f"'{other}'" in description for other in MODE_SUMMARIES if other != mode)
 
 
+def ranked(context: Context, arguments: dict[str, Any]) -> list[str]:
+    """A search's chunk IDs in the search's rank, which MCP does not send: asked of retrieval."""
+
+    async def go() -> Any:
+        container = Container.build(context.settings)
+        async with container.running(jobs=False):
+            query = SearchDocsQuery(
+                library=arguments["library"], ref=arguments.get("ref"), query=arguments["query"]
+            )
+            return await container.retrieval.search_docs_text(query)
+
+    return [r.result.chunk_id for r in asyncio.run(go()).ranked]
+
+
 def _chunk_text(context: Context, chunk_id: str) -> str:
     async def go() -> Any:
         container = Container.build(context.settings)
@@ -293,11 +309,10 @@ def _chunk_text(context: Context, chunk_id: str) -> str:
 def step_whole_best_first(context: Context) -> None:
     notice, text = (block.text for block in context.mcp_result.content[:2])
     assert notice == NOTICE, notice
-    best_first = sorted(context.mcp_data["results"], key=lambda r: -r["score"])
+    best_first = ranked(context, context.mcp_call[1])
     assert best_first, context.mcp_data
-    best = best_first[0]
-    assert _chunk_text(context, best["chunk_id"]) in text, text  # the best chunk, whole
-    places = [text.index(f"[chunk {r['chunk_id']}") for r in best_first]
+    assert _chunk_text(context, best_first[0]) in text, text  # the best chunk, whole
+    places = [text.index(f"[chunk {chunk_id}") for chunk_id in best_first]
     assert places == sorted(places), text  # best first, whatever the article
     for noise in ("null", "highlights", "snippet", "source_url", "https://"):
         assert noise not in text, noise
