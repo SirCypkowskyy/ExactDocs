@@ -49,4 +49,4 @@ Feature: A cross-encoder reranker reorders the top candidates
   Scenario: Without a measured threshold a search says nothing about how well it matched
     Given a reranker is configured
     When an agent searches "how do I retry failed calls"
-    Then the result says nothing about how well it matched
+    Then the result says the best match is unknown

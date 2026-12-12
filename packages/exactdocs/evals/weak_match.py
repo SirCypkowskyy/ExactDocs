@@ -21,7 +21,8 @@ import argparse
 import json
 import math
 import sys
-from collections.abc import Mapping, Sequence
+from collections import defaultdict
+from collections.abc import Sequence
 from importlib import import_module
 from pathlib import Path
 from typing import Final
@@ -57,31 +58,6 @@ def flagged(best: Sequence[float], below: float) -> float:
     return sum(score < below for score in best) / len(best)
 
 
-def _part(
-    best: Mapping[str, float],
-    unanswerable: set[str],
-    held: set[str],
-    *,
-    held_out: bool,
-    unanswered: bool,
-) -> list[float]:
-    """Pick the best scores of one part's answerable or unanswerable questions.
-
-    Args:
-        best: Each question's best score, by case name.
-        unanswerable: The unanswerable cases.
-        held: The held-out cases.
-        held_out: The held-out part, else the tuning part.
-        unanswered: The unanswerable questions, else the answerable ones.
-
-    Returns:
-        Their best scores.
-    """
-    return [
-        s for n, s in best.items() if (n in held) == held_out and (n in unanswerable) == unanswered
-    ]
-
-
 def main(argv: Sequence[str] | None = None) -> int:
     """Print each scores file's threshold and its rates on both parts.
 
@@ -111,17 +87,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     }
     for path in args.scores:
         said = json.loads(path.read_text("utf-8"))["scores"]
-        best = {name: max(said[name][i] for i in first[name] if i in said[name]) for name in names}
-        below = threshold(_part(best, unanswerable, held, held_out=False, unanswered=False))
-        # Tuning hits, tuning false alarms, held-out hits, held-out false alarms.
-        rates = [
-            f"{flagged(_part(best, unanswerable, held, held_out=h, unanswered=u), below):.1%}"
-            for h in (False, True)
-            for u in (True, False)
-        ]
+        # Each question's best score, by (held out, unanswerable).
+        parts: dict[tuple[bool, bool], list[float]] = defaultdict(list)
+        for name in names:
+            best = max(said[name][i] for i in first[name] if i in said[name])
+            parts[name in held, name in unanswerable].append(best)
+        below = threshold(parts[False, False])
         sys.stdout.write(
-            f"{path.stem}: under {below:g}; tuning hits {rates[0]}, false alarms {rates[1]}; "
-            f"held-out hits {rates[2]}, false alarms {rates[3]}\n"
+            f"{path.stem}: under {below:g}; "
+            f"tuning hits {flagged(parts[False, True], below):.1%}, "
+            f"false alarms {flagged(parts[False, False], below):.1%}; "
+            f"held-out hits {flagged(parts[True, True], below):.1%}, "
+            f"false alarms {flagged(parts[True, False], below):.1%}\n"
         )
     return 0
 

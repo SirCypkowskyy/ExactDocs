@@ -33,22 +33,14 @@ it does not carry it.
 
 ## The thresholds
 
-Each was set on the golden set's tuning part so that 90% of the answerable questions clear it,
-and tested on the held-out part (133 answerable questions, 28 unanswerable):
-
-| Reranker | Weak under | Unanswerable flagged | Answerable flagged |
-|---|---:|---|---|
-| `gte-reranker-modernbert-base` | 0.89 | 78.6% | 12.8% |
-| `bge-reranker-v2-m3` | 0.46 | 75.0% | 10.5% |
-| `jina-reranker-v3` | 0.32 | 71.4% | 10.5% |
-| `claude-haiku-5.5` as the judge | 0.9 (a rating of 9 of 10) | 100% | 5.3% |
+Each was set on the golden set's tuning part so that 90% of the answerable questions clear it, and
+tested on the held-out part: [the thresholds and their rates](../decisions/weak-match.md#decision).
+On the held-out part they flag 71% to 100% of the unanswerable questions and 5% to 13% of the
+answerable ones.
 
 A threshold belongs to the model, whether it runs in process, under TEI or behind an endpoint. The
-model name is matched without its `org/` prefix and in any letter case (the judge as
-`claude-haiku-5.5` or `claude-haiku-5-5`); a name spelled otherwise, such as a Bedrock model ID,
-gets no signal. An in-process cross-encoder gives its logit, and the threshold is compared in the
-same scale. The 8-bit ModernBERT export, MiniLM (which
-separates no better than BM25), Cohere's models and decision models have none.
-
-How they were set, what they were measured on and how to add one:
-[A weak best match after reranking](../decisions/weak-match.md).
+model name is matched without its `org/` prefix, in any letter case and with `.` read as `-` (the
+judge as `claude-haiku-5.5` or `claude-haiku-5-5`); a name spelled otherwise, such as a Bedrock
+model ID, gets no signal. Every cross-encoder's score is from 0 to 1, in process too. The 8-bit
+ModernBERT export, MiniLM (which separates no better than BM25), Cohere's models and decision models
+have none.

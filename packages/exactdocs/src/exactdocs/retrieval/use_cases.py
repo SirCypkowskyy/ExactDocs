@@ -1883,13 +1883,11 @@ class Reranking:
                 version.library,
             )
             return _fallen_back(answer, FallbackReason.RERANKER_FAILED)
-        # In process (fastembed) a cross-encoder gives its logit; elsewhere its sigmoid.
-        weak = weak_match(ref.model, max(scores), logit=profile.kind is ProviderKind.LOCAL)
         return replace(
             answer,
             hits=(*reorder(kept, scores), *answer.hits[len(kept) :]),
             reranked=len(kept),
-            weak_match=weak,
+            weak_match=weak_match(ref.model, max(scores)),
         )
 
     async def _judged(

@@ -200,27 +200,16 @@ def step_sent(context: Context) -> None:
         assert "fixture/docs-repo" not in document, document
 
 
-@then("the result says the best match is weak")
-def step_weak(context: Context) -> None:
+@then("the result says the best match is {verdict}")
+def step_weak_match(context: Context, verdict: str) -> None:
+    said = {"weak": True, "not weak": False, "unknown": None}[verdict]
     body = _body(context)
     assert body["coverage"]["reranked"] > 0, body
-    assert body["retrieval"].get("weak_match") is True, body["retrieval"]
+    assert body["retrieval"].get("weak_match") is said, body["retrieval"]
+    if said is None:
+        assert "weak_match" not in body["retrieval"], body["retrieval"]
 
 
 @then("the results are still returned")
 def step_still_returned(context: Context) -> None:
     assert len(_body(context)["results"]) == LIMIT, context.response.text
-
-
-@then("the result says the best match is not weak")
-def step_not_weak(context: Context) -> None:
-    body = _body(context)
-    assert body["coverage"]["reranked"] > 0, body
-    assert body["retrieval"].get("weak_match") is False, body["retrieval"]
-
-
-@then("the result says nothing about how well it matched")
-def step_no_signal(context: Context) -> None:
-    body = _body(context)
-    assert body["coverage"]["reranked"] > 0, body
-    assert "weak_match" not in body["retrieval"], body["retrieval"]

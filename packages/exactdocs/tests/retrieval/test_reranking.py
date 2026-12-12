@@ -489,22 +489,12 @@ GTE = "Alibaba-NLP/gte-reranker-modernbert-base"
 """A cross-encoder with a measured threshold: a best score under 0.89 is weak."""
 
 
-@pytest.mark.parametrize(
-    ("profile", "best", "weak"),
-    [
-        ("rr", 0.88, True),
-        ("rr", 0.9, False),
-        # In process, the model gives its logit: 2.0 is 0.881 after the sigmoid, 2.2 is 0.900.
-        ("cpu", 2.0, True),
-        ("cpu", 2.2, False),
-    ],
-    ids=["endpoint-weak", "endpoint-strong", "local-weak", "local-strong"],
-)
+@pytest.mark.parametrize(("best", "weak"), [(0.88, True), (0.89, False)])
 async def test_a_reranked_search_says_whether_its_best_match_is_weak(
-    profile: str, best: float, weak: bool
+    best: float, weak: bool
 ) -> None:
     world = await _world(
-        roles=InstanceRoles(reranker=ModelRef(profile=profile, model=GTE)),
+        roles=InstanceRoles(reranker=ModelRef(profile="rr", model=GTE)),
         limits=RerankLimits(top_n=5),
         reranker=ScriptedReranker(scores=[0.1, best, 0.3, 0.2, 0.0]),
     )

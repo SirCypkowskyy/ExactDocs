@@ -2498,24 +2498,33 @@ def reorder(hits: Sequence[SearchHit], scores: Sequence[float]) -> tuple[SearchH
     )
 
 
-def weak_match(model: str | None, best: float, *, logit: bool = False) -> bool | None:
+def model_key(model: str) -> str:
+    """Spell a model's name the way the tables keyed by model spell it.
+
+    Args:
+        model: The model, as its provider spells it (``Alibaba-NLP/gte-reranker-modernbert-base``,
+            ``anthropic/claude-haiku-5.5``, ``claude-haiku-5-5``).
+
+    Returns:
+        Its name without an ``org/`` prefix, in lower case, with ``.`` as ``-``
+        (``claude-haiku-5-5``), so providers' spellings of one model meet.
+    """
+    return model.rsplit("/", 1)[-1].lower().replace(".", "-")
+
+
+def weak_match(model: str | None, best: float) -> bool | None:
     """Tell whether a reranked search's best score is under its reranker's threshold (#747).
 
     Args:
         model: The reranker's or the judge's model, as its provider spells it.
-        best: The best score it gave.
-        logit: The score is the cross-encoder's logit (in process), not its sigmoid.
+        best: The best score it gave, from 0 to 1.
 
     Returns:
         True when the best match is weak, False when not, ``None`` when the model has no
         measured threshold (``WEAK_MATCH_BELOW``).
     """
-    below = WEAK_MATCH_BELOW.get((model or "").rsplit("/", 1)[-1].lower())
-    if below is None:
-        return None
-    if logit:
-        below = math.log(below / (1 - below))
-    return best < below
+    below = WEAK_MATCH_BELOW.get(model_key(model or ""))
+    return None if below is None else best < below
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

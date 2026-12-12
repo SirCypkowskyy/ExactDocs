@@ -577,12 +577,19 @@ async def test_a_library_that_chooses_the_judge_is_reranked_by_it() -> None:
     assert world.factory.chats == [("corp", "judge-mini")]
 
 
-@pytest.mark.parametrize(("rating", "weak"), [(8, True), (9, False)])
+@pytest.mark.parametrize(
+    ("model", "rating", "weak"),
+    [
+        ("anthropic/claude-haiku-5.5", 8, True),
+        ("anthropic/claude-haiku-5.5", 9, False),
+        ("claude-haiku-5-5", 8, True),  # Anthropic's API spells the same model so
+    ],
+)
 async def test_a_judge_with_a_measured_threshold_says_whether_the_best_match_is_weak(
-    rating: int, weak: bool
+    model: str, rating: int, weak: bool
 ) -> None:
     # Measured on the golden set (#747): a best rating under 9 of 10 is weak.
-    measured = ModelRef(profile="corp", model="anthropic/claude-haiku-5.5")
+    measured = ModelRef(profile="corp", model=model)
     world = await _world(roles=InstanceRoles(reranker=CROSS, judge=measured))
     await _choose_judge(world)
     world.judge.score = rating

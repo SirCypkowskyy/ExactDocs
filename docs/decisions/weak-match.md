@@ -59,17 +59,24 @@ questions, as BM25 does. #747 asked that a search without a reranker not claim a
 cannot give, so neither gets one.
 
 **A threshold is the model's, not the provider's.** The table is keyed by the model name without an
-`org/` prefix, in lower case, so `Alibaba-NLP/gte-reranker-modernbert-base` matches whether it runs
-in process, under TEI or behind another endpoint. The judge is listed both as OpenRouter
-(`anthropic/claude-haiku-5.5`) and as Anthropic's API (`claude-haiku-5-5`) spell it; another
-spelling gets no signal, which fails safe. The scores were recorded with
-sentence-transformers, which gives a cross-encoder's sigmoid. TEI gives the same unless asked for
-raw scores, which ExactDocs never asks. In process, fastembed gives the logit, so the threshold is
-turned into its logit (`log(t / (1 - t))`) before the comparison. The judge's score is its rating
-over 10, so its threshold is 0.9.
+`org/` prefix, in lower case, with `.` read as `-` (`model_key`). So
+`Alibaba-NLP/gte-reranker-modernbert-base` matches whether it runs in process, under TEI or behind
+another endpoint, and the judge matches as OpenRouter (`anthropic/claude-haiku-5.5`) and as
+Anthropic's API (`claude-haiku-5-5`) spell it. Another spelling, such as a Bedrock model ID, gets no
+signal, which fails safe.
+
+**One score scale for every cross-encoder.** The scores were recorded with sentence-transformers,
+which gives a cross-encoder's sigmoid, from 0 to 1. TEI gives the same unless asked for raw scores,
+which ExactDocs never asks. fastembed gives the logit, so the in-process adapter now returns its
+sigmoid too, and the `Reranker` port says scores are in that scale. The order is unchanged, since
+the sigmoid is monotonic, but an in-process reranked result's `score` is now 0 to 1 where it was a
+logit. The judge's score is its rating over 10, so its threshold is 0.9.
 
 ## Consequences
 
+- In-process reranked results show a `score` from 0 to 1 instead of the model's logit, as every
+  other reranker's already did. Nothing in ExactDocs read the logit: hybrid fusion scales the BM25
+  and vector halves before reranking, and the reranked order is the same.
 - An agent can tell a search that probably missed from one that probably did not, when the library
   reranks with a measured model. The server instructions and the field's description say what it
   means. `view_search` adds `; weak match` to its line.
@@ -82,7 +89,7 @@ over 10, so its threshold is 0.9.
 - `query-docs` reranks too but answers in text without a `retrieval` object, so it carries no
   signal.
 - A new reranker gets a threshold only from recorded scores on the tuning part: record them with
-  `variant_scores.py`, run `weak_match.py`, and add the line to `WEAK_MATCH_BELOW`, to the table
-  above and to the one in [Weak matches](../search/weak-matches.md).
+  `variant_scores.py`, run `weak_match.py`, and add the line to `WEAK_MATCH_BELOW` and to the table
+  above.
 - Whether agents answer unanswerable questions wrongly less often with the signal is for the agent
   benchmark (#733) to measure; it needs paid runs and is still open.
