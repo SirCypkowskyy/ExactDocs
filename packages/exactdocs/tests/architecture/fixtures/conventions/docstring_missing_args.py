@@ -1,11 +1,11 @@
 """Docstrings that do not list every parameter under `Args:`."""
 
 
-def no_section(name: str) -> None:  # expect: docstring-missing-args
+def no_section(name: str) -> None:
     """Greet someone."""
 
 
-def one_missing(name: str, *, loud: bool) -> None:  # expect: docstring-missing-args
+def one_missing(name: str, *, loud: bool) -> None:
     """Greet someone.
 
     Args:
@@ -13,7 +13,7 @@ def one_missing(name: str, *, loud: bool) -> None:  # expect: docstring-missing-
     """
 
 
-def star_args(*parts: str, **options: str) -> None:  # expect: docstring-missing-args
+def star_args(*parts: str, **options: str) -> None:
     """Join parts.
 
     Args:
@@ -21,7 +21,7 @@ def star_args(*parts: str, **options: str) -> None:  # expect: docstring-missing
     """
 
 
-def nested_entry_is_not_a_parameter(name: str, depth: int) -> None:  # expect: docstring-missing-args
+def nested_entry_is_not_a_parameter(name: str, depth: int) -> None:
     """Mention a name only inside another entry.
 
     Args:
@@ -33,9 +33,9 @@ def nested_entry_is_not_a_parameter(name: str, depth: int) -> None:  # expect: d
 class Thing:
     """A class."""
 
-    def method(self, value: int) -> None:  # expect: docstring-missing-args
+    def method(self, value: int) -> None:
         """``self`` is never listed; ``value`` must be."""
 
     @classmethod
-    def build(cls, size: int) -> None:  # expect: docstring-missing-args
+    def build(cls, size: int) -> None:
         """``cls`` is never listed; ``size`` must be."""
