@@ -3,8 +3,9 @@
 Docker 28.0 (GitHub's ubuntu-24.04 image) can't pick a port for ``-p 127.0.0.1::<port>`` once ten
 or more containers publish on 0.0.0.0 from the same range: the Python integration job's services
 do. So deploy/supabase-test-db.sh, milvus-test-server.sh and libsql-test-server.sh take a free
-port from the kernel and pass it. Runs each with a fake ``docker`` that logs its arguments, and
-fake ``curl`` and ``openssl`` (the libSQL one needs OpenSSL 3, which macOS lacks).
+port from the kernel (deploy/free_ports.py) and pass it. Runs each with a fake ``docker`` that
+logs its arguments, fake ``curl`` and ``openssl`` (the libSQL one needs OpenSSL 3, which macOS
+lacks), and a ``sleep`` that fails: a readiness check the fakes don't answer fails at once.
 """
 
 import os
@@ -33,7 +34,12 @@ def test_each_port_is_published_on_a_port_the_script_chose(
 ) -> None:
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    for name, body in {"docker": DOCKER, "curl": "exit 0", "openssl": "exit 0"}.items():
+    for name, body in {
+        "docker": DOCKER,
+        "curl": "exit 0",
+        "openssl": "exit 0",
+        "sleep": "exit 1",
+    }.items():
         (bin_dir / name).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
         (bin_dir / name).chmod(0o755)
     (tmp_path / "log").touch()
@@ -53,8 +59,9 @@ def test_each_port_is_published_on_a_port_the_script_chose(
         for line in (tmp_path / "log").read_text(encoding="utf-8").splitlines()
         if " run " in line
     )
-    published = [re.search(rf" -p 127\.0\.0\.1:(\d+):{port} ", run) for port in ports]
-    assert all(published), run
-    host_ports = [int(m.group(1)) for m in published if m]
-    assert len(set(host_ports)) == len(host_ports)
-    assert re.search(rf"127\.0\.0\.1:{host_ports[0]}\b", result.stdout.splitlines()[0])  # its URL
+    published = {int(c): int(h) for h, c in re.findall(r" -p 127\.0\.0\.1:(\d+):(\d+)", run)}
+    assert sorted(published) == sorted(ports), run  # every -p names its host port, none extra
+    assert len(set(published.values())) == len(ports)
+    assert re.search(
+        rf"127\.0\.0\.1:{published[ports[0]]}\b", result.stdout.splitlines()[0]
+    )  # its URL

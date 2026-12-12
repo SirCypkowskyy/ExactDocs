@@ -17,7 +17,7 @@ name=${1:?usage: milvus-test-server.sh <container name>}
 # (the `milvus` extra) talks to. Bump it with the extra, at least 14 days after it is pushed.
 image=milvusdb/milvus:v3.0.5@sha256:b9b79b4a284b41cd12d60abc418310f84621fa4c977d409b38f501519a7ccf8a
 
-{ read -r port; read -r health; } < <("$(dirname "$0")/free-ports.sh" 2) # see free-ports.sh
+{ read -r port; read -r health; } < <(python3 "$(dirname "$0")/free_ports.py" 2) # see free_ports.py
 docker run -d --name "$name" -p "127.0.0.1:$port:19530" -p "127.0.0.1:$health:9091" \
   -e ETCD_USE_EMBED=true -e ETCD_DATA_DIR=/var/lib/milvus/etcd \
   -e COMMON_STORAGETYPE=local -e DEPLOY_MODE=STANDALONE \
