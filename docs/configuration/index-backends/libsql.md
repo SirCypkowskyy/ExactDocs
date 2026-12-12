@@ -54,7 +54,9 @@ export EXACTDOCS_INDEX_BACKENDS__LIBSQL__AUTH_TOKEN=...   # or auth_token_file i
 For the search index, `<prefix>_search_entries` (one row per chunk of
 each version: manifest ID, chunk ID, library, tags) and `<prefix>_search`, its FTS5 table with
 the columns, tokenizer (`unicode61 tokenchars '-_.'`) and `bm25()` column weights of ExactDocs'
-SQLite index. For the vector index, `<prefix>_spaces` (the embedding spaces and their
+SQLite index. When an upgrade changes those columns (#732 added the heading, path and text split
+into identifier parts), the backend rebuilds `<prefix>_search` from its own rows the first time
+it opens; no command is needed. For the vector index, `<prefix>_spaces` (the embedding spaces and their
 dimensions) and, on the first write to a space, `<prefix>_space_<id>`: the chunks of each
 version with their vectors in an `F32_BLOB(<dimensions>)` column, and the vector index
 `<prefix>_space_<id>_ann` (cosine). A new embedding model makes a new space, so a new table; the
