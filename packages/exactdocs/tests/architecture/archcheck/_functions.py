@@ -1,20 +1,23 @@
 """Check function and method docstrings."""
 
 import ast
-import re
 from collections.abc import Iterator
-from pathlib import PurePosixPath
 
-from archcheck._syntax import _name
+from archcheck._context import Context
+from archcheck._syntax import name_of
 from archcheck.constants import (
+    ACCESSORS,
+    ARG_ENTRY,
     ARGS_SECTIONS,
     NO_VALUE,
     PROPERTY_DECORATORS,
     RETURNS_SECTIONS,
+    SCOPES,
     SECTION,
     YIELDS_SECTIONS,
 )
-from archcheck.models import Location, Violation
+from archcheck.diagnostic import Violation
+from archcheck.module import Module
 
 
 def _decorators(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> set[str]:
@@ -26,7 +29,7 @@ def _decorators(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> 
     Returns:
         ``{"property", "setter", ...}``: the last dotted component of each decorator.
     """
-    return {_name(decorator) for decorator in node.decorator_list}
+    return {name_of(decorator) for decorator in node.decorator_list}
 
 
 def _sections(docstring: str) -> dict[str, list[str]]:
@@ -67,7 +70,7 @@ def _documented_args(lines: list[str]) -> set[str]:
     names = set()
     for line in entries:
         if len(line) - len(line.lstrip()) == indent:
-            entry = re.match(r"\**(\w+)\s*(\([^)]*\))?\s*:", line.strip())
+            entry = ARG_ENTRY.match(line.strip())
             if entry:
                 names.add(entry[1])
     return names
@@ -82,14 +85,11 @@ def _own_nodes(function: ast.FunctionDef | ast.AsyncFunctionDef) -> Iterator[ast
     Yields:
         Every node that belongs to this function's own code.
     """
-    skipped = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
-    stack: list[ast.AST] = [node for node in function.body if not isinstance(node, skipped)]
+    stack: list[ast.AST] = [node for node in function.body if not isinstance(node, SCOPES)]
     while stack:
         node = stack.pop()
         yield node
-        stack.extend(
-            child for child in ast.iter_child_nodes(node) if not isinstance(child, skipped)
-        )
+        stack.extend(child for child in ast.iter_child_nodes(node) if not isinstance(child, SCOPES))
 
 
 def _returns_value(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
@@ -108,7 +108,7 @@ def _returns_value(function: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
             return False
         if isinstance(annotation, ast.Constant) and isinstance(annotation.value, str):
             return annotation.value.strip() not in NO_VALUE  # a string annotation, `-> "None"`
-        return _name(annotation) not in NO_VALUE
+        return name_of(annotation) not in NO_VALUE
     return any(
         isinstance(node, ast.Return) and node.value is not None for node in _own_nodes(function)
     )
@@ -145,7 +145,7 @@ def _parameters(function: ast.FunctionDef | ast.AsyncFunctionDef, *, method: boo
 
 
 def _check_function(
-    path: PurePosixPath,
+    module: Module,
     function: ast.FunctionDef | ast.AsyncFunctionDef,
     *,
     method: bool,
@@ -154,7 +154,7 @@ def _check_function(
     """A function has a docstring that documents its parameters and its result.
 
     Args:
-        path: The module's path.
+        module: The parsed source.
         function: The function definition.
         method: Whether it is defined directly in a class body.
         qualname: Its qualified name in the module (``Class.method``, ``outer.inner``).
@@ -165,11 +165,10 @@ def _check_function(
     decorators = _decorators(function)
     if "overload" in decorators:
         return
-    where: Location = {"path": str(path), "line": function.lineno}
     docstring = ast.get_docstring(function)
     if docstring is None:
-        yield Violation(
-            **where,
+        yield module.violation(
+            function.lineno,
             rule="function-without-docstring",
             message=f"document `{qualname}` (Google style; private functions too)",
         )
@@ -179,20 +178,20 @@ def _check_function(
     documented = set().union(*(_documented_args(sections.get(s, [])) for s in ARGS_SECTIONS))
     missing = [name for name in expected if name not in documented]
     if missing:
-        yield Violation(
-            **where,
+        yield module.violation(
+            function.lineno,
             rule="docstring-missing-args",
             message=f"`{qualname}`: list {', '.join(missing)} under `Args:`",
         )
-    if decorators & PROPERTY_DECORATORS or decorators & {"setter", "deleter"}:
+    if decorators & PROPERTY_DECORATORS or decorators & ACCESSORS:
         return
     if not _returns_value(function):
         return
     generator = _is_generator(function)
     wanted = YIELDS_SECTIONS if generator else RETURNS_SECTIONS
     if not wanted & sections.keys():
-        yield Violation(
-            **where,
+        yield module.violation(
+            function.lineno,
             rule="docstring-missing-returns",
             message=(
                 f"`{qualname}`: describe the result under `{'Yields' if generator else 'Returns'}:`"
@@ -200,24 +199,16 @@ def _check_function(
         )
 
 
-def _functions(
-    node: ast.AST, *, in_class: bool, prefix: str
-) -> Iterator[tuple[ast.FunctionDef | ast.AsyncFunctionDef, bool, str]]:
-    """Every function defined under a node, at any depth.
+def check(module: Module, context: Context) -> Iterator[Violation]:
+    """Check the documentation of every function and method.
 
     Args:
-        node: A module, class, function or statement.
-        in_class: Whether ``node`` is (inside the statements of) a class body.
-        prefix: Qualified name of ``node``'s scope plus ``.`` (empty for the module).
+        module: The parsed source.
+        context: Definitions and resolved models for this module.
 
     Yields:
-        Each function, whether it is a method (defined in a class body) and its qualified name.
+        Each violation in this module.
     """
-    for child in ast.iter_child_nodes(node):
-        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            yield child, in_class, prefix + child.name
-            yield from _functions(child, in_class=False, prefix=f"{prefix}{child.name}.")
-        elif isinstance(child, ast.ClassDef):
-            yield from _functions(child, in_class=True, prefix=f"{prefix}{child.name}.")
-        else:
-            yield from _functions(child, in_class=in_class, prefix=prefix)
+    for node, name, method in context.definitions:
+        if not isinstance(node, ast.ClassDef):
+            yield from _check_function(module, node, method=method, qualname=name)

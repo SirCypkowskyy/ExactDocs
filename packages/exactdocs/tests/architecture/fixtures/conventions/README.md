@@ -1,3 +1,3 @@
-Fixtures for `test_conventions.py`: source files the convention checker reads, never imports.
-They break the rules on purpose and are excluded from ruff and ty. A bad fixture marks each
-line the checker must report with `# expect: <rule>`.
+The convention checker reads these Python fixtures without importing them. Ruff and ty skip
+them because they break rules on purpose. The only expected output is in diagnostics.txt,
+in the order of FIXTURE_PATHS in archcheck/constants.py. A good fixture contributes no diagnostics.

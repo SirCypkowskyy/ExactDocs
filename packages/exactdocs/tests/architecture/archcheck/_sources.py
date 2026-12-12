@@ -4,7 +4,8 @@ import ast
 from collections.abc import Set as AbstractSet
 from pathlib import Path, PurePosixPath
 
-from archcheck.models import Module
+from archcheck.constants import EXCLUDED_PARTS, PACKAGES
+from archcheck.module import Module
 
 
 def parse(path: PurePosixPath, source: str) -> Module:
@@ -20,8 +21,18 @@ def parse(path: PurePosixPath, source: str) -> Module:
     return Module(path=path, source=source, tree=ast.parse(source, filename=str(path)))
 
 
-def read_sources(packages: Path, *, exclude: AbstractSet[str]) -> list[Module]:
-    """Parse each workspace source once, with repository-relative paths for diagnostics."""
+def read_sources(
+    packages: Path = PACKAGES, *, exclude: AbstractSet[str] = EXCLUDED_PARTS
+) -> list[Module]:
+    """Parse each workspace source once, with repository-relative paths for diagnostics.
+
+    Args:
+        packages: Directory containing the workspace packages.
+        exclude: Directory names to ignore below the workspace root.
+
+    Returns:
+        Parsed modules in repository path order.
+    """
     return [
         parse(PurePosixPath(file.relative_to(packages.parent).as_posix()), file.read_text())
         for file in sorted(packages.glob("*/src/**/*.py"))

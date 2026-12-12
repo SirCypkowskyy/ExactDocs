@@ -4,9 +4,11 @@ import ast
 from collections.abc import Iterator
 from pathlib import PurePosixPath
 
-from archcheck._syntax import _followed_by_docstring, _name
-from archcheck.constants import CONSTANT_NAME
-from archcheck.models import Location, Violation
+from archcheck._context import Context
+from archcheck._syntax import followed_by_docstring, name_of
+from archcheck.constants import CONSTANT_NAME, TYPE_FACTORIES
+from archcheck.diagnostic import Violation
+from archcheck.module import Module
 
 
 def _is_constants_module(path: PurePosixPath) -> bool:
@@ -59,13 +61,13 @@ def _assignments(tree: ast.Module) -> Iterator[tuple[ast.stmt, bool, str, bool, 
         ``Final`` and whether that annotation names the type (``Final[int]``).
     """
     for body in _module_bodies(tree.body):
-        for node, documented in _followed_by_docstring(body):
+        for node, documented in followed_by_docstring(body):
             match node:
                 case ast.AnnAssign(target=ast.Name(id=name), annotation=annotation):
-                    final = _name(annotation) == "Final"
+                    final = name_of(annotation) == "Final"
                     typed = final and isinstance(annotation, ast.Subscript)
                     yield node, documented, name, final, typed
-                case ast.Assign(value=ast.Call(func=func)) if _name(func) in {"NewType", "TypeVar"}:
+                case ast.Assign(value=ast.Call(func=func)) if name_of(func) in TYPE_FACTORIES:
                     continue
                 case ast.Assign(targets=targets):
                     for target in targets:
@@ -75,36 +77,36 @@ def _assignments(tree: ast.Module) -> Iterator[tuple[ast.stmt, bool, str, bool, 
                                 yield node, documented, each.id, False, False
 
 
-def _check_constants(path: PurePosixPath, tree: ast.Module) -> Iterator[Violation]:
-    """Constants live in constants modules, are ``Final[...]`` and have a docstring.
+def check(module: Module, context: Context) -> Iterator[Violation]:
+    """Require constants to be located, typed and documented.
 
     Args:
-        path: The module's path.
-        tree: The parsed module.
+        module: The parsed source.
+        context: Definitions and resolved models for this module.
 
     Yields:
-        Every broken constants rule.
+        Each violation in this module.
     """
-    in_constants = _is_constants_module(path)
-    for node, documented, name, final, typed in _assignments(tree):
+    del context
+    in_constants = _is_constants_module(module.path)
+    for node, documented, name, final, typed in _assignments(module.tree):
         if name == "__all__" or not (final or in_constants or CONSTANT_NAME.match(name)):
             continue
-        where: Location = {"path": str(path), "line": node.lineno}
         if not in_constants:
-            yield Violation(
-                **where,
+            yield module.violation(
+                node.lineno,
                 rule="constant-outside-constants",
                 message=f"move `{name}` to the package's `constants.py` (or `constants/`)",
             )
         if not typed:
-            yield Violation(
-                **where,
+            yield module.violation(
+                node.lineno,
                 rule="constant-not-final",
                 message=f"annotate `{name}` as `Final[<type>]`",
             )
         if not documented:
-            yield Violation(
-                **where,
+            yield module.violation(
+                node.lineno,
                 rule="constant-without-docstring",
                 message=f'add a """docstring""" on the line after `{name}`',
             )

@@ -30,21 +30,15 @@ Rules (the name is printed in every failure, next to ``file:line``):
     An exception marker has no reason after ``--``.
 """
 
-import re
 from pathlib import Path, PurePosixPath
 
-import pytest
-
 from archcheck import check, parse, read_sources
-
-PACKAGES = Path(__file__).resolve().parents[3]
-FIXTURES = Path(__file__).parent / "fixtures" / "conventions"
-# Generated or vendored code that is not written by hand.
-EXCLUDED_PARTS = {"_web", "migrations"}
+from archcheck.constants import FIXTURE_PATHS, FIXTURES
 
 
 def test_the_code_base_follows_the_conventions() -> None:
-    modules = read_sources(PACKAGES, exclude=EXCLUDED_PARTS)
+    """Check all convention sources in both packages."""
+    modules = read_sources()
     assert len(modules) > 50, "the checker found too few sources"
     assert {module.path.parts[1] for module in modules} >= {"exactdocs", "exactdocs-kernel"}
     violations = check(modules)
@@ -57,71 +51,29 @@ def test_the_code_base_follows_the_conventions() -> None:
 # ---------------------------------------------------------------- each rule, on fixtures
 
 
-def _check_fixture(name: str, *, as_path: str | None = None) -> list[str]:
-    """Check one fixture file, optionally as if it lived at another path.
+def _check_fixture(file: Path) -> list[str]:
+    """Collect all diagnostics from an isolated fixture.
 
     Args:
-        name: File name in ``fixtures/conventions/``.
-        as_path: Path to check it as (e.g. ``pkg/constants.py``); the file name by default.
+        file: Source in the convention fixture directory.
 
     Returns:
-        ``rule@line`` for every violation.
+        The complete diagnostic strings for this file.
     """
-    source = (FIXTURES / name).read_text()
-    module = parse(PurePosixPath(as_path or name), source)
-    return [f"{v.rule}@{v.line}" for v in check([module])]
+    path = PurePosixPath(FIXTURE_PATHS[file.name])
+    return [str(v) for v in check([parse(path, file.read_text(encoding="utf-8"))])]
 
 
-def _lines_marked(name: str, rule: str) -> list[str]:
-    """Lines a fixture marks as expected violations with ``# expect: <rule>``.
-
-    Args:
-        name: File name in ``fixtures/conventions/``.
-        rule: The rule name.
-
-    Returns:
-        ``rule@line`` for every line carrying the marker. A marker on a docstring-less ``def``
-        line points at the definition itself.
-    """
-    lines = (FIXTURES / name).read_text().splitlines()
-    return [
-        f"{rule}@{number}"
-        for number, line in enumerate(lines, start=1)
-        if re.search(rf"#.*\bexpect: [\w, -]*\b{re.escape(rule)}\b", line)
-    ]
-
-
-BAD = [
-    ("constant_outside_constants.py", None, "constant-outside-constants"),
-    ("constant_not_final.py", "pkg/constants.py", "constant-not-final"),
-    ("constant_without_docstring.py", "pkg/constants/_limits.py", "constant-without-docstring"),
-    ("function_without_docstring.py", None, "function-without-docstring"),
-    ("docstring_missing_args.py", None, "docstring-missing-args"),
-    ("docstring_missing_returns.py", None, "docstring-missing-returns"),
-    ("field_without_docstring.py", None, "field-without-docstring"),
-    ("model_without_attribute_docstrings.py", None, "model-without-attribute-docstrings"),
-    ("dataclass_flags.py", None, "dataclass-flags"),
-    ("marker_without_reason.py", None, "exception-marker-without-reason"),
-]
-
-
-@pytest.mark.parametrize(("name", "as_path", "rule"), BAD, ids=[rule for *_, rule in BAD])
-def test_bad_code_is_reported(name: str, as_path: str | None, rule: str) -> None:
-    expected = _lines_marked(name, rule)
-    assert expected, f"{name} marks no line with `# expect: {rule}`"
-    reported = {v for v in _check_fixture(name, as_path=as_path) if v.startswith(f"{rule}@")}
-    assert sorted(reported) == sorted(expected)  # one per line, however many names it assigns
-
-
-@pytest.mark.parametrize(
-    ("name", "as_path"),
-    [("good_module.py", None), ("good_constants.py", "pkg/constants/_limits.py")],
-)
-def test_good_code_passes(name: str, as_path: str | None) -> None:
-    assert _check_fixture(name, as_path=as_path) == []
+def test_fixture_diagnostics_are_pinned() -> None:
+    """Compare every hit including duplicate names and unexpected hits on good code."""
+    assert {file.name for file in FIXTURES.glob("*.py")} == FIXTURE_PATHS.keys()
+    actual = [v for name in FIXTURE_PATHS for v in _check_fixture(FIXTURES / name)]
+    expected = (FIXTURES / "diagnostics.txt").read_text().splitlines()
+    assert actual == expected
 
 
 def test_a_violation_names_file_line_and_rule() -> None:
+    """Report each diagnostic in the compiler format."""
     module = parse(PurePosixPath("pkg/settings.py"), 'LIMIT: Final[int] = 3\n"""Limit."""\n')
     expected = (
         "pkg/settings.py:1: constant-outside-constants: "
@@ -131,6 +83,11 @@ def test_a_violation_names_file_line_and_rule() -> None:
 
 
 def test_conventions_follow_model_bases_across_packages(tmp_path: Path) -> None:
+    """Follow a re-export across packages and ignore generated or out-of-scope paths.
+
+    Args:
+        tmp_path: The temporary workspace.
+    """
     packages = tmp_path / "packages"
     for path, source in {
         "one/src/common/dtos.py": (
@@ -150,7 +107,7 @@ def test_conventions_follow_model_bases_across_packages(tmp_path: Path) -> None:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(source)
 
-    modules = read_sources(packages, exclude=EXCLUDED_PARTS)
+    modules = read_sources(packages)
     expected = (
         "packages/two/src/app/search.py:3: field-without-docstring: "
         '`Search.text`: add a """docstring""" on the line after it'
@@ -158,10 +115,13 @@ def test_conventions_follow_model_bases_across_packages(tmp_path: Path) -> None:
     assert [str(v) for v in check(modules)] == [expected]
 
 
-def test_fixture_diagnostics_match_the_original_checker() -> None:
-    """Pin all messages, including additional rules and repeated hits on the same line."""
-    actual = []
-    for name, as_path, _ in BAD:
-        module = parse(PurePosixPath(as_path or name), (FIXTURES / name).read_text())
-        actual.extend(str(v) for v in check([module]))
-    assert actual == (FIXTURES / "diagnostics.txt").read_text().splitlines()
+def test_the_checker_follows_its_own_rules() -> None:
+    """Check the checker and this test module with production conventions."""
+    here = Path(__file__).parent
+    files = [*sorted((here / "archcheck").rglob("*.py")), Path(__file__)]
+    modules = [
+        parse(PurePosixPath(file.relative_to(here)), file.read_text(encoding="utf-8"))
+        for file in files
+    ]
+    violations = check(modules)
+    assert not violations, "\n".join(map(str, violations))

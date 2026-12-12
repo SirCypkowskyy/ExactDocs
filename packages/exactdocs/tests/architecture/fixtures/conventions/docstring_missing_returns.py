@@ -3,7 +3,7 @@
 from collections.abc import Iterator
 
 
-def total(values: list[int]) -> int:  # expect: docstring-missing-returns
+def total(values: list[int]) -> int:
     """Add values up.
 
     Args:
@@ -12,17 +12,17 @@ def total(values: list[int]) -> int:  # expect: docstring-missing-returns
     return sum(values)
 
 
-async def fetch() -> str:  # expect: docstring-missing-returns
+async def fetch() -> str:
     """Fetch it."""
     return "it"
 
 
-def unannotated():  # expect: docstring-missing-returns
+def unannotated():
     """Return something without saying so."""
     return 1
 
 
-def numbers() -> Iterator[int]:  # expect: docstring-missing-returns
+def numbers() -> Iterator[int]:
     """Count up; a generator documents `Yields:`.
 
     Returns:
@@ -31,6 +31,6 @@ def numbers() -> Iterator[int]:  # expect: docstring-missing-returns
     yield 1
 
 
-def quoted() -> "int":  # expect: docstring-missing-returns
+def quoted() -> "int":
     """A string annotation that names a value."""
     return 1

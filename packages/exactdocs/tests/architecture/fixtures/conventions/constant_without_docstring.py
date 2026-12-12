@@ -2,7 +2,7 @@
 
 from typing import Final
 
-PAGE_SIZE: Final[int] = 20  # expect: constant-without-docstring
-TIMEOUT: Final[float] = 2.5  # expect: constant-without-docstring
+PAGE_SIZE: Final[int] = 20
+TIMEOUT: Final[float] = 2.5
 # A comment is not a docstring.
-RETRIES: Final[int] = 3  # expect: constant-without-docstring
+RETRIES: Final[int] = 3

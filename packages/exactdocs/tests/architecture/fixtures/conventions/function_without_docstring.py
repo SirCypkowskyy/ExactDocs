@@ -3,36 +3,36 @@
 from typing import overload
 
 
-def public() -> None:  # expect: function-without-docstring
+def public() -> None:
     pass
 
 
-def _private() -> None:  # expect: function-without-docstring
+def _private() -> None:
     pass
 
 
 def outer() -> None:
     """Has one, but its nested function does not."""
 
-    def inner() -> None:  # expect: function-without-docstring
+    def inner() -> None:
         pass
 
     if True:
 
-        def in_a_block() -> None:  # expect: function-without-docstring
+        def in_a_block() -> None:
             pass
 
 
 class Thing:
     """A class."""
 
-    def method(self) -> None:  # expect: function-without-docstring
+    def method(self) -> None:
         pass
 
-    async def _helper(self) -> None:  # expect: function-without-docstring
+    async def _helper(self) -> None:
         pass
 
-    def __eq__(self, other: object) -> bool:  # expect: function-without-docstring
+    def __eq__(self, other: object) -> bool:
         return self is other
 
 
@@ -40,5 +40,5 @@ class Thing:
 def parse(value: int) -> int: ...
 @overload
 def parse(value: str) -> str: ...
-def parse(value: int | str) -> int | str:  # expect: function-without-docstring
+def parse(value: int | str) -> int | str:
     return value

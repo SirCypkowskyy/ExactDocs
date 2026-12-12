@@ -4,7 +4,7 @@ import ast
 from collections.abc import Iterator
 
 
-def _name(node: ast.expr) -> str:
+def name_of(node: ast.expr) -> str:
     """Last dotted component of a name, attribute or subscripted generic.
 
     Args:
@@ -18,7 +18,7 @@ def _name(node: ast.expr) -> str:
         case ast.Name(id=name) | ast.Attribute(attr=name):
             return name
         case ast.Subscript(value=value) | ast.Call(func=value):
-            return _name(value)
+            return name_of(value)
         case _:
             return ""
 
@@ -39,7 +39,7 @@ def _is_docstring(node: ast.stmt | None) -> bool:
     )
 
 
-def _followed_by_docstring(body: list[ast.stmt]) -> Iterator[tuple[ast.stmt, bool]]:
+def followed_by_docstring(body: list[ast.stmt]) -> Iterator[tuple[ast.stmt, bool]]:
     """Pair each statement of a body with whether the next one is a docstring.
 
     Args:
@@ -51,3 +51,37 @@ def _followed_by_docstring(body: list[ast.stmt]) -> Iterator[tuple[ast.stmt, boo
     for index, node in enumerate(body):
         following = body[index + 1] if index + 1 < len(body) else None
         yield node, _is_docstring(following)
+
+
+def literal_true(value: ast.expr) -> bool:
+    """Check a flag without evaluating code.
+
+    Args:
+        value: The expression assigned to a keyword.
+
+    Returns:
+        Whether the flag is literally True.
+    """
+    return isinstance(value, ast.Constant) and value.value is True
+
+
+def definitions(
+    node: ast.AST, prefix: str = "", *, in_class: bool = False
+) -> Iterator[tuple[ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef, str, bool]]:
+    """Walk classes and functions without losing their lexical scope.
+
+    Args:
+        node: Any enclosing syntax node.
+        prefix: Qualified name of the enclosing scope with a trailing dot.
+        in_class: Whether this scope belongs to a class.
+
+    Yields:
+        The definition, its qualified name and whether it is directly in a class.
+    """
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            name = prefix + child.name
+            yield child, name, in_class
+            yield from definitions(child, name + ".", in_class=isinstance(child, ast.ClassDef))
+        else:
+            yield from definitions(child, prefix, in_class=in_class)
