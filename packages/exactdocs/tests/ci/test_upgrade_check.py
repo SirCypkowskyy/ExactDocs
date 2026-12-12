@@ -29,3 +29,12 @@ def test_the_previous_release_and_its_kernel_are_both_pinned_exactly(
     assert old[0] == "uvx"
     assert old[old.index("--from") + 1] == "exactdocs==0.2.0"
     assert old[old.index("--with") + 1] == "exactdocs-kernel==0.2.0"
+
+
+def test_searches_are_compared_only_while_the_index_format_stays(
+    upgrade_check: SimpleNamespace,
+) -> None:
+    answers = {"libraries": [1], "search v1 token": {"results": [1]}}
+
+    assert upgrade_check.comparable(answers, searches=True) == answers
+    assert upgrade_check.comparable(answers, searches=False) == {"libraries": [1]}

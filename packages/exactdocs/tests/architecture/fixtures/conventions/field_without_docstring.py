@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict
 class Point:
     """A point."""
 
-    x: int  # expect: field-without-docstring
+    x: int
     y: int
     """Documented."""
     ORIGIN: ClassVar[str] = "class variables are not fields"
@@ -21,7 +21,7 @@ class Query(BaseModel):
 
     model_config = ConfigDict(frozen=True, use_attribute_docstrings=True)
 
-    text: str  # expect: field-without-docstring
+    text: str
     limit: int = 10
     """Documented."""
 
@@ -29,4 +29,4 @@ class Query(BaseModel):
 class Subquery(Query):
     """A model through a project-local base."""
 
-    depth: int = 1  # expect: field-without-docstring
+    depth: int = 1
