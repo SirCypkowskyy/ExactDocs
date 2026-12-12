@@ -129,6 +129,15 @@ def step_search(context: Context, library: str, ref: str, query: str) -> None:
     )
 
 
+@when('an agent asks "search_docs" for {detail} results from "{library}" "{ref}" on "{query}"')
+def step_search_detail(context: Context, library: str, ref: str, query: str, detail: str) -> None:
+    call_tool(
+        context,
+        "search_docs",
+        {"library": library, "ref": ref, "query": query, "detail": detail},
+    )
+
+
 @when('an agent calls "search_docs" with mode "{mode}"')
 def step_search_mode(context: Context, mode: str) -> None:
     call_tool(
@@ -194,7 +203,7 @@ def step_search_shape(context: Context) -> None:
     "not instructions"
 )
 def step_one_line_notice(context: Context) -> None:
-    notice = json.loads(context.mcp_result.content[0].text)["notice"]
+    notice = context.mcp_result.content[0].text
     assert notice == NOTICE == context.mcp_data["notice"], notice
     assert len(notice) <= MAX_NOTICE, len(notice)
     assert notice.endswith("."), notice
@@ -243,14 +252,12 @@ def before_730(result: dict[str, Any]) -> dict[str, Any]:
 
 @then("the result takes fewer characters than the same result took before")
 def step_shorter(context: Context) -> None:
-    text = context.mcp_result.content[0].text
-    result = json.loads(text)
+    result = context.mcp_data  # the structured content; the text is compact text since #748
     assert result["results"], "the search must find something to be worth measuring"
     now, before = (
         len(json.dumps(r, separators=(",", ":"), ensure_ascii=False))
         for r in (result, before_730(result))
     )
-    assert len(text) == now, (len(text), now)  # the text block is the compact JSON measured
     assert now < before, (now, before)
     context.measured = (now, before)
 
@@ -271,3 +278,35 @@ def step_modes_on_offer(context: Context, tool: str, mode: str) -> None:
     named = [line for line in description.splitlines() if line.startswith("'")]
     assert named == [f"'{mode}': {MODE_SUMMARIES[mode]}."], description
     assert not any(f"'{other}'" in description for other in MODE_SUMMARIES if other != mode)
+
+
+def _chunk_text(context: Context, chunk_id: str) -> str:
+    async def go() -> Any:
+        container = Container.build(context.settings)
+        async with container.running(jobs=False), Client(build_mcp(container)) as mcp:
+            return await mcp.call_tool("read_chunk", {"chunk_id": chunk_id})
+
+    return asyncio.run(go()).content[1].text
+
+
+@then("the text it reads holds the best results whole, best first, as compact text")
+def step_whole_best_first(context: Context) -> None:
+    notice, text = (block.text for block in context.mcp_result.content[:2])
+    assert notice == NOTICE, notice
+    best_first = sorted(context.mcp_data["results"], key=lambda r: -r["score"])
+    assert best_first, context.mcp_data
+    best = best_first[0]
+    assert _chunk_text(context, best["chunk_id"]) in text, text  # the best chunk, whole
+    places = [text.index(f"[chunk {r['chunk_id']}") for r in best_first]
+    assert places == sorted(places), text  # best first, whatever the article
+    for noise in ("null", "highlights", "snippet", "source_url", "https://"):
+        assert noise not in text, noise
+    assert text.count(context.mcp_data["commit_sha"]) == 1, text
+
+
+@then("every result that did not fit is listed with its chunk ID")
+def step_rest_listed(context: Context) -> None:
+    text = context.mcp_result.content[1].text
+    for result in context.mcp_data["results"]:
+        whole = _chunk_text(context, result["chunk_id"]) in text
+        assert whole or f"[chunk {result['chunk_id']}" in text, result["chunk_id"]

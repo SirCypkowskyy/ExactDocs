@@ -37,6 +37,7 @@ on the same questions ([Running the agent benchmark](../../evals/agent-bench-run
 | `text` | search results and chunks as compact text: no null fields, highlight offsets, repeated commit SHAs or URLs; the server's snippets |
 | `passage<N>` | text; each result carries the paragraphs of its chunk around the match, N tokens shared between the results |
 | `full<N>` | text; the results carry whole chunks, best chunk first whatever its article, until N tokens are filled; the rest are listed with their chunk IDs |
+| `served` | `search_docs` and `read_chunk` as the server sends their text since #748, which a client that reads the text blocks hands its model (pydantic-ai hands it the structured content, so the harness renders the text with the server's own function) |
 | `detail` | `search_docs` takes `detail`: `concise`, or `detailed` for three times the budget |
 | `nothing` | a search with no result says the version may not cover it, and what to do |
 | `signal` | `nothing`, and a line naming the query words no result contains |
@@ -255,6 +256,34 @@ What it says:
 So the scenario holds for an agent that leaves the size to the server, and not for one that
 picks its own. The criterion of a smallest size on the agent benchmark is open: only 3 results
 ran here, and `claude-sonnet-5.5` did not.
+
+## The shipped text (#748)
+
+#748 shipped whole chunks in `search_docs`' text, within 1,000 tokens after a reranker and 3,000
+without ([Whole sections in the search result](../../decisions/search-text.md)). The `served`
+shape renders what the server sends with the server's own function. Replayed with no model on the
+same 60 questions and the same server (BM25, so the 3,000-token budget), on 12 December 2026:
+
+| Shape | Search result tokens | Answer whole in the result | Answering sections' text shown | Tool calls to the answer | Tool-result tokens | Estimated input tokens | Recorded searches: tokens per question |
+|---|---|---|---|---|---|---|---|
+| `json` | 1,101 | 0% | 17% | 3.48 | 1,878 | 22,380 | 2,931 |
+| `full1000` | 1,046 | 62% | 73% | 2.00 | 1,197 | 13,557 | 2,086 |
+| `served` | 1,862 | 62% | 77% | 2.00 | 1,856 | 14,216 | 4,019 |
+
+Against `json` on the same questions: `served` needs 1.48 calls fewer (p 0.0001) and an estimated
+8,163 input tokens fewer (p 0.0001); its tool-result tokens to the answer do not differ (-21
+[-242, +211], p 0.85); one search is 761 tokens larger (p 0.0001). The tool list is 4,082 tokens
+here, against 3,894 in the runs above: tools and descriptions added since, `detail` among them.
+
+- **On these questions 3,000 tokens holds the answer no more often than 1,000.** It shows a little
+  more of the answering sections, and costs 816 tokens more a search. The budget was chosen on the
+  held-out part of the golden set instead, where 1,000 tokens without a reranker loses 12 points
+  of recall@5.
+- **The recorded agents' searches would cost more**: 4,019 tokens a question against 2,931. Many
+  asked for 10 or 20 results, and every one of those fills its 3,000 tokens.
+- The run with models that #748 asks for (`shape=served` on the three agents) is still to do.
+
+The report is `evals/results/agent-shapes-served.json`.
 
 ## Not measured
 

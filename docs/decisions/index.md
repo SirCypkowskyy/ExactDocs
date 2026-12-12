@@ -28,6 +28,7 @@
 | [Smaller search results by default](result-size.md) | Three results or 1,000 tokens after a reranker, five results or 3,000 tokens without one |
 | [Paths that differ only in letter case](case-twin-paths.md) | Why an import on a case-insensitive disk leaves both twins out and lists them, rather than importing both |
 | [The judge grades on the facts a question asks for](judge-asked-facts.md) | How golden facts are split into asked and extra, what the agent benchmark's judge sees, and how recorded answers are judged again |
+| [Whole sections in the search result](search-text.md) | `search_docs` hands the model the best chunks whole as compact text, within 1,000 tokens after a reranker and 3,000 without; its structured content and the REST API keep their shape |
 
 ## All decisions
 

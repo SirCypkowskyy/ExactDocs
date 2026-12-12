@@ -5,12 +5,13 @@ its text.
 """
 
 from collections.abc import Callable, Sequence
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastmcp import FastMCP
 from fastmcp.apps.config import AppConfig
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.tools import Tool, ToolResult
+from fastmcp.utilities.json_schema import compress_schema
 from mcp.types import ListToolsRequest, TextContent, ToolAnnotations
 from prefab_ui.app import PrefabApp
 from prefab_ui.components import (
@@ -35,15 +36,20 @@ from pydantic import Field
 
 from exactdocs.retrieval.constants import (
     ARTICLE_OUTLINE_DESCRIPTION,
+    CHARS_PER_TOKEN,
+    DEFAULT_QUERY_DOCS_TOKEN_BUDGET,
     MAX_QUERY,
     MAX_TAGS,
     MODE_SUMMARIES,
     MORE_MATCHES,
+    NOT_SHOWN,
     POINTER_TEXT,
+    RERANKED_QUERY_DOCS_TOKEN_BUDGET,
     RULES_HEADING,
     SECTION_SEPARATOR,
     VIEW_SEARCH_DESCRIPTION,
     VIEW_SEARCH_TITLE,
+    WHOLE_FIRST_CHUNK_TOKEN_CAP,
 )
 from exactdocs.retrieval.dtos import (
     MAX_NAME,
@@ -93,6 +99,8 @@ PathPrefix = Annotated[
     ),
 ]
 """A search's ``path_prefix`` (#573), read as ``list_articles`` reads it."""
+type Detail = Literal["concise", "detailed"]
+"""How much chunk text a ``search_docs`` text carries (#748)."""
 
 
 def mode_description(modes: Sequence[RetrievalMode]) -> str:
@@ -270,25 +278,6 @@ def format_docs(result: QueryDocsResult) -> str:
     return SECTION_SEPARATOR.join([*rules, *parts])
 
 
-def format_result(result: SearchResultOut) -> str:
-    """One search result as a text block: heading path, article, source, chunk ID, then the text.
-
-    Heading path, article path and source are untrusted repository text, flattened to one line
-    each; the snippet is the verbatim text of the chunk, possibly cut at either end.
-
-    Args:
-        result: The result.
-
-    Returns:
-        The block.
-    """
-    return (
-        f"### {_line(_result_title(result))}\n\nArticle: {_line(result.article_path)}\n\n"
-        f"Source: {_line(result.source_url or '')}\n\nChunk: {result.chunk_id}\n\n"
-        f"{result.snippet}"
-    )
-
-
 def format_retrieval(retrieval: RetrievalOut) -> str:
     """Say in one line how a search ran: the result's ``retrieval`` for a reader of text.
 
@@ -308,11 +297,38 @@ def format_retrieval(retrieval: RetrievalOut) -> str:
     return f"{line}; {instead}{retrieval.fallback_reason}"
 
 
-def format_search(result: SearchDocsResult) -> str:
-    """Build the text fallback of ``view_search``: which version answered, then the results.
+def search_budget(result: SearchDocsResult, detail: Detail) -> int:
+    """The tokens of whole chunks a search's text carries (#748).
 
     Args:
-        result: The search's results.
+        result: The search's results: whether a reranker reordered them.
+        detail: ``concise``, or ``detailed`` for the most a default answer took before #734.
+
+    Returns:
+        ``WHOLE_FIRST_CHUNK_TOKEN_CAP`` for ``detailed``; else ``query-docs``' default budget,
+        ``RERANKED_QUERY_DOCS_TOKEN_BUDGET`` after a reranker and
+        ``DEFAULT_QUERY_DOCS_TOKEN_BUDGET`` without one.
+    """
+    if detail == "detailed":
+        return WHOLE_FIRST_CHUNK_TOKEN_CAP
+    if result.coverage.reranked > 0:
+        return RERANKED_QUERY_DOCS_TOKEN_BUDGET
+    return DEFAULT_QUERY_DOCS_TOKEN_BUDGET
+
+
+def format_search(result: SearchDocsResult, *, detail: Detail = "concise") -> str:
+    """The text a model reads of a search: whole chunks, best first, within a budget (#748).
+
+    The results come best first whatever their article. Each chunk comes whole while the chunks
+    so far fit ``search_budget``; the best one comes whole even past it, up to
+    ``WHOLE_FIRST_CHUNK_TOKEN_CAP``. A chunk that does not fit is listed with its chunk ID, and a
+    smaller one after it may still fit. No null fields, highlight offsets, or commit SHA and
+    source link per result: the structured content keeps those. Paths and headings are untrusted
+    repository text, flattened to one line; the chunks are verbatim.
+
+    Args:
+        result: The search's results, each with its chunk's text.
+        detail: How much text the call asked for.
 
     Returns:
         The text of the tool's second content block.
@@ -324,13 +340,25 @@ def format_search(result: SearchDocsResult) -> str:
     )
     if not result.coverage.complete:
         head += f" {MORE_MATCHES}"
-    blocks, group = [head], None
-    for found in result.results:
-        if found.group is not None and found.group != group:  # grouped by article (#575)
-            group = found.group
-            blocks.append(f"## Article {group}: {_line(found.article_path)}")
-        blocks.append(format_result(found))
-    return SECTION_SEPARATOR.join(blocks)
+    room = search_budget(result, detail) * CHARS_PER_TOKEN
+    first_room = WHOLE_FIRST_CHUNK_TOKEN_CAP * CHARS_PER_TOKEN
+    blocks, left_out = [head], False
+    best_first = sorted(result.results, key=lambda r: -r.score)  # stable: ties keep their order
+    for rank, found in enumerate(best_first, 1):
+        size = len(found.content)
+        line = (
+            f"{rank}. {_line(' > '.join([found.article_path, *found.heading_path]))} "
+            f"[chunk {found.chunk_id}, part {found.position + 1} of {found.total}]"
+        )
+        if size <= room or (rank == 1 and size <= first_room):
+            room = max(room - size, 0)
+            blocks.append(f"{line}\n{found.content}")
+        else:
+            left_out = True
+            blocks.append(f"{line} not shown, about {-(-size // CHARS_PER_TOKEN)} tokens")
+    if left_out:
+        blocks.append(NOT_SHOWN)
+    return "\n\n".join(blocks)
 
 
 def _result_title(result: SearchResultOut) -> str:
@@ -480,6 +508,10 @@ def register_tools(
     @mcp.tool(
         name="search_docs",
         annotations=ToolAnnotations(title="Search a library version", **TOOL_HINTS),
+        # The schema FastMCP derives from a return annotation: the text is not the JSON (#748).
+        output_schema=compress_schema(
+            SearchDocsResult.model_json_schema(mode="serialization"), prune_titles=True
+        ),
     )
     async def search_docs_tool(
         library: LibraryArgument,
@@ -515,12 +547,23 @@ def register_tools(
                 description=mode_description([RetrievalMode.BM25]),  # see ModesOnOffer
             ),
         ] = None,
-    ) -> SearchDocsResult:
-        """Search one library version. Returns verbatim chunks with location and source link.
+        detail: Annotated[
+            Detail,
+            Field(
+                description=(
+                    "'concise': the best sections whole up to about 1,000 tokens after a "
+                    "reranker, 3,000 without; 'detailed': up to 10,000"
+                )
+            ),
+        ] = "concise",
+    ) -> ToolResult:
+        """Search one library version. Returns the best sections whole, verbatim, best first.
 
-        The results come grouped by article: the article that answers best first, with all of
-        its results, best first, then the next article (`group` is the article's rank).
-        An empty result with `coverage.complete` true means this version has no match.
+        The text holds the results best first, each section's chunk whole while they fit about
+        1,000 tokens after a reranker and 3,000 without (`detail` 'detailed': 10,000); the rest
+        are listed with their chunk IDs for `read_chunk`. The structured content has every
+        result's location, source link and snippet, grouped by article (`group` is the article's
+        rank). An empty result with `coverage.complete` true means this version has no match.
         It never falls back to another version; pass `ref` to pin one (a ref that misses or adds
         only a leading `v` is read as that version, noted). `path_prefix` keeps the articles of
         one directory, as `list_articles` does. An empty optional argument counts as not given;
@@ -538,11 +581,12 @@ def register_tools(
             limit: How many results to return, best first; if empty, 3 after a reranker, else 5.
             path_prefix: Only articles inside this directory.
             mode: Retrieval mode; the default if empty.
+            detail: How much chunk text the results carry.
 
         Returns:
-            The results of that version, grouped by article.
+            The notice and the results as compact text, with the results as structured content.
         """
-        return await search_docs(
+        found = await search_docs(
             SearchDocsQuery(
                 library=library,
                 ref=ref,
@@ -554,6 +598,13 @@ def register_tools(
                 path_prefix=path_prefix,
             ),
             caller=caller(),
+        )
+        return ToolResult(
+            content=[
+                TextContent(type="text", text=NOTICE),
+                TextContent(type="text", text=format_search(found, detail=detail)),
+            ],
+            structured_content=found.model_dump(mode="json"),
         )
 
     @mcp.tool(

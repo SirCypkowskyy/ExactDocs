@@ -345,6 +345,9 @@ class SearchResultOut(_Dto):
     """Grouped by article (`group_by` `article`): the 1-based rank of this result's article.
     An article's results come together, best first, and its group takes the place of its best
     result. Null when the results are not grouped."""
+    content: str = Field(default="", exclude=True)
+    """The chunk's whole text, for ``search_docs``' text (#748). Never serialized: the REST
+    API's and the structured content's results keep their shape."""
 
     @classmethod
     def from_models(cls, version: SearchableVersion, stored: StoredChunk, hit: SearchHit) -> Self:
@@ -376,6 +379,7 @@ class SearchResultOut(_Dto):
             highlights=[Span(start=a, end=b) for a, b in hit.highlights],
             justification=hit.justification,
             explored_path=list(hit.explored_path),
+            content=chunk.content,
         )
 
 

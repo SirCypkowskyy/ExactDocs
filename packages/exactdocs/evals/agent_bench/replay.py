@@ -391,9 +391,7 @@ async def scripted(
             break
         if d.chunk_id not in texts:
             chunk = await server(READ_CHUNK, {"chunk_id": d.chunk_id})
-            results.append(
-                shown(chunk) if shape.results == shapes.JSON else shapes.chunk_text(chunk)
-            )
+            results.append(shapes.read_text(shape, chunk))
             texts[d.chunk_id] = chunk["content"]
     row = row.model_copy(
         update={

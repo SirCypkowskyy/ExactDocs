@@ -11,6 +11,10 @@ measured before it ships. A shape is named by its switches joined with ``+`` and
   results sharing a budget of N tokens (default ``PASSAGE_BUDGET``), best chunk first;
 - ``full<N>``: text, the results carrying their chunks whole, best first, until N tokens
   (default ``FULL_BUDGET``) are filled; what does not fit is listed without its text;
+- ``served``: ``search_docs`` as the server sends its text (#748), the notice then the whole
+  chunks within the server's budget, and ``read_chunk`` as the notice then the chunk: what a
+  client that hands its model the text blocks shows it. pydantic-ai hands its model the
+  structured content instead, so the harness renders the text with the server's own function;
 - ``detail``: ``search_docs`` takes ``detail`` (``concise`` or ``detailed``, ``DETAILED`` times the
   budget) instead of a number of tokens; needs ``passage`` or ``full``;
 - ``nothing``: a search with no result says that this version may not cover the question, and
@@ -36,8 +40,11 @@ from pydantic_ai.mcp import CallToolFunc, ProcessToolCallback, ToolResult
 from pydantic_ai.tools import ToolDefinition
 from pydantic_ai.toolsets import AbstractToolset
 
+from agent_bench import harness
 from agent_bench.harness import READ_CHUNK, SEARCHES, Recorder, record_tool_call
+from exactdocs.retrieval.adapters.driving.mcp import Detail, format_search
 from exactdocs.retrieval.constants import CHARS_PER_TOKEN
+from exactdocs.retrieval.dtos import SearchDocsResult
 
 JSON: Final[str] = "json"
 """The results as the server returns them: its structured content."""
@@ -47,6 +54,8 @@ PASSAGE: Final[str] = "passage"
 """Compact text, the passage of each chunk around the match."""
 FULL: Final[str] = "full"
 """Compact text, whole chunks up to the budget."""
+SERVED: Final[str] = "served"
+"""The server's own text blocks (#748)."""
 PASSAGE_BUDGET: Final[int] = 1000
 """Tokens of chunk text a ``passage`` search carries when the shape names no number."""
 FULL_BUDGET: Final[int] = 2000
@@ -61,7 +70,7 @@ FEW_TOOLS: Final[tuple[str, ...]] = (
 )
 """The tools of the ``few`` switch: 467 of the 509 tool calls of the recorded run's two agents
 (92%) were to these four (docs/benchmark/agent/result-shapes.md)."""
-RESULTS: Final[re.Pattern[str]] = re.compile(rf"({TEXT}|{PASSAGE}|{FULL})(\d*)")
+RESULTS: Final[re.Pattern[str]] = re.compile(rf"({TEXT}|{PASSAGE}|{FULL}|{SERVED})(\d*)")
 """A switch that sets the results' form, with its budget."""
 WORD: Final[re.Pattern[str]] = re.compile(r"[A-Za-z_][\w.]{3,}")
 """A word of a query the ``signal`` switch looks for in the results: four characters or more."""
@@ -247,7 +256,7 @@ class Shape:
     name: str = ""
     """As given, e.g. ``full1000+few``; empty for the server's own results and tools."""
     results: str = JSON
-    """The results' form: ``JSON``, ``TEXT``, ``PASSAGE`` or ``FULL``."""
+    """The results' form: ``JSON``, ``TEXT``, ``PASSAGE``, ``FULL`` or ``SERVED``."""
     budget: int = 0
     """Tokens of chunk text one search carries (``PASSAGE``, ``FULL``)."""
     detail: bool = False
@@ -291,21 +300,21 @@ def parse(name: str) -> Shape:
         if switch == JSON:
             continue
         if form := RESULTS.fullmatch(switch):
-            default = {TEXT: 0, PASSAGE: PASSAGE_BUDGET, FULL: FULL_BUDGET}[form[1]]
+            default = {TEXT: 0, PASSAGE: PASSAGE_BUDGET, FULL: FULL_BUDGET, SERVED: 0}[form[1]]
             shape = replace(shape, results=form[1], budget=int(form[2] or default))
         elif switch in {"detail", "nothing", "signal", "few", "brief", "hints"}:
             shape = replace(shape, **{switch: True})
         else:
             message = (
-                f"unknown shape switch {switch!r}; they are text, passage<N>, full<N>, detail, "
-                "nothing, signal, few, brief and hints"
+                f"unknown shape switch {switch!r}; they are text, passage<N>, full<N>, served, "
+                "detail, nothing, signal, few, brief and hints"
             )
             raise ValueError(message)
     if shape.detail and shape.results not in {PASSAGE, FULL}:
         message = f"shape {name!r}: detail needs passage or full"
         raise ValueError(message)
-    if (shape.signal or shape.nothing) and shape.results == JSON:
-        message = f"shape {name!r}: nothing and signal need text, passage or full"
+    if (shape.signal or shape.nothing) and shape.results in {JSON, SERVED}:
+        message = f"shape {name!r}: nothing and signal need text, passage or full, not served"
         raise ValueError(message)
     return shape
 
@@ -575,7 +584,13 @@ def _body(shape: Shape, snippet: str, content: str, *, left: int, share: int, fi
 
 
 async def search_text(
-    shape: Shape, query: str, result: Mapping[str, Any], read: Call, budget: int
+    shape: Shape,
+    query: str,
+    result: Mapping[str, Any],
+    read: Call,
+    budget: int,
+    *,
+    detail: Detail = "concise",
 ) -> Shaped:
     """Render a search's structured result as a shape's text.
 
@@ -588,10 +603,13 @@ async def search_text(
         result: ``search_docs``' or ``search_all_docs``' structured content.
         read: Reads a chunk on the server.
         budget: Tokens of chunk text the result may carry (``PASSAGE``, ``FULL``).
+        detail: The call's ``detail`` (``SERVED``).
 
     Returns:
         The text, with what each result showed.
     """
+    if shape.results == SERVED:
+        return await _served(result, read, detail)
     found = list(result.get("results", []))
     reads = shape.results in {PASSAGE, FULL}
     if reads:
@@ -633,6 +651,49 @@ async def search_text(
     )
 
 
+async def _served(result: Mapping[str, Any], read: Call, detail: Detail) -> Shaped:
+    """Render a ``search_docs`` result as the server sends its text blocks.
+
+    Args:
+        result: Its structured content.
+        read: Reads a chunk on the server: the structured content has no chunk text.
+        detail: The call's ``detail``.
+
+    Returns:
+        The notice and the server's text, with what each result showed.
+    """
+    chunks = {
+        hit["chunk_id"]: await read(READ_CHUNK, {"chunk_id": hit["chunk_id"]})
+        for hit in result.get("results", [])
+    }
+    found = SearchDocsResult.model_validate(
+        {
+            **result,
+            "results": [
+                {**hit, "content": chunks[hit["chunk_id"]]["content"]}
+                for hit in result.get("results", [])
+            ],
+        }
+    )
+    notes = [f"Notes: {' '.join(result['notes'])}"] if result.get("notes") else []
+    text = "\n\n".join([found.notice, format_search(found, detail=detail), *notes])
+    delivered = [
+        Delivered(
+            chunk_id=hit.chunk_id,
+            article=hit.article_path,
+            heading_path=tuple(hit.heading_path),
+            shown=len(hit.content) if f"]\n{hit.content}" in text else 0,
+            total=len(hit.content),
+        )
+        for hit in sorted(found.results, key=lambda r: -r.score)
+    ]
+    return Shaped(
+        text=text,
+        delivered=tuple(delivered),
+        chunks=tuple(chunks[d.chunk_id] for d in delivered if d.whole),
+    )
+
+
 def chunk_text(chunk: Mapping[str, Any]) -> str:
     """Render a ``read_chunk`` result as text.
 
@@ -650,6 +711,24 @@ def chunk_text(chunk: Mapping[str, Any]) -> str:
     notice = [chunk["notice"]] if chunk.get("notice") else []
     after = [" | ".join(around)] if around else []
     return "\n\n".join([*notice, _title(chunk), chunk["content"].strip(), *after])
+
+
+def read_text(shape: Shape, chunk: Mapping[str, Any]) -> str:
+    """A ``read_chunk`` result as a shape hands it to the model.
+
+    Args:
+        shape: The shape.
+        chunk: Its structured content.
+
+    Returns:
+        Its JSON for the server's own results, the notice and the chunk under ``SERVED``, else
+        ``chunk_text``.
+    """
+    if shape.results == JSON:
+        return harness.shown(dict(chunk))
+    if shape.results == SERVED:
+        return "\n\n".join([chunk["notice"], chunk["content"]])
+    return chunk_text(chunk)
 
 
 def budget_of(shape: Shape, detail: object) -> int:
@@ -692,9 +771,12 @@ def hook(shape: Shape) -> ProcessToolCallback:
         Returns:
             The shape's text for a search or a chunk; any other result unchanged.
         """
-        sent = {key: value for key, value in args.items() if key != "detail"}
+        served = shape.results == SERVED  # the server takes `detail` itself
+        sent = args if served else {key: value for key, value in args.items() if key != "detail"}
         result = await record_tool_call(ctx, call_tool, name, sent)
         if not isinstance(result, dict):
+            return result
+        if served and name == "search_all_docs":  # its text is its structured content as JSON
             return result
         if name in SEARCHES:
             found = await search_text(
@@ -703,12 +785,13 @@ def hook(shape: Shape) -> ProcessToolCallback:
                 result,
                 call_tool,
                 budget_of(shape, args.get("detail")),
+                detail="detailed" if args.get("detail") == "detailed" else "concise",
             )
             for chunk in found.chunks:
                 await ctx.deps.take(READ_CHUNK, dict(chunk), call_tool)
             text = found.text
         elif name == READ_CHUNK:
-            text = chunk_text(result)
+            text = read_text(shape, result)
         else:
             return result
         ctx.deps.calls[-1] = ctx.deps.calls[-1].model_copy(update={"result_chars": len(text)})

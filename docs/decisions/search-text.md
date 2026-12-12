@@ -1,0 +1,114 @@
+# Whole sections in the search result
+
+!!! abstract "TL;DR"
+    - The text `search_docs` hands a model holds the best chunks whole, best first whatever
+      their article, as compact text: within 1,000 tokens after a reranker and 3,000 without, the
+      budgets of `query-docs`. The rest are listed with their chunk IDs.
+    - `detail: "detailed"` raises the budget to 10,000 tokens, the default answer size before
+      #734.
+    - The structured content of `search_docs`, `view_search`'s UI and the REST search keep their
+      shape. A client that hands its model the structured content (pydantic-ai) still gets JSON
+      with snippets.
+
+| | |
+|---|---|
+| **Status** | Accepted, 2026-12-12 |
+| **Scope** | The text blocks of `search_docs` and `view_search` |
+| **Issue** | #748 |
+| **Decided by** | The owner's rule for retrieval choices (the best retrieval quality that keeps setup as easy), from the measurements of #733 and #734 |
+
+## Context
+
+Until #748 the text of a `search_docs` result was its structured content as JSON: about 1,100
+tokens for five results, of which about 680 were fields a model does not use (null fields,
+highlight offsets, a commit SHA and a source link per result), and a snippet of about 140
+characters per result. A model had to call `read_chunk` or `read_article` before it could answer.
+
+#733 measured the alternative as an eval-only shape, `full<N>`: whole chunks as compact text, best
+first, until N tokens are filled ([Result shapes](../benchmark/agent/result-shapes.md)). With no
+model, at 1,000 tokens the search result held the whole answer for 62% of the answerable questions
+(0% before), and a scripted policy reached the answer in 2.0 tool calls instead of 3.5. With three
+models, `full1000` cut input tokens by 19% to 27%, and no accuracy changed significantly.
+
+#734 measured budgets of whole chunks on the golden set's held-out part (133 answerable questions;
+[Rerankers, the query and result size](../benchmark/retrieval/variants.md)), scoring a chunk as
+found only when its text is within the budget:
+
+| Search | Budget | recall@1 | recall@5 | MRR |
+|---|---|---|---|---|
+| BM25 | 1,000 tokens | *66.2%* (-3.8, p 0.031) | *81.2%* (-12.0) | *0.732* |
+| BM25 | 2,000 tokens | 69.2% | 90.2% (-3.0, p 0.062) | *0.782* (p 0.015) |
+| BM25 | 3,000 tokens | 69.2% | 91.7% | 0.786 |
+| `gte-reranker-modernbert-base` | 1,000 tokens | **79.7%** | 90.2% (p 0.18) | 0.847 |
+
+Against BM25's ten chunks: *italic* significantly worse, **bold** significantly better.
+
+## Decision
+
+- **The text is compact.** A first line names the library, version, commit (once) and how the
+  search ran; then one line per result with its article, headings, chunk ID and part of the
+  article, and its chunk whole and verbatim. No null fields, highlight offsets or per-result
+  commit SHAs and source links. The notice stays the first text block and notes the last.
+- **Best first, whatever the article.** The structured content groups results by article (#575);
+  the text orders them by score, so the best chunk comes first.
+- **The budget is `query-docs`' budget**: 1,000 tokens of chunk text when a reranker reordered the
+  results, 3,000 without one. These are the mildest cuts with no significant loss on recall@1,
+  recall@5 or MRR on the held-out part (#768). With BM25 alone 1,000 tokens loses 12 points of
+  recall@5 and 2,000 loses MRR, so the text keeps 3,000 there although the agent benchmark
+  measured `full1000`: the owner's rule takes retrieval quality first. As in `query-docs`, the
+  best chunk comes whole even past the budget, up to 10,000 tokens, and a chunk is never cut.
+- **What does not fit is listed** with its chunk ID, part and size, and a closing line says how to
+  read it: `read_chunk`, or the same search with `detail: "detailed"`. A smaller chunk after it
+  may still fit. The list of results is the same as before: `limit` and the default of 3 or 5
+  results (#768) decide how many there are, the budget only how many carry their text.
+- **The caller can ask for more.** `detail` takes `concise` (the default) or `detailed`, which
+  raises the budget to 10,000 tokens, the default answer size before #734. A number of tokens the
+  model picks was not offered: Context7 removed its own, and a choice of detail is what was
+  measured ([other tools](../benchmark/agent/other-tools.md#token-budgets)). An operator's
+  `EXACTDOCS_QUERY_DOCS_TOKEN_BUDGET` does not apply to it.
+- **`view_search`'s text fallback is the same text** at the default budget. Its UI is unchanged.
+
+## What stays and what changes for other clients
+
+- **The structured content of `search_docs` is unchanged**: the same output schema and fields,
+  grouped by article, with snippets and highlights. The chunk text the text needs is a field of
+  the result that is never serialized.
+- **The REST search** (`GET /api/v1/libraries/{owner}/{repo}/search`) answers as before.
+- **MCP Apps** render `view_search`'s structured content, which is unchanged.
+- **The text no longer repeats the structured content.** The MCP specification asks that a tool
+  with structured content also return it as JSON in a text block, for older clients; it is a
+  recommendation, and the text is the point of this change. A client that hands its model the
+  structured content instead of the text (pydantic-ai does whenever every block is text) gets the
+  JSON as before, and none of the saving.
+- `search_all_docs` is unchanged: it was not measured.
+
+## Considered options
+
+- **1,000 tokens with and without a reranker**, as `full1000` measured with models. Rejected for
+  BM25: 12 points of recall@5 lost on the held-out part. The agent benchmark did not see a loss
+  because an agent can read a listed chunk, but that costs it a call.
+- **Cutting the best chunk to the budget**, as `full<N>` did. Rejected: every other tool returns
+  chunks whole, and `query-docs` keeps its best chunk whole.
+- **Passages around the match** (`passage1000`): cost as much as `full1000` and held the whole
+  answer a third as often (#733).
+- **The compact text in the structured content too**, so pydantic-ai clients get it: their model
+  would read the JSON and the text, more than before.
+- **No structured content**: every client would read the text, but programs reading the MCP
+  results would lose them without notice.
+
+## Consequences
+
+- An agent that reads the text gets the answering section in the search result more often, and
+  needs fewer `read_chunk` calls. On an instance without a reranker one search's text is larger
+  than the old JSON when its chunks are large: the five chunks of a BM25 search average about
+  1,600 tokens on the held-out part.
+- The agent benchmark runs on pydantic-ai, whose agents get the structured content. Its
+  `served` shape hands them the text as the server sends it, for the run with models that #748
+  still asks for.
+- Measured with no model on the 60 recorded questions, BM25 without a reranker
+  ([Result shapes](../benchmark/agent/result-shapes.md#the-shipped-text-748)): the scripted policy
+  reaches the answer in 2.0 tool calls instead of 3.5, as with `full1000`, and an estimated 8,200
+  fewer input tokens; its tool results to the answer are as large as before (1,856 tokens against
+  1,878, p 0.85). One search is 1,862 tokens against 1,101 as JSON and 1,046 with `full1000`: on
+  these questions the 3,000-token budget held the whole answer no more often than 1,000 (62%
+  both), and showed slightly more of the answering sections (77% against 73%).

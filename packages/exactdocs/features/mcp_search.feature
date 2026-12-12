@@ -43,3 +43,12 @@ Feature: Searching one version over MCP
     When an agent calls "search_docs" for "/fixture/docs-repo" version "v1.4.0" and "retry_policy max_retries backoff client"
     Then the results come grouped by article, the article of the best result first
     And each result names the rank of its article's group
+
+  Scenario: A search result carries the answering text
+    When an agent calls "search_docs" for "/fixture/docs-repo" version "v1.4.0" and "retry_policy max_retries backoff client"
+    Then the text it reads holds the best results whole, best first, as compact text
+    And every result that did not fit is listed with its chunk ID
+
+  Scenario: The caller can ask for more
+    When an agent asks "search_docs" for detailed results from "/fixture/docs-repo" "v1.4.0" on "retry_policy max_retries backoff client"
+    Then the text it reads holds the best results whole, best first, as compact text
