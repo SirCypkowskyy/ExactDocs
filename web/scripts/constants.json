@@ -1,0 +1,11 @@
+{
+  "limits": {
+    "MAX_LINES": 300,
+    "MAX_IN": 10,
+    "MAX_OUT": 15
+  },
+  "generated": {
+    "src/routeTree.gen.ts": "TanStack Router regenerates this file from route modules.",
+    "src/shared/lib/api-schema.d.ts": "The OpenAPI generator controls the schema declaration length."
+  }
+}

@@ -42,15 +42,21 @@
       lock) are not constants: they stay with the adapter that uses them and are named in lower
       case.
     - Lower case is reserved for such objects. A fixed value (a number, a string, a pattern, a set
-      or mapping of literals) is a constant whatever its name, and the checker only sees it when it
-      is `UPPER_CASE` or `Final`, so write it that way.
+      or mapping of literals) is a constant whatever its name. The report flags lower-case
+      fixed data as well as uppercase and `Final` declarations. The existing mandatory checks
+      retain their scope until the baseline is in place.
     - Enum members and `__all__` are not constants.
     - A chained assignment (`A = B = 1`) and an assignment in a module-level `if`/`try`/`with`
       block define constants too.
-- **Private by default.** A module, function, class or constant that is not part of its package's
-  public API is private (`_name`); what other packages use is re-exported by the package's
-  `__init__.py` and listed in `__all__`. Within a domain, a private name may be imported from the
-  module that owns it (a private constant from `constants`).
+- **Private by default.** A private module belongs to its domain. For example, ingestion may
+  import its own `constants._asciidoc` and `models._user`. A private constant can be imported
+  within the domain. Other private symbols stay in the defining module. For callers outside
+  a domain, including bootstrap, an import is public when neither the imported name nor any
+  module path segment starts with an underscore. Python dunder names such as `__version__`
+  are metadata and exempt from the private-name and constant checks. Bootstrap can import
+  `ProviderProfile` directly from `exactdocs.retrieval.models`. Package re-exports still need
+  to match `__all__`. Empty package markers need no export list. Layer and peer rules apply
+  independently, so domains still cannot import peers.
 - **Docstrings everywhere, Google style.** Every function, method and nested function has one,
   private ones included (ruff's own rules skip them). It lists every parameter under `Args:`
   (`self`/`cls` excluded), the result under `Returns:` (`Yields:` for a generator; a property
@@ -74,13 +80,57 @@
   them to status codes in one place (`bootstrap/http.py`); MCP returns them as tool errors.
 - **Async all the way.** Ports are `async`; synchronous libraries are wrapped in adapters.
 
+## Source architecture report
+
+Run `just arch-report` from the repository root. Read `reports/architecture-python.json`
+and `reports/architecture-web.json`. These inventories show existing debt without failing the
+build. `just arch` still enforces the existing Python rules, checks the checker itself and verifies
+bridge directions and optional backend factories in both flat modules and packages. Run
+`pnpm test scripts/architecture.test.mjs` in `web/` for the TypeScript fixtures.
+
+- **Scope.** Python includes `packages/*/src` except the bundled `_web` tree. Alembic
+  migrations still count for size and dependencies. Their historical values and required
+  metadata stay in the migration. The constants check also exempts `__version__`, type
+  declarations and empty mutable registries. The web inventory covers TS and TSX in
+  `web/src`, excluding test directories and test and spec files.
+- **Size.** Count each LF and one final nonempty unterminated line. A CRLF counts once.
+  Comments and blank lines count. The ceiling is 300 physical lines, even for one definition.
+  The two generated web files still appear in the report. Only `src/routeTree.gen.ts` and
+  `src/shared/lib/api-schema.d.ts` are exempt from size debt. The two analyzers read shared
+  thresholds from `web/scripts/constants.json`, which also lists the exact paths and reasons.
+- **Responsibilities.** Keep one class per file and keep free functions separate from classes.
+  A Python declaration module may group related models, DTOs, Protocols or errors by capability.
+  Models may expose public pure business functions alongside classes. Private helpers can
+  live in a functions-only module. A DTO file containing classes has no free functions.
+  Settings sections in bootstrap follow the DTO rule. The kernel's listing, pagination and
+  network modules follow the model rule. Error reasons and warnings may accompany related
+  errors. Reviewers judge purity and whether declarations share one topic.
+- **Web constants and privacy.** Put fixed data, enums and static constants in `constants.ts`,
+  `constants.tsx`, a `constants/` directory or `src/shared/config/`. Private modules can be
+  imported anywhere inside their own feature or shared area. Other areas use public modules.
+- **Dependencies.** Compare `direct` imports with `resolved` origins behind re-exports. Both
+  count distinct first-party modules. `domains` summarizes direct edges. `signals` highlight
+  more than 10 callers or 15 dependencies for review. In bootstrap and each domain's module
+  or container, the report measures every function and method. It flags more than 15 inputs
+  or 15 first-party origins. Parameters of registered CLI commands are user options, so only
+  the origin limit applies to those commands. The checker resolves imports through literal
+  `Final[str]` module paths in constants before checking layer and peer rules.
+- **Boundaries.** ArchUnit and the report share framework patterns. A capability port without
+  a direction, such as `ports/_search.py`, follows the driven restriction on importing DTOs.
+  A `ports/__init__.py` may re-export both sides. Registered bridges are checked wherever they
+  move. For other bootstrap classes the report looks for both sides on annotated fields.
+- **Limits.** The analyzers parse source without loading the app. Computed imports are flagged
+  when recognized. Arbitrary runtime aliases and monkeypatches can change the graph.
+  The web script uses the locked TypeScript 5.9 compiler API through the development alias
+  `ts-compiler`. The app still builds with the TypeScript 7 CLI.
+
 ## What enforces it
 
 | Rule | Enforced by |
 |---|---|
 | Domain isolation, layer direction, adapter rules, framework-free core,<br/>no cycles, kernel purity | ArchUnitPython,<br/>`packages/exactdocs/tests/architecture/test_architecture.py` |
 | Fixed module set per domain, driving/driven split | same file (filesystem check) |
-| Bridges point one way: retrieval to catalog,<br/>ingestion to catalog / retrieval | `test_bridge_direction.py` |
+| Registered bridges form an acyclic graph of approved domain pairs | `test_bridge_direction.py` |
 | No domain imports `cryptography` (the secret box is bootstrap's) | `test_architecture.py` |
 | No `abc.ABC`, no relative imports, every ruff rule incl. preview,<br/>Google docstrings that document every returned value and raised exception | ruff[^ruff] |
 | Constants placement, `Final` and docstrings; docstrings on every function<br/>with complete `Args:` / `Returns:`; field docstrings; `use_attribute_docstrings`;<br/>dataclass flags and exception markers | `test_conventions.py`[^conventions] |
