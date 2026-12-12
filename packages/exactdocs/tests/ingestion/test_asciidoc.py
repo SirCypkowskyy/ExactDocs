@@ -1,7 +1,10 @@
 """AsciiDoc articles (#752): each construct, written as the Markdown the chunker takes."""
 
+import time
 from collections.abc import Mapping
 from textwrap import dedent
+
+import pytest
 
 from exactdocs.ingestion.adapters.driven.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
@@ -11,6 +14,7 @@ from exactdocs.ingestion.constants import (
     MAX_INCLUDE_DEPTH,
     MAX_MARKUP_REASON,
 )
+from exactdocs.ingestion.constants._asciidoc import _ATTRIBUTE_ITEM
 from exactdocs.ingestion.errors import NoArticlesError
 from exactdocs.ingestion.models import (
     ConvertedArticle,
@@ -848,3 +852,28 @@ def test_a_long_problem_is_cut() -> None:
 
 def test_the_version_names_the_converter() -> None:
     assert AsciiDocConverter().version.startswith("asciidoc ")
+
+
+@pytest.mark.parametrize(
+    ("text", "items"),
+    [
+        ("source,java", ["source", "java"]),
+        ('source,yaml,subs="attributes+"', ["source", "yaml", 'subs="attributes+"']),
+        ('cols="1,2",options="header"', ['cols="1,2"', 'options="header"']),
+        ("quote,'Mark Twain, Jr.',Speech", ["quote", "'Mark Twain, Jr.'", "Speech"]),
+        ("alt=\"a 'b', c\",width=10", ["alt=\"a 'b', c\"", "width=10"]),
+        ('"unclosed, still one', ['"unclosed, still one']),
+        ('a "b, c" d,e', ['a "b, c" d', "e"]),
+        ("", [""]),
+        (",,", ["", "", ""]),
+    ],
+)
+def test_attribute_lists_split_at_commas_outside_quotes(text: str, items: list[str]) -> None:
+    assert _ATTRIBUTE_ITEM.findall(text + ",") == items
+
+
+def test_quotes_without_a_closing_comma_cannot_stall_the_attribute_split() -> None:
+    started = time.perf_counter()
+    for quote in "\"'":
+        assert _ATTRIBUTE_ITEM.search(quote + ("!" + quote) * 18) is None
+    assert time.perf_counter() - started < 0.1
