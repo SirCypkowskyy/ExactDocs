@@ -50,9 +50,13 @@
       block define constants too.
 - **Private by default.** A private module belongs to its domain. For example, ingestion may
   import its own `constants._asciidoc` and `models._user`. A private constant can be imported
-  within the domain. Other private symbols stay in the defining module. Callers outside a
-  domain, including bootstrap, use names re-exported by a package's `__init__.py` and listed
-  in `__all__`. An empty package marker needs no export list. Domains still cannot import peers.
+  within the domain. Other private symbols stay in the defining module. For callers outside
+  a domain, including bootstrap, an import is public when neither the imported name nor any
+  module path segment starts with an underscore. The package version `exactdocs.__version__`
+  remains public metadata. For example, bootstrap can import
+  `ProviderProfile` directly from `exactdocs.retrieval.models`. Package re-exports still need
+  to match `__all__`. Empty package markers need no export list. Layer and peer rules apply
+  independently, so domains still cannot import peers.
 - **Docstrings everywhere, Google style.** Every function, method and nested function has one,
   private ones included (ruff's own rules skip them). It lists every parameter under `Args:`
   (`self`/`cls` excluded), the result under `Returns:` (`Yields:` for a generator; a property

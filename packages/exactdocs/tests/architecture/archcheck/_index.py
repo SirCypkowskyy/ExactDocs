@@ -21,11 +21,6 @@ class Index:
             message = "A module and a package share an import path"
             raise ValueError(message)
         self.bindings = {m.name: self.scope(m, m.tree) for m in modules}
-        self.exports = {
-            m.name: self.bindings[m.name].keys() & set(m.exports or ())
-            for m in modules
-            if m.path.stem == "__init__"
-        }
 
     @staticmethod
     def scope(module: Module, tree: ast.AST) -> dict[str, str]:

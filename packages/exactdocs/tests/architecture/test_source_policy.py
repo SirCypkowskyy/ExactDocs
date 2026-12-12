@@ -130,19 +130,36 @@ def test_unregistered_bridge_fields_need_no_magic_docstring() -> None:
     assert "bridge-location" in {v.rule for v in findings(body, "bootstrap/wiring.py")}
 
 
-def test_bootstrap_must_use_the_package_api_even_for_public_implementation_names() -> None:
+def test_public_names_do_not_require_a_package_facade() -> None:
     others = {
         "catalog/models/user.py": "class User:\n    name: str",
         "catalog/models/__init__.py": "from .user import User\n__all__=['User']",
     }
-    found = findings(
-        "from exactdocs.catalog.models.user import User", "bootstrap/start.py", **others
-    )
-    assert [r.rule for r in found] == ["non-public-import"]
+    body = "from exactdocs.catalog.models.user import User"
+    assert not findings(body, "bootstrap/start.py", **others)
+    assert [r.rule for r in findings(body, "identity/use_cases.py", **others)] == ["domain-import"]
     assert not findings("from exactdocs.catalog.models import User", "bootstrap/start.py", **others)
     others["catalog/models/__init__.py"] = "from .user import User\n__all__=[]"
     found = findings("from exactdocs.catalog.models import User", "bootstrap/start.py", **others)
-    assert {r.rule for r in found} == {"non-public-import", "export-mismatch"}
+    assert [r.rule for r in found] == ["export-mismatch"]
+
+
+@pytest.mark.parametrize(
+    ("target", "rule"),
+    [
+        ("models import _user as User", "private-symbol"),
+        ("models import __hidden__ as User", "private-symbol"),
+        ("_models.user import User", "private-module"),
+        ("constants._x import LIMIT", "private-module"),
+    ],
+)
+def test_bootstrap_cannot_import_underscore_names(target: str, rule: str) -> None:
+    found = findings(
+        f"from exactdocs.catalog.{target}",
+        "bootstrap/start.py",
+        **{"catalog/models.py": "", "catalog/_models/user.py": "", "catalog/constants/_x.py": ""},
+    )
+    assert [r.rule for r in found] == [rule]
 
 
 def test_dynamic_imports_have_distinct_debt_keys() -> None:
@@ -167,3 +184,11 @@ def test_renamed_factory_returning_a_service_still_counts() -> None:
             f"def wire({arguments}): return Service({arguments})", "bootstrap/assembly.py"
         )
     }
+
+
+def test_bootstrap_can_read_public_package_version_metadata() -> None:
+    assert not findings(
+        "from exactdocs import __version__",
+        "bootstrap/cli.py",
+        **{"__init__.py": "from ._version import __version__\n__all__=['__version__']"},
+    )
