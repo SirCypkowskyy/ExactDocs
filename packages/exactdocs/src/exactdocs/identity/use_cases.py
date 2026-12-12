@@ -4,7 +4,7 @@ import hmac
 import logging
 import math
 import secrets
-from collections.abc import Awaitable, Callable, Collection, Mapping
+from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from typing import Literal
@@ -199,6 +199,7 @@ from exactdocs.identity.ports.driven import (
     PasswordHasher,
     PreferencesRepository,
     PrivateLibraries,
+    RecomputeRoles,
     RoleRuleRepository,
     SecretBox,
     SessionRepository,
@@ -2417,17 +2418,25 @@ class RoleRules:
     default_role: RoleRule | None = None
     """``[auth].default_library_role`` as a rule matching every account; ``None`` when unset."""
 
-    async def in_force(self) -> list[RoleRule]:
-        """Return every rule: the configured ones (providers', creation's, default role's), stored.
+    def configured(self) -> list[RoleRule]:
+        """Return the providers', creation and default role rules.
 
         Returns:
-            The rules.
+            The configured rules.
         """
         configured = [rule for p in self.policies.values() for rule in p.configured_role_rules]
         creation = () if self.library_creation is None else self.library_creation.role_rules
         default = () if self.default_role is None else (self.default_role,)
+        return [*configured, *creation, *default]
+
+    async def in_force(self) -> list[RoleRule]:
+        """Return the configured rules followed by the stored ones.
+
+        Returns:
+            The rules.
+        """
         stored = [] if self.stored is None else await self.stored.stored()
-        return [*configured, *creation, *default, *stored]
+        return [*self.configured(), *stored]
 
     async def matching(self, memberships: Memberships) -> list[RoleRule]:
         """Return the rules that apply to an account with these memberships.
@@ -3267,8 +3276,6 @@ class RuleAdmin:
 
     accounts: AccountRepository
     """Where accounts are stored."""
-    externals: ExternalIdentityRepository
-    """The links of external accounts, for their memberships and roles."""
     rules: RoleRules
     """The role rules in force."""
     log: AccessLog
@@ -3293,36 +3300,63 @@ class RuleAdmin:
             raise NotAnOperatorError(ROLE_RULES_ACTION)
         return caller.id
 
-    async def instance_roles(self, rules: list[RoleRule], provider: str) -> dict[AccountId, Role]:
-        """Return the role each account a provider created gets from these rules.
+    def decision(
+        self, rule: RoleRule, actor: AccountId, change: AccessChange
+    ) -> RecomputeRoles | None:
+        """Plan the decision to run inside the write turn for an instance rule.
 
         Args:
-            rules: The rules that would be in force.
-            provider: The provider whose rule changed; other accounts keep their role.
+            rule: The immutable rule being added or removed.
+            actor: The caller to recheck under the lock.
+            change: Which edit to describe if refused.
 
         Returns:
-            The role of each such account.
+            A synchronous decision, or ``None`` when no account role can change.
         """
+        if rule.grant is not RuleGrant.INSTANCE_ADMIN:
+            return None
         policies = self.rules.policies
-        return {
-            account: instance_role_by_rules(rules, found, policies)
-            for account, found in (await self.externals.memberships_by_account()).items()
-            if found.provider == provider and provider in policies
-        }
+        configured = self.rules.configured()
 
-    async def keeps_an_admin(self, roles: Mapping[AccountId, Role]) -> bool:
-        """Tell whether an enabled admin remains once accounts get these roles.
+        def decide(
+            stored: Sequence[RoleRule],
+            accounts: Sequence[Account],
+            memberships: Mapping[AccountId, Memberships],
+        ) -> Mapping[AccountId, Role]:
+            """Compute roles from the proposed state or reject the entire edit.
 
-        Args:
-            roles: New roles of accounts created through a provider.
+            Args:
+                stored: The stored rules after the proposed edit.
+                accounts: All accounts at the start of the write.
+                memberships: Origin provider and claims at that same point.
 
-        Returns:
-            Whether an enabled account would be an admin.
-        """
-        return any(
-            not account.is_disabled and roles.get(account.id, account.role) is Role.ADMIN
-            for account in await self.accounts.list_all()
-        )
+            Returns:
+                New roles for accounts created by the affected provider.
+
+            Raises:
+                NotAnOperatorError: The caller lost access before the edit.
+                LastOperatorError: No enabled admin would remain.
+            """
+            if not any(a.id == actor and not a.is_disabled and a.is_operator for a in accounts):
+                raise NotAnOperatorError(ROLE_RULES_ACTION)
+            rules = [*configured, *stored]
+            roles = {
+                account: instance_role_by_rules(rules, found, policies)
+                for account, found in memberships.items()
+                if found.provider == rule.provider and rule.provider in policies
+            }
+            if not any(
+                not a.is_disabled and roles.get(a.id, a.role) is Role.ADMIN for a in accounts
+            ):
+                msg = (
+                    "applying this rule now would leave no enabled admin"
+                    if change is AccessChange.RULE_ADDED
+                    else "removing this rule would leave no enabled admin"
+                )
+                raise LastOperatorError(msg)
+            return roles
+
+        return decide
 
     async def record(self, change: AccessChange, rule: RoleRule, actor: str) -> None:
         """Log a rule change.
@@ -3421,7 +3455,6 @@ class AddRoleRuleUseCase:
             InvalidRoleRuleError: The provider cannot have such a source, or the value or the
                 libraries cannot match anyone.
             RoleRuleExistsError: The same rule is stored already.
-            LastOperatorError: Applying the roles now would leave no enabled admin.
         """
         actor = await self.admin.operator(command.caller_id)
         rules = self.admin.rules
@@ -3450,18 +3483,9 @@ class AddRoleRuleUseCase:
             created_by=actor,
             created_at=self.admin.clock.now(),
         )
-        roles: dict[AccountId, Role] = {}
-        if rule.grant is RuleGrant.INSTANCE_ADMIN:
-            # An admin rule only adds, but the recompute also catches up roles that went stale
-            # (a changed configuration), which must not leave the instance without an admin.
-            roles = await self.admin.instance_roles([*await rules.in_force(), rule], policy.name)
-            if not await self.admin.keeps_an_admin(roles):
-                msg = "applying this rule now would leave no enabled admin"
-                raise LastOperatorError(msg)
-        if not await rules.stored.add(rule):
+        decide = self.admin.decision(rule, actor, AccessChange.RULE_ADDED)
+        if not await rules.stored.add(rule, recompute=decide):
             raise RoleRuleExistsError
-        if roles:
-            await self.admin.externals.set_roles(roles)
         await self.admin.record(AccessChange.RULE_ADDED, rule, actor)
         return await self.admin.summary(rule)
 
@@ -3487,7 +3511,6 @@ class RemoveRoleRuleUseCase:
         Raises:
             ConfiguredRuleError: The rule comes from the configuration file.
             UnknownRoleRuleError: No stored rule has that ID.
-            LastOperatorError: Without it, no enabled admin would remain.
         """
         actor = await self.admin.operator(command.caller_id)
         rules = self.admin.rules
@@ -3497,20 +3520,9 @@ class RemoveRoleRuleUseCase:
             raise ConfiguredRuleError
         if rule is None or rules.stored is None:
             raise UnknownRoleRuleError
-        roles: dict[AccountId, Role] = {}
-        if rule.grant is RuleGrant.INSTANCE_ADMIN:
-            # shortcut: checked before the removal, not in one transaction with it; a sign-in or
-            # disable in between can still race it. Upgrade with a write turn if that matters.
-            roles = await self.admin.instance_roles(
-                [r for r in in_force if r.id != rule.id], rule.provider or ""
-            )
-            if not await self.admin.keeps_an_admin(roles):
-                msg = "removing this rule would leave no enabled admin"
-                raise LastOperatorError(msg)
-        if await rules.stored.remove(rule.id) is None:
+        decide = self.admin.decision(rule, actor, AccessChange.RULE_REMOVED)
+        if await rules.stored.remove(rule.id, recompute=decide) is None:
             raise UnknownRoleRuleError
-        if roles:
-            await self.admin.externals.set_roles(roles)
         await self.admin.record(AccessChange.RULE_REMOVED, rule, actor)
 
 

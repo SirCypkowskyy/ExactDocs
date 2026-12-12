@@ -63,6 +63,7 @@ from exactdocs.identity.models import (
     default_library_role_rule,
 )
 from exactdocs.identity.module import IdentityModule
+from exactdocs.identity.ports.driven import RecomputeRoles
 from exactdocs.identity.use_cases import RoleRules
 
 ISSUER = "https://idp.example.com"
@@ -166,7 +167,7 @@ class World:
             grant=grant,
             **more,
         )
-        assert await self.rules.add(rule)
+        assert await self.rules.add(rule, recompute=None)
         return rule
 
 
@@ -189,7 +190,8 @@ def build(
     clock = Clock()
     accounts = InMemoryAccountRepository()
     provider = Provider()
-    rules = InMemoryRoleRuleRepository()
+    externals = InMemoryExternalIdentityRepository(accounts=accounts)
+    rules = InMemoryRoleRuleRepository(externals=externals)
     private = InMemoryPrivateLibraries()
     grants = InMemoryLibraryGrantRepository()
     log = InMemoryAccessLog()
@@ -200,7 +202,7 @@ def build(
         tokens=InMemoryTokenRepository(),
         hasher=Hasher(),
         failures=InMemoryFailedSignInLog(),
-        externals=InMemoryExternalIdentityRepository(accounts=accounts),
+        externals=externals,
         library_grants=grants,
         preferences=InMemoryPreferencesRepository(),
         access_log=log,
@@ -438,7 +440,7 @@ async def test_removing_a_rule_takes_effect_at_the_next_request() -> None:
     member = await world.sign_in("u1", groups=frozenset({"writers"}))
     assert await world.roles(member, DOCS) == {DOCS: "contributor"}
 
-    await world.rules.remove(rule.id)
+    await world.rules.remove(rule.id, recompute=None)
 
     assert await world.roles(member, DOCS) == {}
 
@@ -538,9 +540,12 @@ async def test_the_stored_rules_refuse_a_duplicate() -> None:
         id="x", provider="corp", source=RuleSource.GROUP, value="w", grant=RuleGrant.VIEWER
     )
 
-    assert not await world.rules.add(again)
+    assert not await world.rules.add(again, recompute=None)
     assert await world.rules.add(
-        RoleRule(id="y", provider="corp", source=RuleSource.GROUP, value="w", grant=RuleGrant.ADMIN)
+        RoleRule(
+            id="y", provider="corp", source=RuleSource.GROUP, value="w", grant=RuleGrant.ADMIN
+        ),
+        recompute=None,
     )
 
 
@@ -895,12 +900,12 @@ class NoStoredRules:
         message = "a local account's rules need no stored rule"
         raise AssertionError(message)
 
-    async def add(self, rule: RoleRule) -> bool:
-        del rule
+    async def add(self, rule: RoleRule, *, recompute: RecomputeRoles | None) -> bool:
+        del rule, recompute
         return False
 
-    async def remove(self, rule_id: str) -> RoleRule | None:
-        del rule_id
+    async def remove(self, rule_id: str, *, recompute: RecomputeRoles | None) -> RoleRule | None:
+        del rule_id, recompute
 
 
 async def test_a_local_account_is_matched_without_reading_the_stored_rules() -> None:

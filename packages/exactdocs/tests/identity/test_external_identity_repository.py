@@ -524,14 +524,3 @@ async def test_role_values_are_stored_apart_from_the_groups(stores: Stores) -> N
     assert (await stores.externals.memberships_of(alice.id)).roles == {"Admin"}
     await stores.externals.revoke(alice.id, NOW)
     assert (await stores.externals.memberships_of(alice.id)).roles == frozenset()
-
-
-async def test_roles_are_set_for_provider_accounts_only(stores: Stores) -> None:
-    alice, bob = account("alice"), account("bob")
-    await stores.accounts.add(bob)
-    await stores.externals.create_linked_account(alice, link("u-1", alice.id), frozenset())
-
-    await stores.externals.set_roles({alice.id: Role.ADMIN, bob.id: Role.ADMIN})
-
-    roles = {a.username.value: a.role for a in await stores.accounts.list_all()}
-    assert roles == {"alice": Role.ADMIN, "bob": Role.USER}

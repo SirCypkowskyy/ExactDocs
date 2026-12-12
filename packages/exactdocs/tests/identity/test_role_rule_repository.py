@@ -11,6 +11,8 @@ from databases import SQL_BACKENDS
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.adapters.driven.memory import (
+    InMemoryAccountRepository,
+    InMemoryExternalIdentityRepository,
     InMemoryPrivateLibraries,
     InMemoryRoleRuleRepository,
 )
@@ -33,7 +35,11 @@ class Stores:
 @pytest.fixture(params=["memory", *SQL_BACKENDS])
 async def stores(request: pytest.FixtureRequest) -> AsyncIterator[Stores]:
     if request.param == "memory":
-        yield Stores(rules=InMemoryRoleRuleRepository(), private=InMemoryPrivateLibraries())
+        externals = InMemoryExternalIdentityRepository(accounts=InMemoryAccountRepository())
+        yield Stores(
+            rules=InMemoryRoleRuleRepository(externals=externals),
+            private=InMemoryPrivateLibraries(),
+        )
         return
     if request.param == "postgres":
         request.getfixturevalue("on_postgres")
@@ -61,21 +67,21 @@ def rule(rule_id: str, **changes: Any) -> RoleRule:
 
 async def test_rules_read_back_oldest_first_and_go_once_removed(stores: Stores) -> None:
     first, second = rule("01", libraries=frozenset({"/acme/b", "/acme/a"})), rule("02")
-    assert await stores.rules.add(first)
-    assert await stores.rules.add(second)
+    assert await stores.rules.add(first, recompute=None)
+    assert await stores.rules.add(second, recompute=None)
 
     assert await stores.rules.stored() == [first, second]
-    assert await stores.rules.remove("01") == first
-    assert await stores.rules.remove("01") is None
+    assert await stores.rules.remove("01", recompute=None) == first
+    assert await stores.rules.remove("01", recompute=None) is None
     assert await stores.rules.stored() == [second]
 
 
 async def test_the_same_rule_is_stored_once(stores: Stores) -> None:
-    assert await stores.rules.add(rule("01"))
+    assert await stores.rules.add(rule("01"), recompute=None)
 
-    assert not await stores.rules.add(rule("02"))
-    assert await stores.rules.add(rule("03", grant=RuleGrant.ADMIN))
-    assert await stores.rules.add(rule("04", libraries=frozenset({"/acme/a"})))
+    assert not await stores.rules.add(rule("02"), recompute=None)
+    assert await stores.rules.add(rule("03", grant=RuleGrant.ADMIN), recompute=None)
+    assert await stores.rules.add(rule("04", libraries=frozenset({"/acme/a"})), recompute=None)
     assert [r.id for r in await stores.rules.stored()] == ["01", "03", "04"]
 
 

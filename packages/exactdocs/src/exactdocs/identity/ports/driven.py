@@ -1,6 +1,6 @@
 """Driven (secondary) ports: what identity needs from infrastructure."""
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Literal, Protocol
 
@@ -789,13 +789,13 @@ class ExternalIdentityRepository(Protocol):
         """
         ...
 
-    async def set_roles(self, roles: Mapping[AccountId, Role]) -> None:
-        """Set the role of accounts created through a provider, in one transaction.
 
-        Args:
-            roles: The new role of each account; a local account's never changes.
-        """
-        ...
+type RecomputeRoles = Callable[
+    [Sequence[RoleRule], Sequence[Account], Mapping[AccountId, Memberships]],
+    Mapping[AccountId, Role],
+]
+"""Given the proposed stored rules, accounts and memberships in one write turn, return the
+roles to apply or raise to reject the whole edit. The decision must perform no I/O."""
 
 
 class RoleRuleRepository(Protocol):
@@ -809,22 +809,24 @@ class RoleRuleRepository(Protocol):
         """
         ...
 
-    async def add(self, rule: RoleRule) -> bool:
+    async def add(self, rule: RoleRule, *, recompute: RecomputeRoles | None) -> bool:
         """Store a rule, unless the same source and grant are stored for its provider already.
 
         Args:
             rule: The rule.
+            recompute: Decide account roles in this write turn, or ``None`` for a library rule.
 
         Returns:
             ``True`` when stored; ``False`` for a duplicate (nothing is stored).
         """
         ...
 
-    async def remove(self, rule_id: str) -> RoleRule | None:
+    async def remove(self, rule_id: str, *, recompute: RecomputeRoles | None) -> RoleRule | None:
         """Remove a rule.
 
         Args:
             rule_id: Its ID.
+            recompute: Decide account roles in this write turn, or ``None`` for a library rule.
 
         Returns:
             The rule removed, or ``None`` when none has that ID.

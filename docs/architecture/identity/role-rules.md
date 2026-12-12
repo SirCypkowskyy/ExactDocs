@@ -53,13 +53,12 @@ library or on chosen ones.
   with a session) share `RuleAdmin`. A stored rule needs a configured provider without
   `configured_rules_only`, a source the provider can have (GitHub names for GitHub, role values
   with `role_claim`) and no duplicate (checked in the repository's write turn).
-- **Instance roles at once.** Adding or removing an `instance_admin` rule sets the role of every
-  account its provider created from `memberships_by_account` (`set_roles`; a local account's role
-  never changes), for the changed rule's provider only. A change that would leave no enabled admin
-  is refused (`LastOperatorError`); adding one can demote too, when a role went stale after a
-  configuration change.
-  The check runs before the removal, not in its transaction: a sign-in or disable in between can
-  still race it.
+- **Instance roles at once.** When an operator adds or removes an `instance_admin` rule,
+  the repository stages the change and passes the proposed rules, accounts and memberships to
+  the decision from `RuleAdmin`. It rechecks the caller, recomputes roles for accounts created by
+  that provider and refuses to leave no enabled admin (`LastOperatorError`). Adding a rule can
+  demote an account whose role went stale after a configuration change. The repository
+  [commits the rule and account roles together](../../decisions/admin-rule-edits.md).
 - **Provenance.** `UserSummary.rules` lists the rules that match each account, and a library's
   grants list carries the rules that reach the library (`RoleRules.reaching`).
 - **Access log.** `rule_added` and `rule_removed` events (`AccessEvent.rule`, stored as JSON in

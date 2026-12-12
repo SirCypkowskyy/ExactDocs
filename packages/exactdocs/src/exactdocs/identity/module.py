@@ -315,9 +315,7 @@ class IdentityModule:
             if default_library_role is None
             else default_library_role_rule(default_library_role),
         )
-        rule_admin = RuleAdmin(
-            accounts=repository, externals=externals, rules=rules, log=access_log, clock=clock
-        )
+        rule_admin = RuleAdmin(accounts=repository, rules=rules, log=access_log, clock=clock)
         sharing = Sharing(
             accounts=repository,
             externals=externals,

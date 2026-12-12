@@ -28,7 +28,7 @@ from exactdocs.identity.models import (
     Username,
     known_sign_ins_prefix,
 )
-from exactdocs.identity.ports.driven import AttachOutcome, LinkOutcome
+from exactdocs.identity.ports.driven import AttachOutcome, LinkOutcome, RecomputeRoles
 from exactdocs_kernel import Sort, SortValue, is_after
 
 
@@ -776,6 +776,14 @@ class InMemoryExternalIdentityRepository:
         Returns:
             For each account with an origin: its provider, groups and role claim values.
         """
+        return self.snapshot()
+
+    def snapshot(self) -> dict[AccountId, Memberships]:
+        """Read the origin links and claims without giving up the event loop.
+
+        Returns:
+            The current memberships by account.
+        """
         return {
             ln.account_id: Memberships(
                 provider=ln.provider,
@@ -785,18 +793,6 @@ class InMemoryExternalIdentityRepository:
             for ln in self.links.values()
             if ln.is_origin
         }
-
-    async def set_roles(self, roles: Mapping[AccountId, Role]) -> None:
-        """Set the role of accounts created through a provider.
-
-        Args:
-            roles: The new role of each account; a local account's never changes.
-        """
-        origins = await self.memberships_by_account()
-        for account_id, role in roles.items():
-            account = await self.accounts.get_by_id(account_id)
-            if account is not None and account_id in origins:
-                self.accounts.accounts[account.username] = replace(account, role=role)
 
     async def memberships_of(self, account_id: AccountId) -> Memberships:
         """Return the account's origin provider, groups and role claim values.
@@ -819,6 +815,8 @@ class InMemoryExternalIdentityRepository:
 class InMemoryRoleRuleRepository:
     """Implements ``ports.driven.RoleRuleRepository``. For tests."""
 
+    externals: InMemoryExternalIdentityRepository
+    """The same account and membership state used by sign-in and disable."""
     rules: dict[str, RoleRule] = field(default_factory=dict)
     """The stored rules, by ID, oldest first."""
 
@@ -830,30 +828,58 @@ class InMemoryRoleRuleRepository:
         """
         return list(self.rules.values())
 
-    async def add(self, rule: RoleRule) -> bool:
+    async def add(self, rule: RoleRule, *, recompute: RecomputeRoles | None) -> bool:
         """Store a rule unless its provider has the same source and grant stored.
 
         Args:
             rule: The rule.
+            recompute: Decide account roles in this write turn, or ``None`` for a library rule.
 
         Returns:
             Whether it was stored.
         """
         if any(_same_rule(rule, other) for other in self.rules.values()):
             return False
-        self.rules[rule.id] = rule
+        proposed = {**self.rules, rule.id: rule}
+        self._commit(proposed, recompute)
         return True
 
-    async def remove(self, rule_id: str) -> RoleRule | None:
+    async def remove(self, rule_id: str, *, recompute: RecomputeRoles | None) -> RoleRule | None:
         """Remove a rule.
 
         Args:
             rule_id: Its ID.
+            recompute: Decide account roles in this write turn, or ``None`` for a library rule.
 
         Returns:
             The rule removed, or ``None``.
         """
-        return self.rules.pop(rule_id, None)
+        proposed = self.rules.copy()
+        removed = proposed.pop(rule_id, None)
+        if removed is not None:
+            self._commit(proposed, recompute)
+        return removed
+
+    def _commit(self, proposed: dict[str, RoleRule], recompute: RecomputeRoles | None) -> None:
+        """Stage every replacement before publishing either map, without yielding.
+
+        Args:
+            proposed: The next stored rules.
+            recompute: The decision for an instance rule.
+        """
+        accounts = self.externals.accounts.accounts
+        updates = {}
+        if recompute is not None:
+            origins = self.externals.snapshot()
+            roles = recompute(list(proposed.values()), list(accounts.values()), origins)
+            updates = {
+                name: replace(account, role=roles[account.id])
+                for name, account in accounts.items()
+                if account.id in origins and account.id in roles
+            }
+        accounts.update(updates)
+        self.rules.clear()
+        self.rules.update(proposed)
 
 
 def _same_rule(one: RoleRule, other: RoleRule) -> bool:

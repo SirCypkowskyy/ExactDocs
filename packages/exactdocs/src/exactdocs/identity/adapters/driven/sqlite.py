@@ -77,7 +77,7 @@ from exactdocs.identity.models import (
     Username,
     known_sign_ins_prefix,
 )
-from exactdocs.identity.ports.driven import AttachOutcome, LinkOutcome
+from exactdocs.identity.ports.driven import AttachOutcome, LinkOutcome, RecomputeRoles
 from exactdocs_kernel import Sort, SortValue
 
 # The identity tables, prefixed `identity_`. The schema itself is created by an Alembic revision
@@ -1352,7 +1352,7 @@ class SqliteExternalIdentityRepository:
             ``created``, ``username_taken`` or ``already_linked``.
         """
         try:
-            async with self.engine.begin() as connection:
+            async with self.engine.execution_options(begin_immediate=True).begin() as connection:
                 await connection.execute(insert(accounts).values(_account_values(account)))
                 await connection.execute(
                     insert(external_identities).values(_identity_values(identity))
@@ -1388,7 +1388,7 @@ class SqliteExternalIdentityRepository:
             external_identities.c.account_id == identity.account_id,
         )
         account = update(accounts).where(accounts.c.id == identity.account_id)
-        async with self.engine.begin() as connection:
+        async with self.engine.execution_options(begin_immediate=True).begin() as connection:
             await connection.execute(link.values(values))
             await connection.execute(account.values(role=role.value))
             await _replace_groups(connection, identity.account_id, groups, roles)
@@ -1440,7 +1440,7 @@ class SqliteExternalIdentityRepository:
             enabled,
         )
         account = update(accounts).where(accounts.c.id == claimed.account_id)
-        async with self.engine.begin() as connection:
+        async with self.engine.execution_options(begin_immediate=True).begin() as connection:
             if (await connection.execute(link.values(values))).rowcount != 1:
                 return False
             await connection.execute(account.values(role=role.value))
@@ -1459,7 +1459,7 @@ class SqliteExternalIdentityRepository:
             .where(external_identities.c.account_id == account_id, _origin)
             .values(access_until=_stamp(now), sealed_tokens=None)
         )
-        async with self.engine.begin() as connection:
+        async with self.engine.execution_options(begin_immediate=True).begin() as connection:
             await connection.execute(statement)
             await _replace_groups(connection, account_id, frozenset(), frozenset())
 
@@ -1571,53 +1571,7 @@ class SqliteExternalIdentityRepository:
             For each account with an origin: its provider, groups and role claim values.
         """
         async with self.engine.connect() as connection:
-            links = (
-                await connection.execute(
-                    select(external_identities.c.account_id, external_identities.c.provider).where(
-                        _origin
-                    )
-                )
-            ).all()
-            groups = (await connection.execute(select(account_groups))).all()
-            roles = (await connection.execute(select(account_roles))).all()
-        found: dict[AccountId, tuple[str, set[str], set[str]]] = {
-            AccountId(row.account_id): (row.provider, set(), set()) for row in links
-        }
-        for rows, slot in ((groups, 1), (roles, 2)):
-            for row in rows:
-                if (entry := found.get(AccountId(row.account_id))) is not None:
-                    entry[slot].add(row.name)
-        return {
-            account: Memberships(
-                provider=provider, groups=frozenset(names), roles=frozenset(values)
-            )
-            for account, (provider, names, values) in found.items()
-        }
-
-    async def set_roles(self, roles: Mapping[AccountId, Role]) -> None:
-        """Set the role of accounts created through a provider, in one transaction.
-
-        Args:
-            roles: The new role of each account; a local account's never changes.
-        """
-        external = (
-            select(external_identities.c.account_id)
-            .where(external_identities.c.account_id == accounts.c.id, _origin)
-            .exists()
-        )
-        async with self.engine.begin() as connection:
-            for role in Role:
-                ids = sorted(account for account, wanted in roles.items() if wanted is role)
-                for start in range(0, len(ids), ACCOUNTS_PER_QUERY):
-                    await connection.execute(
-                        update(accounts)
-                        .where(
-                            accounts.c.id.in_(ids[start : start + ACCOUNTS_PER_QUERY]),
-                            accounts.c.role != role.value,
-                            external,
-                        )
-                        .values(role=role.value)
-                    )
+            return await _memberships(connection)
 
     async def memberships_of(self, account_id: AccountId) -> Memberships:
         """Return the account's origin provider, groups and role claim values.
@@ -1641,6 +1595,61 @@ class SqliteExternalIdentityRepository:
             )
 
 
+async def _memberships(connection: AsyncConnection) -> dict[AccountId, Memberships]:
+    """Collect all origin memberships in the caller's transaction.
+
+    Args:
+        connection: The current read or write turn.
+
+    Returns:
+        Memberships by account.
+    """
+    links = (
+        await connection.execute(
+            select(external_identities.c.account_id, external_identities.c.provider).where(_origin)
+        )
+    ).all()
+    groups = (await connection.execute(select(account_groups))).all()
+    roles = (await connection.execute(select(account_roles))).all()
+    found: dict[AccountId, tuple[str, set[str], set[str]]] = {
+        AccountId(row.account_id): (row.provider, set(), set()) for row in links
+    }
+    for rows, slot in ((groups, 1), (roles, 2)):
+        for row in rows:
+            if (entry := found.get(AccountId(row.account_id))) is not None:
+                entry[slot].add(row.name)
+    return {
+        account: Memberships(provider=provider, groups=frozenset(names), roles=frozenset(values))
+        for account, (provider, names, values) in found.items()
+    }
+
+
+async def _set_roles(connection: AsyncConnection, roles: Mapping[AccountId, Role]) -> None:
+    """Write roles for origin accounts only.
+
+    Args:
+        connection: The current write turn.
+        roles: The changes the domain approved.
+    """
+    external = (
+        select(external_identities.c.account_id)
+        .where(external_identities.c.account_id == accounts.c.id, _origin)
+        .exists()
+    )
+    for role in Role:
+        ids = sorted(account for account, wanted in roles.items() if wanted is role)
+        for start in range(0, len(ids), ACCOUNTS_PER_QUERY):
+            await connection.execute(
+                update(accounts)
+                .where(
+                    accounts.c.id.in_(ids[start : start + ACCOUNTS_PER_QUERY]),
+                    accounts.c.role != role.value,
+                    external,
+                )
+                .values(role=role.value)
+            )
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SqliteRoleRuleRepository:
     """Implements ``ports.driven.RoleRuleRepository`` (SQLite and PostgreSQL)."""
@@ -1655,10 +1664,35 @@ class SqliteRoleRuleRepository:
             The rules.
         """
         async with self.engine.connect() as connection:
-            rows = await connection.execute(select(role_rules).order_by(role_rules.c.id))
-            return [_role_rule(row) for row in rows]
+            return await self._stored(connection)
 
-    async def add(self, rule: RoleRule) -> bool:
+    @staticmethod
+    async def _stored(connection: AsyncConnection) -> list[RoleRule]:
+        """Read the stored rules in a transaction.
+
+        Args:
+            connection: The current transaction.
+
+        Returns:
+            The stored rules, oldest first.
+        """
+        rows = await connection.execute(select(role_rules).order_by(role_rules.c.id))
+        return [_role_rule(row) for row in rows]
+
+    async def _apply(self, connection: AsyncConnection, recompute: RecomputeRoles | None) -> None:
+        """Apply the domain decision before releasing the write turn.
+
+        Args:
+            connection: The transaction that just changed a rule.
+            recompute: The decision for an instance rule.
+        """
+        if recompute is not None:
+            stored = await self._stored(connection)
+            rows = await connection.execute(select(accounts))
+            roles = recompute(stored, list(map(_account, rows)), await _memberships(connection))
+            await _set_roles(connection, roles)
+
+    async def add(self, rule: RoleRule, *, recompute: RecomputeRoles | None) -> bool:
         """Store a rule unless its provider has the same source and grant stored.
 
         Checked and stored in one ``begin_immediate`` transaction (SQLite's write lock; on
@@ -1666,6 +1700,7 @@ class SqliteRoleRuleRepository:
 
         Args:
             rule: The rule.
+            recompute: Decide account roles in this write turn, or ``None`` for a library rule.
 
         Returns:
             Whether it was stored.
@@ -1695,21 +1730,27 @@ class SqliteRoleRuleRepository:
                     created_at=_stamp(rule.created_at or datetime.now(UTC)),
                 )
             )
+            await self._apply(connection, recompute)
         return True
 
-    async def remove(self, rule_id: str) -> RoleRule | None:
+    async def remove(self, rule_id: str, *, recompute: RecomputeRoles | None) -> RoleRule | None:
         """Remove a rule.
 
         Args:
             rule_id: Its ID.
+            recompute: Decide account roles in this write turn, or ``None`` for a library rule.
 
         Returns:
             The rule removed, or ``None``.
         """
         statement = delete(role_rules).where(role_rules.c.id == rule_id).returning(role_rules)
-        async with self.engine.begin() as connection:
+        async with self.engine.execution_options(begin_immediate=True).begin() as connection:
             row = (await connection.execute(statement)).first()
-        return None if row is None else _role_rule(row)
+            if row is None:
+                return None
+            removed = _role_rule(row)
+            await self._apply(connection, recompute)
+            return removed
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

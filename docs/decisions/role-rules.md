@@ -51,7 +51,7 @@ on any provider.
 the app is restricted there or GitHub doesn't answer, and it never blocks a sign-in. Each named
 organization or team costs one extra GitHub API call per check.
 
-**Last admin.** The check that an instance keeps at least one admin runs before the change, not in
-the same transaction, so a concurrent disable can race it.
+**Last admin.** [Admin rule edits](admin-rule-edits.md) supersedes the original check before
+the write. The rule and the resulting account roles now commit together.
 
 **Access log.** Rule events have an empty library, so they show only in the operators' log.

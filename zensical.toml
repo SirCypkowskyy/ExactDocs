@@ -155,6 +155,7 @@ nav = [
       { "Adding libraries over MCP" = "decisions/mcp-write-tools.md" },
       { "CI runs on our GCP self-hosted runners" = "decisions/ci-runners.md" },
       { "Role rules" = "decisions/role-rules.md" },
+      { "Admin rule edits" = "decisions/admin-rule-edits.md" },
       { "Retrieval mode rules" = "decisions/retrieval-mode-rules.md" },
       { "The one-line notice and the retrieval field" = "decisions/retrieval-report.md" },
       { "Hybrid fusion and the query instruction" = "decisions/hybrid-fusion.md" },
