@@ -214,8 +214,9 @@ async def test_view_search_falls_back_to_the_results_as_text(container: Containe
     notice, text = (block.text for block in result.content)
     assert notice == NOTICE
     assert text.startswith(f"1 results from {LIBRARY} version v1.4.0 (commit {'a' * 40}")
-    assert f"### Retries > Example\n\nArticle: {PATH}\n\nSource: {found['source_url']}" in text
-    assert f"Chunk: {found['chunk_id']}\n\n{SECTION}" in text
+    assert text == searched.content[1].text  # search_docs' text, at the default budget (#748)
+    assert f"1. {PATH} > Retries > Example [chunk {found['chunk_id']}" in text
+    assert SECTION in text
     assert found["chunk_id"] == chunk_id(f"{LIBRARY}/v1.4.0", PATH, ["Retries", "Example"], 0, "h")
 
 
