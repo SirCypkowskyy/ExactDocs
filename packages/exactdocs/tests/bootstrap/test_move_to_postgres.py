@@ -27,7 +27,7 @@ import integration
 from databases import ADMIN_URL, PostgresDatabase, postgres_database
 from exactdocs.bootstrap import cli, instance_lock
 from exactdocs.bootstrap import move_to_postgres as move
-from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE, KEY_FILE
+from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE, KEY_FILE, MOVED_PREFIXES
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.database import StartupError, schema_head
 from exactdocs.bootstrap.instance_lock import instance_exclusively, instance_lock_path
@@ -168,8 +168,13 @@ def _execute(database: PostgresDatabase, statement: str) -> None:
 def _tables(database: PostgresDatabase) -> list[str]:
     rows = _query(
         database,
-        "SELECT relname FROM pg_class WHERE relnamespace = current_schema()::regnamespace"
-        " AND relkind = 'r' ORDER BY 1",
+        "SELECT relname FROM pg_class c WHERE relnamespace = current_schema()::regnamespace"
+        " AND relkind = 'r'"
+        # An extension's own tables (PostGIS's spatial_ref_sys, in ParadeDB's template1) are not
+        # the move's.
+        " AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass"
+        "  AND d.objid = c.oid AND d.deptype = 'e')"
+        " ORDER BY 1",
     )
     return list(starmap(str, rows))
 
@@ -261,6 +266,15 @@ def test_a_cycle_of_references_is_refused() -> None:
 )
 def test_only_application_rows_are_copied_as_they_are(name: str, copied: bool) -> None:
     assert is_copied(name) is copied
+
+
+def test_every_table_the_move_copies_is_one_it_finds_on_postgres(instance: Instance) -> None:
+    # #821: a table PostgreSQL's side does not list fails every move, and only the integration
+    # run would tell; this runs on SQLite, in every CI run.
+    with _sqlite(instance.database) as db:
+        names = [n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+
+    assert [n for n in names if is_copied(n) and not n.startswith(MOVED_PREFIXES)] == []
 
 
 def test_a_stored_vector_reads_back_exactly() -> None:
@@ -463,6 +477,9 @@ async def test_every_row_moves_with_its_ids_and_types(
             " 'retired', '2026')"
         )
         db.execute("UPDATE sqlite_sequence SET seq = 7 WHERE name = 'retrieval_embedding_spaces'")
+        db.execute(  # #821: the web UI's update-check switch, in a table without a domain prefix
+            "INSERT INTO bootstrap_release_check VALUES (1, 0, '0.13.0', '2026-12-12T10:00+00:00')"
+        )
         chunk_ids = [row[0] for row in db.execute("SELECT id FROM retrieval_chunks ORDER BY id")]
 
     summary = await move_to_postgres(instance.settings, target.url)
@@ -484,6 +501,9 @@ async def test_every_row_moves_with_its_ids_and_types(
     assert _query(target, "SELECT nextval('retrieval_embedding_spaces_id_seq')") == [(8,)]
     assert _query(target, "SELECT count(*) FROM retrieval_search") == [(CHUNKS,)]
     assert _query(target, "SELECT count(*) FROM ingestion_library_credentials") == [(1,)]
+    assert _query(target, "SELECT enabled, latest FROM bootstrap_release_check") == [
+        (False, "0.13.0")
+    ]
 
 
 @integration.POSTGRES

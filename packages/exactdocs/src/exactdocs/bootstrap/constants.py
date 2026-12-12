@@ -525,6 +525,10 @@ SQLite's own ``sqlite_*`` and the vector tables (``retrieval_vec_<id>``, copied 
 by their prefixes."""
 MOVE_SKIPPED_PREFIXES: Final[tuple[str, ...]] = ("sqlite_", "retrieval_search_", "retrieval_vec_")
 """Name prefixes of the SQLite tables a move never copies as rows (see ``MOVE_SKIPPED_TABLES``)."""
+MOVED_PREFIXES: Final[tuple[str, ...]] = (*COLLATED_PREFIXES, "bootstrap_")
+"""Name prefixes of ExactDocs' tables on PostgreSQL, which a move copies into and finds there in a
+database that is not empty (#821: ``bootstrap_release_check`` is not collated, and is copied too).
+Other tables in the schema, such as PostGIS's ``spatial_ref_sys``, are not ExactDocs'."""
 MOVE_SEALED_COLUMNS: Final[tuple[tuple[str, str, bytes], ...]] = (
     ("ingestion_library_credentials", "sealed", CREDENTIALS_KEY_PURPOSE),
     ("ingestion_webhooks", "sealed", WEBHOOK_SECRETS_PURPOSE),
