@@ -270,7 +270,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("candidates", type=Path, help="what --candidates (dense: --chunks) wrote")
     parser.add_argument("out", type=Path, help="the scores file, <scores folder>/<name>.json")
     parser.add_argument("--url", default="", help="the endpoint of cohere and judge")
-    parser.add_argument("--depth", type=int, default=32, help="candidates scored per case")
+    parser.add_argument(
+        "--depth", type=int, default=32, help="candidates scored per case; dense: chunks kept"
+    )
     parser.add_argument("--window", type=int, help="local: tokens read (cross-encoder: 1024)")
     parser.add_argument("--query-prefix", default="", help="dense: the model card's query prefix")
     parser.add_argument("--passage-prefix", default="", help="dense: its passage prefix")

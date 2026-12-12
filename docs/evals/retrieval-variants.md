@@ -99,6 +99,10 @@ uv run python packages/exactdocs/evals/variant_scores.py dense nomic-ai/nomic-em
   --query-prefix 'search_query: ' --passage-prefix 'search_document: '
 ```
 
+`packages/exactdocs/evals/golden/variants-hybrid.yaml` holds the hybrid rows of #732 with
+hybrid search as shipped first, so `--variants` with it tests each of them against that instead
+of BM25.
+
 The judge is asked with ExactDocs' own judge instructions. A hosted run costs money and is started
 by hand, never in CI. The scores behind the recorded run are kept in
 `packages/exactdocs/evals/results/variant-scores/`, so its results can be computed again without a

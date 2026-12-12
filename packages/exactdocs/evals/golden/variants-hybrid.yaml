@@ -1,0 +1,30 @@
+# Hybrid search tested head to head against itself as shipped (#732), not against BM25:
+# `just retrieval-variants --variants packages/exactdocs/evals/golden/variants-hybrid.yaml`.
+# The first variant is hybrid search as ExactDocs runs it since #782 on bge-small, with dense
+# scores from fastembed on the CPU. The fusion depth (each half's chunks), then each newer model at
+# the fusion weights 0.3, 0.5 and 0.7 (the one with the best tuning recall@1 goes in
+# variants.yaml), then each model alone. docs/benchmark/retrieval/variants.md has the results.
+
+variants:
+  - {name: hybrid:bge-small-cpu, dense: dense-bge-small-cpu, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:bge-small-cpu/depth-10, dense: dense-bge-small-cpu, depth: 10, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:bge-small-cpu/depth-20, dense: dense-bge-small-cpu, depth: 20, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:bge-small-cpu/depth-30, dense: dense-bge-small-cpu, depth: 30, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:bge-small-cpu/depth-75, dense: dense-bge-small-cpu, depth: 75, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:bge-small-cpu/depth-100, dense: dense-bge-small-cpu, depth: 100, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:bge-small-cpu/depth-200, dense: dense-bge-small-cpu, depth: 200, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:bge-small-cpu/convex-0.3, dense: dense-bge-small-cpu, alpha: 0.3, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:bge-small-cpu/convex-0.7, dense: dense-bge-small-cpu, alpha: 0.7, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:arctic-embed-xs/convex-0.3, dense: dense-arctic-embed-xs, alpha: 0.3, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:arctic-embed-xs/convex-0.5, dense: dense-arctic-embed-xs, alpha: 0.5, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:arctic-embed-xs/convex-0.7, dense: dense-arctic-embed-xs, alpha: 0.7, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:arctic-embed-s/convex-0.3, dense: dense-arctic-embed-s, alpha: 0.3, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:arctic-embed-s/convex-0.5, dense: dense-arctic-embed-s, alpha: 0.5, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:arctic-embed-s/convex-0.7, dense: dense-arctic-embed-s, alpha: 0.7, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:nomic-embed-v1.5/convex-0.3, dense: dense-nomic-embed-v1.5, alpha: 0.3, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:nomic-embed-v1.5/convex-0.5, dense: dense-nomic-embed-v1.5, alpha: 0.5, prefix: all, tokens: beside, fusion: convex}
+  - {name: hybrid:nomic-embed-v1.5/convex-0.7, dense: dense-nomic-embed-v1.5, alpha: 0.7, prefix: all, tokens: beside, fusion: convex}
+  - {name: dense:bge-small-cpu, dense: dense-bge-small-cpu, fusion: convex, alpha: 1.0}
+  - {name: dense:arctic-embed-xs, dense: dense-arctic-embed-xs, fusion: convex, alpha: 1.0}
+  - {name: dense:arctic-embed-s, dense: dense-arctic-embed-s, fusion: convex, alpha: 1.0}
+  - {name: dense:nomic-embed-v1.5, dense: dense-nomic-embed-v1.5, fusion: convex, alpha: 1.0}

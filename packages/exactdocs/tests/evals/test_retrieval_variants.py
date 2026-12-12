@@ -18,6 +18,7 @@ from retrieval_eval.retrieval_bench import RetrievalBenchReport
 from retrieval_eval.retrieval_bench_cli import main as bench_main
 from retrieval_eval.variants import (
     REPORT_NAME,
+    VARIANTS_FILE,
     Index,
     Scores,
     Variant,
@@ -98,6 +99,14 @@ def test_clean_tokens_find_a_method_written_with_its_dot_and_stemming_an_ending(
     assert min(scores(text_only(tokens="clean"))) > 0
     assert _ids(index, text_only(), _case("validate handler")) == []
     assert _ids(index, text_only(stem=True), _case("validate handler")) == ["events"]
+
+
+def test_the_recorded_variants_files_load() -> None:
+    hybrid = load_variants(VARIANTS_FILE.with_name("variants-hybrid.yaml"))
+
+    assert load_variants()[0].name == "bm25"
+    assert hybrid[0].name == "hybrid:bge-small-cpu"  # what the hybrid rows are tested against
+    assert len({v.name for v in hybrid}) == len(hybrid)
 
 
 def test_weights_are_one_per_column_of_the_variant_s_table() -> None:

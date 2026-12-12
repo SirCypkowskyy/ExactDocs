@@ -29,8 +29,8 @@
       follow-up issue.
     - **The fusion's candidate depth and the newer small embedders change nothing.** Handing the
       fusion 30 to 200 chunks per half instead of 50 gives the same rank 1 on the held-out part,
-      and 10 loses MRR. `snowflake-arctic-embed-xs`, `-s` and `nomic-embed-text-v1.5` are within
-      noise of bge-small, none better by more than a point.
+      and 10 loses MRR. None of `snowflake-arctic-embed-xs`, `-s` and `nomic-embed-text-v1.5` beats
+      bge-small: arctic-embed-xs ties it, and the other two are 3 to 4.5 points lower at rank 1.
       `Qwen3-Embedding-0.6B` did not fit in an hour on this CPU, and EmbeddingGemma needs a licence
       accepted on the Hub ([below](#fusion-depth-and-newer-embedding-models)).
 
@@ -286,10 +286,18 @@ asks for. The dense scores come from fastembed 0.9.1 on this Mac's CPU, the path
 embedder takes, over the heading path and text of the 7,659 distinct chunks of the corpus, with a
 512-token window (`variant_scores.py dense`). The stored chunks hold no article title, so the
 title ExactDocs also puts in front is missing: bge-small's hybrid row here (`hybrid:bge-small-cpu`,
-80.5% at rank 1) sits 1.5 points below the GPU row with the title (82.0%). The rows are compared
-with each other, and each is tested head to head against `hybrid:bge-small-cpu` in a side run
-with the same questions (McNemar mid-p, a permutation test for MRR). The tables under
-[Every table](#every-table) test them against BM25 at `default`.
+80.5% at rank 1) sits 1.5 points below the GPU row above, which embedded the title (82.0%). In
+the tables below each row is tested head to head against `hybrid:bge-small-cpu` on the same
+questions (McNemar mid-p, a permutation test for MRR), with
+`packages/exactdocs/evals/golden/variants-hybrid.yaml`, whose first variant it is:
+
+```bash
+just retrieval-variants --offline --part held-out \
+  --variants packages/exactdocs/evals/golden/variants-hybrid.yaml \
+  --scores packages/exactdocs/evals/results/variant-scores
+```
+
+The tables under [Every table](#every-table) test the same rows against BM25 at `default`.
 
 ### How many candidates each half hands to the fusion
 
@@ -319,8 +327,9 @@ take the same depth.
 Each model runs with the prefixes its model card gives (read from the cards on the Hugging Face
 Hub): bge-small and arctic-embed put `Represent this sentence for searching relevant passages: `
 in front of a query and nothing in front of a passage; nomic-embed puts `search_query: ` and
-`search_document: `. The fusion weight was chosen for each model on the tuning part among 0.3,
-0.5 and 0.7.
+`search_document: `. Each model's fusion weight is the one among 0.3, 0.5 and 0.7 with the best
+recall@1 on the tuning part (arctic-embed-xs: 77.6%, 75.4% and 70.9%; arctic-embed-s: 78.4%,
+79.1%, 76.1%; nomic-embed: 79.1%, 82.8%, 78.4%).
 
 | Model | Size | Weight | Tuning: recall@1 | Held out: recall@1 | recall@5 | MRR | CPU per chunk, per query |
 |---|---|---|---|---|---|---|---|
@@ -331,12 +340,12 @@ in front of a query and nothing in front of a passage; nomic-embed puts `search_
 
 Dense search alone, on the held-out part: bge-small 71.4% at rank 1 and 90.2% in the first
 five, arctic-embed-xs 69.9% and 85.0%, arctic-embed-s 69.9% and 82.7%, nomic-embed 72.2% and
-88.7%. Each is significantly below bge-small's hybrid search at rank 1.
+88.7%. Each is 8.3 to 10.5 points below bge-small's hybrid search at rank 1 (p 0.023 or less).
 
 - **No model beats bge-small.** arctic-embed-xs ties it at less than half the CPU time per chunk,
   0.8 points above at rank 1 (p 0.73). arctic-embed-s and nomic-embed are 3 to 4.5 points below at
-  rank 1 on the held-out part. Nomic had looked 3 points better on the tuning part, which did not
-  hold.
+  rank 1 on the held-out part, and arctic-embed-s loses MRR significantly (-0.038, p 0.026).
+  Nomic had looked 3 points better on the tuning part, which did not hold.
 - **arctic-embed-xs** would make indexing about twice as fast on a CPU with no loss measured
   here, but a tie on 133 questions is no reason to change the default model and re-embed every
   library.
@@ -359,7 +368,7 @@ five, arctic-embed-xs 69.9% and 85.0%, arctic-embed-s 69.9% and 82.7%, nomic-emb
 | query expansion from the first results (RM3) | not run: the vocabulary misses are 10 questions, and hybrid search and the rerankers reach them |
 | LLM-written chunk context, synthetic questions | not run: heading chunks keep their context, and the heading-path prefix was flat in #575 and here |
 | late interaction, learned sparse retrieval | not run |
-| `Qwen/Qwen3-Embedding-0.6B`, the smallest Qwen3 embedder | not run: on this CPU at a 512-token window it took 592 ms per chunk on a sample of 202 (566 ms for the int8 `-Q` build), about 75 minutes for the corpus, past the hour a run may take here; its own window is 32,768 tokens |
+| `Qwen/Qwen3-Embedding-0.6B`, the smallest Qwen3 embedder | not run: on this CPU at a 512-token window it took 592 ms per chunk on a sample of 202 chunks spread over the lengths (566 ms for the int8 `-Q` build), which puts the corpus at about 75 minutes, past the hour a run may take here; its own window is 32,768 tokens |
 | `google/embeddinggemma-300m` | not run: its weights are gated on the Hub behind a licence each user accepts with a Hugging Face account, which would make setting up ExactDocs harder |
 
 ## Every table
