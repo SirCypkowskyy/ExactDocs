@@ -1,9 +1,9 @@
 # Whole sections in the search result
 
 !!! abstract "TL;DR"
-    - The text `search_docs` hands a model holds the best chunks whole, best first whatever
-      their article, as compact text: within 1,000 tokens after a reranker and 3,000 without, the
-      budgets of `query-docs`. The rest are listed with their chunk IDs.
+    - The text `search_docs` hands a model holds the best chunks whole, in the search's rank
+      whatever their article, as compact text: within 1,000 tokens after a reranker and 3,000
+      without, packed by `query-docs`' rule. The rest are listed with their chunk IDs.
     - `detail: "detailed"` raises the budget to 10,000 tokens, the default answer size before
       #734.
     - The structured content of `search_docs`, `view_search`'s UI and the REST search keep their
@@ -50,13 +50,15 @@ Against BM25's ten chunks: *italic* significantly worse, **bold** significantly 
   article, and its chunk whole and verbatim. No null fields, highlight offsets or per-result
   commit SHAs and source links. The notice stays the first text block and notes the last.
 - **Best first, whatever the article.** The structured content groups results by article (#575);
-  the text orders them by score, so the best chunk comes first.
-- **The budget is `query-docs`' budget**: 1,000 tokens of chunk text when a reranker reordered the
-  results, 3,000 without one. These are the mildest cuts with no significant loss on recall@1,
+  the text follows the search's rank, so the best chunk comes first. Not by score: when a reranker
+  scored only its top N, the results after them keep scores of another scale.
+- **The budget is `query-docs`' budget**: 1,000 tokens of text when a reranker reordered the
+  results, 3,000 without one, for the whole text as for a whole `query-docs` answer. These are the mildest cuts with no significant loss on recall@1,
   recall@5 or MRR on the held-out part (#768). With BM25 alone 1,000 tokens loses 12 points of
   recall@5 and 2,000 loses MRR, so the text keeps 3,000 there although the agent benchmark
-  measured `full1000`: the owner's rule takes retrieval quality first. As in `query-docs`, the
-  best chunk comes whole even past the budget, up to 10,000 tokens, and a chunk is never cut.
+  measured `full1000`: the owner's rule takes retrieval quality first. One function of the
+  retrieval domain packs both: the best chunk comes whole even past the budget, while the whole
+  text stays within 10,000 tokens, and a chunk is never cut.
 - **What does not fit is listed** with its chunk ID, part and size, and a closing line says how to
   read it: `read_chunk`, or the same search with `detail: "detailed"`. A smaller chunk after it
   may still fit. The list of results is the same as before: `limit` and the default of 3 or 5
@@ -64,15 +66,18 @@ Against BM25's ten chunks: *italic* significantly worse, **bold** significantly 
 - **The caller can ask for more.** `detail` takes `concise` (the default) or `detailed`, which
   raises the budget to 10,000 tokens, the default answer size before #734. A number of tokens the
   model picks was not offered: Context7 removed its own, and a choice of detail is what was
-  measured ([other tools](../benchmark/agent/other-tools.md#token-budgets)). An operator's
-  `EXACTDOCS_QUERY_DOCS_TOKEN_BUDGET` does not apply to it.
+  measured ([other tools](../benchmark/agent/other-tools.md#token-budgets)).
+- **An operator's budget applies.** `EXACTDOCS_QUERY_DOCS_TOKEN_BUDGET` sizes the text as it sizes
+  a `query-docs` answer, as a hard cap on the best chunk too, whatever `detail` asks for: an
+  operator who set a size gets no larger result.
 - **`view_search`'s text fallback is the same text** at the default budget. Its UI is unchanged.
 
 ## What stays and what changes for other clients
 
 - **The structured content of `search_docs` is unchanged**: the same output schema and fields,
-  grouped by article, with snippets and highlights. The chunk text the text needs is a field of
-  the result that is never serialized.
+  grouped by article, with snippets and highlights. The search hands the text its chunks, in its
+  rank, next to the results rather than in them, so neither the REST API nor `search_all_docs`
+  carries them.
 - **The REST search** (`GET /api/v1/libraries/{owner}/{repo}/search`) answers as before.
 - **MCP Apps** render `view_search`'s structured content, which is unchanged.
 - **The text no longer repeats the structured content.** The MCP specification asks that a tool
@@ -104,7 +109,8 @@ Against BM25's ten chunks: *italic* significantly worse, **bold** significantly 
   1,600 tokens on the held-out part.
 - The agent benchmark runs on pydantic-ai, whose agents get the structured content. Its
   `served` shape hands them the text as the server sends it, for the run with models that #748
-  still asks for.
+  still asks for. MCP sends no rank, so the shape orders the results by score: the same unless a
+  reranker scored fewer results than were returned.
 
 ## Measured with no model
 
@@ -116,18 +122,18 @@ and the scripted policy of #733 (BM25, so the 3,000-token budget), on 12 Decembe
 |---|---|---|---|---|---|---|---|
 | `json` | 1,101 | 0% | 17% | 3.48 | 1,878 | 22,380 | 2,931 |
 | `full1000` | 1,046 | 62% | 73% | 2.00 | 1,197 | 13,557 | 2,086 |
-| `served` | 1,862 | 62% | 77% | 2.00 | 1,856 | 14,216 | 4,019 |
+| `served` | 1,818 | 62% | 77% | 2.00 | 1,799 | 14,159 | 3,674 |
 
 Against `json` on the same questions: `served` needs 1.48 calls fewer (p 0.0001) and an estimated
-8,163 input tokens fewer (p 0.0001); its tool-result tokens to the answer do not differ (-21
-[-242, +211], p 0.85); one search is 761 tokens larger (p 0.0001). The tool list is 4,082 tokens
+8,221 input tokens fewer (p 0.0001); its tool-result tokens to the answer do not differ (-79
+[-270, +111], p 0.41); one search is 717 tokens larger (p 0.0001). The tool list is 4,082 tokens
 here, against 3,894 in #733's runs: tools and descriptions added since, `detail` among them.
 
 - **On these questions 3,000 tokens holds the answer no more often than 1,000.** It shows a little
-  more of the answering sections, and costs 816 tokens more a search. The budget was chosen on the
+  more of the answering sections, and costs 772 tokens more a search. The budget was chosen on the
   held-out part of the golden set instead, where 1,000 tokens without a reranker loses 12 points
   of recall@5.
-- **The recorded agents' searches would cost more**: 4,019 tokens a question against 2,931. Many
+- **The recorded agents' searches would cost more**: 3,674 tokens a question against 2,931. Many
   asked for 10 or 20 results, and every one of those fills its 3,000 tokens.
 - The run with models that #748 asks for (`shape=served` on the three agents) is still to do.
 

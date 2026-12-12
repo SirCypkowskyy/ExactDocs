@@ -1,7 +1,7 @@
 {
-  "started_at": "2026-12-12T10:41:21+00:00",
-  "exactdocs_version": "0.1.1.post424.dev0+c207c10c",
-  "git_commit": "49b084f836f9674aa51dbce9b145d1f10d006a80",
+  "started_at": "2026-12-12T11:27:59+00:00",
+  "exactdocs_version": "0.1.1.post436.dev0+e2c1c579",
+  "git_commit": "e2c1c5797d60ab92be42648231ed1ae3fdc73192",
   "cases": 60,
   "selection": "2 per kind and project, seed 495",
   "limit": 5,
@@ -225,13 +225,13 @@
       "instructions_tokens": 0.0,
       "search_tokens": {
         "questions": 60,
-        "mean": 1861.971,
+        "mean": 1818.046,
         "interval": {
-          "low": 1700.116,
-          "high": 2026.531
+          "low": 1668.817,
+          "high": 1968.472
         },
         "p50": 1756.25,
-        "p95": 3023.25
+        "p95": 2820.5
       },
       "in_search": {
         "questions": 50,
@@ -275,23 +275,23 @@
       },
       "result_tokens": {
         "questions": 31,
-        "mean": 1856.113,
+        "mean": 1799.008,
         "interval": {
-          "low": 1653.779,
-          "high": 2072.016
+          "low": 1621.993,
+          "high": 1984.13
         },
         "p50": 1651.0,
-        "p95": 3051.75
+        "p95": 2784.25
       },
       "input_tokens": {
         "questions": 31,
-        "mean": 14216.032,
+        "mean": 14158.927,
         "interval": {
-          "low": 14014.096,
-          "high": 14431.496
+          "low": 13981.597,
+          "high": 14344.206
         },
         "p50": 13992.25,
-        "p95": 15417.5
+        "p95": 15136.5
       },
       "weak_unanswerable": null,
       "weak_answerable": null,
@@ -299,10 +299,10 @@
         "search_tokens": {
           "test": "permutation",
           "cases": 60,
-          "difference": 760.6458,
+          "difference": 716.7208,
           "interval": {
-            "low": 602.1831,
-            "high": 921.1971
+            "low": 571.2189,
+            "high": 862.2
           },
           "p_value": 0.00009999,
           "significant": true,
@@ -325,12 +325,12 @@
         "result_tokens": {
           "test": "permutation",
           "cases": 31,
-          "difference": -21.4435,
+          "difference": -78.5484,
           "interval": {
-            "low": -241.6413,
-            "high": 210.8317
+            "low": -270.2173,
+            "high": 110.8798
           },
-          "p_value": 0.85,
+          "p_value": 0.4116,
           "significant": false,
           "gained": null,
           "lost": null
@@ -338,10 +338,10 @@
         "input_tokens": {
           "test": "permutation",
           "cases": 31,
-          "difference": -8163.4839,
+          "difference": -8220.5887,
           "interval": {
-            "low": -9844.4216,
-            "high": -6641.0528
+            "low": -9873.555,
+            "high": -6722.5248
           },
           "p_value": 0.00009999,
           "significant": true,
@@ -409,23 +409,23 @@
       "searches": 214,
       "search_tokens": {
         "questions": 214,
-        "mean": 2197.35,
+        "mean": 2008.605,
         "interval": {
-          "low": 2050.706,
-          "high": 2339.103
+          "low": 1888.426,
+          "high": 2124.585
         },
-        "p50": 2327.25,
-        "p95": 3708.5
+        "p50": 2233.5,
+        "p95": 2920.75
       },
       "per_question": {
         "questions": 117,
-        "mean": 4019.085,
+        "mean": 3673.859,
         "interval": {
-          "low": 3371.713,
-          "high": 4768.011
+          "low": 3095.192,
+          "high": 4341.36
         },
-        "p50": 3074.0,
-        "p95": 11665.5
+        "p50": 2805.5,
+        "p95": 10304.5
       },
       "weak_unanswerable": 0.0,
       "weak_answerable": 0.0
@@ -2243,7 +2243,7 @@
       "shape": "served",
       "case": "pydantic v2.14.3: Which config keys decide whether input may use the field name, the alias, or both?",
       "kind": "identifier-lookup",
-      "search_tokens": 3107.25,
+      "search_tokens": 2912.0,
       "weak": null,
       "in_search": false,
       "section_share": 0.5,
@@ -2282,7 +2282,7 @@
       "shape": "served",
       "case": "pydantic v2.5.3: My v1 model uses a __root__ field; what is the v2 way to define a custom root type?",
       "kind": "version-change",
-      "search_tokens": 3083.75,
+      "search_tokens": 2625.75,
       "weak": null,
       "in_search": false,
       "section_share": 0.5,
@@ -2399,14 +2399,14 @@
       "shape": "served",
       "case": "starlette 1.10.0: What status does a client get when its upload is over the RequestBodyLimitMiddleware limit?",
       "kind": "identifier-lookup",
-      "search_tokens": 2933.5,
+      "search_tokens": 2414.25,
       "weak": null,
       "in_search": true,
       "section_share": 1.0,
       "reached": true,
       "calls": 2,
-      "result_tokens": 3051.75,
-      "input_tokens": 15417.5
+      "result_tokens": 2532.5,
+      "input_tokens": 14898.25
     },
     {
       "shape": "served",
@@ -2503,7 +2503,7 @@
       "shape": "served",
       "case": "tanstack-query v5.90.3: How do I stream useSuspenseQuery results from the server in Next.js without prefetching, and what is the cost?",
       "kind": "cross-page",
-      "search_tokens": 3173.75,
+      "search_tokens": 2961.75,
       "weak": null,
       "in_search": false,
       "section_share": 0.5,
@@ -2750,14 +2750,14 @@
       "shape": "served",
       "case": "zod v4.0.17: An error map passed to .parse() no longer overrides the message set on my schema; is that intended?",
       "kind": "version-change",
-      "search_tokens": 3023.25,
+      "search_tokens": 1772.25,
       "weak": null,
       "in_search": true,
       "section_share": 1.0,
       "reached": true,
       "calls": 2,
-      "result_tokens": 3117.0,
-      "input_tokens": 15458.25
+      "result_tokens": 1866.0,
+      "input_tokens": 14207.25
     },
     {
       "shape": "served",
