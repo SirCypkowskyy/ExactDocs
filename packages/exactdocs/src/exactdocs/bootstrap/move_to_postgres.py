@@ -64,7 +64,7 @@ from exactdocs.bootstrap.constants import (
     MOVE_SEALED_COLUMNS,
     MOVE_SKIPPED_PREFIXES,
     MOVE_SKIPPED_TABLES,
-    MOVED_PREFIXES,
+    MOVE_TARGET_PREFIXES,
 )
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.database import (
@@ -540,7 +540,7 @@ async def _refuse_unless_empty_in(connection: AsyncConnection, dbos_schema: str)
                     " UNION ALL SELECT nspname FROM pg_namespace WHERE nspname = :dbos"
                     " ORDER BY 1 LIMIT 3"
                 ),
-                {"prefixes": list(MOVED_PREFIXES), "dbos": dbos_schema},
+                {"prefixes": list(MOVE_TARGET_PREFIXES), "dbos": dbos_schema},
             )
         ).scalars()
     )
@@ -654,7 +654,7 @@ async def _target_columns(connection: AsyncConnection) -> dict[str, dict[str, st
             " AND left(c.table_name, strpos(c.table_name, '_')) = ANY(:prefixes)"
             " ORDER BY c.table_name, c.ordinal_position"
         ),
-        {"prefixes": list(MOVED_PREFIXES)},
+        {"prefixes": list(MOVE_TARGET_PREFIXES)},
     )
     columns: dict[str, dict[str, str]] = {}
     for name, column_name, data_type in result:

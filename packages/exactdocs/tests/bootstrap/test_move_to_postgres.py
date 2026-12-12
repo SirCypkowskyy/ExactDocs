@@ -27,7 +27,7 @@ import integration
 from databases import ADMIN_URL, PostgresDatabase, postgres_database
 from exactdocs.bootstrap import cli, instance_lock
 from exactdocs.bootstrap import move_to_postgres as move
-from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE, KEY_FILE, MOVED_PREFIXES
+from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE, KEY_FILE, MOVE_TARGET_PREFIXES
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.database import StartupError, schema_head
 from exactdocs.bootstrap.instance_lock import instance_exclusively, instance_lock_path
@@ -274,7 +274,7 @@ def test_every_table_the_move_copies_is_one_it_finds_on_postgres(instance: Insta
     with _sqlite(instance.database) as db:
         names = [n for (n,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
 
-    assert [n for n in names if is_copied(n) and not n.startswith(MOVED_PREFIXES)] == []
+    assert [n for n in names if is_copied(n) and not n.startswith(MOVE_TARGET_PREFIXES)] == []
 
 
 def test_a_stored_vector_reads_back_exactly() -> None:
