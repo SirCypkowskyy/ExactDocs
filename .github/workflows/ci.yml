@@ -69,7 +69,7 @@ jobs:
         run: |
           if command -v docker > /dev/null; then
             hadolint=(docker run --rm -i -v "$PWD/.hadolint.yaml:/.config/hadolint.yaml:ro"
-              hadolint/hadolint:v2.14.0@sha256:27086352fd5e1907ea2b934eb1023f217c5ae087992eb59fde121dce9c9ff21e /bin/hadolint)
+              hadolint/hadolint:v2.16.1@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d /bin/hadolint)
           else
             hadolint=(hadolint --config .hadolint.yaml)
           fi
