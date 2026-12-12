@@ -1,0 +1,172 @@
+"""Model-free probes. Each application import must work in both revisions."""
+
+import asyncio
+import hashlib
+import json
+import sys
+from datetime import timedelta
+from itertools import count
+from pathlib import Path
+from typing import Any
+from unittest.mock import patch
+
+from fastmcp import Client
+
+from archcompare.constants import EPOCH, FIXTURE_URI, TOOL_CALLS
+
+
+def write(output: Path, data: dict[str, Any]) -> None:
+    """Keep JSON separate from application logs.
+
+    Args:
+        output: Snapshot destination.
+        data: Captured fields or an import failure.
+    """
+    output.write_text(json.dumps(data, allow_nan=False), encoding="utf-8")
+
+
+# Treat the whole application import surface as one probe.
+try:  # ruff: ignore[too-many-statements-in-try-clause]
+    import exactdocs
+    import exactdocs_kernel
+    from exactdocs.bootstrap.constants import MIGRATIONS, SKILL_PATH, WEB_DIST
+    from exactdocs.bootstrap.container import Container
+    from exactdocs.bootstrap.http import create_app
+    from exactdocs.bootstrap.mcp import build_mcp
+    from exactdocs.bootstrap.rest import v1_openapi_json
+    from exactdocs.bootstrap.settings import AiSettings, Settings
+    from exactdocs.retrieval.dtos import QueryDocsQuery, SearchDocsQuery
+    from exactdocs.retrieval.models import FallbackReason, RetrievalMode, TagMatch
+    from exactdocs.retrieval.use_cases import NoModelRoles
+    from exactdocs_kernel import SystemClock
+    from fixture_import import LIBRARY, import_fixture
+    from fixture_repo import DocsRepo
+    from retrieval_eval.dataset import load_dataset
+    from retrieval_eval.evaluators import RECALL_AT
+except ImportError as exc:
+    write(Path(sys.argv[1]), {"probe_error": str(exc)})
+    raise SystemExit(0) from exc
+
+
+async def queries(container: Container) -> dict[str, Any]:
+    """Exercise BM25 ranking and the offline fallback path.
+
+    Args:
+        container: Running application with the fixture imported.
+
+    Returns:
+        Ordered hits and packed sections keyed by dataset case.
+    """
+    results = {}
+    for case in load_dataset().cases:
+        question = case.inputs
+        ranked = await container.retrieval.search_docs(
+            SearchDocsQuery(
+                library=LIBRARY,
+                ref=question.version,
+                query=question.query,
+                tags=list(question.tags),
+                tags_match=TagMatch(question.tags_match),
+                limit=max(RECALL_AT),
+                mode="bm25",
+            )
+        )
+        packed = await container.retrieval.query_docs(
+            QueryDocsQuery(library_id=f"{LIBRARY}/{question.version}", query=question.query)
+        )
+        assert packed.fallback_reason is FallbackReason.MODE_UNAVAILABLE
+        assert case.name
+        assert case.name not in results
+        results[case.name] = {
+            "ranked": ranked.model_dump(mode="json"),
+            "packed": packed.model_dump(mode="json"),
+        }
+    assert results
+    return results
+
+
+async def tools(container: Container) -> dict[str, Any]:
+    """Read MCP contracts through the client.
+
+    Args:
+        container: Running application with the fixture imported.
+
+    Returns:
+        Tool definitions and responses indexed by public tool name.
+    """
+    async with Client(build_mcp(container)) as mcp:
+        definitions = await mcp.list_tools()
+        payloads = {}
+        for name, arguments in TOOL_CALLS.items():
+            result = await mcp.call_tool(name, arguments)
+            payloads[name] = {
+                "structured": result.structured_content,
+                "content": [block.model_dump(mode="json") for block in result.content],
+            }
+        return {
+            "definitions": {tool.name: tool.model_dump(mode="json") for tool in definitions},
+            "calls": payloads,
+        }
+
+
+async def run(repo: Path) -> dict[str, Any]:
+    """Start a fresh application with the same import clock for each revision.
+
+    Args:
+        repo: Local Git repository holding the fixture.
+
+    Returns:
+        Generated API, MCP calls and retrieval results.
+    """
+    # Explicit BM25 for ranking and unavailable hybrid for the default packing path.
+    settings = Settings(ai=AiSettings(mode=RetrievalMode.HYBRID))
+    container = Container.build(settings, model_roles=NoModelRoles())
+    app = create_app(container)
+    async with container.running(jobs=False):
+        # Fix the import clock so MCP returns the same timestamps without masking fields.
+        ticks = (EPOCH + timedelta(seconds=i) for i in count())
+        with patch.object(SystemClock, "now", side_effect=ticks):
+            await import_fixture(container, DocsRepo(repo, repo.as_uri(), ""))
+        spec = v1_openapi_json(app)
+        return {
+            "openapi": json.loads(spec),
+            "openapi_bytes": hashlib.sha256(spec.encode()).hexdigest(),
+            "mcp": await tools(container),
+            "queries": await queries(container),
+        }
+
+
+def capture(repository: Path) -> dict[str, Any]:
+    """Record all paths relative to the extracted tree, even when web assets are absent.
+
+    Args:
+        repository: Shared read-only fixture repository.
+
+    Returns:
+        Application results, resource locations and content hashes.
+    """
+    packages = Path.cwd() / "packages"
+    for package in (exactdocs, exactdocs_kernel):
+        assert package.__file__
+        assert Path(package.__file__).is_relative_to(packages)
+    results = asyncio.run(run(repository))
+    results["paths"] = {
+        "skill": str(SKILL_PATH.relative_to(packages)),
+        "web": str(WEB_DIST.relative_to(packages)),
+        "migrations": str(MIGRATIONS.relative_to(packages)),
+    }
+    results["resources"] = {
+        str(path.relative_to(packages)): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in packages.glob("*/src/**/*")
+        if path.is_file()
+        and path.suffix != ".pyc"
+        and (path.suffix != ".py" or path.is_relative_to(MIGRATIONS))
+    }
+    # The same URL occurs in both structured fields and embedded JSON text.
+    return json.loads(
+        json.dumps(results, allow_nan=False).replace(repository.as_uri(), FIXTURE_URI)
+    )
+
+
+if __name__ == "__main__":
+    write(Path(sys.argv[1]), capture(Path(sys.argv[2])))
