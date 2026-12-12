@@ -72,11 +72,12 @@ def _issues(module: Module, index: Index, target: str, named: str, origin: str) 
             yield issue
 
 
-def _references(module: Module) -> Iterator[tuple[int, str, str]]:
+def _references(module: Module, index: Index) -> Iterator[tuple[int, str, str]]:
     """Collect import statements and supported dynamic forms.
 
     Args:
         module: Parsed module.
+        index: Imports and literal string constants.
 
     Yields:
         Line, target or empty string for dynamic, and direct import.
@@ -90,18 +91,37 @@ def _references(module: Module) -> Iterator[tuple[int, str, str]]:
             "importlib.import_module",
             "import_module",
         }:
-            if (
-                node.args
-                and isinstance(node.args[0], ast.Constant)
-                and isinstance(node.args[0].value, str)
-            ):
-                yield node.lineno, node.args[0].value, node.args[0].value
-            else:
-                scope = ""
-                for owner, name, _ in definitions(module.tree):
-                    if owner.lineno <= node.lineno <= (owner.end_lineno or owner.lineno):
-                        scope = name + "."
-                yield node.lineno, "", scope + ast.unparse(node)
+            target, name = _dynamic(module, index, node)
+            yield node.lineno, target, name
+
+
+def _dynamic(module: Module, index: Index, node: ast.Call) -> tuple[str, str]:
+    """Resolve literal and imported Final string module names without evaluating code.
+
+    Args:
+        module: Caller.
+        index: Imports and constants across the workspace.
+        node: Dynamic import call.
+
+    Returns:
+        Target and origin, or an empty target with the qualified call for review.
+    """
+    argument = node.args[0] if node.args else None
+    if isinstance(argument, ast.Constant) and isinstance(argument.value, str):
+        return argument.value, argument.value
+    scope = ""
+    bindings = index.bindings[module.name]
+    for owner, name, _ in definitions(module.tree):
+        if owner.lineno <= node.lineno <= (owner.end_lineno or owner.lineno):
+            scope = name + "."
+            bindings = {**bindings, **index.scope(module, owner)}
+    if isinstance(argument, (ast.Name, ast.Attribute)):
+        root, _, suffix = dotted(argument).partition(".")
+        if binding := bindings.get(root):
+            target = index.resolve(".".join(filter(None, (binding, suffix))))
+            if path := index.final_strings.get(target):
+                return path, path
+    return "", scope + ast.unparse(node)
 
 
 def _deep(module: Module, named: str) -> bool:
@@ -132,7 +152,7 @@ def _imports_and_uses(module: Module, index: Index) -> Iterator[tuple[int, str, 
         Line, target and direct module for each occurrence.
     """
     visited = set()
-    for line, target, named in _references(module):
+    for line, target, named in _references(module, index):
         visited.add(target)
         yield line, target, named
     for line, target in index.uses(module, module.tree):

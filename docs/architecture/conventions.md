@@ -52,8 +52,8 @@
   import its own `constants._asciidoc` and `models._user`. A private constant can be imported
   within the domain. Other private symbols stay in the defining module. For callers outside
   a domain, including bootstrap, an import is public when neither the imported name nor any
-  module path segment starts with an underscore. The package version `exactdocs.__version__`
-  remains public metadata. For example, bootstrap can import
+  module path segment starts with an underscore. Python dunder names such as `__version__`
+  are metadata and exempt from the private-name and constant checks. Bootstrap can import
   `ProviderProfile` directly from `exactdocs.retrieval.models`. Package re-exports still need
   to match `__all__`. Empty package markers need no export list. Layer and peer rules apply
   independently, so domains still cannot import peers.
@@ -100,15 +100,21 @@ bridge directions and optional backend factories in both flat modules and packag
   thresholds from `web/scripts/constants.json`, which also lists the exact paths and reasons.
 - **Responsibilities.** Keep one class per file and keep free functions separate from classes.
   A Python declaration module may group related models, DTOs, Protocols or errors by capability.
-  Models may expose public pure business functions. Private helpers belong elsewhere and DTO
-  modules have no free functions. Error reasons and warnings may accompany related errors.
-  Reviewers judge purity and whether declarations share one topic.
+  Models may expose public pure business functions alongside classes. Private helpers can
+  live in a functions-only module. A DTO file containing classes has no free functions.
+  Settings sections in bootstrap follow the DTO rule. The kernel's listing, pagination and
+  network modules follow the model rule. Error reasons and warnings may accompany related
+  errors. Reviewers judge purity and whether declarations share one topic.
+- **Web constants and privacy.** Put fixed data, enums and static constants in `constants.ts`,
+  `constants.tsx`, a `constants/` directory or `src/shared/config/`. Private modules can be
+  imported anywhere inside their own feature or shared area. Other areas use public modules.
 - **Dependencies.** Compare `direct` imports with `resolved` origins behind re-exports. Both
   count distinct first-party modules. `domains` summarizes direct edges. `signals` highlight
   more than 10 callers or 15 dependencies for review. In bootstrap and each domain's module
-  or container, the report measures functions named `build*` or `_build*`, functions calling
-  them and functions directly returning a constructor call (a capitalized name). It flags more
-  than 15 inputs or 15 first-party origins.
+  or container, the report measures every function and method. It flags more than 15 inputs
+  or 15 first-party origins. Parameters of registered CLI commands are user options, so only
+  the origin limit applies to those commands. The checker resolves imports through literal
+  `Final[str]` module paths in constants before checking layer and peer rules.
 - **Boundaries.** ArchUnit and the report share framework patterns. A capability port without
   a direction, such as `ports/_search.py`, follows the driven restriction on importing DTOs.
   A `ports/__init__.py` may re-export both sides. Registered bridges are checked wherever they

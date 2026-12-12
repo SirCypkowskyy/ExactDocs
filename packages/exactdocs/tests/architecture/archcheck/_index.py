@@ -4,6 +4,7 @@ import ast
 from collections.abc import Iterator
 
 from archcheck._statements import assignments, dotted, imports, statements
+from archcheck._syntax import name_of
 from archcheck.module import Module
 
 
@@ -21,6 +22,20 @@ class Index:
             message = "A module and a package share an import path"
             raise ValueError(message)
         self.bindings = {m.name: self.scope(m, m.tree) for m in modules}
+
+        self.final_strings = {
+            f"{m.name}.{node.target.id}": node.value.value
+            for m in modules
+            if m.is_constants
+            for node in statements(m.tree)
+            if isinstance(node, ast.AnnAssign)
+            and isinstance(node.target, ast.Name)
+            and isinstance(node.annotation, ast.Subscript)
+            and name_of(node.annotation) == "Final"
+            and name_of(node.annotation.slice) == "str"
+            and isinstance(node.value, ast.Constant)
+            and isinstance(node.value.value, str)
+        }
 
     @staticmethod
     def scope(module: Module, tree: ast.AST) -> dict[str, str]:

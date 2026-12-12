@@ -83,7 +83,27 @@ it("reports static data and enum declarations with their owners", () => {
   ]);
 });
 
-it("passes its own checks", () => {
-  const script = readFileSync("scripts/architecture.mjs", "utf8");
-  expect(rules(script, "scripts/architecture.ts")).toEqual([]);
+it.each(["architecture", "architecture-shape"])("%s passes its own checks", (name) => {
+  const script = readFileSync(`scripts/${name}.mjs`, "utf8");
+  expect(rules(script, `scripts/${name}.ts`)).toEqual([]);
+});
+
+it("keeps private modules local to a feature or the shared area", () => {
+  const result = analyze({
+    "src/features/a/model/_y.ts": "export function read() {}",
+    "src/features/a/components/x.ts": 'import { read } from "../model/_y";',
+    "src/shared/data/_z.ts": "export function read() {}",
+    "src/shared/lib/use.ts": 'import { read } from "../data/_z";',
+    "src/features/b/use.ts": 'import { read } from "@/features/a/model/_y";',
+  });
+  expect(result.diagnostics.filter((d) => d.rule === "private-module").map((d) => d.path)).toEqual([
+    "web/src/features/b/use.ts",
+  ]);
+});
+
+it("allows fixed data in shared config only under the documented path", () => {
+  expect(rules("export const LIMIT = 7;", "src/shared/config/env.ts")).toEqual([]);
+  expect(rules("export const LIMIT = 7;", "src/features/x/config/env.ts")).toEqual([
+    "misplaced-constant",
+  ]);
 });

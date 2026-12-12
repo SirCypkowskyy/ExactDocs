@@ -29,6 +29,22 @@ FIXTURE_PATHS: Final[dict[str, str]] = {
     "good_constants.py": "pkg/constants/_limits.py",
 }
 """Fixture names and virtual paths in diagnostic order."""
+GENERIC_TYPES: Final[set[str]] = {
+    "dict",
+    "list",
+    "tuple",
+    "set",
+    "frozenset",
+    "Mapping",
+    "Sequence",
+    "Callable",
+    "Literal",
+    "Union",
+    "Optional",
+}
+"""Subscripted types that can introduce an uppercase alias."""
+KERNEL_VALUE_LAYERS: Final[set[str]] = {"listing", "network", "pagination"}
+"""Kernel modules holding shared business values."""
 TYPE_FACTORIES: Final[set[str]] = {"NewType", "TypeVar", "TypeVarTuple", "ParamSpec"}
 """Calls that bind types instead of constant values."""
 ACCESSORS: Final[set[str]] = {"setter", "deleter"}

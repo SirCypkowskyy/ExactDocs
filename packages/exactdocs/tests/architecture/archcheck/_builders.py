@@ -23,9 +23,19 @@ def builders(module: Module, index: Index) -> Iterator[tuple[str, BuilderMetrics
     """
     if module.domain != "bootstrap" and module.layer not in {"module", "container"}:
         return
+    registered = {
+        item.value.args[0].id
+        for item in module.tree.body
+        if isinstance(item, ast.Expr)
+        and isinstance(item.value, ast.Call)
+        and name_of(item.value.func) == "command"
+        and item.value.args
+        and isinstance(item.value.args[0], ast.Name)
+    }
     for node, name, method in definitions(module.tree):
-        if isinstance(node, ast.ClassDef) or not _builds(node):
+        if isinstance(node, ast.ClassDef):
             continue
+        cli = name in registered or any(name_of(d) == "command" for d in node.decorator_list)
         args = node.args
         positional = [*args.posonlyargs, *args.args]
         if (
@@ -50,31 +60,10 @@ def builders(module: Module, index: Index) -> Iterator[tuple[str, BuilderMetrics
                 path=str(module.path), line=node.lineno, rule=metric, symbol=name, value=count
             )
             for metric, count in (("builder-inputs", width), ("builder-origins", len(owners)))
-            if count > MAX_OUT
+            if count > MAX_OUT and not (cli and metric == "builder-inputs")
         ]
         yield (
             f"{module.name}.{name}",
             BuilderMetrics(inputs=width, origins=sorted(owners)),
             findings,
         )
-
-
-def _builds(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
-    """Include factories that delegate to builders under a different name.
-
-    Args:
-        node: Definition in the composition root or a domain module.
-
-    Returns:
-        Whether its name or construction calls identify it as a builder.
-    """
-    if node.name.lstrip("_").startswith("build"):
-        return True
-    for child in ast.walk(node):
-        if isinstance(child, ast.Call) and name_of(child.func).lstrip("_").startswith("build"):
-            return True
-        if isinstance(child, ast.Return) and isinstance(child.value, ast.Call):
-            constructor = name_of(child.value.func).lstrip("_")
-            if constructor[:1].isupper():
-                return True
-    return False

@@ -31,6 +31,8 @@ class Layout:
         """
         root, area, layer, side, adapter, *_ = [*name.split("."), "", "", "", ""]
         domain = area if root == "exactdocs" and area and not area.startswith("_") else root
+        if root != "exactdocs":
+            layer, side, adapter = area, layer, side
         return cls(
             root=root,
             domain=domain,

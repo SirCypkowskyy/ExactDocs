@@ -7,7 +7,13 @@ from archcheck._context import Context
 from archcheck._index import Index
 from archcheck._statements import assignments, bodies, dotted
 from archcheck._syntax import definitions, followed_by_docstring, name_of
-from archcheck.constants import CONSTANT_NAME, ENUM_BASES, LITERAL_CALLS, TYPE_FACTORIES
+from archcheck.constants import (
+    CONSTANT_NAME,
+    ENUM_BASES,
+    GENERIC_TYPES,
+    LITERAL_CALLS,
+    TYPE_FACTORIES,
+)
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
 
@@ -57,19 +63,7 @@ def _type_or_registry(value: ast.expr, names: dict[str, str]) -> bool:
         factory = name_of(value.func)
         if (names.get(factory) or factory).split(".")[-1] in TYPE_FACTORIES:
             return True
-    if isinstance(value, ast.Subscript) and name_of(value.value) in {
-        "dict",
-        "list",
-        "tuple",
-        "set",
-        "frozenset",
-        "Mapping",
-        "Sequence",
-        "Callable",
-        "Literal",
-        "Union",
-        "Optional",
-    }:
+    if isinstance(value, ast.Subscript) and name_of(value.value) in GENERIC_TYPES:
         return True
     return bool(
         (isinstance(value, ast.List) and not value.elts)

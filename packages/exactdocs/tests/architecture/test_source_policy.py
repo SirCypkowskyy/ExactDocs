@@ -98,7 +98,7 @@ def test_declaration_rules() -> None:
     assert not findings(code)
     assert [r.rule for r in findings(code.replace("price", "_price"))] == ["class-helper"]
     assert [r.rule for r in findings(code, "catalog/dtos.py")] == ["class-helper"]
-    assert [r.rule for r in findings("def convert(): ...", "catalog/dtos.py")] == ["class-helper"]
+    assert not findings("def convert(): ...", "catalog/dtos.py")
     assert not findings(
         "from enum import StrEnum\nclass Reason(StrEnum):\n    A='a'\nclass Bad(UserWarning): ...",
         "catalog/errors.py",
@@ -148,7 +148,7 @@ def test_public_names_do_not_require_a_package_facade() -> None:
     ("target", "rule"),
     [
         ("models import _user as User", "private-symbol"),
-        ("models import __hidden__ as User", "private-symbol"),
+        ("models import __hidden as User", "private-symbol"),
         ("_models.user import User", "private-module"),
         ("constants._x import LIMIT", "private-module"),
     ],
@@ -191,4 +191,66 @@ def test_bootstrap_can_read_public_package_version_metadata() -> None:
         "from exactdocs import __version__",
         "bootstrap/cli.py",
         **{"__init__.py": "from ._version import __version__\n__all__=['__version__']"},
+    )
+
+
+def test_kernel_and_settings_declarations_follow_their_actual_layer() -> None:
+    for path, code in {
+        "exactdocs_kernel/errors.py": "class Bad(Exception): ...\nclass Worse(Bad): ...",
+        "exactdocs_kernel/listing.py": "class Row:\n    x: int\ndef page(): ...",
+        "exactdocs/bootstrap/settings.py": "class A(BaseModel): ...\nclass B(BaseSettings): ...",
+    }.items():
+        assert not analyze([parse(PurePosixPath(path), code)]).diagnostics
+    assert not findings("def _helper(): ...\ndef rule(): ...", "catalog/models/_rules.py")
+    assert [
+        r.rule for r in findings("class Worker:\n    store: object\n    def save(self): ...")
+    ] == ["wrong-declaration"]
+
+
+def test_registration_exempts_only_command_inputs() -> None:
+    args = ",".join(f"a{i}" for i in range(16))
+    code = f"""
+@app.command
+def start({args}): pass
+@tool.command(name='read')
+def fetch({args}): pass
+def stop({args}): pass
+app.command(stop)
+def wire({args}):
+    one = Service()
+    return one, a0
+"""
+    assert [(r.rule, r.symbol) for r in findings(code, "bootstrap/_wire.py")] == [
+        ("builder-inputs", "wire")
+    ]
+
+
+def test_final_module_path_exposes_imports_and_respects_shadowing() -> None:
+    code = """from exactdocs.catalog.constants import SDK as path
+import importlib
+def load():
+    return importlib.import_module(path)
+def dynamic(path):
+    return importlib.import_module(path)
+"""
+    hits = findings(
+        code,
+        "catalog/adapters/driven/one.py",
+        **{
+            "catalog/constants.py": (
+                "from typing import Final\n"
+                'SDK: Final[str] = "exactdocs.catalog.adapters.driven.two"'
+            ),
+            "catalog/adapters/driven/two.py": "",
+        },
+    )
+    assert [(v.rule, v.line) for v in hits] == [("adapter-peer", 4), ("dynamic-import", 6)]
+
+
+def test_metadata_and_stdlib_imports_do_not_expand_the_package_api() -> None:
+    assert not findings("import os, sys\n__all__=[]", "bootstrap/__init__.py")
+    assert not findings(
+        "from exactdocs.catalog.models import __version__",
+        "bootstrap/use.py",
+        **{"catalog/models.py": "__version__ = '2'"},
     )

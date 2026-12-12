@@ -73,6 +73,7 @@
         "vite.config.ts",
         "doctor.config.ts",
         "scripts/architecture.mjs",
+        "scripts/architecture-shape.mjs",
         "scripts/architecture.test.mjs",
         "scripts/check-dist.mjs",
         "scripts/bundle-size.mjs",

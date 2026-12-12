@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from archcheck._bindings import constants_in
 from archcheck._index import Index
 from archcheck._statements import assignments, imports, statements
-from archcheck._syntax import definitions, name_of
+from archcheck._syntax import definitions, is_private, name_of
 from archcheck.constants import DATA_BASES, ENUM_BASES
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
@@ -31,20 +31,32 @@ def _declaration(node: ast.ClassDef, layer: str, bindings: dict[str, str], known
         return bool(bases & ENUM_BASES) or any(
             b.endswith(("Error", "Warning")) or b in known or b == "Exception" for b in bases
         )
-    methods = {n.name for n in node.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
-    if methods & {"run", "__call__"}:
+    methods = [n for n in node.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
+    fields = {
+        n.target.id
+        for n in node.body
+        if isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name)
+    }
+    if any(isinstance(m, ast.AsyncFunctionDef) or m.name == "__call__" for m in methods):
         return False
+    # A bare annotation on a service is not enough. Plain value methods read their fields.
+    reads_field = any(
+        isinstance(attr, ast.Attribute)
+        and attr.attr in fields
+        and isinstance(attr.value, ast.Name)
+        and attr.value.id == "self"
+        and isinstance(attr.ctx, ast.Load)
+        for method in methods
+        for attr in ast.walk(method)
+    )
     return bool(
         bases & (DATA_BASES | known)
         or any(name_of(d) == "dataclass" for d in node.decorator_list)
         or (
-            "__init__" in methods
+            any(m.name == "__init__" for m in methods)
             and any(name == "__slots__" for n in node.body for name, _ in assignments(n))
         )
-        or (
-            any(isinstance(n, ast.AnnAssign) for n in node.body)
-            and not any(isinstance(n, ast.AsyncFunctionDef) for n in node.body)
-        )
+        or (fields and (not methods or reads_field))
     )
 
 
@@ -60,7 +72,11 @@ def _interface(module: Module) -> Iterator[Violation]:
     imported = set()
     exported = module.exports
     for node in module.tree.body:
-        imported.update(name for name, _, origin in imports(module, node) if origin != "__future__")
+        imported.update(
+            name
+            for name, _, origin in imports(module, node)
+            if origin.partition(".")[0] in {module.layout.root, "exactdocs", "exactdocs_kernel"}
+        )
         for name, value in assignments(node):
             if name != "__all__" or not isinstance(value, (ast.List, ast.Tuple)):
                 continue
@@ -85,7 +101,7 @@ def _interface(module: Module) -> Iterator[Violation]:
     for name in sorted(set(exported) ^ imported):
         yield Violation(path=path, line=1, rule="export-mismatch", symbol=name)
     for name in sorted(set(exported)):
-        if (name.startswith("_") and not name.endswith("__")) or exported.count(name) > 1:
+        if is_private(name) or exported.count(name) > 1:
             yield Violation(path=path, line=1, rule="invalid-export", symbol=name)
 
 
@@ -102,7 +118,7 @@ def inspect_shape(module: Module, index: Index) -> Iterator[Violation]:
     path = str(module.path)
     bindings = index.bindings[module.name]
     classes = [n for n in statements(module.tree) if isinstance(n, ast.ClassDef)]
-    layer = module.layer
+    layer = module.declaration_layer
     if module.path.stem == "__init__":
         yield from _interface(module)
     yield from _classes(module, index, classes, layer)
@@ -113,10 +129,7 @@ def inspect_shape(module: Module, index: Index) -> Iterator[Violation]:
                     path=path, line=node.lineno, rule="declaration-in-interface", symbol=node.name
                 )
             elif not isinstance(node, ast.ClassDef):
-                mixed = layer == "dtos" or bool(classes)
-                if layer == "models":
-                    mixed = node.name.startswith("_")
-                if not mixed:
+                if not classes or (layer == "models" and not is_private(node.name)):
                     continue
                 yield Violation(path=path, line=node.lineno, rule="class-helper", symbol=node.name)
     if not module.is_constants:

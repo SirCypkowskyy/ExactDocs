@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from archcheck._layout import Layout
+from archcheck.constants import KERNEL_VALUE_LAYERS
 from archcheck.diagnostic import Violation
 
 
@@ -43,6 +44,15 @@ class Module:
     def layer(self) -> str:
         """Domain layer."""
         return self.layout.layer
+
+    @property
+    def declaration_layer(self) -> str:
+        """Declaration conventions for configuration and shared value modules."""
+        if self.domain == "bootstrap" and self.layer == "settings":
+            return "dtos"
+        if self.domain == "exactdocs_kernel" and self.layer in KERNEL_VALUE_LAYERS:
+            return "models"
+        return self.layer
 
     @property
     def side(self) -> str:
