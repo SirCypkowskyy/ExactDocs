@@ -25,14 +25,14 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=localhost \
   -keyout "$certs/server.key" -out "$certs/server.crt" 2>/dev/null
 chmod 755 "$certs" # the key stays 0600: root in the container reads it, then hands it over
 
-docker run -d --name "$name" -e POSTGRES_PASSWORD="$password" -p 127.0.0.1::5432 \
+port=$(python3 "$(dirname "$0")/free_ports.py") # not `-p 127.0.0.1::5432`: see free_ports.py
+docker run -d --name "$name" -e POSTGRES_PASSWORD="$password" -p "127.0.0.1:$port:5432" \
   -v "$certs:/certs:ro" --entrypoint bash "$image" -c '
     install -m 644 -o postgres /certs/server.crt /tmp/server.crt
     install -m 600 -o postgres /certs/server.key /tmp/server.key
     exec docker-entrypoint.sh postgres -D /etc/postgresql \
       -c ssl=on -c ssl_cert_file=/tmp/server.crt -c ssl_key_file=/tmp/server.key' >/dev/null
 
-port=$(docker port "$name" 5432/tcp | head -n1 | cut -d: -f2)
 url="postgresql://postgres:${password}@127.0.0.1:${port}/postgres?sslmode=require"
 
 # The image runs its own migrations on a temporary server first: wait for the real one, which

@@ -6,8 +6,10 @@ vectors: an ``F32_BLOB(<dimensions>)`` column, a vector index (``libsql_vector_i
 as every external backend does (derived data, rebuilt from the database):
 
 - **search**: one row per chunk of each version in ``<prefix>_search_entries`` and its FTS5 row
-  in ``<prefix>_search`` (with the columns, tokenizer and ``bm25()`` weights of
-  ExactDocs' SQLite index), so a search ranks as on SQLite;
+  in ``<prefix>_search`` (with the columns, tokenizer, ``bm25()`` weights and match of
+  ExactDocs' SQLite index: ``FTS_COLUMNS``, ``fts_match``), so a search ranks as on SQLite. A
+  table an older build made with other columns is rebuilt from its own rows when the backend
+  opens;
 - **vectors**: one table per embedding space, ``<prefix>_space_<id>``, with its vector index
   ``<prefix>_space_<id>_ann`` (cosine), listed in ``<prefix>_spaces``.
 
@@ -42,10 +44,12 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx2
 
-from exactdocs.retrieval.adapters.driven.sqlite_fts import fts_row
+from exactdocs.retrieval.adapters.driven.sqlite_fts import fts_match, fts_row
 from exactdocs.retrieval.constants import (
-    HEADING_WEIGHT,
-    IDENTIFIERS_WEIGHT,
+    FTS5_TABLE,
+    FTS_COLUMNS,
+    FTS_NAMES,
+    FTS_WEIGHTS,
     LIBSQL_ANN_MAX_CANDIDATES,
     LIBSQL_ANN_OVERFETCH,
     LIBSQL_BACKEND,
@@ -62,8 +66,13 @@ from exactdocs.retrieval.constants import (
     LIBSQL_OPTIONS,
     LIBSQL_PREFIX,
     LIBSQL_SEARCH,
+    LIBSQL_SEARCH_COLUMNS,
+    LIBSQL_SEARCH_COPY,
     LIBSQL_SEARCH_DELETE,
+    LIBSQL_SEARCH_NEXT,
+    LIBSQL_SEARCH_OLD,
     LIBSQL_SEARCH_PUT,
+    LIBSQL_SEARCH_SWAP,
     LIBSQL_SEARCH_TABLES,
     LIBSQL_SPACE_CREATE,
     LIBSQL_SPACE_DROP,
@@ -75,8 +84,7 @@ from exactdocs.retrieval.constants import (
     LIBSQL_VECTOR_DELETE,
     LIBSQL_VECTOR_PUT,
     LIBSQL_VECTOR_REMOVE,
-    PATH_WEIGHT,
-    TEXT_WEIGHT,
+    REBUILD_BATCH,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
@@ -475,16 +483,18 @@ def _blob(vector: Sequence[float]) -> bytes:
     return struct.pack(f"<{len(vector)}f", *vector)
 
 
-def _match(query: TextQuery) -> str:
-    """Build the FTS5 query: every term quoted, OR-ed (nothing typed reaches FTS5's syntax).
+def _fts_row(heading_path: Sequence[str], content: str) -> list[object]:
+    """Return one FTS5 row's values in ``FTS_COLUMNS`` order, as SQLite's index holds them.
 
     Args:
-        query: The query and its terms.
+        heading_path: The chunk's heading path.
+        content: The chunk's text.
 
     Returns:
-        The FTS5 query.
+        The values.
     """
-    return " OR ".join('"' + term.replace('"', '""') + '"' for term in query.terms)
+    row = fts_row(0, heading_path, content)
+    return [row[name] for name, _ in FTS_COLUMNS]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -503,11 +513,61 @@ class LibsqlSearchBackend:
         """The table names the SQL templates take: ``entries`` and ``fts``."""
         return {"entries": f"{self.prefix}_search_entries", "fts": f"{self.prefix}_search"}
 
+    @property
+    def _shaped(self) -> dict[str, str]:
+        """The table names and the FTS5 table's shape (``FTS_COLUMNS``) the SQL templates take."""
+        return self._tables | {
+            "fts5": FTS5_TABLE,
+            "columns": FTS_NAMES,
+            "weights": FTS_WEIGHTS,
+            "marks": _marks(len(FTS_COLUMNS)),
+        }
+
     async def open(self) -> None:
         """Connect and create the tables if they are not there (FTS5 is checked by that)."""
         await self.engine.open()
         await self.engine.run(
-            [(sql.format(**self._tables), ()) for sql in LIBSQL_SEARCH_TABLES], atomic=True
+            [(sql.format(**self._shaped), ()) for sql in LIBSQL_SEARCH_TABLES], atomic=True
+        )
+        await self._reshape()
+
+    async def _reshape(self) -> None:
+        """Rebuild an FTS5 table an older build made with other columns (#732), from its rows.
+
+        Every format holds the heading, path and text as written, so the other columns are
+        computed from them again; ExactDocs' database is not read. ``REBUILD_BATCH`` rows at a
+        time go into ``<fts>_next``, which then takes the old table's place in one transaction.
+        """
+        names = self._shaped
+        (found,) = await self.engine.run(
+            [(LIBSQL_SEARCH_COLUMNS.format(**names), ())], atomic=False
+        )
+        if [name for (name,) in found] == [name for name, _ in FTS_COLUMNS]:
+            return
+        # shortcut: one process at a time; entries another one puts during the copy are missed
+        # (the drift check names them, `exactdocs index rebuild` writes them), and its second
+        # swap fails this open. Lock the table if several processes upgrade one server at once.
+        await self.engine.run(
+            [(sql.format(**names), ()) for sql in LIBSQL_SEARCH_NEXT], atomic=True
+        )
+        page, copy = LIBSQL_SEARCH_OLD.format(**names), LIBSQL_SEARCH_COPY.format(**names)
+        after = 0
+        while True:
+            (rows,) = await self.engine.run([(page, [after, REBUILD_BATCH])], atomic=False)
+            if not rows:
+                break
+            # `path` is the ancestors joined by " / ", so splitting it gives `fts_row` back its text
+            copied = [
+                (
+                    copy,
+                    [rowid, *_fts_row([*path.split(" / "), heading] if path else [heading], text)],
+                )
+                for rowid, heading, path, text in rows
+            ]
+            await self.engine.run(copied, atomic=True)
+            after = rows[-1][0]
+        await self.engine.run(
+            [(sql.format(**names), ()) for sql in LIBSQL_SEARCH_SWAP], atomic=True
         )
 
     async def close(self) -> None:
@@ -521,12 +581,11 @@ class LibsqlSearchBackend:
             manifest: The version.
             entries: Some of its entries.
         """
-        upsert, index = (sql.format(**self._tables) for sql in LIBSQL_SEARCH_PUT)
+        upsert, index = (sql.format(**self._shaped) for sql in LIBSQL_SEARCH_PUT)
         statements: list[_Statement] = []
         for e in entries:
-            row = fts_row(0, e.heading_path, e.content)
             tags = json.dumps(list(e.tags))
-            fts = (row["heading"], row["path"], row["text"], row["identifiers"])
+            fts = _fts_row(e.heading_path, e.content)
             statements.extend(
                 [
                     (upsert, (manifest.manifest_id, e.chunk_id, e.library, tags)),
@@ -581,10 +640,9 @@ class LibsqlSearchBackend:
         if not ids or not query.terms or limit <= 0:
             return []
         tags, tag_args = _tag_condition(tag_filter)
-        sql = LIBSQL_SEARCH.format(**self._tables, ids=_marks(len(ids)), tags=tags)
-        weights = [HEADING_WEIGHT, PATH_WEIGHT, TEXT_WEIGHT, IDENTIFIERS_WEIGHT]
+        sql = LIBSQL_SEARCH.format(**self._shaped, ids=_marks(len(ids)), tags=tags)
         (rows,) = await self.engine.run(
-            [(sql, [*weights, _match(query), *ids, *tag_args, limit])], atomic=False
+            [(sql, [fts_match(query.terms), *ids, *tag_args, limit])], atomic=False
         )
         return [BackendHit(manifest_id=m, chunk_id=ChunkId(c), score=float(s)) for m, c, s in rows]
 
@@ -606,7 +664,9 @@ class LibsqlSearchBackend:
             return {}
         tags, tag_args = _tag_condition(tag_filter)
         sql = LIBSQL_COUNT.format(**self._tables, ids=_marks(len(ids)), tags=tags)
-        (rows,) = await self.engine.run([(sql, [_match(query), *ids, *tag_args])], atomic=False)
+        (rows,) = await self.engine.run(
+            [(sql, [fts_match(query.terms), *ids, *tag_args])], atomic=False
+        )
         return {m: int(n) for m, n in rows}
 
 

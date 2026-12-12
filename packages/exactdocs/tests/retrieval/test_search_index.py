@@ -108,6 +108,10 @@ V14 = {
 }
 
 
+FTS5_ENGINES = {"sqlite", "external:libsql", "external:libsql_file"}
+"""The engines of the FTS5 index (`FTS_COLUMNS`): SQLite's own and libSQL's, ranked alike."""
+
+
 @dataclass(frozen=True, slots=True)
 class World:
     retrieval: RetrievalModule
@@ -967,6 +971,45 @@ async def test_a_section_naming_a_term_outranks_the_sub_sections_under_it(world:
     assert both.snippet.startswith("If the port")  # the ancestors still count
 
 
+async def test_a_word_finds_the_longer_words_it_begins_on_fts5(world: World) -> None:
+    if world.engine not in FTS5_ENGINES:
+        pytest.skip("prefix matches were measured and shipped for the FTS5 index (#732)")
+    await world.index(
+        "m1",
+        "main",
+        {
+            "a.md": ("a", [section("Parsing", "Tokenizers cut the text into tokens.")]),
+            "b.md": ("b", [section("Other", "unrelated words")]),
+        },
+    )
+
+    assert [h.snippet for h in await world.find("m1", "tokenizer")] == [
+        "Tokenizers cut the text into tokens."
+    ]
+    assert await world.find("m1", "tok") == []  # shorter than PREFIX_MIN: whole words only
+
+
+async def test_an_identifier_s_parts_weigh_as_much_as_the_column_they_stand_in_on_fts5(
+    world: World,
+) -> None:
+    if world.engine not in FTS5_ENGINES:
+        pytest.skip("identifiers split in every column were measured for the FTS5 index (#732)")
+    await world.index(
+        "m1",
+        "main",
+        {
+            "a.md": ("a", [section("Calls", "A retry policy decides when a retry policy waits.")]),
+            "b.md": ("b", [section("retryPolicy", "Set it on the client.")]),
+            **{f"f{i}.md": (f"f{i}", [section(f"Other {i}", f"unrelated {i}")]) for i in range(5)},
+        },
+    )
+
+    first, second = await world.find("m1", "retry policy")
+
+    assert first.snippet == "Set it on the client."  # the heading names it, in parts
+    assert first.score > second.score
+
+
 async def test_bm25_prefers_the_shorter_chunk_with_the_same_term(world: World) -> None:
     if world.counts_terms:
         pytest.skip("the memory reference only counts terms; the database engines normalise length")
@@ -1013,7 +1056,7 @@ async def test_the_search_plan_materializes_the_ranking_and_probes_manifests_by_
     assert "ix_retrieval_manifest_chunks_set (blob_sha=? AND config_hash=?)" in probe[0], steps
     # The snippets are fetched for the ranked survivors: r outside, then a lookup by rowid.
     outer = [s for s in steps if s.startswith(("SCAN r", "SCAN retrieval_search"))]
-    assert outer[-2:] == ["SCAN r", "SCAN retrieval_search VIRTUAL TABLE INDEX 0:=M4"], steps
+    assert outer[-2:] == ["SCAN r", "SCAN retrieval_search VIRTUAL TABLE INDEX 0:=M7"], steps
 
 
 async def test_a_quoted_phrase_narrows_the_scan_of_the_terms_instead_of_driving_it() -> None:
@@ -1038,4 +1081,4 @@ async def test_a_quoted_phrase_narrows_the_scan_of_the_terms_instead_of_driving_
     steps = [row.detail for row in plan]
     assert any(step.startswith("MATERIALIZE phrased") for step in steps), steps
     lookups = [s for s in steps if s.startswith("SCAN retrieval_search") and "=M" in s]
-    assert lookups == ["SCAN retrieval_search VIRTUAL TABLE INDEX 0:=M4"], steps  # snippets only
+    assert lookups == ["SCAN retrieval_search VIRTUAL TABLE INDEX 0:=M7"], steps  # snippets only
