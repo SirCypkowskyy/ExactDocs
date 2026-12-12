@@ -32,8 +32,9 @@ REPOSITORY = PREFIX  # the Artifact Registry repository
 DISPATCHER = f"{PREFIX}-dispatcher"
 RUNNER = f"{PREFIX}-runner"
 BUILDER = f"{PREFIX}-builder"
-TOKEN_SECRET = f"{PREFIX}-github-token"
-WEBHOOK_SECRET = f"{PREFIX}-webhook-secret"
+# Names of the Secret Manager entries, never their values (those go to gcloud on stdin).
+TOKEN_ENTRY = f"{PREFIX}-github-token"
+WEBHOOK_ENTRY = f"{PREFIX}-webhook-secret"
 APIS = [
     "run.googleapis.com",
     "cloudbuild.googleapis.com",
@@ -52,8 +53,8 @@ branches, run with a read-only token and no secrets, and get their CI on these r
 
 ENV_FILE = ROOT / ".env.runners"
 ENV_KEYS = {
-    TOKEN_SECRET: "EXACTDOCS_CI_GITHUB_TOKEN",
-    WEBHOOK_SECRET: "EXACTDOCS_CI_WEBHOOK_SECRET",
+    TOKEN_ENTRY: "EXACTDOCS_CI_GITHUB_TOKEN",
+    WEBHOOK_ENTRY: "EXACTDOCS_CI_WEBHOOK_SECRET",
 }
 
 
@@ -205,28 +206,28 @@ def store_secrets(
     The webhook secret is generated; the GitHub token is asked for on the terminal.
     """
     env = read_env(env_file)
-    if not env.get(ENV_KEYS[WEBHOOK_SECRET]):
-        write_env(env_file, ENV_KEYS[WEBHOOK_SECRET], random_secrets.token_hex(32))
-        print(f"Generated {ENV_KEYS[WEBHOOK_SECRET]} in {env_file.name}.", flush=True)
-    if not env.get(ENV_KEYS[TOKEN_SECRET]):
+    if not env.get(ENV_KEYS[WEBHOOK_ENTRY]):
+        write_env(env_file, ENV_KEYS[WEBHOOK_ENTRY], random_secrets.token_hex(32))
+        print(f"Generated {ENV_KEYS[WEBHOOK_ENTRY]} in {env_file.name}.", flush=True)
+    if not env.get(ENV_KEYS[TOKEN_ENTRY]):
         if not prompt:
-            print(f"{ENV_KEYS[TOKEN_SECRET]} is not in {env_file.name}; run without --no-prompt.")
+            print(f"{ENV_KEYS[TOKEN_ENTRY]} is not in {env_file.name}; run without --no-prompt.")
         else:
             token = ask("GitHub token (input hidden): ").strip()
             if token:
-                write_env(env_file, ENV_KEYS[TOKEN_SECRET], token)
+                write_env(env_file, ENV_KEYS[TOKEN_ENTRY], token)
     env = read_env(env_file)
     gcloud("services", "enable", "secretmanager.googleapis.com", cfg.p)
-    for secret, key in ENV_KEYS.items():
+    for entry, key in ENV_KEYS.items():
         if not env.get(key):
             continue
-        if exists("secrets", "describe", secret, cfg.p):
-            print(f"Secret {secret} already exists; left unchanged. Add a version to rotate it.")
+        if exists("secrets", "describe", entry, cfg.p):
+            print(f"Secret {entry} already exists; left unchanged. Add a version to rotate it.")
             continue
         gcloud(
             "secrets",
             "create",
-            secret,
+            entry,
             "--replication-policy=automatic",
             "--data-file=-",
             cfg.p,
@@ -370,18 +371,18 @@ def deploy(cfg: Config, actors: Sequence[str] = DEFAULT_ACTORS) -> None:
         "--format=none",
     )
     missing = [
-        s for s in (TOKEN_SECRET, WEBHOOK_SECRET) if not exists("secrets", "describe", s, cfg.p)
+        s for s in (TOKEN_ENTRY, WEBHOOK_ENTRY) if not exists("secrets", "describe", s, cfg.p)
     ]
     if missing:
         raise SystemExit(
             "The runner job is ready. Create these secrets (docs/releasing/runners.md), "
             f"then run deploy again: {', '.join(missing)}"
         )
-    for secret in (TOKEN_SECRET, WEBHOOK_SECRET):
+    for entry in (TOKEN_ENTRY, WEBHOOK_ENTRY):
         gcloud(
             "secrets",
             "add-iam-policy-binding",
-            secret,
+            entry,
             f"--member=serviceAccount:{cfg.account(DISPATCHER)}",
             "--role=roles/secretmanager.secretAccessor",
             "--condition=None",
@@ -408,7 +409,7 @@ def deploy(cfg: Config, actors: Sequence[str] = DEFAULT_ACTORS) -> None:
         "--memory=256Mi",
         "--concurrency=10",
         f"--env-vars-file={env_file}",
-        f"--set-secrets=GITHUB_TOKEN={TOKEN_SECRET}:latest,WEBHOOK_SECRET={WEBHOOK_SECRET}:latest",
+        f"--set-secrets=GITHUB_TOKEN={TOKEN_ENTRY}:latest,WEBHOOK_SECRET={WEBHOOK_ENTRY}:latest",
         cfg.r,
         cfg.p,
     )
@@ -474,11 +475,11 @@ def teardown(cfg: Config) -> None:
         cfg.p,
         check=False,
     )
-    for secret in (TOKEN_SECRET, WEBHOOK_SECRET):
+    for entry in (TOKEN_ENTRY, WEBHOOK_ENTRY):
         gcloud(
             "secrets",
             "remove-iam-policy-binding",
-            secret,
+            entry,
             f"--member=serviceAccount:{cfg.account(DISPATCHER)}",
             "--role=roles/secretmanager.secretAccessor",
             "--condition=None",
@@ -502,7 +503,7 @@ def teardown(cfg: Config) -> None:
             "iam", "service-accounts", "delete", cfg.account(name), "--quiet", cfg.p, check=False
         )
     print(
-        f"\nLeft in place: the secrets {TOKEN_SECRET} and {WEBHOOK_SECRET}, the repository "
+        f"\nLeft in place: the secrets {TOKEN_ENTRY} and {WEBHOOK_ENTRY}, the repository "
         "webhook and the enabled APIs. Delete them as docs/releasing/runners.md describes."
     )
 
