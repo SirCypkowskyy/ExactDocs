@@ -16,6 +16,22 @@ variants:
   - {name: content-words+identifiers-0.5, query: content, weights: [20, 4, 1, 0.5]}
   - {name: heading-10, weights: [10, 4, 1, 0.1]}
 
+  # Neighbouring words, identifier prefixes, identifiers split in every column (#732). The pairs'
+  # weight and window were chosen on the tuning part among a phrase, NEAR 3 and NEAR 10 at 1, 0.5
+  # and 0.25 of the terms' weight; the combination of prefixes and split tokens there too.
+  - {name: proximity-phrase, proximity: 0}
+  - {name: proximity-near-10@0.25, proximity: 10, proximity_weight: 0.25}
+  - {name: prefix-identifiers, prefix: identifiers}
+  - {name: prefix-all, prefix: all}
+  - {name: split-tokens, tokens: split}
+  - {name: split-tokens+identifiers-0, tokens: split, weights: [20, 4, 1, 0]}
+  - {name: prefix-all+split-tokens+identifiers-0, prefix: all, tokens: split, weights: [20, 4, 1, 0]}
+  # Forms ExactDocs can ship: the identifiers column kept at 0.1, the split columns beside the
+  # text as written (which snippets and quoted phrases need), or no reindex at all
+  - {name: prefix-all+split-tokens, prefix: all, tokens: split}
+  - {name: prefix-all+split-beside, prefix: all, tokens: beside}  # the search since #732
+  - {name: prefix-all+identifiers-1, prefix: all, weights: [20, 4, 1, 1]}
+
   # Blog posts, changelogs and release notes ranked lower unless the question asks what changed
   - {name: news-0.8, news_weight: 0.8}
   - {name: content-words+news-0.8, query: content, news_weight: 0.8}
@@ -50,6 +66,14 @@ variants:
     alpha: 0.5
   - {name: dense:bge-small, dense: dense-bge-small, fusion: convex, alpha: 1.0}
   - {name: dense:bge-small+query-prefix, dense: dense-bge-small+prefix, fusion: convex, alpha: 1.0}
+  # The same with the BM25 half shipped since #732
+  - name: prefix-all+split-beside/hybrid:bge-small+query-prefix/convex-0.5
+    prefix: all
+    tokens: beside
+    dense: dense-bge-small+prefix
+    fusion: convex
+    alpha: 0.5
+  - {name: prefix-all+split-beside/rerank:gte-modernbert-base, prefix: all, tokens: beside, rerank: gte-modernbert-base}
   # How much is returned (#734): fewer results, a cut where the scores fall away, a token budget
   - {name: one-chunk-per-result, group_by: chunk}
   - {name: results-5, results: 5}

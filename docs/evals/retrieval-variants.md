@@ -5,7 +5,8 @@
       tokens are cut and stemmed, the column weights, a reranker, how two halves are fused, and
       how much is returned (#732, #734, #735).
     - It keeps the corpus as the importer stored it and builds the index in process, as ExactDocs'
-      SQLite index is built, so its plain variant gives every case the rank the app gives it.
+      SQLite index is built. Its plain variant is the search before #732 (index format 2);
+      `prefix: all` with `tokens: beside` gives every case the rank the app gives it now.
     - Each variant is tested against the shipped search by the benchmark's paired tests, on one
       part of the golden set: settings are chosen with `--part tuning`, results published from
       `--part held-out`.
@@ -49,7 +50,9 @@ A setting left out is the shipped search's.
 | Setting | Values | What it does |
 |---|---|---|
 | `query` | `all`, `content` | `content` leaves the question's filler out of the query (`how`, `do`, `i`, `the`, `what` ...: `TERM_HASH_STOP_WORDS`) |
-| `tokens` | `indexed`, `clean` | `clean` indexes the heading, path and text as whole words without a leading dot or a trailing full stop or dash: `.safeParse()` as `safeparse` |
+| `tokens` | `indexed`, `clean`, `split`, `beside` | `clean` indexes the heading, path and text as whole words without a leading dot or a trailing full stop or dash: `.safeParse()` as `safeparse`. `split` indexes them as the identifiers column is, each word whole and then its parts: `retryPolicy` as `retrypolicy retry policy`. `beside` keeps them as written, weighted 0, and ranks by three more columns that hold them split: what ExactDocs does since #732 |
+| `prefix` | `none`, `identifiers`, `all` | a term also matches as the start of a longer token (FTS5's `"term" *`): only a word written as an identifier (`_`, `.` or `-` inside, a case change, a letter and a digit, a `(` after it), or every term of 4 characters or more (`PREFIX_MIN`) |
+| `proximity`, `proximity_weight` | a window, a weight | the pairs of neighbouring words of the question, filler left out, are searched as phrases (0) or within that many tokens (`NEAR`), in the heading, path or text; their BM25 score times the weight is added to BM25's chunks |
 | `stem` | `true` | FTS5's `porter` stemmer in front of the tokenizer |
 | `weights` | four numbers | the heading, path, text and identifiers weights (20, 4, 1 and 0.1 as shipped) |
 | `news_weight` | 0 to 1 | multiplies the BM25 score of a chunk whose article path looks like a blog post, a changelog or release notes, unless the question asks what changed (`changed`, `still`, `upgrade`, a version ...) |
