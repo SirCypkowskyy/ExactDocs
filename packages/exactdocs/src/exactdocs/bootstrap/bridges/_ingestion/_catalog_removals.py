@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from exactdocs.bootstrap.bridges._ingestion._catalog_removed import removal
+from exactdocs.catalog.dtos import Removal as CatalogRemoval
 from exactdocs.catalog.dtos import RemoveLibraryCommand, RemoveVersionCommand
 from exactdocs.catalog.ports.driving import RemoveLibrary, RemoveVersion
 from exactdocs.ingestion.models import Removed
@@ -31,7 +31,9 @@ class CatalogRemovals:
         Returns:
             What the catalog removed.
         """
-        return removal(await self.version_remover(RemoveVersionCommand(library=library, ref=ref)))
+        return self._removal(
+            await self.version_remover(RemoveVersionCommand(library=library, ref=ref))
+        )
 
     async def remove_library(self, library: str) -> Removed:
         """Remove the library from the catalog, then retrieval's settings of it (its mode).
@@ -47,4 +49,21 @@ class CatalogRemovals:
         """
         removed = await self.library_remover(RemoveLibraryCommand(library=library))
         await self.forget_library(ForgetLibraryCommand(library=removed.library))
-        return removal(removed)
+        return self._removal(removed)
+
+    @staticmethod
+    def _removal(result: CatalogRemoval) -> Removed:
+        """Translate the catalog's removal into ingestion's.
+
+        Args:
+            result: What the catalog removed.
+
+        Returns:
+            The same, in ingestion's terms.
+        """
+        return Removed(
+            library=result.library,
+            ref=result.ref,
+            manifest_ids=tuple(result.manifest_ids),
+            default_ref=result.default_ref,
+        )

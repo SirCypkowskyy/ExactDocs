@@ -86,7 +86,7 @@ Run `just arch-report` from the repository root. Read `reports/architecture-pyth
 and `reports/architecture-web.json`. Run `just arch-debt` to check the committed list and
 `just arch-debt --base "$(git merge-base origin/develop HEAD)"` to check for growth.
 The [debt policy](../decisions/debt.md) explains how to record a reduction or a split. `just arch` still enforces the existing Python rules, checks the checker itself and verifies
-bridge directions and optional backend factories in both flat modules and packages. Run
+bridge directions and optional backend factories. Run
 `pnpm test scripts/architecture.test.mjs` in `web/` for the TypeScript fixtures.
 
 - **Scope.** Python includes `packages/*/src` except the bundle at
@@ -120,8 +120,9 @@ bridge directions and optional backend factories in both flat modules and packag
   `Final[str]` module paths in constants before checking layer and peer rules.
 - **Boundaries.** ArchUnit and the report share framework patterns. A capability port without
   a direction, such as `ports/_search.py`, follows the driven restriction on importing DTOs.
-  A `ports/__init__.py` may re-export both sides. Registered bridges are checked wherever they
-  move. For other bootstrap classes the report looks for both sides on annotated fields.
+  A `ports/__init__.py` may re-export both sides. The checker reads bridge names from
+  `bootstrap/bridges/__init__.py` (`__all__`) and checks them wherever they move.
+  For other bootstrap classes the report looks for both sides on annotated fields.
 - **Limits.** The analyzers parse source without loading the app. Computed imports are flagged
   when recognized. Arbitrary runtime aliases and monkeypatches can change the graph.
   The web script uses the locked TypeScript 5.9 compiler API through the development alias

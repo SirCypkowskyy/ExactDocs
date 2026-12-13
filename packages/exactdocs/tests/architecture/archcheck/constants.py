@@ -144,41 +144,6 @@ DATA_BASES: Final[set[str]] = ENUM_BASES | {
 }
 """Data and enumeration bases recognized on declaration layers."""
 
-BRIDGE_CLASSES: Final[set[str]] = {
-    "CatalogActiveManifests",
-    "CatalogArticleSuggestions",
-    "CatalogArticleTitles",
-    "CatalogCollector",
-    "CatalogCreationIds",
-    "CatalogDefaultVersions",
-    "CatalogImportedTags",
-    "CatalogInstructionFiles",
-    "CatalogKnownLibraries",
-    "CatalogLibraries",
-    "CatalogLibraryIds",
-    "CatalogLibraryLogos",
-    "CatalogLibrarySettings",
-    "CatalogLibrarySources",
-    "CatalogLibraryVersions",
-    "CatalogManualTags",
-    "CatalogNewLibraries",
-    "CatalogRemovals",
-    "CatalogRenamedPaths",
-    "CatalogSearchableVersions",
-    "CatalogStoredArticles",
-    "CatalogVersionArticles",
-    "CatalogVersionCopier",
-    "CatalogVersionPublisher",
-    "IdentityAccessPolicy",
-    "IdentityLeaderboardPeople",
-    "IdentitySearchers",
-    "RetrievalChunkIndex",
-    "RetrievalCollector",
-    "RetrievalGuidancePolicy",
-    "RetrievalVersionEmbedder",
-}
-"""Registered bridge implementations. A move cannot silently drop one."""
-
 DATABASE_LIBRARIES: Final[list[str]] = [
     "sqlalchemy*",
     "alembic*",

@@ -18,7 +18,6 @@ packages/exactdocs-kernel/src/exactdocs_kernel/network.py	module-size	lines	223
 packages/exactdocs-kernel/src/exactdocs_kernel/pagination.py	wrong-declaration	CursorWithOffsetError	1
 packages/exactdocs-kernel/src/exactdocs_kernel/pagination.py	wrong-declaration	InvalidCursorError	1
 packages/exactdocs/src/exactdocs/bootstrap/__init__.py	misplaced-constant	message	1
-packages/exactdocs/src/exactdocs/bootstrap/__init__.py	missing-exports	__all__	1
 packages/exactdocs/src/exactdocs/bootstrap/ai_models.py	class-helper	_installed	1
 packages/exactdocs/src/exactdocs/bootstrap/ai_models.py	class-helper	_needs	1
 packages/exactdocs/src/exactdocs/bootstrap/ai_models.py	class-helper	_role	1
