@@ -1,4 +1,4 @@
-"""Write the non-blocking Python inventory for review."""
+"""Write the Python source inventory for review and the debt check."""
 
 import json
 from dataclasses import asdict

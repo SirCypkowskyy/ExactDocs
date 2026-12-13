@@ -1,4 +1,4 @@
-"""Non-blocking structural inventory for the architecture baseline."""
+"""Structural inventory for the architecture baseline."""
 
 from collections import Counter
 

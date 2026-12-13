@@ -74,6 +74,10 @@ arch-report:
     uv run python packages/exactdocs/tests/architecture/report_modules.py
     cd {{ web }} && node scripts/architecture.mjs
 
+# Check the snapshot offline. Add --base <commit> to also enforce the ratchet.
+arch-debt *args: arch-report
+    PYTHONPATH=packages/exactdocs/tests/fixtures uv run python packages/exactdocs/tests/architecture/check_debt.py {{ args }}
+
 # Architecture rules only (ArchUnitPython)
 arch:
     uv run pytest packages/exactdocs/tests/architecture -q
@@ -184,7 +188,7 @@ sources-schema:
     uv run python -c "import json; from exactdocs.ingestion.dtos import sources_json_schema; print(json.dumps(sources_json_schema(), indent=2))" > docs/schemas/exactdocs.sources.schema.json
 
 # Everything CI runs, in CI order
-check: lint test bdd web-test web-build docs-build
+check: lint arch-debt test bdd web-test web-build docs-build
 
 # ---------------------------------------------------------------- build
 

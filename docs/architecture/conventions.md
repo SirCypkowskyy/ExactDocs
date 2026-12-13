@@ -83,8 +83,9 @@
 ## Source architecture report
 
 Run `just arch-report` from the repository root. Read `reports/architecture-python.json`
-and `reports/architecture-web.json`. These inventories show existing debt without failing the
-build. `just arch` still enforces the existing Python rules, checks the checker itself and verifies
+and `reports/architecture-web.json`. Run `just arch-debt` to check the committed list and
+`just arch-debt --base "$(git merge-base origin/develop HEAD)"` to check for growth.
+The [debt policy](../decisions/debt.md) explains how to record a reduction or a split. `just arch` still enforces the existing Python rules, checks the checker itself and verifies
 bridge directions and optional backend factories in both flat modules and packages. Run
 `pnpm test scripts/architecture.test.mjs` in `web/` for the TypeScript fixtures.
 

@@ -10,6 +10,7 @@
 | Record | What it decides |
 |---|---|
 | [AI retrieval](ai-retrieval.md) | Models, ranking and Teams sign-in |
+| [Architecture debt](debt.md) | Source limits |
 | [PR comparisons](pr-comparison.md) | Declaring contract changes |
 | [16 KiB page limit](page-size.md) | Page splits and old anchors |
 | [Benchmark history](benchmark-history.md) | Where to find every run |

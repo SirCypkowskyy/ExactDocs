@@ -209,3 +209,19 @@ FRAMEWORKS: Final[list[str]] = [
 """Framework patterns shared by ArchUnit and the resolved dependency report."""
 PYDANTIC_LAYERS: Final[tuple[str, ...]] = ("models", "errors")
 """Layers that cannot depend on Pydantic."""
+
+DEBT: Final[Path] = Path("packages/exactdocs/tests/architecture/debt.tsv")
+"""Committed source findings, with one row per offending symbol."""
+DEBT_LIMITS: Final[dict[str, int]] = {
+    "module-size": MAX_LINES,
+    "builder-inputs": MAX_OUT,
+    "builder-origins": MAX_OUT,
+}
+"""Numeric thresholds. Other violations count once per occurrence."""
+SEED_BASES: Final[set[str]] = {
+    "f0bf852e68cbe24c142a863dc160320008ca2b78",
+    "ba09cd11222f490157a5635cb5336e5b5fd307f7",
+}
+"""Develop at measurement and its release merge on main, before either has a ledger."""
+SEED_BLOB: Final[str] = "690dad21c0dc50b07bb4100a588feab5fa2b4c79"
+"""Git object ID of the reviewed initial ledger. The working copy cannot replace it."""
