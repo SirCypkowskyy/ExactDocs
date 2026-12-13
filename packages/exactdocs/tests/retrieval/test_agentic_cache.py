@@ -28,8 +28,9 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from sqlalchemy import event
 
 from databases import SQL_BACKENDS
+from exactdocs.bootstrap._keys import agent_cache_key
 from exactdocs.bootstrap.constants import AGENT_CACHE_PURPOSE, HYDE_CACHE_PURPOSE
-from exactdocs.bootstrap.container import Container, _agent_cache_key
+from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.secret_box import derived_key
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.adapters.driven.ai_explorer import PydanticAiExplorer
@@ -1533,9 +1534,9 @@ def test_the_cache_key_is_derived_for_its_own_purpose_and_can_be_turned_off() ->
     )
     off = Settings(secret_key=secret)  # off by default
 
-    assert _agent_cache_key(on, create=False) == derived_key(secret, AGENT_CACHE_PURPOSE)
-    assert _agent_cache_key(on, create=False) != derived_key(secret, HYDE_CACHE_PURPOSE)
-    assert _agent_cache_key(off, create=False) is None
+    assert agent_cache_key(on, create=False) == derived_key(secret, AGENT_CACHE_PURPOSE)
+    assert agent_cache_key(on, create=False) != derived_key(secret, HYDE_CACHE_PURPOSE)
+    assert agent_cache_key(off, create=False) is None
 
 
 @pytest.mark.parametrize("descending", [False, True])

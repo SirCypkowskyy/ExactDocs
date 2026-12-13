@@ -52,9 +52,9 @@ flowchart TD
 2. The composition root implements it with a **bridge** that calls the provider's *driving port*
    (`bootstrap/bridges/`: `CatalogSearchableVersions` uses `catalog.ports.driving.GetActiveManifest`
    and `GetLibrary`).
-3. A connection hands the container every bridge one consumer gets from one provider
-   (`bootstrap/connections/`: `CatalogForRetrieval.of(catalog)`, `IngestionProviders.of(...)`),
-   so the container names one connection where it would name each bridge and its use cases.
+3. Group bridges by consumer in `bootstrap/connections/`. Retrieval gets its catalog bridges
+   from `CatalogForRetrieval.of(catalog)`. Ingestion needs two providers, so
+   `CatalogAndRetrievalForIngestion` combines both groups and wires removals across them.
 4. Neither domain knows the other exists, so a domain can later move to its own package or service
    without touching the other.
 

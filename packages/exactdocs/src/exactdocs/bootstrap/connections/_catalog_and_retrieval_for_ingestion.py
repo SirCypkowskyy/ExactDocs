@@ -11,7 +11,7 @@ from exactdocs.retrieval import RetrievalModule
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class IngestionProviders:
+class CatalogAndRetrievalForIngestion:
     """Every bridge ingestion is built with, by the domain that serves it."""
 
     catalog: CatalogForIngestion
