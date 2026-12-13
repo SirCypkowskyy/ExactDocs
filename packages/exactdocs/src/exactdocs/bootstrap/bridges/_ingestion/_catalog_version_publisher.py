@@ -4,15 +4,21 @@ import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from exactdocs.bootstrap.bridges._ingestion._catalog_store_command import store_command
+from exactdocs.bootstrap.bridges._ingestion._catalog_tag_sources import tag_sources
 from exactdocs.catalog.dtos import (
     ActivateManifestCommand,
     ApplyManualTagsCommand,
     ApplyReadmeCommand,
+    ArticleIn,
     DiscardPendingManifestsCommand,
+    ImageIn,
+    InstructionFileIn,
     RenameIn,
     ReplaceRenamesCommand,
+    StoreManifestCommand,
 )
+from exactdocs.catalog.dtos import RefKind as CatalogRefKind
+from exactdocs.catalog.dtos import VersionOrigin as CatalogVersionOrigin
 from exactdocs.catalog.ports.driving import (
     ActivateManifest,
     ApplyManualTags,
@@ -21,6 +27,7 @@ from exactdocs.catalog.ports.driving import (
     ReplaceRenames,
     StoreManifest,
 )
+from exactdocs.ingestion.constants import PARSER_VERSION
 from exactdocs.ingestion.models import GitRename, ImportedVersion
 from exactdocs_kernel import NotFoundError
 
@@ -51,7 +58,7 @@ class CatalogVersionPublisher:
         Returns:
             The pending manifest's ID.
         """
-        command = await asyncio.to_thread(store_command, version)
+        command = await asyncio.to_thread(self._store_command, version)
         stored = await self.store_manifest(command)
         return stored.manifest_id
 
@@ -145,4 +152,54 @@ class CatalogVersionPublisher:
             DiscardPendingManifestsCommand(
                 manifest_id=manifest_id, library=None if manifest_id else library
             )
+        )
+
+    @staticmethod
+    def _store_command(version: ImportedVersion) -> StoreManifestCommand:
+        """Build the catalog's command (validates every article: off the event loop).
+
+        Args:
+            version: The imported version.
+
+        Returns:
+            The command.
+        """
+        return StoreManifestCommand(
+            library=version.library,
+            ref=version.ref,
+            kind=CatalogRefKind(version.kind.value),
+            commit_sha=version.commit_sha,
+            must_exist=version.refresh,
+            origin=CatalogVersionOrigin(version.origin.value),
+            renamed_from=version.renamed_from,
+            renames=[
+                RenameIn(
+                    from_ref=version.renamed_from,
+                    old_path=r.old_path,
+                    new_path=r.new_path,
+                    similarity=r.similarity,
+                )
+                for r in version.renames
+                if version.renamed_from is not None
+            ],
+            articles=[
+                ArticleIn(
+                    path=a.path,
+                    blob_sha=a.blob_sha,
+                    content_version=PARSER_VERSION,
+                    title=a.title,
+                    tags=list(a.imported.tags),
+                    tag_sources=tag_sources(a.imported),
+                    front_matter=a.front_matter,
+                    content=a.content,
+                )
+                for a in version.articles
+            ],
+            images=[
+                ImageIn(path=i.path, blob_sha=i.blob_sha, content_type=i.content_type, data=i.data)  # ty: ignore[invalid-argument-type]
+                for i in version.images
+            ],
+            instructions=[
+                InstructionFileIn(path=i.path, content=i.content) for i in version.instructions
+            ],
         )

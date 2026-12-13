@@ -20,3 +20,6 @@ if sys.platform == "win32":  # ruff: ignore[non-empty-init-module]
 # check PyPI for updates. Forced, not defaulted: an inherited value must not turn it back on.
 # Set before anything imports fastmcp.
 os.environ["FASTMCP_CHECK_FOR_UPDATES"] = "off"  # ruff: ignore[non-empty-init-module]
+
+# Bridges are exported by bootstrap.bridges. The composition root exports no adapters.
+__all__ = []
