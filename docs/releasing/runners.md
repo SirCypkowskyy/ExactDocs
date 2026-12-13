@@ -60,6 +60,7 @@ release needs no GCP runner in `hybrid` or `ephemeral`. "Cloud Run" means the on
 | Release: **image** (the pushed builds) | `ubuntu-24.04` (amd64), `ubuntu-24.04-arm` (arm64), native | the same | the same |
 | Release: **meta**, **python** (web UI and distributions), **pypi-kernel**, **pypi**, **image-publish** (index, tags, cosign), **github-release** | `ubuntu-24.04` | `ubuntu-24.04` | `ubuntu-24.04` |
 | GHCR retention, `azure-search.yml` | `ubuntu-24.04` | `ubuntu-24.04` | `ubuntu-24.04` |
+| Audit (`audit.yml`): **workflow-audit** (zizmor), **dependency-review** | `ubuntu-24.04` | `ubuntu-24.04` | `ubuntu-24.04` |
 | `eval.yml` | `ubuntu-24.04-arm` | self-hosted | `ubuntu-24.04-arm` |
 | `eval-providers.yml`, `agent-bench.yml`<br/>`pinecone.yml`, `retrieval-grid.yml` | self-hosted | self-hosted | self-hosted |
 

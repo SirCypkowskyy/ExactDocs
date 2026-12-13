@@ -33,7 +33,9 @@ from exactdocs.retrieval.dtos import (
     SearchAllResult,
     SearchDocsQuery,
     SearchDocsResult,
+    SearchDocsTextResult,
 )
+from exactdocs.retrieval.models import Detail
 from exactdocs.retrieval.ports.driven import AnswerProgress
 from exactdocs.retrieval.ports.driving import (
     AnswerQuestion,
@@ -41,6 +43,7 @@ from exactdocs.retrieval.ports.driving import (
     ReadChunk,
     SearchAllLibraries,
     SearchDocs,
+    SearchDocsText,
 )
 from exactdocs.usage.dtos import FlushUsageCommand, RecordUsageCommand
 from exactdocs.usage.models import Operation
@@ -150,6 +153,33 @@ class MeteredSearchDocs:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class MeteredSearchDocsText:
+    """Retrieval's ``SearchDocsText``, each search of one library counted to it."""
+
+    search_docs_text: SearchDocsText
+    """Retrieval's use case."""
+    meter: UsageMeter
+    """Counts the search."""
+
+    async def __call__(
+        self, query: SearchDocsQuery, *, detail: Detail = "concise", caller: str | None = None
+    ) -> SearchDocsTextResult:
+        """Search, then count it.
+
+        Args:
+            query: The search.
+            detail: How much text the call asked for.
+            caller: The account searching (its spend and rate limit).
+
+        Returns:
+            The results with their chunks.
+        """
+        searched = await self.search_docs_text(query, detail=detail, caller=caller)
+        await self.meter.count(Operation.SEARCH, [searched.found.library])
+        return searched
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class MeteredSearchAll:
     """Retrieval's ``SearchAllLibraries``: a search of several libraries counts to none."""
 
@@ -244,6 +274,8 @@ class CountedPorts:
     """Reads a chunk: a read."""
     search_docs: SearchDocs
     """Searches one library: a search."""
+    search_docs_text: SearchDocsText
+    """Searches one library for ``search_docs``' text: a search."""
     search_all_libraries: SearchAllLibraries
     """Searches several libraries: a search."""
     query_docs: QueryDocs
@@ -270,6 +302,7 @@ def counted(
             get_article=catalog.get_article,
             read_chunk=retrieval.read_chunk,
             search_docs=retrieval.search_docs,
+            search_docs_text=retrieval.search_docs_text,
             search_all_libraries=retrieval.search_all_libraries,
             query_docs=retrieval.query_docs,
             answer_question=retrieval.answer_question,
@@ -278,6 +311,9 @@ def counted(
         get_article=MeteredGetArticle(get_article=catalog.get_article, meter=meter),
         read_chunk=MeteredReadChunk(read_chunk=retrieval.read_chunk, meter=meter),
         search_docs=MeteredSearchDocs(search_docs=retrieval.search_docs, meter=meter),
+        search_docs_text=MeteredSearchDocsText(
+            search_docs_text=retrieval.search_docs_text, meter=meter
+        ),
         search_all_libraries=MeteredSearchAll(
             search_all_libraries=retrieval.search_all_libraries, meter=meter
         ),

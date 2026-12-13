@@ -101,6 +101,10 @@ NEW = {
 
 @pytest.fixture
 async def retrieval() -> RetrievalModule:
+    return await built()
+
+
+async def built(token_budget: int | None = None) -> RetrievalModule:
     chunks = InMemoryChunkRepository()
     versions = FakeVersions(
         {"v1.3.0": version("v1.3.0", "m13", "a"), "v1.4.0": version("v1.4.0", "m14", "b")},
@@ -116,6 +120,7 @@ async def retrieval() -> RetrievalModule:
         search=index,
         maintenance=index,
         library_modes=InMemoryLibraryModes(),
+        query_docs_token_budget=token_budget,
     )
     for manifest, ref, articles in [("m13", "v1.3.0", OLD), ("m14", "v1.4.0", NEW)]:
         await module.index_manifest(
@@ -195,6 +200,33 @@ async def test_a_result_carries_its_location_and_how_it_was_found(
     )
     assert (result.coverage.reranked, result.coverage.complete) == (0, True)
     assert result.coverage.candidates == len(result.results)
+
+
+async def test_the_text_s_search_has_the_chunks_in_the_search_s_rank_whatever_the_grouping(
+    retrieval: RetrievalModule,
+) -> None:
+    query = SearchDocsQuery(library=LIB, query="token retry_policy")
+
+    searched = await retrieval.search_docs_text(query)
+    ungrouped = await retrieval.search_docs(query.model_copy(update={"group_by": "chunk"}))
+
+    assert [r.result.chunk_id for r in searched.ranked] == [r.chunk_id for r in ungrouped.results]
+    assert {r.result.chunk_id for r in searched.ranked} == {
+        r.chunk_id for r in searched.found.results
+    }
+    assert "Set `retry_policy` to choose." in [r.content for r in searched.ranked]
+    assert (searched.token_budget, searched.whole_first) == (3_000, True)
+    detailed = await retrieval.search_docs_text(query, detail="detailed")
+    assert detailed.token_budget == 10_000
+
+
+async def test_an_operator_s_budget_sizes_the_text_s_search_whatever_the_detail() -> None:
+    retrieval = await built(token_budget=500)
+    query = SearchDocsQuery(library=LIB, query="token")
+
+    for detail in ("concise", "detailed"):
+        searched = await retrieval.search_docs_text(query, detail=detail)
+        assert (searched.token_budget, searched.whole_first) == (500, False)
 
 
 async def test_coverage_says_when_the_answer_was_cut_short(retrieval: RetrievalModule) -> None:

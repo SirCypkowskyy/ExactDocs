@@ -33,6 +33,8 @@ from exactdocs.retrieval.adapters.driven.libsql_index import (
     search_backend,
     vector_backend,
 )
+from exactdocs.retrieval.adapters.driven.sqlite_fts import fts_row
+from exactdocs.retrieval.constants import FTS_COLUMNS
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
     ChunkId,
@@ -237,6 +239,42 @@ async def where(request: pytest.FixtureRequest) -> AsyncIterator[Build]:
 async def _opened(backend: LibsqlVectorBackend) -> LibsqlVectorBackend:
     await backend.open()
     return backend
+
+
+FORMAT_2_TABLE = (  # libSQL's search table before #732 added the split columns
+    "CREATE VIRTUAL TABLE {fts} USING fts5(heading, path, text, identifiers, "
+    "tokenize=\"unicode61 tokenchars '-_.'\")"
+)
+FORMAT_2_ROW = "INSERT INTO {fts} (rowid, heading, path, text, identifiers) VALUES (?, ?, ?, ?, ?)"
+EVERY_ROW = "SELECT rowid, * FROM {fts}"
+
+
+async def test_a_search_table_an_older_build_made_is_rebuilt_with_today_s_columns(
+    where: Build,
+) -> None:
+    backend = search_backend(where({}))
+    fts = f"{backend.prefix}_search"
+    await backend.engine.open()
+    await backend.engine.run(
+        [
+            (FORMAT_2_TABLE.format(fts=fts), ()),
+            (
+                FORMAT_2_ROW.format(fts=fts),
+                [7, "retryPolicy", "Client / Calls", "Tokenizers cut text.", "stale"],
+            ),
+        ],
+        atomic=True,
+    )
+    await backend.engine.close()
+
+    await backend.open()
+    try:
+        ((row,),) = await backend.engine.run([(EVERY_ROW.format(fts=fts), ())], atomic=False)
+    finally:
+        await backend.close()
+
+    expected = fts_row(7, ["Client", "Calls", "retryPolicy"], "Tokenizers cut text.")
+    assert list(row) == [expected["rowid"], *(expected[name] for name, _ in FTS_COLUMNS)]
 
 
 async def test_vectors_are_libsql_vectors_in_a_libsql_vector_index(where: Build) -> None:

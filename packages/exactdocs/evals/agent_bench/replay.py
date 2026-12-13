@@ -260,6 +260,9 @@ async def searched(shape: shapes.Shape, server: shapes.Call, args: dict[str, Any
         The text and what each result showed; for the server's own results, its JSON and its
         snippets.
     """
+    if shape.served:
+        detail = "detailed" if args.get("detail") == "detailed" else "concise"
+        return await shapes.served_search(await server(SEARCH, args), server, detail)
     raw = await server(SEARCH, args)
     if shape.results != shapes.JSON:
         return await shapes.search_text(
@@ -391,9 +394,7 @@ async def scripted(
             break
         if d.chunk_id not in texts:
             chunk = await server(READ_CHUNK, {"chunk_id": d.chunk_id})
-            results.append(
-                shown(chunk) if shape.results == shapes.JSON else shapes.chunk_text(chunk)
-            )
+            results.append(shapes.read_text(shape, chunk))
             texts[d.chunk_id] = chunk["content"]
     row = row.model_copy(
         update={

@@ -299,7 +299,8 @@ A question that asks again what one answered agentically before is answered from
 With a `reranker` role (RET-02), a search's best candidates are reordered by the reranker.
 
 - `retrieval.steps` ends with `rerank` and the reranker's model, `coverage.reranked` counts them,
-  and each reranked result's `score` is the reranker's.
+  and each reranked result's `score` is the reranker's: from 0 to 1 for a cross-encoder (its
+  sigmoid; an in-process one's too since #747, where it was the logit).
 - When `limit` is more than the top N, the reranked results come first and the rest follow in the
   mode's order with the mode's scores, which are not comparable with the reranker's.
 - A reranker that times out or fails never fails the search. Results keep the mode's order with

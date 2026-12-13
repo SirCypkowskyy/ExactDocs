@@ -1,7 +1,7 @@
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Self
+from typing import Any, Self
 
 from exactdocs.retrieval.constants import (
     DEFAULT_AGENT_CACHE_TTL_DAYS,
@@ -112,6 +112,7 @@ from exactdocs.retrieval.ports.driving import (
     SaveProvider,
     SearchAllLibraries,
     SearchDocs,
+    SearchDocsText,
     SetAccountRetrieval,
     SetLibraryRetrieval,
     SetRoleThinking,
@@ -184,6 +185,7 @@ from exactdocs.retrieval.use_cases import (
     SaveModeRuleUseCase,
     SaveProviderUseCase,
     SearchAllLibrariesUseCase,
+    SearchDocsTextUseCase,
     SearchDocsUseCase,
     SetAccountRetrievalUseCase,
     SetLibraryRetrievalUseCase,
@@ -323,6 +325,8 @@ class RetrievalModule:
 
     search_docs: SearchDocs
     """Searches one exact library version (``search_docs``)."""
+    search_docs_text: SearchDocsText
+    """The same search, for ``search_docs``' text: its chunks and budget (#748)."""
     search_all_libraries: SearchAllLibraries
     """Searches the default version of every library (``search_all_docs``)."""
     index_manifest: IndexManifest
@@ -525,8 +529,9 @@ class RetrievalModule:
                 ``v`` finds its version, and a ref that names none is told them (#605). Without
                 it only the exact ref answers.
             clock: The time; the system clock without it.
-            query_docs_token_budget: Size budget of a ``query-docs`` answer, in estimated tokens;
-                ``None``: 1,000 when a reranker reordered the chunks, else 3,000.
+            query_docs_token_budget: Size budget of a ``query-docs`` answer and of
+                ``search_docs``' text, in estimated tokens; ``None``: 1,000 when a reranker
+                reordered the chunks, else 3,000.
             tracer: Observes every search and its stages; nothing is recorded without it.
             vectors: The vector store; no hybrid mode runs without it.
             embedding_models: Wraps the embedder the factory builds; nothing is embedded
@@ -717,13 +722,16 @@ class RetrievalModule:
             providers=providers,
         )
         return cls(
-            search_docs=SearchDocsUseCase(
-                versions=searchable,
-                known=known_versions,
-                modes=modes,
-                chunks=chunks,
-                tracer=tracer,
-                access=access,
+            **_searches(
+                SearchDocsUseCase(
+                    versions=searchable,
+                    known=known_versions,
+                    modes=modes,
+                    chunks=chunks,
+                    tracer=tracer,
+                    access=access,
+                ),
+                query_docs_token_budget,
             ),
             search_all_libraries=SearchAllLibrariesUseCase(
                 defaults=defaults,
@@ -859,3 +867,19 @@ class RetrievalModule:
             get_ai_usage=GetAiUsageUseCase(spend=ai_spend),
             get_spend_history=GetSpendHistoryUseCase(spend=ai_spend),
         )
+
+
+def _searches(search: SearchDocsUseCase, token_budget: int | None) -> dict[str, Any]:
+    """The module's two ports of one search: its results, and the same for ``search_docs``' text.
+
+    Args:
+        search: The search.
+        token_budget: The operator's size of the text, in estimated tokens; ``None``: the default.
+
+    Returns:
+        ``search_docs`` and ``search_docs_text``, as ``RetrievalModule`` takes them.
+    """
+    return {
+        "search_docs": search,
+        "search_docs_text": SearchDocsTextUseCase(search=search, token_budget=token_budget),
+    }

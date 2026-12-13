@@ -1,33 +1,33 @@
 # Decisions
 
 !!! abstract "TL;DR"
-    - One line per technical decision the user stories and the plan rely on: what was chosen, and
-      where the full record is when there is one.
-    - BM25 is FTS5 on SQLite and ParadeDB on PostgreSQL behind one port; persistence is SQLAlchemy
-      Core with one Alembic history; jobs are DBOS workflows.
-    - The REST API under `/api/v1` is the only API the web UI and the CLI use. MCP is stateless
-      Streamable HTTP at `/mcp`, with API tokens, and OAuth once ACL-01 is in.
-    - AI retrieval is opt-in: pydantic-ai provider profiles, sqlite-vec or pgvector, budgets that
-      degrade search and never fail it.
+    - BM25 uses FTS5 or ParadeDB. SQLAlchemy Core shares one Alembic history. DBOS runs jobs.
+    - The UI and CLI use `/api/v1`. MCP uses stateless Streamable HTTP at `/mcp`.
+    - AI retrieval is opt-in. Budget limits degrade search without failing it.
 
 ## Records
 
 | Record | What it decides |
 |---|---|
-| [AI retrieval decisions](ai-retrieval.md) | Embeddings, rerankers and LLMs on top of BM25, and sign-in for the Teams milestone |
-| [Documentation pages stay under 16 KiB](page-size.md) | When a docs page is split, and how its old anchors keep working |
-| [Benchmark history](benchmark-history.md) | Where every benchmark run is kept and how the *Every run* pages show it |
+| [AI retrieval](ai-retrieval.md) | Models, ranking and Teams sign-in |
+| [PR comparisons](pr-comparison.md) | Declaring contract changes |
+| [16 KiB page limit](page-size.md) | Page splits and old anchors |
+| [Benchmark history](benchmark-history.md) | Where to find every run |
 | [Eval environments and Dependabot](eval-environments-dependabot.md) | Why Dependabot leaves the coding tasks' pinned environments alone |
 | [Adding libraries over MCP](mcp-write-tools.md) | The `add_docs` and `import_status` tools, and who sees them |
-| [CI runs on our GCP self-hosted runners](ci-runners.md) | Where CI jobs run, why a fork's pull request never reaches our runners, and why publishing runs on fresh GitHub-hosted VMs |
+| [CI runs on our GCP self-hosted runners](ci-runners.md) | Where CI jobs run, and why forks and publishing never use our runners |
 | [Role rules](role-rules.md) | How provider groups, role values and GitHub organizations and teams become roles |
+| [Admin rule edits](admin-rule-edits.md) | How sign-in and rule edits preserve the last enabled admin |
 | [Retrieval mode rules](retrieval-mode-rules.md) | Who may use which retrieval mode, the order a search picks its mode in, and what a refusal does |
 | [The one-line notice and the `retrieval` field](retrieval-report.md) | What every result's notice says, how a search result reports the mode, its steps and models, and why the fields it replaced were removed at once |
 | [Hybrid fusion](hybrid-fusion.md) | How hybrid search fuses its halves |
+| [Identifier parts and prefixes in the full-text index](lexical-search.md) | Why SQLite's index ranks by identifiers split in every column and matches long words as prefixes |
 | [The release check](release-check.md) | Why the check for a newer release is off by default, asks PyPI, and goes through the instance's proxy |
 | [Smaller search results by default](result-size.md) | Three results or 1,000 tokens after a reranker, five results or 3,000 tokens without one |
 | [Paths that differ only in letter case](case-twin-paths.md) | Why an import on a case-insensitive disk leaves both twins out and lists them, rather than importing both |
 | [The judge grades on the facts a question asks for](judge-asked-facts.md) | How golden facts are split into asked and extra, what the agent benchmark's judge sees, and how recorded answers are judged again |
+| [Weak matches](weak-match.md) | Each reranker's weak-match threshold |
+| [Search text](search-text.md) | Best chunks whole in `search_docs` |
 
 ## All decisions
 
@@ -36,7 +36,7 @@
 | BM25 engine (diagram: [Retrieval modes](../flows/retrieval-modes.md)) | SQLite **FTS5** locally, **ParadeDB** (`pg_search`) on PostgreSQL, behind one search port, with a shared ranking test suite and a custom tokenizer for identifiers (SRCH-01) |
 | Version storage (diagram: [data model](../architecture/data-model.md)) | A version is a **manifest** (article path, tags, blob SHA) pointing at shared content;<br/>chunks are **deduplicated by (git blob SHA, chunking-config hash)**;<br/>the commit SHA lives on the version. Many tags and re-syncs stay cheap |
 | Library settings | Paths, tag rules and chunking are **per library**;<br/>editing them re-processes every version of the library (cheap thanks to dedup), so versions stay comparable |
-| Identifier tokenizer | Done **in Python before indexing**: expanded tokens (`camelCase` → `camel case`, `snake_case`, `--flag`, `pkg.mod.fn`) go into an extra indexed column, identical on FTS5 and pg_search |
+| Identifier tokenizer | Done **in Python before indexing**: expanded tokens (`camelCase` → `camel case`, `snake_case`, `--flag`, `pkg.mod.fn`) go into an extra indexed column, identical on FTS5 and pg_search. Since #732 FTS5 also ranks by the heading, path and text split this way ([record](lexical-search.md)) |
 | Chunker | Behind a port;<br/>the default adapter is **markdown-it-py** (issue #27: Chonkie's Markdown recipe needs the Hugging Face Hub and network, which breaks RUN-02, so it was dropped);<br/>heading-path and never-split guarantees are tested on the fixture repo whatever chunker is used |
 | Git | The **system `git` binary** (in the Docker image; documented requirement for `uvx`), for `--filter=blob:none`, shallow fetch and sparse checkout |
 | REST API | `/api/v1`, described by OpenAPI; the **only** API the web UI and the CLI use |
@@ -56,7 +56,7 @@
 | Refs containing `/` | Part of the path in MCP and context7 IDs (`/acme/payments/release/1.4`). REST routes are `/api/v1/libraries/{owner}/{repo}` and `.../versions/{ref:path}`, with the ref always last (servers decode `%2F` before routing, so encoded segments cannot work);<br/>routes that need a ref and an article path take both as query parameters (`?ref=` and `?path=`) |
 | Persistence | **SQLAlchemy Core** (async, no ORM) with aiosqlite;<br/>**one Alembic history** owned by bootstrap, with `render_as_batch=True` (SQLite) and FTS5 tables created via `op.execute`;<br/>tables prefixed per domain (`catalog_`, `retrieval_`, ...);<br/>**no cross-domain foreign keys** (other domains' IDs are held by value) |
 | Vector storage ([details](ai-retrieval/local-models.md#vector-store)) | One `VectorIndex` port;<br/>**sqlite-vec** on SQLite (float32 BLOBs, `vec_distance_cosine`), **pgvector** on PostgreSQL and Supabase;<br/>one table per embedding space (model, dimensions and input format recorded), exact search scoped to the active manifest;<br/>a model change builds a new space while BM25 answers. Replaces the earlier numpy brute force |
-| AI providers ([details](ai-retrieval/providers.md#provider-abstraction)) | Named provider profiles mapped to pydantic-ai providers, always built with explicit URLs and keys (never `OPENAI_API_KEY` and the like):<br/>custom OpenAI-compatible (base URL, optional key), OpenAI, OpenRouter, Anthropic (also Claude on Vertex AI and Azure AI Foundry), Azure OpenAI (key or Entra ID), Google Vertex AI and Gemini, Ollama, vLLM, LiteLLM and pydantic-ai's other OpenAI-SDK platforms;<br/>roles `embedding`, `reranker`, `llm`, `judge`;<br/>configured in env or a TOML file, or in the UI with keys sealed by the secret box (moving to bootstrap, #248);<br/>per-library overrides except the embedding model. Embeddings and rerankers sit behind our own ports (pydantic-ai `Embedder`, Cohere-compatible/TEI HTTP, fastembed) |
+| AI providers ([details](ai-retrieval/providers.md#provider-abstraction)) | Named provider profiles mapped to pydantic-ai providers, always built with explicit URLs and keys (never `OPENAI_API_KEY` and the like):<br/>custom OpenAI-compatible, OpenAI, OpenRouter, Anthropic, Azure OpenAI, Google Vertex AI and Gemini, Ollama, vLLM, LiteLLM and pydantic-ai's other OpenAI-SDK platforms;<br/>roles `embedding`, `reranker`, `llm`, `judge`;<br/>configured in env or a TOML file, or in the UI with keys sealed by the secret box (#248);<br/>per-library overrides except the embedding model. Embeddings and rerankers sit behind our own ports (pydantic-ai `Embedder`, Cohere-compatible/TEI HTTP, fastembed) |
 | Local models and images ([details](ai-retrieval/local-models.md#local-and-offline-models)) | Optional `exactdocs[local]` extra: **fastembed** on ONNX Runtime (CPU), default `BAAI/bge-small-en-v1.5` and `Xenova/ms-marco-MiniLM-L-6-v2`, loaded from `EXACTDOCS_MODELS_DIR` (default `<data dir>/models`), never downloaded at run time.<br/>Images: base (410 MB, BM25), `-ai` (560 MB), `-local` (950 MB, models included) |
 | AI cost ([details](ai-retrieval.md#cost-and-budgets)) | Token and USD budgets per instance, library and user (daily, monthly) in one database table: harness `SpendLimits` over a `BatchSpendStore` for LLM agents, retrieval's own check before each embedding batch or rerank call;<br/>LLM searches per minute limited inside retrieval;<br/>a limit degrades to a cheaper mode with a `fallback_reason`, never an error |
 | PostgreSQL and Supabase ([details](ai-retrieval.md#databases)) | psycopg 3 (already in the image through DBOS);<br/>DBOS's tables in the same database (`system_database_url` set to it, plus `dbos_system_schema`), never a separate system database;<br/>ParadeDB `pg_search` for BM25;<br/>on databases without it (Supabase), PostgreSQL full-text search behind the same search port;<br/>Supabase only as a database, session connections, pgvector in `extensions` |
@@ -67,7 +67,7 @@
 | Eval environments and Dependabot ([details](eval-environments-dependabot.md)) | The coding tasks' environments (`evals/coding/environments/*`) pin one old library version each on purpose; Dependabot opens no version or security PRs for them (`open-pull-requests-limit: 0`, every dependency ignored, no `target-branch`);<br/>their alerts are dismissed as "vulnerable code is not actually used", since they run only in the evals' offline sandbox |
 | Elasticsearch client ([backend](../configuration/index-backends/elasticsearch.md)) | The `exactdocs[elasticsearch]` extra stays on the **8.x client**, which talks to Elasticsearch 8 and 9, while the 9.x client refuses 8;<br/>Dependabot ignores its major updates (`.github/dependabot.yml`), so 9.x comes only after Elasticsearch 8 support is dropped |
 | Adding libraries over MCP ([details](mcp-write-tools.md)) | Two tools, `add_docs` and `import_status`, on the existing ingestion driving ports;<br/>only for callers who may create libraries (instance admins and `[library_creation].groups`, #110), hidden from everyone else with FastMCP's component-level `auth=` (fallback: listed, and a call is refused);<br/>no removal over MCP; `https://` sources only, from `EXACTDOCS_MCP_IMPORT_HOSTS`, never a private or metadata address. Built in #613 |
-| CI runners ([details](ci-runners.md)) | Every self-hosted job on our **GCP runners** `[self-hosted, linux, ARM64, exactdocs, gcp]` (four 2-vCPU ARM64 VMs since 28 November 2026, persistent);<br/>`RUNNER_MODE=self-hosted`, `hybrid` moves CI back to GitHub-hosted runners;<br/>a fork's pull request always on GitHub-hosted `ubuntu-24.04`, after approval;<br/>publishing (PyPI, images, signing, GitHub Release, Pages, GHCR retention) always on GitHub-hosted runners |
+| CI runners ([details](ci-runners.md)) | Every self-hosted job on our **GCP runners** `[self-hosted, linux, ARM64, exactdocs, gcp]` (four persistent 2-vCPU ARM64 VMs);<br/>`RUNNER_MODE=self-hosted`, `hybrid` moves CI back to GitHub-hosted runners;<br/>a fork's pull request always on GitHub-hosted `ubuntu-24.04`, after approval;<br/>publishing (PyPI, images, signing, GitHub Release, Pages, GHCR retention) always on GitHub-hosted runners |
 | Role rules ([details](role-rules.md)) | A rule maps a provider's group, role value, GitHub organization or team to `instance_admin`, `create_libraries` or a library role;<br/>library roles computed at every request (never written as grants), instance admin stored and recomputed at sign-in and each membership check;<br/>rules for every library leave out private libraries; a rule matches only its provider's accounts; role values in their own table |
 | Default library role ([setting](../configuration/sign-in/index.md#let-every-account-read-every-library)) | `[auth] default_library_role`, `viewer` only, is a configured role rule of source `everyone` that matches every enabled account (local, any provider, Cloudflare Access) on every library that is not private;<br/>worked out at every request like the other rules, so nothing to clean up when it is removed; never creation or instance admin. Built in #664 |
 | Retrieval mode rules ([details](retrieval-mode-rules.md)) | A mode rule per account role or group, kept by retrieval (identity only names the role and groups);<br/>matching rules add up, `bm25` always allowed, no rule means every mode, no exception for operators;<br/>the mode is the call's, the account's own, the library's, the instance's, the best available;<br/>a call for a mode that is not allowed is refused (`mode_not_allowed`), a default falls back. Built in #731 |

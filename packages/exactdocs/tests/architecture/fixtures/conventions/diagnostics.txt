@@ -1,0 +1,57 @@
+constant_outside_constants.py:5: constant-outside-constants: move `PAGE_SIZE` to the package's `constants.py` (or `constants/`)
+constant_outside_constants.py:7: constant-outside-constants: move `_TIMEOUT` to the package's `constants.py` (or `constants/`)
+constant_outside_constants.py:9: constant-outside-constants: move `retries` to the package's `constants.py` (or `constants/`)
+constant_outside_constants.py:13: constant-not-final: annotate `LOW` as `Final[<type>]`
+constant_outside_constants.py:13: constant-not-final: annotate `HIGH` as `Final[<type>]`
+constant_outside_constants.py:13: constant-outside-constants: move `LOW` to the package's `constants.py` (or `constants/`)
+constant_outside_constants.py:13: constant-outside-constants: move `HIGH` to the package's `constants.py` (or `constants/`)
+constant_outside_constants.py:17: constant-not-final: annotate `FIRST` as `Final[<type>]`
+constant_outside_constants.py:17: constant-not-final: annotate `SECOND` as `Final[<type>]`
+constant_outside_constants.py:17: constant-outside-constants: move `FIRST` to the package's `constants.py` (or `constants/`)
+constant_outside_constants.py:17: constant-outside-constants: move `SECOND` to the package's `constants.py` (or `constants/`)
+constant_outside_constants.py:20: constant-outside-constants: move `TRIED` to the package's `constants.py` (or `constants/`)
+constant_outside_constants.py:23: constant-outside-constants: move `TRIED_TOO` to the package's `constants.py` (or `constants/`)
+constant_outside_constants.py:26: constant-outside-constants: move `BRANCHED` to the package's `constants.py` (or `constants/`)
+pkg/constants.py:5: constant-not-final: annotate `PAGE_SIZE` as `Final[<type>]`
+pkg/constants.py:7: constant-not-final: annotate `TIMEOUT` as `Final[<type>]`
+pkg/constants.py:9: constant-not-final: annotate `RETRIES` as `Final[<type>]`
+pkg/constants.py:11: constant-not-final: annotate `LOW` as `Final[<type>]`
+pkg/constants.py:11: constant-not-final: annotate `HIGH` as `Final[<type>]`
+pkg/constants.py:14: constant-not-final: annotate `BRANCHED` as `Final[<type>]`
+pkg/constants/_limits.py:5: constant-without-docstring: add a """docstring""" on the line after `PAGE_SIZE`
+pkg/constants/_limits.py:6: constant-without-docstring: add a """docstring""" on the line after `TIMEOUT`
+pkg/constants/_limits.py:8: constant-without-docstring: add a """docstring""" on the line after `RETRIES`
+function_without_docstring.py:6: function-without-docstring: document `public` (Google style; private functions too)
+function_without_docstring.py:10: function-without-docstring: document `_private` (Google style; private functions too)
+function_without_docstring.py:17: function-without-docstring: document `outer.inner` (Google style; private functions too)
+function_without_docstring.py:22: function-without-docstring: document `outer.in_a_block` (Google style; private functions too)
+function_without_docstring.py:29: function-without-docstring: document `Thing.method` (Google style; private functions too)
+function_without_docstring.py:32: function-without-docstring: document `Thing._helper` (Google style; private functions too)
+function_without_docstring.py:35: function-without-docstring: document `Thing.__eq__` (Google style; private functions too)
+function_without_docstring.py:43: function-without-docstring: document `parse` (Google style; private functions too)
+docstring_missing_args.py:4: docstring-missing-args: `no_section`: list name under `Args:`
+docstring_missing_args.py:8: docstring-missing-args: `one_missing`: list loud under `Args:`
+docstring_missing_args.py:16: docstring-missing-args: `star_args`: list options under `Args:`
+docstring_missing_args.py:24: docstring-missing-args: `nested_entry_is_not_a_parameter`: list depth under `Args:`
+docstring_missing_args.py:36: docstring-missing-args: `Thing.method`: list value under `Args:`
+docstring_missing_args.py:40: docstring-missing-args: `Thing.build`: list size under `Args:`
+docstring_missing_returns.py:6: docstring-missing-returns: `total`: describe the result under `Returns:`
+docstring_missing_returns.py:15: docstring-missing-returns: `fetch`: describe the result under `Returns:`
+docstring_missing_returns.py:20: docstring-missing-returns: `unannotated`: describe the result under `Returns:`
+docstring_missing_returns.py:25: docstring-missing-returns: `numbers`: describe the result under `Yields:`
+docstring_missing_returns.py:34: docstring-missing-returns: `quoted`: describe the result under `Returns:`
+field_without_docstring.py:13: field-without-docstring: `Point.x`: add a """docstring""" on the line after it
+field_without_docstring.py:24: field-without-docstring: `Query.text`: add a """docstring""" on the line after it
+field_without_docstring.py:32: field-without-docstring: `Subquery.depth`: add a """docstring""" on the line after it
+model_without_attribute_docstrings.py:7: model-without-attribute-docstrings: `Plain`: set `use_attribute_docstrings=True` in its `model_config` (or inherit it) so field docstrings reach the schemas
+model_without_attribute_docstrings.py:11: model-without-attribute-docstrings: `Frozen`: set `use_attribute_docstrings=True` in its `model_config` (or inherit it) so field docstrings reach the schemas
+model_without_attribute_docstrings.py:17: model-without-attribute-docstrings: `Child`: set `use_attribute_docstrings=True` in its `model_config` (or inherit it) so field docstrings reach the schemas
+model_without_attribute_docstrings.py:21: model-without-attribute-docstrings: `Settings`: set `use_attribute_docstrings=True` in its `model_config` (or inherit it) so field docstrings reach the schemas
+dataclass_flags.py:8: dataclass-flags: `Bare`: add frozen=True, slots=True, kw_only=True, or mark the decorator line with `# conventions: allow-mutable-dataclass|allow-dict|allow-positional -- <reason>`
+dataclass_flags.py:13: dataclass-flags: `Positional`: add kw_only=True, or mark the decorator line with `# conventions: allow-mutable-dataclass|allow-dict|allow-positional -- <reason>`
+dataclass_flags.py:18: dataclass-flags: `Mutable`: add frozen=True, or mark the decorator line with `# conventions: allow-mutable-dataclass|allow-dict|allow-positional -- <reason>`
+dataclass_flags.py:23: dataclass-flags: `ExplicitlyMutable`: add frozen=True, or mark the decorator line with `# conventions: allow-mutable-dataclass|allow-dict|allow-positional -- <reason>`
+dataclass_flags.py:28: dataclass-flags: `WrongMarker`: add frozen=True, or mark the decorator line with `# conventions: allow-mutable-dataclass|allow-dict|allow-positional -- <reason>`
+dataclass_flags.py:33: dataclass-flags: `Aliased`: add slots=True, kw_only=True, or mark the decorator line with `# conventions: allow-mutable-dataclass|allow-dict|allow-positional -- <reason>`
+marker_without_reason.py:6: exception-marker-without-reason: `allow-mutable-dataclass` on `NoDashes` needs a reason: `# conventions: allow-mutable-dataclass -- why`
+marker_without_reason.py:11: exception-marker-without-reason: `allow-mutable-dataclass` on `EmptyReason` needs a reason: `# conventions: allow-mutable-dataclass -- why`

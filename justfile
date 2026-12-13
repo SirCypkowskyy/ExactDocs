@@ -69,9 +69,18 @@ test-integration *args:
 test-durations:
     uv run pytest --store-durations --clean-durations -q
 
+# Report source architecture debt without suppressing existing checks
+arch-report:
+    uv run python packages/exactdocs/tests/architecture/report_modules.py
+    cd {{ web }} && node scripts/architecture.mjs
+
 # Architecture rules only (ArchUnitPython)
 arch:
     uv run pytest packages/exactdocs/tests/architecture -q
+
+# Compare the offline results of two trusted local commits with the current fixture
+compare-revisions base head="HEAD":
+    uv run --frozen python packages/exactdocs/tests/fixtures/compare_revisions.py {{quote(base)}} {{quote(head)}}
 
 # Acceptance scenarios (behave); e.g. `just bdd packages/exactdocs/features/search.feature`
 bdd *args:

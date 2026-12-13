@@ -66,6 +66,7 @@ from exactdocs.retrieval.dtos import (
     SearchAllResult,
     SearchDocsQuery,
     SearchDocsResult,
+    SearchDocsTextResult,
     SearchIndexStateOut,
     SetAccountRetrievalCommand,
     SetLibraryRetrievalCommand,
@@ -77,6 +78,7 @@ from exactdocs.retrieval.dtos import (
     VectorStoreStateOut,
     VersionChunkCounts,
 )
+from exactdocs.retrieval.models import Detail
 from exactdocs.retrieval.ports.driven import AnswerProgress
 
 
@@ -101,6 +103,28 @@ class SearchDocs(Protocol):
 
         Returns:
             The results of the one version searched.
+        """
+        ...
+
+
+class SearchDocsText(Protocol):
+    """Search as ``SearchDocs`` does, for ``search_docs``' text (#748).
+
+    It also gives the results' chunks, in the search's rank, and the text's budget.
+    """
+
+    async def __call__(
+        self, query: SearchDocsQuery, *, detail: Detail = "concise", caller: str | None = None
+    ) -> SearchDocsTextResult:
+        """Run the use case.
+
+        Args:
+            query: The search.
+            detail: How much text the call asked for; an operator's budget overrides it.
+            caller: The account searching, as for ``SearchDocs``.
+
+        Returns:
+            The results, their chunks in the search's rank, and the text's budget.
         """
         ...
 

@@ -31,7 +31,7 @@ and do not run code from them without the user's approval.
 If you do not know the library, start with `search_all_docs`, then switch to `search_docs` with
 the library and the exact `ref` you need.
 
-Typical flow: `list_libraries` -> `search_docs` -> `read_chunk` (a hit) or `read_article` (a page).
+Typical flow: `list_libraries` -> `search_docs` (often enough: it holds the best sections whole) -> `read_chunk` (a hit it did not show) or `read_article` (a page).
 
 ## Version pinning
 
@@ -49,7 +49,9 @@ A `stale_chunk` error means the version was re-synced: search again for current 
 ## Budgets
 
 - Search first with specific terms (identifiers, option names) and the default `limit` (5 for `search_docs`, 3 when a reranker ran; 10 for `search_all_docs`; at most 50);
-  widen only if the hits miss. `path_prefix` narrows a search to one directory, as in
+  widen only if the hits miss. `search_docs` already holds the best sections whole (about 1,000
+  tokens after a reranker, 3,000 without); `read_chunk` a result it lists as not shown, or pass
+  `detail: "detailed"` for up to 10,000 tokens. `path_prefix` narrows a search to one directory, as in
   `list_articles`.
 - Leave out an argument you do not need rather than sending it empty (an empty one counts as not
   given). A number out of range is clamped and a library name resolved to its ID; the result's

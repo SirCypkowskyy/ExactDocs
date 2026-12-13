@@ -26,6 +26,7 @@ behind it, is on [Recommended defaults](../benchmark/defaults.md).
 | Cap what models may spend | [Budgets and rate limits](budgets.md) |
 | Limit modes per role or group, or pick your own default | [Who may use which mode](mode-rules.md) |
 | Rerank results with a cross-encoder or an LLM | [Reranker and LLM judge](reranking.md) |
+| Know when a reranked search found nothing that matches well | [Weak matches](weak-matches.md) |
 | Let an agent browse the docs | [Agentic search](agentic.md) |
 | Answer repeated questions from a cache | [Re-asked questions](answer-cache.md) |
 | Run models with no network | [Local models](local-models.md) |
@@ -34,7 +35,7 @@ behind it, is on [Recommended defaults](../benchmark/defaults.md).
 
 | Mode | Needs | What it does |
 |---|---|---|
-| `bm25` | nothing | Full-text search: SQLite FTS5, or on PostgreSQL `pg_search` or full-text search.<br/>Identifiers are indexed whole and by their parts (`camelCase`, `snake_case`, `pkg.mod.fn`) |
+| `bm25` | nothing | Full-text search: SQLite FTS5, or on PostgreSQL `pg_search` or full-text search.<br/>Identifiers are indexed whole and by their parts (`camelCase`, `snake_case`, `pkg.mod.fn`).<br/>On SQLite a word of four characters or more also finds the longer words it begins (`tokenizer` finds `tokenizers`) |
 | `vector` | an embedding model | Vector search alone: the version's chunks nearest to the query's embedding, with no BM25 half.<br/>Never a default; for comparing what the embedding model finds on its own |
 | `hybrid` | an embedding model | BM25 and vector search fused by their scores, each scaled to 0..1 and weighed evenly (the top 50 of each), within the version |
 | `hybrid_hyde` | an embedding model and an LLM | HyDE: the LLM writes a short hypothetical answer, whose embedding searches the vector half while BM25 keeps the query.<br/>Cached per query, version and model |

@@ -123,8 +123,11 @@ _CELL_SPECIFIER: Final[re.Pattern[str]] = re.compile(
     r"(?:^|(?<=\s))(?:(\d+)\*)?(?:(\d+)?(?:\.(\d+))?\+)?[<^>]?(?:\.[<^>])?[adehlmsv]?$"
 )
 """The specifier before a table cell's separator: ``2+``, ``3*``, ``a``, ``.2+^.^``..."""
-_ATTRIBUTE_ITEM: Final[re.Pattern[str]] = re.compile(r"((?:[^,\"']|\"[^\"]*\"?|'[^']*'?)*),")
-"""One item of an attribute list (with a comma after it): up to a comma outside quotes."""
+_ATTRIBUTE_ITEM: Final[re.Pattern[str]] = re.compile(
+    r"((?:[^,\"']|\"[^\"]*\"|'[^']*')*(?:\"[^\"]*|'[^']*)?),"
+)
+"""One item of an attribute list (with a comma after it): up to a comma outside quotes. Only the
+last quote of an item may be left open, so the pattern splits a run one way only (no ReDoS)."""
 _SHORTHAND: Final[re.Pattern[str]] = re.compile(r"^[\w-]*[#.%][\w-]")
 """A block style with shorthands: ``#id``, ``.role``, ``%option`` (``source%linenums``)."""
 _TABLE: Final[re.Pattern[str]] = re.compile(r"^[|,:!]={3,}$")

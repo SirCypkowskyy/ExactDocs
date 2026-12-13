@@ -246,9 +246,26 @@ async def test_the_reranker_scores_each_document_in_small_batches(
 
     scores = await reranker.rerank("retry failed calls", ["retry calls", "tokens", "failed"])
 
-    assert scores == [2.0, 0.0, 1.0]
+    # The model's logits 2, 0 and 1, as their sigmoid (#747): 0 to 1, in the same order.
+    assert scores == pytest.approx([0.8807971, 0.5, 0.7310586])
     assert model.batch_sizes == [8]
     assert await reranker.rerank("q", []) == []
+
+
+class ExtremeCrossEncoder:
+    """Gives logits far outside what a float's exponent can hold."""
+
+    def rerank(self, query: str, documents: Iterable[str], **kwargs: object) -> Iterator[float]:
+        del query, documents, kwargs
+        return iter([-1000.0, 1000.0])
+
+
+async def test_extreme_logits_become_zero_and_one_without_overflowing(
+    executor: ThreadPoolExecutor,
+) -> None:
+    reranker = LocalReranker(model=ExtremeCrossEncoder(), executor=executor)
+
+    assert await reranker.rerank("q", ["a", "b"]) == [0.0, 1.0]
 
 
 @pytest.mark.parametrize(
@@ -290,7 +307,7 @@ async def test_a_search_is_not_starved_while_document_batches_hold_their_pool() 
         )
 
         assert query.vectors == ((5.0, 0.0),)
-        assert scores == [1.0, 0.0]
+        assert scores == pytest.approx([0.7310586, 0.5])  # logits 1 and 0
         assert not any(task.done() for task in ingestion)  # the batches are still blocked
         model.release.set()
         done = await asyncio.gather(*ingestion)

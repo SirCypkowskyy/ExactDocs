@@ -1,5 +1,5 @@
 from collections import Counter
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
@@ -22,13 +22,17 @@ from exactdocs.identity.models import (
     Preferences,
     Role,
     RoleRule,
+    RoleSnapshot,
     Session,
     SignInAttempt,
+    SignInRules,
     SubjectKind,
     Username,
+    keeps_an_enabled_admin,
     known_sign_ins_prefix,
+    sign_in_role,
 )
-from exactdocs.identity.ports.driven import AttachOutcome, LinkOutcome
+from exactdocs.identity.ports.driven import AttachOutcome, LinkOutcome, RecomputeRoles
 from exactdocs_kernel import Sort, SortValue, is_after
 
 
@@ -36,7 +40,7 @@ from exactdocs_kernel import Sort, SortValue, is_after
 class InMemoryAccountRepository:
     """Implements ``ports.driven.AccountRepository``. For tests."""
 
-    accounts: dict[Username, Account] = field(default_factory=dict)
+    accounts: MutableMapping[Username, Account] = field(default_factory=dict)
     """The accounts, by username."""
 
     async def add_first(self, account: Account) -> bool:
@@ -88,14 +92,13 @@ class InMemoryAccountRepository:
         account = await self.get_by_id(account_id)
         if account is None:
             return True
-        if disabled_at is not None and account.is_operator and not account.is_disabled:
-            others = [
-                a
-                for a in self.accounts.values()
-                if a.id != account_id and a.is_operator and not a.is_disabled
-            ]
-            if not others:
-                return False
+        if (
+            disabled_at is not None
+            and account.is_operator
+            and not account.is_disabled
+            and not keeps_an_enabled_admin(self.accounts.values(), {account_id: Role.USER})
+        ):
+            return False
         self.accounts[account.username] = replace(account, disabled_at=disabled_at)
         return True
 
@@ -152,6 +155,33 @@ class InMemoryAccountRepository:
             account.last_active_at is None or account.last_active_at < hour
         ):
             self.accounts[account.username] = replace(account, last_active_at=hour)
+
+
+def _current_accounts(store: InMemoryAccountRepository) -> tuple[Account, ...]:
+    """Read all accounts without yielding the current turn.
+
+    Args:
+        store: The account repository shared by both writers.
+
+    Returns:
+        A snapshot of immutable accounts.
+    """
+    return tuple(store.accounts.values())
+
+
+def _apply_roles(store: InMemoryAccountRepository, roles: Mapping[AccountId, Role]) -> None:
+    """Stage the whole batch before publishing any account changes.
+
+    Args:
+        store: The account repository shared by both writers.
+        roles: Approved replacements.
+    """
+    updates = {
+        name: replace(account, role=roles[account.id])
+        for name, account in store.accounts.items()
+        if account.id in roles and account.role is not roles[account.id]
+    }
+    store.accounts.update(updates)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -522,6 +552,45 @@ class InMemoryExternalIdentityRepository:
     roles: dict[AccountId, frozenset[str]] = field(default_factory=dict)
     """Each linked account's role claim values."""
 
+    role_repository: InMemoryRoleRuleRepository = field(init=False, repr=False, compare=False)
+    """The rule store shared by edits and sign-in."""
+
+    def __post_init__(self) -> None:
+        """Bind the rule editor to these accounts and origin memberships."""
+        repository = InMemoryRoleRuleRepository(
+            accounts=self.accounts, memberships=self._memberships, rules={}
+        )
+        object.__setattr__(self, "role_repository", repository)
+
+    def _sign_in_role(
+        self,
+        identity: ExternalIdentity,
+        groups: frozenset[str],
+        roles: frozenset[str],
+        policy: SignInRules,
+    ) -> Role:
+        """Resolve the role before publishing the identity changes.
+
+        Args:
+            identity: The proposed origin.
+            groups: Current provider groups.
+            roles: Current provider roles.
+            policy: Configured policy or fixed provider role.
+
+        Returns:
+            The role authorized for this write.
+        """
+        found = Memberships(provider=identity.provider, groups=groups, roles=roles)
+        return sign_in_role(
+            RoleSnapshot(
+                stored=tuple(self.role_repository.rules.values()),
+                accounts=_current_accounts(self.accounts),
+                memberships={identity.account_id: found},
+            ),
+            identity.account_id,
+            policy,
+        )
+
     async def get(self, issuer: str, subject: str) -> ExternalIdentity | None:
         """Return the link of this identity, or ``None``.
 
@@ -623,6 +692,8 @@ class InMemoryExternalIdentityRepository:
         identity: ExternalIdentity,
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
+        *,
+        role_policy: SignInRules,
     ) -> LinkOutcome:
         """Store a new account, its link, its groups and its roles, all or nothing.
 
@@ -631,48 +702,53 @@ class InMemoryExternalIdentityRepository:
             identity: Its link.
             groups: Its groups.
             roles: Its role claim values.
+            role_policy: The configured policy to evaluate during the write.
 
         Returns:
-            ``created``, ``username_taken`` or ``already_linked``.
+            The created account, ``username_taken`` or ``already_linked``.
         """
         if (identity.issuer, identity.subject) in self.links:
             return "already_linked"
+        account = replace(account, role=self._sign_in_role(identity, groups, roles, role_policy))
         if not await self.accounts.add(account):
             return "username_taken"
         self.links[identity.issuer, identity.subject] = identity
         self.groups[account.id] = groups
         self.roles[account.id] = roles
-        return "created"
+        return account
 
     async def record_check(
         self,
         identity: ExternalIdentity,
         *,
-        role: Role,
+        role_policy: SignInRules,
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
-    ) -> None:
+    ) -> Role:
         """Store a successful sign-in or revalidation.
 
         Args:
             identity: The link as it is now.
-            role: The account's role now.
+            role_policy: The configured policy to evaluate during the write.
             groups: The account's groups now.
             roles: The account's role claim values now.
+
+        Returns:
+            The role committed with this sign-in.
         """
+        authorized = self._sign_in_role(identity, groups, roles, role_policy)
+        _apply_roles(self.accounts, {identity.account_id: authorized})
         self.links[identity.issuer, identity.subject] = identity
         self.groups[identity.account_id] = groups
         self.roles[identity.account_id] = roles
-        account = await self.accounts.get_by_id(identity.account_id)
-        if account is not None:
-            self.accounts.accounts[account.username] = replace(account, role=role)
+        return authorized
 
     async def record_revalidation(
         self,
         claimed: ExternalIdentity,
         checked: ExternalIdentity,
         *,
-        role: Role,
+        role_policy: SignInRules,
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
     ) -> bool:
@@ -681,7 +757,7 @@ class InMemoryExternalIdentityRepository:
         Args:
             claimed: The link as ``claim_due`` returned it.
             checked: The link after the check.
-            role: The account's role now.
+            role_policy: The configured policy to evaluate during the write.
             groups: The account's groups now.
             roles: The account's role claim values now.
 
@@ -694,7 +770,7 @@ class InMemoryExternalIdentityRepository:
             return False
         if _revision(current) != _revision(claimed):
             return False
-        await self.record_check(checked, role=role, groups=groups, roles=roles)
+        await self.record_check(checked, role_policy=role_policy, groups=groups, roles=roles)
         return True
 
     async def revoke(self, account_id: AccountId, now: datetime) -> None:
@@ -776,6 +852,14 @@ class InMemoryExternalIdentityRepository:
         Returns:
             For each account with an origin: its provider, groups and role claim values.
         """
+        return self._memberships()
+
+    def _memberships(self) -> dict[AccountId, Memberships]:
+        """Read the origin links and claims without giving up the event loop.
+
+        Returns:
+            The current memberships by account.
+        """
         return {
             ln.account_id: Memberships(
                 provider=ln.provider,
@@ -785,18 +869,6 @@ class InMemoryExternalIdentityRepository:
             for ln in self.links.values()
             if ln.is_origin
         }
-
-    async def set_roles(self, roles: Mapping[AccountId, Role]) -> None:
-        """Set the role of accounts created through a provider.
-
-        Args:
-            roles: The new role of each account; a local account's never changes.
-        """
-        origins = await self.memberships_by_account()
-        for account_id, role in roles.items():
-            account = await self.accounts.get_by_id(account_id)
-            if account is not None and account_id in origins:
-                self.accounts.accounts[account.username] = replace(account, role=role)
 
     async def memberships_of(self, account_id: AccountId) -> Memberships:
         """Return the account's origin provider, groups and role claim values.
@@ -819,8 +891,12 @@ class InMemoryExternalIdentityRepository:
 class InMemoryRoleRuleRepository:
     """Implements ``ports.driven.RoleRuleRepository``. For tests."""
 
-    rules: dict[str, RoleRule] = field(default_factory=dict)
-    """The stored rules, by ID, oldest first."""
+    accounts: InMemoryAccountRepository
+    """Account store shared with the identity links."""
+    memberships: Callable[[], Mapping[AccountId, Memberships]]
+    """Current origin memberships."""
+    rules: dict[str, RoleRule]
+    """Stored rules in insertion order."""
 
     async def stored(self) -> list[RoleRule]:
         """Return every stored rule, oldest first.
@@ -830,30 +906,60 @@ class InMemoryRoleRuleRepository:
         """
         return list(self.rules.values())
 
-    async def add(self, rule: RoleRule) -> bool:
+    async def add(self, rule: RoleRule, *, recompute: RecomputeRoles | None) -> bool:
         """Store a rule unless its provider has the same source and grant stored.
 
         Args:
             rule: The rule.
+            recompute: Decide account roles in this write turn, or ``None`` for a library rule.
 
         Returns:
             Whether it was stored.
         """
         if any(_same_rule(rule, other) for other in self.rules.values()):
             return False
-        self.rules[rule.id] = rule
+        proposed = {**self.rules, rule.id: rule}
+        self._publish_rule_edit(proposed, recompute)
         return True
 
-    async def remove(self, rule_id: str) -> RoleRule | None:
+    async def remove(self, rule_id: str, *, recompute: RecomputeRoles | None) -> RoleRule | None:
         """Remove a rule.
 
         Args:
             rule_id: Its ID.
+            recompute: Decide account roles in this write turn, or ``None`` for a library rule.
 
         Returns:
             The rule removed, or ``None``.
         """
-        return self.rules.pop(rule_id, None)
+        proposed = self.rules.copy()
+        removed = proposed.pop(rule_id, None)
+        if removed is not None:
+            self._publish_rule_edit(proposed, recompute)
+        return removed
+
+    def _publish_rule_edit(
+        self, proposed: dict[str, RoleRule], recompute: RecomputeRoles | None
+    ) -> None:
+        """Stage every replacement before publishing either map, without yielding.
+
+        Args:
+            proposed: The next stored rules.
+            recompute: The decision for an instance rule.
+        """
+        if recompute is not None:
+            snapshot = RoleSnapshot(
+                stored=tuple(proposed.values()),
+                accounts=_current_accounts(self.accounts),
+                memberships=self.memberships(),
+            )
+            roles = recompute(snapshot)
+            _apply_roles(
+                self.accounts,
+                {key: value for key, value in roles.items() if key in snapshot.memberships},
+            )
+        self.rules.clear()
+        self.rules.update(proposed)
 
 
 def _same_rule(one: RoleRule, other: RoleRule) -> bool:

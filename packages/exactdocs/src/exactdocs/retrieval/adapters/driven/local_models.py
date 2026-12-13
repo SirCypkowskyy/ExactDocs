@@ -8,6 +8,7 @@ many run at once, so the event loop never waits on a model. Nothing leaves the p
 """
 
 import asyncio
+import math
 from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import Executor
 from dataclasses import dataclass, field
@@ -27,7 +28,7 @@ from exactdocs.retrieval.errors import (
     ProviderUnsupportedError,
     RerankerError,
 )
-from exactdocs.retrieval.models import EmbeddedTexts
+from exactdocs.retrieval.models import EmbeddedTexts, model_key
 from exactdocs.retrieval.ports.driven import Embeddings
 
 
@@ -155,7 +156,7 @@ class LocalEmbeddingModels:
             embedder=handle,
             name=name,
             batch_size=min(batch_size, LOCAL_EMBEDDING_BATCH),
-            query_instruction=LOCAL_QUERY_INSTRUCTIONS.get(name.partition(":")[2].lower(), ""),
+            query_instruction=LOCAL_QUERY_INSTRUCTIONS.get(model_key(name.partition(":")[2]), ""),
         )
 
 
@@ -289,7 +290,8 @@ class LocalReranker:
             documents: The candidates' text.
 
         Returns:
-            One score per document, in their order.
+            One score per document, in their order, from 0 to 1: the sigmoid of the model's
+            logit, as TEI and sentence-transformers give it (#747).
 
         Raises:
             RerankerError: The model failed or answered with the wrong number of scores.
@@ -310,12 +312,29 @@ class LocalReranker:
         """Score (in the executor).
 
         Args:
-            query: The query.
+            query: The query text.
             documents: The documents.
 
         Returns:
-            The scores.
+            The sigmoid of each logit fastembed gives.
         """
         return [
-            float(s) for s in self.model.rerank(query, documents, batch_size=LOCAL_RERANK_BATCH)
+            _sigmoid(float(s))
+            for s in self.model.rerank(query, documents, batch_size=LOCAL_RERANK_BATCH)
         ]
+
+
+def _sigmoid(logit: float) -> float:
+    """Map a logit to 0..1 without overflowing; a non-finite one stays as it is (refused later).
+
+    Args:
+        logit: The logit.
+
+    Returns:
+        Its sigmoid.
+    """
+    if not math.isfinite(logit):
+        return logit
+    if logit >= 0:
+        return 1 / (1 + math.exp(-logit))
+    return math.exp(logit) / (1 + math.exp(logit))

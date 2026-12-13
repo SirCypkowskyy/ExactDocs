@@ -33,7 +33,7 @@ auto_create_users = true
 |---|---|---|---|
 | `team_domain` | `EXACTDOCS_AUTH__CLOUDFLARE_ACCESS__TEAM_DOMAIN` | required | `https://<team>.cloudflareaccess.com`.<br/>The tokens' issuer (`iss`); the signing keys are read from `<team_domain>/cdn-cgi/access/certs` |
 | `audience` | `..._AUDIENCE='["<aud>"]'` | required | The Access application's **Application Audience (AUD) tag**, one or more. A token must name one of them |
-| `admin_emails` | `..._ADMIN_EMAILS='["ada@acme.com"]'` | `[]` | People with these emails (compared case-insensitively) get the role `admin`; everyone else Access signs in is a `user`.<br/>Decided again at every visit |
+| `admin_emails` | `..._ADMIN_EMAILS='["ada@acme.com"]'` | `[]` | People with these emails (compared case-insensitively) get the role `admin`; everyone else Access signs in is a `user`.<br/>ExactDocs checks the role on every visit. If the change would demote the last enabled admin, it refuses access. |
 | `auto_create_users` | `..._AUTO_CREATE_USERS` | `true` | Create an account at a person's first visit.<br/>When `false`, only people whose account was created earlier get in |
 | `service_tokens` | `..._SERVICE_TOKENS='{"<client id>": "ci-bot"}'` | `{}` | Access service token client ID (`<id>.access`, the token's `common_name`) to the username of an **existing** account it acts as.<br/>An unlisted service token signs nobody in |
 

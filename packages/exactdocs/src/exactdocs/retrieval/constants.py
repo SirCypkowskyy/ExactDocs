@@ -91,7 +91,13 @@ CHARS_PER_TOKEN: Final[int] = 4
 POINTER_TEXT: Final[str] = "Too large for the size budget; fetch it with read_chunk."
 """Stands in for a chunk too large for the size budget."""
 MORE_MATCHES: Final[str] = "More matches exist than the limit allowed."
-"""What ``view_search`` says, in its text and its UI, when the limit cut the results."""
+"""What ``search_docs`` and ``view_search`` say, in their text and the UI, when the limit cut the
+results."""
+NOT_SHOWN: Final[str] = (
+    "The results not shown did not fit the size budget: read one with read_chunk and its chunk "
+    "ID, or search again with detail 'detailed'."
+)
+"""Closes a search's text when some results were listed without their chunk (#748)."""
 
 # ---------------------------------------------------------------- errors
 MAX_DATA_CHARS: Final[int] = 200
@@ -139,18 +145,35 @@ the pool was cut short, the result is not ``complete``. Equal to ``MAX_RERANK_TO
 every pipeline already serves."""
 DEFAULT_QUERY_DOCS_TOKEN_BUDGET: Final[int] = 3_000
 """Size budget of a ``query-docs`` answer, in estimated tokens, when the operator sets none and no
-reranker reordered the chunks: the mildest cut with no significant loss on BM25 (#734)."""
+reranker reordered the chunks: the mildest cut with no significant loss on BM25 (#734). Also the
+chunk text a ``search_docs`` text carries whole without a reranker (#748)."""
 RERANKED_QUERY_DOCS_TOKEN_BUDGET: Final[int] = 1_000
 """Size budget of a ``query-docs`` answer when the operator sets none and a reranker reordered the
-chunks: about three of them, with no metric significantly worse than ten BM25 chunks (#734)."""
+chunks: about three of them, with no metric significantly worse than ten BM25 chunks (#734). Also
+the chunk text a ``search_docs`` text carries whole after a reranker (#748)."""
 WHOLE_FIRST_CHUNK_TOKEN_CAP: Final[int] = 10_000
 """The whole answer a default ``query-docs`` budget may reach to keep its best chunk whole: the
-default budget before #734, so no default answer is larger than before."""
+default budget before #734, so no default answer is larger than before. In a ``search_docs`` text
+(#748), the most its best chunk may take to come whole, and the budget of ``detail`` ``detailed``.
+"""
 DEFAULT_SEARCH_LIMIT: Final[int] = 5
 """Results of a ``search_docs`` call that names no ``limit`` when no reranker reordered them."""
 RERANKED_SEARCH_LIMIT: Final[int] = 3
 """Results of a ``search_docs`` call that names no ``limit`` when a reranker reordered them (#734).
 """
+WEAK_MATCH_BELOW: Final[Mapping[str, float]] = MappingProxyType(
+    {
+        "gte-reranker-modernbert-base": 0.89,
+        "bge-reranker-v2-m3": 0.46,
+        "jina-reranker-v3": 0.32,
+        "claude-haiku-5-5": 0.9,
+    }
+)
+"""A reranked search's best match is weak under this score of its reranker (#747), by
+``models.model_key`` (no ``org/`` prefix, lower case, ``.`` as ``-``): set on the golden set's
+tuning part so that 90% of the answerable questions clear it (docs/decisions/weak-match.md,
+``evals/weak_match.py``). In the scale of ``ports.driven.Reranker``: a cross-encoder's sigmoid; a
+judge's rating over ``JUDGE_MAX_SCORE``. A reranker not listed gives no signal."""
 
 # ---------------------------------------------------------------- use_cases (external indexes)
 EXTERNAL_WRITE_ATTEMPTS: Final[int] = 4
@@ -858,13 +881,11 @@ LIBSQL_SEARCH_TABLES: Final[tuple[str, ...]] = (
         "tags TEXT NOT NULL, UNIQUE (manifest_id, chunk_id))"
     ),
     "CREATE INDEX IF NOT EXISTS {entries}_library ON {entries} (library, manifest_id)",
-    (
-        "CREATE VIRTUAL TABLE IF NOT EXISTS {fts} USING fts5(heading, path, text, identifiers, "
-        "tokenize=\"unicode61 tokenchars '-_.'\")"
-    ),
+    "CREATE VIRTUAL TABLE IF NOT EXISTS {fts} USING {fts5}",
 )
 """The search backend's tables: one entry per chunk of each version, and its FTS5 row (by the
-entry's row ID) with the columns and tokenizer of ExactDocs' SQLite index. The FTS5 table keeps
+entry's row ID) with the columns and tokenizer of ExactDocs' SQLite index (``{fts5}``:
+`FTS5_TABLE`). The FTS5 table keeps
 its text, as SQLite's does: a contentless one (``contentless_delete``) keeps a deleted row's
 terms in its statistics, so ``bm25()`` would rank differently after a version is replaced."""
 LIBSQL_SEARCH_PUT: Final[tuple[str, str]] = (
@@ -874,11 +895,30 @@ LIBSQL_SEARCH_PUT: Final[tuple[str, str]] = (
         "DO UPDATE SET library = excluded.library, tags = excluded.tags"
     ),
     (
-        "INSERT OR REPLACE INTO {fts} (rowid, heading, path, text, identifiers) "
-        "VALUES ((SELECT id FROM {entries} WHERE manifest_id = ? AND chunk_id = ?), ?, ?, ?, ?)"
+        "INSERT OR REPLACE INTO {fts} (rowid, {columns}) "
+        "VALUES ((SELECT id FROM {entries} WHERE manifest_id = ? AND chunk_id = ?), {marks})"
     ),
 )
-"""Adds or replaces one entry, then its FTS5 row."""
+"""Adds or replaces one entry, then its FTS5 row (``{columns}``: `FTS_NAMES`)."""
+LIBSQL_SEARCH_COLUMNS: Final[str] = "SELECT name FROM pragma_table_info('{fts}') ORDER BY cid"
+"""The FTS5 table's columns: other than `FTS_COLUMNS`, it was made by an older build."""
+LIBSQL_SEARCH_NEXT: Final[tuple[str, str]] = (
+    "DROP TABLE IF EXISTS {fts}_next",
+    "CREATE VIRTUAL TABLE {fts}_next USING {fts5}",
+)
+"""Starts the FTS5 table of the current columns beside an older one (a stopped rebuild's left
+over is dropped first)."""
+LIBSQL_SEARCH_OLD: Final[str] = (
+    "SELECT rowid, heading, path, text FROM {fts} WHERE rowid > ? ORDER BY rowid LIMIT ?"
+)
+"""A page of the older table's rows: the columns as written, which every format has."""
+LIBSQL_SEARCH_COPY: Final[str] = "INSERT INTO {fts}_next (rowid, {columns}) VALUES (?, {marks})"
+"""Writes one row of the new table."""
+LIBSQL_SEARCH_SWAP: Final[tuple[str, str]] = (
+    "DROP TABLE {fts}",
+    "ALTER TABLE {fts}_next RENAME TO {fts}",
+)
+"""Puts the new table in the older one's place, in one transaction."""
 LIBSQL_SEARCH_DELETE: Final[tuple[str, str]] = (
     "DELETE FROM {fts} WHERE rowid IN (SELECT id FROM {entries} WHERE manifest_id IN ({ids}))",
     "DELETE FROM {entries} WHERE manifest_id IN ({ids})",
@@ -890,12 +930,12 @@ LIBSQL_HELD: Final[str] = (
 )
 """The versions a table holds entries of, and how many (``{where}``: the library, or empty)."""
 LIBSQL_SEARCH: Final[str] = (
-    "SELECT e.manifest_id, e.chunk_id, -bm25({fts}, ?, ?, ?, ?) AS score "
+    "SELECT e.manifest_id, e.chunk_id, -bm25({fts}, {weights}) AS score "
     "FROM {fts} JOIN {entries} e ON e.id = {fts}.rowid "
     "WHERE {fts} MATCH ? AND e.manifest_id IN ({ids}) {tags} "
     "ORDER BY score DESC, e.chunk_id, e.manifest_id LIMIT ?"
 )
-"""Ranks the versions' entries with ``bm25()`` (the column weights first, as on SQLite)."""
+"""Ranks the versions' entries with ``bm25()`` (``{weights}``: `FTS_WEIGHTS`, as on SQLite)."""
 LIBSQL_COUNT: Final[str] = (
     "SELECT e.manifest_id, count(*) FROM {fts} JOIN {entries} e ON e.id = {fts}.rowid "
     "WHERE {fts} MATCH ? AND e.manifest_id IN ({ids}) {tags} GROUP BY e.manifest_id"
@@ -1089,27 +1129,30 @@ TERM_HASH_BIAS: Final[float] = 0.01
 """The constant first value of a term-hash vector, so a text without terms is not all zeros."""
 
 # ---------------------------------------------------------------- adapters.driven.sqlite_fts
-FORMAT: Final[int] = 2
+FORMAT: Final[int] = 3
 """The format this build writes, stored in `retrieval_search_format` by every rebuild. Bump it when
 what an entry holds changes but the table keeps its columns (`fts_row`, `identifier_tokens`, the
 tokenizer): old entries keep answering, built the old way, until `exactdocs reindex`, and the
 release notes say "requires reindex" (docs/releasing/upgrades.md). A change of columns needs an
-Alembic revision that rebuilds the table instead (as a91c4e7b3d02 did), since these queries name
-them.
+Alembic revision that rebuilds the table instead (as a91c4e7b3d02 and 9c3e5a7f1d24 did), since
+these queries name them. Format 3 (#732, 9c3e5a7f1d24) added the heading, path and text split
+into identifier parts (`heading_words`, `path_words`, `text_words`).
 """
+PREFIX_MIN: Final[int] = 4
+"""The shortest query term that also matches as the start of a longer token (`tokenizer` finds
+`tokenizers`, #732); a shorter one would match too much."""
 REBUILD_BATCH: Final[int] = 500
 """Chunks per write transaction while the new index is built."""
-_CREATE_NEXT: Final[str] = """
-    CREATE VIRTUAL TABLE retrieval_search_next USING fts5(
-        heading, path, text, identifiers,
-        tokenize = "unicode61 tokenchars '-_.'"
-    )
-"""
+_CREATE_NEXT: Final[str] = "CREATE VIRTUAL TABLE retrieval_search_next USING {fts5}"
 """`exactdocs reindex` builds `retrieval_search_next` beside `retrieval_search`, then renames it
-over it. Same definition as the Alembic revisions' (columns, tokenizer). While it is built, a
+over it. Same definition as the latest Alembic revision's (``{fts5}``: `FTS5_TABLE`). While it is
+built, a
 trigger deletes from it the chunks deleted meanwhile, so a reused chunk id never keeps the old
 text.
 """
+_FTS_INSERT: Final[str] = "INSERT INTO {table} (rowid, {columns}) VALUES (:rowid, {values})"
+"""Adds one row of `fts_row` to `retrieval_search` or `retrieval_search_next` (``{columns}``:
+`FTS_NAMES`; ``{values}``: their names as parameters)."""
 _CREATE_NEXT_TRIGGER: Final[str] = """
     CREATE TRIGGER retrieval_chunks_search_next_delete AFTER DELETE ON retrieval_chunks
     BEGIN
@@ -1127,8 +1170,7 @@ _CREATE_TRIGGER: Final[str] = """
 _SEARCH: Final[str] = """
     WITH {phrased} ranked AS MATERIALIZED (
         SELECT c.id AS id, mc.manifest_id AS manifest_id, mc.chunk_id AS chunk_id,
-               -bm25(retrieval_search, :heading_weight, :path_weight, :text_weight,
-                     :identifiers_weight) AS score
+               -bm25(retrieval_search, {weights}) AS score
         FROM retrieval_search
         JOIN retrieval_chunks c ON c.id = retrieval_search.rowid
         JOIN retrieval_manifest_chunks mc
@@ -1145,10 +1187,13 @@ _SEARCH: Final[str] = """
     WHERE retrieval_search MATCH :match
     ORDER BY r.score DESC, r.chunk_id
 """
-"""Rank first and cut to LIMIT, then build snippets for the survivors only (``{tags}``: the tag
-condition; ``{phrased}`` and ``{phrases}``: `PHRASED` and `PHRASE_CONDITION`, or nothing).
-MATERIALIZED and CROSS JOIN pin that order: left to itself the planner can scan the FTS table on
-the outside and re-run the ranking for every match (seconds instead of milliseconds).
+"""Rank first and cut to LIMIT, then build snippets for the survivors only (``{weights}``:
+`FTS_WEIGHTS`; ``{tags}``: the tag condition; ``{phrased}`` and ``{phrases}``: `PHRASED` and
+`PHRASE_CONDITION`, or nothing).
+The heading, path and text as written weigh nothing: they serve the snippet and quoted phrases,
+and the same three split into identifier parts rank (#732). MATERIALIZED and CROSS JOIN pin that
+order: left to itself the planner can scan the FTS table on the outside and re-run the ranking
+for every match (seconds instead of milliseconds).
 """
 _COUNT: Final[str] = """
     SELECT mc.manifest_id AS manifest_id, count(*) AS matches
@@ -1226,6 +1271,27 @@ IDENTIFIERS_WEIGHT: Final[float] = 0.1
 """BM25 weight of the identifiers column. It repeats every word (and adds its parts), so it only
 gets a small weight: it makes camelCase and snake_case parts findable without counting twice.
 """
+FTS_COLUMNS: Final[tuple[tuple[str, float], ...]] = (
+    ("heading", 0.0),
+    ("path", 0.0),
+    ("text", 0.0),
+    ("identifiers", IDENTIFIERS_WEIGHT),
+    ("heading_words", HEADING_WEIGHT),
+    ("path_words", PATH_WEIGHT),
+    ("text_words", TEXT_WEIGHT),
+)
+"""The FTS5 index's columns in table order, each with its ``bm25()`` weight: SQLite's
+`retrieval_search` and libSQL's ``<prefix>_search`` are made, filled (``fts_row`` names the same
+columns) and ranked from it. The heading, path and text as written weigh nothing: they serve
+snippets and quoted phrases. Their identifier parts (``*_words``, #732) rank. A change here is a
+change of columns: an Alembic revision and `FORMAT` (docs/releasing/upgrades.md)."""
+FTS_NAMES: Final[str] = ", ".join(name for name, _ in FTS_COLUMNS)
+"""The columns, in order, for a CREATE or an INSERT."""
+FTS_WEIGHTS: Final[str] = ", ".join(str(weight) for _, weight in FTS_COLUMNS)
+"""The columns' weights, in order, as ``bm25()`` takes them."""
+FTS5_TABLE: Final[str] = f"fts5({FTS_NAMES}, tokenize = \"unicode61 tokenchars '-_.'\")"
+"""What every FTS5 table of the index is made ``USING``: the columns, and a tokenizer that keeps
+``-_.`` inside a token (see ``identifier_tokens``)."""
 TAG_CONDITIONS: Final[dict[str | None, str]] = {
     None: "",
     "any": (
@@ -2197,21 +2263,21 @@ _RETRIEVAL_INSTRUCTION: Final[str] = "Represent this sentence for searching rele
 """The query instruction of the English bge, arctic-embed and mxbai model cards."""
 LOCAL_QUERY_INSTRUCTIONS: Final[Mapping[str, str]] = MappingProxyType(
     {
-        "baai/bge-small-en-v1.5": _RETRIEVAL_INSTRUCTION,
-        "baai/bge-base-en-v1.5": _RETRIEVAL_INSTRUCTION,
-        "baai/bge-large-en-v1.5": _RETRIEVAL_INSTRUCTION,
-        "baai/bge-small-en": _RETRIEVAL_INSTRUCTION,
-        "baai/bge-base-en": _RETRIEVAL_INSTRUCTION,
-        "baai/bge-small-zh-v1.5": "为这个句子生成表示以用于检索相关文章\N{FULLWIDTH COLON}",
-        "snowflake/snowflake-arctic-embed-xs": _RETRIEVAL_INSTRUCTION,
-        "snowflake/snowflake-arctic-embed-s": _RETRIEVAL_INSTRUCTION,
-        "snowflake/snowflake-arctic-embed-m": _RETRIEVAL_INSTRUCTION,
-        "snowflake/snowflake-arctic-embed-m-long": _RETRIEVAL_INSTRUCTION,
-        "snowflake/snowflake-arctic-embed-l": _RETRIEVAL_INSTRUCTION,
-        "mixedbread-ai/mxbai-embed-large-v1": _RETRIEVAL_INSTRUCTION,
+        "bge-small-en-v1-5": _RETRIEVAL_INSTRUCTION,
+        "bge-base-en-v1-5": _RETRIEVAL_INSTRUCTION,
+        "bge-large-en-v1-5": _RETRIEVAL_INSTRUCTION,
+        "bge-small-en": _RETRIEVAL_INSTRUCTION,
+        "bge-base-en": _RETRIEVAL_INSTRUCTION,
+        "bge-small-zh-v1-5": "为这个句子生成表示以用于检索相关文章\N{FULLWIDTH COLON}",
+        "snowflake-arctic-embed-xs": _RETRIEVAL_INSTRUCTION,
+        "snowflake-arctic-embed-s": _RETRIEVAL_INSTRUCTION,
+        "snowflake-arctic-embed-m": _RETRIEVAL_INSTRUCTION,
+        "snowflake-arctic-embed-m-long": _RETRIEVAL_INSTRUCTION,
+        "snowflake-arctic-embed-l": _RETRIEVAL_INSTRUCTION,
+        "mxbai-embed-large-v1": _RETRIEVAL_INSTRUCTION,
     }
 )
-"""What a local embedding model's card puts in front of a query, by its name in lower case
+"""What a local embedding model's card puts in front of a query, by ``models.model_key``
 (#745). fastembed 0.9.1's ``query_embed`` adds none for these models, and their cards put nothing
 in front of a passage, so chunks are embedded as before. Models whose cards prefix passages too
 (e5, nomic) are left out: their chunks would need embedding again."""

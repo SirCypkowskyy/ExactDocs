@@ -1,0 +1,10 @@
+# zizmor (audit.yml "Workflow audit"): findings ignored repository-wide. A finding at one spot is
+# ignored inline instead, with its reason (docs/releasing/tests.md "The fast checks").
+rules:
+  # The local `uses: ./.github/...` stay: actionlint rejects GitHub's `$/` form
+  # (rhysd/actionlint#711), and `$/` needs runner 2.336.0 or newer.
+  self-repository:
+    ignore:
+      - ci.yml
+      - integration.yml
+      - release.yml

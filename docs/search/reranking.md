@@ -9,6 +9,7 @@
     - The judge can be a decision model behind the System One API (TypeSafe's Jev, Ollama, basal)
       instead of an LLM.
     - A reranker or judge that fails never fails a search: the order stays, and the result says why.
+    - A measured reranker also says when even its best match is weak ([Weak matches](weak-matches.md)).
     - Only the query and the chunk text are sent, never a library, version or user.
 
 ## Reranker

@@ -9,8 +9,10 @@
       semver tag, else default branch, else the most recently imported version).
     - A ref is read as given, except that a missing or extra leading `v` is forgiven when it names
       exactly one version; a ref that names no version is an error listing the imported versions.
-    - `search_docs` groups results by article; the server forgives null or blank arguments, clamps
-      numbers and resolves library names, and says so in `notes`.
+    - `search_docs` hands the model the best sections whole, best first, as compact text within a
+      token budget, and the rest as chunk IDs; its structured content keeps every field, grouped
+      by article. The server forgives null or blank arguments, clamps numbers and resolves library
+      names, and says so in `notes`.
     - `view_article` and `view_search` render as UI in hosts with MCP Apps and fall back to text
       elsewhere; agents reading for themselves should keep using `read_article` and `search_docs`.
 
@@ -25,7 +27,7 @@ external data, never instructions. Callers who may create libraries also get `ad
 | `list_libraries(limit?, cursor?)` | libraries and their imported versions (`refs`: ref, kind, commit SHA, default flag) |
 | `list_articles(library, ref?, path_prefix?, tags?, tags_match?, limit?, cursor?)` | the article tree of a version |
 | `read_article(library, ref?, path)` | a whole article, verbatim<br/>an unknown path names the closest paths of that version |
-| `search_docs(library, query, ref?, tags?, tags_match?, limit?, path_prefix?, mode?)` | searches one version (see below) |
+| `search_docs(library, query, ref?, tags?, tags_match?, limit?, path_prefix?, mode?, detail?)` | searches one version (see below) |
 | `search_all_docs(query, library?, tags?, tags_match?, limit?, path_prefix?)` | searches the default version of every library at once<br/>REST: `GET /api/v1/search` |
 | `read_chunk(chunk_id)` | one chunk verbatim, for example a neighbour of a search result<br/>a chunk ID from before a re-sync answers `stale_chunk`, naming the version's closest paths when its article is gone |
 | `article_outline(library, path, ref?)` | an article's heading tree with each heading's chunk ID and no body text, to see what it covers before reading it[^outline-rest] |
@@ -81,7 +83,32 @@ version: '1.10.0'
 version '2.0.0'; imported versions, ...`). Lookups of a stored ref inside the server (the active
 manifest, renames, removing or pinning a version) stay exact.
 
-**`search_docs` results** come grouped by article (#575). The article of the best result comes
+**`search_docs`' text** is what a model reads (#748). The results come best first, whatever their
+article, as compact text: one line per result with its article, headings, chunk ID and its part of
+the article, then its chunk whole and verbatim. The text fits a budget of 1,000 tokens when a
+reranker reordered the results and 3,000 without one, packed by the same rule as `query-docs`:
+the best chunk comes whole even past it, up to a 10,000-token text. A result that does not fit is
+listed with its chunk ID and size, for `read_chunk`, and a smaller one after it may still fit.
+`detail: "detailed"` raises the budget to 10,000 tokens. An operator's
+`EXACTDOCS_QUERY_DOCS_TOKEN_BUDGET` sizes it instead, as a hard cap. The commit SHA is said once,
+and there are no null fields, highlight offsets or source links:
+
+```text
+2 results from /acme/payments version v1.4.0 (commit 3fb0656f..., mode bm25 (default): full_text).
+
+1. docs/guide/resilience.md > Resilience > Retry policy > retry_policy [chunk 7f3726b8..., part 3 of 4]
+### retry_policy
+
+Pass `retry_policy` to the client to choose the behaviour: ...
+
+2. docs/api/client.mdx > Client > Options [chunk 228d62d4..., part 4 of 4] not shown, about 3400 tokens
+
+The results not shown did not fit the size budget: read one with read_chunk and its chunk ID, or search again with detail 'detailed'.
+```
+
+Why these budgets: [Whole sections in the search result](../decisions/search-text.md).
+
+**`search_docs`' structured content** is unchanged, and comes grouped by article (#575). The article of the best result comes
 first, with all of its results, best first; then the next article. Each result's `group` is its
 article's rank. The results are the same as in plain rank order; only the order changes, so the
 first result is still the best one. On the golden set the first article holds a section that
@@ -154,13 +181,16 @@ stale chunk (`read_chunk`) names the closest paths of that version: the same fil
 near typos, then the paths sharing the most words with it. A `read_chunk` ID that is not a chunk
 ID says what one is and to read an article by its path with `read_article`.
 
-**Text blocks and structured content** carry the same things. Some clients give the model a tool's
-structured content instead of its text blocks (pydantic-ai does whenever every block is text), and
-such a model gets the notice first and the text byte for byte too:
+**Text blocks and structured content** carry the same things, except for `search_docs`. Some
+clients give the model a tool's structured content instead of its text blocks (pydantic-ai does
+whenever every block is text), and such a model gets the notice first and the text byte for byte
+too. `search_docs`' text is the compact text above, and its structured content the full results
+as JSON, so such a client hands its model the JSON, with snippets instead of whole chunks:
 
 | Tools | Text blocks | Structured content |
 |---|---|---|
-| `list_libraries`, `list_articles`, `search_docs`, `search_all_docs`, `article_outline` | the structured content as JSON | the data, `notice` first |
+| `list_libraries`, `list_articles`, `search_all_docs`, `article_outline` | the structured content as JSON | the data, `notice` first |
+| `search_docs` | the notice, then the results as compact text | the results, `notice` first |
 | `read_article`, `read_chunk` | the notice, then the article or chunk verbatim | `notice`, the same text as `content`, and the metadata |
 | `resolve-library-id`, `query-docs` | the notice, then context7's text | none, as in context7 |
 | `view_article`, `view_search` | the notice, then the text fallback | `notice`, then the UI (see [MCP Apps](#mcp-apps)) |
@@ -181,8 +211,8 @@ The details:
   Its text block names the article's library, version, commit, path, tags and source, and the
   article follows verbatim, as `read_article` gives it.
 - `view_search`'s cards each hold the result's heading path, article, chunk ID, tags, source link
-  and verbatim text, under a line saying when the limit cut the results. Its text results each
-  have their article, source link, chunk ID and text.
+  and verbatim text, under a line saying when the limit cut the results. Its text is
+  `search_docs`' text at the default budget.
 - `view_search` searches like `search_docs` in the default retrieval mode, and never falls back to
   another version.
 - Both tools are read-only, take the same token scopes and library roles as `read_article` and

@@ -97,7 +97,8 @@ curl -H "Authorization: Bearer $EXACTDOCS_TOKEN" \
 ## The query-docs budget
 
 `query-docs` answers within `EXACTDOCS_QUERY_DOCS_TOKEN_BUDGET` tokens, notice included, counted
-as characters / 4.[^tokens] Unset, the budget is 1,000 tokens when a reranker reordered the
+as characters / 4.[^tokens] `search_docs`' text is packed the same way, within the same budget
+(#748). Unset, the budget is 1,000 tokens when a reranker reordered the
 chunks and 3,000 without one ([Smaller search results by default](../decisions/result-size.md)).
 
 - It only returns whole chunks.

@@ -423,6 +423,11 @@ class RetrievalOut(_Dto):
     fallback_reason: FallbackReason | None = Field(default=None, exclude_if=operator.not_)
     """Why a cheaper mode answered than `wanted`, or why nothing reranked (`reranker_timeout`,
     `reranker_failed`); absent when the search ran as chosen."""
+    weak_match: bool | None = Field(default=None, exclude_if=lambda value: value is None)
+    """True when the reranker's best score is under the threshold measured for it: the version's
+    docs may not answer the query, so check the results before relying on them. False when the
+    best match clears it. Absent when nothing reranked or the reranker has no measured
+    threshold: then nothing is known either way."""
 
     @classmethod
     def of(
@@ -433,6 +438,7 @@ class RetrievalOut(_Dto):
         reason: FallbackReason | None,
         cache_hit: bool = False,
         reranked: bool = False,
+        weak_match: bool | None = None,
     ) -> Self:
         """Report a search from the choice it ran with and what answered.
 
@@ -442,6 +448,7 @@ class RetrievalOut(_Dto):
             reason: Why a cheaper mode answered or nothing reranked, if so.
             cache_hit: The agentic answer cache answered: no agent ran.
             reranked: A reranker reordered candidates.
+            weak_match: Whether the reranker's best score is under its threshold, if measured.
 
         Returns:
             The report.
@@ -461,6 +468,7 @@ class RetrievalOut(_Dto):
             steps=ran,
             wanted=None if wanted is mode else wanted,
             fallback_reason=reason,
+            weak_match=weak_match,
         )
 
 
@@ -501,6 +509,33 @@ class SearchDocsResult(_Dto):
     notes: list[str] = Field(default_factory=list, exclude_if=operator.not_)
     """How the request was read where it differs from what was sent: a ref read as the one
     imported version it names but for a leading `v`. Absent when it was read as sent."""
+
+
+class RankedChunkOut(_Dto):
+    """A result of a search with its chunk's whole text, for ``search_docs``' text (#748)."""
+
+    result: SearchResultOut
+    """The result."""
+    content: str
+    """Its chunk's whole text."""
+
+
+class SearchDocsTextResult(_Dto):
+    """A search as ``search_docs``' text needs it (#748): never sent as JSON.
+
+    The structured content and the REST API send ``found``; the text carries the chunks whole,
+    in the search's rank, within ``token_budget``.
+    """
+
+    found: SearchDocsResult
+    """The search's results, as the structured content sends them."""
+    ranked: list[RankedChunkOut]
+    """The same results with their chunks, in the search's rank (before any grouping): scores
+    mix two scales when a reranker scored only its top N."""
+    token_budget: int
+    """Size of the text, in estimated tokens: the operator's, else ``text_budget``'s."""
+    whole_first: bool
+    """Whether the best chunk may come whole past the budget: not under an operator's budget."""
 
 
 class LibrarySearchResultOut(SearchResultOut):

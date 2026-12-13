@@ -229,6 +229,13 @@ async def test_the_notice_comes_first_in_the_text_every_client_reads(
         # The same text, for clients that give their model the structured content (#587).
         assert result.structured_content["content"] == result.content[1].text
         return
+    if tool == "search_docs":  # compact text for the model, the results as data (#748)
+        assert result.content[0].text == NOTICE
+        assert result.content[1].text.startswith(" results from /acme/payments version v1.4.0", 1)
+        assert result.structured_content is not None
+        assert next(iter(result.structured_content)) == "notice"
+        assert result.structured_content["notice"] == NOTICE
+        return
     text = json.loads(result.content[0].text)
     assert next(iter(text)) == "notice"
     assert text["notice"] == NOTICE

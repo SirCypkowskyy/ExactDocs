@@ -16,13 +16,23 @@
       points above today's ten results and no metric significantly worse. Without a reranker no
       way to return less reaches a third without losing answers.
     - Query and index changes help rank 1 by 3 to 6 points each; only stemming (+6.0, p 0.035) is
-      significant alone, and on the tuning part it lost rank 1. None is proposed as a default yet.
+      significant alone, and on the tuning part it lost rank 1. **Prefix matches with identifiers
+      split in every column** reach 78.2% (+8.3, p 0.012) with no metric significantly worse:
+      ExactDocs' SQLite index does that since #732
+      ([Identifier parts and prefixes](../../decisions/lexical-search.md)). A proximity boost was
+      not confirmed.
     - The result size shipped: with a reranker a search returns 3 results or 1,000 tokens by
       default, without one `query-docs` returns 3,000 tokens
       ([Smaller search results by default](../../decisions/result-size.md), #734). So did the
       fusion and the query instruction, measured again in the app (#745): hybrid on bge-small now
       puts the answer first for 79.0% (+9.0 points over BM25, p 0.007). Each other winner has a
       follow-up issue.
+    - **The fusion's candidate depth and the newer small embedders change nothing.** Handing the
+      fusion 30 to 200 chunks per half instead of 50 gives the same rank 1 on the held-out part,
+      and 10 loses MRR. None of `snowflake-arctic-embed-xs`, `-s` and `nomic-embed-text-v1.5` beats
+      bge-small: arctic-embed-xs ties it, and the other two are 3 to 4.5 points lower at rank 1.
+      `Qwen3-Embedding-0.6B` did not fit in an hour on this CPU, and EmbeddingGemma needs a licence
+      accepted on the Hub ([below](#fusion-depth-and-newer-embedding-models)).
 
 The [failure reading](failures.md) found that most questions the default search does not answer
 first already have the answer in the first results. This page measures what moves it up, and how
@@ -31,10 +41,10 @@ little a search can return once it is up, with [`just retrieval-variants`](../..
 | | |
 |---|---|
 | Report | `packages/exactdocs/evals/results/retrieval-variants.json`; the models' scores in `results/variant-scores/` |
-| Recorded | 2 December 2026, for #732, #734 and #735 |
+| Recorded | 2 December 2026, for #732, #734 and #735; the prefix, proximity and split rows on 12 December 2026 (#732), when the whole run was made again: every earlier row ranks as before, only the timings moved; the fusion depth and embedding model rows later that day (#732), again with every earlier row as before |
 | Questions | the held-out part (161 cases, 133 answerable, `sha256:bdca0cc28a77b4ca`); settings chosen on the tuning part |
-| Machine | Apple M1 Pro (10 CPUs), macOS; local models on its GPU (MPS) through sentence-transformers, shared with other jobs |
-| Tested against | BM25 at `default` as shipped, on the same questions (McNemar mid-p for recall, a permutation test for MRR and nDCG@10) |
+| Machine | Apple M1 Pro (10 CPUs), macOS; local models on its GPU (MPS) through sentence-transformers, shared with other jobs; the `-cpu`, arctic and nomic dense scores on its CPU through fastembed 0.9.1 |
+| Tested against | BM25 at `default` as shipped before #732 (index format 2), on the same questions (McNemar mid-p for recall, a permutation test for MRR and nDCG@10) |
 
 !!! warning "What 133 questions can show"
     The held-out part confirms a difference of about 8 points and cannot tell 3 from none
@@ -97,7 +107,9 @@ answerable questions from the unanswerable ones far better than BM25's does. The
 ROC curve of the best score, on the tuning and held-out parts: BM25 0.81 and 0.84, MiniLM 0.80
 and 0.86, `bge-reranker-v2-m3` 0.87 and 0.92, the ModernBERT reranker 0.93 and 0.92, the judge
 1.00 and 0.99. At a threshold that keeps 90% of the answerable questions, BM25's score flags half
-of the unanswerable ones, the ModernBERT reranker's 79% and the judge's all of them.
+of the unanswerable ones, the ModernBERT reranker's 79% and the judge's all of them. #747 turned
+this into `retrieval.weak_match`, with a threshold per reranker
+([A weak best match after reranking](../../decisions/weak-match.md)).
 
 ## How little a search can return (#734)
 
@@ -175,6 +187,56 @@ Against BM25's ten chunks: **bold** significantly better, *italic* significantly
   questions they cannot.
 - `content-words` also makes the search faster (p50 1 ms against 3 ms): fewer terms to match.
 
+### Proximity, prefixes and identifier parts
+
+What #743 left out, chosen on the tuning part and asked of the held-out part once:
+
+| Variant | recall@1 | recall@5 | MRR | nDCG@10 | needs |
+|---|---|---|---|---|---|
+| BM25 at `default` | 69.9% | 93.2% | 0.798 | 0.752 | |
+| the question's neighbouring words as phrases (`proximity-phrase`) | 69.2% | 91.0% (-2.3, p 0.12) | 0.779 | 0.733 | nothing |
+| the same within 10 tokens at a quarter of the terms' weight (`proximity-near-10@0.25`) | 72.2% (+2.3, p 0.34) | 92.5% | 0.814 | 0.765 | nothing |
+| prefix matches for identifiers (`prefix-identifiers`) | 73.7% (+3.8, p 0.18) | 93.2% | 0.818 | 0.755 | nothing |
+| prefix matches for every word of 4 characters or more (`prefix-all`) | 74.4% (+4.5, p 0.12) | 93.2% | 0.824 (p 0.08) | 0.769 | nothing |
+| identifiers split in every column (`split-tokens`) | 75.9% (+6.0, p 0.06) | 93.2% | **0.837** (p 0.03) | **0.778** (p 0.04) | a reindex |
+| both, identifiers column at 0 (`prefix-all+split-tokens+identifiers-0`) | **79.0%** (+9.0, p 0.004) | 92.5% | **0.854** | **0.793** | a reindex |
+| both, identifiers column at 0.1 (`prefix-all+split-tokens`) | **78.2%** (+8.3, p 0.012) | 93.2% | **0.852** | **0.792** | a reindex |
+| the same, split columns beside the text as written (`prefix-all+split-beside`, **shipped**) | **78.2%** (+8.3, p 0.012) | 94.0% | **0.852** (p 0.004) | **0.792** (p 0.003) | done on start |
+| prefixes and the identifiers column at 1 (`prefix-all+identifiers-1`) | **78.2%** (+8.3, p 0.012) | 92.5% | **0.847** | **0.782** | nothing |
+| the shipped form without the identifiers column (`prefix-all+split-beside+identifiers-0`) | **78.2%** (+8.3, p 0.012) | 92.5% | **0.850** | **0.791** | a reindex |
+
+- **Tuning.** The proximity boost lost rank 1 at full weight on the tuning part (a phrase -3.7
+  points, `NEAR` 3 -3.0); of `NEAR` 3 and 10 at 1, 0.5 and 0.25 of the terms' weight, `NEAR` 10
+  at 0.25 had the best MRR (0.797 against 0.793). Prefixes for every word had the best MRR of the
+  prefix rules. Prefixes with split tokens and the identifiers column at 0 had the best MRR of the
+  candidates (0.828 against 0.793) and were the one combination taken to the held-out part.
+- **Held out.** That combination wins: 15 questions gained at rank 1, 3 lost, nothing
+  significantly worse. The seven variants from `proximity-phrase` to that combination were
+  asked of the held-out part together; p 0.004 also passes a Bonferroni bound of 0.007 for seven tests. Splitting identifiers is what moves it; prefixes add about 2 points.
+- **What ships.** The index cannot hold only split tokens: snippets are cut from the text, and a
+  quoted phrase must match words next to each other. So the split heading, path and text sit
+  beside them, the ones as written weighted 0, and the identifiers column keeps its 0.1, which
+  leaves the weight PostgreSQL derives from it alone. On the tuning part that form gives recall@5
+  94.8% (+5.2, 7 gained, none lost, p 0.008) and nDCG@10 0.804 (p 0.004). Within 2,000 and 4,000
+  tokens it is 2.3 and 1.5 points lower held out, neither significant. These two forms were
+  measured after the held-out run, so their p 0.012 is a check on a known winner, not a test
+  chosen in advance; they differ from it by one question at rank 1.
+- **The identifiers column stays.** The split columns hold its words too, so the shipped form was
+  also measured with that column at 0, to drop it in the same rebuild. Against the shipped form
+  it lost a little on both parts and gained nothing: on the tuning part recall@1 73.1% against
+  73.9% (p 0.5) and MRR 0.827 against 0.831; held out, rank 1 level, recall@5 92.5% against
+  94.0% (p 0.25) and MRR 0.850 against 0.852.
+- **Without a reindex** the identifiers column at 1 with prefixes reaches the same rank 1, but
+  recall within 4,000 tokens falls 4.5 points (p 0.09) and within 1,000 tokens on the tuning part
+  4.5. Putting only what the text lacks into that column (a word's clean form and its parts) was
+  worse on the tuning part at every weight from 0.1 to 2: recall within 1,000 tokens 6.7 points
+  lower at 1 (p 0.03). Neither was adopted.
+- **With hybrid search** (bge-small, convex fusion) the new BM25 half puts the answer first for
+  82.0% against 79.0% (+3.0, p 0.12), MRR +0.025 (p 0.03), nDCG@10 +0.019 (p 0.04), head to head in a
+  side run. Under
+  `gte-reranker-modernbert-base` nothing changes, but its scores were recorded for the old
+  candidates only.
+
 ## Hybrid search and fusion
 
 Dense scores came from `BAAI/bge-small-en-v1.5` run by sentence-transformers on the same GPU,
@@ -208,9 +270,91 @@ numbers stand beside the recorded hybrid results, not in their place.
   +3.0 points (p 0.18), nDCG@10 +0.015 (p 0.14). ExactDocs now fuses by the convex combination
   and puts the instruction in front of a query
   ([Hybrid fusion and the query instruction](../../decisions/hybrid-fusion.md)).
-- **Newer embedding models were not measured.** EmbeddingGemma needs an accepted licence on the
-  Hub, and arctic-embed, nomic-embed, Qwen3-Embedding and the code-trained models were left out
-  for time. On this corpus a reranker moves rank 1 further than any fusion measured.
+- **Newer embedding models** are measured in the next section.
+- **A code-trained model did not fit in an hour here.** The one fastembed 0.9.1 offers,
+  `jinaai/jina-embeddings-v2-base-code` (768 dimensions, 8,192-token window), took 521 ms per
+  chunk against bge-small's 94 ms on the same 74 chunks of Zod's API page, on this Mac's CPU
+  shared with other jobs. The held-out part's versions hold 10,925 distinct chunks: in 51
+  minutes the 10,880 shortest were embedded (282 ms each on average), and the 45 longest had
+  not finished 19 minutes later, so the run was stopped at 70 minutes. It was not measured.
+
+## Fusion depth and newer embedding models
+
+Both questions are asked of hybrid search as ExactDocs runs it since #782: the BM25 half since
+#732 (`prefix: all`, `tokens: beside`), convex fusion at 0.5, and the prefixes each model card
+asks for. The dense scores come from fastembed 0.9.1 on this Mac's CPU over the heading path and
+text of the 7,659 distinct chunks of the corpus, with a 512-token window. They were written
+before `run_dense_scores.py` went through ExactDocs' own local embedder; embedding two cases per
+model again through it gives the recorded scores to within 0.00005 (bge-small) and 0.000001
+(arctic-embed, nomic-embed), with the same order apart from a tie at the sixth decimal. The stored chunks hold no article title, so the
+title ExactDocs also puts in front is missing: bge-small's hybrid row here (`hybrid:bge-small-cpu`,
+80.5% at rank 1) sits 1.5 points below the GPU row above, which embedded the title (82.0%). In
+the tables below each row is tested head to head against `hybrid:bge-small-cpu` on the same
+questions (McNemar mid-p, a permutation test for MRR):
+
+```bash
+just retrieval-variants --offline --part held-out --against hybrid:bge-small-cpu \
+  --only 'hybrid:bge-small-cpu*,hybrid:arctic*,hybrid:nomic*,dense:*-cpu,dense:arctic*,dense:nomic*' \
+  --scores packages/exactdocs/evals/results/variant-scores
+```
+
+The tables under [Every table](#every-table) test the same rows against BM25 at `default`.
+
+### How many candidates each half hands to the fusion
+
+Each half hands its best `depth` chunks to the fusion (`RRF_DEPTH`, 50 as shipped); both halves
+take the same depth.
+
+| Depth | Tuning: recall@1 | Held out: recall@1 | recall@5 | MRR |
+|---|---|---|---|---|
+| 10 | 83.6% (+3.7, p 0.031) | 77.4% [69.9, 84.2] (-3.0, p 0.12) | 93.2% [88.7, 97.0] (-1.5, p 0.25) | 0.844 [0.789, 0.893] (**-0.025**, p 0.017) |
+| 20 | 83.6% (+3.7, p 0.031) | 79.7% [72.9, 86.5] (-0.8, p 0.62) | 94.0% [89.5, 97.7] (-0.8, p 0.5) | 0.858 [0.805, 0.905] (-0.011, p 0.18) |
+| 30 | 82.8% (+3.0, p 0.062) | 80.5% [73.7, 86.5] (+0.0) | 94.7% [91.0, 98.5] (+0.0) | 0.865 [0.812, 0.910] (-0.004, p 0.56) |
+| **50, as shipped** | 79.8% | 80.5% [73.7, 86.5] | 94.7% [91.0, 98.5] | 0.869 [0.818, 0.914] |
+| 75 | 81.3% (+1.5, p 0.25) | 80.5% [73.7, 86.5] (+0.0) | 94.7% [91.0, 98.5] (+0.0) | 0.870 [0.820, 0.915] (+0.001, p 1) |
+| 100 | 81.3% (+1.5, p 0.25) | 80.5% [73.7, 86.5] (+0.0) | 95.5% [91.7, 98.5] (+0.8, p 0.5) | 0.869 [0.819, 0.914] (+0.000, p 1) |
+| 200 | 82.1% (+2.2, p 0.12) | 80.5% [73.7, 86.5] (+0.0) | 95.5% [91.7, 98.5] (+0.8, p 0.5) | 0.869 [0.819, 0.914] (+0.000, p 1) |
+
+- **50 stays.** On the tuning part every other depth looked better, 10 and 20 by 3.7 points at
+  rank 1 (p 0.031). On the held-out part 10 loses 3.0 points at rank 1 and 0.025 of MRR
+  (p 0.017). From 30 to 200, at most one question gains the right first result and one loses
+  it.
+- The depth matters to convex fusion beyond which chunks take part: each half is scaled to 0..1
+  over the chunks it hands over, so with 10 the tenth BM25 score becomes 0. Past 30 the lowest
+  scores barely move, and the order barely does either.
+
+### Newer small embedding models
+
+Each model runs with the prefixes its model card gives (read from the cards on the Hugging Face
+Hub): bge-small and arctic-embed put `Represent this sentence for searching relevant passages: `
+in front of a query and nothing in front of a passage; nomic-embed puts `search_query: ` and
+`search_document: `. Each model's fusion weight is the one among 0.3, 0.5 and 0.7 with the best
+recall@1 on the tuning part (arctic-embed-xs: 77.6%, 75.4% and 70.9%; arctic-embed-s: 78.4%,
+79.1%, 76.1%; nomic-embed: 79.1%, 82.8%, 78.4%).
+
+| Model | Size | Weight | Tuning: recall@1 | Held out: recall@1 | recall@5 | MRR | CPU per chunk, per query |
+|---|---|---|---|---|---|---|---|
+| `BAAI/bge-small-en-v1.5` (shipped) | 33M, 384 dims | 0.5 | 79.8% | 80.5% [73.7, 86.5] | 94.7% [91.0, 98.5] | 0.869 [0.818, 0.914] | 42 ms, 6 ms |
+| `snowflake/snowflake-arctic-embed-xs` | 22M, 384 dims | 0.3 | 77.6% (-2.2, p 0.5) | 81.2% [74.4, 87.2] (+0.8, p 0.73) | 94.7% [91.0, 98.5] (+0.0) | 0.869 [0.818, 0.914] (+0.000, p 1) | 20 ms, 3 ms |
+| `snowflake/snowflake-arctic-embed-s` | 33M, 384 dims | 0.5 | 79.1% (-0.8, p 0.82) | 75.9% [68.4, 82.7] (-4.5, p 0.12) | 91.7% [87.2, 96.2] (-3.0, p 0.062) | 0.831 [0.775, 0.883] (**-0.038**, p 0.026) | 40 ms, 6 ms |
+| `nomic-ai/nomic-embed-text-v1.5` | 137M, 768 dims | 0.5 | 82.8% (+3.0, p 0.27) | 77.4% [69.9, 84.2] (-3.0, p 0.27) | 94.0% [89.5, 97.7] (-0.8, p 0.62) | 0.844 [0.790, 0.894] (-0.025, p 0.095) | 170 ms, 21 ms |
+
+Dense search alone, on the held-out part: bge-small 71.4% at rank 1 and 90.2% in the first
+five, arctic-embed-xs 69.9% and 85.0%, arctic-embed-s 69.9% and 82.7%, nomic-embed 72.2% and
+88.7%. Each is 8.3 to 10.5 points below bge-small's hybrid search at rank 1 (p 0.023 or less).
+
+- **No model beats bge-small.** arctic-embed-xs ties it at less than half the CPU time per chunk,
+  0.8 points above at rank 1 (p 0.73). arctic-embed-s and nomic-embed are 3 to 4.5 points below at
+  rank 1 on the held-out part, and arctic-embed-s loses MRR significantly (-0.038, p 0.026).
+  Nomic had looked 3 points better on the tuning part, which did not hold.
+- **arctic-embed-xs** would make indexing about twice as fast on a CPU with no loss measured
+  here, but a tie on 133 questions is no reason to change the default model and re-embed every
+  library.
+- **nomic-embed** costs four times bge-small's CPU time per chunk and needs a passage prefix, so
+  every chunk would have to be embedded again. It was run with a 512-token window, the same as the
+  others: its own 8,192-token window was estimated at 50 minutes for the corpus on this shared
+  CPU (392 ms per chunk on a sample of 202), against 22 minutes at 512.
+- No variant wins on the held-out part, so no default changes and no follow-up issue is filed.
 
 ## Ruled out, with the reason
 
@@ -221,9 +365,12 @@ numbers stand beside the recorded hybrid results, not in their place.
 | other heading and path weights | no change on either part |
 | a prior for chunks with a code block | a 10% bonus gave +1.5 points of rank 1 on the tuning part and +0.8 held out, with recall@5 1.5 down there (a side run, not in the report) |
 | small to big, a neighbouring chunk | measured by #494 and #656: about four times the context for 4.5 points at rank 1, and a loss within every token budget |
+| a proximity or phrase boost for the question's neighbouring words | at full weight it lost rank 1 on the tuning part; at its best setting +2.3 points held out (p 0.34), above |
 | query expansion from the first results (RM3) | not run: the vocabulary misses are 10 questions, and hybrid search and the rerankers reach them |
 | LLM-written chunk context, synthetic questions | not run: heading chunks keep their context, and the heading-path prefix was flat in #575 and here |
 | late interaction, learned sparse retrieval | not run |
+| `Qwen/Qwen3-Embedding-0.6B`, the smallest Qwen3 embedder | not run: on this CPU at a 512-token window it took 592 ms per chunk on a sample of 202 chunks spread over the lengths (566 ms for the int8 `-Q` build), which puts the corpus at about 75 minutes, past the hour a run may take here; its own window is 32,768 tokens |
+| `google/embeddinggemma-300m` | not run: its weights are gated on the Hub behind a licence each user accepts with a Hugging Face account, which would make setting up ExactDocs harder |
 
 ## Every table
 
@@ -232,66 +379,101 @@ numbers stand beside the recorded hybrid results, not in their place.
 
 | configuration | chunking | budget | status | recall@1 | recall@5 | recall@10 | MRR | nDCG@10 | wrong version | unanswerable clean / no answer | answerable empty | p50 ms | p95 ms | tokens/q | USD/1000q | index s |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `bm25` | `default` | none | ran | 69.9% [61.7, 77.4] | 93.2% [88.7, 97.0] | 95.5% [91.7, 98.5] | 0.798 [0.740, 0.851] | 0.752 [0.702, 0.800] | 0 | 100.0% / 0.0% | 0.0% | 3.3 | 5.8 | 0 | 0.0000 | - |
-| `content-words` | `default` | none | ran | 72.9% [65.4, 80.5] | 93.2% [88.7, 97.0] | 94.0% [89.5, 97.7] | 0.818 [0.762, 0.869] | 0.761 [0.711, 0.809] | 0 | 100.0% / 0.0% | 0.0% | 1.5 | 2.6 | 0 | 0.0000 | - |
-| `clean-tokens` | `default` | none | ran | 72.9% [65.4, 80.5] | 94.7% [91.0, 98.5] | 97.0% [94.0, 99.2] | 0.819 [0.764, 0.869] | 0.765 [0.715, 0.811] | 0 | 100.0% / 0.0% | 0.0% | 3.4 | 5.9 | 0 | 0.0000 | - |
-| `stemmed` | `default` | none | ran | 75.9% [68.4, 82.7] | 91.7% [86.5, 96.2] | 94.0% [89.5, 97.7] | 0.831 [0.775, 0.883] | 0.766 [0.715, 0.814] | 0 | 100.0% / 0.0% | 0.0% | 3.7 | 6.4 | 0 | 0.0000 | - |
-| `content-words+clean-tokens` | `default` | none | ran | 73.7% [66.2, 81.2] | 94.0% [89.5, 97.7] | 94.7% [91.0, 98.5] | 0.820 [0.765, 0.872] | 0.763 [0.711, 0.811] | 0 | 100.0% / 0.0% | 0.0% | 1.5 | 2.6 | 0 | 0.0000 | - |
-| `content-words+clean-tokens+stemmed` | `default` | none | ran | 75.9% [68.4, 82.7] | 95.5% [91.7, 98.5] | 96.2% [92.5, 99.2] | 0.841 [0.788, 0.890] | 0.775 [0.727, 0.820] | 0 | 100.0% / 0.0% | 0.0% | 1.6 | 2.9 | 0 | 0.0000 | - |
-| `identifiers-0.5` | `default` | none | ran | 74.4% [66.9, 82.0] | 94.0% [89.5, 97.7] | 95.5% [91.7, 98.5] | 0.830 [0.776, 0.880] | 0.772 [0.722, 0.819] | 0 | 100.0% / 0.0% | 0.0% | 3.2 | 5.6 | 0 | 0.0000 | - |
-| `content-words+identifiers-0.5` | `default` | none | ran | 73.7% [66.2, 81.2] | 93.2% [88.7, 97.0] | 95.5% [91.7, 98.5] | 0.829 [0.776, 0.878] | 0.774 [0.724, 0.820] | 0 | 100.0% / 0.0% | 0.0% | 1.4 | 2.5 | 0 | 0.0000 | - |
-| `heading-10` | `default` | none | ran | 69.2% [60.9, 76.7] | 94.0% [89.5, 97.7] | 95.5% [91.7, 98.5] | 0.795 [0.737, 0.847] | 0.749 [0.698, 0.796] | 0 | 100.0% / 0.0% | 0.0% | 3.2 | 5.6 | 0 | 0.0000 | - |
-| `news-0.8` | `default` | none | ran | 71.4% [63.2, 79.0] | 93.2% [88.7, 97.0] | 95.5% [91.7, 98.5] | 0.807 [0.750, 0.858] | 0.758 [0.708, 0.806] | 0 | 100.0% / 0.0% | 0.0% | 3.2 | 5.7 | 0 | 0.0000 | - |
-| `content-words+news-0.8` | `default` | none | ran | 74.4% [66.9, 81.2] | 93.2% [88.7, 97.0] | 94.0% [89.5, 97.7] | 0.826 [0.772, 0.877] | 0.768 [0.718, 0.816] | 0 | 100.0% / 0.0% | 0.0% | 1.5 | 2.5 | 0 | 0.0000 | - |
-| `rerank:minilm-l6` | `default` | local | ran | 76.7% [69.2, 83.5] | 94.0% [89.5, 97.7] | 95.5% [91.7, 98.5] | 0.841 [0.788, 0.891] | 0.770 [0.721, 0.818] | 0 | 100.0% / 0.0% | 0.0% | 163.9 | 176.6 | 0 | 0.0000 | - |
-| `rerank:minilm-l6+heading` | `default` | local | ran | 75.9% [68.4, 82.7] | 94.0% [89.5, 97.7] | 95.5% [91.7, 98.5] | 0.837 [0.782, 0.887] | 0.774 [0.724, 0.821] | 0 | 100.0% / 0.0% | 0.0% | 159.3 | 174.7 | 0 | 0.0000 | - |
-| `rerank:gte-modernbert-base` | `default` | local | ran | 83.5% [76.7, 89.5] | 97.0% [94.0, 99.2] | 97.7% [94.7, 100.0] | 0.894 [0.849, 0.934] | 0.836 [0.793, 0.876] | 0 | 100.0% / 0.0% | 0.0% | 1677.2 | 2216.7 | 0 | 0.0000 | - |
-| `rerank:gte-modernbert-base+heading` | `default` | local | ran | 84.2% [77.4, 90.2] | 97.0% [94.0, 99.2] | 97.7% [94.7, 100.0] | 0.894 [0.849, 0.935] | 0.837 [0.792, 0.878] | 0 | 100.0% / 0.0% | 0.0% | 1617.1 | 2118.6 | 0 | 0.0000 | - |
-| `rerank:bge-reranker-v2-m3` | `default` | local | ran | 79.7% [72.9, 86.5] | 95.5% [91.7, 98.5] | 97.0% [94.0, 99.2] | 0.871 [0.823, 0.915] | 0.812 [0.766, 0.856] | 0 | 100.0% / 0.0% | 0.0% | 3272.0 | 4362.2 | 0 | 0.0000 | - |
-| `rerank:jina-reranker-v3` | `default` | local | ran | 87.2% [81.2, 92.5] | 97.7% [94.7, 100.0] | 97.7% [94.7, 100.0] | 0.919 [0.880, 0.955] | 0.852 [0.810, 0.890] | 0 | 100.0% / 0.0% | 0.0% | 605.2 | 31109.7 | 0 | 0.0000 | - |
-| `rerank:judge-haiku-5.5` | `default` | local | ran | 92.5% [88.0, 96.2] | 97.7% [94.7, 100.0] | 97.7% [94.7, 100.0] | 0.950 [0.916, 0.977] | 0.878 [0.837, 0.913] | 0 | 100.0% / 0.0% | 0.0% | 2908.3 | 3917.8 | 0 | 0.0000 | - |
-| `rerank:gte-modernbert-base@10` | `default` | local | ran | 83.5% [76.7, 89.5] | 94.7% [90.2, 98.5] | 95.5% [91.7, 98.5] | 0.887 [0.838, 0.931] | 0.812 [0.765, 0.856] | 0 | 100.0% / 0.0% | 0.0% | 1677.2 | 2217.0 | 0 | 0.0000 | - |
-| `rerank:gte-modernbert-base@20` | `default` | local | ran | 83.5% [76.7, 89.5] | 96.2% [92.5, 99.2] | 96.2% [92.5, 99.2] | 0.890 [0.843, 0.932] | 0.829 [0.783, 0.871] | 0 | 100.0% / 0.0% | 0.0% | 1677.2 | 2216.7 | 0 | 0.0000 | - |
-| `rerank:gte-modernbert-base@50` | `default` | local | ran | 82.7% [75.9, 88.7] | 96.2% [92.5, 99.2] | 97.0% [94.0, 99.2] | 0.888 [0.842, 0.929] | 0.833 [0.788, 0.875] | 0 | 100.0% / 0.0% | 0.0% | 1677.2 | 2216.7 | 0 | 0.0000 | - |
-| `rerank:gte-modernbert-base+content-words+news-0.8` | `default` | local | ran | 82.7% [75.9, 88.7] | 97.0% [94.0, 99.2] | 97.0% [94.0, 99.2] | 0.889 [0.843, 0.930] | 0.834 [0.788, 0.875] | 0 | 100.0% / 0.0% | 0.0% | 1675.0 | 2215.3 | 0 | 0.0000 | - |
-| `hybrid:bge-small` | `default` | local | ran | 75.9% [68.4, 82.7] | 92.5% [88.0, 97.0] | 92.5% [88.0, 97.0] | 0.830 [0.774, 0.882] | 0.767 [0.715, 0.815] | 0 | 100.0% / 0.0% | 0.0% | 3.9 | 6.4 | 0 | 0.0000 | - |
-| `hybrid:bge-small+query-prefix` | `default` | local | ran | 75.9% [68.4, 82.7] | 93.2% [88.7, 97.0] | 93.2% [88.7, 97.0] | 0.834 [0.778, 0.884] | 0.774 [0.723, 0.821] | 0 | 100.0% / 0.0% | 0.0% | 3.8 | 6.4 | 0 | 0.0000 | - |
-| `hybrid:bge-small/rrf-20` | `default` | local | ran | 75.9% [68.4, 82.7] | 92.5% [88.0, 97.0] | 93.2% [88.7, 97.0] | 0.830 [0.774, 0.882] | 0.770 [0.717, 0.817] | 0 | 100.0% / 0.0% | 0.0% | 3.9 | 6.4 | 0 | 0.0000 | - |
-| `hybrid:bge-small/convex-0.5` | `default` | local | ran | 76.7% [69.2, 83.5] | 94.7% [91.0, 98.5] | 94.7% [91.0, 98.5] | 0.843 [0.790, 0.892] | 0.786 [0.735, 0.832] | 0 | 100.0% / 0.0% | 0.0% | 3.8 | 6.3 | 0 | 0.0000 | - |
-| `hybrid:bge-small+query-prefix/convex-0.5` | `default` | local | ran | 79.0% [72.2, 85.7] | 94.0% [89.5, 97.7] | 94.7% [91.0, 98.5] | 0.851 [0.797, 0.900] | 0.789 [0.740, 0.835] | 0 | 100.0% / 0.0% | 0.0% | 3.8 | 6.3 | 0 | 0.0000 | - |
-| `dense:bge-small` | `default` | local | ran | 70.7% [63.2, 78.2] | 88.7% [83.5, 94.0] | 89.5% [84.2, 94.0] | 0.786 [0.725, 0.844] | 0.718 [0.660, 0.773] | 0 | 100.0% / 0.0% | 0.0% | 3.8 | 6.4 | 0 | 0.0000 | - |
-| `dense:bge-small+query-prefix` | `default` | local | ran | 77.4% [69.9, 84.2] | 90.2% [85.0, 94.7] | 91.0% [85.7, 95.5] | 0.830 [0.772, 0.884] | 0.753 [0.696, 0.806] | 0 | 100.0% / 0.0% | 0.0% | 4.0 | 6.6 | 0 | 0.0000 | - |
-| `one-chunk-per-result` | `default` | none | ran | 54.9% [46.6, 63.2] | 89.5% [84.2, 94.7] | 95.5% [91.7, 98.5] | 0.696 [0.635, 0.757] | 0.703 [0.653, 0.752] | 0 | 100.0% / 0.0% | 0.0% | 3.2 | 5.6 | 0 | 0.0000 | - |
-| `results-5` | `default` | none | ran | 69.2% [60.9, 76.7] | 89.5% [84.2, 94.7] | 89.5% [84.2, 94.7] | 0.779 [0.717, 0.837] | 0.712 [0.655, 0.766] | 0 | 100.0% / 0.0% | 0.0% | 3.2 | 5.6 | 0 | 0.0000 | - |
-| `results-3` | `default` | none | ran | 66.9% [58.7, 74.4] | 82.7% [75.9, 88.7] | 82.7% [75.9, 88.7] | 0.743 [0.675, 0.808] | 0.661 [0.599, 0.722] | 0 | 100.0% / 0.0% | 0.0% | 3.2 | 5.7 | 0 | 0.0000 | - |
-| `results-2` | `default` | none | ran | 62.4% [54.1, 70.7] | 73.7% [66.2, 81.2] | 73.7% [66.2, 81.2] | 0.680 [0.605, 0.756] | 0.598 [0.528, 0.666] | 0 | 100.0% / 0.0% | 0.0% | 3.2 | 5.6 | 0 | 0.0000 | - |
-| `results-1` | `default` | none | ran | 54.9% [46.6, 63.2] | 54.9% [46.6, 63.2] | 54.9% [46.6, 63.2] | 0.549 [0.466, 0.632] | 0.466 [0.387, 0.543] | 0 | 100.0% / 0.0% | 0.0% | 3.2 | 5.6 | 0 | 0.0000 | - |
-| `score-0.5` | `default` | none | ran | 69.9% [61.7, 77.4] | 92.5% [88.0, 96.3] | 94.7% [91.0, 98.5] | 0.796 [0.738, 0.850] | 0.735 [0.684, 0.784] | 0 | 100.0% / 0.0% | 0.0% | 3.2 | 5.6 | 0 | 0.0000 | - |
-| `score-0.6` | `default` | none | ran | 67.7% [59.4, 75.2] | 89.5% [84.2, 94.7] | 91.7% [86.5, 96.2] | 0.771 [0.711, 0.830] | 0.705 [0.650, 0.758] | 0 | 100.0% / 0.0% | 0.0% | 3.2 | 5.6 | 0 | 0.0000 | - |
-| `score-0.7` | `default` | none | ran | 66.9% [58.7, 74.4] | 86.5% [80.5, 91.7] | 88.0% [82.0, 93.2] | 0.754 [0.689, 0.815] | 0.680 [0.622, 0.736] | 0 | 100.0% / 0.0% | 0.0% | 3.2 | 5.6 | 0 | 0.0000 | - |
-| `budget-3000` | `default` | none | ran | 69.2% [60.9, 76.7] | 91.7% [86.5, 96.2] | 92.5% [88.0, 96.2] | 0.786 [0.725, 0.842] | 0.730 [0.677, 0.781] | 0 | 100.0% / 0.0% | 0.0% | 3.2 | 5.6 | 0 | 0.0000 | - |
-| `budget-2000` | `default` | none | ran | 69.2% [60.9, 76.7] | 90.2% [85.0, 94.7] | 90.2% [85.0, 94.7] | 0.782 [0.720, 0.838] | 0.711 [0.655, 0.765] | 0 | 100.0% / 0.0% | 0.0% | 3.2 | 5.7 | 0 | 0.0000 | - |
-| `budget-1000` | `default` | none | ran | 66.2% [57.9, 73.7] | 81.2% [74.4, 87.2] | 81.2% [74.4, 87.2] | 0.732 [0.663, 0.797] | 0.651 [0.587, 0.713] | 0 | 100.0% / 0.0% | 0.0% | 3.2 | 5.6 | 0 | 0.0000 | - |
-| `rerank:gte-modernbert-base/results-5` | `default` | local | ran | 82.7% [75.9, 88.7] | 96.2% [92.5, 99.2] | 96.2% [92.5, 99.2] | 0.887 [0.841, 0.929] | 0.820 [0.773, 0.863] | 0 | 100.0% / 0.0% | 0.0% | 1677.2 | 2216.7 | 0 | 0.0000 | - |
-| `rerank:gte-modernbert-base/results-3` | `default` | local | ran | 80.5% [73.7, 87.2] | 92.5% [88.0, 96.2] | 92.5% [88.0, 96.2] | 0.863 [0.809, 0.912] | 0.788 [0.735, 0.837] | 0 | 100.0% / 0.0% | 0.0% | 1677.2 | 2216.7 | 0 | 0.0000 | - |
-| `rerank:gte-modernbert-base/results-2` | `default` | local | ran | 79.7% [72.9, 86.5] | 89.5% [84.2, 94.7] | 89.5% [84.2, 94.7] | 0.846 [0.786, 0.898] | 0.753 [0.694, 0.808] | 0 | 100.0% / 0.0% | 0.0% | 1677.2 | 2216.7 | 0 | 0.0000 | - |
-| `rerank:gte-modernbert-base/results-1` | `default` | local | ran | 75.9% [68.4, 82.7] | 75.9% [68.4, 82.7] | 75.9% [68.4, 82.7] | 0.759 [0.684, 0.827] | 0.635 [0.567, 0.703] | 0 | 100.0% / 0.0% | 0.0% | 1677.2 | 2216.7 | 0 | 0.0000 | - |
-| `rerank:gte-modernbert-base/budget-2000` | `default` | local | ran | 82.0% [75.2, 88.0] | 95.5% [91.7, 98.5] | 95.5% [91.7, 98.5] | 0.881 [0.833, 0.924] | 0.815 [0.766, 0.859] | 0 | 100.0% / 0.0% | 0.0% | 1677.2 | 2216.7 | 0 | 0.0000 | - |
-| `rerank:gte-modernbert-base/budget-1000` | `default` | local | ran | 79.7% [72.9, 86.5] | 90.2% [85.0, 94.7] | 90.2% [85.0, 94.7] | 0.847 [0.788, 0.900] | 0.754 [0.697, 0.808] | 0 | 100.0% / 0.0% | 0.0% | 1677.2 | 2216.7 | 0 | 0.0000 | - |
-| `rerank:bge-reranker-v2-m3/results-5` | `default` | local | ran | 78.2% [70.7, 85.0] | 94.7% [91.0, 98.5] | 94.7% [91.0, 98.5] | 0.857 [0.806, 0.903] | 0.787 [0.736, 0.834] | 0 | 100.0% / 0.0% | 0.0% | 3271.9 | 4362.2 | 0 | 0.0000 | - |
-| `rerank:bge-reranker-v2-m3/results-3` | `default` | local | ran | 76.7% [69.2, 83.5] | 91.0% [85.7, 95.5] | 91.0% [85.7, 95.5] | 0.833 [0.777, 0.887] | 0.760 [0.704, 0.813] | 0 | 100.0% / 0.0% | 0.0% | 3271.9 | 4362.2 | 0 | 0.0000 | - |
-| `rerank:bge-reranker-v2-m3/results-1` | `default` | local | ran | 72.9% [65.4, 80.5] | 72.9% [65.4, 80.5] | 72.9% [65.4, 80.5] | 0.729 [0.654, 0.804] | 0.617 [0.546, 0.686] | 0 | 100.0% / 0.0% | 0.0% | 3271.9 | 4362.2 | 0 | 0.0000 | - |
-| `rerank:minilm-l6/results-5` | `default` | local | ran | 74.4% [66.9, 82.0] | 90.2% [85.0, 94.7] | 90.2% [85.0, 94.7] | 0.815 [0.755, 0.871] | 0.736 [0.680, 0.790] | 0 | 100.0% / 0.0% | 0.0% | 163.9 | 176.6 | 0 | 0.0000 | - |
-| `rerank:minilm-l6/results-3` | `default` | local | ran | 71.4% [63.9, 79.0] | 85.7% [79.7, 91.7] | 85.7% [79.7, 91.7] | 0.782 [0.719, 0.842] | 0.693 [0.632, 0.752] | 0 | 100.0% / 0.0% | 0.0% | 163.9 | 176.6 | 0 | 0.0000 | - |
-| `rerank:minilm-l6/results-1` | `default` | local | ran | 63.2% [54.9, 71.4] | 63.2% [54.9, 71.4] | 63.2% [54.9, 71.4] | 0.632 [0.549, 0.714] | 0.532 [0.457, 0.606] | 0 | 100.0% / 0.0% | 0.0% | 163.9 | 176.5 | 0 | 0.0000 | - |
-| `rerank:jina-reranker-v3/results-5` | `default` | local | ran | 87.2% [81.2, 92.5] | 97.7% [94.7, 100.0] | 97.7% [94.7, 100.0] | 0.919 [0.880, 0.955] | 0.852 [0.810, 0.890] | 0 | 100.0% / 0.0% | 0.0% | 605.3 | 31109.9 | 0 | 0.0000 | - |
-| `rerank:jina-reranker-v3/results-3` | `default` | local | ran | 86.5% [80.5, 91.7] | 96.2% [92.5, 99.2] | 96.2% [92.5, 99.2] | 0.910 [0.866, 0.949] | 0.822 [0.775, 0.863] | 0 | 100.0% / 0.0% | 0.0% | 605.2 | 31109.7 | 0 | 0.0000 | - |
-| `rerank:jina-reranker-v3/results-2` | `default` | local | ran | 85.7% [79.7, 91.7] | 93.2% [88.7, 97.0] | 93.2% [88.7, 97.0] | 0.895 [0.846, 0.940] | 0.781 [0.729, 0.829] | 0 | 100.0% / 0.0% | 0.0% | 605.2 | 31109.7 | 0 | 0.0000 | - |
-| `rerank:jina-reranker-v3/results-1` | `default` | local | ran | 82.0% [75.2, 88.0] | 82.0% [75.2, 88.0] | 82.0% [75.2, 88.0] | 0.820 [0.752, 0.880] | 0.683 [0.619, 0.744] | 0 | 100.0% / 0.0% | 0.0% | 605.2 | 31109.7 | 0 | 0.0000 | - |
-| `rerank:judge-haiku-5.5/results-5` | `default` | local | ran | 92.5% [88.0, 96.2] | 97.7% [94.7, 100.0] | 97.7% [94.7, 100.0] | 0.950 [0.916, 0.977] | 0.874 [0.833, 0.910] | 0 | 100.0% / 0.0% | 0.0% | 2908.4 | 3917.8 | 0 | 0.0000 | - |
-| `rerank:judge-haiku-5.5/results-3` | `default` | local | ran | 92.5% [88.0, 96.2] | 97.7% [94.7, 100.0] | 97.7% [94.7, 100.0] | 0.950 [0.916, 0.977] | 0.870 [0.828, 0.906] | 0 | 100.0% / 0.0% | 0.0% | 2908.3 | 3917.9 | 0 | 0.0000 | - |
-| `rerank:judge-haiku-5.5/results-2` | `default` | local | ran | 92.5% [88.0, 96.2] | 96.2% [92.5, 99.2] | 96.2% [92.5, 99.2] | 0.944 [0.906, 0.977] | 0.858 [0.814, 0.897] | 0 | 100.0% / 0.0% | 0.0% | 2908.3 | 3917.8 | 0 | 0.0000 | - |
-| `rerank:judge-haiku-5.5/results-1` | `default` | local | ran | 90.2% [85.0, 94.7] | 90.2% [85.0, 94.7] | 90.2% [85.0, 94.7] | 0.902 [0.850, 0.947] | 0.753 [0.698, 0.805] | 0 | 100.0% / 0.0% | 0.0% | 2908.3 | 3917.8 | 0 | 0.0000 | - |
+| `bm25` | `default` | none | ran | 69.9% [61.7, 77.4] | 93.2% [88.7, 97.0] | 95.5% [91.7, 98.5] | 0.798 [0.740, 0.851] | 0.752 [0.702, 0.800] | 0 | 100.0% / 0.0% | 0.0% | 3.5 | 6.2 | 0 | 0.0000 | - |
+| `content-words` | `default` | none | ran | 72.9% [65.4, 80.5] | 93.2% [88.7, 97.0] | 94.0% [89.5, 97.7] | 0.818 [0.762, 0.869] | 0.761 [0.711, 0.809] | 0 | 100.0% / 0.0% | 0.0% | 1.6 | 2.8 | 0 | 0.0000 | - |
+| `clean-tokens` | `default` | none | ran | 72.9% [65.4, 80.5] | 94.7% [91.0, 98.5] | 97.0% [94.0, 99.2] | 0.819 [0.764, 0.869] | 0.765 [0.715, 0.811] | 0 | 100.0% / 0.0% | 0.0% | 3.6 | 6.3 | 0 | 0.0000 | - |
+| `stemmed` | `default` | none | ran | 75.9% [68.4, 82.7] | 91.7% [86.5, 96.2] | 94.0% [89.5, 97.7] | 0.831 [0.775, 0.883] | 0.766 [0.715, 0.814] | 0 | 100.0% / 0.0% | 0.0% | 3.8 | 6.9 | 0 | 0.0000 | - |
+| `content-words+clean-tokens` | `default` | none | ran | 73.7% [66.2, 81.2] | 94.0% [89.5, 97.7] | 94.7% [91.0, 98.5] | 0.820 [0.765, 0.872] | 0.763 [0.711, 0.811] | 0 | 100.0% / 0.0% | 0.0% | 1.6 | 2.8 | 0 | 0.0000 | - |
+| `content-words+clean-tokens+stemmed` | `default` | none | ran | 75.9% [68.4, 82.7] | 95.5% [91.7, 98.5] | 96.2% [92.5, 99.2] | 0.841 [0.788, 0.890] | 0.775 [0.727, 0.820] | 0 | 100.0% / 0.0% | 0.0% | 1.9 | 3.3 | 0 | 0.0000 | - |
+| `identifiers-0.5` | `default` | none | ran | 74.4% [66.9, 82.0] | 94.0% [89.5, 97.7] | 95.5% [91.7, 98.5] | 0.830 [0.776, 0.880] | 0.772 [0.722, 0.819] | 0 | 100.0% / 0.0% | 0.0% | 3.5 | 6.0 | 0 | 0.0000 | - |
+| `content-words+identifiers-0.5` | `default` | none | ran | 73.7% [66.2, 81.2] | 93.2% [88.7, 97.0] | 95.5% [91.7, 98.5] | 0.829 [0.776, 0.878] | 0.774 [0.724, 0.820] | 0 | 100.0% / 0.0% | 0.0% | 1.6 | 2.8 | 0 | 0.0000 | - |
+| `heading-10` | `default` | none | ran | 69.2% [60.9, 76.7] | 94.0% [89.5, 97.7] | 95.5% [91.7, 98.5] | 0.795 [0.737, 0.847] | 0.749 [0.698, 0.796] | 0 | 100.0% / 0.0% | 0.0% | 3.6 | 6.4 | 0 | 0.0000 | - |
+| `proximity-phrase` | `default` | none | ran | 69.2% [60.9, 76.7] | 91.0% [85.7, 95.5] | 93.2% [88.7, 97.0] | 0.779 [0.719, 0.836] | 0.733 [0.680, 0.785] | 0 | 100.0% / 0.0% | 0.0% | 4.5 | 7.1 | 0 | 0.0000 | - |
+| `proximity-near-10@0.25` | `default` | none | ran | 72.2% [64.7, 79.7] | 92.5% [88.0, 97.0] | 95.5% [91.7, 98.5] | 0.814 [0.759, 0.866] | 0.765 [0.715, 0.812] | 0 | 100.0% / 0.0% | 0.0% | 5.0 | 8.0 | 0 | 0.0000 | - |
+| `prefix-identifiers` | `default` | none | ran | 73.7% [66.2, 81.2] | 93.2% [88.7, 97.0] | 94.7% [91.0, 98.5] | 0.818 [0.761, 0.870] | 0.755 [0.704, 0.804] | 0 | 100.0% / 0.0% | 0.0% | 3.7 | 6.4 | 0 | 0.0000 | - |
+| `prefix-all` | `default` | none | ran | 74.4% [66.9, 81.2] | 93.2% [88.7, 97.0] | 94.7% [91.0, 97.7] | 0.824 [0.769, 0.875] | 0.769 [0.718, 0.816] | 0 | 100.0% / 0.0% | 0.0% | 6.5 | 11.5 | 0 | 0.0000 | - |
+| `split-tokens` | `default` | none | ran | 75.9% [68.4, 82.7] | 93.2% [88.7, 97.0] | 94.7% [91.0, 97.7] | 0.837 [0.783, 0.887] | 0.778 [0.727, 0.826] | 0 | 100.0% / 0.0% | 0.0% | 3.6 | 6.2 | 0 | 0.0000 | - |
+| `split-tokens+identifiers-0` | `default` | none | ran | 75.9% [68.4, 82.7] | 92.5% [88.0, 97.0] | 94.7% [91.0, 97.7] | 0.835 [0.779, 0.885] | 0.775 [0.723, 0.823] | 0 | 100.0% / 0.0% | 0.0% | 3.6 | 6.4 | 0 | 0.0000 | - |
+| `prefix-all+split-tokens+identifiers-0` | `default` | none | ran | 79.0% [71.4, 85.7] | 92.5% [88.0, 97.0] | 95.5% [91.7, 98.5] | 0.854 [0.801, 0.902] | 0.793 [0.743, 0.839] | 0 | 100.0% / 0.0% | 0.0% | 5.8 | 10.3 | 0 | 0.0000 | - |
+| `prefix-all+split-tokens` | `default` | none | ran | 78.2% [70.7, 85.0] | 93.2% [88.7, 97.0] | 95.5% [91.7, 98.5] | 0.852 [0.799, 0.900] | 0.792 [0.741, 0.837] | 0 | 100.0% / 0.0% | 0.0% | 5.9 | 10.5 | 0 | 0.0000 | - |
+| `prefix-all+split-beside` | `default` | none | ran | 78.2% [70.7, 85.0] | 94.0% [89.5, 97.7] | 95.5% [91.7, 98.5] | 0.852 [0.799, 0.900] | 0.792 [0.742, 0.837] | 0 | 100.0% / 0.0% | 0.0% | 6.2 | 11.7 | 0 | 0.0000 | - |
+| `prefix-all+split-beside+identifiers-0` | `default` | none | ran | 78.2% [70.7, 85.0] | 92.5% [88.0, 97.0] | 95.5% [91.7, 98.5] | 0.850 [0.797, 0.899] | 0.791 [0.740, 0.836] | 0 | 100.0% / 0.0% | 0.0% | 6.1 | 11.5 | 0 | 0.0000 | - |
+| `prefix-all+identifiers-1` | `default` | none | ran | 78.2% [70.7, 85.0] | 92.5% [88.0, 96.2] | 94.0% [89.5, 97.7] | 0.847 [0.792, 0.896] | 0.782 [0.731, 0.830] | 0 | 100.0% / 0.0% | 0.0% | 6.2 | 11.1 | 0 | 0.0000 | - |
+| `news-0.8` | `default` | none | ran | 71.4% [63.2, 79.0] | 93.2% [88.7, 97.0] | 95.5% [91.7, 98.5] | 0.807 [0.750, 0.858] | 0.758 [0.708, 0.806] | 0 | 100.0% / 0.0% | 0.0% | 3.6 | 6.3 | 0 | 0.0000 | - |
+| `content-words+news-0.8` | `default` | none | ran | 74.4% [66.9, 81.2] | 93.2% [88.7, 97.0] | 94.0% [89.5, 97.7] | 0.826 [0.772, 0.877] | 0.768 [0.718, 0.816] | 0 | 100.0% / 0.0% | 0.0% | 1.6 | 2.7 | 0 | 0.0000 | - |
+| `rerank:minilm-l6` | `default` | local | ran | 76.7% [69.2, 83.5] | 94.0% [89.5, 97.7] | 95.5% [91.7, 98.5] | 0.841 [0.788, 0.891] | 0.770 [0.721, 0.818] | 0 | 100.0% / 0.0% | 0.0% | 164.2 | 177.1 | 0 | 0.0000 | - |
+| `rerank:minilm-l6+heading` | `default` | local | ran | 75.9% [68.4, 82.7] | 94.0% [89.5, 97.7] | 95.5% [91.7, 98.5] | 0.837 [0.782, 0.887] | 0.774 [0.724, 0.821] | 0 | 100.0% / 0.0% | 0.0% | 159.8 | 174.9 | 0 | 0.0000 | - |
+| `rerank:gte-modernbert-base` | `default` | local | ran | 83.5% [76.7, 89.5] | 97.0% [94.0, 99.2] | 97.7% [94.7, 100.0] | 0.894 [0.849, 0.934] | 0.836 [0.793, 0.876] | 0 | 100.0% / 0.0% | 0.0% | 1677.6 | 2216.8 | 0 | 0.0000 | - |
+| `rerank:gte-modernbert-base+heading` | `default` | local | ran | 84.2% [77.4, 90.2] | 97.0% [94.0, 99.2] | 97.7% [94.7, 100.0] | 0.894 [0.849, 0.935] | 0.837 [0.792, 0.878] | 0 | 100.0% / 0.0% | 0.0% | 1617.5 | 2119.0 | 0 | 0.0000 | - |
+| `rerank:bge-reranker-v2-m3` | `default` | local | ran | 79.7% [72.9, 86.5] | 95.5% [91.7, 98.5] | 97.0% [94.0, 99.2] | 0.871 [0.823, 0.915] | 0.812 [0.766, 0.856] | 0 | 100.0% / 0.0% | 0.0% | 3272.2 | 4362.5 | 0 | 0.0000 | - |
+| `rerank:jina-reranker-v3` | `default` | local | ran | 87.2% [81.2, 92.5] | 97.7% [94.7, 100.0] | 97.7% [94.7, 100.0] | 0.919 [0.880, 0.955] | 0.852 [0.810, 0.890] | 0 | 100.0% / 0.0% | 0.0% | 605.6 | 31110.1 | 0 | 0.0000 | - |
+| `rerank:judge-haiku-5.5` | `default` | local | ran | 92.5% [88.0, 96.2] | 97.7% [94.7, 100.0] | 97.7% [94.7, 100.0] | 0.950 [0.916, 0.977] | 0.878 [0.837, 0.913] | 0 | 100.0% / 0.0% | 0.0% | 2908.5 | 3918.1 | 0 | 0.0000 | - |
+| `rerank:gte-modernbert-base@10` | `default` | local | ran | 83.5% [76.7, 89.5] | 94.7% [90.2, 98.5] | 95.5% [91.7, 98.5] | 0.887 [0.838, 0.931] | 0.812 [0.765, 0.856] | 0 | 100.0% / 0.0% | 0.0% | 1677.4 | 2217.0 | 0 | 0.0000 | - |
+| `rerank:gte-modernbert-base@20` | `default` | local | ran | 83.5% [76.7, 89.5] | 96.2% [92.5, 99.2] | 96.2% [92.5, 99.2] | 0.890 [0.843, 0.932] | 0.829 [0.783, 0.871] | 0 | 100.0% / 0.0% | 0.0% | 1677.4 | 2216.9 | 0 | 0.0000 | - |
+| `rerank:gte-modernbert-base@50` | `default` | local | ran | 82.7% [75.9, 88.7] | 96.2% [92.5, 99.2] | 97.0% [94.0, 99.2] | 0.888 [0.842, 0.929] | 0.833 [0.788, 0.875] | 0 | 100.0% / 0.0% | 0.0% | 1677.7 | 2216.8 | 0 | 0.0000 | - |
+| `rerank:gte-modernbert-base+content-words+news-0.8` | `default` | local | ran | 82.7% [75.9, 88.7] | 97.0% [94.0, 99.2] | 97.0% [94.0, 99.2] | 0.889 [0.843, 0.930] | 0.834 [0.788, 0.875] | 0 | 100.0% / 0.0% | 0.0% | 1675.3 | 2215.6 | 0 | 0.0000 | - |
+| `hybrid:bge-small` | `default` | local | ran | 75.9% [68.4, 82.7] | 92.5% [88.0, 97.0] | 92.5% [88.0, 97.0] | 0.830 [0.774, 0.882] | 0.767 [0.715, 0.815] | 0 | 100.0% / 0.0% | 0.0% | 4.3 | 7.1 | 0 | 0.0000 | - |
+| `hybrid:bge-small+query-prefix` | `default` | local | ran | 75.9% [68.4, 82.7] | 93.2% [88.7, 97.0] | 93.2% [88.7, 97.0] | 0.834 [0.778, 0.884] | 0.774 [0.723, 0.821] | 0 | 100.0% / 0.0% | 0.0% | 4.3 | 7.2 | 0 | 0.0000 | - |
+| `hybrid:bge-small/rrf-20` | `default` | local | ran | 75.9% [68.4, 82.7] | 92.5% [88.0, 97.0] | 93.2% [88.7, 97.0] | 0.830 [0.774, 0.882] | 0.770 [0.717, 0.817] | 0 | 100.0% / 0.0% | 0.0% | 4.4 | 7.3 | 0 | 0.0000 | - |
+| `hybrid:bge-small/convex-0.5` | `default` | local | ran | 76.7% [69.2, 83.5] | 94.7% [91.0, 98.5] | 94.7% [91.0, 98.5] | 0.843 [0.790, 0.892] | 0.786 [0.735, 0.832] | 0 | 100.0% / 0.0% | 0.0% | 4.3 | 7.0 | 0 | 0.0000 | - |
+| `hybrid:bge-small+query-prefix/convex-0.5` | `default` | local | ran | 79.0% [72.2, 85.7] | 94.0% [89.5, 97.7] | 94.7% [91.0, 98.5] | 0.851 [0.797, 0.900] | 0.789 [0.740, 0.835] | 0 | 100.0% / 0.0% | 0.0% | 4.2 | 7.2 | 0 | 0.0000 | - |
+| `dense:bge-small` | `default` | local | ran | 70.7% [63.2, 78.2] | 88.7% [83.5, 94.0] | 89.5% [84.2, 94.0] | 0.786 [0.725, 0.844] | 0.718 [0.660, 0.773] | 0 | 100.0% / 0.0% | 0.0% | 4.2 | 7.0 | 0 | 0.0000 | - |
+| `dense:bge-small+query-prefix` | `default` | local | ran | 77.4% [69.9, 84.2] | 90.2% [85.0, 94.7] | 91.0% [85.7, 95.5] | 0.830 [0.772, 0.884] | 0.753 [0.696, 0.806] | 0 | 100.0% / 0.0% | 0.0% | 4.2 | 7.1 | 0 | 0.0000 | - |
+| `prefix-all+split-beside/hybrid:bge-small+query-prefix/convex-0.5` | `default` | local | ran | 82.0% [75.2, 88.0] | 95.5% [91.7, 98.5] | 95.5% [91.7, 98.5] | 0.876 [0.826, 0.920] | 0.809 [0.761, 0.852] | 0 | 100.0% / 0.0% | 0.0% | 7.0 | 12.6 | 0 | 0.0000 | - |
+| `prefix-all+split-beside/rerank:gte-modernbert-base` | `default` | local | ran | 83.5% [76.7, 89.5] | 97.7% [94.7, 100.0] | 97.7% [94.7, 100.0] | 0.894 [0.850, 0.934] | 0.836 [0.792, 0.876] | 0 | 100.0% / 0.0% | 0.0% | 1680.1 | 2219.8 | 0 | 0.0000 | - |
+| `hybrid:bge-small-cpu/depth-10` | `default` | local | ran | 77.4% [69.9, 84.2] | 93.2% [88.7, 97.0] | 94.0% [89.5, 97.7] | 0.844 [0.789, 0.893] | 0.776 [0.726, 0.822] | 0 | 100.0% / 0.0% | 0.0% | 6.9 | 12.4 | 0 | 0.0000 | - |
+| `hybrid:bge-small-cpu/depth-20` | `default` | local | ran | 79.7% [72.9, 86.5] | 94.0% [89.5, 97.7] | 94.7% [91.0, 98.5] | 0.858 [0.805, 0.905] | 0.792 [0.743, 0.837] | 0 | 100.0% / 0.0% | 0.0% | 6.9 | 12.5 | 0 | 0.0000 | - |
+| `hybrid:bge-small-cpu/depth-30` | `default` | local | ran | 80.5% [73.7, 86.5] | 94.7% [91.0, 98.5] | 94.7% [91.0, 98.5] | 0.865 [0.812, 0.910] | 0.797 [0.748, 0.841] | 0 | 100.0% / 0.0% | 0.0% | 6.9 | 12.4 | 0 | 0.0000 | - |
+| `hybrid:bge-small-cpu` | `default` | local | ran | 80.5% [73.7, 86.5] | 94.7% [91.0, 98.5] | 94.7% [91.0, 98.5] | 0.869 [0.818, 0.914] | 0.802 [0.753, 0.846] | 0 | 100.0% / 0.0% | 0.0% | 6.8 | 12.4 | 0 | 0.0000 | - |
+| `hybrid:bge-small-cpu/depth-75` | `default` | local | ran | 80.5% [73.7, 86.5] | 94.7% [91.0, 98.5] | 95.5% [91.7, 98.5] | 0.870 [0.820, 0.915] | 0.804 [0.756, 0.848] | 0 | 100.0% / 0.0% | 0.0% | 7.1 | 13.0 | 0 | 0.0000 | - |
+| `hybrid:bge-small-cpu/depth-100` | `default` | local | ran | 80.5% [73.7, 86.5] | 95.5% [91.7, 98.5] | 95.5% [91.7, 98.5] | 0.869 [0.819, 0.914] | 0.804 [0.756, 0.847] | 0 | 100.0% / 0.0% | 0.0% | 7.0 | 12.7 | 0 | 0.0000 | - |
+| `hybrid:bge-small-cpu/depth-200` | `default` | local | ran | 80.5% [73.7, 86.5] | 95.5% [91.7, 98.5] | 95.5% [91.7, 98.5] | 0.869 [0.819, 0.914] | 0.805 [0.757, 0.848] | 0 | 100.0% / 0.0% | 0.0% | 7.3 | 13.0 | 0 | 0.0000 | - |
+| `hybrid:bge-small-cpu/convex-0.3` | `default` | local | ran | 79.0% [72.2, 85.7] | 93.2% [88.7, 97.0] | 94.7% [91.0, 98.5] | 0.858 [0.806, 0.905] | 0.792 [0.743, 0.837] | 0 | 100.0% / 0.0% | 0.0% | 6.9 | 12.5 | 0 | 0.0000 | - |
+| `hybrid:bge-small-cpu/convex-0.7` | `default` | local | ran | 75.9% [68.4, 82.7] | 94.0% [89.5, 97.7] | 94.7% [91.0, 97.7] | 0.837 [0.783, 0.887] | 0.776 [0.727, 0.822] | 0 | 100.0% / 0.0% | 0.0% | 7.0 | 12.7 | 0 | 0.0000 | - |
+| `hybrid:arctic-embed-xs/convex-0.3` | `default` | local | ran | 81.2% [74.4, 87.2] | 94.7% [91.0, 98.5] | 96.2% [92.5, 99.2] | 0.869 [0.818, 0.914] | 0.801 [0.754, 0.844] | 0 | 100.0% / 0.0% | 0.0% | 7.0 | 12.7 | 0 | 0.0000 | - |
+| `hybrid:arctic-embed-xs` | `default` | local | ran | 78.2% [70.7, 85.0] | 94.7% [90.2, 98.5] | 95.5% [91.7, 98.5] | 0.854 [0.802, 0.902] | 0.788 [0.739, 0.834] | 0 | 100.0% / 0.0% | 0.0% | 7.0 | 12.8 | 0 | 0.0000 | - |
+| `hybrid:arctic-embed-xs/convex-0.7` | `default` | local | ran | 77.4% [69.9, 84.2] | 89.5% [84.2, 94.0] | 91.7% [86.5, 96.2] | 0.829 [0.771, 0.884] | 0.753 [0.699, 0.804] | 0 | 100.0% / 0.0% | 0.0% | 7.2 | 12.9 | 0 | 0.0000 | - |
+| `hybrid:arctic-embed-s/convex-0.3` | `default` | local | ran | 80.5% [73.7, 87.2] | 94.7% [91.0, 98.5] | 96.2% [92.5, 99.2] | 0.866 [0.814, 0.911] | 0.802 [0.754, 0.845] | 0 | 100.0% / 0.0% | 0.0% | 8.0 | 19.1 | 0 | 0.0000 | - |
+| `hybrid:arctic-embed-s` | `default` | local | ran | 75.9% [68.4, 82.7] | 91.7% [87.2, 96.2] | 93.2% [88.7, 97.0] | 0.831 [0.775, 0.883] | 0.770 [0.718, 0.820] | 0 | 100.0% / 0.0% | 0.0% | 7.6 | 13.3 | 0 | 0.0000 | - |
+| `hybrid:arctic-embed-s/convex-0.7` | `default` | local | ran | 73.7% [66.2, 81.2] | 90.2% [85.0, 94.7] | 91.0% [85.7, 95.5] | 0.813 [0.754, 0.867] | 0.752 [0.697, 0.804] | 0 | 100.0% / 0.0% | 0.0% | 7.1 | 12.5 | 0 | 0.0000 | - |
+| `hybrid:nomic-embed-v1.5/convex-0.3` | `default` | local | ran | 76.7% [69.2, 83.5] | 94.7% [91.0, 98.5] | 95.5% [91.7, 98.5] | 0.849 [0.796, 0.895] | 0.786 [0.739, 0.830] | 0 | 100.0% / 0.0% | 0.0% | 7.1 | 12.6 | 0 | 0.0000 | - |
+| `hybrid:nomic-embed-v1.5` | `default` | local | ran | 77.4% [69.9, 84.2] | 94.0% [89.5, 97.7] | 94.7% [91.0, 97.7] | 0.844 [0.790, 0.894] | 0.779 [0.730, 0.826] | 0 | 100.0% / 0.0% | 0.0% | 7.1 | 12.8 | 0 | 0.0000 | - |
+| `hybrid:nomic-embed-v1.5/convex-0.7` | `default` | local | ran | 75.9% [68.4, 82.7] | 93.2% [88.7, 97.0] | 94.0% [89.5, 97.7] | 0.829 [0.773, 0.881] | 0.765 [0.714, 0.813] | 0 | 100.0% / 0.0% | 0.0% | 7.0 | 12.8 | 0 | 0.0000 | - |
+| `dense:bge-small-cpu` | `default` | local | ran | 71.4% [63.9, 79.0] | 90.2% [85.0, 94.7] | 91.0% [85.7, 95.5] | 0.793 [0.734, 0.850] | 0.723 [0.668, 0.775] | 0 | 100.0% / 0.0% | 0.0% | 4.3 | 7.2 | 0 | 0.0000 | - |
+| `dense:arctic-embed-xs` | `default` | local | ran | 69.9% [62.4, 77.4] | 85.0% [78.9, 91.0] | 86.5% [80.5, 91.7] | 0.763 [0.697, 0.827] | 0.691 [0.630, 0.748] | 0 | 100.0% / 0.0% | 0.0% | 4.2 | 7.0 | 0 | 0.0000 | - |
+| `dense:arctic-embed-s` | `default` | local | ran | 69.9% [62.4, 77.4] | 82.7% [75.9, 88.7] | 85.0% [79.0, 91.0] | 0.764 [0.698, 0.827] | 0.700 [0.640, 0.759] | 0 | 100.0% / 0.0% | 0.0% | 4.2 | 7.2 | 0 | 0.0000 | - |
+| `dense:nomic-embed-v1.5` | `default` | local | ran | 72.2% [64.7, 79.7] | 88.7% [83.5, 94.0] | 90.2% [85.0, 94.7] | 0.792 [0.730, 0.849] | 0.727 [0.672, 0.781] | 0 | 100.0% / 0.0% | 0.0% | 4.3 | 7.7 | 0 | 0.0000 | - |
+| `one-chunk-per-result` | `default` | none | ran | 54.9% [46.6, 63.2] | 89.5% [84.2, 94.7] | 95.5% [91.7, 98.5] | 0.696 [0.635, 0.757] | 0.703 [0.653, 0.752] | 0 | 100.0% / 0.0% | 0.0% | 3.4 | 6.2 | 0 | 0.0000 | - |
+| `results-5` | `default` | none | ran | 69.2% [60.9, 76.7] | 89.5% [84.2, 94.7] | 89.5% [84.2, 94.7] | 0.779 [0.717, 0.837] | 0.712 [0.655, 0.766] | 0 | 100.0% / 0.0% | 0.0% | 3.4 | 6.1 | 0 | 0.0000 | - |
+| `results-3` | `default` | none | ran | 66.9% [58.7, 74.4] | 82.7% [75.9, 88.7] | 82.7% [75.9, 88.7] | 0.743 [0.675, 0.808] | 0.661 [0.599, 0.722] | 0 | 100.0% / 0.0% | 0.0% | 3.5 | 6.1 | 0 | 0.0000 | - |
+| `results-2` | `default` | none | ran | 62.4% [54.1, 70.7] | 73.7% [66.2, 81.2] | 73.7% [66.2, 81.2] | 0.680 [0.605, 0.756] | 0.598 [0.528, 0.666] | 0 | 100.0% / 0.0% | 0.0% | 3.5 | 6.1 | 0 | 0.0000 | - |
+| `results-1` | `default` | none | ran | 54.9% [46.6, 63.2] | 54.9% [46.6, 63.2] | 54.9% [46.6, 63.2] | 0.549 [0.466, 0.632] | 0.466 [0.387, 0.543] | 0 | 100.0% / 0.0% | 0.0% | 3.5 | 6.1 | 0 | 0.0000 | - |
+| `score-0.5` | `default` | none | ran | 69.9% [61.7, 77.4] | 92.5% [88.0, 96.3] | 94.7% [91.0, 98.5] | 0.796 [0.738, 0.850] | 0.735 [0.684, 0.784] | 0 | 100.0% / 0.0% | 0.0% | 3.5 | 5.9 | 0 | 0.0000 | - |
+| `score-0.6` | `default` | none | ran | 67.7% [59.4, 75.2] | 89.5% [84.2, 94.7] | 91.7% [86.5, 96.2] | 0.771 [0.711, 0.830] | 0.705 [0.650, 0.758] | 0 | 100.0% / 0.0% | 0.0% | 3.5 | 6.2 | 0 | 0.0000 | - |
+| `score-0.7` | `default` | none | ran | 66.9% [58.7, 74.4] | 86.5% [80.5, 91.7] | 88.0% [82.0, 93.2] | 0.754 [0.689, 0.815] | 0.680 [0.622, 0.736] | 0 | 100.0% / 0.0% | 0.0% | 3.5 | 6.3 | 0 | 0.0000 | - |
+| `budget-3000` | `default` | none | ran | 69.2% [60.9, 76.7] | 91.7% [86.5, 96.2] | 92.5% [88.0, 96.2] | 0.786 [0.725, 0.842] | 0.730 [0.677, 0.781] | 0 | 100.0% / 0.0% | 0.0% | 3.5 | 6.0 | 0 | 0.0000 | - |
+| `budget-2000` | `default` | none | ran | 69.2% [60.9, 76.7] | 90.2% [85.0, 94.7] | 90.2% [85.0, 94.7] | 0.782 [0.720, 0.838] | 0.711 [0.655, 0.765] | 0 | 100.0% / 0.0% | 0.0% | 3.6 | 6.2 | 0 | 0.0000 | - |
+| `budget-1000` | `default` | none | ran | 66.2% [57.9, 73.7] | 81.2% [74.4, 87.2] | 81.2% [74.4, 87.2] | 0.732 [0.663, 0.797] | 0.651 [0.587, 0.713] | 0 | 100.0% / 0.0% | 0.0% | 3.6 | 6.3 | 0 | 0.0000 | - |
+| `rerank:gte-modernbert-base/results-5` | `default` | local | ran | 82.7% [75.9, 88.7] | 96.2% [92.5, 99.2] | 96.2% [92.5, 99.2] | 0.887 [0.841, 0.929] | 0.820 [0.773, 0.863] | 0 | 100.0% / 0.0% | 0.0% | 1677.5 | 2217.2 | 0 | 0.0000 | - |
+| `rerank:gte-modernbert-base/results-3` | `default` | local | ran | 80.5% [73.7, 87.2] | 92.5% [88.0, 96.2] | 92.5% [88.0, 96.2] | 0.863 [0.809, 0.912] | 0.788 [0.735, 0.837] | 0 | 100.0% / 0.0% | 0.0% | 1677.8 | 2217.1 | 0 | 0.0000 | - |
+| `rerank:gte-modernbert-base/results-2` | `default` | local | ran | 79.7% [72.9, 86.5] | 89.5% [84.2, 94.7] | 89.5% [84.2, 94.7] | 0.846 [0.786, 0.898] | 0.753 [0.694, 0.808] | 0 | 100.0% / 0.0% | 0.0% | 1677.6 | 2216.9 | 0 | 0.0000 | - |
+| `rerank:gte-modernbert-base/results-1` | `default` | local | ran | 75.9% [68.4, 82.7] | 75.9% [68.4, 82.7] | 75.9% [68.4, 82.7] | 0.759 [0.684, 0.827] | 0.635 [0.567, 0.703] | 0 | 100.0% / 0.0% | 0.0% | 1677.3 | 2217.1 | 0 | 0.0000 | - |
+| `rerank:gte-modernbert-base/budget-2000` | `default` | local | ran | 82.0% [75.2, 88.0] | 95.5% [91.7, 98.5] | 95.5% [91.7, 98.5] | 0.881 [0.833, 0.924] | 0.815 [0.766, 0.859] | 0 | 100.0% / 0.0% | 0.0% | 1677.5 | 2216.9 | 0 | 0.0000 | - |
+| `rerank:gte-modernbert-base/budget-1000` | `default` | local | ran | 79.7% [72.9, 86.5] | 90.2% [85.0, 94.7] | 90.2% [85.0, 94.7] | 0.847 [0.788, 0.900] | 0.754 [0.697, 0.808] | 0 | 100.0% / 0.0% | 0.0% | 1677.7 | 2217.1 | 0 | 0.0000 | - |
+| `rerank:bge-reranker-v2-m3/results-5` | `default` | local | ran | 78.2% [70.7, 85.0] | 94.7% [91.0, 98.5] | 94.7% [91.0, 98.5] | 0.857 [0.806, 0.903] | 0.787 [0.736, 0.834] | 0 | 100.0% / 0.0% | 0.0% | 3272.4 | 4365.2 | 0 | 0.0000 | - |
+| `rerank:bge-reranker-v2-m3/results-3` | `default` | local | ran | 76.7% [69.2, 83.5] | 91.0% [85.7, 95.5] | 91.0% [85.7, 95.5] | 0.833 [0.777, 0.887] | 0.760 [0.704, 0.813] | 0 | 100.0% / 0.0% | 0.0% | 3272.1 | 4362.5 | 0 | 0.0000 | - |
+| `rerank:bge-reranker-v2-m3/results-1` | `default` | local | ran | 72.9% [65.4, 80.5] | 72.9% [65.4, 80.5] | 72.9% [65.4, 80.5] | 0.729 [0.654, 0.804] | 0.617 [0.546, 0.686] | 0 | 100.0% / 0.0% | 0.0% | 3272.3 | 4362.3 | 0 | 0.0000 | - |
+| `rerank:minilm-l6/results-5` | `default` | local | ran | 74.4% [66.9, 82.0] | 90.2% [85.0, 94.7] | 90.2% [85.0, 94.7] | 0.815 [0.755, 0.871] | 0.736 [0.680, 0.790] | 0 | 100.0% / 0.0% | 0.0% | 164.2 | 177.0 | 0 | 0.0000 | - |
+| `rerank:minilm-l6/results-3` | `default` | local | ran | 71.4% [63.9, 79.0] | 85.7% [79.7, 91.7] | 85.7% [79.7, 91.7] | 0.782 [0.719, 0.842] | 0.693 [0.632, 0.752] | 0 | 100.0% / 0.0% | 0.0% | 164.2 | 176.7 | 0 | 0.0000 | - |
+| `rerank:minilm-l6/results-1` | `default` | local | ran | 63.2% [54.9, 71.4] | 63.2% [54.9, 71.4] | 63.2% [54.9, 71.4] | 0.632 [0.549, 0.714] | 0.532 [0.457, 0.606] | 0 | 100.0% / 0.0% | 0.0% | 164.2 | 176.8 | 0 | 0.0000 | - |
+| `rerank:jina-reranker-v3/results-5` | `default` | local | ran | 87.2% [81.2, 92.5] | 97.7% [94.7, 100.0] | 97.7% [94.7, 100.0] | 0.919 [0.880, 0.955] | 0.852 [0.810, 0.890] | 0 | 100.0% / 0.0% | 0.0% | 605.5 | 31110.0 | 0 | 0.0000 | - |
+| `rerank:jina-reranker-v3/results-3` | `default` | local | ran | 86.5% [80.5, 91.7] | 96.2% [92.5, 99.2] | 96.2% [92.5, 99.2] | 0.910 [0.866, 0.949] | 0.822 [0.775, 0.863] | 0 | 100.0% / 0.0% | 0.0% | 605.6 | 31110.3 | 0 | 0.0000 | - |
+| `rerank:jina-reranker-v3/results-2` | `default` | local | ran | 85.7% [79.7, 91.7] | 93.2% [88.7, 97.0] | 93.2% [88.7, 97.0] | 0.895 [0.846, 0.940] | 0.781 [0.729, 0.829] | 0 | 100.0% / 0.0% | 0.0% | 605.6 | 31110.1 | 0 | 0.0000 | - |
+| `rerank:jina-reranker-v3/results-1` | `default` | local | ran | 82.0% [75.2, 88.0] | 82.0% [75.2, 88.0] | 82.0% [75.2, 88.0] | 0.820 [0.752, 0.880] | 0.683 [0.619, 0.744] | 0 | 100.0% / 0.0% | 0.0% | 605.5 | 31109.9 | 0 | 0.0000 | - |
+| `rerank:judge-haiku-5.5/results-5` | `default` | local | ran | 92.5% [88.0, 96.2] | 97.7% [94.7, 100.0] | 97.7% [94.7, 100.0] | 0.950 [0.916, 0.977] | 0.874 [0.833, 0.910] | 0 | 100.0% / 0.0% | 0.0% | 2908.4 | 3918.7 | 0 | 0.0000 | - |
+| `rerank:judge-haiku-5.5/results-3` | `default` | local | ran | 92.5% [88.0, 96.2] | 97.7% [94.7, 100.0] | 97.7% [94.7, 100.0] | 0.950 [0.916, 0.977] | 0.870 [0.828, 0.906] | 0 | 100.0% / 0.0% | 0.0% | 2908.6 | 3918.7 | 0 | 0.0000 | - |
+| `rerank:judge-haiku-5.5/results-2` | `default` | local | ran | 92.5% [88.0, 96.2] | 96.2% [92.5, 99.2] | 96.2% [92.5, 99.2] | 0.944 [0.906, 0.977] | 0.858 [0.814, 0.897] | 0 | 100.0% / 0.0% | 0.0% | 2908.4 | 3918.4 | 0 | 0.0000 | - |
+| `rerank:judge-haiku-5.5/results-1` | `default` | local | ran | 90.2% [85.0, 94.7] | 90.2% [85.0, 94.7] | 90.2% [85.0, 94.7] | 0.902 [0.850, 0.947] | 0.753 [0.698, 0.805] | 0 | 100.0% / 0.0% | 0.0% | 2908.5 | 3918.5 | 0 | 0.0000 | - |
 
 In brackets: the 95% interval, a percentile bootstrap over the cases (10,000 resamples, seed 489).
 
@@ -309,6 +491,17 @@ Each result against its budget's default, on the answerable cases both answered:
 | `identifiers-0.5` | `default` | none | `bm25` at `default` | +4.5 [+0.0, +9.8], p 0.092 | +0.8 [-1.5, +3.8], p 0.62 | +0.0 [-3.0, +3.0], p 1 | **+0.032** [+0.003, +0.060], p 0.033 | +0.020 [-0.001, +0.041], p 0.067 |
 | `content-words+identifiers-0.5` | `default` | none | `bm25` at `default` | +3.8 [-3.0, +10.5], p 0.29 | +0.0 [-3.0, +3.0], p 1 | +0.0 [-3.0, +3.0], p 1 | +0.030 [-0.010, +0.070], p 0.16 | +0.021 [-0.009, +0.051], p 0.18 |
 | `heading-10` | `default` | none | `bm25` at `default` | -0.8 [-2.3, +0.0], p 0.5 | +0.8 [+0.0, +2.3], p 0.5 | +0.0 [+0.0, +0.0], p 1 | -0.003 [-0.012, +0.002], p 0.81 | -0.004 [-0.009, +0.001], p 0.21 |
+| `proximity-phrase` | `default` | none | `bm25` at `default` | -0.8 [-6.0, +4.5], p 0.79 | -2.3 [-5.3, +0.0], p 0.12 | -2.3 [-5.3, +0.0], p 0.12 | -0.019 [-0.054, +0.014], p 0.28 | -0.019 [-0.047, +0.007], p 0.18 |
+| `proximity-near-10@0.25` | `default` | none | `bm25` at `default` | +2.3 [-2.3, +6.8], p 0.34 | -0.8 [-2.3, +0.0], p 0.5 | +0.0 [+0.0, +0.0], p 1 | +0.016 [-0.007, +0.040], p 0.21 | +0.013 [-0.005, +0.032], p 0.18 |
+| `prefix-identifiers` | `default` | none | `bm25` at `default` | +3.8 [-1.5, +9.0], p 0.18 | +0.0 [+0.0, +0.0], p 1 | -0.8 [-2.3, +0.0], p 0.5 | +0.019 [-0.008, +0.048], p 0.2 | +0.003 [-0.018, +0.024], p 0.78 |
+| `prefix-all` | `default` | none | `bm25` at `default` | +4.5 [-0.8, +9.8], p 0.12 | +0.0 [-2.3, +2.3], p 1 | -0.8 [-3.8, +1.5], p 0.62 | +0.026 [-0.003, +0.054], p 0.083 | +0.017 [-0.004, +0.038], p 0.12 |
+| `split-tokens` | `default` | none | `bm25` at `default` | +6.0 [+0.0, +12.0], p 0.064 | +0.0 [-2.3, +2.3], p 1 | -0.8 [-3.8, +1.5], p 0.62 | **+0.039** [+0.005, +0.072], p 0.027 | **+0.026** [+0.002, +0.051], p 0.037 |
+| `split-tokens+identifiers-0` | `default` | none | `bm25` at `default` | +6.0 [+0.0, +12.0], p 0.064 | -0.8 [-3.8, +1.5], p 0.62 | -0.8 [-3.8, +1.5], p 0.62 | **+0.036** [+0.002, +0.070], p 0.038 | +0.023 [-0.001, +0.048], p 0.068 |
+| `prefix-all+split-tokens+identifiers-0` | `default` | none | `bm25` at `default` | **+9.0** [+3.0, +15.0], p 0.0044 | -0.8 [-4.5, +2.3], p 0.69 | +0.0 [-3.0, +3.0], p 1 | **+0.056** [+0.022, +0.091], p 0.0025 | **+0.041** [+0.017, +0.067], p 0.0021 |
+| `prefix-all+split-tokens` | `default` | none | `bm25` at `default` | **+8.3** [+2.3, +14.3], p 0.012 | +0.0 [-3.8, +3.8], p 1 | +0.0 [-3.0, +3.0], p 1 | **+0.053** [+0.019, +0.089], p 0.0031 | **+0.040** [+0.014, +0.065], p 0.0027 |
+| `prefix-all+split-beside` | `default` | none | `bm25` at `default` | **+8.3** [+2.3, +14.3], p 0.012 | +0.8 [-3.0, +4.5], p 0.73 | +0.0 [-3.0, +3.0], p 1 | **+0.053** [+0.018, +0.089], p 0.0042 | **+0.040** [+0.014, +0.066], p 0.0028 |
+| `prefix-all+split-beside+identifiers-0` | `default` | none | `bm25` at `default` | **+8.3** [+2.3, +14.3], p 0.012 | -0.8 [-4.5, +2.3], p 0.69 | +0.0 [-3.0, +3.0], p 1 | **+0.052** [+0.017, +0.088], p 0.0055 | **+0.038** [+0.013, +0.064], p 0.0035 |
+| `prefix-all+identifiers-1` | `default` | none | `bm25` at `default` | **+8.3** [+2.3, +14.3], p 0.012 | -0.8 [-4.5, +3.0], p 0.73 | -1.5 [-5.3, +2.3], p 0.45 | **+0.048** [+0.010, +0.086], p 0.016 | **+0.030** [-0.000, +0.060], p 0.046 |
 | `news-0.8` | `default` | none | `bm25` at `default` | +1.5 [+0.0, +3.8], p 0.25 | +0.0 [+0.0, +0.0], p 1 | +0.0 [+0.0, +0.0], p 1 | +0.009 [-0.003, +0.023], p 0.29 | +0.006 [-0.003, +0.017], p 0.29 |
 | `content-words+news-0.8` | `default` | none | `bm25` at `default` | +4.5 [-0.8, +9.8], p 0.12 | +0.0 [-3.0, +3.0], p 1 | -1.5 [-3.8, +0.0], p 0.25 | +0.028 [-0.006, +0.062], p 0.12 | +0.016 [-0.011, +0.042], p 0.26 |
 | `rerank:minilm-l6` | `default` | local | `bm25` at `default` | +6.8 [-0.8, +14.3], p 0.076 | +0.8 [-1.5, +3.0], p 0.62 | +0.0 [-3.0, +3.0], p 1 | **+0.043** [+0.001, +0.086], p 0.048 | +0.018 [-0.016, +0.053], p 0.3 |
@@ -329,6 +522,30 @@ Each result against its budget's default, on the answerable cases both answered:
 | `hybrid:bge-small+query-prefix/convex-0.5` | `default` | local | `bm25` at `default` | **+9.0** [+3.0, +15.8], p 0.0072 | +0.8 [-3.0, +4.5], p 0.73 | -0.8 [-4.5, +3.0], p 0.73 | **+0.052** [+0.016, +0.089], p 0.0062 | **+0.037** [+0.004, +0.071], p 0.037 |
 | `dense:bge-small` | `default` | local | `bm25` at `default` | +0.8 [-8.3, +9.8], p 0.88 | -4.5 [-9.8, +0.8], p 0.12 | **-6.0** [-11.3, -0.8], p 0.035 | -0.012 [-0.073, +0.051], p 0.7 | -0.034 [-0.085, +0.019], p 0.21 |
 | `dense:bge-small+query-prefix` | `default` | local | `bm25` at `default` | +7.5 [-1.5, +16.5], p 0.099 | -3.0 [-8.3, +2.3], p 0.27 | -4.5 [-9.8, +0.8], p 0.092 | +0.032 [-0.024, +0.088], p 0.29 | +0.001 [-0.048, +0.049], p 0.98 |
+| `prefix-all+split-beside/hybrid:bge-small+query-prefix/convex-0.5` | `default` | local | `bm25` at `default` | **+12.0** [+4.5, +19.6], p 0.0015 | +2.3 [-0.8, +6.0], p 0.22 | +0.0 [-3.8, +3.8], p 1 | **+0.077** [+0.037, +0.119], p < 0.001 | **+0.056** [+0.021, +0.092], p 0.0029 |
+| `prefix-all+split-beside/rerank:gte-modernbert-base` | `default` | local | `bm25` at `default` | **+13.5** [+5.3, +21.8], p 0.0019 | **+4.5** [+1.5, +8.3], p 0.016 | +2.3 [+0.0, +5.3], p 0.12 | **+0.096** [+0.047, +0.145], p < 0.001 | **+0.084** [+0.048, +0.120], p < 0.001 |
+| `hybrid:bge-small-cpu/depth-10` | `default` | local | `bm25` at `default` | **+7.5** [+0.8, +15.0], p 0.043 | +0.0 [-3.0, +3.0], p 1 | -1.5 [-5.3, +2.3], p 0.45 | **+0.045** [+0.005, +0.086], p 0.031 | +0.024 [-0.010, +0.057], p 0.17 |
+| `hybrid:bge-small-cpu/depth-20` | `default` | local | `bm25` at `default` | **+9.8** [+3.0, +16.5], p 0.0066 | +0.8 [-1.5, +3.8], p 0.62 | -0.8 [-4.5, +2.3], p 0.69 | **+0.060** [+0.021, +0.100], p 0.0037 | **+0.040** [+0.007, +0.074], p 0.023 |
+| `hybrid:bge-small-cpu/depth-30` | `default` | local | `bm25` at `default` | **+10.5** [+3.8, +17.3], p 0.0041 | +1.5 [-1.5, +4.5], p 0.38 | -0.8 [-4.5, +2.3], p 0.69 | **+0.066** [+0.026, +0.108], p 0.0013 | **+0.045** [+0.011, +0.079], p 0.011 |
+| `hybrid:bge-small-cpu` | `default` | local | `bm25` at `default` | **+10.5** [+3.8, +17.3], p 0.0041 | +1.5 [-1.5, +4.5], p 0.38 | -0.8 [-4.5, +2.3], p 0.69 | **+0.070** [+0.033, +0.110], p < 0.001 | **+0.050** [+0.017, +0.083], p 0.0043 |
+| `hybrid:bge-small-cpu/depth-75` | `default` | local | `bm25` at `default` | **+10.5** [+3.8, +17.3], p 0.0041 | +1.5 [-1.5, +4.5], p 0.38 | +0.0 [-3.0, +3.0], p 1 | **+0.072** [+0.034, +0.111], p < 0.001 | **+0.052** [+0.020, +0.085], p 0.0023 |
+| `hybrid:bge-small-cpu/depth-100` | `default` | local | `bm25` at `default` | **+10.5** [+3.8, +17.3], p 0.0041 | +2.3 [-0.8, +6.0], p 0.22 | +0.0 [-3.0, +3.0], p 1 | **+0.071** [+0.034, +0.110], p < 0.001 | **+0.051** [+0.019, +0.084], p 0.0025 |
+| `hybrid:bge-small-cpu/depth-200` | `default` | local | `bm25` at `default` | **+10.5** [+3.8, +17.3], p 0.0041 | +2.3 [-0.8, +6.0], p 0.22 | +0.0 [-3.0, +3.0], p 1 | **+0.071** [+0.033, +0.109], p < 0.001 | **+0.053** [+0.020, +0.086], p 0.002 |
+| `hybrid:bge-small-cpu/convex-0.3` | `default` | local | `bm25` at `default` | **+9.0** [+3.0, +15.8], p 0.0072 | +0.0 [-3.0, +3.0], p 1 | -0.8 [-4.5, +2.3], p 0.69 | **+0.060** [+0.024, +0.097], p 0.0016 | **+0.040** [+0.010, +0.070], p 0.011 |
+| `hybrid:bge-small-cpu/convex-0.7` | `default` | local | `bm25` at `default` | +6.0 [-2.3, +14.3], p 0.15 | +0.8 [-3.0, +4.5], p 0.73 | -0.8 [-4.5, +3.0], p 0.73 | +0.039 [-0.007, +0.086], p 0.11 | +0.024 [-0.014, +0.062], p 0.23 |
+| `hybrid:arctic-embed-xs/convex-0.3` | `default` | local | `bm25` at `default` | **+11.3** [+5.3, +18.1], p < 0.001 | +1.5 [-1.5, +4.5], p 0.38 | +0.8 [-2.3, +4.5], p 0.69 | **+0.071** [+0.035, +0.108], p < 0.001 | **+0.048** [+0.019, +0.078], p 0.0013 |
+| `hybrid:arctic-embed-xs` | `default` | local | `bm25` at `default` | +8.3 [+0.0, +16.5], p 0.065 | +1.5 [-2.3, +5.3], p 0.45 | +0.0 [-3.8, +3.8], p 1 | **+0.055** [+0.006, +0.106], p 0.034 | +0.036 [-0.003, +0.075], p 0.072 |
+| `hybrid:arctic-embed-xs/convex-0.7` | `default` | local | `bm25` at `default` | +7.5 [-1.5, +16.5], p 0.12 | -3.8 [-9.0, +1.5], p 0.18 | -3.8 [-9.0, +0.8], p 0.15 | +0.031 [-0.030, +0.093], p 0.32 | +0.001 [-0.046, +0.047], p 0.97 |
+| `hybrid:arctic-embed-s/convex-0.3` | `default` | local | `bm25` at `default` | **+10.5** [+3.8, +17.3], p 0.0026 | +1.5 [-1.5, +4.5], p 0.38 | +0.8 [-2.3, +4.5], p 0.69 | **+0.067** [+0.029, +0.107], p 0.0011 | **+0.050** [+0.018, +0.083], p 0.0041 |
+| `hybrid:arctic-embed-s` | `default` | local | `bm25` at `default` | +6.0 [-1.5, +14.3], p 0.15 | -1.5 [-6.0, +2.3], p 0.51 | -2.3 [-6.0, +1.5], p 0.29 | +0.033 [-0.015, +0.080], p 0.19 | +0.018 [-0.022, +0.058], p 0.41 |
+| `hybrid:arctic-embed-s/convex-0.7` | `default` | local | `bm25` at `default` | +3.8 [-4.5, +12.0], p 0.39 | -3.0 [-8.3, +2.3], p 0.27 | -4.5 [-9.8, +0.0], p 0.092 | +0.015 [-0.041, +0.071], p 0.63 | -0.001 [-0.049, +0.048], p 0.98 |
+| `hybrid:nomic-embed-v1.5/convex-0.3` | `default` | local | `bm25` at `default` | **+6.8** [+0.8, +12.8], p 0.031 | +1.5 [-1.5, +4.5], p 0.38 | +0.0 [-3.8, +3.8], p 1 | **+0.050** [+0.018, +0.084], p 0.0037 | **+0.034** [+0.005, +0.063], p 0.024 |
+| `hybrid:nomic-embed-v1.5` | `default` | local | `bm25` at `default` | +7.5 [+0.0, +15.0], p 0.052 | +0.8 [-2.3, +4.5], p 0.69 | -0.8 [-4.5, +3.0], p 0.73 | **+0.046** [+0.004, +0.089], p 0.038 | +0.027 [-0.011, +0.064], p 0.17 |
+| `hybrid:nomic-embed-v1.5/convex-0.7` | `default` | local | `bm25` at `default` | +6.0 [-2.3, +14.3], p 0.16 | +0.0 [-3.8, +3.8], p 1 | -1.5 [-6.0, +3.0], p 0.51 | +0.030 [-0.020, +0.082], p 0.25 | +0.013 [-0.030, +0.055], p 0.57 |
+| `dense:bge-small-cpu` | `default` | local | `bm25` at `default` | +1.5 [-6.8, +9.8], p 0.74 | -3.0 [-8.3, +2.3], p 0.27 | -4.5 [-9.8, +0.8], p 0.092 | -0.005 [-0.059, +0.050], p 0.86 | -0.029 [-0.075, +0.016], p 0.22 |
+| `dense:arctic-embed-xs` | `default` | local | `bm25` at `default` | +0.0 [-9.8, +9.8], p 1 | **-8.3** [-14.3, -2.3], p 0.012 | **-9.0** [-15.0, -3.0], p 0.0044 | -0.035 [-0.103, +0.034], p 0.32 | **-0.062** [-0.116, -0.009], p 0.025 |
+| `dense:arctic-embed-s` | `default` | local | `bm25` at `default` | +0.0 [-9.0, +9.0], p 1 | **-10.5** [-17.3, -3.8], p 0.0026 | **-10.5** [-17.3, -4.5], p 0.0015 | -0.035 [-0.100, +0.033], p 0.31 | -0.052 [-0.108, +0.004], p 0.077 |
+| `dense:nomic-embed-v1.5` | `default` | local | `bm25` at `default` | +2.3 [-6.8, +11.3], p 0.63 | -4.5 [-9.8, +0.8], p 0.092 | -5.3 [-10.5, +0.0], p 0.057 | -0.007 [-0.067, +0.053], p 0.83 | -0.025 [-0.074, +0.022], p 0.32 |
 | `one-chunk-per-result` | `default` | none | `bm25` at `default` | **-15.0** [-21.1, -9.0], p < 0.001 | **-3.8** [-7.5, -0.8], p 0.031 | +0.0 [+0.0, +0.0], p 1 | **-0.102** [-0.141, -0.067], p < 0.001 | **-0.049** [-0.077, -0.023], p < 0.001 |
 | `results-5` | `default` | none | `bm25` at `default` | -0.8 [-2.3, +0.0], p 0.5 | **-3.8** [-7.5, -0.8], p 0.031 | **-6.0** [-10.5, -2.3], p 0.0039 | **-0.019** [-0.039, -0.005], p 0.0076 | **-0.041** [-0.066, -0.021], p < 0.001 |
 | `results-3` | `default` | none | `bm25` at `default` | -3.0 [-6.0, -0.8], p 0.062 | **-10.5** [-15.8, -6.0], p < 0.001 | **-12.8** [-18.8, -7.5], p < 0.001 | **-0.055** [-0.089, -0.027], p < 0.001 | **-0.091** [-0.127, -0.059], p < 0.001 |
@@ -370,25 +587,36 @@ Recall within the first 1,000, 2,000 and 4,000 estimated tokens (characters / 4)
 | `bm25` | `default` | 3,435 [3,219, 3,656] | 1,472 [1,285, 1,667] | 41.3% [33.1, 49.6] | 72.9% [65.4, 80.5] | 91.7% [87.2, 96.2] | - | - | - | - |
 | `content-words` | `default` | 3,312 [3,096, 3,539] | 1,362 [1,181, 1,551] | 43.6% [35.3, 51.9] | 75.9% [68.4, 82.7] | 89.5% [84.2, 94.7] | `bm25` at `default` | +2.3 [-3.0, +7.5], p 0.42 | +3.0 [-2.3, +8.3], p 0.27 | -2.3 [-5.3, +0.0], p 0.12 |
 | `clean-tokens` | `default` | 3,500 [3,278, 3,728] | 1,474 [1,274, 1,675] | 42.1% [33.8, 50.4] | 74.4% [66.9, 82.0] | 93.2% [88.7, 97.0] | `bm25` at `default` | +0.8 [-1.5, +3.8], p 0.62 | +1.5 [-2.3, +5.3], p 0.45 | +1.5 [+0.0, +3.8], p 0.25 |
-| `stemmed` | `default` | 3,495 [3,288, 3,706] | 1,463 [1,257, 1,681] | 43.6% [35.3, 51.9] | 73.7% [66.2, 81.2] | 88.0% [82.0, 93.2] | `bm25` at `default` | +2.3 [-3.8, +7.5], p 0.45 | +0.8 [-3.8, +5.3], p 0.77 | -3.8 [-8.3, +0.0], p 0.07 |
+| `stemmed` | `default` | 3,496 [3,288, 3,706] | 1,463 [1,257, 1,682] | 43.6% [35.3, 51.9] | 73.7% [66.2, 81.2] | 88.0% [82.0, 93.2] | `bm25` at `default` | +2.3 [-3.8, +7.5], p 0.45 | +0.8 [-3.8, +5.3], p 0.77 | -3.8 [-8.3, +0.0], p 0.07 |
 | `content-words+clean-tokens` | `default` | 3,377 [3,154, 3,611] | 1,419 [1,229, 1,615] | 42.9% [34.6, 51.1] | 72.9% [65.4, 80.5] | 90.2% [85.0, 94.7] | `bm25` at `default` | +1.5 [-3.8, +6.8], p 0.58 | +0.0 [-5.3, +5.3], p 1 | -1.5 [-5.3, +2.3], p 0.45 |
-| `content-words+clean-tokens+stemmed` | `default` | 3,511 [3,299, 3,730] | 1,518 [1,319, 1,726] | 39.1% [30.8, 47.4] | 75.2% [67.7, 82.7] | 88.7% [83.5, 94.0] | `bm25` at `default` | -2.3 [-8.3, +4.5], p 0.5 | +2.3 [-3.8, +8.3], p 0.45 | -3.0 [-8.3, +1.5], p 0.23 |
-| `identifiers-0.5` | `default` | 3,658 [3,428, 3,892] | 1,496 [1,298, 1,704] | 43.6% [35.3, 51.9] | 69.2% [60.9, 76.7] | 91.0% [85.7, 95.5] | `bm25` at `default` | +2.3 [-2.3, +7.5], p 0.39 | -3.8 [-9.0, +1.5], p 0.18 | -0.8 [-3.8, +2.3], p 0.69 |
+| `content-words+clean-tokens+stemmed` | `default` | 3,511 [3,299, 3,730] | 1,519 [1,319, 1,726] | 39.1% [30.8, 47.4] | 75.2% [67.7, 82.7] | 88.7% [83.5, 94.0] | `bm25` at `default` | -2.3 [-8.3, +4.5], p 0.5 | +2.3 [-3.8, +8.3], p 0.45 | -3.0 [-8.3, +1.5], p 0.23 |
+| `identifiers-0.5` | `default` | 3,655 [3,426, 3,888] | 1,496 [1,298, 1,704] | 43.6% [35.3, 51.9] | 69.2% [60.9, 76.7] | 91.0% [85.7, 95.5] | `bm25` at `default` | +2.3 [-2.3, +7.5], p 0.39 | -3.8 [-9.0, +1.5], p 0.18 | -0.8 [-3.8, +2.3], p 0.69 |
 | `content-words+identifiers-0.5` | `default` | 3,477 [3,251, 3,710] | 1,466 [1,274, 1,667] | 42.1% [33.8, 50.4] | 71.4% [63.9, 79.0] | 91.0% [85.7, 95.5] | `bm25` at `default` | +0.8 [-5.3, +6.8], p 0.8 | -1.5 [-7.5, +4.5], p 0.63 | -0.8 [-4.5, +3.0], p 0.73 |
 | `heading-10` | `default` | 3,439 [3,222, 3,660] | 1,500 [1,312, 1,696] | 39.9% [31.6, 48.1] | 71.4% [63.9, 79.0] | 92.5% [88.0, 97.0] | `bm25` at `default` | -1.5 [-3.8, +0.0], p 0.25 | -1.5 [-3.8, +0.0], p 0.25 | +0.8 [+0.0, +2.3], p 0.5 |
+| `proximity-phrase` | `default` | 3,362 [3,150, 3,579] | 1,455 [1,268, 1,654] | 38.4% [30.1, 46.6] | 70.7% [62.4, 78.2] | 88.7% [83.5, 94.0] | `bm25` at `default` | -3.0 [-7.5, +0.8], p 0.18 | -2.3 [-6.0, +1.5], p 0.29 | -3.0 [-6.8, +0.0], p 0.12 |
+| `proximity-near-10@0.25` | `default` | 3,382 [3,162, 3,605] | 1,428 [1,245, 1,623] | 41.3% [33.1, 49.6] | 74.4% [66.9, 82.0] | 91.0% [85.7, 95.5] | `bm25` at `default` | +0.0 [-3.8, +3.8], p 1 | +1.5 [-2.3, +5.3], p 0.45 | -0.8 [-3.8, +1.5], p 0.62 |
+| `prefix-identifiers` | `default` | 3,320 [3,118, 3,522] | 1,463 [1,275, 1,661] | 42.1% [33.8, 50.4] | 69.2% [60.9, 76.7] | 91.7% [86.5, 96.2] | `bm25` at `default` | +0.8 [-3.8, +5.3], p 0.75 | -3.8 [-9.0, +1.5], p 0.18 | +0.0 [-3.0, +3.0], p 1 |
+| `prefix-all` | `default` | 3,444 [3,239, 3,659] | 1,442 [1,256, 1,638] | 42.9% [34.6, 51.1] | 73.7% [66.2, 80.5] | 91.0% [85.7, 95.5] | `bm25` at `default` | +1.5 [-3.8, +6.8], p 0.58 | +0.8 [-4.5, +6.0], p 0.79 | -0.8 [-4.5, +2.3], p 0.69 |
+| `split-tokens` | `default` | 3,545 [3,321, 3,780] | 1,444 [1,244, 1,655] | 47.4% [39.1, 55.6] | 70.7% [62.4, 78.2] | 91.0% [85.7, 95.5] | `bm25` at `default` | **+6.0** [+0.8, +12.0], p 0.035 | -2.3 [-7.5, +3.0], p 0.42 | -0.8 [-4.5, +3.0], p 0.73 |
+| `split-tokens+identifiers-0` | `default` | 3,448 [3,226, 3,677] | 1,449 [1,251, 1,665] | 46.6% [38.4, 54.9] | 71.4% [63.9, 79.0] | 90.2% [85.0, 94.7] | `bm25` at `default` | +5.3 [+0.0, +11.3], p 0.077 | -1.5 [-6.8, +3.8], p 0.58 | -1.5 [-6.0, +2.3], p 0.51 |
+| `prefix-all+split-tokens+identifiers-0` | `default` | 3,475 [3,259, 3,703] | 1,459 [1,262, 1,675] | 46.6% [38.4, 54.9] | 72.2% [64.7, 79.7] | 90.2% [85.0, 94.7] | `bm25` at `default` | +5.3 [+0.0, +11.3], p 0.077 | -0.8 [-6.0, +4.5], p 0.79 | -1.5 [-6.0, +3.0], p 0.55 |
+| `prefix-all+split-tokens` | `default` | 3,544 [3,329, 3,771] | 1,480 [1,277, 1,700] | 46.6% [38.4, 54.9] | 71.4% [63.2, 79.0] | 89.5% [84.2, 94.7] | `bm25` at `default` | +5.3 [+0.0, +11.3], p 0.077 | -1.5 [-6.8, +3.8], p 0.61 | -2.3 [-7.5, +2.3], p 0.39 |
+| `prefix-all+split-beside` | `default` | 3,532 [3,317, 3,755] | 1,476 [1,275, 1,692] | 45.9% [37.6, 54.1] | 70.7% [62.4, 78.2] | 90.2% [85.0, 94.7] | `bm25` at `default` | +4.5 [-1.5, +10.5], p 0.14 | -2.3 [-8.3, +3.8], p 0.45 | -1.5 [-6.0, +3.0], p 0.55 |
+| `prefix-all+split-beside+identifiers-0` | `default` | 3,461 [3,245, 3,687] | 1,477 [1,276, 1,694] | 45.9% [37.6, 54.1] | 71.4% [63.2, 79.0] | 90.2% [85.0, 94.7] | `bm25` at `default` | +4.5 [-1.5, +10.5], p 0.14 | -1.5 [-6.8, +3.8], p 0.61 | -1.5 [-6.0, +3.0], p 0.55 |
+| `prefix-all+identifiers-1` | `default` | 3,862 [3,625, 4,109] | 1,466 [1,260, 1,679] | 43.6% [35.3, 51.9] | 70.7% [62.4, 78.2] | 87.2% [81.2, 92.5] | `bm25` at `default` | +2.3 [-3.8, +8.3], p 0.48 | -2.3 [-8.3, +3.8], p 0.48 | -4.5 [-9.8, +0.8], p 0.092 |
 | `news-0.8` | `default` | 3,469 [3,252, 3,688] | 1,473 [1,290, 1,666] | 41.3% [33.1, 49.6] | 71.4% [63.9, 79.0] | 91.7% [87.2, 96.2] | `bm25` at `default` | +0.0 [-2.3, +2.3], p 1 | -1.5 [-4.5, +1.5], p 0.38 | +0.0 [+0.0, +0.0], p 1 |
 | `content-words+news-0.8` | `default` | 3,342 [3,126, 3,566] | 1,364 [1,185, 1,555] | 43.6% [35.3, 51.9] | 75.2% [67.7, 82.7] | 89.5% [84.2, 94.7] | `bm25` at `default` | +2.3 [-3.0, +7.5], p 0.42 | +2.3 [-3.0, +7.5], p 0.42 | -2.3 [-5.3, +0.0], p 0.12 |
 | `rerank:minilm-l6` | `default` | 3,487 [3,290, 3,685] | 1,492 [1,298, 1,700] | 41.3% [33.1, 49.6] | 73.7% [66.2, 81.2] | 90.2% [85.0, 94.7] | `bm25` at `default` | +0.0 [-6.8, +6.8], p 1 | +0.8 [-6.0, +7.5], p 0.83 | -1.5 [-5.3, +2.3], p 0.45 |
 | `rerank:minilm-l6+heading` | `default` | 3,561 [3,361, 3,761] | 1,527 [1,341, 1,728] | 36.8% [28.6, 45.1] | 72.2% [64.7, 79.7] | 90.2% [85.0, 94.7] | `bm25` at `default` | -4.5 [-11.3, +2.3], p 0.19 | -0.8 [-7.5, +6.0], p 0.83 | -1.5 [-5.3, +2.3], p 0.45 |
-| `rerank:gte-modernbert-base` | `default` | 3,352 [3,144, 3,569] | 1,342 [1,171, 1,521] | 47.4% [39.1, 55.6] | 76.7% [69.2, 83.5] | 94.0% [89.5, 97.7] | `bm25` at `default` | +6.0 [-1.5, +13.5], p 0.14 | +3.8 [-3.8, +11.3], p 0.34 | +2.3 [-2.3, +6.8], p 0.34 |
-| `rerank:gte-modernbert-base+heading` | `default` | 3,370 [3,153, 3,588] | 1,434 [1,256, 1,620] | 45.1% [36.8, 53.4] | 72.2% [64.7, 79.7] | 94.0% [89.5, 97.7] | `bm25` at `default` | +3.8 [-3.8, +11.3], p 0.33 | -0.8 [-8.3, +6.8], p 0.85 | +2.3 [-3.0, +7.5], p 0.39 |
-| `rerank:bge-reranker-v2-m3` | `default` | 4,799 [4,557, 5,037] | 1,722 [1,480, 1,965] | 42.1% [33.8, 50.4] | 66.2% [57.9, 74.4] | 87.2% [81.2, 92.5] | `bm25` at `default` | +0.8 [-6.0, +7.5], p 0.83 | -6.8 [-15.0, +1.5], p 0.11 | -4.5 [-10.5, +1.5], p 0.14 |
-| `rerank:jina-reranker-v3` | `default` | 3,375 [3,155, 3,601] | 1,157 [1,000, 1,322] | 56.4% [48.1, 64.7] | 83.5% [76.7, 89.5] | 95.5% [91.7, 98.5] | `bm25` at `default` | **+15.0** [+7.5, +22.6], p < 0.001 | **+10.5** [+4.5, +17.3], p 0.0015 | +3.8 [-0.8, +8.3], p 0.11 |
+| `rerank:gte-modernbert-base` | `default` | 3,348 [3,141, 3,563] | 1,342 [1,171, 1,521] | 47.4% [39.1, 55.6] | 76.7% [69.2, 83.5] | 94.0% [89.5, 97.7] | `bm25` at `default` | +6.0 [-1.5, +13.5], p 0.14 | +3.8 [-3.8, +11.3], p 0.34 | +2.3 [-2.3, +6.8], p 0.34 |
+| `rerank:gte-modernbert-base+heading` | `default` | 3,366 [3,151, 3,582] | 1,434 [1,256, 1,620] | 45.1% [36.8, 53.4] | 72.2% [64.7, 79.7] | 94.0% [89.5, 97.7] | `bm25` at `default` | +3.8 [-3.8, +11.3], p 0.33 | -0.8 [-8.3, +6.8], p 0.85 | +2.3 [-3.0, +7.5], p 0.39 |
+| `rerank:bge-reranker-v2-m3` | `default` | 4,795 [4,554, 5,033] | 1,722 [1,480, 1,965] | 42.1% [33.8, 50.4] | 66.2% [57.9, 74.4] | 87.2% [81.2, 92.5] | `bm25` at `default` | +0.8 [-6.0, +7.5], p 0.83 | -6.8 [-15.0, +1.5], p 0.11 | -4.5 [-10.5, +1.5], p 0.14 |
+| `rerank:jina-reranker-v3` | `default` | 3,374 [3,154, 3,599] | 1,157 [1,000, 1,322] | 56.4% [48.1, 64.7] | 83.5% [76.7, 89.5] | 95.5% [91.7, 98.5] | `bm25` at `default` | **+15.0** [+7.5, +22.6], p < 0.001 | **+10.5** [+4.5, +17.3], p 0.0015 | +3.8 [-0.8, +8.3], p 0.11 |
 | `rerank:judge-haiku-5.5` | `default` | 3,550 [3,349, 3,757] | 1,359 [1,181, 1,545] | 49.6% [41.3, 57.9] | 79.0% [72.2, 85.7] | 94.7% [91.0, 97.7] | `bm25` at `default` | **+8.3** [+1.5, +15.0], p 0.023 | +6.0 [-1.5, +13.5], p 0.12 | +3.0 [-1.5, +7.5], p 0.23 |
 | `rerank:gte-modernbert-base@10` | `default` | 3,435 [3,219, 3,656] | 1,273 [1,098, 1,458] | 48.1% [39.9, 57.1] | 79.0% [71.4, 85.7] | 93.2% [88.7, 97.0] | `bm25` at `default` | +6.8 [+0.0, +13.5], p 0.052 | **+6.0** [+1.5, +11.3], p 0.022 | +1.5 [+0.0, +3.8], p 0.25 |
-| `rerank:gte-modernbert-base@20` | `default` | 3,438 [3,234, 3,644] | 1,337 [1,159, 1,524] | 46.6% [38.4, 54.9] | 75.9% [68.4, 82.7] | 91.7% [87.2, 96.2] | `bm25` at `default` | +5.3 [-1.5, +12.0], p 0.15 | +3.0 [-3.8, +10.5], p 0.42 | +0.0 [-4.5, +4.5], p 1 |
-| `rerank:gte-modernbert-base@50` | `default` | 3,313 [3,093, 3,542] | 1,328 [1,154, 1,511] | 48.1% [39.9, 56.4] | 77.4% [69.9, 84.2] | 91.7% [86.5, 96.2] | `bm25` at `default` | +6.8 [-0.8, +15.0], p 0.11 | +4.5 [-3.0, +12.0], p 0.25 | +0.0 [-4.5, +4.5], p 1 |
-| `rerank:gte-modernbert-base+content-words+news-0.8` | `default` | 3,346 [3,134, 3,563] | 1,357 [1,187, 1,534] | 47.4% [39.1, 55.6] | 73.7% [66.2, 81.2] | 94.0% [89.5, 97.7] | `bm25` at `default` | +6.0 [-1.5, +13.5], p 0.12 | +0.8 [-7.5, +9.0], p 0.86 | +2.3 [-1.5, +6.0], p 0.29 |
+| `rerank:gte-modernbert-base@20` | `default` | 3,434 [3,232, 3,638] | 1,337 [1,159, 1,524] | 46.6% [38.4, 54.9] | 75.9% [68.4, 82.7] | 91.7% [87.2, 96.2] | `bm25` at `default` | +5.3 [-1.5, +12.0], p 0.15 | +3.0 [-3.8, +10.5], p 0.42 | +0.0 [-4.5, +4.5], p 1 |
+| `rerank:gte-modernbert-base@50` | `default` | 3,308 [3,090, 3,535] | 1,328 [1,154, 1,511] | 48.1% [39.9, 56.4] | 77.4% [69.9, 84.2] | 91.7% [86.5, 96.2] | `bm25` at `default` | +6.8 [-0.8, +15.0], p 0.11 | +4.5 [-3.0, +12.0], p 0.25 | +0.0 [-4.5, +4.5], p 1 |
+| `rerank:gte-modernbert-base+content-words+news-0.8` | `default` | 3,343 [3,132, 3,559] | 1,357 [1,187, 1,534] | 47.4% [39.1, 55.6] | 73.7% [66.2, 81.2] | 94.0% [89.5, 97.7] | `bm25` at `default` | +6.0 [-1.5, +13.5], p 0.12 | +0.8 [-7.5, +9.0], p 0.86 | +2.3 [-1.5, +6.0], p 0.29 |
 | `hybrid:bge-small` | `default` | 3,195 [2,992, 3,396] | 1,413 [1,238, 1,599] | 42.9% [34.6, 51.1] | 72.9% [65.4, 80.5] | 89.5% [84.2, 94.7] | `bm25` at `default` | +1.5 [-6.0, +9.0], p 0.7 | +0.0 [-5.3, +5.3], p 1 | -2.3 [-6.0, +1.5], p 0.29 |
 | `hybrid:bge-small+query-prefix` | `default` | 3,213 [3,002, 3,418] | 1,433 [1,254, 1,624] | 42.1% [33.8, 50.4] | 73.7% [66.2, 81.2] | 90.2% [85.0, 94.7] | `bm25` at `default` | +0.8 [-6.0, +7.5], p 0.84 | +0.8 [-4.5, +6.8], p 0.8 | -1.5 [-5.3, +2.3], p 0.45 |
 | `hybrid:bge-small/rrf-20` | `default` | 3,148 [2,954, 3,345] | 1,391 [1,218, 1,567] | 44.4% [36.1, 52.6] | 74.4% [66.9, 82.0] | 91.0% [85.7, 95.5] | `bm25` at `default` | +3.0 [-4.5, +10.5], p 0.44 | +1.5 [-3.8, +6.8], p 0.61 | -0.8 [-4.5, +3.0], p 0.73 |
@@ -396,6 +624,30 @@ Recall within the first 1,000, 2,000 and 4,000 estimated tokens (characters / 4)
 | `hybrid:bge-small+query-prefix/convex-0.5` | `default` | 3,072 [2,868, 3,275] | 1,353 [1,184, 1,529] | 45.9% [37.6, 54.1] | 79.0% [71.4, 85.7] | 92.5% [88.0, 96.2] | `bm25` at `default` | +4.5 [-2.3, +12.0], p 0.23 | +6.0 [+0.0, +12.0], p 0.064 | +0.8 [-3.0, +4.5], p 0.73 |
 | `dense:bge-small` | `default` | 2,855 [2,644, 3,069] | 1,274 [1,126, 1,428] | 39.1% [30.8, 47.4] | 75.2% [67.7, 82.7] | 88.7% [83.5, 94.0] | `bm25` at `default` | -2.3 [-11.3, +6.8], p 0.63 | +2.3 [-4.5, +9.0], p 0.52 | -3.0 [-9.0, +3.0], p 0.33 |
 | `dense:bge-small+query-prefix` | `default` | 2,909 [2,701, 3,116] | 1,353 [1,169, 1,550] | 44.4% [36.1, 53.4] | 75.2% [67.7, 82.7] | 88.0% [82.0, 93.2] | `bm25` at `default` | +3.0 [-5.3, +11.3], p 0.49 | +2.3 [-4.5, +9.0], p 0.52 | -3.8 [-9.8, +2.3], p 0.21 |
+| `prefix-all+split-beside/hybrid:bge-small+query-prefix/convex-0.5` | `default` | 3,128 [2,923, 3,337] | 1,355 [1,185, 1,532] | 48.1% [39.9, 56.4] | 78.2% [70.7, 85.0] | 93.2% [88.7, 97.0] | `bm25` at `default` | +6.8 [+0.0, +13.5], p 0.064 | +5.3 [-0.8, +11.3], p 0.096 | +1.5 [-2.3, +5.3], p 0.45 |
+| `prefix-all+split-beside/rerank:gte-modernbert-base` | `default` | 3,432 [3,219, 3,654] | 1,369 [1,191, 1,558] | 47.4% [39.1, 55.6] | 74.4% [66.9, 82.0] | 93.2% [88.7, 97.0] | `bm25` at `default` | +6.0 [-1.5, +13.5], p 0.12 | +1.5 [-6.0, +9.0], p 0.7 | +1.5 [-3.0, +6.0], p 0.55 |
+| `hybrid:bge-small-cpu/depth-10` | `default` | 3,150 [2,952, 3,348] | 1,329 [1,161, 1,508] | 45.9% [37.6, 54.1] | 79.0% [71.4, 85.7] | 91.7% [86.5, 96.2] | `bm25` at `default` | +4.5 [-2.3, +11.3], p 0.21 | **+6.0** [+0.8, +11.3], p 0.035 | +0.0 [-4.5, +4.5], p 1 |
+| `hybrid:bge-small-cpu/depth-20` | `default` | 3,106 [2,904, 3,307] | 1,288 [1,126, 1,458] | 48.1% [39.9, 56.4] | 80.5% [73.7, 87.2] | 93.2% [88.7, 97.0] | `bm25` at `default` | +6.8 [+0.0, +14.3], p 0.076 | **+7.5** [+2.2, +13.5], p 0.013 | +1.5 [-2.3, +5.3], p 0.45 |
+| `hybrid:bge-small-cpu/depth-30` | `default` | 3,086 [2,886, 3,282] | 1,292 [1,124, 1,472] | 48.9% [40.6, 57.1] | 79.0% [71.4, 85.7] | 92.5% [88.0, 96.2] | `bm25` at `default` | +7.5 [+0.7, +15.0], p 0.052 | **+6.0** [+0.0, +12.0], p 0.049 | +0.8 [-3.0, +4.5], p 0.73 |
+| `hybrid:bge-small-cpu` | `default` | 3,074 [2,874, 3,275] | 1,302 [1,134, 1,479] | 48.9% [40.6, 57.1] | 78.2% [70.7, 85.0] | 92.5% [88.0, 96.3] | `bm25` at `default` | **+7.5** [+0.8, +15.0], p 0.043 | +5.3 [+0.0, +11.3], p 0.077 | +0.8 [-3.0, +4.5], p 0.73 |
+| `hybrid:bge-small-cpu/depth-75` | `default` | 3,073 [2,878, 3,271] | 1,342 [1,177, 1,517] | 48.1% [39.9, 56.4] | 76.7% [69.2, 83.5] | 93.2% [88.7, 97.0] | `bm25` at `default` | +6.8 [+0.0, +14.3], p 0.076 | +3.8 [-2.3, +9.8], p 0.24 | +1.5 [-2.3, +6.0], p 0.51 |
+| `hybrid:bge-small-cpu/depth-100` | `default` | 3,130 [2,935, 3,330] | 1,354 [1,191, 1,527] | 48.1% [39.9, 56.4] | 75.2% [67.7, 82.0] | 93.2% [88.7, 97.0] | `bm25` at `default` | +6.8 [+0.0, +14.3], p 0.076 | +2.3 [-3.8, +8.3], p 0.48 | +1.5 [-2.3, +6.0], p 0.51 |
+| `hybrid:bge-small-cpu/depth-200` | `default` | 3,148 [2,952, 3,349] | 1,366 [1,203, 1,539] | 48.9% [40.6, 57.1] | 75.2% [67.7, 82.0] | 93.2% [88.7, 97.0] | `bm25` at `default` | **+7.5** [+0.8, +15.0], p 0.043 | +2.3 [-3.8, +8.3], p 0.48 | +1.5 [-2.3, +6.0], p 0.51 |
+| `hybrid:bge-small-cpu/convex-0.3` | `default` | 3,283 [3,084, 3,482] | 1,382 [1,201, 1,573] | 46.6% [38.4, 54.9] | 75.9% [68.4, 82.7] | 91.0% [85.7, 95.5] | `bm25` at `default` | +5.3 [-1.5, +12.0], p 0.13 | +3.0 [-2.3, +8.3], p 0.3 | -0.8 [-4.5, +3.0], p 0.73 |
+| `hybrid:bge-small-cpu/convex-0.7` | `default` | 2,979 [2,774, 3,183] | 1,335 [1,169, 1,511] | 45.1% [36.8, 54.1] | 77.4% [69.9, 84.2] | 93.2% [88.7, 97.0] | `bm25` at `default` | +3.8 [-4.5, +12.0], p 0.38 | +4.5 [-2.3, +11.3], p 0.19 | +1.5 [-2.3, +6.0], p 0.51 |
+| `hybrid:arctic-embed-xs/convex-0.3` | `default` | 3,199 [2,999, 3,406] | 1,358 [1,179, 1,546] | 51.1% [42.9, 59.4] | 78.2% [70.7, 85.0] | 92.5% [88.0, 97.0] | `bm25` at `default` | **+9.8** [+3.0, +16.5], p 0.0066 | +5.3 [+0.0, +11.3], p 0.077 | +0.8 [-3.8, +5.3], p 0.75 |
+| `hybrid:arctic-embed-xs` | `default` | 2,885 [2,691, 3,081] | 1,246 [1,075, 1,423] | 50.4% [42.1, 58.7] | 83.5% [76.7, 89.5] | 91.7% [86.5, 96.2] | `bm25` at `default` | **+9.0** [+1.5, +17.3], p 0.029 | **+10.5** [+3.8, +17.3], p 0.0026 | +0.0 [-5.3, +5.3], p 1 |
+| `hybrid:arctic-embed-xs/convex-0.7` | `default` | 2,641 [2,436, 2,851] | 1,230 [1,064, 1,403] | 49.6% [41.3, 57.9] | 77.4% [69.9, 84.2] | 89.5% [84.2, 94.7] | `bm25` at `default` | +8.3 [-0.8, +17.3], p 0.081 | +4.5 [-3.0, +12.0], p 0.23 | -2.3 [-8.3, +3.8], p 0.45 |
+| `hybrid:arctic-embed-s/convex-0.3` | `default` | 3,285 [3,081, 3,492] | 1,401 [1,208, 1,604] | 45.1% [36.8, 53.4] | 76.7% [69.2, 83.5] | 91.0% [85.7, 95.5] | `bm25` at `default` | +3.8 [-3.8, +11.3], p 0.33 | +3.8 [-1.5, +9.0], p 0.18 | -0.8 [-6.0, +4.5], p 0.79 |
+| `hybrid:arctic-embed-s` | `default` | 3,038 [2,817, 3,274] | 1,290 [1,111, 1,475] | 46.6% [38.4, 54.9] | 77.4% [69.9, 84.2] | 90.2% [85.0, 94.7] | `bm25` at `default` | +5.3 [-3.0, +13.5], p 0.22 | +4.5 [-2.3, +11.3], p 0.19 | -1.5 [-6.0, +3.0], p 0.55 |
+| `hybrid:arctic-embed-s/convex-0.7` | `default` | 2,732 [2,514, 2,962] | 1,172 [1,007, 1,346] | 53.4% [45.1, 61.7] | 79.0% [72.2, 85.7] | 88.7% [83.5, 94.0] | `bm25` at `default` | **+12.0** [+2.3, +21.8], p 0.019 | +6.0 [-1.5, +13.5], p 0.12 | -3.0 [-9.0, +3.0], p 0.33 |
+| `hybrid:nomic-embed-v1.5/convex-0.3` | `default` | 3,152 [2,945, 3,369] | 1,358 [1,188, 1,542] | 45.1% [36.8, 53.4] | 78.2% [70.7, 85.0] | 92.5% [88.0, 97.0] | `bm25` at `default` | +3.8 [-2.3, +10.5], p 0.26 | +5.3 [-0.8, +11.3], p 0.096 | +0.8 [-3.0, +4.5], p 0.73 |
+| `hybrid:nomic-embed-v1.5` | `default` | 2,851 [2,666, 3,041] | 1,298 [1,132, 1,474] | 45.9% [37.6, 54.1] | 78.2% [70.7, 85.0] | 93.2% [88.7, 97.0] | `bm25` at `default` | +4.5 [-3.0, +12.0], p 0.26 | +5.3 [-1.5, +12.0], p 0.15 | +1.5 [-3.0, +6.0], p 0.51 |
+| `hybrid:nomic-embed-v1.5/convex-0.7` | `default` | 2,614 [2,432, 2,797] | 1,224 [1,072, 1,389] | 46.6% [38.4, 54.9] | 82.0% [75.2, 88.0] | 92.5% [88.0, 97.0] | `bm25` at `default` | +5.3 [-3.0, +13.5], p 0.23 | **+9.0** [+2.3, +16.5], p 0.015 | +0.8 [-3.8, +5.3], p 0.75 |
+| `dense:bge-small-cpu` | `default` | 2,898 [2,698, 3,100] | 1,308 [1,142, 1,480] | 46.6% [38.4, 55.6] | 74.4% [66.9, 82.0] | 88.0% [82.0, 93.2] | `bm25` at `default` | +5.3 [-3.8, +14.3], p 0.26 | +1.5 [-5.3, +8.3], p 0.66 | -3.8 [-9.8, +1.5], p 0.21 |
+| `dense:arctic-embed-xs` | `default` | 2,428 [2,229, 2,637] | 1,121 [963, 1,284] | 48.1% [39.9, 56.4] | 75.9% [68.4, 83.5] | 84.2% [78.2, 90.2] | `bm25` at `default` | +6.8 [-3.8, +17.3], p 0.21 | +3.0 [-5.3, +11.3], p 0.47 | **-7.5** [-14.3, -0.8], p 0.035 |
+| `dense:arctic-embed-s` | `default` | 2,574 [2,357, 2,802] | 1,043 [891, 1,210] | 53.4% [45.1, 61.7] | 75.2% [67.7, 82.7] | 83.5% [76.7, 89.5] | `bm25` at `default` | **+12.0** [+2.3, +21.8], p 0.019 | +2.3 [-5.3, +9.8], p 0.57 | **-8.3** [-15.0, -1.5], p 0.023 |
+| `dense:nomic-embed-v1.5` | `default` | 2,461 [2,298, 2,630] | 1,182 [1,041, 1,334] | 44.4% [36.1, 52.6] | 79.7% [72.9, 86.5] | 89.5% [84.2, 94.7] | `bm25` at `default` | +3.0 [-6.0, +12.8], p 0.53 | +6.8 [-0.8, +14.3], p 0.076 | -2.3 [-8.3, +3.0], p 0.45 |
 | `one-chunk-per-result` | `default` | 3,435 [3,219, 3,656] | 663 [543, 792] | 80.5% [73.7, 87.2] | 90.2% [85.0, 94.7] | 95.5% [91.7, 98.5] | `bm25` at `default` | **+39.1** [+30.8, +48.1], p < 0.001 | **+17.3** [+10.5, +24.1], p < 0.001 | **+3.8** [+0.8, +7.5], p 0.031 |
 | `results-5` | `default` | 1,626 [1,504, 1,753] | 899 [771, 1,035] | 60.2% [51.9, 68.4] | 82.0% [75.2, 88.0] | 88.7% [83.5, 94.0] | `bm25` at `default` | **+18.8** [+12.0, +25.6], p < 0.001 | **+9.0** [+3.0, +15.0], p 0.0044 | -3.0 [-7.5, +1.5], p 0.23 |
 | `results-3` | `default` | 950 [867, 1,036] | 663 [556, 784] | 70.7% [63.2, 78.2] | 80.5% [73.7, 87.2] | 82.7% [75.9, 88.7] | `bm25` at `default` | **+29.3** [+21.8, +37.6], p < 0.001 | +7.5 [+0.0, +15.0], p 0.052 | **-9.0** [-15.8, -3.0], p 0.0072 |
@@ -407,14 +659,14 @@ Recall within the first 1,000, 2,000 and 4,000 estimated tokens (characters / 4)
 | `budget-3000` | `default` | 2,436 [2,355, 2,511] | 1,180 [1,043, 1,314] | 45.9% [37.6, 54.1] | 76.7% [69.2, 83.5] | 92.5% [88.0, 96.2] | `bm25` at `default` | **+4.5** [+1.5, +8.3], p 0.016 | +3.8 [+0.0, +7.5], p 0.07 | +0.8 [-3.0, +4.5], p 0.73 |
 | `budget-2000` | `default` | 1,660 [1,612, 1,706] | 904 [812, 999] | 55.6% [47.4, 63.9] | 90.2% [85.0, 94.7] | 90.2% [85.0, 94.7] | `bm25` at `default` | **+14.3** [+9.0, +20.3], p < 0.001 | **+17.3** [+10.5, +24.1], p < 0.001 | -1.5 [-6.0, +3.0], p 0.55 |
 | `budget-1000` | `default` | 755 [719, 790] | 526 [478, 575] | 80.5% [73.7, 87.2] | 81.2% [74.4, 87.2] | 81.2% [74.4, 87.2] | `bm25` at `default` | **+39.1** [+30.8, +48.1], p < 0.001 | **+8.3** [+1.5, +15.0], p 0.023 | **-10.5** [-16.5, -4.5], p 0.0015 |
-| `rerank:gte-modernbert-base/results-5` | `default` | 1,662 [1,529, 1,798] | 872 [753, 1,001] | 69.2% [60.9, 76.7] | 88.0% [82.0, 93.2] | 95.5% [91.7, 98.5] | `bm25` at `default` | **+27.8** [+19.6, +36.8], p < 0.001 | **+15.0** [+8.3, +21.8], p < 0.001 | +3.8 [+0.0, +7.5], p 0.07 |
+| `rerank:gte-modernbert-base/results-5` | `default` | 1,659 [1,527, 1,793] | 874 [754, 1,004] | 69.2% [60.9, 76.7] | 88.0% [82.0, 93.2] | 95.5% [91.7, 98.5] | `bm25` at `default` | **+27.8** [+19.6, +36.8], p < 0.001 | **+15.0** [+8.3, +21.8], p < 0.001 | +3.8 [+0.0, +7.5], p 0.07 |
 | `rerank:gte-modernbert-base/results-3` | `default` | 971 [878, 1,067] | 640 [546, 739] | 75.2% [67.7, 82.7] | 90.2% [85.0, 94.7] | 92.5% [88.0, 96.2] | `bm25` at `default` | **+33.8** [+24.8, +42.9], p < 0.001 | **+17.3** [+9.8, +24.8], p < 0.001 | +0.8 [-4.5, +5.3], p 0.77 |
 | `rerank:gte-modernbert-base/results-2` | `default` | 651 [579, 727] | 516 [441, 597] | 79.0% [71.4, 85.7] | 88.7% [82.7, 94.0] | 89.5% [84.2, 94.7] | `bm25` at `default` | **+37.6** [+28.6, +47.4], p < 0.001 | **+15.8** [+7.5, +24.1], p < 0.001 | -2.3 [-8.3, +3.0], p 0.45 |
 | `rerank:gte-modernbert-base/results-1` | `default` | 322 [272, 379] | 362 [296, 439] | 72.2% [64.7, 79.7] | 75.2% [67.7, 82.7] | 75.9% [68.4, 82.7] | `bm25` at `default` | **+30.8** [+20.3, +41.3], p < 0.001 | +2.3 [-7.5, +12.0], p 0.66 | **-15.8** [-24.1, -8.3], p < 0.001 |
 | `rerank:gte-modernbert-base/budget-2000` | `default` | 1,714 [1,665, 1,760] | 906 [810, 1,006] | 55.6% [47.4, 63.9] | 94.7% [91.0, 97.7] | 95.5% [91.7, 98.5] | `bm25` at `default` | **+14.3** [+6.0, +22.6], p 0.0017 | **+21.8** [+14.3, +29.3], p < 0.001 | +3.8 [-0.8, +8.3], p 0.11 |
 | `rerank:gte-modernbert-base/budget-1000` | `default` | 783 [741, 828] | 558 [498, 624] | 86.5% [80.5, 91.7] | 89.5% [84.2, 94.0] | 90.2% [85.0, 94.7] | `bm25` at `default` | **+45.1** [+36.1, +54.1], p < 0.001 | **+16.5** [+8.3, +24.8], p < 0.001 | -1.5 [-6.8, +3.8], p 0.61 |
-| `rerank:bge-reranker-v2-m3/results-5` | `default` | 2,550 [2,385, 2,716] | 1,162 [1,008, 1,328] | 53.4% [45.1, 61.7] | 78.2% [70.7, 85.0] | 93.2% [88.7, 97.0] | `bm25` at `default` | **+12.0** [+3.8, +20.3], p 0.006 | +5.3 [-2.3, +12.8], p 0.17 | +1.5 [-3.8, +6.8], p 0.61 |
-| `rerank:bge-reranker-v2-m3/results-3` | `default` | 1,552 [1,427, 1,676] | 810 [699, 926] | 62.4% [54.1, 70.7] | 87.2% [81.2, 92.5] | 91.0% [85.7, 95.5] | `bm25` at `default` | **+21.1** [+12.0, +30.1], p < 0.001 | **+14.3** [+6.8, +21.8], p < 0.001 | -0.8 [-6.8, +5.3], p 0.81 |
+| `rerank:bge-reranker-v2-m3/results-5` | `default` | 2,547 [2,383, 2,712] | 1,164 [1,009, 1,330] | 53.4% [45.1, 61.7] | 78.2% [70.7, 85.0] | 93.2% [88.7, 97.0] | `bm25` at `default` | **+12.0** [+3.8, +20.3], p 0.006 | +5.3 [-2.3, +12.8], p 0.17 | +1.5 [-3.8, +6.8], p 0.61 |
+| `rerank:bge-reranker-v2-m3/results-3` | `default` | 1,551 [1,427, 1,675] | 810 [699, 926] | 62.4% [54.1, 70.7] | 87.2% [81.2, 92.5] | 91.0% [85.7, 95.5] | `bm25` at `default` | **+21.1** [+12.0, +30.1], p < 0.001 | **+14.3** [+6.8, +21.8], p < 0.001 | -0.8 [-6.8, +5.3], p 0.81 |
 | `rerank:bge-reranker-v2-m3/results-1` | `default` | 479 [421, 541] | 409 [336, 493] | 67.7% [59.4, 75.2] | 72.2% [64.7, 79.7] | 72.9% [65.4, 80.5] | `bm25` at `default` | **+26.3** [+15.8, +36.1], p < 0.001 | -0.8 [-10.5, +9.0], p 0.88 | **-18.8** [-27.1, -10.5], p < 0.001 |
 | `rerank:minilm-l6/results-5` | `default` | 1,733 [1,614, 1,856] | 933 [810, 1,066] | 57.9% [49.6, 66.2] | 85.0% [79.0, 91.0] | 90.2% [85.0, 94.7] | `bm25` at `default` | **+16.5** [+7.5, +25.6], p < 0.001 | **+12.0** [+5.3, +18.8], p < 0.001 | -1.5 [-6.0, +3.0], p 0.55 |
 | `rerank:minilm-l6/results-3` | `default` | 1,030 [941, 1,123] | 635 [552, 728] | 69.9% [61.7, 77.4] | 84.2% [77.4, 90.2] | 85.7% [79.7, 91.7] | `bm25` at `default` | **+28.6** [+19.6, +38.4], p < 0.001 | **+11.3** [+3.0, +19.6], p 0.007 | **-6.0** [-12.0, +0.0], p 0.049 |
