@@ -10,7 +10,7 @@ from exactdocs.retrieval.adapters.driven.memory import (
     InMemoryLibraryModes,
     InMemorySearchIndex,
 )
-from exactdocs.retrieval.adapters.driving.mcp import format_docs, format_rules
+from exactdocs.retrieval.adapters.driving._docs_text import format_docs, format_rules
 from exactdocs.retrieval.constants import (
     FOOTER_CHARS,
     POINTER_TEXT,

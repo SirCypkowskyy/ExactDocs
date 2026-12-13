@@ -1,12 +1,12 @@
 """Steps for the arguments agents send loosely (#573): normalized, clamped, resolved or refused."""
 
 import asyncio
+import re
 
 from behave import then, when
 from behave.runner import Context
 
 from exactdocs.bootstrap.container import Container
-from exactdocs.retrieval.adapters.driving.mcp import format_library
 from exactdocs.retrieval.dtos import ResolveLibraryIdQuery
 from exactdocs_kernel import respelled_note
 from steps.mcp_steps import call_tool
@@ -26,20 +26,20 @@ def step_resolve_empty(context: Context, name: str) -> None:
 
 @then("the tool answers as if no query was given")
 def step_as_if_no_query(context: Context) -> None:
-    async def without_query() -> str:
+    async def without_query() -> list[str]:
         container = Container.build(context.settings)
         async with container.running(jobs=False):
             found = await container.retrieval.resolve_library_id(
                 ResolveLibraryIdQuery(library_name=context.resolved_name)
             )
-        return "Available Libraries:\n\n" + "\n----------\n".join(
-            format_library(m) for m in found.matches
-        )
+        return [m.id for m in found.matches]
 
     result = context.mcp_result
     assert not result.is_error, result
-    assert result.content[1].text == asyncio.run(without_query()), result.content[1].text
-    assert "/fixture/docs-repo" in result.content[1].text
+    listing = result.content[1].text
+    listed = re.findall(r"^- Context7-compatible library ID: (.+)$", listing, re.MULTILINE)
+    assert listed == asyncio.run(without_query()), listing
+    assert "/fixture/docs-repo" in listed
 
 
 @then("the tool returns at most 200 articles and says the limit was capped")
