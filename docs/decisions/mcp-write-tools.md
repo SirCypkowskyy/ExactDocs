@@ -31,6 +31,17 @@ the caller's latest five. Both call the driving ports the REST adapter uses (`ad
 answer in a line or two per job. Imports are asynchronous, so the agent needs `import_status` to
 know when to search; without it the agent would poll `list_libraries` and get a large payload.
 
+**Retry with paths (#813).** For a library with no imported version, an explicit ref and
+new paths require both permission to configure the library and permission to add a version.
+The tool calls AddVersion and tries the other spelling with or without a leading `v` only
+when the requested ref is missing. Each attempt lists refs once. A missing or busy ref
+leaves paths unchanged. Once the ref resolves, AddVersion saves the include paths under
+the settings lock and queues the pinned commit. A failed enqueue restores the previous
+settings under that lock and reports the failure. If another import won the race, the
+tool reports the existing job instead.
+Without an explicit ref, the tool still saves the paths and retries each failed ref, reporting
+missing ones without stopping the others.
+
 **Who.** The tools follow the library-creation permission: instance admins plus the members of
 `[library_creation].groups` (#110), through the same `IdentityAccessPolicy.can_create` check as
 REST. They are not limited to admins. A token restricted to some libraries does not get them, and

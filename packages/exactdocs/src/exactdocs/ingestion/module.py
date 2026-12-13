@@ -859,14 +859,6 @@ class IngestionModule:
             vault=vault,
             tree=tree,
         )
-        add_version = AddVersionUseCase(
-            remote=remote,
-            sources=sources,
-            jobs=jobs,
-            enqueue_job=enqueue_job,
-            vault=vault,
-            access=access,
-        )
         remove_library = RemoveLibraryUseCase(
             jobs=jobs,
             removals=removals,
@@ -885,6 +877,16 @@ class IngestionModule:
             jobs=jobs,
             enqueue_job=enqueue_job,
             locks=settings_locks or TagLocks(),
+            access=access,
+        )
+        add_version = AddVersionUseCase(
+            settings=update_library_settings.settings,
+            locks=update_library_settings.locks,
+            remote=remote,
+            sources=sources,
+            jobs=jobs,
+            enqueue_job=enqueue_job,
+            vault=vault,
             access=access,
         )
         kinds[PUSH_JOB] = _wrapped(

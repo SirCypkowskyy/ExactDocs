@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from exactdocs.ingestion.adapters.driven.memory import (
@@ -6,7 +8,7 @@ from exactdocs.ingestion.adapters.driven.memory import (
     NoIndex,
     NoRemovals,
 )
-from exactdocs.ingestion.constants import IMPORT_JOB
+from exactdocs.ingestion.constants import IMPORT_JOB, RECHUNK_JOB, REPROCESS_JOB, RETAG_JOB
 from exactdocs.ingestion.dtos import AddVersionCommand
 from exactdocs.ingestion.errors import (
     AmbiguousRefError,
@@ -53,6 +55,8 @@ EXISTING = [ImportedRef(ref="v1.4.0", kind=RefKind.TAG, commit_sha=NEW)]
 
 
 class FakeRemote:
+    listings = 0
+
     async def host_key_fingerprint(self, repository: RepositoryUrl) -> str | None:
         del repository
         return None
@@ -61,6 +65,7 @@ class FakeRemote:
         self, repository: RepositoryUrl, *patterns: str, credential: Credential | None = None
     ) -> RemoteRefs:
         del repository, patterns, credential
+        self.listings += 1
         return REFS
 
 
@@ -73,7 +78,28 @@ def jobs() -> InMemoryJobRepository:
 
 
 @pytest.fixture
-def module(jobs: InMemoryJobRepository) -> IngestionModule:
+def sources():
+    return InMemoryLibrarySources(
+        sources={"/acme/orders": SOURCE}, versions={"/acme/orders": EXISTING}
+    )
+
+
+@pytest.fixture
+def remote():
+    return FakeRemote()
+
+
+@pytest.fixture
+def module(jobs: InMemoryJobRepository, sources, remote) -> IngestionModule:
+    class Settings:
+        async def save(self, library, selection, tag_rules, chunking):
+            sources.sources[library] = replace(
+                await sources.get(library),
+                selection=selection,
+                tag_rules=tag_rules,
+                chunking=chunking,
+            )
+
     class _None:
         async def is_taken(self, library_id: str) -> bool:
             del library_id
@@ -88,15 +114,14 @@ def module(jobs: InMemoryJobRepository) -> IngestionModule:
     return IngestionModule.build(
         jobs=jobs,
         clock=SystemClock(),
-        remote=FakeRemote(),
+        remote=remote,
         library_ids=_None(),
         libraries=_None(),
         removals=NoRemovals(),
         index=NoIndex(),
-        sources=InMemoryLibrarySources(
-            sources={"/acme/orders": SOURCE}, versions={"/acme/orders": EXISTING}
-        ),
-        handlers={IMPORT_JOB: _run},
+        sources=sources,
+        settings=Settings(),
+        handlers={IMPORT_JOB: _run, RECHUNK_JOB: _run, REPROCESS_JOB: _run, RETAG_JOB: _run},
     )
 
 
@@ -223,3 +248,59 @@ async def test_an_ambiguous_short_sha_is_refused(module: IngestionModule) -> Non
 async def test_an_unknown_library_is_not_found(module: IngestionModule) -> None:
     with pytest.raises(NotFoundError):
         await module.add_version(AddVersionCommand(library="/acme/nope", ref="v1.3.0"))
+
+
+def retry(ref: str) -> AddVersionCommand:
+    return AddVersionCommand(
+        library="/acme/orders", ref=ref, include_paths=["./guides/", "guides/"]
+    )
+
+
+async def test_missing_ref_leaves_settings_and_jobs_untouched(module, jobs, sources, remote):
+    sources.versions.clear()
+    with pytest.raises(UnknownRefError):
+        await module.add_version(retry("9.0.0"))
+    assert remote.listings == 1
+    assert await sources.get("/acme/orders") == SOURCE
+    assert not await jobs.list_for_library("/acme/orders")
+
+
+async def test_retry_resolves_the_ref_once_and_queues_that_commit(module, jobs, sources, remote):
+    sources.versions.clear()
+    result = await module.add_version(retry("v1.3.0"))
+    assert remote.listings == 1
+    assert result.ref == "v1.3.0"
+    [job] = await jobs.list_for_library("/acme/orders")
+    assert (job.version, job.commit_sha) == ("v1.3.0", OLD)
+    assert await sources.get("/acme/orders") == replace(
+        SOURCE, selection=replace(SOURCE.selection, include=("guides/",))
+    )
+
+
+@pytest.mark.parametrize(
+    "failure", [RuntimeError("queue unavailable"), VersionImportingError("/acme/orders", "main")]
+)
+async def test_retry_restores_the_original_paths_when_the_import_queue_fails(
+    module, jobs, sources, monkeypatch, failure
+):
+    sources.versions.clear()
+
+    async def unavailable(*_args, **_kwargs):
+        assert (await sources.get("/acme/orders")).selection.include == ("guides/",)
+        raise failure
+
+    monkeypatch.setattr(type(jobs), "add", unavailable)
+    with pytest.raises(type(failure)) as caught:
+        await module.add_version(retry("main"))
+    assert caught.value is failure
+    assert await sources.get("/acme/orders") == SOURCE
+    assert not await jobs.list_for_library("/acme/orders")
+
+
+async def test_busy_explicit_retry_never_saves_paths(module, jobs, sources):
+    sources.versions.clear()
+    await module.add_version(AddVersionCommand(library="/acme/orders", ref="main"))
+    with pytest.raises(VersionImportingError):
+        await module.add_version(retry("main"))
+    assert await sources.get("/acme/orders") == SOURCE
+    assert len(await jobs.list_for_library("/acme/orders")) == 1

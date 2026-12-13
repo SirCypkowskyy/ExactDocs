@@ -839,6 +839,8 @@ class AddVersionCommand(AddVersionBody):
 
     library: str = Field(min_length=1, max_length=200)
     """The canonical `/owner/repo`."""
+    include_paths: list[str] | None = Field(default=None, min_length=1)
+    """Replace include paths for a retry before the library has an imported version."""
 
 
 class AddedVersion(_PinnedImport):
