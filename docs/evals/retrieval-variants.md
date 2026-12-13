@@ -7,9 +7,9 @@
     - It keeps the corpus as the importer stored it and builds the index in process, as ExactDocs'
       SQLite index is built. Its plain variant is the search before #732 (index format 2);
       `prefix: all` with `tokens: beside` gives every case the rank the app gives it now.
-    - Each variant is tested against the shipped search by the benchmark's paired tests, on one
-      part of the golden set: settings are chosen with `--part tuning`, results published from
-      `--part held-out`.
+    - Each variant is tested against the shipped search, or the variant `--against` names, by
+      the benchmark's paired tests, on one part of the golden set: settings are chosen with
+      `--part tuning`, results published from `--part held-out`.
     - A reranker or an embedding model never becomes a dependency: its scores are read from a
       file that `variant_scores.py` writes.
 
@@ -37,7 +37,8 @@ just retrieval-variants --offline --part tuning --only 'content-*,news-*'
    article as `search_docs` groups them.
 4. Each case is scored by chunk ID with the benchmark's own rows
    ([metrics](retrieval-benchmark.md#metrics)), and each variant is tested against the first one
-   in the file, the shipped search.
+   in the file, the shipped search, or against the variant `--against <name>` names (which then
+   runs first, whatever `--only` picks).
 
 The report is `<out>/retrieval-variants.json` and `.md` (default `reports/evals/variants/`), in
 the retrieval benchmark's format. A test holds the plain variant to the rank the app's own search
@@ -58,6 +59,7 @@ A setting left out is the shipped search's.
 | `news_weight` | 0 to 1 | multiplies the BM25 score of a chunk whose article path looks like a blog post, a changelog or release notes, unless the question asks what changed (`changed`, `still`, `upgrade`, a version ...) |
 | `rerank`, `rerank_top_n` | a scores file, a depth | the first `rerank_top_n` chunks (32 unless given) are reordered by the scores in `<scores>/<rerank>.json`; the rest keep their order |
 | `dense`, `fusion`, `rrf_k`, `alpha` | a scores file, `rrf` or `convex` | BM25's chunks are fused with a dense ranking read from a file: by reciprocal rank fusion, or by `alpha` times the dense score plus the rest times BM25's, each scaled to 0..1 over its own half |
+| `depth` | chunks | how many chunks each half hands to the fusion: BM25's best and the dense ranking's best (50 as shipped, `RRF_DEPTH`); BM25 alone and a reranker's candidates are taken at this depth too |
 | `results` | 1 to 50 | how many chunks are returned (10 as the benchmark asks) |
 | `min_score_ratio` | 0 to 1 | only the chunks scoring at least this share of the first one's BM25 score are returned |
 | `token_budget` | tokens | chunks are returned best first while they fit; the first always is |
@@ -83,6 +85,24 @@ RERANK_API_KEY=... uv run python packages/exactdocs/evals/variant_scores.py \
 JUDGE_API_KEY=... uv run python packages/exactdocs/evals/variant_scores.py \
   judge anthropic/claude-haiku-5.5 candidates.json scores/judge-haiku-5.5.json \
   --url https://openrouter.ai/api/v1/chat/completions --cut 3000
+```
+
+A dense ranking is written from every chunk of the versions asked, which `--chunks <file>` lists
+with the text ExactDocs embeds (the heading path, then the chunk; the stored chunks hold no
+article title). `run_dense_scores.py` embeds them with ExactDocs' own local embedder, a model
+pulled with `exactdocs models pull` and bound as the app binds it, so a query gets the
+instruction the app puts in front of it for that model. It keeps each case's best `--depth`
+chunks by cosine. Only what the app cannot set is an option: `--query-prefix` for a model the app
+gives no instruction (it refuses one that has an instruction), `--passage-prefix`, and
+`--window`, the most tokens of a chunk read (it fails when the model's tokenizer cannot be
+reached rather than run without it):
+
+```bash
+just retrieval-variants --offline --only none --chunks chunks.json
+exactdocs models pull nomic-ai/nomic-embed-text-v1.5
+uv run python packages/exactdocs/evals/run_dense_scores.py nomic-ai/nomic-embed-text-v1.5 \
+  chunks.json scores/dense-nomic-embed-v1.5.json --depth 50 --window 512 \
+  --query-prefix 'search_query: ' --passage-prefix 'search_document: '
 ```
 
 The judge is asked with ExactDocs' own judge instructions. A hosted run costs money and is started

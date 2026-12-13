@@ -30,6 +30,7 @@ from exactdocs.identity.models import (
     Memberships,
     Role,
     SignInAttempt,
+    SignInRules,
     Username,
 )
 from exactdocs.identity.ports import (
@@ -99,10 +100,13 @@ def link(subject: str, account_id: str, **changes: Any) -> ExternalIdentity:
 async def test_a_linked_account_is_stored_with_its_link_and_groups(stores: Stores) -> None:
     alice = account("alice")
     outcome = await stores.externals.create_linked_account(
-        alice, link("u-1", alice.id), frozenset({"b", "a"})
+        alice,
+        link("u-1", alice.id),
+        frozenset({"b", "a"}),
+        role_policy=SignInRules(fixed=alice.role),
     )
 
-    assert outcome == "created"
+    assert outcome == alice
     assert await stores.accounts.get(Username("alice")) == alice
     assert await stores.externals.get(ISSUER, "u-1") == link("u-1", alice.id)
     assert await stores.externals.get_for_account(alice.id) == link("u-1", alice.id)
@@ -114,7 +118,10 @@ async def test_a_taken_username_stores_nothing(stores: Stores) -> None:
     await stores.accounts.add(account("bob", password_hash="$argon2id$x"))
     bob = account("bob")
     outcome = await stores.externals.create_linked_account(
-        replace(bob, id=AccountId("other")), link("u-1", "other"), frozenset({"a"})
+        replace(bob, id=AccountId("other")),
+        link("u-1", "other"),
+        frozenset({"a"}),
+        role_policy=SignInRules(fixed=bob.role),
     )
 
     assert outcome == "username_taken"
@@ -124,11 +131,13 @@ async def test_a_taken_username_stores_nothing(stores: Stores) -> None:
 
 async def test_a_second_link_of_one_identity_stores_nothing(stores: Stores) -> None:
     alice = account("alice")
-    await stores.externals.create_linked_account(alice, link("u-1", alice.id), frozenset())
+    await stores.externals.create_linked_account(
+        alice, link("u-1", alice.id), frozenset(), role_policy=SignInRules(fixed=alice.role)
+    )
     again = account("alice2")
 
     outcome = await stores.externals.create_linked_account(
-        again, link("u-1", again.id), frozenset()
+        again, link("u-1", again.id), frozenset(), role_policy=SignInRules(fixed=again.role)
     )
 
     assert outcome == "already_linked"
@@ -139,19 +148,23 @@ async def test_concurrent_first_sign_ins_of_one_identity_link_it_once(stores: St
     candidates = [account(f"alice{i}") for i in range(6)]
     outcomes = await asyncio.gather(
         *(
-            stores.externals.create_linked_account(a, link("u-1", a.id), frozenset())
+            stores.externals.create_linked_account(
+                a, link("u-1", a.id), frozenset(), role_policy=SignInRules(fixed=a.role)
+            )
             for a in candidates
         )
     )
 
-    assert outcomes.count("created") == 1
-    assert set(outcomes) <= {"created", "already_linked"}
+    assert sum(isinstance(result, Account) for result in outcomes) == 1
+    assert outcomes.count("already_linked") == len(candidates) - 1
     assert len(await stores.accounts.list_all()) == 1
 
 
 async def test_a_check_replaces_the_link_the_role_and_the_groups(stores: Stores) -> None:
     alice = account("alice")
-    await stores.externals.create_linked_account(alice, link("u-1", alice.id), frozenset({"a"}))
+    await stores.externals.create_linked_account(
+        alice, link("u-1", alice.id), frozenset({"a"}), role_policy=SignInRules(fixed=alice.role)
+    )
     later = NOW + timedelta(hours=2)
     checked = link(
         "u-1",
@@ -162,7 +175,9 @@ async def test_a_check_replaces_the_link_the_role_and_the_groups(stores: Stores)
         access_until=later + timedelta(hours=25),
     )
 
-    await stores.externals.record_check(checked, role=Role.ADMIN, groups=frozenset({"c"}))
+    await stores.externals.record_check(
+        checked, role_policy=SignInRules(fixed=Role.ADMIN), groups=frozenset({"c"})
+    )
 
     assert await stores.externals.get(ISSUER, "u-1") == checked
     stored = await stores.accounts.get_by_id(alice.id)
@@ -185,7 +200,9 @@ def revalidated(claimed: ExternalIdentity) -> ExternalIdentity:
 async def claimed_link(stores: Stores, groups: frozenset[str] = frozenset({"a"})) -> Account:
     alice = account("alice")
     due = link("u-1", alice.id, next_check_at=NOW - timedelta(minutes=1))
-    await stores.externals.create_linked_account(alice, due, groups)
+    await stores.externals.create_linked_account(
+        alice, due, groups, role_policy=SignInRules(fixed=alice.role)
+    )
     return alice
 
 
@@ -202,7 +219,7 @@ async def test_a_revalidation_of_an_unchanged_link_is_stored(stores: Stores) -> 
     checked = revalidated(claimed)
 
     stored = await stores.externals.record_revalidation(
-        claimed, checked, role=Role.ADMIN, groups=frozenset({"c"})
+        claimed, checked, role_policy=SignInRules(fixed=Role.ADMIN), groups=frozenset({"c"})
     )
 
     assert stored
@@ -238,7 +255,9 @@ async def change_sign_in(stores: Stores, alice: Account) -> None:
         next_check_at=signed_in + timedelta(hours=1),
         access_until=signed_in + timedelta(hours=25),
     )
-    await stores.externals.record_check(fresh, role=Role.USER, groups=frozenset({"new"}))
+    await stores.externals.record_check(
+        fresh, role_policy=SignInRules(fixed=Role.USER), groups=frozenset({"new"})
+    )
 
 
 async def change_other_pass(stores: Stores, alice: Account) -> None:
@@ -248,7 +267,7 @@ async def change_other_pass(stores: Stores, alice: Account) -> None:
     assert claimed is not None
     first = replace(revalidated(claimed), sealed_tokens="the other pass's")
     assert await stores.externals.record_revalidation(
-        claimed, first, role=Role.USER, groups=frozenset({"other"})
+        claimed, first, role_policy=SignInRules(fixed=Role.USER), groups=frozenset({"other"})
     )
 
 
@@ -266,7 +285,10 @@ async def test_a_revalidation_of_a_link_changed_meanwhile_stores_nothing(
     groups_before = await stores.externals.groups_by_account()
 
     stored = await stores.externals.record_revalidation(
-        claimed, revalidated(claimed), role=Role.ADMIN, groups=frozenset({"stale"})
+        claimed,
+        revalidated(claimed),
+        role_policy=SignInRules(fixed=Role.ADMIN),
+        groups=frozenset({"stale"}),
     )
 
     assert not stored
@@ -279,7 +301,9 @@ async def test_a_revalidation_of_a_link_changed_meanwhile_stores_nothing(
 
 async def test_revoking_ends_access_and_drops_tokens_and_groups(stores: Stores) -> None:
     alice = account("alice")
-    await stores.externals.create_linked_account(alice, link("u-1", alice.id), frozenset({"a"}))
+    await stores.externals.create_linked_account(
+        alice, link("u-1", alice.id), frozenset({"a"}), role_policy=SignInRules(fixed=alice.role)
+    )
 
     await stores.externals.revoke(alice.id, NOW)
 
@@ -292,7 +316,9 @@ async def test_revoking_ends_access_and_drops_tokens_and_groups(stores: Stores) 
 
 async def test_forgetting_tokens_keeps_the_rest(stores: Stores) -> None:
     alice = account("alice")
-    await stores.externals.create_linked_account(alice, link("u-1", alice.id), frozenset())
+    await stores.externals.create_linked_account(
+        alice, link("u-1", alice.id), frozenset(), role_policy=SignInRules(fixed=alice.role)
+    )
 
     await stores.externals.forget_tokens(alice.id)
     await stores.externals.forget_tokens(AccountId("a local account"))
@@ -306,7 +332,9 @@ async def test_only_due_links_with_a_token_are_claimed_and_leased(stores: Stores
         identity = link(
             f"u-{i}", a.id, next_check_at=NOW + timedelta(minutes=due_in), sealed_tokens=tokens
         )
-        await stores.externals.create_linked_account(a, identity, frozenset())
+        await stores.externals.create_linked_account(
+            a, identity, frozenset(), role_policy=SignInRules(fixed=a.role)
+        )
     lease = NOW + timedelta(minutes=10)
 
     first = await stores.externals.claim_due(NOW, lease_until=lease, limit=1)
@@ -326,7 +354,9 @@ async def test_concurrent_claims_never_return_one_link_twice(stores: Stores) -> 
     for i in range(12):
         a = account(f"user{i}")
         identity = link(f"u-{i}", a.id, next_check_at=NOW - timedelta(minutes=1))
-        await stores.externals.create_linked_account(a, identity, frozenset())
+        await stores.externals.create_linked_account(
+            a, identity, frozenset(), role_policy=SignInRules(fixed=a.role)
+        )
 
     batches = await asyncio.gather(
         *(
@@ -394,7 +424,9 @@ def linked(subject: str, account_id: str, provider: str, **changes: Any) -> Exte
 
 async def test_people_link_one_identity_per_provider(stores: Stores) -> None:
     alice = account("alice")
-    await stores.externals.create_linked_account(alice, link("u-1", alice.id), frozenset({"a"}))
+    await stores.externals.create_linked_account(
+        alice, link("u-1", alice.id), frozenset({"a"}), role_policy=SignInRules(fixed=alice.role)
+    )
     other = linked("g-1", alice.id, "google", issuer="https://accounts.google.com")
     discord = linked("d-1", alice.id, "discord", issuer="https://discord.com")
 
@@ -416,7 +448,9 @@ async def test_a_second_identity_of_a_provider_or_a_taken_identity_is_refused(
     stores: Stores,
 ) -> None:
     alice, bob = account("alice"), account("bob", password_hash="$argon2id$x")
-    await stores.externals.create_linked_account(alice, link("u-1", alice.id), frozenset())
+    await stores.externals.create_linked_account(
+        alice, link("u-1", alice.id), frozenset(), role_policy=SignInRules(fixed=alice.role)
+    )
     await stores.accounts.add(bob)
     await stores.externals.link(linked("g-1", bob.id, "google"))
 
@@ -432,7 +466,9 @@ async def test_a_second_identity_of_a_provider_or_a_taken_identity_is_refused(
 
 async def test_unlinking_removes_a_linked_identity_never_the_origin(stores: Stores) -> None:
     alice = account("alice")
-    await stores.externals.create_linked_account(alice, link("u-1", alice.id), frozenset())
+    await stores.externals.create_linked_account(
+        alice, link("u-1", alice.id), frozenset(), role_policy=SignInRules(fixed=alice.role)
+    )
     await stores.externals.link(linked("g-1", alice.id, "google"))
 
     assert await stores.externals.unlink(alice.id, "corp") is False  # the origin stays
@@ -462,7 +498,9 @@ async def test_a_linked_identity_only_records_its_sign_ins(stores: Stores) -> No
 async def test_revoking_and_claiming_touch_the_origin_only(stores: Stores) -> None:
     alice = account("alice")
     origin = link("u-1", alice.id, next_check_at=NOW - timedelta(minutes=1))
-    await stores.externals.create_linked_account(alice, origin, frozenset({"a"}))
+    await stores.externals.create_linked_account(
+        alice, origin, frozenset({"a"}), role_policy=SignInRules(fixed=alice.role)
+    )
     other = linked("g-1", alice.id, "google", next_check_at=NOW - timedelta(minutes=1))
     await stores.externals.link(replace(other, sealed_tokens="never-kept-but-say-so"))
 
@@ -490,7 +528,9 @@ async def test_two_processes_never_claim_one_link_twice(on_postgres: None) -> No
             for i in range(20):
                 a = account(f"user{i}")
                 identity = link(f"u-{i}", a.id, next_check_at=NOW - timedelta(minutes=1))
-                await accounts.create_linked_account(a, identity, frozenset())
+                await accounts.create_linked_account(
+                    a, identity, frozenset(), role_policy=SignInRules(fixed=a.role)
+                )
             lease = NOW + timedelta(minutes=10)
             batches = await asyncio.gather(
                 *(
@@ -509,7 +549,11 @@ async def test_role_values_are_stored_apart_from_the_groups(stores: Stores) -> N
     alice, bob = account("alice"), account("bob")
     await stores.accounts.add(bob)
     await stores.externals.create_linked_account(
-        alice, link("u-1", alice.id), frozenset({"g"}), frozenset({"Reader"})
+        alice,
+        link("u-1", alice.id),
+        frozenset({"g"}),
+        frozenset({"Reader"}),
+        role_policy=SignInRules(fixed=alice.role),
     )
     expected = Memberships(provider="corp", groups=frozenset({"g"}), roles=frozenset({"Reader"}))
 
@@ -519,19 +563,11 @@ async def test_role_values_are_stored_apart_from_the_groups(stores: Stores) -> N
     assert await stores.externals.memberships_of(bob.id) == Memberships(provider=None)
 
     await stores.externals.record_check(
-        link("u-1", alice.id), role=Role.USER, groups=frozenset(), roles=frozenset({"Admin"})
+        link("u-1", alice.id),
+        role_policy=SignInRules(fixed=Role.USER),
+        groups=frozenset(),
+        roles=frozenset({"Admin"}),
     )
     assert (await stores.externals.memberships_of(alice.id)).roles == {"Admin"}
     await stores.externals.revoke(alice.id, NOW)
     assert (await stores.externals.memberships_of(alice.id)).roles == frozenset()
-
-
-async def test_roles_are_set_for_provider_accounts_only(stores: Stores) -> None:
-    alice, bob = account("alice"), account("bob")
-    await stores.accounts.add(bob)
-    await stores.externals.create_linked_account(alice, link("u-1", alice.id), frozenset())
-
-    await stores.externals.set_roles({alice.id: Role.ADMIN, bob.id: Role.ADMIN})
-
-    roles = {a.username.value: a.role for a in await stores.accounts.list_all()}
-    assert roles == {"alice": Role.ADMIN, "bob": Role.USER}

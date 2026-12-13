@@ -1,6 +1,6 @@
 """Driven (secondary) ports: what identity needs from infrastructure."""
 
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Literal, Protocol
 
@@ -20,8 +20,10 @@ from exactdocs.identity.models import (
     Preferences,
     Role,
     RoleRule,
+    RoleSnapshot,
     Session,
     SignInAttempt,
+    SignInRules,
     SubjectKind,
     Username,
 )
@@ -555,7 +557,7 @@ class SignInAttemptRepository(Protocol):
         ...
 
 
-LinkOutcome = Literal["created", "username_taken", "already_linked"]
+type LinkOutcome = Account | Literal["username_taken", "already_linked"]
 """What became of storing a new account with its link: stored, refused because the username is
 taken, or refused because another sign-in linked the identity first."""
 
@@ -649,6 +651,8 @@ class ExternalIdentityRepository(Protocol):
         identity: ExternalIdentity,
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
+        *,
+        role_policy: SignInRules,
     ) -> LinkOutcome:
         """Store a new account, its link, its groups and its roles, all or nothing.
 
@@ -657,10 +661,15 @@ class ExternalIdentityRepository(Protocol):
             identity: Its link.
             groups: Its groups, as ExactDocs stores them.
             roles: Its role claim values.
+            role_policy: The configured policy to evaluate during the write.
 
         Returns:
-            ``created``; ``username_taken`` when another account has the username;
+            The created account; ``username_taken`` when another account has the username;
             ``already_linked`` when the identity was linked meanwhile (nothing is stored).
+
+        Raises:
+            AccountDisabledError: A disable won the write turn.
+            LastOperatorError: The change would demote the last enabled admin.
         """
         ...
 
@@ -668,10 +677,10 @@ class ExternalIdentityRepository(Protocol):
         self,
         identity: ExternalIdentity,
         *,
-        role: Role,
+        role_policy: SignInRules,
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
-    ) -> None:
+    ) -> Role:
         """Store a successful sign-in or revalidation, in one transaction.
 
         The link's times and tokens, the account's role, its groups and its role claim values
@@ -679,9 +688,16 @@ class ExternalIdentityRepository(Protocol):
 
         Args:
             identity: The link as it is now.
-            role: The account's role now.
+            role_policy: The configured policy to evaluate during the write.
             groups: The account's groups now, as ExactDocs stores them.
             roles: The account's role claim values now.
+
+        Returns:
+            The role committed with this sign-in.
+
+        Raises:
+            AccountDisabledError: A disable won the write turn.
+            LastOperatorError: The change would demote the last enabled admin.
         """
         ...
 
@@ -690,7 +706,7 @@ class ExternalIdentityRepository(Protocol):
         claimed: ExternalIdentity,
         checked: ExternalIdentity,
         *,
-        role: Role,
+        role_policy: SignInRules,
         groups: frozenset[str],
         roles: frozenset[str] = frozenset(),
     ) -> bool:
@@ -706,12 +722,16 @@ class ExternalIdentityRepository(Protocol):
         Args:
             claimed: The link as ``claim_due`` returned it.
             checked: The link after the check.
-            role: The account's role now.
+            role_policy: The configured policy to evaluate during the write.
             groups: The account's groups now, as ExactDocs stores them.
             roles: The account's role claim values now.
 
         Returns:
             ``True`` when stored; ``False`` when the link had changed (nothing is stored).
+
+        Raises:
+            AccountDisabledError: A disable won the write turn.
+            LastOperatorError: The change would demote the last enabled admin.
         """
         ...
 
@@ -789,13 +809,13 @@ class ExternalIdentityRepository(Protocol):
         """
         ...
 
-    async def set_roles(self, roles: Mapping[AccountId, Role]) -> None:
-        """Set the role of accounts created through a provider, in one transaction.
 
-        Args:
-            roles: The new role of each account; a local account's never changes.
-        """
-        ...
+type RecomputeRoles = Callable[
+    [RoleSnapshot],
+    Mapping[AccountId, Role],
+]
+"""Given the proposed stored rules, accounts and memberships in one write turn, return the
+roles to apply or raise to reject the whole edit. The decision must perform no I/O."""
 
 
 class RoleRuleRepository(Protocol):
@@ -809,25 +829,35 @@ class RoleRuleRepository(Protocol):
         """
         ...
 
-    async def add(self, rule: RoleRule) -> bool:
+    async def add(self, rule: RoleRule, *, recompute: RecomputeRoles | None) -> bool:
         """Store a rule, unless the same source and grant are stored for its provider already.
 
         Args:
             rule: The rule.
+            recompute: Decide account roles in this write turn, or ``None`` for a library rule.
 
         Returns:
             ``True`` when stored; ``False`` for a duplicate (nothing is stored).
+
+        Raises:
+            NotAnOperatorError: The editor lost admin access before the write.
+            LastOperatorError: The edit would leave no enabled admin.
         """
         ...
 
-    async def remove(self, rule_id: str) -> RoleRule | None:
+    async def remove(self, rule_id: str, *, recompute: RecomputeRoles | None) -> RoleRule | None:
         """Remove a rule.
 
         Args:
             rule_id: Its ID.
+            recompute: Decide account roles in this write turn, or ``None`` for a library rule.
 
         Returns:
             The rule removed, or ``None`` when none has that ID.
+
+        Raises:
+            NotAnOperatorError: The editor lost admin access before the write.
+            LastOperatorError: The edit would leave no enabled admin.
         """
         ...
 

@@ -34,7 +34,10 @@ def read_sources(
         Parsed modules in repository path order.
     """
     return [
-        parse(PurePosixPath(file.relative_to(packages.parent).as_posix()), file.read_text())
+        parse(
+            PurePosixPath(file.relative_to(packages.parent).as_posix()),
+            file.read_text(encoding="utf-8", newline=""),
+        )
         for file in sorted(packages.glob("*/src/**/*.py"))
         if exclude.isdisjoint(file.relative_to(packages).parts)
     ]

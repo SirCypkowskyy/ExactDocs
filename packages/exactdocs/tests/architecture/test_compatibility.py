@@ -139,6 +139,7 @@ def test_required_comparison_has_full_history_and_both_pr_revisions() -> None:
     assert checkout["with"]["fetch-depth"] == 0
     check = next(s for s in steps if "compare_revisions.py" in s.get("run", ""))
     assert "pull_request" in check["if"]
+    assert "github.base_ref != 'main'" in check["if"]
     inputs = set(check["env"].values())
     assert "${{ github.event.pull_request.base.sha }}" in inputs
     assert "${{ github.event.pull_request.head.sha }}" in inputs

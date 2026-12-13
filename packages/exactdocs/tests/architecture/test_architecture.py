@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 from archunitpython import CheckOptions, assert_passes, project_files
 
+from archcheck.constants import DATABASE_LIBRARIES, FRAMEWORKS, LAYERS, PYDANTIC_LAYERS
+
 ROOT = Path(__file__).resolve().parents[2]
 SRC = str(ROOT / "src")
 KERNEL_SRC = str(ROOT.parent / "exactdocs-kernel" / "src")
@@ -24,31 +26,8 @@ DOMAINS = sorted(
 REQUIRED = {"__init__", "models", "dtos", "ports", "use_cases", "adapters", "module"}
 OPTIONAL = {"errors", "constants"}
 
-# Inner -> outer. A layer may import only layers that come before it in this list.
-LAYERS = ["constants", "errors", "models", "dtos", "ports", "use_cases", "module"]
 # Layers are optional per domain (e.g. `errors`) and may be a module or a package.
 _ALLOW_EMPTY = CheckOptions(allow_empty_tests=True)
-DATABASE_LIBRARIES = ["sqlalchemy*", "alembic*", "aiosqlite*", "turso_serverless*"]
-FRAMEWORKS = [
-    "fastapi*",
-    "fastmcp*",
-    "starlette*",
-    "uvicorn*",
-    "httpx*",
-    "dbos*",
-    "argon2*",
-    # MCP Apps UI (#115): built by the MCP adapters only.
-    "prefab_ui*",
-    *DATABASE_LIBRARIES,
-    # The AI stack (the `[ai]` and `[local]` extras): adapters and bootstrap only, imported once
-    # a model is configured (docs/decisions/ai-retrieval/delivery.md, "Where the code lives").
-    "pydantic_ai*",
-    "pydantic_monty*",
-    "fastembed*",
-    "onnxruntime*",
-    "sqlite_vec*",
-    "pgvector*",
-]
 
 
 def _path(domain: str, part: str = "") -> str:
@@ -211,7 +190,7 @@ def test_no_domain_imports_cryptography(domain: str) -> None:
 
 
 @pytest.mark.parametrize("domain", DOMAINS)
-@pytest.mark.parametrize("layer", ["models", "errors"])
+@pytest.mark.parametrize("layer", PYDANTIC_LAYERS)
 def test_domain_model_does_not_depend_on_pydantic(domain: str, layer: str) -> None:
     for source in _layer(domain, layer):
         assert_passes(

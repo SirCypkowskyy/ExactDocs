@@ -25,7 +25,7 @@ import re
 import sys
 import time
 import urllib.request
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from importlib import import_module
 from pathlib import Path
 from typing import Any, Final
@@ -228,11 +228,30 @@ def main(argv: Sequence[str] | None = None) -> int:
         latency[case["name"]] = round((time.perf_counter() - started) * 1000, 1)
         scores[case["name"]] = {c["chunk_id"]: s for c, s in zip(found, said, strict=True)}
     about = {"kind": args.kind, "depth": args.depth, "heading": args.heading}
-    record = {"model": args.model, "about": about, "scores": scores, "latency_ms": latency}
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text(json.dumps(record), "utf-8")
-    sys.stdout.write(f"{args.out}: {len(scores)} cases\n")
+    write_scores(args.out, args.model, about, scores, latency)
     return 0
+
+
+def write_scores(
+    out: Path,
+    model: str,
+    about: Mapping[str, object],
+    scores: Mapping[str, Mapping[str, float]],
+    latency: Mapping[str, float],
+) -> None:
+    """Write a scores file, as ``retrieval_eval.variants.Scores`` reads it.
+
+    Args:
+        out: The file, ``<scores folder>/<name>.json``.
+        model: The model's name.
+        about: How it ran.
+        scores: By case name, then chunk ID; higher is better.
+        latency: By case name, in milliseconds.
+    """
+    record = {"model": model, "about": about, "scores": scores, "latency_ms": latency}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(record), "utf-8")
+    sys.stdout.write(f"{out}: {len(scores)} cases\n")
 
 
 if __name__ == "__main__":

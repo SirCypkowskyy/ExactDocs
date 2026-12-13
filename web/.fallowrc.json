@@ -1,6 +1,7 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
   "entry": [
+    "scripts/architecture.mjs",
     "scripts/check-dist.mjs",
     "scripts/bundle-size.mjs",
     "doctor.config.ts",
@@ -71,6 +72,9 @@
         "index.html",
         "vite.config.ts",
         "doctor.config.ts",
+        "scripts/architecture.mjs",
+        "scripts/architecture-shape.mjs",
+        "scripts/architecture.test.mjs",
         "scripts/check-dist.mjs",
         "scripts/bundle-size.mjs",
         "scripts/check-dist.test.mjs",

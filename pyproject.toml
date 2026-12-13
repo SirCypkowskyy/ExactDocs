@@ -157,6 +157,7 @@ ignore = [
 "packages/exactdocs/evals/run_retrieval_bench.py" = ["implicit-namespace-package"]
 "packages/exactdocs/evals/run_retrieval_grid.py" = ["implicit-namespace-package"]
 "packages/exactdocs/evals/run_retrieval_variants.py" = ["implicit-namespace-package"]
+"packages/exactdocs/evals/run_dense_scores.py" = ["implicit-namespace-package"]
 "packages/exactdocs/evals/variant_scores.py" = ["implicit-namespace-package"]
 "packages/exactdocs/evals/run_agent_bench.py" = ["implicit-namespace-package"]
 "packages/exactdocs/evals/run_bench_pages.py" = ["implicit-namespace-package"]
