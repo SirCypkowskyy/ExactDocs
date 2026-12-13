@@ -820,6 +820,16 @@ def _providers(world: World, roles: InstanceRoles | None = None) -> AiProviders:
 # ---------------------------------------------------------------- per-library overrides
 
 
+async def test_instance_profile_resolution_ignores_library_settings() -> None:
+    world = _world()
+    providers = _providers(world, InstanceRoles(llm=CHAT))
+    await world.modes.save(LIB, None, LibraryAi(enabled=False))
+
+    assert await providers.profile_for(ModelRole.JUDGE, LIB) is None
+    assert await providers.profile_for(ModelRole.JUDGE, None) == (CHAT, CORP)
+    assert await providers.profile_for(ModelRole.JUDGE, LIB, LibraryAi()) == (CHAT, CORP)
+
+
 async def test_a_library_with_ai_off_answers_bm25_and_sends_nothing() -> None:
     world = _world(roles=InstanceRoles(embedding=EMBED, llm=CHAT))
     before = await world.module.get_library_retrieval(GetLibraryRetrievalQuery(library=LIB))

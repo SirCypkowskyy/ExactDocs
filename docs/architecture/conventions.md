@@ -133,7 +133,7 @@ bridge directions and optional backend factories in both flat modules and packag
 |---|---|
 | Domain isolation, layer direction, adapter rules, framework-free core,<br/>no cycles, kernel purity | ArchUnitPython,<br/>`packages/exactdocs/tests/architecture/test_architecture.py` |
 | Fixed module set per domain, driving/driven split | same file (filesystem check) |
-| Registered bridges form an acyclic graph of approved domain pairs | `test_bridge_direction.py` |
+| Registered bridges form an acyclic graph of approved domain pairs;<br/>each bridge sits under its consumer | `test_bridge_direction.py` |
 | No domain imports `cryptography` (the secret box is bootstrap's) | `test_architecture.py` |
 | No `abc.ABC`, no relative imports, every ruff rule incl. preview,<br/>Google docstrings that document every returned value and raised exception | ruff[^ruff] |
 | Constants placement, `Final` and docstrings; docstrings on every function<br/>with complete `Args:` / `Returns:`; field docstrings; `use_attribute_docstrings`;<br/>dataclass flags and exception markers | `test_conventions.py`[^conventions] |

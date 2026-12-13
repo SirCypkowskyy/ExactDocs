@@ -25,6 +25,4 @@ class ProfileModelRoles:
         Returns:
             The roles its searches may use.
         """
-        if ai is None:
-            ai = await self.providers.library_modes.ai_of(library)
-        return await self.providers.configured_roles(ai)
+        return await self.providers.configured_roles(library, ai)

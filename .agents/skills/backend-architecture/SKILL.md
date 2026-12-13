@@ -44,7 +44,7 @@ Full reasoning: `docs/architecture/` (start at `docs/architecture/domains.md`). 
 2. `dtos.py`: query/command + result as frozen Pydantic models; `from_model` classmethods.
 3. `ports/driving.py`: `class DoThing(Protocol): async def __call__(self, query: DoThingQuery) -> DoThingResult: ...`
 4. `ports/driven.py`: any new needs (`async` methods, domain types in and out).
-5. `use_cases.py`: `@dataclass(frozen=True, slots=True, kw_only=True) class DoThingUseCase` with driven ports
+5. `use_cases.py` or `use_cases/`: `@dataclass(frozen=True, slots=True, kw_only=True) class DoThingUseCase` with driven ports
    as fields and `async def __call__`.
 6. `module.py`: add the field `do_thing: DoThing` and build it in `build(...)`.
 7. Adapters: route in `adapters/driving/http.py`, tool in `adapters/driving/mcp.py`
@@ -60,6 +60,10 @@ src/exactdocs/<domain>/
   ports/__init__.py  ports/driving.py  ports/driven.py
   adapters/__init__.py  adapters/driving/__init__.py  adapters/driven/__init__.py
 ```
+
+Large domains can split `use_cases.py` into a `use_cases/` package, as retrieval does.
+Keep public imports stable by re-exporting the names in `__init__.py` and listing them in
+`__all__`.
 
 Then build it in `bootstrap/container.py` (pick its driven adapters) and expose it in
 `bootstrap/http.py` and `bootstrap/mcp.py`. The architecture tests pick the new folder up
@@ -81,8 +85,10 @@ class SearchableVersions(Protocol):
     async def find(self, library: str, ref: str | None) -> SearchableVersion | None: ...
 ```
 
-In **bootstrap/bridges.py**, implement it with the provider's *driving* port and wire it in
-`container.py`. See `CatalogSearchableVersions`.
+In **bootstrap/bridges/**, implement it with the provider's *driving* port, in a module of its
+own under the consumer's group (`_retrieval/`), and re-export it from the group and from
+`bridges/__init__.py`. Add it to the consumer's connection in **bootstrap/connections/** and pass
+it on in `container.py`. See `CatalogSearchableVersions` and `CatalogForRetrieval`.
 
 ## Shared code
 

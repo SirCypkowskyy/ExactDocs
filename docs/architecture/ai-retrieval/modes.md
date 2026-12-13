@@ -101,7 +101,7 @@ cheaper one did.
     3. limits the registry to what the caller may use (`ModePolicy`, #731): the mode rules
        (`[ai.mode_rules]`, then `ModeSettings`, `retrieval_mode_rules`) matched against the
        caller's role and groups, which the `Searchers` port gets from identity's `GetMemberships`
-       through `IdentitySearchers` in `bootstrap/bridges.py`. Identity is asked only while a rule
+       through `IdentitySearchers` in `bootstrap/bridges/`. Identity is asked only while a rule
        exists;
     4. picks the mode: the call's, else the account's own (`retrieval_account_modes`), else the
        library's (`LibraryModes` port, `retrieval_library_settings`), else the instance's
