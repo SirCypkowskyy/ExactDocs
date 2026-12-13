@@ -219,6 +219,29 @@ def test_only_the_chat_roles_think() -> None:
 # ---------------------------------------------------------------- calls
 
 
+async def test_instance_and_library_bindings_use_the_same_stored_judge_fallback() -> None:
+    roles = InstanceRoles(llm=GEMINI)
+    world = _world(roles)
+    await world.levels.save(ModelRole.LLM, LOW)
+    await world.modes.save(LIB, None, LibraryAi(enabled=False))
+    providers = AiProviders(
+        configured=(CORP,),
+        roles=roles,
+        library_modes=world.modes,
+        factory=world.factory,
+        thinking_levels=world.levels,
+    )
+
+    assert providers.roles_using(CORP.name) == [ModelRole.LLM, ModelRole.JUDGE]
+    assert [(b.role, b.thinking) for b in await providers.bindings()] == [
+        (ModelRole.LLM, LOW),
+        (ModelRole.JUDGE, LOW),
+    ]
+    assert await providers.model_for(ModelRole.JUDGE, LIB) is None
+    await providers.model_for(ModelRole.JUDGE, "/another/library")
+    assert world.factory.chats == [(GEMINI.model, LOW)]
+
+
 async def test_every_call_of_a_role_gets_the_level_that_applies_to_the_library() -> None:
     roles = InstanceRoles(llm=GEMINI, llm_thinking=LOW)
     world = _world(roles)

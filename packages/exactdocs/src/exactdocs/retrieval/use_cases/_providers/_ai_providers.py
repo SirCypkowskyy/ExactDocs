@@ -20,6 +20,7 @@ from exactdocs.retrieval.ports.driven import (
     RoleThinkingLevels,
     SecretBox,
 )
+from exactdocs.retrieval.use_cases._providers._bindings import bound_roles
 from exactdocs.retrieval.use_cases._providers._no_model_factory import NoModelFactory
 from exactdocs.retrieval.use_cases._providers._no_stored_profiles import NoStoredProfiles
 from exactdocs.retrieval.use_cases._providers._no_stored_thinking import NoStoredThinking
@@ -70,8 +71,7 @@ class AiProviders:
         Returns:
             One binding per role that is set (the judge may default to the LLM).
         """
-        roles, defaults = await self.instance_roles(), LibraryAi()
-        return [b for r in ModelRole if (b := bind_role(r, roles, defaults)) is not None]
+        return bound_roles(await self.instance_roles(), LibraryAi())
 
     async def thinking_of(self, role: ModelRole, ai: LibraryAi) -> ThinkingLevel | None:
         """Resolve the thinking level a role's calls send for a library.
@@ -151,15 +151,6 @@ class AiProviders:
         stored = [p for p in await self.stored.all() if p.name not in names]
         return [*sorted(self.configured, key=lambda p: p.name), *stored]
 
-    def instance_bindings(self) -> list[RoleBinding]:
-        """Resolve the instance's roles, outside any library.
-
-        Returns:
-            One binding per role that is set (the judge may default to the LLM).
-        """
-        defaults = LibraryAi()
-        return [b for r in ModelRole if (b := bind_role(r, self.roles, defaults)) is not None]
-
     def roles_using(self, name: str) -> list[ModelRole]:
         """Name the instance roles set to one of a profile's models.
 
@@ -169,60 +160,73 @@ class AiProviders:
         Returns:
             The roles.
         """
-        return [b.role for b in self.instance_bindings() if b.ref.profile == name]
+        return [b.role for b in bound_roles(self.roles, LibraryAi()) if b.ref.profile == name]
 
-    async def configured_roles(self, ai: LibraryAi) -> frozenset[ModelRole]:
-        """Say which roles resolve to an existing profile under some overrides.
+    async def _overrides(self, library: str | None, ai: LibraryAi | None) -> LibraryAi:
+        """Use the caller's snapshot, or load the library's overrides once.
 
         Args:
-            ai: The library's overrides (the defaults outside any library).
+            library: Library ID or ``None`` for instance scope.
+            ai: Overrides already read or proposed by the caller.
 
         Returns:
-            The roles; empty with AI off.
+            The applicable overrides, empty outside a library.
         """
+        if ai is not None:
+            return ai
+        return LibraryAi() if library is None else await self.library_modes.ai_of(library)
+
+    async def configured_roles(self, library: str, ai: LibraryAi | None) -> frozenset[ModelRole]:
+        """Find the roles with profiles, without loading thinking levels.
+
+        Args:
+            library: The library ID.
+            ai: Overrides about to be stored, or ``None`` to read the current ones.
+
+        Returns:
+            The available roles, empty with AI off.
+        """
+        overrides = await self._overrides(library, ai)
         found: set[ModelRole] = set()
-        for role in ModelRole:
-            binding = bind_role(role, self.roles, ai)
-            if binding is not None and await self.profile(binding.ref.profile) is not None:
-                found.add(role)
+        for binding in bound_roles(self.roles, overrides):
+            if await self.profile(binding.ref.profile) is not None:
+                found.add(binding.role)
         return frozenset(found)
 
-    async def resolved(
-        self, role: ModelRole, library: str, ai: LibraryAi | None = None
-    ) -> tuple[ModelRef, str] | None:
-        """Find the model a role uses for a library, and its profile's kind.
+    async def _resolve(
+        self, role: ModelRole, roles: InstanceRoles, ai: LibraryAi
+    ) -> tuple[RoleBinding, ProviderProfile] | None:
+        """Pair the effective binding with the current profile.
 
         Args:
-            role: The role.
-            library: The library ID, any letter case.
-            ai: The library's overrides, when the caller read them already; ``None`` reads them.
+            role: The requested role.
+            roles: Instance settings, including stored thinking levels for model calls.
+            ai: Library overrides.
 
         Returns:
-            The model and the kind, or ``None`` when the role does not resolve.
+            The binding and profile, or ``None`` if either is missing.
         """
-        found = await self.profile_for(role, library, ai)
-        return None if found is None else (found[0], found[1].kind.value)
-
-    async def profile_for(
-        self, role: ModelRole, library: str, ai: LibraryAi | None = None
-    ) -> tuple[ModelRef, ProviderProfile] | None:
-        """Find the model a role uses for a library, and its profile as it is now.
-
-        Args:
-            role: The role.
-            library: The library ID, any letter case.
-            ai: The library's overrides, when the caller read them already; ``None`` reads them.
-
-        Returns:
-            The model and the profile, or ``None`` when the role does not resolve.
-        """
-        if ai is None:
-            ai = await self.library_modes.ai_of(library)
-        binding = bind_role(role, self.roles, ai)
+        binding = bind_role(role, roles, ai)
         if binding is None:
             return None
         profile = await self.profile(binding.ref.profile)
-        return None if profile is None else (binding.ref, profile)
+        return None if profile is None else (binding, profile)
+
+    async def profile_for(
+        self, role: ModelRole, library: str | None, ai: LibraryAi | None = None
+    ) -> tuple[ModelRef, ProviderProfile] | None:
+        """Look up a model and profile without reading stored thinking levels.
+
+        Args:
+            role: The role.
+            library: Library ID or ``None`` for instance scope.
+            ai: The library's overrides when already known.
+
+        Returns:
+            The model and profile, or ``None`` when the role does not resolve.
+        """
+        found = await self._resolve(role, self.roles, await self._overrides(library, ai))
+        return None if found is None else (found[0].ref, found[1])
 
     async def model_for(self, role: ModelRole, library: str) -> object | None:
         """Build the model a role uses for a library, from the profile as it is now.
@@ -239,12 +243,10 @@ class AiProviders:
             An opaque handle, or ``None`` when the role does not resolve for the library.
         """
         roles = await self.instance_roles()
-        binding = bind_role(role, roles, await self.library_modes.ai_of(library))
-        if binding is None:
+        found = await self._resolve(role, roles, await self._overrides(library, None))
+        if found is None:
             return None
-        profile = await self.profile(binding.ref.profile)
-        if profile is None:
-            return None
+        binding, profile = found
         match role:
             case ModelRole.EMBEDDING:
                 return await self.factory.embedder(profile, binding.ref.model)

@@ -38,7 +38,7 @@ from exactdocs.retrieval.models import (
     canonical_language,
 )
 from exactdocs.retrieval.module import RetrievalModule
-from exactdocs.retrieval.use_cases._search import _cost
+from exactdocs.retrieval.use_cases import section_cost
 from exactdocs_kernel import NOTICE
 
 LIB = "/acme/payments"
@@ -316,7 +316,7 @@ def test_awkward_sections_render_within_what_the_use_case_counted(section: DocSe
         budget_chars=0,
     )
 
-    assert len(format_docs(result)) <= _cost(section) * 2
+    assert len(format_docs(result)) <= section_cost(section) * 2
 
 
 async def test_no_match_says_so_without_an_error() -> None:
