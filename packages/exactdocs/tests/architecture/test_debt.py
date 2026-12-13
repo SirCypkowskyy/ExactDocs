@@ -208,14 +208,12 @@ def test_only_the_bundled_web_directory_is_ignored(tmp_path):
 
 
 def test_limits_and_generated_files_need_explicit_review():
-    assert constants.MAX_LINES == 300
-    assert constants.DEBT_LIMITS == {
-        "module-size": 300,
-        "builder-inputs": 15,
-        "builder-origins": 15,
-    }
+    assert constants.PINNED_DEBT_LIMITS["module-size"] == constants.MAX_LINES
+    assert constants.DEBT_LIMITS == constants.PINNED_DEBT_LIMITS
     policy = constants.PACKAGES.parent / "web/scripts/constants.json"
-    assert set(json.loads(policy.read_text(encoding="utf-8"))["generated"]) == {
+    config = json.loads(policy.read_text(encoding="utf-8"))
+    assert config["setupFiles"] == ["src/test/setup.ts"]
+    assert set(config["generated"]) == {
         "src/routeTree.gen.ts",
         "src/shared/lib/api-schema.d.ts",
     }

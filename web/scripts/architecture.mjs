@@ -183,7 +183,9 @@ export function analyze(files) {
 }
 
 export function isSource(path) {
-  return /\.tsx?$/.test(path) && !/\.(test|spec)\.tsx?$/.test(path) && path !== "src/test/setup.ts";
+  return (
+    /\.tsx?$/.test(path) && !/\.(test|spec)\.tsx?$/.test(path) && !policy.setupFiles.includes(path)
+  );
 }
 
 if (import.meta.main) {

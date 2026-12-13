@@ -218,6 +218,12 @@ DEBT_LIMITS: Final[dict[str, int]] = {
     "builder-origins": MAX_OUT,
 }
 """Numeric thresholds. Other violations count once per occurrence."""
+PINNED_DEBT_LIMITS: Final[dict[str, int]] = {
+    "module-size": 300,
+    "builder-inputs": 15,
+    "builder-origins": 15,
+}
+"""Reviewed limits, independent of the thresholds loaded from web/scripts/constants.json."""
 CANDIDATE: Final[Path] = Path("reports/debt.tsv")
 """Proposed ledger for reviewing reductions after running the check."""
 CHECKER: Final[Path] = DEBT.with_name("check_debt.py")

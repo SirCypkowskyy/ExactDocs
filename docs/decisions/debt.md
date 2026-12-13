@@ -30,8 +30,8 @@ The physical limit stays **300 lines** including comments and blank lines, even 
 definition. Every LF counts once. Count a final unterminated line too. The two generated
 web files have explicit size exemptions. Fan-in and fan-out remain review signals.
 
-The first measurement comes from develop at `4e50bc17418787f6086e724800b1a7e63535002a`.
-It has 1,962 Python and 370 web findings. If the event base predates the checker, CI
+The first measurement comes from develop at `f7a7ced4cb2faef2e082cb0bee00052af803ac4f`.
+It has 1,961 Python and 370 web findings. If the event base predates the checker, CI
 still requires an exact snapshot and skips only the growth comparison. This also covers
 the first release onto a branch without the gate. An unreadable revision always fails.
 Once the base contains the checker, a missing ledger fails too.

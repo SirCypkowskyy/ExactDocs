@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from archcheck import Violation, constants
-from archcheck.constants import CANDIDATE, CHECKER, DEBT
+from archcheck.constants import CANDIDATE, CHECKER, DEBT, PINNED_DEBT_LIMITS
 from archcheck.debt import check_changes, check_snapshot, measure, parse_ledger, render
 
 
@@ -28,12 +28,11 @@ def git(root: Path, *args: str) -> str:
 
 
 def verify(root: Path, base: str | None) -> None:
-    if constants.MAX_LINES != 300 or constants.DEBT_LIMITS != {
-        "module-size": 300,
-        "builder-inputs": 15,
-        "builder-origins": 15,
-    }:
-        message = "Architecture policy requires 300 physical lines and builder limits of 15"
+    if (
+        PINNED_DEBT_LIMITS["module-size"] != constants.MAX_LINES
+        or constants.DEBT_LIMITS != PINNED_DEBT_LIMITS
+    ):
+        message = f"Architecture policy requires {PINNED_DEBT_LIMITS}"
         raise ValueError(message)
     reports = root / "reports"
     findings = []
