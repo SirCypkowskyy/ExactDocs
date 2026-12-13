@@ -2116,7 +2116,7 @@ class AgentAnswerCache(Protocol):
 
         Returns:
             At most ``AGENT_CACHE_PER_SCOPE`` distinct questions, newest first. Equal
-            timestamps sort by descending question hash. Local wins an exact overlay tie.
+            timestamps sort by descending question hash.
         """
         ...
 

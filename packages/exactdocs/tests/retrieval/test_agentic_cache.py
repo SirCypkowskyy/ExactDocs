@@ -24,6 +24,7 @@ from pydantic_ai.messages import (
     UserPromptPart,
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from sqlalchemy import event
 
 from databases import SQL_BACKENDS
 from exactdocs.bootstrap.constants import AGENT_CACHE_PURPOSE, HYDE_CACHE_PURPOSE
@@ -1425,9 +1426,6 @@ async def cache(request: pytest.FixtureRequest) -> AsyncIterator[AgentAnswerCach
     Yields:
         The cache.
     """
-    if request.param == "overlay":
-        yield ReadOnlyAgentAnswerCache(shared=InMemoryAgentAnswerCache())
-        return
     if request.param == "memory":
         yield InMemoryAgentAnswerCache()
         return
@@ -1435,7 +1433,12 @@ async def cache(request: pytest.FixtureRequest) -> AsyncIterator[AgentAnswerCach
         request.getfixturevalue("on_postgres")
     container = Container.build(Settings())
     async with container.running(jobs=False):
-        yield SqliteAgentAnswerCache(engine=container.engine)
+        shared = SqliteAgentAnswerCache(engine=container.engine)
+        if request.param == "overlay":
+            await shared.put(_answer("shared", manifest="shared", library="/org/shared"))
+            yield ReadOnlyAgentAnswerCache(shared=shared)
+        else:
+            yield shared
 
 
 async def test_every_cache_stores_reads_a_scope_and_replaces_by_question(
@@ -1456,8 +1459,12 @@ async def test_every_cache_stores_reads_a_scope_and_replaces_by_question(
     assert await cache.scoped(elsewhere.scope) == [elsewhere]
 
 
-async def test_every_cache_keeps_the_newest_answers_of_a_scope(cache: AgentAnswerCache) -> None:
-    for i in reversed(range(AGENT_CACHE_PER_SCOPE + 2)):
+@pytest.mark.parametrize("descending", [False, True])
+async def test_every_cache_keeps_the_newest_answers_of_a_scope(
+    cache: AgentAnswerCache, descending: bool
+) -> None:
+    arrivals = range(AGENT_CACHE_PER_SCOPE + 2)
+    for i in reversed(arrivals) if descending else arrivals:
         await cache.put(_answer(f"question {i}", at=T0 + timedelta(seconds=i)))
 
     found = await cache.scoped(_answer(FIRST).scope)
@@ -1492,8 +1499,7 @@ async def test_every_cache_prunes_by_age_model_and_space(cache: AgentAnswerCache
     assert await cache.prune(T0, (), "bm25") == 1  # no model configured: every answer goes
 
 
-async def test_a_read_only_process_reads_shared_answers_and_keeps_its_own() -> None:
-    shared = InMemoryAgentAnswerCache()
+async def test_a_read_only_process_reads_shared_answers_and_keeps_its_own(shared) -> None:
     await shared.put(_answer(FIRST))
     cache = ReadOnlyAgentAnswerCache(shared=shared)
 
@@ -1502,7 +1508,7 @@ async def test_a_read_only_process_reads_shared_answers_and_keeps_its_own() -> N
 
     found = await cache.scoped(_answer(FIRST).scope)
     assert [a.created_at for a in found] == [T0 + timedelta(hours=2), T0 + timedelta(hours=1)]
-    assert len(shared.answers) == 1  # the shared store was not written
+    assert await shared.scoped(_answer(FIRST).scope) == [_answer(FIRST)]
     assert await cache.forget_library(LIB) == 2
     assert len(await cache.scoped(_answer(FIRST).scope)) == 1  # the shared one
 
@@ -1519,13 +1525,16 @@ def test_the_cache_key_is_derived_for_its_own_purpose_and_can_be_turned_off() ->
     assert _agent_cache_key(off, create=False) is None
 
 
-async def test_every_cache_breaks_eviction_ties_by_descending_hash(cache: AgentAnswerCache) -> None:
+@pytest.mark.parametrize("descending", [False, True])
+async def test_every_cache_breaks_eviction_ties_by_descending_hash(
+    cache: AgentAnswerCache, descending: bool
+) -> None:
     answers = sorted(
         (_answer(f"tied {i}") for i in range(AGENT_CACHE_PER_SCOPE + 1)),
         key=lambda a: a.question.question_hash,
         reverse=True,
     )
-    for answer in answers:
+    for answer in answers if descending else reversed(answers):
         await cache.put(answer)
     assert await cache.scoped(answers[0].scope) == answers[:-1]
 
@@ -1542,8 +1551,16 @@ async def test_every_cache_ignores_stale_duplicates_and_replaces_exact_ties(
     assert await cache.scoped(current.scope) == [replacement]
 
 
-async def test_overlay_merges_two_full_stores_before_applying_the_limit() -> None:
-    shared = InMemoryAgentAnswerCache()
+@pytest.fixture(params=SQL_BACKENDS)
+async def shared(request: pytest.FixtureRequest) -> AsyncIterator[SqliteAgentAnswerCache]:
+    if request.param == "postgres":
+        request.getfixturevalue("on_postgres")
+    container = Container.build(Settings())
+    async with container.running(jobs=False):
+        yield SqliteAgentAnswerCache(engine=container.engine)
+
+
+async def test_overlay_merges_two_full_stores_before_applying_the_limit(shared) -> None:
     overlay = ReadOnlyAgentAnswerCache(shared=shared)
     answers = [
         _answer(f"question {i}", at=T0 + timedelta(seconds=i))
@@ -1554,8 +1571,7 @@ async def test_overlay_merges_two_full_stores_before_applying_the_limit() -> Non
     assert await overlay.scoped(answers[0].scope) == answers[::-1][:AGENT_CACHE_PER_SCOPE]
 
 
-async def test_overlay_keeps_newer_shared_answer_and_prefers_local_on_an_exact_tie() -> None:
-    shared = InMemoryAgentAnswerCache()
+async def test_overlay_keeps_newer_shared_answer_and_prefers_local_on_an_exact_tie(shared) -> None:
     overlay = ReadOnlyAgentAnswerCache(shared=shared)
     current = _answer(FIRST)
     await shared.put(current)
@@ -1582,8 +1598,66 @@ async def test_every_cache_trims_concurrent_writes_before_they_commit(
 ) -> None:
     for i in range(AGENT_CACHE_PER_SCOPE - 1):
         await cache.put(_answer(f"initial {i}"))
-    async with asyncio.timeout(30):
-        await asyncio.gather(
-            *(cache.put(_answer(f"racing {i}", at=T0 + timedelta(seconds=i + 1))) for i in range(8))
-        )
+    async with asyncio.timeout(15):
+        if isinstance(cache, SqliteAgentAnswerCache) and cache.engine.dialect.name == "postgresql":
+            await _overlap_commits(cache)
+        else:
+            await asyncio.gather(cache.put(_answer("one")), cache.put(_answer("two")))
     assert await cache.forget(["m1"]) == AGENT_CACHE_PER_SCOPE
+
+
+async def _overlap_commits(cache: SqliteAgentAnswerCache) -> None:
+    """Pause after trimming until the other writer commits or waits for this transaction.
+
+    Without serialization both writers see only 199 previous entries, trim nothing
+    and leave 201 entries behind. Count the rows via forget, since reads are capped.
+    """
+    trimmed = asyncio.Event()
+    finished = asyncio.Event()
+
+    async def wait_for_writer(driver):
+        trimmed.set()
+        async with driver.cursor() as cursor:
+            while not finished.is_set():
+                await cursor.execute(
+                    "SELECT EXISTS (SELECT FROM pg_locks WHERE locktype = 'advisory' "
+                    "AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))"
+                )
+                if (await cursor.fetchone())[0]:
+                    return
+                await asyncio.sleep(0.005)
+
+    def intercept(connection):
+        if not trimmed.is_set():
+            connection.connection.run_async(wait_for_writer)
+
+    async def second_writer():
+        await trimmed.wait()
+        try:
+            await cache.put(_answer("two"))
+        finally:
+            finished.set()
+
+    engine = cache.engine.sync_engine
+    event.listen(engine, "commit", intercept)
+    try:
+        await asyncio.gather(cache.put(_answer("one")), second_writer())
+    finally:
+        event.remove(engine, "commit", intercept)
+
+
+async def test_overlay_respects_a_lower_local_limit(shared) -> None:
+    local = InMemoryAgentAnswerCache(per_scope=1)
+    overlay = ReadOnlyAgentAnswerCache(shared=shared, local=local)
+    newest = _answer(FIRST, at=T0 + timedelta(microseconds=1))
+    await overlay.put(_answer(OTHER))
+    await shared.put(newest)
+    assert await overlay.scoped(newest.scope) == [newest]
+
+
+async def test_every_cache_orders_fractional_and_whole_utc_seconds(cache: AgentAnswerCache) -> None:
+    whole = _answer(FIRST)
+    fraction = _answer(OTHER, at=T0 + timedelta(microseconds=1))
+    for answer in (fraction, whole):
+        await cache.put(answer)
+    assert await cache.scoped(whole.scope) == [fraction, whole]

@@ -1810,6 +1810,10 @@ def _in_scope(scope: AgentCacheScope) -> ColumnElement[bool]:
     )
 
 
+_newest_first = (agentic_answers.c.created_at.desc(), agentic_answers.c.question_hash.desc())
+"""SQL equivalent of descending ``CachedAgentAnswer.retention_key``."""
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SqliteAgentAnswerCache:
     """Implements ``ports.driven.AgentAnswerCache`` in ``retrieval_agentic_answers``.
@@ -1834,7 +1838,7 @@ class SqliteAgentAnswerCache:
         statement = (
             select(agentic_answers)
             .where(_in_scope(scope))
-            .order_by(agentic_answers.c.created_at.desc(), agentic_answers.c.question_hash.desc())
+            .order_by(*_newest_first)
             .limit(self.per_scope)
         )
         async with self.engine.connect() as connection:
@@ -1842,7 +1846,7 @@ class SqliteAgentAnswerCache:
         return [_cached_answer(row) for row in rows]
 
     async def put(self, answer: CachedAgentAnswer) -> None:
-        """Store an answer, replacing one of the same scope and question; trim the scope.
+        """Keep the newer answer for a question, replace exact ties and trim the scope.
 
         Args:
             answer: The answer.
@@ -1887,22 +1891,14 @@ class SqliteAgentAnswerCache:
         newest = (
             select(agentic_answers.c.question_hash)
             .where(_in_scope(scope))
-            .order_by(agentic_answers.c.created_at.desc(), agentic_answers.c.question_hash.desc())
+            .order_by(*_newest_first)
             .limit(self.per_scope)
         )
         trim = delete(agentic_answers).where(
             _in_scope(scope), agentic_answers.c.question_hash.not_in(newest.scalar_subquery())
         )
-        async with self.engine.begin() as connection:
-            if self.engine.dialect.name == "postgresql":
-                # SQLite serializes writers. PostgreSQL must serialize the trim per scope,
-                # otherwise concurrent puts can each leave the other writer's extra row.
-                lock = json.dumps(
-                    ["agentic_answers", scope.manifest_id, scope.model, scope.fingerprint]
-                )
-                await connection.execute(
-                    select(func.pg_advisory_xact_lock(func.hashtextextended(lock, 0)))
-                )
+        # Concurrent writers would otherwise trim the same row and leave an extra one.
+        async with self.engine.execution_options(begin_immediate=True).begin() as connection:
             await connection.execute(upsert)
             await connection.execute(trim)
 

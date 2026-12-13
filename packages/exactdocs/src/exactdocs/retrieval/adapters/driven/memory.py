@@ -1753,7 +1753,7 @@ class InMemoryAgentAnswerCache:
         return sorted(found, key=lambda a: a.retention_key, reverse=True)[: self.per_scope]
 
     async def put(self, answer: CachedAgentAnswer) -> None:
-        """Store an answer, replacing one of the same key; trim its scope, then the whole.
+        """Keep the newer answer, replace exact ties and trim the scope and total.
 
         Args:
             answer: The answer.
@@ -1877,9 +1877,9 @@ class ReadOnlyAgentAnswerCache:
         ranked = sorted([*mine, *shared], key=lambda a: a.retention_key, reverse=True)
         unique: dict[str, CachedAgentAnswer] = {}
         for answer in ranked:
-            unique.setdefault(answer.question.question_hash, answer)
-            if len(unique) == AGENT_CACHE_PER_SCOPE:
+            if len(unique) >= self.local.per_scope:
                 break
+            unique.setdefault(answer.question.question_hash, answer)
         return list(unique.values())
 
     async def put(self, answer: CachedAgentAnswer) -> None:
