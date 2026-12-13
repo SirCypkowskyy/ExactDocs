@@ -12,7 +12,8 @@ from behave.runner import Context
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from exactdocs.bootstrap.container import Container, vector_index
+from exactdocs.bootstrap._indexes import vector_index
+from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings
 from exactdocs.retrieval.adapters.driven.memory import StaticModelRoles

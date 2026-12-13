@@ -11,8 +11,9 @@ import pytest
 
 import integration
 from databases import SECRET_KEY, postgres_database
+from exactdocs.bootstrap._indexes import vector_index
 from exactdocs.bootstrap.bridges import RetrievalVersionEmbedder
-from exactdocs.bootstrap.container import Container, vector_index
+from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.embedding import SaveProviderThenEmbed
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
