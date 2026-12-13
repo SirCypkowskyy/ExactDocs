@@ -18,6 +18,7 @@ from exactdocs.bootstrap.bridges import (
     CatalogVersionCopier,
     CatalogVersionPublisher,
 )
+from exactdocs.bootstrap.library_texts import CatalogLibraryTexts
 from exactdocs.catalog import CatalogModule
 
 
@@ -49,6 +50,8 @@ class CatalogForIngestion:
     """Sets the tags a person gave an article."""
     settings: CatalogLibrarySettings
     """Sets a library's import settings."""
+    texts: CatalogLibraryTexts
+    """Stores a library title and description from its sources file."""
     known_libraries: CatalogKnownLibraries
     """Lists every library."""
 
@@ -93,5 +96,6 @@ class CatalogForIngestion:
             collector=CatalogCollector(collect_garbage=catalog.collect_garbage),
             manual_tags=CatalogManualTags(set_manual_tags=catalog.set_manual_tags),
             settings=CatalogLibrarySettings(set_library_settings=catalog.set_library_settings),
+            texts=CatalogLibraryTexts(update_library=catalog.update_library),
             known_libraries=CatalogKnownLibraries(list_libraries=catalog.list_libraries),
         )

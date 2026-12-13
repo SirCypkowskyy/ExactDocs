@@ -52,9 +52,9 @@ flowchart TD
 2. The composition root implements it with a **bridge** that calls the provider's *driving port*
    (`bootstrap/bridges/`: `CatalogSearchableVersions` uses `catalog.ports.driving.GetActiveManifest`
    and `GetLibrary`).
-3. A connection hands the container every bridge one consumer gets from one provider
-   (`bootstrap/connections/`: `CatalogForRetrieval.of(catalog)`, `IngestionProviders.of(...)`),
-   so the container names one connection where it would name each bridge and its use cases.
+3. Group bridges by consumer in `bootstrap/connections/`. Retrieval gets its catalog bridges
+   from `CatalogForRetrieval.of(catalog)`. Ingestion needs two providers, so
+   `CatalogAndRetrievalForIngestion` combines both groups and wires removals across them.
 4. Neither domain knows the other exists, so a domain can later move to its own package or service
    without touching the other.
 
@@ -107,8 +107,10 @@ checks it), so none depends on another's adapter to seal a secret.
 - **One key, one context per use.**
     - Every box is built from the same secret key with a `purpose`: the HKDF `info` its Fernet key
       is derived for.
-    - `bootstrap/container.py` builds one box per use and passes it to that domain's adapter, so a
-      text sealed for one use (a table, a domain) never opens in another.
+    - Bootstrap builds one box per use and passes it to that domain's adapter, so a text sealed
+      for one use (a table, a domain) never opens in another. `bootstrap/container.py` builds most
+      of them; the sign-in box is built in `bootstrap/_accounts.py` and the webhook box in
+      `bootstrap/_ingestion.py`.
     - Ingestion's repository credentials use `CREDENTIALS_KEY_PURPOSE`
       (`b"exactdocs credentials v1"`, in `bootstrap/constants.py`), the context they were always
       sealed with.

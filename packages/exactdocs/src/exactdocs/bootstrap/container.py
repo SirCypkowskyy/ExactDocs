@@ -14,6 +14,17 @@ import httpx2
 from sqlalchemy import NullPool
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from exactdocs.bootstrap._accounts import build_identity, build_usage
+from exactdocs.bootstrap._generation import Generation
+from exactdocs.bootstrap._indexes import search_index, vector_index
+from exactdocs.bootstrap._ingestion import build_ingestion
+from exactdocs.bootstrap._keys import (
+    agent_cache_key,
+    existing_secret_box,
+    hyde_cache_key,
+    secret_box,
+)
+from exactdocs.bootstrap._network import outbound_network
 from exactdocs.bootstrap.ai_models import (
     AiEmbeddingModels,
     AiModels,
@@ -23,39 +34,26 @@ from exactdocs.bootstrap.ai_models import (
 )
 from exactdocs.bootstrap.bridges import (
     IdentityAccessPolicy,
-    IdentityLeaderboardPeople,
     IdentitySearchers,
 )
-from exactdocs.bootstrap.caller import (
-    current_account_id,
-    current_api_identity,
-    current_external_identity,
-    current_person,
-)
 from exactdocs.bootstrap.cancellation import being_cancelled
-from exactdocs.bootstrap.connections import CatalogForRetrieval, IngestionProviders
+from exactdocs.bootstrap.connections import CatalogAndRetrievalForIngestion, CatalogForRetrieval
 from exactdocs.bootstrap.constants import (
-    AGENT_CACHE_PURPOSE,
     AI_KEYS_PURPOSE,
     CREDENTIALS_KEY_PURPOSE,
-    HYDE_CACHE_PURPOSE,
     JOBS_FILE,
-    KEY_FILE,
     KNOWN_HOSTS_FILE,
     LOCAL_PROFILE,
     LOCAL_PROFILE_HINT,
-    SIGN_IN_TOKENS_PURPOSE,
     UPKEEP_RECANCEL_SECONDS,
     UPKEEP_STOP_SECONDS,
     USAGE_FLUSH_SECONDS,
-    WEBHOOK_SECRETS_PURPOSE,
     WORK_DIR,
 )
 from exactdocs.bootstrap.database import (
     ClosingQueuePool,
     StartupError,
     check_schema_is_current,
-    is_libsql,
     is_postgres,
     migrate,
     open_database,
@@ -67,7 +65,6 @@ from exactdocs.bootstrap.executors import PostgresExecutorSlots
 from exactdocs.bootstrap.index_backends import DriftWatch, IndexBackends, build_index_backends
 from exactdocs.bootstrap.instance_lock import using_instance
 from exactdocs.bootstrap.library_filters import ListLibrariesByAi, ListLibrariesBySync
-from exactdocs.bootstrap.library_texts import CatalogLibraryTexts
 from exactdocs.bootstrap.local_models import LocalModels
 from exactdocs.bootstrap.open_access import OpenAccess
 from exactdocs.bootstrap.outbound import describe as describe_outbound
@@ -75,17 +72,13 @@ from exactdocs.bootstrap.outbound import routed_transport
 from exactdocs.bootstrap.release_check import ReleaseCheck, checking
 from exactdocs.bootstrap.repo_guidance import SetRetrievalThenReprocess
 from exactdocs.bootstrap.search_engine import PostgresSearchChoice
-from exactdocs.bootstrap.secret_box import FernetSecretBox, derived_key, read_key_file
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.sign_in import (
     SignInStandIns,
-    cloudflare_access,
     revalidating,
-    sign_in_client,
-    sign_in_providers,
 )
 from exactdocs.bootstrap.telemetry import agent_reads as telemetry_agent_reads
-from exactdocs.bootstrap.telemetry import search_tracer, traced_job, traced_jobs
+from exactdocs.bootstrap.telemetry import search_tracer
 from exactdocs.bootstrap.usage_meter import flushing
 from exactdocs.bootstrap.version_counts import ListVersionsWithChunks
 from exactdocs.bootstrap.workdirs import held, new_work_root, sweep_abandoned_work
@@ -104,40 +97,11 @@ from exactdocs.catalog.adapters.driven.sqlite import (
 )
 from exactdocs.catalog.ports.driving import ListLibraries, ListVersions
 from exactdocs.identity import IdentityModule
-from exactdocs.identity.adapters.driven.argon2id import Argon2idPasswordHasher
-from exactdocs.identity.adapters.driven.memory import InMemoryFailedSignInLog
-from exactdocs.identity.adapters.driven.sqlite import (
-    SqliteAccessLog,
-    SqliteAccountRepository,
-    SqliteExternalIdentityRepository,
-    SqliteFailedSignInLog,
-    SqliteLibraryGrantRepository,
-    SqlitePreferencesRepository,
-    SqlitePrivateLibraries,
-    SqliteRoleRuleRepository,
-    SqliteSessionRepository,
-    SqliteSignInAttemptRepository,
-    SqliteTokenRepository,
-)
-from exactdocs.identity.models import LibraryCreationPolicy, LibraryRole
-from exactdocs.ingestion import IngestionModule, TagLocks, collect_job, import_job
-from exactdocs.ingestion.adapters.driven.asciidoc import AsciiDocConverter
-from exactdocs.ingestion.adapters.driven.dbos import (
-    DbosCheckpoints,
-    DbosJobQueue,
-    DbosScheduleSwitch,
-)
+from exactdocs.ingestion import IngestionModule
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli, MissingGit, sweep_stale_fetches
 from exactdocs.ingestion.adapters.driven.known_hosts import seed_known_hosts
-from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
-from exactdocs.ingestion.adapters.driven.postgres import PostgresLibraryLocks
-from exactdocs.ingestion.adapters.driven.restructuredtext import RestructuredTextConverter
 from exactdocs.ingestion.adapters.driven.sqlite import (
-    SqliteAutoSyncStore,
     SqliteCredentialVault,
-    SqliteJobRepository,
-    SqliteWebhookDeliveries,
-    SqliteWebhookSecrets,
 )
 from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker
 from exactdocs.ingestion.adapters.driving.mcp import ResolveHost, resolve_addresses
@@ -148,40 +112,21 @@ from exactdocs.ingestion.ports.driven import (
     Chunker,
     GitGateway,
     GitRemote,
-    LibraryLocks,
     RenameSource,
     RepositoryFiles,
     RepositoryTree,
 )
 from exactdocs.retrieval import RetrievalModule
-from exactdocs.retrieval.adapters.driven.ai_answerer import PydanticAiAnswerer
-from exactdocs.retrieval.adapters.driven.ai_explorer import PydanticAiExplorer
-from exactdocs.retrieval.adapters.driven.ai_hyde import PydanticAiHypotheticalAnswers
-from exactdocs.retrieval.adapters.driven.ai_judge import PydanticAiCandidateJudge
 from exactdocs.retrieval.adapters.driven.genai_prices import GenaiPrices
 from exactdocs.retrieval.adapters.driven.memory import (
     InMemoryCallRates,
-    ReadOnlyAgentAnswerCache,
-    ReadOnlyHypothesisCache,
-    ReadOnlySpendLedger,
 )
-from exactdocs.retrieval.adapters.driven.pg_search import PgSearchIndex
-from exactdocs.retrieval.adapters.driven.postgres_fts import PostgresSearchIndex
-from exactdocs.retrieval.adapters.driven.postgres_vectors import PostgresVectorIndex
 from exactdocs.retrieval.adapters.driven.sqlite import (
-    SqliteAgentAnswerCache,
     SqliteChunkRepository,
-    SqliteHypothesisCache,
     SqliteLibraryModes,
     SqliteModeSettings,
     SqliteProviderProfiles,
     SqliteRoleThinkingLevels,
-    SqliteSpendLedger,
-)
-from exactdocs.retrieval.adapters.driven.sqlite_fts import SqliteSearchIndex
-from exactdocs.retrieval.adapters.driven.sqlite_vectors import SqliteVectorIndex
-from exactdocs.retrieval.constants import (
-    PG_SEARCH_QUIET_SCANS,
 )
 from exactdocs.retrieval.models import (
     AgentBounds,
@@ -192,22 +137,17 @@ from exactdocs.retrieval.models import (
     RetrievalMode,
 )
 from exactdocs.retrieval.ports.driven import (
-    AgentAnswerCache,
     AgentReads,
     EmbeddingModels,
-    HypotheticalAnswerCache,
     ModelFactory,
     ModelRoles,
     RetrievalPipeline,
-    SpendLedger,
 )
 from exactdocs.retrieval.ports.driving import SaveProvider, SetLibraryRetrieval
 from exactdocs.retrieval.use_cases import PriceBook
 from exactdocs.usage import UsageModule
-from exactdocs.usage.adapters.driven.sqlite import SqliteUsageCounts
 from exactdocs.usage.dtos import PruneUsageCommand
-from exactdocs.usage.models import Retention, UsagePolicy
-from exactdocs_kernel import Clock, DomainError, OutboundNetwork, SystemClock
+from exactdocs_kernel import Clock, DomainError
 
 logger = logging.getLogger(__name__)
 
@@ -380,25 +320,6 @@ async def _warm_ai(retrieval: RetrievalModule, local: LocalModels, local_roles: 
             )
 
 
-def outbound_network(settings: Settings) -> OutboundNetwork:
-    """Resolve the outbound proxy, NO_PROXY and CA bundle every client is given (#538).
-
-    Args:
-        settings: The runtime configuration (``EXACTDOCS_HTTPS_PROXY``...) over the standard
-            variables.
-
-    Returns:
-        The settings.
-
-    Raises:
-        StartupError: A proxy is not a usable URL, or the CA bundle cannot be read.
-    """
-    try:
-        return settings.outbound()
-    except ValueError as error:
-        raise StartupError(str(error)) from None
-
-
 def _log_outbound(settings: Settings) -> None:
     """Say at start how outbound connections leave, when a proxy or a CA bundle is configured.
 
@@ -408,241 +329,6 @@ def _log_outbound(settings: Settings) -> None:
     network = outbound_network(settings)
     if network.proxied or network.ca_bundle is not None:
         logger.info("Outbound connections (#538): %s", describe_outbound(network))
-
-
-def _secret_box(settings: Settings, purpose: bytes) -> FernetSecretBox:
-    """Build the secret box of one purpose from ``EXACTDOCS_SECRET_KEY`` or the key file.
-
-    Args:
-        settings: The runtime configuration.
-        purpose: The HKDF context of this use.
-
-    Returns:
-        The box; the key file is generated when there is none.
-
-    Raises:
-        StartupError: The key or the key file is unusable.
-    """
-    try:
-        if settings.secret_key:
-            previous = settings.secret_key_previous
-            return FernetSecretBox.from_secrets(
-                settings.secret_key.get_secret_value(),
-                *([previous.get_secret_value()] if previous else []),
-                purpose=purpose,
-            )
-        return FernetSecretBox.from_file(settings.data_dir / KEY_FILE, purpose=purpose)
-    except ValueError as error:  # fixed texts: they never repeat a key
-        raise StartupError(str(error)) from None
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _Identity:
-    """The identity domain, wired, with the HTTP client its identity providers use."""
-
-    module: IdentityModule
-    """The domain."""
-    searchers: IdentitySearchers
-    """Who is searching, for retrieval's mode rules (#731)."""
-    client: httpx2.AsyncClient | None
-    """Calls the identity providers; ``None`` when none is configured."""
-
-
-def _identity(settings: Settings, engine: AsyncEngine, stand_ins: SignInStandIns) -> _Identity:
-    """Wire the identity domain, with the configured identity providers.
-
-    Args:
-        settings: The runtime configuration.
-        engine: The database.
-        stand_ins: Replace the domain's time and the providers' network (tests).
-
-    Returns:
-        The module, who is searching, and the providers' HTTP client.
-    """
-    clock = stand_ins.clock or SystemClock()
-    wanted = settings.auth.providers or settings.auth.cloudflare_access is not None
-    client = sign_in_client(stand_ins.transport, outbound_network(settings)) if wanted else None
-    rules = SqliteRoleRuleRepository(engine=engine)
-    providers, policies = sign_in_providers(settings, client, clock, rules) if client else ({}, {})
-    access = cloudflare_access(settings, client, clock) if client else None
-    creation = settings.auth.library_creation
-    identity = IdentityModule.build(
-        library_creation=None
-        if creation is None
-        else LibraryCreationPolicy(users=creation.users, groups=creation.groups),
-        repository=SqliteAccountRepository(engine=engine),
-        sessions=SqliteSessionRepository(engine=engine),
-        tokens=SqliteTokenRepository(engine=engine),
-        hasher=Argon2idPasswordHasher(),
-        # Shared by every process on PostgreSQL; one process serves on SQLite.
-        failures=SqliteFailedSignInLog(engine=engine)
-        if is_postgres(engine)
-        else InMemoryFailedSignInLog(),
-        externals=SqliteExternalIdentityRepository(engine=engine),
-        library_grants=SqliteLibraryGrantRepository(engine=engine),
-        access_log=SqliteAccessLog(engine=engine),
-        attempts=SqliteSignInAttemptRepository(engine=engine),
-        box=_secret_box(settings, SIGN_IN_TOKENS_PURPOSE),
-        clock=clock,
-        preferences=SqlitePreferencesRepository(engine=engine),
-        providers=providers,
-        policies=policies,
-        access_verifier=None if access is None else access[0],
-        access_policy=None if access is None else access[1],
-        role_rules=rules,
-        private_libraries=SqlitePrivateLibraries(engine=engine),
-        default_library_role=None
-        if settings.auth.default_library_role is None
-        else LibraryRole(settings.auth.default_library_role),
-    )
-    searchers = IdentitySearchers(
-        get_memberships=identity.get_memberships,
-        caller=current_account_id,
-        external_identity=current_external_identity,
-    )
-    return _Identity(module=identity, searchers=searchers, client=client)
-
-
-def _access_policy(identity: IdentityModule) -> IdentityAccessPolicy:
-    """Build the library roles the catalog, ingestion and retrieval ask identity for.
-
-    Args:
-        identity: The identity domain.
-
-    Returns:
-        The policy; its caller is the account of the current request.
-    """
-    return IdentityAccessPolicy(
-        resolve_library_roles=identity.resolve_library_roles,
-        can_create_library=identity.can_create_library,
-        claim_library=identity.claim_library,
-        drop_library_grants=identity.drop_library_grants,
-        mark_library_private=identity.mark_library_private,
-        caller=current_account_id,
-        external_identity=current_external_identity,
-        api_identity=current_api_identity,
-    )
-
-
-def _usage(
-    settings: Settings, engine: AsyncEngine, identity: IdentityModule, clock: Clock | None
-) -> UsageModule:
-    """Build the usage domain: its counts in the database, people and library roles from identity.
-
-    Args:
-        settings: The runtime configuration: the people leaderboard and the retention.
-        engine: The database.
-        identity: The identity domain.
-        clock: The current time; the system's UTC clock when ``None``.
-
-    Returns:
-        The module.
-    """
-    return UsageModule.build(
-        counts=SqliteUsageCounts(engine=engine),
-        people=IdentityLeaderboardPeople(find_leaderboard_people=identity.find_leaderboard_people),
-        libraries=_access_policy(identity),
-        clock=clock or SystemClock(),
-        policy=UsagePolicy(
-            people_leaderboard=settings.usage.people_leaderboard,
-            retention=Retention(months=settings.usage.retention_months),
-        ),
-    )
-
-
-def _hyde_cache_key(settings: Settings, *, create: bool) -> bytes | None:
-    """Derive the HMAC key of HyDE's cache from the instance's secret key (its own purpose).
-
-    Args:
-        settings: The runtime configuration.
-        create: Generate the key file when there is none (never in a read-only process).
-
-    Returns:
-        The key, or ``None`` when there is no secret key and none may be created.
-    """
-    return _cache_key(settings, HYDE_CACHE_PURPOSE, create=create)
-
-
-def _agent_cache_key(settings: Settings, *, create: bool) -> bytes | None:
-    """Derive the HMAC key of the agentic answer cache (its own purpose), if the cache is on.
-
-    Args:
-        settings: The runtime configuration.
-        create: Generate the key file when there is none (never in a read-only process).
-
-    Returns:
-        The key, or ``None`` when the cache is off, or there is no secret key and none may be
-        created.
-    """
-    if not settings.ai.agentic_cache.enabled:
-        return None
-    return _cache_key(settings, AGENT_CACHE_PURPOSE, create=create)
-
-
-def _cache_key(settings: Settings, purpose: bytes, *, create: bool) -> bytes | None:
-    """Derive a cache's HMAC key from the instance's secret key, for its own purpose.
-
-    Args:
-        settings: The runtime configuration.
-        purpose: The HKDF context of the cache.
-        create: Generate the key file when there is none (never in a read-only process).
-
-    Returns:
-        The key, or ``None`` when there is no secret key and none may be created.
-
-    Raises:
-        StartupError: The key or the key file is unusable.
-    """
-    try:
-        if settings.secret_key:
-            return derived_key(settings.secret_key.get_secret_value(), purpose)
-        path = settings.data_dir / KEY_FILE
-        if not create and not path.is_file():
-            return None
-        return derived_key(read_key_file(path), purpose)
-    except ValueError as error:  # fixed texts: they never repeat a key
-        raise StartupError(str(error)) from None
-
-
-def _existing_secret_box(settings: Settings, purpose: bytes) -> FernetSecretBox | None:
-    """Build the secret box only when a key exists (read-only processes never create one).
-
-    Args:
-        settings: The runtime configuration.
-        purpose: The HKDF context of this use.
-
-    Returns:
-        The box, or ``None`` without ``EXACTDOCS_SECRET_KEY`` and without a key file.
-    """
-    if settings.secret_key or (settings.data_dir / KEY_FILE).is_file():
-        return _secret_box(settings, purpose)
-    return None
-
-
-def vector_index(
-    engine: AsyncEngine, *, sqlite_extension: Callable[[], str] | None = None
-) -> PostgresVectorIndex | SqliteVectorIndex:
-    """Pick the vector store of the database: pgvector on PostgreSQL, sqlite-vec on SQLite.
-
-    On a libSQL server the SQLite store searches with libSQL's own vector functions.
-
-    Neither loads anything here: the store is asked whether it can search only once an embedding
-    model is configured.
-
-    Args:
-        engine: The database.
-        sqlite_extension: Finds sqlite-vec's loadable extension (tests: one that cannot load).
-
-    Returns:
-        The store.
-    """
-    if is_postgres(engine):
-        return PostgresVectorIndex(engine=engine)
-    if is_libsql(engine):  # libSQL's own vectors: a server loads no extension (#474)
-        return SqliteVectorIndex(engine=engine, native=True)
-    if sqlite_extension is None:
-        return SqliteVectorIndex(engine=engine)
-    return SqliteVectorIndex(engine=engine, extension=sqlite_extension)
 
 
 def _log_late_failure(task: asyncio.Task[None]) -> None:
@@ -677,9 +363,6 @@ def _build_read_side(
     engine: AsyncEngine,
     settings: Settings,
     *,
-    ai_box: FernetSecretBox | None,
-    hyde_key: bytes | None = None,
-    agent_cache_key: bytes | None = None,
     model_roles: ModelRoles | None = None,
     pipelines: Mapping[RetrievalMode, RetrievalPipeline] | None = None,
     vector_extension: Callable[[], str] | None = None,
@@ -689,7 +372,8 @@ def _build_read_side(
     spend_engine: AsyncEngine | None = None,
     clock: Clock | None = None,
     agent_reads: AgentReads | None = None,
-    identity: _Identity | None = None,
+    access: IdentityAccessPolicy | OpenAccess,
+    searchers: IdentitySearchers | None = None,
     index_backends: IndexBackends | None = None,
 ) -> _ReadSide:
     """Build the catalog and retrieval modules: everything the read-only MCP tools use.
@@ -697,11 +381,6 @@ def _build_read_side(
     Args:
         engine: The database.
         settings: The runtime configuration.
-        ai_box: Seals and opens the provider keys stored over the REST API; ``None``: none can be
-            stored or opened.
-        hyde_key: The HMAC key of the queries in HyDE's cache; ``None``: nothing is cached.
-        agent_cache_key: The HMAC key of the questions in the agentic answer cache; ``None``:
-            nothing is cached.
         model_roles: Stands in for the role resolution over the configured profiles (tests).
         pipelines: Retrieval modes beside BM25 (tests, until the AI modes are built).
         vector_extension: Finds sqlite-vec's loadable extension (tests: one that cannot load).
@@ -714,9 +393,8 @@ def _build_read_side(
         clock: Decides the spend windows (tests); the system clock by default.
         agent_reads: Records the agentic explorer's reads (the eval suite's trace check); by
             default span events when telemetry is on, else nothing.
-        identity: Gives catalog and retrieval the library roles (``IdentityAccessPolicy``) and
-            retrieval who is searching, for the mode rules (``IdentitySearchers``, #731); none:
-            everyone may do everything and no rule limits anyone (a process the owner runs).
+        access: Shared library policy, or open access for the owner's read-only process.
+        searchers: Resolves the caller for retrieval mode rules in server mode.
         index_backends: The external search and vector backends (#352); by default those the
             settings name.
 
@@ -725,10 +403,16 @@ def _build_read_side(
         is unknown, its extra missing or its options invalid), on PostgreSQL the search engine
         to choose at start, and the external backends.
     """
+    ai_box = (
+        existing_secret_box(settings, AI_KEYS_PURPOSE)
+        if read_only
+        else secret_box(settings, AI_KEYS_PURPOSE)
+    )
+    hyde_key = hyde_cache_key(settings, create=not read_only)
+    answer_key = agent_cache_key(settings, create=not read_only)
     backends = index_backends or build_index_backends(settings)
     local = LocalModels(models_dir=settings.effective_models_dir)
     ai = _ai_configuration(settings, local, model_factory)
-    access = OpenAccess() if identity is None else _access_policy(identity.module)
     catalog = CatalogModule.build(
         repository=SqliteLibraryRepository(engine=engine),
         manifests=SqliteManifestRepository(engine=engine),
@@ -742,24 +426,9 @@ def _build_read_side(
         logos=SqliteLibraryLogos(engine=engine),
         article_counts=SqliteArticleCounts(engine=engine),
     )
-    choice = None
-    search: SqliteSearchIndex | PostgresSearchChoice = SqliteSearchIndex(engine=engine)
-    if is_postgres(engine):
-        # The same rows either way; under pg_search, indexing a chunk set asks for no join scan.
-        quiet = PostgresSearchIndex(engine=engine, write_settings=PG_SEARCH_QUIET_SCANS)
-        choice = search = PostgresSearchChoice(
-            full_text=PostgresSearchIndex(engine=engine),
-            bm25=PgSearchIndex(engine=engine, table=quiet),
-        )
+    search = search_index(engine)
     vectors = vector_index(engine, sqlite_extension=vector_extension)
-    spend: SpendLedger = SqliteSpendLedger(engine=engine)
-    hypotheses: HypotheticalAnswerCache = SqliteHypothesisCache(engine=engine)
-    answers: AgentAnswerCache = SqliteAgentAnswerCache(engine=engine)
-    if read_only:
-        writer = None if spend_engine is None else SqliteSpendLedger(engine=spend_engine)
-        spend = ReadOnlySpendLedger(shared=spend, writer=writer)
-        hypotheses = ReadOnlyHypothesisCache(shared=hypotheses)
-        answers = ReadOnlyAgentAnswerCache(shared=answers)
+    generation = Generation.build(engine, read_only=read_only, spend_engine=spend_engine)
     from_catalog = CatalogForRetrieval.of(catalog)
     retrieval = RetrievalModule.build(
         searchable=from_catalog.searchable,
@@ -790,7 +459,7 @@ def _build_read_side(
         instance_mode=settings.ai.mode,
         rerank_limits=_rerank_limits(settings),
         rerank_with=settings.ai.rerank_with,
-        judge=PydanticAiCandidateJudge(ledger=spend),
+        judge=generation.judge,
         pipelines=pipelines,
         suggestions=from_catalog.suggestions,
         known_versions=from_catalog.known_versions,
@@ -799,7 +468,7 @@ def _build_read_side(
         vectors=vectors,
         embedding_models=embedding_models or AiEmbeddingModels(),
         article_titles=from_catalog.article_titles,
-        spend=spend,
+        spend=generation.spend,
         prices=GenaiPrices(),
         price_overrides=ai.prices,
         budgets=ai.budgets,
@@ -807,17 +476,17 @@ def _build_read_side(
         clock=clock,
         embedding_dimensions=settings.ai.embedding.dimensions,
         embedding_batch_size=settings.ai.embedding.batch_size,
-        explorer=PydanticAiExplorer(),
-        answerer=PydanticAiAnswerer(),
+        explorer=generation.explorer,
+        answerer=generation.answerer,
         version_articles=from_catalog.version_articles,
         agent_bounds=AgentBounds(**settings.ai.agentic.model_dump()),
         agent_reads=agent_reads or telemetry_agent_reads(settings),
-        hypotheses=PydanticAiHypotheticalAnswers(ledger=spend),
-        hypothesis_cache=hypotheses,
+        hypotheses=generation.hyde,
+        hypothesis_cache=generation.hypotheses,
         hyde_cache_key=hyde_key,
         hyde_cache_ttl=settings.ai.hyde.cache_ttl,
-        agent_answer_cache=answers,
-        agent_cache_key=agent_cache_key,
+        agent_answer_cache=generation.answers,
+        agent_cache_key=answer_key,
         agent_cache_enabled=settings.ai.agentic_cache.enabled,
         agent_cache_threshold=settings.ai.agentic_cache.threshold,
         agent_cache_scope=settings.ai.agentic_cache.scope,
@@ -825,7 +494,7 @@ def _build_read_side(
         instruction_files=from_catalog.instruction_files,
         access=access,
         mode_settings=SqliteModeSettings(engine=engine),
-        searchers=None if identity is None else identity.searchers,
+        searchers=searchers,
         mode_rules=settings.ai.mode_rules.rules(),
         search_backend=backends.search,
         vector_backend=backends.vectors,
@@ -834,7 +503,7 @@ def _build_read_side(
     return _ReadSide(
         catalog=catalog,
         retrieval=retrieval,
-        search_choice=choice,
+        search_choice=search if isinstance(search, PostgresSearchChoice) else None,
         local=local,
         local_roles=_local_roles(ai),
         index_backends=backends,
@@ -932,24 +601,6 @@ def _require_shared_key(settings: Settings, engine: AsyncEngine) -> None:
         raise StartupError(message)
 
 
-def _library_locks(engine: AsyncEngine, purpose: str) -> LibraryLocks:
-    """Return per-library locks for one purpose (``tags``, ``settings``).
-
-    On PostgreSQL they are advisory locks every process shares; on SQLite one process runs jobs
-    and serves the API, so ``asyncio`` locks are enough.
-
-    Args:
-        engine: The app's database.
-        purpose: What the locks order; each purpose has its own.
-
-    Returns:
-        The locks.
-    """
-    if is_postgres(engine):
-        return PostgresLibraryLocks(engine=engine, purpose=purpose)
-    return TagLocks()
-
-
 def _stop_this_process() -> None:
     """Stop the server as ``SIGTERM`` does: another process took this one's executor slot.
 
@@ -1026,14 +677,10 @@ class ReadOnlyContainer:
         backends = build_index_backends(settings)  # an unusable one stops here, before the files
         engine = open_database(settings, read_only=True)
         spend_engine = open_spend_ledger_database(settings)
-        # Opens the provider keys stored over the REST API when a key exists; never creates one.
-        ai_box = _existing_secret_box(settings, AI_KEYS_PURPOSE)
         read = _build_read_side(
             engine,
             settings,
-            ai_box=ai_box,
-            hyde_key=_hyde_cache_key(settings, create=False),
-            agent_cache_key=_agent_cache_key(settings, create=False),
+            access=OpenAccess(),
             read_only=True,
             spend_engine=spend_engine,
             index_backends=backends,
@@ -1213,16 +860,14 @@ class Container:
                 settings, engine, remote, gateway, renames, tree, files
             )
         vault = SqliteCredentialVault(
-            engine=engine, box=_secret_box(settings, CREDENTIALS_KEY_PURPOSE)
+            engine=engine, box=secret_box(settings, CREDENTIALS_KEY_PURPOSE)
         )
-        identity = _identity(settings, engine, sign_in or SignInStandIns())
+        identity = build_identity(settings, engine, sign_in or SignInStandIns())
         read = _build_read_side(
             engine,
             settings,
-            identity=identity,
-            ai_box=_secret_box(settings, AI_KEYS_PURPOSE),
-            hyde_key=_hyde_cache_key(settings, create=True),
-            agent_cache_key=_agent_cache_key(settings, create=True),
+            access=identity.access,
+            searchers=identity.searchers,
             model_roles=model_roles,
             pipelines=pipelines,
             vector_extension=vector_extension,
@@ -1232,77 +877,26 @@ class Container:
             agent_reads=agent_reads,
             index_backends=index_backends,
         )
-        providers = IngestionProviders.of(catalog=read.catalog, retrieval=read.retrieval)
-        tag_locks = _library_locks(engine, "tags")  # tagging and activations take turns
-        handlers, recovery_hooks = import_job(
-            gateway=gateway,
-            chunker=chunker or MarkdownChunker(),
-            sources=providers.catalog.sources,
-            versions=providers.catalog.versions,
-            index=providers.retrieval.index,
-            vault=vault,
-            max_article_bytes=settings.max_article_bytes,
-            max_import_bytes=settings.max_import_bytes,
-            renames=renames,
-            stored=providers.catalog.stored,
-            max_image_bytes=settings.max_image_bytes,
-            max_images_bytes=settings.max_images_bytes,
-            checkpoints=DbosCheckpoints(),
-            batch_files=settings.import_batch_files,
-            converters=(RestructuredTextConverter(), AsciiDocConverter()),
-            tag_locks=tag_locks,
-            imported_tags=providers.catalog.imported_tags,
-            copier=providers.catalog.copier,
-            guidance=providers.retrieval.guidance,
-            files=files,
-            logos=providers.catalog.logos,
+        providers = CatalogAndRetrievalForIngestion.of(
+            catalog=read.catalog, retrieval=read.retrieval
         )
-        ingestion = IngestionModule.build(
-            jobs=SqliteJobRepository(engine=engine),
-            clock=SystemClock(),
-            remote=remote,
-            tree=tree,
-            library_ids=providers.catalog.library_ids,
-            creation_library_ids=providers.catalog.creation_library_ids,
-            libraries=providers.catalog.libraries,
-            sources=providers.catalog.sources,
-            removals=providers.removals,
-            index=providers.retrieval.index,
+        ingestion = build_ingestion(
+            settings,
+            engine,
+            providers=providers,
             vault=vault,
-            # The catalog first: retrieval keeps every manifest the catalog still knows.
-            handlers=traced_jobs(
-                settings,
-                {
-                    **handlers,
-                    **collect_job(
-                        collectors=[providers.catalog.collector, providers.retrieval.collector]
-                    ),
-                },
-            ),
-            recovery_hooks=recovery_hooks,
-            manual_tags=providers.catalog.manual_tags,
-            tag_locks=tag_locks,
-            settings_locks=_library_locks(engine, "settings"),
-            settings=providers.catalog.settings,
-            texts=CatalogLibraryTexts(update_library=read.catalog.update_library),
-            runner=DbosJobQueue(),
-            auto_syncs=SqliteAutoSyncStore(engine=engine),
-            schedule_switch=DbosScheduleSwitch(SCHEDULE),
-            embedder=providers.retrieval.embedder,
-            checkpoints=DbosCheckpoints(),
-            known_libraries=providers.catalog.known_libraries,
-            webhooks=SqliteWebhookSecrets(
-                engine=engine, box=_secret_box(settings, WEBHOOK_SECRETS_PURPOSE)
-            ),
-            webhook_deliveries=SqliteWebhookDeliveries(engine=engine),
-            wrap_handler=traced_job(settings),  # the `push` handler, built inside the module
-            access=_access_policy(identity.module),
-            requester=current_person,
+            access=identity.access,
+            remote=remote,
+            gateway=gateway,
+            tree=tree,
+            chunker=chunker,
+            renames=renames,
+            files=files,
         )
         return cls(
             settings=settings,
             engine=engine,
-            access=_access_policy(identity.module),
+            access=identity.access,
             resolve_host=resolve_host or resolve_addresses,
             work_owner=work_owner,
             sign_in_client=identity.client,
@@ -1322,7 +916,7 @@ class Container:
             identity=identity.module,
             ingestion=ingestion,
             retrieval=read.retrieval,
-            usage=_usage(settings, engine, identity.module, clock),
+            usage=build_usage(settings, engine, identity, clock),
             list_libraries=ListLibrariesBySync(
                 list_libraries=ListLibrariesByAi(
                     list_libraries=read.catalog.list_libraries,
