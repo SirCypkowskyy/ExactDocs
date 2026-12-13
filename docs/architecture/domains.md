@@ -50,7 +50,7 @@ flowchart TD
 1. The consumer declares what it needs as a *driven port* in its own vocabulary
    (`retrieval.ports.driven.SearchableVersions`).
 2. The composition root implements it with a **bridge** that calls the provider's *driving port*
-   (`bootstrap/bridges.py:CatalogSearchableVersions` uses `catalog.ports.driving.GetActiveManifest`
+   (`bootstrap/bridges/`: `CatalogSearchableVersions` uses `catalog.ports.driving.GetActiveManifest`
    and `GetLibrary`).
 3. A connection hands the container every bridge one consumer gets from one provider
    (`bootstrap/connections/`: `CatalogForRetrieval.of(catalog)`, `IngestionProviders.of(...)`),
@@ -71,8 +71,13 @@ Identity and catalog call no domain for their own needs, and nothing calls inges
 the domain graph has no cycles.
 
 An architecture test (`tests/architecture/test_bridge_direction.py`) reads the imports of every
-bridge class in `bootstrap/bridges.py`: the consumer's `models` / `ports.driven` on one side, the
+bridge class in `bootstrap/bridges/`: the consumer's `models` / `ports.driven` on one side, the
 provider's `ports.driving` / `dtos` on the other. Only the edges above pass.
+
+Each bridge is filed under its consumer: `bridges/_retrieval/`, `bridges/_ingestion.py`,
+`bridges/_usage.py`. `IdentityAccessPolicy` serves three consumers, so it sits beside the groups.
+The same test fails a bridge filed under another consumer, and one with a single consumer that
+sits outside its group. Callers import every bridge from `exactdocs.bootstrap.bridges`.
 
 ### When the catalog's answer needs another domain's data
 

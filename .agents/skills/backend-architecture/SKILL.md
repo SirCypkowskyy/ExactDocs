@@ -81,9 +81,10 @@ class SearchableVersions(Protocol):
     async def find(self, library: str, ref: str | None) -> SearchableVersion | None: ...
 ```
 
-In **bootstrap/bridges.py**, implement it with the provider's *driving* port. Add it to the
-consumer's connection in **bootstrap/connections/** and pass it on in `container.py`. See
-`CatalogSearchableVersions` and `CatalogForRetrieval`.
+In **bootstrap/bridges/**, implement it with the provider's *driving* port, in a module of its
+own under the consumer's group (`_retrieval/`), and re-export it from the group and from
+`bridges/__init__.py`. Add it to the consumer's connection in **bootstrap/connections/** and pass
+it on in `container.py`. See `CatalogSearchableVersions` and `CatalogForRetrieval`.
 
 ## Shared code
 

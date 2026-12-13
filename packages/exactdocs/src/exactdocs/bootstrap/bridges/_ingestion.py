@@ -1,16 +1,11 @@
-"""Adapters that connect one domain's driven port to another domain's driving port.
-
-This is how domains talk to each other without importing each other: the consumer declares a
-port in its own language, and a bridge here translates to the provider's public use case.
-"""
+"""The bridges ingestion is built with: its driven ports, served by the catalog and retrieval."""
 
 import asyncio
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from pydantic import ValidationError as PydanticValidationError
 
-from exactdocs.bootstrap.constants import STATUSES
 from exactdocs.catalog.dtos import (
     ActivateManifestCommand,
     ApplyLogoCommand,
@@ -23,18 +18,12 @@ from exactdocs.catalog.dtos import (
     DiscardLibraryCommand,
     DiscardPendingManifestsCommand,
     FindStoredArticlesQuery,
-    GetActiveManifestQuery,
-    GetArticleQuery,
-    GetArticleTitlesQuery,
-    GetInstructionFilesQuery,
     GetLibraryQuery,
-    GetManifestStatesQuery,
     GetVersionTagsQuery,
     HostKind,
     ImageIn,
     ImportedArticleTags,
     InstructionFileIn,
-    ListArticlesQuery,
     ListLibrariesQuery,
     ListRenamesQuery,
     LogoIn,
@@ -42,7 +31,6 @@ from exactdocs.catalog.dtos import (
     RemoveVersionCommand,
     RenameIn,
     ReplaceRenamesCommand,
-    ResolveRenamedPathQuery,
     SetImportedTagsCommand,
     SetLibrarySettingsCommand,
     SetManualTagsCommand,
@@ -51,27 +39,11 @@ from exactdocs.catalog.dtos import (
     TagRuleIn,
     TagSourcesIn,
 )
-from exactdocs.catalog.dtos import (
-    ChunkingIn as CatalogChunkingIn,
-)
-from exactdocs.catalog.dtos import (
-    RefKind as CatalogRefKind,
-)
-from exactdocs.catalog.dtos import (
-    Removal as CatalogRemoval,
-)
-from exactdocs.catalog.dtos import (
-    TagFilter as CatalogTagFilter,
-)
-from exactdocs.catalog.dtos import (
-    TagMatch as CatalogTagMatch,
-)
-from exactdocs.catalog.dtos import (
-    VersionOrigin as CatalogVersionOrigin,
-)
-from exactdocs.catalog.errors import ArticleNotFoundError as CatalogArticleNotFoundError
+from exactdocs.catalog.dtos import ChunkingIn as CatalogChunkingIn
+from exactdocs.catalog.dtos import RefKind as CatalogRefKind
+from exactdocs.catalog.dtos import Removal as CatalogRemoval
+from exactdocs.catalog.dtos import VersionOrigin as CatalogVersionOrigin
 from exactdocs.catalog.errors import StoredContentOutdatedError
-from exactdocs.catalog.models import Access as CatalogAccess
 from exactdocs.catalog.ports.driving import (
     ActivateManifest,
     ApplyLogo,
@@ -83,50 +55,21 @@ from exactdocs.catalog.ports.driving import (
     DiscardLibrary,
     DiscardPendingManifests,
     FindStoredArticles,
-    GetActiveManifest,
-    GetArticle,
-    GetArticleTitles,
-    GetInstructionFiles,
     GetLibrary,
-    GetManifestStates,
     GetVersionTags,
     IsLibraryIdTaken,
-    ListArticles,
-    ListDefaultManifests,
     ListLibraries,
     ListRenames,
     RemoveLibrary,
     RemoveVersion,
     ReplaceRenames,
-    ResolveRenamedPath,
     SetImportedTags,
     SetLibrarySettings,
     SetManualTags,
     StoreManifest,
 )
-from exactdocs.identity.dtos import (
-    ApiTokenIdentity,
-    ClaimLibraryCommand,
-    DropLibraryGrantsCommand,
-    ExternalTokenIdentity,
-    LeaderboardPeopleQuery,
-    LibraryCreationQuery,
-    LibraryRolesQuery,
-    MarkLibraryPrivateCommand,
-    MembershipsQuery,
-)
-from exactdocs.identity.ports.driving import (
-    CanCreateLibrary,
-    ClaimLibrary,
-    DropLibraryGrants,
-    FindLeaderboardPeople,
-    GetMemberships,
-    MarkLibraryPrivate,
-    ResolveLibraryRoles,
-)
 from exactdocs.ingestion.constants import PARSER_VERSION
 from exactdocs.ingestion.errors import EmbeddingUnavailableError, StoredTextOutdatedError
-from exactdocs.ingestion.models import Access as IngestionAccess
 from exactdocs.ingestion.models import (
     ArticleChunk,
     ChunkHeading,
@@ -178,22 +121,6 @@ from exactdocs.retrieval.dtos import (
 )
 from exactdocs.retrieval.dtos import RepoGuidance as RetrievalRepoGuidance
 from exactdocs.retrieval.errors import EmbeddingFailedError
-from exactdocs.retrieval.models import Access as RetrievalAccess
-from exactdocs.retrieval.models import (
-    ArticleEntry,
-    CatalogLibrary,
-    DocTarget,
-    InstructionFile,
-    KnownVersions,
-    ManifestPaths,
-    ManifestStatus,
-    SearchableVersion,
-    Searcher,
-    ServedArticle,
-    ServedArticles,
-    SourceHost,
-    TagFilter,
-)
 from exactdocs.retrieval.ports.driving import (
     CollectChunks,
     DiscardPendingChunks,
@@ -208,157 +135,7 @@ from exactdocs.retrieval.ports.driving import (
     RemoveChunks,
     RetagArticles,
 )
-from exactdocs.usage.models import Person
 from exactdocs_kernel import MAX_LIMIT, ForbiddenError, NotFoundError, ValidationError
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CatalogSearchableVersions:
-    """Implements ``retrieval.ports.driven.SearchableVersions`` using the catalog."""
-
-    get_library: GetLibrary
-    """The catalog's library read, for the repository and its rules."""
-    get_active_manifest: GetActiveManifest
-    """The catalog's resolution of a ref to the manifest it serves."""
-
-    async def find(self, library: str, ref: str | None) -> SearchableVersion | None:
-        """Resolve the exact ref (the default version without one) and name its active manifest.
-
-        The manifest answer carries the commit, so the ref, the manifest and the commit come
-        from one catalog call and cannot disagree.
-
-        Args:
-            library: The library ID.
-            ref: The exact ref, or ``None`` for the default version.
-
-        Returns:
-            The version and its active manifest; ``None`` when the library or the exact ref is
-            unknown, or the version serves no manifest.
-        """
-        try:
-            active = await self.get_active_manifest(
-                GetActiveManifestQuery(library=library, ref=ref)
-            )
-            if ref is not None and active.ref != ref:  # a short SHA does not count
-                return None
-            detail = await self.get_library(GetLibraryQuery(id=active.library))
-        except NotFoundError, ValidationError:  # e.g. a ref git would not accept
-            return None
-        if active.manifest_id is None:
-            return None
-        return SearchableVersion(
-            library=active.library,
-            version=active.ref,
-            manifest_id=active.manifest_id,
-            commit_sha=active.commit_sha,
-            repository_url=detail.source_url,
-            host=SourceHost(detail.host.value),
-            rules=tuple(detail.rules),
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CatalogLibraryVersions:
-    """Implements ``retrieval.ports.driven.LibraryVersions`` using the catalog (#605)."""
-
-    get_library: GetLibrary
-    """The catalog's library read: every version with its import time, and the default."""
-
-    async def of(self, library: str) -> KnownVersions | None:
-        """List the library's imported refs, the most recently imported first, and its default.
-
-        Args:
-            library: The library ID.
-
-        Returns:
-            The versions; ``None`` when the catalog has no such library or hides it.
-        """
-        try:
-            detail = await self.get_library(GetLibraryQuery(id=library))
-        except NotFoundError, ValidationError:
-            return None
-        by_ref = sorted(detail.versions, key=lambda v: v.ref)
-        newest = sorted(by_ref, key=lambda v: v.imported_at, reverse=True)
-        return KnownVersions(versions=tuple(v.ref for v in newest), default=detail.default_version)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CatalogDefaultVersions:
-    """Implements ``retrieval.ports.driven.DefaultVersions`` using the catalog."""
-
-    list_default_manifests: ListDefaultManifests
-    """The catalog's list of every library's default version and its manifest."""
-
-    async def all(self) -> Sequence[SearchableVersion]:
-        """Name every library's default version with an active manifest, in one catalog call.
-
-        Returns:
-            The default versions.
-        """
-        found = await self.list_default_manifests()
-        return [
-            SearchableVersion(
-                library=m.library,
-                version=m.ref,
-                manifest_id=m.manifest_id,
-                commit_sha=m.commit_sha,
-                repository_url=m.source_url,
-                host=SourceHost(m.host.value),
-            )
-            for m in found.manifests
-        ]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CatalogLibraries:
-    """Implements ``retrieval.ports.driven.Libraries`` using the catalog."""
-
-    list_libraries: ListLibraries
-    """The catalog's paged library list."""
-    get_library: GetLibrary
-    """Spells a library ID as the catalog stores it."""
-
-    async def canonical_id(self, library: str) -> str | None:
-        """Ask the catalog for the library.
-
-        Args:
-            library: The ID in any letter case.
-
-        Returns:
-            The ID as the catalog spells it, or ``None`` when it has no such library.
-        """
-        try:
-            return (await self.get_library(GetLibraryQuery(id=library))).id
-        except NotFoundError, ValidationError:
-            return None
-
-    async def all(self) -> Sequence[CatalogLibrary]:
-        """Read every page of the catalog's list, skipping libraries with no default version.
-
-        Returns:
-            The libraries that have a default version.
-        """
-        found: list[CatalogLibrary] = []
-        cursor = None
-        while True:
-            page = await self.list_libraries(ListLibrariesQuery(limit=MAX_LIMIT, cursor=cursor))
-            found += [
-                CatalogLibrary(
-                    id=lib.id,
-                    title=lib.title,
-                    description=lib.description,
-                    source_url=lib.source_url,
-                    default_version=lib.default_version,
-                    versions=tuple(r.ref for r in lib.refs),
-                    version_count=lib.version_count,
-                    last_imported_at=lib.last_imported_at,
-                )
-                for lib in page.libraries
-                if lib.default_version is not None
-            ]
-            cursor = page.next_cursor
-            if cursor is None:
-                return found
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -403,102 +180,6 @@ class CatalogCreationIds:
             Whether the catalog has the ID.
         """
         return await self.is_library_id_taken(GetLibraryQuery(id=library_id))
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CatalogActiveManifests:
-    """Implements ``retrieval.ports.driven.ActiveManifests`` using the catalog."""
-
-    get_active_manifest: GetActiveManifest
-    """The catalog's resolution of a ref to the manifest it serves."""
-    get_manifest_states: GetManifestStates
-    """The catalog's states of manifests, by ID."""
-
-    async def active_id(self, target: DocTarget) -> str | None:
-        """Return the manifest the catalog serves for this version, or ``None`` when it has none.
-
-        Args:
-            target: The library version.
-
-        Returns:
-            The manifest ID, or ``None``.
-        """
-        try:
-            found = await self.get_active_manifest(
-                GetActiveManifestQuery(library=target.library, ref=target.version)
-            )
-        except NotFoundError:
-            return None
-        return found.manifest_id
-
-    async def statuses(self, manifest_ids: Collection[str]) -> Mapping[str, ManifestStatus]:
-        """Ask the catalog; IDs it does not know are left out.
-
-        Args:
-            manifest_ids: The manifests.
-
-        Returns:
-            Each known manifest's status.
-        """
-        found = await self.get_manifest_states(
-            GetManifestStatesQuery(manifest_ids=list(manifest_ids))
-        )
-        return {i: STATUSES.get(state, ManifestStatus.OTHER) for i, state in found.states.items()}
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CatalogRenamedPaths:
-    """Implements ``retrieval.ports.driven.RenamedPaths`` using the catalog."""
-
-    resolve_renamed_path: ResolveRenamedPath
-    """The catalog's lookup of a path in the active manifest's rename map."""
-
-    async def new_path(self, target: DocTarget, old_path: str) -> str | None:
-        """Follow the rename map of the active manifest; ``None`` when nothing is known.
-
-        Args:
-            target: The library version.
-            old_path: The path that may have moved.
-
-        Returns:
-            The article's new path, or ``None``.
-        """
-        try:
-            found = await self.resolve_renamed_path(
-                ResolveRenamedPathQuery(library=target.library, ref=target.version, path=old_path)
-            )
-        except NotFoundError:
-            return None
-        return None if found is None else found.new_path
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CatalogArticleSuggestions:
-    """Implements ``retrieval.ports.driven.ArticleSuggestions`` with ``read_article``'s matches."""
-
-    get_article: GetArticle
-    """The catalog's article read; its miss carries the close paths."""
-
-    async def close_to(self, target: DocTarget, path: str) -> Sequence[str]:
-        """Ask the catalog for the article and keep the close matches of its miss.
-
-        Args:
-            target: The exact library version.
-            path: The path retrieval has no chunks for.
-
-        Returns:
-            The catalog's close matches; empty when it finds the article or knows nothing.
-        """
-        try:
-            await self.get_article(
-                GetArticleQuery(library=target.library, ref=target.version, path=path)
-            )
-        except CatalogArticleNotFoundError as missing:
-            # The catalog forgives a leading `v` (#605): only this exact version's paths count.
-            return missing.close_matches if missing.ref == target.version else ()
-        except NotFoundError:
-            return ()
-        return ()  # the catalog has it but retrieval has no chunks: no path to suggest
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1425,117 +1106,6 @@ def _index_command(manifest_id: str, version: ImportedVersion) -> IndexManifestC
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class CatalogArticleTitles:
-    """Implements ``retrieval.ports.driven.ArticleTitles`` using the catalog (one query)."""
-
-    get_article_titles: GetArticleTitles
-    """The catalog's titles of a manifest's articles, by path."""
-
-    async def titles(self, articles: ManifestPaths) -> Mapping[str, str]:
-        """Look the paths up in the manifest's entries.
-
-        Args:
-            articles: The manifest and the article paths.
-
-        Returns:
-            The titles found (none for a manifest collected meanwhile).
-        """
-        found = await self.get_article_titles(
-            GetArticleTitlesQuery(manifest_id=articles.manifest_id, paths=list(articles.paths))
-        )
-        return found.titles
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CatalogVersionArticles:
-    """Implements ``retrieval.ports.driven.VersionArticles`` with the catalog's article reads.
-
-    The catalog answers for a library and a ref, from the version's active manifest at that
-    moment; each answer names that manifest, so the agentic explorer drops one from any other
-    manifest than the one searched (a re-sync activated a new one meanwhile) and never reads
-    another version's articles.
-    """
-
-    list_articles: ListArticles
-    """The catalog's paged article list."""
-    get_article: GetArticle
-    """The catalog's article read."""
-
-    async def list(
-        self, version: SearchableVersion, prefix: str, limit: int, tag_filter: TagFilter
-    ) -> ServedArticles | None:
-        """List the version's articles under a folder that the tag filter keeps (one page).
-
-        Args:
-            version: The exact version.
-            prefix: A folder; empty for every article.
-            limit: How many at most (the catalog pages at ``MAX_LIMIT``).
-            tag_filter: The search's tag filter, applied by the catalog.
-
-        Returns:
-            The articles and the manifest they come from; ``None`` when the folder is invalid
-            or the version is gone.
-        """
-        try:
-            query = ListArticlesQuery(
-                library=version.library,
-                ref=version.version,
-                path_prefix=prefix,
-                tag_filter=CatalogTagFilter(
-                    tags=list(tag_filter.tags), match=CatalogTagMatch(tag_filter.match.value)
-                ),
-                limit=min(max(limit, 1), MAX_LIMIT),
-            )
-            page = await self.list_articles(query)
-        except NotFoundError, ValidationError, PydanticValidationError:
-            return None
-        return ServedArticles(
-            manifest_id=page.manifest_id,
-            articles=tuple(ArticleEntry(path=a.path, title=a.title) for a in page.articles),
-        )
-
-    async def read(self, version: SearchableVersion, path: str) -> ServedArticle | None:
-        """Read an article of the version.
-
-        Args:
-            version: The exact version.
-            path: The article's path.
-
-        Returns:
-            Its Markdown and the manifest it comes from; ``None`` when there is no such article.
-        """
-        try:
-            query = GetArticleQuery(library=version.library, ref=version.version, path=path)
-            article = await self.get_article(query)
-        except NotFoundError, ValidationError, PydanticValidationError:
-            return None
-        return ServedArticle(manifest_id=article.manifest_id, content=article.content)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CatalogInstructionFiles:
-    """Implements ``retrieval.ports.driven.InstructionFiles`` with the catalog (RET-08).
-
-    The catalog keeps them per manifest, so the files are those of the one manifest searched.
-    """
-
-    get_instruction_files: GetInstructionFiles
-    """The catalog's read of a manifest's instruction files."""
-
-    async def of(self, manifest_id: str) -> Sequence[InstructionFile]:
-        """Read the files kept with the manifest.
-
-        Args:
-            manifest_id: The searched version's manifest.
-
-        Returns:
-            Its files, sorted by path.
-        """
-        found = await self.get_instruction_files(GetInstructionFilesQuery(manifest_id=manifest_id))
-        return [InstructionFile(path=f.path, content=f.content) for f in found.files]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class RetrievalGuidancePolicy:
     """Implements ``ingestion.ports.driven.GuidancePolicy`` with retrieval's library settings."""
 
@@ -1558,221 +1128,3 @@ class RetrievalGuidancePolicy:
         if found.repo_guidance is RetrievalRepoGuidance.OFF:
             return InstructionPolicy.DROP
         return InstructionPolicy.KEEP
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class IdentityAccessPolicy:
-    """Implements the ``AccessPolicy`` ports of catalog, ingestion and retrieval with identity.
-
-    The caller is whoever ``caller`` names (the account of the request: its session or API token).
-    Nobody named means the work is the instance's own (the command line, a stdio MCP process, a
-    scheduled check, a job): it is not subject to library roles. Each domain's ``Access`` enum
-    takes the identity role's name as its value, so one class serves all three.
-    """
-
-    can_create_library: CanCreateLibrary
-    """Identity instance-wide creation permission."""
-    resolve_library_roles: ResolveLibraryRoles
-    """Identity's effective role of an account on libraries."""
-    claim_library: ClaimLibrary
-    """Identity's record of a library's creator."""
-    drop_library_grants: DropLibraryGrants
-    """Identity's drop of every grant on a removed library."""
-    mark_library_private: MarkLibraryPrivate
-    """Identity's note of which libraries are private, for role rules."""
-    caller: Callable[[], str | None]
-    """The account ID of the current request; ``None`` when no person made it."""
-    external_identity: Callable[[], ExternalTokenIdentity | None] | None = None
-    """The verified OAuth caller, when this request carries one."""
-
-    api_identity: Callable[[], ApiTokenIdentity | None] | None = None
-    """The verified API credential and its optional library selection."""
-
-    def _selected(self, library: str) -> bool:
-        """Check the current credential's library selection.
-
-        Args:
-            library: The library ID.
-
-        Returns:
-            Whether the credential includes the library; scopes never grant a user role.
-        """
-        identity = None if self.api_identity is None else self.api_identity()
-        return (
-            identity is None
-            or identity.library_ids is None
-            or library.casefold() in identity.library_ids
-        )
-
-    async def can_create(self, library: str | None = None) -> bool:
-        """Resolve creation permission for the caller, preserving internal process access.
-
-        Args:
-            library: Proposed ID when known; scoped credentials deny an unknown ID.
-
-        Returns:
-            True for internal work or an authorized authenticated creator.
-        """
-        identity = None if self.api_identity is None else self.api_identity()
-        if (
-            identity is not None
-            and identity.library_ids is not None
-            and (library is None or not self._selected(library))
-        ):
-            return False
-        account = self.caller()
-        if account is None:
-            return True
-        return await self.can_create_library(
-            LibraryCreationQuery(
-                account_id=account,
-                external_identity=None
-                if self.external_identity is None
-                else self.external_identity(),
-            )
-        )
-
-    async def allows(
-        self, library: str, access: CatalogAccess | IngestionAccess | RetrievalAccess
-    ) -> bool:
-        """Tell whether the caller's effective role on the library is ``access`` or higher.
-
-        Args:
-            library: The library ID, any case.
-            access: The role the action needs (a domain's ``Access``).
-
-        Returns:
-            ``True`` for work no person started, else whether the role is high enough.
-        """
-        if not self._selected(library):
-            return False
-        account = self.caller()
-        if account is None:
-            return True
-        found = await self.resolve_library_roles(
-            LibraryRolesQuery(
-                account_id=account,
-                libraries=[library],
-                external_identity=None
-                if self.external_identity is None
-                else self.external_identity(),
-            )
-        )
-        return found.allows(library, access.value)
-
-    async def readable(self, libraries: Collection[str]) -> frozenset[str]:
-        """Return the libraries the caller holds any role on.
-
-        Args:
-            libraries: Library IDs.
-
-        Returns:
-            The lower-case IDs among them the caller may read.
-        """
-        account = self.caller()
-        if account is None:
-            return frozenset(library.casefold() for library in libraries)
-        found = await self.resolve_library_roles(
-            LibraryRolesQuery(
-                account_id=account,
-                libraries=list(libraries),
-                external_identity=None
-                if self.external_identity is None
-                else self.external_identity(),
-            )
-        )
-        return frozenset(library for library in found.roles if self._selected(library))
-
-    async def set_private(self, library: str, *, private: bool) -> None:
-        """Tell identity whether the library is private, whoever stores its credential.
-
-        Args:
-            library: The library ID.
-            private: Whether a credential is stored for it.
-        """
-        await self.mark_library_private(MarkLibraryPrivateCommand(library=library, private=private))
-
-    async def claim(self, library: str) -> None:
-        """Make the caller, if there is one, the creator of the library just created.
-
-        Args:
-            library: The library ID.
-        """
-        account = self.caller()
-        if account is not None:
-            await self.claim_library(ClaimLibraryCommand(account_id=account, library=library))
-
-    async def forget(self, library: str) -> None:
-        """Drop every grant on a library that was removed, and log who removed it.
-
-        Args:
-            library: The library ID.
-        """
-        await self.drop_library_grants(
-            DropLibraryGrantsCommand(library=library, actor_id=self.caller())
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class IdentitySearchers:
-    """Implements retrieval's ``Searchers`` port with identity's accounts and groups (#731).
-
-    Retrieval keeps the mode rules; identity only says which account role and groups the caller
-    has, from the same trusted state the library roles use.
-    """
-
-    get_memberships: GetMemberships
-    """Identity's role and groups of an account."""
-    caller: Callable[[], str | None]
-    """The account ID of the current request; ``None`` when no person made it."""
-    external_identity: Callable[[], ExternalTokenIdentity | None] | None = None
-    """The verified OAuth caller, when this request carries one."""
-
-    async def current(self) -> Searcher | None:
-        """Describe the account of the current request.
-
-        Returns:
-            Its role and groups; ``None`` for work no person started. An account identity does
-            not know (it cannot have signed in) counts as a ``user`` with no group, so a rule
-            for every user still limits it.
-        """
-        account = self.caller()
-        if account is None:
-            return None
-        found = await self.get_memberships(
-            MembershipsQuery(
-                account_id=account,
-                external_identity=None
-                if self.external_identity is None
-                else self.external_identity(),
-            )
-        )
-        if found is None:
-            return Searcher(role="user")
-        return Searcher(role=found.role, groups=frozenset(found.groups))
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class IdentityLeaderboardPeople:
-    """Implements usage's ``People`` port with identity's accounts and their opt-in (#510).
-
-    Identity knows who opted in (``leaderboard_opt_in``) and who is enabled; whether the
-    people leaderboard is on is the usage domain's own setting.
-    """
-
-    find_leaderboard_people: FindLeaderboardPeople
-    """Identity's accounts that may be shown by name."""
-
-    async def shown(self, account_ids: Collection[str]) -> list[Person]:
-        """Return the accounts among these that may be shown by name, with their usernames.
-
-        Args:
-            account_ids: The accounts asked about.
-
-        Returns:
-            Those that exist, are enabled and opted in.
-        """
-        found = await self.find_leaderboard_people(
-            LeaderboardPeopleQuery(account_ids=sorted(account_ids))
-        )
-        return [Person(id=person.id, username=person.username) for person in found.people]
