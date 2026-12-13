@@ -1720,7 +1720,6 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/weaviate_index.py	ext
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/weaviate_index.py	extra-class	_Endpoint	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/weaviate_index.py	extra-class	_Options	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/weaviate_index.py	module-size	lines	862
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	adapter-peer	exactdocs.retrieval.adapters.driving.mcp.format_docs	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	_answer_events	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	_command	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	_embedding_routes	1
@@ -1746,7 +1745,6 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	_Camel	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	_QueuedProgress	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	module-size	lines	1111
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_line	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_not_shown	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_offering	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_result_card	1
@@ -1754,17 +1752,13 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_search_app	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_search_lines	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_ui	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	format_docs	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	format_library	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	format_retrieval	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	format_rules	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	format_search	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	format_section	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	mode_description	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	register_tools	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	search_packing	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	extra-class	_UntrustedText	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	module-size	lines	678
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	module-size	lines	593
 packages/exactdocs/src/exactdocs/retrieval/constants.py	module-size	lines	2522
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_model_of	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_normalize_tags	1
