@@ -8,54 +8,11 @@ import pytest
 import yaml
 
 from archcheck import constants, read_sources
-from archcheck.constants import DEBT
+from archcheck.constants import CHECKER, DEBT_SHARDS
 from archcheck.report import analyze
 from check_debt import main, verify
+from debt_repo import CATALOG, commit, observed, record, row, size
 from fixture_repo import git
-
-
-def size(path="a.py", lines=320):
-    return {"path": path, "rule": "module-size", "symbol": "lines", "value": lines, "line": 301}
-
-
-def row(path="a.py", excess=20, source=""):
-    origin = f"\t{source}" if source else ""
-    return f"{path}\tmodule-size\tlines\t{excess}{origin}\n"
-
-
-def observed(root, *diagnostics):
-    for language in ("python", "web"):
-        report = root / f"reports/architecture-{language}.json"
-        rows = list(diagnostics) if language == "python" else []
-        report.write_text(json.dumps({"diagnostics": rows}), encoding="utf-8")
-
-
-def commit(root, message):
-    git(
-        "-c",
-        "user.name=Test",
-        "-c",
-        "user.email=test@example.com",
-        "commit",
-        "-m",
-        message,
-        cwd=root,
-    )
-
-
-@pytest.fixture
-def repo(tmp_path: Path):
-    (tmp_path / "reports").mkdir()
-    (tmp_path / DEBT).parent.mkdir(parents=True, exist_ok=True)
-    (tmp_path / DEBT).write_text(row(), encoding="utf-8")
-    (tmp_path / DEBT.with_name("check_debt.py")).touch()
-    (tmp_path / "a.py").touch()
-    (tmp_path / "a").mkdir()
-    (tmp_path / "a/existing.py").touch()
-    git("init", cwd=tmp_path)
-    git("add", ".", cwd=tmp_path)
-    commit(tmp_path, "base")
-    return tmp_path, git("rev-parse", "HEAD", cwd=tmp_path)
 
 
 @pytest.mark.parametrize(
@@ -89,7 +46,7 @@ def repo(tmp_path: Path):
 )
 def test_ci_refuses_debt(repo, ledger, items, error, monkeypatch, capsys):
     root, base = repo
-    (root / DEBT).write_text(ledger, encoding="utf-8")
+    record(root, ledger)
     observed(root, *items)
     monkeypatch.chdir(root)
     monkeypatch.setattr(sys, "argv", ["check_debt.py", "--base", base])
@@ -99,12 +56,10 @@ def test_ci_refuses_debt(repo, ledger, items, error, monkeypatch, capsys):
 
 def test_one_smaller_residual_can_move_to_a_new_package_leaf(repo):
     root, base = repo
-    (root / DEBT).write_text(row("a/b.py", 10, "a.py"), encoding="utf-8")
+    record(root, row("a/b.py", 10, "a.py"))
     observed(root, size("a/b.py", 310))
     verify(root, base)
-    git("add", str(DEBT), cwd=root)
-    commit(root, "split")
-    verify(root, git("rev-parse", "HEAD", cwd=root))
+    verify(root, commit(root, "split"))
 
 
 def test_unavailable_base_fails_closed(repo):
@@ -116,11 +71,8 @@ def test_unavailable_base_fails_closed(repo):
 
 def test_web_finding_cannot_replace_a_python_finding_at_the_same_total(repo):
     root, base = repo
-    (root / DEBT).write_text(row("web/src/a.ts"), encoding="utf-8")
-    observed(root)
-    (root / "reports/architecture-web.json").write_text(
-        json.dumps({"diagnostics": [size("web/src/a.ts")]}), encoding="utf-8"
-    )
+    record(root, web=row("src/a.ts", at="web/"))
+    observed(root, web=[size("src/a.ts", at="web/")])
     verify(root, None)
     with pytest.raises(ValueError, match="new debt"):
         verify(root, base)
@@ -128,9 +80,9 @@ def test_web_finding_cannot_replace_a_python_finding_at_the_same_total(repo):
 
 def test_same_symbol_on_two_lines_costs_two_and_line_numbers_can_move(repo):
     root, base = repo
-    first = {"path": "a.py", "line": 3, "symbol": "_helper", "rule": "class-helper", "value": 1}
+    first = dict(size(), line=3, symbol="_helper", rule="class-helper", value=1)
     observed(root, first, dict(first, line=4))
-    (root / DEBT).write_text("a.py\tclass-helper\t_helper\t2\n", encoding="utf-8")
+    record(root, f"{CATALOG}a.py\tclass-helper\t_helper\t2\n")
     verify(root, None)
     with pytest.raises(ValueError, match="new debt"):
         verify(root, base)
@@ -141,12 +93,12 @@ def test_same_symbol_on_two_lines_costs_two_and_line_numbers_can_move(repo):
 
 def test_the_base_must_have_a_ledger_even_when_everything_is_clean(repo):
     root, _ = repo
-    git("rm", "--cached", str(DEBT), cwd=root)
-    commit(root, "drop")
-    (root / DEBT).write_text("", encoding="utf-8")
+    git("rm", "-r", "--cached", str(DEBT_SHARDS), cwd=root)
+    base = commit(root, "drop", stage=False)
+    record(root, "")
     observed(root)
-    with pytest.raises(RuntimeError, match="git show"):
-        verify(root, git("rev-parse", "HEAD", cwd=root))
+    with pytest.raises(ValueError, match="missing debt shard"):
+        verify(root, base)
 
 
 def test_required_python_check_needs_unsharded_debt_check():
@@ -172,9 +124,8 @@ def test_required_python_check_needs_unsharded_debt_check():
 
 def test_pre_gate_release_checks_the_snapshot_without_inventing_a_base(repo):
     root, _ = repo
-    git("rm", "--cached", str(DEBT), str(DEBT.with_name("check_debt.py")), cwd=root)
-    commit(root, "before the checker")
-    base = git("rev-parse", "HEAD", cwd=root)
+    git("rm", "-r", "--cached", str(DEBT_SHARDS), str(CHECKER), cwd=root)
+    base = commit(root, "before the checker", stage=False)
     observed(root, size())
     verify(root, base)
     observed(root)
@@ -184,15 +135,14 @@ def test_pre_gate_release_checks_the_snapshot_without_inventing_a_base(repo):
 
 def test_paying_down_all_debt_removes_every_allowance(repo):
     root, base = repo
-    (root / DEBT).write_text("", encoding="utf-8")
+    record(root, "")
     observed(root)
     verify(root, base)
-    git("add", str(DEBT), cwd=root)
-    commit(root, "clean")
+    clean = commit(root, "clean")
     observed(root, size())
-    (root / DEBT).write_text(row(), encoding="utf-8")
+    record(root, row())
     with pytest.raises(ValueError, match="new debt"):
-        verify(root, git("rev-parse", "HEAD", cwd=root))
+        verify(root, clean)
 
 
 def test_only_the_bundled_web_directory_is_ignored(tmp_path):
@@ -222,7 +172,7 @@ def test_limits_and_generated_files_need_explicit_review():
 def test_raising_the_ceiling_fails_even_with_a_regenerated_ledger(repo, monkeypatch):
     root, base = repo
     monkeypatch.setattr(constants, "MAX_LINES", 2000)
-    (root / DEBT).write_text("", encoding="utf-8")
+    record(root, "")
     observed(root)
     with pytest.raises(ValueError, match="300"):
         verify(root, base)
@@ -231,14 +181,10 @@ def test_raising_the_ceiling_fails_even_with_a_regenerated_ledger(repo, monkeypa
 @pytest.mark.parametrize("name", ["Reader.load", "Different.load"])
 def test_one_off_transfer_requires_the_same_qualified_symbol(repo, name):
     root, _ = repo
-    (root / DEBT).write_text("a.py\tclass-helper\tReader.load\t1\n", encoding="utf-8")
-    git("add", str(DEBT), cwd=root)
-    commit(root, "class helper")
-    base = git("rev-parse", "HEAD", cwd=root)
-    (root / DEBT).write_text(f"a/b.py\tclass-helper\t{name}\t1\ta.py\n", encoding="utf-8")
-    observed(
-        root, {"path": "a/b.py", "rule": "class-helper", "symbol": name, "value": 1, "line": 2}
-    )
+    record(root, f"{CATALOG}a.py\tclass-helper\tReader.load\t1\n")
+    base = commit(root, "class helper")
+    record(root, f"{CATALOG}a/b.py\tclass-helper\t{name}\t1\t{CATALOG}a.py\n")
+    observed(root, dict(size("a/b.py"), rule="class-helper", symbol=name, value=1, line=2))
     if name == "Reader.load":
         verify(root, base)
     else:

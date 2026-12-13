@@ -5,11 +5,21 @@ import json
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import]  # read local Git objects
 import sys
+from collections.abc import Callable, Collection
 from pathlib import Path
 
 from archcheck import Violation, constants
-from archcheck.constants import CANDIDATE, CHECKER, DEBT, PINNED_DEBT_LIMITS
-from archcheck.debt import check_changes, check_snapshot, measure, parse_ledger, render
+from archcheck.constants import CANDIDATE, CHECKER, DEBT, DEBT_SHARDS, PINNED_DEBT_LIMITS
+from archcheck.debt import (
+    Entries,
+    Transfers,
+    check_changes,
+    check_snapshot,
+    delta,
+    measure,
+    parse_ledger,
+)
+from archcheck.shards import join, split
 
 
 def git(root: Path, *args: str) -> str:
@@ -27,6 +37,20 @@ def git(root: Path, *args: str) -> str:
     return result.stdout.decode()
 
 
+def ledger(
+    names: Collection[str], read: Callable[[str], str], *, flat: bool
+) -> tuple[Entries, Transfers]:
+    """Read the shards among the given repository paths, or the flat file of an older base."""
+    folder = f"{DEBT_SHARDS.as_posix()}/"
+    shards = {n.removeprefix(folder): read(n) for n in names if n.startswith(folder)}
+    if DEBT.as_posix() not in names:
+        return join(shards)
+    if shards or not flat:
+        message = f"unexpected flat ledger {DEBT}"
+        raise ValueError(message)
+    return parse_ledger(read(DEBT.as_posix()))
+
+
 def verify(root: Path, base: str | None) -> None:
     if (
         PINNED_DEBT_LIMITS["module-size"] != constants.MAX_LINES
@@ -41,9 +65,14 @@ def verify(root: Path, base: str | None) -> None:
         data = json.loads(report.read_text(encoding="utf-8"))
         findings.extend(Violation(**row) for row in data["diagnostics"])
     actual = measure(findings)
-    recorded, transfers = parse_ledger((root / DEBT).read_bytes().decode())
-    candidate = root / CANDIDATE
-    candidate.write_text(render(actual, transfers), encoding="utf-8")
+    files = [root / DEBT, *(root / DEBT_SHARDS).rglob("*")]
+    present = {file.relative_to(root).as_posix() for file in files if file.is_file()}
+    recorded, transfers = ledger(
+        present, lambda name: (root / name).read_bytes().decode(), flat=False
+    )
+    (root / CANDIDATE).mkdir(exist_ok=True)
+    for name, text in split(actual, transfers).items():
+        (root / CANDIDATE / name).write_text(text, encoding="utf-8")
     check_snapshot(actual, recorded)
     if base is None:
         return
@@ -55,9 +84,14 @@ def verify(root: Path, base: str | None) -> None:
     if CHECKER.as_posix() not in existing:
         sys.stdout.write(f"No checker at {sha}. Verified the initial {len(actual)} findings.\n")
         return
-    before, previous = parse_ledger(git(root, "show", f"{sha}:{DEBT.as_posix()}"))
+    before, previous = ledger(existing, lambda name: git(root, "show", f"{sha}:{name}"), flat=True)
     check_changes(before, previous, actual, transfers, existing)
-    sys.stdout.write(f"Compared {len(before)} base findings at {sha} with {len(actual)} now.\n")
+    changed = delta(before, previous, actual, transfers)
+    sys.stdout.write(
+        "".join(f"{line}\n" for line in changed)
+        + f"Compared {len(before)} base findings owing {sum(before.values())} at {sha} "
+        f"with {len(actual)} owing {sum(actual.values())} now. {len(changed)} rows changed.\n"
+    )
 
 
 def main() -> int:
@@ -67,7 +101,7 @@ def main() -> int:
     try:
         verify(Path.cwd(), args.base)
     except (ValueError, RuntimeError, OSError) as exc:
-        sys.stderr.write(f"{exc}\nReview {CANDIDATE} against {DEBT}.\n")
+        sys.stderr.write(f"{exc}\nReview {CANDIDATE}/ against {DEBT_SHARDS}/.\n")
         return 1
     return 0
 

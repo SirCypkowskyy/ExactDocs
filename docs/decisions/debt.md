@@ -4,13 +4,14 @@
     - Run `just arch-debt --base "$(git merge-base origin/develop HEAD)"` before a PR.
     - The checked-in list must match the source exactly. Each entry can shrink or disappear.
     - A split can move a named finding once. Size and builder excess must shrink.
+    - Each domain, bootstrap, the kernel and the web client keep their own file.
 
 | | |
 |---|---|
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806 |
+| **Issue** | #806, #859 |
 
 ## Context
 
@@ -20,9 +21,10 @@ another. Blocking every existing violation immediately would prevent incremental
 
 ## Decision
 
-Keep the measured findings in `packages/exactdocs/tests/architecture/debt.tsv`.
-Each sorted row holds a repository path, rule, offending symbol and positive excess,
-separated by tabs. Line numbers help locate a finding in the reports but can move freely.
+Keep the measured findings in `packages/exactdocs/tests/architecture/debt/`, one file per
+owner: `bootstrap.tsv`, `catalog.tsv`, `identity.tsv`, `ingestion.tsv`, `retrieval.tsv`,
+`usage.tsv`, `kernel.tsv` and `web.tsv`. Each sorted row holds a repository path, rule,
+offending symbol and positive excess, separated by tabs. Line numbers help locate a finding in the reports but can move freely.
 Repeated occurrences add up. A 321-line file owes 21 lines. A builder with 17 inputs
 owes two inputs. A misplaced constant owes one removal or move.
 
@@ -42,10 +44,29 @@ A manual run checks the selected commit. The required Python aggregate
 depends on this single job. The comparison rejects new identities, increased excess and
 stale allowances, even if a PR edits the ledger to match new violations.
 
+## One file per owner
+
+Two PRs in different domains used to edit the same flat file, and a stale merge could lose
+a reduction or bring a finding back. Since #859 the source path decides the file.
+`DEBT_OWNERS` in `archcheck/constants.py` maps each name to its source prefix. A path under
+`packages/exactdocs/src/exactdocs/<name>/` goes to `<name>.tsv`, which covers the five domains
+and bootstrap. The kernel package goes to `kernel.tsv` and `web/` to `web.tsv`. No file owns
+the three modules at the package root, so they cannot carry debt.
+
+The check reads all eight files as one inventory and compares that union with the base. It
+fails on a missing file, any other file in the directory, a row in the wrong file, a key
+recorded twice and a leftover flat `debt.tsv`. An empty owner keeps an empty file. A transfer
+stays inside one file because its destination must sit below the source module.
+
+A base from before #859 still has the flat file. The check reads it as the trusted inventory
+when that base has no shard directory. The split moved 2,244 rows owing 102,689 and changed none.
+On a passing comparison the job prints every changed row once, `-` for the base row and `+`
+for the current one, then both totals.
+
 ## Paying down debt
 
-1. Run `just arch-debt` for the offline snapshot check. Compare `reports/debt.tsv` with
-   the checked-in ledger. Inspect both architecture JSON reports for source locations.
+1. Run `just arch-debt` for the offline snapshot check. Compare `reports/debt/` with
+   the checked-in files. Inspect both architecture JSON reports for source locations.
 2. Commit the exact reductions and removals alongside the source change. A smaller file
    immediately loses the unused allowance. A compliant file has no row.
 3. For a split, add the old path as a fifth field on the new row. For example, a 450-line
