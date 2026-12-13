@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Check, LibraryBig, Plus, Search, X } from "lucide-react";
 import { type FormEvent, type ReactNode, type Ref, useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
-import { type Credential, type CredentialDraft, credentialKindFor } from "@/shared/lib/credentials";
+import { type CredentialDraft, credentialKindFor } from "@/shared/lib/credentials";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { filledRules, lines, type TagRuleDraft } from "@/shared/lib/path-selection";
 import { type RefChoice, refToSend } from "@/shared/lib/refs";
@@ -18,13 +18,12 @@ import { RefPicker } from "@/shared/ui/ref-picker";
 import { addLibrary, checkRepository, importJobQueryOptions } from "../api/add-library";
 import { librariesKeys } from "../api/libraries-query";
 import { useOlderVersions, usePreview } from "../hooks/use-preview";
-import { usePrivateAccess } from "../hooks/use-private-access";
+import { type Checked, usePrivateAccess } from "../hooks/use-private-access";
 import { addMessages } from "../messages/add";
 import {
   type AddedLibrary,
   type AddField,
   type AddProblem,
-  type CheckedRepository,
   explainAddError,
   explainCheckError,
   validateForm,
@@ -174,12 +173,6 @@ function firstMistake(form: { id?: string | undefined; paths?: string | undefine
     document.querySelector<HTMLElement>("[data-rules] [aria-invalid=true]")?.id ||
     "add-rule";
   return document.getElementById(target);
-}
-
-interface Checked extends CheckedRepository {
-  url: string;
-  /** The token or key the check passed with; every later request of this form sends it. */
-  credential?: Credential | undefined;
 }
 
 /** The address, and how to get into it when it is private; then what the check found. */
@@ -460,9 +453,8 @@ export function AddLibraryPage() {
   const heading = usePageTitle(t.title);
   const focusAfterRender = useFocusAfterRender();
   const [url, setUrl] = useState("");
-  // The secret lives there and in `checked` only: never a query, storage or the URL.
   const access = usePrivateAccess();
-  const [checked, setChecked] = useState<Checked>();
+  const { checked, setChecked } = access;
   const [libraryId, setLibraryId] = useState("");
   const [choice, setChoice] = useState<RefChoice>({ kind: "default" });
   const [typedRef, setTypedRef] = useState("");
@@ -478,8 +470,7 @@ export function AddLibraryPage() {
   const [pending, setPending] = useState(false);
   const [added, setAdded] = useState<AddedLibrary>();
   const current = useRef(url);
-  // Every action takes a number; only the latest may touch state or release the lock, so a stale
-  // check (the address changed) never blocks the next one and two fast submits send one request.
+  // Only the latest request may advance the form or release the lock.
   const run = useRef(0);
   const busy = useRef(false);
 
@@ -601,6 +592,7 @@ export function AddLibraryPage() {
     setProblem(undefined);
     setPending(true);
     const ref = refToSend(choice, typedRef);
+    const sent = checked.credential;
     try {
       const result = await addLibrary({
         url: checked.url,
@@ -612,15 +604,14 @@ export function AddLibraryPage() {
           pattern: r.pattern.trim(),
           tag: r.tag.trim(),
         })),
-        ...(checked.credential && { credential: checked.credential }),
+        ...(sent && { credential: sent }),
       });
       // Only the list and the newest-job feed; the progress screen owns the job's own query.
       void queryClient.invalidateQueries({ queryKey: librariesKeys.list() });
       void queryClient.invalidateQueries({ queryKey: librariesKeys.latestJobs() });
+      // The server stores this secret encrypted now. Keep any replacement the user typed.
+      if (sent) access.forget(sent);
       if (run.current === mine) {
-        // A later check may already own a different credential.
-        access.forget();
-        setChecked((c) => c && { ...c, credential: undefined });
         setAdded(result);
         toast.success(t.added.toast(result.library_id), {
           description: t.added.description(result.ref),
@@ -646,7 +637,6 @@ export function AddLibraryPage() {
     setUrl("");
     current.current = "";
     access.reset();
-    setChecked(undefined);
     setChoice({ kind: "default" });
     setTypedRef("");
     setInclude("");
