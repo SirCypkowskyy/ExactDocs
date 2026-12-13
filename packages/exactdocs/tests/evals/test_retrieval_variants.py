@@ -18,6 +18,7 @@ from retrieval_eval.retrieval_bench import RetrievalBenchReport
 from retrieval_eval.retrieval_bench_cli import main as bench_main
 from retrieval_eval.variants import (
     REPORT_NAME,
+    VARIANTS_FILE,
     Index,
     Scores,
     Variant,
@@ -98,6 +99,14 @@ def test_clean_tokens_find_a_method_written_with_its_dot_and_stemming_an_ending(
     assert min(scores(text_only(tokens="clean"))) > 0
     assert _ids(index, text_only(), _case("validate handler")) == []
     assert _ids(index, text_only(stem=True), _case("validate handler")) == ["events"]
+
+
+def test_the_recorded_variants_file_loads_with_one_name_per_variant() -> None:
+    declared = load_variants(VARIANTS_FILE)
+
+    assert declared[0].name == "bm25"
+    assert len({v.name for v in declared}) == len(declared)
+    assert "hybrid:bge-small-cpu" in {v.name for v in declared}  # what --against picks
 
 
 def test_weights_are_one_per_column_of_the_variant_s_table() -> None:
@@ -191,6 +200,9 @@ def test_a_dense_ranking_is_fused_by_rank_or_by_scaled_score(index: Index) -> No
     assert by_score[0] == "events"  # alpha 1: the dense half alone decides
     lexical = Variant(name="h", dense="e", fusion="convex", alpha=0.0)
     assert _ids(index, lexical, case, {"e": dense})[0] == _ids(index, Variant(name="b"), case)[0]
+    shallow = _ids(index, Variant(name="h", dense="e", depth=1), case, {"e": dense})
+    words = _ids(index, Variant(name="b"), case)
+    assert set(shallow) == {words[0], "events"}  # each half hands over its best one only
 
 
 def test_less_is_returned_by_count_by_score_and_by_budget(index: Index) -> None:
@@ -240,9 +252,18 @@ def test_the_command_tests_every_variant_against_the_shipped_search(tmp_path: Pa
 
     out = tmp_path / "first"
     assert (
-        main([*run, "--out", str(out), "--only", "one", "--candidates", str(tmp_path / "c.json")])
+        main(
+            [
+                *run,
+                *("--out", str(out), "--only", "one"),
+                *("--candidates", str(tmp_path / "c.json"), "--chunks", str(tmp_path / "k.json")),
+            ]
+        )
         == 0
     )
+    corpus = json.loads((tmp_path / "k.json").read_text("utf-8"))
+    assert {"name", "query", "project", "version"} <= set(corpus["cases"][0])
+    assert {"chunk_id", "project", "version", "text"} <= set(corpus["chunks"][0])
     listed = json.loads((tmp_path / "c.json").read_text("utf-8"))
     best = listed[0]["candidates"][0]
     assert {"chunk_id", "article", "heading_path", "text"} <= set(best)
@@ -269,6 +290,16 @@ def test_the_command_tests_every_variant_against_the_shipped_search(tmp_path: Pa
     assert by_name["reranked"].budget == "local"
     assert by_name["reranked"].rows[0].search_ms >= 250.0  # the reranker's recorded time counts
     assert (out / f"{REPORT_NAME}.md").read_text("utf-8").startswith("# Retrieval variants")
+
+    out = tmp_path / "against"
+    assert main([*run, "--out", str(out), "--against", "content", "--only", "bm25"]) == 0
+    report = RetrievalBenchReport.model_validate_json(
+        (out / f"{REPORT_NAME}.json").read_text("utf-8")
+    )
+    assert [r.configuration for r in report.results] == ["content", "bm25"]
+    assert report.results[1].versus_default is not None
+    assert report.results[1].versus_default.configuration == "content"
+    assert main([*run, "--out", str(out), "--against", "nothing"]) == 2
 
     # the search shipped since #732 gives each case the rank the app's own search gives it
     plain = ["--configs", "bm25", "--chunkings", "default", "--part", "held-out"]

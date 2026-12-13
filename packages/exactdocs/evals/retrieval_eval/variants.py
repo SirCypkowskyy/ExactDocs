@@ -45,7 +45,9 @@ from exactdocs.retrieval.constants import (
 )
 from exactdocs.retrieval.models import (
     ChunkId,
+    EmbeddingSource,
     article_groups,
+    embedding_text,
     identifier_tokens,
     phrase_runs,
     phrase_words,
@@ -164,6 +166,9 @@ class Variant(_Model):
     """Reciprocal rank fusion's ``k``."""
     alpha: float = 0.5
     """The dense half's weight in a convex fusion."""
+    depth: int = RRF_DEPTH
+    """How many chunks each half hands to the fusion: BM25's best and the dense ranking's best.
+    BM25 alone, and the reranker's candidates, are taken at this depth too."""
     rerank: str | None = None
     """A reranker's scores read from ``<scores>/<rerank>.json``."""
     rerank_top_n: int = 32
@@ -202,7 +207,9 @@ class Variant(_Model):
 
 
 def load_variants(path: Path = VARIANTS_FILE) -> list[Variant]:
-    """Read a variants file: the first variant is the one the others are tested against.
+    """Read a variants file.
+
+    The first variant is the one the others are tested against, unless ``--against`` names another.
 
     Args:
         path: The YAML file (``variants: [...]``).
@@ -328,7 +335,7 @@ class Index:
             case: The golden case.
 
         Returns:
-            ``(chunk, score)`` of the best ``RRF_DEPTH`` chunks, best first.
+            ``(chunk, score)`` of the best ``depth`` chunks, best first.
         """
         match = _match(variant, case.inputs.query)
         if match is None:
@@ -339,7 +346,7 @@ class Index:
         search = _SEARCH.format(weights=", ".join("?" * len(weights)))
         version = f"{case.inputs.project}/{case.inputs.version}"
         with closing(self._table(variant.tokens, stem=variant.stem).cursor()) as cursor:
-            found = list(cursor.execute(search, (*weights, match, version, RRF_DEPTH)))
+            found = list(cursor.execute(search, (*weights, match, version, variant.depth)))
             pairs = _pairs(variant, case.inputs.query)
             if pairs is not None and found:
                 boost = cursor.execute(search, (*weights, pairs, version, len(self.chunks)))
@@ -495,7 +502,7 @@ def _fused(variant: Variant, case: GoldenCase, index: Index, found: Order, score
     """Fuse BM25's chunks with a dense ranking.
 
     Args:
-        variant: The variant (``fusion``, ``rrf_k``, ``alpha``).
+        variant: The variant (``fusion``, ``rrf_k``, ``alpha``, ``depth``).
         case: The golden case.
         index: The corpus.
         found: BM25's chunks, best first.
@@ -507,7 +514,7 @@ def _fused(variant: Variant, case: GoldenCase, index: Index, found: Order, score
     dense = scores.scores.get(case.name or "", {})
     at_of = {index.chunks[at].chunk.chunk_id: at for at in _version_chunks(index, case)}
     lexical = {index.chunks[at].chunk.chunk_id: s or 0.0 for at, s in found}
-    near = [c for c in sorted(dense, key=lambda c: (-dense[c], c)) if c in at_of][:RRF_DEPTH]
+    near = [c for c in sorted(dense, key=lambda c: (-dense[c], c)) if c in at_of][: variant.depth]
     if variant.fusion == "rrf":
         halves = [ChunkId(c) for c in lexical], [ChunkId(c) for c in near]
         return [(at_of[f.chunk_id], None) for f in reciprocal_rank_fusion(*halves, variant.rrf_k)]
@@ -808,6 +815,49 @@ def candidates(
     ]
 
 
+def corpus_of(dataset: RetrievalDataset, index: Index) -> dict[str, list[dict[str, str | None]]]:
+    """List what a dense model would embed: every chunk of the versions asked, and the cases.
+
+    Args:
+        dataset: The cases.
+        index: The corpus.
+
+    Returns:
+        ``cases``: each case's name, question, project and version; ``chunks``: each chunk of
+        those versions with its chunk ID, project, version and the text ExactDocs embeds (input
+        format 1, without the article title, which the stored chunks do not hold).
+    """
+    asked = {(c.inputs.project, c.inputs.version) for c in dataset.cases}
+    return {
+        "cases": [
+            {
+                "name": c.name or "",
+                "query": c.inputs.query,
+                "project": c.inputs.project,
+                "version": c.inputs.version,
+            }
+            for c in dataset.cases
+        ],
+        "chunks": [
+            {
+                "chunk_id": s.chunk.chunk_id,
+                "project": s.project,
+                "version": s.version,
+                "text": embedding_text(
+                    "",
+                    EmbeddingSource(
+                        article_path=s.article,
+                        heading_path=s.chunk.heading_path,
+                        content=s.chunk.content,
+                    ),
+                ),
+            }
+            for s in index.chunks
+            if (s.project, s.version) in asked
+        ],
+    }
+
+
 def _parser() -> argparse.ArgumentParser:
     """Build the command line.
 
@@ -820,12 +870,20 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--variants", type=Path, default=VARIANTS_FILE, help="the variants file")
     parser.add_argument("--only", default="*", help="comma-separated names or shell patterns")
+    parser.add_argument(
+        "--against", help="the variant every other is tested against (default: the first)"
+    )
     parser.add_argument("--part", choices=PARTS, help="ask one part of the golden set")
     parser.add_argument("--scores", type=Path, help="the folder of recorded model scores")
     parser.add_argument(
         "--candidates",
         type=Path,
         help="also write every case's candidates here, for variant_scores.py to score",
+    )
+    parser.add_argument(
+        "--chunks",
+        type=Path,
+        help="also write every chunk of the versions asked, for variant_scores.py dense",
     )
     parser.add_argument("--cache-dir", type=Path, default=default_cache_dir())
     parser.add_argument("--offline", action="store_true", help="fetch nothing; use the cache")
@@ -843,9 +901,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         argv: The arguments; ``sys.argv`` by default.
 
     Returns:
-        The exit code: 1 when the corpus cannot be fetched.
+        The exit code: 1 when the corpus cannot be fetched, 2 when ``--against`` names no variant.
     """
     args = _parser().parse_args(argv)
+    declared = load_variants(args.variants)
+    against = [v for v in declared if v.name == (args.against or declared[0].name)]
+    if not against:
+        sys.stderr.write(f"--against {args.against}: no such variant in {args.variants}\n")
+        return 2
     projects = selected(load_corpus(args.corpus), args.projects)
     try:
         repos = {p.id: fetch(p, args.cache_dir, offline=args.offline) for p in projects}
@@ -856,16 +919,19 @@ def main(argv: Sequence[str] | None = None) -> int:
     golden.cases = [c for c in golden.cases if c.inputs.project in {p.id for p in projects}]
     if args.part is not None:
         golden = part_of(golden, args.part, load_split(args.cases.parent / SPLIT_FILE.name))
-    declared = load_variants(args.variants)
     patterns = [p.strip() for p in args.only.split(",") if p.strip()]
-    picked = [declared[0]] + [
-        v for v in declared[1:] if any(fnmatch.fnmatchcase(v.name, p) for p in patterns)
+    picked = against + [
+        v
+        for v in declared
+        if v is not against[0] and any(fnmatch.fnmatchcase(v.name, p) for p in patterns)
     ]
     scores = load_scores(args.scores)
     index = Index.of(asyncio.run(read_corpus(projects, repos)))
     try:
         if args.candidates is not None:
             args.candidates.write_text(json.dumps(candidates(golden, index, declared[0])), "utf-8")
+        if args.chunks is not None:
+            args.chunks.write_text(json.dumps(corpus_of(golden, index)), "utf-8")
         results = []
         for variant in picked:
             results.append(run_variant(variant, golden, index, scores))

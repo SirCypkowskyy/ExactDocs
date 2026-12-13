@@ -194,8 +194,10 @@ the sign-in routes and the stored data.
 
 ### Groups and role
 
-- The groups are read at every sign-in and every revalidation, and they decide the role: someone who
-  leaves the admin group is demoted at once, even if they were the last admin.
+- Sign-in and revalidation check current groups and rules. Leaving the admin group removes
+  admin rights. If this would demote the last enabled admin, ExactDocs ends access and refuses
+  the change. Restore the provider membership or use another admin account to recover.
+  Keep a separate local admin for this reason.
 - Only members of `allowed_groups` get in, unless `allow_any_user = true` admits everyone the
   provider vouches for.
 

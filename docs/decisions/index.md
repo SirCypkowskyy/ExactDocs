@@ -9,13 +9,15 @@
 
 | Record | What it decides |
 |---|---|
-| [AI retrieval decisions](ai-retrieval.md) | Embeddings, rerankers and LLMs on top of BM25, and sign-in for the Teams milestone |
-| [Documentation pages stay under 16 KiB](page-size.md) | When a docs page is split, and how its old anchors keep working |
-| [Benchmark history](benchmark-history.md) | Where every benchmark run is kept and how the *Every run* pages show it |
+| [AI retrieval](ai-retrieval.md) | Models, ranking and Teams sign-in |
+| [PR comparisons](pr-comparison.md) | Declaring contract changes |
+| [16 KiB page limit](page-size.md) | Page splits and old anchors |
+| [Benchmark history](benchmark-history.md) | Where to find every run |
 | [Eval environments and Dependabot](eval-environments-dependabot.md) | Why Dependabot leaves the coding tasks' pinned environments alone |
 | [Adding libraries over MCP](mcp-write-tools.md) | The `add_docs` and `import_status` tools, and who sees them |
 | [CI runs on our GCP self-hosted runners](ci-runners.md) | Where CI jobs run, and why forks and publishing never use our runners |
 | [Role rules](role-rules.md) | How provider groups, role values and GitHub organizations and teams become roles |
+| [Admin rule edits](admin-rule-edits.md) | How sign-in and rule edits preserve the last enabled admin |
 | [Retrieval mode rules](retrieval-mode-rules.md) | Who may use which retrieval mode, the order a search picks its mode in, and what a refusal does |
 | [The one-line notice and the `retrieval` field](retrieval-report.md) | What every result's notice says, how a search result reports the mode, its steps and models, and why the fields it replaced were removed at once |
 | [Answer cache](answer-cache.md) | Which 200 answers stay in a scope |

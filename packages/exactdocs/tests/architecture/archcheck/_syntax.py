@@ -85,3 +85,15 @@ def definitions(
             yield from definitions(child, name + ".", in_class=isinstance(child, ast.ClassDef))
         else:
             yield from definitions(child, prefix, in_class=in_class)
+
+
+def is_private(name: str) -> bool:
+    """Distinguish private Python names from special metadata.
+
+    Args:
+        name: A single path segment or binding.
+
+    Returns:
+        True for leading underscores except double-ended dunder names.
+    """
+    return name.startswith("_") and not (name.startswith("__") and name.endswith("__"))
