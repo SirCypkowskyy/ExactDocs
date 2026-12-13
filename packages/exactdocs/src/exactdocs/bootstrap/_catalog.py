@@ -18,8 +18,11 @@ from exactdocs.catalog.adapters.driven.sqlite import (
     SqliteStoredArticles,
 )
 
+type ReadAccess = IdentityAccessPolicy | OpenAccess
+"""The same access policy governs catalog reads and retrieval in each startup mode."""
 
-def build_catalog(engine: AsyncEngine, access: IdentityAccessPolicy | OpenAccess) -> CatalogModule:
+
+def build_catalog(engine: AsyncEngine, access: ReadAccess) -> CatalogModule:
     """Wire the catalog for either startup mode.
 
     Args:

@@ -9,19 +9,17 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from exactdocs.bootstrap._ai_startup import (
     LocalRoles,
     ai_configuration,
-    ai_keys,
     local_roles,
-    model_factories,
     rerank_limits,
 )
-from exactdocs.bootstrap._catalog import build_catalog
+from exactdocs.bootstrap._catalog import ReadAccess, build_catalog
 from exactdocs.bootstrap._generation import Generation
 from exactdocs.bootstrap._indexes import search_index, vector_index
-from exactdocs.bootstrap.bridges import IdentityAccessPolicy
+from exactdocs.bootstrap._keys import AiKeys
+from exactdocs.bootstrap.ai_models import AiEmbeddingModels
 from exactdocs.bootstrap.connections import CatalogForRetrieval
 from exactdocs.bootstrap.index_backends import IndexBackends, build_index_backends
 from exactdocs.bootstrap.local_models import LocalModels
-from exactdocs.bootstrap.open_access import OpenAccess
 from exactdocs.bootstrap.search_engine import PostgresSearchChoice
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.telemetry import agent_reads as telemetry_agent_reads
@@ -70,7 +68,7 @@ class ReadSide:
         engine: AsyncEngine,
         settings: Settings,
         *,
-        access: IdentityAccessPolicy | OpenAccess,
+        access: ReadAccess,
         searchers: Searchers | None = None,
         model_roles: ModelRoles | None = None,
         pipelines: Mapping[RetrievalMode, RetrievalPipeline] | None = None,
@@ -110,25 +108,25 @@ class ReadSide:
             is unknown, its extra missing or its options invalid), on PostgreSQL the search engine
             to choose at start, and the external backends.
         """
-        ai_box, hyde_key, answer_key = ai_keys(settings, read_only=read_only)
+        keys = AiKeys.open(settings, read_only=read_only)
         backends = index_backends or build_index_backends(settings)
-        local, ai = ai_configuration(settings, model_factory)
+        runtime = ai_configuration(settings, model_factory)
+        ai = runtime.configured
         catalog = build_catalog(engine, access)
-        search, choice = search_index(engine)
+        text = search_index(engine)
         vectors = vector_index(engine, sqlite_extension=vector_extension)
         generation = Generation.build(engine, read_only=read_only, spend_engine=spend_engine)
         from_catalog = CatalogForRetrieval.of(catalog)
-        models, embeddings = model_factories(
-            settings, ai, local, ai_box, models=model_factory, embeddings=embedding_models
-        )
+        models = model_factory or runtime.model_factory(settings, keys.provider_box)
+        embeddings = embedding_models or AiEmbeddingModels()
         retrieval = RetrievalModule.build(
             searchable=from_catalog.searchable,
             libraries=from_catalog.libraries,
             defaults=from_catalog.defaults,
             manifests=from_catalog.manifests,
             chunks=SqliteChunkRepository(engine=engine),
-            search=search,
-            maintenance=search,
+            search=text.index,
+            maintenance=text.index,
             renames=from_catalog.renames,
             library_modes=SqliteLibraryModes(engine=engine),
             roles=model_roles,
@@ -137,7 +135,7 @@ class ReadSide:
             thinking_levels=SqliteRoleThinkingLevels(engine=engine),
             instance_roles=ai.roles,
             models=models,
-            secret_box=ai_box,
+            secret_box=keys.provider_box,
             instance_mode=settings.ai.mode,
             rerank_limits=rerank_limits(settings),
             rerank_with=settings.ai.rerank_with,
@@ -165,10 +163,10 @@ class ReadSide:
             agent_reads=agent_reads or telemetry_agent_reads(settings),
             hypotheses=generation.hyde,
             hypothesis_cache=generation.hypotheses,
-            hyde_cache_key=hyde_key,
+            hyde_cache_key=keys.hyde_cache_key,
             hyde_cache_ttl=settings.ai.hyde.cache_ttl,
             agent_answer_cache=generation.answers,
-            agent_cache_key=answer_key,
+            agent_cache_key=keys.agent_cache_key,
             agent_cache_enabled=settings.ai.agentic_cache.enabled,
             agent_cache_threshold=settings.ai.agentic_cache.threshold,
             agent_cache_scope=settings.ai.agentic_cache.scope,
@@ -185,8 +183,8 @@ class ReadSide:
         return cls(
             catalog=catalog,
             retrieval=retrieval,
-            search_choice=choice,
-            local=local,
+            search_choice=text.choice,
+            local=runtime.local,
             local_roles=local_roles(ai),
             index_backends=backends,
         )

@@ -4,6 +4,7 @@ from collections.abc import Callable
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from exactdocs.bootstrap._text_index import TextIndex
 from exactdocs.bootstrap.database import is_libsql, is_postgres
 from exactdocs.bootstrap.search_engine import PostgresSearchChoice
 from exactdocs.retrieval.adapters.driven.pg_search import PgSearchIndex
@@ -42,7 +43,7 @@ def vector_index(
 
 def search_index(
     engine: AsyncEngine,
-) -> tuple[SqliteSearchIndex | PostgresSearchChoice, PostgresSearchChoice | None]:
+) -> TextIndex:
     """Build the text index, deferring the PostgreSQL choice until after migration.
 
     Args:
@@ -52,10 +53,10 @@ def search_index(
         The index for search and maintenance, and the PostgreSQL choice to make at startup.
     """
     if not is_postgres(engine):
-        return SqliteSearchIndex(engine=engine), None
+        return TextIndex(index=SqliteSearchIndex(engine=engine))
     # The same rows either way; under pg_search, indexing a chunk set asks for no join scan.
     quiet = PostgresSearchIndex(engine=engine, write_settings=PG_SEARCH_QUIET_SCANS)
     choice = PostgresSearchChoice(
         full_text=PostgresSearchIndex(engine=engine), bm25=PgSearchIndex(engine=engine, table=quiet)
     )
-    return choice, choice
+    return TextIndex(index=choice, choice=choice)

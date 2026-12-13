@@ -20,6 +20,7 @@ from exactdocs.retrieval.ports.driven import (
     SecretBox,
 )
 from exactdocs.retrieval.use_cases._providers._bindings import RoleBindings
+from exactdocs.retrieval.use_cases._providers._model_check import check_model
 from exactdocs.retrieval.use_cases._providers._no_model_factory import NoModelFactory
 from exactdocs.retrieval.use_cases._providers._no_stored_profiles import NoStoredProfiles
 from exactdocs.retrieval.use_cases._providers._no_stored_thinking import NoStoredThinking
@@ -29,7 +30,9 @@ from exactdocs.retrieval.use_cases._providers._no_stored_thinking import NoStore
 class AiProviders:
     """The instance's AI configuration: profiles (configured and stored), roles and overrides.
 
-    Read-only profiles shadow stored profiles of the same name. REST edits apply on the next call.
+    Configured profiles (the environment, the TOML file) are read-only and shadow a stored one of
+    the same name. Everything is read at each call, so a profile edited over the REST API counts
+    at the next one without a restart.
     """
 
     configured_profiles: Sequence[ProviderProfile] = ()
@@ -248,6 +251,10 @@ class AiProviders:
     async def model_for(self, role: ModelRole, library: str) -> object | None:
         """Build the model a role uses for a library, from the profile as it is now.
 
+        The path every AI pipeline takes (#91 onwards): resolve the role (the library's override,
+        else the instance's), read the profile (so an edit over the REST API counts at once), and
+        let the factory build it. A library with AI off gets nothing, and nothing is sent.
+
         Args:
             role: The role.
             library: The library ID, any letter case.
@@ -282,18 +289,5 @@ class AiProviders:
         Returns:
             The outcome.
         """
-        role = binding_role or ModelRole.LLM
         profile = await self.profile(ref.profile)
-        if profile is None:
-            return ModelCheck(
-                role=binding_role,
-                profile=ref.profile,
-                model=ref.model,
-                ok=False,
-                error=f"no AI provider {ref.profile!r}",
-            )
-        if (reason := self.factory.unsupported(profile)) is not None:
-            return ModelCheck(
-                role=binding_role, profile=ref.profile, model=ref.model, ok=False, error=reason
-            )
-        return await self.factory.check(profile, ref.model, role, thinking=thinking)
+        return await check_model(self.factory, profile, binding_role, ref, thinking)

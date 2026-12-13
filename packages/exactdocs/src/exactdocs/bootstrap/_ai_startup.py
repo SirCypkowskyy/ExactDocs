@@ -3,28 +3,21 @@
 import logging
 from dataclasses import replace
 
-from exactdocs.bootstrap._keys import (
-    agent_cache_key,
-    existing_secret_box,
-    hyde_cache_key,
-    secret_box,
-)
-from exactdocs.bootstrap._network import outbound_network
+from exactdocs.bootstrap._ai_runtime import AiRuntime
 from exactdocs.bootstrap.ai_models import (
-    AiEmbeddingModels,
     AiModels,
     ConfiguredAi,
     PydanticAiModels,
     configured_ai,
 )
-from exactdocs.bootstrap.constants import AI_KEYS_PURPOSE, LOCAL_PROFILE, LOCAL_PROFILE_HINT
+from exactdocs.bootstrap.constants import LOCAL_PROFILE, LOCAL_PROFILE_HINT
 from exactdocs.bootstrap.database import StartupError
 from exactdocs.bootstrap.local_models import LocalModels
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval import RetrievalModule
 from exactdocs.retrieval.adapters.driven.genai_prices import GenaiPrices
 from exactdocs.retrieval.models import ModelRole, ProviderKind, ProviderProfile, RerankLimits
-from exactdocs.retrieval.ports.driven import EmbeddingModels, ModelFactory, SecretBox
+from exactdocs.retrieval.ports.driven import ModelFactory
 from exactdocs.retrieval.use_cases import PriceBook
 from exactdocs_kernel import DomainError
 
@@ -35,9 +28,7 @@ type LocalRoles = tuple[tuple[ProviderProfile, ModelRole, str], ...]
 """The instance roles on ``local`` profiles: ``(profile, role, model)``."""
 
 
-def ai_configuration(
-    settings: Settings, probe: ModelFactory | None = None
-) -> tuple[LocalModels, ConfiguredAi]:
+def ai_configuration(settings: Settings, probe: ModelFactory | None = None) -> AiRuntime:
     """Read the AI profiles and roles of the environment and the TOML file, refusing bad ones.
 
     A role on a ``local`` profile whose model is not in the models directory is turned off, with
@@ -74,7 +65,7 @@ def ai_configuration(
     configured = replace(configured, roles=roles)
     if configured.budgets.limits_usd:
         _require_prices(configured)  # a local model is free: priced at 0, its tokens counted
-    return local, configured
+    return AiRuntime(local=local, configured=configured)
 
 
 def _warn_undeclared_local(configured: ConfiguredAi) -> None:
@@ -197,59 +188,3 @@ async def warm_ai(retrieval: RetrievalModule, local: LocalModels, local_roles: L
                 role.thinking.value,
                 role.thinking_unsupported,
             )
-
-
-def ai_keys(
-    settings: Settings, *, read_only: bool
-) -> tuple[SecretBox | None, bytes | None, bytes | None]:
-    """Open provider and cache keys before initializing models and indexes.
-
-    Args:
-        settings: Instance secrets and cache configuration.
-        read_only: Never create a key file in this mode.
-
-    Returns:
-        The provider key box, HyDE key and agent answer key, in that order.
-    """
-    ai_box = (
-        existing_secret_box(settings, AI_KEYS_PURPOSE)
-        if read_only
-        else secret_box(settings, AI_KEYS_PURPOSE)
-    )
-    hyde_key = hyde_cache_key(settings, create=not read_only)
-    answer_key = agent_cache_key(settings, create=not read_only)
-    return ai_box, hyde_key, answer_key
-
-
-def model_factories(
-    settings: Settings,
-    ai: ConfiguredAi,
-    local: LocalModels,
-    ai_box: SecretBox | None,
-    *,
-    models: ModelFactory | None,
-    embeddings: EmbeddingModels | None,
-) -> tuple[ModelFactory, EmbeddingModels]:
-    """Connect local and remote profiles to the model factory and embedding adapter.
-
-    Args:
-        settings: Proxy settings for remote providers.
-        ai: Validated provider configuration.
-        local: The runtime checked during startup.
-        ai_box: Opens keys of stored profiles.
-        models: Optional replacement factory.
-        embeddings: Optional replacement embedding adapter.
-
-    Returns:
-        The model and embedding adapters for retrieval.
-    """
-    factory = models or AiModels(
-        remote=PydanticAiModels(
-            keys=ai.keys,
-            box=ai_box,
-            network=outbound_network(settings),
-            use_instance_proxy=settings.ai.use_instance_proxy,
-        ),
-        local=local,
-    )
-    return factory, embeddings or AiEmbeddingModels()
