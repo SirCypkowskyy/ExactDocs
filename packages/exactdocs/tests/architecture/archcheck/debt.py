@@ -78,6 +78,29 @@ def parse_ledger(text: str) -> tuple[Entries, Transfers]:
     return entries, transfers
 
 
+def delta(before: Entries, previous: Transfers, after: Entries, transfers: Transfers) -> list[str]:
+    """List every row that differs between two inventories, whatever file holds it.
+
+    Args:
+        before: Trusted base measurements.
+        previous: Origins already reviewed in the base.
+        after: Current measurements.
+        transfers: Origins declared in the change.
+
+    Returns:
+        Each changed finding in ledger order, its base row marked ``-`` and its current row ``+``.
+    """
+    old = dict(zip(sorted(before), render(before, previous).splitlines(), strict=True))
+    new = dict(zip(sorted(after), render(after, transfers).splitlines(), strict=True))
+    return [
+        sign + rows[key]
+        for key in sorted(old.keys() | new.keys())
+        if old.get(key) != new.get(key)
+        for sign, rows in (("-", old), ("+", new))
+        if key in rows
+    ]
+
+
 def check_snapshot(actual: Entries, recorded: Entries) -> None:
     """Require the checked-in allowances to equal the current diagnostics.
 

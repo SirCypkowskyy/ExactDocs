@@ -176,7 +176,20 @@ PYDANTIC_LAYERS: Final[tuple[str, ...]] = ("models", "errors")
 """Layers that cannot depend on Pydantic."""
 
 DEBT: Final[Path] = Path("packages/exactdocs/tests/architecture/debt.tsv")
-"""Committed source findings, with one row per offending symbol."""
+"""Flat ledger of every finding. Read only from a base that predates the shards."""
+DEBT_SHARDS: Final[Path] = DEBT.with_suffix("")
+"""Directory of committed findings, one sorted file per owner and one row per offending symbol."""
+DEBT_OWNERS: Final[dict[str, str]] = {
+    "bootstrap": "packages/exactdocs/src/exactdocs/bootstrap/",
+    "catalog": "packages/exactdocs/src/exactdocs/catalog/",
+    "identity": "packages/exactdocs/src/exactdocs/identity/",
+    "ingestion": "packages/exactdocs/src/exactdocs/ingestion/",
+    "retrieval": "packages/exactdocs/src/exactdocs/retrieval/",
+    "usage": "packages/exactdocs/src/exactdocs/usage/",
+    "kernel": "packages/exactdocs-kernel/",
+    "web": "web/",
+}
+"""Source prefix behind each shard. A path outside all of them cannot carry debt."""
 DEBT_LIMITS: Final[dict[str, int]] = {
     "module-size": MAX_LINES,
     "builder-inputs": MAX_OUT,
@@ -189,7 +202,7 @@ PINNED_DEBT_LIMITS: Final[dict[str, int]] = {
     "builder-origins": 15,
 }
 """Reviewed limits, independent of the thresholds loaded from web/scripts/constants.json."""
-CANDIDATE: Final[Path] = Path("reports/debt.tsv")
-"""Proposed ledger for reviewing reductions after running the check."""
+CANDIDATE: Final[Path] = Path("reports/debt")
+"""Proposed shards for reviewing reductions after running the check."""
 CHECKER: Final[Path] = DEBT.with_name("check_debt.py")
 """Presence in the base tree distinguishes an enforced comparison from initial adoption."""
