@@ -1566,7 +1566,7 @@ class AddVersionUseCase:
             raise VersionImportingError(library, resolved.name)
         if sent is not None:
             await self.access.set_private(library, private=True)
-            await self.vault.save(library, scope, sent)
+            await self.vault.save(library, scope, sent)  # The job reads it as soon as it starts.
         async with AsyncExitStack() as edits:
             if command.include_paths is not None:
                 await edits.enter_async_context(self.locks.of(library))
