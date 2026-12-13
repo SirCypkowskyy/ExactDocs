@@ -9,7 +9,7 @@ from exactdocs.retrieval.adapters.driven.memory import (
     InMemoryLibraryModes,
     InMemorySearchIndex,
 )
-from exactdocs.retrieval.adapters.driving.mcp import format_library
+from exactdocs.retrieval.adapters.driving._docs_text import format_library
 from exactdocs.retrieval.dtos import (
     ArticleChunksIn,
     ChunkIn,
