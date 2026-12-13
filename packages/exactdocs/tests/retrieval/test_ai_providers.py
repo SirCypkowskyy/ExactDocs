@@ -69,7 +69,7 @@ from exactdocs.retrieval.models import (
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports.driven import LibraryModes, ProviderProfiles
-from exactdocs.retrieval.use_cases import AiProviders
+from exactdocs.retrieval.use_cases import AiProviders, ListProvidersUseCase
 
 LIB = "/acme/payments"
 CORP = ProviderProfile(
@@ -84,7 +84,7 @@ CHAT = ModelRef(profile="corp", model="gpt-4.1-mini")
 
 async def test_read_only_providers_resolve_configured_roles_without_calling_a_model() -> None:
     providers = AiProviders(
-        configured=[CORP],
+        configured_profiles=[CORP],
         roles=InstanceRoles(llm=CHAT),
         library_modes=InMemoryLibraryModes(),
     )
@@ -809,7 +809,7 @@ async def test_a_profile_edited_over_the_api_counts_at_the_next_call() -> None:
 def _providers(world: World, roles: InstanceRoles | None = None) -> AiProviders:
     """What an AI pipeline holds: the same stored profiles, overrides and factory as the module."""
     return AiProviders(
-        configured=(CORP,),
+        configured_profiles=(CORP,),
         stored=world.stored,
         roles=roles or InstanceRoles(),
         library_modes=world.modes,
@@ -1010,3 +1010,32 @@ async def test_a_stored_profile_that_no_longer_validates_is_skipped_and_logged(
 
     assert (listed, old) == (["good"], None)
     assert "stored AI provider 'old' is no longer valid" in caplog.text
+
+
+def test_module_uses_the_same_defaults_as_direct_provider_construction() -> None:
+    modes = InMemoryLibraryModes()
+    chunks = InMemoryChunkRepository()
+    index = InMemorySearchIndex(chunks=chunks)
+    module = RetrievalModule.build(
+        searchable=_NoVersions(),
+        libraries=InMemoryLibraries(),
+        defaults=InMemoryDefaultVersions(),
+        manifests=_NoVersions(),
+        chunks=chunks,
+        search=index,
+        maintenance=index,
+        library_modes=modes,
+    )
+
+    assert isinstance(module.list_providers, ListProvidersUseCase)
+    assert module.list_providers.providers == AiProviders(library_modes=modes)
+
+
+async def test_instance_roles_resolve_without_a_library_lookup() -> None:
+    providers = AiProviders(
+        configured_profiles=(CORP,),
+        roles=InstanceRoles(llm=CHAT),
+        library_modes=InMemoryLibraryModes(),
+    )
+
+    assert await providers.configured(None) == {ModelRole.LLM, ModelRole.JUDGE}

@@ -1,14 +1,34 @@
+"""Resolve one role or all roles against the same snapshot."""
+
+from dataclasses import dataclass
+
 from exactdocs.retrieval.models import InstanceRoles, LibraryAi, ModelRole, RoleBinding, bind_role
 
 
-def bound_roles(roles: InstanceRoles, ai: LibraryAi) -> list[RoleBinding]:
-    """Resolve all roles from one snapshot in declaration order.
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RoleBindings:
+    """A snapshot for a lookup, a model call or a proposed settings change."""
 
-    Args:
-        roles: Instance models and any thinking levels the caller needs.
-        ai: Library overrides, empty for an instance-wide lookup.
+    roles: InstanceRoles
+    """Instance models with the thinking levels relevant to the operation."""
+    ai: LibraryAi
+    """Current or proposed library overrides, empty for an instance-wide lookup."""
 
-    Returns:
-        One binding per role that is set, including the judge's fallback to the LLM.
-    """
-    return [binding for role in ModelRole if (binding := bind_role(role, roles, ai)) is not None]
+    def get(self, role: ModelRole) -> RoleBinding | None:
+        """Resolve a role, including the judge's fallback to the LLM.
+
+        Args:
+            role: The requested role.
+
+        Returns:
+            Its binding, or ``None`` when unset or AI is off.
+        """
+        return bind_role(role, self.roles, self.ai)
+
+    def all(self) -> list[RoleBinding]:
+        """Resolve the roles in declaration order.
+
+        Returns:
+            One binding per role that is set.
+        """
+        return [binding for role in ModelRole if (binding := self.get(role)) is not None]

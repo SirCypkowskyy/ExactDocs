@@ -14,7 +14,7 @@ from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.mcp import build_mcp
 from exactdocs.bootstrap.settings import Settings
 from exactdocs_kernel import NOTICE
-from steps.mcp_steps import call_tool
+from steps.mcp_steps import call_tool, listed_ids
 from steps.search_steps import import_versions
 
 TWO_BLOCKS = 2
@@ -60,15 +60,11 @@ def _payload(context: Context) -> str:
     return context.mcp_result.content[1].text
 
 
-def _matches(context: Context) -> list[str]:
-    return re.findall(r"^- Context7-compatible library ID: (\S+)$", _payload(context), re.MULTILINE)
-
-
 @then(
     '"{library}" is the first match with its title, description, versions, article and chunk counts'
 )
 def step_first_match(context: Context, library: str) -> None:
-    assert _matches(context)[0] == library, _payload(context)
+    assert listed_ids(_payload(context))[0] == library, _payload(context)
     first = _payload(context).split("\n----------\n")[0]
     assert "- Title: Docs Repo" in first, first
     assert "- Description: " in first, first
@@ -82,7 +78,7 @@ def step_first_match(context: Context, library: str) -> None:
 @then('"{library}" is ranked first')
 @then('"{library}" is ranked first again')
 def step_ranked_first(context: Context, library: str) -> None:
-    assert _matches(context)[0] == library, _payload(context)
+    assert listed_ids(_payload(context))[0] == library, _payload(context)
 
 
 @then("the payload says no library was found")

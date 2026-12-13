@@ -174,38 +174,25 @@ packages/exactdocs/src/exactdocs/bootstrap/client.py	extra-class	ClientTimeoutEr
 packages/exactdocs/src/exactdocs/bootstrap/client.py	module-size	lines	288
 packages/exactdocs/src/exactdocs/bootstrap/constants.py	module-size	lines	807
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-inputs	Container.build	2
-packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-inputs	_build_read_side	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.build	14
-packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	_build_read_side	12
-packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_access_policy	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_agent_cache_key	1
+packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.build	10
+packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	_build_read_side	9
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_ai_configuration	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_build_read_side	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_cache_key	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_dbos_database	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_existing_secret_box	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_hyde_cache_key	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_identity	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_library_locks	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_local_roles	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_log_late_failure	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_log_outbound	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_require_prices	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_require_shared_key	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_rerank_limits	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_secret_box	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_stop_this_process	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_system_git	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_usage	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_warm_ai	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_warn_undeclared_local	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_with_system_git	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	outbound_network	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	vector_index	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	extra-class	Container	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	extra-class	ReadOnlyContainer	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	extra-class	_ReadSide	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	module-size	lines	1252
+packages/exactdocs/src/exactdocs/bootstrap/container.py	module-size	lines	846
 packages/exactdocs/src/exactdocs/bootstrap/database.py	class-helper	_begin	1
 packages/exactdocs/src/exactdocs/bootstrap/database.py	class-helper	_begin_postgres	1
 packages/exactdocs/src/exactdocs/bootstrap/database.py	class-helper	_begin_sqlite	1
@@ -1459,10 +1446,9 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	ReadOnlyAgentAnswerCache	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	ReadOnlyHypothesisCache	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	ReadOnlySpendLedger	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	StaticModelRoles	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	StaticPrices	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	StaticSearchers	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	module-size	lines	1628
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	module-size	lines	1607
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.memory._cosine_distance	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory_index.py	class-helper	_held	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory_index.py	class-helper	_score	1
@@ -1722,7 +1708,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	register_tools	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	search_packing	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	extra-class	_UntrustedText	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	module-size	lines	593
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	module-size	lines	566
 packages/exactdocs/src/exactdocs/retrieval/constants.py	module-size	lines	2522
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_model_of	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_normalize_tags	1
@@ -1762,8 +1748,8 @@ packages/exactdocs/src/exactdocs/retrieval/module.py	builder-inputs	RetrievalMod
 packages/exactdocs/src/exactdocs/retrieval/module.py	class-helper	_searches	1
 packages/exactdocs/src/exactdocs/retrieval/module.py	extra-class	RetrievalModule	1
 packages/exactdocs/src/exactdocs/retrieval/module.py	extra-class	_Backends	1
-packages/exactdocs/src/exactdocs/retrieval/module.py	module-size	lines	582
-packages/exactdocs/src/exactdocs/retrieval/ports/driven.py	module-size	lines	1980
+packages/exactdocs/src/exactdocs/retrieval/module.py	module-size	lines	581
+packages/exactdocs/src/exactdocs/retrieval/ports/driven.py	module-size	lines	1979
 packages/exactdocs/src/exactdocs/retrieval/ports/driving.py	module-size	lines	642
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_account_retrieval	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_asked_version	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
@@ -1874,7 +1860,7 @@ packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_Con
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_Nearest	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_Ranked	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_SearchSpace	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	module-size	lines	7739	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
+packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	module-size	lines	7738	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/usage/adapters/driven/memory.py	class-helper	_selected	1
 packages/exactdocs/src/exactdocs/usage/adapters/driven/memory.py	extra-class	InMemoryLibraryAccess	1
 packages/exactdocs/src/exactdocs/usage/adapters/driven/memory.py	extra-class	InMemoryPeople	1

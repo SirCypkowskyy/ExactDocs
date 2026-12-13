@@ -14,9 +14,10 @@ from sqlalchemy import text
 
 from databases import SQL_BACKENDS
 from exactdocs.bootstrap import secret_box
+from exactdocs.bootstrap._keys import hyde_cache_key
 from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE as CREDENTIALS
 from exactdocs.bootstrap.constants import HYDE_CACHE_PURPOSE, KEY_FILE
-from exactdocs.bootstrap.container import Container, _hyde_cache_key
+from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.database import StartupError, migrate, open_database
 from exactdocs.bootstrap.secret_box import FernetSecretBox, derived_key
 from exactdocs.bootstrap.settings import Settings
@@ -382,12 +383,12 @@ def test_the_hyde_cache_key_is_derived_for_its_own_purpose_and_never_created_rea
 ) -> None:
     secret = "s" * 40
     keyed = Settings(data_dir=tmp_path / "a", secret_key=SecretStr(secret))
-    assert _hyde_cache_key(keyed, create=False) == derived_key(secret, HYDE_CACHE_PURPOSE)
+    assert hyde_cache_key(keyed, create=False) == derived_key(secret, HYDE_CACHE_PURPOSE)
     assert derived_key(secret, HYDE_CACHE_PURPOSE) != derived_key(secret, CREDENTIALS)
 
     fresh = Settings(data_dir=tmp_path / "b")
-    assert _hyde_cache_key(fresh, create=False) is None  # a read-only process creates no key
+    assert hyde_cache_key(fresh, create=False) is None  # a read-only process creates no key
     assert not (tmp_path / "b" / KEY_FILE).exists()
-    created = _hyde_cache_key(fresh, create=True)
+    created = hyde_cache_key(fresh, create=True)
     assert created is not None
-    assert _hyde_cache_key(fresh, create=False) == created
+    assert hyde_cache_key(fresh, create=False) == created

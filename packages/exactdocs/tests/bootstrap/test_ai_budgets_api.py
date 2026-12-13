@@ -35,8 +35,8 @@ from exactdocs.bootstrap.embedding import (
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings, BudgetSettings, Settings
 from exactdocs.identity.dtos import CreateFirstAdminCommand
-from exactdocs.retrieval.adapters.driven.memory import StaticModelRoles
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
+from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
 from exactdocs.retrieval.models import (
     BudgetLimit,
     ModelRole,

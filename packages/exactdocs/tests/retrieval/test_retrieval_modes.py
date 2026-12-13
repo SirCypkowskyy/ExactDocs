@@ -18,10 +18,10 @@ from exactdocs.retrieval.adapters.driven.memory import (
     InMemoryModeSettings,
     InMemorySearchIndex,
     InMemoryVectorIndex,
-    StaticModelRoles,
     StaticSearchers,
 )
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteLibraryModes, SqliteModeSettings
+from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
 from exactdocs.retrieval.dtos import (
     ArticleChunksIn,
     ChunkIn,
@@ -145,8 +145,12 @@ class MutableRoles:
     roles: set[ModelRole]
     ai_off: set[str] = field(default_factory=set)
 
-    async def configured(self, library: str, ai: LibraryAi | None = None) -> frozenset[ModelRole]:
-        off = library.casefold() in self.ai_off or (ai is not None and not ai.enabled)
+    async def configured(
+        self, library: str | None, ai: LibraryAi | None = None
+    ) -> frozenset[ModelRole]:
+        off = (library is not None and library.casefold() in self.ai_off) or (
+            ai is not None and not ai.enabled
+        )
         return frozenset() if off else frozenset(self.roles)
 
 

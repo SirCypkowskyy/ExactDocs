@@ -1,13 +1,12 @@
 """Steps for context7's REST API: compared with what the MCP tools return for the same call."""
 
-import re
 from http import HTTPStatus
 
 from behave import then, when
 from behave.runner import Context
 
 from exactdocs_kernel import NOTICE
-from steps.mcp_steps import call_tool
+from steps.mcp_steps import call_tool, listed_ids
 
 
 def _get(context: Context, path: str, params: dict[str, str], *, token: bool) -> None:
@@ -56,6 +55,6 @@ def step_search_equals(context: Context, library: str) -> None:
     assert body["notice"] == NOTICE
     call_tool(context, "resolve-library-id", context.c7_args)
     listing = context.mcp_result.content[1].text
-    mcp_ids = re.findall(r"^- Context7-compatible library ID: (.+)$", listing, re.MULTILINE)
+    mcp_ids = listed_ids(listing)
     assert [r["id"] for r in body["results"]] == mcp_ids
     assert mcp_ids[0] == library
