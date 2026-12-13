@@ -845,6 +845,30 @@ class AddedVersion(_PinnedImport):
     """The existing library, the commit the new version's ref was pinned to, and its import."""
 
 
+class RetryWithPathsCommand(_Dto):
+    """Retry an explicit ref of a library that has no imported version."""
+
+    library: str = Field(min_length=1, max_length=200)
+    """The canonical library ID."""
+    ref: str = Field(min_length=1, max_length=255)
+    """The requested tag, branch or commit."""
+    alternate: str | None = None
+    """A second spelling to try against the same remote listing."""
+    include_paths: list[str] = Field(min_length=1)
+    """Replacement include paths."""
+
+
+class RetriedImport(_Dto):
+    """A valid path change and its queued or already active import."""
+
+    include_paths: list[str]
+    """Normalized paths as stored."""
+    ref: str
+    """The spelling or full commit found at the remote."""
+    queued: AddedVersion | None
+    """The new job, or None when this ref is already importing."""
+
+
 class ReimportVersionBody(_Dto):
     """The request body of re-importing a version; the library is in the path."""
 

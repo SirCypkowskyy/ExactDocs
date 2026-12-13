@@ -41,6 +41,8 @@ from exactdocs.ingestion.dtos import (
     RemoveVersionCommand,
     RepositoryPreview,
     RepositoryRefs,
+    RetriedImport,
+    RetryWithPathsCommand,
     ScheduledChecks,
     SetAutoSyncCommand,
     SourcesPlanOut,
@@ -304,6 +306,26 @@ class AddVersion(Protocol):
 
         Returns:
             The pinned version and its queued import.
+        """
+        ...
+
+
+class RetryWithPaths(Protocol):
+    """Pin one explicit version before saving replacement include paths."""
+
+    async def __call__(self, command: RetryWithPathsCommand) -> RetriedImport:
+        """Retry the pinned import with the new paths.
+
+        Args:
+            command: The library, ref spellings and new paths.
+
+        Returns:
+            Stored paths and the outcome of queueing the pinned version.
+
+        Raises:
+            UnknownRefError: Neither spelling resolved. The paths are unchanged.
+            LibraryAccessDeniedError: The caller cannot edit settings or add versions.
+            ValidationError: The library already has an imported version.
         """
         ...
 

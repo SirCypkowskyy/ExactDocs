@@ -102,12 +102,25 @@ Feature: Adding libraries from an MCP client
     And the admin calls import_status with that job
     Then the answer is one line starting "succeeded: /fixture/docs-repo@main, files"
 
+  Scenario: An explicit retry checks the ref before replacing paths
+    Given the admin added "fixture/docs-repo" over MCP with the paths "nothing-here/"
+    And the imports finish
+    When the admin retries "/fixture/docs-repo" at "9.9.9" with paths "docs/" over MCP
+    Then the answer is the error "unknown_ref"
+    And the library "/fixture/docs-repo" has the paths "nothing-here/"
+    When the admin retries "/fixture/docs-repo" at "1.3.0" with paths "docs/" over MCP
+    Then the answer queues the import of "v1.3.0" again
+    And the library "/fixture/docs-repo" has the paths "docs/"
+
   Scenario: Someone who may not configure the library cannot replace its paths
     Given the admin added "fixture/docs-repo" over MCP with the paths "nothing-here/"
     And the imports finish
     And "bob" belongs to the creator group "docs-admins"
     And "bob" is a contributor of "/fixture/docs-repo"
     When "bob" calls add_docs with source "/fixture/docs-repo" and the paths "docs/"
+    Then the answer is the error "forbidden"
+    And the library "/fixture/docs-repo" has the paths "nothing-here/"
+    When "bob" retries "/fixture/docs-repo" at "1.3.0" with paths "docs/" over MCP
     Then the answer is the error "forbidden"
     And the library "/fixture/docs-repo" has the paths "nothing-here/"
 

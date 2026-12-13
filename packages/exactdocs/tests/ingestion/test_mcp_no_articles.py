@@ -27,6 +27,8 @@ from exactdocs.ingestion.dtos import (
     JobList,
     JobSummary,
     ListLibraryJobsQuery,
+    RetriedImport,
+    RetryWithPathsCommand,
     SyncLibraryCommand,
     UpdatedLibrarySettings,
     UpdateLibrarySettingsCommand,
@@ -115,6 +117,7 @@ class Recorder:
         self.gone = gone
         self.settings: list[UpdateLibrarySettingsCommand] = []
         self.versions: list[AddVersionCommand] = []
+        self.retries: list[RetryWithPathsCommand] = []
 
     async def update_library_settings(
         self, command: UpdateLibrarySettingsCommand
@@ -135,6 +138,11 @@ class Recorder:
         assert query.state == [JobState.FAILED]
         assert query.kind == ["import"]
         return JobList.model_construct(jobs=[_job(version=v) for v in self.failed])
+
+    async def retry_with_paths(self, command: RetryWithPathsCommand) -> RetriedImport:
+        self.retries.append(command)
+        queued = await self.add_version(AddVersionCommand(library=command.library, ref=command.ref))
+        return RetriedImport(include_paths=command.include_paths, ref=command.ref, queued=queued)
 
     async def add_version(self, command: AddVersionCommand) -> AddedVersion:
         if command.ref in self.gone:
@@ -161,6 +169,7 @@ def _adder(recorder: Recorder, known: KnownLibrary) -> _Adder:
     return _Adder(
         add_library=no_library,
         add_version=recorder.add_version,
+        retry_with_paths=recorder.retry_with_paths,
         sync_library=no_sync,
         update_library_settings=recorder.update_library_settings,
         list_library_jobs=recorder.list_library_jobs,
@@ -220,3 +229,13 @@ async def test_a_failed_ref_the_repository_no_longer_has_does_not_stop_the_other
         f"not queued: {LIBRARY}@gone, unknown_ref",
         f"queued {LIBRARY}@main (abcdef0), job job-2",
     ]
+
+
+async def test_unknown_explicit_ref_never_changes_paths() -> None:
+    known = KnownLibrary(id=LIBRARY, source_url="https://github.com/keycloak/keycloak")
+    recorder = Recorder(failed=["main"], gone=frozenset({"26.0.0", "v26.0.0"}))
+    with pytest.raises(UnknownRefError):
+        await _adder(recorder, known)(LIBRARY, "26.0.0", ["docs/"])
+    assert recorder.settings == []
+    assert recorder.versions == []
+    assert [c.alternate for c in recorder.retries] == ["v26.0.0"]

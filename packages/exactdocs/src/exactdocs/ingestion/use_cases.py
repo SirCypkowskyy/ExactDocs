@@ -109,6 +109,8 @@ from exactdocs.ingestion.dtos import (
     RemoveVersionCommand,
     RepositoryPreview,
     RepositoryRefs,
+    RetriedImport,
+    RetryWithPathsCommand,
     ScheduledChecks,
     SetAutoSyncCommand,
     SourceLibrary,
@@ -162,6 +164,7 @@ from exactdocs.ingestion.errors import (
     TagNotMovedError,
     UnknownJobKindError,
     UnknownLibraryError,
+    UnknownRefError,
     UnknownVersionError,
     VersionExistsError,
     VersionImportingError,
@@ -1508,6 +1511,47 @@ class AddVersionUseCase:
     access: AccessPolicy
     """Decides what the caller may do with the library."""
 
+    settings: UpdateLibrarySettingsUseCase
+    """The settings writer shared with ordinary edits."""
+
+    async def retry_with_paths(self, command: RetryWithPathsCommand) -> RetriedImport:
+        """Resolve both spellings in one listing before changing paths or queueing.
+
+        An import failure after a successful edit leaves the paths saved for a retry.
+        A busy ref keeps its existing job and the settings writer handles reprocessing.
+
+        Args:
+            command: The explicit version and replacement paths.
+
+        Returns:
+            Stored paths and the pinned import, if newly queued.
+
+        Raises:
+            UnknownRefError: Neither spelling names an advertised ref.
+        """
+        library = command.library
+        await _require(self.access, library, Access.ADMINISTER)
+        await _require(self.access, library, Access.CONTRIBUTE)
+        source = await self.sources.get(library)
+        credential = await self.vault.load(library, source.url.credential_scope)
+        refs = await self.remote.list_refs(source.url, credential=credential)
+        try:
+            resolved = resolve_ref(refs, command.ref)
+        except UnknownRefError:
+            if command.alternate is None:
+                raise
+            resolved = resolve_ref(refs, command.alternate)
+        paths = await self.settings.replace_includes(library, command.include_paths)
+        queued = None
+        if resolved.name not in _busy_refs(await self.jobs.list_unfinished_for_library(library)):
+            try:
+                job = await _enqueue_import(self.enqueue_job, library, resolved)
+            except VersionImportingError:
+                pass  # Another request queued this ref after the busy check.
+            else:
+                queued = AddedVersion.of(library, resolved, job)
+        return RetriedImport(include_paths=paths, ref=resolved.name, queued=queued)
+
     async def __call__(self, command: AddVersionCommand) -> AddedVersion:
         """Pin the ref like ``AddLibrary`` does and queue the import with the library's settings.
 
@@ -2246,6 +2290,30 @@ class UpdateLibrarySettingsUseCase:
             job_id=job_id,
             versions=refs,
         )
+
+    async def replace_includes(self, library: str, paths: Sequence[str]) -> list[str]:
+        """Edit only include paths while holding the ordinary settings lock.
+
+        Args:
+            library: Library whose explicit ref was pinned by the caller.
+            paths: Requested include paths.
+
+        Returns:
+            Normalized include paths.
+
+        Raises:
+            ValidationError: A version has since been imported.
+        """
+        await _require(self.access, library, Access.ADMINISTER)
+        library = library.lower()
+        async with self.locks.of(library):
+            if await self.sources.imported_versions(library):
+                message = "change the paths of a library with imported versions in the web UI"
+                raise ValidationError(message)
+            current = await self.sources.get(library)
+            selection = PathSelection.of(paths, current.selection.exclude)
+            await self._update(library, selection, current.tag_rules, None)
+        return list(selection.include)
 
     async def _update(
         self,

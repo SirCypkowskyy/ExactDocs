@@ -49,6 +49,7 @@ from exactdocs.ingestion.dtos import (
     JobSummary,
     ListJobsQuery,
     ListLibraryJobsQuery,
+    RetryWithPathsCommand,
     SyncedVersion,
     SyncLibraryCommand,
     TagRuleIn,
@@ -73,6 +74,7 @@ from exactdocs.ingestion.ports.driving import (
     GetJob,
     ListJobs,
     ListLibraryJobs,
+    RetryWithPaths,
     SyncLibrary,
     UpdateLibrarySettings,
 )
@@ -217,6 +219,7 @@ def register_tools(
     *,
     add_library: AddLibrary,
     add_version: AddVersion,
+    retry_with_paths: RetryWithPaths,
     sync_library: SyncLibrary,
     update_library_settings: UpdateLibrarySettings,
     get_job: GetJob,
@@ -234,6 +237,7 @@ def register_tools(
     Args:
         mcp: The server to register the tools on.
         add_library: Creates a library and queues its import.
+        retry_with_paths: Pins the explicit ref before editing paths.
         add_version: Queues the import of another version.
         sync_library: Re-syncs a library's branches.
         update_library_settings: Replaces the paths of a library with no imported version.
@@ -250,6 +254,7 @@ def register_tools(
     adder = _Adder(
         add_library=add_library,
         add_version=add_version,
+        retry_with_paths=retry_with_paths,
         sync_library=sync_library,
         update_library_settings=update_library_settings,
         list_library_jobs=list_library_jobs,
@@ -393,6 +398,8 @@ class _Adder:
 
     add_library: AddLibrary
     """Creates a library and queues its import."""
+    retry_with_paths: RetryWithPaths
+    """Pins the explicit ref before editing paths."""
     add_version: AddVersion
     """Queues the import of another version."""
     sync_library: SyncLibrary
@@ -485,7 +492,7 @@ class _Adder:
         The exclude paths and tag rules stay. ``update_library_settings`` refuses a caller who
         may not configure the library. With no ``ref`` the refs of its latest failed imports
         (``MAX_STATUS_JOBS``) are queued again, newest first; one the repository no longer has
-        is named, not queued.
+        is named, not queued. An unknown explicit ref leaves paths unchanged.
 
         Args:
             known: The library; it has no imported version.
@@ -494,10 +501,18 @@ class _Adder:
 
         Returns:
             The paths as stored, then one line per version.
-
-        Raises:
-            UnknownRefError: The ``ref`` given names nothing in the repository.
         """
+        if ref is not None:
+            result = await self.retry_with_paths(
+                RetryWithPathsCommand(
+                    library=known.id, ref=ref, alternate=_other_spelling(ref), include_paths=paths
+                )
+            )
+            lines = [f"paths of {known.id}: {', '.join(result.include_paths)}"[:MAX_ANSWER_PATHS]]
+            added = result.queued
+            if added is None:
+                return [*lines, *await self._busy(known.id, result.ref)]
+            return [*lines, _queued(added.library_id, added.ref, added.commit_sha, added.job_id)]
         updated = await self.update_library_settings(
             UpdateLibrarySettingsCommand(
                 library=known.id,
@@ -507,15 +522,13 @@ class _Adder:
             )
         )
         lines = [f"paths of {known.id}: {', '.join(updated.include_paths)}"[:MAX_ANSWER_PATHS]]
-        refs = [ref] if ref is not None else await self._failed_refs(known.id)
+        refs = await self._failed_refs(known.id)
         if not refs:
             return [*lines, *await self._busy(known.id, None)]
         for each in refs:
             try:
                 lines.extend(await self._add_version(known, each))
             except UnknownRefError:
-                if ref is not None:
-                    raise
                 # a failed ref the repository no longer has must not stop the others
                 lines.append(f"not queued: {known.id}@{_ref(each)}, {UnknownRefError.code}")
         return lines
