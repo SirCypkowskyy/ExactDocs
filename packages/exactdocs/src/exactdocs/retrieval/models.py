@@ -5483,6 +5483,15 @@ class CachedAgentAnswer:
     created_at: datetime
     """When it was found; the TTL counts from it."""
 
+    @property
+    def retention_key(self) -> tuple[datetime, str]:
+        """Order scoped answers by freshness, then hash, with the largest key first.
+
+        Returns:
+            The UTC instant and the question's hexadecimal digest.
+        """
+        return self.created_at.astimezone(UTC), self.question.question_hash
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AgentCacheLookup:
