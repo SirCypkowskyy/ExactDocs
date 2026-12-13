@@ -2115,12 +2115,13 @@ class AgentAnswerCache(Protocol):
             scope: The scope.
 
         Returns:
-            Its answers (at most ``AGENT_CACHE_PER_SCOPE``), newest first.
+            At most ``AGENT_CACHE_PER_SCOPE`` distinct questions, newest first. Equal
+            timestamps sort by descending question hash.
         """
         ...
 
     async def put(self, answer: CachedAgentAnswer) -> None:
-        """Store an answer, replacing one of the same scope and question.
+        """Replace the same question in this scope only if at least as recent.
 
         Past ``AGENT_CACHE_PER_SCOPE`` answers in the scope, the oldest go.
 

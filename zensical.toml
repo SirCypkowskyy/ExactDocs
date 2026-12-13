@@ -160,6 +160,7 @@ nav = [
       { "Admin rule edits" = "decisions/admin-rule-edits.md" },
       { "Retrieval mode rules" = "decisions/retrieval-mode-rules.md" },
       { "The one-line notice and the retrieval field" = "decisions/retrieval-report.md" },
+      { "Answer cache" = "decisions/answer-cache.md" },
       { "Hybrid fusion and the query instruction" = "decisions/hybrid-fusion.md" },
       { "Identifier parts and prefixes in the full-text index" = "decisions/lexical-search.md" },
       { "The release check" = "decisions/release-check.md" },
