@@ -189,7 +189,7 @@ def test_new_checker_meets_its_own_rules() -> None:
     assert scan(files).diagnostics == []
 
 
-@pytest.mark.parametrize("part", ["bridges.py", "bridges/_catalog.py"])
+@pytest.mark.parametrize("part", ["bridges.py", "bridges/_retrieval/_catalog.py"])
 def test_bridge_aliases_work_in_either_layout(part: str) -> None:
     source = (
         "import exactdocs.retrieval.models as wanted\n"

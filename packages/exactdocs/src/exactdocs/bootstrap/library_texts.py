@@ -1,6 +1,6 @@
 """The sources file's library title and description, stored through the catalog.
 
-Composed here, outside ``bridges.py``: the port takes and returns plain values, so the class has
+Composed here, outside ``bridges``: the port takes and returns plain values, so the class has
 no ingestion model to import and the bridge-direction test could not read an edge from it.
 """
 

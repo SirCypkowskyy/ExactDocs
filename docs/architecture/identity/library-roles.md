@@ -14,7 +14,7 @@
 
 Docs belong to teams, not to whoever imported them (ACL-02, E12-05). `identity` owns the roles.
 `catalog`, `ingestion` and `retrieval` ask it through an `AccessPolicy` driven port each, declared in
-their own words and implemented once by `bootstrap/bridges.py:IdentityAccessPolicy` over identity's
+their own words and implemented once by `bootstrap/bridges/`: `IdentityAccessPolicy` over identity's
 `ResolveLibraryRoles`, `ClaimLibrary` and `DropLibraryGrants`.
 
 ## Roles

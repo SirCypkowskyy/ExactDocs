@@ -22,37 +22,9 @@ from exactdocs.bootstrap.ai_models import (
     configured_ai,
 )
 from exactdocs.bootstrap.bridges import (
-    CatalogActiveManifests,
-    CatalogArticleSuggestions,
-    CatalogArticleTitles,
-    CatalogCollector,
-    CatalogCreationIds,
-    CatalogDefaultVersions,
-    CatalogImportedTags,
-    CatalogInstructionFiles,
-    CatalogKnownLibraries,
-    CatalogLibraries,
-    CatalogLibraryIds,
-    CatalogLibraryLogos,
-    CatalogLibrarySettings,
-    CatalogLibrarySources,
-    CatalogLibraryVersions,
-    CatalogManualTags,
-    CatalogNewLibraries,
-    CatalogRemovals,
-    CatalogRenamedPaths,
-    CatalogSearchableVersions,
-    CatalogStoredArticles,
-    CatalogVersionArticles,
-    CatalogVersionCopier,
-    CatalogVersionPublisher,
     IdentityAccessPolicy,
     IdentityLeaderboardPeople,
     IdentitySearchers,
-    RetrievalChunkIndex,
-    RetrievalCollector,
-    RetrievalGuidancePolicy,
-    RetrievalVersionEmbedder,
 )
 from exactdocs.bootstrap.caller import (
     current_account_id,
@@ -61,6 +33,7 @@ from exactdocs.bootstrap.caller import (
     current_person,
 )
 from exactdocs.bootstrap.cancellation import being_cancelled
+from exactdocs.bootstrap.connections import CatalogForRetrieval, IngestionProviders
 from exactdocs.bootstrap.constants import (
     AGENT_CACHE_PURPOSE,
     AI_KEYS_PURPOSE,
@@ -226,7 +199,6 @@ from exactdocs.retrieval.ports.driven import (
     ModelFactory,
     ModelRoles,
     RetrievalPipeline,
-    Searchers,
     SpendLedger,
 )
 from exactdocs.retrieval.ports.driving import SaveProvider, SetLibraryRetrieval
@@ -470,6 +442,8 @@ class _Identity:
 
     module: IdentityModule
     """The domain."""
+    searchers: IdentitySearchers
+    """Who is searching, for retrieval's mode rules (#731)."""
     client: httpx2.AsyncClient | None
     """Calls the identity providers; ``None`` when none is configured."""
 
@@ -483,7 +457,7 @@ def _identity(settings: Settings, engine: AsyncEngine, stand_ins: SignInStandIns
         stand_ins: Replace the domain's time and the providers' network (tests).
 
     Returns:
-        The module, and the providers' HTTP client.
+        The module, who is searching, and the providers' HTTP client.
     """
     clock = stand_ins.clock or SystemClock()
     wanted = settings.auth.providers or settings.auth.cloudflare_access is not None
@@ -521,7 +495,12 @@ def _identity(settings: Settings, engine: AsyncEngine, stand_ins: SignInStandIns
         if settings.auth.default_library_role is None
         else LibraryRole(settings.auth.default_library_role),
     )
-    return _Identity(module=identity, client=client)
+    searchers = IdentitySearchers(
+        get_memberships=identity.get_memberships,
+        caller=current_account_id,
+        external_identity=current_external_identity,
+    )
+    return _Identity(module=identity, searchers=searchers, client=client)
 
 
 def _access_policy(identity: IdentityModule) -> IdentityAccessPolicy:
@@ -710,9 +689,8 @@ def _build_read_side(
     spend_engine: AsyncEngine | None = None,
     clock: Clock | None = None,
     agent_reads: AgentReads | None = None,
-    access: IdentityAccessPolicy | OpenAccess | None = None,
+    identity: _Identity | None = None,
     index_backends: IndexBackends | None = None,
-    searchers: Searchers | None = None,
 ) -> _ReadSide:
     """Build the catalog and retrieval modules: everything the read-only MCP tools use.
 
@@ -736,12 +714,11 @@ def _build_read_side(
         clock: Decides the spend windows (tests); the system clock by default.
         agent_reads: Records the agentic explorer's reads (the eval suite's trace check); by
             default span events when telemetry is on, else nothing.
-        access: The library roles of catalog and retrieval (``IdentityAccessPolicy``); none:
-            everyone may do everything (a process the owner runs).
+        identity: Gives catalog and retrieval the library roles (``IdentityAccessPolicy``) and
+            retrieval who is searching, for the mode rules (``IdentitySearchers``, #731); none:
+            everyone may do everything and no rule limits anyone (a process the owner runs).
         index_backends: The external search and vector backends (#352); by default those the
             settings name.
-        searchers: Who is searching, for the mode rules (``IdentitySearchers``, #731); none: no
-            rule limits anyone (a process the owner runs).
 
     Returns:
         The two modules (``StartupError`` when the AI configuration is invalid, or a backend
@@ -751,8 +728,7 @@ def _build_read_side(
     backends = index_backends or build_index_backends(settings)
     local = LocalModels(models_dir=settings.effective_models_dir)
     ai = _ai_configuration(settings, local, model_factory)
-    access = access or OpenAccess()
-    library_modes = SqliteLibraryModes(engine=engine)
+    access = OpenAccess() if identity is None else _access_policy(identity.module)
     catalog = CatalogModule.build(
         repository=SqliteLibraryRepository(engine=engine),
         manifests=SqliteManifestRepository(engine=engine),
@@ -784,23 +760,17 @@ def _build_read_side(
         spend = ReadOnlySpendLedger(shared=spend, writer=writer)
         hypotheses = ReadOnlyHypothesisCache(shared=hypotheses)
         answers = ReadOnlyAgentAnswerCache(shared=answers)
+    from_catalog = CatalogForRetrieval.of(catalog)
     retrieval = RetrievalModule.build(
-        searchable=CatalogSearchableVersions(
-            get_library=catalog.get_library, get_active_manifest=catalog.get_active_manifest
-        ),
-        libraries=CatalogLibraries(
-            list_libraries=catalog.list_libraries, get_library=catalog.get_library
-        ),
-        defaults=CatalogDefaultVersions(list_default_manifests=catalog.list_default_manifests),
-        manifests=CatalogActiveManifests(
-            get_active_manifest=catalog.get_active_manifest,
-            get_manifest_states=catalog.get_manifest_states,
-        ),
+        searchable=from_catalog.searchable,
+        libraries=from_catalog.libraries,
+        defaults=from_catalog.defaults,
+        manifests=from_catalog.manifests,
         chunks=SqliteChunkRepository(engine=engine),
         search=search,
         maintenance=search,
-        renames=CatalogRenamedPaths(resolve_renamed_path=catalog.resolve_renamed_path),
-        library_modes=library_modes,
+        renames=from_catalog.renames,
+        library_modes=SqliteLibraryModes(engine=engine),
         roles=model_roles,
         configured_profiles=ai.profiles,
         stored_profiles=SqliteProviderProfiles(engine=engine),
@@ -822,13 +792,13 @@ def _build_read_side(
         rerank_with=settings.ai.rerank_with,
         judge=PydanticAiCandidateJudge(ledger=spend),
         pipelines=pipelines,
-        suggestions=CatalogArticleSuggestions(get_article=catalog.get_article),
-        known_versions=CatalogLibraryVersions(get_library=catalog.get_library),
+        suggestions=from_catalog.suggestions,
+        known_versions=from_catalog.known_versions,
         query_docs_token_budget=settings.query_docs_token_budget,
         tracer=search_tracer(settings),
         vectors=vectors,
         embedding_models=embedding_models or AiEmbeddingModels(),
-        article_titles=CatalogArticleTitles(get_article_titles=catalog.get_article_titles),
+        article_titles=from_catalog.article_titles,
         spend=spend,
         prices=GenaiPrices(),
         price_overrides=ai.prices,
@@ -839,9 +809,7 @@ def _build_read_side(
         embedding_batch_size=settings.ai.embedding.batch_size,
         explorer=PydanticAiExplorer(),
         answerer=PydanticAiAnswerer(),
-        version_articles=CatalogVersionArticles(
-            list_articles=catalog.list_articles, get_article=catalog.get_article
-        ),
+        version_articles=from_catalog.version_articles,
         agent_bounds=AgentBounds(**settings.ai.agentic.model_dump()),
         agent_reads=agent_reads or telemetry_agent_reads(settings),
         hypotheses=PydanticAiHypotheticalAnswers(ledger=spend),
@@ -854,12 +822,10 @@ def _build_read_side(
         agent_cache_threshold=settings.ai.agentic_cache.threshold,
         agent_cache_scope=settings.ai.agentic_cache.scope,
         agent_cache_ttl=settings.ai.agentic_cache.ttl,
-        instruction_files=CatalogInstructionFiles(
-            get_instruction_files=catalog.get_instruction_files
-        ),
+        instruction_files=from_catalog.instruction_files,
         access=access,
         mode_settings=SqliteModeSettings(engine=engine),
-        searchers=searchers,
+        searchers=None if identity is None else identity.searchers,
         mode_rules=settings.ai.mode_rules.rules(),
         search_backend=backends.search,
         vector_backend=backends.vectors,
@@ -1253,12 +1219,7 @@ class Container:
         read = _build_read_side(
             engine,
             settings,
-            access=_access_policy(identity.module),
-            searchers=IdentitySearchers(
-                get_memberships=identity.module.get_memberships,
-                caller=current_account_id,
-                external_identity=current_external_identity,
-            ),
+            identity=identity,
             ai_box=_secret_box(settings, AI_KEYS_PURPOSE),
             hyde_key=_hyde_cache_key(settings, create=True),
             agent_cache_key=_agent_cache_key(settings, create=True),
@@ -1271,75 +1232,42 @@ class Container:
             agent_reads=agent_reads,
             index_backends=index_backends,
         )
-        index = RetrievalChunkIndex(
-            index_manifest=read.retrieval.index_manifest,
-            get_chunk_sets=read.retrieval.get_chunk_sets,
-            discard_pending_chunks=read.retrieval.discard_pending_chunks,
-            remove_chunks=read.retrieval.remove_chunks,
-            retag_articles=read.retrieval.retag_articles,
-        )
+        providers = IngestionProviders.of(catalog=read.catalog, retrieval=read.retrieval)
         tag_locks = _library_locks(engine, "tags")  # tagging and activations take turns
         handlers, recovery_hooks = import_job(
             gateway=gateway,
             chunker=chunker or MarkdownChunker(),
-            sources=CatalogLibrarySources(
-                get_library=read.catalog.get_library, list_renames=read.catalog.list_renames
-            ),
-            versions=CatalogVersionPublisher(
-                store_manifest=read.catalog.store_manifest,
-                activate_manifest=read.catalog.activate_manifest,
-                discard_pending_manifests=read.catalog.discard_pending_manifests,
-                apply_readme=read.catalog.apply_readme,
-                apply_manual_tags_to=read.catalog.apply_manual_tags,
-                replace_renames_of=read.catalog.replace_renames,
-            ),
-            index=index,
+            sources=providers.catalog.sources,
+            versions=providers.catalog.versions,
+            index=providers.retrieval.index,
             vault=vault,
             max_article_bytes=settings.max_article_bytes,
             max_import_bytes=settings.max_import_bytes,
             renames=renames,
-            stored=CatalogStoredArticles(find_stored_articles=read.catalog.find_stored_articles),
+            stored=providers.catalog.stored,
             max_image_bytes=settings.max_image_bytes,
             max_images_bytes=settings.max_images_bytes,
             checkpoints=DbosCheckpoints(),
             batch_files=settings.import_batch_files,
             converters=(RestructuredTextConverter(), AsciiDocConverter()),
             tag_locks=tag_locks,
-            imported_tags=CatalogImportedTags(
-                get_version_tags=read.catalog.get_version_tags,
-                set_imported_tags_of=read.catalog.set_imported_tags,
-            ),
-            copier=CatalogVersionCopier(copy_manifest=read.catalog.copy_manifest),
-            guidance=RetrievalGuidancePolicy(
-                get_library_retrieval=read.retrieval.get_library_retrieval
-            ),
+            imported_tags=providers.catalog.imported_tags,
+            copier=providers.catalog.copier,
+            guidance=providers.retrieval.guidance,
             files=files,
-            logos=CatalogLibraryLogos(
-                get_library=read.catalog.get_library, apply_logo=read.catalog.apply_logo
-            ),
+            logos=providers.catalog.logos,
         )
         ingestion = IngestionModule.build(
             jobs=SqliteJobRepository(engine=engine),
             clock=SystemClock(),
             remote=remote,
             tree=tree,
-            library_ids=CatalogLibraryIds(get_library=read.catalog.get_library),
-            creation_library_ids=CatalogCreationIds(
-                is_library_id_taken=read.catalog.is_library_id_taken
-            ),
-            libraries=CatalogNewLibraries(
-                create_library=read.catalog.create_library,
-                discard_library=read.catalog.discard_library,
-            ),
-            sources=CatalogLibrarySources(
-                get_library=read.catalog.get_library, list_renames=read.catalog.list_renames
-            ),
-            removals=CatalogRemovals(
-                version_remover=read.catalog.remove_version,
-                library_remover=read.catalog.remove_library,
-                forget_library=read.retrieval.forget_library,
-            ),
-            index=index,
+            library_ids=providers.catalog.library_ids,
+            creation_library_ids=providers.catalog.creation_library_ids,
+            libraries=providers.catalog.libraries,
+            sources=providers.catalog.sources,
+            removals=providers.removals,
+            index=providers.retrieval.index,
             vault=vault,
             # The catalog first: retrieval keeps every manifest the catalog still knows.
             handlers=traced_jobs(
@@ -1347,30 +1275,22 @@ class Container:
                 {
                     **handlers,
                     **collect_job(
-                        collectors=[
-                            CatalogCollector(collect_garbage=read.catalog.collect_garbage),
-                            RetrievalCollector(collect_chunks=read.retrieval.collect_chunks),
-                        ]
+                        collectors=[providers.catalog.collector, providers.retrieval.collector]
                     ),
                 },
             ),
             recovery_hooks=recovery_hooks,
-            manual_tags=CatalogManualTags(set_manual_tags=read.catalog.set_manual_tags),
+            manual_tags=providers.catalog.manual_tags,
             tag_locks=tag_locks,
             settings_locks=_library_locks(engine, "settings"),
-            settings=CatalogLibrarySettings(set_library_settings=read.catalog.set_library_settings),
+            settings=providers.catalog.settings,
             texts=CatalogLibraryTexts(update_library=read.catalog.update_library),
             runner=DbosJobQueue(),
             auto_syncs=SqliteAutoSyncStore(engine=engine),
             schedule_switch=DbosScheduleSwitch(SCHEDULE),
-            embedder=RetrievalVersionEmbedder(
-                plan_embedding=read.retrieval.plan_embedding,
-                embed_batch_of=read.retrieval.embed_batch,
-                finish_embedding=read.retrieval.finish_embedding,
-                list_unembedded_versions=read.retrieval.list_unembedded_versions,
-            ),
+            embedder=providers.retrieval.embedder,
             checkpoints=DbosCheckpoints(),
-            known_libraries=CatalogKnownLibraries(list_libraries=read.catalog.list_libraries),
+            known_libraries=providers.catalog.known_libraries,
             webhooks=SqliteWebhookSecrets(
                 engine=engine, box=_secret_box(settings, WEBHOOK_SECRETS_PURPOSE)
             ),
