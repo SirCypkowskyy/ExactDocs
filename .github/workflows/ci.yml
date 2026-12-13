@@ -67,7 +67,8 @@ jobs:
       - name: ty
         run: uv run ty check --output-format=github
       - name: Compare application contracts and retrieval results
-        if: github.event_name == 'pull_request'
+        # A release PR (develop into main) sums changes their own PRs into develop already declared.
+        if: github.event_name == 'pull_request' && github.base_ref != 'main'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}

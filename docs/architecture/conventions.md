@@ -148,7 +148,9 @@ bridge directions and optional backend factories in both flat modules and packag
 Run `just compare-revisions "$(git merge-base origin/develop HEAD)" HEAD` after committing.
 The [required CI comparison](../decisions/pr-comparison.md) uses the PR's merge base and head.
 Use trusted local commits. Each runs in a separate interpreter against the same dependencies,
-fixture and workload. Uncommitted application edits are invisible.
+fixture and workload. Uncommitted application edits are invisible. CI compares every pull
+request into `develop`. It skips the release PR into `main`, whose changes were each compared
+and declared on their own PR.
 
 The comparison covers generated OpenAPI, MCP definitions keyed by tool name and three calls,
 then every retrieval question. It checks ordered BM25 hits and packed responses with hybrid
