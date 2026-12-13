@@ -177,3 +177,41 @@ as well. The named compatibility exception is `tests/ingestion/jobs-12-types.txt
 dynamically to verify historical pickle paths. A stored type change requires an explicit
 [job upgrade](jobs/index.md) decision. `tests/bootstrap/test_model_free.py` checks startup
 imports separately.
+
+## Proving a move
+
+Run `just prove-move --base origin/develop` after committing. It compares the merge base with
+`HEAD` (`--head <rev>` names another commit) and reads both from Git, so uncommitted edits are
+invisible. It exits 0 for a pure move, 1 for anything else and 2 when it could not compare. The
+verdict goes to `reports/move-proof.json`: `base`, `head`, `mechanical`, `compared`, `moved`,
+`discrepancies` and `unchecked`. The same findings are printed with their diffs.
+
+The proof covers `packages/*/src/**/*.py`. Each module that differs is split into its top-level
+statements: functions, classes, assignments together with the docstring below them, and anything
+else that runs on import, such as a registration call. A statement is paired with the one of the
+same name and the same syntax tree, in its own module first and in another module otherwise. The
+tree holds every field but source positions, so decorators, parameters, defaults, annotations,
+docstrings and nested bodies all count. Each statement is paired once.
+
+| Kind | Meaning |
+|---|---|
+| `changed` | The name exists on both sides with a different tree. The detail is a diff of the two sources. |
+| `vanished` | A base statement has no counterpart. A rename shows up as `vanished` and `appeared`. |
+| `appeared` | A head statement has no counterpart, so it is new code. |
+| `duplicated` | A head statement copies one whose counterpart is already taken. |
+| `rebound` | An unchanged statement reads a module-level name that now resolves to another definition:<br/>a swapped import, a shadowed builtin, or `__name__` and `__file__` after the statement moved. |
+
+A move may change the module a statement lives in, imports, module docstrings, `__all__`, comments
+and layout. Names stay as they are: dropping a leading underscore is an interface change, so
+rename in one pull request and move in the next. A name that moved in the same change still
+counts as the same name, including through a re-export left behind in the old module.
+
+- **Not read.** Comments are not part of the tree, which includes `# conventions:` markers and
+  type-checker comments. Modules whose text is unchanged are not read either, so a caller that
+  now reaches different code through an unchanged import is left to the tests and to
+  `just compare-revisions`. Changed files outside the covered paths are listed in `unchecked`.
+- **Reported although harmless.** A whole module renamed and imported as a module object
+  (`import pkg.old as m`) is `rebound`. Inside a lambda or comprehension at module scope, a local
+  name is treated like a module-level one.
+- **Not a behaviour check.** A passing proof says the definitions are intact. Schemas, stored
+  types and behaviour are still checked by `just compare-revisions`, the tests and the ledger.
