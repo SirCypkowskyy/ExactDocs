@@ -35,7 +35,12 @@ const err = (status: number, error: string, detail = "x"): Reply => ({
   body: { error, detail, fields: [] },
 });
 
-function serve(routes: { check?: (body: Record<string, unknown>) => Reply } = {}) {
+function serve(
+  routes: {
+    beforeAdd?: () => Promise<void>;
+    check?: (body: Record<string, unknown>) => Reply;
+  } = {},
+) {
   const calls: Call[] = [];
   vi.stubGlobal(
     "fetch",
@@ -73,6 +78,7 @@ function serve(routes: { check?: (body: Record<string, unknown>) => Reply } = {}
         });
       }
       if (url.endsWith("/v1/libraries") && method === "POST") {
+        await routes.beforeAdd?.();
         return reply({
           status: 201,
           body: {
@@ -285,6 +291,40 @@ describe("adding a private library", () => {
     await check();
     expect(await screen.findByText(/A token needs an https:\/\/ address/)).toBeInTheDocument();
     expect(calls).toEqual([]);
+  });
+
+  it("keeps a newly checked token when the previous add succeeds late", async () => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls = serve({ beforeAdd: () => pending });
+    const client = renderAdd();
+    const adds = () => calls.filter((c) => c.url.endsWith("/v1/libraries") && c.method === "POST");
+    await typeAddress(HTTPS);
+    await userEvent.click(screen.getByLabelText("This repository is private"));
+    const secret = screen.getByLabelText("Access token");
+    await userEvent.type(secret, TOKEN);
+    await check();
+    await userEvent.click(await screen.findByRole("button", { name: "Add library" }));
+    await waitFor(() => expect(adds()).toHaveLength(1));
+
+    const next = `${TOKEN}-next`;
+    await userEvent.clear(secret);
+    await userEvent.type(secret, next);
+    await check();
+    await screen.findByLabelText("Library ID");
+    const invalidated = vi.spyOn(client, "invalidateQueries");
+    release();
+    await waitFor(() => expect(invalidated).toHaveBeenCalled());
+    expect(screen.getByLabelText("Access token")).toHaveValue(next);
+
+    await userEvent.click(screen.getByRole("button", { name: "Add library" }));
+    await waitFor(() => expect(adds()).toHaveLength(2));
+    expect(adds().map((c) => c.body?.credential)).toEqual([
+      { kind: "token", token: TOKEN },
+      { kind: "token", token: next },
+    ]);
   });
 
   it("starts over when the token changes after a check", async () => {

@@ -617,10 +617,10 @@ export function AddLibraryPage() {
       // Only the list and the newest-job feed; the progress screen owns the job's own query.
       void queryClient.invalidateQueries({ queryKey: librariesKeys.list() });
       void queryClient.invalidateQueries({ queryKey: librariesKeys.latestJobs() });
-      // Stored encrypted on the server now: the form lets go of its copy.
-      access.forget();
-      setChecked((c) => c && { ...c, credential: undefined });
       if (run.current === mine) {
+        // A later check may already own a different credential.
+        access.forget();
+        setChecked((c) => c && { ...c, credential: undefined });
         setAdded(result);
         toast.success(t.added.toast(result.library_id), {
           description: t.added.description(result.ref),
