@@ -35,13 +35,7 @@ from prefab_ui.components import (
 from prefab_ui.rx import Rx
 from pydantic import Field
 
-from exactdocs.retrieval.adapters.driving._docs_text import (
-    format_docs,
-    format_library,
-    format_rules,
-    format_section,
-)
-from exactdocs.retrieval.adapters.driving._docs_text import one_line as _line
+from exactdocs.retrieval.adapters.driving._docs_text import format_docs, format_libraries, one_line
 from exactdocs.retrieval.constants import (
     ARTICLE_OUTLINE_DESCRIPTION,
     CHARS_PER_TOKEN,
@@ -90,22 +84,6 @@ from exactdocs.retrieval.ports.driving import (
     SearchDocsText,
 )
 from exactdocs_kernel import CLAMPED, LIBRARY_ARGUMENT, NOTICE, TOOL_HINTS
-
-__all__ = [
-    "LibraryArgument",
-    "ModesOnOffer",
-    "PathPrefix",
-    "SearchLimit",
-    "format_docs",
-    "format_library",
-    "format_retrieval",
-    "format_rules",
-    "format_search",
-    "format_section",
-    "mode_description",
-    "register_tools",
-    "search_packing",
-]
 
 LibraryArgument = Annotated[
     str, Field(min_length=1, max_length=MAX_NAME, description=LIBRARY_ARGUMENT)
@@ -245,14 +223,14 @@ def _search_lines(searched: SearchDocsTextResult) -> tuple[str, list[str]]:
     """
     found = searched.found
     head = (
-        f"{len(found.results)} results from {_line(found.library)} version "
-        f"{_line(found.version)} (commit {found.commit_sha}, "
+        f"{len(found.results)} results from {one_line(found.library)} version "
+        f"{one_line(found.version)} (commit {found.commit_sha}, "
         f"{format_retrieval(found.retrieval)})."
     )
     if not found.coverage.complete:
         head += f" {MORE_MATCHES}"
     lines = [
-        f"{place}. {_line(' > '.join([r.result.article_path, *r.result.heading_path]))} "
+        f"{place}. {one_line(' > '.join([r.result.article_path, *r.result.heading_path]))} "
         f"[chunk {r.result.chunk_id}, part {r.result.position + 1} of {r.result.total}]"
         for place, r in enumerate(searched.ranked, 1)
     ]
@@ -811,12 +789,7 @@ def register_tools(
         found = await resolve_library_id(
             ResolveLibraryIdQuery(library_name=libraryName, query=query or None)
         )
-        body = (
-            "Available Libraries:\n\n"
-            + "\n----------\n".join(format_library(m) for m in found.matches)
-            if found.matches
-            else "No libraries found matching the provided name."
-        )
+        body = format_libraries(found.matches)
         return ToolResult(
             content=[TextContent(type="text", text=NOTICE), TextContent(type="text", text=body)]
         )

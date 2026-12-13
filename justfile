@@ -23,8 +23,9 @@ setup:
 # ---------------------------------------------------------------- run
 
 # Backend with auto-reload on :3000 (API, /mcp, and the UI if it was built)
+[positional-arguments]
 serve *args:
-    uv run exactdocs serve --reload {{ args }}
+    uv run exactdocs serve --reload "$@"
 
 # MCP over stdio, as an agent would launch it
 serve-stdio:
@@ -58,12 +59,14 @@ lint:
     cd {{ web }} && pnpm lint
 
 # Python tests: unit, in-process integration, architecture (pass extra pytest args; `just test -m eval`: the slow eval tests)
+[positional-arguments]
 test *args:
-    uv run pytest {{ args }}
+    uv run pytest "$@"
 
 # Python tests with the integration tests too: they need PostgreSQL, a search or vector server, Docker or the network, each named by an EXACTDOCS_TEST_<NAME>_URL (docs/releasing/tests.md); `just test-integration -m integration`: only them
+[positional-arguments]
 test-integration *args:
-    uv run pytest --integration {{ args }}
+    uv run pytest --integration "$@"
 
 # Refresh .test_durations, which CI's pytest shards are balanced by (the default suite, timed)
 test-durations:
@@ -75,8 +78,9 @@ arch-report:
     cd {{ web }} && node scripts/architecture.mjs
 
 # Check the snapshot offline. Add --base <commit> to also enforce the ratchet.
+[positional-arguments]
 arch-debt *args: arch-report
-    uv run python packages/exactdocs/tests/architecture/check_debt.py {{ args }}
+    uv run python packages/exactdocs/tests/architecture/check_debt.py "$@"
 
 # Architecture rules only (ArchUnitPython)
 arch:
@@ -87,8 +91,9 @@ compare-revisions base head="HEAD":
     uv run --frozen python packages/exactdocs/tests/fixtures/compare_revisions.py {{quote(base)}} {{quote(head)}}
 
 # Acceptance scenarios (behave); e.g. `just bdd packages/exactdocs/features/search.feature`
+[positional-arguments]
 bdd *args:
-    uv run behave {{ args }}
+    uv run behave "$@"
 
 # Refresh .behave_durations, which CI's behave shards are balanced by (every scenario but the @integration ones, timed)
 bdd-durations:
@@ -97,32 +102,39 @@ bdd-durations:
     uv run python deploy/behave_shards.py --store reports/behave-durations
 
 # Acceptance scenarios with the @integration ones too (their services: docs/releasing/tests.md); `just bdd-integration --tags=@integration`: only them
+[positional-arguments]
 bdd-integration *args:
-    EXACTDOCS_INTEGRATION=1 uv run behave {{ args }}
+    EXACTDOCS_INTEGRATION=1 uv run behave "$@"
 
 # Retrieval eval suite (runs on releases, not in CI): modes compared on the fixture docs repository (docs/evals/suite.md); `just eval --help`
+[positional-arguments]
 eval *args:
-    uv run python packages/exactdocs/evals/run_retrieval_eval.py {{ args }}
+    uv run python packages/exactdocs/evals/run_retrieval_eval.py "$@"
 
 # Golden set: fetch the pinned corpus and check every case's sections exist (docs/evals/golden-set.md)
+[positional-arguments]
 golden-validate *args:
-    uv run python packages/exactdocs/evals/run_golden.py validate {{ args }}
+    uv run python packages/exactdocs/evals/run_golden.py validate "$@"
 
 # Golden set: fetch and import every pinned version with the real importer; records the commits
+[positional-arguments]
 golden-import *args:
-    uv run python packages/exactdocs/evals/run_golden.py import {{ args }}
+    uv run python packages/exactdocs/evals/run_golden.py import "$@"
 
 # Golden set: draw the tuning and held-out split again and record it in evals/golden/split.yaml (docs/evals/golden-set.md)
+[positional-arguments]
 golden-split *args:
-    uv run python packages/exactdocs/evals/run_golden.py split {{ args }}
+    uv run python packages/exactdocs/evals/run_golden.py split "$@"
 
 # Golden set review: `sample` draws the seeded review sample and its sheet, `checks` measures the whole set's wording, `summary` (docs/evals/golden-set.md)
+[positional-arguments]
 golden-review *args:
-    uv run python packages/exactdocs/evals/run_golden_review.py {{ args }}
+    uv run python packages/exactdocs/evals/run_golden_review.py "$@"
 
 # Ingestion benchmark: chunking configurations measured on the golden corpus, with BM25 recall (docs/evals/ingestion.md)
+[positional-arguments]
 ingestion-bench *args:
-    uv run python packages/exactdocs/evals/run_ingestion_bench.py {{ args }}
+    uv run python packages/exactdocs/evals/run_ingestion_bench.py "$@"
 
 # Write-turn benchmark: the fixture imported as 1, 2 and 4 libraries at once, on SQLite and on PostgreSQL (`--postgres-url`), with each import's wait for the shared write turn (docs/benchmark/ingestion/write-turns.md); arguments are passed on as given, quotes kept
 [positional-arguments]
@@ -130,40 +142,49 @@ write-turn-bench *args:
     uv run python packages/exactdocs/evals/run_write_turn_bench.py "$@"
 
 # Retrieval benchmark: modes, models, rerankers and chunking measured on the golden set (docs/evals/retrieval-benchmark.md)
+[positional-arguments]
 retrieval-bench *args:
-    uv run python packages/exactdocs/evals/run_retrieval_bench.py {{ args }}
+    uv run python packages/exactdocs/evals/run_retrieval_bench.py "$@"
 
 # Retrieval grid: chunking, context and embedding variants and plain baselines on the golden set, resumable (docs/evals/retrieval-grid.md)
+[positional-arguments]
 retrieval-grid *args:
-    uv run python packages/exactdocs/evals/run_retrieval_grid.py {{ args }}
+    uv run python packages/exactdocs/evals/run_retrieval_grid.py "$@"
 
 # Retrieval variants: eval-only changes to the default search (query, tokens, weights, rerankers, fusion, result size), each tested against it on one part of the golden set (docs/evals/retrieval-variants.md)
+[positional-arguments]
 retrieval-variants *args:
-    uv run python packages/exactdocs/evals/run_retrieval_variants.py {{ args }}
+    uv run python packages/exactdocs/evals/run_retrieval_variants.py "$@"
 
 # Text scorer: calibrate scoring from a result's text against chunk-ID scoring on BM25 (docs/evals/text-scoring.md)
+[positional-arguments]
 text-bench *args:
-    uv run python packages/exactdocs/evals/run_text_bench.py {{ args }}
+    uv run python packages/exactdocs/evals/run_text_bench.py "$@"
 
 # Grounded Docs (never in CI): a pinned docs-mcp-server indexes the golden corpus, answers the golden set, scored next to ExactDocs' BM25 (docs/evals/grounded-docs.md); needs Node.js 22
+[positional-arguments]
 grounded-bench *args:
-    uv run python packages/exactdocs/evals/run_grounded_bench.py {{ args }}
+    uv run python packages/exactdocs/evals/run_grounded_bench.py "$@"
 
 # Context7 (never in CI): its REST API answers the golden set where it serves the pinned versions, scored next to ExactDocs' BM25 (docs/evals/context7.md); needs CONTEXT7_API_KEY, or --from-cache
+[positional-arguments]
 context7-bench *args:
-    uv run python packages/exactdocs/evals/run_context7_bench.py {{ args }}
+    uv run python packages/exactdocs/evals/run_context7_bench.py "$@"
 
 # Agent benchmark (never in CI): an agent with no docs, or with only the MCP tools of ExactDocs, Context7 or Grounded Docs, answers the golden set (docs/evals/agent-bench.md); `just agent-bench run --offline`
+[positional-arguments]
 agent-bench *args:
-    uv run python packages/exactdocs/evals/run_agent_bench.py {{ args }}
+    uv run python packages/exactdocs/evals/run_agent_bench.py "$@"
 
 # Version-pinned coding tasks (docs/evals/coding-tasks.md): `list`, `prepare`, `check` (CI: every reference passes, every other-version solution fails; no model), `run` (agents, never in CI)
+[positional-arguments]
 coding-tasks *args:
-    uv run python packages/exactdocs/evals/run_coding_tasks.py {{ args }}
+    uv run python packages/exactdocs/evals/run_coding_tasks.py "$@"
 
 # Coding-agent CLIs (never in CI): Claude Code, Codex, Gemini CLI and OpenCode run headless in containers on the coding tasks and golden questions, with and without a docs MCP server (docs/evals/harnesses.md); needs Docker
+[positional-arguments]
 harness-bench *args:
-    uv run python packages/exactdocs/evals/run_harness_bench.py {{ args }}
+    uv run python packages/exactdocs/evals/run_harness_bench.py "$@"
 
 # Search load benchmark (never in CI): searches/s and latency over REST and MCP on one SQLite process and on 1, 2 and 4 PostgreSQL processes (docs/evals/load.md); PostgreSQL needs --postgres-url or EXACTDOCS_TEST_POSTGRES_URL
 [positional-arguments]
@@ -171,8 +192,9 @@ load-bench *args:
     uv run python packages/exactdocs/evals/run_load_bench.py "$@"
 
 # Benchmark pages (docs/benchmark/): refill their tables from evals/results/*.json and the golden set; `--check` fails when one is out of date
+[positional-arguments]
 bench-pages *args:
-    uv run python packages/exactdocs/evals/run_bench_pages.py {{ args }}
+    uv run python packages/exactdocs/evals/run_bench_pages.py "$@"
 
 # Web unit tests (vitest)
 web-test:
@@ -255,8 +277,9 @@ e2e: web-build
     cd e2e && pnpm install --frozen-lockfile && pnpm exec playwright install chromium && python3 run.py
 
 # Screenshots of the README and the docs from the real UI, light and dark, into docs/assets/screenshots/ (e2e/screenshots.py)
+[positional-arguments]
 screenshots *args: web-build
     rm -rf packages/exactdocs/src/exactdocs/_web
     cp -r {{ web }}/dist packages/exactdocs/src/exactdocs/_web
     cd e2e && pnpm install --frozen-lockfile && pnpm exec playwright install chromium
-    uv run python e2e/screenshots.py {{ args }}
+    uv run python e2e/screenshots.py "$@"

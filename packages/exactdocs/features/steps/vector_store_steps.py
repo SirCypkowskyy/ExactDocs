@@ -16,7 +16,7 @@ from exactdocs.bootstrap._indexes import vector_index
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings
-from exactdocs.retrieval.adapters.driven.memory import StaticModelRoles
+from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
 from exactdocs.retrieval.dtos import OpenEmbeddingSpaceCommand
 from exactdocs.retrieval.errors import VectorDimensionError
 from exactdocs.retrieval.models import (

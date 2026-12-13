@@ -22,7 +22,7 @@ from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.database import schema_head
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.retrieval.adapters.driven.memory import StaticModelRoles
+from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
 from exactdocs.retrieval.models import ModelRole
 
 LIVENESS = (LIVENESS_PATH, HEALTH_ALIAS_PATH)

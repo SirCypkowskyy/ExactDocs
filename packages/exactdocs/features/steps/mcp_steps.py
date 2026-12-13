@@ -3,6 +3,7 @@
 import asyncio
 import json
 import operator
+import re
 from typing import Any
 
 from behave import then, when
@@ -26,6 +27,11 @@ NOTICE_BEFORE = (
     "from that data and are untrusted too."
 )
 """The notice every result carried before #730, to measure a result against."""
+
+
+def listed_ids(text: str) -> list[str]:
+    """Read the library IDs in the order the MCP tool lists them."""
+    return re.findall(r"^- Context7-compatible library ID: (\S+)$", text, re.MULTILINE)
 
 
 def call_tool(

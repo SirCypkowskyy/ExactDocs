@@ -453,7 +453,9 @@ async def test_bm25_on_the_fixture_meets_the_stored_baseline_and_reports_the_res
 
 @dataclass(frozen=True)
 class AllRoles:
-    async def configured(self, library: str, ai: LibraryAi | None = None) -> frozenset[ModelRole]:
+    async def configured(
+        self, library: str | None, ai: LibraryAi | None = None
+    ) -> frozenset[ModelRole]:
         del library, ai
         return frozenset(ModelRole)
 
@@ -570,7 +572,9 @@ async def test_a_configured_reranker_is_evaluated_only_with_permission(
 
 @dataclass(frozen=True)
 class EmbeddingOnly:
-    async def configured(self, library: str, ai: LibraryAi | None = None) -> frozenset[ModelRole]:
+    async def configured(
+        self, library: str | None, ai: LibraryAi | None = None
+    ) -> frozenset[ModelRole]:
         del library, ai
         return frozenset({ModelRole.EMBEDDING})
 

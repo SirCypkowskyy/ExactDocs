@@ -40,7 +40,7 @@ from exactdocs.identity.dtos import (
     GrantLibraryRoleCommand,
     UserListQuery,
 )
-from exactdocs.retrieval.adapters.driven.memory import StaticModelRoles
+from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
 from exactdocs.retrieval.constants import MODE_SUMMARIES
 from exactdocs.retrieval.dtos import ArticleChunksIn, ChunkIn, IndexManifestCommand
 from exactdocs.retrieval.models import (

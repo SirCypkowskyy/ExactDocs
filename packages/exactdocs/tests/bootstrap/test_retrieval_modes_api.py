@@ -15,7 +15,7 @@ from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
 from exactdocs.catalog.models import HostKind, Library, LibraryId, VersionRef
 from exactdocs.identity.dtos import CreateFirstAdminCommand
-from exactdocs.retrieval.adapters.driven.memory import StaticModelRoles
+from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
 from exactdocs.retrieval.models import ModelRole, PipelineAnswer, PipelineRequest, RetrievalMode
 
 HORSE = "correct horse battery staple"
