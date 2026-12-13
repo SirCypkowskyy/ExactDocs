@@ -30,7 +30,7 @@
 - puts the configured profiles (read-only, injected by bootstrap from `EXACTDOCS_AI__...` and the
   `EXACTDOCS_CONFIG_FILE` TOML) in front of the `ProviderProfiles` port (`retrieval_ai_providers`,
   managed over REST);
-- implements `ModelRoles` (`ProfileModelRoles`): a role counts when it resolves to an existing
+- implements `ModelRoles` directly: a role counts when it resolves to an existing
   profile, and a library with AI off has none.
 
 Keys sent over REST go through retrieval's `SecretBox` port, which bootstrap fills with the Fernet

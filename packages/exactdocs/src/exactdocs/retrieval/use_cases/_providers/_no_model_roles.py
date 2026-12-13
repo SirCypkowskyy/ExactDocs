@@ -7,7 +7,9 @@ from exactdocs.retrieval.models import LibraryAi, ModelRole
 class NoModelRoles:
     """Implements ``ports.driven.ModelRoles`` for an instance with no model configured."""
 
-    async def configured(self, library: str, ai: LibraryAi | None = None) -> frozenset[ModelRole]:
+    async def configured(
+        self, library: str | None, ai: LibraryAi | None = None
+    ) -> frozenset[ModelRole]:
         """Say that no role is set, for any library.
 
         Args:

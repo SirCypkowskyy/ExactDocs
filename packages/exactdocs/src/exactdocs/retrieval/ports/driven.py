@@ -592,21 +592,20 @@ class SearchTracer(Protocol):
 
 
 class ModelRoles(Protocol):
-    """Which model roles a library's searches may use: the availability view of role resolution.
+    """Resolve available roles on every search so edits take effect immediately.
 
-    Retrieval implements it itself (``ProfileModelRoles``) over the instance's roles, the
-    ``ProviderProfiles`` and the library's overrides (docs/decisions/ai-retrieval/delivery.md,
-    *Where the code lives*); tests may give their own. A library with AI off has no role at all:
-    nothing of it is sent to a provider. Asked at every search, so a change counts at the next one.
+    ``AiProviders`` checks instance roles, profiles and library overrides. Libraries with
+    AI disabled have no roles and send nothing to a provider.
     """
 
-    async def configured(self, library: str, ai: LibraryAi | None = None) -> frozenset[ModelRole]:
+    async def configured(
+        self, library: str | None, ai: LibraryAi | None = None
+    ) -> frozenset[ModelRole]:
         """Say which roles a search of ``library`` may use.
 
         Args:
-            library: The library ID, any letter case.
-            ai: The library's overrides as they are about to be stored (a setting being
-                checked); ``None`` reads the stored ones.
+            library: Library ID or ``None`` for the instance.
+            ai: Proposed overrides, or ``None`` to read the current ones.
 
         Returns:
             The roles; empty when nothing is configured or the library has AI off (BM25 only).
