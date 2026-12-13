@@ -312,6 +312,7 @@ def step_created_log(context: Context, username: str, library: str) -> None:
 def step_second(context: Context) -> None:
     first, second = context.answers[-2:]
     job = first.rsplit("job ", 1)[1]
+    assert "paths unchanged" not in second, second
     assert second.startswith("already importing: /fixture/docs-repo@v1.4.0, job " + job), second
 
 

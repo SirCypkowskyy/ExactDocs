@@ -1521,16 +1521,16 @@ class AddVersionUseCase:
     """Where the credential is kept."""
     access: AccessPolicy
     """Decides what the caller may do with the library."""
-
     settings: LibrarySettingsStore
     """Stores the paths a first import will read."""
     locks: LibraryLocks
     """Shared with ordinary settings edits through enqueue and rollback."""
 
     async def __call__(self, command: AddVersionCommand) -> AddedVersion:
-        """Pin once and enqueue. The job repository repeats the busy check atomically.
+        """Pin once and enqueue. The job reads settings when it runs.
 
-        A tag and a branch at one commit stay distinct because the branch can move.
+        Refuse imported refs, duplicate raw commits and busy refs (checked again on enqueue).
+        Tags and branches at one commit stay distinct because the branch can move.
 
         Args:
             command: The library, ref and optional credential or replacement include paths.
@@ -1539,16 +1539,17 @@ class AddVersionUseCase:
             The pinned version and its queued import.
 
         Raises:
-            ValidationError: Paths cannot change once a version has been imported.
+            ValidationError: Invalid paths, or a request to edit paths after a first import.
             VersionExistsError: The library has a version of that ref.
             CommitImportedError: The commit is already a version under another ref.
             VersionImportingError: An import of the ref is queued or running.
         """
         library = command.library
         await _require(self.access, library, Access.CONTRIBUTE)
+        source = await self.sources.get(library)
         if command.include_paths is not None:
             await _require(self.access, library, Access.ADMINISTER)
-        source = await self.sources.get(library)
+            PathSelection.of(command.include_paths, source.selection.exclude)
         existing = {v.ref: v for v in await self.sources.imported_versions(library)}
         sent = _credential(command.credential, source.url)
         scope = source.url.credential_scope
@@ -1564,7 +1565,6 @@ class AddVersionUseCase:
         if resolved.name in _busy_refs(await self.jobs.list_unfinished_for_library(library)):
             raise VersionImportingError(library, resolved.name)
         if sent is not None:
-            # Before queueing, because the job reads it; the ref was found with it just now.
             await self.access.set_private(library, private=True)
             await self.vault.save(library, scope, sent)
         async with AsyncExitStack() as edits:
