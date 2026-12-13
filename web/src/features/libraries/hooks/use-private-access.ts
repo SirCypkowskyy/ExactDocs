@@ -9,6 +9,13 @@ import {
 } from "@/shared/lib/credentials";
 import { type Language, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { addMessages } from "../messages/add";
+import type { CheckedRepository } from "../model/add-library";
+
+export interface Checked extends CheckedRepository {
+  url: string;
+  /** The token or key the check passed with; every later request of this form sends it. */
+  credential?: Credential | undefined;
+}
 
 /** The credential to send with a check of `url`, or why the boxes can't be sent. */
 function credentialToSend(
@@ -27,6 +34,13 @@ function credentialToSend(
   return credential ? { credential } : {};
 }
 
+/** A second check can wrap the same secret in a new credential. */
+function sameSecret(sent: Credential, current: Credential | undefined) {
+  return sent.kind === "token"
+    ? current?.kind === "token" && current.token === sent.token
+    : current?.kind === "ssh_key" && current.private_key === sent.private_key;
+}
+
 /**
  * "This repository is private" and its token or key. The secret lives in this state only (and in
  * what a check passed with): never a query, storage or a URL.
@@ -34,11 +48,14 @@ function credentialToSend(
 export function usePrivateAccess() {
   const t = useMessages(addMessages).address;
   const language = useLanguage();
+  const [checked, setChecked] = useState<Checked>();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<CredentialDraft>(EMPTY_CREDENTIAL);
   return {
     open,
     draft,
+    checked,
+    setChecked,
     /** Closing the box forgets what was typed in it. */
     setOpen: (next: boolean) => {
       setOpen(next);
@@ -46,8 +63,16 @@ export function usePrivateAccess() {
     },
     setDraft,
     /** The library holds it now (stored encrypted): let go of the typed copy. */
-    forget: () => setDraft(EMPTY_CREDENTIAL),
+    forget: (sent: Credential) => {
+      setDraft((current) =>
+        sameSecret(sent, credentialOf(sent.kind, current)) ? EMPTY_CREDENTIAL : current,
+      );
+      setChecked((c) =>
+        c && sameSecret(sent, c.credential) ? { ...c, credential: undefined } : c,
+      );
+    },
     reset: () => {
+      setChecked(undefined);
       setOpen(false);
       setDraft(EMPTY_CREDENTIAL);
     },
