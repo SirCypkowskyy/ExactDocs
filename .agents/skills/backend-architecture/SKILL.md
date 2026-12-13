@@ -67,7 +67,7 @@ Keep public imports stable by re-exporting the names in `__init__.py` and listin
 
 Then build it in bootstrap (pick its driven adapters) and expose it in `bootstrap/http.py` and
 `bootstrap/mcp.py`. Put the wiring in the private bootstrap module for that area (`_ingestion.py`,
-`_accounts.py`, `_generation.py`, ...) or a new one, and connect cross-domain bridges through
+`_identity_wiring.py`, `_generation.py`, ...) or a new one, and connect cross-domain bridges through
 `bootstrap/connections/`. Keep `bootstrap/container.py` to composing those pieces: the debt check
 fails a PR that adds imports to it. The architecture tests pick the new folder up
 automatically.

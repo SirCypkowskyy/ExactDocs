@@ -15,7 +15,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from databases import SQL_BACKENDS
-from exactdocs.bootstrap.container import Container, vector_index
+from exactdocs.bootstrap._indexes import vector_index
+from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.memory import InMemoryChunkRepository, InMemoryVectorIndex
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteChunkRepository

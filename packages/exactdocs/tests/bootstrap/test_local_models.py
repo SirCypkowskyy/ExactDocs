@@ -16,6 +16,7 @@ import pytest
 
 import tiny_models
 from exactdocs.bootstrap import cli, local_models
+from exactdocs.bootstrap._ai_startup import _warn_undeclared_local, rerank_limits
 from exactdocs.bootstrap.ai_models import (
     AiEmbeddingModels,
     AiModels,
@@ -29,7 +30,7 @@ from exactdocs.bootstrap.constants import (
     MODEL_MARKER,
     PINNED_MODEL_REVISIONS,
 )
-from exactdocs.bootstrap.container import Container, _rerank_limits, _warn_undeclared_local
+from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.local_models import LocalModels
 from exactdocs.bootstrap.models_pull import pull
 from exactdocs.bootstrap.settings import AiSettings, Settings
@@ -531,7 +532,7 @@ def test_the_rerank_timeout_setting_is_passed_through_unresolved(
     # (test_reranking.py); the container only passes the operator's value on (#284).
     ai = {"providers": {"local": {"kind": "local"}}, "reranker": reranker}
 
-    limits = _rerank_limits(Settings(data_dir=tmp_path, ai=AiSettings.model_validate(ai)))
+    limits = rerank_limits(Settings(data_dir=tmp_path, ai=AiSettings.model_validate(ai)))
 
     assert limits.timeout == timeout
 

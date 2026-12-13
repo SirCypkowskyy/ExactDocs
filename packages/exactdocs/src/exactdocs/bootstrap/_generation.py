@@ -9,7 +9,9 @@ from exactdocs.retrieval.adapters.driven.ai_answerer import PydanticAiAnswerer
 from exactdocs.retrieval.adapters.driven.ai_explorer import PydanticAiExplorer
 from exactdocs.retrieval.adapters.driven.ai_hyde import PydanticAiHypotheticalAnswers
 from exactdocs.retrieval.adapters.driven.ai_judge import PydanticAiCandidateJudge
+from exactdocs.retrieval.adapters.driven.genai_prices import GenaiPrices
 from exactdocs.retrieval.adapters.driven.memory import (
+    InMemoryCallRates,
     ReadOnlyAgentAnswerCache,
     ReadOnlyHypothesisCache,
     ReadOnlySpendLedger,
@@ -19,7 +21,17 @@ from exactdocs.retrieval.adapters.driven.sqlite import (
     SqliteHypothesisCache,
     SqliteSpendLedger,
 )
-from exactdocs.retrieval.ports.driven import AgentAnswerCache, HypotheticalAnswerCache, SpendLedger
+from exactdocs.retrieval.ports.driven import (
+    AgentAnswerCache,
+    Answerer,
+    CallRates,
+    CandidateJudge,
+    Explorer,
+    HypotheticalAnswerCache,
+    HypotheticalAnswers,
+    Prices,
+    SpendLedger,
+)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -28,17 +40,21 @@ class Generation:
 
     spend: SpendLedger
     """Tracks model spend, including the judge and HyDE calls."""
+    prices: Prices
+    """Prices for the spend ledger."""
+    call_rates: CallRates
+    """Per-process limits on model calls."""
     hypotheses: HypotheticalAnswerCache
     """Cached hypothetical answers."""
     answers: AgentAnswerCache
     """Cached agent answers."""
-    judge: PydanticAiCandidateJudge
+    judge: CandidateJudge
     """Judges retrieved candidates."""
-    hyde: PydanticAiHypotheticalAnswers
+    hyde: HypotheticalAnswers
     """Generates hypothetical answers."""
-    explorer: PydanticAiExplorer
+    explorer: Explorer
     """Chooses articles to read."""
-    answerer: PydanticAiAnswerer
+    answerer: Answerer
     """Answers from the articles read."""
 
     @classmethod
@@ -65,6 +81,8 @@ class Generation:
             answers = ReadOnlyAgentAnswerCache(shared=answers)
         return cls(
             spend=spend,
+            prices=GenaiPrices(),
+            call_rates=InMemoryCallRates(),
             hypotheses=hypotheses,
             answers=answers,
             judge=PydanticAiCandidateJudge(ledger=spend),

@@ -19,7 +19,7 @@ class ListRolesUseCase:
         Returns:
             One entry per role, set or not.
         """
-        roles = await self.providers.instance_roles()
+        bindings = await self.providers.with_stored_thinking(None)
         return RoleListOut(
-            roles=[await role_out(self.providers, roles, role) for role in ModelRole]
+            roles=[await role_out(self.providers, bindings, role) for role in ModelRole]
         )

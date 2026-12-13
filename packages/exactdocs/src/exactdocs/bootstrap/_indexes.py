@@ -40,19 +40,22 @@ def vector_index(
     return SqliteVectorIndex(engine=engine, extension=sqlite_extension)
 
 
-def search_index(engine: AsyncEngine) -> SqliteSearchIndex | PostgresSearchChoice:
+def search_index(
+    engine: AsyncEngine,
+) -> tuple[SqliteSearchIndex | PostgresSearchChoice, PostgresSearchChoice | None]:
     """Build the text index, deferring the PostgreSQL choice until after migration.
 
     Args:
         engine: The catalog database.
 
     Returns:
-        The text index for both search and maintenance.
+        The index for search and maintenance, and the PostgreSQL choice to make at startup.
     """
     if not is_postgres(engine):
-        return SqliteSearchIndex(engine=engine)
+        return SqliteSearchIndex(engine=engine), None
     # The same rows either way; under pg_search, indexing a chunk set asks for no join scan.
     quiet = PostgresSearchIndex(engine=engine, write_settings=PG_SEARCH_QUIET_SCANS)
-    return PostgresSearchChoice(
+    choice = PostgresSearchChoice(
         full_text=PostgresSearchIndex(engine=engine), bm25=PgSearchIndex(engine=engine, table=quiet)
     )
+    return choice, choice

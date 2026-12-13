@@ -1,23 +1,24 @@
 from dataclasses import replace
 
 from exactdocs.retrieval.dtos import RoleOut
-from exactdocs.retrieval.models import InstanceRoles, LibraryAi, ModelRole
+from exactdocs.retrieval.models import InstanceRoles, ModelRole
 from exactdocs.retrieval.use_cases._providers._ai_providers import AiProviders
 from exactdocs.retrieval.use_cases._providers._bindings import RoleBindings
 
 
-async def role_out(providers: AiProviders, roles: InstanceRoles, role: ModelRole) -> RoleOut:
+async def role_out(providers: AiProviders, bindings: RoleBindings, role: ModelRole) -> RoleOut:
     """Describe one instance role: its model, its thinking level and whether it can take it.
 
     Args:
         providers: The instance's AI configuration.
-        roles: The instance's roles with their stored thinking levels.
+        bindings: The instance snapshot including stored thinking levels.
         role: The role.
 
     Returns:
         The role.
     """
-    binding = RoleBindings(roles=roles, ai=LibraryAi()).get(role)
+    roles = bindings.roles
+    binding = bindings.get(role)
     exists = binding is not None and await providers.profile(binding.ref.profile) is not None
     thinking = roles.thinking(role) if binding is None else binding.thinking
     return RoleOut(

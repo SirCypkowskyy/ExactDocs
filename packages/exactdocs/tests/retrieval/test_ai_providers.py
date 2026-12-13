@@ -90,7 +90,7 @@ async def test_read_only_providers_resolve_configured_roles_without_calling_a_mo
     )
 
     assert await providers.profiles() == [CORP]
-    assert await providers.instance_roles() == InstanceRoles(llm=CHAT)
+    assert (await providers.with_stored_thinking(None)).roles == InstanceRoles(llm=CHAT)
     check = await providers.check(ModelRole.LLM, CHAT)
     assert not check.ok
     assert check.error == "this process calls no AI model"

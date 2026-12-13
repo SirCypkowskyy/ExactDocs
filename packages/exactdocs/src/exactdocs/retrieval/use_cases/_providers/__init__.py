@@ -1,7 +1,6 @@
 """Resolve provider profiles and model roles for the current process."""
 
 from exactdocs.retrieval.use_cases._providers._ai_providers import AiProviders
-from exactdocs.retrieval.use_cases._providers._bindings import RoleBindings
 from exactdocs.retrieval.use_cases._providers._check_provider import CheckProviderUseCase
 from exactdocs.retrieval.use_cases._providers._check_roles import CheckRolesUseCase
 from exactdocs.retrieval.use_cases._providers._configuration import provider_configuration
@@ -29,7 +28,6 @@ __all__ = [
     "NoModelRoles",
     "NoStoredProfiles",
     "NoStoredThinking",
-    "RoleBindings",
     "SaveProviderUseCase",
     "SetRoleThinkingUseCase",
     "provider_configuration",

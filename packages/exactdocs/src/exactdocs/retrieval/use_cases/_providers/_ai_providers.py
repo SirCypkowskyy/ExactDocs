@@ -29,9 +29,7 @@ from exactdocs.retrieval.use_cases._providers._no_stored_thinking import NoStore
 class AiProviders:
     """The instance's AI configuration: profiles (configured and stored), roles and overrides.
 
-    Configured profiles (the environment, the TOML file) are read-only and shadow a stored one of
-    the same name. Everything is read at each call, so a profile edited over the REST API counts
-    at the next one without a restart.
+    Read-only profiles shadow stored profiles of the same name. REST edits apply on the next call.
     """
 
     configured_profiles: Sequence[ProviderProfile] = ()
@@ -49,20 +47,36 @@ class AiProviders:
     thinking_levels: RoleThinkingLevels = field(default_factory=NoStoredThinking)
     """The roles' thinking levels set over the REST API (#421); a configured level wins."""
 
-    async def instance_roles(self) -> InstanceRoles:
-        """The instance's roles with the thinking levels stored over the REST API.
+    def without_stored_thinking(self, ai: LibraryAi) -> RoleBindings:
+        """Resolve availability and model names without querying the thinking store.
 
-        A level set in the environment or the configuration file wins over a stored one.
+        Args:
+            ai: Library overrides or empty defaults for the instance.
 
         Returns:
-            The roles.
+            Bindings from configuration and library overrides alone.
+        """
+        return RoleBindings(roles=self.roles, ai=ai)
+
+    async def with_stored_thinking(
+        self, library: str | None, ai: LibraryAi | None = None
+    ) -> RoleBindings:
+        """Include stored levels for model calls and role settings. Configuration wins.
+
+        Args:
+            library: Library ID or ``None`` for the instance.
+            ai: Overrides already read by the caller.
+
+        Returns:
+            Bindings with the effective thinking levels.
         """
         stored = await self.thinking_levels.levels()
-        return replace(
+        roles = replace(
             self.roles,
             llm_thinking=self.roles.llm_thinking or stored.get(ModelRole.LLM),
             judge_thinking=self.roles.judge_thinking or stored.get(ModelRole.JUDGE),
         )
+        return RoleBindings(roles=roles, ai=await self._overrides(library, ai))
 
     async def bindings(self) -> list[RoleBinding]:
         """Resolve the instance's roles outside any library, with their thinking levels.
@@ -70,7 +84,7 @@ class AiProviders:
         Returns:
             One binding per role that is set (the judge may default to the LLM).
         """
-        return RoleBindings(roles=await self.instance_roles(), ai=LibraryAi()).all()
+        return (await self.with_stored_thinking(None)).all()
 
     async def thinking_of(self, role: ModelRole, ai: LibraryAi) -> ThinkingLevel | None:
         """Resolve the thinking level a role's calls send for a library.
@@ -82,7 +96,7 @@ class AiProviders:
         Returns:
             The level, or ``None`` for the provider's default.
         """
-        binding = RoleBindings(roles=await self.instance_roles(), ai=ai).get(role)
+        binding = (await self.with_stored_thinking(None, ai)).get(role)
         return None if binding is None else binding.thinking
 
     async def thinking_problem(self, binding: RoleBinding) -> str | None:
@@ -160,11 +174,8 @@ class AiProviders:
         Returns:
             The roles.
         """
-        return [
-            b.role
-            for b in RoleBindings(roles=self.roles, ai=LibraryAi()).all()
-            if b.ref.profile == name
-        ]
+        bindings = self.without_stored_thinking(LibraryAi())
+        return [b.role for b in bindings.all() if b.ref.profile == name]
 
     async def _overrides(self, library: str | None, ai: LibraryAi | None) -> LibraryAi:
         """Use the caller's snapshot, or load the library's overrides once.
@@ -194,25 +205,24 @@ class AiProviders:
         """
         overrides = await self._overrides(library, ai)
         found: set[ModelRole] = set()
-        for binding in RoleBindings(roles=self.roles, ai=overrides).all():
+        for binding in self.without_stored_thinking(overrides).all():
             if await self.profile(binding.ref.profile) is not None:
                 found.add(binding.role)
         return frozenset(found)
 
     async def _resolve(
-        self, role: ModelRole, roles: InstanceRoles, ai: LibraryAi
+        self, role: ModelRole, bindings: RoleBindings
     ) -> tuple[RoleBinding, ProviderProfile] | None:
         """Pair the effective binding with the current profile.
 
         Args:
             role: The requested role.
-            roles: Instance settings, including stored thinking levels for model calls.
-            ai: Library overrides.
+            bindings: Role snapshot for this lookup.
 
         Returns:
             The binding and profile, or ``None`` if either is missing.
         """
-        binding = RoleBindings(roles=roles, ai=ai).get(role)
+        binding = bindings.get(role)
         if binding is None:
             return None
         profile = await self.profile(binding.ref.profile)
@@ -231,15 +241,12 @@ class AiProviders:
         Returns:
             The model and profile, or ``None`` when the role does not resolve.
         """
-        found = await self._resolve(role, self.roles, await self._overrides(library, ai))
+        overrides = await self._overrides(library, ai)
+        found = await self._resolve(role, self.without_stored_thinking(overrides))
         return None if found is None else (found[0].ref, found[1])
 
     async def model_for(self, role: ModelRole, library: str) -> object | None:
         """Build the model a role uses for a library, from the profile as it is now.
-
-        The path every AI pipeline takes (#91 onwards): resolve the role (the library's override,
-        else the instance's), read the profile (so an edit over the REST API counts at once), and
-        let the factory build it. A library with AI off gets nothing, and nothing is sent.
 
         Args:
             role: The role.
@@ -248,8 +255,7 @@ class AiProviders:
         Returns:
             An opaque handle, or ``None`` when the role does not resolve for the library.
         """
-        roles = await self.instance_roles()
-        found = await self._resolve(role, roles, await self._overrides(library, None))
+        found = await self._resolve(role, await self.with_stored_thinking(library))
         if found is None:
             return None
         binding, profile = found
