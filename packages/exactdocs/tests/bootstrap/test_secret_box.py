@@ -14,13 +14,13 @@ from sqlalchemy import text
 
 from databases import SQL_BACKENDS
 from exactdocs.bootstrap import secret_box
-from exactdocs.bootstrap._keys import hyde_cache_key
+from exactdocs.bootstrap._instance_secrets import hyde_cache_key
+from exactdocs.bootstrap.constants import AGENT_CACHE_PURPOSE, HYDE_CACHE_PURPOSE, KEY_FILE
 from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE as CREDENTIALS
-from exactdocs.bootstrap.constants import HYDE_CACHE_PURPOSE, KEY_FILE
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.database import StartupError, migrate, open_database
 from exactdocs.bootstrap.secret_box import FernetSecretBox, derived_key
-from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.ingestion.adapters.driven.known_hosts import seed_known_hosts
 from exactdocs.ingestion.adapters.driven.memory import InMemoryCredentialVault
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteCredentialVault
@@ -28,6 +28,8 @@ from exactdocs.ingestion.constants import PINNED
 from exactdocs.ingestion.errors import CredentialsRequiredError
 from exactdocs.ingestion.models import AccessToken, DeployKey
 from exactdocs.ingestion.ports import CredentialVault
+from exactdocs.retrieval.models import RetrievalMode
+from exactdocs.retrieval.use_cases import AgenticPipeline, HydePipeline, SearchDocsUseCase
 from exactdocs_kernel import SealedTextUnreadableError
 
 SECRET = "k" * 40
@@ -392,3 +394,24 @@ def test_the_hyde_cache_key_is_derived_for_its_own_purpose_and_never_created_rea
     created = hyde_cache_key(fresh, create=True)
     assert created is not None
     assert hyde_cache_key(fresh, create=False) == created
+
+
+async def test_each_search_cache_gets_the_key_for_its_own_purpose(tmp_path: Path) -> None:
+    settings = Settings(
+        data_dir=tmp_path,
+        secret_key=SecretStr(SECRET),
+        ai=AiSettings.model_validate({"agentic_cache": {"enabled": True}}),
+    )
+    container = Container.build(settings)
+    try:
+        search = container.retrieval.search_docs
+        assert isinstance(search, SearchDocsUseCase)
+        hyde = search.modes.pipelines[RetrievalMode.HYBRID_HYDE]
+        agent = search.modes.pipelines[RetrievalMode.AGENTIC]
+        assert isinstance(hyde, HydePipeline)
+        assert isinstance(agent, AgenticPipeline)
+        assert agent.cache is not None
+        assert hyde.cache_key == derived_key(SECRET, HYDE_CACHE_PURPOSE)
+        assert agent.cache.key == derived_key(SECRET, AGENT_CACHE_PURPOSE)
+    finally:
+        await container.engine.dispose()

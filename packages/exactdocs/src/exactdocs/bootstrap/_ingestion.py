@@ -4,14 +4,15 @@ from collections.abc import Mapping
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from exactdocs.bootstrap._keys import secret_box
+from exactdocs.bootstrap._instance_secrets import secret_box
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
 from exactdocs.bootstrap.caller import current_person
 from exactdocs.bootstrap.connections import CatalogAndRetrievalForIngestion
-from exactdocs.bootstrap.constants import WEBHOOK_SECRETS_PURPOSE
+from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE, WEBHOOK_SECRETS_PURPOSE
 from exactdocs.bootstrap.database import is_postgres
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.telemetry import traced_job, traced_jobs
+from exactdocs.catalog import CatalogModule
 from exactdocs.ingestion import IngestionModule, TagLocks, collect_job, import_job
 from exactdocs.ingestion.adapters.driven.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.adapters.driven.dbos import (
@@ -41,6 +42,7 @@ from exactdocs.ingestion.ports.driven import (
     RepositoryFiles,
     RepositoryTree,
 )
+from exactdocs.retrieval import RetrievalModule
 from exactdocs_kernel import SystemClock
 
 
@@ -116,7 +118,8 @@ def build_ingestion(
     settings: Settings,
     engine: AsyncEngine,
     *,
-    providers: CatalogAndRetrievalForIngestion,
+    catalog: CatalogModule,
+    retrieval: RetrievalModule,
     vault: SqliteCredentialVault,
     access: IdentityAccessPolicy,
     remote: GitRemote,
@@ -131,7 +134,8 @@ def build_ingestion(
     Args:
         settings: Runtime configuration.
         engine: The server database.
-        providers: Catalog and retrieval bridges.
+        catalog: Supplies library metadata and manifests.
+        retrieval: Indexes imported chunks.
         vault: Repository credentials.
         access: The server's library policy.
         remote: Lists refs.
@@ -144,6 +148,7 @@ def build_ingestion(
     Returns:
         The wired ingestion module.
     """
+    providers = CatalogAndRetrievalForIngestion.of(catalog=catalog, retrieval=retrieval)
     tag_locks = _library_locks(engine, "tags")
     handlers, recovery_hooks = _imports(
         settings, providers, vault, tag_locks, gateway, chunker, renames, files
@@ -190,3 +195,16 @@ def build_ingestion(
         access=access,
         requester=current_person,
     )
+
+
+def credential_vault(settings: Settings, engine: AsyncEngine) -> SqliteCredentialVault:
+    """Open repository credentials before the server sets up identity.
+
+    Args:
+        settings: Instance secrets.
+        engine: The server database.
+
+    Returns:
+        The vault shared by imports and repository management.
+    """
+    return SqliteCredentialVault(engine=engine, box=secret_box(settings, CREDENTIALS_KEY_PURPOSE))

@@ -67,7 +67,7 @@ Keep public imports stable by re-exporting the names in `__init__.py` and listin
 
 Then build it in bootstrap (pick its driven adapters) and expose it in `bootstrap/http.py` and
 `bootstrap/mcp.py`. Put the wiring in the private bootstrap module for that area (`_ingestion.py`,
-`_accounts.py`, `_generation.py`, ...) or a new one, and connect cross-domain bridges through
+`_identity_wiring.py`, `_generation.py`, ...) or a new one, and connect cross-domain bridges through
 `bootstrap/connections/`. Keep `bootstrap/container.py` to composing those pieces: the debt check
 fails a PR that adds imports to it. The architecture tests pick the new folder up
 automatically.
@@ -90,8 +90,10 @@ class SearchableVersions(Protocol):
 
 In **bootstrap/bridges/**, implement it with the provider's *driving* port, in a module of its
 own under the consumer's group (`_retrieval/`), and re-export it from the group and from
-`bridges/__init__.py`. Add it to the consumer's connection in **bootstrap/connections/** and pass
-it on in `container.py`. See `CatalogSearchableVersions` and `CatalogForRetrieval`.
+`bridges/__init__.py`. Add it to the consumer's connection in **bootstrap/connections/** and
+pass it to the consumer in its builder. Retrieval uses `CatalogForRetrieval` in
+`bootstrap/_read_side.py` (see `CatalogSearchableVersions`). Ingestion uses
+`CatalogAndRetrievalForIngestion` in `bootstrap/_ingestion.py`.
 
 ## Shared code
 

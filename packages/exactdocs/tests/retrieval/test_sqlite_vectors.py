@@ -8,8 +8,9 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from exactdocs.bootstrap._indexes import vector_index
 from exactdocs.bootstrap.backup import create_backup, restore_backup
-from exactdocs.bootstrap.container import Container, vector_index
+from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.database import open_database
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteChunkRepository

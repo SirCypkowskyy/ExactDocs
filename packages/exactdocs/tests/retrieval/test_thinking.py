@@ -436,3 +436,22 @@ async def test_a_librarys_own_levels_are_stored_with_it(
     await modes.save(LIB, None, ai)
 
     assert await modes.ai_of(LIB) == ai
+
+
+async def test_role_snapshots_distinguish_configured_and_stored_thinking() -> None:
+    roles = InstanceRoles(llm=GEMINI)
+    world = _world(roles)
+    await world.levels.save(ModelRole.LLM, LOW)
+    providers = AiProviders(roles=roles, library_modes=world.modes, thinking_levels=world.levels)
+
+    configured = providers.without_stored_thinking(LibraryAi()).get(ModelRole.JUDGE)
+    effective = (await providers.with_stored_thinking(None)).get(ModelRole.JUDGE)
+    assert configured is not None
+    assert configured.thinking is None
+    assert effective is not None
+    assert effective.thinking == LOW
+
+    await world.modes.save(LIB, None, LibraryAi(llm_thinking=MINIMAL))
+    overridden = (await providers.with_stored_thinking(LIB)).get(ModelRole.JUDGE)
+    assert overridden is not None
+    assert overridden.thinking == MINIMAL

@@ -108,9 +108,9 @@ checks it), so none depends on another's adapter to seal a secret.
     - Every box is built from the same secret key with a `purpose`: the HKDF `info` its Fernet key
       is derived for.
     - Bootstrap builds one box per use and passes it to that domain's adapter, so a text sealed
-      for one use (a table, a domain) never opens in another. `bootstrap/container.py` builds most
-      of them; the sign-in box is built in `bootstrap/_accounts.py` and the webhook box in
-      `bootstrap/_ingestion.py`.
+      for one use (a table, a domain) never opens in another. Each builder selects the purpose.
+      `_identity_wiring.py` handles sign-in, `_ingestion.py` handles repository credentials and
+      webhook secrets, and `_ai_startup.py` handles provider keys.
     - Ingestion's repository credentials use `CREDENTIALS_KEY_PURPOSE`
       (`b"exactdocs credentials v1"`, in `bootstrap/constants.py`), the context they were always
       sealed with.

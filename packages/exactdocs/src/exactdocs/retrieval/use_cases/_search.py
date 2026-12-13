@@ -358,7 +358,7 @@ from exactdocs.retrieval.ports.driven import (
     VectorIndex,
     VersionArticles,
 )
-from exactdocs.retrieval.use_cases._providers import AiProviders, RoleBindings, without_thinking
+from exactdocs.retrieval.use_cases._providers import AiProviders, without_thinking
 from exactdocs.retrieval.use_cases._section_cost import section_cost
 from exactdocs_kernel import NOTICE, Clock, SystemClock, inside, respelled, respelled_note
 
@@ -1281,7 +1281,7 @@ class RetrievalModes:
         """
         if self.providers is None:
             return {}
-        bindings = RoleBindings(roles=self.providers.roles, ai=ai)
+        bindings = self.providers.without_stored_thinking(ai)
         return {role: b.ref.model for role in roles if (b := bindings.get(role)) is not None}
 
     async def registry(self, library: str | None, ai: LibraryAi | None = None) -> ModeRegistry:

@@ -33,9 +33,10 @@ class SetRoleThinkingUseCase:
         if self.providers.roles.thinking(role) is not None:
             raise RoleConfiguredError(role.value)
         field_name = f"{role.value}_thinking"
-        roles = replace(await self.providers.instance_roles(), **{field_name: command.thinking})
+        bindings = await self.providers.with_stored_thinking(None)
+        roles = replace(bindings.roles, **{field_name: command.thinking})
         if command.thinking is not None:  # only the level being set is checked
             only = replace(without_thinking(roles), **{field_name: command.thinking})
             await self.providers.refuse_unsupported_thinking(only, LibraryAi())
         await self.providers.thinking_levels.save(role, command.thinking)
-        return await role_out(self.providers, roles, role)
+        return await role_out(self.providers, replace(bindings, roles=roles), role)

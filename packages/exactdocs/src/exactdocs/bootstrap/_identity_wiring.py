@@ -3,7 +3,7 @@
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from exactdocs.bootstrap._identity import WiredIdentity
-from exactdocs.bootstrap._keys import secret_box
+from exactdocs.bootstrap._instance_secrets import secret_box
 from exactdocs.bootstrap._network import outbound_network
 from exactdocs.bootstrap.bridges import (
     IdentityAccessPolicy,
