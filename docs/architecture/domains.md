@@ -74,7 +74,7 @@ An architecture test (`tests/architecture/test_bridge_direction.py`) reads the i
 bridge class in `bootstrap/bridges/`: the consumer's `models` / `ports.driven` on one side, the
 provider's `ports.driving` / `dtos` on the other. Only the edges above pass.
 
-Each bridge is filed under its consumer: `bridges/_retrieval/`, `bridges/_ingestion.py`,
+Each bridge is filed under its consumer: `bridges/_retrieval/`, `bridges/_ingestion/`,
 `bridges/_usage.py`. `IdentityAccessPolicy` serves three consumers, so it sits beside the groups.
 The same test fails a bridge filed under another consumer, and one with a single consumer that
 sits outside its group. Callers import every bridge from `exactdocs.bootstrap.bridges`.

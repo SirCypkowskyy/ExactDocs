@@ -85,28 +85,6 @@ packages/exactdocs/src/exactdocs/bootstrap/backup.py	class-helper	sweep_stale_st
 packages/exactdocs/src/exactdocs/bootstrap/backup.py	extra-class	BackupSummary	1
 packages/exactdocs/src/exactdocs/bootstrap/backup.py	extra-class	RestoreSummary	1
 packages/exactdocs/src/exactdocs/bootstrap/backup.py	module-size	lines	398
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	class-helper	_index_command	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	class-helper	_removed	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	class-helper	_store_command	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	class-helper	_tag_sources	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	CatalogCollector	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	CatalogCreationIds	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	CatalogImportedTags	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	CatalogKnownLibraries	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	CatalogLibraryLogos	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	CatalogLibrarySettings	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	CatalogLibrarySources	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	CatalogManualTags	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	CatalogNewLibraries	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	CatalogRemovals	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	CatalogStoredArticles	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	CatalogVersionCopier	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	CatalogVersionPublisher	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	RetrievalChunkIndex	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	RetrievalCollector	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	RetrievalGuidancePolicy	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	extra-class	RetrievalVersionEmbedder	1	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion.py	module-size	lines	830	packages/exactdocs/src/exactdocs/bootstrap/bridges.py
 packages/exactdocs/src/exactdocs/bootstrap/cli.py	module-size	lines	1946
 packages/exactdocs/src/exactdocs/bootstrap/cli_library.py	class-helper	_all_libraries	1
 packages/exactdocs/src/exactdocs/bootstrap/cli_library.py	class-helper	_checked	1
