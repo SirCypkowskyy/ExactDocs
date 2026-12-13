@@ -34,7 +34,11 @@ def observed():
     package = next(module for module in modules if module.name == BRIDGE_ROOT)
     assert package.exports
     result = analyze(modules)
-    assert set(result.bridges) == set(package.exports)
+    found, exported = set(result.bridges), set(package.exports)
+    assert found == exported, (
+        f"not exported: {sorted(found - exported)}; "
+        f"exported but no bridge: {sorted(exported - found)}"
+    )
     errors = [
         d
         for d in result.diagnostics
@@ -51,13 +55,6 @@ def test_every_bridge_points_from_a_consumer_to_a_provider_that_is_allowed(obser
     for consumer, provider in actual:
         graph.add(consumer, provider)
     graph.prepare()
-
-
-def test_each_bridge_points_only_where_allowed(observed) -> None:
-    for bridge, pairs in observed.items():
-        edges = {(consumer, provider) for consumer, provider in pairs}
-        assert edges, f"{bridge} names no consumer or no provider"
-        assert edges <= BRIDGE_DIRECTIONS, bridge
 
 
 def test_the_catalog_bridge_is_read_as_retrieval_to_catalog(observed) -> None:
