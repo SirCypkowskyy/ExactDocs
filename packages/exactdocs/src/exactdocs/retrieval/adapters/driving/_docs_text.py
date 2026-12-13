@@ -18,6 +18,20 @@ def one_line(text: str) -> str:
     return " ".join(text.split())
 
 
+def format_libraries(matches: Sequence[LibraryMatchOut]) -> str:
+    """Format the ranked library listing for resolve-library-id.
+
+    Args:
+        matches: Matches in relevance order.
+
+    Returns:
+        The complete listing or the no-match message.
+    """
+    if not matches:
+        return "No libraries found matching the provided name."
+    return "Available Libraries:\n\n" + "\n----------\n".join(format_library(m) for m in matches)
+
+
 def format_library(match: LibraryMatchOut) -> str:
     """One library in context7's list format (title, ID, description, versions, source).
 

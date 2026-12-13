@@ -34,7 +34,7 @@ below. ExactDocs refuses unknown arguments (tested). Length caps: `libraryName` 
 
 Output text format (`Available Libraries:` and the `- Title:` / `- Context7-compatible library
 ID:` / `- Description:` / `- Versions:` / `- Source:` lines, entries separated by `----------`)
-is mirrored by `exactdocs.retrieval.adapters.driving._docs_text.format_library` and pinned by a
+is mirrored by `exactdocs.retrieval.adapters.driving._docs_text.format_libraries` and pinned by a
 golden-text test in `tests/retrieval/test_resolve_library_id.py`.
 
 ## The `query-docs` payload
