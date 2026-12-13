@@ -4,7 +4,6 @@ import tailwindcss from "@tailwindcss/vite";
 import { tanstackRouter } from "@tanstack/router-plugin/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
-import policy from "./scripts/constants.json" with { type: "json" };
 import { thirdPartyNotices } from "./scripts/third-party-notices.ts";
 
 const apiTarget = process.env.EXACTDOCS_API_URL ?? "http://localhost:3000";
@@ -32,7 +31,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
-    setupFiles: policy.setupFiles,
+    setupFiles: ["./src/test/setup.ts"],
     css: false,
     // The busiest tests (user-event flows of a whole form) take ~1.5-2 s of CPU on an idle machine
     // and passed 5 s when the CPU was shared (the suite run beside CPU burners); the ~2.5 s polling
