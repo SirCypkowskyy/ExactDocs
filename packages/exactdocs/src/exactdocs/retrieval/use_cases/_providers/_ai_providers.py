@@ -11,7 +11,6 @@ from exactdocs.retrieval.models import (
     ProviderProfile,
     RoleBinding,
     ThinkingLevel,
-    bind_role,
 )
 from exactdocs.retrieval.ports.driven import (
     LibraryModes,
@@ -20,7 +19,7 @@ from exactdocs.retrieval.ports.driven import (
     RoleThinkingLevels,
     SecretBox,
 )
-from exactdocs.retrieval.use_cases._providers._bindings import bound_roles
+from exactdocs.retrieval.use_cases._providers._bindings import RoleBindings
 from exactdocs.retrieval.use_cases._providers._no_model_factory import NoModelFactory
 from exactdocs.retrieval.use_cases._providers._no_stored_profiles import NoStoredProfiles
 from exactdocs.retrieval.use_cases._providers._no_stored_thinking import NoStoredThinking
@@ -35,7 +34,7 @@ class AiProviders:
     at the next one without a restart.
     """
 
-    configured: Sequence[ProviderProfile] = ()
+    configured_profiles: Sequence[ProviderProfile] = ()
     """The environment's and the file's profiles."""
     stored: ProviderProfiles = field(default_factory=NoStoredProfiles)
     """The profiles managed over the REST API."""
@@ -71,7 +70,7 @@ class AiProviders:
         Returns:
             One binding per role that is set (the judge may default to the LLM).
         """
-        return bound_roles(await self.instance_roles(), LibraryAi())
+        return RoleBindings(roles=await self.instance_roles(), ai=LibraryAi()).all()
 
     async def thinking_of(self, role: ModelRole, ai: LibraryAi) -> ThinkingLevel | None:
         """Resolve the thinking level a role's calls send for a library.
@@ -83,7 +82,7 @@ class AiProviders:
         Returns:
             The level, or ``None`` for the provider's default.
         """
-        binding = bind_role(role, await self.instance_roles(), ai)
+        binding = RoleBindings(roles=await self.instance_roles(), ai=ai).get(role)
         return None if binding is None else binding.thinking
 
     async def thinking_problem(self, binding: RoleBinding) -> str | None:
@@ -112,8 +111,9 @@ class AiProviders:
         Raises:
             ThinkingUnsupportedError: A role's model cannot take its level.
         """
+        proposed = RoleBindings(roles=roles, ai=ai)
         for role in (ModelRole.LLM, ModelRole.JUDGE):
-            binding = bind_role(role, roles, ai)
+            binding = proposed.get(role)
             if binding is None or binding.thinking is None:
                 continue
             if (reason := await self.thinking_problem(binding)) is not None:
@@ -128,7 +128,7 @@ class AiProviders:
         Returns:
             The profile, or ``None``.
         """
-        return next((p for p in self.configured if p.name == name), None)
+        return next((p for p in self.configured_profiles if p.name == name), None)
 
     async def profile(self, name: str) -> ProviderProfile | None:
         """Find a profile: a configured one first, then a stored one.
@@ -147,9 +147,9 @@ class AiProviders:
         Returns:
             The profiles.
         """
-        names = {p.name for p in self.configured}
+        names = {p.name for p in self.configured_profiles}
         stored = [p for p in await self.stored.all() if p.name not in names]
-        return [*sorted(self.configured, key=lambda p: p.name), *stored]
+        return [*sorted(self.configured_profiles, key=lambda p: p.name), *stored]
 
     def roles_using(self, name: str) -> list[ModelRole]:
         """Name the instance roles set to one of a profile's models.
@@ -160,7 +160,11 @@ class AiProviders:
         Returns:
             The roles.
         """
-        return [b.role for b in bound_roles(self.roles, LibraryAi()) if b.ref.profile == name]
+        return [
+            b.role
+            for b in RoleBindings(roles=self.roles, ai=LibraryAi()).all()
+            if b.ref.profile == name
+        ]
 
     async def _overrides(self, library: str | None, ai: LibraryAi | None) -> LibraryAi:
         """Use the caller's snapshot, or load the library's overrides once.
@@ -176,11 +180,13 @@ class AiProviders:
             return ai
         return LibraryAi() if library is None else await self.library_modes.ai_of(library)
 
-    async def configured_roles(self, library: str, ai: LibraryAi | None) -> frozenset[ModelRole]:
+    async def configured(
+        self, library: str | None, ai: LibraryAi | None = None
+    ) -> frozenset[ModelRole]:
         """Find the roles with profiles, without loading thinking levels.
 
         Args:
-            library: The library ID.
+            library: Library ID or ``None`` for the instance.
             ai: Overrides about to be stored, or ``None`` to read the current ones.
 
         Returns:
@@ -188,7 +194,7 @@ class AiProviders:
         """
         overrides = await self._overrides(library, ai)
         found: set[ModelRole] = set()
-        for binding in bound_roles(self.roles, overrides):
+        for binding in RoleBindings(roles=self.roles, ai=overrides).all():
             if await self.profile(binding.ref.profile) is not None:
                 found.add(binding.role)
         return frozenset(found)
@@ -206,7 +212,7 @@ class AiProviders:
         Returns:
             The binding and profile, or ``None`` if either is missing.
         """
-        binding = bind_role(role, roles, ai)
+        binding = RoleBindings(roles=roles, ai=ai).get(role)
         if binding is None:
             return None
         profile = await self.profile(binding.ref.profile)

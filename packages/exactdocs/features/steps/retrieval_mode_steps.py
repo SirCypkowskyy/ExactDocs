@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings
-from exactdocs.retrieval.adapters.driven.memory import StaticModelRoles
+from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
 from exactdocs.retrieval.models import ModelRole, PipelineAnswer, PipelineRequest, RetrievalMode
 from steps.http_steps import DEMO_COOKIE, SESSION_COOKIE
 

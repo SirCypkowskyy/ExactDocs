@@ -1,6 +1,7 @@
 """Defaults for processes that read configuration without storage or model access."""
 
 from collections.abc import Sequence
+from dataclasses import replace
 
 from exactdocs.retrieval.models import InstanceRoles, ProviderProfile
 from exactdocs.retrieval.ports.driven import (
@@ -11,9 +12,6 @@ from exactdocs.retrieval.ports.driven import (
     SecretBox,
 )
 from exactdocs.retrieval.use_cases._providers._ai_providers import AiProviders
-from exactdocs.retrieval.use_cases._providers._no_model_factory import NoModelFactory
-from exactdocs.retrieval.use_cases._providers._no_stored_profiles import NoStoredProfiles
-from exactdocs.retrieval.use_cases._providers._no_stored_thinking import NoStoredThinking
 
 
 def provider_configuration(
@@ -40,12 +38,13 @@ def provider_configuration(
     Returns:
         A snapshot of configured profiles with live access to the supplied stores.
     """
-    return AiProviders(
-        configured=tuple(configured),
-        stored=stored or NoStoredProfiles(),
-        roles=roles or InstanceRoles(),
-        library_modes=library_modes,
-        factory=factory or NoModelFactory(),
-        box=box,
-        thinking_levels=thinking_levels or NoStoredThinking(),
+    defaults = AiProviders(
+        configured_profiles=tuple(configured), library_modes=library_modes, box=box
+    )
+    return replace(
+        defaults,
+        stored=stored or defaults.stored,
+        roles=roles or defaults.roles,
+        factory=factory or defaults.factory,
+        thinking_levels=thinking_levels or defaults.thinking_levels,
     )

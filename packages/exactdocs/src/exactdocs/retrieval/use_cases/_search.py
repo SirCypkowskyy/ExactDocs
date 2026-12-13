@@ -285,7 +285,6 @@ from exactdocs.retrieval.models import (
     article_chunk_rows,
     article_groups,
     as_float32,
-    bind_role,
     caller_audience,
     checked_vector,
     convex_fusion,
@@ -359,7 +358,7 @@ from exactdocs.retrieval.ports.driven import (
     VectorIndex,
     VersionArticles,
 )
-from exactdocs.retrieval.use_cases._providers import AiProviders, without_thinking
+from exactdocs.retrieval.use_cases._providers import AiProviders, RoleBindings, without_thinking
 from exactdocs.retrieval.use_cases._section_cost import section_cost
 from exactdocs_kernel import NOTICE, Clock, SystemClock, inside, respelled, respelled_note
 
@@ -1254,11 +1253,11 @@ class RetrievalModes:
     policy: ModePolicy = field(default_factory=ModePolicy)
     """The mode rules and the accounts' own modes (#731); by default nothing limits anyone."""
 
-    async def for_caller(self, library: str, ai: LibraryAi | None = None) -> ModeRegistry:
+    async def for_caller(self, library: str | None, ai: LibraryAi | None = None) -> ModeRegistry:
         """Say which modes the account of the current request may name for a library's searches.
 
         Args:
-            library: The library, any letter case; empty for the instance's own roles.
+            library: The library, any letter case; ``None`` for the instance.
             ai: The library's overrides; ``None``: the stored.
 
         Returns:
@@ -1282,14 +1281,14 @@ class RetrievalModes:
         """
         if self.providers is None:
             return {}
-        bound = {role: bind_role(role, self.providers.roles, ai) for role in roles}
-        return {role: b.ref.model for role, b in bound.items() if b is not None}
+        bindings = RoleBindings(roles=self.providers.roles, ai=ai)
+        return {role: b.ref.model for role in roles if (b := bindings.get(role)) is not None}
 
-    async def registry(self, library: str, ai: LibraryAi | None = None) -> ModeRegistry:
+    async def registry(self, library: str | None, ai: LibraryAi | None = None) -> ModeRegistry:
         """Say which modes can run now for a library's searches.
 
         Args:
-            library: The library, any letter case: roles can differ per library.
+            library: Library ID or ``None`` for the instance.
             ai: The library's overrides as they are about to be stored; ``None``: the stored.
 
         Returns:
@@ -3610,7 +3609,7 @@ class GetVectorStoreStateUseCase:
         if vectors is None:
             return VectorStoreStateOut(requirement=None, available=None)
         # A library without overrides: the instance's roles (no library overrides the embedder).
-        roles = await self.modes.roles.configured("", LibraryAi())
+        roles = await self.modes.roles.configured(None)
         if ModelRole.EMBEDDING not in roles:
             return VectorStoreStateOut(requirement=vectors.requirement(), available=None)
         return VectorStoreStateOut(
@@ -4050,7 +4049,7 @@ class ListModesUseCase:
             The modes available with the instance's roles that the account of the current
             request may use (its mode rules, #731).
         """
-        return ModesOut(modes=list((await self.modes.for_caller("", LibraryAi())).usable()))
+        return ModesOut(modes=list((await self.modes.for_caller(None)).usable()))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -4136,7 +4135,7 @@ async def _account_retrieval(modes: RetrievalModes, account: str) -> AccountRetr
         Its own mode, the mode a search without one runs in on a library with no mode of its
         own, and each mode's state for the instance's own roles.
     """
-    registry = await modes.for_caller("", LibraryAi())
+    registry = await modes.for_caller(None)
     own = await modes.policy.own(account)
     choice = registry.choose(asked=None, account=own, library=None, instance=modes.instance_mode)
     return AccountRetrievalOut(
@@ -4190,7 +4189,7 @@ class SetAccountRetrievalUseCase:
         """
         mode = None
         if command.mode is not None:
-            mode = (await self.modes.for_caller("", LibraryAi())).check(command.mode)
+            mode = (await self.modes.for_caller(None)).check(command.mode)
         await self.modes.policy.settings.set_account_mode(command.account, mode)
         return await _account_retrieval(self.modes, command.account)
 
@@ -4216,7 +4215,7 @@ class ListModeRulesUseCase:
             rules=[ModeRuleOut.from_model(rule) for rule in await self.modes.policy.rules()],
             instance_mode=self.modes.instance_mode,
             # Not limited to the operator's own account: a rule is written for other accounts.
-            modes=ModeStatusOut.all_of(await self.modes.registry("", LibraryAi())),
+            modes=ModeStatusOut.all_of(await self.modes.registry(None)),
         )
 
 

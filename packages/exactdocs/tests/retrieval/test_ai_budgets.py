@@ -165,7 +165,9 @@ class FakePipeline:
 class Roles:
     roles: frozenset[ModelRole]
 
-    async def configured(self, library: str, ai: LibraryAi | None = None) -> frozenset[ModelRole]:
+    async def configured(
+        self, library: str | None, ai: LibraryAi | None = None
+    ) -> frozenset[ModelRole]:
         del library, ai
         return self.roles
 

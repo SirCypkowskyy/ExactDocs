@@ -1,8 +1,9 @@
 from dataclasses import replace
 
 from exactdocs.retrieval.dtos import RoleOut
-from exactdocs.retrieval.models import InstanceRoles, LibraryAi, ModelRole, bind_role
+from exactdocs.retrieval.models import InstanceRoles, LibraryAi, ModelRole
 from exactdocs.retrieval.use_cases._providers._ai_providers import AiProviders
+from exactdocs.retrieval.use_cases._providers._bindings import RoleBindings
 
 
 async def role_out(providers: AiProviders, roles: InstanceRoles, role: ModelRole) -> RoleOut:
@@ -16,7 +17,7 @@ async def role_out(providers: AiProviders, roles: InstanceRoles, role: ModelRole
     Returns:
         The role.
     """
-    binding = bind_role(role, roles, LibraryAi())
+    binding = RoleBindings(roles=roles, ai=LibraryAi()).get(role)
     exists = binding is not None and await providers.profile(binding.ref.profile) is not None
     thinking = roles.thinking(role) if binding is None else binding.thinking
     return RoleOut(

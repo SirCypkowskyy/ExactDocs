@@ -1,6 +1,7 @@
 """Resolve provider profiles and model roles for the current process."""
 
 from exactdocs.retrieval.use_cases._providers._ai_providers import AiProviders
+from exactdocs.retrieval.use_cases._providers._bindings import RoleBindings
 from exactdocs.retrieval.use_cases._providers._check_provider import CheckProviderUseCase
 from exactdocs.retrieval.use_cases._providers._check_roles import CheckRolesUseCase
 from exactdocs.retrieval.use_cases._providers._configuration import provider_configuration
@@ -12,7 +13,6 @@ from exactdocs.retrieval.use_cases._providers._no_model_factory import NoModelFa
 from exactdocs.retrieval.use_cases._providers._no_model_roles import NoModelRoles
 from exactdocs.retrieval.use_cases._providers._no_stored_profiles import NoStoredProfiles
 from exactdocs.retrieval.use_cases._providers._no_stored_thinking import NoStoredThinking
-from exactdocs.retrieval.use_cases._providers._profile_model_roles import ProfileModelRoles
 from exactdocs.retrieval.use_cases._providers._roles import without_thinking
 from exactdocs.retrieval.use_cases._providers._save_provider import SaveProviderUseCase
 from exactdocs.retrieval.use_cases._providers._set_role_thinking import SetRoleThinkingUseCase
@@ -29,7 +29,7 @@ __all__ = [
     "NoModelRoles",
     "NoStoredProfiles",
     "NoStoredThinking",
-    "ProfileModelRoles",
+    "RoleBindings",
     "SaveProviderUseCase",
     "SetRoleThinkingUseCase",
     "provider_configuration",
