@@ -1723,7 +1723,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	register_tools	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	search_packing	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	extra-class	_UntrustedText	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	module-size	lines	571
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	module-size	lines	566
 packages/exactdocs/src/exactdocs/retrieval/constants.py	module-size	lines	2522
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_model_of	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_normalize_tags	1

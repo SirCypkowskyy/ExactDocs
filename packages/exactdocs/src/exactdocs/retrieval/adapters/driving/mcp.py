@@ -35,7 +35,7 @@ from prefab_ui.components import (
 from prefab_ui.rx import Rx
 from pydantic import Field
 
-from exactdocs.retrieval.adapters.driving._docs_text import format_docs, format_library, one_line
+from exactdocs.retrieval.adapters.driving._docs_text import format_docs, format_libraries, one_line
 from exactdocs.retrieval.constants import (
     ARTICLE_OUTLINE_DESCRIPTION,
     CHARS_PER_TOKEN,
@@ -789,12 +789,7 @@ def register_tools(
         found = await resolve_library_id(
             ResolveLibraryIdQuery(library_name=libraryName, query=query or None)
         )
-        body = (
-            "Available Libraries:\n\n"
-            + "\n----------\n".join(format_library(m) for m in found.matches)
-            if found.matches
-            else "No libraries found matching the provided name."
-        )
+        body = format_libraries(found.matches)
         return ToolResult(
             content=[TextContent(type="text", text=NOTICE), TextContent(type="text", text=body)]
         )

@@ -1,7 +1,6 @@
 """Steps for the arguments agents send loosely (#573): normalized, clamped, resolved or refused."""
 
 import asyncio
-import re
 
 from behave import then, when
 from behave.runner import Context
@@ -9,7 +8,7 @@ from behave.runner import Context
 from exactdocs.bootstrap.container import Container
 from exactdocs.retrieval.dtos import ResolveLibraryIdQuery
 from exactdocs_kernel import respelled_note
-from steps.mcp_steps import call_tool
+from steps.mcp_steps import call_tool, listed_ids
 
 MAX_ARTICLES = 200
 
@@ -37,7 +36,7 @@ def step_as_if_no_query(context: Context) -> None:
     result = context.mcp_result
     assert not result.is_error, result
     listing = result.content[1].text
-    listed = re.findall(r"^- Context7-compatible library ID: (.+)$", listing, re.MULTILINE)
+    listed = listed_ids(listing)
     assert listed == asyncio.run(without_query()), listing
     assert "/fixture/docs-repo" in listed
 
