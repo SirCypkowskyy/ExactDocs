@@ -210,7 +210,7 @@ packages/exactdocs/src/exactdocs/bootstrap/client.py	extra-class	ClientTimeoutEr
 packages/exactdocs/src/exactdocs/bootstrap/client.py	module-size	lines	288
 packages/exactdocs/src/exactdocs/bootstrap/constants.py	module-size	lines	807
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-inputs	Container.build	2
-packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-inputs	_build_read_side	2
+packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-inputs	_build_read_side	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.build	14
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	_build_read_side	12
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_access_policy	1
@@ -241,7 +241,7 @@ packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	vector_inde
 packages/exactdocs/src/exactdocs/bootstrap/container.py	extra-class	Container	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	extra-class	ReadOnlyContainer	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	extra-class	_ReadSide	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	module-size	lines	1332
+packages/exactdocs/src/exactdocs/bootstrap/container.py	module-size	lines	1252
 packages/exactdocs/src/exactdocs/bootstrap/database.py	class-helper	_begin	1
 packages/exactdocs/src/exactdocs/bootstrap/database.py	class-helper	_begin_postgres	1
 packages/exactdocs/src/exactdocs/bootstrap/database.py	class-helper	_begin_sqlite	1
