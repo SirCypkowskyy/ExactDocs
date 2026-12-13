@@ -111,7 +111,6 @@ from exactdocs.ingestion.ports.driving import (
     ReimportVersion,
     RemoveLibrary,
     RemoveVersion,
-    RetryWithPaths,
     RunJob,
     RunNextJob,
     RunScheduledChecks,
@@ -641,8 +640,6 @@ class IngestionModule:
     """Creates a library from a git URL and queues its first import."""
     add_version: AddVersion
     """Pins another ref of a library and queues its import."""
-    retry_with_paths: RetryWithPaths
-    """Pins an explicit ref before changing the paths of an empty library."""
     apply_sources: ApplySources
     """Applies a sources file library by library."""
     cancel_job: CancelJob
@@ -883,8 +880,9 @@ class IngestionModule:
             access=access,
         )
         add_version = AddVersionUseCase(
+            settings=update_library_settings.settings,
+            locks=update_library_settings.locks,
             remote=remote,
-            settings=update_library_settings,
             sources=sources,
             jobs=jobs,
             enqueue_job=enqueue_job,
@@ -912,7 +910,6 @@ class IngestionModule:
         return cls(
             add_library=add_library,
             add_version=add_version,
-            retry_with_paths=add_version.retry_with_paths,
             apply_sources=ApplySourcesUseCase(
                 reader=SourcesReader(
                     known=known_libraries or _NoKnownLibraries(),

@@ -251,7 +251,6 @@ def _register_adding(mcp: FastMCP, container: Container) -> None:
         mcp,
         add_library=ingestion.add_library,
         add_version=ingestion.add_version,
-        retry_with_paths=ingestion.retry_with_paths,
         sync_library=ingestion.sync_library,
         update_library_settings=ingestion.update_library_settings,
         get_job=ingestion.get_job,

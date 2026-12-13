@@ -8,8 +8,22 @@ import stat
 import time
 import uuid
 import weakref
-from collections.abc import Awaitable, Callable, Collection, Generator, Mapping, Sequence
-from contextlib import AbstractAsyncContextManager, AsyncExitStack, contextmanager, suppress
+from collections.abc import (
+    AsyncGenerator,
+    Awaitable,
+    Callable,
+    Collection,
+    Generator,
+    Mapping,
+    Sequence,
+)
+from contextlib import (
+    AbstractAsyncContextManager,
+    AsyncExitStack,
+    asynccontextmanager,
+    contextmanager,
+    suppress,
+)
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -109,8 +123,6 @@ from exactdocs.ingestion.dtos import (
     RemoveVersionCommand,
     RepositoryPreview,
     RepositoryRefs,
-    RetriedImport,
-    RetryWithPathsCommand,
     ScheduledChecks,
     SetAutoSyncCommand,
     SourceLibrary,
@@ -164,7 +176,6 @@ from exactdocs.ingestion.errors import (
     TagNotMovedError,
     UnknownJobKindError,
     UnknownLibraryError,
-    UnknownRefError,
     UnknownVersionError,
     VersionExistsError,
     VersionImportingError,
@@ -1511,71 +1522,32 @@ class AddVersionUseCase:
     access: AccessPolicy
     """Decides what the caller may do with the library."""
 
-    settings: UpdateLibrarySettingsUseCase
-    """The settings writer shared with ordinary edits."""
-
-    async def retry_with_paths(self, command: RetryWithPathsCommand) -> RetriedImport:
-        """Resolve both spellings in one listing before changing paths or queueing.
-
-        An import failure after a successful edit leaves the paths saved for a retry.
-        A busy ref keeps its existing job and the settings writer handles reprocessing.
-
-        Args:
-            command: The explicit version and replacement paths.
-
-        Returns:
-            Stored paths and the pinned import, if newly queued.
-
-        Raises:
-            UnknownRefError: Neither spelling names an advertised ref.
-        """
-        library = command.library
-        await _require(self.access, library, Access.ADMINISTER)
-        await _require(self.access, library, Access.CONTRIBUTE)
-        source = await self.sources.get(library)
-        credential = await self.vault.load(library, source.url.credential_scope)
-        refs = await self.remote.list_refs(source.url, credential=credential)
-        try:
-            resolved = resolve_ref(refs, command.ref)
-        except UnknownRefError:
-            if command.alternate is None:
-                raise
-            resolved = resolve_ref(refs, command.alternate)
-        paths = await self.settings.replace_includes(library, command.include_paths)
-        queued = None
-        if resolved.name not in _busy_refs(await self.jobs.list_unfinished_for_library(library)):
-            try:
-                job = await _enqueue_import(self.enqueue_job, library, resolved)
-            except VersionImportingError:
-                pass  # Another request queued this ref after the busy check.
-            else:
-                queued = AddedVersion.of(library, resolved, job)
-        return RetriedImport(include_paths=paths, ref=resolved.name, queued=queued)
+    settings: LibrarySettingsStore
+    """Stores the paths a first import will read."""
+    locks: LibraryLocks
+    """Shared with ordinary settings edits through enqueue and rollback."""
 
     async def __call__(self, command: AddVersionCommand) -> AddedVersion:
-        """Pin the ref like ``AddLibrary`` does and queue the import with the library's settings.
+        """Pin once and enqueue. The job repository repeats the busy check atomically.
 
-        The import job reads the library's selection and tag rules when it runs, so the version
-        is built exactly like the ones before it. Refused (nothing queued): a ref the library
-        already has (re-syncing is a different action), a ref whose import is still queued or
-        running, and a commit SHA that is already a version under another ref (a tag and a
-        branch at one commit stay two versions: the branch moves on).
-        The in-progress check is made again, atomically, by the job repository when the job is
-        stored, so two simultaneous requests cannot both queue an import of one ref.
+        A tag and a branch at one commit stay distinct because the branch can move.
 
         Args:
-            command: The library, the ref and, optionally, a new credential.
+            command: The library, ref and optional credential or replacement include paths.
 
         Returns:
             The pinned version and its queued import.
 
         Raises:
+            ValidationError: Paths cannot change once a version has been imported.
             VersionExistsError: The library has a version of that ref.
             CommitImportedError: The commit is already a version under another ref.
             VersionImportingError: An import of the ref is queued or running.
         """
-        await _require(self.access, command.library, Access.CONTRIBUTE)
         library = command.library
+        await _require(self.access, library, Access.CONTRIBUTE)
+        if command.include_paths is not None:
+            await _require(self.access, library, Access.ADMINISTER)
         source = await self.sources.get(library)
         existing = {v.ref: v for v in await self.sources.imported_versions(library)}
         sent = _credential(command.credential, source.url)
@@ -1595,7 +1567,18 @@ class AddVersionUseCase:
             # Before queueing, because the job reads it; the ref was found with it just now.
             await self.access.set_private(library, private=True)
             await self.vault.save(library, scope, sent)
-        job = await _enqueue_import(self.enqueue_job, library, resolved)
+        async with AsyncExitStack() as edits:
+            if command.include_paths is not None:
+                await edits.enter_async_context(self.locks.of(library))
+                if await self.sources.imported_versions(library):
+                    message = "change the paths of a library with imported versions in the web UI"
+                    raise ValidationError(message)
+                current = await self.sources.get(library)
+                selection = PathSelection.of(command.include_paths, current.selection.exclude)
+                await edits.enter_async_context(
+                    _saving(self.settings, library, current, replace(current, selection=selection))
+                )
+            job = await _enqueue_import(self.enqueue_job, library, resolved)
         return AddedVersion.of(library, resolved, job)
 
 
@@ -2158,30 +2141,39 @@ class TagLocks:
         return lock
 
 
-def _settings_change(
-    current: ImportSource,
-    selection: PathSelection,
-    tag_rules: Sequence[TagRule],
-    chunking: ChunkingConfig,
-) -> SettingsChange | None:
-    """Say what new settings ask of the versions: re-import, re-chunk, re-tag, or nothing.
+@asynccontextmanager
+async def _saving(
+    store: LibrarySettingsStore, library: str, old: ImportSource, new: ImportSource
+) -> AsyncGenerator[SettingsChange | None]:
+    """Save under the caller's lock and restore on failed or cancelled enqueue.
 
     Args:
-        current: The stored settings.
-        selection: The new paths.
-        tag_rules: The new tag rules.
-        chunking: The new chunking.
+        store: The library's settings writer.
+        library: Library ID.
+        old: The locked snapshot.
+        new: The settings the job will read.
 
-    Returns:
-        The widest change, or ``None`` when nothing changed.
+    Yields:
+        The widest change, or None for unchanged settings.
     """
-    if selection != current.selection:
-        return SettingsChange.PATHS
-    if chunking != current.chunking:
-        return SettingsChange.CHUNKING
-    if tuple(tag_rules) != tuple(current.tag_rules):
-        return SettingsChange.TAGS
-    return None
+    if old.selection != new.selection:
+        change = SettingsChange.PATHS
+    elif old.chunking != new.chunking:
+        change = SettingsChange.CHUNKING
+    elif old.tag_rules != new.tag_rules:
+        change = SettingsChange.TAGS
+    else:
+        yield None
+        return
+    await store.save(library, new.selection, new.tag_rules, new.chunking)
+    try:
+        yield change
+    except BaseException:
+        try:
+            await store.save(library, old.selection, old.tag_rules, old.chunking)
+        except Exception:
+            log.exception("could not restore the settings of %s", library)
+        raise
 
 
 def _job_changes() -> dict[JobKind, SettingsChange]:
@@ -2220,19 +2212,6 @@ def _unhealed(jobs: Sequence[Job]) -> SettingsChange | None:
         else:
             covered = max(covered, change.reach)
     return worst
-
-
-def _wider(one: SettingsChange, other: SettingsChange | None) -> SettingsChange:
-    """Pick the change of greater reach.
-
-    Args:
-        one: A change.
-        other: Another, if any.
-
-    Returns:
-        The one that redoes more; ``one`` on a tie.
-    """
-    return one if other is None or one.reach >= other.reach else other
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -2279,7 +2258,22 @@ class UpdateLibrarySettingsUseCase:
         tag_rules = TagRule.many([(r.pattern, r.tag) for r in command.tag_rules])
         sent = _chunking_of(command.chunking)
         async with self.locks.of(library):
-            change, chunking, refs, job_id = await self._update(library, selection, tag_rules, sent)
+            current = await self.sources.get(library)
+            chunking = current.chunking if sent is None else sent
+            updated = replace(
+                current, selection=selection, tag_rules=tuple(tag_rules), chunking=chunking
+            )
+            async with _saving(self.settings, library, current, updated) as edit:
+                if edit is None:
+                    change, refs, job_id = await self._retry(library)
+                else:
+                    refs = [v.ref for v in await self.sources.imported_versions(library)]
+                    jobs = await self.jobs.list_for_library(library)
+                    failed = _unhealed(jobs)
+                    change = failed if failed and failed.reach > edit.reach else edit
+                    job_id = (
+                        await self._queue(library, change) if refs or _busy_refs(jobs) else None
+                    )
         return UpdatedLibrarySettings(
             library_id=library,
             include_paths=list(selection.include),
@@ -2290,71 +2284,6 @@ class UpdateLibrarySettingsUseCase:
             job_id=job_id,
             versions=refs,
         )
-
-    async def replace_includes(self, library: str, paths: Sequence[str]) -> list[str]:
-        """Edit only include paths while holding the ordinary settings lock.
-
-        Args:
-            library: Library whose explicit ref was pinned by the caller.
-            paths: Requested include paths.
-
-        Returns:
-            Normalized include paths.
-
-        Raises:
-            ValidationError: A version has since been imported.
-        """
-        await _require(self.access, library, Access.ADMINISTER)
-        library = library.lower()
-        async with self.locks.of(library):
-            if await self.sources.imported_versions(library):
-                message = "change the paths of a library with imported versions in the web UI"
-                raise ValidationError(message)
-            current = await self.sources.get(library)
-            selection = PathSelection.of(paths, current.selection.exclude)
-            await self._update(library, selection, current.tag_rules, None)
-        return list(selection.include)
-
-    async def _update(
-        self,
-        library: str,
-        selection: PathSelection,
-        tag_rules: Sequence[TagRule],
-        sent: ChunkingConfig | None,
-    ) -> tuple[SettingsChange | None, ChunkingConfig, list[str], str | None]:
-        """Compare, store and queue; chunking left out (``None``) keeps the stored one.
-
-        Args:
-            library: The library ID.
-            selection: The new paths.
-            tag_rules: The new tag rules.
-            sent: The new chunking; ``None`` keeps the stored one.
-
-        Returns:
-            The change, the chunking as stored, the versions' refs and the job's ID.
-        """
-        current = await self.sources.get(library)
-        chunking = current.chunking if sent is None else sent
-        change = _settings_change(current, selection, tag_rules, chunking)
-        if change is None:
-            change, refs, job_id = await self._retry(library)
-            return change, chunking, refs, job_id
-        await self.settings.save(library, selection, tag_rules, chunking)
-        # BaseException on purpose: a cancelled request must put the old settings back too.
-        try:
-            refs = [v.ref for v in await self.sources.imported_versions(library)]
-            jobs = await self.jobs.list_for_library(library)
-            change = _wider(change, _unhealed(jobs))  # a smaller job would hide that failure
-            job_id = await self._queue(library, change) if refs or _busy_refs(jobs) else None
-        except BaseException:
-            try:
-                await self.settings.save(
-                    library, current.selection, current.tag_rules, current.chunking
-                )
-            except Exception:
-                log.exception("could not restore the settings of %s", library)
-            raise
-        return change, chunking, refs, job_id
 
     async def _retry(self, library: str) -> tuple[SettingsChange | None, list[str], str | None]:
         """Queue the library's widest failed re-processing not redone since; else do nothing.

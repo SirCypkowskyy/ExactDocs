@@ -27,8 +27,6 @@ from exactdocs.ingestion.dtos import (
     JobList,
     JobSummary,
     ListLibraryJobsQuery,
-    RetriedImport,
-    RetryWithPathsCommand,
     SyncLibraryCommand,
     UpdatedLibrarySettings,
     UpdateLibrarySettingsCommand,
@@ -117,7 +115,6 @@ class Recorder:
         self.gone = gone
         self.settings: list[UpdateLibrarySettingsCommand] = []
         self.versions: list[AddVersionCommand] = []
-        self.retries: list[RetryWithPathsCommand] = []
 
     async def update_library_settings(
         self, command: UpdateLibrarySettingsCommand
@@ -138,11 +135,6 @@ class Recorder:
         assert query.state == [JobState.FAILED]
         assert query.kind == ["import"]
         return JobList.model_construct(jobs=[_job(version=v) for v in self.failed])
-
-    async def retry_with_paths(self, command: RetryWithPathsCommand) -> RetriedImport:
-        self.retries.append(command)
-        queued = await self.add_version(AddVersionCommand(library=command.library, ref=command.ref))
-        return RetriedImport(include_paths=command.include_paths, ref=command.ref, queued=queued)
 
     async def add_version(self, command: AddVersionCommand) -> AddedVersion:
         if command.ref in self.gone:
@@ -169,7 +161,6 @@ def _adder(recorder: Recorder, known: KnownLibrary) -> _Adder:
     return _Adder(
         add_library=no_library,
         add_version=recorder.add_version,
-        retry_with_paths=recorder.retry_with_paths,
         sync_library=no_sync,
         update_library_settings=recorder.update_library_settings,
         list_library_jobs=recorder.list_library_jobs,
@@ -205,10 +196,12 @@ async def test_paths_replace_those_of_a_library_with_no_version_and_import_again
 
 async def test_a_ref_given_with_the_paths_is_the_one_imported() -> None:
     known = KnownLibrary(id=LIBRARY, source_url="https://github.com/keycloak/keycloak")
-    recorder = Recorder(failed=["main"])
-    lines = await _adder(recorder, known)(LIBRARY, "26.0.0", ["docs/"])
+    recorder = Recorder(failed=["main"], gone=frozenset({"v26.0.0"}))
+    lines = await _adder(recorder, known)(LIBRARY, "v26.0.0", ["docs/"])
     assert lines[-1] == f"queued {LIBRARY}@26.0.0 (abcdef0), job job-2"
     assert [v.ref for v in recorder.versions] == ["26.0.0"]
+    assert recorder.versions[0].include_paths == ["docs/"]
+    assert not recorder.settings
 
 
 async def test_paths_for_a_library_with_a_version_are_refused() -> None:
@@ -238,4 +231,3 @@ async def test_unknown_explicit_ref_never_changes_paths() -> None:
         await _adder(recorder, known)(LIBRARY, "26.0.0", ["docs/"])
     assert recorder.settings == []
     assert recorder.versions == []
-    assert [c.alternate for c in recorder.retries] == ["v26.0.0"]

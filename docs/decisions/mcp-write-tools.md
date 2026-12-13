@@ -33,11 +33,12 @@ know when to search; without it the agent would poll `list_libraries` and get a 
 
 **Retry with paths (#813).** For a library with no imported version, an explicit ref and
 new paths require both permission to configure the library and permission to add a version.
-The ingestion port checks the requested spelling first, then the alternative with or without a
-leading `v`, using one remote listing and the stored credential. If neither resolves, the
-paths stay unchanged and no job is queued. Otherwise the port saves the new include paths
-before queueing the pinned commit. A failed import enqueue leaves the saved paths available
-for retry. An already active import keeps its job and the usual settings reprocessing applies.
+The tool calls AddVersion and tries the other spelling with or without a leading `v` only
+when the requested ref is missing. Each attempt lists refs once. A missing or busy ref
+leaves paths unchanged. Once the ref resolves, AddVersion saves the include paths under
+the settings lock and queues the pinned commit. A failed enqueue restores the previous
+settings under that lock and reports the failure. If another import won the race, the
+tool reports the existing job instead.
 Without an explicit ref, the tool still saves the paths and retries each failed ref, reporting
 missing ones without stopping the others.
 
