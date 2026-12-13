@@ -186,6 +186,8 @@ structure stays the same.
 
 Every domain has exactly these modules. Each may start as a module (`models.py`) and grow into a
 package (`models/__init__.py` + submodules) with the same name. No other top-level names.
+For example, retrieval groups provider and role operations in `use_cases/_providers/`.
+Its `use_cases/__init__.py` re-exports the public names so callers keep their imports.
 
 | Module | Holds | May import |
 |---|---|---|
@@ -195,7 +197,7 @@ package (`models/__init__.py` + submodules) with the same name. No other top-lev
 | `dtos.py` | boundary data: frozen Pydantic models (commands, queries, results)<br/>+ `from_model` mappers | `models`, `errors` |
 | `ports/driving.py` | **driving (primary) ports**: `Protocol`s for use cases the outside world calls | `dtos`, `models`, `errors` |
 | `ports/driven.py` | **driven (secondary) ports**: `Protocol`s for what the domain needs<br/>(repositories, gateways, other domains) | `models`, `errors` |
-| `use_cases.py` | one frozen dataclass per use case, `async __call__`, implements a driving port | all of the above |
+| `use_cases.py` or `use_cases/` | one frozen dataclass per use case, `async __call__`, implements a driving port | all of the above |
 | `module.py` | `<Domain>Module`: `build(**driven_adapters)` returns the wired driving ports | all of the above |
 | `adapters/driving/` | `http.py` (FastAPI router factory), `mcp.py` (FastMCP tool registration), `cli.py` | `ports`, `dtos`<br/>(never `use_cases`/`module`) |
 | `adapters/driven/` | `memory.py`, `sqlite.py`, `postgres.py`, `http_client.py`...<br/>implement driven ports | `ports`, `models`<br/>(never driving adapters) |

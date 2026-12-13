@@ -35,6 +35,13 @@ from prefab_ui.components import (
 from prefab_ui.rx import Rx
 from pydantic import Field
 
+from exactdocs.retrieval.adapters.driving._docs_text import (
+    format_docs,
+    format_library,
+    format_rules,
+    format_section,
+)
+from exactdocs.retrieval.adapters.driving._docs_text import one_line as _line
 from exactdocs.retrieval.constants import (
     ARTICLE_OUTLINE_DESCRIPTION,
     CHARS_PER_TOKEN,
@@ -43,9 +50,6 @@ from exactdocs.retrieval.constants import (
     MODE_SUMMARIES,
     MORE_MATCHES,
     NOT_SHOWN,
-    POINTER_TEXT,
-    RULES_HEADING,
-    SECTION_SEPARATOR,
     VIEW_SEARCH_DESCRIPTION,
     VIEW_SEARCH_TITLE,
     WHOLE_FIRST_CHUNK_TOKEN_CAP,
@@ -56,10 +60,7 @@ from exactdocs.retrieval.dtos import (
     ArticleOutlineOut,
     ArticleOutlineQuery,
     ChunkOut,
-    DocSectionOut,
-    LibraryMatchOut,
     QueryDocsQuery,
-    QueryDocsResult,
     ReadChunkQuery,
     ResolveLibraryIdQuery,
     RetrievalOut,
@@ -89,6 +90,22 @@ from exactdocs.retrieval.ports.driving import (
     SearchDocsText,
 )
 from exactdocs_kernel import CLAMPED, LIBRARY_ARGUMENT, NOTICE, TOOL_HINTS
+
+__all__ = [
+    "LibraryArgument",
+    "ModesOnOffer",
+    "PathPrefix",
+    "SearchLimit",
+    "format_docs",
+    "format_library",
+    "format_retrieval",
+    "format_rules",
+    "format_search",
+    "format_section",
+    "mode_description",
+    "register_tools",
+    "search_packing",
+]
 
 LibraryArgument = Annotated[
     str, Field(min_length=1, max_length=MAX_NAME, description=LIBRARY_ARGUMENT)
@@ -179,108 +196,6 @@ def _offering(tool: Tool, description: str) -> Tool:
     mode = {**properties["mode"], "description": description}
     parameters = {**tool.parameters, "properties": {**properties, "mode": mode}}
     return tool.model_copy(update={"parameters": parameters})
-
-
-def _line(text: str) -> str:
-    """One line, so untrusted text cannot start a field of its own in the payload.
-
-    Args:
-        text: Untrusted text.
-
-    Returns:
-        The text with every run of whitespace, line breaks included, made one space.
-    """
-    return " ".join(text.split())
-
-
-def format_library(match: LibraryMatchOut) -> str:
-    """One library in context7's list format (title, ID, description, versions, source).
-
-    Title and description are untrusted repository text, flattened to one line each.
-
-    Args:
-        match: The library.
-
-    Returns:
-        Its entry, one field per line.
-    """
-    shown = ", ".join(_line(v) for v in match.versions)
-    if match.version_count > len(match.versions):
-        shown += f" (and {match.version_count - len(match.versions)} more)"
-    return "\n".join(
-        [
-            f"- Title: {_line(match.title)}",
-            f"- Context7-compatible library ID: {_line(match.id)}",
-            f"- Description: {_line(match.description)}",
-            f"- Default version: {_line(match.default_version)}",
-            f"- Articles: {match.articles}",
-            f"- Chunks: {match.chunks}",
-            f"- Versions: {shown}",
-            f"- Source: {_line(match.source_url)}",
-        ]
-    )
-
-
-def format_section(section: DocSectionOut) -> str:
-    """One chunk as a context7 documentation block: title, source, chunk ID, then the text.
-
-    Title and source are untrusted repository text, flattened to one line each; the content is
-    byte for byte what was stored. A block adds at most ``SECTION_FRAMING_CHARS`` to its parts.
-    A pointer (``too_large``) has no text, only the instruction to read it with ``read_chunk``.
-
-    Args:
-        section: The chunk.
-
-    Returns:
-        The block.
-    """
-    body = POINTER_TEXT if section.too_large else section.content
-    return (
-        f"### {_line(section.title)}\n\nSource: {_line(section.source)}\n\n"
-        f"Chunk: {_line(section.chunk_id)}\n\n{body}"
-    )
-
-
-def format_rules(rules: Sequence[str]) -> str:
-    """Render the library's rules as one block; each untrusted rule is flattened to one line.
-
-    Adds at most ``RULES_FRAMING_CHARS`` plus ``RULE_FRAMING_CHARS`` per rule to the rules.
-
-    Args:
-        rules: The rules that fit the budget.
-
-    Returns:
-        The block, heading first.
-    """
-    return RULES_HEADING + "\n".join(f"- {_line(rule)}" for rule in rules)
-
-
-def format_docs(result: QueryDocsResult) -> str:
-    """Build the ``query-docs`` payload: rules, sections best first, a line if some were left out.
-
-    The rules are the library's (from its ``context7.json``). "No documentation found" is said
-    only when nothing matched at all (the rules still come first then).
-
-    Args:
-        result: The answer.
-
-    Returns:
-        The text of the tool's second content block.
-    """
-    rules = [format_rules(result.rules)] if result.rules else []
-    parts = [format_section(s) for s in result.sections]
-    if result.omitted:
-        parts.append(
-            f"{result.omitted} more matching chunks did not fit the size budget; narrow the query."
-        )
-    if not parts:
-        parts = [
-            (
-                f"No documentation found for {_line(result.library)} "
-                f"(version {_line(result.version)}) matching the query."
-            )
-        ]
-    return SECTION_SEPARATOR.join([*rules, *parts])
 
 
 def format_retrieval(retrieval: RetrievalOut) -> str:

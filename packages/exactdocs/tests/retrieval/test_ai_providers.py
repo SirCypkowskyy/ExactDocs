@@ -82,6 +82,20 @@ EMBED = ModelRef(profile="corp", model="text-embedding-3-small")
 CHAT = ModelRef(profile="corp", model="gpt-4.1-mini")
 
 
+async def test_read_only_providers_resolve_configured_roles_without_calling_a_model() -> None:
+    providers = AiProviders(
+        configured=[CORP],
+        roles=InstanceRoles(llm=CHAT),
+        library_modes=InMemoryLibraryModes(),
+    )
+
+    assert await providers.profiles() == [CORP]
+    assert await providers.instance_roles() == InstanceRoles(llm=CHAT)
+    check = await providers.check(ModelRole.LLM, CHAT)
+    assert not check.ok
+    assert check.error == "this process calls no AI model"
+
+
 # ---------------------------------------------------------------- profiles
 
 
@@ -804,6 +818,16 @@ def _providers(world: World, roles: InstanceRoles | None = None) -> AiProviders:
 
 
 # ---------------------------------------------------------------- per-library overrides
+
+
+async def test_instance_profile_resolution_ignores_library_settings() -> None:
+    world = _world()
+    providers = _providers(world, InstanceRoles(llm=CHAT))
+    await world.modes.save(LIB, None, LibraryAi(enabled=False))
+
+    assert await providers.profile_for(ModelRole.JUDGE, LIB) is None
+    assert await providers.profile_for(ModelRole.JUDGE, None) == (CHAT, CORP)
+    assert await providers.profile_for(ModelRole.JUDGE, LIB, LibraryAi()) == (CHAT, CORP)
 
 
 async def test_a_library_with_ai_off_answers_bm25_and_sends_nothing() -> None:

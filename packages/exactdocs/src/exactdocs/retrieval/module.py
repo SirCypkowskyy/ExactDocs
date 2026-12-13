@@ -120,7 +120,6 @@ from exactdocs.retrieval.ports.driving import (
 from exactdocs.retrieval.use_cases import (
     AgentAnswerCaching,
     AgenticPipeline,
-    AiProviders,
     AiSpend,
     AnswerQuestionUseCase,
     ArticleOutlineUseCase,
@@ -161,11 +160,8 @@ from exactdocs.retrieval.use_cases import (
     ModePolicy,
     NoAgentAnswerCache,
     NoHypothesisCache,
-    NoModelFactory,
     NoModeSettings,
     NoSpendLedger,
-    NoStoredProfiles,
-    NoStoredThinking,
     OpenEmbeddingSpaceUseCase,
     PlanEmbeddingUseCase,
     PriceBook,
@@ -193,6 +189,7 @@ from exactdocs.retrieval.use_cases import (
     UnrecordedAgentReads,
     UntracedSearches,
     VectorPipeline,
+    provider_configuration,
 )
 from exactdocs_kernel import Clock, SystemClock
 
@@ -601,14 +598,14 @@ class RetrievalModule:
         search, maintenance, vectors = backends.search, backends.maintenance, backends.vectors
         clock = clock or SystemClock()
         tracer = tracer or UntracedSearches()
-        providers = AiProviders(
-            configured=tuple(configured_profiles),
-            stored=stored_profiles or NoStoredProfiles(),
-            roles=instance_roles or InstanceRoles(),
+        providers = provider_configuration(
+            configured=configured_profiles,
+            stored=stored_profiles,
+            roles=instance_roles,
             library_modes=library_modes,
-            factory=models or NoModelFactory(),
+            factory=models,
             box=secret_box,
-            thinking_levels=thinking_levels or NoStoredThinking(),
+            thinking_levels=thinking_levels,
         )
         ai_spend = AiSpend(
             ledger=spend or NoSpendLedger(),

@@ -482,7 +482,7 @@ class _Adder:
     ) -> list[str]:
         """Retry an empty library with new paths, keeping exclusions and tag rules.
 
-        Pin explicit refs before edits. Otherwise retry failed refs newest first if present.
+        Pin an explicit ref first. Otherwise save paths once and retry failed refs newest first.
 
         Args:
             known: The library; it has no imported version.
