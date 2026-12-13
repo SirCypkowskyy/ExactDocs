@@ -1,15 +1,16 @@
 name: CI
 
-# Pull requests and pushes run the fast checks only (#507), as parallel jobs with no service
-# container and no image build: lint and types, the pytest suite in shards, the behave scenarios
-# that need no service, the coding tasks' reference check, and the web client. "Python (ruff, ty,
-# pytest, behave)" waits for the Python jobs and fails if one did, so branch protection keeps its
-# required check.
+# Pull requests and pushes run the fast checks (#507), as parallel jobs with no image build: lint
+# and types, the pytest suite in shards, the behave scenarios that need no service, the coding
+# tasks' reference check, and the web client. One job has a service container: a change under
+# packages/ also runs the twelve PostgreSQL scenarios on ParadeDB (#860, job `postgres`).
+# "Python (ruff, ty, pytest, behave)" waits for the Python jobs and fails if one did, so branch
+# protection keeps its required check.
 #
-# The integration and end-to-end jobs (service containers, Docker images, uvx and the browser
-# test) are in integration.yml. No pull request or push runs them (#554): only a manual run of
-# this workflow with the input `integration` (job `integration`), a manual run of Integration
-# itself, or a release dry run with `integration` (docs/releasing/tests.md "Fast and integration tests").
+# The other integration and end-to-end jobs (service containers, Docker images, uvx and the
+# browser test) are in integration.yml. No pull request or push runs them (#554): only a manual
+# run of this workflow with the input `integration` (job `integration`), a manual run of
+# Integration itself, or a release dry run with `integration` (docs/releasing/tests.md "Fast and integration tests").
 #
 # Runners (docs/releasing/runners.md "CI/CD and runners"), switched by the repository variable RUNNER_MODE
 # (Settings -> Secrets and variables -> Actions -> Variables):
@@ -20,6 +21,7 @@ name: CI
 #   ephemeral (#756): every job on a one-shot Cloud Run runner [self-hosted, linux, X64, exactdocs,
 #     cloudrun], started for that job and gone after it (docs/releasing/runners.md "Cloud Run
 #     runners"), with the hosted runners' shards: Cloud Run starts as many as are queued.
+#     `postgres` needs Docker, which Cloud Run lacks: there it runs on ubuntu-24.04.
 #   A pull request from a fork always runs on GitHub-hosted runners, whatever RUNNER_MODE says: a
 #   fork's code never reaches the self-hosted machines through these jobs. (A fork can still edit
 #   runs-on in its own copy, so approval for outside contributors stays on in the settings.)
@@ -269,13 +271,82 @@ jobs:
           path: reports/evals/coding-tasks-check.*
           retention-days: 14
 
+  # #860 (docs/decisions/postgres-on-prs.md): the twelve PostgreSQL scenarios that need only
+  # ParadeDB, whenever the change touches packages/. A wiring change anywhere there can change
+  # what every process sharing the database sees, so there is no finer selector. PgBouncer and
+  # the rest of integration.yml stay on demand (#554). Never on Cloud Run: it has no Docker.
+  postgres:
+    name: PostgreSQL scenarios (behave)
+    runs-on: ${{ (vars.RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 20
+    # The image, account and health check of integration.yml's `postgres` service
+    # (tests/ci/test_postgres_scenarios.py keeps the two the same), on a free host port.
+    services:
+      postgres:
+        image: paradedb/paradedb:0.26.3-pg17@sha256:950f68abebc78e28fd2ecfc8ed915aa29d07b5dd8cba25b2f513ca4e211dda70
+        env:
+          POSTGRES_USER: exactdocs
+          POSTGRES_PASSWORD: exactdocs-ci
+          POSTGRES_DB: exactdocs
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U exactdocs -d exactdocs"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0  # The event's base commit, for the comparison below.
+      # The tested tree against the event's base, under packages/ only: an added, removed or
+      # changed file there, and either side of a rename. Anything else means "run": no base (a
+      # manual run, a new branch), a base git cannot read, a diff that fails.
+      - name: Does the change touch packages/?
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] && git diff --quiet --no-renames "$BASE_SHA" HEAD -- packages/; then
+            echo "nothing under packages/ changed: the PostgreSQL scenarios do not run"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        if: ${{ steps.scope.outputs.run == 'true' }}
+        with:
+          enable-cache: ${{ runner.environment == 'github-hosted' }}
+      - name: Install
+        if: ${{ steps.scope.outputs.run == 'true' }}
+        run: uv sync --locked
+      # behave exits 0 when a scenario is skipped, so the script counts the reports: twelve
+      # passed, each file its number (deploy/postgres_scenarios.py), or the job fails.
+      - name: behave (twelve PostgreSQL scenarios)
+        if: ${{ steps.scope.outputs.run == 'true' }}
+        env:
+          EXACTDOCS_INTEGRATION: "1"
+          EXACTDOCS_TEST_POSTGRES_URL: postgresql://exactdocs:exactdocs-ci@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/exactdocs
+          EXACTDOCS_REQUIRE_POSTGRES: "1" # a scenario without the server is an error, not a skip
+          EXACTDOCS_TEST_PG_SEARCH: "1" # ParadeDB has pg_search: the BM25 scenario runs
+        run: |
+          mapfile -t features < <(python3 deploy/postgres_scenarios.py)
+          uv run behave --tags='@postgres and not @pgbouncer' --format=progress \
+            --junit --junit-directory=reports/behave "${features[@]}"
+          python3 deploy/postgres_scenarios.py --check reports/behave
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.scope.outputs.run == 'true' }}
+        with:
+          name: behave-postgres
+          path: reports/
+          retention-days: 3
+
   # The required check (branch protection): waits for the Python jobs, fails unless every one
   # passed, and combines the shards' coverage into one report. Always GitHub-hosted (free for a
   # public repository): it runs no repository code, and on a self-hosted runner it waited in the
   # queue after every shard had passed, holding up the merge.
   python:
     name: Python (ruff, ty, pytest, behave)
-    needs: [architecture, lint, pytest, behave, coding-tasks]
+    needs: [architecture, lint, pytest, behave, coding-tasks, postgres]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10

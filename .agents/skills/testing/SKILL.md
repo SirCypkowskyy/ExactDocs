@@ -71,10 +71,15 @@ description: Use when deciding what and how to test in ExactDocs, writing pytest
   `skipif` on a missing variable: with the switch on, a test whose variable is unset is skipped
   naming it, and CI's fast jobs point every variable at a dead port, so an unmarked test that
   reaches a service fails there.
-- **Pull request CI runs the fast suite only**, in parallel shards (pytest by `pytest-split`,
+- **Pull request CI runs the fast suite**, in parallel shards (pytest by `pytest-split`,
   behave by feature file, balanced by `.test_durations` and `.behave_durations`; refresh them with
   `just test-durations` / `just bdd-durations` when many tests were added or became slower).
-- **The integration and end-to-end jobs run only when a maintainer starts them by hand** (#554):
+- **A change under `packages/` also runs twelve PostgreSQL scenarios in CI** (#860, job
+  *PostgreSQL scenarios (behave)*, docs/decisions/postgres-on-prs.md): `@postgres and not
+  @pgbouncer` in `postgres`, `pgvector`, `move_to_postgresql` and `pooler.feature`. One that is
+  skipped fails the job. Add a scenario to those files and raise its file's number in
+  `deploy/postgres_scenarios.py`.
+- **The other integration and end-to-end jobs run only when a maintainer starts them by hand** (#554):
   a manual CI run with the input `integration`, a manual run of the Integration workflow, or a
   release dry run with `integration` ([docs/releasing/tests.md](../../../docs/releasing/tests.md)).
   No pull request, push or tag starts them. **Agents never start them**, by any of those runs.

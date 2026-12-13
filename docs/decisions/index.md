@@ -26,10 +26,11 @@
 | [Identifier parts and prefixes in the full-text index](lexical-search.md) | Why SQLite's index ranks by identifiers split in every column and matches long words as prefixes |
 | [The release check](release-check.md) | Why the check for a newer release is off by default, asks PyPI, and goes through the instance's proxy |
 | [Smaller search results by default](result-size.md) | Three results or 1,000 tokens after a reranker, five results or 3,000 tokens without one |
-| [Paths that differ only in letter case](case-twin-paths.md) | Why an import on a case-insensitive disk leaves both twins out and lists them, rather than importing both |
+| [Paths that differ only in letter case](case-twin-paths.md) | Why an import on a case-insensitive disk leaves out and lists both twins |
 | [The judge grades on the facts a question asks for](judge-asked-facts.md) | How golden facts are split into asked and extra, what the agent benchmark's judge sees, and how recorded answers are judged again |
 | [Weak matches](weak-match.md) | Each reranker's weak-match threshold |
 | [Search text](search-text.md) | Best chunks whole in `search_docs` |
+| [PostgreSQL on PRs](postgres-on-prs.md) | Twelve scenarios when `packages/` changes |
 
 ## All decisions
 
@@ -48,7 +49,7 @@
 | Web UI auth (diagram: [Authentication](../flows/authentication.md)) | Server **session cookie** (HttpOnly); API tokens are for MCP, REST and the CLI |
 | MCP auth | API tokens verified by a FastMCP `TokenVerifier` (the token acts as its user);<br/>with ACL-01, FastMCP OAuth/OIDC (`OIDCProxy`) is combined with API tokens via `MultiAuth`, so web hosts (Claude, ChatGPT) can connect;<br/>OAuth discovery routes (`/.well-known/...`) are served at the root |
 | MCP endpoint | **Stateless** Streamable HTTP (`stateless_http=True`) at `/mcp` (and `/mcp/` as an alias);<br/>every route of the MCP app (incl. OAuth `/.well-known/...`) is served as-is;<br/>errors are masked (`mask_error_details=True`) except `DomainError`s, which reach the agent as tool errors with their message;<br/>FastMCP's update check (`FASTMCP_CHECK_FOR_UPDATES=off`) and stdio banner are disabled |
-| Host and origin checks | **One allowlist for the whole app** (REST, UI and MCP): localhost plus `EXACTDOCS_ALLOWED_HOSTS` (comma-separated, wildcards allowed), enforced by `TrustedHostMiddleware` and FastMCP's host/origin guard;<br/>state-changing browser requests with a foreign `Origin` get 403 (CSRF / DNS rebinding), unless the origin is listed in `EXACTDOCS_ALLOWED_ORIGINS` (comma-separated browser origins allowed to make state-changing requests);<br/>`EXACTDOCS_FORWARDED_ALLOW_IPS` tells uvicorn which proxies to trust |
+| Host and origin checks | **One allowlist for the whole app** (REST, UI and MCP): localhost plus `EXACTDOCS_ALLOWED_HOSTS` (comma-separated, wildcards allowed), enforced by `TrustedHostMiddleware` and FastMCP's host/origin guard;<br/>state-changing browser requests with a foreign `Origin` get 403 (CSRF / DNS rebinding), unless the origin is listed in `EXACTDOCS_ALLOWED_ORIGINS` (comma-separated);<br/>`EXACTDOCS_FORWARDED_ALLOW_IPS` tells uvicorn which proxies to trust |
 | Telemetry | The plain **OpenTelemetry SDK** (Logfire was the first choice; dropped in #87, see *Telemetry* in docs/architecture/telemetry.md);<br/>OTLP over HTTP/protobuf to the operator's collector;<br/>FastAPI's built-in OpenTelemetry for requests (not `instrument_fastapi`, which records request arguments);<br/>pydantic-ai instrumentation with `include_content=False`;<br/>Prometheus via an additional OpenTelemetry metric reader;<br/>the SDK is only set up when `EXACTDOCS_TELEMETRY=otlp`, never with a console exporter (stdout belongs to stdio MCP) |
 | HTTP client | `httpx2` (the client FastMCP 4 and pydantic-ai use), in every adapter |
 | Web UI serving | FastAPI's `app.frontend(...)` for the built SPA (falls back to `index.html` only for HTML GET requests) |
