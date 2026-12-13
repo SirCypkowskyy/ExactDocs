@@ -82,6 +82,20 @@ EMBED = ModelRef(profile="corp", model="text-embedding-3-small")
 CHAT = ModelRef(profile="corp", model="gpt-4.1-mini")
 
 
+async def test_read_only_providers_resolve_configured_roles_without_calling_a_model() -> None:
+    providers = AiProviders(
+        configured=[CORP],
+        roles=InstanceRoles(llm=CHAT),
+        library_modes=InMemoryLibraryModes(),
+    )
+
+    assert await providers.profiles() == [CORP]
+    assert await providers.instance_roles() == InstanceRoles(llm=CHAT)
+    check = await providers.check(ModelRole.LLM, CHAT)
+    assert not check.ok
+    assert check.error == "this process calls no AI model"
+
+
 # ---------------------------------------------------------------- profiles
 
 
