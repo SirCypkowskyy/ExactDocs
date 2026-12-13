@@ -76,7 +76,7 @@ arch-report:
 
 # Check the snapshot offline. Add --base <commit> to also enforce the ratchet.
 arch-debt *args: arch-report
-    PYTHONPATH=packages/exactdocs/tests/fixtures uv run python packages/exactdocs/tests/architecture/check_debt.py {{ args }}
+    uv run python packages/exactdocs/tests/architecture/check_debt.py {{ args }}
 
 # Architecture rules only (ArchUnitPython)
 arch:

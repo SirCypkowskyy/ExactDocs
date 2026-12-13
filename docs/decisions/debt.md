@@ -3,7 +3,7 @@
 !!! abstract "TL;DR"
     - Run `just arch-debt --base "$(git merge-base origin/develop HEAD)"` before a PR.
     - The checked-in list must match the source exactly. Each entry can shrink or disappear.
-    - A split can carry one smaller residual per finding into a new module.
+    - A split can move a named finding once. Size and builder excess must shrink.
 
 | | |
 |---|---|
@@ -30,13 +30,15 @@ The physical limit stays **300 lines** including comments and blank lines, even 
 definition. Every LF counts once. Count a final unterminated line too. The two generated
 web files have explicit size exemptions. Fan-in and fan-out remain review signals.
 
-The initial measurement at `f0bf852e68cbe24c142a863dc160320008ca2b78` contains 1,962
-Python and 370 web findings. Its release merge on main has the same source. Only those
-two pre-gate commits use the pinned Git blob of this inventory. All other bases must
-contain a ledger. A missing commit, blob or ledger fails the comparison.
+The first measurement comes from develop at `4e50bc17418787f6086e724800b1a7e63535002a`.
+It has 1,962 Python and 370 web findings. If the event base predates the checker, CI
+still requires an exact snapshot and skips only the growth comparison. This also covers
+the first release onto a branch without the gate. An unreadable revision always fails.
+Once the base contains the checker, a missing ledger fails too.
 
-CI checks the tested merge tree against the PR event's base SHA. Pushes compare against
-the previous SHA. A manual run checks the selected commit. The required Python aggregate
+CI checks the tested merge tree against the PR event's base SHA. Pushes to develop and main
+compare against the previous SHA, catching growth from overlapping changes after merge.
+A manual run checks the selected commit. The required Python aggregate
 depends on this single job. The comparison rejects new identities, increased excess and
 stale allowances, even if a PR edits the ledger to match new violations.
 
@@ -51,11 +53,13 @@ stale allowances, even if a PR edits the ledger to match new violations.
    excess and declare 80 at the destination with `models.py` as its source. Use full paths.
 4. Run the base comparison above. The destination must be new under the original module's
    package. The same rule and symbol must disappear at the source. Only one destination
-   can claim that row, and its excess must strictly decrease. Once merged, the original
+   can claim that row. Size, builder inputs and builder origins must strictly decrease.
+   Other rules can move the same qualified symbol with the same or fewer occurrences.
+   For example, moving `Reader.load` cannot pay for `Writer.load`. Once merged, the original
    path can stay as provenance or be removed. It grants no further allowance.
 
 ## Consequences
 
-A one-off violation cannot transfer. Fix it as part of the split. A change to a checker or
-threshold needs review of the affected diagnostics. There is no command to reset the base.
+Tests pin the generated files and numeric limits. The job also checks the limits before
+reading the ledger. There is no command to reset the base.
 Reviewers still judge whether a move keeps the same responsibility and preserves behavior.

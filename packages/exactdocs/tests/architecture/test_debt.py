@@ -7,7 +7,9 @@ from pathlib import Path
 import pytest
 import yaml
 
+from archcheck import constants, read_sources
 from archcheck.constants import DEBT
+from archcheck.report import analyze
 from check_debt import main, verify
 from fixture_repo import git
 
@@ -46,6 +48,7 @@ def repo(tmp_path: Path):
     (tmp_path / "reports").mkdir()
     (tmp_path / DEBT).parent.mkdir(parents=True, exist_ok=True)
     (tmp_path / DEBT).write_text(row(), encoding="utf-8")
+    (tmp_path / DEBT.with_name("check_debt.py")).touch()
     (tmp_path / "a.py").touch()
     (tmp_path / "a").mkdir()
     (tmp_path / "a/existing.py").touch()
@@ -65,15 +68,23 @@ def repo(tmp_path: Path):
         ("", [size()], "unrecorded"),
         (row(excess=0), [], "invalid"),
         (row() * 2, [size()], "duplicate"),
-        (row("a/b.py", 20, "a.py"), [size("a/b.py")], "transfer"),
-        (row("a/existing.py", 10, "a.py"), [size("a/existing.py", 310)], "transfer"),
-        (row() + row("a/b.py", 10, "a.py"), [size(), size("a/b.py", 310)], "transfer"),
+        (row("a/b.py", 20, "a.py"), [size("a/b.py")], "numeric excess must shrink"),
+        (
+            row("a/existing.py", 10, "a.py"),
+            [size("a/existing.py", 310)],
+            "destination already existed",
+        ),
+        (
+            row() + row("a/b.py", 10, "a.py"),
+            [size(), size("a/b.py", 310)],
+            "source finding still present",
+        ),
         (
             row("a/b.py", 5, "a.py") + row("a/c.py", 5, "a.py"),
             [size("a/b.py", 305), size("a/c.py", 305)],
-            "transfer",
+            "another destination",
         ),
-        (row("other.py", 1, "a.py"), [size("other.py", 301)], "transfer"),
+        (row("other.py", 1, "a.py"), [size("other.py", 301)], "outside the split package"),
     ],
 )
 def test_ci_refuses_debt(repo, ledger, items, error, monkeypatch, capsys):
@@ -140,10 +151,13 @@ def test_the_base_must_have_a_ledger_even_when_everything_is_clean(repo):
 
 def test_required_python_check_needs_unsharded_debt_check():
     root = Path(__file__).resolve().parents[4]
-    jobs = yaml.safe_load((root / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
+    ci = yaml.safe_load((root / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    assert "develop" in ci[True]["push"]["branches"]
+    jobs = ci["jobs"]
     assert "architecture" in jobs["python"]["needs"]
     job = jobs["architecture"]
     assert "strategy" not in job
+    assert "if" not in job
     checkout = next(
         step for step in job["steps"] if step.get("uses", "").startswith("actions/checkout@")
     )
@@ -152,16 +166,19 @@ def test_required_python_check_needs_unsharded_debt_check():
     assert "github.event.pull_request.base.sha" in step["env"]["BASE_SHA"]
     assert "github.event.before" in step["env"]["BASE_SHA"]
     assert "--base" in step["run"]
+    assert "if" not in step
+    assert "PYTHONPATH" not in step["env"]
 
 
-def test_seed_uses_the_original_blob_when_the_proposed_ledger_changes(repo, monkeypatch):
-    root, base = repo
-    blob = git("rev-parse", f"{base}:{DEBT}", cwd=root)
-    monkeypatch.setattr("check_debt.SEED_BASES", {base})
-    monkeypatch.setattr("check_debt.SEED_BLOB", blob)
-    (root / DEBT).write_text(row(excess=21), encoding="utf-8")
-    observed(root, size(lines=321))
-    with pytest.raises(ValueError, match="grew"):
+def test_pre_gate_release_checks_the_snapshot_without_inventing_a_base(repo):
+    root, _ = repo
+    git("rm", "--cached", str(DEBT), str(DEBT.with_name("check_debt.py")), cwd=root)
+    commit(root, "before the checker")
+    base = git("rev-parse", "HEAD", cwd=root)
+    observed(root, size())
+    verify(root, base)
+    observed(root)
+    with pytest.raises(ValueError, match="stale"):
         verify(root, base)
 
 
@@ -176,3 +193,56 @@ def test_paying_down_all_debt_removes_every_allowance(repo):
     (root / DEBT).write_text(row(), encoding="utf-8")
     with pytest.raises(ValueError, match="new debt"):
         verify(root, git("rev-parse", "HEAD", cwd=root))
+
+
+def test_only_the_bundled_web_directory_is_ignored(tmp_path):
+    packages = tmp_path / "packages"
+    for folder in ("exactdocs/_web", "exactdocs/search/_web"):
+        source = packages / "exactdocs/src" / folder / "huge.py"
+        source.parent.mkdir(parents=True)
+        source.write_text("# line\n" * 500, encoding="utf-8")
+    findings = analyze(read_sources(packages)).diagnostics
+    assert [(v.rule, v.value, v.path) for v in findings] == [
+        ("module-size", 500, "packages/exactdocs/src/exactdocs/search/_web/huge.py")
+    ]
+
+
+def test_limits_and_generated_files_need_explicit_review():
+    assert constants.MAX_LINES == 300
+    assert constants.DEBT_LIMITS == {
+        "module-size": 300,
+        "builder-inputs": 15,
+        "builder-origins": 15,
+    }
+    policy = constants.PACKAGES.parent / "web/scripts/constants.json"
+    assert set(json.loads(policy.read_text(encoding="utf-8"))["generated"]) == {
+        "src/routeTree.gen.ts",
+        "src/shared/lib/api-schema.d.ts",
+    }
+
+
+def test_raising_the_ceiling_fails_even_with_a_regenerated_ledger(repo, monkeypatch):
+    root, base = repo
+    monkeypatch.setattr(constants, "MAX_LINES", 2000)
+    (root / DEBT).write_text("", encoding="utf-8")
+    observed(root)
+    with pytest.raises(ValueError, match="300"):
+        verify(root, base)
+
+
+@pytest.mark.parametrize("name", ["Reader.load", "Different.load"])
+def test_one_off_transfer_requires_the_same_qualified_symbol(repo, name):
+    root, _ = repo
+    (root / DEBT).write_text("a.py\tclass-helper\tReader.load\t1\n", encoding="utf-8")
+    git("add", str(DEBT), cwd=root)
+    commit(root, "class helper")
+    base = git("rev-parse", "HEAD", cwd=root)
+    (root / DEBT).write_text(f"a/b.py\tclass-helper\t{name}\t1\ta.py\n", encoding="utf-8")
+    observed(
+        root, {"path": "a/b.py", "rule": "class-helper", "symbol": name, "value": 1, "line": 2}
+    )
+    if name == "Reader.load":
+        verify(root, base)
+    else:
+        with pytest.raises(ValueError, match="source"):
+            verify(root, base)

@@ -70,7 +70,6 @@ jobs:
       - name: Check Python and web debt
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before || (github.event_name == 'workflow_dispatch' && github.sha) }}
-          PYTHONPATH: packages/exactdocs/tests/fixtures
         run: |
           [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
           uv run --no-project python packages/exactdocs/tests/architecture/report_modules.py

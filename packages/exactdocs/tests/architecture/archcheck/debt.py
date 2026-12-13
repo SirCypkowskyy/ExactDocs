@@ -105,7 +105,7 @@ def check_changes(
     transfers: Transfers,
     existing: set[str],
 ) -> None:
-    """Allow a smaller residual to move once into a new leaf of its own package.
+    """Move a named finding once. Numeric excess must fall and occurrence counts cannot grow.
 
     Args:
         before: Trusted base measurements.
@@ -130,16 +130,42 @@ def check_changes(
         if key not in transfers:
             message = f"new debt {key}: {value}"
             raise ValueError(message)
-        path, rule, symbol = key
-        source = transfers[key]
-        old = source, rule, symbol
-        if (
-            old in after
-            or old in retired
-            or before.get(old, 0) <= value
-            or path in existing
-            or not PurePosixPath(path).is_relative_to(PurePosixPath(source).with_suffix(""))
-        ):
-            message = f"invalid transfer {old} -> {key}: retire one larger finding in the split"
+        _, rule, symbol = key
+        old = transfers[key], rule, symbol
+        if old in retired:
+            message = f"invalid transfer {old} -> {key}: another destination claimed this source"
             raise ValueError(message)
+        _check_move(old, key, before, after, existing)
         retired.add(old)
+
+
+def _check_move(old: Key, key: Key, before: Entries, after: Entries, existing: set[str]) -> None:
+    """Check that the new finding can consume the retired one.
+
+    Args:
+        old: The declared source with the same rule and symbol.
+        key: The new finding.
+        before: Trusted base measurements.
+        after: Current measurements.
+        existing: Base tree paths.
+
+    Raises:
+        ValueError: The move creates debt or leaves the split package.
+    """
+    path, rule, _ = key
+    if old not in before:
+        reason = "no source with this rule and symbol"
+    elif old in after:
+        reason = "source finding still present"
+    elif after[key] > before[old]:
+        reason = f"excess grew from {before[old]} to {after[key]}"
+    elif rule in DEBT_LIMITS and after[key] == before[old]:
+        reason = "numeric excess must shrink"
+    elif path in existing:
+        reason = "destination already existed"
+    elif not PurePosixPath(path).is_relative_to(PurePosixPath(old[0]).with_suffix("")):
+        reason = "outside the split package"
+    else:
+        return
+    message = f"invalid transfer {old} -> {key}: {reason}"
+    raise ValueError(message)

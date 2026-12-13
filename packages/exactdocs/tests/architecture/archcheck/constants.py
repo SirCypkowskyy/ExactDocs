@@ -8,9 +8,9 @@ from typing import Final
 
 PACKAGES: Final[Path] = Path(__file__).resolve().parents[4]
 """Root of the Python workspace."""
-GENERATED_PARTS: Final[frozenset[str]] = frozenset({"_web"})
-"""Exclude bundled web code everywhere. Handwritten revisions still need duplicate checks."""
-EXCLUDED_PARTS: Final[frozenset[str]] = GENERATED_PARTS | {"migrations"}
+BUNDLED_WEB: Final[Path] = Path("exactdocs/src/exactdocs/_web")
+"""Only the ignored bundle below packages, never a namesake in another domain."""
+EXCLUDED_PARTS: Final[frozenset[str]] = frozenset({"migrations"})
 """Alembic revision conventions differ from those of the application."""
 FIXTURES: Final[Path] = Path(__file__).resolve().parents[1] / "fixtures" / "conventions"
 """Sources used to pin convention diagnostics."""
@@ -218,10 +218,7 @@ DEBT_LIMITS: Final[dict[str, int]] = {
     "builder-origins": MAX_OUT,
 }
 """Numeric thresholds. Other violations count once per occurrence."""
-SEED_BASES: Final[set[str]] = {
-    "f0bf852e68cbe24c142a863dc160320008ca2b78",
-    "ba09cd11222f490157a5635cb5336e5b5fd307f7",
-}
-"""Develop at measurement and its release merge on main, before either has a ledger."""
-SEED_BLOB: Final[str] = "690dad21c0dc50b07bb4100a588feab5fa2b4c79"
-"""Git object ID of the reviewed initial ledger. The working copy cannot replace it."""
+CANDIDATE: Final[Path] = Path("reports/debt.tsv")
+"""Proposed ledger for reviewing reductions after running the check."""
+CHECKER: Final[Path] = DEBT.with_name("check_debt.py")
+"""Presence in the base tree distinguishes an enforced comparison from initial adoption."""
