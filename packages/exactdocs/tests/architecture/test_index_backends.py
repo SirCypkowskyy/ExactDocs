@@ -13,7 +13,6 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 from archcheck import Index, parse, read_sources
-from archcheck.constants import GENERATED_PARTS
 from exactdocs.bootstrap.constants import INDEX_BACKENDS
 from exactdocs.bootstrap.index_kinds import IndexBackendKind
 
@@ -45,7 +44,7 @@ def _imported(tree: ast.Module) -> set[str]:
 
 @pytest.fixture(scope="module")
 def workspace() -> Index:
-    return Index(read_sources(exclude=GENERATED_PARTS))
+    return Index(read_sources(exclude=frozenset()))
 
 
 @pytest.fixture(scope="module")

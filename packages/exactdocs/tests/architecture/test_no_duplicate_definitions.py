@@ -17,7 +17,7 @@ from collections import Counter
 import pytest
 
 from archcheck import Module, read_sources
-from archcheck.constants import GENERATED_PARTS, PROPERTY_ACCESSORS
+from archcheck.constants import PROPERTY_ACCESSORS
 
 
 def _repeatable(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> bool:
@@ -101,7 +101,7 @@ def test_checker_accepts_overloads_and_property_accessors() -> None:
 
 @pytest.mark.parametrize(
     "module",
-    read_sources(exclude=GENERATED_PARTS),
+    read_sources(exclude=frozenset()),
     ids=lambda module: module.path.relative_to("packages").as_posix(),
 )
 def test_no_duplicate_definitions(module: Module) -> None:

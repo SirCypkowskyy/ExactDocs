@@ -182,13 +182,16 @@ export function analyze(files) {
   return { modules, domains, diagnostics, signals };
 }
 
+export function isSource(path) {
+  return (
+    /\.tsx?$/.test(path) && !/\.(test|spec)\.tsx?$/.test(path) && !policy.setupFiles.includes(path)
+  );
+}
+
 if (import.meta.main) {
   const paths = readdirSync("src", { recursive: true })
     .map((path) => posix.join("src", path.replaceAll("\\", "/")))
-    .filter(
-      (path) =>
-        /\.tsx?$/.test(path) && !/(^|\/)(__tests__|tests?)\/|\.(test|spec)\.tsx?$/.test(path),
-    );
+    .filter(isSource);
   if (!paths.length) throw new Error("Missing web/src sources");
   const files = Object.fromEntries(paths.map((path) => [path, readFileSync(path, "utf8")]));
   mkdirSync("../reports", { recursive: true });

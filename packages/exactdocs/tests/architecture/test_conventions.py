@@ -100,7 +100,7 @@ def test_conventions_follow_model_bases_across_packages(tmp_path: Path) -> None:
             "from common import Query as Base\nclass Search(Base):\n    text: str\n"
         ),
         "two/src/app/migrations/old.py": "not valid Python",
-        "two/src/app/_web/vendor.py": "not valid Python",
+        "exactdocs/src/exactdocs/_web/vendor.py": "not valid Python",
         "two/tests/test_search.py": "not valid Python",
     }.items():
         target = packages / path
