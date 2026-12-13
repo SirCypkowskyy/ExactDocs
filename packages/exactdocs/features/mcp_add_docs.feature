@@ -102,6 +102,13 @@ Feature: Adding libraries from an MCP client
     And the admin calls import_status with that job
     Then the answer is one line starting "succeeded: /fixture/docs-repo@main, files"
 
+  Scenario: A retry with a busy ref says its paths stayed unchanged
+    Given the admin added "fixture/docs-repo" over MCP with the paths "nothing-here/"
+    When the admin retries "/fixture/docs-repo" at "main" with paths "docs/" over MCP
+    Then the answer has the line "paths unchanged: /fixture/docs-repo"
+    And the library "/fixture/docs-repo" has the paths "nothing-here/"
+    And the library has one import job for "main"
+
   Scenario: An explicit retry checks the ref before replacing paths
     Given the admin added "fixture/docs-repo" over MCP with the paths "nothing-here/"
     And the imports finish

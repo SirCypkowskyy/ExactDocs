@@ -482,8 +482,7 @@ class _Adder:
     ) -> list[str]:
         """Retry an empty library with new paths, keeping exclusions and tag rules.
 
-        An explicit ref must resolve before the edit. Otherwise save the paths once and
-        retry failed imports newest first, skipping any refs that disappeared.
+        Pin explicit refs before edits. Otherwise retry failed refs newest first if present.
 
         Args:
             known: The library; it has no imported version.
@@ -557,7 +556,8 @@ class _Adder:
         except VersionExistsError as exc:
             return [_indexed(known, exc.ref)]
         except VersionImportingError as exc:
-            return await self._busy(known.id, exc.ref)
+            busy = await self._busy(known.id, exc.ref)
+            return busy if paths is None else [*busy, f"paths unchanged: {known.id}"]
         queued = _queued(added.library_id, added.ref, added.commit_sha, added.job_id)
         if paths is None:
             return [queued]

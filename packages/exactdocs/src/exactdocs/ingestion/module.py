@@ -745,30 +745,17 @@ class IngestionModule:
     ) -> Self:
         """Assemble the use cases around the given driven adapters.
 
-        ``handlers`` maps each job kind to what runs it; ``recovery_hooks`` maps a kind to its
-        clean-up after an interrupted run (a kind without one needs none). With ``manual_tags``
-        pass ``tag_locks``, the object given to ``import_job``, so tagging and an import's
-        activation take turns. ``tree`` also reads a repository's ``context7.json`` when a
-        library is added; without it there is none. ``runner`` is told about every queued job;
-        without one, jobs wait for ``run_next_job``. ``auto_syncs`` keeps the libraries'
-        scheduled checks (``run_scheduled_checks`` is one tick); without it none is kept.
-        ``schedule_switch`` turns the tick on while any library has a schedule. ``settings``
-        stores edited paths and tag rules; it needs the ``reprocess`` and ``retag`` handlers
-        of ``import_job``. ``settings_locks`` orders the edits of one library (another object
-        than ``tag_locks``); without it they take turns within this process only. ``embedder``
-        adds the ``embed`` job (one version embedded in the background, a durable step per batch
-        through ``checkpoints``) and makes every job that stores chunks queue the embedding of
-        what it stored. ``webhooks`` keeps the libraries' push webhook secrets and
-        ``webhook_deliveries`` the deliveries seen; the ``push`` job they queue is always
-        registered (it syncs one branch or auto-imports after one tag). ``wrap_handler`` wraps
-        that ``push`` handler, which is built here (for example in a span, as the given
-        ``handlers`` already are).
+        Pass the tag locks from ``import_job`` so manual tags and activation take turns.
+        Settings edits use a separate set of locks. Scheduled checks run while at least
+        one library has a schedule. The module always registers the push handler, which
+        syncs a branch or checks for auto-imports after a tag. Jobs that store chunks
+        enqueue embedding when configured, one durable step per batch.
 
         Args:
             jobs: Where jobs are stored.
             clock: Tells the time.
             remote: Lists a repository's refs.
-            tree: Lists a commit's files and reads its root files; None: no git for previews.
+            tree: Lists files and reads context7.json on add. None disables git previews.
             library_ids: Tells which library IDs are taken.
             creation_library_ids: Creation-authorized ID probe; defaults to library_ids.
             libraries: Where new libraries go.
@@ -871,24 +858,37 @@ class IngestionModule:
             deliveries=webhook_deliveries or _NoDeliveries(),
             access=access,
         )
-        update_library_settings = UpdateLibrarySettingsUseCase(
-            sources=sources,
-            settings=settings or _NoSettings(),
-            jobs=jobs,
-            enqueue_job=enqueue_job,
-            locks=settings_locks or TagLocks(),
-            access=access,
-        )
-        add_version = AddVersionUseCase(
-            settings=update_library_settings.settings,
-            locks=update_library_settings.locks,
-            remote=remote,
-            sources=sources,
-            jobs=jobs,
-            enqueue_job=enqueue_job,
-            vault=vault,
-            access=access,
-        )
+
+        def settings_writers() -> tuple[UpdateLibrarySettingsUseCase, AddVersionUseCase]:
+            """Keep edits and retries under one lock, local to this process by default.
+
+            Returns:
+                The two writers sharing the same settings store and per-library locks.
+            """
+            store = settings or _NoSettings()
+            locks = settings_locks or TagLocks()
+            return (
+                UpdateLibrarySettingsUseCase(
+                    sources=sources,
+                    settings=store,
+                    jobs=jobs,
+                    enqueue_job=enqueue_job,
+                    locks=locks,
+                    access=access,
+                ),
+                AddVersionUseCase(
+                    settings=store,
+                    locks=locks,
+                    remote=remote,
+                    sources=sources,
+                    jobs=jobs,
+                    enqueue_job=enqueue_job,
+                    vault=vault,
+                    access=access,
+                ),
+            )
+
+        update_library_settings, add_version = settings_writers()
         kinds[PUSH_JOB] = _wrapped(
             PUSH_JOB,
             PushJobUseCase(

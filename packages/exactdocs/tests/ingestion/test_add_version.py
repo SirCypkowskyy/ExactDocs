@@ -13,6 +13,7 @@ from exactdocs.ingestion.dtos import AddVersionCommand
 from exactdocs.ingestion.errors import (
     AmbiguousRefError,
     CommitImportedError,
+    InvalidPathPatternError,
     UnknownRefError,
     VersionExistsError,
     VersionImportingError,
@@ -304,3 +305,13 @@ async def test_busy_explicit_retry_never_saves_paths(module, jobs, sources):
         await module.add_version(retry("main"))
     assert await sources.get("/acme/orders") == SOURCE
     assert len(await jobs.list_for_library("/acme/orders")) == 1
+
+
+async def test_invalid_retry_paths_do_not_contact_the_remote(module, sources, jobs, remote):
+    sources.versions.clear()
+    command = AddVersionCommand(library="/acme/orders", ref="main", include_paths=["../docs/"])
+    with pytest.raises(InvalidPathPatternError):
+        await module.add_version(command)
+    assert remote.listings == 0
+    assert await sources.get("/acme/orders") == SOURCE
+    assert not await jobs.list_for_library("/acme/orders")
