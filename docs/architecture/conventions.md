@@ -83,16 +83,19 @@
 ## Source architecture report
 
 Run `just arch-report` from the repository root. Read `reports/architecture-python.json`
-and `reports/architecture-web.json`. These inventories show existing debt without failing the
-build. `just arch` still enforces the existing Python rules, checks the checker itself and verifies
+and `reports/architecture-web.json`. Run `just arch-debt` to check the committed list and
+`just arch-debt --base "$(git merge-base origin/develop HEAD)"` to check for growth.
+The [debt policy](../decisions/debt.md) explains how to record a reduction or a split. `just arch` still enforces the existing Python rules, checks the checker itself and verifies
 bridge directions and optional backend factories in both flat modules and packages. Run
 `pnpm test scripts/architecture.test.mjs` in `web/` for the TypeScript fixtures.
 
-- **Scope.** Python includes `packages/*/src` except the bundled `_web` tree. Alembic
+- **Scope.** Python includes `packages/*/src` except the bundle at
+  `packages/exactdocs/src/exactdocs/_web/`. Alembic
   migrations still count for size and dependencies. Their historical values and required
   metadata stay in the migration. The constants check also exempts `__version__`, type
   declarations and empty mutable registries. The web inventory covers TS and TSX in
-  `web/src`, excluding test directories and test and spec files.
+  `web/src`, excluding `*.test.ts(x)`, `*.spec.ts(x)` and `web/src/test/setup.ts`. Helpers in test
+  directories still count.
 - **Size.** Count each LF and one final nonempty unterminated line. A CRLF counts once.
   Comments and blank lines count. The ceiling is 300 physical lines, even for one definition.
   The two generated web files still appear in the report. Only `src/routeTree.gen.ts` and
