@@ -125,7 +125,9 @@ A re-sync is a new manifest, so a new scope; so is another model, filter, limit 
 ### Finding a hit
 
 1. The scope's answers (`AgentAnswerCache.scoped`, at most `AGENT_CACHE_PER_SCOPE` = 200, newest
-   first) are read first. With none that could serve, nothing is embedded.
+   first) are read first. Equal timestamps sort by descending question hash, as described in
+   [Which agentic answers stay in the cache](../decisions/answer-cache.md). With no candidate
+   that could serve, nothing is embedded.
 2. They are compared with the question (`CachedQuestion.similarity`, below). Words find the
    candidates first; with none, nothing is embedded.
 3. With some, the question is embedded to confirm them, as a query by the instance's embedding
