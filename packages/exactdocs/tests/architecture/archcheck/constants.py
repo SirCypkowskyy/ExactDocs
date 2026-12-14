@@ -233,7 +233,14 @@ CHECKER: Final[Path] = DEBT.with_name("check_debt.py")
 ADOPTED: Final[Path] = DEBT.with_name("adopted")
 """One file per rule added after the ratchet, named after the rule, with the rows it found first."""
 ADOPTABLE_RULES: Final[frozenset[str]] = frozenset(
-    {"builder-tuple", "package-width", "module-family", "module-name", "documented-enum"}
+    {
+        "builder-tuple",
+        "builder-origins",
+        "package-width",
+        "module-family",
+        "module-name",
+        "documented-enum",
+    }
 )
 """Rules added after the ratchet. Only these may have a list in ``adopted/``."""
 ADOPTED_TUPLES: Final[Path] = ADOPTED / "builder-tuple.tsv"
@@ -257,10 +264,6 @@ RESULT_WRAPPERS: Final[frozenset[str]] = frozenset(
 """Generic annotations whose first (``Annotated``) or last argument is the result's type."""
 TYPING_MODULES: Final[tuple[str, ...]] = ("typing.", "collections.abc.")
 """Prefixes of the standard modules that define the two sets above."""
-TEXT_COLLECTIONS: Final[frozenset[str]] = frozenset(
-    {"list", "tuple", "set", "frozenset", "Sequence", "Collection", "Iterable", "Optional"}
-)
-"""Generic annotations under which a ``str`` item is still free text for documented-enum."""
 _NOTED: Final[str] = r"``?([^`\s]+)``?(?:\s*\([^)]*\))?"
 """One code-quoted value without spaces (group 1) and the note in parentheses after it."""
 QUOTED_VALUE: Final[re.Pattern[str]] = re.compile(_NOTED)
@@ -292,7 +295,4 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "identity:Sharing.log_page.sort": "`field` and `-field` are the two spellings of any column",
     "retrieval:article_outline.path": "an article path; the quoted names are the tools giving it",
 }
-"""Reviewed false positives of documented-enum, as ``domain:Owner.field``, with the reason.
-
-Only prose that mentions values without limiting the field to them belongs here.
-"""
+"""Reviewed false positives of documented-enum, as ``domain:Owner.field``, with the reason."""

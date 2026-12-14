@@ -59,30 +59,43 @@ def ledger(
     return parse_ledger(read(DEBT.as_posix()))
 
 
-def adopted(root: Path, existing: set[str], before: Entries) -> Entries:
+def adopted(root: Path, existing: set[str], before: Entries, show: Callable[[str], str]) -> Entries:
     """Stand in for a base that predates a rule with the rows reviewed when it was added.
 
     ``adopted/<rule>.tsv`` holds those rows. For each list the base lacks, the ratchet treats
     its rows like recorded debt: each can shrink or go, none can grow and no other row of the
-    rule can appear. A list the base already has changes nothing. The file is named after
-    the rule, so renaming the module that implements it changes nothing either. A list for a
-    rule outside ``ADOPTABLE_RULES``, or for one the base ledger already records, is refused:
-    it would admit new debt under an old rule.
+    rule can appear. The file is named after the rule, so renaming the module that implements
+    it changes nothing. A list for a rule outside ``ADOPTABLE_RULES``, or for one the base
+    ledger already records, is refused: it would admit new debt under an old rule.
+
+    A list the base already has admits nothing, and it is still read: no row may be added to
+    it or raised, because a later base without the file takes it as reviewed. It can be
+    deleted only together with its rule's name, so bringing it back takes a visible change.
     """
     recorded = {rule for _, rule, _ in before}
     reviewed: Entries = {}
-    for file in sorted((root / ADOPTED).glob("*.tsv")):
+    lists = {file.stem: file for file in sorted((root / ADOPTED).glob("*.tsv"))}
+    for rule in sorted(ADOPTABLE_RULES - lists.keys()):
+        if (gone := (ADOPTED / f"{rule}.tsv").as_posix()) in existing:
+            message = f"{gone} is deleted: remove {rule} from ADOPTABLE_RULES in the same change"
+            raise ValueError(message)
+    for rule, file in lists.items():
         name = file.relative_to(root).as_posix()
-        if name in existing:
-            continue
-        if file.stem not in ADOPTABLE_RULES or file.stem in recorded:
+        if name not in existing and (rule not in ADOPTABLE_RULES or rule in recorded):
             message = f"{name} adopts a rule the base already enforces"
             raise ValueError(message)
         rows, origins = parse_ledger(file.read_bytes().decode())
-        if origins or {rule for _, rule, _ in rows} - {file.stem}:
-            message = f"{name} lists only {file.stem} rows, without transfers"
+        if origins or {listed for _, listed, _ in rows} - {rule}:
+            message = f"{name} lists only {rule} rows, without transfers"
             raise ValueError(message)
-        reviewed |= rows
+        if name not in existing:
+            reviewed |= rows
+            continue
+        listed, _ = parse_ledger(show(name))
+        for key, value in rows.items():
+            if value > listed.get(key, 0):
+                message = f"{name} raises {key} above the list in the base"
+                raise ValueError(message)
     return reviewed
 
 
@@ -119,8 +132,14 @@ def verify(root: Path, base: str | None) -> None:
     if CHECKER.as_posix() not in existing:
         sys.stdout.write(f"No checker at {sha}. Verified the initial {len(actual)} findings.\n")
         return
-    before, previous = ledger(existing, lambda name: git(root, "show", f"{sha}:{name}"), flat=True)
-    check_changes(adopted(root, existing, before) | before, previous, actual, transfers, existing)
+
+    def show(name: str) -> str:
+        return git(root, "show", f"{sha}:{name}")
+
+    before, previous = ledger(existing, show, flat=True)
+    check_changes(
+        adopted(root, existing, before, show) | before, previous, actual, transfers, existing
+    )
     changed = delta(before, previous, actual, transfers)
     sys.stdout.write(
         "".join(f"{line}\n" for line in changed)
