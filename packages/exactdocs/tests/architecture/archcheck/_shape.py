@@ -154,6 +154,10 @@ def _classes(
     bindings = index.bindings[module.name]
     path = str(module.path)
     accepted: set[str] = set()
+    if module.path.parent.name == layer:
+        # A layer split into a package: a base from a sibling module is checked in its own file.
+        package = module.name.rpartition(".")[0]
+        accepted = {name for name, target in bindings.items() if target.startswith(f"{package}.")}
     for pos, cls in enumerate(classes):
         if layer in {"ports", "errors", "models", "dtos"}:
             if _declaration(cls, layer, bindings, accepted):

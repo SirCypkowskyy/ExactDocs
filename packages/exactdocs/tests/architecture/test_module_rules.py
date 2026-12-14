@@ -64,6 +64,28 @@ def test_declaration_modules_need_real_declarations() -> None:
     )
 
 
+def test_a_split_layer_accepts_bases_from_its_sibling_modules() -> None:
+    base = "from pydantic import BaseModel\nclass Dto(BaseModel): ..."
+    # Without an accepted base, a field and a method that ignores it is no declaration.
+    child = (
+        "from exactdocs.catalog.dtos._base import Dto\n"
+        "class Query(Dto):\n"
+        "    store: object\n"
+        "    def save(self): ..."
+    )
+    found = scan(
+        {"exactdocs/catalog/dtos/_base.py": base, "exactdocs/catalog/dtos/_query.py": child}
+    )
+    assert "wrong-declaration" not in {item.rule for item in found.diagnostics}
+    elsewhere = scan(
+        {
+            "exactdocs/catalog/models/_base.py": base,
+            "exactdocs/catalog/dtos/_query.py": child.replace("dtos._base", "models._base"),
+        }
+    )
+    assert "wrong-declaration" in {item.rule for item in elsewhere.diagnostics}
+
+
 def test_constants_include_fixed_tables_and_respect_shadowed_constructors() -> None:
     body = """from typing import Final as F, NewType
 from types import MappingProxyType as freeze
