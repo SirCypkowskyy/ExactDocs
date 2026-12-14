@@ -12,6 +12,7 @@ from typing import Self
 import httpx2
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from exactdocs.bootstrap import constants
 from exactdocs.bootstrap._ai_startup import LocalRoles, warm_ai
 from exactdocs.bootstrap._identity_wiring import build_identity, build_usage
 from exactdocs.bootstrap._ingestion import build_ingestion, credential_vault
@@ -21,13 +22,6 @@ from exactdocs.bootstrap._read_side import ReadSide
 from exactdocs.bootstrap._worker import build_worker
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
 from exactdocs.bootstrap.cancellation import being_cancelled
-from exactdocs.bootstrap.constants import (
-    KNOWN_HOSTS_FILE,
-    UPKEEP_RECANCEL_SECONDS,
-    UPKEEP_STOP_SECONDS,
-    USAGE_FLUSH_SECONDS,
-    WORK_DIR,
-)
 from exactdocs.bootstrap.database import (
     StartupError,
     check_schema_is_current,
@@ -118,14 +112,14 @@ def _system_git(settings: Settings, engine: AsyncEngine) -> tuple[GitCli | Missi
     Returns:
         The git adapter, and on PostgreSQL the work folder ``running()`` holds (else ``None``).
     """
-    work_root, owner = settings.data_dir / WORK_DIR, None
+    work_root, owner = settings.data_dir / constants.WORK_DIR, None
     if is_postgres(engine):
         work_root = owner = new_work_root(work_root)
     try:
-        seed_known_hosts(settings.data_dir / KNOWN_HOSTS_FILE)
+        seed_known_hosts(settings.data_dir / constants.KNOWN_HOSTS_FILE)
         git: GitCli | MissingGit = GitCli.locate(
             work_root=work_root,
-            known_hosts=settings.data_dir / KNOWN_HOSTS_FILE,
+            known_hosts=settings.data_dir / constants.KNOWN_HOSTS_FILE,
             network=outbound_network(settings),  # git's proxy, NO_PROXY and CA bundle (#538)
             max_tree_listing_bytes=settings.max_tree_listing_bytes,
             max_fetch_files=settings.max_fetch_files,
@@ -501,14 +495,14 @@ class Container:
         finally:
             queueing.cancel()
             # Bounded: an upkeep that does not stop (#308) must not hold the server's stop.
-            done, _ = await asyncio.wait({queueing}, timeout=UPKEEP_STOP_SECONDS)
+            done, _ = await asyncio.wait({queueing}, timeout=constants.UPKEEP_STOP_SECONDS)
             if not done:
                 logger.warning(
                     "the nightly upkeep did not stop within %s s; cancelling it again",
-                    UPKEEP_STOP_SECONDS,
+                    constants.UPKEEP_STOP_SECONDS,
                 )
                 queueing.cancel()  # e.g. it caught the first while releasing its connection
-                done, _ = await asyncio.wait({queueing}, timeout=UPKEEP_RECANCEL_SECONDS)
+                done, _ = await asyncio.wait({queueing}, timeout=constants.UPKEEP_RECANCEL_SECONDS)
             if not done:
                 queueing.add_done_callback(_log_late_failure)
                 logger.warning(
@@ -536,7 +530,7 @@ class Container:
             yield
         finally:
             watching.cancel()
-            done, _ = await asyncio.wait({watching}, timeout=UPKEEP_STOP_SECONDS)
+            done, _ = await asyncio.wait({watching}, timeout=constants.UPKEEP_STOP_SECONDS)
             if not done:
                 watching.add_done_callback(_log_late_failure)
                 logger.warning("the external index check did not stop; the server stops without it")
@@ -642,12 +636,12 @@ class Container:
             with held(self.work_owner) if self.work_owner else nullcontext():
                 # The usage counts served while it runs are written in the background, and
                 # once more at the end, before the engine is disposed.
-                async with flushing(self.usage.flush_usage, every=USAGE_FLUSH_SECONDS):
+                async with flushing(self.usage.flush_usage, every=constants.USAGE_FLUSH_SECONDS):
                     if jobs:
                         # Fetch folders a crash left behind: on SQLite this process is the data
                         # dir's one job runner; on PostgreSQL only those of processes now gone.
                         sweep = sweep_abandoned_work if self.work_owner else sweep_stale_fetches
-                        await asyncio.to_thread(sweep, self.settings.data_dir / WORK_DIR)
+                        await asyncio.to_thread(sweep, self.settings.data_dir / constants.WORK_DIR)
                         async with (
                             self.job_worker.running(),
                             self._embedding_queued(),

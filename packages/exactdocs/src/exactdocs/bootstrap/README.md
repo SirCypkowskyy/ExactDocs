@@ -35,7 +35,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `embedding.py` | Glue between retrieval's AI providers and ingestion's `embed` jobs (RET-01). |
 | `executors.py` | Executor IDs for the server processes that share a PostgreSQL database. |
 | `_generation.py` | Give retrieval's AI calls one spend ledger and the right cache access for this process. |
-| `http.py` | The FastAPI app: mounts each domain's routes, the sign-in routes, MCP and the web client. |
+| `http.py` |  |
 | `hub_client.py` | The Hugging Face Hub's HTTP client behind the instance's proxy (#538), for `models pull` only. |
 | `_identity.py` | Identity resources owned by the server. |
 | `_identity_wiring.py` | Connect identity to sign-in providers and usage reporting. |
@@ -51,7 +51,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `libsql_database.py` | ExactDocs' own database on a libSQL server (#474): SQLite's dialect over Turso's driver. |
 | `local_models.py` | Builds the models of `local` profiles: fastembed in this process, from the models directory. |
 | `local_sdk.py` | The fastembed side of local models (the `[local]` extra): imported only once one is used. |
-| `mcp.py` | The MCP server: registers each domain's tools and maps domain errors to tool errors. |
+| `mcp.py` |  |
 | `mcp_arguments.py` | Take the arguments agents send as they mean them, before a tool validates them (#573). |
 | `mcp_config.py` | Ready-to-paste MCP client configuration for an ExactDocs server (`exactdocs config`). |
 | `mcp_oauth.py` | OAuth for MCP hosts that cannot paste an API token (Claude, ChatGPT). |
@@ -70,7 +70,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `rest.py` | Conventions of the REST API under `/api/v1`: the error envelope and the OpenAPI document. |
 | `search_engine.py` | Which search engine answers on PostgreSQL: chosen at start from what the database offers. |
 | `secret_box.py` | The instance's secret box: Fernet (AES-128-CBC with HMAC-SHA256) from `cryptography`. |
-| `settings.py` | Settings from the environment and the `EXACTDOCS_CONFIG_FILE` TOML file: database, AI. |
+| `settings.py` |  |
 | `sign_in.py` | External sign-in wiring: identity providers from the settings, and the revalidation loop. |
 | `telemetry.py` | Telemetry (OPS-01): traces to a collector, metrics for Prometheus; off by default. |
 | `_text_index.py` | The database's text index and its startup work. |
