@@ -55,6 +55,7 @@ from exactdocs.retrieval.constants import (
     DNS_LABEL,
     DOTTED_I_FOLDED,
     EMBEDDING_INPUT_FORMAT,
+    FUSION_WEIGHT,
     GUIDANCE_ANGLES,
     GUIDANCE_CUT,
     GUIDANCE_IGNORABLE,
@@ -113,11 +114,13 @@ from exactdocs.retrieval.constants import (
     RRF_K,
     SANDBOX_NOT_BELOW_TIMEOUT,
     SEARCH_DOCS,
+    SPEND_HISTORY_BEFORE_YEAR_ONE,
     SPEND_HISTORY_DEFAULT_DAYS,
     SPEND_HISTORY_DEFAULT_MONTHS,
     SPEND_HISTORY_MAX_DAYS,
     SPEND_HISTORY_MAX_MONTHS,
     SPEND_INSTANCE_ID,
+    SPEND_INSTANCE_WIDE_KINDS,
     SPEND_SCOPE_EMBEDDING,
     SPEND_SCOPE_INSTANCE,
     SPEND_SCOPE_KINDS,
@@ -135,6 +138,7 @@ from exactdocs.retrieval.errors import (
     InvalidModelRefError,
     InvalidModeRuleError,
     InvalidProviderError,
+    InvalidSpendHistoryError,
     InvalidVectorError,
     LibraryBudgetAboveInstanceError,
     ModeNotAllowedError,
@@ -666,6 +670,78 @@ def _fused_ranks[K: str | tuple[str, str]](
     return fused
 
 
+def _scaled[K](scores: Mapping[K, float]) -> dict[K, float]:
+    """Scale scores to 0..1 over their own list (min-max).
+
+    Args:
+        scores: The scores by item.
+
+    Returns:
+        The scaled scores; all 1 when every score is the same.
+    """
+    low, high = min(scores.values(), default=0.0), max(scores.values(), default=0.0)
+    return {k: (v - low) / (high - low) if high > low else 1.0 for k, v in scores.items()}
+
+
+def _convex_ranks[K: str | tuple[str, str]](
+    bm25: Sequence[tuple[K, float]], vectors: Sequence[tuple[K, float]], weight: float
+) -> list[tuple[K, float, int | None, int | None]]:
+    """Fuse two scored rankings by a convex combination, whatever names their items.
+
+    Args:
+        bm25: The BM25 half with its scores, best first.
+        vectors: The vector half with its similarities, nearest first.
+        weight: The vector half's weight; BM25's is the rest.
+
+    Returns:
+        ``(item, score, bm25 rank, vector rank)`` of every item of either half once, best first,
+        ties broken as ``_fused_ranks`` breaks them.
+    """
+    words = _scaled(dict(reversed(bm25)))  # reversed: an item listed twice keeps its first score
+    close = _scaled(dict(reversed(vectors)))
+    bm25_rank = {c: r for r, c in enumerate(dict.fromkeys(c for c, _ in bm25), start=1)}
+    vector_rank = {c: r for r, c in enumerate(dict.fromkeys(c for c, _ in vectors), start=1)}
+    fused = [
+        (
+            c,
+            weight * close.get(c, 0.0) + (1 - weight) * words.get(c, 0.0),
+            bm25_rank.get(c),
+            vector_rank.get(c),
+        )
+        for c in dict.fromkeys([*bm25_rank, *vector_rank])
+    ]
+    unranked = math.inf
+    fused.sort(key=lambda f: (-f[1], f[2] or unranked, f[3] or unranked, f[0]))
+    return fused
+
+
+def convex_fusion(
+    bm25: Sequence[tuple[ChunkId, float]],
+    vectors: Sequence[tuple[ChunkId, float]],
+    weight: float = FUSION_WEIGHT,
+) -> list[FusedRank]:
+    """Fuse two scored rankings of one version's chunks by a convex combination (#745).
+
+    Each half's scores are scaled to 0..1 over that half (min-max), and a chunk scores ``weight``
+    times its vector score plus the rest times its BM25 score, 0 for a half it is not in. On the
+    golden set's held-out part it put the answer first more often than reciprocal rank fusion.
+    Ties go to the chunk BM25 ranks higher, then to the one the vectors rank higher, then to the
+    chunk ID, so the order is reproducible.
+
+    Args:
+        bm25: The BM25 half with its scores, best first.
+        vectors: The vector half with its similarities (higher is nearer), nearest first.
+        weight: The vector half's weight.
+
+    Returns:
+        Every chunk of either half once, best first.
+    """
+    return [
+        FusedRank(chunk_id=c, score=score, bm25_rank=b, vector_rank=v)
+        for c, score, b, v in _convex_ranks(bm25, vectors, weight)
+    ]
+
+
 def reciprocal_rank_fusion(
     bm25: Sequence[ChunkId], vectors: Sequence[ChunkId], k: int = RRF_K
 ) -> list[FusedRank]:
@@ -724,6 +800,27 @@ def fuse_across_manifests(
     return [
         ManifestRank(manifest_id=m, chunk_id=c, score=score, bm25_rank=b, vector_rank=v)
         for (m, c), score, b, v in _fused_ranks(bm25, vectors, k)
+    ]
+
+
+def convex_fusion_across_manifests(
+    bm25: Sequence[tuple[tuple[str, ChunkId], float]],
+    vectors: Sequence[tuple[tuple[str, ChunkId], float]],
+    weight: float = FUSION_WEIGHT,
+) -> list[ManifestRank]:
+    """Fuse two scored rankings of chunks of several manifests, as ``convex_fusion`` does.
+
+    Args:
+        bm25: ``((manifest, chunk), score)`` of the BM25 half, best first.
+        vectors: ``((manifest, chunk), similarity)`` of the vector half, nearest first.
+        weight: The vector half's weight.
+
+    Returns:
+        Every chunk of either half once, best first.
+    """
+    return [
+        ManifestRank(manifest_id=m, chunk_id=c, score=score, bm25_rank=b, vector_rank=v)
+        for (m, c), score, b, v in _convex_ranks(bm25, vectors, weight)
     ]
 
 
@@ -3395,6 +3492,130 @@ class SpendEntry:
             unpriced=self.unpriced + other.unpriced,
             local_tokens=self.local_tokens + other.local_tokens,
             token=None,
+        )
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SpendHistorySpan:
+    """What a spend history shows: one scope's rows of one window kind, over a range of windows.
+
+    Windows are UTC days or months, both ends included, at most ``SpendWindow.history_limit``.
+    """
+
+    scope_kind: str
+    """``instance``, ``embedding``, ``library`` or ``user`` (``SPEND_SCOPE_KINDS``)."""
+    scope_id: str
+    """The library ID (case-folded, as the ledger keeps it) or the account ID; empty for the
+    instance-wide kinds."""
+    window: SpendWindow
+    """Day or month."""
+    first: date
+    """The first window's first day."""
+    last: date
+    """The last window's first day."""
+
+    def __post_init__(self) -> None:
+        """Refuse a span the ledger cannot show.
+
+        Raises:
+            UnknownSpendKeyError: The kind is not one of ``SPEND_SCOPE_KINDS``.
+            InvalidSpendHistoryError: The scope ID does not fit the kind, a day is not a
+                window's first day, the span ends before it starts or holds too many windows.
+        """
+        if self.scope_kind not in SPEND_SCOPE_KINDS:
+            raise UnknownSpendKeyError(self.scope_kind)
+        problem = self._problem()
+        if problem is not None:
+            raise InvalidSpendHistoryError(problem)
+
+    def _problem(self) -> str | None:
+        """Find what keeps the span from being shown.
+
+        Returns:
+            What is wrong, or ``None`` when nothing is.
+        """
+        wide = self.scope_kind in SPEND_INSTANCE_WIDE_KINDS
+        if wide and self.scope_id != SPEND_INSTANCE_ID:
+            return f"the {self.scope_kind} scope takes no ID"
+        if not wide and not self.scope_id:
+            return f"the {self.scope_kind} scope needs an ID"
+        for day in (self.first, self.last):
+            if self.window.containing(day) != day:
+                return f"{day.isoformat()} does not start a month"
+        windows = self.windows
+        if windows < 1:
+            return f"it ends ({self.last.isoformat()}) before it starts ({self.first.isoformat()})"
+        if windows > (most := self.window.history_limit):
+            return f"{windows} {self.window.value}s asked for, at most {most} are shown"
+        return None
+
+    @classmethod
+    def of(
+        cls,
+        *,
+        scope_kind: str,
+        scope_id: str,
+        window: SpendWindow,
+        first: date | None,
+        last: date | None,
+        today: date,
+    ) -> SpendHistorySpan:
+        """Resolve a request for a spend history.
+
+        Any day of a window stands for the window. Without ``last`` the span ends with the
+        window holding today; without ``first`` it starts ``window.history_default`` windows
+        before its end, that one included.
+
+        Args:
+            scope_kind: The scope kind.
+            scope_id: The library ID (any letter case) or the account ID; empty for the
+                instance-wide kinds.
+            window: Day or month.
+            first: A day of the first window; ``None`` for the default.
+            last: A day of the last window; ``None`` for the one holding today.
+            today: Today (UTC).
+
+        Returns:
+            The span.
+
+        Raises:
+            InvalidSpendHistoryError: The default start would be before the first day there is.
+        """
+        end = window.containing(last or today)
+        if first is not None:
+            start = window.containing(first)
+        else:
+            try:
+                start = window.shift(end, 1 - window.history_default)
+            except (OverflowError, ValueError) as error:
+                raise InvalidSpendHistoryError(SPEND_HISTORY_BEFORE_YEAR_ONE) from error
+        if scope_kind == SPEND_SCOPE_LIBRARY:
+            scope_id = scope_id.casefold()
+        return cls(scope_kind=scope_kind, scope_id=scope_id, window=window, first=start, last=end)
+
+    @property
+    def windows(self) -> int:
+        """Count the windows the span holds.
+
+        Returns:
+            Both ends included; less than 1 for a span that ends before it starts.
+        """
+        return self.window.windows_between(self.first, self.last)
+
+    def keys(self) -> tuple[SpendKey, ...]:
+        """Name the row of every window of the span.
+
+        Returns:
+            One key per window, oldest first.
+        """
+        return tuple(
+            SpendKey(
+                scope_kind=self.scope_kind,
+                scope_id=self.scope_id,
+                window=self.window,
+                window_start=self.window.shift(self.first, offset),
+            )
+            for offset in range(self.windows)
         )
 
 

@@ -1,5 +1,11 @@
-"""Retrieval use cases available to the composition root."""
+"""Retrieval use cases available to the composition root.
 
+``article_groups``, ``embedding_text`` and ``text_budget`` have no production reader outside
+this package. They are exported for ``packages/exactdocs/evals``, which may not import a
+private module.
+"""
+
+from exactdocs.retrieval.use_cases._embedding import embedding_text
 from exactdocs.retrieval.use_cases._providers import (
     AiProviders,
     CheckProviderUseCase,
@@ -16,7 +22,7 @@ from exactdocs.retrieval.use_cases._providers import (
     SetRoleThinkingUseCase,
     provider_configuration,
 )
-from exactdocs.retrieval.use_cases._rules import article_groups, embedding_text, text_budget
+from exactdocs.retrieval.use_cases._results import article_groups, text_budget
 from exactdocs.retrieval.use_cases._search import (
     AgentAnswerCaching,
     AgenticPipeline,

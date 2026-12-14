@@ -4,7 +4,7 @@ from collections.abc import Sequence
 
 from exactdocs.retrieval.constants import HEADING_SEPARATOR
 from exactdocs.retrieval.models import EmbeddingSource, EmbeddingSpace, SpaceState
-from exactdocs.retrieval.use_cases._rules._embedding._target import EmbeddingTarget
+from exactdocs.retrieval.use_cases._embedding._target import EmbeddingTarget
 
 
 def current_space(

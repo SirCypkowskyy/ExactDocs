@@ -190,8 +190,12 @@ Every domain has exactly these modules. Each may start as a module (`models.py`)
 package (`models/__init__.py` + submodules) with the same name. No other top-level names.
 For example, retrieval groups provider and role operations in `use_cases/_providers/`.
 Its `use_cases/__init__.py` re-exports the public names so callers keep their imports.
-A pure function or a record that only the use cases read sits with them, in `use_cases/_rules/`.
-`models` keeps what a port, an adapter or another model names.
+A pure function or a record that only use cases read sits in `use_cases/`, in the module or
+package named after its topic: `_spend.py` prices model calls, `_results/` builds and reranks
+hits, `_providers/_binding/` resolves a role's model. The topic names the package, never the
+importer, so there is no `_rules` or `_shared` package.
+`models` keeps what a port, an adapter or another model names, and every fusion function, because
+they share one tie-break.
 
 | Module | Holds | May import |
 |---|---|---|

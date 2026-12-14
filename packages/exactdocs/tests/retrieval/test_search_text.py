@@ -13,7 +13,7 @@ from exactdocs.retrieval.dtos import (
     SearchResultOut,
 )
 from exactdocs.retrieval.models import Detail, default_token_budget
-from exactdocs.retrieval.use_cases._rules import article_groups, text_budget
+from exactdocs.retrieval.use_cases._results import article_groups, text_budget
 
 SHA = "c" * 40
 PACKAGE = Path(__file__).resolve().parents[2]

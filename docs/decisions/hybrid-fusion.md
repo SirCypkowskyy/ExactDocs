@@ -14,7 +14,7 @@
 | | |
 |---|---|
 | **Status** | Accepted, 2026-12-11 |
-| **Scope** | `convex_fusion` and `convex_fusion_across_manifests` (`retrieval/use_cases/_rules`), `HybridPipeline` and the search across libraries; `LOCAL_QUERY_INSTRUCTIONS` and the local embeddings adapter |
+| **Scope** | `convex_fusion` and `convex_fusion_across_manifests` (retrieval models), `HybridPipeline` and the search across libraries; `LOCAL_QUERY_INSTRUCTIONS` and the local embeddings adapter |
 | **Issue** | #745, from #743's measurements |
 | **Decided by** | The owner's rule for choices in E16: the best retrieval quality that does not make ExactDocs harder to set up |
 

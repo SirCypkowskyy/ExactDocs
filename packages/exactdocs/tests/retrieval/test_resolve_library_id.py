@@ -28,7 +28,7 @@ from exactdocs.retrieval.models import (
     SourceHost,
 )
 from exactdocs.retrieval.module import RetrievalModule
-from exactdocs.retrieval.use_cases._rules import name_match, rank_matches
+from exactdocs.retrieval.use_cases._name_match import name_match, rank_matches
 
 
 def lib(

@@ -69,7 +69,7 @@ from exactdocs.retrieval.models import (
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports.driven import LibraryModes, ProviderProfiles
 from exactdocs.retrieval.use_cases import AiProviders, ListProvidersUseCase
-from exactdocs.retrieval.use_cases._rules import bind_role
+from exactdocs.retrieval.use_cases._providers._binding import bind_role
 
 LIB = "/acme/payments"
 CORP = ProviderProfile(

@@ -27,7 +27,7 @@ from exactdocs.retrieval.models import (
     TagMatch,
 )
 from exactdocs.retrieval.module import RetrievalModule
-from exactdocs.retrieval.use_cases._rules import article_groups
+from exactdocs.retrieval.use_cases._results import article_groups
 
 LIB = "/acme/payments"
 REPO = "https://github.com/acme/payments"

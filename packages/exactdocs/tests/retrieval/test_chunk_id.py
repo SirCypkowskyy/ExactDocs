@@ -6,7 +6,7 @@ import pytest
 
 from exactdocs.retrieval.errors import DuplicateChunkError
 from exactdocs.retrieval.models import Chunk, ChunkSet
-from exactdocs.retrieval.use_cases._rules import article_chunk_rows, chunk_id
+from exactdocs.retrieval.use_cases._index_rows import article_chunk_rows, chunk_id
 
 KNOWN = ("/acme/payments/main", "guide/install.md", ("Guide", "Install"), 0, "c0ffee")
 

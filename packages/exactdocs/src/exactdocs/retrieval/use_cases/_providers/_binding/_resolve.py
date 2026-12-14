@@ -1,7 +1,7 @@
 """Resolve the model a role uses for a library."""
 
 from exactdocs.retrieval.models import InstanceRoles, LibraryAi, ModelRole, RoleSource
-from exactdocs.retrieval.use_cases._rules._policy._role_binding import RoleBinding
+from exactdocs.retrieval.use_cases._providers._binding._record import RoleBinding
 
 
 def bind_role(role: ModelRole, instance: InstanceRoles, library: LibraryAi) -> RoleBinding | None:

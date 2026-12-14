@@ -33,7 +33,7 @@ from exactdocs.retrieval.models import (
     SourceHost,
 )
 from exactdocs.retrieval.module import RetrievalModule
-from exactdocs.retrieval.use_cases._rules import outline
+from exactdocs.retrieval.use_cases._outline import outline
 from exactdocs_kernel import NOTICE
 
 LIB = "/acme/payments"

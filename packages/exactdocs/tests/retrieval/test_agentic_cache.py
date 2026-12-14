@@ -97,7 +97,7 @@ from exactdocs.retrieval.models import (
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports.driven import AgentAnswerCache, Reranker
-from exactdocs.retrieval.use_cases._rules import EmbeddingTarget
+from exactdocs.retrieval.use_cases._embedding import EmbeddingTarget
 from integration import POSTGRES
 from scripted_explorer import ScriptedModels, browsing
 

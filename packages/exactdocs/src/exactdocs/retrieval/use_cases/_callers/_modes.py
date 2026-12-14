@@ -1,7 +1,5 @@
-"""What a caller may use, and how its cached answers are kept apart."""
+"""The retrieval modes an account may use."""
 
-import hashlib
-import hmac
 from collections.abc import Iterable
 
 from exactdocs.retrieval.models import ModeRule, RetrievalMode, Searcher
@@ -28,16 +26,3 @@ def allowed_modes(
     if not matching:
         return None
     return frozenset({RetrievalMode.BM25}).union(*matching)
-
-
-def caller_audience(caller: str | None, *, key: bytes) -> str:
-    """Name the caller whose answers a ``scope = "caller"`` cache keeps apart.
-
-    Args:
-        caller: The account searching; ``None`` for a stdio MCP process.
-        key: The instance's agentic cache key.
-
-    Returns:
-        An HMAC-SHA256 (hex) of the account, never its name.
-    """
-    return hmac.new(key, f"caller:{caller or ''}".encode(), hashlib.sha256).hexdigest()

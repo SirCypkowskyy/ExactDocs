@@ -57,12 +57,12 @@ from exactdocs.retrieval.models import (
     SearchableVersion,
     SourceHost,
     ThinkingLevel,
+    convex_fusion_across_manifests,
     fuse_across_manifests,
     identifier_tokens,
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports.driven import Reranker, SearchBackend
-from exactdocs.retrieval.use_cases._rules import convex_fusion_across_manifests
 
 PAYMENTS = "/acme/payments"
 BILLING = "/acme/billing"

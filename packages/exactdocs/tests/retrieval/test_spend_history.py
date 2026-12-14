@@ -30,10 +30,10 @@ from exactdocs.retrieval.models import (
     ManifestStatus,
     SearchableVersion,
     SpendEntry,
+    SpendHistorySpan,
     SpendWindow,
 )
 from exactdocs.retrieval.module import RetrievalModule
-from exactdocs.retrieval.use_cases._rules import SpendHistorySpan
 
 DAY, MONTH = SpendWindow.DAY, SpendWindow.MONTH
 NOW = datetime(2026, 11, 23, 22, 30, tzinfo=UTC)

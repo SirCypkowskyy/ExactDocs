@@ -38,7 +38,7 @@ from exactdocs.retrieval.models import (
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.use_cases import section_cost
-from exactdocs.retrieval.use_cases._rules import canonical_language
+from exactdocs.retrieval.use_cases._languages import canonical_language
 from exactdocs_kernel import NOTICE
 
 LIB = "/acme/payments"

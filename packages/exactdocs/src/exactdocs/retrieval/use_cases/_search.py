@@ -268,6 +268,7 @@ from exactdocs.retrieval.models import (
     SectionRef,
     SpaceState,
     SpendEntry,
+    SpendHistorySpan,
     SpendKey,
     SpendWindow,
     StoredChunk,
@@ -280,6 +281,8 @@ from exactdocs.retrieval.models import (
     VersionDrift,
     as_float32,
     checked_vector,
+    convex_fusion,
+    convex_fusion_across_manifests,
     default_token_budget,
     judge_window,
     judged_scores,
@@ -331,35 +334,28 @@ from exactdocs.retrieval.ports.driven import (
     VectorIndex,
     VersionArticles,
 )
-from exactdocs.retrieval.use_cases._providers import AiProviders, without_thinking
-from exactdocs.retrieval.use_cases._rules._embedding import (
+from exactdocs.retrieval.use_cases._callers import allowed_modes, caller_audience
+from exactdocs.retrieval.use_cases._embedding import (
     EmbeddingTarget,
     current_space,
     embedding_text,
 )
-from exactdocs.retrieval.use_cases._rules._index_rows import article_chunk_rows, index_entry
-from exactdocs.retrieval.use_cases._rules._languages import language_first
-from exactdocs.retrieval.use_cases._rules._name_match import name_match, named_library, rank_matches
-from exactdocs.retrieval.use_cases._rules._outline import outline
-from exactdocs.retrieval.use_cases._rules._policy import allowed_modes, caller_audience
-from exactdocs.retrieval.use_cases._rules._ranking import (
+from exactdocs.retrieval.use_cases._index_rows import article_chunk_rows, index_entry
+from exactdocs.retrieval.use_cases._languages import language_first
+from exactdocs.retrieval.use_cases._name_match import name_match, named_library, rank_matches
+from exactdocs.retrieval.use_cases._outline import outline
+from exactdocs.retrieval.use_cases._providers import AiProviders, without_thinking
+from exactdocs.retrieval.use_cases._results import (
     article_groups,
-    convex_fusion,
-    convex_fusion_across_manifests,
     leading_hit,
     pick_reranker,
     reorder,
     text_budget,
     weak_match,
 )
-from exactdocs.retrieval.use_cases._rules._spend import (
-    SpendHistorySpan,
-    embedding_spend,
-    estimated_usd,
-    spend_entries,
-)
-from exactdocs.retrieval.use_cases._rules._text import SearchText, model_markdown, model_text
 from exactdocs.retrieval.use_cases._section_cost import section_cost
+from exactdocs.retrieval.use_cases._spend import embedding_spend, estimated_usd, spend_entries
+from exactdocs.retrieval.use_cases._text import SearchText, model_markdown, model_text
 from exactdocs_kernel import NOTICE, Clock, SystemClock, inside, respelled, respelled_note
 
 logger = logging.getLogger(__package__)

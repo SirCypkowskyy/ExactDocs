@@ -18,12 +18,11 @@ from exactdocs.retrieval.ports.driven import (
     RoleThinkingLevels,
     SecretBox,
 )
-from exactdocs.retrieval.use_cases._providers._bindings import RoleBindings
+from exactdocs.retrieval.use_cases._providers._binding import RoleBinding, RoleBindings
 from exactdocs.retrieval.use_cases._providers._model_check import check_model
 from exactdocs.retrieval.use_cases._providers._no_model_factory import NoModelFactory
 from exactdocs.retrieval.use_cases._providers._no_stored_profiles import NoStoredProfiles
 from exactdocs.retrieval.use_cases._providers._no_stored_thinking import NoStoredThinking
-from exactdocs.retrieval.use_cases._rules._policy import RoleBinding
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
