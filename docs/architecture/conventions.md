@@ -145,8 +145,11 @@ bridge directions and optional backend factories. Run
   names of other things ("the `width` or `height` attribute"), open sets ("`admin` or `user`,
   or the group's name") and formats such as `/owner/repo` do not count.
   `DOCUMENTED_ENUM_EXCEPTIONS` in `archcheck/constants.py` lists the reviewed false positives
-  with a reason each. A real closed set never goes there. The docstring of
-  `archcheck/_documented_enums.py` lists what the rule misses.
+  with a reason each. A real closed set never goes there. An alias (`type X = str`,
+  `X: TypeAlias = str`) counts too, from its docstring or the comments beside it. The docstring
+  of `archcheck/_documented_enums.py` lists what the rule misses, and
+  [Closed value sets are types](../decisions/closed-value-sets.md) says where an enum goes and
+  when a `Literal` is enough.
 - **Dependencies.** Compare `direct` imports with `resolved` origins behind re-exports. Both
   count distinct first-party modules. `domains` summarizes direct edges. `signals` highlight
   more than 10 callers or 15 dependencies for review. In bootstrap and each domain's module

@@ -105,3 +105,24 @@ def test_a_reviewed_exception_is_keyed_by_domain_so_a_moved_module_keeps_it() ->
 
 def test_every_exception_gives_its_reason() -> None:
     assert all(len(reason) > 15 for reason in DOCUMENTED_ENUM_EXCEPTIONS.values())
+
+
+def test_an_alias_of_str_is_read_from_its_docstring_or_the_comments_beside_it() -> None:
+    code = '''from typing import TypeAlias
+type Flavour = str
+"""The engine: ``elasticsearch`` or ``opensearch``."""
+# `asc` or `desc`
+Order: TypeAlias = str
+Level: TypeAlias = str  # `low` or `high`
+type Name = str
+"""Any name."""
+type Count = int
+"""`1` or `2`."""
+type Json = dict[str, str]
+"""`a` or `b`."""
+'''
+    assert enums(code, "retrieval/adapters/driven/elastic_index.py") == [
+        "Flavour",
+        "Order",
+        "Level",
+    ]
