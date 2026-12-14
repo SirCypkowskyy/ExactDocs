@@ -2,8 +2,9 @@ name: CI
 
 # Pull requests and pushes run the fast checks (#507), as parallel jobs with no image build: lint
 # and types, the pytest suite in shards, the behave scenarios that need no service, the coding
-# tasks' reference check, and the web client. One job has a service container: a change under
-# packages/ also runs the twelve PostgreSQL scenarios on ParadeDB (#860, job `postgres`).
+# tasks' reference check, and the web client. One job has a service container: a pull request
+# that changes packages/, and every push, also runs the twelve PostgreSQL scenarios on ParadeDB
+# (#860, job `postgres`).
 # "Python (ruff, ty, pytest, behave)" waits for the Python jobs and fails if one did, so branch
 # protection keeps its required check.
 #
@@ -272,9 +273,10 @@ jobs:
           retention-days: 14
 
   # #860 (docs/decisions/postgres-on-prs.md): the twelve PostgreSQL scenarios that need only
-  # ParadeDB, whenever the change touches packages/. A wiring change anywhere there can change
-  # what every process sharing the database sees, so there is no finer selector. PgBouncer and
-  # the rest of integration.yml stay on demand (#554). Never on Cloud Run: it has no Docker.
+  # ParadeDB, on a pull request that touches packages/ and on every push and manual run. A wiring
+  # change anywhere there can change what every process sharing the database sees, so there is
+  # no finer selector. PgBouncer and the rest of integration.yml stay on demand (#554). Never on
+  # Cloud Run: it has no Docker.
   postgres:
     name: PostgreSQL scenarios (behave)
     runs-on: ${{ (vars.RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
@@ -297,14 +299,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0  # The event's base commit, for the comparison below.
-      # The tested tree against the event's base, under packages/ only: an added, removed or
-      # changed file there, and either side of a rename. Anything else means "run": no base (a
-      # manual run, a new branch), a base git cannot read, a diff that fails.
+          fetch-depth: 0  # The pull request's base commit, for the comparison below.
+      # A pull request's tested tree against its base, under packages/ only: an added, removed or
+      # changed file there, and either side of a rename. Anything else means "run": a base git
+      # cannot read, a diff that fails, and every push and manual run, which have no base here.
+      # A push always runs them: the run of an earlier push may have been cancelled
+      # (cancel-in-progress), so a diff against the commit before would miss its changes.
       - name: Does the change touch packages/?
         id: scope
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]] && git diff --quiet --no-renames "$BASE_SHA" HEAD -- packages/; then
             echo "nothing under packages/ changed: the PostgreSQL scenarios do not run"

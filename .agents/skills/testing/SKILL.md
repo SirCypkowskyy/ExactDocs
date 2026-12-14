@@ -74,7 +74,7 @@ description: Use when deciding what and how to test in ExactDocs, writing pytest
 - **Pull request CI runs the fast suite**, in parallel shards (pytest by `pytest-split`,
   behave by feature file, balanced by `.test_durations` and `.behave_durations`; refresh them with
   `just test-durations` / `just bdd-durations` when many tests were added or became slower).
-- **A change under `packages/` also runs twelve PostgreSQL scenarios in CI** (#860, job
+- **A pull request that changes `packages/`, and every push, also runs twelve PostgreSQL scenarios in CI** (#860, job
   *PostgreSQL scenarios (behave)*, docs/decisions/postgres-on-prs.md): `@postgres and not
   @pgbouncer` in `postgres`, `pgvector`, `move_to_postgresql` and `pooler.feature`. One that is
   skipped fails the job. Add a scenario to those files and raise its file's number in

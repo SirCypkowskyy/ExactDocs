@@ -1,8 +1,9 @@
 # PostgreSQL scenarios on changes to packages
 
 !!! abstract "TL;DR"
-    - A pull request or push that changes anything under `packages/` runs twelve PostgreSQL
-      scenarios on ParadeDB. The job is part of the required Python check.
+    - A pull request that changes anything under `packages/` runs twelve PostgreSQL scenarios on
+      ParadeDB, and so does every push to `develop` and `main`. The job is part of the required
+      Python check.
     - This reverses #554 for these twelve scenarios only. PgBouncer, the other services, the
       images and the end-to-end jobs still run only when a maintainer starts them.
     - A skipped, missing or failed scenario fails the pull request.
@@ -37,12 +38,14 @@ CI runs the scenarios tagged `@postgres` and not `@pgbouncer` in four feature fi
 | `move_to_postgresql.feature` | 2 | Moving a SQLite instance to PostgreSQL |
 | `pooler.feature` | 1 | A direct session gets no pooler warning |
 
-**When they run.** The job compares the tested tree with the event's base commit, under
+**When they run.** On a pull request the job compares the tested tree with the base commit, under
 `packages/` only. An added, removed or edited file there runs the scenarios, and so does either
-side of a rename. So does anything that leaves the diff in doubt: a manual run, a new branch, a
-base commit git cannot read. There is no selector by feature or domain, because every domain
-keeps tables in that database and bootstrap wires them all. Pushes to `develop` and `main` follow
-the same rule.
+side of a rename, and a base commit git cannot read. There is no selector by feature or domain,
+because every domain keeps tables in that database and bootstrap wires them all.
+
+A push to `develop` or `main` and a manual run always run them, whatever changed. CI cancels a
+run when a newer push arrives, so a diff against the commit before the push would miss the
+changes of a push whose run was cancelled.
 
 **What fails.** The job sets `EXACTDOCS_REQUIRE_POSTGRES=1`, so a scenario without the server is
 an error. behave exits 0 when a scenario is skipped, so `deploy/postgres_scenarios.py` then counts
@@ -69,9 +72,13 @@ uses no secret.
   two and a half minutes in the runs on #866: about 20 seconds to start ParadeDB, 5 to install
   from the cache and 90 to 110 for the scenarios. The self-hosted VMs were not measured, since
   `RUNNER_MODE` was `hybrid`.
-- A change outside `packages/` still starts the job and its ParadeDB container. It reads the diff
-  and ends without installing anything, which by the step times of those runs is about half a
-  minute.
+- A pull request that changes nothing under `packages/` still starts the job and its ParadeDB
+  container. It reads the diff and ends without installing anything, which by the step times of
+  those runs is about half a minute.
+- Some changes outside `packages/` affect the run and are not tested on their own pull request: a
+  `uv.lock` bump that touches no package file, a new ParadeDB digest, an edit to
+  `deploy/postgres_scenarios.py` or to the job itself. A failure they cause shows on the push
+  to `develop` after the merge, or on the next pull request that changes `packages/`.
 - For these twelve scenarios nobody has to ask for an integration run. For everything else the
   rule of #554 stands: a maintainer starts it, an agent never does.
 - To run them locally, start ParadeDB and set the variables as in

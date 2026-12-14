@@ -18,7 +18,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[4]
 WORKFLOWS = ROOT / ".github" / "workflows"
 ZEROS = "0" * 40
-"""What GitHub gives as the commit before a new branch's first push."""
+"""A well-formed commit ID no repository holds."""
 
 
 def _script() -> ModuleType:
@@ -57,7 +57,6 @@ def test_the_script_counts_the_scenarios_the_feature_files_hold() -> None:
     }
 
     assert counted == scenarios.EXPECTED
-    assert sum(counted.values()) == 12
 
 
 def test_the_script_prints_the_feature_files(capsys: pytest.CaptureFixture[str]) -> None:
@@ -207,6 +206,14 @@ def test_an_added_or_edited_file_under_packages_runs_the_scenarios(
     _git(tmp_path, "commit", "--quiet", "-m", "change")
 
     assert _decision(tmp_path, base) == "run=true"
+
+
+def test_only_a_pull_request_has_a_base_so_a_push_always_runs_the_scenarios() -> None:
+    # No `github.event.before`: the run of an earlier push may have been cancelled, and a diff
+    # against the commit before would then miss what that push changed. Without a base the step
+    # says "run" (the case "none" below).
+    assert SCOPE["env"] == {"BASE_SHA": "${{ github.event.pull_request.base.sha }}"}
+    assert "github." not in SCOPE["run"]
 
 
 @pytest.mark.parametrize(

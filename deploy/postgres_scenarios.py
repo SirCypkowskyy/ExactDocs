@@ -11,14 +11,13 @@ added to these files until its file's number here is raised. Stdlib only.
 """
 
 import argparse
-import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 FEATURES = "packages/exactdocs/features"
 EXPECTED = {"postgres": 7, "pgvector": 2, "move_to_postgresql": 2, "pooler": 1}
 """Passed scenarios per feature file with ``--tags='@postgres and not @pgbouncer'``."""
-CASE_STATUS = re.compile(r'<testcase\b[^>]*\bstatus="([^"]*)"')
 
 
 def problems(junit: Path) -> list[str]:
@@ -33,7 +32,7 @@ def problems(junit: Path) -> list[str]:
         if not report.is_file():
             found.append(f"{feature}.feature: no report {report}")
             continue
-        statuses = CASE_STATUS.findall(report.read_text(encoding="utf-8"))
+        statuses = [case.get("status") for case in ET.parse(report).iter("testcase")]
         if statuses != ["passed"] * expected:
             found.append(f"{feature}.feature: expected {expected} passed scenarios, got {statuses}")
     return found

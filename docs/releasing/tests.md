@@ -2,8 +2,8 @@
 
 !!! abstract "TL;DR"
     - Pull requests and pushes to `develop` and `main` run the fast checks (#507): parallel jobs
-      with no image build. One has a service container: a change under `packages/` also runs
-      twelve PostgreSQL scenarios (#860).
+      with no image build. One has a service container: a pull request that changes `packages/`,
+      and every push, also runs twelve PostgreSQL scenarios (#860).
     - Integration tests need a container, a service, the network or a download. pytest marks them
       `integration`, behave tags them `@integration`, and both leave them out by default.
     - `--integration` or `EXACTDOCS_INTEGRATION=1` turns them on. Each then runs when its
@@ -21,7 +21,7 @@ The fast checks are the parallel jobs of `ci.yml`:
 | *pytest (1/6)* … *(6/6)* | `uv run pytest` in six groups of about the same time[^pytest]; each writes its coverage data |
 | *behave (1/3)* … *(3/3)* | `uv run behave`, every scenario but the `@integration` ones, the feature files in three groups of about the same time[^behave] |
 | *Coding tasks (references pass, other versions fail)* | `just coding-tasks check` (#496): installs each pinned environment of the [coding tasks](../evals/coding-tasks.md) from its lockfile (cached by the lockfiles' hash) and checks that every reference solution passes its hidden tests and every other-version solution fails, naming a forbidden API; no model |
-| *PostgreSQL scenarios (behave)* | when the change touches `packages/`: twelve `@postgres` scenarios on ParadeDB ([below](#the-postgresql-scenarios)) |
+| *PostgreSQL scenarios (behave)* | on a pull request that touches `packages/` and on every push: twelve `@postgres` scenarios on ParadeDB ([below](#the-postgresql-scenarios)) |
 | *Python (ruff, ty, pytest, behave)* | waits for the jobs above and fails unless all passed; combines the shards' coverage into one report |
 | *Web (biome, fallow, react-doctor, vitest, build)* | the web client |
 
@@ -48,9 +48,13 @@ in `postgres.feature` (7), `pgvector.feature` (2), `move_to_postgresql.feature` 
 `pooler.feature` (1), on the ParadeDB image `integration.yml` pins
 ([decision](../decisions/postgres-on-prs.md)).
 
-- It runs them when the diff against the event's base has any change under `packages/`: an
-  added, removed, edited or renamed file. It also runs them when it cannot tell (a manual run, a
-  new branch). Otherwise the job passes without running them.
+- On a pull request it runs them when the diff against the base has any change under
+  `packages/` (an added, removed, edited or renamed file), or when git cannot read the base.
+  Otherwise the job passes without running them.
+- A push to `develop` or `main` and a manual run always run them.
+- A change outside `packages/` that affects the run (a lock-only `uv.lock` bump, a new ParadeDB
+  digest, an edit to `deploy/postgres_scenarios.py`) is therefore first tested on the push to
+  `develop`, or on the next pull request that changes `packages/`.
 - A skipped, missing or failed scenario fails the job. `deploy/postgres_scenarios.py` counts
   behave's reports, so a scenario added to these files needs its file's number raised there.
 - In `ephemeral` mode the job runs on `ubuntu-24.04`, since Cloud Run has no Docker.
