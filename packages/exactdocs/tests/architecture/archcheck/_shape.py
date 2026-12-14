@@ -12,24 +12,46 @@ from archcheck.diagnostic import Violation
 from archcheck.module import Module
 
 
-def _declaration(node: ast.ClassDef, layer: str, bindings: dict[str, str], known: set[str]) -> bool:
+def _target(base: ast.expr, module: Module, bindings: dict[str, str]) -> str:
+    """Resolve a base class expression to the dotted name it binds.
+
+    Args:
+        base: A base in a class statement.
+        module: The module the class is in.
+        bindings: That module's global names.
+
+    Returns:
+        ``pkg.mod.Name`` for an import or a local class; the bare name for a builtin.
+    """
+    match base:
+        case ast.Subscript(value=value):
+            return _target(value, module, bindings)
+        case ast.Name(id=name):
+            # A local class binds to "": name it by its own module.
+            return bindings[name] or f"{module.name}.{name}" if name in bindings else name
+        case ast.Attribute(value=ast.Name(id=owner), attr=name):
+            return f"{bindings.get(owner) or owner}.{name}"
+    return name_of(base)
+
+
+def _declaration(node: ast.ClassDef, layer: str, targets: set[str], known: set[str]) -> bool:
     """Require a suitable declaration shape as well as a matching layer.
 
     Args:
         node: Candidate declaration.
         layer: Layer declaring the exception.
-        bindings: Import aliases.
-        known: Accepted declarations in this file.
+        targets: The node's bases, resolved (see ``_target``).
+        known: Accepted declarations its bases may name, as resolved names.
 
     Returns:
         Whether this class qualifies for the exception.
     """
-    bases = {(bindings.get(name_of(b)) or name_of(b)).split(".")[-1] for b in node.bases}
+    bases = {target.split(".")[-1] for target in targets}
     if layer == "ports":
         return "Protocol" in bases
     if layer == "errors":
-        return bool(bases & ENUM_BASES) or any(
-            b.endswith(("Error", "Warning")) or b in known or b == "Exception" for b in bases
+        return bool(bases & ENUM_BASES or targets & known) or any(
+            b.endswith(("Error", "Warning")) or b == "Exception" for b in bases
         )
     methods = [n for n in node.body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))]
     fields = {
@@ -50,7 +72,8 @@ def _declaration(node: ast.ClassDef, layer: str, bindings: dict[str, str], known
         for attr in ast.walk(method)
     )
     return bool(
-        bases & (DATA_BASES | known)
+        bases & DATA_BASES
+        or targets & known
         or any(name_of(d) == "dataclass" for d in node.decorator_list)
         or (
             any(m.name == "__init__" for m in methods)
@@ -137,6 +160,61 @@ def inspect_shape(module: Module, index: Index) -> Iterator[Violation]:
             yield Violation(path=path, line=node.lineno, rule="misplaced-constant", symbol=name)
 
 
+def _judged(
+    module: Module, index: Index, layer: str, cache: dict[str, set[str]]
+) -> Iterator[tuple[ast.ClassDef, bool]]:
+    """Judge each top-level class of a declaration module, in order.
+
+    A class may build on an accepted class above it. In a layer split into a package
+    (``dtos/_base.py`` next to ``dtos/_query.py``) it may also build on a class that a sibling
+    module defines and that passes this check there; a re-import, a function or a rejected
+    class does not count.
+
+    Args:
+        module: A module of a declaration layer.
+        index: Import aliases of every module.
+        layer: Domain layer.
+        cache: Accepted classes per sibling module already judged.
+
+    Yields:
+        Each class and whether it qualifies.
+    """
+    bindings = index.bindings[module.name]
+    siblings = module.name.rpartition(".")[0] + "." if module.path.parent.name == layer else None
+    known: set[str] = set()
+    for cls in (n for n in statements(module.tree) if isinstance(n, ast.ClassDef)):
+        targets = {_target(base, module, bindings) for base in cls.bases}
+        for target in targets:
+            owner = target.rpartition(".")[0]
+            if siblings and owner.startswith(siblings) and owner != module.name:
+                known |= _accepted(owner, index, layer, cache)
+        accepted = _declaration(cls, layer, targets, known)
+        if accepted:
+            known.add(f"{module.name}.{cls.name}")
+        yield cls, accepted
+
+
+def _accepted(name: str, index: Index, layer: str, cache: dict[str, set[str]]) -> set[str]:
+    """Classes a sibling module defines that pass the declaration check there.
+
+    Args:
+        name: The sibling's module name.
+        index: Import aliases of every module.
+        layer: Domain layer.
+        cache: Results already computed, filled in here.
+
+    Returns:
+        Their resolved names; empty when no such module was parsed.
+    """
+    if name not in cache:
+        cache[name] = set()  # a cycle of base classes cannot run, so it accepts nothing
+        if (sibling := index.files.get(name)) is not None:
+            cache[name] = {
+                f"{name}.{cls.name}" for cls, ok in _judged(sibling, index, layer, cache) if ok
+            }
+    return cache[name]
+
+
 def _classes(
     module: Module, index: Index, classes: list[ast.ClassDef], layer: str
 ) -> Iterator[Violation]:
@@ -151,18 +229,15 @@ def _classes(
     Yields:
         Unexpected class declarations.
     """
-    bindings = index.bindings[module.name]
     path = str(module.path)
-    accepted: set[str] = set()
-    for pos, cls in enumerate(classes):
-        if layer in {"ports", "errors", "models", "dtos"}:
-            if _declaration(cls, layer, bindings, accepted):
-                accepted.add(cls.name)
-            else:
+    if layer in {"ports", "errors", "models", "dtos"}:
+        for cls, accepted in _judged(module, index, layer, {}):
+            if not accepted:
                 yield Violation(
                     path=path, line=cls.lineno, rule="wrong-declaration", symbol=cls.name
                 )
-        elif pos:
+    else:
+        for cls in classes[1:]:
             yield Violation(path=path, line=cls.lineno, rule="extra-class", symbol=cls.name)
     for definition, name, _ in definitions(module.tree):
         if isinstance(definition, ast.ClassDef) and "." in name:
