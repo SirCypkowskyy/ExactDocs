@@ -2,11 +2,9 @@
 
 import argparse
 import json
-import shutil
-import subprocess  # ruff: ignore[suspicious-subprocess-import]  # read local Git objects
 import sys
 from collections.abc import Callable, Collection
-from itertools import starmap
+from itertools import pairwise, starmap
 from pathlib import Path
 
 from archcheck import Violation, constants
@@ -14,6 +12,7 @@ from archcheck.constants import (
     ADOPTABLE_RULES,
     ADOPTED,
     CANDIDATE,
+    CHECKED_BRANCH,
     CHECKER,
     DEBT,
     DEBT_SHARDS,
@@ -31,21 +30,7 @@ from archcheck.debt import (
     parse_ledger,
 )
 from archcheck.shards import join, split
-
-
-def git(root: Path, *args: str) -> str:
-    """Read Git output without stripping the ledger's final newline."""
-    binary = shutil.which("git")
-    if not binary:
-        message = "git is required to compare architecture debt"
-        raise RuntimeError(message)
-    result = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]  # no shell
-        [binary, *args], cwd=root, capture_output=True, check=False
-    )
-    if result.returncode:
-        message = f"git {' '.join(args)}: {result.stderr.decode()}"
-        raise RuntimeError(message)
-    return result.stdout.decode()
+from local_git import git
 
 
 def ledger(
@@ -110,49 +95,38 @@ def adopted(
     return reviewed
 
 
-def history(root: Path, sha: str) -> list[tuple[str, str]]:
-    """The changes that lead from the base to ``HEAD``, oldest first, as parent and commit.
-
-    They follow first parents, so a squashed or merged pull request is one change. Where the
-    oldest change is a merge that brings in a side branch, as the tree CI tests is, that
-    branch's own changes come first and the merge is compared with the branch.
-    """
-    steps: list[tuple[str, str]] = []
-    tip = "HEAD"
-    while True:
-        log = git(root, "rev-list", "--first-parent", "--parents", f"{sha}..{tip}")
-        rows = [row.split() for row in reversed(log.splitlines())]
-        if not rows or len(rows[0]) == 1:
-            return [*((row[1], row[0]) for row in rows[1:]), *steps]
-        commit, first, *others = rows[0]
-        side = [other for other in others if git(root, "rev-list", "-1", other, f"^{sha}")]
-        steps = [(side[0] if side else first, commit), *((r[1], r[0]) for r in rows[1:]), *steps]
-        if not side:
-            return steps
-        tip = side[0]
-
-
-def renames(root: Path, sha: str) -> dict[str, str]:
+def renames(root: Path, sha: str, splits: Collection[str]) -> dict[str, str]:
     """New path by base path for each file Git pairs by content as renamed since the base.
 
-    Git judges one change at a time, because each change passed this check on its own: a
-    module moved in one change and cut by more than half in a later one is still the same
-    module, though a single diff from the base would no longer pair the two files. The last
-    step reads the index and the working tree, so a move counts once it is staged. A file
-    the steps do not account for is paired by the diff from the base itself.
+    Only changes that passed this check on their own are judged one at a time: the first-parent
+    history of ``CHECKED_BRANCH`` from the base up to where ``HEAD`` left it. A module moved in
+    one of them and cut by more than half in a later one is still the same module when a
+    release compares that branch with an older base. Everything after that point is one diff,
+    which reads the index and the working tree, so a move counts once it is staged. Commits
+    of the change under test are never steps: nobody checked them, and a move followed by a
+    rewrite would walk an allowance to unrelated code.
+
+    Args:
+        root: Repository to ask.
+        sha: Base commit.
+        splits: Paths the change's ledger names as the origin of a split.
     """
 
     def pairs(*revisions: str) -> dict[str, str]:
-        fields = git(
-            root, "diff", "--name-status", "-z", "-M", "--diff-filter=R", *revisions
-        ).split("\0")
+        fields = (
+            git(root, "diff", "--name-status", "-z", "-M", "--diff-filter=R", *revisions)
+            .decode()
+            .split("\0")
+        )
         return dict(zip(fields[1::3], fields[2::3], strict=True))
 
-    steps = history(root, sha)
-    chained = compose([*starmap(pairs, steps), pairs("HEAD")])
-    taken = set(chained.values())
-    direct = {old: new for old, new in compose([pairs(sha)]).items() if new not in taken}
-    return direct | chained
+    checked: list[str] = []
+    if git(root, "for-each-ref", f"refs/remotes/{CHECKED_BRANCH}"):
+        tip = git(root, "merge-base", "HEAD", CHECKED_BRANCH).decode().strip()
+        log = git(root, "rev-list", "--first-parent", "--reverse", f"{sha}..{tip}")
+        checked = log.decode().split()
+    marks = [sha, *checked]
+    return compose([*starmap(pairs, pairwise(marks)), pairs(marks[-1])], splits)
 
 
 def unpaired(root: Path, before: Entries, after: Entries, refusal: str) -> str:
@@ -164,8 +138,8 @@ def unpaired(root: Path, before: Entries, after: Entries, refusal: str) -> str:
     return (
         "\nA base file with the same finding is gone. If the module moved, stage the move "
         "(git mv, or git add both paths): Git pairs only files in the index, and only when the "
-        "new file keeps at least half of the old one. A module moved into its own package "
-        "(x.py to x/leaf.py) is a split: name the old path in the fifth field."
+        "new file keeps at least half of the old one. A leaf of a split names the old module "
+        "in the fifth field."
     )
 
 
@@ -196,17 +170,18 @@ def verify(root: Path, base: str | None) -> None:
     if not base.strip():
         message = "Missing base revision"
         raise ValueError(message)
-    sha = git(root, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}").strip()
-    existing = set(git(root, "ls-tree", "-r", "-z", "--name-only", sha).split("\0"))
+    sha = git(root, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}").decode()
+    sha = sha.strip()
+    existing = set(git(root, "ls-tree", "-r", "-z", "--name-only", sha).decode().split("\0"))
     if CHECKER.as_posix() not in existing:
         sys.stdout.write(f"No checker at {sha}. Verified the initial {len(actual)} findings.\n")
         return
 
     def show(name: str) -> str:
-        return git(root, "show", f"{sha}:{name}")
+        return git(root, "show", f"{sha}:{name}").decode()
 
     before, previous = ledger(existing, show, flat=True)
-    moved = renames(root, sha)
+    moved = renames(root, sha, set(transfers.values()))
     before, previous = follow_renames(before, previous, moved)
     try:
         check_changes(

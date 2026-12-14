@@ -8,7 +8,14 @@ import pytest
 import yaml
 
 from archcheck import constants, read_sources
-from archcheck.constants import ADOPTED, ADOPTED_TUPLES, CHECKER, DEBT_OWNERS, DEBT_SHARDS
+from archcheck.constants import (
+    ADOPTED,
+    ADOPTED_TUPLES,
+    CHECKED_BRANCH,
+    CHECKER,
+    DEBT_OWNERS,
+    DEBT_SHARDS,
+)
 from archcheck.debt import parse_ledger
 from archcheck.report import analyze
 from archcheck.shards import join
@@ -151,7 +158,7 @@ def test_the_split_of_step_3_passes_when_git_pairs_the_old_module_with_a_leaf(re
 
 
 def paid_down_after_a_move(root):
-    """Two changes that each pass: move ``a.py``, then cut it from 1000 lines to 400."""
+    """Two checked changes on the protected branch: move ``a.py``, then cut it to 400 lines."""
     (root / CATALOG / "a.py").write_text(lines(1000))
     record(root, row(excess=700))
     main = commit(root, "main")
@@ -165,7 +172,8 @@ def paid_down_after_a_move(root):
     record(root, row("other/a.py", 100))
     observed(root, size("other/a.py", 400))
     verify(root, moved)
-    commit(root, "second change: pay down 600 lines")
+    checked = commit(root, "second change: pay down 600 lines")
+    git("update-ref", f"refs/remotes/{CHECKED_BRANCH}", checked, cwd=root)
     return main
 
 
@@ -175,8 +183,8 @@ def test_a_move_and_a_later_paydown_pass_against_the_older_base(repo):
     verify(root, paid_down_after_a_move(root))
 
 
-def test_a_move_and_a_later_paydown_pass_in_the_merge_ci_tests(repo):
-    """CI checks a merge whose first parent is the base. The branch's changes still count."""
+def test_a_move_and_a_later_paydown_pass_in_the_release_merge(repo):
+    """The release: CI checks the merge of the protected branch into the older base."""
     root, _ = repo
     main = paid_down_after_a_move(root)
     branch = git("rev-parse", "HEAD", cwd=root)
@@ -185,6 +193,72 @@ def test_a_move_and_a_later_paydown_pass_in_the_merge_ci_tests(repo):
     git(*identity, "merge", "--no-ff", "-m", "merge", branch, cwd=root)
     observed(root, size("other/a.py", 400))
     verify(root, main)
+
+
+def walked(root, *, recreate=False):
+    """A branch nobody checked commit by commit: move the module, then replace all of it."""
+    there = DEBT_OWNERS["retrieval"]
+    (root / CATALOG / "a.py").write_text(lines(1000))
+    record(root, row(excess=700))
+    base = commit(root, "base")
+    (root / there).mkdir(parents=True)
+    git("mv", f"{CATALOG}a.py", f"{there}giant.py", cwd=root)
+    record(root, retrieval=row("giant.py", 700, at=there))
+    commit(root, "branch commit 1: move")
+    if recreate:
+        git("rm", "--quiet", f"{there}giant.py", cwd=root)
+        commit(root, "branch commit 2: delete")
+        (root / there).mkdir(parents=True)
+    (root / there / "giant.py").write_text("".join(f"unrelated {n}\n" for n in range(1000)))
+    commit(root, "last branch commit: all new code under the old allowance")
+    observed(root, size("giant.py", 1000, at=there))
+    return base
+
+
+@pytest.mark.parametrize("recreate", [False, True])
+def test_commits_of_one_branch_cannot_walk_an_allowance_to_unrelated_code(repo, recreate):
+    root, _ = repo
+    with pytest.raises(ValueError, match="new debt"):
+        verify(root, walked(root, recreate=recreate))
+
+
+def test_commits_of_one_branch_cannot_walk_an_allowance_in_the_merge_ci_tests(repo):
+    root, _ = repo
+    base = walked(root)
+    branch = git("rev-parse", "HEAD", cwd=root)
+    git("update-ref", f"refs/remotes/{CHECKED_BRANCH}", base, cwd=root)
+    git("checkout", "--quiet", "--detach", base, cwd=root)
+    identity = ("-c", "user.name=Test", "-c", "user.email=test@example.com")
+    git(*identity, "merge", "--no-ff", "-m", "merge", branch, cwd=root)
+    with pytest.raises(ValueError, match="new debt"):
+        verify(root, base)
+
+
+def test_a_whole_module_moved_into_its_own_package_keeps_its_rows(repo):
+    root, _ = repo
+    (root / CATALOG / "a.py").write_text(lines(320))
+    base = commit(root, "320 lines")
+    git("mv", f"{CATALOG}a.py", f"{CATALOG}a/main.py", cwd=root)
+    record(root, row("a/main.py"))
+    observed(root, size("a/main.py"))
+    verify(root, base)
+
+
+def test_a_module_moved_into_its_own_package_in_two_hops_is_read_the_same(repo):
+    """One hop or two, the ledger decides: no fifth field is a rename, one makes it a split."""
+    root, _ = repo
+    (root / CATALOG / "a.py").write_text(lines(320))
+    base = commit(root, "320 lines")
+    git("mv", f"{CATALOG}a.py", f"{CATALOG}tmp.py", cwd=root)
+    commit(root, "first hop")
+    git("mv", f"{CATALOG}tmp.py", f"{CATALOG}a/main.py", cwd=root)
+    commit(root, "second hop")
+    observed(root, size("a/main.py"))
+    record(root, row("a/main.py"))
+    verify(root, base)
+    record(root, row("a/main.py", 20, "a.py"))
+    with pytest.raises(ValueError, match="numeric excess must shrink"):
+        verify(root, base)
 
 
 def test_a_move_that_is_not_staged_is_refused_with_a_hint(repo):

@@ -121,19 +121,24 @@ for the current one, then both totals.
    Git pairs a deleted file with one added file by content. A file Git does not pair with
    the old one gets no allowance, whatever its row says.
 
-   Git is asked once for each change between the base and the checked tree, following first
-   parents, and the answers are chained. Each of those changes passed this check on its own,
-   so a module moved in one pull request and cut by more than half in a later one is still
-   the same module when a release compares develop with main. Stage the move (`git mv`)
-   before a local run, because the last step reads the index. A refused "new debt" for a
-   finding that a deleted base file also had says so.
+   Changes that already passed this check are judged one at a time: the first-parent
+   commits of `origin/develop` between the base and the point where the checked tree left
+   that branch. Their answers are chained, so a module moved in one pull request and cut by
+   more than half in a later one is still the same module when a release compares develop
+   with main. Everything after that point is one diff. The commits of the branch under
+   test are never chained, because nobody checked them one by one: a move in one commit and
+   a rewrite in the next would otherwise carry an allowance to unrelated code. Inside one
+   pull request a moved module therefore has to keep at least half of its content. Stage
+   the move (`git mv`) before a local run, because the last diff reads the index. A refused
+   "new debt" for a finding that a deleted base file also had says so.
 
-   Two cases stay out of the rename map. When the new path lies inside the old module's
-   package (`models.py` to `models/_legacy.py`), the change is the split of step 3 and the
-   fifth field describes it, also when the whole module moves there: its size row must then
-   shrink. A `package-width` or `module-family` row stays on its directory,
-   because Git pairs `__init__.py` files on a shared docstring and the row counts the
-   directory's other files.
+   Two cases stay out of the rename map. A `package-width` or `module-family` row stays on
+   its directory, because Git pairs `__init__.py` files on a shared docstring and the row
+   counts the directory's other files. And when the new path lies inside the old module's
+   package (`models.py` to `models/_legacy.py`), the ledger decides. If some row names
+   `models.py` in its fifth field, the change is the split of step 3 and the fifth-field
+   rules apply to every row. If no row does, the whole module moved into its own package
+   and its rows are held like those of any renamed module.
 
 ## Consequences
 
