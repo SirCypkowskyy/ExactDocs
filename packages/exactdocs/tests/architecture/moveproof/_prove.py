@@ -2,13 +2,16 @@
 
 from collections.abc import Mapping
 from difflib import unified_diff
+from itertools import starmap
 from pathlib import PurePosixPath
 
 from archcheck import parse
 from moveproof._bindings import rebindings, translation
+from moveproof._effects import is_logger
 from moveproof._modules import module_findings
+from moveproof._order import disorder
 from moveproof._origins import Origins
-from moveproof._pairing import Pairs, pair, reordered
+from moveproof._pairing import Pairs, pair
 from moveproof._statements import statements
 from moveproof._strings import stale_strings
 from moveproof.constants import (
@@ -17,7 +20,6 @@ from moveproof.constants import (
     DUPLICATED,
     MOVED,
     REBOUND,
-    REORDERED,
     UNNAMED,
     VANISHED,
 )
@@ -62,7 +64,7 @@ def _paired(
         appeared: Head statements without a counterpart.
 
     Returns:
-        Changed statements with their diffs, reordered ones, then the unpaired ones.
+        Changed statements with their diffs, then the unpaired ones.
     """
     known = {(statement.name, statement.tree) for statement, _ in same}
     found = [
@@ -78,7 +80,6 @@ def _paired(
         )
         for was, now in edited
     ]
-    found += [_finding(REORDERED, *moved) for moved in reordered(same)]
     found += [_finding(VANISHED, was, None) for was in vanished]
     return found + [
         _finding(DUPLICATED if (now.name, now.tree) in known else APPEARED, None, now)
@@ -89,23 +90,26 @@ def _paired(
 def prove(base: Mapping[str, str], head: Mapping[str, str]) -> Verdict:
     """Compare two source trees statement by statement.
 
-    A pure move leaves each top-level statement's syntax tree intact, positions aside, keeps
-    as many copies of it as there were and keeps the order of statements that stay together.
+    A move leaves each top-level statement's syntax tree intact, positions aside, keeps as
+    many copies of it as there were and keeps the order of statements that run on import.
     Every statement of every module, changed or not, must still read the same definitions,
     and every module must still offer the same names. What cannot be followed is reported.
+    A new module may create its own logger.
 
     Args:
         base: Source by repository path before the change.
         head: Source by repository path after it.
 
     Returns:
-        The moves found and everything that is not one.
+        The moves found and everything a move would not do.
     """
     differs = {path for path in base.keys() | head.keys() if base.get(path) != head.get(path)}
-    old_modules, new_modules = (
-        [parse(PurePosixPath(path), source) for path, source in sorted(side.items())]
-        for side in (base, head)
-    )
+    old_modules = [parse(PurePosixPath(path), source) for path, source in sorted(base.items())]
+    new_modules = [
+        module
+        for module in old_modules
+        if str(module.path) in head.keys() - differs  # parsed once, so scanned once
+    ] + [parse(PurePosixPath(path), head[path]) for path in sorted(differs & head.keys())]
     changed = {
         module.name: list(statements(module))
         for module in old_modules
@@ -122,7 +126,13 @@ def prove(base: Mapping[str, str], head: Mapping[str, str]) -> Verdict:
     same, edited, vanished, appeared = pair(old, new)
     before, after = Origins(old_modules), Origins(new_modules)
     moved = translation(same + edited)
+    appeared = [
+        now
+        for now in appeared
+        if now.module in before.modules or not is_logger(now.module, now.nodes[0], after)
+    ]
     discrepancies = _paired(same, edited, vanished, appeared)
+    discrepancies += list(starmap(_finding, disorder(same, moved, before, after)))
     discrepancies += [
         _finding(REBOUND, *found) for found in rebindings(same + kept, moved, before, after)
     ]

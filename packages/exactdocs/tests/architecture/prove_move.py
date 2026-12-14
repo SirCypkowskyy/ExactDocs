@@ -1,4 +1,4 @@
-"""Prove that the commits between two revisions only moved top-level statements."""
+"""Look for anything a move of top-level statements would not do between two revisions."""
 
 import argparse
 import json
@@ -8,7 +8,7 @@ from pathlib import Path, PurePosixPath
 
 from local_git import git
 from moveproof import Report, prove
-from moveproof.constants import SOURCE_TREES, SOURCES, SYMLINK, VERDICT
+from moveproof.constants import IMPORTABLE, SOURCE_TREES, SOURCES, SYMLINK, VERDICT
 
 
 def snapshot(root: Path, sha: str) -> dict[str, str]:
@@ -22,17 +22,18 @@ def snapshot(root: Path, sha: str) -> dict[str, str]:
         Source by repository path.
 
     Raises:
-        ValueError: A covered path is not a file, or a symbolic link stands among the sources.
+        ValueError: Something below the source roots is not a regular file, or is a file
+            Python would load in place of a source.
     """
     blobs = {}
     for entry in filter(None, git(root, "ls-tree", "-r", "-z", sha).decode().split("\0")):
         (mode, kind, blob), path = entry.partition("\t")[0].split(" "), entry.partition("\t")[2]
-        covered = PurePosixPath(path).full_match(SOURCES)
-        linked = mode == SYMLINK and PurePosixPath(path).full_match(SOURCE_TREES)
-        if linked or (covered and kind != "blob"):
-            message = f"{path} at {sha} is a symbolic link or not a file"
+        inside = PurePosixPath(path).full_match(SOURCE_TREES)
+        opaque = mode == SYMLINK or kind != "blob" or PurePosixPath(path).suffix in IMPORTABLE
+        if inside and opaque:
+            message = f"{path} at {sha} is a link, a submodule or a compiled module"
             raise ValueError(message)
-        if covered:
+        if PurePosixPath(path).full_match(SOURCES):
             blobs[path] = blob
     data = git(root, "cat-file", "--batch", stdin="\n".join(blobs.values()).encode())
     sources, start = {}, 0
@@ -71,7 +72,7 @@ def compare(root: Path, base: str, head: str) -> Report:
         message = f"covered sources that could not be read: {', '.join(missed)}"
         raise ValueError(message)
     verdict = prove(before, after)
-    if verdict.mechanical and not verdict.compared:
+    if verdict.passed and not verdict.compared:
         message = f"no statement under {SOURCES} is in a changed module, so nothing was proved"
         raise ValueError(message)
     return Report(base=base, head=head, verdict=verdict, unchecked=tuple(unchecked))
@@ -84,7 +85,7 @@ def render(report: Report) -> str:
         report: The result of ``compare``.
 
     Returns:
-        A summary, the findings, the files left out and the answer on the last line.
+        A summary, the findings, the files left out and the count on the last line.
     """
     verdict = report.verdict
     lines = [
@@ -97,8 +98,8 @@ def render(report: Report) -> str:
     lines += [f"{len(report.unchecked)} changed files outside {SOURCES} not compared:"]
     lines += [f"    {path}" for path in report.unchecked]
     count = len(verdict.discrepancies)
-    answer = "yes" if not count else f"no, {count} discrepanc{'y' if count == 1 else 'ies'}"
-    return "\n".join([*lines, f"Pure move: {answer}. Verdict in {VERDICT}"])
+    answer = f"{count or 'No'} move discrepanc{'y' if count == 1 else 'ies'} found"
+    return "\n".join([*lines, f"{answer}. Verdict in {VERDICT}"])
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -108,8 +109,8 @@ def main(argv: list[str] | None = None) -> int:
         argv: Command line, for tests.
 
     Returns:
-        Zero for a pure move, one for anything else, two when the comparison could not run.
-        Only a comparison that ran leaves a verdict file.
+        Zero when nothing was found, one for a discrepancy, two when the comparison could
+        not run or failed. Only a comparison that ran leaves a verdict file.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", required=True, help="Revision the change started from.")
@@ -119,21 +120,22 @@ def main(argv: list[str] | None = None) -> int:
     target.unlink(missing_ok=True)
     try:
         report = compare(Path.cwd(), args.base, args.head)
-    except (RuntimeError, SyntaxError, ValueError) as exc:
-        sys.stderr.write(f"Could not compare {args.base} with {args.head}: {exc}\n")
+    except Exception as exc:  # ruff: ignore[blind-except] - a failed proof is never a pass
+        reason = f"{type(exc).__name__}: {exc}"
+        sys.stderr.write(f"Could not compare {args.base} with {args.head}: {reason}\n")
         return 2
     verdict = report.verdict
     result = {
         "base": report.base,
         "head": report.head,
-        "mechanical": verdict.mechanical,
+        "passed": verdict.passed,
         **asdict(verdict),
         "unchecked": report.unchecked,
     }
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     sys.stdout.write(render(report) + "\n")
-    return int(not verdict.mechanical)
+    return int(not verdict.passed)
 
 
 if __name__ == "__main__":

@@ -30,7 +30,7 @@ def stale_strings(pairs: Pairs, before: Origins, after: Origins) -> Iterator[Fin
         f"{re.escape(old.module)}[.:]{re.escape(name)}"
         for old, new in pairs
         if old.module != new.module
-        for name in set(old.binds) & set(new.binds) - after.bound(old.module).keys()
+        for name in old.binds & new.binds - after.table(old.module).names.keys()
     }
     if not gone:
         return

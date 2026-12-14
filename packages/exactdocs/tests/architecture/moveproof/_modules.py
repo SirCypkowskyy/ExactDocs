@@ -2,11 +2,12 @@
 
 import ast
 from collections.abc import Iterator
+from pathlib import PurePosixPath
 
 from archcheck import Module
 from moveproof._bindings import translate
 from moveproof._origins import Origins
-from moveproof._reads import import_text, names
+from moveproof._scan import scan
 from moveproof._statements import bound_name
 from moveproof.constants import (
     APPEARED,
@@ -16,10 +17,12 @@ from moveproof.constants import (
     FUTURE,
     MODULE_NAMES,
     REBOUND,
+    STAR,
     UNBOUND,
+    UNRESOLVED,
     VANISHED,
 )
-from moveproof.models import Finding, Statement
+from moveproof.models import Finding, Imported, Statement
 
 
 def _exports(module: Module) -> frozenset[str] | None:
@@ -70,36 +73,60 @@ def _export_change(old: Module | None, new: Module) -> str:
 
 
 def _dropped_imports(
-    old: Module, statements: list[Statement], after: Origins
-) -> Iterator[tuple[ast.stmt, str]]:
+    module: str, statements: list[Statement], before: Origins, after: Origins
+) -> Iterator[Imported]:
     """Find imports nothing in their module read and the head no longer has.
 
     Such an import ran for its effect or to offer its name, and neither can be followed.
 
     Args:
-        old: A changed module at the base.
-        statements: Its statements.
+        module: A changed module.
+        statements: Its statements at the base.
+        before: Origins of the base revision.
         after: Origins of the head revision.
 
     Yields:
-        The import statement and its text for one name.
+        Each such import of the module body.
     """
-    read = {name for statement in statements for name in names(statement)[0]}
-    for node in old.tree.body:
-        if not isinstance(node, (ast.Import, ast.ImportFrom)) or (
-            isinstance(node, ast.ImportFrom) and node.module == FUTURE
-        ):
-            continue
-        for alias in node.names:
-            plain = isinstance(node, ast.Import) and not alias.asname
-            bound = alias.name.partition(".")[0] if plain else alias.asname or alias.name
-            kept = (
-                alias.name in after.plain_imports(old.name)
-                if plain
-                else bound in after.bound(old.name)
-            )
-            if bound not in read and not kept:
-                yield node, import_text(node, alias)
+    read = {
+        name
+        for statement in statements
+        for name in scan(statement.nodes[0]).read | scan(statement.nodes[0]).maybe
+    }
+    now = after.table(module)
+    for item in before.table(module).imports:
+        kept = item.local in now.names and item.loads in now.plain | {item.target}
+        if item.local not in read and not kept and not item.loads.startswith(f"{FUTURE}."):
+            yield item
+
+
+def _whole(
+    name: str, old: Module | None, new: Module, before: Origins, after: Origins
+) -> Iterator[tuple[str, str, str]]:
+    """Compare what a module is, apart from its statements and its names.
+
+    Args:
+        name: Dotted module name.
+        old: The module at the base, if it existed.
+        new: The module at the head.
+        before: Origins of the base revision.
+        after: Origins of the head revision.
+
+    Yields:
+        A kind, what the finding is about and the evidence.
+    """
+    parent, _, leaf = name.rpartition(".")
+    if old is None and not parent and name not in {m.partition(".")[0] for m in before.modules}:
+        yield APPEARED, name, "a new top-level package, which can shadow an installed one"
+    taken = leaf in before.table(parent).names or leaf in after.table(parent).names
+    if old is None and taken and after.of(parent, leaf) != name:
+        yield REBOUND, name, f"its package already binds {leaf}, to {after.of(parent, leaf)}"
+    if (old is None or old.source != new.source) and (detail := _export_change(old, new)):
+        yield EXPORTED, f"{name}.{EXPORTS}", detail
+    if old and before.table(name).documented and not after.table(name).documented:
+        yield VANISHED, f"{name}.__doc__", "the module docstring is gone"
+    if old and (was := before.table(name).coding) != (now := after.table(name).coding):
+        yield REBOUND, f"{name} coding", f"{was} -> {now}"
 
 
 def module_findings(
@@ -114,45 +141,45 @@ def module_findings(
         after: Origins of the head revision.
 
     Yields:
-        New top-level packages, names a module now binds to something else, export lists
-        that differ or cannot be read, and effect-only imports that are gone.
+        New packages and modules that take a name, export lists, docstrings and encodings
+        that differ, names a module now binds to something else or to something the proof
+        cannot follow, a package that gained or lost its ``__init__.py`` around its modules,
+        and effect-only imports that are gone.
     """
-    roots = {name.partition(".")[0] for name in before.modules}
     for name, new in after.modules.items():
         old = before.modules.get(name)
-        if name not in roots and "." not in name:
-            yield Finding(
-                kind=APPEARED,
-                name=name,
-                head=str(new.path),
-                detail="a new top-level package, which can shadow an installed one",
-            )
-        if (old is None or old.source != new.source) and (detail := _export_change(old, new)):
-            yield Finding(
-                kind=EXPORTED,
-                name=f"{name}.{EXPORTS}",
-                base=str(old.path) if old else "",
-                head=str(new.path),
-                detail=detail,
-            )
-        offered = after.bound(name).keys() | (_exports(new) or frozenset())
-        for bound in sorted(before.bound(name).keys() & offered - MODULE_NAMES - {EXPORTS, "*"}):
-            was = translate(moved, before.of(name, bound))
-            now = after.of(name, bound) if bound in after.bound(name) else UNBOUND
-            if was != now and old:
+        base, head = str(old.path) if old else "", str(new.path)
+        for kind, about, detail in _whole(name, old, new, before, after):
+            yield Finding(kind=kind, name=about, base=base, head=head, detail=detail)
+        names = after.table(name).names
+        offered = names.keys() | (_exports(new) or frozenset())
+        earlier = before.table(name).names
+        for bound in sorted(offered - MODULE_NAMES - {EXPORTS, STAR}):
+            was = translate(moved, before.of(name, bound)) if bound in earlier else UNBOUND
+            now = after.of(name, bound) if bound in names else UNBOUND
+            if (bound in earlier and was != now) or UNRESOLVED in {was, now}:
+                detail = f"{was} -> {now}"
                 yield Finding(
-                    kind=REBOUND,
-                    name=f"{name}.{bound}",
-                    base=str(old.path),
-                    head=str(new.path),
-                    detail=f"{was} -> {now}",
+                    kind=REBOUND, name=f"{name}.{bound}", base=base, head=head, detail=detail
                 )
+    for name in sorted(before.modules.keys() ^ after.modules.keys()):
+        has, lacks = (before, after) if name in before.modules else (after, before)
+        path = PurePosixPath(has.modules[name].path)
+        if path.stem == "__init__" and any(m.startswith(f"{name}.") for m in lacks.modules):
+            lost = has is before
+            yield Finding(
+                kind=VANISHED if lost else APPEARED,
+                name=name,
+                base=str(path) if lost else "",
+                head="" if lost else str(path),
+                detail=f"the package {'lost' if lost else 'gained'} its __init__.py",
+            )
     for name, statements in changed.items():
         old = before.modules[name]
-        for node, text in _dropped_imports(old, statements, after):
+        for item in _dropped_imports(name, statements, before, after):
             yield Finding(
                 kind=VANISHED,
-                name=text,
-                base=f"{old.path}:{node.lineno}",
+                name=item.text,
+                base=f"{old.path}:{item.line}",
                 detail="nothing in its module read it, so it ran for its effect or its name",
             )
