@@ -205,6 +205,10 @@ api:
     uv run python -c "import tempfile; from pathlib import Path; from exactdocs.bootstrap.container import Container; from exactdocs.bootstrap.http import create_app; from exactdocs.bootstrap.serving.rest import v1_openapi_json; from exactdocs.bootstrap.settings import Settings; print(v1_openapi_json(create_app(Container.build(Settings(data_dir=Path(tempfile.mkdtemp()))))), end='')" > {{ web }}/openapi.json
     cd {{ web }} && pnpm gen:api
 
+# Regenerate each domain's README.md from its package docstrings (commit them; CI checks)
+readmes:
+    uv run python packages/exactdocs/tests/architecture/write_readmes.py
+
 # Regenerate docs/schemas/exactdocs.sources.schema.json from the sources file's model (commit it)
 sources-schema:
     uv run python -c "import json; from exactdocs.ingestion.dtos import sources_json_schema; print(json.dumps(sources_json_schema(), indent=2))" > docs/schemas/exactdocs.sources.schema.json

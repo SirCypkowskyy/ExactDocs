@@ -23,7 +23,6 @@ from exactdocs.bootstrap.constants import (
     USAGE_FLUSH_SECONDS,
     WORK_DIR,
 )
-from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.indexes.backends import DriftWatch, IndexBackends, build_index_backends
 from exactdocs.bootstrap.indexes.search_engine import PostgresSearchChoice
 from exactdocs.bootstrap.network.clients import log_outbound, outbound_network
@@ -43,7 +42,7 @@ from exactdocs.bootstrap.storage.database import (
 from exactdocs.bootstrap.storage.instance_lock import using_instance
 from exactdocs.bootstrap.storage.workdirs import held, new_work_root, sweep_abandoned_work
 from exactdocs.bootstrap.wiring.identity import build_identity, build_usage
-from exactdocs.bootstrap.wiring.ingestion import build_ingestion, credential_vault
+from exactdocs.bootstrap.wiring.ingestion import build_ingestion, check_shared_key, credential_vault
 from exactdocs.bootstrap.wiring.read_side import ReadSide
 from exactdocs.bootstrap.wiring.worker import build_worker, release_check
 from exactdocs.catalog import CatalogModule
@@ -158,28 +157,6 @@ def _with_system_git(
         files or git,
         work_owner,
     )
-
-
-def _require_shared_key(settings: Settings, engine: AsyncEngine) -> None:
-    """Refuse PostgreSQL without ``EXACTDOCS_SECRET_KEY``.
-
-    Each process would otherwise generate its own ``secret.key``, and credentials one sealed
-    could not be opened by the others.
-
-    Args:
-        settings: The instance's settings.
-        engine: The app's database.
-
-    Raises:
-        StartupError: On PostgreSQL without a configured key.
-    """
-    if is_postgres(engine) and settings.secret_key is None:
-        message = (
-            "On PostgreSQL every ExactDocs process must seal private repositories' "
-            "credentials with the same key: set EXACTDOCS_SECRET_KEY (at least 32 random "
-            "characters, e.g. `openssl rand -base64 32`) for all of them."
-        )
-        raise StartupError(message)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -399,7 +376,7 @@ class Container:
         """
         outbound_network(settings)  # an unusable proxy or CA bundle stops the start here
         engine = open_database(settings)  # creates the data dir first (or says why not)
-        _require_shared_key(settings, engine)
+        check_shared_key(settings, engine)
         work_owner = None
         if remote is None or gateway is None or tree is None:
             # The system `git` stands in for every git adapter a test did not hand in.

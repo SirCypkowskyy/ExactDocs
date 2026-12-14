@@ -9,6 +9,11 @@ from fixture_repo import git
 CATALOG = DEBT_OWNERS["catalog"]
 
 
+def lines(count):
+    """Distinct lines, so Git can tell how much of a file another one keeps."""
+    return "".join(f"line {n}\n" for n in range(count))
+
+
 def size(path="a.py", lines=320, at=CATALOG):
     return {
         "path": at + path,
