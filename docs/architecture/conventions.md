@@ -67,7 +67,7 @@
   picks the tool) and keeps a full Google docstring on the function, as `article_outline` does.
   The conventions test fails on any undocumented tool function.
 - **Field docstrings.** Every dataclass field and every pydantic field has an attribute docstring
-  on the line after it. Pydantic models set `use_attribute_docstrings=True` (the domains' `_Dto`
+  on the line after it. Pydantic models set `use_attribute_docstrings=True` (the domains' DTO
   bases do), so the docstring is the field's description in OpenAPI and the MCP tool schemas;
   `Field(description=...)` is only for descriptions shared through a constant.
 - **Use cases are callables.** `await catalog.list_libraries()` reads like the port name, and any

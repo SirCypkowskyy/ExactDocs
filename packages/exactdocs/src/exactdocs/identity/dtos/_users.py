@@ -1,4 +1,4 @@
-"""The users list, password resets, session grants and the people leaderboard."""
+"""What an operator does with users: the users list, creating, disabling, password resets."""
 
 from datetime import datetime
 from typing import Annotated, Literal, Self
@@ -6,10 +6,16 @@ from typing import Annotated, Literal, Self
 from pydantic import (
     Field,
     SecretStr,
+    model_validator,
 )
 
 from exactdocs.identity.constants import (
     LOCAL_SIGN_IN,
+    MAX_PASSWORD_LENGTH,
+    MAX_USERNAME_LENGTH,
+    MIN_PASSWORD_LENGTH,
+    NEW_PASSWORD_DESCRIPTION,
+    NEW_USERNAME_DESCRIPTION,
     USER_SORT_FIELDS,
 )
 from exactdocs.identity.dtos._accounts import AccountSummary
@@ -22,6 +28,74 @@ from exactdocs_kernel import (
     MAX_NAME,
     Page,
 )
+
+
+class _OneAccount(Dto):
+    """Names one existing account, by exactly one of its id and its username."""
+
+    id: str | None = None
+    """The account's id (the users page names accounts this way)."""
+    username: str | None = None
+    """Login name of the account, compared case-insensitively (the command line's way)."""
+
+    @model_validator(mode="after")
+    def _exactly_one(self) -> Self:
+        """Check that exactly one of ``id`` and ``username`` is given.
+
+        Returns:
+            The command, unchanged.
+
+        Raises:
+            ValueError: Neither or both are given.
+        """
+        if (self.id is None) == (self.username is None):
+            message = "give exactly one of id and username"
+            raise ValueError(message)
+        return self
+
+
+class ResetPasswordCommand(_OneAccount):
+    """A new password for an existing account (the operator's recovery path)."""
+
+    password: SecretStr = Field(
+        min_length=MIN_PASSWORD_LENGTH,
+        max_length=MAX_PASSWORD_LENGTH,
+        description=f"The new password, {NEW_PASSWORD_DESCRIPTION}",
+    )
+    """The new password; its schema description names the length limits."""
+
+
+class NewPassword(Dto):
+    """A new password an operator sets for an account on the users page."""
+
+    password: SecretStr = Field(
+        min_length=MIN_PASSWORD_LENGTH,
+        max_length=MAX_PASSWORD_LENGTH,
+        description=f"The new password, {NEW_PASSWORD_DESCRIPTION}",
+    )
+    """The new password; its schema description names the length limits."""
+
+
+class SetUserDisabledCommand(_OneAccount):
+    """Disable an account (it is locked out at once) or enable it again."""
+
+    disabled: bool
+    """`true` to disable the account, `false` to let it sign in again."""
+
+
+class CreateUserCommand(Dto):
+    """A new local account, created by an operator. There is no self-signup."""
+
+    username: str = Field(max_length=4 * MAX_USERNAME_LENGTH, description=NEW_USERNAME_DESCRIPTION)
+    """Login name of the new account; its schema description is ``NEW_USERNAME_DESCRIPTION``."""
+    password: SecretStr = Field(
+        min_length=MIN_PASSWORD_LENGTH,
+        max_length=MAX_PASSWORD_LENGTH,
+        description=f"Password of the new account, {NEW_PASSWORD_DESCRIPTION}",
+    )
+    """Password of the new account; its schema description names the length limits."""
+    role: Literal["admin", "user"] = "user"
+    """`user` (the default) signs in and uses the instance; `admin` also manages accounts."""
 
 
 class UserSummary(AccountSummary):
@@ -155,37 +229,3 @@ class PasswordReset(Dto):
     go on skipping the username's count until they are forgotten) or ``failed`` (another error;
     either may stay). The worse of the two is reported. Running the reset again is safe in
     either case."""
-
-
-class SessionGrant(Dto):
-    """A new session. ``token`` is the only copy of the secret; hand it to the browser."""
-
-    token: SecretStr
-    """The session's secret, handed to the browser as the session cookie (never sent as JSON)."""
-    account: AccountSummary
-    """The account now signed in."""
-    max_age: int
-    """Seconds until the session cannot be used any more, even if never idle."""
-
-
-class LeaderboardPeopleQuery(Dto):
-    """Which of these accounts may be shown by name on the people leaderboard (#510)."""
-
-    account_ids: list[str]
-    """The accounts asked about (any number; unknown IDs are simply not among the answer)."""
-
-
-class LeaderboardPerson(Dto):
-    """An account that agreed to be shown by name on the people leaderboard."""
-
-    id: str
-    """The account ID."""
-    username: str
-    """Its username, as everyone sees it."""
-
-
-class LeaderboardPeople(Dto):
-    """The accounts among those asked about that may be shown by name."""
-
-    people: list[LeaderboardPerson]
-    """Existing, enabled accounts that opted in (`leaderboard_opt_in`), sorted by ID."""
