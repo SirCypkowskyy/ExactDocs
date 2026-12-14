@@ -33,7 +33,6 @@ from exactdocs.catalog.dtos import (
     ListTagsQuery,
     RemoveLibraryCommand,
     RemoveVersionCommand,
-    RenameDirection,
     RenameIn,
     ReplaceRenamesCommand,
     ResolveRenamedPathQuery,
@@ -66,6 +65,7 @@ from exactdocs.catalog.models import (
     ManifestInstruction,
     ManifestState,
     RefKind,
+    RenameDirection,
     Version,
     VersionRef,
 )
