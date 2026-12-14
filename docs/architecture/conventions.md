@@ -111,12 +111,22 @@ bridge directions and optional backend factories. Run
 - **Web constants and privacy.** Put fixed data, enums and static constants in `constants.ts`,
   `constants.tsx`, a `constants/` directory or `src/shared/config/`. Private modules can be
   imported anywhere inside their own feature or shared area. Other areas use public modules.
+- **Builder results.** In bootstrap and each domain's module or container, return named records
+  for two or more fields. A positional pair such as `tuple[bytes, bytes]` can silently swap
+  the two keys. The report counts each returned tuple display of two or more items, including
+  one bound to a local name above the return, or one fixed-size annotation when a builder
+  forwards the result. It follows type aliases, nullable types, `Annotated` and awaitables.
+  A display counts under `tuple[T, ...]` too, because two keys of one type fit that annotation.
+  A forwarded `tuple[T, ...]`, a display with a starred item and a display returned under
+  `Sequence`, `Iterable` or another abstract collection remain collections. `DICTATED_RESULTS`
+  in `archcheck/constants.py` exempts a builder whose result a framework or `except` dictates. The
+  docstring of `archcheck/_builder_tuples.py` lists what the rule misses.
 - **Dependencies.** Compare `direct` imports with `resolved` origins behind re-exports. Both
   count distinct first-party modules. `domains` summarizes direct edges. `signals` highlight
   more than 10 callers or 15 dependencies for review. In bootstrap and each domain's module
   or container, the report measures every function and method. It flags more than 15 inputs
-  or 15 first-party origins. Parameters of registered CLI commands are user options, so only
-  the origin limit applies to those commands. The checker resolves imports through literal
+  or 15 first-party origins. Parameters of registered CLI commands are user options, so
+  the input limit does not apply to those commands. The checker resolves imports through literal
   `Final[str]` module paths in constants before checking layer and peer rules.
 - **Boundaries.** ArchUnit and the report share framework patterns. A capability port without
   a direction, such as `ports/_search.py`, follows the driven restriction on importing DTOs.

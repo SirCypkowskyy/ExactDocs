@@ -221,7 +221,8 @@ def wire({args}):
     return one, a0
 """
     assert [(r.rule, r.symbol) for r in findings(code, "bootstrap/_wire.py")] == [
-        ("builder-inputs", "wire")
+        ("builder-inputs", "wire"),
+        ("builder-tuple", "wire"),
     ]
 
 

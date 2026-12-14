@@ -7,7 +7,14 @@ from collections.abc import Callable, Collection
 from pathlib import Path
 
 from archcheck import Violation, constants
-from archcheck.constants import CANDIDATE, CHECKER, DEBT, DEBT_SHARDS, PINNED_DEBT_LIMITS
+from archcheck.constants import (
+    ADOPTED_TUPLES,
+    CANDIDATE,
+    CHECKER,
+    DEBT,
+    DEBT_SHARDS,
+    PINNED_DEBT_LIMITS,
+)
 from archcheck.debt import (
     Entries,
     Transfers,
@@ -33,6 +40,23 @@ def ledger(
         message = f"unexpected flat ledger {DEBT}"
         raise ValueError(message)
     return parse_ledger(read(DEBT.as_posix()))
+
+
+def adopted_tuples(root: Path, existing: set[str]) -> Entries:
+    """Stand in for a base that predates the rule with the rows reviewed when it was added.
+
+    The ratchet then treats them like any recorded debt: each can shrink or go, none can grow
+    and no other row of the rule can appear. The list is named after the rule, so renaming the
+    module that implements it changes nothing.
+    """
+    file = root / ADOPTED_TUPLES
+    if ADOPTED_TUPLES.as_posix() in existing or not file.is_file():
+        return {}
+    reviewed, origins = parse_ledger(file.read_bytes().decode())
+    if origins or {rule for _, rule, _ in reviewed} - {ADOPTED_TUPLES.stem}:
+        message = f"{ADOPTED_TUPLES} lists only {ADOPTED_TUPLES.stem} rows, without transfers"
+        raise ValueError(message)
+    return reviewed
 
 
 def verify(root: Path, base: str | None) -> None:
@@ -72,7 +96,7 @@ def verify(root: Path, base: str | None) -> None:
     before, previous = ledger(
         existing, lambda name: git(root, "show", f"{sha}:{name}").decode(), flat=True
     )
-    check_changes(before, previous, actual, transfers, existing)
+    check_changes(adopted_tuples(root, existing) | before, previous, actual, transfers, existing)
     changed = delta(before, previous, actual, transfers)
     sys.stdout.write(
         "".join(f"{line}\n" for line in changed)
