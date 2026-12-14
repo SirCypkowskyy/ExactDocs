@@ -50,7 +50,7 @@ A rule added after the ratchet starts with findings nobody has fixed yet. Its fi
 into `packages/exactdocs/tests/architecture/adopted/<rule>.tsv`, in the ledger's format. The
 builder result check (#869) found 47 positional results in 32 builders. The package layout
 rules (#893) found 8 crowded directories, 8 sibling families and 7 module names. The exposure
-rules (#871) found 203 public functions with one importer and 11 second export paths. A base
+rules (#871) found 204 public functions with one importer and 11 second export paths. A base
 without a rule's file predates the rule. CI then compares that rule's rows with the file as if the base
 had recorded it. A listed row can shrink or disappear. A row outside the list, or one above its
 listed count, fails. CI still prints the additions and checks every other row. Once the base
