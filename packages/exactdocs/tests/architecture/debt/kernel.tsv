@@ -1,3 +1,4 @@
+packages/exactdocs-kernel/src/exactdocs_kernel/__init__.py	package-width	modules	3
 packages/exactdocs-kernel/src/exactdocs_kernel/clock.py	extra-class	SystemClock	1
 packages/exactdocs-kernel/src/exactdocs_kernel/errors.py	class-helper	_rebuild	1
 packages/exactdocs-kernel/src/exactdocs_kernel/listing.py	wrong-declaration	InvalidFilterError	1
