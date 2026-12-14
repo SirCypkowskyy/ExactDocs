@@ -3,7 +3,7 @@ packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	builder-tuple	_gith
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	builder-tuple	cloudflare_access	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	builder-tuple	sign_in_providers	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	builder-tuple	PydanticAiModels._call	2
-packages/exactdocs/src/exactdocs/bootstrap/ai/sdk.py	builder-tuple	check_embedding	1
+packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	builder-tuple	check_embedding	1
 packages/exactdocs/src/exactdocs/bootstrap/backup.py	builder-tuple	_stage_and_write	1
 packages/exactdocs/src/exactdocs/bootstrap/backup.py	builder-tuple	_unpack	1
 packages/exactdocs/src/exactdocs/bootstrap/cli.py	builder-tuple	_mode_subject	1
