@@ -6,6 +6,8 @@ import re
 from pathlib import Path
 from typing import Final
 
+from archcheck.rules import Rule
+
 PACKAGES: Final[Path] = Path(__file__).resolve().parents[4]
 """Root of the Python workspace."""
 BUNDLED_WEB: Final[Path] = Path("exactdocs/src/exactdocs/_web")
@@ -211,19 +213,19 @@ FILLER_WORDS: Final[tuple[str, ...]] = (
 )
 """Last words of a module name that say nothing about what it holds."""
 DEBT_LIMITS: Final[dict[str, int]] = {
-    "module-size": MAX_LINES,
-    "package-width": MAX_MODULES,
-    "module-family": MAX_FAMILY,
-    "builder-inputs": MAX_OUT,
-    "builder-origins": MAX_OUT,
+    Rule.MODULE_SIZE: MAX_LINES,
+    Rule.PACKAGE_WIDTH: MAX_MODULES,
+    Rule.MODULE_FAMILY: MAX_FAMILY,
+    Rule.BUILDER_INPUTS: MAX_OUT,
+    Rule.BUILDER_ORIGINS: MAX_OUT,
 }
 """Numeric thresholds. Other violations count once per occurrence."""
 PINNED_DEBT_LIMITS: Final[dict[str, int]] = {
-    "module-size": 300,
-    "package-width": 9,
-    "module-family": 2,
-    "builder-inputs": 15,
-    "builder-origins": 15,
+    Rule.MODULE_SIZE: 300,
+    Rule.PACKAGE_WIDTH: 9,
+    Rule.MODULE_FAMILY: 2,
+    Rule.BUILDER_INPUTS: 15,
+    Rule.BUILDER_ORIGINS: 15,
 }
 """Reviewed limits, independent of the thresholds loaded from web/scripts/constants.json."""
 CANDIDATE: Final[Path] = Path("reports/debt")
@@ -234,13 +236,13 @@ ADOPTED: Final[Path] = DEBT.with_name("adopted")
 """One file per rule added after the ratchet, named after the rule, with the rows it found first."""
 ADOPTABLE_RULES: Final[frozenset[str]] = frozenset(
     {
-        "builder-tuple",
-        "builder-origins",
-        "package-width",
-        "module-family",
-        "module-name",
-        "single-importer",
-        "duplicate-export",
+        Rule.BUILDER_TUPLE,
+        Rule.BUILDER_ORIGINS,
+        Rule.PACKAGE_WIDTH,
+        Rule.MODULE_FAMILY,
+        Rule.MODULE_NAME,
+        Rule.SINGLE_IMPORTER,
+        Rule.DUPLICATE_EXPORT,
     }
 )
 """Rules added after the ratchet. Only these may have a list in ``adopted/``."""
@@ -265,18 +267,16 @@ RESULT_WRAPPERS: Final[frozenset[str]] = frozenset(
 """Generic annotations whose first (``Annotated``) or last argument is the result's type."""
 TYPING_MODULES: Final[tuple[str, ...]] = ("typing.", "collections.abc.")
 """Prefixes of the standard modules that define the two sets above."""
+BOUNDARY_LAYERS: Final[frozenset[str]] = frozenset({"dtos", "ports"})
+"""Layers that driving adapters and other domains take a domain's types from (domains.md)."""
 STORED_TYPES: Final[Path] = Path(__file__).resolve().parents[2] / "ingestion"
-"""Holds ``jobs-*-types.txt`` and ``jobs-*-errors.txt``: import paths that stored job steps name."""
+"""Directory of the lists of import paths that stored job steps name."""
+STORED_TYPE_LISTS: Final[tuple[str, ...]] = ("jobs-*-types.txt", "jobs-*-errors.txt")
+"""File names of those lists. Each line is one path that must stay importable."""
 EXTERNAL_CONTRACTS: Final[frozenset[str]] = frozenset(
     {
         # The ``exactdocs`` console script in packages/exactdocs/pyproject.toml.
         "exactdocs.bootstrap.cli.main",
-        *(
-            path
-            for file in sorted(STORED_TYPES.glob("jobs-*.txt"))
-            for path in file.read_text(encoding="utf-8").split()
-        ),
     }
 )
-"""Names a caller outside the source reaches by path, exempt from single-importer and
-duplicate-export. A stored step keeps its old path after its class moves."""
+"""Names a caller outside the source reaches by path, next to the stored step types."""

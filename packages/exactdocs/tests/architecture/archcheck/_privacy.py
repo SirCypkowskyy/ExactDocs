@@ -3,6 +3,7 @@
 from archcheck._index import Index
 from archcheck._syntax import is_private
 from archcheck.module import Module
+from archcheck.rules import Rule
 
 
 def privacy(source: Module, target: str, index: Index) -> str | None:
@@ -22,10 +23,10 @@ def privacy(source: Module, target: str, index: Index) -> str | None:
     destination = index.files[owner]
     same_domain = source.domain == destination.domain
     if not same_domain and any(is_private(part) for part in owner.split(".")):
-        return "private-module"
+        return Rule.PRIVATE_MODULE
     member = target.removeprefix(owner).lstrip(".").partition(".")[0]
     if not is_private(member):
         return None
     if same_domain and destination.is_constants:
         return None
-    return "private-symbol"
+    return Rule.PRIVATE_SYMBOL

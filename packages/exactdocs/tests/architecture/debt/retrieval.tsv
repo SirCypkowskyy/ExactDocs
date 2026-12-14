@@ -531,8 +531,6 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/weaviate_index.py	ext
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/weaviate_index.py	extra-class	_Endpoint	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/weaviate_index.py	extra-class	_Options	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/weaviate_index.py	module-size	lines	862
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/_docs_text.py	single-importer	format_libraries	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/_docs_text.py	single-importer	one_line	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	_answer_events	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	_command	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	_embedding_routes	1
@@ -578,7 +576,6 @@ packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_normalize_tags	
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_usd	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	duplicate-export	MAX_NAME	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	duplicate-export	MAX_PATH	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	duplicate-export	RepoGuidance	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	module-size	lines	2437
 packages/exactdocs/src/exactdocs/retrieval/errors.py	class-helper	_data	1
 packages/exactdocs/src/exactdocs/retrieval/errors.py	class-helper	_headings	1
@@ -657,8 +654,6 @@ packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_configuration.p
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_delete_provider.py	module-name	_delete_provider	1
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_get_provider.py	module-name	_get_provider	1
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_list_providers.py	module-name	_list_providers	1
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_model_check.py	single-importer	check_model	1
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_profiles.py	single-importer	profile_from	1
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_save_provider.py	module-name	_save_provider	1
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_account_retrieval	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_asked_version	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
@@ -770,4 +765,3 @@ packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_Nea
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_Ranked	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_SearchSpace	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	module-size	lines	7738	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_section_cost.py	single-importer	section_cost	1

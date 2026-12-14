@@ -6,13 +6,15 @@ facade. An import statement alone is no use, so a facade that only re-exports is
 
 Limits:
 
-- ``single-importer`` covers module-level functions. A class keeps a file of its own under
-  ``extra-class`` and cannot move into its importer.
+- ``single-importer`` covers module-level functions and public aliases of them. A class keeps
+  a file of its own under ``extra-class`` and cannot move into its importer.
+- A second module that only binds the function (``_KEEP = tag_sources``) is a second importer.
+  Uses are counted, calls are not told apart from other reads.
 - Tests, evals and deploy scripts are not production importers. A name they need by contract
-  is listed in ``EXTERNAL_CONTRACTS``.
+  is listed in ``EXTERNAL_CONTRACTS`` or in the stored step type lists.
 - A name reached through ``getattr``, a string or a decorator registry has no importer here.
-- A constants module that binds another constant under a new name defines a constant of its
-  own, so ``duplicate-export`` skips constants modules.
+- A finding sits on the definition. Removing one of two callers reports the function in a
+  file the change did not touch, because that file is where the ledger row lives.
 """
 
 import ast
@@ -20,11 +22,20 @@ from collections import defaultdict
 from collections.abc import Iterator
 
 from archcheck._index import Index
+from archcheck._layout import Layout
 from archcheck._statements import assignments, imports, statements
 from archcheck._syntax import is_private
-from archcheck.constants import EXTERNAL_CONTRACTS
+from archcheck.constants import (
+    BOUNDARY_LAYERS,
+    EXTERNAL_CONTRACTS,
+    LAYERS,
+    MAX_LINES,
+    STORED_TYPE_LISTS,
+    STORED_TYPES,
+)
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
+from archcheck.rules import Rule
 
 
 def exposure(modules: list[Module], index: Index) -> Iterator[Violation]:
@@ -37,14 +48,15 @@ def exposure(modules: list[Module], index: Index) -> Iterator[Violation]:
     Yields:
         ``single-importer`` and ``duplicate-export`` findings.
     """
+    contracts = _contracts()
     importers: dict[str, set[str]] = defaultdict(set)
-    borrowed: dict[str, set[str]] = defaultdict(set)
+    readers: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
     for module in modules:
         used = [target for _, target in index.uses(module, module.tree)]
         for target in used:
-            home, name = _member(index, index.resolve(target))
-            if home and home != module.name:
-                importers[f"{home}.{name}"].add(module.name)
+            origin = _member(index, index.resolve(target))
+            if origin and index.owner(origin) != module.name:
+                importers[origin].add(module.name)
         named = [
             target
             for node in ast.walk(module.tree)
@@ -52,91 +64,158 @@ def exposure(modules: list[Module], index: Index) -> Iterator[Violation]:
             for _, target, _ in imports(module, node)
         ]
         for target in (*used, *named):
-            via, name = _member(index, target)
+            via, _, name = _member(index, target).rpartition(".")
             if via:
-                borrowed[via].add(name)
+                readers[via][name].add(module.name)
     for module in modules:
-        yield from _single_importers(module, index, importers)
-        yield from _second_paths(module, index, borrowed[module.name])
+        for name, node in _functions(module):
+            users = importers.get(f"{module.name}.{name}", set())
+            if len(users) == 1 and f"{module.name}.{name}" not in contracts:
+                yield from _single_importer(module, name, node, index.files[next(iter(users))])
+        yield from _second_paths(module, index, readers[module.name], contracts)
 
 
-def _member(index: Index, path: str) -> tuple[str, str]:
-    """Split a reference into its module and the module-level name it reads.
+def _contracts() -> frozenset[str]:
+    """Read the paths that callers outside the source name, once per report.
+
+    Returns:
+        The console script and every stored step type.
+
+    Raises:
+        ValueError: No list of stored types was found, so the exemption would be empty.
+    """
+    lists = [file for pattern in STORED_TYPE_LISTS for file in sorted(STORED_TYPES.glob(pattern))]
+    if not lists:
+        message = f"no {' or '.join(STORED_TYPE_LISTS)} in {STORED_TYPES}"
+        raise ValueError(message)
+    stored = {path for file in lists for path in file.read_text(encoding="utf-8").split()}
+    return EXTERNAL_CONTRACTS | stored
+
+
+def _member(index: Index, path: str) -> str:
+    """Cut a reference down to the module-level name it reads.
 
     Args:
         index: Workspace bindings.
         path: Qualified reference, possibly to an attribute of a member.
 
     Returns:
-        The most specific first-party module and its member, or empty strings.
+        ``module.name`` for a member of a first-party module, otherwise an empty string.
     """
     owner = index.owner(path)
-    return owner, path.removeprefix(owner).lstrip(".").partition(".")[0] if owner else ""
+    name = path.removeprefix(owner).lstrip(".").partition(".")[0]
+    return f"{owner}.{name}" if owner and name else ""
 
 
-def _single_importers(
-    module: Module, index: Index, importers: dict[str, set[str]]
+def _functions(module: Module) -> Iterator[tuple[str, ast.stmt]]:
+    """List the public functions of a module, including public aliases of private ones.
+
+    Args:
+        module: Defining module. A package initializer counts like any other.
+
+    Yields:
+        Public name and the statement that binds it.
+    """
+    body = list(statements(module.tree))
+    local = {n.name for n in body if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))}
+    for node in body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not is_private(node.name):
+            yield node.name, node
+        for name, value in assignments(node):
+            parts = [value, *value.args] if isinstance(value, ast.Call) else [value]
+            wraps = any(isinstance(part, ast.Name) and part.id in local for part in parts)
+            if wraps and not is_private(name):
+                yield name, node
+
+
+def _single_importer(
+    module: Module, name: str, node: ast.stmt, user: Module
 ) -> Iterator[Violation]:
     """Report a public function that exactly one module of its own domain uses.
 
     Args:
         module: Defining module.
-        index: Workspace bindings.
-        importers: Using modules by qualified definition.
+        name: Public name of the function.
+        node: Statement that binds it.
+        user: The only importer.
 
     Yields:
-        One finding per definition. An importer in another domain needs the public name.
+        A finding, unless the importer needs the public name: it sits in another domain, or
+        the function sits in a private module and the importer in the package that holds it.
     """
-    if module.is_constants or module.path.stem == "__init__":
+    parts = module.name.split(".")
+    hidden = [position for position, part in enumerate(parts) if is_private(part)]
+    scope = ".".join(parts[: hidden[0]]) if hidden else None
+    inside = scope is not None and (user.name == scope or user.name.startswith(scope + "."))
+    if user.domain != module.domain or inside:
         return
-    for node in statements(module.tree):
-        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) or is_private(node.name):
-            continue
-        qualified = f"{module.name}.{node.name}"
-        users = importers.get(qualified, set())
-        if len(users) != 1 or qualified in EXTERNAL_CONTRACTS:
-            continue
-        (user,) = users
-        if index.files[user].domain == module.domain:
-            yield module.violation(
-                node.lineno,
-                rule="single-importer",
-                symbol=node.name,
-                message=f"Only {user} imports `{node.name}`. It can be private there.",
-            )
+    size = (node.end_lineno or node.lineno) - node.lineno + 1
+    fits = (user.layer, user.side) == (module.layer, module.side) and user.lines + size <= MAX_LINES
+    advice = " Move it next to its only importer, or make it private there." if fits else ""
+    yield module.violation(
+        node.lineno,
+        rule=Rule.SINGLE_IMPORTER,
+        symbol=name,
+        message=f"Only {user.name} imports `{name}`.{advice}",
+    )
 
 
-def _second_paths(module: Module, index: Index, borrowed: set[str]) -> Iterator[Violation]:
+def _boundary(module: Module, home: str, readers: list[Module]) -> bool:
+    """Let a boundary layer hand on a lower layer's name to readers kept away from that layer.
+
+    Args:
+        module: Module that passes the name on.
+        home: Module that defines it.
+        readers: Modules that read the name here.
+
+    Returns:
+        Whether a ``dtos`` or ``ports`` module passes on a name of an inner layer of its own
+        domain, and only driving adapters and other domains read it here.
+    """
+    origin = Layout.parse(home)
+    if module.layer not in BOUNDARY_LAYERS or origin.layer not in LAYERS:
+        return False
+    inner = LAYERS.index(origin.layer) < LAYERS.index(module.layer)
+    return (
+        inner
+        and origin.domain == module.domain
+        and all(
+            reader.domain != module.domain or (reader.layer, reader.side) == ("adapters", "driving")
+            for reader in readers
+        )
+    )
+
+
+def _second_paths(
+    module: Module, index: Index, readers: dict[str, set[str]], contracts: frozenset[str]
+) -> Iterator[Violation]:
     """Report a name this module exports or lends although another module defines it.
 
     Args:
         module: Possible second home.
         index: Workspace bindings.
-        borrowed: Names other modules read from this one.
+        readers: Modules that read each name from this one.
+        contracts: Paths that must stay importable.
 
     Yields:
-        One finding per name, at the statement that binds it here.
+        One finding per name, at the statement that binds it here. A constant bound under a
+        new name in a constants module is a constant of its own.
     """
-    if module.is_constants:
-        return
-    lines = {
-        name: node.lineno
-        for node in statements(module.tree)
-        for name in (
-            *(local for local, _, _ in imports(module, node)),
-            *(local for local, _ in assignments(node)),
-        )
-    }
-    for name in sorted(borrowed | set(module.exports or ())):
-        if is_private(name):
+    body = list(statements(module.tree))
+    assigned = {name for node in body for name, _ in assignments(node)}
+    imported = {local: node.lineno for node in body for local, _, _ in imports(module, node)}
+    for name in sorted(readers.keys() | set(module.exports or ())):
+        if is_private(name) or (module.is_constants and name in assigned):
             continue
         home = index.owner(index.resolve(f"{module.name}.{name}"))
-        facade = module.path.stem == "__init__" and home.startswith(module.name + ".")
-        contract = f"{module.name}.{name}" in EXTERNAL_CONTRACTS
-        if home and home != module.name and not facade and not contract:
+        facade = home.startswith(module.name + ".")
+        if not home or home == module.name or facade or f"{module.name}.{name}" in contracts:
+            continue
+        users = [index.files[reader] for reader in readers.get(name, ())]
+        if not _boundary(module, home, users):
             yield module.violation(
-                lines.get(name, 1),
-                rule="duplicate-export",
+                imported.get(name, 1),
+                rule=Rule.DUPLICATE_EXPORT,
                 symbol=name,
-                message=f"`{name}` comes from {home}. Import it from there.",
+                message=f"`{name}` is defined in {home}. This module passes it on.",
             )

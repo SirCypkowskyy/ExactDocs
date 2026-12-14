@@ -284,16 +284,13 @@ def test_new_checker_meets_its_own_rules() -> None:
     # shortcut: archcheck has 33 modules at one level; split it into subpackages (#900) once
     # #867, #870 and #890, which all edit it, have merged.
     # Until then its width is pinned here and it has no family, so neither can grow.
-    # Each rule module offers one function to the module that runs it, so the checker's own
-    # single-importer count is pinned too.
     found = scan(files).diagnostics
-    pinned = {"package-width", "module-family", "single-importer"}
+    pinned = {"package-width", "module-family"}
     layout = [item for item in found if item.rule in pinned]
     assert [item for item in found if item not in layout] == []
     assert sorted((item.rule, item.symbol, item.value) for item in layout if item.value > 1) == [
         ("package-width", "modules", 33)
     ]
-    assert len([item for item in layout if item.rule == "single-importer"]) == 23
 
 
 def test_bridge_aliases_resolve_under_the_consumer() -> None:

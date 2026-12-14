@@ -1,4 +1,3 @@
-packages/exactdocs/src/exactdocs/identity/adapters/driven/_svg.py	single-importer	sanitised_svg	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/argon2id.py	extra-class	Argon2idPasswordHasher	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/cloudflare_access.py	class-helper	_read_capped	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/cloudflare_access.py	class-helper	_signing_keys	1

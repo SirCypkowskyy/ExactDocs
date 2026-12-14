@@ -52,7 +52,7 @@ builder result check (#869) found 47 positional results in 32 builders, and the 
 rules (#893) found 8 crowded directories, 8 sibling families and 7 module names. The origin
 count started following helpers and local classes in #870, which put 6 builders over the limit
 of 15. No builder was over it before, so the wider count is adopted like a new rule. The exposure
-rules (#871) found 210 public functions with one importer and 12 second export paths. A base
+rules (#871) found 185 public functions with one importer and 5 second export paths. A base
 without a rule's file predates the rule. CI then compares that rule's rows with the file as if the base
 had recorded it. A listed row can shrink or disappear. A row outside the list, or one above its
 listed count, fails. CI still prints the additions and checks every other row. Once the base
