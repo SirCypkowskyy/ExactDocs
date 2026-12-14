@@ -1,0 +1,72 @@
+# The default pytest suite on macOS (#783). Every other job runs on Linux, and the macOS-only
+# failures of #771, #773 and #774 reached develop unseen. One run takes about 30 minutes on an
+# Apple Silicon laptop, so it does not run on pull requests. It runs nightly on develop and when
+# someone starts it (Actions -> macOS -> Run workflow, or `gh workflow run macos.yml --ref
+# <branch>`). A schedule runs the workflow file of the default branch, main, so the nightly run
+# starts once this file is released to main, and its checkout names develop explicitly.
+#
+# The job uses uv's own CPython 3.14 and never one on the runner's PATH: Homebrew's build fails two
+# tests that pass on uv's (#774, CONTRIBUTING.md).
+#
+# A failed nightly run opens an issue titled "macOS pytest fails on develop", or comments on the
+# open one, with a link to the run. A manual run only shows its result in the Actions tab.
+name: macOS
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FORCE_COLOR: "1"
+
+jobs:
+  pytest:
+    name: pytest (macOS)
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      UV_PYTHON_PREFERENCE: only-managed
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event_name == 'schedule' && 'develop' || github.ref }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv python install 3.14
+      - run: uv sync --locked --python 3.14
+      - run: uv run pytest
+
+  report:
+    name: Report a failed nightly run
+    needs: pytest
+    if: ${{ failure() && github.event_name == 'schedule' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: macOS pytest fails on develop
+        run: |
+          number=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number,title \
+            --jq "map(select(.title == \"$TITLE\")) | first | .number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "Failed again: $RUN"
+          else
+            gh issue create --title "$TITLE" --label "type: bug" --label "area: infra" \
+              --body "The nightly macOS pytest run on develop failed: $RUN. The failing tests are named in its log."
+          fi
