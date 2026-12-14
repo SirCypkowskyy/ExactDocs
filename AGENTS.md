@@ -44,4 +44,5 @@ just test -k <expr>        # pytest;  just bdd  # behave;  just arch  # architec
 just eval                  # retrieval eval suite: modes compared on the fixture (docs/evals/index.md)
 just serve                 # :3000 (API, /mcp, UI if built);  just dev  # + Vite on :5173
 just docs                  # documentation site preview (Zensical)
+just readmes               # regenerate each domain's README.md from its package docstring
 ```

@@ -48,6 +48,22 @@
     - Enum members and `__all__` are not constants.
     - A chained assignment (`A = B = 1`) and an assignment in a module-level `if`/`try`/`with`
       block define constants too.
+- **Narrow, named packages.** A package directory holds at most 9 modules beside its
+  `__init__.py`; past that, group them into subpackages. Subpackages and anything under
+  `migrations` do not count.
+    - Three or more siblings that share a first word (`ai_endpoint.py`, `ai_models.py`,
+      `ai_sdk.py`) belong in a subpackage named after it (`ai/endpoint.py`, `ai/models.py`,
+      `ai/sdk.py`). A leading underscore is ignored. A first word that is a verb or a negation
+      names one use case per module and no package, so `no`, `get`, `list`, `check`, `save`,
+      `delete`, `set`, `find`, `make` and `build` are skipped.
+    - A module name does not repeat its package, in singular or plural: `cli/cli_library.py`
+      becomes `cli/library.py` and `providers/get_provider.py` becomes `providers/get.py`.
+    - The last word of a module name says something. `wiring`, `utils`, `util`, `helpers`,
+      `helper`, `misc`, `common`, `stuff` and `impl` do not, alone (`utils.py`) or after
+      other words (`text_utils.py`).
+    - The report calls these `package-width`, `module-family` and `module-name`. Existing cases
+      are in the debt ledger and can only shrink; the first two count modules, so a ledger
+      row's number is how many modules are over the limit.
 - **Private by default.** A private module belongs to its domain. For example, ingestion may
   import its own `constants._asciidoc` and `models._user`. A private constant can be imported
   within the domain. Other private symbols stay in the defining module. For callers outside
@@ -148,7 +164,9 @@ bridge directions and optional backend factories. Run
 | No domain imports `cryptography` (the secret box is bootstrap's) | `test_architecture.py` |
 | No `abc.ABC`, no relative imports, every ruff rule incl. preview,<br/>Google docstrings that document every returned value and raised exception | ruff[^ruff] |
 | Constants placement, `Final` and docstrings; docstrings on every function<br/>with complete `Args:` / `Returns:`; field docstrings; `use_attribute_docstrings`;<br/>dataclass flags and exception markers | `test_conventions.py`[^conventions] |
+| At most 9 modules per package directory, no three siblings with one first word,<br/>no module name that repeats its package or ends in a filler word | the architecture report (`archcheck/_package_layout.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
 | Every package's `__init__.py` says what it holds | ruff `D104` for public packages;<br/>`test_every_private_package_says_what_it_holds` for `_` ones |
+| Each domain's `README.md` matches its docstrings; only the modules in `NO_DOCSTRING_YET`<br/>lack one; docs-site links in them point at existing pages. After a merge conflict in a<br/>README, rerun `just readmes` | `test_readmes.py` |
 | Protocol conformance, types | ty |
 | Web: features don't import each other; `shared` imports no feature;<br/>routes use feature public APIs | fallow (`web/.fallowrc.json`) + Biome `noRestrictedImports` |
 
