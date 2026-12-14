@@ -137,6 +137,16 @@ bridge directions and optional backend factories. Run
   `Sequence`, `Iterable` or another abstract collection remain collections. `DICTATED_RESULTS`
   in `archcheck/constants.py` exempts a builder whose result a framework or `except` dictates. The
   docstring of `archcheck/_builder_tuples.py` lists what the rule misses.
+- **Closed value sets.** When a value has a closed set of allowed values, its type says so: an
+  `enum.StrEnum`, or a `Literal` where an enumeration is clearly too much. The report flags a
+  `str` field or parameter (also `str | None` and a `list` or `tuple` of `str`) whose attribute
+  docstring, literal `Field(description=...)` or `Args:` entry lists two or more code-quoted
+  values as alternatives: joined by "or", or after "one of" or "either". Examples ("e.g."),
+  names of other things ("the `width` or `height` attribute"), open sets ("`admin` or `user`,
+  or the group's name") and formats such as `/owner/repo` do not count.
+  `DOCUMENTED_ENUM_EXCEPTIONS` in `archcheck/constants.py` lists the reviewed false positives
+  with a reason each. A real closed set never goes there. The docstring of
+  `archcheck/_documented_enums.py` lists what the rule misses.
 - **Dependencies.** Compare `direct` imports with `resolved` origins behind re-exports. Both
   count distinct first-party modules. `domains` summarizes direct edges. `signals` highlight
   more than 10 callers or 15 dependencies for review. In bootstrap and each domain's module
@@ -164,6 +174,7 @@ bridge directions and optional backend factories. Run
 | No domain imports `cryptography` (the secret box is bootstrap's) | `test_architecture.py` |
 | No `abc.ABC`, no relative imports, every ruff rule incl. preview,<br/>Google docstrings that document every returned value and raised exception | ruff[^ruff] |
 | Constants placement, `Final` and docstrings; docstrings on every function<br/>with complete `Args:` / `Returns:`; field docstrings; `use_attribute_docstrings`;<br/>dataclass flags and exception markers | `test_conventions.py`[^conventions] |
+| A `str` whose documentation lists its allowed values is an enumeration (`documented-enum`) | the architecture report (`archcheck/_documented_enums.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
 | At most 9 modules per package directory, no three siblings with one first word,<br/>no module name that repeats its package or ends in a filler word | the architecture report (`archcheck/_package_layout.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
 | Every package's `__init__.py` says what it holds | ruff `D104` for public packages;<br/>`test_every_private_package_says_what_it_holds` for `_` ones |
 | Each domain's `README.md` matches its docstrings; only the modules in `NO_DOCSTRING_YET`<br/>lack one; docs-site links in them point at existing pages. After a merge conflict in a<br/>README, rerun `just readmes` | `test_readmes.py` |

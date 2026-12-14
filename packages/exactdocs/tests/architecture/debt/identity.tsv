@@ -87,8 +87,13 @@ packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	Ac
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	AccessTokenVerifier	1
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	ExternalTokenVerifier	1
 packages/exactdocs/src/exactdocs/identity/constants/_http.py	declaration-in-interface	CookieAttributes	1	packages/exactdocs/src/exactdocs/identity/constants.py
+packages/exactdocs/src/exactdocs/identity/dtos.py	documented-enum	AccountMemberships.role	1
+packages/exactdocs/src/exactdocs/identity/dtos.py	documented-enum	AccountSummary.role	1
+packages/exactdocs/src/exactdocs/identity/dtos.py	documented-enum	LibraryGrantSummary.role	1
+packages/exactdocs/src/exactdocs/identity/dtos.py	documented-enum	LibraryRoles.allows.needed	1
 packages/exactdocs/src/exactdocs/identity/dtos.py	module-size	lines	1174
 packages/exactdocs/src/exactdocs/identity/errors.py	module-size	lines	256
+packages/exactdocs/src/exactdocs/identity/models.py	documented-enum	ProviderIcon.media_type	1
 packages/exactdocs/src/exactdocs/identity/models.py	module-size	lines	1216
 packages/exactdocs/src/exactdocs/identity/module.py	builder-inputs	IdentityModule.build	5
 packages/exactdocs/src/exactdocs/identity/module.py	module-size	lines	155

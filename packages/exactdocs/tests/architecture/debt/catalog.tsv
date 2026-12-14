@@ -23,6 +23,7 @@ packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_tag_columns	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_tag_condition	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_texts	1
+packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	documented-enum	_tag_condition.dialect	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	extra-class	SqliteArticleCounts	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	extra-class	SqliteArticleTitles	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	extra-class	SqliteEntrySearch	1
@@ -47,6 +48,7 @@ packages/exactdocs/src/exactdocs/catalog/adapters/driving/mcp.py	extra-class	_Sn
 packages/exactdocs/src/exactdocs/catalog/adapters/driving/mcp.py	module-size	lines	385
 packages/exactdocs/src/exactdocs/catalog/dtos.py	class-helper	_clean	1
 packages/exactdocs/src/exactdocs/catalog/dtos.py	module-size	lines	1586
+packages/exactdocs/src/exactdocs/catalog/errors.py	documented-enum	ManifestNotPendingError.__init__.state	1
 packages/exactdocs/src/exactdocs/catalog/errors.py	module-size	lines	179
 packages/exactdocs/src/exactdocs/catalog/models.py	class-helper	_check_path	1
 packages/exactdocs/src/exactdocs/catalog/models.py	class-helper	_path_words	1
@@ -71,6 +73,7 @@ packages/exactdocs/src/exactdocs/catalog/use_cases.py	class-helper	_read_version
 packages/exactdocs/src/exactdocs/catalog/use_cases.py	class-helper	_renamed_from	1
 packages/exactdocs/src/exactdocs/catalog/use_cases.py	class-helper	_renames_manifest	1
 packages/exactdocs/src/exactdocs/catalog/use_cases.py	class-helper	_require	1
+packages/exactdocs/src/exactdocs/catalog/use_cases.py	documented-enum	_entry_value.field	1
 packages/exactdocs/src/exactdocs/catalog/use_cases.py	extra-class	ActivateManifestUseCase	1
 packages/exactdocs/src/exactdocs/catalog/use_cases.py	extra-class	ApplyLogoUseCase	1
 packages/exactdocs/src/exactdocs/catalog/use_cases.py	extra-class	ApplyManualTagsUseCase	1

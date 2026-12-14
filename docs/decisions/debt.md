@@ -49,7 +49,8 @@ stale allowances, even if a PR edits the ledger to match new violations.
 A rule added after the ratchet starts with findings nobody has fixed yet. Its first rows go
 into `packages/exactdocs/tests/architecture/adopted/<rule>.tsv`, in the ledger's format: the
 builder result check (#869) found 47 positional results in 32 builders, and the package layout
-rules (#893) found 8 crowded directories, 8 sibling families and 7 module names. A base without
+rules (#893) found 8 crowded directories, 8 sibling families and 7 module names, and the
+closed value set rule (#916) found 53 documented strings. A base without
 a rule's file predates the rule. CI then compares that rule's rows with the file as if the base
 had recorded it. A listed row can shrink or disappear. A row outside the list, or one above its
 listed count, fails. CI still prints the additions and checks every other row. Once the base

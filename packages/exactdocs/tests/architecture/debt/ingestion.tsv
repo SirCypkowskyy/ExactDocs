@@ -20,6 +20,12 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	class-hel
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	class-helper	_target	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	class-helper	_unplussed	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	class-helper	_width	1
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Preprocessor._evaluate.kind	1
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Writer._alert.kind	1
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Writer._cells.separator	1
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Writer._delimited_rows.form	1
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Writer._table.kind	1
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_strong.marker	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	extra-class	AsciiDocConverter	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	extra-class	_File	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	extra-class	_Item	1
@@ -83,6 +89,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	c
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	extra-class	MarkdownChunker	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	extra-class	_Piece	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	module-size	lines	294
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_writer.py	documented-enum	wrapped.marker	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py	extra-class	InMemoryAutoSyncStore	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py	extra-class	InMemoryCheckpoints	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py	extra-class	InMemoryCredentialVault	1
@@ -188,8 +195,15 @@ packages/exactdocs/src/exactdocs/ingestion/dtos.py	class-helper	_schedule_out	1
 packages/exactdocs/src/exactdocs/ingestion/dtos.py	class-helper	_source_ref	1
 packages/exactdocs/src/exactdocs/ingestion/dtos.py	class-helper	declared_out	1
 packages/exactdocs/src/exactdocs/ingestion/dtos.py	class-helper	sources_json_schema	1
+packages/exactdocs/src/exactdocs/ingestion/dtos.py	documented-enum	JobSummary.kind	1
+packages/exactdocs/src/exactdocs/ingestion/dtos.py	documented-enum	LatestJob.kind	1
+packages/exactdocs/src/exactdocs/ingestion/dtos.py	documented-enum	LibraryUpdateOut.job_kind	1
+packages/exactdocs/src/exactdocs/ingestion/dtos.py	documented-enum	SyncedVersion.error_code	1
 packages/exactdocs/src/exactdocs/ingestion/dtos.py	module-size	lines	1620
 packages/exactdocs/src/exactdocs/ingestion/errors.py	class-helper	_size	1
+packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	JobFinishedError.__init__.state	1
+packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	NotATagError.__init__.kind	1
+packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	PushQueuedError.__init__.kind	1
 packages/exactdocs/src/exactdocs/ingestion/errors.py	module-size	lines	633
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_bitbucket_refs	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_exclude	1

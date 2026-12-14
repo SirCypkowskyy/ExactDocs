@@ -233,7 +233,7 @@ CHECKER: Final[Path] = DEBT.with_name("check_debt.py")
 ADOPTED: Final[Path] = DEBT.with_name("adopted")
 """One file per rule added after the ratchet, named after the rule, with the rows it found first."""
 ADOPTABLE_RULES: Final[frozenset[str]] = frozenset(
-    {"builder-tuple", "package-width", "module-family", "module-name"}
+    {"builder-tuple", "package-width", "module-family", "module-name", "documented-enum"}
 )
 """Rules added after the ratchet. Only these may have a list in ``adopted/``."""
 ADOPTED_TUPLES: Final[Path] = ADOPTED / "builder-tuple.tsv"
@@ -257,3 +257,42 @@ RESULT_WRAPPERS: Final[frozenset[str]] = frozenset(
 """Generic annotations whose first (``Annotated``) or last argument is the result's type."""
 TYPING_MODULES: Final[tuple[str, ...]] = ("typing.", "collections.abc.")
 """Prefixes of the standard modules that define the two sets above."""
+TEXT_COLLECTIONS: Final[frozenset[str]] = frozenset(
+    {"list", "tuple", "set", "frozenset", "Sequence", "Collection", "Iterable", "Optional"}
+)
+"""Generic annotations under which a ``str`` item is still free text for documented-enum."""
+_NOTED: Final[str] = r"``?([^`\s]+)``?(?:\s*\([^)]*\))?"
+"""One code-quoted value without spaces (group 1) and the note in parentheses after it."""
+QUOTED_VALUE: Final[re.Pattern[str]] = re.compile(_NOTED)
+"""Finds each value of a list."""
+VALUE_LIST: Final[re.Pattern[str]] = re.compile(
+    rf"{_NOTED}(?:(?:\s*,\s*or\s+|\s*,\s*|\s+or\s+|\s*/\s*){_NOTED})+"
+)
+"""Two or more quoted values joined by commas, slashes or "or"."""
+CLOSED_LEAD: Final[re.Pattern[str]] = re.compile(r"\b(?:one of|either)\W*$", re.IGNORECASE)
+"""Words before a list that make it a closed set even without "or"."""
+PROSE_LEAD: Final[re.Pattern[str]] = re.compile(
+    r"(?:\be\.g\.|\bfor example|\bsuch as|\blike|\ban?|\bthe)\s*:?\s*$", re.IGNORECASE
+)
+"""Words before a list that make its values examples or the names of other things."""
+PROSE_TAIL: Final[re.Pattern[str]] = re.compile(r"\s*,?\s*or\s+(?!``?[^`\s]+``?)")
+"""A list that goes on with an unquoted alternative is an open set."""
+FORMAT_VALUE: Final[re.Pattern[str]] = re.compile(r"[<{=#@?]|://|./$")
+"""A value that is a format, a placeholder or a prefix, not a literal."""
+DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
+    "exactdocs_kernel:parse_sort.raw": "`field` and `-field` are the two spellings of any column",
+    "exactdocs_kernel:proxy_failure.target": "`host` and `host:port` are forms of any host",
+    "bootstrap:removal_prompt.target": "`/owner/repo` and `/owner/repo/ref` are forms of an ID",
+    "bootstrap:remove.target": "`/owner/repo` and `/owner/repo/ref` are forms of an ID",
+    "bootstrap:_Cursor.executemany.sql": "any SQL text; the docstring names the statement kinds",
+    "bootstrap:FieldError.loc": "a path into the request; only its first item is a location",
+    "bootstrap:SignInProviderSettings.username_claim": "any claim name; ADFS's two are examples",
+    "bootstrap:_microsoft_issuer.tenant": "a directory ID or one of three names: an open set",
+    "identity:OidcClaimNames.username": "any claim name; ADFS's two are examples",
+    "identity:Sharing.log_page.sort": "`field` and `-field` are the two spellings of any column",
+    "retrieval:article_outline.path": "an article path; the quoted names are the tools giving it",
+}
+"""Reviewed false positives of documented-enum, as ``domain:Owner.field``, with the reason.
+
+Only prose that mentions values without limiting the field to them belongs here.
+"""
