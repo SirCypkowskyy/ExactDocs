@@ -4,9 +4,9 @@ import ast
 from collections.abc import Iterator
 
 from archcheck._builder_metrics import BuilderMetrics
-from archcheck._builder_reach import reach
 from archcheck._builder_tuples import positional_results
 from archcheck._index import Index
+from archcheck._reach import reach
 from archcheck._syntax import definitions, name_of
 from archcheck.constants import DICTATED_RESULTS, MAX_OUT
 from archcheck.diagnostic import Violation
@@ -34,7 +34,7 @@ def builders(module: Module, index: Index) -> Iterator[tuple[str, BuilderMetrics
         and item.value.args
         and isinstance(item.value.args[0], ast.Name)
     }
-    functions = [
+    measured = [
         (
             node,
             name,
@@ -43,13 +43,15 @@ def builders(module: Module, index: Index) -> Iterator[tuple[str, BuilderMetrics
             - {"", module.name},
         )
         for node, name, method in definitions(module.tree)
-        if not isinstance(node, ast.ClassDef)
     ]
+    # A class stands for its body and every method, so its origins are those of all of them.
     direct: dict[str, set[str]] = {}
-    for _, name, _, owners in functions:
+    for _, name, _, owners in measured:
         direct.setdefault(name, set()).update(owners)
-    helpers = reach(module, index)
-    for node, name, method, owners in functions:
+    helpers = reach(module)
+    for node, name, method, owners in measured:
+        if isinstance(node, ast.ClassDef):
+            continue
         cli = name in registered or any(name_of(d) == "command" for d in node.decorator_list)
         args = node.args
         positional = [*args.posonlyargs, *args.args]

@@ -297,7 +297,7 @@ packages/exactdocs/src/exactdocs/bootstrap/local_models.py	class-helper	read_mar
 packages/exactdocs/src/exactdocs/bootstrap/local_models.py	extra-class	LocalModelInfo	1
 packages/exactdocs/src/exactdocs/bootstrap/local_models.py	extra-class	LocalModels	1
 packages/exactdocs/src/exactdocs/bootstrap/local_models.py	module-size	lines	164
-packages/exactdocs/src/exactdocs/bootstrap/mcp.py	builder-origins	build_mcp	1
+packages/exactdocs/src/exactdocs/bootstrap/mcp.py	builder-origins	build_mcp	2
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	_build	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	_register_adding	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	_resource_caller	1
