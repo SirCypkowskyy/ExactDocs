@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from exactdocs.bootstrap._ai_startup import LocalRoles, warm_ai
 from exactdocs.bootstrap._identity_wiring import build_identity, build_usage
-from exactdocs.bootstrap._ingestion import build_ingestion, credential_vault, require_shared_key
+from exactdocs.bootstrap._ingestion import build_ingestion, check_shared_key, credential_vault
 from exactdocs.bootstrap._operations import LibraryOperations
 from exactdocs.bootstrap._read_side import ReadSide
 from exactdocs.bootstrap._worker import build_worker, release_check
@@ -376,7 +376,7 @@ class Container:
         """
         outbound_network(settings)  # an unusable proxy or CA bundle stops the start here
         engine = open_database(settings)  # creates the data dir first (or says why not)
-        require_shared_key(settings, engine)
+        check_shared_key(settings, engine)
         work_owner = None
         if remote is None or gateway is None or tree is None:
             # The system `git` stands in for every git adapter a test did not hand in.

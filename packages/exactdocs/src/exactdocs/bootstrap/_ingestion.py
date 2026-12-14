@@ -211,7 +211,7 @@ def credential_vault(settings: Settings, engine: AsyncEngine) -> SqliteCredentia
     return SqliteCredentialVault(engine=engine, box=secret_box(settings, CREDENTIALS_KEY_PURPOSE))
 
 
-def require_shared_key(settings: Settings, engine: AsyncEngine) -> None:
+def check_shared_key(settings: Settings, engine: AsyncEngine) -> None:
     """Refuse PostgreSQL without ``EXACTDOCS_SECRET_KEY``.
 
     Each process would otherwise generate its own ``secret.key``, and credentials one sealed
