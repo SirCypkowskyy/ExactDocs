@@ -135,22 +135,29 @@ bridge directions and optional backend factories. Run
   A display counts under `tuple[T, ...]` too, because two keys of one type fit that annotation.
   A forwarded `tuple[T, ...]`, a display with a starred item and a display returned under
   `Sequence`, `Iterable` or another abstract collection remain collections. `DICTATED_RESULTS`
-  in `archcheck/constants.py` exempts a builder whose result a framework or `except` dictates. The
-  docstring of `archcheck/_builder_tuples.py` lists what the rule misses.
+  in `archcheck/constants/_results.py` exempts a builder whose result a framework or `except`
+  dictates. The docstring of `archcheck/_builder_tuples.py` lists what the rule misses.
 - **Docstrings that stay.** A change keeps the docstrings its merge base had. The debt job
   takes one diff against the merge base and reads both sides of each changed Python file
   under `packages/*/src`: module docstrings, classes, functions and the string under a
-  constant or field. A place that lost its docstring is `docstring-removed` and fails. A
-  docstring with fewer words is `docstring-shortened`: the job prints the lines that went
-  and passes, so the reviewer decides. Cutting an explanation to fit a module under 300
-  lines shows up there.
+  constant, a field or a `type` alias, also inside a module-level `if` or `try`. A place
+  that lost its docstring is `docstring-removed` and fails, and a docstring without a word
+  counts as lost. A docstring with fewer words is `docstring-shortened`. It passes, and the
+  reviewer decides. Cutting an explanation to fit a module under 300 lines shows up there.
     - A docstring follows its definition: the same name in the same file, then the same
-      name in another changed file, then a function or class with the same signature and
-      body under a new name. A file keeps its place through a rename and when `x.py`
-      becomes `x/__init__.py`. Moving code with its text intact reports nothing.
+      name in another changed file with the same signature and body, then a function or
+      class with the same signature and body under a new name. Docstrings are left out of
+      the body that is compared. An unrelated definition that shares a name is no move. A
+      file keeps its place through a rename, and the module docstring of `x.py` belongs to
+      `x/__init__.py` once that exists. Moving code with its text intact reports nothing.
     - Of two definitions with one name, each is paired once and keeps its own text.
-    - Deleted code has nothing to compare. The docstring of `archcheck/docstrings.py`
-      lists the other limits.
+    - A documented definition that found no pair is `docstring-gone`. That covers deleted
+      code and a definition renamed and edited in one change. It passes, with the text shown.
+    - On GitHub each finding is an annotation on its file in the Files changed view, and the
+      findings that pass are appended to the job summary with the lost lines. The findings
+      are printed before the ledger is checked, so a ledger failure does not hide them.
+    - Word count is the whole measure of shortening, so filler of the same length passes
+      unseen. The docstring of `archcheck/docstrings.py` lists the other limits.
 - **Dependencies.** Compare `direct` imports with `resolved` origins behind re-exports. Both
   count distinct first-party modules. `domains` summarizes direct edges. `signals` highlight
   more than 10 callers or 15 dependencies for review. In bootstrap and each domain's module
