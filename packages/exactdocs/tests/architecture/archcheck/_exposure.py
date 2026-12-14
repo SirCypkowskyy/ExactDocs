@@ -74,7 +74,9 @@ def exposure(modules: list[Module], index: Index) -> Iterator[Violation]:
         for name, node in _functions(module):
             users = importers.get(f"{module.name}.{name}", set())
             if len(users) == 1 and f"{module.name}.{name}" not in contracts:
-                yield from _single_importer(module, name, node, index.files[next(iter(users))])
+                user = index.files[next(iter(users))]
+                if not _kept_public(module, user, readers, name):
+                    yield from _single_importer(module, name, node, user)
         yield from _second_paths(module, index, readers[module.name], contracts)
 
 
@@ -132,6 +134,31 @@ def _functions(module: Module) -> Iterator[tuple[str, ast.stmt]]:
                 yield name, node
 
 
+def _kept_public(
+    module: Module, user: Module, readers: dict[str, dict[str, set[str]]], name: str
+) -> bool:
+    """Tell whether a function in a private module has to stay public for its only importer.
+
+    Args:
+        module: Defining module.
+        user: The only importer.
+        readers: Modules that read each name from each module.
+        name: Public name of the function.
+
+    Returns:
+        Whether the package that holds the outermost private part of the path either
+        contains the importer or hands it the name from its ``__init__``. ``private-symbol``
+        forbids a private name across modules, and a package is used through its interface.
+    """
+    parts = module.name.split(".")
+    hidden = [position for position, part in enumerate(parts) if is_private(part)]
+    if not hidden:
+        return False
+    holder = ".".join(parts[: hidden[0]])
+    inside = user.name == holder or user.name.startswith(holder + ".")
+    return inside or user.name in readers[holder].get(name, ())
+
+
 def _single_importer(
     module: Module, name: str, node: ast.stmt, user: Module
 ) -> Iterator[Violation]:
@@ -144,14 +171,9 @@ def _single_importer(
         user: The only importer.
 
     Yields:
-        A finding, unless the importer needs the public name: it sits in another domain, or
-        the function sits in a private module and the importer in the package that holds it.
+        A finding, unless the importer sits in another domain and needs the public name.
     """
-    parts = module.name.split(".")
-    hidden = [position for position, part in enumerate(parts) if is_private(part)]
-    scope = ".".join(parts[: hidden[0]]) if hidden else None
-    inside = scope is not None and (user.name == scope or user.name.startswith(scope + "."))
-    if user.domain != module.domain or inside:
+    if user.domain != module.domain:
         return
     size = (node.end_lineno or node.lineno) - node.lineno + 1
     fits = (user.layer, user.side) == (module.layer, module.side) and user.lines + size <= MAX_LINES

@@ -134,13 +134,33 @@ def test_a_second_module_that_only_binds_the_function_is_a_second_importer() -> 
 
 def test_a_facade_that_only_passes_a_name_on_is_no_importer() -> None:
     files = {
-        "catalog/models/_thing.py": "def make(): ...\ndef other(): ...",
+        "catalog/models/thing.py": "def make(): ...\ndef other(): ...",
         "catalog/models/__init__.py": (
-            "from ._thing import make, other\n__all__ = ['make', 'other']"
+            "from .thing import make, other\n__all__ = ['make', 'other']"
         ),
         "catalog/use.py": "from .models import make\nmake()",
     }
-    assert lone(files) == [("catalog/models/_thing.py", "make", 1)]
+    assert lone(files) == [("catalog/models/thing.py", "make", 1)]
+
+
+def test_a_package_hands_out_the_functions_of_its_private_modules_through_its_interface() -> None:
+    files = {
+        "moveproof/modules/__init__.py": (
+            "from exactdocs.moveproof.modules._exports import export_lists, helper\n"
+            "from exactdocs.moveproof.modules._deep._files import files\n"
+            "__all__ = ['export_lists', 'files', 'helper']"
+        ),
+        "moveproof/modules/_exports.py": "def export_lists(): ...\ndef helper(): ...",
+        "moveproof/modules/_deep/__init__.py": "",
+        "moveproof/modules/_deep/_files.py": "def files(): ...",
+        "moveproof/_prove.py": (
+            "from exactdocs.moveproof.modules import export_lists, files\n"
+            "from exactdocs.moveproof.modules._exports import helper\n"
+            "export_lists(), files(), helper()"
+        ),
+    }
+    assert lone(files) == [("moveproof/modules/_exports.py", "helper", 2)]
+    assert second(files) == []
 
 
 def test_turning_the_module_into_a_package_keeps_the_finding() -> None:

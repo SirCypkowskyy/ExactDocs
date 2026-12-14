@@ -150,16 +150,4 @@ def test_the_move_proof_follows_the_repository_rules() -> None:
         for file in files
     ]
     assert [str(violation) for violation in check(modules)] == []
-    # Each subpackage offers its entry function to `_prove` alone. Under `packages/*/src` those
-    # would be ledger rows of `single-importer` (#871); this tool has no ledger, so the six
-    # are named here and nothing else may appear.
-    found = analyze(modules).diagnostics
-    assert sorted(item.symbol for item in found if item.rule == "single-importer") == [
-        "disorder",
-        "dropped_imports",
-        "export_lists",
-        "files",
-        "namespaces",
-        "stale_strings",
-    ]
-    assert [item for item in found if item.rule != "single-importer"] == []
+    assert analyze(modules).diagnostics == []

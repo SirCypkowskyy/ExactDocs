@@ -143,10 +143,12 @@ bridge directions and optional backend factories. Run
   example. A use counts through an alias, a module attribute and a package facade. A facade
   that only re-exports is no importer, and neither are tests or evals.
     - Some single importers need the public name and are not reported. One is an importer in
-      another domain. The other is a function in a private module (`_x.py`, or anything under
-      a `_pkg/`) whose importer sits in the package that holds the outermost private part:
-      `private-symbol` forbids a private name across modules, so a split forces the helper
-      to be public. An importer outside that package is reported.
+      another domain. The other concerns a function in a private module (`_x.py`, or
+      anything under a `_pkg/`). Take the package that holds the outermost private part of
+      its path. An importer inside that package needs the public name, because
+      `private-symbol` forbids a private name across modules. An importer that reads the
+      function from that package's `__init__.py` uses the package through its interface. An
+      importer outside the package that reaches into the private module is reported.
     - A function in a package `__init__.py` or in a constants module is checked like any
       other. A public alias of a private function (`run = _run`, `run = partial(_run, 1)`)
       and a public lambda count as functions. Another call that takes a function, such as
