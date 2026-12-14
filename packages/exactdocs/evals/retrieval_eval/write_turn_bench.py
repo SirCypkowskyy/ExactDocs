@@ -51,7 +51,8 @@ from exactdocs.bootstrap.constants import (
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.database import migrate, open_database
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.catalog.dtos import CreateLibraryCommand, HostKind
+from exactdocs.catalog.dtos import CreateLibraryCommand
+from exactdocs.catalog.models import HostKind
 from exactdocs.ingestion.constants import IMPORT_JOB
 from exactdocs.ingestion.models import Job, JobId
 from exactdocs.retrieval.use_cases import NoModelRoles

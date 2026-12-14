@@ -96,6 +96,7 @@ packages/exactdocs/src/exactdocs/bootstrap/usage_meter.py	single-importer	flushi
 packages/exactdocs/src/exactdocs/bootstrap/workdirs.py	single-importer	held	1
 packages/exactdocs/src/exactdocs/bootstrap/workdirs.py	single-importer	new_work_root	1
 packages/exactdocs/src/exactdocs/bootstrap/workdirs.py	single-importer	sweep_abandoned_work	1
+packages/exactdocs/src/exactdocs/catalog/dtos/_libraries/_text.py	single-importer	clean	1
 packages/exactdocs/src/exactdocs/catalog/models.py	single-importer	close_paths	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/_svg.py	single-importer	sanitised_svg	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	single-importer	claim_strings	1

@@ -34,7 +34,8 @@ from exactdocs.bootstrap.bridges import (
 )
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.catalog.dtos import CreateLibraryCommand, HostKind, ListArticlesQuery
+from exactdocs.catalog.dtos import CreateLibraryCommand, ListArticlesQuery
+from exactdocs.catalog.models import HostKind
 from exactdocs.ingestion.dtos import (
     ChunkingIn,
     EnqueueJobCommand,

@@ -25,7 +25,8 @@ from typing import Any
 
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.catalog.dtos import CreateLibraryCommand, HostKind, ListArticlesQuery
+from exactdocs.catalog.dtos import CreateLibraryCommand, ListArticlesQuery
+from exactdocs.catalog.models import HostKind
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.dtos import (
     CancelJobCommand,
