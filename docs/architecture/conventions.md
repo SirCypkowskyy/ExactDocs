@@ -141,10 +141,12 @@ bridge directions and optional backend factories. Run
   `enum.StrEnum`, or a `Literal` for a set local to one function or module. The report flags
   text (`str`, `str | None`, a collection of `str`, or an alias or `NewType` of `str`) whose
   documentation lists two or more code-quoted values as alternatives: joined by "or", `/` or
-  `|`, or after "one of", "either" or "allowed values". It reads attribute docstrings, `Args:`
-  and `Returns:` entries, property docstrings, `self.x: str` in a method, any call's
+  `|`, or after "one of", "either" or "allowed values". It reads attribute docstrings, `Args:`,
+  `Returns:` and `Yields:` entries, property docstrings, `self.x: str` in a method, any call's
   `description=` or `help=` (`Field`, `Query`, `Parameter`), also through a module constant, an
-  f-string or `+`, and the docstring or comments of an alias. Examples ("e.g."), open sets
+  f-string or `+`, and the docstring or comments of an alias. A `NewType` over `str` with
+  two or more `Final[X]` constants is reported whatever its documentation says
+  (`archcheck/_text_aliases.py`). Examples ("e.g."), open sets
   ("`admin` or `user`, or the group's name") and formats such as `/owner/repo` do not count.
   `DOCUMENTED_ENUM_EXCEPTIONS` in `archcheck/constants/_documented_enums.py` lists the reviewed
   false positives as `domain/module:Owner.field` with a reason each, and a test fails an entry
