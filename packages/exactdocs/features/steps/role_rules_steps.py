@@ -12,7 +12,8 @@ from importlib import import_module
 from behave import given, then, when
 from behave.runner import Context
 
-from exactdocs.catalog.dtos import CreateLibraryCommand, HostKind
+from exactdocs.catalog.dtos import CreateLibraryCommand
+from exactdocs.catalog.models import HostKind
 from exactdocs.identity.dtos import LibraryRolesQuery
 from steps.external_sign_in_steps import (
     add_person,

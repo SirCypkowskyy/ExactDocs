@@ -23,14 +23,14 @@ from exactdocs.catalog.dtos import (
     CreateLibraryCommand,
     GetActiveManifestQuery,
     GetLibraryQuery,
-    HostKind,
     ListArticlesQuery,
     SetLibrarySettingsCommand,
     StoreManifestCommand,
 )
 from exactdocs.catalog.dtos import ChunkingIn as CatalogChunkingIn
-from exactdocs.catalog.dtos import RefKind as CatalogRefKind
 from exactdocs.catalog.errors import VersionNotFoundError
+from exactdocs.catalog.models import HostKind
+from exactdocs.catalog.models import RefKind as CatalogRefKind
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.memory import InMemoryCredentialVault
