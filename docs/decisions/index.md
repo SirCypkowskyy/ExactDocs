@@ -31,6 +31,7 @@
 | [Weak matches](weak-match.md) | Each reranker's weak-match threshold |
 | [Search text](search-text.md) | Best chunks whole in `search_docs` |
 | [PostgreSQL scenarios on changes to packages](postgres-on-prs.md) | Twelve run in CI |
+| [Closed value sets are types](closed-value-sets.md) | `StrEnum`, not a documented `str` |
 
 ## All decisions
 

@@ -3,6 +3,8 @@
 import ast
 from collections.abc import Iterator
 
+from archcheck.constants import ARG_ENTRY, SECTION
+
 
 def name_of(node: ast.expr) -> str:
     """Last dotted component of a name, attribute or subscripted generic.
@@ -62,17 +64,63 @@ def attribute_docstrings(body: list[ast.stmt]) -> Iterator[tuple[ast.stmt, str |
         yield node, docstring_text(body[index + 1] if index + 1 < len(body) else None)
 
 
-def followed_by_docstring(body: list[ast.stmt]) -> Iterator[tuple[ast.stmt, bool]]:
-    """Pair each statement of a body with whether the next one is a docstring.
+def followed_by_docstring(body: list[ast.stmt]) -> Iterator[tuple[ast.stmt, str]]:
+    """Pair each statement of a body with the attribute docstring written after it.
 
     Args:
-        body: A module or class body.
+        body: A module, class or function body.
 
     Yields:
-        Each statement and True when an attribute docstring follows it.
+        Each statement and its docstring; an empty string when none follows it.
     """
     for node, text in attribute_docstrings(body):
-        yield node, text is not None
+        yield node, text or ""
+
+
+def sections(docstring: str) -> dict[str, list[str]]:
+    """Split a Google-style docstring into its sections.
+
+    Args:
+        docstring: The cleaned docstring (``ast.get_docstring``).
+
+    Returns:
+        Section name (``Args``, ``Returns``...) to the lines under it.
+    """
+    found: dict[str, list[str]] = {}
+    current: list[str] | None = None
+    for line in docstring.splitlines():
+        header = SECTION.match(line)
+        if header and not header["indent"]:
+            current = found.setdefault(header["name"], [])
+        elif current is not None and line and not line[0].isspace():
+            current = None  # free text after the sections
+        elif current is not None:
+            current.append(line)
+    return found
+
+
+def arg_entries(lines: list[str]) -> dict[str, str]:
+    """Parameters listed in an ``Args:`` section, each with its description.
+
+    Args:
+        lines: The section's lines, still indented.
+
+    Returns:
+        The names at the section's first indentation level, without ``*``/``**``, to the text
+        after the colon with its continuation lines.
+    """
+    entries = [line for line in lines if line.strip()]
+    indent = min((len(line) - len(line.lstrip()) for line in entries), default=0)
+    found: dict[str, str] = {}
+    current = ""
+    for line in entries:
+        entry = ARG_ENTRY.match(line.strip()) if len(line) - len(line.lstrip()) == indent else None
+        if entry:
+            current = entry[1]
+            found[current] = line.strip()[entry.end() :]
+        elif current:
+            found[current] += " " + line.strip()
+    return found
 
 
 def literal_true(value: ast.expr) -> bool:
