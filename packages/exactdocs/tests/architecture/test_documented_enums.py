@@ -224,6 +224,25 @@ CASES = {
     'Kind = NewType("Kind", str)\n"""What a job does."""\n'
     'IMPORT: Final[Kind] = Kind("import")\n"""Imports."""\n'
     'PUSH: Final[Kind] = Kind("push")\n"""Pushes."""\n',
+    "a type alias with two Final constants": "from typing import Final\n"
+    'type Kind = str\n"""What a job does."""\n'
+    'IMPORT: Final[Kind] = "import"\n"""Imports."""\nPUSH: Final[Kind] = "push"\n"""Pushes."""\n',
+    "constants with a bare Final": "from typing import Final, NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'IMPORT: Final = Kind("import")\n"""Imports."""\nPUSH: Final = Kind("push")\n"""Pushes."""\n',
+    "constants annotated with the alias": "from typing import NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'IMPORT: Kind = Kind("import")\n"""Imports."""\nPUSH: Kind = Kind("push")\n"""Pushes."""\n',
+    "constants without an annotation": "from typing import NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'IMPORT = Kind("import")\nPUSH = Kind("push")\n',
+    "constants inside a class": "from typing import Final, NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'class Kinds:\n    IMPORT: Final[Kind] = Kind("import")\n    """Imports."""\n'
+    '    PUSH: Final[Kind] = Kind("push")\n    """Pushes."""\n',
+    "constants whose values hold = and spaces": "from typing import Final, NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'A: Final[Kind] = Kind("a=b")\n"""One."""\nB: Final[Kind] = Kind("c d")\n"""Two."""\n',
     "an attribute set in __init__": "class Job:\n    def __init__(self) -> None:\n"
     '        """Make it."""\n        self.kind: str = "import"\n'
     '        """`import` or `push`."""\n',

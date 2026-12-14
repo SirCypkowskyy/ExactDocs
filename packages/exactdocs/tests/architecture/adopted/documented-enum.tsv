@@ -35,7 +35,6 @@ packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	JobFinished
 packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	NotATagError.__init__.kind	1
 packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	PushQueuedError.__init__.kind	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	documented-enum	RepositoryUrl.transport	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	documented-enum	_markup_name.return	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	ElasticSearchBackend.name	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	ElasticVectorBackend.name	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	Engine.request.method	1

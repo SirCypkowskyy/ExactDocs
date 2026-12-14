@@ -144,8 +144,9 @@ bridge directions and optional backend factories. Run
   `|`, or after "one of", "either" or "allowed values". It reads attribute docstrings, `Args:`,
   `Returns:` and `Yields:` entries, property docstrings, `self.x: str` in a method, any call's
   `description=` or `help=` (`Field`, `Query`, `Parameter`), also through a module constant, an
-  f-string or `+`, and the docstring or comments of an alias. A `NewType` over `str` with
-  two or more `Final[X]` constants is reported whatever its documentation says
+  f-string or `+`, and the docstring or comments of an alias. An alias of `str` with two
+  or more constants declared with it (`A: Final[X] = X("a")`, `A: X = ...`, `A = X("a")`, in a
+  module or a class) is reported whatever its documentation says
   (`archcheck/_text_aliases.py`). Examples ("e.g."), open sets
   ("`admin` or `user`, or the group's name") and formats such as `/owner/repo` do not count.
   `DOCUMENTED_ENUM_EXCEPTIONS` in `archcheck/constants/_documented_enums.py` lists the reviewed
