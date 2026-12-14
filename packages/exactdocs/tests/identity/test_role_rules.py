@@ -373,7 +373,7 @@ async def test_the_highest_of_a_direct_grant_and_the_rules_counts() -> None:
     member = await world.sign_in("u1", roles=frozenset({"Reader"}))
     await world.identity.grant_library_role(
         GrantLibraryRoleCommand(
-            caller_id=admin, library=DOCS, kind="user", subject="u1", role="admin"
+            caller_id=admin, library=DOCS, kind="user", subject="u1", role=LibraryRole.ADMIN
         )
     )
 
@@ -769,7 +769,7 @@ async def test_the_default_role_only_adds_to_what_an_account_holds() -> None:
     bob = await local_user(world)
     await world.identity.grant_library_role(
         GrantLibraryRoleCommand(
-            caller_id=ada, library=DOCS, kind="user", subject="bob", role="contributor"
+            caller_id=ada, library=DOCS, kind="user", subject="bob", role=LibraryRole.CONTRIBUTOR
         )
     )
 

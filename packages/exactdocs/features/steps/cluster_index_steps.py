@@ -11,7 +11,7 @@ import importlib
 import tempfile
 import time
 from contextlib import ExitStack
-from http import HTTPStatus
+from http import HTTPMethod, HTTPStatus
 from pathlib import Path
 
 from behave import given, then, when
@@ -52,7 +52,7 @@ async def _held(context: Context) -> tuple[dict, list[HeldVersion], list[HeldVer
     await vectors.cluster.open()
     try:
         prefix = search.cluster.options.index_prefix
-        mapping = (await search.cluster.send("GET", f"/{prefix}-*/_mapping")).body
+        mapping = (await search.cluster.send(HTTPMethod.GET, f"/{prefix}-*/_mapping")).body
         spaces = [name for name in mapping if name != search.index]
         assert len(spaces) == 1, mapping  # one embedding space
         space = EmbeddingSpaceId(int(spaces[0].rsplit("-", 1)[1]))
