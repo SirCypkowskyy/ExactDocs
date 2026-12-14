@@ -12,9 +12,6 @@ from typing import Literal, NewType
 from urllib.parse import urlsplit
 
 from exactdocs.identity.constants import (
-    _IPV6_NETWORK_BITS,
-    _MAX_DOUBLINGS,
-    _NAT64,
     ABSOLUTE_TIMEOUT,
     ACCESS_LOGOUT_PATH,
     ACCESS_PROVIDER,
@@ -35,6 +32,7 @@ from exactdocs.identity.constants import (
     SIGN_IN_ATTEMPT_LIFETIME,
     TEXT_SCALES,
 )
+from exactdocs.identity.constants._models import _IPV6_NETWORK_BITS, _MAX_DOUBLINGS, _NAT64
 from exactdocs.identity.errors import (
     AccountDisabledError,
     InvalidPreferencesError,

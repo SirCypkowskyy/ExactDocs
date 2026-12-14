@@ -41,7 +41,7 @@ packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	class-helper	_
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	class-helper	secure_url	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	extra-class	OidcProvider	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	extra-class	_Discovery	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	module-size	lines	486
+packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	module-size	lines	484
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_access_conditions	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_access_event	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_account	1
@@ -82,16 +82,15 @@ packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	SqliteTokenRepository	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	_TurnQueue	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	_TurnTimeoutError	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	module-size	lines	2224
+packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	module-size	lines	2223
 packages/exactdocs/src/exactdocs/identity/adapters/driving/http.py	module-size	lines	1110
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	AccessAssertionAsBearer	1
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	AccessTokenVerifier	1
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	ExternalTokenVerifier	1
-packages/exactdocs/src/exactdocs/identity/constants.py	declaration-in-interface	CookieAttributes	1
-packages/exactdocs/src/exactdocs/identity/constants.py	module-size	lines	149
+packages/exactdocs/src/exactdocs/identity/constants/_http.py	declaration-in-interface	CookieAttributes	1	packages/exactdocs/src/exactdocs/identity/constants.py
 packages/exactdocs/src/exactdocs/identity/dtos.py	module-size	lines	1174
 packages/exactdocs/src/exactdocs/identity/errors.py	module-size	lines	256
-packages/exactdocs/src/exactdocs/identity/models.py	module-size	lines	1218
+packages/exactdocs/src/exactdocs/identity/models.py	module-size	lines	1216
 packages/exactdocs/src/exactdocs/identity/module.py	builder-inputs	IdentityModule.build	5
 packages/exactdocs/src/exactdocs/identity/module.py	module-size	lines	155
 packages/exactdocs/src/exactdocs/identity/ports/driven.py	module-size	lines	772

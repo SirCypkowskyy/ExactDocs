@@ -18,7 +18,7 @@ import re
 from pathlib import Path
 from xml.etree import ElementTree as ET  # ruff: ignore[suspicious-xml-etree-import] - see _parse_svg
 
-from exactdocs.identity.constants import (
+from exactdocs.identity.constants._icons import (
     _PNG_HEADER_END,
     _VP8_START_CODE,
     _VP8L_SIGNATURE,
