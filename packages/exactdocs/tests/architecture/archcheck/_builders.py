@@ -4,6 +4,7 @@ import ast
 from collections.abc import Iterator
 
 from archcheck._builder_metrics import BuilderMetrics
+from archcheck._builder_tuples import positional_results
 from archcheck._index import Index
 from archcheck._syntax import definitions, name_of
 from archcheck.constants import MAX_OUT
@@ -62,6 +63,10 @@ def builders(module: Module, index: Index) -> Iterator[tuple[str, BuilderMetrics
             for metric, count in (("builder-inputs", width), ("builder-origins", len(owners)))
             if count > MAX_OUT and not (cli and metric == "builder-inputs")
         ]
+        findings.extend(
+            Violation(path=str(module.path), line=line, rule="builder-tuple", symbol=name)
+            for line in positional_results(node, module, index)
+        )
         yield (
             f"{module.name}.{name}",
             BuilderMetrics(inputs=width, origins=sorted(owners)),

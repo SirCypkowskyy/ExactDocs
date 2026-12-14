@@ -44,6 +44,15 @@ A manual run checks the selected commit. The required Python aggregate
 depends on this single job. The comparison rejects new identities, increased excess and
 stale allowances, even if a PR edits the ledger to match new violations.
 
+## Adding a rule
+
+The builder result check (#869) found 47 existing positional results in 32 builders.
+When the base predates `archcheck/_builder_tuples.py`, CI admits only the reviewed
+`builder-tuple` rows. To reproduce their SHA-256 from the adoption PR, run
+`grep -h $'\tbuilder-tuple\t' packages/exactdocs/tests/architecture/debt/*.tsv | LC_ALL=C sort | shasum -a 256`
+in Bash or Zsh. CI still prints those additions and checks every other row. Once the base
+contains the rule, the ordinary ratchet applies even if the last tuple has disappeared.
+
 ## One file per owner
 
 Two PRs in different domains used to edit the same flat file, and a stale merge could lose

@@ -221,7 +221,8 @@ def wire({args}):
     return one, a0
 """
     assert [(r.rule, r.symbol) for r in findings(code, "bootstrap/_wire.py")] == [
-        ("builder-inputs", "wire")
+        ("builder-inputs", "wire"),
+        ("builder-tuple", "wire"),
     ]
 
 
@@ -254,3 +255,72 @@ def test_metadata_and_stdlib_imports_do_not_expand_the_package_api() -> None:
         "bootstrap/use.py",
         **{"catalog/models.py": "__version__ = '2'"},
     )
+
+
+def test_positional_keys_are_reported_in_the_builder_that_returns_them() -> None:
+    code = """class Keys:
+    @classmethod
+    def build(cls):
+        def pair(hyde, agent):
+            return hyde, agent
+        return pair(b'h', b'a')
+"""
+    assert [(r.rule, r.symbol, r.line) for r in findings(code, "bootstrap/_keys.py")] == [
+        ("builder-tuple", "Keys.build.pair", 5)
+    ]
+
+
+@pytest.mark.parametrize(
+    "signature",
+    [
+        "tuple[bytes, bytes]",
+        "tuple[bytes, bytes] | None",
+        "Keys",
+        "External",
+        "Pair[bytes, bytes]",
+        "Maybe[Keys]",
+    ],
+)
+def test_a_delegating_builder_cannot_hide_a_positional_result(signature: str) -> None:
+    code = f"""from typing import Optional as Maybe, Tuple as Pair
+from .values import Keys as External
+type Keys = tuple[bytes, bytes]
+def wire() -> {signature}:
+    return derive()
+"""
+    hits = findings(code, "bootstrap/_wire.py", **{"bootstrap/values.py": "Keys = tuple[int, str]"})
+    assert [(r.symbol, r.line) for r in hits if r.rule == "builder-tuple"] == [("wire", 4)]
+
+
+def test_collections_and_nested_tuples_are_not_positional_results() -> None:
+    code = """def collect() -> tuple[str, ...]:
+    return 'a', 'b'
+def lookup() -> list[tuple[str, bytes]]:
+    return [('x', b'y')]
+def optional() -> tuple[str, ...] | None:
+    return ()
+def wire():
+    return Result(fields=(one, two))
+"""
+    assert not findings(code, "bootstrap/_wire.py")
+    assert not findings("def pair(): return a, b", "catalog/use_cases.py")
+
+
+def test_literal_bindings_and_conditional_returns_are_counted_once_per_site() -> None:
+    code = """def wire(flag) -> tuple[bytes, bytes] | None:
+    pair = first, second
+    if flag:
+        return pair
+    return (third, fourth) if enabled else None
+"""
+    hits = findings(code, "catalog/module.py")
+    assert [r.line for r in hits if r.rule == "builder-tuple"] == [4, 5]
+
+
+def test_recursive_type_aliases_terminate_and_keep_the_tuple_variant() -> None:
+    code = """from typing import Union
+type Tree = Union[Tree, tuple[str, str]]
+def wire() -> "Tree": ...
+"""
+    hits = findings(code, "bootstrap/_wire.py")
+    assert [(r.rule, r.line) for r in hits] == [("builder-tuple", 3)]

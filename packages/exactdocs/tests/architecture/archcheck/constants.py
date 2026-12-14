@@ -206,3 +206,5 @@ CANDIDATE: Final[Path] = Path("reports/debt")
 """Proposed shards for reviewing reductions after running the check."""
 CHECKER: Final[Path] = DEBT.with_name("check_debt.py")
 """Presence in the base tree distinguishes an enforced comparison from initial adoption."""
+INITIAL_TUPLES: Final[str] = "7f9c262131baccb9078f288e7a34f75e43377d0006cb837819806a4654682167"
+"""SHA-256 of the sorted builder-tuple rows at adoption (#869)."""

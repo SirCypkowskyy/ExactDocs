@@ -1,6 +1,7 @@
 """Compare freshly generated architecture reports with the ledger and an immutable base."""
 
 import argparse
+import hashlib
 import json
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import]  # read local Git objects
@@ -18,6 +19,7 @@ from archcheck.debt import (
     delta,
     measure,
     parse_ledger,
+    render,
 )
 from archcheck.shards import join, split
 
@@ -49,6 +51,16 @@ def ledger(
         message = f"unexpected flat ledger {DEBT}"
         raise ValueError(message)
     return parse_ledger(read(DEBT.as_posix()))
+
+
+def initial_tuples(existing: set[str], actual: Entries, transfers: Transfers) -> Entries:
+    """Admit only the reviewed tuple rows when the base predates their checker."""
+    checker = CHECKER.parent / "archcheck/_builder_tuples.py"
+    if checker.as_posix() in existing:
+        return {}
+    rows = {key: value for key, value in actual.items() if key[1] == "builder-tuple"}
+    digest = hashlib.sha256(render(rows, transfers).encode()).hexdigest()
+    return rows if digest == constants.INITIAL_TUPLES else {}
 
 
 def verify(root: Path, base: str | None) -> None:
@@ -85,7 +97,9 @@ def verify(root: Path, base: str | None) -> None:
         sys.stdout.write(f"No checker at {sha}. Verified the initial {len(actual)} findings.\n")
         return
     before, previous = ledger(existing, lambda name: git(root, "show", f"{sha}:{name}"), flat=True)
-    check_changes(before, previous, actual, transfers, existing)
+    check_changes(
+        initial_tuples(existing, actual, transfers) | before, previous, actual, transfers, existing
+    )
     changed = delta(before, previous, actual, transfers)
     sys.stdout.write(
         "".join(f"{line}\n" for line in changed)

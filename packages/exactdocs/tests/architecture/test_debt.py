@@ -1,5 +1,6 @@
 """Exercise the same comparison CI uses against an immutable Git tree."""
 
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -190,3 +191,30 @@ def test_one_off_transfer_requires_the_same_qualified_symbol(repo, name):
     else:
         with pytest.raises(ValueError, match="source"):
             verify(root, base)
+
+
+def test_only_the_reviewed_tuple_inventory_can_enter_once(repo, monkeypatch, capsys):
+    root, base = repo
+    item = dict(size(), rule="builder-tuple", symbol="wire", value=1)
+    original = f"{CATALOG}a.py\tbuilder-tuple\twire\t1\n"
+    record(root, original + row())
+    observed(root, item, size())
+    with pytest.raises(ValueError, match="new debt"):
+        verify(root, base)
+    monkeypatch.setattr(constants, "INITIAL_TUPLES", hashlib.sha256(original.encode()).hexdigest())
+    verify(root, base)
+    assert "+" + original in capsys.readouterr().out
+    record(root, original + row(excess=21))
+    observed(root, item, size(lines=321))
+    with pytest.raises(ValueError, match="debt grew"):
+        verify(root, base)
+    record(root, row())
+    observed(root, size())
+    checker = root / CHECKER.parent / "archcheck/_builder_tuples.py"
+    checker.parent.mkdir()
+    checker.touch()
+    clean = commit(root, "rule present and no remaining tuple findings")
+    record(root, original + row())
+    observed(root, item, size())
+    with pytest.raises(ValueError, match="new debt"):
+        verify(root, clean)
