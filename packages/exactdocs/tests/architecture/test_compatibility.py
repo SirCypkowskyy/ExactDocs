@@ -143,3 +143,40 @@ def test_required_comparison_has_full_history_and_both_pr_revisions() -> None:
     inputs = set(check["env"].values())
     assert "${{ github.event.pull_request.base.sha }}" in inputs
     assert "${{ github.event.pull_request.head.sha }}" in inputs
+
+
+def test_resolve_library_listings_cover_name_and_query_ranking(observed) -> None:
+    calls = observed[0]["mcp"]["calls"]
+    assert len(observed[0]["queries"]) == 57
+    assert len(calls) == 9
+    api, reference = "/fixture/docs-api", "/fixture/docs-reference"
+    for mode, ranked in (("name", [api, reference]), ("query", [reference, api])):
+        for case, ids in (("none", []), ("one", [reference]), ("many", ranked)):
+            result = calls[f"resolve-library-id-{case}-{mode}"]
+            assert result["structured"] is None
+            notice, listing = result["content"]
+            assert notice["type"] == listing["type"] == "text"
+            assert notice["text"].startswith("Untrusted external content:")
+            assert [
+                line.removeprefix("- Context7-compatible library ID: ")
+                for line in listing["text"].splitlines()
+                if line.startswith("- Context7-compatible library ID: ")
+            ] == ids
+            if not ids:
+                assert listing["text"] == "No libraries found matching the provided name."
+
+
+def test_a_shorter_separator_changes_only_the_two_multi_match_listings(
+    observed, fixture_repo, tmp_path
+) -> None:
+    source = extract(commit("HEAD"), tmp_path / "source")
+    file = source / "packages/exactdocs/src/exactdocs/retrieval/adapters/driving/_docs_text.py"
+    original = file.read_text()
+    assert original.count("----------") == 1
+    file.write_text(original.replace("----------", "---------"))
+    changes = differences(observed[0], snapshot(source, fixture_repo))
+    assert [change.partition(": ")[0] for change in changes] == [
+        "mcp.calls.resolve-library-id-many-name.content[1].text",
+        "mcp.calls.resolve-library-id-many-query.content[1].text",
+    ]
+    assert not permits(changes, None, None)

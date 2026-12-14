@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from fastmcp import Client
 
-from archcompare.constants import EPOCH, FIXTURE_URI, TOOL_CALLS
+from archcompare.constants import EPOCH, FIXTURE_URI, RESOLVE_CASES, TOOL_CALLS
 
 
 def write(output: Path, data: dict[str, Any]) -> None:
@@ -85,6 +85,31 @@ async def queries(container: Container) -> dict[str, Any]:
     return results
 
 
+async def call(client: Client, name: str, arguments: dict[str, str]) -> dict[str, Any]:
+    """Capture structured data and every content block in wire order."""
+    result = await client.call_tool(name, arguments)
+    return {
+        "structured": result.structured_content,
+        "content": [block.model_dump(mode="json") for block in result.content],
+    }
+
+
+async def listings(repo: DocsRepo, directory: Path) -> dict[str, Any]:
+    """Keep the two listing libraries out of the ranking suite's catalog."""
+    container = Container.build(Settings(data_dir=directory), model_roles=NoModelRoles())
+    async with container.running(jobs=False):
+        # Only the second library documents snake_case, so the query reverses the order.
+        await import_fixture(container, repo, library="/fixture/docs-api", include="docs/api/")
+        await import_fixture(
+            container, repo, library="/fixture/docs-reference", include="docs/reference/"
+        )
+        async with Client(build_mcp(container)) as mcp:
+            return {
+                case: await call(mcp, "resolve-library-id", arguments)
+                for case, arguments in RESOLVE_CASES.items()
+            }
+
+
 async def tools(container: Container) -> dict[str, Any]:
     """Read MCP contracts through the client.
 
@@ -96,13 +121,9 @@ async def tools(container: Container) -> dict[str, Any]:
     """
     async with Client(build_mcp(container)) as mcp:
         definitions = await mcp.list_tools()
-        payloads = {}
-        for name, arguments in TOOL_CALLS.items():
-            result = await mcp.call_tool(name, arguments)
-            payloads[name] = {
-                "structured": result.structured_content,
-                "content": [block.model_dump(mode="json") for block in result.content],
-            }
+        payloads = {
+            name: await call(mcp, name, arguments) for name, arguments in TOOL_CALLS.items()
+        }
         return {
             "definitions": {tool.name: tool.model_dump(mode="json") for tool in definitions},
             "calls": payloads,
@@ -122,18 +143,23 @@ async def run(repo: Path) -> dict[str, Any]:
     settings = Settings(ai=AiSettings(mode=RetrievalMode.HYBRID))
     container = Container.build(settings, model_roles=NoModelRoles())
     app = create_app(container)
+    fixture = DocsRepo(repo, repo.as_uri(), "")
     async with container.running(jobs=False):
         # Fix the import clock so MCP returns the same timestamps without masking fields.
         ticks = (EPOCH + timedelta(seconds=i) for i in count())
         with patch.object(SystemClock, "now", side_effect=ticks):
-            await import_fixture(container, DocsRepo(repo, repo.as_uri(), ""))
+            await import_fixture(container, fixture)
         spec = v1_openapi_json(app)
-        return {
-            "openapi": json.loads(spec),
-            "openapi_bytes": hashlib.sha256(spec.encode()).hexdigest(),
-            "mcp": await tools(container),
-            "queries": await queries(container),
-        }
+        mcp = await tools(container)
+        ranked = await queries(container)
+    with patch.object(SystemClock, "now", side_effect=ticks):
+        mcp["calls"].update(await listings(fixture, settings.data_dir / "listings"))
+    return {
+        "openapi": json.loads(spec),
+        "openapi_bytes": hashlib.sha256(spec.encode()).hexdigest(),
+        "mcp": mcp,
+        "queries": ranked,
+    }
 
 
 def capture(repository: Path) -> dict[str, Any]:

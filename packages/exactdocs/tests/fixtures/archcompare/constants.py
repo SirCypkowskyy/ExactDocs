@@ -26,6 +26,12 @@ TOOL_CALLS: Final[dict[str, dict[str, str]]] = {
     "query-docs": {"libraryId": f"/{REPO_PATH.as_posix()}/v1.3.0", "query": "snake_case"},
 }
 """Representative model-free calls against one local fixture."""
+RESOLVE_CASES: Final[dict[str, dict[str, str]]] = {
+    f"resolve-library-id-{case}-{mode}": {"libraryName": name, "query": query}
+    for case, name in (("none", "quasar"), ("one", "docs-reference"), ("many", "docs"))
+    for mode, query in (("name", ""), ("query", "snake_case"))
+}
+"""Match counts with name ranking alone and with default-version hits."""
 ENUM_NAMES: Final[dict[str, tuple[str, ...]]] = {
     "catalog": ("RefKind", "TagMatch", "VersionOrigin"),
     "ingestion": ("RefKind", "VersionOrigin"),
