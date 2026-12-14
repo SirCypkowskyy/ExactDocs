@@ -53,7 +53,7 @@
   `migrations` do not count.
     - Three or more siblings that share a first word (`ai_endpoint.py`, `ai_models.py`,
       `ai_sdk.py`) belong in a subpackage named after it (`ai/endpoint.py`, `ai/models.py`,
-      `ai/sdk.py`). A leading underscore is ignored. A first word that is a verb or a negation
+      `ai/models_sdk.py`). A leading underscore is ignored. A first word that is a verb or a negation
       names one use case per module and no package, so `no`, `get`, `list`, `check`, `save`,
       `delete`, `set`, `find`, `make` and `build` are skipped.
     - A module name does not repeat its package, in singular or plural: `cli/cli_library.py`

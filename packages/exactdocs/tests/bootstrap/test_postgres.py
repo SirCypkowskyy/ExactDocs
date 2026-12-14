@@ -37,7 +37,7 @@ from exactdocs.bootstrap.storage.database import (
     migrate,
     open_database,
 )
-from exactdocs.bootstrap.storage.executors import PostgresExecutorSlots
+from exactdocs.bootstrap.wiring.executors import PostgresExecutorSlots
 from exactdocs.ingestion.adapters.driven.postgres import PostgresLibraryLocks
 from exactdocs.ingestion.adapters.driving import dbos_worker
 from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker, SlotState

@@ -34,7 +34,7 @@ def test_subpackages_and_alembic_revisions_do_not_count() -> None:
 
 
 def test_three_siblings_with_one_prefix_belong_in_a_subpackage() -> None:
-    pair = ["exactdocs/bootstrap/ai/sdk.py", "exactdocs/bootstrap/_ai_models.py"]
+    pair = ["exactdocs/bootstrap/ai/models_sdk.py", "exactdocs/bootstrap/_ai_models.py"]
     assert not layout(*pair, "exactdocs/bootstrap/aiohttp.py")
     assert layout(*pair, "exactdocs/bootstrap/ai.py") == {
         ("exactdocs/bootstrap/__init__.py", "module-family", "ai_*", MAX_FAMILY + 1)

@@ -23,7 +23,7 @@ from exactdocs.bootstrap.constants import SIGN_IN_TOKENS_PURPOSE
 from exactdocs.bootstrap.secrets.instance import secret_box
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import is_postgres
-from exactdocs.bootstrap.wiring.identity_resources import WiredIdentity
+from exactdocs.bootstrap.wiring.wired_identity import WiredIdentity
 from exactdocs.identity import IdentityModule
 from exactdocs.identity.adapters.driven.argon2id import Argon2idPasswordHasher
 from exactdocs.identity.adapters.driven.memory import InMemoryFailedSignInLog

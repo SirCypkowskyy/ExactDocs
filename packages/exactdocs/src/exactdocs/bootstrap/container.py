@@ -13,7 +13,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from exactdocs.bootstrap._network import outbound_network, release_check
 from exactdocs.bootstrap.access.sign_in import SignInStandIns, revalidating
 from exactdocs.bootstrap.access.unrestricted import UnrestrictedAccess
-from exactdocs.bootstrap.ai.embedding import requeue_daily
 from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.bootstrap.ai.startup import LocalRoles, warm_ai
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
@@ -29,6 +28,8 @@ from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.indexes.backends import DriftWatch, IndexBackends, build_index_backends
 from exactdocs.bootstrap.indexes.search_engine import PostgresSearchChoice
 from exactdocs.bootstrap.network.outbound import describe as describe_outbound
+from exactdocs.bootstrap.operations.embedding import requeue_daily
+from exactdocs.bootstrap.operations.library import LibraryOperations
 from exactdocs.bootstrap.serving.release_check import ReleaseCheck, checking
 from exactdocs.bootstrap.serving.usage_meter import flushing
 from exactdocs.bootstrap.settings import Settings
@@ -44,7 +45,6 @@ from exactdocs.bootstrap.storage.instance_lock import using_instance
 from exactdocs.bootstrap.storage.workdirs import held, new_work_root, sweep_abandoned_work
 from exactdocs.bootstrap.wiring.identity import build_identity, build_usage
 from exactdocs.bootstrap.wiring.ingestion import build_ingestion, credential_vault
-from exactdocs.bootstrap.wiring.operations import LibraryOperations
 from exactdocs.bootstrap.wiring.read_side import ReadSide
 from exactdocs.bootstrap.wiring.worker import build_worker
 from exactdocs.catalog import CatalogModule

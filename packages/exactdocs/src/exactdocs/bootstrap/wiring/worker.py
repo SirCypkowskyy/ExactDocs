@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from exactdocs.bootstrap.constants import JOBS_FILE
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import ClosingQueuePool, is_postgres
-from exactdocs.bootstrap.storage.executors import PostgresExecutorSlots
+from exactdocs.bootstrap.wiring.executors import PostgresExecutorSlots
 from exactdocs.ingestion import IngestionModule
 from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker
 from exactdocs.ingestion.constants import QUEUE, SCHEDULE, STEPS_VERSION, WORKFLOW

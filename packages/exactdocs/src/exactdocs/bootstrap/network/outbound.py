@@ -10,7 +10,7 @@ one is set). Every client ExactDocs builds takes them from there, explicitly:
   turns a failure on the way through a proxy into an error naming the proxy and the host;
 - ``git`` gets the resolution as its environment (``GitCli.network``), the CA as
   ``GIT_SSL_CAINFO`` (git's ``http.sslCAInfo``);
-- the Hugging Face Hub's client (``hub_client.py``), the index backends' clients and the
+- the Hugging Face Hub's client (``ai/hub.py``), the index backends' clients and the
   OpenTelemetry exporter take the proxy and the CA bundle as their own options;
 - the libraries that read only the environment (google-auth's token refresh, FastMCP's OAuth
   proxy, Chroma's and Elasticsearch's HTTP clients) see the same settings: ``publish`` writes

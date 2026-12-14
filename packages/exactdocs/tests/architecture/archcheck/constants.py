@@ -243,7 +243,7 @@ DICTATED_RESULTS: Final[frozenset[str]] = frozenset(
         # SQLAlchemy calls it and unpacks the ``(args, kwargs)`` pair.
         "exactdocs.bootstrap.storage.libsql.LibsqlDialect.create_connect_args",
         # ``except`` takes its exception classes as a tuple.
-        "exactdocs.bootstrap.ai.sdk.call_errors",
+        "exactdocs.bootstrap.ai.models_sdk.call_errors",
     }
 )
 """Builders exempt from builder-tuple: a caller they cannot change fixes the result's shape."""

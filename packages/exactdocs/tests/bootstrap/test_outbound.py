@@ -25,7 +25,7 @@ from pydantic import SecretStr
 
 from app_lifespan import serving
 from exactdocs.bootstrap.access.sign_in import sign_in_client
-from exactdocs.bootstrap.ai import sdk as ai_sdk
+from exactdocs.bootstrap.ai import models_sdk as ai_sdk
 from exactdocs.bootstrap.ai.models import PydanticAiModels
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.errors import StartupError
