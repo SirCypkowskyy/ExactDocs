@@ -65,10 +65,13 @@ uses no secret.
 
 ## Consequences
 
-- A change to `packages/` costs one more job. The twelve scenarios take about 75 seconds on a
-  developer laptop; the job also installs the project.
+- A change to `packages/` costs one more job. On a GitHub-hosted runner it took between two and
+  two and a half minutes in the runs on #866: about 20 seconds to start ParadeDB, 5 to install
+  from the cache and 90 to 110 for the scenarios. The self-hosted VMs were not measured, since
+  `RUNNER_MODE` was `hybrid`.
 - A change outside `packages/` still starts the job and its ParadeDB container. It reads the diff
-  and ends without installing anything.
+  and ends without installing anything, which by the step times of those runs is about half a
+  minute.
 - For these twelve scenarios nobody has to ask for an integration run. For everything else the
   rule of #554 stands: a maintainer starts it, an agent never does.
 - To run them locally, start ParadeDB and set the variables as in
