@@ -163,7 +163,7 @@ def _candidates(module: Module) -> Iterator[tuple[int, str, str]]:
     """
     for node, name, _ in definitions(module.tree):
         if isinstance(node, ast.ClassDef):
-            for statement, following in zip(node.body, [*node.body[1:], None], strict=True):
+            for statement, following in zip(node.body, [*node.body[1:], None], strict=False):
                 if (
                     isinstance(statement, ast.AnnAssign)
                     and isinstance(statement.target, ast.Name)
@@ -197,7 +197,7 @@ def _aliases(module: Module) -> Iterator[tuple[int, str, str]]:
     """
     lines = module.source.splitlines()
     body = module.tree.body
-    for statement, following in zip(body, [*body[1:], None], strict=True):
+    for statement, following in zip(body, [*body[1:], None], strict=False):
         match statement:
             case ast.TypeAlias(name=ast.Name(id=name), value=value) if _is_text(value):
                 pass
