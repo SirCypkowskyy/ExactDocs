@@ -53,6 +53,7 @@ ADOPTABLE_RULES: Final[frozenset[str]] = frozenset(
         Rule.MODULE_NAME,
         Rule.SINGLE_IMPORTER,
         Rule.DUPLICATE_EXPORT,
+        Rule.DOCUMENTED_ENUM,
     }
 )
 """Rules added after the ratchet. Only these may have a list in ``adopted/``."""
