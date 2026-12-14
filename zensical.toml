@@ -169,6 +169,7 @@ nav = [
       { "The judge grades on the asked facts" = "decisions/judge-asked-facts.md" },
       { "A weak best match after reranking" = "decisions/weak-match.md" },
       { "Whole sections in the search result" = "decisions/search-text.md" },
+      { "PostgreSQL scenarios on changes to packages" = "decisions/postgres-on-prs.md" },
     ] },
   ] },
   { "Engineering" = [
