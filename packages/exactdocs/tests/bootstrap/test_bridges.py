@@ -15,6 +15,7 @@ from exactdocs.bootstrap.bridges import (
     CatalogSearchableVersions,
     CatalogStoredArticles,
     CatalogVersionCopier,
+    IdentitySearchers,
 )
 from exactdocs.catalog.adapters.driven.memory import (
     InMemoryImportedTags,
@@ -43,6 +44,8 @@ from exactdocs.catalog.models import (
     VersionRef,
 )
 from exactdocs.catalog.module import CatalogModule
+from exactdocs.identity.dtos import AccountMemberships, MembershipsQuery
+from exactdocs.identity.models import Role
 from exactdocs.ingestion.constants import PARSER_VERSION
 from exactdocs.ingestion.errors import StoredTextOutdatedError
 from exactdocs.ingestion.models import (
@@ -609,3 +612,14 @@ async def test_stored_articles_are_found_through_the_catalog_by_parser_version()
     ]
     assert await bridge.find("/acme/payments", "v1.4.0", PARSER_VERSION + 1, files) == []
     assert await bridge.find("/acme/unknown", "v1.4.0", PARSER_VERSION, files) == []
+
+
+async def test_the_searcher_gets_identitys_role_as_a_plain_string() -> None:
+    async def memberships(query: MembershipsQuery) -> AccountMemberships | None:
+        return AccountMemberships(role=Role.ADMIN, groups=[query.account_id])
+
+    searcher = await IdentitySearchers(get_memberships=memberships, caller=lambda: "a1").current()
+
+    assert searcher is not None
+    assert type(searcher.role) is str
+    assert (searcher.role, searcher.groups) == ("admin", frozenset({"a1"}))

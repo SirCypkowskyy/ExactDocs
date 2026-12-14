@@ -16,6 +16,8 @@ from exactdocs.identity.dtos._base import Dto, LibraryId
 from exactdocs.identity.dtos._role_rules import RoleRuleSummary
 from exactdocs.identity.models import (
     AccessEvent,
+    LibraryRole,
+    SubjectKind,
 )
 from exactdocs_kernel import (
     DEFAULT_LIMIT,
@@ -141,14 +143,14 @@ class AccessEventSummary(Dto):
     """What happened: `library_created`, `granted` (a new role, or another one than before),
     `revoked`, `ownership_transferred`, `library_deleted`, or a role rule's `rule_added` or
     `rule_removed`."""
-    kind: Literal["user", "group"] | None
+    kind: SubjectKind | None
     """Whether `subject` is a username or a group name; null for a deletion."""
     subject: str | None
     """The username or group name the change is about; null for a deletion. An
     `ownership_transferred` event names the new creator."""
-    role: str | None
+    role: LibraryRole | None
     """The role given, or the role taken away (`revoked`); null for a deletion."""
-    previous_role: str | None
+    previous_role: LibraryRole | None
     """The role the subject held before; null when it held none."""
     rule: RoleRuleSummary | None = None
     """The rule a `rule_added` or `rule_removed` event is about; such an event's `library` is
@@ -172,10 +174,10 @@ class AccessEventSummary(Dto):
             at=event.at,
             actor=actor,
             change=event.change.value,
-            kind=None if event.kind is None else event.kind.value,
+            kind=event.kind,
             subject=subject,
-            role=None if event.role is None else event.role.value,
-            previous_role=None if event.previous_role is None else event.previous_role.value,
+            role=event.role,
+            previous_role=event.previous_role,
             rule=None if event.rule is None else RoleRuleSummary.from_model(event.rule),
         )
 
