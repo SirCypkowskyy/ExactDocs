@@ -88,6 +88,33 @@ def test_a_relocation_needs_the_source_module_gone(repo, ledger, items, error):
         verify(root, base)
 
 
+def private(module, at=CATALOG):
+    """A finding for ``b.py`` importing ``_x`` from ``module``."""
+    finding = {"path": f"{at}b.py", "rule": "private-symbol", "symbol": f"{module}._x"}
+    return {**finding, "value": 1, "line": 1}
+
+
+@pytest.mark.parametrize(("moved", "error"), [(True, None), (False, "new debt")])
+def test_a_private_import_follows_its_module_when_the_module_moves(repo, moved, error):
+    """``b.py`` keeps its path, so the renamed symbol is the only trace of the move."""
+    root, _ = repo
+    found = private("exactdocs.catalog.a")
+    record(root, row() + f"{found['path']}\tprivate-symbol\t{found['symbol']}\t1\n")
+    base = commit(root, "base with a private import")
+    sized = size("other/a.py") if moved else size()
+    if moved:
+        (root / CATALOG / "a.py").unlink()
+    after = private("exactdocs.catalog.other.a")
+    ledger = f"{after['path']}\tprivate-symbol\t{after['symbol']}\t1\n"
+    record(root, ledger + row("other/a.py", 20, "a.py") if moved else row() + ledger)
+    observed(root, sized, after)
+    if error is None:
+        verify(root, base)
+    else:
+        with pytest.raises(ValueError, match=error):
+            verify(root, base)
+
+
 def test_a_relocated_module_cannot_grow(repo):
     root, base = repo
     (root / CATALOG / "a.py").unlink()

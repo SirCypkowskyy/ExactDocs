@@ -154,8 +154,12 @@ def check_changes(
                 raise ValueError(message)
             continue
         if key not in transfers:
-            message = f"new debt {key}: {value}"
-            raise ValueError(message)
+            old = _moved_import(key, before, after, removed)
+            if old is None or old in retired or value > before[old]:
+                message = f"new debt {key}: {value}"
+                raise ValueError(message)
+            retired.add(old)
+            continue
         _, rule, symbol = key
         old = transfers[key], rule, symbol
         if old in retired:
@@ -163,6 +167,36 @@ def check_changes(
             raise ValueError(message)
         _check_move(old, key, before, after, existing, relocated=old[0] in removed)
         retired.add(old)
+
+
+def _moved_import(
+    key: Key, before: Entries, after: Entries, removed: AbstractSet[str]
+) -> Key | None:
+    """The base finding a private import renames when the change moved the imported module whole.
+
+    The importer keeps its path, so no transfer column can name the source: the symbol's
+    module path changes instead (``a._x`` becomes ``pkg.a._x``).
+
+    Args:
+        key: A finding absent from the base.
+        before: Trusted base measurements.
+        after: Current measurements.
+        removed: Base paths the change deleted.
+
+    Returns:
+        The retired base finding, or ``None`` when ``key`` is new debt.
+    """
+    path, rule, symbol = key
+    if rule != "private-symbol":
+        return None
+    name = symbol.rpartition(".")[2]
+    for old in before:
+        module, _, old_name = old[2].rpartition(".")
+        stem = module.replace(".", "/")
+        gone = any(item.endswith((f"/{stem}.py", f"/{stem}/__init__.py")) for item in removed)
+        if old[:2] == (path, rule) and old_name == name and old not in after and gone:
+            return old
+    return None
 
 
 def _check_move(
