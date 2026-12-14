@@ -1,6 +1,6 @@
-"""The DTO bases and the paging and sync-state types shared by the catalog's DTOs."""
+"""Bases every catalog DTO builds on: the immutable models and the paging bounds."""
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import (
     BaseModel,
@@ -15,6 +15,8 @@ from exactdocs_kernel import (
 
 
 class Dto(BaseModel):
+    """Base of every catalog DTO: frozen, no unknown fields, field docstrings as descriptions."""
+
     model_config = ConfigDict(frozen=True, extra="forbid", use_attribute_docstrings=True)
 
 
@@ -27,6 +29,4 @@ class FromModel(BaseModel):
 
 
 Limit = Annotated[int, Field(ge=1, le=MAX_LIMIT)]
-SyncState = Literal["queued", "running", "succeeded", "failed", "cancelled"]
-"""The state of a library's latest sync: its newest import job's (ingestion's ``JobState``)."""
 Offset = Annotated[int, Field(ge=0, le=MAX_OFFSET)]

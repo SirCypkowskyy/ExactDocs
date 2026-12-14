@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import (
     ConfigDict,
@@ -15,8 +15,8 @@ from exactdocs.catalog.constants import (
     LIBRARY_SORT_FIELDS,
     MAX_SUMMARY_REFS,
 )
-from exactdocs.catalog.dtos._base import Dto, Limit, Offset, SyncState
-from exactdocs.catalog.dtos._library_edits import LibrarySettingsOut
+from exactdocs.catalog.dtos._base import Dto, Limit, Offset
+from exactdocs.catalog.dtos._settings import LibrarySettingsOut
 from exactdocs.catalog.dtos._versions import VersionOut
 from exactdocs.catalog.models import (
     HostKind,
@@ -171,6 +171,10 @@ class LibraryDetail(Dto):
             rules=list(library.rules),
             logo=library.logo,
         )
+
+
+SyncState = Literal["queued", "running", "succeeded", "failed", "cancelled"]
+"""The state of a library's latest sync: its newest import job's (ingestion's ``JobState``)."""
 
 
 class ListLibrariesQuery(Dto):

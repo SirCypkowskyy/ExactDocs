@@ -1,4 +1,4 @@
-"""Tags: filters and counts, manual tags, imported tags and where a version's tags come from."""
+"""Tags: counts, manual tags, imported tags and where a version's tags come from."""
 
 import operator
 from collections.abc import Mapping
@@ -16,9 +16,6 @@ from exactdocs.catalog.constants import (
 )
 from exactdocs.catalog.dtos._base import Dto
 from exactdocs.catalog.models import (
-    TagMatch,
-    TagOrigin,
-    TagSelection,
     TagSources,
 )
 from exactdocs_kernel import (
@@ -32,9 +29,9 @@ from exactdocs_kernel import (
 class TagSourcesIn(Dto):
     """An article's imported tags by source, as the import found them."""
 
-    front_matter: list[str] = []
+    front_matter: list[str] = Field(default=[])
     """Declared in the front matter, normalized."""
-    rules: list[str] = []
+    rules: list[str] = Field(default=[])
     """Given by the library's tag rules that match the article's path."""
 
     def to_model(self) -> TagSources:
@@ -47,26 +44,6 @@ class TagSourcesIn(Dto):
             front_matter=tuple(dict.fromkeys(self.front_matter)),
             rules=tuple(dict.fromkeys(self.rules)),
         )
-
-
-class TagFilter(Dto):
-    """Keep articles tagged with any (default) or all of `tags`; no tags keeps every article.
-
-    Values are normalized like tags (case, trimmed); a value that is no tag is refused.
-    """
-
-    tags: list[str] = Field(default_factory=list)
-    """The tags, as typed; normalized when the filter is applied."""
-    match: TagMatch = TagMatch.ANY
-    """`any`: at least one of `tags`; `all`: every one."""
-
-    def selection(self) -> TagSelection:
-        """Return the domain filter; ``TagSelection.of`` refuses a value that is no tag.
-
-        Returns:
-            The normalized selection.
-        """
-        return TagSelection.of(self.tags, self.match)
 
 
 class ListTagsQuery(Dto):
@@ -121,29 +98,6 @@ class TagList(Dto):
     notes: list[str] = Field(default_factory=list, exclude_if=operator.not_)
     """How the request was read where it differs from what was sent: a ref read as the one
     imported version it names but for a leading `v`. Absent when it was read as sent."""
-
-
-class ManualTagInfo(Dto):
-    """A tag set by hand, and the article path it was set on."""
-
-    tag: str
-    """The tag in its normal form: case-folded, inner spaces as `-`."""
-    path: str
-    """Where the tag was set: this article's path, or an older one it was renamed from. Change or
-    remove the tag on this path.
-    """
-
-
-class TagOriginsInfo(Dto):
-    """One tag of an article, and every place it comes from."""
-
-    tag: str
-    """The tag, as in `tags`."""
-    origins: list[TagOrigin]
-    """Where it comes from, at least one: `front_matter`, `path_rule`, `imported` (front matter
-    or a path rule, not recorded which: a version imported before origins were kept), `manual`
-    (set by hand; `manual_tags` says on which path).
-    """
 
 
 class ManualTagsIn(Dto):

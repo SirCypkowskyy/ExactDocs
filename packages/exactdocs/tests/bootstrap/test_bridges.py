@@ -31,13 +31,13 @@ from exactdocs.catalog.dtos import (
     GetManifestStatesQuery,
     ManifestStates,
     StoreManifestCommand,
-    TagOrigin,
 )
 from exactdocs.catalog.models import (
     HostKind,
     Library,
     LibraryId,
     RefKind,
+    TagOrigin,
     Version,
     VersionOrigin,
     VersionRef,

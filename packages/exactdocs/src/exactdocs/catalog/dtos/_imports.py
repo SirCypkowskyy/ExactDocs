@@ -1,4 +1,4 @@
-"""What an import writes: storing, activating and copying a manifest; finding stored articles."""
+"""What an import writes: storing, activating and copying a manifest; stored articles."""
 
 from typing import Any, Literal, Self
 
@@ -39,11 +39,11 @@ class ArticleIn(Dto):
     """
     title: str
     """The article's title."""
-    tags: list[str] = []
+    tags: list[str] = Field(default=[])
     """Tags from front matter and the library's path rules."""
     tag_sources: TagSourcesIn | None = None
     """Which of `tags` come from the front matter and which from path rules; null: not known."""
-    front_matter: dict[str, Any] = {}
+    front_matter: dict[str, Any] = Field(default={})
     """The parsed front matter; untrusted repository data."""
     content: str
     """The article's Markdown, as it will be served."""
@@ -84,7 +84,7 @@ class StoreManifestCommand(Dto):
     """The full commit SHA the ref resolved to."""
     articles: list[ArticleIn]
     """Every article of the version, one per path."""
-    images: list[ImageIn] = []
+    images: list[ImageIn] = Field(default=[])
     """The images the articles reference, one per path."""
     must_exist: bool = Field(default=False)
     """Refuse (VersionNotFoundError) unless the library already has this version."""

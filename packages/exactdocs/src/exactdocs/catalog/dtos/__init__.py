@@ -3,15 +3,33 @@
 Public names are re-exported here from their topic modules.
 """
 
+from exactdocs.catalog.dtos._article_lists import (
+    ArticleList,
+    ArticleSummary,
+    ArticleTitles,
+    GetArticleTitlesQuery,
+    ListArticlesQuery,
+    TagFilter,
+)
 from exactdocs.catalog.dtos._articles import (
     Article,
     ArticleInfo,
-    ArticleList,
-    ArticleSummary,
     GetArticleQuery,
-    ListArticlesQuery,
+    ManualTagInfo,
+    TagOriginsInfo,
 )
-from exactdocs.catalog.dtos._base import Limit, Offset, SyncState
+from exactdocs.catalog.dtos._assets import (
+    ApplyLogoCommand,
+    Asset,
+    GetAssetQuery,
+    GetLogoQuery,
+    Logo,
+    LogoIn,
+)
+from exactdocs.catalog.dtos._base import (
+    Limit,
+    Offset,
+)
 from exactdocs.catalog.dtos._imports import (
     ActivatedManifest,
     ActivateManifestCommand,
@@ -34,24 +52,16 @@ from exactdocs.catalog.dtos._libraries import (
     LibraryList,
     LibrarySummary,
     ListLibrariesQuery,
+    SyncState,
 )
 from exactdocs.catalog.dtos._library_edits import (
     ApplyReadmeCommand,
-    ChunkingIn,
-    ChunkingOut,
     CreateLibraryCommand,
     LibraryPatch,
-    LibrarySettingsOut,
-    SetLibrarySettingsCommand,
-    TagRuleIn,
-    TagRuleOut,
     UpdateLibraryCommand,
 )
 from exactdocs.catalog.dtos._manifests import (
     ActiveManifest,
-    ApplyLogoCommand,
-    ArticleTitles,
-    Asset,
     CollectGarbageCommand,
     CollectionResult,
     DefaultManifest,
@@ -59,16 +69,17 @@ from exactdocs.catalog.dtos._manifests import (
     DiscardedManifests,
     DiscardPendingManifestsCommand,
     GetActiveManifestQuery,
-    GetArticleTitlesQuery,
-    GetAssetQuery,
     GetInstructionFilesQuery,
-    GetLogoQuery,
     GetManifestStatesQuery,
     InstructionFileOut,
     InstructionFiles,
-    Logo,
-    LogoIn,
     ManifestStates,
+)
+from exactdocs.catalog.dtos._removals import (
+    DiscardLibraryCommand,
+    Removal,
+    RemoveLibraryCommand,
+    RemoveVersionCommand,
 )
 from exactdocs.catalog.dtos._renames import (
     ListRenamesQuery,
@@ -80,6 +91,14 @@ from exactdocs.catalog.dtos._renames import (
     ReplaceRenamesCommand,
     ResolveRenamedPathQuery,
 )
+from exactdocs.catalog.dtos._settings import (
+    ChunkingIn,
+    ChunkingOut,
+    LibrarySettingsOut,
+    SetLibrarySettingsCommand,
+    TagRuleIn,
+    TagRuleOut,
+)
 from exactdocs.catalog.dtos._tags import (
     ApplyManualTagsCommand,
     ArticleTags,
@@ -87,34 +106,29 @@ from exactdocs.catalog.dtos._tags import (
     GetVersionTagsQuery,
     ImportedArticleTags,
     ListTagsQuery,
-    ManualTagInfo,
     ManualTagsIn,
     ManualTagsOut,
     RetaggedManifest,
     SetImportedTagsCommand,
     SetManualTagsCommand,
     TagCount,
-    TagFilter,
     TagList,
-    TagOriginsInfo,
     TagSourcesIn,
     VersionTags,
 )
 from exactdocs.catalog.dtos._versions import (
     DefaultVersionPin,
-    DiscardLibraryCommand,
     ListedVersion,
     ListVersionsQuery,
     PinDefaultVersionCommand,
-    Removal,
-    RemoveLibraryCommand,
-    RemoveVersionCommand,
     ResolvedVersion,
     ResolveVersionQuery,
     VersionList,
     VersionListQuery,
     VersionOut,
 )
+
+# Field types of the DTOs. Adapters and bridges may not import models, so they take these here.
 from exactdocs.catalog.models import (
     HostKind,
     RefKind,

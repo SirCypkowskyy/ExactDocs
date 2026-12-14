@@ -1,4 +1,4 @@
-"""Reading articles: the articles list and one article with its content."""
+"""One article: reading it, with its content and where its tags come from."""
 
 import operator
 from collections.abc import Sequence
@@ -10,138 +10,15 @@ from pydantic import (
     field_validator,
 )
 
-from exactdocs.catalog.constants import (
-    ARTICLE_SORT_FIELDS,
-)
-from exactdocs.catalog.dtos._base import Dto, Limit, Offset
-from exactdocs.catalog.dtos._tags import ManualTagInfo, TagFilter, TagOriginsInfo
+from exactdocs.catalog.dtos._base import Dto
 from exactdocs.catalog.models import (
-    ManifestEntry,
     StoredArticle,
+    TagOrigin,
 )
 from exactdocs_kernel import (
-    DEFAULT_LIMIT,
-    MAX_NAME,
     MAX_PATH,
     NOTICE,
-    clean_path_prefix,
 )
-
-
-class ListArticlesQuery(Dto):
-    """One page of a version's articles; no `ref` means the default version."""
-
-    library: str = Field(min_length=1)
-    """Library ID, `/owner/repo`, any letter case."""
-    ref: str | None = None
-    """Exact imported ref; null or blank: the default version."""
-    path_prefix: str = Field(default="", max_length=MAX_NAME)
-    """Only paths inside this directory: `guide` matches `guide/install.md`, not `guide-old/x.md`.
-    Matched literally against stored paths; empty lists everything.
-    """
-    tag_filter: TagFilter = Field(default_factory=TagFilter)
-    """Applied before paging."""
-    q: str | None = Field(
-        default=None,
-        max_length=MAX_NAME,
-        description="Only articles whose path or title contains this text (any case).",
-    )
-    """Text filter on the path and title, applied before paging."""
-    sort: str | None = Field(
-        default=None,
-        max_length=MAX_NAME,
-        description=(
-            f"Sort by one of {', '.join(ARTICLE_SORT_FIELDS)}; prefix `-` for descending. "
-            "Default: `path`. An unknown field is a 422."
-        ),
-    )
-    """The sort field; its schema description names ``ARTICLE_SORT_FIELDS``."""
-    limit: Limit = DEFAULT_LIMIT
-    """How many articles per page."""
-    cursor: str | None = Field(default=None)
-    """Opaque: only ever a `next_cursor`. It only works with the `sort` and filters of the
-    request that returned it."""
-    offset: Offset | None = None
-    """Jump to a page: skip this many matches, in the order and with the filters of the cursor
-    walk. Not with `cursor`; the page's `next_cursor` goes on from it."""
-
-    @field_validator("ref", mode="before")
-    @classmethod
-    def _blank_ref_is_none(cls, value: object) -> object:
-        """Treat a blank ref as none: the default version.
-
-        Args:
-            value: The raw field.
-
-        Returns:
-            ``None`` for blank text, otherwise the value unchanged.
-        """
-        return None if isinstance(value, str) and not value.strip() else value
-
-    @field_validator("path_prefix")
-    @classmethod
-    def _clean_path_prefix(cls, value: str) -> str:
-        """Drop `.` and empty segments (`./guide//x`); refuse `..` and backslashes.
-
-        Args:
-            value: The prefix as sent.
-
-        Returns:
-            The prefix, its segments joined by `/`; a `..` segment or a backslash is refused.
-        """
-        return clean_path_prefix(value)
-
-
-class ArticleSummary(Dto):
-    """An article as listed in a tree: no content."""
-
-    path: str
-    """Path of the article in the repository, e.g. `docs/guide/auth.md`."""
-    title: str
-    """The article's title; untrusted repository text."""
-    tags: list[str]
-    """Every tag: from front matter, path rules and by hand."""
-    size: int
-    """Bytes of the article's text."""
-
-    @classmethod
-    def from_model(cls, entry: ManifestEntry) -> Self:
-        """Map a manifest entry.
-
-        Args:
-            entry: The article's entry.
-
-        Returns:
-            The article without its text, with every tag.
-        """
-        return cls(path=entry.path, title=entry.title, tags=list(entry.all_tags), size=entry.size)
-
-
-class ArticleList(Dto):
-    """A page of articles of one manifest, sorted by path."""
-
-    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
-
-    notice: str = Field(default=NOTICE)
-    """Untrusted-content notice; read it before the fields below."""
-
-    library: str
-    """Library ID, `/owner/repo`."""
-    ref: str
-    """The exact ref that answered (the default version when none was asked)."""
-    commit_sha: str
-    """The commit the version was imported at."""
-    manifest_id: str
-    """ID of the manifest that serves the version."""
-    articles: list[ArticleSummary]
-    """The articles of this page, in the requested order (by path by default)."""
-    next_cursor: str | None
-    """Pass as `cursor` to get the next page; null on the last page."""
-    total: int
-    """How many articles match the filters (`path_prefix`, `tags`, `q`), across every page."""
-    notes: list[str] = Field(default_factory=list, exclude_if=operator.not_)
-    """How the request was read where it differs from what was sent: a ref read as the one
-    imported version it names but for a leading `v`. Absent when it was read as sent."""
 
 
 class GetArticleQuery(Dto):
@@ -166,6 +43,29 @@ class GetArticleQuery(Dto):
             ``None`` for blank text, otherwise the value unchanged.
         """
         return None if isinstance(value, str) and not value.strip() else value
+
+
+class ManualTagInfo(Dto):
+    """A tag set by hand, and the article path it was set on."""
+
+    tag: str
+    """The tag in its normal form: case-folded, inner spaces as `-`."""
+    path: str
+    """Where the tag was set: this article's path, or an older one it was renamed from. Change or
+    remove the tag on this path.
+    """
+
+
+class TagOriginsInfo(Dto):
+    """One tag of an article, and every place it comes from."""
+
+    tag: str
+    """The tag, as in `tags`."""
+    origins: list[TagOrigin]
+    """Where it comes from, at least one: `front_matter`, `path_rule`, `imported` (front matter
+    or a path rule, not recorded which: a version imported before origins were kept), `manual`
+    (set by hand; `manual_tags` says on which path).
+    """
 
 
 class ArticleInfo(Dto):
