@@ -188,8 +188,13 @@ def test_new_checker_meets_its_own_rules() -> None:
     assert files
     # shortcut: archcheck has 32 modules at one level; split it into subpackages (#900) once
     # #867, #870 and #890, which all edit it, have merged.
-    layout = {"package-width", "module-family"}
-    assert [item for item in scan(files).diagnostics if item.rule not in layout] == []
+    # Until then its width is pinned here and it has no family, so neither can grow.
+    found = scan(files).diagnostics
+    layout = [item for item in found if item.rule in {"package-width", "module-family"}]
+    assert [item for item in found if item not in layout] == []
+    assert sorted((item.rule, item.symbol, item.value) for item in layout) == [
+        ("package-width", "modules", 32)
+    ]
 
 
 def test_bridge_aliases_resolve_under_the_consumer() -> None:
