@@ -64,6 +64,87 @@ def test_declaration_modules_need_real_declarations() -> None:
     )
 
 
+DTO = "from pydantic import BaseModel\nclass Dto(BaseModel): ..."
+SERVICE = "class Service:\n    store: object\n    def save(self): ..."
+"""Not a declaration: a field and a method that ignores it."""
+
+
+@pytest.mark.parametrize(
+    ("files", "importing", "base", "accepted"),
+    [
+        ({"dtos/_base.py": DTO}, "from exactdocs.catalog.dtos._base import Dto", "Dto", True),
+        (
+            {"dtos/_base.py": DTO},
+            "from exactdocs.catalog.dtos._base import Dto as Base",
+            "Base",
+            True,
+        ),
+        ({"dtos/_base.py": DTO}, "from exactdocs.catalog.dtos import _base", "_base.Dto", True),
+        # Not checked in a sibling: another layer, a re-import, the stdlib, a function.
+        ({"models/_base.py": DTO}, "from exactdocs.catalog.models._base import Dto", "Dto", False),
+        (
+            {"models.py": DTO, "dtos/_base.py": "from exactdocs.catalog.models import Dto"},
+            "from exactdocs.catalog.dtos._base import Dto",
+            "Dto",
+            False,
+        ),
+        (
+            {"dtos/_base.py": "from threading import Thread"},
+            "from exactdocs.catalog.dtos._base import Thread",
+            "Thread",
+            False,
+        ),
+        (
+            {"dtos/_base.py": "def make(): ..."},
+            "from exactdocs.catalog.dtos._base import make",
+            "make",
+            False,
+        ),
+        # A sibling class its own check rejects, and a foreign class with an accepted name.
+        (
+            {"dtos/_base.py": SERVICE},
+            "from exactdocs.catalog.dtos._base import Service",
+            "Service",
+            False,
+        ),
+        (
+            {"dtos/_base.py": DTO, "use_cases.py": SERVICE.replace("Service", "Dto")},
+            (
+                "from exactdocs.catalog.dtos._base import Dto\n"
+                "from exactdocs.catalog.use_cases import Dto as Impl"
+            ),
+            "Impl",
+            False,
+        ),
+    ],
+)
+def test_a_split_layer_accepts_only_declarations_from_its_sibling_modules(
+    files, importing, base, accepted
+) -> None:
+    child = f"{importing}\nclass Query({base}):\n    store: object\n    def save(self): ..."
+    found = scan(
+        {
+            **{f"exactdocs/catalog/{p}": b for p, b in files.items()},
+            "exactdocs/catalog/dtos/_query.py": child,
+        }
+    )
+    flagged = {(item.rule, item.symbol) for item in found.diagnostics}
+    assert (("wrong-declaration", "Query") not in flagged) == accepted
+
+
+@pytest.mark.parametrize(
+    ("base", "accepted"), [("class Boom(Exception): ...", True), (SERVICE, False)]
+)
+def test_a_split_errors_package_judges_sibling_bases_the_same_way(base, accepted) -> None:
+    name = base.split("(")[0].split(":")[0].removeprefix("class ")
+    child = f"from exactdocs.catalog.errors._base import {name}\nclass Other({name}): ..."
+    found = scan(
+        {"exactdocs/catalog/errors/_base.py": base, "exactdocs/catalog/errors/_x.py": child}
+    )
+    flagged = {(item.rule, item.symbol) for item in found.diagnostics}
+    assert (("wrong-declaration", "Other") not in flagged) == accepted
+
+
 def test_constants_include_fixed_tables_and_respect_shadowed_constructors() -> None:
     body = """from typing import Final as F, NewType
 from types import MappingProxyType as freeze

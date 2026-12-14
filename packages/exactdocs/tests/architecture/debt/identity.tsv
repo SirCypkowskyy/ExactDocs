@@ -91,7 +91,6 @@ packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	Ac
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	AccessTokenVerifier	1
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	ExternalTokenVerifier	1
 packages/exactdocs/src/exactdocs/identity/constants/_http.py	declaration-in-interface	CookieAttributes	1	packages/exactdocs/src/exactdocs/identity/constants.py
-packages/exactdocs/src/exactdocs/identity/dtos.py	module-size	lines	1174
 packages/exactdocs/src/exactdocs/identity/errors.py	module-size	lines	256
 packages/exactdocs/src/exactdocs/identity/models.py	module-size	lines	1216
 packages/exactdocs/src/exactdocs/identity/models.py	single-importer	access_username_candidates	1
