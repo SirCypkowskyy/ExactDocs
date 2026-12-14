@@ -249,24 +249,36 @@ diff, one `name: origin -> origin` line per binding, or the statement's first li
 The proof covers `packages/*/src/**/*.py`. Each module that differs is split into its top-level
 statements: functions, classes, assignments together with the docstring below them, and anything
 else that runs on import, such as a registration call. A statement is paired with the one of the
-same name and the same syntax tree, in its own module first and in another module otherwise. The
-tree holds every field but source positions, so decorators, parameters, defaults, annotations,
-docstrings and nested bodies all count. Each statement is paired once.
+same name and the same syntax tree: in its own file first, then in the file git says that file
+was renamed to, and in any other module otherwise. The tree holds every field but source
+positions, so decorators, parameters, defaults, annotations, docstrings and nested bodies all
+count. Each statement is paired once.
+
+The recipe asks git which files were renamed (`git diff -M`). A module whose file was renamed
+is the same module under its new name: an alias of it (`from pkg import old as lib`) still leads
+to it, its names are compared with the names it had, and a module that imported it is looked for
+under its own new name. When another file takes the old name, as `cli/__init__.py` does after
+`cli.py` became `cli/main.py`, the old name stays with that file.
 
 Every module has one table of its names, built from the compiler's symbol table of each of its
 statements. A name leads to the import that binds it and on through re-exports, or to the module
 itself when the module defines or assigns it. The value does not matter: two aliases of one type
-are two names. After pairing, every statement of every module is checked against these tables,
-including modules the change did not touch, and anything the proof cannot follow is a discrepancy.
+are two names. When a module binds a name more than once, the last binding that stands directly
+in its body is the one that counts, and bindings under an `if` or a `try` below it are kept as
+alternatives in their order. An import under `if TYPE_CHECKING:` is its own kind of origin and
+never equals an import that runs. After pairing, every statement of every module is checked
+against these tables, including modules the change did not touch, and anything the proof cannot
+follow is a discrepancy.
 
 | Kind | Meaning |
 |---|---|
 | `changed` | The name exists on both sides with a different tree. The detail is a diff of the two sources. |
-| `vanished` | A base statement has no counterpart, an import nothing in its module read is gone,<br/>a module lost its docstring, or a package lost its `__init__.py` and kept its modules.<br/>A rename shows up as `vanished` and `appeared`. |
-| `appeared` | A head statement has no counterpart, so it is new code. Also a new top-level package,<br/>and an `__init__.py` added to a folder that already had modules. |
+| `vanished` | A base statement has no counterpart, an import nothing in its module read is gone,<br/>a module lost its docstring, its `__getattr__` or its `__dir__`, or a package lost its<br/>`__init__.py` and kept its modules. A renamed definition shows up as `vanished` and `appeared`. |
+| `appeared` | A head statement has no counterpart, so it is new code. Also a new top-level package,<br/>an `__init__.py` added to a folder that already had modules, and a `__getattr__` or<br/>`__dir__` an existing module gained. |
 | `duplicated` | A head statement copies one whose counterpart is already taken. |
-| `unloaded` | A statement that acts on import moved to a module that nothing which loaded its<br/>old module imports, so it may never run. |
-| `reordered` | Statements that share their old and their new module run in another order, the<br/>imports that run after a statement changed, or statements that act run in another order. |
+| `unloaded` | A statement that acts on import moved to a module that some module which loaded<br/>its old module no longer loads. The detail names the first such module. |
+| `reordered` | Statements that share their old and their new module run in another order, the<br/>imports that run after a statement changed, statements that act run in another order, or a<br/>statement that reads state on import may run before one that acted above it. |
+| `loaded` | An import in a module that exists on both sides loads a module it did not load before. |
 | `rebound` | Something a statement or a module takes from its surroundings changed (list below). |
 | `exports` | A module's `__all__` names another set, appeared, went away,<br/>or is not one literal list of names. |
 
@@ -279,14 +291,14 @@ including modules the change did not touch, and anything the proof cannot follow
   name its module does not have, or a name that is neither bound nor a builtin;
 - `__file__`, `__package__`, `__name__`, `__doc__`, `globals()`, `locals()`, `vars()`, `dir()`,
   `eval` and `exec` in a statement whose module or file changed, which includes a module turned
-  into a package;
+  into a package. `dir(thing)` and `vars(thing)` read their argument and do not count;
 - an import inside a body, relative or absolute, that leads somewhere else from the new module,
   and an attribute read from a module imported there;
 - a `global` write that now lands in another module's namespace;
 - a dropped `import a.b` under a reader of `a`, a changed `from __future__` import and a changed
   encoding declaration;
 - a name a module still offers under the same spelling but bound to something else;
-- a new submodule named like something its package already binds;
+- a new submodule named like something its package binds, or bound before the change;
 - a string constant that still names a removed module or a definition by the path it left
   (`"pkg.old.helper"`, `"pkg.old:helper"`).
 
@@ -296,15 +308,36 @@ A statement acts on import unless it is a function, a class or an assignment to 
 whose decorators, calls and base classes are all known to register nothing. That list is `INERT`
 in `moveproof/constants.py`: dataclasses, pydantic models and fields, `re.compile`,
 `logging.getLogger`, builtin containers and exceptions and a few more. A class of this
-repository counts when its own bases do and it defines no `__init_subclass__`. Everything else
-acts: a call, an unknown decorator or base class, an assignment to an attribute or an item, and
-any `if`, `for`, `try` or `with` block.
+repository counts when its own bases do and it binds no `__init_subclass__`, by `def` or by
+assignment. Everything else acts: a call, an unknown decorator or base class, an assignment to
+an attribute or an item, and any `if`, `for`, `try` or `with` block.
 
 A statement that acts and moved has to be loaded by an import in the body of the module it
 left. Failing that, every module that imported the old one has to load the new one, and the old
-module may hold nothing else that acts. Statements that act and come from one module keep their
-order: one that stayed runs at its line, one that left runs at the line of the import that loads
-its new module.
+module may hold nothing else that acts. An importer whose file is gone is looked for in the
+module its file was renamed to and in the modules its statements went to. Statements that act
+and come from one module keep their order: one that stayed runs at its line, one that left runs
+at the line of the import that loads its new module.
+
+A statement that only defines something may still read state when it runs.
+`SUPPORTED = frozenset(PARSERS)` evaluates `PARSERS` on import, and so does a default argument
+or a class body. Such a statement has to run after every statement that acted above it in its
+old module, by the same lines. A name counts as state unless it is a module, a builtin, or bound
+once to a function, a class, a literal or a value annotated with a type that cannot change
+(`IMMUTABLE` in the constants: `str`, `int`, `tuple`, `frozenset`, `Path` and a few more).
+Outside the repository a module imported whole and the entries of `INERT` are known, and a name
+of the standard library is looked up: `re.DOTALL` is fixed, `os.environ` is state. Any other
+name of an installed package counts as state. Plain functions and classes are free to move.
+
+### What a module loads
+
+For each module that exists on both sides the proof follows its body imports and reports a
+module that importing it did not load before: an existing module of the repository, a new one
+whose statements were not loaded, or an installed package nothing in reach imported. This is how
+an eager import added to a package's `__init__.py` shows up, with the optional dependency behind
+it. A new module that received statements which were already loaded is followed through its own
+imports instead, and so is a package on the way whose `__init__.py` holds only imports. The
+standard library is always there and is not reported.
 
 ### What may change
 
@@ -315,9 +348,10 @@ stand anywhere among the imports, as long as it comes before the statements that
 after the definition. A new module may create its own logger with `logging.getLogger(__name__)`,
 and a statement that reads its module's logger reads the one of the module it moved to.
 
-Three things need a pull request of their own before the move: a rename (dropping a leading
-underscore is one), a new `__all__`, and turning a module into a package when its bodies read
-`__file__` or use relative imports.
+A file may be renamed along with the modules that import it. Three things need a pull request
+of their own before the move: renaming a definition (dropping a leading underscore is one), a
+new `__all__`, and turning a module into a package when its bodies read `__file__` or use
+relative imports.
 
 ### What the proof cannot see
 
@@ -326,15 +360,29 @@ underscore is one), a new `__all__`, and turning a module into a package when it
   in `pyproject.toml`, documentation. The changed ones are listed in `unchecked`.
 - **Import order between modules.** The proof places a moved statement at the import that
   loads its new module from the old one. If something else imports the new module first, the
-  statement runs earlier, and the proof does not see it. An import added for its effect is not
-  reported either.
-- **Names built at run time.** `getattr`, `importlib.import_module`, `sys.modules`, a module
-  `__getattr__` and strings other than annotations and dotted paths, such as the first argument
-  of `cast`. Attributes are followed on imported modules only: after `m = module`, `m.helper`
-  is not.
+  statement runs earlier, and the proof does not see it.
+- **Imports that may not run.** Only imports that stand directly in a module body count as
+  loading something. One under `try`, `if` or inside a function is followed for its names and
+  not for what it loads. For an installed package the proof compares the module an import names,
+  so `from pkg import submodule` is judged as `pkg`.
+- **Names built at run time.** `getattr`, `importlib.import_module`, `sys.modules`, what a
+  module `__getattr__` answers, and strings other than annotations and dotted paths. Names in
+  the type given to `cast` and in annotations of local variables only keep their import from
+  being reported as dropped. Attributes are followed on imported modules only: after
+  `m = module`, `m.helper` is not.
+- **Reads between two bindings.** A module's table holds what a name leads to once the module
+  has run. A statement in the same body that reads the name before a later binding replaces it
+  is compared against the later one.
 - **What an expression does.** Operators, subscripts and attribute reads are taken to compute a
-  value and nothing else. The `INERT` list is a claim about the listed libraries that the proof
-  does not check.
+  value and nothing else. The `INERT` and `IMMUTABLE` lists are claims about the listed
+  libraries and types that the proof does not check. To tell a constant of the standard library
+  from a container it imports that one module of the standard library, and nothing else.
+- **Which files were renamed.** Git decides that from how similar two files are. A rename it
+  misses costs findings: the module is then compared as a deleted one and a new one. A rename it
+  reports stands for the module as a whole, and the statements and names are still compared one
+  by one.
+- **Type-checking guards.** Only `if TYPE_CHECKING:` and `if typing.TYPE_CHECKING:` are read as
+  such. Any other spelling is an ordinary branch.
 - **Loggers.** A logger named after its module gets another name when the statement moves, and
   the proof accepts that.
 - **Not a behaviour check.** A run without discrepancies says the definitions are intact and

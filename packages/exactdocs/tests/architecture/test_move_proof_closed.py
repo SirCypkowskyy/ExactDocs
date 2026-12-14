@@ -176,9 +176,17 @@ def test_a_moved_statement_cannot_reach_into_its_module_namespace(call: str) -> 
     source = f"def use():\n    return {call}\n"
     name = call.partition("(")[0]
     assert found(tree(a=source), tree(b=source), "rebound") == [
-        ("use", f"{name}: {name} in app.a -> {name} in app.b")
+        ("use", f"{name}: the names of app.a -> the names of app.b")
     ]
     assert prove(tree(a=source), tree(a=source + "\n")).passed
+
+
+@pytest.mark.parametrize("call", ["dir(thing)", "vars(thing)"])
+def test_a_builtin_that_is_given_an_object_reads_the_object(call: str) -> None:
+    source = f"def use(thing):\n    return {call}\n"
+    assert prove(tree(a=source), tree(b=source)).passed
+    passed = f"def use(thing, read={call.partition('(')[0]}):\n    return read()\n"
+    assert found(tree(a=passed), tree(b=passed), "rebound")
 
 
 def test_a_new_top_level_package_is_not_a_move() -> None:
@@ -191,4 +199,33 @@ def test_a_relative_import_that_leaves_the_tree_cannot_be_followed() -> None:
     top = tree({"__init__": "helper = 1\n"})
     assert found({**top, **tree({"zz/a": source})}, {**top, "top.py": source}, "rebound") == [
         ("load", "from .. import helper: app.helper -> unresolved")
+    ]
+
+
+def test_an_import_kept_for_a_type_checker_is_read() -> None:
+    source = (
+        "from typing import IO, cast\nfrom app.x import Model\n\n"
+        "def use(loaded):\n    source: IO[bytes] | None = None\n"
+        "    return cast('Model', loaded), source\n"
+    )
+    homes = {"x": "class Model: ...\n"}
+    head = tree(a="from app.b import use\n", b=source, **homes)
+    assert prove(tree(a=source, **homes), head).passed
+    unread = source.replace("import IO, cast", "import IO, Any, cast")
+    assert found(tree(a=unread, **homes), head, "vanished") == [
+        (
+            "from typing import Any",
+            "nothing in its module read it, so it ran for its effect or its name",
+        )
+    ]
+
+
+def test_a_string_may_name_a_new_module_that_took_a_moved_name() -> None:
+    cli = "def main():\n    return 1\n\ndef serve():\n    return 2\n"
+    base = tree(cli=cli, c="ENTRY = 'none'\n")
+    head = tree({"cli/__init__": "", "cli/main": cli}, c="ENTRY = 'app.cli.main:serve'\n")
+    assert [name for name, detail in found(base, head, "rebound") if "string" in detail] == []
+    stale = tree({"cli/__init__": "", "cli/main": cli}, c="ENTRY = 'app.cli:serve'\n")
+    assert [name for name, detail in found(base, stale, "rebound") if "string" in detail] == [
+        "app.cli:serve"
     ]

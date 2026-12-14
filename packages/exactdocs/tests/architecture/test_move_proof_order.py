@@ -41,7 +41,7 @@ def test_a_statement_that_acts_cannot_move_where_nothing_loads_it(acting: str) -
     base = tree(cli=START + acting, **REG)
     extra = {"extra": START + acting}
     assert found(base, tree(cli=START, **extra, **REG), "unloaded")[0][1] == (
-        "nothing that imported app.cli imports app.extra, so it may never run"
+        "app.main does not load app.extra as importing app.cli did, so it may never run"
     )
     assert prove(base, tree(cli=START + "import app.extra\n", **extra, **REG)).passed
     carried = {**REG, "main": "import app.cli\nimport app.extra\n"}
@@ -56,11 +56,77 @@ def test_a_statement_that_acts_cannot_move_where_nothing_loads_it(acting: str) -
         "@dataclass(frozen=True)\nclass Job:\n    size: int = 1\n",
         "LIMITS = frozenset({1, 2})\n",
         "class JobError(ValueError):\n    pass\n",
+        "LIMIT: Final[int] = 3\nDOUBLE = (LIMIT, len('ab'))\n",
+        "FLAGS = (re.DOTALL, Final)\n",
     ],
-    ids=["def", "plain-base", "dataclass", "constant", "exception"],
+    ids=["def", "plain-base", "dataclass", "constant", "exception", "fixed-constant", "library"],
 )
-def test_a_statement_that_only_defines_may_move_anywhere(inert: str) -> None:
-    assert prove(tree(cli=START + inert, **REG), tree(cli=START, extra=START + inert, **REG)).passed
+def test_a_statement_that_only_defines_may_move_above_statements_that_act(inert: str) -> None:
+    start = "import re\nfrom typing import Final\n" + START
+    base = tree(cli=start + "register(1)\n" + inert, **REG)
+    hoisted = start + "import app.extra\nregister(1)\n"
+    assert prove(base, tree(cli=hoisted, extra=start + inert, **REG)).passed
+
+
+FILLED = (
+    "import app.registry\nfrom app.registry import PARSERS\n\n"
+    "def parse_md(text):\n    return text\n\n"
+    "PARSERS['md'] = parse_md\nPARSERS['rst'] = parse_md\n"
+)
+
+
+@pytest.mark.parametrize(
+    "reader",
+    [
+        "SUPPORTED = frozenset(PARSERS)\n",
+        "SUPPORTED = (*PARSERS,)\n",
+        "def supported(known=tuple(PARSERS)):\n    return known\n",
+        "class Supported:\n    names = sorted_names = list(PARSERS)\n",
+        "SUPPORTED = frozenset(app.registry.PARSERS)\n",
+    ],
+    ids=["call", "no-call", "default", "class-body", "module-attribute"],
+)
+def test_a_definition_that_reads_state_cannot_overtake_what_fills_it(reader: str) -> None:
+    registry = {"registry": "PARSERS = {}\n"}
+    name = "Supported" if "class" in reader else "supported" if "def" in reader else "SUPPORTED"
+    formats = {"formats": "import app.registry\nfrom app.registry import PARSERS\n\n" + reader}
+    hoisted = tree(old=f"from app.formats import {name}\n" + FILLED, **formats, **registry)
+    assert found(tree(old=FILLED + reader, **registry), hoisted, "reordered") == [
+        (
+            name,
+            "reads state on import and may now run before <statement> (PARSERS['md'] = parse_md)",
+        )
+    ]
+    below = tree(old=FILLED + f"from app.formats import {name}\n", **formats, **registry)
+    assert prove(tree(old=FILLED + reader, **registry), below).passed
+    apart = tree(old=FILLED, main="import app.old\nimport app.formats\n", **formats, **registry)
+    base = tree(old=FILLED + reader, main="import app.old\n", **registry)
+    assert [name for name, _ in found(base, apart, "reordered")] == [name]
+
+
+@pytest.mark.parametrize(
+    "state",
+    ["SEEN = (*os.environ,)\n", "SEEN = (*TABLE,)\n"],
+    ids=["library-container", "installed-name"],
+)
+def test_a_name_from_outside_the_tree_is_state_unless_it_is_known(state: str) -> None:
+    start = "import os\nfrom ext import TABLE\n" + START
+    base = tree(cli=start + "register(1)\n" + state, **REG)
+    hoisted = tree(
+        cli=start + "from app.extra import SEEN\nregister(1)\n", extra=start + state, **REG
+    )
+    assert [name for name, _ in found(base, hoisted, "reordered")] == ["SEEN"]
+
+
+def test_a_subclass_hook_bound_by_assignment_still_runs_for_subclasses() -> None:
+    hooked = (
+        "def _register(cls):\n    pass\n\n"
+        "class Hooked:\n    __init_subclass__ = classmethod(_register)\n"
+    )
+    job = "from app.reg import Hooked\n\nclass Job(Hooked):\n    pass\n"
+    base = tree(cli=job, reg=hooked, main="import app.cli\n")
+    head = tree(cli="", extra=job, reg=hooked, main="import app.cli\n")
+    assert [name for name, _ in found(base, head, "unloaded")] == ["Job"]
 
 
 def test_statements_that_act_keep_their_turn_across_modules() -> None:

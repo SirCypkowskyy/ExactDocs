@@ -1,0 +1,72 @@
+"""Importing a module that exists on both sides loads what it loaded before."""
+
+from move_cases import found, tree
+from moveproof import prove
+
+ONE = "def helper():\n    return 1\n"
+HEAVY = "import chromadb\n\ndef run():\n    return chromadb\n"
+
+
+def test_an_import_added_to_a_package_loads_a_module_that_stayed_unloaded() -> None:
+    base = tree({"pkg/__init__": '"""Package."""\n', "pkg/heavy": HEAVY, "pkg/light": ONE})
+    eager = '"""Package."""\n\nfrom app.pkg.heavy import run\n'
+    assert found(base, {**base, **tree({"pkg/__init__": eager})}, "loaded") == [
+        (
+            "from app.pkg.heavy import run",
+            "importing app.pkg now loads app.pkg.heavy, which it did not before",
+        )
+    ]
+    light = '"""Package."""\n\nfrom app.pkg.light import helper\n'
+    loaded = {**base, **tree({"pkg/__init__": light, "main": "import app.pkg.light\n"})}
+    assert found({**base, **tree(main="import app.pkg.light\n")}, loaded, "loaded") == [
+        (
+            "from app.pkg.light import helper",
+            "importing app.pkg now loads app.pkg.light, which it did not before",
+        )
+    ]
+
+
+def test_a_module_may_load_the_new_home_of_its_own_statements() -> None:
+    old = "import json\n\n" + ONE + "\ndef other():\n    return json\n"
+    head = tree(
+        old="import json\nfrom app.new import helper\n\ndef other():\n    return json\n", new=ONE
+    )
+    assert prove(tree(old=old), head).passed
+    foreign = tree(old=old, third=HEAVY)
+    taken = tree(
+        old=old.replace("import json\n", "import json\nfrom app.fresh import run\n"),
+        third="from app.fresh import run\n",
+        fresh=HEAVY,
+    )
+    assert found(foreign, taken, "loaded") == [
+        (
+            "from app.fresh import run",
+            "importing app.old now loads app.fresh, which it did not before",
+        )
+    ]
+
+
+def test_a_new_import_of_an_installed_package_is_reported_once() -> None:
+    plain = "import os\n\n" + ONE
+    extra = plain.replace("import os\n", "import os\nimport re\nfrom google.cloud import storage\n")
+    assert found(tree(a=plain), tree(a=extra), "loaded") == [
+        (
+            "from google.cloud import storage",
+            "importing app.a now loads google.cloud, which it did not before",
+        )
+    ]
+    via = tree(
+        a=plain.replace("import os\n", "import os\nimport app.b\n"), b="import google.cloud\n"
+    )
+    assert prove({**tree(a=plain), **tree(b="import google.cloud\n")}, via).passed is False
+    assert prove(via, {**via, **tree(a=via["packages/app/src/app/a.py"] + "\n")}).passed
+
+
+def test_a_package_on_the_way_counts_for_what_its_init_runs() -> None:
+    user = "from app.deep.leaf import helper\n"
+    base = tree({"deep/__init__": "", "deep/leaf": ONE, "deep/side": HEAVY}, user="")
+    assert prove(base, {**base, **tree(user=user)}).passed is False
+    quiet = tree(
+        {"deep/__init__": "", "deep/leaf": ONE, "deep/side": HEAVY}, user="import app.deep.leaf\n"
+    )
+    assert prove(quiet, {**quiet, **tree(user="import app.deep.leaf\n" + user)}).passed

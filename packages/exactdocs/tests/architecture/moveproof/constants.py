@@ -1,4 +1,4 @@
-"""Names, paths and finding kinds of the move proof."""
+"""Names, paths and known callables of the move proof."""
 
 import ast
 from pathlib import Path
@@ -32,12 +32,16 @@ NAMESPACE_BUILTINS: Final[frozenset[str]] = frozenset(
     {"dir", "eval", "exec", "globals", "locals", "vars"}
 )
 """Builtins that read or write the namespace of the module they are called in."""
-STAR: Final[str] = "*"
-"""Stands in a module's table for the names of a star import, which cannot be listed."""
-DEFINED: Final[str] = ""
-"""Target of a name its own module defines, as opposed to one it imports."""
+ARGUMENT_READERS: Final[frozenset[str]] = frozenset({"dir", "vars"})
+"""Namespace builtins that read their argument instead when they are called with one."""
+TYPING_FLAG: Final[str] = "TYPE_CHECKING"
+"""Flag of ``typing`` that is false when a module runs, so what it guards is never bound."""
+CAST: Final[str] = "cast"
+"""Function of ``typing`` whose first argument is a type no statement evaluates."""
+MODULE_HOOKS: Final[frozenset[str]] = frozenset({"__dir__", "__getattr__"})
+"""Functions a module defines to answer for names it does not bind."""
 SEVERAL: Final[str] = " | "
-"""Joins the origins of a name that is bound in more than one way."""
+"""Printed between the origins of a name that is bound in more than one way."""
 IMPORTABLE: Final[frozenset[str]] = frozenset({".pth", ".pyc", ".pyd", ".pyo", ".so"})
 """Suffixes of files Python can load in place of a source the proof reads."""
 COOKIE: Final[str] = r"^[ \t\f]*#.*?coding[:=][ \t]*([-\w.]+)"
@@ -62,13 +66,18 @@ LOGGER: Final[str] = "logging.getLogger"
 INERT: Final[frozenset[str]] = frozenset(
     {
         "abc.abstractmethod",
+        "builtins.bool",
+        "builtins.bytes",
         "builtins.classmethod",
         "builtins.dict",
+        "builtins.float",
         "builtins.frozenset",
+        "builtins.int",
         "builtins.len",
         "builtins.list",
         "builtins.object",
         "builtins.property",
+        "builtins.range",
         "builtins.set",
         "builtins.staticmethod",
         "builtins.str",
@@ -83,6 +92,8 @@ INERT: Final[frozenset[str]] = frozenset(
         "enum.StrEnum",
         "functools.cache",
         "functools.lru_cache",
+        "ipaddress.IPv4Network",
+        "ipaddress.IPv6Network",
         "logging.getLogger",
         "pathlib.Path",
         "pydantic.BaseModel",
@@ -110,28 +121,28 @@ INERT: Final[frozenset[str]] = frozenset(
 """Callees, decorators and base classes that register nothing when a module is imported.
 
 Builtin exceptions and methods of literals count as well. Everything else is taken to act."""
-BUILTIN: Final[str] = "builtin"
-"""Origin of a name its module does not bind and the builtins provide."""
-UNRESOLVED: Final[str] = "unresolved"
-"""Origin the proof cannot follow, which is a discrepancy on either side."""
+FINAL: Final[str] = "Final"
+"""Qualifier around the type of a constant, which says nothing about the value itself."""
+IMMUTABLE: Final[frozenset[str]] = frozenset(
+    {
+        "Decimal",
+        "Path",
+        "Pattern",
+        "PurePosixPath",
+        "UUID",
+        "bool",
+        "bytes",
+        "float",
+        "frozenset",
+        "int",
+        "range",
+        "str",
+        "timedelta",
+        "tuple",
+    }
+)
+"""Types whose values cannot change after they are built, by the last name of an annotation."""
+FIXED_VALUES: Final[tuple[type, ...]] = (bool, bytes, float, frozenset, int, str, tuple, type(None))
+"""Types of the values a standard-library name may hold without holding state."""
 UNBOUND: Final[str] = "unbound"
 """Printed for a name a module no longer binds."""
-
-MOVED: Final[str] = "moved"
-"""The same statement, now in another module."""
-CHANGED: Final[str] = "changed"
-"""A statement of that name exists on both sides with a different syntax tree."""
-VANISHED: Final[str] = "vanished"
-"""A base statement or effect-only import with no counterpart at the head."""
-APPEARED: Final[str] = "appeared"
-"""A head statement with no counterpart at the base."""
-DUPLICATED: Final[str] = "duplicated"
-"""A head statement copying a base statement that already has its counterpart."""
-REBOUND: Final[str] = "rebound"
-"""A name that now comes from somewhere else, or from somewhere the proof cannot follow."""
-UNLOADED: Final[str] = "unloaded"
-"""A moved statement that acts on import, in a module nothing that loaded its old one imports."""
-REORDERED: Final[str] = "reordered"
-"""A statement that runs in another order than the ones it shares both modules with."""
-EXPORTED: Final[str] = "exports"
-"""A module whose export list names other things than before, or cannot be read."""

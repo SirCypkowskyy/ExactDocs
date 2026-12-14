@@ -138,7 +138,7 @@ def test_a_covered_source_the_proof_did_not_read_stops_it(repo, monkeypatch, cap
 def test_the_move_proof_follows_the_repository_rules() -> None:
     here = Path(__file__).parent
     files = [
-        *sorted((here / "moveproof").glob("*.py")),
+        *sorted((here / "moveproof").rglob("*.py")),
         here / "prove_move.py",
         here / "local_git.py",
     ]

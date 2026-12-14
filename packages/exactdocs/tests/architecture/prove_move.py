@@ -71,7 +71,9 @@ def compare(root: Path, base: str, head: str) -> Report:
     if missed := [path for path in unchecked if PurePosixPath(path).full_match(SOURCES)]:
         message = f"covered sources that could not be read: {', '.join(missed)}"
         raise ValueError(message)
-    verdict = prove(before, after)
+    listed = git(root, "diff", "-M", "--diff-filter=R", "--name-status", "-z", base, head)
+    names = listed.decode().split("\0")
+    verdict = prove(before, after, dict(zip(names[1::3], names[2::3], strict=False)))
     if verdict.passed and not verdict.compared:
         message = f"no statement under {SOURCES} is in a changed module, so nothing was proved"
         raise ValueError(message)

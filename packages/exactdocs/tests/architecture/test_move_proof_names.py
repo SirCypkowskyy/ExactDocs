@@ -63,8 +63,16 @@ def test_an_attribute_of_a_module_imported_in_a_body_is_followed(body: str, read
 def test_a_new_submodule_cannot_take_the_name_of_a_package_attribute() -> None:
     head = tree({"pkg/__init__": "from app.pkg.helper import helper\n", "pkg/helper": ONE})
     assert found(tree({"pkg/__init__": ONE}), head, "rebound") == [
-        ("app.pkg.helper", "its package already binds helper, to app.pkg.helper.helper")
+        (
+            "app.pkg.helper",
+            "app.pkg binds helper to app.pkg.helper.helper, which this module replaces",
+        )
     ]
+    gone = tree({"pkg/__init__": "", "pkg/helper": ONE})
+    assert found(tree({"pkg/__init__": ONE}), gone, "rebound")[0] == (
+        "app.pkg.helper",
+        "app.pkg bound helper and no longer does, so the name now leads to this module",
+    )
     named = tree({"pkg/__init__": "from app.pkg._helper import helper\n", "pkg/_helper": ONE})
     assert prove(tree({"pkg/__init__": ONE}), named).passed
 
@@ -107,3 +115,49 @@ def test_the_encoding_and_the_docstring_belong_to_the_module() -> None:
     about = '"""About."""\n'
     assert kinds(prove(tree(a=about + ONE), tree(a=ONE))) == [("vanished", "app.a.__doc__")]
     assert prove(tree(a=about + ONE), tree(a='"""Else."""\n' + ONE)).passed
+
+
+def test_a_name_imported_for_the_type_checker_is_not_there_at_run_time() -> None:
+    limit = {"limits": "class Limit:\n    value = 3\n"}
+    clamp = "def clamp(value):\n    return Limit()\n"
+    guarded = "from typing import TYPE_CHECKING\n\nif TYPE_CHECKING:\n"
+    guarded += "    from app.limits import Limit\n\n"
+    base = tree(old="from app.limits import Limit\n\n" + clamp, **limit)
+    head = tree(old="from app.new import clamp\n", new=guarded + clamp, **limit)
+    assert found(base, head, "rebound")[0] == (
+        "clamp",
+        "Limit: app.limits.Limit -> app.limits.Limit (type checking only)",
+    )
+    note = "def clamp(value: 'Limit'):\n    return value\n"
+    assert prove(tree(old=guarded + note, **limit), tree(new=guarded + note, **limit)).passed
+
+
+def test_the_last_binding_in_a_module_body_is_the_one_readers_get() -> None:
+    homes = {"a": "def helper():\n    return 1\n", "b": "def helper():\n    return 2\n"}
+    use = "\ndef use():\n    return helper()\n"
+    first, second = "from app.b import helper\n", "from app.a import helper\n"
+    assert found(
+        tree(c=first + second + use, **homes), tree(c=second + first + use, **homes), "rebound"
+    )[0] == (
+        "use",
+        "helper: app.a.helper -> app.b.helper",
+    )
+    read = "def read():\n    return TIMEOUT\n"
+    base = tree(old="TIMEOUT = 3\nTIMEOUT = 50\n" + read)
+    head = tree(old="from app.new import TIMEOUT\nTIMEOUT = 3\n" + read, new="TIMEOUT = 50\n")
+    assert ("read", "TIMEOUT: app.new.TIMEOUT | app.old.TIMEOUT -> app.old.TIMEOUT") in found(
+        base, head, "rebound"
+    )
+    branch = "try:\n    from app.a import helper\nexcept ImportError:\n    helper = None\n"
+    assert prove(tree(c=branch + use, **homes), tree(d=branch + use, **homes)).passed
+
+
+@pytest.mark.parametrize("hook", ["__getattr__", "__dir__"])
+def test_a_module_keeps_the_function_that_answers_for_missing_names(hook: str) -> None:
+    lazy = f"def {hook}(name=None):\n    return []\n"
+    head = tree(old=ONE, new=lazy)
+    assert kinds(prove(tree(old=ONE + lazy), head)) == [("vanished", f"app.old.{hook}")]
+    assert kinds(prove(tree(old=ONE, new=ONE + "\n"), tree(old=ONE, new=ONE + lazy)))[-1] == (
+        "appeared",
+        f"app.new.{hook}",
+    )

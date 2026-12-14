@@ -13,9 +13,11 @@ def tree(nested: dict[str, str] | None = None, /, **files: str) -> dict[str, str
     return {f"{SRC}/{name}.py": source for name, source in {**(nested or {}), **files}.items()}
 
 
-def found(base: dict[str, str], head: dict[str, str], kind: str) -> list[tuple[str, str]]:
+def found(
+    base: dict[str, str], head: dict[str, str], kind: str, renames: dict[str, str] | None = None
+) -> list[tuple[str, str]]:
     """Name and detail of every discrepancy of one kind."""
-    verdict = prove(base, head)
+    verdict = prove(base, head, renames or {})
     return [(f.name, f.detail) for f in verdict.discrepancies if f.kind == kind]
 
 
