@@ -131,6 +131,8 @@ ignore = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
+# Pydantic copies a mutable default per instance; ruff cannot see a base imported from _base.
+"**/dtos/_*.py" = ["mutable-class-default"]
 "**/tests/**" = [
     "assert",
     "D",
