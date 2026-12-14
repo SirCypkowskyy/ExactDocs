@@ -2,7 +2,6 @@
 
 import ast
 from collections.abc import Iterator
-from itertools import pairwise
 
 from archcheck.constants import ARG_ENTRY, SECTION
 
@@ -26,6 +25,20 @@ def name_of(node: ast.expr) -> str:
             return ""
 
 
+def docstring_text(node: ast.stmt | None) -> str | None:
+    """Read a bare string literal, which is a docstring where it follows an assignment.
+
+    Args:
+        node: The statement after an assignment, or None at the end of a body.
+
+    Returns:
+        The literal's text, or None when ``node`` is no string expression statement.
+    """
+    if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+        return node.value.value if isinstance(node.value.value, str) else None
+    return None
+
+
 def is_docstring(node: ast.stmt | None) -> bool:
     """Tell whether a statement is a bare string literal (an attribute docstring).
 
@@ -35,11 +48,20 @@ def is_docstring(node: ast.stmt | None) -> bool:
     Returns:
         True when ``node`` is a string expression statement.
     """
-    return (
-        isinstance(node, ast.Expr)
-        and isinstance(node.value, ast.Constant)
-        and isinstance(node.value.value, str)
-    )
+    return docstring_text(node) is not None
+
+
+def attribute_docstrings(body: list[ast.stmt]) -> Iterator[tuple[ast.stmt, str | None]]:
+    """Pair each statement of a body with the string literal on the next line.
+
+    Args:
+        body: A module or class body.
+
+    Yields:
+        Each statement and the attribute docstring that follows it, if any.
+    """
+    for index, node in enumerate(body):
+        yield node, docstring_text(body[index + 1] if index + 1 < len(body) else None)
 
 
 def followed_by_docstring(body: list[ast.stmt]) -> Iterator[tuple[ast.stmt, str]]:
@@ -51,14 +73,8 @@ def followed_by_docstring(body: list[ast.stmt]) -> Iterator[tuple[ast.stmt, str]
     Yields:
         Each statement and its docstring; an empty string when none follows it.
     """
-    for node, following in pairwise([*body, None]):
-        match following:
-            case ast.Expr(value=ast.Constant(value=str(text))):
-                pass
-            case _:
-                text = ""
-        if node is not None:
-            yield node, text
+    for node, text in attribute_docstrings(body):
+        yield node, text or ""
 
 
 def sections(docstring: str) -> dict[str, list[str]]:
