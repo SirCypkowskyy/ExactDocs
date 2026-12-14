@@ -32,6 +32,7 @@ from exactdocs.identity.dtos import (
     TokenListQuery,
     UserListQuery,
 )
+from exactdocs.identity.models import LibraryRole
 from exactdocs.identity.module import IdentityModule
 from exactdocs_kernel import MAX_OFFSET, CursorWithOffsetError
 
@@ -111,12 +112,16 @@ async def world() -> World:
                 library=LIBRARY,
                 kind="user",
                 subject=name,
-                role=("viewer", "contributor")[n % 2],
+                role=(LibraryRole.VIEWER, LibraryRole.CONTRIBUTOR)[n % 2],
             )
         )
     await identity.grant_library_role(
         GrantLibraryRoleCommand(
-            caller_id=ada.id, library=LIBRARY, kind="group", subject="writers", role="viewer"
+            caller_id=ada.id,
+            library=LIBRARY,
+            kind="group",
+            subject="writers",
+            role=LibraryRole.VIEWER,
         )
     )
     for name in ("laptop", "ci-main", "ci-nightly", "desk", "phone"):

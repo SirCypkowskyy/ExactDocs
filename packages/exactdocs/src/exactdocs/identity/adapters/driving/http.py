@@ -485,7 +485,7 @@ def build_operator(*, caller: CurrentCaller, action: str) -> Callable[..., Await
         Raises:
             NotAnOperatorError: The account is not an ``admin``.
         """
-        if account.role != Role.ADMIN.value:
+        if account.role is not Role.ADMIN:
             raise NotAnOperatorError(action)
 
     return operator
