@@ -5,6 +5,7 @@ from collections import Counter
 from archcheck._bridges import bridges
 from archcheck._builders import builders
 from archcheck._domain_metrics import DomainMetrics
+from archcheck._exposure import exposure
 from archcheck._graph import edges
 from archcheck._index import Index
 from archcheck._module_metrics import ModuleMetrics
@@ -26,7 +27,7 @@ def analyze(modules: list[Module]) -> Report:
         Typed inventory.
     """
     index = Index(modules)
-    findings = []
+    findings = list(exposure(modules, index))
     dependencies = {}
     factories = {}
     links = {}

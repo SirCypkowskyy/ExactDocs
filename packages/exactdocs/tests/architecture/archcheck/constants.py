@@ -233,7 +233,14 @@ CHECKER: Final[Path] = DEBT.with_name("check_debt.py")
 ADOPTED: Final[Path] = DEBT.with_name("adopted")
 """One file per rule added after the ratchet, named after the rule, with the rows it found first."""
 ADOPTABLE_RULES: Final[frozenset[str]] = frozenset(
-    {"builder-tuple", "package-width", "module-family", "module-name"}
+    {
+        "builder-tuple",
+        "package-width",
+        "module-family",
+        "module-name",
+        "single-importer",
+        "duplicate-export",
+    }
 )
 """Rules added after the ratchet. Only these may have a list in ``adopted/``."""
 ADOPTED_TUPLES: Final[Path] = ADOPTED / "builder-tuple.tsv"
@@ -257,3 +264,18 @@ RESULT_WRAPPERS: Final[frozenset[str]] = frozenset(
 """Generic annotations whose first (``Annotated``) or last argument is the result's type."""
 TYPING_MODULES: Final[tuple[str, ...]] = ("typing.", "collections.abc.")
 """Prefixes of the standard modules that define the two sets above."""
+STORED_TYPES: Final[Path] = Path(__file__).resolve().parents[2] / "ingestion"
+"""Holds ``jobs-*-types.txt`` and ``jobs-*-errors.txt``: import paths that stored job steps name."""
+EXTERNAL_CONTRACTS: Final[frozenset[str]] = frozenset(
+    {
+        # The ``exactdocs`` console script in packages/exactdocs/pyproject.toml.
+        "exactdocs.bootstrap.cli.main",
+        *(
+            path
+            for file in sorted(STORED_TYPES.glob("jobs-*.txt"))
+            for path in file.read_text(encoding="utf-8").split()
+        ),
+    }
+)
+"""Names a caller outside the source reaches by path, exempt from single-importer and
+duplicate-export. A stored step keeps its old path after its class moves."""

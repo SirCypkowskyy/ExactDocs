@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859 |
+| **Issue** | #806, #859, #871 |
 
 ## Context
 
@@ -47,18 +47,20 @@ stale allowances, even if a PR edits the ledger to match new violations.
 ## Adding a rule
 
 A rule added after the ratchet starts with findings nobody has fixed yet. Its first rows go
-into `packages/exactdocs/tests/architecture/adopted/<rule>.tsv`, in the ledger's format: the
-builder result check (#869) found 47 positional results in 32 builders, and the package layout
-rules (#893) found 8 crowded directories, 8 sibling families and 7 module names. A base without
-a rule's file predates the rule. CI then compares that rule's rows with the file as if the base
+into `packages/exactdocs/tests/architecture/adopted/<rule>.tsv`, in the ledger's format. The
+builder result check (#869) found 47 positional results in 32 builders. The package layout
+rules (#893) found 8 crowded directories, 8 sibling families and 7 module names. The exposure
+rules (#871) found 203 public functions with one importer and 11 second export paths. A base
+without a rule's file predates the rule. CI then compares that rule's rows with the file as if the base
 had recorded it. A listed row can shrink or disappear. A row outside the list, or one above its
 listed count, fails. CI still prints the additions and checks every other row. Once the base
 contains the file, the ordinary ratchet applies, even if the last finding has disappeared or
 the module that implements the rule was renamed.
 
 Until main contains a rule, a test keeps every row of it in the ledger within its list, so a
-paydown on develop cannot block the release. When a split moves a listed `builder-tuple` or
-`module-name` row, keep its fifth field until that release, or move the row in the list too.
+paydown on develop cannot block the release. When a split moves a listed `builder-tuple`,
+`module-name`, `single-importer` or `duplicate-export` row, keep its fifth field until that
+release, or move the row in the list too.
 After that release, delete the list; the test then has nothing to check for that rule.
 
 Only the rules named in `ADOPTABLE_RULES` can have a list, and only while the base ledger has
