@@ -166,9 +166,9 @@ def _judged(
     """Judge each top-level class of a declaration module, in order.
 
     A class may build on an accepted class above it. In a layer split into a package
-    (``dtos/_base.py`` next to ``dtos/_query.py``) it may also build on a class that a sibling
-    module defines and that passes this check there; a re-import, a function or a rejected
-    class does not count.
+    (``dtos/_base.py`` next to ``dtos/_query.py``, or under it in ``dtos/_jobs/_lists.py``) it
+    may also build on a class that another module of that package defines and that passes this
+    check there; a re-import, a function or a rejected class does not count.
 
     Args:
         module: A module of a declaration layer.
@@ -180,7 +180,8 @@ def _judged(
         Each class and whether it qualifies.
     """
     bindings = index.bindings[module.name]
-    siblings = module.name.rpartition(".")[0] + "." if module.path.parent.name == layer else None
+    parts = module.name.split(".")
+    siblings = ".".join(parts[: parts.index(layer) + 1]) + "." if layer in parts[:-1] else None
     known: set[str] = set()
     for cls in (n for n in statements(module.tree) if isinstance(n, ast.ClassDef)):
         targets = {_target(base, module, bindings) for base in cls.bases}

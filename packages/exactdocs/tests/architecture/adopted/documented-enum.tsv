@@ -24,10 +24,10 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documente
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Writer._table.kind	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_strong.marker	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_writer.py	documented-enum	wrapped.marker	1
-packages/exactdocs/src/exactdocs/ingestion/dtos.py	documented-enum	JobSummary.kind	1
-packages/exactdocs/src/exactdocs/ingestion/dtos.py	documented-enum	LatestJob.kind	1
-packages/exactdocs/src/exactdocs/ingestion/dtos.py	documented-enum	LibraryUpdateOut.job_kind	1
-packages/exactdocs/src/exactdocs/ingestion/dtos.py	documented-enum	SyncedVersion.error_code	1
+packages/exactdocs/src/exactdocs/ingestion/dtos/_jobs/_lists.py	documented-enum	LatestJob.kind	1
+packages/exactdocs/src/exactdocs/ingestion/dtos/_jobs/_summaries.py	documented-enum	JobSummary.kind	1
+packages/exactdocs/src/exactdocs/ingestion/dtos/_sources/_changes.py	documented-enum	LibraryUpdateOut.job_kind	1
+packages/exactdocs/src/exactdocs/ingestion/dtos/_versions.py	documented-enum	SyncedVersion.error_code	1
 packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	JobFinishedError.__init__.state	1
 packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	NotATagError.__init__.kind	1
 packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	PushQueuedError.__init__.kind	1
