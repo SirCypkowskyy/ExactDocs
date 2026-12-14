@@ -1,3 +1,11 @@
+"""Ports of the catalog domain, the ``Protocol`` types its use cases are written against.
+
+- ``driving``: what the outside may ask of catalog. Driving adapters and bridges call these.
+- ``driven``: what catalog needs from the outside. Driven adapters and bridges implement these.
+
+This package re-exports both, so ``from exactdocs.catalog.ports import X`` works for any port.
+"""
+
 from exactdocs.catalog.ports.driven import (
     AccessPolicy,
     ArticleCounts,
