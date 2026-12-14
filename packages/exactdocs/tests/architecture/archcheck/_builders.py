@@ -11,6 +11,7 @@ from archcheck._syntax import definitions, name_of
 from archcheck.constants import DICTATED_RESULTS, MAX_OUT
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
+from archcheck.rules import Rule
 
 
 def builders(module: Module, index: Index) -> Iterator[tuple[str, BuilderMetrics, list[Violation]]]:
@@ -82,14 +83,14 @@ def builders(module: Module, index: Index) -> Iterator[tuple[str, BuilderMetrics
                 message=note,
             )
             for metric, count, note in (
-                ("builder-inputs", width, ""),
-                ("builder-origins", len(expanded), f"{reached}. Only through helpers: {behind}"),
+                (Rule.BUILDER_INPUTS, width, ""),
+                (Rule.BUILDER_ORIGINS, len(expanded), f"{reached}. Only through helpers: {behind}"),
             )
-            if count > MAX_OUT and not (cli and metric == "builder-inputs")
+            if count > MAX_OUT and not (cli and metric == Rule.BUILDER_INPUTS)
         ]
         qualified = f"{module.name}.{name}"
         findings.extend(
-            Violation(path=str(module.path), line=line, rule="builder-tuple", symbol=name)
+            Violation(path=str(module.path), line=line, rule=Rule.BUILDER_TUPLE, symbol=name)
             for line in positional_results(node, module, index)
             if qualified not in DICTATED_RESULTS
         )

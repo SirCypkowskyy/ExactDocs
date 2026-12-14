@@ -56,3 +56,5 @@ FRAMEWORKS: Final[list[str]] = [
 """Framework patterns shared by ArchUnit and the resolved dependency report."""
 PYDANTIC_LAYERS: Final[tuple[str, ...]] = ("models", "errors")
 """Layers that cannot depend on Pydantic."""
+BOUNDARY_LAYERS: Final[frozenset[str]] = frozenset({"dtos", "ports"})
+"""Layers that driving adapters and other domains take a domain's types from (domains.md)."""

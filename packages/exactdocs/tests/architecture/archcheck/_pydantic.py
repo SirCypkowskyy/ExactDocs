@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from archcheck._context import Context
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
+from archcheck.rules import Rule
 
 
 def check(module: Module, context: Context) -> Iterator[Violation]:
@@ -22,7 +23,7 @@ def check(module: Module, context: Context) -> Iterator[Violation]:
         if isinstance(node, ast.ClassDef) and node.name in context.models - context.configured:
             yield module.violation(
                 node.lineno,
-                rule="model-without-attribute-docstrings",
+                rule=Rule.MODEL_WITHOUT_ATTRIBUTE_DOCSTRINGS,
                 message=(
                     f"`{node.name}`: set `use_attribute_docstrings=True` in its "
                     "`model_config` (or inherit it) so field docstrings reach the schemas"

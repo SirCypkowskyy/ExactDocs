@@ -16,9 +16,8 @@ from archcheck.constants import (
     DEBT_OWNERS,
     DEBT_SHARDS,
 )
-from archcheck.debt import parse_ledger
+from archcheck.debt import join, parse_ledger
 from archcheck.report import analyze
-from archcheck.shards import join
 from check_debt import main, verify
 from debt_repo import CATALOG, commit, lines, observed, record, row, size
 from fixture_repo import git

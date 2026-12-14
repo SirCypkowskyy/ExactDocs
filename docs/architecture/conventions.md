@@ -137,6 +137,45 @@ bridge directions and optional backend factories. Run
   `Sequence`, `Iterable` or another abstract collection remain collections. `DICTATED_RESULTS`
   in `archcheck/constants/_results.py` exempts a builder whose result a framework or `except`
   dictates. The docstring of `archcheck/_builder_tuples.py` lists what the rule misses.
+- **Exposure.** A public module-level function that exactly one other module of its domain
+  uses is `single-importer`: move it next to that importer, or make it private there.
+  `tag_sources` in `catalog/use_cases/text.py` with one caller in `catalog/use_cases/` is the
+  example. A use counts through an alias, a module attribute and a package facade. A facade
+  that only re-exports is no importer, and neither are tests or evals.
+    - Some single importers need the public name and are not reported. One is an importer in
+      another domain. The other concerns a function in a private module (`_x.py`, or
+      anything under a `_pkg/`). Take the package that holds the outermost private part of
+      its path. An importer inside that package needs the public name, because
+      `private-symbol` forbids a private name across modules. An importer that reads the
+      function from that package's `__init__.py` uses the package through its interface. An
+      importer outside the package that reaches into the private module is reported.
+    - A function in a package `__init__.py` or in a constants module is checked like any
+      other. A public alias of a private function (`run = _run`, `run = partial(_run, 1)`)
+      and a public lambda count as functions. Another call that takes a function, such as
+      `ROUTES = register(_handler)`, binds something else and is not checked. Classes are left alone, because a class keeps a file of its own.
+    - The message recommends the move only when the importer sits in the same layer and
+      stays within `MAX_LINES` with the function added. Otherwise it names the importer and
+      stops.
+    - A name has one home. A module that lists an imported name in `__all__`, or that another
+      module imports the name from, is a second path: `duplicate-export`, reported on the
+      module that passes the name on. A transport that re-exports text helpers from a sibling
+      is the example. A package `__init__.py` may export what is defined below it, at any
+      depth. A constants module may bind another constant under a new name, and nothing else.
+    - A `dtos` or `ports` module (`BOUNDARY_LAYERS`) may pass on a name from an inner layer
+      of its own domain while only driving adapters and other domains read it there. Those
+      readers may not import the inner layer, so `catalog/dtos/__init__.py` re-exporting a
+      model enum for a bridge is not a finding. A use case or a driven adapter that reads the
+      name from the same place can import its home, so that makes it a second path.
+    - `EXTERNAL_CONTRACTS` in `archcheck/constants/_contracts.py` and the stored step types in
+      `tests/ingestion/jobs-*-types.txt` and `jobs-*-errors.txt` exempt names that something
+      outside the source reaches by path. The lists are read when the report runs, and a
+      report without any of them fails.
+    - Known limits: a second module that only binds the function (`_KEEP = tag_sources`) is a
+      second importer, because uses are counted and calls are not told apart from other
+      reads. A finding sits on the definition, so removing one of two callers reports a file
+      the change did not touch. The docstring of `archcheck/_exposure.py` lists the rest.
+- **Rule names.** Every rule name is a member of `Rule` in `archcheck/rules.py`, a `StrEnum`.
+  Checker code names a rule through it, and the ledger and reports keep the plain text.
 - **Dependencies.** Compare `direct` imports with `resolved` origins behind re-exports. Both
   count distinct first-party modules. `domains` summarizes direct edges. `signals` highlight
   more than 10 callers or 15 dependencies for review. In bootstrap and each domain's module
@@ -177,6 +216,7 @@ bridge directions and optional backend factories. Run
 | No `abc.ABC`, no relative imports, every ruff rule incl. preview,<br/>Google docstrings that document every returned value and raised exception | ruff[^ruff] |
 | Constants placement, `Final` and docstrings; docstrings on every function<br/>with complete `Args:` / `Returns:`; field docstrings; `use_attribute_docstrings`;<br/>dataclass flags and exception markers | `test_conventions.py`[^conventions] |
 | At most 9 modules per package directory, no three siblings with one first word,<br/>no module name that repeats its package or ends in a filler word | the architecture report (`archcheck/_package_layout.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
+| A public function has more than one importer, or one that needs the public name;<br/>a name is exported from one module | the architecture report (`archcheck/_exposure.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
 | Every package's `__init__.py` says what it holds | ruff `D104` for public packages;<br/>`test_every_private_package_says_what_it_holds` for `_` ones |
 | Each domain's `README.md` matches its docstrings; only the modules in `NO_DOCSTRING_YET`<br/>lack one; docs-site links in them point at existing pages. After a merge conflict in a<br/>README, rerun `just readmes` | `test_readmes.py` |
 | Protocol conformance, types | ty |
