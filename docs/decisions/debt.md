@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859 |
+| **Issue** | #806, #859, #869, #870, #893 |
 
 ## Context
 
@@ -49,7 +49,9 @@ stale allowances, even if a PR edits the ledger to match new violations.
 A rule added after the ratchet starts with findings nobody has fixed yet. Its first rows go
 into `packages/exactdocs/tests/architecture/adopted/<rule>.tsv`, in the ledger's format: the
 builder result check (#869) found 47 positional results in 32 builders, and the package layout
-rules (#893) found 8 crowded directories, 8 sibling families and 7 module names. A base without
+rules (#893) found 8 crowded directories, 8 sibling families and 7 module names. The origin
+count started following helpers and local classes in #870, which put 6 builders over the limit
+of 15. No builder was over it before, so the wider count is adopted like a new rule. A base without
 a rule's file predates the rule. CI then compares that rule's rows with the file as if the base
 had recorded it. A listed row can shrink or disappear. A row outside the list, or one above its
 listed count, fails. CI still prints the additions and checks every other row. Once the base
@@ -57,13 +59,20 @@ contains the file, the ordinary ratchet applies, even if the last finding has di
 the module that implements the rule was renamed.
 
 Until main contains a rule, a test keeps every row of it in the ledger within its list, so a
-paydown on develop cannot block the release. When a split moves a listed `builder-tuple` or
-`module-name` row, keep its fifth field until that release, or move the row in the list too.
-After that release, delete the list; the test then has nothing to check for that rule.
+paydown on develop cannot block the release. When a split moves a listed `builder-tuple`,
+`builder-origins` or `module-name` row, keep its fifth field until that release. After that
+release, delete the list and its rule's name in `ADOPTABLE_RULES` in one change; the test then
+has nothing to check for that rule.
 
 Only the rules named in `ADOPTABLE_RULES` can have a list, and only while the base ledger has
 no row of that rule. A list for any other rule fails the check, so it cannot admit new debt
 under a rule the base already enforces.
+
+A list stays what was reviewed. Once the base has it, CI still reads it on every change. A
+row added to it or raised fails, because the release to a base without the file would take
+the larger list as reviewed. Deleting the file while its rule is still named in
+`ADOPTABLE_RULES` fails too. Bringing a deleted list back therefore needs the name added
+again in `archcheck/constants.py`, where a reviewer sees it.
 
 `package-width` and `module-family` rows sit on `<dir>/__init__.py` and cannot be transferred.
 Splitting a crowded directory shrinks its row in place. The new subpackage gets no allowance:

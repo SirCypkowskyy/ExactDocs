@@ -29,6 +29,25 @@ _CONTEXT7_WARNING: Final[str] = (
     "Why the `context7.json` at that commit is ignored; null when it is not."
 )
 """Description of a version's ``context7_warning`` field."""
+_URL_DESCRIPTION: Final[str] = (
+    "HTTPS, HTTP, SSH (`ssh://` or `git@host:org/repo.git`) or file URL, without credentials."
+)
+"""Description of a repository ``url`` field."""
+_REF_DESCRIPTION: Final[str] = (
+    "A tag, a branch or a full or short commit SHA; omitted: the default branch."
+)
+"""Description of the ``ref`` a library is added or previewed at."""
+_INCLUDE_PATHS_DESCRIPTION: Final[str] = (
+    "Folders, files or globs to import; empty: every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc`\n"
+    "file (`.txt` only when a path names it)."
+)
+"""Description of a library's ``include_paths`` field. The line break is part of the schema."""
+_EXCLUDE_PATHS_DESCRIPTION: Final[str] = "Folders, files or globs to leave out; they win."
+"""Description of a library's ``exclude_paths`` field."""
+_TAG_RULES_DESCRIPTION: Final[str] = (
+    "Tags for articles by path; they are added to the front-matter tags."
+)
+"""Description of a library's ``tag_rules`` field."""
 REFS_TRUNCATED_DESCRIPTION: Final[str] = (
     f"True when branches or tags were cut: at most {MAX_LISTED_REFS} of each are listed."
 )
