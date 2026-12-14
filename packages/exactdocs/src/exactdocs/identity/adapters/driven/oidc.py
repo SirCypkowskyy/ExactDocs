@@ -45,9 +45,6 @@ from joserfc.jwk import KeySet
 
 from exactdocs.identity.adapters.driven.oauth2 import claim_strings
 from exactdocs.identity.constants import (
-    _BAD_REQUEST,
-    _SUCCESS,
-    _UNAUTHORIZED,
     ASYMMETRIC_ALGORITHMS,
     DISCOVERY_TTL,
     ID_TOKEN_LEEWAY,
@@ -58,6 +55,7 @@ from exactdocs.identity.constants import (
     TENANT_ID_PATTERN,
     TENANT_PLACEHOLDER,
 )
+from exactdocs.identity.constants._providers import _BAD_REQUEST, _SUCCESS, _UNAUTHORIZED
 from exactdocs.identity.errors import (
     ExternalSignInFailedError,
     ProviderAccessRevokedError,
