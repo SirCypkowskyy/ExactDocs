@@ -38,8 +38,9 @@ just bdd-integration --tags=@integration      # behave: only the @integration sc
 
 Each one runs when its service's `EXACTDOCS_TEST_<NAME>_URL` is set and is skipped, naming the
 variable, when it is not; [docs/releasing/tests.md](docs/releasing/tests.md) lists
-them and the helper scripts that start the servers. Pull request CI runs the fast checks only.
-In GitHub Actions the integration and end-to-end jobs run only when a maintainer starts them by
+them and the helper scripts that start the servers. Pull request CI runs the fast checks, and
+twelve PostgreSQL scenarios when the change touches `packages/`.
+In GitHub Actions the other integration and end-to-end jobs run only when a maintainer starts them by
 hand, never on a pull request, a push or a tag: *Actions → CI → Run workflow* with `integration`,
 *Actions → Integration → Run workflow*, or a release dry run with `integration`. They take 45 to 60
 minutes of runner time, so a maintainer starts them for a PR that touches PostgreSQL, an index

@@ -2,7 +2,8 @@ name: Integration
 
 # The integration and end-to-end jobs (#507): everything that needs a container, a service, the
 # network or another external system, which pull request CI (ci.yml) leaves out. They run only
-# when someone starts them by hand (#554), never on a pull request, a push or a tag:
+# when someone starts them by hand (#554), never on a pull request, a push or a tag (the one
+# exception, twelve PostgreSQL scenarios, is ci.yml's job `postgres`, #860):
 #   - a manual run of this workflow (Actions -> Integration -> Run workflow);
 #   - a manual CI run with the input `integration` (ci.yml calls this workflow);
 #   - a release dry run with the input `integration` (release.yml calls it, with `release`).
