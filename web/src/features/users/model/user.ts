@@ -7,7 +7,7 @@ export type User = components["schemas"]["UserSummary"];
 export type NewUser = components["schemas"]["CreateUserCommand"];
 export type Role = NonNullable<NewUser["role"]>;
 
-// Mirrors the backend's rules (identity/constants.py); the server stays the authority.
+// Mirrors the backend's rules (identity/constants/); the server stays the authority.
 export const MIN_PASSWORD_LENGTH = 12;
 const MAX_PASSWORD_LENGTH = 1024;
 const MAX_USERNAME_LENGTH = 64;

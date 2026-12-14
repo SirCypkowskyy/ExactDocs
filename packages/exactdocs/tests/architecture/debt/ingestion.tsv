@@ -1,3 +1,4 @@
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/__init__.py	package-width	modules	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	adapter-peer	exactdocs.ingestion.adapters.driven.markdown_writer.code_span	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	adapter-peer	exactdocs.ingestion.adapters.driven.markdown_writer.dedented	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	adapter-peer	exactdocs.ingestion.adapters.driven.markdown_writer.escape	1
@@ -179,6 +180,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	extra-class	K
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	extra-class	_Adder	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	module-size	lines	483
 packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	module-size	lines	55
+packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	package-width	modules	5
 packages/exactdocs/src/exactdocs/ingestion/constants/_models.py	module-size	lines	172
 packages/exactdocs/src/exactdocs/ingestion/errors.py	class-helper	_size	1
 packages/exactdocs/src/exactdocs/ingestion/errors.py	module-size	lines	633
