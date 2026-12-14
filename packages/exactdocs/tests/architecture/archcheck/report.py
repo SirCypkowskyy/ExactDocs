@@ -4,7 +4,7 @@ from collections import Counter
 
 from archcheck._bridges import bridges
 from archcheck._builders import builders
-from archcheck._documented_enums import alias_names, documented_enums
+from archcheck._documented_enums import documented_enums
 from archcheck._domain_metrics import DomainMetrics
 from archcheck._exposure import exposure
 from archcheck._graph import edges
@@ -13,6 +13,7 @@ from archcheck._module_metrics import ModuleMetrics
 from archcheck._package_layout import package_layout
 from archcheck._report import Report
 from archcheck._shape import inspect_shape
+from archcheck._text_aliases import text_aliases
 from archcheck.constants import MAX_IN, MAX_LINES, MAX_OUT
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
@@ -29,7 +30,7 @@ def analyze(modules: list[Module]) -> Report:
         Typed inventory.
     """
     index = Index(modules)
-    aliases = alias_names(modules)
+    aliases = text_aliases(modules)
     findings = list(exposure(modules, index))
     dependencies = {}
     factories = {}

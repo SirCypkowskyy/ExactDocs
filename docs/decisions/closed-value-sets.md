@@ -18,7 +18,7 @@
 
 `JobSummary.kind` was a `str` whose docstring listed eight job kinds. The type checker accepted
 any string there, the OpenAPI and MCP schemas said nothing about the allowed values, and the web
-client got `string`. The scan finds 65 such fields, parameters and results. Converting them raised
+client got `string`. The scan finds 68 such fields, parameters, results and aliases. Converting them raised
 questions the rule alone does not answer: where an enum goes when `errors` needs it, what to do
 when the module it belongs in is over the size limit, and what happens to inputs that accept
 `BM25` today.
@@ -53,7 +53,9 @@ when the module it belongs in is over the size limit, and what happens to inputs
 6. The OpenAPI and MCP schemas gain `enum` lists. Each changed resource is declared in
    `tests/fixtures/archcompare/intentional-change.json` and listed in the pull request.
 7. The rule also reads `type X = str`, `X: TypeAlias = str` and `NewType("X", str)` with a
-   docstring or a comment that lists the values, and fields typed through such an alias.
+   docstring or a comment that lists the values, and fields typed through such an alias. A `NewType`
+   over `str` with two or more `Final[X]` constants is a closed set by structure and is reported
+   without any list in its documentation. That gives `JobKind` its ledger row.
 8. An enum keeps its class name as its OpenAPI component name (`Role`, `LibraryRole`), so the
    generated TS types are named like the Python ones.
 

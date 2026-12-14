@@ -8,10 +8,10 @@ _NOTED: Final[str] = r"``?([^`\s]+)``?(?:\s*\((?:[^()]|\([^()]*\))*\))?"
 QUOTED_VALUE: Final[re.Pattern[str]] = re.compile(_NOTED)
 """Finds each value of a list."""
 VALUE_LIST: Final[re.Pattern[str]] = re.compile(
-    rf"{_NOTED}(?:(?:\s*,\s*or\s+|\s*,\s*|\s+or\s+|\s*[/|]\s*){_NOTED})+"
+    rf"{_NOTED}(?:(?:\s*,\s*or\s+|\s*,\s*|\s+or\s+|\s*[/|]\s*){_NOTED})+", re.IGNORECASE
 )
 """Two or more quoted values joined by commas, slashes, bars or "or"."""
-ALTERNATIVE: Final[re.Pattern[str]] = re.compile(r"\bor\b|[/|]")
+ALTERNATIVE: Final[re.Pattern[str]] = re.compile(r"\bor\b|[/|]", re.IGNORECASE)
 """A joiner that makes the values alternatives; commas alone do not."""
 CLOSED_LEAD: Final[re.Pattern[str]] = re.compile(
     r"\b(?:one of(?: the following| these \w+)?|either|allowed values)\W*$", re.IGNORECASE
@@ -22,16 +22,31 @@ EXAMPLE_LEAD: Final[re.Pattern[str]] = re.compile(
 )
 """Words before a list that make its values examples."""
 OPEN_TAIL: Final[re.Pattern[str]] = re.compile(
-    r"\s*,?\s*or\s+(?!``?[^`\s]+``?|(?:none|null|nothing|empty)\b)", re.IGNORECASE
+    r"\s*,?\s*or\s+(?!``?[^`\s]+``?|(?:none|null|nothing|empty|unset|absent|the default)\b)",
+    re.IGNORECASE,
 )
-"""A list that goes on with an unquoted alternative is an open set, unless that is "None"."""
+"""A list that goes on with an unquoted alternative is an open set, unless that is "None",
+"unset", "absent" or "the default"."""
 FORMAT_VALUE: Final[re.Pattern[str]] = re.compile(r"[<{=#@?]|://|./$")
 """A value that is a format, a placeholder or a prefix, not a literal."""
 TEXT_COLLECTIONS: Final[frozenset[str]] = frozenset(
-    {"list", "tuple", "set", "frozenset", "Sequence", "Collection", "Iterable", "Iterator"}
+    {
+        "list",
+        "tuple",
+        "set",
+        "frozenset",
+        "Sequence",
+        "Collection",
+        "Iterable",
+        "Iterator",
+        "Generator",
+        "Union",
+    }
 )
-"""Collections whose ``str`` items the rule reads. A ``dict`` and a ``Mapping`` are not read."""
-TEXT_WRAPPERS: Final[frozenset[str]] = frozenset({"Annotated", "Final", "Optional"})
+"""Collections and unions with a ``str`` among their items. A ``dict`` is not read."""
+TEXT_WRAPPERS: Final[frozenset[str]] = frozenset(
+    {"Annotated", "Final", "Optional", "ClassVar", "Required", "NotRequired", "ReadOnly", "Mapped"}
+)
 """Annotations whose first argument is the type."""
 DESCRIPTION_KEYWORDS: Final[frozenset[str]] = frozenset({"description", "help"})
 """Keywords of ``Field``, ``Query``, ``Path``, ``Header``, ``Body`` and ``Parameter`` calls."""
@@ -49,7 +64,10 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "exactdocs_kernel/network:_published.return": (
         "any domain; the quoted values are the prefixes it loses"
     ),
-    "bootstrap/cli:UrlOption": "any URL; the comment above names two options, `url` and `token`",
+    "bootstrap/cli:UrlOption": (
+        "any URL; the section comment above it names two options. A blank line there would end "
+        "this entry, and the file is over the size limit until it is split (#907)"
+    ),
     "bootstrap/cli_library:removal_prompt.target": (
         "`/owner/repo` and `/owner/repo/ref` are forms of an ID"
     ),
@@ -73,12 +91,6 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     ),
     "identity/adapters/driven/oidc:OidcClaimNames.username": (
         "any claim name; the two from ADFS are examples"
-    ),
-    "identity/dtos/_tokens:TokenListQuery.sort": (
-        "a sort field with an optional `-`, checked by the sort in the kernel"
-    ),
-    "identity/dtos/_tokens:AllTokensQuery.sort": (
-        "a sort field with an optional `-`, checked by the sort in the kernel"
     ),
     "identity/use_cases:Sharing.log_page.sort": (
         "`field` and `-field` are the two spellings of any column"
