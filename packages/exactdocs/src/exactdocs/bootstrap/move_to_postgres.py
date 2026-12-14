@@ -67,16 +67,12 @@ from exactdocs.bootstrap.constants import (
     MOVE_TARGET_PREFIXES,
 )
 from exactdocs.bootstrap.container import Container
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.secret_box import FernetSecretBox, read_key_file
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage.database import (
-    StartupError,
-    _upgrade_postgres,
-    open_database,
-    schema_head,
-    shown_url,
-)
+from exactdocs.bootstrap.storage.database import open_database, schema_head, shown_url
 from exactdocs.bootstrap.storage.instance_lock import InstanceInUseError, instance_exclusively
+from exactdocs.bootstrap.storage.revisions import upgrade_postgres
 from exactdocs.ingestion.constants import UNFINISHED_JOBS_SQL
 from exactdocs.retrieval.adapters.driven.postgres_vectors import PostgresVectorIndex
 from exactdocs.retrieval.adapters.driven.sqlite_vectors import unpack
@@ -606,7 +602,7 @@ async def _copy(
     # migrated already (then the database is no longer empty) or waits for this commit.
     await connection.execute(text("SELECT pg_advisory_xact_lock(:lock)"), {"lock": MIGRATION_LOCK})
     await _refuse_unless_empty_in(connection, dbos_schema)
-    await connection.run_sync(_upgrade_postgres, MIGRATIONS)
+    await connection.run_sync(upgrade_postgres, MIGRATIONS)
     columns = await _target_columns(connection)
     order = copy_order(columns, await _references(connection))
     _compare_schemas(db, columns)

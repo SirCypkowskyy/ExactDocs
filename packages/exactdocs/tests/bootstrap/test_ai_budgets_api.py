@@ -31,9 +31,10 @@ from exactdocs.bootstrap.embedding import (
     requeue_nightly,
     seconds_to_next_window,
 )
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings, BudgetSettings, Settings
-from exactdocs.bootstrap.storage.database import StartupError, open_database
+from exactdocs.bootstrap.storage.database import open_database
 from exactdocs.identity.dtos import CreateFirstAdminCommand
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
 from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
