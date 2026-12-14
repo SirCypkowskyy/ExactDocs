@@ -83,7 +83,7 @@
   picks the tool) and keeps a full Google docstring on the function, as `article_outline` does.
   The conventions test fails on any undocumented tool function.
 - **Field docstrings.** Every dataclass field and every pydantic field has an attribute docstring
-  on the line after it. Pydantic models set `use_attribute_docstrings=True` (the domains' `_Dto`
+  on the line after it. Pydantic models set `use_attribute_docstrings=True` (the domains' DTO
   bases do), so the docstring is the field's description in OpenAPI and the MCP tool schemas;
   `Field(description=...)` is only for descriptions shared through a constant.
 - **Use cases are callables.** `await catalog.list_libraries()` reads like the port name, and any
@@ -144,6 +144,18 @@ bridge directions and optional backend factories. Run
   or 15 first-party origins. Parameters of registered CLI commands are user options, so
   the input limit does not apply to those commands. The checker resolves imports through literal
   `Final[str]` module paths in constants before checking layer and peer rules.
+- **Builder origins.** A builder is charged for the modules it names and for those named by
+  every function and class of its own module that it reaches, at any depth. Moving a
+  constructor call into a helper or a local class therefore leaves the count unchanged.
+  Naming a helper reaches it, whether the builder calls it, binds it to another name or passes
+  it on. A class stands for its body and every method, so building it reaches `__init__` and
+  `__post_init__`, and so does a parameter or class field annotated with it. `self` and `cls`
+  reach the one method or annotated field they name. A module reached twice counts once. A
+  helper in another module counts as that module alone, so moving wiring into a sibling
+  module is the intended way to bring a builder under the limit, as #853 and #857 did for
+  the container. The report gives both lists per builder, `origins` and `expanded_origins`,
+  and the finding names the modules reached only through helpers. The docstring of
+  `archcheck/_reach/_follow.py` lists what the rule misses and where it counts too much.
 - **Boundaries.** ArchUnit and the report share framework patterns. A capability port without
   a direction, such as `ports/_search.py`, follows the driven restriction on importing DTOs.
   A `ports/__init__.py` may re-export both sides. The checker reads bridge names from
@@ -166,6 +178,7 @@ bridge directions and optional backend factories. Run
 | Constants placement, `Final` and docstrings; docstrings on every function<br/>with complete `Args:` / `Returns:`; field docstrings; `use_attribute_docstrings`;<br/>dataclass flags and exception markers | `test_conventions.py`[^conventions] |
 | At most 9 modules per package directory, no three siblings with one first word,<br/>no module name that repeats its package or ends in a filler word | the architecture report (`archcheck/_package_layout.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
 | Every package's `__init__.py` says what it holds | ruff `D104` for public packages;<br/>`test_every_private_package_says_what_it_holds` for `_` ones |
+| Each domain's `README.md` matches its docstrings; only the modules in `NO_DOCSTRING_YET`<br/>lack one; docs-site links in them point at existing pages. After a merge conflict in a<br/>README, rerun `just readmes` | `test_readmes.py` |
 | Protocol conformance, types | ty |
 | Web: features don't import each other; `shared` imports no feature;<br/>routes use feature public APIs | fallow (`web/.fallowrc.json`) + Biome `noRestrictedImports` |
 

@@ -49,9 +49,9 @@ from exactdocs.catalog.dtos import (
     ActivateManifestCommand,
     ArticleIn,
     CreateLibraryCommand,
-    HostKind,
     StoreManifestCommand,
 )
+from exactdocs.catalog.models import HostKind
 from exactdocs.catalog.models import RefKind as CatalogRefKind
 from exactdocs.identity.dtos import CreateFirstAdminCommand
 from exactdocs.ingestion.models import Job, JobId, JobKind, RefKind
