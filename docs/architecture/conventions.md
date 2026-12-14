@@ -181,10 +181,21 @@ imports separately.
 ## Proving a move
 
 Run `just prove-move --base origin/develop` after committing. It compares the merge base with
-`HEAD` (`--head <rev>` names another commit) and reads both from Git, so uncommitted edits are
-invisible. It exits 0 for a pure move, 1 for anything else and 2 when it could not compare. The
-verdict goes to `reports/move-proof.json`: `base`, `head`, `mechanical`, `compared`, `moved`,
-`discrepancies` and `unchecked`. The same findings are printed with their diffs.
+`HEAD` (`--head <rev>` names another commit) and reads both trees from Git objects, so
+uncommitted edits, `export-ignore` attributes and the checkout are irrelevant.
+
+| Exit | Meaning |
+|---|---|
+| 0 | A pure move. |
+| 1 | At least one discrepancy. They are printed with their evidence. |
+| 2 | Nothing was proved: a missing revision, a head that is not ahead of the base, no changed<br/>module with a statement, a source that does not parse, a symbolic link among the sources,<br/>a module and a package sharing one import path. |
+
+Only a comparison that ran leaves `reports/move-proof.json`; exit 2 removes an older one. It
+holds `base` and `head` (commits), `mechanical`, `compared` (unchanged statements in changed
+modules), `moved`, `discrepancies` and `unchecked` (changed files outside the covered sources,
+also printed by name). Each entry of `moved` and `discrepancies` has a `kind`, a `name`, `base`
+and `head` (`path:line` or a path, empty on the side that lacks it) and a `detail`: a unified
+diff, one `name: origin -> origin` line per binding, or the statement's first line.
 
 The proof covers `packages/*/src/**/*.py`. Each module that differs is split into its top-level
 statements: functions, classes, assignments together with the docstring below them, and anything
@@ -193,25 +204,45 @@ same name and the same syntax tree, in its own module first and in another modul
 tree holds every field but source positions, so decorators, parameters, defaults, annotations,
 docstrings and nested bodies all count. Each statement is paired once.
 
+After pairing, every statement of every module is checked, including modules the change did not
+touch, and anything the proof cannot follow is a discrepancy.
+
 | Kind | Meaning |
 |---|---|
 | `changed` | The name exists on both sides with a different tree. The detail is a diff of the two sources. |
-| `vanished` | A base statement has no counterpart. A rename shows up as `vanished` and `appeared`. |
-| `appeared` | A head statement has no counterpart, so it is new code. |
+| `vanished` | A base statement has no counterpart, or an import nothing in its module read is gone,<br/>so its effect or its name went with it. A rename shows up as `vanished` and `appeared`. |
+| `appeared` | A head statement has no counterpart, so it is new code. Also a new top-level package. |
 | `duplicated` | A head statement copies one whose counterpart is already taken. |
-| `rebound` | An unchanged statement reads a module-level name that now resolves to another definition:<br/>a swapped import, a shadowed builtin, or `__name__` and `__file__` after the statement moved. |
+| `reordered` | Statements that share their old and their new module run in another order,<br/>or the imports that run after a statement changed. |
+| `rebound` | Something a statement or a module takes from its surroundings changed (list below). |
+| `exports` | A module's `__all__` names another set, appeared, went away,<br/>or is not one literal list of names. |
 
-A move may change the module a statement lives in, imports, module docstrings, `__all__`, comments
-and layout. Names stay as they are: dropping a leading underscore is an interface change, so
-rename in one pull request and move in the next. A name that moved in the same change still
-counts as the same name, including through a re-export left behind in the old module.
+`rebound` covers:
+
+- a name an unchanged statement reads that resolves to another definition, through imports,
+  re-exports, aliases and attributes of imported modules (`module.name`);
+- a name the proof cannot resolve: a star import, or a name that is neither bound nor a builtin;
+- `__file__`, `__package__`, `__name__`, `__doc__`, `globals()`, `eval` and `exec` in a statement
+  whose module or file changed, which includes a module turned into a package;
+- an import inside a body, relative or absolute, that leads somewhere else from the new module;
+- a `global` write that now lands in another module's namespace;
+- a dropped `import a.b` under a reader of `a`, and a changed `from __future__` import;
+- a name a module still offers under the same spelling but bound to something else;
+- a string constant that still names a removed module or a definition by the path it left
+  (`"pkg.old.helper"`, `"pkg.old:helper"`).
+
+A move may change the module a statement lives in, imports its readers no longer need, module
+docstrings, comments and layout. A name that moved in the same change counts as the same name,
+including through a re-export left behind in the old module. Three things need a pull request of
+their own before the move: a rename (dropping a leading underscore is one), a new `__all__`, and
+turning a module into a package when its bodies read `__file__` or use relative imports.
 
 - **Not read.** Comments are not part of the tree, which includes `# conventions:` markers and
-  type-checker comments. Modules whose text is unchanged are not read either, so a caller that
-  now reaches different code through an unchanged import is left to the tests and to
-  `just compare-revisions`. Changed files outside the covered paths are listed in `unchecked`.
-- **Reported although harmless.** A whole module renamed and imported as a module object
-  (`import pkg.old as m`) is `rebound`. Inside a lambda or comprehension at module scope, a local
-  name is treated like a module-level one.
-- **Not a behaviour check.** A passing proof says the definitions are intact. Schemas, stored
-  types and behaviour are still checked by `just compare-revisions`, the tests and the ledger.
+  type-checker comments. Files outside the covered sources are never read: tests, entry points
+  in `pyproject.toml`, documentation. The changed ones are listed in `unchecked`.
+- **Not provable from syntax.** The order in which modules import each other, so statements
+  that leave one module for several, or the reverse, may run in another order. An import added
+  for its effect. Names built at run time (`getattr`, `importlib.import_module`).
+- **Not a behaviour check.** A passing proof says the definitions are intact and still wired
+  to each other. Schemas, stored types and behaviour are still checked by
+  `just compare-revisions`, the tests and the ledger.

@@ -2,47 +2,17 @@
 
 import argparse
 import json
-import shutil
-import subprocess  # ruff: ignore[suspicious-subprocess-import]  # read local Git objects
 import sys
-import tarfile
 from dataclasses import asdict
-from io import BytesIO
-from pathlib import Path
-from typing import Any
+from pathlib import Path, PurePosixPath
 
-from moveproof import prove
-from moveproof.constants import SOURCES, VERDICT
-
-
-def git(root: Path, *args: str) -> bytes:
-    """Read Git output as it is.
-
-    Args:
-        root: The repository.
-        *args: The Git command.
-
-    Returns:
-        Its standard output.
-
-    Raises:
-        RuntimeError: Git is missing or the command failed.
-    """
-    binary = shutil.which("git")
-    if not binary:
-        message = "git is required to compare revisions"
-        raise RuntimeError(message)
-    result = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]  # no shell
-        [binary, *args], cwd=root, capture_output=True, check=False
-    )
-    if result.returncode:
-        message = f"git {' '.join(args)}: {result.stderr.decode()}"
-        raise RuntimeError(message)
-    return result.stdout
+from local_git import git
+from moveproof import Report, prove
+from moveproof.constants import SOURCE_TREES, SOURCES, SYMLINK, VERDICT
 
 
 def snapshot(root: Path, sha: str) -> dict[str, str]:
-    """Read the covered sources of one commit without touching the checkout.
+    """Read the covered sources of one commit from its tree, whatever the checkout holds.
 
     Args:
         root: The repository.
@@ -50,17 +20,31 @@ def snapshot(root: Path, sha: str) -> dict[str, str]:
 
     Returns:
         Source by repository path.
+
+    Raises:
+        ValueError: A covered path is not a file, or a symbolic link stands among the sources.
     """
-    archive = git(root, "archive", sha, "--", SOURCES)
-    sources = {}
-    with tarfile.open(fileobj=BytesIO(archive)) as tar:
-        for member in tar:
-            if file := tar.extractfile(member):
-                sources[member.name] = file.read().decode()
+    blobs = {}
+    for entry in filter(None, git(root, "ls-tree", "-r", "-z", sha).decode().split("\0")):
+        (mode, kind, blob), path = entry.partition("\t")[0].split(" "), entry.partition("\t")[2]
+        covered = PurePosixPath(path).full_match(SOURCES)
+        linked = mode == SYMLINK and PurePosixPath(path).full_match(SOURCE_TREES)
+        if linked or (covered and kind != "blob"):
+            message = f"{path} at {sha} is a symbolic link or not a file"
+            raise ValueError(message)
+        if covered:
+            blobs[path] = blob
+    data = git(root, "cat-file", "--batch", stdin="\n".join(blobs.values()).encode())
+    sources, start = {}, 0
+    for path in blobs:
+        end = data.index(b"\n", start)
+        size = int(data[start:end].split()[2])
+        sources[path] = data[end + 1 : end + 1 + size].decode()
+        start = end + size + 2
     return sources
 
 
-def compare(root: Path, base: str, head: str) -> dict[str, Any]:
+def compare(root: Path, base: str, head: str) -> Report:
     """Prove the change from the merge base of two revisions to the newer one.
 
     Args:
@@ -69,46 +53,51 @@ def compare(root: Path, base: str, head: str) -> dict[str, Any]:
         head: Committed revision to prove.
 
     Returns:
-        The machine-readable verdict: both commits, the answer, the moves, the discrepancies
-        and the changed files the comparison does not cover.
+        The verdict for both commits and the changed files it does not cover.
+
+    Raises:
+        ValueError: There is nothing between the revisions to prove, or nothing to compare.
     """
     head = git(root, "rev-parse", "--verify", "--end-of-options", f"{head}^{{commit}}").decode()
     head = head.strip()
     base = git(root, "merge-base", "--end-of-options", base, head).decode().strip()
+    if base == head:
+        message = f"{head} is not ahead of the base, so there is no change to prove"
+        raise ValueError(message)
     before, after = snapshot(root, base), snapshot(root, head)
     touched = git(root, "diff", "--name-only", "--no-renames", "-z", base, head).decode()
+    unchecked = sorted(set(filter(None, touched.split("\0"))) - before.keys() - after.keys())
+    if missed := [path for path in unchecked if PurePosixPath(path).full_match(SOURCES)]:
+        message = f"covered sources that could not be read: {', '.join(missed)}"
+        raise ValueError(message)
     verdict = prove(before, after)
-    return {
-        "base": base,
-        "head": head,
-        "mechanical": verdict.mechanical,
-        **asdict(verdict),
-        "unchecked": sorted(set(filter(None, touched.split("\0"))) - before.keys() - after.keys()),
-    }
+    if verdict.mechanical and not verdict.compared:
+        message = f"no statement under {SOURCES} is in a changed module, so nothing was proved"
+        raise ValueError(message)
+    return Report(base=base, head=head, verdict=verdict, unchecked=tuple(unchecked))
 
 
-def render(result: dict[str, Any]) -> str:
+def render(report: Report) -> str:
     """Print every discrepancy with its evidence, as one text to review.
 
     Args:
-        result: The verdict from ``compare``.
+        report: The result of ``compare``.
 
     Returns:
-        A summary, the findings and the answer on the last line.
+        A summary, the findings, the files left out and the answer on the last line.
     """
-    found = result["discrepancies"]
+    verdict = report.verdict
     lines = [
-        f"Compared {result['base']} with {result['head']}.",
-        f"{result['compared']} statements unchanged, {len(result['moved'])} of them moved.",
+        f"Compared {report.base} with {report.head}.",
+        f"{verdict.compared} statements unchanged, {len(verdict.moved)} of them moved.",
     ]
-    for finding in found:
-        lines += [f"{finding['kind']} {finding['name']}: {finding['base']} -> {finding['head']}"]
-        lines += [f"    {line}" for line in finding["detail"].splitlines()]
-    covered = SOURCES.partition(")")[2]
-    lines += [f"{len(result['unchecked'])} changed files outside {covered} not compared."]
-    answer = (
-        "yes" if not found else f"no, {len(found)} discrepanc{'y' if len(found) == 1 else 'ies'}"
-    )
+    for finding in verdict.discrepancies:
+        lines += [f"{finding.kind} {finding.name}: {finding.base or '-'} -> {finding.head or '-'}"]
+        lines += [f"    {line}" for line in finding.detail.splitlines()]
+    lines += [f"{len(report.unchecked)} changed files outside {SOURCES} not compared:"]
+    lines += [f"    {path}" for path in report.unchecked]
+    count = len(verdict.discrepancies)
+    answer = "yes" if not count else f"no, {count} discrepanc{'y' if count == 1 else 'ies'}"
     return "\n".join([*lines, f"Pure move: {answer}. Verdict in {VERDICT}"])
 
 
@@ -120,21 +109,31 @@ def main(argv: list[str] | None = None) -> int:
 
     Returns:
         Zero for a pure move, one for anything else, two when the comparison could not run.
+        Only a comparison that ran leaves a verdict file.
     """
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", required=True, help="Revision the change started from.")
     parser.add_argument("--head", default="HEAD", help="Committed revision to prove.")
     args = parser.parse_args(argv)
-    root = Path.cwd()
+    target = Path.cwd() / VERDICT
+    target.unlink(missing_ok=True)
     try:
-        result = compare(root, args.base, args.head)
+        report = compare(Path.cwd(), args.base, args.head)
     except (RuntimeError, SyntaxError, ValueError) as exc:
         sys.stderr.write(f"Could not compare {args.base} with {args.head}: {exc}\n")
         return 2
-    (root / VERDICT).parent.mkdir(parents=True, exist_ok=True)
-    (root / VERDICT).write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    sys.stdout.write(render(result) + "\n")
-    return int(not result["mechanical"])
+    verdict = report.verdict
+    result = {
+        "base": report.base,
+        "head": report.head,
+        "mechanical": verdict.mechanical,
+        **asdict(verdict),
+        "unchecked": report.unchecked,
+    }
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    sys.stdout.write(render(report) + "\n")
+    return int(not verdict.mechanical)
 
 
 if __name__ == "__main__":

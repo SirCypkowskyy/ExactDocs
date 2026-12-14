@@ -6,20 +6,28 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Statement:
-    """One top-level statement of a changed module, with its attribute docstring."""
+    """One top-level statement of a module, with its attribute docstring."""
 
     name: str
     """The single name it binds, or an empty string."""
+    binds: tuple[str, ...]
+    """Every name it binds in its module, loop and walrus targets included."""
     path: str
     """Repository path of its module."""
     module: str
     """Dotted import name of its module."""
+    package: str
+    """Package relative imports inside it start from."""
+    position: int
+    """Its place among the statements of its module."""
     nodes: tuple[ast.stmt, ...]
     """The statement, then the docstring that follows an assignment."""
     tree: str
     """Every syntax field of the nodes except source positions."""
     text: str
     """Its source lines, decorators included, for a diff a reviewer can read."""
+    later_imports: tuple[str, ...]
+    """Syntax of the top-level imports that run after it."""
 
     @property
     def where(self) -> str:
@@ -29,23 +37,23 @@ class Statement:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Finding:
-    """One statement the proof paired, or failed to pair."""
+    """One statement, name or export list the proof paired or could not pair."""
 
     kind: str
     """One of the kinds in constants."""
     name: str
-    """Bound name, or a placeholder for an unnamed statement."""
+    """Bound name, ``module.name`` for a module's namespace, or a placeholder."""
     base: str = ""
-    """Where it was, as ``path:line``; empty when it is new."""
+    """Where it was, as ``path:line`` or a path; empty when it is new."""
     head: str = ""
-    """Where it is, as ``path:line``; empty when it is gone."""
+    """Where it is, as ``path:line`` or a path; empty when it is gone."""
     detail: str = ""
-    """A unified diff, the changed bindings, or the statement's first line."""
+    """A unified diff, one ``name: origin -> origin`` line per binding, or the first line."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Verdict:
-    """The result of comparing two revisions."""
+    """The result of comparing two source trees."""
 
     compared: int
     """Statements of changed modules found unchanged on both sides, moved ones included."""
@@ -58,3 +66,17 @@ class Verdict:
     def mechanical(self) -> bool:
         """Whether the change only moved statements."""
         return not self.discrepancies
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Report:
+    """A verdict for two commits, as written to the report file."""
+
+    base: str
+    """Commit the change started from."""
+    head: str
+    """Commit that was proved."""
+    verdict: Verdict
+    """What the comparison of the covered sources found."""
+    unchecked: tuple[str, ...]
+    """Changed files outside the covered sources, which the verdict says nothing about."""

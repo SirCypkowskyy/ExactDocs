@@ -1,120 +1,125 @@
-"""Follow the module names an unchanged statement reads to where they are defined."""
+"""Compare what each unchanged statement reads from its module before and after."""
 
-import ast
-import symtable
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 
-from archcheck import Index, Module
+from moveproof._origins import Origins
 from moveproof._pairing import Pairs
-from moveproof.constants import MODULE_ATTRIBUTES, UNBOUND
+from moveproof._reads import inner_imports, names
+from moveproof.constants import BUILTIN, FUTURE, UNRESOLVED
 from moveproof.models import Statement
 
 
-def _loaded(nodes: Iterable[ast.AST]) -> set[str]:
-    """Collect the names an expression evaluated at module scope reads.
+def translation(pairs: Pairs) -> dict[str, str]:
+    """Map the names paired statements bound to where the same statements bind them now.
 
     Args:
-        nodes: Syntax evaluated where the statement stands.
+        pairs: Every pair of statements, changed ones included.
 
     Returns:
-        Every name read below them, a lambda's or comprehension's own names included.
+        Dotted paths before the change, each with its path after it.
     """
     return {
-        name.id
-        for node in nodes
-        for name in ast.walk(node)
-        if isinstance(name, ast.Name) and isinstance(name.ctx, ast.Load)
+        f"{old.module}.{name}": f"{new.module}.{name}"
+        for old, new in pairs
+        for name in set(old.binds) & set(new.binds)
     }
 
 
-def _reads(statement: Statement, scopes: symtable.SymbolTable) -> set[str]:
-    """Find the names a statement looks up in its module.
-
-    A definition's decorators, defaults and bases run at module scope. Inside it, the compiler's
-    symbol tables tell a module name from a local of the same name.
+def translate(moved: dict[str, str], origin: str) -> str:
+    """Rewrite a base origin so a definition that moved still counts as the same one.
 
     Args:
-        statement: A top-level statement.
-        scopes: The symbol table of its module.
+        moved: Result of ``translation``.
+        origin: A dotted path resolved in the base revision.
 
     Returns:
-        Names resolved in the module's namespace or the builtins.
+        The path the same definition has at the head, or the origin when it did not move.
     """
-    node = statement.nodes[0]
-    if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-        return _loaded([node])
-    names = _loaded(
-        child
-        for field, value in ast.iter_fields(node)
-        if field != "body"
-        for child in (value if isinstance(value, list) else [value])
-        if isinstance(child, ast.AST)
-    )
-    first = min([node.lineno, *(decorator.lineno for decorator in node.decorator_list)])
-    last = node.end_lineno or node.lineno
-    inner = [scope for scope in scopes.get_children() if first <= scope.get_lineno() <= last]
-    while inner:
-        scope = inner.pop()
-        inner.extend(scope.get_children())
-        names.update(symbol.get_name() for symbol in scope.get_symbols() if symbol.is_global())
-    return names
+    parts = origin.split(".")
+    for end in range(len(parts), 0, -1):
+        if target := moved.get(".".join(parts[:end])):
+            return ".".join([target, *parts[end:]])
+    return origin
 
 
-def _origin(index: Index, module: str, name: str) -> str:
-    """Resolve a module-level name through imports and re-exports.
+def _names_taken(
+    old: Statement, new: Statement, moved: dict[str, str], before: Origins, after: Origins
+) -> Iterator[tuple[str, str, str]]:
+    """Resolve the names one statement reads, on both sides.
 
     Args:
-        index: Bindings of every module of one revision.
-        module: Dotted name of the reading module.
-        name: The name read.
+        old: The statement at the base.
+        new: The same statement at the head.
+        moved: Result of ``translation``.
+        before: Origins of the base revision.
+        after: Origins of the head revision.
 
-    Returns:
-        The dotted path of its definition, a path below the module for the module's own
-        identity, or a placeholder when the module does not bind the name.
+    Yields:
+        A name, an attribute of a name or a submodule import its reader relies on, with what
+        it led to and what it leads to now.
     """
-    target = index.bindings[module].get(name)
-    if target is None and name not in MODULE_ATTRIBUTES:
-        return UNBOUND
-    return index.resolve(target or f"{module}.{name}")
+    read, _, chains = names(old)
+    for name in sorted(read):
+        yield name, translate(moved, before.of(old.module, name)), after.of(new.module, name)
+    for chain in sorted(chains):
+        root, _, rest = chain.partition(".")
+        start, start_now = before.of(old.module, root), after.of(new.module, root)
+        if translate(moved, start) == start_now and start not in {BUILTIN, UNRESOLVED}:
+            was = translate(moved, before.index.resolve(f"{start}.{rest}"))
+            yield chain, was, after.index.resolve(f"{start_now}.{rest}")
+    for dotted in sorted(before.plain_imports(old.module) - after.plain_imports(new.module)):
+        if "." in dotted and dotted.partition(".")[0] in read:
+            yield f"import {dotted}", "loaded", "gone"
+
+
+def _context_taken(
+    old: Statement, new: Statement, moved: dict[str, str], before: Origins, after: Origins
+) -> Iterator[tuple[str, str, str]]:
+    """Resolve what else one statement takes from where it stands, on both sides.
+
+    Args:
+        old: The statement at the base.
+        new: The same statement at the head.
+        moved: Result of ``translation``.
+        before: Origins of the base revision.
+        after: Origins of the head revision.
+
+    Yields:
+        A global it writes, an import inside it or the compiler features of its module, with
+        what it led to and what it leads to now.
+    """
+    for name in sorted(names(old)[1]):
+        yield f"global {name}", translate(moved, f"{old.module}.{name}"), f"{new.module}.{name}"
+    targets = zip(inner_imports(old, old.package), inner_imports(new, new.package), strict=True)
+    for (text, wanted), (_, wanted_now) in targets:
+        yield text, translate(moved, before.index.resolve(wanted)), after.index.resolve(wanted_now)
+    yield FUTURE, before.futures(old.module), after.futures(new.module)
 
 
 def rebindings(
-    same: Pairs, edited: Pairs, before: list[Module], after: list[Module]
+    same: Pairs, moved: dict[str, str], before: Origins, after: Origins
 ) -> Iterator[tuple[Statement, Statement, str]]:
-    """Find unchanged statements whose module names now come from somewhere else.
-
-    A name defined by a paired statement counts as the same name in its new module.
+    """Find unchanged statements whose module gives them something else than before.
 
     Args:
-        same: Pairs with identical trees.
-        edited: Pairs with the same name and different trees.
-        before: Every module of the base revision.
-        after: Every module of the head revision.
+        same: Pairs with identical trees, from every module.
+        moved: Result of ``translation``.
+        before: Origins of the base revision.
+        after: Origins of the head revision.
 
     Yields:
-        Both sides of a pair and one ``name: origin -> origin`` line per changed binding.
+        Both sides of a pair and one ``name: origin -> origin`` line per binding that changed
+        or cannot be followed.
     """
-    old_index, new_index = Index(before), Index(after)
-    moved = {
-        f"{old.module}.{old.name}": f"{new.module}.{new.name}"
-        for old, new in same + edited
-        if old.name
-    }
-    tables: dict[str, symtable.SymbolTable] = {}
-    sources = {str(module.path): module.source for module in before}
     for old, new in same:
-        if old.path not in tables:
-            tables[old.path] = symtable.symtable(sources[old.path], old.path, "exec")
-        changes = []
-        for name in sorted(_reads(old, tables[old.path])):
-            was = _origin(old_index, old.module, name)
-            parts = was.split(".")
-            for end in range(len(parts), 0, -1):
-                if target := moved.get(".".join(parts[:end])):
-                    was = ".".join([target, *parts[end:]])
-                    break
-            now = _origin(new_index, new.module, name)
-            if was != now:
-                changes.append(f"{name}: {was} -> {now}")
+        taken = [
+            *_names_taken(old, new, moved, before, after),
+            *_context_taken(old, new, moved, before, after),
+        ]
+        changes = [
+            f"{label}: {was} -> {now}"
+            for label, was, now in taken
+            if was != now or UNRESOLVED in {was, now}
+        ]
         if changes:
             yield old, new, "\n".join(changes)

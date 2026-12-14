@@ -4,16 +4,20 @@ from collections.abc import Mapping
 from difflib import unified_diff
 from pathlib import PurePosixPath
 
-from archcheck import Module, parse
-from moveproof._bindings import rebindings
-from moveproof._pairing import pair
+from archcheck import parse
+from moveproof._bindings import rebindings, translation
+from moveproof._modules import module_findings
+from moveproof._origins import Origins
+from moveproof._pairing import Pairs, pair, reordered
 from moveproof._statements import statements
+from moveproof._strings import stale_strings
 from moveproof.constants import (
     APPEARED,
     CHANGED,
     DUPLICATED,
     MOVED,
     REBOUND,
+    REORDERED,
     UNNAMED,
     VANISHED,
 )
@@ -46,12 +50,49 @@ def _finding(
     )
 
 
-def prove(base: Mapping[str, str], head: Mapping[str, str]) -> Verdict:
-    """Compare the top-level statements of every module that differs between two revisions.
+def _paired(
+    same: Pairs, edited: Pairs, vanished: list[Statement], appeared: list[Statement]
+) -> list[Finding]:
+    """Report what pairing alone shows.
 
-    A pure move leaves each statement's syntax tree intact, positions aside, keeps as many
-    copies of it as there were, and keeps every module name it reads bound to the same
-    origin. Imports, module docstrings and ``__all__`` may change.
+    Args:
+        same: Pairs with identical trees.
+        edited: Pairs with the same name and different trees.
+        vanished: Base statements without a counterpart.
+        appeared: Head statements without a counterpart.
+
+    Returns:
+        Changed statements with their diffs, reordered ones, then the unpaired ones.
+    """
+    known = {(statement.name, statement.tree) for statement, _ in same}
+    found = [
+        _finding(
+            CHANGED,
+            was,
+            now,
+            "\n".join(
+                unified_diff(
+                    was.text.splitlines(), now.text.splitlines(), was.where, now.where, lineterm=""
+                )
+            ),
+        )
+        for was, now in edited
+    ]
+    found += [_finding(REORDERED, *moved) for moved in reordered(same)]
+    found += [_finding(VANISHED, was, None) for was in vanished]
+    return found + [
+        _finding(DUPLICATED if (now.name, now.tree) in known else APPEARED, None, now)
+        for now in appeared
+    ]
+
+
+def prove(base: Mapping[str, str], head: Mapping[str, str]) -> Verdict:
+    """Compare two source trees statement by statement.
+
+    A pure move leaves each top-level statement's syntax tree intact, positions aside, keeps
+    as many copies of it as there were and keeps the order of statements that stay together.
+    Every statement of every module, changed or not, must still read the same definitions,
+    and every module must still offer the same names. What cannot be followed is reported.
 
     Args:
         base: Source by repository path before the change.
@@ -60,50 +101,35 @@ def prove(base: Mapping[str, str], head: Mapping[str, str]) -> Verdict:
     Returns:
         The moves found and everything that is not one.
     """
-    changed = {path for path in base.keys() | head.keys() if base.get(path) != head.get(path)}
-    before, after = (
+    differs = {path for path in base.keys() | head.keys() if base.get(path) != head.get(path)}
+    old_modules, new_modules = (
         [parse(PurePosixPath(path), source) for path, source in sorted(side.items())]
         for side in (base, head)
     )
-    same, edited, vanished, appeared = pair(_changed(before, changed), _changed(after, changed))
-    known = {(old.name, old.tree) for old, _ in same}
-    discrepancies = [
-        _finding(
-            CHANGED,
-            old,
-            new,
-            "\n".join(
-                unified_diff(
-                    old.text.splitlines(), new.text.splitlines(), old.where, new.where, lineterm=""
-                )
-            ),
-        )
-        for old, new in edited
+    changed = {
+        module.name: list(statements(module))
+        for module in old_modules
+        if str(module.path) in differs
+    }
+    kept = [
+        (statement, statement)
+        for module in old_modules
+        if str(module.path) not in differs
+        for statement in statements(module)
     ]
+    old = [statement for found in changed.values() for statement in found]
+    new = [s for module in new_modules if str(module.path) in differs for s in statements(module)]
+    same, edited, vanished, appeared = pair(old, new)
+    before, after = Origins(old_modules), Origins(new_modules)
+    moved = translation(same + edited)
+    discrepancies = _paired(same, edited, vanished, appeared)
     discrepancies += [
-        _finding(REBOUND, old, new, detail)
-        for old, new, detail in rebindings(same, edited, before, after)
+        _finding(REBOUND, *found) for found in rebindings(same + kept, moved, before, after)
     ]
-    discrepancies += [_finding(VANISHED, old, None) for old in vanished]
-    discrepancies += [
-        _finding(DUPLICATED if (new.name, new.tree) in known else APPEARED, None, new)
-        for new in appeared
-    ]
+    discrepancies += module_findings(changed, moved, before, after)
+    discrepancies += stale_strings(same + edited, before, after)
     return Verdict(
         compared=len(same),
-        moved=tuple(_finding(MOVED, old, new) for old, new in same if old.path != new.path),
+        moved=tuple(_finding(MOVED, was, now) for was, now in same if was.path != now.path),
         discrepancies=tuple(discrepancies),
     )
-
-
-def _changed(modules: list[Module], changed: set[str]) -> list[Statement]:
-    """Collect the statements a comparison needs.
-
-    Args:
-        modules: Every module of one revision.
-        changed: Paths whose source differs between the revisions.
-
-    Returns:
-        The statements of the changed modules, in path and source order.
-    """
-    return [s for module in modules if str(module.path) in changed for s in statements(module)]
