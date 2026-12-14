@@ -74,10 +74,7 @@ def imports(module: Module, node: ast.AST) -> Iterator[tuple[str, str, str]]:
     elif isinstance(node, ast.ImportFrom):
         target = node.module or ""
         if node.level:
-            package = (
-                module.name if module.path.stem == "__init__" else module.name.rpartition(".")[0]
-            )
-            target = resolve_name("." * node.level + target, package)
+            target = resolve_name("." * node.level + target, module.package)
         for alias in node.names:
             yield alias.asname or alias.name, f"{target}.{alias.name}", target
 
