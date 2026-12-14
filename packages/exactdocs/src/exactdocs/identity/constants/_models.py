@@ -64,3 +64,19 @@ ACCESS_CERTS_PATH: Final[str] = "/cdn-cgi/access/certs"
 """Where a Cloudflare Access team publishes the keys its application tokens are signed with."""
 ACCESS_LOGOUT_PATH: Final[str] = "/cdn-cgi/access/logout"
 """Where a browser signs out of Cloudflare Access (its session cookie for the team is cleared)."""
+
+TEXT_SCALES: Final[tuple[int, ...]] = (90, 100, 110, 125, 150)
+"""The text sizes the interface offers, in percent of its default size (#487); the same as
+``models.TextScale``, which types them."""
+
+GITHUB_ORG_PATTERN: Final[str] = r"[A-Za-z0-9][A-Za-z0-9-]*"
+"""A GitHub organization's login, as a role rule names it."""
+
+GITHUB_TEAM_PATTERN: Final[str] = r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][A-Za-z0-9_-]*"
+"""A GitHub team as ``org/team-slug``, as a role rule names it."""
+
+ROLE_RULES_ACTION: Final[str] = "manages role rules"
+"""What only an operator does with role rules (#577), for the refusal."""
+
+DEFAULT_LIBRARY_ROLE_RULE: Final[str] = "config:default_library_role"
+"""The ID of the read-only rule ``[auth].default_library_role`` shows as."""

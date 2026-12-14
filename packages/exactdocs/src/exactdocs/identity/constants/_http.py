@@ -119,30 +119,3 @@ class CookieAttributes(TypedDict):
 
 COOKIE_ATTRS: Final[CookieAttributes] = {"path": COOKIE_PATH, "httponly": True, "samesite": "lax"}
 """Shared by ``set_cookie`` and ``delete_cookie``: a deletion only works if the attributes match."""
-
-GITHUB_MAX_TEAM_PAGES: Final[int] = 100
-"""Maximum GitHub team pages per check; reaching an unfinished bound fails closed."""
-
-OAUTH_CLIENT_BASIC: Final[str] = "client_secret_basic"
-"""OAuth client authentication using the HTTP Basic header."""
-
-OAUTH_CLIENT_POST: Final[str] = "client_secret_post"
-"""OAuth client authentication using token form fields (GitHub OAuth Apps)."""
-
-TEXT_SCALES: Final[tuple[int, ...]] = (90, 100, 110, 125, 150)
-"""The text sizes the interface offers, in percent of its default size (#487); the same as
-``models.TextScale``, which types them."""
-
-ACCOUNTS_PER_QUERY: Final[int] = 500
-"""How many account IDs one ``IN (...)`` list holds when the leaderboard asks who opted in
-(#510); longer lists are asked in turns, within every database's limit on bound parameters."""
-
-GITHUB_ORG_PATTERN: Final[str] = r"[A-Za-z0-9][A-Za-z0-9-]*"
-"""A GitHub organization's login, as a role rule names it."""
-GITHUB_TEAM_PATTERN: Final[str] = r"[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9][A-Za-z0-9_-]*"
-"""A GitHub team as ``org/team-slug``, as a role rule names it."""
-ROLE_RULES_ACTION: Final[str] = "manages role rules"
-"""What only an operator does with role rules (#577), for the refusal."""
-
-DEFAULT_LIBRARY_ROLE_RULE: Final[str] = "config:default_library_role"
-"""The ID of the read-only rule ``[auth].default_library_role`` shows as."""

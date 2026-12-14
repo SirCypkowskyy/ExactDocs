@@ -9,7 +9,6 @@ packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py	class-helper
 packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py	class-helper	_member	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py	class-helper	github_api_url	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py	module-size	lines	159
-packages/exactdocs/src/exactdocs/identity/adapters/driven/icons.py	module-size	lines	4
 packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	class-helper	_apply_roles	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	class-helper	_current_accounts	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	class-helper	_revision	1

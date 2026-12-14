@@ -24,3 +24,7 @@ _LOCK_NOT_AVAILABLE: Final[str] = "55P03"
 _SIGN_IN_LOCKS: Final[int] = 0x45584449
 """First key ("EXDI") of the two-key PostgreSQL advisory locks that make the sign-in throttle's
 read-then-write atomic across processes; the second is ``hashtext`` of the throttle key."""
+
+ACCOUNTS_PER_QUERY: Final[int] = 500
+"""How many account IDs one ``IN (...)`` list holds when the leaderboard asks who opted in
+(#510); longer lists are asked in turns, within every database's limit on bound parameters."""

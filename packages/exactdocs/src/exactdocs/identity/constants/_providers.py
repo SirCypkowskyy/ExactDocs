@@ -1,4 +1,4 @@
-"""Constants of the external sign-in providers: OpenID Connect and Cloudflare Access."""
+"""Constants of the sign-in providers: OpenID Connect, OAuth, GitHub and Cloudflare Access."""
 
 from collections.abc import Mapping
 from datetime import timedelta
@@ -58,3 +58,12 @@ MAX_ACCESS_CERTS_BYTES: Final[int] = 256 * 2**10
 """The team's certs above this size are refused unread to the end."""
 MAX_ACCESS_TOKEN_LENGTH: Final[int] = 16 * 2**10
 """An assertion longer than this is refused without being parsed."""
+
+GITHUB_MAX_TEAM_PAGES: Final[int] = 100
+"""Maximum GitHub team pages per check; reaching an unfinished bound fails closed."""
+
+OAUTH_CLIENT_BASIC: Final[str] = "client_secret_basic"
+"""OAuth client authentication using the HTTP Basic header."""
+
+OAUTH_CLIENT_POST: Final[str] = "client_secret_post"
+"""OAuth client authentication using token form fields (GitHub OAuth Apps)."""
