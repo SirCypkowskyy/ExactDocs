@@ -14,8 +14,10 @@ import pytest
 import yaml
 from pydantic import SecretStr
 
-from exactdocs.bootstrap import cli, cli_library
-from exactdocs.bootstrap.cli_library import (
+from exactdocs.bootstrap.cli import library as cli_library
+from exactdocs.bootstrap.cli import main as cli
+from exactdocs.bootstrap.cli.client import ApiClient
+from exactdocs.bootstrap.cli.library import (
     UsageError,
     _write_stdout,
     exit_code,
@@ -25,7 +27,6 @@ from exactdocs.bootstrap.cli_library import (
     sources_document,
     unfinished_note,
 )
-from exactdocs.bootstrap.client import ApiClient
 from exactdocs.bootstrap.constants import EXIT_USAGE, LOCAL_COMMANDS
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app

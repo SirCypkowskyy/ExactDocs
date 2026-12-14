@@ -137,7 +137,7 @@ azure-search = ["azure-search-documents==12.0.0", "azure-identity==1.27.1"]
 weaviate = ["weaviate-client==4.25.0"]
 
 [project.scripts]
-exactdocs = "exactdocs.bootstrap.cli:main"
+exactdocs = "exactdocs.bootstrap.cli.main:main"
 
 [project.urls]
 Repository = "https://github.com/SirCypkowskyy/ExactDocs"

@@ -21,7 +21,7 @@ from behave import given, then, when
 from behave.runner import Context
 from fastapi.testclient import TestClient
 
-from exactdocs.bootstrap import cli
+from exactdocs.bootstrap.cli.main import main as cli
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings, Settings

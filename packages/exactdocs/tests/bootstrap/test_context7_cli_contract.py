@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from exactdocs.bootstrap import cli
+from exactdocs.bootstrap.cli.main import main as cli
 
 PIN = json.loads(
     (Path(__file__).parents[1] / "contracts" / "context7" / "cli" / "ctx7-cli.json").read_text(

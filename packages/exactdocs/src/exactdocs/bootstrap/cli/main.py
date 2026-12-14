@@ -19,16 +19,15 @@ from cyclopts.validators import Number
 from pydantic import SecretStr, ValidationError
 
 from exactdocs import __version__
-from exactdocs.bootstrap import cli_library as lib
-from exactdocs.bootstrap.backup import (
+from exactdocs.bootstrap.cli import library as lib
+from exactdocs.bootstrap.cli.backup import (
     BackupError,
     BackupSummary,
     create_backup,
     restore_backup,
     sweep_stale_staging,
 )
-from exactdocs.bootstrap.cli_library import exit_code
-from exactdocs.bootstrap.client import (
+from exactdocs.bootstrap.cli.client import (
     ApiClient,
     ClientConfig,
     ClientError,
@@ -39,6 +38,11 @@ from exactdocs.bootstrap.client import (
     resolve_url,
     store,
 )
+from exactdocs.bootstrap.cli.library import exit_code
+from exactdocs.bootstrap.cli.mcp_config import Client, render
+from exactdocs.bootstrap.cli.models_pull import default_models, hub_downloader
+from exactdocs.bootstrap.cli.models_pull import pull as pull_models
+from exactdocs.bootstrap.cli.move_to_postgres import MoveError, MoveSummary, move_to_postgres
 from exactdocs.bootstrap.constants import (
     CLIENTS,
     DEFAULT_TOKEN_DAYS,
@@ -52,10 +56,6 @@ from exactdocs.bootstrap.constants import (
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.mcp import build_stdio_mcp
-from exactdocs.bootstrap.mcp_config import Client, render
-from exactdocs.bootstrap.models_pull import default_models, hub_downloader
-from exactdocs.bootstrap.models_pull import pull as pull_models
-from exactdocs.bootstrap.move_to_postgres import MoveError, MoveSummary, move_to_postgres
 from exactdocs.bootstrap.network.outbound import publish as publish_outbound
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import StartupError
@@ -133,7 +133,7 @@ def serve(
         return
     _check_startup(settings)
     uvicorn.run(
-        "exactdocs.bootstrap.cli:asgi_app",
+        "exactdocs.bootstrap.cli.main:asgi_app",
         factory=True,
         host=host or settings.host,
         port=port or settings.port,

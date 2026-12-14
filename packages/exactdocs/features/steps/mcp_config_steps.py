@@ -13,8 +13,8 @@ from fastmcp import Client
 from fastmcp.client.client import CallToolResult
 from fastmcp.client.transports import StreamableHttpTransport
 
-from exactdocs.bootstrap import cli
-from exactdocs.bootstrap.client import ClientConfig
+from exactdocs.bootstrap.cli.client import ClientConfig
+from exactdocs.bootstrap.cli.main import main as cli
 
 HORSE = "correct horse battery staple"
 

@@ -13,8 +13,10 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
-from exactdocs.bootstrap import cli, cli_library, client
-from exactdocs.bootstrap.client import (
+from exactdocs.bootstrap.cli import client
+from exactdocs.bootstrap.cli import library as cli_library
+from exactdocs.bootstrap.cli import main as cli
+from exactdocs.bootstrap.cli.client import (
     ApiClient,
     ApiError,
     ClientConfig,

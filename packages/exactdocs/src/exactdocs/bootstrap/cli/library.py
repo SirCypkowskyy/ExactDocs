@@ -27,7 +27,7 @@ from urllib.parse import quote
 import yaml
 from pydantic import ValidationError
 
-from exactdocs.bootstrap.client import (
+from exactdocs.bootstrap.cli.client import (
     ApiClient,
     ApiError,
     ClientError,

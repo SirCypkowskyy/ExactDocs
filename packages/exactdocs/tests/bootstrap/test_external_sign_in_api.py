@@ -18,8 +18,8 @@ import pytest
 from pydantic import SecretStr, ValidationError
 from pydantic_settings import SettingsError
 
-from exactdocs.bootstrap import cli
 from exactdocs.bootstrap.access.sign_in import SignInStandIns
+from exactdocs.bootstrap.cli.main import main as cli
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings, read_config_file

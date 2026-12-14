@@ -13,8 +13,8 @@ from unittest.mock import patch
 from behave import given, then, when
 from behave.runner import Context
 
-from exactdocs.bootstrap import cli
-from exactdocs.bootstrap.client import ApiClient
+from exactdocs.bootstrap.cli.client import ApiClient
+from exactdocs.bootstrap.cli.main import main as cli
 from steps.cli_login_steps import HORSE
 
 LIBRARY = "/fixture/docs-repo"

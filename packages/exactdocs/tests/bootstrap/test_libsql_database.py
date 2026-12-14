@@ -22,7 +22,7 @@ from sqlalchemy.exc import IntegrityError
 
 import databases
 import integration
-from exactdocs.bootstrap.backup import BackupError, database_path
+from exactdocs.bootstrap.cli.backup import BackupError, database_path
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.indexes.selection import vector_index
 from exactdocs.bootstrap.settings import Settings

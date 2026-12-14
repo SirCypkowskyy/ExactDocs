@@ -22,9 +22,10 @@ import pytest
 from alembic import command
 from sqlalchemy import Connection
 
-from exactdocs.bootstrap import backup, cli
 from exactdocs.bootstrap.access.secret_box import FernetSecretBox
-from exactdocs.bootstrap.backup import BackupError, create_backup, restore_backup
+from exactdocs.bootstrap.cli import backup
+from exactdocs.bootstrap.cli import main as cli
+from exactdocs.bootstrap.cli.backup import BackupError, create_backup, restore_backup
 from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE as CREDENTIALS
 from exactdocs.bootstrap.constants import (
     DATABASE_MEMBER,

@@ -14,7 +14,7 @@ from behave.runner import Context
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from exactdocs.bootstrap import cli
+from exactdocs.bootstrap.cli.main import main as cli
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
