@@ -1,8 +1,21 @@
 {
-  "reason": "The two empty migration package files get a docstring that says what each package holds. No code changed.",
+  "reason": "The role fields of AccountSummary, UserSummary and LibraryGrantSummary are typed with the Role and LibraryRole enums (#916), so the OpenAPI document lists their values. The values themselves did not change.",
   "fields": [
-    "resources.exactdocs/src/exactdocs/bootstrap/migrations/__init__.py",
-    "resources.exactdocs/src/exactdocs/bootstrap/migrations/versions/__init__.py"
+    "openapi.components.schemas.AccountSummary.properties.role.$ref",
+    "openapi.components.schemas.AccountSummary.properties.role.description",
+    "openapi.components.schemas.AccountSummary.properties.role.title",
+    "openapi.components.schemas.AccountSummary.properties.role.type",
+    "openapi.components.schemas.LibraryGrantSummary.properties.role.$ref",
+    "openapi.components.schemas.LibraryGrantSummary.properties.role.description",
+    "openapi.components.schemas.LibraryGrantSummary.properties.role.title",
+    "openapi.components.schemas.LibraryGrantSummary.properties.role.type",
+    "openapi.components.schemas.LibraryRole",
+    "openapi.components.schemas.Role",
+    "openapi.components.schemas.UserSummary.properties.role.$ref",
+    "openapi.components.schemas.UserSummary.properties.role.description",
+    "openapi.components.schemas.UserSummary.properties.role.title",
+    "openapi.components.schemas.UserSummary.properties.role.type",
+    "openapi_bytes"
   ],
-  "sha256": "17d5f01cdf58e8471f583a04c7dd7091ce250cc80030398e0ab1b9bb6df3ea8c"
+  "sha256": "3eec2e744f60d0de862d8627d0a0f09cb159c9a20ede0c4650953d3afff405ef"
 }
