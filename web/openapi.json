@@ -1299,11 +1299,7 @@
                 {
                   "type": "array",
                   "items": {
-                    "enum": [
-                      "admin",
-                      "user"
-                    ],
-                    "type": "string"
+                    "$ref": "#/components/schemas/Role"
                   }
                 },
                 {
@@ -3532,11 +3528,7 @@
                 {
                   "type": "array",
                   "items": {
-                    "enum": [
-                      "user",
-                      "group"
-                    ],
-                    "type": "string"
+                    "$ref": "#/components/schemas/SubjectKind"
                   }
                 },
                 {
@@ -3557,13 +3549,7 @@
                 {
                   "type": "array",
                   "items": {
-                    "enum": [
-                      "viewer",
-                      "contributor",
-                      "admin",
-                      "creator"
-                    ],
-                    "type": "string"
+                    "$ref": "#/components/schemas/LibraryRole"
                   }
                 },
                 {
@@ -14031,17 +14017,12 @@
           "kind": {
             "anyOf": [
               {
-                "type": "string",
-                "enum": [
-                  "user",
-                  "group"
-                ]
+                "$ref": "#/components/schemas/SubjectKind"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Kind",
             "description": "Whether `subject` is a username or a group name; null for a deletion."
           },
           "subject": {
@@ -14059,25 +14040,23 @@
           "role": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/LibraryRole"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Role",
             "description": "The role given, or the role taken away (`revoked`); null for a deletion."
           },
           "previous_role": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/LibraryRole"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Previous Role",
             "description": "The role the subject held before; null when it held none."
           },
           "rule": {
@@ -14456,9 +14435,8 @@
             "description": "The login name, normalised (NFKC, trimmed, case-folded): `Admin` signs in as `admin`."
           },
           "role": {
-            "type": "string",
-            "title": "Role",
-            "description": "What the account may do: `admin` (an operator, who also manages accounts) or `user`."
+            "$ref": "#/components/schemas/Role",
+            "description": "What the account may do: an `admin` is an operator, who also manages accounts."
           },
           "has_password": {
             "type": "boolean",
@@ -16765,12 +16743,7 @@
             "writeOnly": true
           },
           "role": {
-            "type": "string",
-            "enum": [
-              "admin",
-              "user"
-            ],
-            "title": "Role",
+            "$ref": "#/components/schemas/Role",
             "description": "`user` (the default) signs in and uses the instance; `admin` also manages accounts.",
             "default": "user"
           }
@@ -18351,12 +18324,7 @@
       "LibraryGrantRequest": {
         "properties": {
           "kind": {
-            "type": "string",
-            "enum": [
-              "user",
-              "group"
-            ],
-            "title": "Kind",
+            "$ref": "#/components/schemas/SubjectKind",
             "description": "Whether `subject` is a username or a group name."
           },
           "subject": {
@@ -18390,12 +18358,7 @@
       "LibraryGrantSummary": {
         "properties": {
           "kind": {
-            "type": "string",
-            "enum": [
-              "user",
-              "group"
-            ],
-            "title": "Kind",
+            "$ref": "#/components/schemas/SubjectKind",
             "description": "Whether `subject` is a username or a group name."
           },
           "subject": {
@@ -18404,9 +18367,8 @@
             "description": "The username, or the group's name."
           },
           "role": {
-            "type": "string",
-            "title": "Role",
-            "description": "The role: `viewer`, `contributor`, `admin` or `creator`."
+            "$ref": "#/components/schemas/LibraryRole",
+            "description": "The role the grant gives on the library."
           }
         },
         "additionalProperties": false,
@@ -18920,6 +18882,17 @@
         ],
         "title": "LibraryRetrievalOut",
         "description": "A library's retrieval setting and the mode its searches use now when a call names none."
+      },
+      "LibraryRole": {
+        "type": "string",
+        "enum": [
+          "viewer",
+          "contributor",
+          "admin",
+          "creator"
+        ],
+        "title": "LibraryRole",
+        "description": "What an account may do with one library (``viewer < contributor < admin < creator``).\n\n``viewer`` searches and reads. ``contributor`` also imports content (versions, syncs, tags).\n``admin`` also configures the library (paths, tag rules, chunking, retrieval, schedule) and\nremoves versions. ``creator`` also removes the library and grants the ``admin`` role. An\naccount's effective role on a library is the highest one it is granted, directly or through\na group."
       },
       "LibrarySearchResultOut": {
         "properties": {
@@ -21653,6 +21626,15 @@
         "title": "RetrievalStepOut",
         "description": "One thing a search did, with the model that did it."
       },
+      "Role": {
+        "type": "string",
+        "enum": [
+          "admin",
+          "user"
+        ],
+        "title": "Role",
+        "description": "What an account may do on the instance (library roles are another matter, E12-05).\n\n``admin`` is an operator: besides everything a user does, it manages the local accounts.\nThe first account is always one. ``user`` signs in and uses the instance, nothing more."
+      },
       "RoleListOut": {
         "properties": {
           "roles": {
@@ -22994,6 +22976,15 @@
         "title": "Subject",
         "description": "Who or what a leaderboard ranks."
       },
+      "SubjectKind": {
+        "type": "string",
+        "enum": [
+          "user",
+          "group"
+        ],
+        "title": "SubjectKind",
+        "description": "Whom a library grant is for."
+      },
       "SyncStatus": {
         "type": "string",
         "enum": [
@@ -23968,9 +23959,8 @@
             "description": "The login name, normalised (NFKC, trimmed, case-folded): `Admin` signs in as `admin`."
           },
           "role": {
-            "type": "string",
-            "title": "Role",
-            "description": "What the account may do: `admin` (an operator, who also manages accounts) or `user`."
+            "$ref": "#/components/schemas/Role",
+            "description": "What the account may do: an `admin` is an operator, who also manages accounts."
           },
           "has_password": {
             "type": "boolean",

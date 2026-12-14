@@ -15,6 +15,8 @@ from exactdocs.identity.dtos._role_rules import RoleRuleSummary
 from exactdocs.identity.models import (
     LibraryGrant,
     LibraryRole,
+    Role,
+    SubjectKind,
 )
 from exactdocs_kernel import (
     MAX_NAME,
@@ -85,11 +87,11 @@ class DropLibraryGrantsCommand(Dto):
 class LibraryGrantRequest(Dto):
     """Give a user or a group a role on a library (replacing the role they had)."""
 
-    kind: Literal["user", "group"]
+    kind: SubjectKind
     """Whether `subject` is a username or a group name."""
     subject: str = Field(min_length=1, max_length=256)
     """The username, or the group's name as ExactDocs stores it (with the provider's prefix)."""
-    role: Literal["viewer", "contributor", "admin"]
+    role: Literal[LibraryRole.VIEWER, LibraryRole.CONTRIBUTOR, LibraryRole.ADMIN]
     """The role to give. `creator` is not given: the library's creator holds it."""
 
 
@@ -109,7 +111,7 @@ class RevokeLibraryRoleCommand(Dto):
     """The account that stops sharing."""
     library: str
     """The library ID."""
-    kind: Literal["user", "group"]
+    kind: SubjectKind
     """Whether `subject` is a username or a group name."""
     subject: str
     """The username or the group's name."""
@@ -144,11 +146,11 @@ class GrantListQuery(PageQuery):
         ),
     )
     """The sort field; its schema description names ``GRANT_SORT_FIELDS``."""
-    kind: list[Literal["user", "group"]] | None = Field(
+    kind: list[SubjectKind] | None = Field(
         default=None, description="Only grants to users or to groups; repeat for both."
     )
     """Only grants of these kinds."""
-    role: list[Literal["viewer", "contributor", "admin", "creator"]] | None = Field(
+    role: list[LibraryRole] | None = Field(
         default=None, description="Only grants of one of these roles; repeat for several."
     )
     """Only grants of these roles."""
@@ -166,12 +168,12 @@ class ListLibraryGrantsQuery(GrantListQuery):
 class LibraryGrantSummary(Dto):
     """One grant as the outside world sees it."""
 
-    kind: Literal["user", "group"]
+    kind: SubjectKind
     """Whether `subject` is a username or a group name."""
     subject: str
     """The username, or the group's name."""
-    role: str
-    """The role: `viewer`, `contributor`, `admin` or `creator`."""
+    role: LibraryRole
+    """The role the grant gives on the library."""
 
     @classmethod
     def from_model(cls, grant: LibraryGrant, *, subject: str) -> Self:
@@ -184,7 +186,7 @@ class LibraryGrantSummary(Dto):
         Returns:
             Its summary.
         """
-        return cls(kind=grant.kind.value, subject=subject, role=grant.role.value)
+        return cls(kind=grant.kind, subject=subject, role=grant.role)
 
 
 class LibraryGrants(Dto):
@@ -264,8 +266,8 @@ class MembershipsQuery(Dto):
 class AccountMemberships(Dto):
     """An account's role and groups now, as other domains' own rules may match them (#731)."""
 
-    role: str
-    """The account role: `admin` or `user`."""
+    role: Role
+    """The account role."""
     groups: list[str]
     """Its groups, as ExactDocs stores them (`group_prefix` included), sorted; none for a local
     account."""

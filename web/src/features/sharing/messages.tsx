@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { components } from "@/shared/lib/api-schema";
 import { defineMessages } from "@/shared/lib/i18n";
 
 /*
@@ -6,7 +7,7 @@ import { defineMessages } from "@/shared/lib/i18n";
  * sentences that explain a refusal. Usernames, group names and server details stay as they are.
  */
 
-type Role = "viewer" | "contributor" | "admin" | "creator";
+type Role = components["schemas"]["LibraryRole"];
 type Kind = "user" | "group";
 /** Whom a sentence names: a user by name, a group as "the group …". */
 interface Who {
@@ -14,18 +15,15 @@ interface Who {
   subject: string;
 }
 
-const isRole = (role: string): role is Role =>
-  role === "viewer" || role === "contributor" || role === "admin" || role === "creator";
-
 const ROLE_LOWER: Record<Role, string> = {
   viewer: "viewer",
   contributor: "contributor",
   admin: "admin",
   creator: "creator",
 };
-const roleLowerEn = (role: string) => (isRole(role) ? ROLE_LOWER[role] : role.toLowerCase());
+const roleLowerEn = (role: Role) => ROLE_LOWER[role];
 /** "a viewer", "an admin". */
-const articleEn = (role: string) => {
+const articleEn = (role: Role) => {
   const name = roleLowerEn(role);
   return `${/^[aeiou]/.test(name) ? "an" : "a"} ${name}`;
 };
@@ -53,7 +51,7 @@ const ROLE_GENITIVE: Record<Role, string> = {
   admin: "administratora",
   creator: "twórcy",
 };
-const rolePl = (forms: Record<Role, string>, role: string) => (isRole(role) ? forms[role] : role);
+const rolePl = (forms: Record<Role, string>, role: Role) => forms[role];
 /** "Grupa corp:docs" / "bob" at the start of a sentence. */
 const whoFirstPl = (w: Who) => (w.kind === "group" ? `Grupa ${w.subject}` : w.subject);
 /** "grupy corp:docs" / "użytkownika bob": whose role or access. */
@@ -105,7 +103,7 @@ export const messages = defineMessages(
     },
     /** What the live region and the toast say once a change is stored. */
     done: {
-      nowRole: (who: Who, role: string) => `${whoFirstEn(who)} is now ${articleEn(role)}.`,
+      nowRole: (who: Who, role: Role) => `${whoFirstEn(who)} is now ${articleEn(role)}.`,
       nowCreator: (username: string, library: string) =>
         `${username} is now the creator of ${library}.`,
       noAccess: (who: Who) => `${whoFirstEn(who)} no longer has access.`,
@@ -121,14 +119,14 @@ export const messages = defineMessages(
       findPlaceholder: "Username or group",
       nobody: "Nobody matches.",
       /** Row actions: another role, taking the grant away, handing the library over. */
-      changeTo: (role: string) => `Change role to ${roleLowerEn(role)}`,
+      changeTo: (role: Role) => `Change role to ${roleLowerEn(role)}`,
       removeAction: "Remove…",
       transferAction: "Transfer ownership…",
       loadFailed: "Couldn't load who has access.",
     },
     remove: {
       title: (who: Who | undefined) => (who ? `Remove ${whoEn(who)}?` : "Remove access?"),
-      loses: (who: Who, role: string) => `${whoFirstEn(who)} loses the ${roleLowerEn(role)} role. `,
+      loses: (who: Who, role: Role) => `${whoFirstEn(who)} loses the ${roleLowerEn(role)} role. `,
       description:
         "Access ends at once, on the web and over MCP, unless another grant or a group still gives one.",
     },
@@ -292,6 +290,5 @@ export const messages = defineMessages(
 
 export type SharingMessages = (typeof messages)["en"];
 
-/** A role as people read it; a role the client does not know, as the server named it. */
-export const roleLabel = (t: SharingMessages, role: string): string =>
-  isRole(role) ? t.roles[role] : role;
+/** A role as people read it. */
+export const roleLabel = (t: SharingMessages, role: Role): string => t.roles[role];

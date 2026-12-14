@@ -92,8 +92,14 @@ class World:
         kind: Literal["user", "group"] = "user",
     ) -> object:
         return await self.identity.grant_library_role(
-            GrantLibraryRoleCommand(
-                caller_id=self.ids[caller], library=LIBRARY, kind=kind, subject=subject, role=role
+            GrantLibraryRoleCommand.model_validate(
+                {
+                    "caller_id": self.ids[caller],
+                    "library": LIBRARY,
+                    "kind": kind,
+                    "subject": subject,
+                    "role": role,
+                }
             )
         )
 

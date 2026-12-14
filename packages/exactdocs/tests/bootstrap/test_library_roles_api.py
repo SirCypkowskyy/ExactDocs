@@ -38,6 +38,7 @@ from exactdocs.catalog.dtos import (
     StoreManifestCommand,
 )
 from exactdocs.catalog.models import HostKind, Library, LibraryId, RefKind, Version, VersionRef
+from exactdocs.identity import models as identity_models
 from exactdocs.identity.dtos import (
     AccountSummary,
     ClaimLibraryCommand,
@@ -115,12 +116,14 @@ class Instance:
             )
             return
         await identity.grant_library_role(
-            GrantLibraryRoleCommand(
-                caller_id=self.accounts["ada"].id,
-                library=LIBRARY,
-                kind="user",
-                subject=name,
-                role=role,
+            GrantLibraryRoleCommand.model_validate(
+                {
+                    "caller_id": self.accounts["ada"].id,
+                    "library": LIBRARY,
+                    "kind": "user",
+                    "subject": name,
+                    "role": role,
+                }
             )
         )
 
@@ -367,7 +370,7 @@ async def test_a_new_library_is_created_by_its_caller_and_removing_it_drops_its_
             library=new,
             kind="user",
             subject="carol",
-            role="viewer",
+            role=identity_models.LibraryRole.VIEWER,
         )
     )  # left by an earlier library of this ID
 
