@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from archcheck import constants, read_sources
-from archcheck.constants import ADOPTED, ADOPTED_TUPLES, CHECKER, DEBT_SHARDS
+from archcheck.constants import ADOPTED, ADOPTED_TUPLES, CHECKER, DEBT_OWNERS, DEBT_SHARDS
 from archcheck.debt import parse_ledger
 from archcheck.report import analyze
 from archcheck.shards import join
@@ -64,63 +64,53 @@ def test_one_smaller_residual_can_move_to_a_new_package_leaf(repo):
     verify(root, commit(root, "split"))
 
 
-def test_a_deleted_module_can_move_whole_to_another_package(repo):
-    root, base = repo
-    (root / CATALOG / "a.py").unlink()
-    record(root, row("other/a.py", 20, "a.py"))
+def renamed(root, target, source="a.py"):
+    """Give the source content Git can pair, commit that as the base, then stage the move."""
+    (root / CATALOG / source).write_text("".join(f"line {n}\n" for n in range(320)))
+    base = commit(root, "content")
+    (root / CATALOG / target).parent.mkdir(parents=True, exist_ok=True)
+    git("mv", f"{CATALOG}{source}", f"{CATALOG}{target}", cwd=root)
+    return base
+
+
+def test_a_renamed_module_keeps_its_allowance_without_naming_its_old_path(repo):
+    root, _ = repo
+    base = renamed(root, "other/a.py")
+    record(root, row("other/a.py"))
     observed(root, size("other/a.py"))
     verify(root, base)
+    verify(root, commit(root, "moved"))
 
 
-@pytest.mark.parametrize(
-    ("ledger", "items", "error"),
-    [
-        (row() + row("other/a.py", 10, "a.py"), [size(), size("other/a.py", 310)], "still present"),
-        (row("other/a.py", 10, "a.py"), [size("other/a.py", 310)], "outside the split package"),
-    ],
-)
-def test_a_relocation_needs_the_source_module_gone(repo, ledger, items, error):
-    """``a.py`` stays in the tree here, so the move is a split and must stay in its package."""
-    root, base = repo
-    record(root, ledger)
-    observed(root, *items)
-    with pytest.raises(ValueError, match=error):
-        verify(root, base)
-
-
-def private(module, at=CATALOG):
-    """A finding for ``b.py`` importing ``_x`` from ``module``."""
-    finding = {"path": f"{at}b.py", "rule": "private-symbol", "symbol": f"{module}._x"}
-    return {**finding, "value": 1, "line": 1}
-
-
-@pytest.mark.parametrize(("moved", "error"), [(True, None), (False, "new debt")])
-def test_a_private_import_follows_its_module_when_the_module_moves(repo, moved, error):
-    """``b.py`` keeps its path, so the renamed symbol is the only trace of the move."""
+def test_a_renamed_module_cannot_grow(repo):
     root, _ = repo
-    found = private("exactdocs.catalog.a")
-    record(root, row() + f"{found['path']}\tprivate-symbol\t{found['symbol']}\t1\n")
-    base = commit(root, "base with a private import")
-    sized = size("other/a.py") if moved else size()
-    if moved:
-        (root / CATALOG / "a.py").unlink()
-    after = private("exactdocs.catalog.other.a")
-    ledger = f"{after['path']}\tprivate-symbol\t{after['symbol']}\t1\n"
-    record(root, ledger + row("other/a.py", 20, "a.py") if moved else row() + ledger)
-    observed(root, sized, after)
-    if error is None:
+    base = renamed(root, "other/a.py")
+    record(root, row("other/a.py", 21))
+    observed(root, size("other/a.py", 321))
+    with pytest.raises(ValueError, match="debt grew"):
         verify(root, base)
-    else:
-        with pytest.raises(ValueError, match=error):
-            verify(root, base)
 
 
-def test_a_relocated_module_cannot_grow(repo):
+def test_a_deleted_module_gives_its_allowance_to_no_unrelated_file(repo):
+    """Git pairs files by content. Naming the deleted path in column five proves nothing."""
     root, base = repo
     (root / CATALOG / "a.py").unlink()
-    record(root, row("other/a.py", 21, "a.py"))
-    observed(root, size("other/a.py", 321))
-    with pytest.raises(ValueError, match="excess grew"):
+    new = f"{DEBT_OWNERS['retrieval']}brand_new_giant.py"
+    record(root, retrieval=f"{new}\tmodule-size\tlines\t20\t{CATALOG}a.py\n")
+    observed(root, size("brand_new_giant.py", at=DEBT_OWNERS["retrieval"]))
+    with pytest.raises(ValueError, match="invalid transfer"):
+        verify(root, base)
+
+
+def test_the_rows_of_a_renamed_module_cannot_go_to_two_files(repo):
+    root, _ = repo
+    helper = dict(size(), rule="class-helper", symbol="_helper", value=1)
+    record(root, f"{CATALOG}a.py\tclass-helper\t_helper\t1\n" + row())
+    base = renamed(root, "x/p.py")
+    there = f"{CATALOG}y/q.py"
+    record(root, row("x/p.py") + f"{there}\tclass-helper\t_helper\t1\t{CATALOG}a.py\n")
+    observed(root, size("x/p.py"), dict(helper, path=there))
+    with pytest.raises(ValueError, match="no source with this rule and symbol"):
         verify(root, base)
 
 
@@ -282,6 +272,57 @@ def test_a_base_without_the_tuple_rule_admits_any_part_of_the_reviewed_list(repo
             verify(root, base)
     reviewed.write_text(row(), encoding="utf-8")
     with pytest.raises(ValueError, match="lists only builder-tuple rows"):
+        verify(root, base)
+
+
+def test_a_list_for_a_rule_the_base_already_enforces_admits_nothing(repo):
+    """The forged ``adopted/module-size.tsv`` of the review of #901."""
+    root, base = repo
+    grown = row(excess=21) + row("b.py", 109)
+    record(root, grown)
+    observed(root, size(lines=321), size("b.py", 409))
+    with pytest.raises(ValueError, match="debt grew"):
+        verify(root, base)
+    (root / ADOPTED).mkdir()
+    forged = root / ADOPTED / "module-size.tsv"
+    forged.write_text(grown, encoding="utf-8")
+    with pytest.raises(ValueError, match="already enforces"):
+        verify(root, base)
+    forged.unlink()
+    record(root, f"{CATALOG}a.py\tclass-helper\tReader.load\t1\n" + row())
+    observed(root, size(), dict(size(), rule="class-helper", symbol="Reader.load", value=1))
+    (root / ADOPTED / "class-helper.tsv").write_text(
+        f"{CATALOG}a.py\tclass-helper\tReader.load\t1\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="already enforces"):
+        verify(root, base)
+
+
+def test_a_new_rule_admits_its_listed_rows_and_nothing_wider(repo):
+    root, base = repo
+    init = "__init__.py"
+    listed = f"{CATALOG}{init}\tpackage-width\tmodules\t3\n"
+    wide = dict(size(init), rule="package-width", symbol="modules")
+    record(root, listed + row())
+    observed(root, dict(wide, value=12), size())
+    with pytest.raises(ValueError, match="new debt"):
+        verify(root, base)
+    (root / ADOPTED).mkdir()
+    (root / ADOPTED / "package-width.tsv").write_text(listed, encoding="utf-8")
+    verify(root, base)
+    record(root, listed.replace("\t3\n", "\t4\n") + row())
+    observed(root, dict(wide, value=13), size())
+    with pytest.raises(ValueError, match="debt grew"):
+        verify(root, base)
+    other = f"{CATALOG}x/{init}\tpackage-width\tmodules\t1\n"
+    record(root, listed + row() + other)
+    observed(root, dict(wide, value=12), size(), dict(wide, path=f"{CATALOG}x/{init}", value=10))
+    with pytest.raises(ValueError, match="new debt"):
+        verify(root, base)
+    (root / ADOPTED / "package-width.tsv").unlink()
+    base = commit(root, "the base records the rule and its list is gone")
+    (root / ADOPTED / "package-width.tsv").write_text(listed + other, encoding="utf-8")
+    with pytest.raises(ValueError, match="already enforces"):
         verify(root, base)
 
 

@@ -49,7 +49,7 @@ stale allowances, even if a PR edits the ledger to match new violations.
 A rule added after the ratchet starts with findings nobody has fixed yet. Its first rows go
 into `packages/exactdocs/tests/architecture/adopted/<rule>.tsv`, in the ledger's format: the
 builder result check (#869) found 47 positional results in 32 builders, and the package layout
-rules (#893) found 8 crowded directories, 9 sibling families and 3 filler names. A base without
+rules (#893) found 8 crowded directories, 8 sibling families and 7 module names. A base without
 a rule's file predates the rule. CI then compares that rule's rows with the file as if the base
 had recorded it. A listed row can shrink or disappear. A row outside the list, or one above its
 listed count, fails. CI still prints the additions and checks every other row. Once the base
@@ -57,9 +57,18 @@ contains the file, the ordinary ratchet applies, even if the last finding has di
 the module that implements the rule was renamed.
 
 Until main contains a rule, a test keeps every row of it in the ledger within its list, so a
-paydown on develop cannot block the release. When a split moves a listed row, keep its fifth
-field until that release, or move the row in the list too. After that release, delete the
-list; the test then has nothing to check for that rule.
+paydown on develop cannot block the release. When a split moves a listed `builder-tuple` or
+`module-name` row, keep its fifth field until that release, or move the row in the list too.
+When a module is renamed, move its rows in the list to the new path.
+After that release, delete the list; the test then has nothing to check for that rule.
+
+Only the rules named in `ADOPTABLE_RULES` can have a list, and only while the base ledger has
+no row of that rule. A list for any other rule fails the check, so it cannot admit new debt
+under a rule the base already enforces.
+
+`package-width` and `module-family` rows sit on `<dir>/__init__.py` and cannot be transferred.
+Splitting a crowded directory shrinks its row in place. The new subpackage gets no allowance:
+it must hold at most 9 modules and no family from its first commit.
 
 ## One file per owner
 
@@ -95,6 +104,12 @@ for the current one, then both totals.
    Other rules can move the same qualified symbol with the same or fewer occurrences.
    For example, moving `Reader.load` cannot pay for `Writer.load`. Once merged, the original
    path can stay as provenance or be removed. It grants no further allowance.
+5. For a moved or renamed module, record its rows at the new path with no fifth field. The
+   check asks Git which files the change renamed (`git diff --name-status -M` against the
+   base) and reads the base ledger at the new paths, so a moved finding is held like one that
+   stayed: it cannot grow. Git pairs a deleted file with one added file by content. A file
+   Git does not pair with the old one gets no allowance, whatever its row says. Stage the
+   move (`git mv`) before a local run, because the comparison reads the index.
 
 ## Consequences
 

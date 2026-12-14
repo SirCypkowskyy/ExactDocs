@@ -16,7 +16,7 @@ packages/exactdocs/src/exactdocs/bootstrap/cli_library.py	builder-tuple	_manual_
 packages/exactdocs/src/exactdocs/bootstrap/cli_library.py	builder-tuple	split_target	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-tuple	_system_git	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-tuple	_with_system_git	1
-packages/exactdocs/src/exactdocs/bootstrap/index_backends.py	builder-tuple	IndexBackends.names	1
+packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	builder-tuple	IndexBackends.names	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp_arguments.py	builder-tuple	LenientArguments.normalized	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp_arguments.py	builder-tuple	_range	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp_arguments.py	builder-tuple	clamped	5

@@ -6,4 +6,3 @@ packages/exactdocs/src/exactdocs/bootstrap/bridges/_retrieval/__init__.py	module
 packages/exactdocs/src/exactdocs/bootstrap/connections/__init__.py	module-family	catalog_*	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	module-family	ai_*	9
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	module-family	sqlite_*	1
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/__init__.py	module-family	no_*	2

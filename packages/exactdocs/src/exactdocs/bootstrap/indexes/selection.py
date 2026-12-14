@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from exactdocs.bootstrap.indexes.engine import PostgresSearchChoice
+from exactdocs.bootstrap.indexes.search_engine import PostgresSearchChoice
 from exactdocs.bootstrap.indexes.text import TextIndex
 from exactdocs.bootstrap.storage.database import is_libsql, is_postgres
 from exactdocs.retrieval.adapters.driven.pg_search import PgSearchIndex

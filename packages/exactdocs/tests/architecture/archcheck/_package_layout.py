@@ -3,7 +3,13 @@
 from collections import Counter, defaultdict
 from pathlib import PurePosixPath
 
-from archcheck.constants import EXCLUDED_PARTS, FILLER_SUFFIXES, MAX_FAMILY, MAX_MODULES
+from archcheck.constants import (
+    EXCLUDED_PARTS,
+    FAMILY_EXEMPT,
+    FILLER_WORDS,
+    MAX_FAMILY,
+    MAX_MODULES,
+)
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
 
@@ -20,6 +26,7 @@ def package_layout(modules: list[Module]) -> list[Violation]:
     """
     folders: defaultdict[PurePosixPath, list[str]] = defaultdict(list)
     for module in modules:
+        # The report reads migrations too (``read_sources(exclude=frozenset())``); skip them here.
         if module.path.name != "__init__.py" and EXCLUDED_PARTS.isdisjoint(module.path.parts):
             folders[module.path.parent].append(module.path.stem)
     findings = []
@@ -35,7 +42,7 @@ def package_layout(modules: list[Module]) -> list[Violation]:
         findings.extend(
             Violation(path=init, line=1, rule="module-family", symbol=f"{prefix}_*", value=count)
             for prefix, count in sorted(families.items())
-            if count > MAX_FAMILY
+            if count > MAX_FAMILY and prefix not in FAMILY_EXEMPT
         )
         package = folder.name.lstrip("_")
         findings.extend(
@@ -59,14 +66,18 @@ def _prefix(stem: str) -> str:
 
 
 def _says_nothing(name: str, package: str) -> bool:
-    """Whether a name repeats its package or ends in a filler word.
+    """Whether a name repeats its package, in singular or plural, or ends in a filler word.
 
     Args:
         name: Module name without ``.py`` or a leading underscore.
         package: Name of the directory holding it, without a leading underscore.
 
     Returns:
-        True for ``cli/cli_library.py``, ``cli/run_cli.py`` or ``text_utils.py``.
+        True for ``cli/cli_library.py``, ``cli/run_cli.py``, ``providers/get_provider.py``,
+        ``text_utils.py`` or ``utils.py``.
     """
-    repeats = name != package and (name.startswith(f"{package}_") or name.endswith(f"_{package}"))
-    return repeats or name.endswith(FILLER_SUFFIXES)
+    one, single = package.removesuffix("s"), name.removesuffix("s")
+    repeats = single != one and (
+        name.startswith((f"{one}_", f"{one}s_")) or single.endswith(f"_{one}")
+    )
+    return repeats or name.rsplit("_", 1)[-1] in FILLER_WORDS

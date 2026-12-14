@@ -18,7 +18,7 @@ from exactdocs.bootstrap._keys import AiKeys
 from exactdocs.bootstrap.ai_models import AiEmbeddingModels
 from exactdocs.bootstrap.connections import CatalogForRetrieval
 from exactdocs.bootstrap.indexes.backends import IndexBackends, build_index_backends
-from exactdocs.bootstrap.indexes.engine import PostgresSearchChoice
+from exactdocs.bootstrap.indexes.search_engine import PostgresSearchChoice
 from exactdocs.bootstrap.indexes.selection import search_index, vector_index
 from exactdocs.bootstrap.local_models import LocalModels
 from exactdocs.bootstrap.settings import Settings
