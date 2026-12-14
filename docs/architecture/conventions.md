@@ -145,9 +145,11 @@ bridge directions and optional backend factories. Run
   counts as lost. A docstring with fewer words is `docstring-shortened`. It passes, and the
   reviewer decides. Cutting an explanation to fit a module under 300 lines shows up there.
     - A docstring follows its definition: the same name in the same file, then the same
-      name in another changed file with the same signature and body, then a function or
-      class with the same signature and body under a new name. Docstrings are left out of
-      the body that is compared. An unrelated definition that shares a name is no move. A
+      name in another changed file when it is documented there or has the same signature
+      and body, then a function or class with the same signature and body under a new
+      name. Docstrings are left out of the body that is compared, and so is a leading
+      underscore on a name, because `_Dto` becomes `Dto` once its subclasses sit in other
+      modules. An undocumented, different definition that shares a name is no move. A
       file keeps its place through a rename, and the module docstring of `x.py` belongs to
       `x/__init__.py` once that exists. Moving code with its text intact reports nothing.
     - Of two definitions with one name, each is paired once and keeps its own text.

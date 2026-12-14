@@ -230,6 +230,63 @@ def test_an_unrelated_namesake_in_another_file_is_no_move() -> None:
 
 
 @pytest.mark.parametrize(
+    ("moved", "expected"),
+    [
+        (
+            (
+                'class AccountSummary(Dto):\n    """An account as lists show it."""\n\n'
+                '    id: int\n    """Account ID."""\n\n    owner: Dto\n    """Owner."""\n'
+            ),
+            [],
+        ),
+        (
+            'class AccountSummary(Dto):\n    id: int\n    """Account ID."""\n\n    owner: Dto\n',
+            [
+                ("docstring-removed", "dtos/_accounts.py", "AccountSummary", 4),
+                ("docstring-removed", "dtos/_accounts.py", "AccountSummary.owner", 8),
+            ],
+        ),
+        (
+            'class AccountSummary(Dto):\n    """An account."""\n\n    id: str\n    owner: Dto\n',
+            [
+                ("docstring-shortened", "dtos/_accounts.py", "AccountSummary", 4),
+                ("docstring-removed", "dtos/_accounts.py", "AccountSummary.owner", 8),
+            ],
+        ),
+    ],
+)
+def test_a_class_moved_under_a_base_that_had_to_become_public_is_followed(moved, expected) -> None:
+    old = (
+        'class _Dto:\n    """Base."""\n\n    frozen = True\n\n\n'
+        'class AccountSummary(_Dto):\n    """An account as lists show it."""\n\n'
+        '    id: int\n    """Account ID."""\n\n    owner: _Dto\n    """Owner."""\n'
+    )
+    after = {
+        "dtos/__init__.py": "",
+        "dtos/_base.py": 'class Dto:\n    """Base."""\n\n    frozen = True\n',
+        "dtos/_accounts.py": "from exactdocs.identity.dtos._base import Dto\n\n\n" + moved,
+    }
+    assert compare({"dtos.py": old}, after) == expected
+    rows = [("dtos/__init__.py", "AccountSummary.id", 10)] if "id: str" in moved else []
+    assert gone({"dtos.py": old}, after) == rows
+    query = 'class _Query(_Dto):\n    """One page."""\n\n    limit: int\n    """Rows."""\n'
+    public = query.replace("_Query", "Query").replace("_Dto", "Dto")
+    split = {"dtos/__init__.py": "", "dtos/_query.py": public}
+    assert (
+        lost_docstrings(
+            [parse(PurePosixPath("dtos.py"), query)],
+            [parse(PurePosixPath(path), text) for path, text in split.items()],
+            {},
+        )
+        == []
+    )
+    split["dtos/_query.py"] = public.replace('    """Rows."""\n', "")
+    assert compare({"dtos.py": query}, split) == [
+        ("docstring-removed", "dtos/_query.py", "Query.limit", 4)
+    ]
+
+
+@pytest.mark.parametrize(
     ("before", "symbol", "line"),
     [
         ('type Place = tuple[str, int]\n"""File and line."""\n', "Place", 1),
@@ -325,6 +382,12 @@ def test_the_package_initializer_keeps_the_module_docstring_whatever_git_pairs()
     ).replace("sorted(hits)", "sorted(hits, reverse=True)")
     assert compare(before, after, renamed)[1:] == [
         ("docstring-shortened", "models/_scoring.py", "_Scorer.run", 7)
+    ]
+    after["models/_scoring.py"] = SCORER.replace(
+        '        """Order the hits.\n\n        Ties keep their input order.\n        """\n', ""
+    ).replace("sorted(hits)", "sorted(hits, reverse=True)")
+    assert compare(before, after, renamed)[1:] == [
+        ("docstring-removed", "models/_scoring.py", "_Scorer.run", 7)
     ]
 
 

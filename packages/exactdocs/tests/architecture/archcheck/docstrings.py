@@ -6,13 +6,16 @@ had is paired with its place in the head, closest match first:
 
 1. the same name in the same file. A file keeps its place through a rename, and the module
    docstring of ``x.py`` belongs to ``x/__init__.py`` once that exists.
-2. the same name in another changed file, with the same signature and body (for an
-   assignment, the same statement). An unrelated definition that shares the name is no move.
+2. the same name in another changed file, when it has a docstring there or the same
+   signature and body (for an assignment, the same statement). An undocumented, different
+   definition that shares the name is no move.
 3. a class or function with the same signature and body under a new name.
 
-Docstrings are left out of the body that is compared, so a move that drops the text is still
-a move. Every head place is paired once, so of two definitions with one name each keeps its
-own text.
+Docstrings are left out of the body that is compared, and so is one leading underscore of
+every name: a base class or helper has to become public when its users move to other
+modules. For the same reason step 2 reads ``_Query.limit`` and ``Query.limit`` as one name.
+A move that drops the text is therefore still a move. Every head place is paired once, so of
+two definitions with one name each keeps its own text.
 
 A place that lost its docstring is ``docstring-removed``, and text without a word counts as
 lost. A docstring with fewer words is ``docstring-shortened``. A documented place that found
@@ -23,8 +26,8 @@ Limits:
 - Word count is the whole measure of shortening. Filler of the same length passes unseen.
 - A definition that was renamed and edited in one change has no pair. Its text is printed as
   ``docstring-gone`` and does not fail, like the text of deleted code.
-- A renamed class is found by its body, but its fields are looked up under the old class
-  name and count as gone.
+- A class renamed beyond a leading underscore is found by its body, but its fields are
+  looked up under the old class name and count as gone.
 - Comments are not compared.
 """
 
@@ -55,16 +58,31 @@ def places(module: Module, path: str) -> Iterator[Place]:
     yield Place(path=path, name="", text=_words(ast.get_docstring(module.tree)), line=1, shape="")
     yield from _assigned(module.tree, path, "")
     for node, name, _ in definitions(module.tree):
-        bare = copy.deepcopy(node)
-        for part in ast.walk(bare):
-            if isinstance(body := getattr(part, "body", None), list):
-                body[:] = [item for item in body if docstring_text(item) is None]
-        shape = (getattr(bare, "args", None), *getattr(bare, "bases", ()), *bare.body)
-        mark = "".join(ast.dump(part) for part in shape if part is not None)
+        parts = (getattr(node, "args", None), *getattr(node, "bases", ()), *node.body)
+        mark = "".join(_shape(part) for part in parts if part and docstring_text(part) is None)
         text = _words(ast.get_docstring(node))
         yield Place(path=path, name=name, text=text, line=node.lineno, shape=mark)
         if isinstance(node, ast.ClassDef):
             yield from _assigned(node, path, name + ".")
+
+
+def _shape(node: ast.AST) -> str:
+    """Dump a piece of syntax the way it reads after a move to another module.
+
+    Args:
+        node: Signature, base class or statement.
+
+    Returns:
+        The dump without docstrings, with one leading underscore dropped from every name:
+        ``private-symbol`` makes ``_Dto`` public once its subclasses sit in other modules.
+    """
+    bare = copy.deepcopy(node)
+    for part in ast.walk(bare):
+        if isinstance(body := getattr(part, "body", None), list):
+            body[:] = [item for item in body if docstring_text(item) is None]
+        if isinstance(part, ast.Name):
+            part.id = part.id.removeprefix("_")
+    return ast.dump(bare)
 
 
 def _words(text: str | None) -> str | None:
@@ -103,7 +121,7 @@ def _assigned(scope: ast.AST, path: str, prefix: str) -> Iterator[Place]:
                     name=prefix + name,
                     text=_words(text),
                     line=node.lineno,
-                    shape=ast.dump(node),
+                    shape=_shape(node),
                     assigned=True,
                 )
 
@@ -120,7 +138,11 @@ def _pairs(before: list[Place], after: list[Place]) -> Iterator[tuple[Place, Pla
     """
     stages = (
         lambda old, new: (old.path, old.name) == (new.path, new.name),
-        lambda old, new: bool(old.name) and (old.name, old.shape) == (new.name, new.shape),
+        lambda old, new: (
+            bool(old.name)
+            and old.name.removeprefix("_") == new.name.removeprefix("_")
+            and (old.shape == new.shape or new.text is not None)
+        ),
         lambda old, new: bool(old.shape) and not old.assigned and old.shape == new.shape,
     )
     pool = list(after)
