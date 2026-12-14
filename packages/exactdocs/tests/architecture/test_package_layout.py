@@ -2,8 +2,10 @@
 
 from pathlib import PurePosixPath
 
+import pytest
+
 from archcheck import parse
-from archcheck.constants import MAX_FAMILY, MAX_MODULES
+from archcheck.constants import FAMILY_EXEMPT, FILLER_WORDS, MAX_FAMILY, MAX_MODULES
 from archcheck.report import analyze
 
 
@@ -39,21 +41,46 @@ def test_three_siblings_with_one_prefix_belong_in_a_subpackage() -> None:
     }
 
 
+def test_verbs_and_negations_do_not_make_a_family() -> None:
+    words = "no get list check save delete set find make build"
+    assert set(words.split()) == FAMILY_EXEMPT
+    for word in sorted(FAMILY_EXEMPT):
+        assert not layout(*(f"exactdocs/catalog/x/_{word}_{name}.py" for name in "abc"))
+
+
 def test_a_name_must_not_repeat_its_package_or_end_in_filler() -> None:
-    found = layout(
-        "exactdocs/bootstrap/cli/cli_library.py",
-        "exactdocs/bootstrap/cli/run_cli.py",
+    passing = {
         "exactdocs/bootstrap/cli/cli.py",
-        "exactdocs/bootstrap/_identity_wiring.py",
-        "exactdocs/retrieval/_providers/_list_providers.py",
-        "exactdocs/retrieval/text_utils.py",
+        "exactdocs/retrieval/_providers/_provider.py",
+        "exactdocs/retrieval/_providers/_profiles.py",
         "exactdocs/retrieval/clients.py",
         "exactdocs/retrieval/helpers_index.py",
-    )
-    assert {path for path, rule, _, _ in found if rule == "module-name"} == {
+    }
+    failing = {
         "exactdocs/bootstrap/cli/cli_library.py",
         "exactdocs/bootstrap/cli/run_cli.py",
         "exactdocs/bootstrap/_identity_wiring.py",
         "exactdocs/retrieval/_providers/_list_providers.py",
+        "exactdocs/retrieval/_providers/_get_provider.py",
+        "exactdocs/retrieval/_providers/provider_roles.py",
+        "exactdocs/retrieval/role/_check_roles.py",
         "exactdocs/retrieval/text_utils.py",
+        "exactdocs/retrieval/utils.py",
+        "exactdocs/retrieval/_helpers.py",
+        "exactdocs/retrieval/common.py",
+        "exactdocs/catalog/misc.py",
+        "exactdocs/catalog/impl.py",
     }
+    found = layout(*passing, *failing)
+    assert {path for path, rule, _, _ in found if rule == "module-name"} == failing
+
+
+FILLER = ("wiring", "utils", "util", "helpers", "helper", "misc", "common", "stuff", "impl")
+
+
+@pytest.mark.parametrize("word", FILLER)
+def test_each_filler_word_is_rejected_bare_and_as_a_last_word(word: str) -> None:
+    assert FILLER_WORDS == FILLER
+    paths = {f"exactdocs/catalog/{word}.py", f"exactdocs/catalog/_text_{word}.py"}
+    assert {path for path, rule, _, _ in layout(*paths) if rule == "module-name"} == paths
+    assert not layout(f"exactdocs/catalog/{word}_index.py")

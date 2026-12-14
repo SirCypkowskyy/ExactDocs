@@ -57,7 +57,8 @@ from exactdocs.bootstrap.constants import (
 )
 from exactdocs.bootstrap.container import ReadOnlyContainer
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage.database import alembic_config, migrate, open_database
+from exactdocs.bootstrap.storage.database import migrate, open_database, schema_head
+from exactdocs.bootstrap.storage.revisions import alembic_config
 
 type _Declared = dict[str, Any]
 """A manifest's entry for one member: ``{"sha256": str, "size": int}``, checked by ``_declared``."""
@@ -235,7 +236,7 @@ async def restore_backup(settings: Settings, archive: Path) -> RestoreSummary:
         members=tuple(files),
         version=str(manifest.get("exactdocs_version", "unknown")),
         schema_from=str(manifest["schema_revision"]),
-        schema_to=_head(),
+        schema_to=schema_head(),
         reindex_required=index.needs_rebuild,
     )
 
@@ -361,15 +362,6 @@ def _revision(database: Path) -> str | None:
         except sqlite3.DatabaseError:  # no such table, or not a SQLite file at all
             return None
     return row[0] if row else None
-
-
-def _head() -> str | None:
-    """Return this build's schema head.
-
-    Returns:
-        The head revision.
-    """
-    return ScriptDirectory.from_config(alembic_config()).get_current_head()
 
 
 def _refuse_newer(revision: str) -> None:

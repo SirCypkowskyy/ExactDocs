@@ -19,8 +19,9 @@ from exactdocs.bootstrap.access.secret_box import FernetSecretBox, derived_key
 from exactdocs.bootstrap.constants import AGENT_CACHE_PURPOSE, HYDE_CACHE_PURPOSE, KEY_FILE
 from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE as CREDENTIALS
 from exactdocs.bootstrap.container import Container
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.settings import AiSettings, Settings
-from exactdocs.bootstrap.storage.database import StartupError, migrate, open_database
+from exactdocs.bootstrap.storage.database import migrate, open_database
 from exactdocs.ingestion.adapters.driven.known_hosts import seed_known_hosts
 from exactdocs.ingestion.adapters.driven.memory import InMemoryCredentialVault
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteCredentialVault

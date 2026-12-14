@@ -27,11 +27,11 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 import integration
 from databases import ADMIN_URL, TERMINATE_WAIT_MS, PostgresDatabase
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage import database
 from exactdocs.bootstrap.storage.database import (
-    StartupError,
     WriteTurnTimeoutError,
     current_revision,
     migrate,

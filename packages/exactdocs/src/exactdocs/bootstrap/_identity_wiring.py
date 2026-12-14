@@ -3,6 +3,7 @@
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from exactdocs.bootstrap._identity import WiredIdentity
+from exactdocs.bootstrap._network import outbound_network
 from exactdocs.bootstrap.access.caller import (
     current_account_id,
     current_api_identity,
@@ -21,7 +22,6 @@ from exactdocs.bootstrap.bridges import (
     IdentitySearchers,
 )
 from exactdocs.bootstrap.constants import SIGN_IN_TOKENS_PURPOSE
-from exactdocs.bootstrap.network.clients import outbound_network
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import is_postgres
 from exactdocs.identity import IdentityModule

@@ -6,7 +6,8 @@ from sqlalchemy import Connection, inspect, text
 
 from databases import SQL_BACKENDS
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage.database import alembic_config, migrate, open_database
+from exactdocs.bootstrap.storage.database import migrate, open_database
+from exactdocs.bootstrap.storage.revisions import alembic_config
 
 BEFORE, AFTER = "b5e8c2d4f7a1", "4a7c2e9b1d63"
 TABLES = {"identity_role_rules", "identity_account_roles", "identity_private_libraries"}

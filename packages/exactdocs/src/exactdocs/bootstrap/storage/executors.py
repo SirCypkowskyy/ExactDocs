@@ -25,7 +25,7 @@ from exactdocs.bootstrap.constants import (
     MAX_EXECUTORS,
     SLOT_KEEPALIVES,
 )
-from exactdocs.bootstrap.storage.database import StartupError
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.ingestion.adapters.driving.dbos_worker import SlotState
 
 log = logging.getLogger(__name__)
