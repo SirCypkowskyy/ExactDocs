@@ -46,8 +46,6 @@ packages/exactdocs/src/exactdocs/catalog/adapters/driving/mcp.py	class-helper	re
 packages/exactdocs/src/exactdocs/catalog/adapters/driving/mcp.py	extra-class	ArticleResources	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driving/mcp.py	extra-class	_Snapshot	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driving/mcp.py	module-size	lines	385
-packages/exactdocs/src/exactdocs/catalog/dtos.py	class-helper	_clean	1
-packages/exactdocs/src/exactdocs/catalog/dtos.py	module-size	lines	1586
 packages/exactdocs/src/exactdocs/catalog/errors.py	documented-enum	ManifestNotPendingError.__init__.state	1
 packages/exactdocs/src/exactdocs/catalog/errors.py	module-size	lines	179
 packages/exactdocs/src/exactdocs/catalog/models.py	class-helper	_check_path	1

@@ -22,9 +22,9 @@ from exactdocs.catalog.dtos import (
     ChunkingIn,
     CreateLibraryCommand,
     GetLibraryQuery,
-    HostKind,
     SetLibrarySettingsCommand,
 )
+from exactdocs.catalog.models import HostKind
 from exactdocs.ingestion.constants import IMPORT_JOB
 from exactdocs.ingestion.models import Job, JobId, ProblemCode, RefKind
 from exactdocs_kernel import SystemClock
