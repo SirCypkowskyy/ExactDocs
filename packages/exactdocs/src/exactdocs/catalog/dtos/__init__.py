@@ -3,19 +3,17 @@
 Public names are re-exported here from their topic modules.
 """
 
-from exactdocs.catalog.dtos._article_lists import (
-    ArticleList,
-    ArticleSummary,
-    ArticleTitles,
-    GetArticleTitlesQuery,
-    ListArticlesQuery,
-    TagFilter,
-)
 from exactdocs.catalog.dtos._articles import (
     Article,
     ArticleInfo,
+    ArticleList,
+    ArticleSummary,
+    ArticleTitles,
     GetArticleQuery,
+    GetArticleTitlesQuery,
+    ListArticlesQuery,
     ManualTagInfo,
+    TagFilter,
     TagOriginsInfo,
 )
 from exactdocs.catalog.dtos._assets import (
@@ -47,17 +45,15 @@ from exactdocs.catalog.dtos._imports import (
     StoreManifestCommand,
 )
 from exactdocs.catalog.dtos._libraries import (
+    ApplyReadmeCommand,
+    CreateLibraryCommand,
     GetLibraryQuery,
     LibraryDetail,
     LibraryList,
+    LibraryPatch,
     LibrarySummary,
     ListLibrariesQuery,
     SyncState,
-)
-from exactdocs.catalog.dtos._library_edits import (
-    ApplyReadmeCommand,
-    CreateLibraryCommand,
-    LibraryPatch,
     UpdateLibraryCommand,
 )
 from exactdocs.catalog.dtos._manifests import (

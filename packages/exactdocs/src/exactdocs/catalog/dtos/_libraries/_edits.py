@@ -18,8 +18,8 @@ from exactdocs.catalog.constants import (
     MAX_TITLE,
 )
 from exactdocs.catalog.dtos._base import Dto
+from exactdocs.catalog.dtos._libraries._text import clean
 from exactdocs.catalog.dtos._settings import ChunkingIn, TagRuleIn
-from exactdocs.catalog.dtos._text import clean
 from exactdocs.catalog.models import (
     HostKind,
 )
