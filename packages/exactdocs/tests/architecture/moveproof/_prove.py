@@ -1,6 +1,7 @@
-"""Decide whether a change only moved top-level statements between modules."""
+"""Pair the statements of two revisions and report everything a move would not do."""
 
-from collections.abc import Mapping
+from collections import defaultdict
+from collections.abc import Callable, Hashable, Mapping
 from difflib import unified_diff
 from itertools import starmap
 from pathlib import PurePosixPath
@@ -8,12 +9,10 @@ from pathlib import PurePosixPath
 from archcheck import parse
 from moveproof._bindings import rebindings, translation
 from moveproof._effects import is_logger
-from moveproof._modules import module_findings
+from moveproof._modules import module_findings, stale_strings
 from moveproof._order import disorder
 from moveproof._origins import Origins
-from moveproof._pairing import Pairs, pair
 from moveproof._statements import statements
-from moveproof._strings import stale_strings
 from moveproof.constants import (
     APPEARED,
     CHANGED,
@@ -23,7 +22,58 @@ from moveproof.constants import (
     UNNAMED,
     VANISHED,
 )
-from moveproof.models import Finding, Statement, Verdict
+from moveproof.models import Finding, Pairs, Statement, Verdict
+
+type Key = Callable[[Statement], Hashable]
+
+
+def _match(
+    base: list[Statement], head: list[Statement], key: Key
+) -> tuple[Pairs, list[Statement], list[Statement]]:
+    """Pair statements with equal keys, each at most once.
+
+    Args:
+        base: Unpaired statements before the change.
+        head: Unpaired statements after it.
+        key: What a pair has in common; None never pairs.
+
+    Returns:
+        The pairs, then what is left of each side.
+    """
+    waiting: defaultdict[Hashable, list[Statement]] = defaultdict(list)
+    for statement in head:
+        waiting[key(statement)].append(statement)
+    pairs: Pairs = []
+    rest = []
+    for statement in base:
+        found = key(statement)
+        if found is not None and waiting[found]:
+            pairs.append((statement, waiting[found].pop(0)))
+        else:
+            rest.append(statement)
+    return pairs, rest, [statement for group in waiting.values() for statement in group]
+
+
+def pair(
+    base: list[Statement], head: list[Statement]
+) -> tuple[Pairs, Pairs, list[Statement], list[Statement]]:
+    """Give every statement at most one counterpart.
+
+    A statement that stayed in its module is paired there before one elsewhere, so a copy never
+    takes the place of the original. A changed statement is paired by name alone.
+
+    Args:
+        base: Statements of the changed modules before the change.
+        head: Statements of the changed modules after it.
+
+    Returns:
+        Identical pairs, changed pairs, then the unpaired base and head statements.
+    """
+    same, base, head = _match(base, head, lambda s: (s.name, s.tree, s.path))
+    moved, base, head = _match(base, head, lambda s: (s.name, s.tree))
+    edited, base, head = _match(base, head, lambda s: (s.name, s.path) if s.name else None)
+    rewritten, base, head = _match(base, head, lambda s: s.name or None)
+    return same + moved, edited + rewritten, base, head
 
 
 def _finding(

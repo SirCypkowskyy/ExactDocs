@@ -38,6 +38,10 @@ class Statement:
         return f"{self.path}:{self.line}"
 
 
+type Pairs = list[tuple[Statement, Statement]]
+"""Statements of the base, each with its counterpart at the head."""
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Names:
     """What the compiler's symbol table says one statement asks of its module and gives it."""

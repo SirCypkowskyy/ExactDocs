@@ -5,9 +5,8 @@ from collections.abc import Iterator
 
 from moveproof._effects import acts
 from moveproof._origins import Origins
-from moveproof._pairing import Pairs
 from moveproof.constants import REORDERED, UNLOADED, UNNAMED
-from moveproof.models import Imported, Statement
+from moveproof.models import Imported, Pairs, Statement
 
 type Found = tuple[str, Statement, Statement, str]
 

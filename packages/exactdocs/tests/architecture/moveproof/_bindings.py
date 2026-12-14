@@ -5,10 +5,9 @@ from collections.abc import Iterator
 
 from moveproof._effects import is_logger, own_logger
 from moveproof._origins import Origins
-from moveproof._pairing import Pairs
-from moveproof._scan import imports, scan
+from moveproof._statements import imports, scan
 from moveproof.constants import BUILTIN, FUTURE, SEVERAL, UNRESOLVED
-from moveproof.models import Statement
+from moveproof.models import Pairs, Statement
 
 
 def translation(pairs: Pairs) -> dict[str, str]:

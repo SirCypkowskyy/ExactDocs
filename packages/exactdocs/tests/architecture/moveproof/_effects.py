@@ -5,7 +5,7 @@ import builtins
 from collections.abc import Iterator
 
 from moveproof._origins import Origins
-from moveproof._scan import chain
+from moveproof._statements import chain
 from moveproof.constants import BINDINGS, BUILTIN, HOOKS, INERT, LOGGER
 from moveproof.models import Statement
 

@@ -6,7 +6,7 @@ from hashlib import sha256
 from pathlib import PurePosixPath
 
 from archcheck import Module, parse
-from moveproof._table import package_of, tabulate
+from moveproof._statements import package_of, tabulate
 from moveproof.constants import (
     BUILTIN,
     DEFINED,
