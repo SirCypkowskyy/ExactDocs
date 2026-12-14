@@ -146,6 +146,10 @@ IMMUTABLE: Final[frozenset[str]] = frozenset(
     }
 )
 """Types whose values cannot change after they are built, by the last name of an annotation."""
+FROZEN_BUILDERS: Final[frozenset[str]] = frozenset({"frozenset", "tuple"})
+"""Callees that copy a display of literals into a value that cannot change."""
+READ_ONLY_VIEW: Final[str] = "MappingProxyType"
+"""Callee that wraps a dictionary so that nothing can change it through the wrapper."""
 FIXED_VALUES: Final[tuple[type, ...]] = (bool, bytes, float, frozenset, int, str, tuple, type(None))
 """Types of the values a standard-library name may hold without holding state."""
 UNBOUND: Final[str] = "unbound"

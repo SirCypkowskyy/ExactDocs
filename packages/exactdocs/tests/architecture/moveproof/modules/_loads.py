@@ -10,7 +10,8 @@ from moveproof._origins import Origins
 from moveproof._statements import statements
 from moveproof.constants import FUTURE
 from moveproof.kinds import Kind
-from moveproof.models import Finding, Imported, Lead, Moves, Origin, Pairs
+from moveproof.models import Finding, Imported, Lead, Moves, Origin, Pairs, Statement
+from moveproof.order._state import reads_state
 
 
 class Loads:
@@ -20,8 +21,8 @@ class Loads:
     module nothing imported, the standard library aside. A new module counts as loaded
     before when the statements it received were, and is then followed through its own
     imports. So is a package on the way to an import whose ``__init__.py`` holds nothing
-    but imports, and a module that existed, holds nothing that acts and received statements
-    from a module its importer loaded: the move with a name left behind.
+    but imports, and a module that existed, holds nothing that acts or reads state and
+    received statements from a module its importer loaded: the move with a name left behind.
     """
 
     def __init__(self, pairs: Pairs, moved: Moves, before: Origins, after: Origins) -> None:
@@ -122,13 +123,25 @@ class Loads:
 
         Returns:
             True for a module that existed, unless it is a package on the way that holds
-            nothing but imports or only defines things and took statements from what was
-            loaded; and for a new module whose statements were not loaded.
+            nothing but imports or only defines things, reads no state and took statements
+            from what was loaded; and for a new module whose statements were not loaded.
         """
         received = self._sources.get(name, set())
         if name not in self._continued:
             return bool(received) and received.isdisjoint(was)
         held = list(statements(self._after.modules[name]))
-        if (received - {name}) & was and not any(acts(item, self._after) for item in held):
+        if (received - {name}) & was and not any(self._timed(item) for item in held):
             return False
         return final or bool(held)
+
+    def _timed(self, statement: Statement) -> bool:
+        """Decide whether it matters when a statement of the head runs.
+
+        Args:
+            statement: A statement of a module that took statements from another one.
+
+        Returns:
+            True when it acts, and when it reads state that loading its module earlier
+            would catch at another moment.
+        """
+        return acts(statement, self._after) or reads_state(statement, self._after)

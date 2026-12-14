@@ -94,3 +94,20 @@ def test_a_move_into_a_module_that_only_defines_may_leave_a_name_behind() -> Non
             "loaded",
         )
     ] == ["importing app.old now loads app.heavy, which it did not before"]
+
+
+def test_a_destination_that_reads_state_is_not_loaded_any_earlier() -> None:
+    handlers = (
+        "from app.registry import PARSERS\n\ndef md(text):\n    return text\n\nPARSERS['md'] = md\n"
+    )
+    describe = "\ndef describe():\n    return 'x'\n"
+    formats = "from app.registry import PARSERS\n\nSUPPORTED = frozenset(PARSERS)\n"
+    main = "import app.handlers\nfrom app.formats import SUPPORTED\n"
+    base = tree(registry="PARSERS = {}\n", main=main, handlers=handlers + describe, formats=formats)
+    behind = "from app.formats import describe\n" + handlers
+    assert found(base, {**base, **tree(handlers=behind, formats=formats + describe)}, "loaded") == [
+        (
+            "from app.formats import describe",
+            "importing app.handlers now loads app.formats, which it did not before",
+        )
+    ]

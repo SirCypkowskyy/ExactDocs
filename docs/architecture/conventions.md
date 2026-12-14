@@ -321,7 +321,8 @@ whose decorators, calls and base classes are all known to register nothing. That
 in `moveproof/constants.py`: dataclasses, pydantic models and fields, `re.compile`,
 `logging.getLogger`, builtin containers and exceptions and a few more. A class of this
 repository counts when its own bases do and it binds no `__init_subclass__`, by `def` or by
-assignment. Everything else acts: a call, an unknown decorator or base class, an assignment to
+assignment. A method of a literal counts too, and a method of what it returned, as in
+`", ".join(names).upper()`. Everything else acts: a call, an unknown decorator or base class, an assignment to
 an attribute or an item, and any `if`, `for`, `try` or `with` block.
 
 A statement that acts and moved has to be loaded by an import in the body of the module it
@@ -343,10 +344,14 @@ or whose statements left, is looked for where they went.
 
 A name counts as state unless it is a module, a builtin, or bound once to a function, a class,
 a literal or a value annotated with a type that cannot change (`IMMUTABLE` in the constants:
-`str`, `int`, `tuple`, `frozenset`, `Path` and a few more). A class is fixed as a name only.
-What is read from it is state (`Plugin.registry`, `Plugin.__subclasses__`), unless the class is
-an enumeration or its body binds the attribute once to a literal or a function. An attribute of
-a function is state. So is an attribute or an item read from the result of a call, as in
+`str`, `int`, `tuple`, `frozenset`, `Path` and a few more). A value built from literals that
+cannot change afterwards counts as a literal: a tuple of literals, `frozenset` or `tuple` given
+a display of them, and `MappingProxyType` given a dictionary written out in place. A dictionary,
+a list or a set stays state, and so does a copy or a view of a name. A class is fixed as a name
+only. What is read from it is state (`Plugin.registry`, `Plugin.__subclasses__`), unless the
+class is an enumeration or its body binds the attribute once to a literal or a function and no
+statement anywhere in the sources assigns to an attribute of that name. An attribute of a
+function is state. So is an attribute or an item read from the result of a call, as in
 `logging.getLogger("app").level`, unless the call builds a value of an `IMMUTABLE` type
 (`Path("/srv").parent`) or is a method of a literal. Outside the repository a module imported
 whole and the entries of `INERT` are known, and a name of the standard library is looked up:
@@ -365,7 +370,8 @@ standard library is always there and is not reported.
 
 A move into a module that already existed, with an import left behind, makes the old module
 load the destination. That is not reported when the destination holds no statement that acts
-and took statements from a module the importer already loaded. What the destination imports is
+or reads state and took statements from a module the importer already loaded. A reader of state
+in the destination would run earlier than it did. What the destination imports is
 still followed. A destination that acts is reported as `loaded`, and such a move needs a reviewer
 to accept the finding.
 
@@ -406,7 +412,9 @@ relative imports.
 - **What an expression does.** Operators, subscripts and attribute reads are taken to compute a
   value and nothing else. The `INERT` and `IMMUTABLE` lists are claims about the listed
   libraries and types that the proof does not check. To tell a constant of the standard library
-  from a container it imports that one module of the standard library, and nothing else.
+  from a container it imports that one module of the standard library, and nothing else. A
+  read-only view of a dictionary counts as fixed whatever its values hold, and an attribute set
+  with `setattr` is not seen as assigned.
 - **Which files were renamed.** Git decides that from how similar two files are. A rename it
   misses costs findings: the module is then compared as a deleted one and a new one. A rename it
   reports stands for the module as a whole, and the statements and names are still compared one

@@ -2,6 +2,7 @@
 
 import ast
 import sys
+from functools import cache
 from pkgutil import resolve_name
 from types import ModuleType
 
@@ -10,7 +11,16 @@ from archcheck._syntax import name_of
 from moveproof._effects import evaluated, origin_of
 from moveproof._origins import Origins
 from moveproof._scan import scan
-from moveproof.constants import DEFINITIONS, ENUMS, FINAL, FIXED_VALUES, IMMUTABLE, INERT
+from moveproof.constants import (
+    DEFINITIONS,
+    ENUMS,
+    FINAL,
+    FIXED_VALUES,
+    FROZEN_BUILDERS,
+    IMMUTABLE,
+    INERT,
+    READ_ONLY_VIEW,
+)
 from moveproof.models import Lead, Statement
 
 
@@ -60,6 +70,25 @@ def _enum(module: str, node: ast.ClassDef, origins: Origins, seen: frozenset[str
     return False
 
 
+@cache
+def _assigned(origins: Origins) -> frozenset[str]:
+    """Collect the attribute names that some statement of the tree assigns to or deletes.
+
+    Args:
+        origins: Origins of the revision.
+
+    Returns:
+        Every such name, whatever object it is set on: ``default`` for
+        ``Plugin.default = Markdown`` and for ``self.default = 1`` alike.
+    """
+    return frozenset(
+        node.attr
+        for module in origins.modules.values()
+        for node in ast.walk(module.tree)
+        if isinstance(node, ast.Attribute) and not isinstance(node.ctx, ast.Load)
+    )
+
+
 def _member_fixed(module: str, node: ast.stmt, member: str, origins: Origins) -> bool:
     """Decide whether an attribute read from a definition is the same whenever it is read.
 
@@ -74,8 +103,8 @@ def _member_fixed(module: str, node: ast.stmt, member: str, origins: Origins) ->
 
     Returns:
         True for a member of an enumeration, and for an attribute the class body binds once
-        to a literal or a function; False for anything else, and for any attribute of a
-        function.
+        to a literal or a function while nothing in the tree assigns to an attribute of that
+        name; False for anything else, and for any attribute of a function.
     """
     if not isinstance(node, ast.ClassDef):
         return False
@@ -88,7 +117,32 @@ def _member_fixed(module: str, node: ast.stmt, member: str, origins: Origins) ->
     literal = len(bound) == 1 and (
         isinstance(bound[0][0], DEFINITIONS) or isinstance(bound[0][1], ast.Constant)
     )
-    return literal or _enum(module, node, origins, frozenset())
+    kept = literal and member not in _assigned(origins)
+    return kept or _enum(module, node, origins, frozenset())
+
+
+def _frozen(value: ast.expr | None) -> bool:
+    """Decide whether an expression builds, from literals alone, a value that cannot change.
+
+    Args:
+        value: The right side of an assignment, if it has one.
+
+    Returns:
+        True for a literal, a tuple of such values, ``frozenset`` or ``tuple`` given a
+        display of them, and a read-only view of a dictionary written out in place, which
+        nothing else can reach to change. The values such a view holds are not looked at.
+    """
+    if isinstance(value, ast.UnaryOp):
+        return _frozen(value.operand)
+    if isinstance(value, ast.Tuple):
+        return all(_frozen(item) for item in value.elts)
+    if isinstance(value, ast.Call) and len(value.args) == 1 and not value.keywords:
+        given = value.args[0]
+        if name_of(value.func) == READ_ONLY_VIEW:
+            return isinstance(given, ast.Dict)
+        display = isinstance(given, (ast.Tuple, ast.List, ast.Set))
+        return name_of(value.func) in FROZEN_BUILDERS and display and _frozen(ast.Tuple(given.elts))
+    return isinstance(value, ast.Constant)
 
 
 def _fixed(module: str, path: str, origins: Origins) -> bool:
@@ -101,7 +155,8 @@ def _fixed(module: str, path: str, origins: Origins) -> bool:
 
     Returns:
         True for a module, a builtin, a module's own identity, and a name the tree binds once
-        to a function, a class, a literal or a value annotated with a type that cannot change.
+        to a function, a class, a value ``_frozen`` accepts or a value annotated with a type
+        that cannot change.
         An attribute read from a function or a class is fixed only as ``_member_fixed`` says.
         Outside the tree, true for a module imported whole, a name listed as inert and what
         the standard library defines or keeps fixed. False for anything that may hold state.
@@ -125,7 +180,7 @@ def _fixed(module: str, path: str, origins: Origins) -> bool:
         return not left or _member_fixed(home, found[0], left[0], origins)
     note = getattr(found[0], "annotation", None)
     kept = note.slice if isinstance(note, ast.Subscript) and name_of(note) == FINAL else note
-    return isinstance(getattr(found[0], "value", None), ast.Constant) or (
+    return _frozen(getattr(found[0], "value", None)) or (
         kept is not None and name_of(kept) in IMMUTABLE
     )
 

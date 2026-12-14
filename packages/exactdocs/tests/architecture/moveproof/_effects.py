@@ -145,6 +145,26 @@ def _inert_class(module: str, node: ast.ClassDef, origins: Origins, seen: frozen
     return not node.keywords
 
 
+def _of_literal(callee: ast.expr) -> bool:
+    """Recognise a method called on what a method of a literal returned, however long the chain.
+
+    Args:
+        callee: What a call applies.
+
+    Returns:
+        True for ``", ".join(names).upper``, whose every link starts from a literal and so
+        changes nothing another statement can see; False for a method of a literal itself,
+        which ``origin_of`` resolves, and for anything else.
+    """
+    inner = getattr(callee, "value", None)
+    if not (isinstance(callee, ast.Attribute) and isinstance(inner, ast.Call)):
+        return False
+    below = getattr(inner.func, "value", None)
+    return isinstance(inner.func, ast.Attribute) and (
+        isinstance(below, ast.Constant) or _of_literal(inner.func)
+    )
+
+
 def acts(statement: Statement, origins: Origins) -> bool:
     """Decide whether a statement may do more on import than bind its names.
 
@@ -164,7 +184,8 @@ def acts(statement: Statement, origins: Origins) -> bool:
             return True  # it changes an object that something else may own
         applied = [node.func] if isinstance(node, ast.Call) else getattr(node, "decorator_list", [])
         applied = [item for item in applied if not isinstance(item, ast.Call)]
-        if not all(_inert(origin_of(statement.module, item, origins)) for item in applied):
+        unknown = [item for item in applied if not _of_literal(item)]
+        if not all(_inert(origin_of(statement.module, item, origins)) for item in unknown):
             return True
         if isinstance(node, ast.ClassDef) and not _inert_class(
             statement.module, node, origins, frozenset()
