@@ -1,7 +1,7 @@
 """Measure excess per named finding and check it against the previous inventory."""
 
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable
 from pathlib import PurePosixPath
 
 from archcheck.constants import DEBT_LIMITS, DIRECTORY_RULES
@@ -101,14 +101,18 @@ def delta(before: Entries, previous: Transfers, after: Entries, transfers: Trans
     ]
 
 
-def compose(steps: Iterable[dict[str, str]]) -> dict[str, str]:
+def compose(steps: Iterable[dict[str, str]], splits: Collection[str]) -> dict[str, str]:
     """Chain the renames of successive changes into one map from the first paths to the last.
 
-    A pair whose new path lies under the old module's package is a split, which the fifth
-    field covers, so it ends the chain at the old path.
+    A pair whose new path lies under the old module's package can be a split or the whole
+    module moving into its own package, and Git cannot tell which. The change's ledger says:
+    when a row names the old path in its fifth field, the pair is a split and ends the chain
+    at the old path. Otherwise it is followed like any rename. Neither reading admits debt:
+    a followed module cannot grow and gives nothing to other files, and a split must shrink.
 
     Args:
         steps: New path by old path for each change, oldest first.
+        splits: Paths the checked ledger names as the origin of a split.
 
     Returns:
         Current path by the path each file had before the first change.
@@ -117,7 +121,8 @@ def compose(steps: Iterable[dict[str, str]]) -> dict[str, str]:
     for step in steps:
         first = {now: origin for origin, now in current.items()}
         for old, new in step.items():
-            if not PurePosixPath(new).is_relative_to(PurePosixPath(old).with_suffix("")):
+            leaf = PurePosixPath(new).is_relative_to(PurePosixPath(old).with_suffix(""))
+            if not (leaf and old in splits):
                 current[first.get(old, old)] = new
     return current
 
