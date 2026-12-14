@@ -192,8 +192,8 @@ describe("the sharing view", () => {
   });
 
   it("lets only the creator give, change or take away admin", () => {
-    const admin = { kind: "user" as const, subject: "bob", role: "admin" };
-    const creator = { kind: "user" as const, subject: "alice", role: "creator" };
+    const admin = { kind: "user" as const, subject: "bob", role: "admin" as const };
+    const creator = { kind: "user" as const, subject: "alice", role: "creator" as const };
     expect(givableRoles("admin")).toEqual(["viewer", "contributor"]);
     expect(givableRoles("creator")).toEqual(["viewer", "contributor", "admin"]);
     expect(canManage(admin, "admin")).toBe(false);

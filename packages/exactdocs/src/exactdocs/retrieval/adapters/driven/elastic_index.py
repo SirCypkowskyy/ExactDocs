@@ -42,7 +42,7 @@ from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 from http import HTTPStatus
 from pathlib import Path
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 from exactdocs.retrieval.constants import (
     ELASTIC_DISTANCE_DECIMALS,
@@ -89,6 +89,8 @@ logger = logging.getLogger(__name__)
 type Flavour = str
 """The engine: ``elasticsearch`` or ``opensearch`` (the backend constants of the same names)."""
 type Json = dict[str, Any]
+type Method = Literal["GET", "PUT", "POST", "DELETE", "HEAD"]
+"""The HTTP methods the adapter sends."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -106,7 +108,7 @@ class Engine(Protocol):
 
     async def request(
         self,
-        method: str,
+        method: Method,
         path: str,
         *,
         body: object = None,
@@ -610,7 +612,7 @@ class _Cluster:
 
     async def send(
         self,
-        method: str,
+        method: Method,
         path: str,
         *,
         body: object = None,

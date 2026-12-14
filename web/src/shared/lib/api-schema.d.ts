@@ -2338,11 +2338,8 @@ export interface components {
              * @description The login name, normalised (NFKC, trimmed, case-folded): `Admin` signs in as `admin`.
              */
             readonly username: string;
-            /**
-             * Role
-             * @description What the account may do: `admin` (an operator, who also manages accounts) or `user`.
-             */
-            readonly role: string;
+            /** @description What the account may do: an `admin` is an operator, who also manages accounts. */
+            readonly role: components["schemas"]["Role"];
             /**
              * Has Password
              * @description Whether the account has a local password: it signs in with it and may change it
@@ -4765,11 +4762,8 @@ export interface components {
              * @description The username, or the group's name.
              */
             readonly subject: string;
-            /**
-             * Role
-             * @description The role: `viewer`, `contributor`, `admin` or `creator`.
-             */
-            readonly role: string;
+            /** @description The role the grant gives on the library. */
+            readonly role: components["schemas"]["LibraryRole"];
         };
         /**
          * LibraryGrants
@@ -5033,6 +5027,18 @@ export interface components {
              */
             readonly repo_guidance: components["schemas"]["RepoGuidance"];
         };
+        /**
+         * LibraryRole
+         * @description What an account may do with one library (``viewer < contributor < admin < creator``).
+         *
+         *     ``viewer`` searches and reads. ``contributor`` also imports content (versions, syncs, tags).
+         *     ``admin`` also configures the library (paths, tag rules, chunking, retrieval, schedule) and
+         *     removes versions. ``creator`` also removes the library and grants the ``admin`` role. An
+         *     account's effective role on a library is the highest one it is granted, directly or through
+         *     a group.
+         * @enum {string}
+         */
+        readonly LibraryRole: "viewer" | "contributor" | "admin" | "creator";
         /**
          * LibrarySearchResultOut
          * @description A result of a search across libraries: also names the library and version it came from.
@@ -6542,6 +6548,15 @@ export interface components {
             readonly model?: string | null;
         };
         /**
+         * Role
+         * @description What an account may do on the instance (library roles are another matter, E12-05).
+         *
+         *     ``admin`` is an operator: besides everything a user does, it manages the local accounts.
+         *     The first account is always one. ``user`` signs in and uses the instance, nothing more.
+         * @enum {string}
+         */
+        readonly Role: "admin" | "user";
+        /**
          * RoleListOut
          * @description The instance's roles (set in the environment or the TOML file).
          */
@@ -7971,11 +7986,8 @@ export interface components {
              * @description The login name, normalised (NFKC, trimmed, case-folded): `Admin` signs in as `admin`.
              */
             readonly username: string;
-            /**
-             * Role
-             * @description What the account may do: `admin` (an operator, who also manages accounts) or `user`.
-             */
-            readonly role: string;
+            /** @description What the account may do: an `admin` is an operator, who also manages accounts. */
+            readonly role: components["schemas"]["Role"];
             /**
              * Has Password
              * @description Whether the account has a local password: it signs in with it and may change it

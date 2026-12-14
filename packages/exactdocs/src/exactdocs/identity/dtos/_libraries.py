@@ -15,6 +15,7 @@ from exactdocs.identity.dtos._role_rules import RoleRuleSummary
 from exactdocs.identity.models import (
     LibraryGrant,
     LibraryRole,
+    Role,
 )
 from exactdocs_kernel import (
     MAX_NAME,
@@ -170,8 +171,8 @@ class LibraryGrantSummary(Dto):
     """Whether `subject` is a username or a group name."""
     subject: str
     """The username, or the group's name."""
-    role: str
-    """The role: `viewer`, `contributor`, `admin` or `creator`."""
+    role: LibraryRole
+    """The role the grant gives on the library."""
 
     @classmethod
     def from_model(cls, grant: LibraryGrant, *, subject: str) -> Self:
@@ -184,7 +185,7 @@ class LibraryGrantSummary(Dto):
         Returns:
             Its summary.
         """
-        return cls(kind=grant.kind.value, subject=subject, role=grant.role.value)
+        return cls(kind=grant.kind.value, subject=subject, role=grant.role)
 
 
 class LibraryGrants(Dto):
@@ -264,8 +265,8 @@ class MembershipsQuery(Dto):
 class AccountMemberships(Dto):
     """An account's role and groups now, as other domains' own rules may match them (#731)."""
 
-    role: str
-    """The account role: `admin` or `user`."""
+    role: Role
+    """The account role."""
     groups: list[str]
     """Its groups, as ExactDocs stores them (`group_prefix` included), sorted; none for a local
     account."""

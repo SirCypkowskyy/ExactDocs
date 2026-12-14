@@ -21,6 +21,7 @@ from exactdocs.identity.dtos._base import Dto, LibrarySelection
 from exactdocs.identity.models import (
     Account,
     Memberships,
+    Role,
 )
 
 
@@ -31,8 +32,8 @@ class AccountSummary(Dto):
     """Stable identifier of the account."""
     username: str
     """The login name, normalised (NFKC, trimmed, case-folded): `Admin` signs in as `admin`."""
-    role: str
-    """What the account may do: `admin` (an operator, who also manages accounts) or `user`."""
+    role: Role
+    """What the account may do: an `admin` is an operator, who also manages accounts."""
     has_password: bool = False
     """Whether the account has a local password: it signs in with it and may change it
     (`PUT /api/v1/account/password`). `false` for an account that only signs in through an
@@ -51,7 +52,7 @@ class AccountSummary(Dto):
         return cls(
             id=account.id,
             username=account.username.value,
-            role=account.role.value,
+            role=account.role,
             has_password=not account.is_external,
         )
 

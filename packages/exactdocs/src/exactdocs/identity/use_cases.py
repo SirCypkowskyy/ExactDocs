@@ -3619,7 +3619,7 @@ class GetMembershipsUseCase:
             return None
         operator, memberships = caller
         role = Role.ADMIN if operator else Role.USER
-        return AccountMemberships(role=role.value, groups=sorted(memberships.groups))
+        return AccountMemberships(role=role, groups=sorted(memberships.groups))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

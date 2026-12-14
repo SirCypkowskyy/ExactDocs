@@ -77,6 +77,7 @@ from exactdocs.identity.models import (
     ExternalClaims,
     ExternalGrant,
     ExternalIdentity,
+    IconMediaType,
     ProviderIcon,
     Role,
     SignInPolicy,
@@ -1421,7 +1422,7 @@ async def test_an_unlinked_id_token_is_refused_where_no_accounts_are_created() -
 
 
 async def test_providers_carry_their_icons() -> None:
-    icon = ProviderIcon(media_type="image/png", content=b"png bytes")
+    icon = ProviderIcon(media_type=IconMediaType.PNG, content=b"png bytes")
     world = build(
         policy(icon=BuiltInIcon.GOOGLE),
         policy(name="own", display_name="Own", icon_file=icon),
@@ -1452,5 +1453,6 @@ async def test_providers_carry_their_icons() -> None:
 def test_a_policy_has_one_icon_at_most() -> None:
     with pytest.raises(ValueError, match="icon or icon_file"):
         policy(
-            icon=BuiltInIcon.GOOGLE, icon_file=ProviderIcon(media_type="image/png", content=b"x")
+            icon=BuiltInIcon.GOOGLE,
+            icon_file=ProviderIcon(media_type=IconMediaType.PNG, content=b"x"),
         )

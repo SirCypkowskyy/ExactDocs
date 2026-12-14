@@ -35,6 +35,7 @@ import posixpath
 import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
+from typing import Literal
 
 from exactdocs.ingestion.adapters.driven.markdown_writer import (
     code_span,
@@ -1409,7 +1410,7 @@ def _unplussed(text: str) -> str:
     return text
 
 
-def _strong(text: str, marker: str) -> str:
+def _strong(text: str, marker: Literal["*", "**"]) -> str:
     """Wrap Markdown in emphasis markers (spaces at its ends stay outside).
 
     Args:
