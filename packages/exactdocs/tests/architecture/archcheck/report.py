@@ -4,7 +4,7 @@ from collections import Counter
 
 from archcheck._bridges import bridges
 from archcheck._builders import builders
-from archcheck._documented_enums import documented_enums
+from archcheck._documented_enums import alias_names, documented_enums
 from archcheck._domain_metrics import DomainMetrics
 from archcheck._graph import edges
 from archcheck._index import Index
@@ -27,6 +27,7 @@ def analyze(modules: list[Module]) -> Report:
         Typed inventory.
     """
     index = Index(modules)
+    aliases = alias_names(modules)
     findings = []
     dependencies = {}
     factories = {}
@@ -38,7 +39,7 @@ def analyze(modules: list[Module]) -> Report:
         direct, resolved, violations = edges(module, index)
         findings.extend(violations)
         findings.extend(inspect_shape(module, index))
-        findings.extend(documented_enums(module))
+        findings.extend(documented_enums(module, aliases))
         for bridge, directions, issues in bridges(module, index):
             if bridge in links:
                 findings.append(

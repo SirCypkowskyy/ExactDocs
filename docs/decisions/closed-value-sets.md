@@ -2,8 +2,8 @@
 
 !!! abstract "TL;DR"
     - A value with a closed set of allowed values is typed as an `enum.StrEnum`, or as a
-      `Literal` where an enumeration is too much. A `str` whose documentation lists the options
-      is debt, and the `documented-enum` rule reports it.
+      `Literal` when the set is local to one function or module. A `str` whose documentation
+      lists the options is debt, and the `documented-enum` rule reports it.
     - An enum lives in the lowest layer that uses it and is re-exported from where it used to be.
     - Values never change, and inputs that were lenient stay lenient.
 
@@ -12,23 +12,26 @@
 | **Status** | Accepted, 2026-12-14 |
 | **Scope** | `packages/*/src`, the architecture report, the OpenAPI and MCP schemas |
 | **Issue** | #916, under #802 |
-| **Decided by** | The owner, 2026-12-14 |
+| **Decided by** | The owner set the rule. The maintainer decided the points below under the owner's standing autonomy, 2026-12-14 |
 
 ## Context
 
 `JobSummary.kind` was a `str` whose docstring listed eight job kinds. The type checker accepted
 any string there, the OpenAPI and MCP schemas said nothing about the allowed values, and the web
-client got `string`. The first scan found 53 such fields and parameters. Converting them raised
+client got `string`. The scan finds 65 such fields, parameters and results. Converting them raised
 questions the rule alone does not answer: where an enum goes when `errors` needs it, what to do
 when the module it belongs in is over the size limit, and what happens to inputs that accept
 `BM25` today.
 
 ## Decision
 
-1. The type enforces a closed set. `enum.StrEnum` is the default. `Literal[...]` is for a private
-   helper, and for any case where a new enum class would grow a module that is already over 300
-   lines. Each later split of that module promotes the `Literal` to a `StrEnum`; #916 keeps the
-   list. Modules are not split for this alone.
+1. The type enforces a closed set. `enum.StrEnum` is the default. `Literal[...]` is for a set
+   local to one function or module, such as the `marker` of one private helper. Where the
+   standard library already has the type, use it: `http.HTTPMethod` for a request method. The
+   size limit is no reason for a `Literal`. A module over 300 lines that needs a new enum first
+   becomes a package by a pure rename in its own commit (`models.py` to `models/__init__.py`),
+   and the enum goes in a new private module there (`models/_job_kinds.py`), re-exported from
+   `__init__`. The rename alone must change no ledger row.
 2. An enum lives in the lowest layer that uses it. When a domain's `errors` needs an enum that
    sits in `models`, the enum moves down into `errors` and `models` re-exports it, so every
    existing import keeps working. An enum whose pickle path is pinned (`RefKind`, `JobState` and
@@ -37,17 +40,22 @@ when the module it belongs in is over the size limit, and what happens to inputs
 3. Values do not change. A `StrEnum` member equals its string, so database rows, JSON and pickles
    stay compatible. A type that is pickled gets a test that loads a payload written before the
    change.
-4. Lenient inputs stay lenient. A field that accepted any letter case and surrounding spaces is
-   typed `Annotated[<Enum>, BeforeValidator(...)]` with a validator that strips and casefolds
-   first. An unknown value still returns the domain error code it returned before, not pydantic's
-   `validation_error`.
+4. Lenient inputs stay lenient. The retrieval mode fields accepted any letter case and
+   surrounding spaces, and an unknown mode returned `UnavailableModeError` with the modes this
+   instance offers. Only the use case knows that list, so the field is typed
+   `Annotated[RetrievalMode | str, BeforeValidator(...)]`: a known value becomes the enum, an
+   unknown one reaches the use case as text and gets the same error. The JSON schema still
+   lists the `RetrievalMode` values.
 5. A private helper that takes its value from a regex group, a driver or the kernel is typed with
    a `Literal`, and each call site narrows the value with an explicit check or
-   `typing.assert_never`. `cast` is not used for this.
+   `typing.assert_never`. `cast` is not used for this. The narrowing helper goes in a small
+   private module next to the adapter when the adapter is over the size limit.
 6. The OpenAPI and MCP schemas gain `enum` lists. Each changed resource is declared in
    `tests/fixtures/archcompare/intentional-change.json` and listed in the pull request.
-7. The rule also reads `type X = str` and `X: TypeAlias = str` with a docstring or a comment that
-   lists the values.
+7. The rule also reads `type X = str`, `X: TypeAlias = str` and `NewType("X", str)` with a
+   docstring or a comment that lists the values, and fields typed through such an alias.
+8. An enum keeps its class name as its OpenAPI component name (`Role`, `LibraryRole`), so the
+   generated TS types are named like the Python ones.
 
 ## Consequences
 
@@ -57,8 +65,8 @@ when the module it belongs in is over the size limit, and what happens to inputs
   to a union. Web code that passed a plain `string` has to hold the union.
 - Some enums are imported from `errors` in new code and from `models` in old code. Both names are
   the same class.
-- `Literal` types written because of the size limit are a second, smaller debt. The checklist in
-  #916 tracks them.
+- A conversion that needs a new enum in an oversized module waits for that module's rename into
+  a package. #916 lists which rows wait for which change.
 
 ## Alternatives considered
 
