@@ -70,3 +70,27 @@ def test_a_package_on_the_way_counts_for_what_its_init_runs() -> None:
         {"deep/__init__": "", "deep/leaf": ONE, "deep/side": HEAVY}, user="import app.deep.leaf\n"
     )
     assert prove(quiet, {**quiet, **tree(user="import app.deep.leaf\n" + user)}).passed
+
+
+def test_a_move_into_a_module_that_only_defines_may_leave_a_name_behind() -> None:
+    other = "\ndef other():\n    return 1\n"
+    kept = "def kept():\n    return 0\n\n"
+    behind = "from app.models import helper\n" + other
+    base = tree(old=ONE + other, models=kept, heavy=HEAVY)
+    assert prove(base, {**base, **tree(old=behind, models=kept + ONE)}).passed
+    acting = tree(old=ONE + other, models="print('loaded')\n" + kept)
+    assert found(acting, tree(old=behind, models="print('loaded')\n" + kept + ONE), "loaded") == [
+        (
+            "from app.models import helper",
+            "importing app.old now loads app.models, which it did not before",
+        )
+    ]
+    reaching = "from app.heavy import run\n\n" + kept
+    assert [
+        detail
+        for _, detail in found(
+            {**base, **tree(models=reaching)},
+            {**base, **tree(old=behind, models=reaching + ONE)},
+            "loaded",
+        )
+    ] == ["importing app.old now loads app.heavy, which it did not before"]

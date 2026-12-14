@@ -121,6 +121,10 @@ INERT: Final[frozenset[str]] = frozenset(
 """Callees, decorators and base classes that register nothing when a module is imported.
 
 Builtin exceptions and methods of literals count as well. Everything else is taken to act."""
+ENUMS: Final[frozenset[str]] = frozenset(
+    {"enum.Enum", "enum.Flag", "enum.IntEnum", "enum.IntFlag", "enum.StrEnum"}
+)
+"""Base classes whose subclasses hold members that are set once the class statement has run."""
 FINAL: Final[str] = "Final"
 """Qualifier around the type of a constant, which says nothing about the value itself."""
 IMMUTABLE: Final[frozenset[str]] = frozenset(

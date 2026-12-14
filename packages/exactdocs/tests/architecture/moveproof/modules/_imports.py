@@ -5,7 +5,7 @@ from collections.abc import Iterator
 
 from archcheck._statements import dotted
 from moveproof._origins import Origins
-from moveproof._statements import scan, spelled
+from moveproof._scan import scan, spelled
 from moveproof.constants import CAST, FUTURE
 from moveproof.kinds import Kind
 from moveproof.models import Finding, Statement

@@ -9,7 +9,6 @@ from types import MappingProxyType
 from archcheck import Module, parse
 from moveproof._bindings import rebindings, translation
 from moveproof._effects import is_logger
-from moveproof._order import disorder
 from moveproof._origins import Origins
 from moveproof._statements import statements
 from moveproof.kinds import Kind
@@ -22,6 +21,7 @@ from moveproof.modules import (
     namespaces,
     stale_strings,
 )
+from moveproof.order import Readers, disorder
 
 type Key = Callable[[Statement], Hashable]
 
@@ -188,6 +188,7 @@ def prove(
         discrepancies=(
             *_paired(same, edited, vanished, appeared),
             *disorder(same, moved, before, after),
+            *Readers(moved, before, after).findings(same),
             *rebindings(same + kept, moved, before, after),
             *files(moved, before, after),
             *export_lists(moved, before, after),

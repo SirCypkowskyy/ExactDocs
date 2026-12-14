@@ -5,6 +5,7 @@ from collections import defaultdict
 from collections.abc import Iterator
 
 from moveproof._bindings import counterparts, translate
+from moveproof._effects import acts
 from moveproof._origins import Origins
 from moveproof._statements import statements
 from moveproof.constants import FUTURE
@@ -19,7 +20,8 @@ class Loads:
     module nothing imported, the standard library aside. A new module counts as loaded
     before when the statements it received were, and is then followed through its own
     imports. So is a package on the way to an import whose ``__init__.py`` holds nothing
-    but imports.
+    but imports, and a module that existed, holds nothing that acts and received statements
+    from a module its importer loaded: the move with a name left behind.
     """
 
     def __init__(self, pairs: Pairs, moved: Moves, before: Origins, after: Origins) -> None:
@@ -120,9 +122,13 @@ class Loads:
 
         Returns:
             True for a module that existed, unless it is a package on the way that holds
-            nothing but imports, and for a new module whose statements were not loaded.
+            nothing but imports or only defines things and took statements from what was
+            loaded; and for a new module whose statements were not loaded.
         """
-        if name in self._continued:
-            return final or any(statements(self._after.modules[name]))
-        received = self._sources.get(name)
-        return bool(received) and received.isdisjoint(was)
+        received = self._sources.get(name, set())
+        if name not in self._continued:
+            return bool(received) and received.isdisjoint(was)
+        held = list(statements(self._after.modules[name]))
+        if (received - {name}) & was and not any(acts(item, self._after) for item in held):
+            return False
+        return final or bool(held)

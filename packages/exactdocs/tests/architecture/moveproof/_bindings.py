@@ -7,7 +7,7 @@ from dataclasses import replace
 from archcheck import Module
 from moveproof._effects import is_logger, own_logger
 from moveproof._origins import Origins
-from moveproof._statements import imports, scan
+from moveproof._scan import imports, scan
 from moveproof.constants import FUTURE
 from moveproof.kinds import Kind
 from moveproof.models import Finding, Lead, Moves, Names, Origin, Pairs, Statement

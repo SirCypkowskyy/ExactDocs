@@ -2,29 +2,20 @@
 
 import ast
 import builtins
-import sys
 from collections.abc import Iterator
-from pkgutil import resolve_name
-from types import ModuleType
 
 from archcheck._statements import assignments, dotted, statements
-from archcheck._syntax import name_of
 from moveproof._origins import Origins
-from moveproof._statements import scan
 from moveproof.constants import (
     BINDINGS,
-    DEFINITIONS,
-    FINAL,
-    FIXED_VALUES,
     HOOKS,
-    IMMUTABLE,
     INERT,
     LOGGER,
 )
 from moveproof.models import Lead, Origin, Statement
 
 
-def _origin(module: str, node: ast.expr, origins: Origins) -> Origin:
+def origin_of(module: str, node: ast.expr, origins: Origins) -> Origin:
     """Resolve an expression that names a callable or a class.
 
     Args:
@@ -46,7 +37,7 @@ def _inert(origin: Origin) -> bool:
     """Look an origin up among the things known to register nothing.
 
     Args:
-        origin: Result of ``_origin``.
+        origin: Result of ``origin_of``.
 
     Returns:
         True for a listed callee, decorator or base class and for a builtin exception.
@@ -71,7 +62,7 @@ def is_logger(module: str, node: ast.stmt, origins: Origins) -> bool:
     call = node.value if isinstance(node, ast.Assign) and len(node.targets) == 1 else None
     return (
         isinstance(call, ast.Call)
-        and _origin(module, call.func, origins) == Origin(kind=Lead.PATH, path=LOGGER)
+        and origin_of(module, call.func, origins) == Origin(kind=Lead.PATH, path=LOGGER)
         and [getattr(argument, "id", "") for argument in call.args] == ["__name__"]
         and not call.keywords
     )
@@ -96,7 +87,7 @@ def own_logger(module: str, name: str, origins: Origins) -> bool:
     return len(found) == 1 and is_logger(module, found[0], origins)
 
 
-def _run(node: ast.AST) -> Iterator[ast.AST]:
+def evaluated(node: ast.AST) -> Iterator[ast.AST]:
     """Walk what runs when a statement does, which leaves out function bodies and annotations.
 
     Args:
@@ -116,7 +107,7 @@ def _run(node: ast.AST) -> Iterator[ast.AST]:
     else:
         below = list(ast.iter_child_nodes(node))
     for child in below:
-        yield from _run(child)
+        yield from evaluated(child)
 
 
 def _inert_class(module: str, node: ast.ClassDef, origins: Origins, seen: frozenset[str]) -> bool:
@@ -133,7 +124,7 @@ def _inert_class(module: str, node: ast.ClassDef, origins: Origins, seen: frozen
         the tree that is inert itself and binds no hook for its subclasses in any way.
     """
     for base in node.bases:
-        origin = _origin(module, base, origins)
+        origin = origin_of(module, base, origins)
         home, _, name = origin.path.rpartition(".")
         found = [
             child
@@ -168,102 +159,15 @@ def acts(statement: Statement, origins: Origins) -> bool:
     """
     if not isinstance(statement.nodes[0], BINDINGS):
         return True
-    for node in _run(statement.nodes[0]):
+    for node in evaluated(statement.nodes[0]):
         if isinstance(node, (ast.Attribute, ast.Subscript)) and isinstance(node.ctx, ast.Store):
             return True  # it changes an object that something else may own
         applied = [node.func] if isinstance(node, ast.Call) else getattr(node, "decorator_list", [])
         applied = [item for item in applied if not isinstance(item, ast.Call)]
-        if not all(_inert(_origin(statement.module, item, origins)) for item in applied):
+        if not all(_inert(origin_of(statement.module, item, origins)) for item in applied):
             return True
         if isinstance(node, ast.ClassDef) and not _inert_class(
             statement.module, node, origins, frozenset()
         ):
             return True
     return False
-
-
-def _library_fixed(path: str) -> bool:
-    """Look at what a name of the standard library is.
-
-    The standard library is the one code this proof may import: it is there before any
-    module of the tree runs, and importing it runs nothing of the tree.
-
-    Args:
-        path: Dotted path of a module attribute outside the tree.
-
-    Returns:
-        True for a function, a class, a module or a value of a type that cannot change, such
-        as ``re.DOTALL``; False for a container such as ``os.environ``, for a name that is
-        not there and for anything that is not of the standard library.
-    """
-    if "." not in path or path.partition(".")[0] not in sys.stdlib_module_names:
-        return False
-    try:
-        value = resolve_name(path)
-    except ImportError, AttributeError:
-        return False
-    return callable(value) or isinstance(value, (ModuleType, *FIXED_VALUES))
-
-
-def _fixed(module: str, path: str, origins: Origins) -> bool:
-    """Decide whether something read on import is the same whenever it is read.
-
-    Args:
-        module: Module it is read in.
-        path: A module-level name, with any attributes read from it.
-        origins: Origins of the revision.
-
-    Returns:
-        True for a module, a builtin, a module's own identity, and a name the tree binds once
-        to a function, a class, a literal or a value annotated with a type that cannot change,
-        whatever is read from it; outside the tree, for a module imported whole, a name
-        listed as inert and what the standard library defines or keeps fixed. False for
-        anything that may hold state.
-    """
-    root, _, rest = path.partition(".")
-    origin, left = origins.of(module, root), rest.split(".") if rest else []
-    while left and origin.kind is Lead.PATH and origins.is_module(origin.path):
-        origin = origins.attribute(origin, left.pop(0))
-    if origin.kind is not Lead.PATH:
-        return origin.kind in {Lead.BUILTIN, Lead.VALUE}
-    home, _, leaf = origin.path.rpartition(".")
-    if not origins.is_module(origin.path.partition(".")[0]):
-        whole = not rest and root in origins.table(module).modules
-        installed = ".".join([origin.path, *left[:1]]) if whole or left else origin.path
-        return (whole and not left) or installed in INERT or _library_fixed(installed)
-    body = origins.modules[home].tree.body if home in origins.modules else []
-    found = [node for node in body if leaf in scan(node).defined]
-    if len(found) != 1 or any(leaf in scan(node).written for node in body):
-        return origins.is_module(origin.path)
-    note = getattr(found[0], "annotation", None)
-    kept = note.slice if isinstance(note, ast.Subscript) and name_of(note) == FINAL else note
-    return (
-        isinstance(found[0], DEFINITIONS)
-        or isinstance(getattr(found[0], "value", None), ast.Constant)
-        or (kept is not None and name_of(kept) in IMMUTABLE)
-    )
-
-
-def reads_state(statement: Statement, origins: Origins) -> bool:
-    """Decide whether what a statement evaluates on import depends on when it runs.
-
-    Args:
-        statement: A top-level statement.
-        origins: Origins of its revision.
-
-    Returns:
-        True when it loads a module-level name, or an attribute of a module, that may hold
-        state, such as a registry that the statements above it fill; False for a plain
-        definition.
-    """
-    names = scan(statement.nodes[0])
-    loaded = {
-        dotted(node)
-        for node in _run(statement.nodes[0])
-        if isinstance(node, (ast.Name, ast.Attribute)) and isinstance(node.ctx, ast.Load)
-    }
-    return not all(
-        _fixed(statement.module, path, origins)
-        for path in loaded
-        if path.partition(".")[0] in names.read | names.maybe
-    )

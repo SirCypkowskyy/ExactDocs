@@ -289,7 +289,7 @@ follow is a discrepancy.
 | `appeared` | A head statement has no counterpart, so it is new code. Also a new top-level package,<br/>an `__init__.py` added to a folder that already had modules, and a `__getattr__` or<br/>`__dir__` an existing module gained. |
 | `duplicated` | A head statement copies one whose counterpart is already taken. |
 | `unloaded` | A statement that acts on import moved to a module that some module which loaded<br/>its old module no longer loads. The detail names the first such module. |
-| `reordered` | Statements that share their old and their new module run in another order, the<br/>imports that run after a statement changed, statements that act run in another order, or a<br/>statement that reads state on import may run before one that acted above it. |
+| `reordered` | Statements that share their old and their new module run in another order, the<br/>imports that run after a statement changed, statements that act run in another order, or a<br/>statement that reads state on import may run before one that acted above it or before a<br/>module that an import above it loaded. |
 | `loaded` | An import in a module that exists on both sides loads a module it did not load before. |
 | `rebound` | Something a statement or a module takes from its surroundings changed (list below). |
 | `exports` | A module's `__all__` names another set, appeared, went away,<br/>or is not one literal list of names. |
@@ -334,12 +334,24 @@ at the line of the import that loads its new module.
 A statement that only defines something may still read state when it runs.
 `SUPPORTED = frozenset(PARSERS)` evaluates `PARSERS` on import, and so does a default argument
 or a class body. Such a statement has to run after every statement that acted above it in its
-old module, by the same lines. A name counts as state unless it is a module, a builtin, or bound
-once to a function, a class, a literal or a value annotated with a type that cannot change
-(`IMMUTABLE` in the constants: `str`, `int`, `tuple`, `frozenset`, `Path` and a few more).
-Outside the repository a module imported whole and the entries of `INERT` are known, and a name
-of the standard library is looked up: `re.DOTALL` is fixed, `os.environ` is state. Any other
-name of an installed package counts as state. Plain functions and classes are free to move.
+old module, by the same lines. It also has to run after every module the imports above it
+loaded, directly or in turn, when that module holds a statement that acts: the import may have
+filled what the statement reads. Those modules must be loaded by the imports above the reader in
+its new module, or by the imports above the one that brings it back into its old module. A
+module that only defines things fills nothing and is not asked for. A module that was renamed,
+or whose statements left, is looked for where they went.
+
+A name counts as state unless it is a module, a builtin, or bound once to a function, a class,
+a literal or a value annotated with a type that cannot change (`IMMUTABLE` in the constants:
+`str`, `int`, `tuple`, `frozenset`, `Path` and a few more). A class is fixed as a name only.
+What is read from it is state (`Plugin.registry`, `Plugin.__subclasses__`), unless the class is
+an enumeration or its body binds the attribute once to a literal or a function. An attribute of
+a function is state. So is an attribute or an item read from the result of a call, as in
+`logging.getLogger("app").level`, unless the call builds a value of an `IMMUTABLE` type
+(`Path("/srv").parent`) or is a method of a literal. Outside the repository a module imported
+whole and the entries of `INERT` are known, and a name of the standard library is looked up:
+`re.DOTALL` is fixed, `os.environ` is state. Any other name of an installed package counts as
+state. Plain functions and classes are free to move.
 
 ### What a module loads
 
@@ -350,6 +362,12 @@ an eager import added to a package's `__init__.py` shows up, with the optional d
 it. A new module that received statements which were already loaded is followed through its own
 imports instead, and so is a package on the way whose `__init__.py` holds only imports. The
 standard library is always there and is not reported.
+
+A move into a module that already existed, with an import left behind, makes the old module
+load the destination. That is not reported when the destination holds no statement that acts
+and took statements from a module the importer already loaded. What the destination imports is
+still followed. A destination that acts is reported as `loaded`, and such a move needs a reviewer
+to accept the finding.
 
 ### What may change
 

@@ -4,14 +4,14 @@ from collections import defaultdict
 from collections.abc import Iterator
 
 from moveproof._bindings import translate
-from moveproof._effects import acts, reads_state
+from moveproof._effects import acts
 from moveproof._origins import Origins
 from moveproof.constants import UNNAMED
 from moveproof.kinds import Kind
 from moveproof.models import Finding, Imported, Lead, Moves, Origin, Pairs, Statement
 
 
-def _label(statement: Statement) -> str:
+def label(statement: Statement) -> str:
     """Name a statement in a finding about another one.
 
     Args:
@@ -36,7 +36,7 @@ def _together(same: Pairs) -> Iterator[Finding]:
     for old, new in sorted(same, key=lambda pair: (pair[1].path, pair[1].position)):
         ahead = latest.get((old.path, new.path))
         if ahead and old.position < ahead.position:
-            yield Finding.of(Kind.REORDERED, old, new, f"now runs after {_label(ahead)}")
+            yield Finding.of(Kind.REORDERED, old, new, f"now runs after {label(ahead)}")
         else:
             latest[old.path, new.path] = old
 
@@ -140,7 +140,7 @@ def _unloaded(source: str, target: str, moved: Moves, before: Origins, after: Or
     return ""
 
 
-def _turn(source: str, new: Statement, after: Origins) -> int | None:
+def turn(source: str, new: Statement, after: Origins) -> int | None:
     """Find when a statement runs while its old module is imported.
 
     Args:
@@ -179,45 +179,16 @@ def _effects(same: Pairs, moved: Moves, before: Origins, after: Origins) -> Iter
         stayed = any(new.module == source for _, new in pairs)
         latest: tuple[int, Statement] | None = None
         for old, new in pairs:
-            at = _turn(source, new, after)
+            at = turn(source, new, after)
             if at is None and (detail := _unloaded(source, new.module, moved, before, after)):
                 yield Finding.of(Kind.UNLOADED, old, new, detail)
             elif at is None and stayed:
                 detail = f"{source} no longer imports it, so its turn is unknown"
                 yield Finding.of(Kind.REORDERED, old, new, detail)
             elif at is not None and latest and new.path != latest[1].path and at <= latest[0]:
-                yield Finding.of(Kind.REORDERED, old, new, f"now runs before {_label(latest[1])}")
+                yield Finding.of(Kind.REORDERED, old, new, f"now runs before {label(latest[1])}")
             elif at is not None and (not latest or at >= latest[0]):
                 latest = (at, new)
-
-
-def _readers(same: Pairs, before: Origins, after: Origins) -> Iterator[Finding]:
-    """Find statements that read state on import before the statements that fill it.
-
-    A definition such as ``SUPPORTED = frozenset(PARSERS)`` evaluates a module-level name
-    when it runs. Every statement that acted above it in its old module has to run before
-    it still, which only the imports of that module can show once the two are apart.
-
-    Args:
-        same: Pairs with identical trees from the changed modules.
-        before: Origins of the base revision.
-        after: Origins of the head revision.
-
-    Yields:
-        One finding per such statement, naming the first statement it may now overtake.
-    """
-    ahead: defaultdict[str, list[Statement]] = defaultdict(list)
-    for old, new in sorted(same, key=lambda pair: pair[0].position):
-        actors = ahead[old.module]
-        if acts(old, before):
-            actors.append(new)
-        elif any(actor.path != new.path for actor in actors) and reads_state(old, before):
-            at = _turn(old.module, new, after)
-            turns = [(_turn(old.module, a, after), a) for a in actors if a.path != new.path]
-            late = [a for turn, a in turns if at is None or turn is None or at <= turn]
-            if late:
-                detail = f"reads state on import and may now run before {_label(late[0])}"
-                yield Finding.of(Kind.REORDERED, old, new, detail)
 
 
 def disorder(same: Pairs, moved: Moves, before: Origins, after: Origins) -> Iterator[Finding]:
@@ -235,4 +206,3 @@ def disorder(same: Pairs, moved: Moves, before: Origins, after: Origins) -> Iter
     yield from _together(same)
     yield from _imports(same, moved, before, after)
     yield from _effects(same, moved, before, after)
-    yield from _readers(same, before, after)
