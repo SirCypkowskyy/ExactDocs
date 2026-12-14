@@ -1,6 +1,10 @@
 """Shared kernel: the only code every ExactDocs domain may import.
 
-Keep it small, stable and framework-free. It must never import ``exactdocs``.
+Keep it small, stable and framework-free. It must never import ``exactdocs``. It holds the
+domain error base classes, the clock, shared limits, pagination, and the rules for refs,
+paths and tags.
+
+Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/architecture/domains/).
 """
 
 from exactdocs_kernel.clock import Clock, SystemClock

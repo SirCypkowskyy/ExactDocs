@@ -4,7 +4,7 @@ from collections import Counter
 from collections.abc import Iterable
 from pathlib import PurePosixPath
 
-from archcheck.constants import DEBT_LIMITS
+from archcheck.constants import DEBT_LIMITS, DIRECTORY_RULES
 from archcheck.diagnostic import Violation
 
 type Key = tuple[str, str, str]
@@ -101,6 +101,27 @@ def delta(before: Entries, previous: Transfers, after: Entries, transfers: Trans
     ]
 
 
+def compose(steps: Iterable[dict[str, str]]) -> dict[str, str]:
+    """Chain the renames of successive changes into one map from the first paths to the last.
+
+    A pair whose new path lies under the old module's package is a split, which the fifth
+    field covers, so it ends the chain at the old path.
+
+    Args:
+        steps: New path by old path for each change, oldest first.
+
+    Returns:
+        Current path by the path each file had before the first change.
+    """
+    current: dict[str, str] = {}
+    for step in steps:
+        first = {now: origin for origin, now in current.items()}
+        for old, new in step.items():
+            if not PurePosixPath(new).is_relative_to(PurePosixPath(old).with_suffix("")):
+                current[first.get(old, old)] = new
+    return current
+
+
 def follow_renames(
     before: Entries, previous: Transfers, renames: dict[str, str]
 ) -> tuple[Entries, Transfers]:
@@ -109,7 +130,8 @@ def follow_renames(
     A finding of a renamed file is then the same finding at its new path, held by the same
     rules as one that never moved: it cannot grow and needs no origin column. Git pairs each
     deleted file with at most one added file by content, so an allowance cannot be claimed
-    by an unrelated file or divided among several.
+    by an unrelated file or divided among several. A row of ``DIRECTORY_RULES`` stays where
+    it is: it describes a directory, and Git pairs ``__init__.py`` files on a docstring.
 
     Args:
         before: Trusted base measurements.
@@ -119,7 +141,10 @@ def follow_renames(
     Returns:
         Both inventories keyed by the paths in the checked tree.
     """
-    moved = {key: (renames.get(key[0], key[0]), *key[1:]) for key in before}
+    moved = {
+        key: key if key[1] in DIRECTORY_RULES else (renames.get(key[0], key[0]), *key[1:])
+        for key in before
+    }
     return (
         {moved[key]: value for key, value in before.items()},
         {moved[key]: renames.get(origin, origin) for key, origin in previous.items()},

@@ -12,7 +12,8 @@ What goes where:
   it runs beside them.
 - ``bridges/``: adapters that connect one domain's driven port to another domain's driving port.
 - ``connections/``: the set of bridges one domain is built with, made from the modules of the
-  domains it asks.
+  domains it asks. It also holds ``_library_texts``, a bridge that cannot be filed under
+  ``bridges/`` yet (its docstring says why).
 - ``operations/``: use cases that need two domains, built on the driving ports of both.
 - ``access/``: who may do what: callers, library roles, sign-in and MCP OAuth.
 - ``secrets/``: the instance's secret key and what is sealed or derived with it.
@@ -28,6 +29,9 @@ What goes where:
 
 A new module goes into the package whose list above names its job. When none fits, add a
 package rather than a tenth module at the top.
+
+Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/architecture/domains/),
+[Persistence](https://sircypkowskyy.github.io/ExactDocs/architecture/persistence/), [Telemetry](https://sircypkowskyy.github.io/ExactDocs/architecture/telemetry/).
 """
 
 import os

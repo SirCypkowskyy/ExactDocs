@@ -204,6 +204,8 @@ fallback-version = "0.0.0"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/exactdocs"]
+# Generated for readers of the repository (`just readmes`); nothing reads them at run time.
+exclude = ["src/**/README.md"]
 # The web UI is built by `pnpm build` and copied here in CI/Docker; it is gitignored.
 artifacts = ["src/exactdocs/_web/**"]
 

@@ -13,7 +13,7 @@ from archcheck.debt import parse_ledger
 from archcheck.report import analyze
 from archcheck.shards import join
 from check_debt import main, verify
-from debt_repo import CATALOG, commit, observed, record, row, size
+from debt_repo import CATALOG, commit, lines, observed, record, row, size
 from fixture_repo import git
 
 
@@ -66,7 +66,7 @@ def test_one_smaller_residual_can_move_to_a_new_package_leaf(repo):
 
 def renamed(root, target, source="a.py"):
     """Give the source content Git can pair, commit that as the base, then stage the move."""
-    (root / CATALOG / source).write_text("".join(f"line {n}\n" for n in range(320)))
+    (root / CATALOG / source).write_text(lines(320))
     base = commit(root, "content")
     (root / CATALOG / target).parent.mkdir(parents=True, exist_ok=True)
     git("mv", f"{CATALOG}{source}", f"{CATALOG}{target}", cwd=root)
@@ -111,6 +111,89 @@ def test_the_rows_of_a_renamed_module_cannot_go_to_two_files(repo):
     record(root, row("x/p.py") + f"{there}\tclass-helper\t_helper\t1\t{CATALOG}a.py\n")
     observed(root, size("x/p.py"), dict(helper, path=there))
     with pytest.raises(ValueError, match="no source with this rule and symbol"):
+        verify(root, base)
+
+
+def test_a_directory_allowance_stays_behind_when_only_its_init_moves(repo):
+    """Git pairs ``__init__.py`` files on a docstring. The row counts the directory's modules."""
+    root, _ = repo
+    init = f"{CATALOG}wide/__init__.py"
+    (root / CATALOG / "wide").mkdir()
+    (root / init).write_text('"""Twelve modules side by side."""\n')
+    record(root, row() + f"{init}\tpackage-width\tmodules\t3\n")
+    base = commit(root, "a crowded package")
+    (root / CATALOG / "fresh").mkdir()
+    there = f"{CATALOG}fresh/__init__.py"
+    git("mv", init, there, cwd=root)
+    record(root, row() + f"{there}\tpackage-width\tmodules\t3\n")
+    wide = dict(size("fresh/__init__.py"), rule="package-width", symbol="modules", value=12)
+    observed(root, size(), wide)
+    with pytest.raises(ValueError, match="new debt"):
+        verify(root, base)
+
+
+def test_the_split_of_step_3_passes_when_git_pairs_the_old_module_with_a_leaf(repo):
+    root, _ = repo
+    (root / CATALOG / "a.py").write_text(lines(450))
+    record(root, f"{CATALOG}a.py\tclass-helper\tReader.load\t1\n" + row(excess=150))
+    base = commit(root, "450 lines and one helper")
+    (root / CATALOG / "a").mkdir(exist_ok=True)
+    git("mv", f"{CATALOG}a.py", f"{CATALOG}a/_legacy.py", cwd=root)
+    (root / CATALOG / "a/_legacy.py").write_text(lines(380))
+    helper = dict(size("a/reader.py"), rule="class-helper", symbol="Reader.load", value=1)
+    record(
+        root,
+        row("a/_legacy.py", 80, "a.py")
+        + f"{CATALOG}a/reader.py\tclass-helper\tReader.load\t1\t{CATALOG}a.py\n",
+    )
+    observed(root, size("a/_legacy.py", 380), helper)
+    verify(root, base)
+
+
+def paid_down_after_a_move(root):
+    """Two changes that each pass: move ``a.py``, then cut it from 1000 lines to 400."""
+    (root / CATALOG / "a.py").write_text(lines(1000))
+    record(root, row(excess=700))
+    main = commit(root, "main")
+    (root / CATALOG / "other").mkdir()
+    git("mv", f"{CATALOG}a.py", f"{CATALOG}other/a.py", cwd=root)
+    record(root, row("other/a.py", 700))
+    observed(root, size("other/a.py", 1000))
+    verify(root, main)
+    moved = commit(root, "first change: move")
+    (root / CATALOG / "other/a.py").write_text(lines(400))
+    record(root, row("other/a.py", 100))
+    observed(root, size("other/a.py", 400))
+    verify(root, moved)
+    commit(root, "second change: pay down 600 lines")
+    return main
+
+
+def test_a_move_and_a_later_paydown_pass_against_the_older_base(repo):
+    """One diff from the older base no longer pairs the files. The two changes do."""
+    root, _ = repo
+    verify(root, paid_down_after_a_move(root))
+
+
+def test_a_move_and_a_later_paydown_pass_in_the_merge_ci_tests(repo):
+    """CI checks a merge whose first parent is the base. The branch's changes still count."""
+    root, _ = repo
+    main = paid_down_after_a_move(root)
+    branch = git("rev-parse", "HEAD", cwd=root)
+    git("checkout", "--quiet", "--detach", main, cwd=root)
+    identity = ("-c", "user.name=Test", "-c", "user.email=test@example.com")
+    git(*identity, "merge", "--no-ff", "-m", "merge", branch, cwd=root)
+    observed(root, size("other/a.py", 400))
+    verify(root, main)
+
+
+def test_a_move_that_is_not_staged_is_refused_with_a_hint(repo):
+    root, base = repo
+    (root / CATALOG / "other").mkdir()
+    (root / CATALOG / "a.py").rename(root / CATALOG / "other/a.py")
+    record(root, row("other/a.py"))
+    observed(root, size("other/a.py"))
+    with pytest.raises(ValueError, match=r"(?s)new debt.*stage the move"):
         verify(root, base)
 
 

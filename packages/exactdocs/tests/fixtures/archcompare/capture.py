@@ -41,7 +41,15 @@ try:  # ruff: ignore[too-many-statements-in-try-clause]
     from exactdocs.bootstrap.container import Container
     from exactdocs.bootstrap.http import create_app
     from exactdocs.bootstrap.mcp import build_mcp
-    from exactdocs.bootstrap.serving.rest import v1_openapi_json
+
+    # shortcut: a base from before #905 has rest at the top of bootstrap, and the comparison runs
+    # this probe on it; drop the fallback once no open pull request forks from before #905 (#921).
+    try:
+        from exactdocs.bootstrap.serving.rest import v1_openapi_json
+    except ModuleNotFoundError as error:
+        if error.name != "exactdocs.bootstrap.serving":
+            raise
+        from exactdocs.bootstrap.rest import v1_openapi_json  # ty: ignore[import-not-found]
     from exactdocs.bootstrap.settings import AiSettings, Settings
     from exactdocs.catalog.dtos import (
         ActivateManifestCommand,
@@ -220,6 +228,7 @@ def capture(repository: Path) -> dict[str, Any]:
         for path in packages.glob("*/src/**/*")
         if path.is_file()
         and path.suffix != ".pyc"
+        and path.name != "README.md"  # generated from docstrings (#895), not in the wheels
         and (path.suffix != ".py" or path.is_relative_to(MIGRATIONS))
     }
     # The same URL occurs in both structured fields and embedded JSON text.

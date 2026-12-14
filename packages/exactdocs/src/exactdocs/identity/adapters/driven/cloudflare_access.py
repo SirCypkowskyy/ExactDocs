@@ -30,7 +30,6 @@ from joserfc.errors import InvalidKeyIdError, JoseError
 from joserfc.jwk import KeySet
 
 from exactdocs.identity.constants import (
-    _SUCCESS,
     ACCESS_ALGORITHMS,
     ACCESS_CERTS_PATH,
     ACCESS_CERTS_REFETCH_INTERVAL,
@@ -39,6 +38,7 @@ from exactdocs.identity.constants import (
     MAX_ACCESS_TOKEN_LENGTH,
     NUMERIC_DATE_CLAIMS,
 )
+from exactdocs.identity.constants._providers import _SUCCESS
 from exactdocs.identity.errors import AccessAssertionRefusedError, ProviderUnavailableError
 from exactdocs.identity.models import AccessClaims
 from exactdocs_kernel import Clock, redact_url

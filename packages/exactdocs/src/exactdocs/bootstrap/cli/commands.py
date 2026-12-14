@@ -151,9 +151,8 @@ def serve(
     )
 
 
-# Every command is either local (opens the database, lives in LOCAL_COMMANDS) or a client of the
-# REST API: those take `url`/`token` like the two options below, build their client with
-# `_api()` and run their work with `_call()`. A test pins the split.
+# Every command is local (opens the database, is in LOCAL_COMMANDS) or a client of the REST API.
+# A client takes `url`/`token` like the options below with `_api()` and `_call()`. Pinned by a test.
 type UrlOption = Annotated[
     str | None, Parameter(help="Server URL (default: EXACTDOCS_URL, config).")
 ]
