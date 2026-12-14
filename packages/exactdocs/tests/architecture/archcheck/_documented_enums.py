@@ -39,6 +39,7 @@ from archcheck.constants import (
 )
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
+from archcheck.rules import Rule
 
 type Candidate = tuple[int, str, str]
 """One documented text value: its line, its qualified name and what documents it."""
@@ -284,7 +285,7 @@ def documented_enums(module: Module, aliases: frozenset[str]) -> Iterator[Violat
             listed = ", ".join(values)
             yield module.violation(
                 line,
-                rule="documented-enum",
+                rule=Rule.DOCUMENTED_ENUM,
                 symbol=symbol,
                 message=f"`{symbol}` is a str documented as {listed}: use a StrEnum, "
                 "or a Literal for a set local to one function or module",
