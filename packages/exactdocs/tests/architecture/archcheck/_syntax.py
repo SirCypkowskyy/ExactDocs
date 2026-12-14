@@ -23,20 +23,31 @@ def name_of(node: ast.expr) -> str:
             return ""
 
 
-def _is_docstring(node: ast.stmt | None) -> bool:
-    """Tell whether a statement is a bare string literal (an attribute docstring).
+def docstring_text(node: ast.stmt | None) -> str | None:
+    """Read a bare string literal, which is a docstring where it follows an assignment.
 
     Args:
         node: The statement after an assignment, or None at the end of a body.
 
     Returns:
-        True when ``node`` is a string expression statement.
+        The literal's text, or None when ``node`` is no string expression statement.
     """
-    return (
-        isinstance(node, ast.Expr)
-        and isinstance(node.value, ast.Constant)
-        and isinstance(node.value.value, str)
-    )
+    if isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant):
+        return node.value.value if isinstance(node.value.value, str) else None
+    return None
+
+
+def attribute_docstrings(body: list[ast.stmt]) -> Iterator[tuple[ast.stmt, str | None]]:
+    """Pair each statement of a body with the string literal on the next line.
+
+    Args:
+        body: A module or class body.
+
+    Yields:
+        Each statement and the attribute docstring that follows it, if any.
+    """
+    for index, node in enumerate(body):
+        yield node, docstring_text(body[index + 1] if index + 1 < len(body) else None)
 
 
 def followed_by_docstring(body: list[ast.stmt]) -> Iterator[tuple[ast.stmt, bool]]:
@@ -48,9 +59,8 @@ def followed_by_docstring(body: list[ast.stmt]) -> Iterator[tuple[ast.stmt, bool
     Yields:
         Each statement and True when an attribute docstring follows it.
     """
-    for index, node in enumerate(body):
-        following = body[index + 1] if index + 1 < len(body) else None
-        yield node, _is_docstring(following)
+    for node, text in attribute_docstrings(body):
+        yield node, text is not None
 
 
 def literal_true(value: ast.expr) -> bool:

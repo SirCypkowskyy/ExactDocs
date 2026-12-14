@@ -1,35 +1,45 @@
 """Compare the docstrings of changed sources with the ones their base had.
 
-A docstring sits on a module, a class, a function or the assignment above it (a constant or
-a field). Each one the base had is paired with its place in the head: the same name in the
-same file, then the same name in another changed file, then a definition with the same
-signature and body under a new name. A file keeps its place through a rename and when
-``x.py`` becomes ``x/__init__.py``. Every head place is paired once, so of two definitions
-with one name each keeps its own text.
+A docstring sits on a module, a class, a function or the statement above it: a constant, a
+field or a ``type`` alias, also inside a module-level ``if`` or ``try``. Each one the base
+had is paired with its place in the head, closest match first:
 
-A place that lost its docstring is ``docstring-removed``. A docstring with fewer words is
-``docstring-shortened``, with the changed lines in its message for the reviewer.
+1. the same name in the same file. A file keeps its place through a rename, and the module
+   docstring of ``x.py`` belongs to ``x/__init__.py`` once that exists.
+2. the same name in another changed file, with the same signature and body (for an
+   assignment, the same statement). An unrelated definition that shares the name is no move.
+3. a class or function with the same signature and body under a new name.
+
+Docstrings are left out of the body that is compared, so a move that drops the text is still
+a move. Every head place is paired once, so of two definitions with one name each keeps its
+own text.
+
+A place that lost its docstring is ``docstring-removed``, and text without a word counts as
+lost. A docstring with fewer words is ``docstring-shortened``. A documented place that found
+no pair is ``docstring-gone``. The last two carry the lost lines for the reviewer.
 
 Limits:
 
-- A definition that is gone has nothing to compare. Deleting code with its docstring passes.
-- A renamed class is found by its body, but its fields and methods are looked up under the
-  old class name and count as gone.
-- A field or constant has no body, so it is found by name only.
+- Word count is the whole measure of shortening. Filler of the same length passes unseen.
+- A definition that was renamed and edited in one change has no pair. Its text is printed as
+  ``docstring-gone`` and does not fail, like the text of deleted code.
+- A renamed class is found by its body, but its fields are looked up under the old class
+  name and count as gone.
 - Comments are not compared.
 """
 
 import ast
+import copy
 import difflib
 import inspect
 from collections.abc import Iterator
+from dataclasses import replace
 
-from archcheck._syntax import definitions
+from archcheck._place import Place
+from archcheck._statements import assignments, bodies
+from archcheck._syntax import attribute_docstrings, definitions, docstring_text
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
-
-type Place = tuple[str, str, str | None, int, str]
-"""File, qualified name (empty for the module), docstring, line and body fingerprint."""
 
 
 def places(module: Module, path: str) -> Iterator[Place]:
@@ -40,43 +50,65 @@ def places(module: Module, path: str) -> Iterator[Place]:
         path: File to report, which differs from the module's own after a rename.
 
     Yields:
-        The module, each class and function at any depth, and each assigned name.
+        The module first, then each assigned name, class and function at any depth.
     """
-    yield path, "", ast.get_docstring(module.tree), 1, ""
-    yield from _assigned(module.tree.body, path, "")
+    yield Place(path=path, name="", text=_words(ast.get_docstring(module.tree)), line=1, shape="")
+    yield from _assigned(module.tree, path, "")
     for node, name, _ in definitions(module.tree):
-        body = node.body[ast.get_docstring(node) is not None :]
-        shape = (getattr(node, "args", None), *getattr(node, "bases", ()), *body)
+        bare = copy.deepcopy(node)
+        for part in ast.walk(bare):
+            if isinstance(body := getattr(part, "body", None), list):
+                body[:] = [item for item in body if docstring_text(item) is None]
+        shape = (getattr(bare, "args", None), *getattr(bare, "bases", ()), *bare.body)
         mark = "".join(ast.dump(part) for part in shape if part is not None)
-        yield path, name, ast.get_docstring(node), node.lineno, mark
+        text = _words(ast.get_docstring(node))
+        yield Place(path=path, name=name, text=text, line=node.lineno, shape=mark)
         if isinstance(node, ast.ClassDef):
-            yield from _assigned(node.body, path, name + ".")
+            yield from _assigned(node, path, name + ".")
 
 
-def _assigned(body: list[ast.stmt], path: str, prefix: str) -> Iterator[Place]:
+def _words(text: str | None) -> str | None:
+    """Treat a docstring without a single word as absent.
+
+    Args:
+        text: Raw docstring, or None.
+
+    Returns:
+        The cleaned text, or None when there is nothing to read.
+    """
+    return inspect.cleandoc(text) if text and text.split() else None
+
+
+def _assigned(scope: ast.AST, path: str, prefix: str) -> Iterator[Place]:
     """Pair each assignment with the string literal on the next line, if any.
 
     Args:
-        body: Statements of a module or class.
+        scope: Module or class. Its ``if``, ``try`` and ``with`` blocks are read too.
         path: File to report.
         prefix: Qualified class name with a trailing dot, or an empty string.
 
     Yields:
-        One place per assigned name.
+        One place per assigned name, annotated field and ``type`` alias.
     """
-    for node, following in zip(body, [*body[1:], None], strict=False):
-        if not isinstance(node, (ast.Assign, ast.AnnAssign)):
-            continue
-        text = None
-        if isinstance(following, ast.Expr) and isinstance(following.value, ast.Constant):
-            value = following.value.value
-            text = inspect.cleandoc(value) if isinstance(value, str) else None
-        for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
-            if isinstance(target, ast.Name):
-                yield path, prefix + target.id, text, node.lineno, ""
+    for body in bodies(scope):
+        for node, text in attribute_docstrings(body):
+            names = [name for name, _ in assignments(node)]
+            if isinstance(node, ast.TypeAlias):
+                names = [node.name.id]
+            elif isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+                names = [node.target.id]
+            for name in names:
+                yield Place(
+                    path=path,
+                    name=prefix + name,
+                    text=_words(text),
+                    line=node.lineno,
+                    shape=ast.dump(node),
+                    assigned=True,
+                )
 
 
-def _pairs(before: list[Place], after: list[Place]) -> Iterator[tuple[Place, Place]]:
+def _pairs(before: list[Place], after: list[Place]) -> Iterator[tuple[Place, Place | None]]:
     """Give each base place at most one head place, closest match first.
 
     Args:
@@ -84,12 +116,12 @@ def _pairs(before: list[Place], after: list[Place]) -> Iterator[tuple[Place, Pla
         after: Head places.
 
     Yields:
-        Base and head place. A base place whose definition is gone is left out.
+        Base and head place, or None for a base place whose definition found no pair.
     """
     stages = (
-        lambda old, new: old[:2] == new[:2],
-        lambda old, new: bool(old[1]) and old[1] == new[1],
-        lambda old, new: bool(old[4]) and old[4] == new[4],
+        lambda old, new: (old.path, old.name) == (new.path, new.name),
+        lambda old, new: bool(old.name) and (old.name, old.shape) == (new.name, new.shape),
+        lambda old, new: bool(old.shape) and not old.assigned and old.shape == new.shape,
     )
     pool = list(after)
     for same in stages:
@@ -99,16 +131,34 @@ def _pairs(before: list[Place], after: list[Place]) -> Iterator[tuple[Place, Pla
             if not options:
                 unpaired.append(old)
                 continue
-            match = min(options, key=lambda new: (new[2] != old[2], new[2] is None))
+            match = min(options, key=lambda new: (new.text != old.text, new.text is None))
             pool.remove(match)
             yield old, match
         before = unpaired
+    yield from ((old, None) for old in before)
+
+
+def _lost(rule: str, place: Place, lead: str, lines: list[str]) -> Violation:
+    """Build a finding that shows the lost lines under one lead line.
+
+    Args:
+        rule: Rule name.
+        place: Where the finding is reported.
+        lead: What happened to the place.
+        lines: Lost text, one diff line each.
+
+    Returns:
+        The finding, with the lines in its message.
+    """
+    symbol = place.name or "module"
+    message = "\n".join([f"`{symbol}` {lead}", *lines])
+    return Violation(path=place.path, line=place.line, rule=rule, symbol=symbol, message=message)
 
 
 def lost_docstrings(
     before: list[Module], after: list[Module], renamed: dict[str, str]
 ) -> list[Violation]:
-    """Report each docstring of the base that the head dropped or shortened.
+    """Report each docstring of the base that the head dropped, shortened or left behind.
 
     Args:
         before: Base text of every source the change modified, renamed or deleted.
@@ -116,32 +166,38 @@ def lost_docstrings(
         renamed: Head path by base path, for the renames the diff detected.
 
     Returns:
-        ``docstring-removed`` and ``docstring-shortened`` findings in path and line order.
+        ``docstring-removed``, ``docstring-shortened`` and ``docstring-gone`` findings in
+        path and line order.
     """
     present = {str(module.path) for module in after}
     old: list[Place] = []
     for module in before:
+        own = str(module.path)
         package = str(module.path.with_suffix("") / "__init__.py")
-        path = renamed.get(str(module.path), package if package in present else str(module.path))
-        old.extend(places(module, path))
+        home = package if package in present else renamed.get(own, own)
+        top, *rest = places(module, renamed.get(own, home))
+        old += [replace(top, path=home), *rest]
     new = [place for module in after for place in places(module, str(module.path))]
     found = []
-    for (_, _, text, _, _), (path, name, kept, line, _) in _pairs(old, new):
-        if text is None or kept == text:
+    for base, head in _pairs(old, new):
+        if base.text is None:
             continue
-        symbol = name or "module"
-        if kept is None:
-            found.append(Violation(path=path, line=line, rule="docstring-removed", symbol=symbol))
-        elif len(kept.split()) < len(text.split()):
-            diff = difflib.unified_diff(text.splitlines(), kept.splitlines(), lineterm="", n=0)
-            lines = [row for row in list(diff)[2:] if not row.startswith("@@")]
+        if head is None:
+            lines = [f"-{row}" for row in base.text.splitlines()]
+            found.append(_lost("docstring-gone", base, "is gone with its text:", lines))
+        elif head.text is None:
             found.append(
                 Violation(
-                    path=path,
-                    line=line,
-                    rule="docstring-shortened",
-                    symbol=symbol,
-                    message="\n".join([f"`{symbol}` lost text:", *lines]),
+                    path=head.path,
+                    line=head.line,
+                    rule="docstring-removed",
+                    symbol=head.name or "module",
                 )
             )
+        elif len(head.text.split()) < len(base.text.split()):
+            diff = difflib.unified_diff(
+                base.text.splitlines(), head.text.splitlines(), lineterm="", n=0
+            )
+            lines = [row for row in list(diff)[2:] if not row.startswith("@@")]
+            found.append(_lost("docstring-shortened", head, "lost text:", lines))
     return sorted(found)

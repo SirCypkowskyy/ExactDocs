@@ -43,7 +43,20 @@ def compare(before, after, renamed=None):
         [parse(PurePosixPath(path), text) for path, text in after.items()],
         renamed or {},
     )
-    return [(item.rule, item.path, item.symbol, item.line) for item in found]
+    return [
+        (item.rule, item.path, item.symbol, item.line)
+        for item in found
+        if item.rule != "docstring-gone"
+    ]
+
+
+def gone(before, after):
+    found = lost_docstrings(
+        [parse(PurePosixPath(path), text) for path, text in before.items()],
+        [parse(PurePosixPath(path), text) for path, text in after.items()],
+        {},
+    )
+    return [(item.path, item.symbol, item.line) for item in found if item.rule == "docstring-gone"]
 
 
 @pytest.mark.parametrize(
@@ -87,6 +100,10 @@ def test_reworded_and_longer_text_is_left_to_the_ordinary_diff() -> None:
     reworded = PROVIDERS.replace("Bind one role.", "Attach a role.")
     assert compare({"a.py": PROVIDERS}, {"a.py": longer}) == []
     assert compare({"a.py": PROVIDERS}, {"a.py": reworded}) == []
+    shorter = PROVIDERS.replace("Bind one role.", "Bind role.")
+    assert compare({"a.py": PROVIDERS}, {"a.py": shorter}) == [
+        ("docstring-shortened", "a.py", "bind", 21)
+    ]
     bare = "def bind(role):\n    return role\n"
     assert compare({"a.py": bare}, {"a.py": bare.replace(":\n", ':\n    """Bind."""\n')}) == []
 
@@ -162,13 +179,153 @@ def test_a_documented_twin_is_preferred_and_findings_come_in_path_order() -> Non
 
 def test_a_name_that_stayed_is_not_taken_for_one_that_moved() -> None:
     before = {
-        "a.py": 'def load():\n    """Load a."""\n',
+        "a.py": 'def load():\n    """Load a."""\n    return 2\n',
         "b.py": "def load():\n    return 1\n",
     }
     assert compare(before, {"b.py": "def load():\n    return 1\n"}) == []
     assert compare(
-        before, {"b.py": "def load():\n    return 1\n", "c.py": "def load(): ...\n"}
+        before, {"b.py": "def load():\n    return 1\n", "c.py": "def load():\n    return 2\n"}
     ) == [("docstring-removed", "c.py", "load", 1)]
+
+
+SCORER = (
+    'class _Scorer:\n    """Score hits by rank and recency, newest first."""\n\n'
+    '    weight: int = 1\n    """Weight of the rank."""\n\n'
+    '    def run(self, hits):\n        """Order the hits.\n\n'
+    '        Ties keep their input order.\n        """\n        return sorted(hits)\n'
+)
+
+
+@pytest.mark.parametrize(
+    ("docstring", "empty", "symbol", "line"),
+    [
+        ('"""Score hits by rank and recency, newest first."""', '""""""', "_Scorer", 1),
+        ('"""Weight of the rank."""', '"""   """', "_Scorer.weight", 4),
+        ('"""Weight of the rank."""', '"""\n    """', "_Scorer.weight", 4),
+        ('    """Weight of the rank."""', "    # Weight of the rank.", "_Scorer.weight", 4),
+    ],
+)
+def test_a_docstring_without_a_word_counts_as_removed(docstring, empty, symbol, line) -> None:
+    after = {"x.py": SCORER.replace(docstring, empty)}
+    assert compare({"x.py": SCORER}, after) == [("docstring-removed", "x.py", symbol, line)]
+
+
+def test_an_unrelated_namesake_in_another_file_is_no_move() -> None:
+    row = 'class _Row:\n    """One stored hit with its rank."""\n\n    rank: int\n    """Rank."""\n'
+    before = {"a.py": row + 'LIMIT = 3\n"""Rows per page."""\n', "b.py": "x = 1\n"}
+    other = "x = 1\n\n\nclass _Row:\n    name: str\n    rank: str\n\n\nLIMIT = 4\n"
+    assert compare(before, {"a.py": "", "b.py": other}) == []
+    assert gone(before, {"a.py": "", "b.py": other}) == [
+        ("a.py", "_Row", 1),
+        ("a.py", "_Row.rank", 4),
+        ("a.py", "LIMIT", 6),
+    ]
+    same = "x = 1\n\n\nclass _Row:\n    rank: int\n\n\nLIMIT = 3\n"
+    assert compare(before, {"a.py": "", "b.py": same}) == [
+        ("docstring-removed", "b.py", "_Row", 4),
+        ("docstring-removed", "b.py", "_Row.rank", 5),
+        ("docstring-removed", "b.py", "LIMIT", 8),
+    ]
+    assert compare({"x.py": SCORER}, {"x.py": "", "_y.py": SCORER}) == []
+
+
+@pytest.mark.parametrize(
+    ("before", "symbol", "line"),
+    [
+        ('type Place = tuple[str, int]\n"""File and line."""\n', "Place", 1),
+        (
+            'import sys\nif sys.platform == "win32":\n    SEP = ";"\n    """Separator."""\n',
+            "SEP",
+            3,
+        ),
+        ('try:\n    import x\nexcept ImportError:\n    FAST = False\n    """No x."""\n', "FAST", 4),
+        ('class A:\n    if True:\n        size: int\n        """Bytes."""\n', "A.size", 3),
+        ('LOW, HIGH = 1, 2\n"""Bounds."""\n', "HIGH", 1),
+    ],
+)
+def test_a_type_alias_and_a_constant_inside_a_block_are_tracked(before, symbol, line) -> None:
+    after = "\n".join(row for row in before.splitlines() if '"""' not in row) + "\n"
+    assert ("docstring-removed", "x.py", symbol, line) in compare({"x.py": before}, {"x.py": after})
+
+
+def test_a_renamed_class_that_keeps_its_body_is_followed_and_its_fields_are_shown() -> None:
+    after = (
+        "class _Ranker:\n    weight: int = 1\n\n"
+        "    def run(self, hits):\n        return sorted(hits)\n"
+    )
+    assert compare({"x.py": SCORER}, {"x.py": after}) == [
+        ("docstring-removed", "x.py", "_Ranker", 1),
+        ("docstring-removed", "x.py", "_Ranker.run", 4),
+    ]
+    assert gone({"x.py": SCORER}, {"x.py": after}) == [("x.py", "_Scorer.weight", 4)]
+    based = {"x.py": SCORER.replace("_Scorer:", "_Scorer(Base):")}
+    other = {"x.py": after.replace("_Ranker:", "_Ranker(Other):")}
+    assert compare(based, other) == [("docstring-removed", "x.py", "_Ranker.run", 4)]
+    field = SCORER.replace('of the rank."""', 'of the rank.\n\n    Recency counts half.\n    """')
+    (found,) = lost_docstrings(
+        [parse(PurePosixPath("x.py"), field)], [parse(PurePosixPath("x.py"), SCORER)], {}
+    )
+    assert found.message.splitlines()[1:] == ["-", "-Recency counts half."]
+
+
+def test_text_that_left_with_a_renamed_and_edited_definition_is_shown_and_passes() -> None:
+    fuse = (
+        'def _fuse(a, b):\n    """Fuse two rankings.\n\n'
+        '    The weights are convex.\n    """\n    return a + b\n'
+    )
+    limit = 'LIMIT = 3\n"""Roles resolved per call, because the provider throttles at four."""\n'
+    before = {"x.py": fuse + limit}
+    after = {"x.py": "def _fuse2(a, b):\n    return b + a\nMAX_ROLES = 3\n"}
+    assert compare(before, after) == []
+    found = lost_docstrings(
+        [parse(PurePosixPath("x.py"), before["x.py"])],
+        [parse(PurePosixPath("x.py"), after["x.py"])],
+        {},
+    )
+    assert [(item.rule, item.symbol, item.line) for item in found] == [
+        ("docstring-gone", "_fuse", 1),
+        ("docstring-gone", "LIMIT", 7),
+    ]
+    assert found[0].message.splitlines() == [
+        "`_fuse` is gone with its text:",
+        "-Fuse two rankings.",
+        "-",
+        "-The weights are convex.",
+    ]
+    assert gone({"x.py": '"""Module."""\n'}, {}) == [("x.py", "module", 1)]
+    assert gone({"x.py": "def f(): ...\nX = 1\n"}, {}) == []
+
+
+def test_filler_of_the_same_length_passes_unseen() -> None:
+    """A documented limit: word count is the whole measure."""
+    before = 'def f():\n    """Return the model a library may use, nothing when AI is off."""\n'
+    after = 'def f():\n    """Do do do do do do do do do do do do do."""\n'
+    assert (
+        lost_docstrings(
+            [parse(PurePosixPath("x.py"), before)], [parse(PurePosixPath("x.py"), after)], {}
+        )
+        == []
+    )
+
+
+def test_the_package_initializer_keeps_the_module_docstring_whatever_git_pairs() -> None:
+    before = {"models.py": '"""Retrieval models: scoring and packing."""\n\n' + SCORER}
+    after = {
+        "models/__init__.py": '"""Retrieval models: scoring and packing."""\n',
+        "models/_scoring.py": '"""Scoring."""\n\n' + SCORER,
+    }
+    renamed = {"models.py": "models/_scoring.py"}
+    assert compare(before, after, renamed) == []
+    after["models/__init__.py"] = "import os\n"
+    assert compare(before, after, renamed) == [
+        ("docstring-removed", "models/__init__.py", "module", 1)
+    ]
+    after["models/_scoring.py"] = SCORER.replace(
+        "        Ties keep their input order.\n", ""
+    ).replace("sorted(hits)", "sorted(hits, reverse=True)")
+    assert compare(before, after, renamed)[1:] == [
+        ("docstring-shortened", "models/_scoring.py", "_Scorer.run", 7)
+    ]
 
 
 def source(root: Path, name: str, text: str) -> None:
@@ -252,3 +409,63 @@ def test_text_that_left_a_deleted_file_is_looked_for_in_the_files_that_changed(r
     source(root, "a.py", "def bind(role):\n    return role\n")
     with pytest.raises(ValueError, match=r"a.py:1: docstring-removed: bind"):
         verify(root, base)
+
+
+def test_github_shows_lost_text_on_the_file_and_in_the_summary_of_a_green_job(
+    repo, capsys, monkeypatch, tmp_path
+) -> None:
+    root, _ = repo
+    observed(root, size())
+    documented = PROVIDERS.replace("Bind one role.", "Bind 100% of one role.")
+    source(root, "providers.py", documented)
+    source(root, "notes.md", "not python (")
+    base = commit(root, "documented")
+    summary = tmp_path / "summary.md"
+    summary.write_text("earlier\n", encoding="utf-8")
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    source(root, "notes.md", "still not python (")
+    verify(root, base)
+    assert summary.read_text(encoding="utf-8") == "earlier\n"
+    assert "::" not in capsys.readouterr().out
+    edited = documented.replace(AI_OFF, "").replace("def bind(role):", "def bound(role, n=1):")
+    source(root, "providers.py", edited.replace("role, LIMIT", "role"))
+    verify(root, base)
+    out = capsys.readouterr().out
+    place = f"file={CATALOG}providers.py,line="
+    assert f"::warning {place}13::`AiProviders.model_for` lost text:%0A-%0A-A library" in out
+    assert f"::warning {place}21::`bind` is gone with its text:%0A-Bind 100%25 of one role." in out
+    text = summary.read_text(encoding="utf-8")
+    assert text.startswith("earlier\n### Docstrings that lost text\n\n")
+    assert (
+        f"`{CATALOG}providers.py:13`\n\n```diff\n`AiProviders.model_for` lost text:\n-\n-A" in text
+    )
+    assert "`bind` is gone with its text:\n-Bind 100% of one role.\n```" in text
+    source(root, "providers.py", documented.replace('    """Bind 100% of one role."""\n', ""))
+    summary.unlink()
+    with pytest.raises(ValueError, match="1 docstrings removed"):
+        verify(root, base)
+    assert f"::error {place}21::docstring-removed\n" in capsys.readouterr().out
+    assert not summary.exists()
+    monkeypatch.delenv("GITHUB_STEP_SUMMARY")
+    source(root, "providers.py", edited)
+    verify(root, base)
+    assert "::" not in capsys.readouterr().out
+
+
+def test_docstring_findings_are_printed_even_when_the_ledger_check_fails(repo, capsys) -> None:
+    root, _ = repo
+    observed(root, size())
+    source(root, "providers.py", PROVIDERS)
+    base = commit(root, "documented")
+    source(root, "providers.py", PROVIDERS.replace(AI_OFF, ""))
+    observed(root, size(lines=321))
+    with pytest.raises(ValueError, match="module-size"):
+        verify(root, base)
+    assert "docstring-shortened: `AiProviders.model_for` lost text:" in capsys.readouterr().out
+    source(root, "providers.py", PROVIDERS.replace('    """Bind one role."""\n', ""))
+    with pytest.raises(ValueError, match="module-size"):
+        verify(root, base)
+    assert "providers.py:21: docstring-removed: bind" in capsys.readouterr().out
+    observed(root, size())
+    with pytest.raises(ValueError, match="Missing base revision"):
+        verify(root, " ")
