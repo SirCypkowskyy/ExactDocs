@@ -206,5 +206,19 @@ CANDIDATE: Final[Path] = Path("reports/debt")
 """Proposed shards for reviewing reductions after running the check."""
 CHECKER: Final[Path] = DEBT.with_name("check_debt.py")
 """Presence in the base tree distinguishes an enforced comparison from initial adoption."""
-INITIAL_TUPLES: Final[str] = "7f9c262131baccb9078f288e7a34f75e43377d0006cb837819806a4654682167"
-"""SHA-256 of the sorted builder-tuple rows at adoption (#869)."""
+ADOPTED_TUPLES: Final[Path] = DEBT.with_name("adopted") / "builder-tuple.tsv"
+"""Rows reviewed when the rule in the file name was added (#869). A base without it predates it."""
+DICTATED_RESULTS: Final[frozenset[str]] = frozenset(
+    {"exactdocs.bootstrap.libsql_database.LibsqlDialect.create_connect_args"}
+)
+"""Exempt from builder-tuple: SQLAlchemy calls this one and unpacks its ``(args, kwargs)``."""
+ABSTRACT_COLLECTIONS: Final[frozenset[str]] = frozenset(
+    {"Collection", "Container", "Iterable", "Reversible", "Sequence"}
+)
+"""Return annotations under which a tuple display is a collection, not a positional record."""
+RESULT_WRAPPERS: Final[frozenset[str]] = frozenset(
+    {"Annotated", "Awaitable", "Coroutine", "Optional"}
+)
+"""Generic annotations whose first (``Annotated``) or last argument is the result's type."""
+TYPING_MODULES: Final[tuple[str, ...]] = ("typing.", "collections.abc.")
+"""Prefixes of the standard modules that define the two sets above."""

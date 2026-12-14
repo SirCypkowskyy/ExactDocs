@@ -10,6 +10,7 @@ packages/exactdocs/src/exactdocs/bootstrap/ai_models.py	extra-class	AiEmbeddingM
 packages/exactdocs/src/exactdocs/bootstrap/ai_models.py	extra-class	AiModels	1
 packages/exactdocs/src/exactdocs/bootstrap/ai_models.py	extra-class	ConfiguredAi	1
 packages/exactdocs/src/exactdocs/bootstrap/ai_models.py	module-size	lines	429
+packages/exactdocs/src/exactdocs/bootstrap/ai_sdk.py	builder-tuple	call_errors	1
 packages/exactdocs/src/exactdocs/bootstrap/ai_sdk.py	builder-tuple	check_embedding	1
 packages/exactdocs/src/exactdocs/bootstrap/ai_sdk.py	class-helper	_anthropic_base_url	1
 packages/exactdocs/src/exactdocs/bootstrap/ai_sdk.py	class-helper	_anthropic_client	1
@@ -263,7 +264,6 @@ packages/exactdocs/src/exactdocs/bootstrap/instance_lock.py	class-helper	instanc
 packages/exactdocs/src/exactdocs/bootstrap/instance_lock.py	class-helper	instance_lock_path	1
 packages/exactdocs/src/exactdocs/bootstrap/instance_lock.py	class-helper	using_instance	1
 packages/exactdocs/src/exactdocs/bootstrap/library_filters.py	extra-class	ListLibrariesBySync	1
-packages/exactdocs/src/exactdocs/bootstrap/libsql_database.py	builder-tuple	LibsqlDialect.create_connect_args	1
 packages/exactdocs/src/exactdocs/bootstrap/libsql_database.py	class-helper	_adapted	1
 packages/exactdocs/src/exactdocs/bootstrap/libsql_database.py	class-helper	_as_sqlite_errors	1
 packages/exactdocs/src/exactdocs/bootstrap/libsql_database.py	class-helper	_close_responses	1
@@ -303,6 +303,7 @@ packages/exactdocs/src/exactdocs/bootstrap/mcp_arguments.py	class-helper	noted	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp_arguments.py	class-helper	unknown_arguments	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp_arguments.py	class-helper	with_notes	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp_arguments.py	module-size	lines	8
+packages/exactdocs/src/exactdocs/bootstrap/models_pull.py	builder-tuple	default_models	1
 packages/exactdocs/src/exactdocs/bootstrap/models_pull.py	class-helper	_pull_one	1
 packages/exactdocs/src/exactdocs/bootstrap/models_pull.py	class-helper	default_models	1
 packages/exactdocs/src/exactdocs/bootstrap/models_pull.py	class-helper	download_failure	1

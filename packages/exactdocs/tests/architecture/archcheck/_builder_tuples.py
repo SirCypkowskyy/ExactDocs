@@ -1,4 +1,18 @@
-"""Find positional records at the outer boundary of a builder result."""
+"""Find positional records at the outer boundary of a builder result.
+
+A tuple display returned under ``Sequence``, ``Iterable`` or another abstract collection is a
+collection by contract and is not reported. Neither is one with a starred item.
+
+Known limits. The rule misses:
+
+- a list display such as ``return [a, b]``, and a tuple built by a comprehension;
+- a name bound by a walrus, ``with``, ``for``, unpacking or an augmented assignment, and a
+  name bound in a loop below the return that reads it. When a name is bound more than once,
+  the last binding above the return decides, whatever the branch;
+- a forwarded result that has no annotation, whose type comes from outside this workspace, or
+  whose tuple sits inside another generic such as ``Callable[[], tuple[A, B]]``;
+- a generator that yields pairs.
+"""
 
 import ast
 from collections.abc import Iterator
@@ -6,9 +20,11 @@ from typing import Literal
 
 from archcheck._index import Index
 from archcheck._statements import assignments, dotted, statements
+from archcheck.constants import ABSTRACT_COLLECTIONS, RESULT_WRAPPERS, TYPING_MODULES
 from archcheck.module import Module
 
-type Shape = Literal["record", "collection"] | None
+type Shape = Literal["record", "variadic", "abstract"] | None
+"""Fixed fields, ``tuple[T, ...]``, a collection that only happens to be built as a tuple."""
 
 
 def _shape(
@@ -53,11 +69,16 @@ def _named_shape(expr: ast.expr, module: Module, index: Index, seen: frozenset[s
     root, _, suffix = path.partition(".")
     binding = index.bindings[module.name].get(root) or f"{module.name}.{root}"
     target = index.resolve(".".join(filter(None, (binding, suffix))))
+    name = target.rpartition(".")[2] if target.startswith(TYPING_MODULES) else ""
+    if name in ABSTRACT_COLLECTIONS:
+        return "abstract"
     if isinstance(expr, ast.Subscript):
-        if target == "typing.Optional":
-            return _shape(expr.slice, module, index, seen)
-        if target == "typing.Union" and isinstance(expr.slice, ast.Tuple):
-            return _union(expr.slice.elts, module, index, seen)
+        fields = expr.slice.elts if isinstance(expr.slice, ast.Tuple) else [expr.slice]
+        if name in RESULT_WRAPPERS:
+            # Annotated[T, ...] names its type first, Coroutine[..., T] its result last.
+            return _shape(fields[0 if name == "Annotated" else -1], module, index, seen)
+        if name == "Union":
+            return _union(fields, module, index, seen)
         if path == "tuple" or target in {"builtins.tuple", "typing.Tuple"}:
             return _tuple_shape(expr.slice)
     return _alias(target, index, seen)
@@ -69,7 +90,7 @@ def _union(
     index: Index,
     seen: frozenset[str],
 ) -> Shape:
-    """A fixed-size variant takes priority over a homogeneous one.
+    """A fixed-size variant takes priority over a homogeneous one, and a tuple over the rest.
 
     Args:
         choices: Alternative result annotations.
@@ -81,9 +102,7 @@ def _union(
         The most restrictive tuple kind among the alternatives.
     """
     shapes = {_shape(choice, module, index, seen) for choice in choices}
-    if "record" in shapes:
-        return "record"
-    return "collection" if "collection" in shapes else None
+    return next((kind for kind in ("record", "variadic", "abstract") if kind in shapes), None)
 
 
 def _tuple_shape(fields: ast.expr) -> Shape:
@@ -98,7 +117,7 @@ def _tuple_shape(fields: ast.expr) -> Shape:
     if not isinstance(fields, ast.Tuple) or len(fields.elts) < 2:
         return None
     last = fields.elts[-1]
-    return "collection" if isinstance(last, ast.Constant) and last.value is ... else "record"
+    return "variadic" if isinstance(last, ast.Constant) and last.value is ... else "record"
 
 
 def _alias(target: str, index: Index, seen: frozenset[str]) -> Shape:
@@ -116,7 +135,7 @@ def _alias(target: str, index: Index, seen: frozenset[str]) -> Shape:
     if target in seen or owner not in index.files:
         return None
     source = index.files[owner]
-    for node in source.tree.body:
+    for node in statements(source.tree):  # an alias may sit under `if TYPE_CHECKING:`
         if isinstance(node, ast.TypeAlias) and node.name.id == name:
             return _shape(node.value, source, index, seen | {target})
         for alias, value in assignments(node):
@@ -138,17 +157,38 @@ def _literal(
     Returns:
         Whether a return expression contains a positional record at its root.
     """
-    if isinstance(expr, ast.IfExp):
-        return any(_literal(side, bindings, seen) for side in (expr.body, expr.orelse))
+    if isinstance(expr, (ast.IfExp, ast.BoolOp)):
+        sides = expr.values if isinstance(expr, ast.BoolOp) else (expr.body, expr.orelse)
+        return any(_literal(side, bindings, seen) for side in sides)
+    if isinstance(expr, ast.NamedExpr):
+        return _literal(expr.value, bindings, seen)
     if isinstance(expr, ast.Name) and expr.id in bindings and expr.id not in seen:
         return _literal(bindings[expr.id], bindings, seen | {expr.id})
-    return isinstance(expr, ast.Tuple) and len(expr.elts) >= 2
+    if isinstance(expr, ast.Call) and dotted(expr.func) == "tuple" and len(expr.args) == 1:
+        inner = expr.args[0]  # tuple((a, b)) and tuple([a, b]) spell the same pair
+        return isinstance(inner, (ast.Tuple, ast.List)) and _fixed(inner.elts)
+    return isinstance(expr, ast.Tuple) and _fixed(expr.elts)
+
+
+def _fixed(items: list[ast.expr]) -> bool:
+    """A starred item makes the length depend on the data, so such a tuple is a collection.
+
+    Args:
+        items: Elements of a tuple or list display.
+
+    Returns:
+        Whether the display always has the same two or more positions.
+    """
+    return len(items) >= 2 and not any(isinstance(item, ast.Starred) for item in items)
 
 
 def positional_results(
     node: ast.FunctionDef | ast.AsyncFunctionDef, module: Module, index: Index
 ) -> Iterator[int]:
     """Report each literal once, falling back to the annotation for a forwarded result.
+
+    A literal counts under ``tuple[T, ...]`` too: the two keys swapped in #857 had one type.
+    Statements are read in source order, so a return sees only the bindings above it.
 
     Args:
         node: Function or method in the builder inventory.
@@ -159,11 +199,11 @@ def positional_results(
         Source lines for the debt report, excluding returns in nested scopes.
     """
     shape = _shape(node.returns, module, index) if node.returns else None
-    if shape == "collection":
+    if shape == "abstract":
         return
     bindings = {}
     found = False
-    for stmt in statements(node):
+    for stmt in sorted(statements(node), key=lambda item: (item.lineno, item.col_offset)):
         if isinstance(stmt, ast.Assign):
             for target in stmt.targets:
                 if isinstance(target, ast.Name):
