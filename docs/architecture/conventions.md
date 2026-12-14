@@ -137,6 +137,25 @@ bridge directions and optional backend factories. Run
   `Sequence`, `Iterable` or another abstract collection remain collections. `DICTATED_RESULTS`
   in `archcheck/constants/_results.py` exempts a builder whose result a framework or `except`
   dictates. The docstring of `archcheck/_builder_tuples.py` lists what the rule misses.
+- **Closed value sets.** When a value has a closed set of allowed values, its type says so: an
+  `enum.StrEnum`, or a `Literal` for a set local to one function or module. The report flags
+  text (`str`, `str | None`, a collection of `str`, or an alias or `NewType` of `str`) whose
+  documentation lists two or more code-quoted values as alternatives: joined by "or", `/` or
+  `|`, or after "one of", "either" or "allowed values". It reads attribute docstrings, `Args:`,
+  `Returns:` and `Yields:` entries, property docstrings, `self.x: str` in a method, any call's
+  `description=` or `help=` (`Field`, `Query`, `Parameter`), also through a module constant, an
+  f-string or `+`, and the docstring or comments of an alias. A `NewType` over `str` with
+  two or more `Final[X]` constants is reported whatever its documentation says
+  (`archcheck/_text_aliases.py`). Examples ("e.g."), open sets
+  ("`admin` or `user`, or the group's name") and formats such as `/owner/repo` do not count.
+  `DOCUMENTED_ENUM_EXCEPTIONS` in `archcheck/constants/_documented_enums.py` lists the reviewed
+  false positives as `domain/module:Owner.field` with a reason each, and a test fails an entry
+  that no longer matches a finding. A real closed set never goes there. The rule does not read
+  `dict` keys, `*args` and `**kwargs`, lists joined by "and", bare comma lists or values in
+  double quotes; the docstrings of `archcheck/_documented_enums.py` and
+  `archcheck/_value_lists.py` list these limits.
+  [Closed value sets are types](../decisions/closed-value-sets.md) says where an enum goes and
+  when a `Literal` is enough.
 - **Docstrings that stay.** A change keeps the docstrings its merge base had. The debt job
   takes one diff against the merge base and reads both sides of each changed Python file
   under `packages/*/src`: module docstrings, classes, functions and the string under a
@@ -238,6 +257,7 @@ bridge directions and optional backend factories. Run
 | No domain imports `cryptography` (the secret box is bootstrap's) | `test_architecture.py` |
 | No `abc.ABC`, no relative imports, every ruff rule incl. preview,<br/>Google docstrings that document every returned value and raised exception | ruff[^ruff] |
 | Constants placement, `Final` and docstrings; docstrings on every function<br/>with complete `Args:` / `Returns:`; field docstrings; `use_attribute_docstrings`;<br/>dataclass flags and exception markers | `test_conventions.py`[^conventions] |
+| A `str` whose documentation lists its allowed values is an enumeration (`documented-enum`) | the architecture report (`archcheck/_documented_enums.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
 | At most 9 modules per package directory, no three siblings with one first word,<br/>no module name that repeats its package or ends in a filler word | the architecture report (`archcheck/_package_layout.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
 | A change removes no docstring; shortened ones are printed for review | `check_debt.py --base` (`archcheck/docstrings.py`),<br/>the *Architecture debt* job, `just arch-debt --base` |
 | A public function has more than one importer, or one that needs the public name;<br/>a name is exported from one module | the architecture report (`archcheck/_exposure.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
