@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859, #869, #870, #871, #893, #916 |
+| **Issue** | #806, #859, #869, #870, #871, #872, #893, #916 |
 
 ## Context
 
@@ -98,6 +98,16 @@ A base from before #859 still has the flat file. The check reads it as the trust
 when that base has no shard directory. The split moved 2,244 rows owing 102,689 and changed none.
 On a passing comparison the job prints every changed row once, `-` for the base row and `+`
 for the current one, then both totals.
+
+## Docstrings
+
+The same job compares docstrings with the merge base (#872,
+[what it reads](../architecture/conventions.md#source-architecture-report)). A removed
+docstring fails the job. It has no row in the ledger and no list in `adopted/`: the finding
+exists only in the change that makes it, so there is nothing to carry forward and no
+allowance to shrink. Put the text back, or delete the definition with it. A shortened
+docstring, and one whose definition is gone, is printed before the ledger is checked and does
+not fail. On GitHub both show as warnings on the file and in the job summary.
 
 ## Paying down debt
 

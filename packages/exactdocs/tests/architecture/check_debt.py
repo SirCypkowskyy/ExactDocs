@@ -2,11 +2,13 @@
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Callable, Collection
-from pathlib import Path
+from dataclasses import dataclass
+from pathlib import Path, PurePosixPath
 
-from archcheck import Violation, constants
+from archcheck import Module, Violation, constants, parse
 from archcheck.constants import (
     ADOPTABLE_RULES,
     ADOPTED,
@@ -27,6 +29,8 @@ from archcheck.debt import (
     parse_ledger,
     split,
 )
+from archcheck.docstrings import lost_docstrings
+from archcheck.rules import Rule
 from local_git import git
 
 
@@ -84,7 +88,87 @@ def adopted(root: Path, existing: set[str], before: Entries, show: Callable[[str
     return reviewed
 
 
+def _is_source(name: str) -> bool:
+    """Tell a Python file under ``packages/<package>/src`` from tests, evals and data."""
+    path = PurePosixPath(name)
+    return path.suffix == ".py" and path.parts[2:3] == ("src",)
+
+
+@dataclass(frozen=True, slots=True)
+class Changed:
+    """Both sides of the sources a change touched."""
+
+    before: list[Module]
+    """Base text of each modified, renamed or deleted source."""
+    after: list[Module]
+    """Head text of each modified, renamed or added source."""
+    renamed: dict[str, str]
+    """Head path by base path, for the renames Git detected."""
+
+
+def changed_sources(root: Path, sha: str) -> Changed:
+    """Parse both sides of each source the change touched, from one diff against the merge base.
+
+    The merge base keeps a docstring that the base branch added since out of the comparison.
+    The head side is the working tree, like the reports.
+    """
+    start = git(root, "merge-base", sha, "HEAD").decode().strip()
+    names = git(root, "diff", "--name-status", "-M", "-z", start, "--", "packages")
+    fields = names.decode().split("\0")
+    change = Changed([], [], {})
+    while len(fields) > 1:
+        status, old, *fields = fields
+        new = fields.pop(0) if status.startswith("R") else old
+        if status[0] in "MTRD" and _is_source(old):
+            text = git(root, "show", f"{start}:{old}").decode()
+            change.before.append(parse(PurePosixPath(old), text))
+        if status[0] in "MTRA" and _is_source(new):
+            change.after.append(parse(PurePosixPath(new), (root / new).read_bytes().decode()))
+        if status.startswith("R"):
+            change.renamed[old] = new
+    return change
+
+
+def docstring_findings(root: Path, sha: str) -> list[str]:
+    """Print every docstring finding and return the ones that fail the job.
+
+    On GitHub each finding is also an annotation on its file, and the ones that pass are
+    appended to the job summary, because nobody opens the log of a green job.
+    """
+    change = changed_sources(root, sha)
+    docs = lost_docstrings(change.before, change.after, change.renamed)
+    sys.stdout.write("".join(f"{item}\n" for item in docs))
+    removed = [item for item in docs if item.rule == Rule.DOCSTRING_REMOVED]
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        for item in docs:
+            level = "error" if item in removed else "warning"
+            text = str(item.message or item.rule).replace("%", "%25").replace("\n", "%0A")
+            sys.stdout.write(f"::{level} file={item.path},line={item.line}::{text}\n")
+        shown = [f"`{item.path}:{item.line}`\n\n```diff\n{item.message}\n```\n" for item in docs]
+        if shown := [row for row, item in zip(shown, docs, strict=True) if item not in removed]:
+            with Path(summary).open("a", encoding="utf-8") as file:
+                file.write("### Docstrings that lost text\n\n" + "\n".join(shown))
+    return [str(item) for item in removed]
+
+
 def verify(root: Path, base: str | None) -> None:
+    """Check the ledger and the docstrings, and report both before failing on either."""
+    removed = []
+    if base and base.strip():
+        removed = docstring_findings(root, commit_of(root, base))
+    check_ledger(root, base)
+    if removed:
+        message = f"{len(removed)} docstrings removed since the merge base:\n" + "\n".join(removed)
+        raise ValueError(message)
+
+
+def commit_of(root: Path, base: str) -> str:
+    """Resolve a revision to a commit without letting it be read as an option."""
+    sha = git(root, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}")
+    return sha.decode().strip()
+
+
+def check_ledger(root: Path, base: str | None) -> None:
     if (
         PINNED_DEBT_LIMITS["module-size"] != constants.MAX_LINES
         or constants.DEBT_LIMITS != PINNED_DEBT_LIMITS
@@ -112,8 +196,7 @@ def verify(root: Path, base: str | None) -> None:
     if not base.strip():
         message = "Missing base revision"
         raise ValueError(message)
-    sha = git(root, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}").decode()
-    sha = sha.strip()
+    sha = commit_of(root, base)
     existing = set(git(root, "ls-tree", "-r", "-z", "--name-only", sha).decode().split("\0"))
     if CHECKER.as_posix() not in existing:
         sys.stdout.write(f"No checker at {sha}. Verified the initial {len(actual)} findings.\n")
