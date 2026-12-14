@@ -174,7 +174,7 @@ RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     VIRTUAL_ENV=/models-venv uv pip install --no-deps ./packages/exactdocs-kernel ./packages/exactdocs
 RUN --mount=type=cache,target=/models-cache,id=exactdocs-models,sharing=locked \
     EXACTDOCS_MODELS_DIR=/models-cache /models-venv/bin/exactdocs models pull \
-    && /models-venv/bin/python -c 'import shutil; from exactdocs.bootstrap.models_pull import default_models; [shutil.copytree(f"/models-cache/{m}", f"/opt/exactdocs/models/{m}") for m in default_models()]' \
+    && /models-venv/bin/python -c 'import shutil; from exactdocs.bootstrap.cli.models_pull import default_models; [shutil.copytree(f"/models-cache/{m}", f"/opt/exactdocs/models/{m}") for m in default_models()]' \
     && chmod -R a+rX,go-w /opt/exactdocs/models
 
 # --- Debian package indexes for the runtime. The trixie apt verifies them with sqv, which fails

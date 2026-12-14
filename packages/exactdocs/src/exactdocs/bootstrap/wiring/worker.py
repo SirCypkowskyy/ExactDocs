@@ -1,16 +1,24 @@
-"""Connect the DBOS worker to ingestion and the workflow database."""
+"""What the server runs beside its requests: the DBOS worker and the release check.
+
+``build_worker`` connects the worker to ingestion and the workflow database. ``release_check``
+gives the optional daily check the instance's outbound connections.
+"""
 
 import os
 import signal
+from functools import partial
 from typing import Any
 
 from sqlalchemy import NullPool
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from exactdocs.bootstrap.constants import JOBS_FILE
+from exactdocs.bootstrap.network.clients import outbound_network
+from exactdocs.bootstrap.network.outbound import routed_transport
+from exactdocs.bootstrap.serving.release_check import ReleaseCheck
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import ClosingQueuePool, is_postgres
-from exactdocs.bootstrap.storage.executors import PostgresExecutorSlots
+from exactdocs.bootstrap.wiring.executors import PostgresExecutorSlots
 from exactdocs.ingestion import IngestionModule
 from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker
 from exactdocs.ingestion.constants import QUEUE, SCHEDULE, STEPS_VERSION, WORKFLOW
@@ -76,4 +84,21 @@ def build_worker(
         workflow=WORKFLOW,
         version=STEPS_VERSION,
         **_dbos_database(settings, engine),
+    )
+
+
+def release_check(settings: Settings, engine: AsyncEngine) -> ReleaseCheck:
+    """Apply the outbound policy to the optional release check.
+
+    Args:
+        settings: Release and proxy settings.
+        engine: Stores the operator's choice and the last check.
+
+    Returns:
+        The check, ready to start with the worker.
+    """
+    return ReleaseCheck(
+        engine=engine,
+        configured=settings.update_check,
+        transport=partial(routed_transport, outbound_network(settings)),
     )

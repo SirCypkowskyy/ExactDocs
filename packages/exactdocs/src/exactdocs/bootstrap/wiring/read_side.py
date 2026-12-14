@@ -6,7 +6,6 @@ from typing import Self
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from exactdocs.bootstrap.access.keys import AiKeys
 from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.bootstrap.ai.models import AiEmbeddingModels
 from exactdocs.bootstrap.ai.startup import (
@@ -17,8 +16,9 @@ from exactdocs.bootstrap.ai.startup import (
 )
 from exactdocs.bootstrap.connections import CatalogForRetrieval
 from exactdocs.bootstrap.indexes.backends import IndexBackends, build_index_backends
-from exactdocs.bootstrap.indexes.engine import PostgresSearchChoice
+from exactdocs.bootstrap.indexes.search_engine import PostgresSearchChoice
 from exactdocs.bootstrap.indexes.selection import search_index, vector_index
+from exactdocs.bootstrap.secrets.ai_keys import AiKeys
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.telemetry.setup import agent_reads as telemetry_agent_reads
 from exactdocs.bootstrap.telemetry.setup import search_tracer

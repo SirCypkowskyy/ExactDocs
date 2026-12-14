@@ -161,7 +161,7 @@ The revisions run on both:
 
 ### The engine is chosen at start
 
-`bootstrap/indexes/engine.py`: once the schema is migrated, `Container.running()` asks whether the
+`bootstrap/indexes/search_engine.py`: once the schema is migrated, `Container.running()` asks whether the
 extension is installed and builds the BM25 index if no valid one exists.
 
 - **The build.** `CREATE INDEX CONCURRENTLY` on an autocommit connection, so writers carry on,
@@ -269,7 +269,7 @@ involved: it copies rows between the two databases the bootstrap owns, with ever
     - a database that holds `alembic_version`, a table with a domain prefix, or DBOS's schema.
 - **One PostgreSQL transaction** holds the rest, so a failure leaves the database empty:
     - it takes the migration's advisory lock and checks again that the database is empty, then
-      `_upgrade_postgres` migrates it (and collates its text columns), as `migrate()` does;
+      `upgrade_postgres` migrates it (and collates its text columns), as `migrate()` does;
     - the tables come from the migrated database (`information_schema`, generated columns left
       out) and must match SQLite's column for column; they are copied in foreign-key order
       (`copy_order`), in batches, each value converted to its column's type (`convert`: SQLite's

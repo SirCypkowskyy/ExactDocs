@@ -1,4 +1,4 @@
-"""Identity resources owned by the server."""
+"""What ``build_identity`` returns: the identity domain with the resources the server owns."""
 
 from dataclasses import dataclass
 

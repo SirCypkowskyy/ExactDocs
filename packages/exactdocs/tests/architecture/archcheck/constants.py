@@ -194,18 +194,22 @@ MAX_MODULES: Final[int] = 9
 """Python modules allowed side by side in one package directory, not counting ``__init__.py``."""
 MAX_FAMILY: Final[int] = 2
 """Sibling modules that may share a name prefix before they belong in a subpackage of that name."""
-FILLER_SUFFIXES: Final[tuple[str, ...]] = (
-    "_wiring",
-    "_utils",
-    "_util",
-    "_helpers",
-    "_helper",
-    "_misc",
-    "_common",
-    "_stuff",
-    "_impl",
+FAMILY_EXEMPT: Final[frozenset[str]] = frozenset(
+    {"no", "get", "list", "check", "save", "delete", "set", "find", "make", "build"}
 )
-"""Name endings that say nothing about what a module holds."""
+"""First words that are a verb or a negation: one use case each, and none names a package."""
+FILLER_WORDS: Final[tuple[str, ...]] = (
+    "wiring",
+    "utils",
+    "util",
+    "helpers",
+    "helper",
+    "misc",
+    "common",
+    "stuff",
+    "impl",
+)
+"""Last words of a module name that say nothing about what it holds."""
 DEBT_LIMITS: Final[dict[str, int]] = {
     "module-size": MAX_LINES,
     "package-width": MAX_MODULES,
@@ -228,6 +232,10 @@ CHECKER: Final[Path] = DEBT.with_name("check_debt.py")
 """Presence in the base tree distinguishes an enforced comparison from initial adoption."""
 ADOPTED: Final[Path] = DEBT.with_name("adopted")
 """One file per rule added after the ratchet, named after the rule, with the rows it found first."""
+ADOPTABLE_RULES: Final[frozenset[str]] = frozenset(
+    {"builder-tuple", "package-width", "module-family", "module-name"}
+)
+"""Rules added after the ratchet. Only these may have a list in ``adopted/``."""
 ADOPTED_TUPLES: Final[Path] = ADOPTED / "builder-tuple.tsv"
 """Rows reviewed when the rule in the file name was added (#869). A base without it predates it."""
 DICTATED_RESULTS: Final[frozenset[str]] = frozenset(
@@ -235,7 +243,7 @@ DICTATED_RESULTS: Final[frozenset[str]] = frozenset(
         # SQLAlchemy calls it and unpacks the ``(args, kwargs)`` pair.
         "exactdocs.bootstrap.storage.libsql.LibsqlDialect.create_connect_args",
         # ``except`` takes its exception classes as a tuple.
-        "exactdocs.bootstrap.ai.sdk.call_errors",
+        "exactdocs.bootstrap.ai.models_sdk.call_errors",
     }
 )
 """Builders exempt from builder-tuple: a caller they cannot change fixes the result's shape."""

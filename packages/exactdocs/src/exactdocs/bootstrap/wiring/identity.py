@@ -7,7 +7,6 @@ from exactdocs.bootstrap.access.caller import (
     current_api_identity,
     current_external_identity,
 )
-from exactdocs.bootstrap.access.instance_secrets import secret_box
 from exactdocs.bootstrap.access.sign_in import (
     SignInStandIns,
     cloudflare_access,
@@ -21,9 +20,10 @@ from exactdocs.bootstrap.bridges import (
 )
 from exactdocs.bootstrap.constants import SIGN_IN_TOKENS_PURPOSE
 from exactdocs.bootstrap.network.clients import outbound_network
+from exactdocs.bootstrap.secrets.instance import secret_box
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import is_postgres
-from exactdocs.bootstrap.wiring.identity_resources import WiredIdentity
+from exactdocs.bootstrap.wiring.wired_identity import WiredIdentity
 from exactdocs.identity import IdentityModule
 from exactdocs.identity.adapters.driven.argon2id import Argon2idPasswordHasher
 from exactdocs.identity.adapters.driven.memory import InMemoryFailedSignInLog

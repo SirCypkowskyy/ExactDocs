@@ -11,8 +11,7 @@ import httpx2
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from exactdocs.bootstrap.access.sign_in import SignInStandIns, revalidating
-from exactdocs.bootstrap.access.unrestricted import OpenAccess
-from exactdocs.bootstrap.ai.embedding import requeue_daily
+from exactdocs.bootstrap.access.unrestricted import UnrestrictedAccess
 from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.bootstrap.ai.startup import LocalRoles, warm_ai
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
@@ -24,15 +23,16 @@ from exactdocs.bootstrap.constants import (
     USAGE_FLUSH_SECONDS,
     WORK_DIR,
 )
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.indexes.backends import DriftWatch, IndexBackends, build_index_backends
-from exactdocs.bootstrap.indexes.engine import PostgresSearchChoice
-from exactdocs.bootstrap.network.clients import outbound_network, release_check
-from exactdocs.bootstrap.network.outbound import describe as describe_outbound
+from exactdocs.bootstrap.indexes.search_engine import PostgresSearchChoice
+from exactdocs.bootstrap.network.clients import log_outbound, outbound_network
+from exactdocs.bootstrap.operations.embedding import requeue_daily
+from exactdocs.bootstrap.operations.library import LibraryOperations
 from exactdocs.bootstrap.serving.release_check import ReleaseCheck, checking
 from exactdocs.bootstrap.serving.usage_meter import flushing
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import (
-    StartupError,
     check_schema_is_current,
     is_postgres,
     migrate,
@@ -44,9 +44,8 @@ from exactdocs.bootstrap.storage.instance_lock import using_instance
 from exactdocs.bootstrap.storage.workdirs import held, new_work_root, sweep_abandoned_work
 from exactdocs.bootstrap.wiring.identity import build_identity, build_usage
 from exactdocs.bootstrap.wiring.ingestion import build_ingestion, credential_vault
-from exactdocs.bootstrap.wiring.operations import LibraryOperations
 from exactdocs.bootstrap.wiring.read_side import ReadSide
-from exactdocs.bootstrap.wiring.worker import build_worker
+from exactdocs.bootstrap.wiring.worker import build_worker, release_check
 from exactdocs.catalog import CatalogModule
 from exactdocs.catalog.ports.driving import ListLibraries, ListVersions
 from exactdocs.identity import IdentityModule
@@ -80,17 +79,6 @@ from exactdocs.usage.dtos import PruneUsageCommand
 from exactdocs_kernel import Clock
 
 logger = logging.getLogger(__name__)
-
-
-def _log_outbound(settings: Settings) -> None:
-    """Say at start how outbound connections leave, when a proxy or a CA bundle is configured.
-
-    Args:
-        settings: The runtime configuration.
-    """
-    network = outbound_network(settings)
-    if network.proxied or network.ca_bundle is not None:
-        logger.info("Outbound connections (#538): %s", describe_outbound(network))
 
 
 def _log_late_failure(task: asyncio.Task[None]) -> None:
@@ -239,7 +227,7 @@ class ReadOnlyContainer:
         read = ReadSide.build(
             engine,
             settings,
-            access=OpenAccess(),
+            access=UnrestrictedAccess(),
             read_only=True,
             spend_engine=spend_engine,
             index_backends=backends,
@@ -617,7 +605,7 @@ class Container:
         try:
             # Held while it runs: a move to PostgreSQL refuses meanwhile (#698).
             instance.enter_context(using_instance(self.engine))
-            _log_outbound(self.settings)
+            log_outbound(self.settings)
             await migrate(self.engine)
             await warn_unless_session(self.engine)  # a transaction-mode pooler (#279)
             if self.search_choice is not None:

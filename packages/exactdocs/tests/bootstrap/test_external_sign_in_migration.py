@@ -6,13 +6,8 @@ from sqlalchemy import Connection, inspect, text
 
 from databases import SQL_BACKENDS
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage.database import (
-    _pragma,
-    alembic_config,
-    is_postgres,
-    migrate,
-    open_database,
-)
+from exactdocs.bootstrap.storage.database import _pragma, is_postgres, migrate, open_database
+from exactdocs.bootstrap.storage.revisions import alembic_config
 
 BEFORE, AFTER = "bc0d89570be4", "b7e4c1a9d305"
 TABLES = {"identity_external_identities", "identity_account_groups", "identity_sign_in_attempts"}

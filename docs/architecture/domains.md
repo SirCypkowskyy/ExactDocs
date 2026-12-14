@@ -84,15 +84,15 @@ sits outside its group. Callers import every bridge from `exactdocs.bootstrap.br
 The composition root composes it instead of adding a bridge against the direction: it wraps the
 catalog's driving port and asks the other domain's driving port once per page.
 
-- `ListLibrariesByAi` (`bootstrap/serving/library_filters.py`) turns retrieval's AI switch into the IDs the
+- `ListLibrariesByAi` (`bootstrap/operations/library_filters.py`) turns retrieval's AI switch into the IDs the
   catalog lists.
-- `ListVersionsWithChunks` (`bootstrap/serving/version_counts.py`) adds retrieval's chunk and embedded-chunk
+- `ListVersionsWithChunks` (`bootstrap/operations/version_counts.py`) adds retrieval's chunk and embedded-chunk
   counts of a whole page of versions (`CountVersionChunks`) to the catalog's list, which counts the
   articles itself (#513).
 
 ### Secrets: one box, one port per domain
 
-The instance's secret box is `bootstrap/access/secret_box.py:FernetSecretBox`:
+The instance's secret box is `bootstrap/secrets/box.py:FernetSecretBox`:
 
 - Fernet keyed from `EXACTDOCS_SECRET_KEY` with HKDF;
 - rotation through `EXACTDOCS_SECRET_KEY_PREVIOUS`;
@@ -109,8 +109,8 @@ checks it), so none depends on another's adapter to seal a secret.
       is derived for.
     - Bootstrap builds one box per use and passes it to that domain's adapter, so a text sealed
       for one use (a table, a domain) never opens in another. Each builder selects the purpose.
-      `_identity_wiring.py` handles sign-in, `_ingestion.py` handles repository credentials and
-      webhook secrets, and `_ai_startup.py` handles provider keys.
+      `wiring/identity.py` handles sign-in, `wiring/ingestion.py` handles repository credentials
+      and webhook secrets, and `ai/startup.py` handles provider keys.
     - Ingestion's repository credentials use `CREDENTIALS_KEY_PURPOSE`
       (`b"exactdocs credentials v1"`, in `bootstrap/constants.py`), the context they were always
       sealed with.
@@ -155,7 +155,7 @@ Bootstrap resolves it once and hands it to every client:
 |---|---|
 | the CLI's, the sign-in providers' and the AI profiles' HTTP clients | `outbound.RoutedTransport`[^routed] |
 | git | `GitCli.network`: its environment, with the CA as `GIT_SSL_CAINFO` |
-| `exactdocs models pull` | `hub_client.py` |
+| `exactdocs models pull` | `ai/hub.py` |
 | the index backends' factories | `network=`, for the kinds marked `outbound` |
 | the OpenTelemetry exporter | the same resolution |
 | libraries that read only the environment | `cli.main` writes the resolution into the process's standard variables (`outbound.publish`) |
@@ -209,6 +209,24 @@ Its `use_cases/__init__.py` re-exports the public names so callers keep their im
   FastMCP, Starlette, uvicorn, httpx, SQLAlchemy or DBOS.
 - `models` and `errors` don't import Pydantic either.
 - Frameworks live in adapters and `bootstrap`.
+
+### Driving or driven?
+
+Ask which side starts the call.
+
+- **Driving** adapters start it. A request, a tool call, a CLI command or a queued job arrives
+  from outside, and the adapter turns it into a call on a driving port. Example:
+  `retrieval/adapters/driving/mcp.py` registers the `search_docs` tool and calls the
+  `SearchDocsText` port.
+- **Driven** adapters are called by the domain. A use case needs to store, fetch or compute
+  something outside itself, so it calls a driven port, and an adapter implements that port on a
+  real technology. Example: `retrieval/adapters/driven/lancedb_index.py` implements the
+  `SearchBackend` and `VectorBackend` ports on LanceDB.
+- A bridge in `bootstrap/bridges/` is both at once: it implements one domain's driven port by
+  calling another domain's driving port.
+
+Every `adapters/driving/__init__.py` and `adapters/driven/__init__.py` repeats this rule for its
+domain, so the answer is next to the code.
 
 !!! note "Naming"
 

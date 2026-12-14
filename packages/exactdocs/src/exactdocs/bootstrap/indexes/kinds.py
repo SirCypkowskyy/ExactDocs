@@ -1,6 +1,6 @@
 """What registers an external index backend (#352): one entry of ``INDEX_BACKENDS``.
 
-Kept apart from ``index_backends.py`` so ``constants.py`` can hold the registry without an import
+Kept apart from ``backends.py`` so ``constants.py`` can hold the registry without an import
 cycle.
 """
 

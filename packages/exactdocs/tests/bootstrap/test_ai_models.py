@@ -31,10 +31,10 @@ from pydantic_ai.exceptions import DeprecatedModelWarning
 from pydantic_ai.models.instrumented import InstrumentationSettings, InstrumentedModel
 
 from exactdocs.bootstrap.ai import models as ai_models
-from exactdocs.bootstrap.ai import sdk as ai_sdk
+from exactdocs.bootstrap.ai import models_sdk as ai_sdk
 from exactdocs.bootstrap.ai.endpoint import Endpoint
 from exactdocs.bootstrap.ai.models import PydanticAiModels, configured_ai
-from exactdocs.bootstrap.ai.sdk import (
+from exactdocs.bootstrap.ai.models_sdk import (
     ForeignHostError,
     _anthropic_client,
     _official_url,

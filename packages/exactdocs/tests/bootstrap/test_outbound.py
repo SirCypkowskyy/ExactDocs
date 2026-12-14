@@ -25,16 +25,16 @@ from pydantic import SecretStr
 
 from app_lifespan import serving
 from exactdocs.bootstrap.access.sign_in import sign_in_client
-from exactdocs.bootstrap.ai import sdk as ai_sdk
+from exactdocs.bootstrap.ai import models_sdk as ai_sdk
 from exactdocs.bootstrap.ai.models import PydanticAiModels
 from exactdocs.bootstrap.cli.models_pull import hub_downloader, pull
 from exactdocs.bootstrap.container import Container
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.indexes.backends import build_index_backends
 from exactdocs.bootstrap.indexes.kinds import IndexBackendKind
 from exactdocs.bootstrap.network.outbound import publish, resolve
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage.database import StartupError
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli, _environment
 from exactdocs.ingestion.errors import RepositoryUnreachableError
 from exactdocs.ingestion.models import RepositoryUrl
@@ -132,7 +132,7 @@ async def test_the_start_says_how_it_connects_out_without_the_proxys_password(
     monkeypatch.setenv("EXACTDOCS_NO_PROXY", ".corp.example")
     container = Container.build(Settings())
 
-    with caplog.at_level(logging.INFO, logger="exactdocs.bootstrap.container"):
+    with caplog.at_level(logging.INFO, logger="exactdocs.bootstrap.network.clients"):
         async with container.running(jobs=False):
             pass
 

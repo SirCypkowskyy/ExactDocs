@@ -3,13 +3,13 @@
 from dataclasses import dataclass, field
 from typing import Self
 
-from exactdocs.bootstrap.access.instance_secrets import (
+from exactdocs.bootstrap.constants import AI_KEYS_PURPOSE
+from exactdocs.bootstrap.secrets.instance import (
     agent_cache_key,
     existing_secret_box,
     hyde_cache_key,
     secret_box,
 )
-from exactdocs.bootstrap.constants import AI_KEYS_PURPOSE
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.ports.driven import SecretBox
 

@@ -1,6 +1,6 @@
 """The pydantic-ai side of the ``ModelFactory`` (#241): loaded only once a model is called.
 
-``ai_models.PydanticAiModels`` imports this module the first time a configured role is used (a
+``models.PydanticAiModels`` imports this module the first time a configured role is used (a
 check, an embedding, a chat turn), never at start: with nothing configured, nothing of the
 ``[ai]`` extra is imported (RUN-02).
 
@@ -427,7 +427,7 @@ def entra_token_provider(
 ) -> Callable[[], str]:
     """Entra ID tokens through the sync credentials (``azure.identity.aio`` would need aiohttp).
 
-    Built once per profile (``ai_models`` keeps it on the endpoint), so its token cache lives
+    Built once per profile (``models`` keeps it on the endpoint), so its token cache lives
     as long as the profile: Entra ID or the managed-identity endpoint is asked again only when
     the token is about to expire, about once an hour.
 
@@ -647,8 +647,8 @@ def instrumentation() -> InstrumentationSettings:
     """Instrument model and embedding calls without their content (decision record, *Telemetry*).
 
     Spans and the ``gen_ai.client.token.usage`` and ``operation.cost`` metrics go to the global
-    providers ``otel_sdk`` sets up; their labels are the provider, the model, the operation and
-    the token type, never a library, a user or the query. No prompt or completion is recorded.
+    providers ``telemetry.otel`` sets up; their labels are the provider, the model, the operation
+    and the token type, never a library, a user or the query. No prompt or completion is recorded.
 
     Returns:
         The settings.

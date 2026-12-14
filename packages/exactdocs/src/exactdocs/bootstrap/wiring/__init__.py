@@ -1,12 +1,11 @@
-"""How the container builds each domain module and connects the domains.
+"""How the container builds each domain module and what runs beside them.
 
 - ``catalog``: the persistence adapters for catalog reads and writes.
 - ``generation``: one spend ledger and the right cache access for retrieval's AI calls.
 - ``identity``: identity connected to sign-in providers and usage reporting.
-- ``identity_resources``: identity resources owned by the server.
+- ``wired_identity``: what ``identity`` returns: the domain with its policy and HTTP client.
 - ``ingestion``: the import pipeline, sharing its library locks with ingestion.
-- ``operations``: driving ports that need more than one domain.
 - ``read_side``: the catalog and retrieval modules the server and read-only MCP tools share.
-- ``worker``: the DBOS worker connected to ingestion and the workflow database.
-- ``repo_guidance``: glue between the repo guidance setting and ingestion's ``reprocess`` job.
+- ``worker``: what runs beside requests: the DBOS worker and the release check.
+- ``executors``: the worker's executor IDs when processes share a PostgreSQL database.
 """

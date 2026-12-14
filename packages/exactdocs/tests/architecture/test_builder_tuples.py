@@ -18,7 +18,7 @@ def test_positional_keys_are_reported_in_the_builder_that_returns_them() -> None
             return hyde, agent
         return pair(b'h', b'a')
 """
-    assert [(r.rule, r.symbol, r.line) for r in findings(code, "bootstrap/access/keys.py")] == [
+    assert [(r.rule, r.symbol, r.line) for r in findings(code, "bootstrap/secrets/ai_keys.py")] == [
         ("builder-tuple", "Keys.build.pair", 5)
     ]
 
@@ -150,5 +150,5 @@ def test_a_result_its_caller_dictates_is_exempt_by_name() -> None:
     assert tuples(code, "bootstrap/storage/libsql.py") == [("LibsqlDialect.other", 5)]
     assert len(tuples(code, "bootstrap/_wire.py")) == 2
     errors = "def call_errors() -> tuple[type[Exception], ...]:\n    return KeyError, OSError"
-    assert not tuples(errors, "bootstrap/ai/sdk.py")
+    assert not tuples(errors, "bootstrap/ai/models_sdk.py")
     assert tuples(errors, "bootstrap/_wire.py") == [("call_errors", 2)]
