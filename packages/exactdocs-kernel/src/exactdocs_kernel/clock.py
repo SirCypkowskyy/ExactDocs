@@ -1,3 +1,5 @@
+"""``Clock`` port and ``SystemClock``, so code that reads the time can run on a fixed one."""
+
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Protocol
