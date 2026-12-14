@@ -19,7 +19,7 @@ Docs: [Identity](https://sircypkowskyy.github.io/ExactDocs/architecture/identity
 | Part | What it holds |
 |---|---|
 | `adapters/` | Adapters of the identity domain, split by the direction of the call. |
-| `constants.py` | Constants of ``exactdocs.identity``: every fixed value its modules share. |
+| `constants/` | Constants of ``exactdocs.identity``: every fixed value its modules share. |
 | `dtos.py` | Data crossing the identity boundary (into and out of driving ports). Immutable, validated. |
 | `errors.py` |  |
 | `models.py` | Identity entities and value objects. Pure Python: no frameworks, no I/O. |
