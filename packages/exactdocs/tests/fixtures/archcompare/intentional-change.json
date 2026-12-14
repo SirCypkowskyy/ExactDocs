@@ -1,0 +1,8 @@
+{
+  "reason": "Comments in two migration files name bootstrap.database, which moved to bootstrap.storage.database. No code changed.",
+  "fields": [
+    "resources.exactdocs/src/exactdocs/bootstrap/migrations/env.py",
+    "resources.exactdocs/src/exactdocs/bootstrap/migrations/versions/20261104_3b8f0d6e2a71_retrieval_search.py"
+  ],
+  "sha256": "5dd37bfb35c889065f82f6591fbe01f57817ac24b8cbcd939a7051ea3e9b249f"
+}
