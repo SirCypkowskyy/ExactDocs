@@ -130,7 +130,8 @@ for the current one, then both totals.
 
    Two cases stay out of the rename map. When the new path lies inside the old module's
    package (`models.py` to `models/_legacy.py`), the change is the split of step 3 and the
-   fifth field describes it. A `package-width` or `module-family` row stays on its directory,
+   fifth field describes it, also when the whole module moves there: its size row must then
+   shrink. A `package-width` or `module-family` row stays on its directory,
    because Git pairs `__init__.py` files on a shared docstring and the row counts the
    directory's other files.
 

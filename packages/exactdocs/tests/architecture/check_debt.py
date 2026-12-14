@@ -155,15 +155,17 @@ def renames(root: Path, sha: str) -> dict[str, str]:
     return direct | chained
 
 
-def unpaired(root: Path, before: Entries, after: Entries) -> str:
-    """A hint for a refused finding that a file gone from the tree also had in the base."""
+def unpaired(root: Path, before: Entries, after: Entries, refusal: str) -> str:
+    """A hint for a refused new finding that a file gone from the tree also had in the base."""
     gone = {(rule, symbol) for path, rule, symbol in before if not (root / path).exists()}
-    if not any(key not in before and key[1:] in gone for key in after):
+    new = any(key not in before and key[1:] in gone for key in after)
+    if not (new and refusal.startswith("new debt")):
         return ""
     return (
         "\nA base file with the same finding is gone. If the module moved, stage the move "
         "(git mv, or git add both paths): Git pairs only files in the index, and only when the "
-        "new file keeps at least half of the old one."
+        "new file keeps at least half of the old one. A module moved into its own package "
+        "(x.py to x/leaf.py) is a split: name the old path in the fifth field."
     )
 
 
@@ -215,7 +217,7 @@ def verify(root: Path, base: str | None) -> None:
             existing,
         )
     except ValueError as error:
-        message = f"{error}{unpaired(root, before, actual)}"
+        message = f"{error}{unpaired(root, before, actual, str(error))}"
         raise ValueError(message) from None
     changed = delta(before, previous, actual, transfers)
     sys.stdout.write(
