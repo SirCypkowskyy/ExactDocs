@@ -443,17 +443,6 @@ class BuiltInIcon(StrEnum):
     MICROSOFT = "microsoft"
 
 
-class IconMediaType(StrEnum):
-    """The image formats an operator's own provider icon may have."""
-
-    PNG = "image/png"
-    """A PNG image."""
-    WEBP = "image/webp"
-    """A WebP image."""
-    SVG = "image/svg+xml"
-    """An SVG image, rebuilt from the allowlist before it is served."""
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ProviderIcon:
     """An operator's own icon for a sign-in provider, checked and sanitised when it was read.
@@ -462,7 +451,7 @@ class ProviderIcon:
     carries it may be cached.
     """
 
-    media_type: IconMediaType
+    media_type: Literal["image/png", "image/webp", "image/svg+xml"]
     """The image format, sent as the ``Content-Type``."""
     content: bytes = field(repr=False)
     """The file's bytes (an SVG's rebuilt from the allowlist)."""
