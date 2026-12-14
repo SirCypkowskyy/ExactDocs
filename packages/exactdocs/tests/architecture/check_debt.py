@@ -24,6 +24,7 @@ from archcheck.debt import (
     check_changes,
     check_snapshot,
     delta,
+    follow_renames,
     measure,
     parse_ledger,
 )
@@ -86,6 +87,15 @@ def adopted(root: Path, existing: set[str], before: Entries) -> Entries:
     return reviewed
 
 
+def renames(root: Path, sha: str) -> dict[str, str]:
+    """New path by old path for each file Git pairs by content as renamed since the base.
+
+    The comparison reads the index and the working tree, so a move counts once it is staged.
+    """
+    fields = git(root, "diff", "--name-status", "-z", "-M", "--diff-filter=R", sha).split("\0")
+    return dict(zip(fields[1::3], fields[2::3], strict=True))
+
+
 def verify(root: Path, base: str | None) -> None:
     if (
         PINNED_DEBT_LIMITS["module-size"] != constants.MAX_LINES
@@ -120,6 +130,7 @@ def verify(root: Path, base: str | None) -> None:
         sys.stdout.write(f"No checker at {sha}. Verified the initial {len(actual)} findings.\n")
         return
     before, previous = ledger(existing, lambda name: git(root, "show", f"{sha}:{name}"), flat=True)
+    before, previous = follow_renames(before, previous, renames(root, sha))
     check_changes(adopted(root, existing, before) | before, previous, actual, transfers, existing)
     changed = delta(before, previous, actual, transfers)
     sys.stdout.write(

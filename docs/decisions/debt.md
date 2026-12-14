@@ -59,6 +59,7 @@ the module that implements the rule was renamed.
 Until main contains a rule, a test keeps every row of it in the ledger within its list, so a
 paydown on develop cannot block the release. When a split moves a listed `builder-tuple` or
 `module-name` row, keep its fifth field until that release, or move the row in the list too.
+When a module is renamed, move its rows in the list to the new path.
 After that release, delete the list; the test then has nothing to check for that rule.
 
 Only the rules named in `ADOPTABLE_RULES` can have a list, and only while the base ledger has
@@ -103,6 +104,12 @@ for the current one, then both totals.
    Other rules can move the same qualified symbol with the same or fewer occurrences.
    For example, moving `Reader.load` cannot pay for `Writer.load`. Once merged, the original
    path can stay as provenance or be removed. It grants no further allowance.
+5. For a moved or renamed module, record its rows at the new path with no fifth field. The
+   check asks Git which files the change renamed (`git diff --name-status -M` against the
+   base) and reads the base ledger at the new paths, so a moved finding is held like one that
+   stayed: it cannot grow. Git pairs a deleted file with one added file by content. A file
+   Git does not pair with the old one gets no allowance, whatever its row says. Stage the
+   move (`git mv`) before a local run, because the comparison reads the index.
 
 ## Consequences
 

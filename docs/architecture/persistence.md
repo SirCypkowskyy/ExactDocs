@@ -161,7 +161,7 @@ The revisions run on both:
 
 ### The engine is chosen at start
 
-`bootstrap/indexes/engine.py`: once the schema is migrated, `Container.running()` asks whether the
+`bootstrap/indexes/search_engine.py`: once the schema is migrated, `Container.running()` asks whether the
 extension is installed and builds the BM25 index if no valid one exists.
 
 - **The build.** `CREATE INDEX CONCURRENTLY` on an autocommit connection, so writers carry on,

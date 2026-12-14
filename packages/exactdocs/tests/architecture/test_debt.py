@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from archcheck import constants, read_sources
-from archcheck.constants import ADOPTED, ADOPTED_TUPLES, CHECKER, DEBT_SHARDS
+from archcheck.constants import ADOPTED, ADOPTED_TUPLES, CHECKER, DEBT_OWNERS, DEBT_SHARDS
 from archcheck.debt import parse_ledger
 from archcheck.report import analyze
 from archcheck.shards import join
@@ -64,36 +64,53 @@ def test_one_smaller_residual_can_move_to_a_new_package_leaf(repo):
     verify(root, commit(root, "split"))
 
 
-def test_a_deleted_module_can_move_whole_to_another_package(repo):
-    root, base = repo
-    (root / CATALOG / "a.py").unlink()
-    record(root, row("other/a.py", 20, "a.py"))
+def renamed(root, target, source="a.py"):
+    """Give the source content Git can pair, commit that as the base, then stage the move."""
+    (root / CATALOG / source).write_text("".join(f"line {n}\n" for n in range(320)))
+    base = commit(root, "content")
+    (root / CATALOG / target).parent.mkdir(parents=True, exist_ok=True)
+    git("mv", f"{CATALOG}{source}", f"{CATALOG}{target}", cwd=root)
+    return base
+
+
+def test_a_renamed_module_keeps_its_allowance_without_naming_its_old_path(repo):
+    root, _ = repo
+    base = renamed(root, "other/a.py")
+    record(root, row("other/a.py"))
     observed(root, size("other/a.py"))
     verify(root, base)
+    verify(root, commit(root, "moved"))
 
 
-@pytest.mark.parametrize(
-    ("ledger", "items", "error"),
-    [
-        (row() + row("other/a.py", 10, "a.py"), [size(), size("other/a.py", 310)], "still present"),
-        (row("other/a.py", 10, "a.py"), [size("other/a.py", 310)], "outside the split package"),
-    ],
-)
-def test_a_relocation_needs_the_source_module_gone(repo, ledger, items, error):
-    """``a.py`` stays in the tree here, so the move is a split and must stay in its package."""
-    root, base = repo
-    record(root, ledger)
-    observed(root, *items)
-    with pytest.raises(ValueError, match=error):
+def test_a_renamed_module_cannot_grow(repo):
+    root, _ = repo
+    base = renamed(root, "other/a.py")
+    record(root, row("other/a.py", 21))
+    observed(root, size("other/a.py", 321))
+    with pytest.raises(ValueError, match="debt grew"):
         verify(root, base)
 
 
-def test_a_relocated_module_cannot_grow(repo):
+def test_a_deleted_module_gives_its_allowance_to_no_unrelated_file(repo):
+    """Git pairs files by content. Naming the deleted path in column five proves nothing."""
     root, base = repo
     (root / CATALOG / "a.py").unlink()
-    record(root, row("other/a.py", 21, "a.py"))
-    observed(root, size("other/a.py", 321))
-    with pytest.raises(ValueError, match="excess grew"):
+    new = f"{DEBT_OWNERS['retrieval']}brand_new_giant.py"
+    record(root, retrieval=f"{new}\tmodule-size\tlines\t20\t{CATALOG}a.py\n")
+    observed(root, size("brand_new_giant.py", at=DEBT_OWNERS["retrieval"]))
+    with pytest.raises(ValueError, match="invalid transfer"):
+        verify(root, base)
+
+
+def test_the_rows_of_a_renamed_module_cannot_go_to_two_files(repo):
+    root, _ = repo
+    helper = dict(size(), rule="class-helper", symbol="_helper", value=1)
+    record(root, f"{CATALOG}a.py\tclass-helper\t_helper\t1\n" + row())
+    base = renamed(root, "x/p.py")
+    there = f"{CATALOG}y/q.py"
+    record(root, row("x/p.py") + f"{there}\tclass-helper\t_helper\t1\t{CATALOG}a.py\n")
+    observed(root, size("x/p.py"), dict(helper, path=there))
+    with pytest.raises(ValueError, match="no source with this rule and symbol"):
         verify(root, base)
 
 

@@ -2,7 +2,6 @@
 
 from collections import Counter
 from collections.abc import Iterable
-from collections.abc import Set as AbstractSet
 from pathlib import PurePosixPath
 
 from archcheck.constants import DEBT_LIMITS
@@ -102,6 +101,31 @@ def delta(before: Entries, previous: Transfers, after: Entries, transfers: Trans
     ]
 
 
+def follow_renames(
+    before: Entries, previous: Transfers, renames: dict[str, str]
+) -> tuple[Entries, Transfers]:
+    """Carry the base ledger over the files Git says the change renamed.
+
+    A finding of a renamed file is then the same finding at its new path, held by the same
+    rules as one that never moved: it cannot grow and needs no origin column. Git pairs each
+    deleted file with at most one added file by content, so an allowance cannot be claimed
+    by an unrelated file or divided among several.
+
+    Args:
+        before: Trusted base measurements.
+        previous: Origins already reviewed in the base.
+        renames: New path by old path.
+
+    Returns:
+        Both inventories keyed by the paths in the checked tree.
+    """
+    moved = {key: (renames.get(key[0], key[0]), *key[1:]) for key in before}
+    return (
+        {moved[key]: value for key, value in before.items()},
+        {moved[key]: renames.get(origin, origin) for key, origin in previous.items()},
+    )
+
+
 def check_snapshot(actual: Entries, recorded: Entries) -> None:
     """Require the checked-in allowances to equal the current diagnostics.
 
@@ -128,7 +152,6 @@ def check_changes(
     after: Entries,
     transfers: Transfers,
     existing: set[str],
-    removed: AbstractSet[str] = frozenset(),
 ) -> None:
     """Move a named finding once. Numeric excess must fall and occurrence counts cannot grow.
 
@@ -138,7 +161,6 @@ def check_changes(
         after: Current measurements.
         transfers: Origins declared in the change.
         existing: Paths present in the base tree.
-        removed: Base paths the change deleted. Their findings may move whole to a new file.
 
     Raises:
         ValueError: A finding grew, appeared or claimed an invalid transfer.
@@ -161,18 +183,12 @@ def check_changes(
         if old in retired:
             message = f"invalid transfer {old} -> {key}: another destination claimed this source"
             raise ValueError(message)
-        _check_move(old, key, before, after, existing, relocated=old[0] in removed)
+        _check_move(old, key, before, after, existing)
         retired.add(old)
 
 
-def _check_move(
-    old: Key, key: Key, before: Entries, after: Entries, existing: set[str], *, relocated: bool
-) -> None:
+def _check_move(old: Key, key: Key, before: Entries, after: Entries, existing: set[str]) -> None:
     """Check that the new finding can consume the retired one.
-
-    A split moves part of a module into a new leaf of its own package and must shrink a
-    numeric excess. A relocation moves a deleted module whole to a new path anywhere, so its
-    findings keep their value but cannot grow.
 
     Args:
         old: The declared source with the same rule and symbol.
@@ -180,7 +196,6 @@ def _check_move(
         before: Trusted base measurements.
         after: Current measurements.
         existing: Base tree paths.
-        relocated: The change deleted the source module.
 
     Raises:
         ValueError: The move creates debt or leaves the split package.
@@ -192,13 +207,11 @@ def _check_move(
         reason = "source finding still present"
     elif after[key] > before[old]:
         reason = f"excess grew from {before[old]} to {after[key]}"
-    elif rule in DEBT_LIMITS and after[key] == before[old] and not relocated:
+    elif rule in DEBT_LIMITS and after[key] == before[old]:
         reason = "numeric excess must shrink"
     elif path in existing:
         reason = "destination already existed"
-    elif not relocated and not PurePosixPath(path).is_relative_to(
-        PurePosixPath(old[0]).with_suffix("")
-    ):
+    elif not PurePosixPath(path).is_relative_to(PurePosixPath(old[0]).with_suffix("")):
         reason = "outside the split package"
     else:
         return

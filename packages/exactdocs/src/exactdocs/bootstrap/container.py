@@ -37,7 +37,7 @@ from exactdocs.bootstrap.database import (
 )
 from exactdocs.bootstrap.embedding import requeue_daily
 from exactdocs.bootstrap.indexes.backends import DriftWatch, IndexBackends, build_index_backends
-from exactdocs.bootstrap.indexes.engine import PostgresSearchChoice
+from exactdocs.bootstrap.indexes.search_engine import PostgresSearchChoice
 from exactdocs.bootstrap.instance_lock import using_instance
 from exactdocs.bootstrap.local_models import LocalModels
 from exactdocs.bootstrap.open_access import OpenAccess
