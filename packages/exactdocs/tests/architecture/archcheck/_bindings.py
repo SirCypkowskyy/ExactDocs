@@ -143,7 +143,7 @@ def constants_in(
                 for name, value in values:
                     flags = _classification(module, node, name, value, names, member=bool(prefix))
                     if flags is not None:
-                        yield node, prefix + name, documented, *flags
+                        yield node, prefix + name, bool(documented), *flags
 
 
 def check(module: Module, context: Context) -> Iterator[Violation]:

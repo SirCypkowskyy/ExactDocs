@@ -193,6 +193,10 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	clas
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	make_search_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	make_vector_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	parse_options	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	ElasticSearchBackend.name	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	ElasticVectorBackend.name	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	Engine.request.method	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	Flavour	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	ElasticOptions	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	ElasticSearchBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	ElasticVectorBackend	1
@@ -450,6 +454,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_words	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	search_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	vector_backend	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	documented-enum	RedisVectorBackend.algorithm	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	RedisHybridVectorBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	RedisSearchBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	RedisVectorBackend	1
@@ -543,6 +548,10 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_library_retrieval_router	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_mode_rules_router	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_router	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	documented-enum	AccountRetrievalIn.mode	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	documented-enum	LibraryRetrievalIn.mode	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	documented-enum	build_router.search.mode	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	documented-enum	build_router.search_all.mode	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	AccountRetrievalIn	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	C7ContextResponse	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	C7InfoSnippet	1
@@ -574,13 +583,23 @@ packages/exactdocs/src/exactdocs/retrieval/constants.py	module-size	lines	2522
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_model_of	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_normalize_tags	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_usd	1
+packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	ScopeUsageOut.scope	1
+packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	SearchAllQuery.mode	1
+packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	SearchDocsQuery.mode	1
+packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	SetAccountRetrievalCommand.mode	1
+packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	SetLibraryRetrievalCommand.mode	1
+packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	VectorStoreStateOut.requirement	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	duplicate-export	MAX_NAME	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	duplicate-export	MAX_PATH	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	module-size	lines	2437
 packages/exactdocs/src/exactdocs/retrieval/errors.py	class-helper	_data	1
 packages/exactdocs/src/exactdocs/retrieval/errors.py	class-helper	_headings	1
+packages/exactdocs/src/exactdocs/retrieval/errors.py	documented-enum	ConfiguredModeRuleError.__init__.kind	1
+packages/exactdocs/src/exactdocs/retrieval/errors.py	documented-enum	ThinkingUnsupportedError.__init__.role	1
+packages/exactdocs/src/exactdocs/retrieval/errors.py	documented-enum	UnknownModeRuleError.__init__.kind	1
 packages/exactdocs/src/exactdocs/retrieval/errors.py	module-size	lines	666
 packages/exactdocs/src/exactdocs/retrieval/errors.py	wrong-declaration	MovedSection	1
+packages/exactdocs/src/exactdocs/retrieval/models.py	class-helper	_convex_ranks	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	class-helper	_escaped	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	class-helper	_folded	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	class-helper	_fused_ranks	1
@@ -594,12 +613,21 @@ packages/exactdocs/src/exactdocs/retrieval/models.py	class-helper	_is_word_char	
 packages/exactdocs/src/exactdocs/retrieval/models.py	class-helper	_question_text	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	class-helper	_question_tokens	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	class-helper	_raised_over	1
+packages/exactdocs/src/exactdocs/retrieval/models.py	class-helper	_scaled	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	class-helper	_sent_candidate	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	class-helper	_sent_text	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	class-helper	_spaced	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	class-helper	_split_case	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	class-helper	_tighter	1
-packages/exactdocs/src/exactdocs/retrieval/models.py	module-size	lines	4224
+packages/exactdocs/src/exactdocs/retrieval/models.py	documented-enum	BudgetLimit.scope_kind	1
+packages/exactdocs/src/exactdocs/retrieval/models.py	documented-enum	Searcher.role	1
+packages/exactdocs/src/exactdocs/retrieval/models.py	documented-enum	SpendEntry.scope_kind	1
+packages/exactdocs/src/exactdocs/retrieval/models.py	documented-enum	SpendHistorySpan.scope_kind	1
+packages/exactdocs/src/exactdocs/retrieval/models.py	documented-enum	SpendKey.scope_kind	1
+packages/exactdocs/src/exactdocs/retrieval/models.py	documented-enum	_Token	1
+packages/exactdocs/src/exactdocs/retrieval/models.py	module-size	lines	4445
+packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	convex_fusion	1
+packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	convex_fusion_across_manifests	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	decision_state	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	estimated_tokens	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	judge_id	1
@@ -609,12 +637,13 @@ packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	judge_windo
 packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	phrase_runs	1
 packages/exactdocs/src/exactdocs/retrieval/module.py	builder-inputs	RetrievalModule.build	47
 packages/exactdocs/src/exactdocs/retrieval/module.py	class-helper	_searches	1
+packages/exactdocs/src/exactdocs/retrieval/module.py	documented-enum	RetrievalModule.build.agent_cache_scope	1
 packages/exactdocs/src/exactdocs/retrieval/module.py	extra-class	RetrievalModule	1
 packages/exactdocs/src/exactdocs/retrieval/module.py	extra-class	_Backends	1
 packages/exactdocs/src/exactdocs/retrieval/module.py	module-size	lines	581
 packages/exactdocs/src/exactdocs/retrieval/ports/driven.py	module-size	lines	1979
 packages/exactdocs/src/exactdocs/retrieval/ports/driving.py	module-size	lines	642
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/__init__.py	package-width	modules	9
+packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/__init__.py	package-width	modules	8
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_ai_providers.py	module-name	_ai_providers	1
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_check_provider.py	module-name	_check_provider	1
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_delete_provider.py	module-name	_delete_provider	1
@@ -661,6 +690,7 @@ packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_re
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_shown_across	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_skipped	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_tightest	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
+packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	documented-enum	AgentAnswerCaching.audience	1
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	AgentAnswerCaching	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	AgenticPipeline	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	AiSpend	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
@@ -730,4 +760,4 @@ packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_Con
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_Nearest	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_Ranked	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_SearchSpace	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	module-size	lines	7738	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
+packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	module-size	lines	7734	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
