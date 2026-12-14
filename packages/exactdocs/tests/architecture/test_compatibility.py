@@ -9,10 +9,31 @@ import pytest
 import yaml
 
 from archcompare import differences
-from archcompare.constants import ENUM_NAMES, ROOT
-from archcompare.diff import allowance, permits
+from archcompare.constants import API, ENUM_NAMES, REFERENCE, RESOLVE_CASES, ROOT, TOOL_CALLS
+from archcompare.diff import allowance, changed_lines, permits
 from archcompare.snapshot import commit, extract, pair, snapshot
+from fixture_import import LIBRARY
 from fixture_repo import build
+
+LISTINGS = {
+    "none-name": [],
+    "none-query": [],
+    "one-name": [REFERENCE],
+    "one-query": [REFERENCE],
+    "many-name": [API, REFERENCE, LIBRARY],
+    "many-query": [REFERENCE, LIBRARY, API],
+    "id": [API, LIBRARY, REFERENCE],
+    "description": [API, REFERENCE],
+    "part": [API, LIBRARY],
+    "hits": [API, REFERENCE],
+    "closer": [REFERENCE, API],
+    "count": [LIBRARY, API, REFERENCE],
+    "words": [API],
+    "substring": [REFERENCE],
+    "stop-docs": [REFERENCE],
+    "stop-sdk": [REFERENCE],
+}
+"""Library IDs each resolve-library-id case lists, best first."""
 
 
 @pytest.fixture(scope="module")
@@ -22,16 +43,20 @@ def fixture_repo(tmp_path_factory: pytest.TempPathFactory):
 
 @pytest.fixture(scope="module")
 def observed(tmp_path_factory: pytest.TempPathFactory, fixture_repo):
-    """Change one constant in a second extraction of the same revision."""
+    """Change one constant and the listing separator in a second extraction of the same revision."""
     root = tmp_path_factory.mktemp("comparison")
     sha = commit("HEAD")
     first = extract(sha, root / "base")
     second = extract(sha, root / "head")
-    path = second / "packages/exactdocs-kernel/src/exactdocs_kernel/constants.py"
-    source = path.read_text()
-    original = 'CLAMPED: Final[str] = "'
-    assert source.count(original) == 1
-    path.write_text(source.replace(original, original + "Changed. "))
+    clamped = 'CLAMPED: Final[str] = "'
+    for file, original, changed in (
+        ("exactdocs-kernel/src/exactdocs_kernel/constants.py", clamped, clamped + "Changed. "),
+        ("exactdocs/src/exactdocs/retrieval/adapters/driving/_docs_text.py", "-" * 10, "-" * 9),
+    ):
+        path = second / "packages" / file
+        source = path.read_text()
+        assert source.count(original) == 1
+        path.write_text(source.replace(original, changed))
     return pair(first, second, fixture_repo)
 
 
@@ -44,7 +69,8 @@ def test_snapshot_contains_no_fixture_path(observed, fixture_repo) -> None:
 
 def test_a_kernel_text_change_reaches_named_mcp_tool_definitions(observed) -> None:
     before, after = observed
-    changes = differences(before, after)
+    # The listings changed by the shorter separator have their own test below.
+    changes = [c for c in differences(before, after) if not c.startswith("mcp.calls.")]
     assert changes
     assert all(c.startswith("mcp.definitions.") and "description" in c for c in changes)
     assert any("search_docs" in c and "Changed." in c for c in changes)
@@ -145,38 +171,51 @@ def test_required_comparison_has_full_history_and_both_pr_revisions() -> None:
     assert "${{ github.event.pull_request.head.sha }}" in inputs
 
 
-def test_resolve_library_listings_cover_name_and_query_ranking(observed) -> None:
+def test_resolve_library_listings_cover_every_ranking_rule(observed) -> None:
     calls = observed[0]["mcp"]["calls"]
-    assert len(observed[0]["queries"]) == 57
-    assert len(calls) == 9
-    api, reference = "/fixture/docs-api", "/fixture/docs-reference"
-    for mode, ranked in (("name", [api, reference]), ("query", [reference, api])):
-        for case, ids in (("none", []), ("one", [reference]), ("many", ranked)):
-            result = calls[f"resolve-library-id-{case}-{mode}"]
-            assert result["structured"] is None
-            notice, listing = result["content"]
-            assert notice["type"] == listing["type"] == "text"
-            assert notice["text"].startswith("Untrusted external content:")
-            assert [
-                line.removeprefix("- Context7-compatible library ID: ")
-                for line in listing["text"].splitlines()
-                if line.startswith("- Context7-compatible library ID: ")
-            ] == ids
-            if not ids:
-                assert listing["text"] == "No libraries found matching the provided name."
+    cases = {f"resolve-library-id-{case}": ids for case, ids in LISTINGS.items()}
+    assert set(cases) == set(RESOLVE_CASES)
+    assert set(calls) == set(TOOL_CALLS) | set(cases)
+    for case, ids in cases.items():
+        result = calls[case]
+        assert result["structured"] is None
+        notice, listing = result["content"]
+        assert notice["type"] == listing["type"] == "text"
+        assert notice["text"].startswith("Untrusted external content:")
+        entries = listing["text"].split("\n----------\n")
+        marker = "- Context7-compatible library ID: "
+        assert [
+            line.removeprefix(marker)
+            for entry in entries
+            for line in entry.splitlines()
+            if line.startswith(marker)
+        ] == ids, case
+        if not ids:
+            assert listing["text"] == "No libraries found matching the provided name."
+            continue
+        for library, entry in zip(ids, entries, strict=True):
+            # Only the API library has more versions than a listing shows.
+            assert entry.endswith("(and 1 more)\n- Source: file:///exactdocs-fixture") == (
+                library == API
+            )
+            if library == REFERENCE:
+                assert "\n- Description: Fictional guide\n" in entry
 
 
-def test_a_shorter_separator_changes_only_the_two_multi_match_listings(
-    observed, fixture_repo, tmp_path
-) -> None:
-    source = extract(commit("HEAD"), tmp_path / "source")
-    file = source / "packages/exactdocs/src/exactdocs/retrieval/adapters/driving/_docs_text.py"
-    original = file.read_text()
-    assert original.count("----------") == 1
-    file.write_text(original.replace("----------", "---------"))
-    changes = differences(observed[0], snapshot(source, fixture_repo))
-    assert [change.partition(": ")[0] for change in changes] == [
-        "mcp.calls.resolve-library-id-many-name.content[1].text",
-        "mcp.calls.resolve-library-id-many-query.content[1].text",
+def test_a_shorter_separator_changes_exactly_the_multi_match_listings(observed) -> None:
+    before, after = observed
+    several = sorted(f"resolve-library-id-{case}" for case, ids in LISTINGS.items() if len(ids) > 1)
+    shown = [
+        change
+        for change in differences(before, after, show=changed_lines)
+        if not change.startswith("mcp.definitions.")
     ]
-    assert not permits(changes, None, None)
+    assert [change.partition(":")[0] for change in shown] == [
+        f"mcp.calls.{case}.content[1].text" for case in several
+    ]
+    for case, change in zip(several, shown, strict=True):
+        old = before["mcp"]["calls"][case]["content"][1]["text"]
+        new = after["mcp"]["calls"][case]["content"][1]["text"]
+        assert new == old.replace("\n" + "-" * 10 + "\n", "\n" + "-" * 9 + "\n") != old
+        # The printed change is the separator line itself, not the start of a long listing.
+        assert f"\n-{'-' * 10}\n+{'-' * 9}\n" in change

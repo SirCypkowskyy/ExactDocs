@@ -2,16 +2,55 @@
 
 import hashlib
 import json
+from collections.abc import Callable
+from difflib import unified_diff
 from typing import Any
 
+from archcompare.constants import LINE_WIDTH
 
-def differences(before: Any, after: Any, path: str = "") -> list[str]:
+
+def literal(before: Any, after: Any) -> str:
+    """Render both values exactly. Approvals hash this form.
+
+    Args:
+        before: Base scalar.
+        after: Candidate scalar.
+
+    Returns:
+        Both literals on one line.
+    """
+    return f"{before!r} -> {after!r}"
+
+
+def changed_lines(before: Any, after: Any) -> str:
+    """Render text too long for one printed line as a diff, so a cut cannot hide the change.
+
+    Args:
+        before: Base scalar.
+        after: Candidate scalar.
+
+    Returns:
+        Both literals, or the changed lines with one line of context when both are long text.
+    """
+    text = literal(before, after)
+    if not (isinstance(before, str) and isinstance(after, str)):
+        return text
+    if len(text) <= LINE_WIDTH and "\n" not in before + after:
+        return text
+    diff = unified_diff(before.splitlines(), after.splitlines(), "base", "head", n=1, lineterm="")
+    return "\n".join(["", *diff])
+
+
+def differences(
+    before: Any, after: Any, path: str = "", show: Callable[[Any, Any], str] = literal
+) -> list[str]:
     """Describe every changed JSON field, keeping array order and exact scalar types.
 
     Args:
         before: Base JSON value.
         after: Candidate JSON value.
         path: Field path used in diagnostics.
+        show: Renders a changed scalar. Only the default may feed an approval.
 
     Returns:
         Changed fields including both values and any missing array tails.
@@ -25,7 +64,7 @@ def differences(before: Any, after: Any, path: str = "") -> list[str]:
             elif key not in before:
                 changes.append(f"{field}: added {json.dumps(after[key], sort_keys=True)}")
             else:
-                changes.extend(differences(before[key], after[key], field))
+                changes.extend(differences(before[key], after[key], field, show))
     elif isinstance(before, list) and isinstance(after, list):
         if len(before) != len(after):
             shared = min(len(before), len(after))
@@ -34,9 +73,9 @@ def differences(before: Any, after: Any, path: str = "") -> list[str]:
                 f" -> {json.dumps(after[shared:], sort_keys=True)}"
             )
         for index, (left, right) in enumerate(zip(before, after, strict=False)):
-            changes.extend(differences(left, right, f"{path}[{index}]"))
+            changes.extend(differences(left, right, f"{path}[{index}]", show))
     elif type(before) is not type(after) or before != after:
-        changes.append(f"{path}: {before!r} -> {after!r}")
+        changes.append(f"{path}: {show(before, after)}")
     return changes
 
 

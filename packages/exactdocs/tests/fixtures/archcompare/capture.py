@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 from fastmcp import Client
 
-from archcompare.constants import EPOCH, FIXTURE_URI, RESOLVE_CASES, TOOL_CALLS
+from archcompare.constants import API, EPOCH, FIXTURE_URI, REFERENCE, RESOLVE_CASES, TOOL_CALLS
 
 
 def write(output: Path, data: dict[str, Any]) -> None:
@@ -35,6 +35,12 @@ try:  # ruff: ignore[too-many-statements-in-try-clause]
     from exactdocs.bootstrap.mcp import build_mcp
     from exactdocs.bootstrap.rest import v1_openapi_json
     from exactdocs.bootstrap.settings import AiSettings, Settings
+    from exactdocs.catalog.dtos import (
+        ActivateManifestCommand,
+        RefKind,
+        StoreManifestCommand,
+        UpdateLibraryCommand,
+    )
     from exactdocs.retrieval.dtos import QueryDocsQuery, SearchDocsQuery
     from exactdocs.retrieval.models import FallbackReason, RetrievalMode, TagMatch
     from exactdocs.retrieval.use_cases import NoModelRoles
@@ -94,20 +100,45 @@ async def call(client: Client, name: str, arguments: dict[str, str]) -> dict[str
     }
 
 
-async def listings(repo: DocsRepo, directory: Path) -> dict[str, Any]:
-    """Keep the two listing libraries out of the ranking suite's catalog."""
-    container = Container.build(Settings(data_dir=directory), model_roles=NoModelRoles())
-    async with container.running(jobs=False):
-        # Only the second library documents snake_case, so the query reverses the order.
-        await import_fixture(container, repo, library="/fixture/docs-api", include="docs/api/")
-        await import_fixture(
-            container, repo, library="/fixture/docs-reference", include="docs/reference/"
+async def listings(container: Container, repo: DocsRepo) -> dict[str, Any]:
+    """Add two libraries whose names and query hits disagree, once the other probes are captured.
+
+    Args:
+        container: Running application with the fixture imported and already probed.
+        repo: The fixture repository.
+
+    Returns:
+        Responses of resolve-library-id keyed by case.
+    """
+    await import_fixture(container, repo, library=API, include="docs/api/")
+    await import_fixture(container, repo, library=REFERENCE, include="docs/reference/")
+    catalog = container.catalog
+    for library, title, description in (
+        (API, "Atlas Guide", "Endpoints"),
+        # The line break shows whether the listing still flattens untrusted text.
+        (REFERENCE, "Atlas", "Fictional\n  guide"),
+        (LIBRARY, "Fixture Docs API", "Full documentation"),
+    ):
+        await catalog.update_library(
+            UpdateLibraryCommand(id=library, title=title, description=description)
         )
-        async with Client(build_mcp(container)) as mcp:
-            return {
-                case: await call(mcp, "resolve-library-id", arguments)
-                for case, arguments in RESOLVE_CASES.items()
-            }
+    # 48 empty tags beside the three imported refs: one more than a listing shows.
+    for number in range(48):
+        stored = await catalog.store_manifest(
+            StoreManifestCommand(
+                library=API,
+                ref=f"v0.1.{number}",
+                kind=RefKind.TAG,
+                commit_sha=f"{number:040x}",
+                articles=[],
+            )
+        )
+        await catalog.activate_manifest(ActivateManifestCommand(manifest_id=stored.manifest_id))
+    async with Client(build_mcp(container)) as mcp:
+        return {
+            case: await call(mcp, "resolve-library-id", arguments)
+            for case, arguments in RESOLVE_CASES.items()
+        }
 
 
 async def tools(container: Container) -> dict[str, Any]:
@@ -152,8 +183,8 @@ async def run(repo: Path) -> dict[str, Any]:
         spec = v1_openapi_json(app)
         mcp = await tools(container)
         ranked = await queries(container)
-    with patch.object(SystemClock, "now", side_effect=ticks):
-        mcp["calls"].update(await listings(fixture, settings.data_dir / "listings"))
+        with patch.object(SystemClock, "now", side_effect=ticks):
+            mcp["calls"].update(await listings(container, fixture))
     return {
         "openapi": json.loads(spec),
         "openapi_bytes": hashlib.sha256(spec.encode()).hexdigest(),
