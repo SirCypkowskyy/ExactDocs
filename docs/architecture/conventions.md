@@ -135,7 +135,7 @@ bridge directions and optional backend factories. Run
   A display counts under `tuple[T, ...]` too, because two keys of one type fit that annotation.
   A forwarded `tuple[T, ...]`, a display with a starred item and a display returned under
   `Sequence`, `Iterable` or another abstract collection remain collections. `DICTATED_RESULTS`
-  in `archcheck/constants.py` exempts a builder whose result a framework or `except` dictates. The
+  in `archcheck/constants/_results.py` exempts a builder whose result a framework or `except` dictates. The
   docstring of `archcheck/_builder_tuples.py` lists what the rule misses.
 - **Dependencies.** Compare `direct` imports with `resolved` origins behind re-exports. Both
   count distinct first-party modules. `domains` summarizes direct edges. `signals` highlight
