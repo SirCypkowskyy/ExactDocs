@@ -20,6 +20,12 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	class-hel
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	class-helper	_target	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	class-helper	_unplussed	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	class-helper	_width	1
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Preprocessor._evaluate.kind	1
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Writer._alert.kind	1
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Writer._cells.separator	1
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Writer._delimited_rows.form	1
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Writer._table.kind	1
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_strong.marker	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	extra-class	AsciiDocConverter	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	extra-class	_File	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	extra-class	_Item	1
@@ -62,6 +68,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	class-help
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	class-helper	repository_url_is_ssh	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	class-helper	sparse_patterns	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	class-helper	sweep_stale_fetches	1
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	documented-enum	GitCli._guard.return	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-class	GitCli	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-class	MissingGit	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-class	_Auth	1
@@ -83,6 +90,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	c
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	extra-class	MarkdownChunker	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	extra-class	_Piece	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	module-size	lines	294
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_writer.py	documented-enum	wrapped.marker	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_writer.py	single-importer	joined	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_writer.py	single-importer	wrapped	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py	extra-class	InMemoryAutoSyncStore	1
@@ -183,8 +191,17 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	extra-class	_
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	module-size	lines	483
 packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	module-size	lines	55
 packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	package-width	modules	5
+packages/exactdocs/src/exactdocs/ingestion/constants/_models.py	documented-enum	JobKind	1
 packages/exactdocs/src/exactdocs/ingestion/constants/_models.py	module-size	lines	172
+packages/exactdocs/src/exactdocs/ingestion/dtos/_jobs/_lists.py	documented-enum	JobListQuery.kind	1
+packages/exactdocs/src/exactdocs/ingestion/dtos/_jobs/_lists.py	documented-enum	LatestJob.kind	1
+packages/exactdocs/src/exactdocs/ingestion/dtos/_jobs/_summaries.py	documented-enum	JobSummary.kind	1
+packages/exactdocs/src/exactdocs/ingestion/dtos/_sources/_changes.py	documented-enum	LibraryUpdateOut.job_kind	1
+packages/exactdocs/src/exactdocs/ingestion/dtos/_versions.py	documented-enum	SyncedVersion.error_code	1
 packages/exactdocs/src/exactdocs/ingestion/errors.py	class-helper	_size	1
+packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	JobFinishedError.__init__.state	1
+packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	NotATagError.__init__.kind	1
+packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	PushQueuedError.__init__.kind	1
 packages/exactdocs/src/exactdocs/ingestion/errors.py	module-size	lines	633
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_bitbucket_refs	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_exclude	1
@@ -252,6 +269,7 @@ packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_update_of	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_uses_bounded	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_webp_size	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_write_svg	1
+packages/exactdocs/src/exactdocs/ingestion/models.py	documented-enum	RepositoryUrl.transport	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	duplicate-export	JobKind	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	module-size	lines	4532
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	admonition_block	1
@@ -379,6 +397,7 @@ packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_too_large	
 packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_unhealed	1
 packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_versions	1
 packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	failure_code	1
+packages/exactdocs/src/exactdocs/ingestion/use_cases.py	documented-enum	_markup_name.return	1
 packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	AddLibraryUseCase	1
 packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	AddVersionUseCase	1
 packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	ApplySourcesUseCase	1
