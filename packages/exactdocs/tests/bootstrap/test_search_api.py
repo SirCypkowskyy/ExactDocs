@@ -253,3 +253,15 @@ async def test_rest_search_all_takes_a_mode_and_several_libraries(
     assert too_many.status_code == 422
     joined = await signed_in.get(url, params={"q": "x", "library": "/no/body,/acme/pay"})
     assert joined.status_code == 404, "a comma separates libraries, as the web client sends them"
+
+
+async def test_rest_search_reads_a_mode_in_any_case_and_refuses_an_unknown_one(
+    signed_in: httpx.AsyncClient,
+) -> None:
+    padded = await signed_in.get(SEARCH, params={"q": "x", "mode": " BM25 "})
+    unknown = await signed_in.get(SEARCH, params={"q": "x", "mode": "fastest"})
+
+    # The library has no index here, so a mode that is accepted gets as far as that lookup.
+    assert padded.json()["error"] == "not_found"
+    assert (unknown.status_code, unknown.json()["error"]) == (422, "mode_unavailable")
+    assert "bm25" in unknown.json()["detail"]
