@@ -184,6 +184,8 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	clas
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	make_search_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	make_vector_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	parse_options	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	ElasticSearchBackend.name	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	ElasticVectorBackend.name	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	Flavour	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	ElasticOptions	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	ElasticSearchBackend	1
@@ -534,6 +536,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_library_retrieval_router	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_mode_rules_router	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_router	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	documented-enum	build_router.search_all.mode	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	AccountRetrievalIn	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	C7ContextResponse	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	C7InfoSnippet	1

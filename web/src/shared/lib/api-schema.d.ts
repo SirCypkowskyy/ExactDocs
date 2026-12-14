@@ -2098,27 +2098,18 @@ export interface components {
              * @enum {string}
              */
             readonly change: "library_created" | "granted" | "revoked" | "ownership_transferred" | "library_deleted" | "rule_added" | "rule_removed";
-            /**
-             * Kind
-             * @description Whether `subject` is a username or a group name; null for a deletion.
-             */
-            readonly kind: ("user" | "group") | null;
+            /** @description Whether `subject` is a username or a group name; null for a deletion. */
+            readonly kind: components["schemas"]["SubjectKind"] | null;
             /**
              * Subject
              * @description The username or group name the change is about; null for a deletion. An
              *     `ownership_transferred` event names the new creator.
              */
             readonly subject: string | null;
-            /**
-             * Role
-             * @description The role given, or the role taken away (`revoked`); null for a deletion.
-             */
-            readonly role: string | null;
-            /**
-             * Previous Role
-             * @description The role the subject held before; null when it held none.
-             */
-            readonly previous_role: string | null;
+            /** @description The role given, or the role taken away (`revoked`); null for a deletion. */
+            readonly role: components["schemas"]["LibraryRole"] | null;
+            /** @description The role the subject held before; null when it held none. */
+            readonly previous_role: components["schemas"]["LibraryRole"] | null;
             /**
              * @description The rule a `rule_added` or `rule_removed` event is about; such an event's `library` is
              *     empty.
@@ -3748,12 +3739,10 @@ export interface components {
              */
             readonly password: string;
             /**
-             * Role
              * @description `user` (the default) signs in and uses the instance; `admin` also manages accounts.
              * @default user
-             * @enum {string}
              */
-            readonly role: "admin" | "user";
+            readonly role: components["schemas"]["Role"];
         };
         /**
          * DefaultVersionPin
@@ -4727,12 +4716,8 @@ export interface components {
          * @description Give a user or a group a role on a library (replacing the role they had).
          */
         readonly LibraryGrantRequest: {
-            /**
-             * Kind
-             * @description Whether `subject` is a username or a group name.
-             * @enum {string}
-             */
-            readonly kind: "user" | "group";
+            /** @description Whether `subject` is a username or a group name. */
+            readonly kind: components["schemas"]["SubjectKind"];
             /**
              * Subject
              * @description The username, or the group's name as ExactDocs stores it (with the provider's prefix).
@@ -4750,12 +4735,8 @@ export interface components {
          * @description One grant as the outside world sees it.
          */
         readonly LibraryGrantSummary: {
-            /**
-             * Kind
-             * @description Whether `subject` is a username or a group name.
-             * @enum {string}
-             */
-            readonly kind: "user" | "group";
+            /** @description Whether `subject` is a username or a group name. */
+            readonly kind: components["schemas"]["SubjectKind"];
             /**
              * Subject
              * @description The username, or the group's name.
@@ -7364,6 +7345,12 @@ export interface components {
          */
         readonly Subject: "libraries" | "people";
         /**
+         * SubjectKind
+         * @description Whom a library grant is for.
+         * @enum {string}
+         */
+        readonly SubjectKind: "user" | "group";
+        /**
          * SyncStatus
          * @description What a re-sync did with one version.
          * @enum {string}
@@ -9137,7 +9124,7 @@ export interface operations {
                 /** @description Sort by one of created_at, username, role, last_active_at, token_count; prefix `-` for descending. Default: `created_at`. An unknown field is a 422. */
                 readonly sort?: string | null;
                 /** @description Only accounts with one of these roles; repeat for several. */
-                readonly role?: readonly ("admin" | "user")[] | null;
+                readonly role?: readonly components["schemas"]["Role"][] | null;
                 /** @description `true`: only disabled accounts; `false`: only enabled ones. */
                 readonly disabled?: boolean | null;
                 /** @description Only accounts that sign in through one of these: `password` for a local account, else the provider's name, as `provider` shows it (the provider the account was created through); repeat for several. */
@@ -10541,9 +10528,9 @@ export interface operations {
                 /** @description Sort by one of kind, subject, role; prefix `-` for descending. Default: `kind` (users, then groups, by name). `role` sorts from `viewer` up to `creator`. An unknown field is a 422. */
                 readonly sort?: string | null;
                 /** @description Only grants to users or to groups; repeat for both. */
-                readonly kind?: readonly ("user" | "group")[] | null;
+                readonly kind?: readonly components["schemas"]["SubjectKind"][] | null;
                 /** @description Only grants of one of these roles; repeat for several. */
-                readonly role?: readonly ("viewer" | "contributor" | "admin" | "creator")[] | null;
+                readonly role?: readonly components["schemas"]["LibraryRole"][] | null;
             };
             readonly header?: never;
             readonly path: {
@@ -13121,8 +13108,8 @@ export interface operations {
                 readonly tags?: readonly string[] | null;
                 readonly tags_match?: components["schemas"]["exactdocs__retrieval__models__TagMatch"];
                 readonly limit?: number | null;
-                /** @description `bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`, if available (422 `mode_unavailable` otherwise) and allowed for your account (403 `mode_not_allowed` otherwise). Default: your account's own mode, else the library's, else the instance's, else the best one configured. */
-                readonly mode?: string | null;
+                /** @description The retrieval mode, if available (422 `mode_unavailable` otherwise) and allowed for your account (403 `mode_not_allowed` otherwise). Default: your account's own mode, else the library's, else the instance's, else the best one configured. */
+                readonly mode?: components["schemas"]["RequestedMode"] | null;
                 /** @description `chunk` (default here): the results best first. `article`: the same results grouped by article, as MCP's `search_docs` returns them (each result's `group`). */
                 readonly group_by?: components["schemas"]["ResultGrouping"];
             };

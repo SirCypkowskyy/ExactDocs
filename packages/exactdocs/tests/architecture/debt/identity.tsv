@@ -116,6 +116,7 @@ packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_remember	1
 packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_sign_in_rules	1
 packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_sortable	1
 packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_start_session	1
+packages/exactdocs/src/exactdocs/identity/use_cases.py	documented-enum	RevalidateExternalAccountsUseCase._check.return	1
 packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	AddRoleRuleUseCase	1
 packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	AuthenticateUseCase	1
 packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	CanCreateLibraryUseCase	1

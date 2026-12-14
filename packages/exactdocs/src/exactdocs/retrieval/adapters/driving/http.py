@@ -457,11 +457,11 @@ def build_router(
         tags_match: TagMatch = TagMatch.ANY,
         limit: Annotated[int | None, Query(ge=1, le=50)] = None,
         mode: Annotated[
-            str | None,
+            RequestedMode | None,
             Query(
                 max_length=MAX_NAME,
                 description=(
-                    "`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`, if available (422 "
+                    "The retrieval mode, if available (422 "
                     "`mode_unavailable` otherwise) and allowed for your account (403 "
                     "`mode_not_allowed` otherwise). Default: your account's own mode, else the "
                     "library's, else the instance's, else the best one configured."

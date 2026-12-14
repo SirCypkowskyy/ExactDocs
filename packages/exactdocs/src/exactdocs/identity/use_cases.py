@@ -1183,7 +1183,7 @@ class CreateUserUseCase:
             id=AccountId(uuid7().hex),
             username=username,
             password_hash=await self.hasher.hash(command.password.get_secret_value()),
-            role=Role(command.role),
+            role=command.role,
             created_at=self.clock.now(),
         )
         if not await self.accounts.add(account):
@@ -1580,13 +1580,13 @@ class IdentifyExternalTokenUseCase:
         if link is None and not policy.auto_create_users:
             logger.info("MCP OAuth through %s refused: no account is linked", policy.name)
             raise NoLinkedAccountError
-        role = (await _policy_role(self.rules, policy, claims)).value
+        role = await _policy_role(self.rules, policy, claims)
         memberships = Memberships(
             provider=policy.name, groups=policy.stored_groups(claims.groups), roles=claims.roles
         )
         if account is not None and link is not None and not link.is_origin:
             # A linked identity only signs in: the account's own role and groups stand.
-            role, memberships = account.role.value, await self.externals.memberships_of(account.id)
+            role, memberships = account.role, await self.externals.memberships_of(account.id)
         if account is not None:
             await _record_activity(self.accounts, account, self.clock.now())
             caller = AccountSummary(
@@ -2619,7 +2619,7 @@ async def _caller_memberships(
             or (account is not None and account.is_disabled)
         ):
             return None
-        return external_identity.account.role == Role.ADMIN.value, external_identity.memberships
+        return external_identity.account.role is Role.ADMIN, external_identity.memberships
     if account is None or account.is_disabled:
         return None
     return account.is_operator, await externals.memberships_of(account.id)
@@ -3066,7 +3066,7 @@ class GrantLibraryRoleUseCase:
         """
         library = command.library.casefold()
         caller = await self.sharing.caller_role(command.caller_id, library)
-        kind = SubjectKind(command.kind)
+        kind = command.kind
         subject = await self.sharing.subject_id(kind, command.subject)
         held = await self.sharing.grants.get(library, kind, subject)
         if held is not None and held.role is LibraryRole.CREATOR:
@@ -3114,7 +3114,7 @@ class RevokeLibraryRoleUseCase:
         """
         library = command.library.casefold()
         caller = await self.sharing.caller_role(command.caller_id, library)
-        kind = SubjectKind(command.kind)
+        kind = command.kind
         subject = await self.sharing.subject_id(kind, command.subject)
         held = await self.sharing.grants.get(library, kind, subject)
         if held is None:
@@ -3172,7 +3172,7 @@ class ListLibraryGrantsUseCase:
             cursor=query.cursor,
             offset=query.offset,
         )
-        creator = next((g.subject for g in everyone if g.role == LibraryRole.CREATOR.value), None)
+        creator = next((g.subject for g in everyone if g.role is LibraryRole.CREATOR), None)
         rules = [] if self.sharing.rules is None else await self.sharing.rules.reaching(library)
         return LibraryGrantList.from_page(
             page,

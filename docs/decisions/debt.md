@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859, #869, #870, #893 |
+| **Issue** | #806, #859, #869, #870, #893, #916 |
 
 ## Context
 
@@ -52,7 +52,7 @@ builder result check (#869) found 47 positional results in 32 builders, and the 
 rules (#893) found 8 crowded directories, 8 sibling families and 7 module names. The origin
 count started following helpers and local classes in #870, which put 6 builders over the limit
 of 15. No builder was over it before, so the wider count is adopted like a new rule. The closed
-value set rule (#916) found 55 documented strings. A base without
+value set rule (#916) found 65 documented strings. A base without
 a rule's file predates the rule. CI then compares that rule's rows with the file as if the base
 had recorded it. A listed row can shrink or disappear. A row outside the list, or one above its
 listed count, fails. CI still prints the additions and checks every other row. Once the base
@@ -73,7 +73,7 @@ A list stays what was reviewed. Once the base has it, CI still reads it on every
 row added to it or raised fails, because the release to a base without the file would take
 the larger list as reviewed. Deleting the file while its rule is still named in
 `ADOPTABLE_RULES` fails too. Bringing a deleted list back therefore needs the name added
-again in `archcheck/constants.py`, where a reviewer sees it.
+again in `archcheck/constants/_debt.py`, where a reviewer sees it.
 
 `package-width` and `module-family` rows sit on `<dir>/__init__.py` and cannot be transferred.
 Splitting a crowded directory shrinks its row in place. The new subpackage gets no allowance:
@@ -83,7 +83,7 @@ it must hold at most 9 modules and no family from its first commit.
 
 Two PRs in different domains used to edit the same flat file, and a stale merge could lose
 a reduction or bring a finding back. Since #859 the source path decides the file.
-`DEBT_OWNERS` in `archcheck/constants.py` maps each name to its source prefix. A path under
+`DEBT_OWNERS` in `archcheck/constants/_debt.py` maps each name to its source prefix. A path under
 `packages/exactdocs/src/exactdocs/<name>/` goes to `<name>.tsv`, which covers the five domains
 and bootstrap. The kernel package goes to `kernel.tsv` and `web/` to `web.tsv`. No file owns
 the three modules at the package root, so they cannot carry debt.

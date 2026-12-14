@@ -1299,11 +1299,7 @@
                 {
                   "type": "array",
                   "items": {
-                    "enum": [
-                      "admin",
-                      "user"
-                    ],
-                    "type": "string"
+                    "$ref": "#/components/schemas/Role"
                   }
                 },
                 {
@@ -3532,11 +3528,7 @@
                 {
                   "type": "array",
                   "items": {
-                    "enum": [
-                      "user",
-                      "group"
-                    ],
-                    "type": "string"
+                    "$ref": "#/components/schemas/SubjectKind"
                   }
                 },
                 {
@@ -3557,13 +3549,7 @@
                 {
                   "type": "array",
                   "items": {
-                    "enum": [
-                      "viewer",
-                      "contributor",
-                      "admin",
-                      "creator"
-                    ],
-                    "type": "string"
+                    "$ref": "#/components/schemas/LibraryRole"
                   }
                 },
                 {
@@ -8010,17 +7996,17 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
+                  "$ref": "#/components/schemas/RequestedMode",
                   "maxLength": 256
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`, if available (422 `mode_unavailable` otherwise) and allowed for your account (403 `mode_not_allowed` otherwise). Default: your account's own mode, else the library's, else the instance's, else the best one configured.",
+              "description": "The retrieval mode, if available (422 `mode_unavailable` otherwise) and allowed for your account (403 `mode_not_allowed` otherwise). Default: your account's own mode, else the library's, else the instance's, else the best one configured.",
               "title": "Mode"
             },
-            "description": "`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`, if available (422 `mode_unavailable` otherwise) and allowed for your account (403 `mode_not_allowed` otherwise). Default: your account's own mode, else the library's, else the instance's, else the best one configured."
+            "description": "The retrieval mode, if available (422 `mode_unavailable` otherwise) and allowed for your account (403 `mode_not_allowed` otherwise). Default: your account's own mode, else the library's, else the instance's, else the best one configured."
           },
           {
             "name": "group_by",
@@ -14031,17 +14017,12 @@
           "kind": {
             "anyOf": [
               {
-                "type": "string",
-                "enum": [
-                  "user",
-                  "group"
-                ]
+                "$ref": "#/components/schemas/SubjectKind"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Kind",
             "description": "Whether `subject` is a username or a group name; null for a deletion."
           },
           "subject": {
@@ -14059,25 +14040,23 @@
           "role": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/LibraryRole"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Role",
             "description": "The role given, or the role taken away (`revoked`); null for a deletion."
           },
           "previous_role": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/LibraryRole"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Previous Role",
             "description": "The role the subject held before; null when it held none."
           },
           "rule": {
@@ -16763,12 +16742,7 @@
             "writeOnly": true
           },
           "role": {
-            "type": "string",
-            "enum": [
-              "admin",
-              "user"
-            ],
-            "title": "Role",
+            "$ref": "#/components/schemas/Role",
             "description": "`user` (the default) signs in and uses the instance; `admin` also manages accounts.",
             "default": "user"
           }
@@ -18349,12 +18323,7 @@
       "LibraryGrantRequest": {
         "properties": {
           "kind": {
-            "type": "string",
-            "enum": [
-              "user",
-              "group"
-            ],
-            "title": "Kind",
+            "$ref": "#/components/schemas/SubjectKind",
             "description": "Whether `subject` is a username or a group name."
           },
           "subject": {
@@ -18388,12 +18357,7 @@
       "LibraryGrantSummary": {
         "properties": {
           "kind": {
-            "type": "string",
-            "enum": [
-              "user",
-              "group"
-            ],
-            "title": "Kind",
+            "$ref": "#/components/schemas/SubjectKind",
             "description": "Whether `subject` is a username or a group name."
           },
           "subject": {
@@ -23019,6 +22983,15 @@
         ],
         "title": "Subject",
         "description": "Who or what a leaderboard ranks."
+      },
+      "SubjectKind": {
+        "type": "string",
+        "enum": [
+          "user",
+          "group"
+        ],
+        "title": "SubjectKind",
+        "description": "Whom a library grant is for."
       },
       "SyncStatus": {
         "type": "string",

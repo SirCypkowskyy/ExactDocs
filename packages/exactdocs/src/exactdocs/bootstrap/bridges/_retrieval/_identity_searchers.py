@@ -44,4 +44,5 @@ class IdentitySearchers:
         )
         if found is None:
             return Searcher(role="user")
-        return Searcher(role=found.role, groups=frozenset(found.groups))
+        # Retrieval's Searcher.role is a str until retrieval has its own enum (#873).
+        return Searcher(role=found.role.value, groups=frozenset(found.groups))
