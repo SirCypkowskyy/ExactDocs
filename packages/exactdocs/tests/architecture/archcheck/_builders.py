@@ -1,9 +1,10 @@
-"""Builder width and resolved collaborators."""
+"""Builder width and resolved collaborators, direct and through local helpers."""
 
 import ast
 from collections.abc import Iterator
 
 from archcheck._builder_metrics import BuilderMetrics
+from archcheck._builder_reach import reach
 from archcheck._builder_tuples import positional_results
 from archcheck._index import Index
 from archcheck._syntax import definitions, name_of
@@ -33,9 +34,22 @@ def builders(module: Module, index: Index) -> Iterator[tuple[str, BuilderMetrics
         and item.value.args
         and isinstance(item.value.args[0], ast.Name)
     }
-    for node, name, method in definitions(module.tree):
-        if isinstance(node, ast.ClassDef):
-            continue
+    functions = [
+        (
+            node,
+            name,
+            method,
+            {index.owner(index.resolve(ref)) for _, ref in index.uses(module, node)}
+            - {"", module.name},
+        )
+        for node, name, method in definitions(module.tree)
+        if not isinstance(node, ast.ClassDef)
+    ]
+    direct: dict[str, set[str]] = {}
+    for _, name, _, owners in functions:
+        direct.setdefault(name, set()).update(owners)
+    helpers = reach(module, index)
+    for node, name, method, owners in functions:
         cli = name in registered or any(name_of(d) == "command" for d in node.decorator_list)
         args = node.args
         positional = [*args.posonlyargs, *args.args]
@@ -52,15 +66,23 @@ def builders(module: Module, index: Index) -> Iterator[tuple[str, BuilderMetrics
             + int(args.vararg is not None)
             + int(args.kwarg is not None)
         )
-        owners = {index.owner(index.resolve(ref)) for _, ref in index.uses(module, node)} - {
-            "",
-            module.name,
-        }
+        # Moving a constructor into a helper of this module keeps its origin on the builder.
+        expanded = owners.union(*(direct[helper] for helper in helpers[name]))
+        behind = ", ".join(sorted(expanded - owners)) or "none"
+        reached = f"`{name}` reaches {len(expanded)} modules, {len(owners)} of them in its own body"
         findings = [
             Violation(
-                path=str(module.path), line=node.lineno, rule=metric, symbol=name, value=count
+                path=str(module.path),
+                line=node.lineno,
+                rule=metric,
+                symbol=name,
+                value=count,
+                message=note,
             )
-            for metric, count in (("builder-inputs", width), ("builder-origins", len(owners)))
+            for metric, count, note in (
+                ("builder-inputs", width, ""),
+                ("builder-origins", len(expanded), f"{reached}. Only through helpers: {behind}"),
+            )
             if count > MAX_OUT and not (cli and metric == "builder-inputs")
         ]
         qualified = f"{module.name}.{name}"
@@ -71,6 +93,6 @@ def builders(module: Module, index: Index) -> Iterator[tuple[str, BuilderMetrics
         )
         yield (
             qualified,
-            BuilderMetrics(inputs=width, origins=sorted(owners)),
+            BuilderMetrics(inputs=width, origins=sorted(owners), expanded_origins=sorted(expanded)),
             findings,
         )

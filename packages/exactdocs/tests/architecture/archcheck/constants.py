@@ -206,8 +206,13 @@ CANDIDATE: Final[Path] = Path("reports/debt")
 """Proposed shards for reviewing reductions after running the check."""
 CHECKER: Final[Path] = DEBT.with_name("check_debt.py")
 """Presence in the base tree distinguishes an enforced comparison from initial adoption."""
-ADOPTED_TUPLES: Final[Path] = DEBT.with_name("adopted") / "builder-tuple.tsv"
-"""Rows reviewed when the rule in the file name was added (#869). A base without it predates it."""
+ADOPTED: Final[Path] = DEBT.with_name("adopted")
+"""Rows reviewed when a rule was added or widened, one file named after each rule (#869, #870).
+
+A base without a file predates that rule as it is checked now.
+"""
+ADOPTED_RULES: Final[frozenset[str]] = frozenset({"builder-tuple", "builder-origins"})
+"""The only rules with such a list. Any other file there would admit debt nobody reviewed."""
 DICTATED_RESULTS: Final[frozenset[str]] = frozenset(
     {
         # SQLAlchemy calls it and unpacks the ``(args, kwargs)`` pair.

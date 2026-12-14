@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from archcheck import constants, read_sources
-from archcheck.constants import ADOPTED_TUPLES, CHECKER, DEBT_SHARDS
+from archcheck.constants import ADOPTED, CHECKER, DEBT_SHARDS
 from archcheck.debt import parse_ledger
 from archcheck.report import analyze
 from archcheck.shards import join
@@ -194,60 +194,104 @@ def test_one_off_transfer_requires_the_same_qualified_symbol(repo, name):
             verify(root, base)
 
 
-def test_a_base_without_the_tuple_rule_admits_any_part_of_the_reviewed_list(repo, capsys):
+RULES = pytest.mark.parametrize(("rule", "value"), [("builder-tuple", 1), ("builder-origins", 16)])
+"""One finding of each adopted rule that owes 1: an occurrence, and one origin over the limit."""
+
+
+@RULES
+def test_a_base_without_a_rule_admits_any_part_of_its_reviewed_list(repo, capsys, rule, value):
     root, base = repo
-    wire = dict(size(), rule="builder-tuple", symbol="wire", value=1)
+    wire = dict(size(), rule=rule, symbol="wire", value=value)
     other, extra = dict(wire, symbol="other"), dict(wire, symbol="extra")
-    listed = [f"{CATALOG}a.py\tbuilder-tuple\t{name}\t1\n" for name in ("extra", "other", "wire")]
-    record(root, "".join(listed[1:]) + row())
+    listed = [f"{CATALOG}a.py\t{rule}\t{name}\t1\n" for name in ("extra", "other", "wire")]
+    record(root, "".join(sorted([*listed[1:], row()])))
     observed(root, wire, other, size())
     with pytest.raises(ValueError, match="new debt"):
         verify(root, base)
-    reviewed = root / ADOPTED_TUPLES
+    reviewed = root / ADOPTED / f"{rule}.tsv"
     reviewed.parent.mkdir()
     reviewed.write_text("".join(listed[1:]), encoding="utf-8")
     verify(root, base)
     assert "+" + listed[2] in capsys.readouterr().out
-    record(root, listed[2] + row())
+    record(root, "".join(sorted([listed[2], row()])))
     observed(root, wire, size())
     verify(root, base)
-    for ledger, items, error in (
-        ("".join(listed) + row(), [wire, other, extra, size()], "new debt"),
-        (listed[2].replace("\t1\n", "\t2\n") + row(), [wire, wire, size()], "debt grew"),
-        (listed[2] + row(excess=21), [wire, size(lines=321)], "debt grew"),
+    for rows, items, error in (
+        ([*listed, row()], [wire, other, extra, size()], "new debt"),
+        ([listed[2].replace("\t1\n", "\t2\n"), row()], [wire, wire, size()], "debt grew"),
+        ([listed[2], row(excess=21)], [wire, size(lines=321)], "debt grew"),
     ):
-        record(root, ledger)
+        record(root, "".join(sorted(rows)))
         observed(root, *items)
         with pytest.raises(ValueError, match=error):
             verify(root, base)
     reviewed.write_text(row(), encoding="utf-8")
-    with pytest.raises(ValueError, match="lists only builder-tuple rows"):
+    with pytest.raises(ValueError, match=f"lists only {rule} rows"):
+        verify(root, base)
+    reviewed.rename(reviewed.with_name("module-size.tsv"))
+    with pytest.raises(ValueError, match="unexpected reviewed list"):
         verify(root, base)
 
 
-def test_a_base_with_the_reviewed_list_ratchets_tuples_whatever_file_implements_the_rule(repo):
+@RULES
+def test_a_base_with_the_reviewed_list_ratchets_whatever_file_implements_the_rule(
+    repo, rule, value
+):
     root, _ = repo
-    reviewed = root / ADOPTED_TUPLES
+    reviewed = root / ADOPTED / f"{rule}.tsv"
     reviewed.parent.mkdir()
-    reviewed.write_text(original := f"{CATALOG}a.py\tbuilder-tuple\twire\t1\n", encoding="utf-8")
+    reviewed.write_text(original := f"{CATALOG}a.py\t{rule}\twire\t1\n", encoding="utf-8")
     observed(root, size())
-    clean = commit(root, "the list is in the base and every tuple is paid")
-    record(root, original + row())
-    observed(root, dict(size(), rule="builder-tuple", symbol="wire", value=1), size())
+    clean = commit(root, "the list is in the base and every finding is paid")
+    record(root, "".join(sorted([original, row()])))
+    observed(root, dict(size(), rule=rule, symbol="wire", value=value), size())
     with pytest.raises(ValueError, match="new debt"):
         verify(root, clean)
 
 
-def test_the_release_onto_a_base_without_the_tuple_rule_admits_the_committed_ledger():
+def test_a_list_added_next_to_one_in_the_base_adopts_only_its_own_rule(repo):
+    root, _ = repo
+    (root / ADOPTED).mkdir()
+    tuples = f"{CATALOG}a.py\tbuilder-tuple\twire\t1\n"
+    (root / ADOPTED / "builder-tuple.tsv").write_text(tuples, encoding="utf-8")
+    base = commit(root, "the tuple list is in the base and every tuple is paid")
+    origins = f"{CATALOG}a.py\tbuilder-origins\twire\t1\n"
+    (root / ADOPTED / "builder-origins.tsv").write_text(origins, encoding="utf-8")
+    wire = dict(size(), rule="builder-origins", symbol="wire", value=16)
+    record(root, origins + row())
+    observed(root, wire, size())
+    verify(root, base)
+    record(root, origins + tuples + row())
+    observed(root, wire, dict(wire, rule="builder-tuple", value=1), size())
+    with pytest.raises(ValueError, match=r"new debt.*builder-tuple"):
+        verify(root, base)
+
+
+def test_a_reviewed_count_replaces_the_one_a_base_recorded_before_the_rule_widened(repo):
+    root, _ = repo
+    record(root, f"{CATALOG}a.py\tbuilder-origins\twire\t1\n" + row())
+    base = commit(root, "one direct origin over the limit")
+    wide = f"{CATALOG}a.py\tbuilder-origins\twire\t3\n"
+    record(root, wide + row())
+    observed(root, dict(size(), rule="builder-origins", symbol="wire", value=18), size())
+    with pytest.raises(ValueError, match="debt grew"):
+        verify(root, base)
+    (root / ADOPTED).mkdir()
+    (root / ADOPTED / "builder-origins.tsv").write_text(wide, encoding="utf-8")
+    verify(root, base)
+
+
+@pytest.mark.parametrize("rule", ["builder-tuple", "builder-origins"])
+def test_the_release_onto_a_base_without_a_rule_admits_the_committed_ledger(rule):
     """Keeps a paydown or a split from blocking develop into main. Delete it with the list."""
     root = constants.PACKAGES.parent
-    reviewed, _ = parse_ledger((root / ADOPTED_TUPLES).read_text(encoding="utf-8"))
+    reviewed, _ = parse_ledger((root / ADOPTED / f"{rule}.tsv").read_text(encoding="utf-8"))
     shards = {
         file.name: file.read_text(encoding="utf-8") for file in (root / DEBT_SHARDS).iterdir()
     }
     recorded, origins = join(shards)
-    tuples = {key: value for key, value in recorded.items() if key[1] == "builder-tuple"}
-    assert tuples
-    for (path, rule, symbol), value in tuples.items():
+    rows = {key: value for key, value in recorded.items() if key[1] == rule}
+    assert rows
+    for (path, _, symbol), value in rows.items():
         listed = origins.get((path, rule, symbol), path), rule, symbol
         assert value <= reviewed.get(listed, 0), listed

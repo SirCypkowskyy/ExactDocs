@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859 |
+| **Issue** | #806, #859, #869, #870 |
 
 ## Context
 
@@ -54,10 +54,16 @@ A row outside the list, or one above its listed count, fails. CI still prints th
 and checks every other row. Once the base contains the list, the ordinary ratchet applies,
 even if the last tuple has disappeared or the module that implements the rule was renamed.
 
-Until main contains the rule, a test keeps every `builder-tuple` row of the ledger within
-the list, so a paydown on develop cannot block the release. When a split moves a listed row,
-keep its fifth field until that release, or move the row in the list too. After that
-release, delete the list and the test.
+The origin count started following helpers in #870. Six builders went over the limit of 15
+and owe 21 origins between them. `adopted/builder-origins.tsv` lists them and works the same
+way. A listed count also replaces a lower one the base recorded for the same builder, because
+the wider rule finds more in the same code. `ADOPTED_RULES` in `archcheck/constants.py` names
+the rules that may have a list. Any other file in `adopted/` fails the check.
+
+Until main contains a rule, a test keeps every row of that rule in the ledger within its list,
+so a paydown on develop cannot block the release. When a split moves a listed row, keep its
+fifth field until that release, or move the row in the list too. After that release, delete
+the list, the rule's name in `ADOPTED_RULES` and its case in the test.
 
 ## One file per owner
 

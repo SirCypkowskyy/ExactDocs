@@ -128,6 +128,15 @@ bridge directions and optional backend factories. Run
   or 15 first-party origins. Parameters of registered CLI commands are user options, so
   the input limit does not apply to those commands. The checker resolves imports through literal
   `Final[str]` module paths in constants before checking layer and peer rules.
+- **Builder origins.** A builder is charged for the modules it names and for those named by
+  every function or method of its own module that it reaches, at any depth. Moving a
+  constructor call into a helper therefore leaves the count unchanged. Naming a helper reaches
+  it, whether the builder calls it, binds it to another name or passes it on. Methods are followed
+  through `self`, `cls`, the class name and an object built from the class in the same
+  function. A module reached twice counts once, and a helper in another module counts as
+  that module alone. The report gives both lists per builder, `origins` and
+  `expanded_origins`, and the finding names the modules reached only through helpers. The
+  docstring of `archcheck/_builder_reach.py` lists what the rule misses.
 - **Boundaries.** ArchUnit and the report share framework patterns. A capability port without
   a direction, such as `ports/_search.py`, follows the driven restriction on importing DTOs.
   A `ports/__init__.py` may re-export both sides. The checker reads bridge names from
