@@ -49,6 +49,7 @@ release needs no GCP runner in `hybrid` or `ephemeral`. "Cloud Run" means the on
 | Workflow | `hybrid` (current) | `self-hosted` | `ephemeral` |
 |---|---|---|---|
 | CI (`ci.yml`): lint, pytest shards, behave, coding tasks, web | every job on `ubuntu-24.04` (six pytest shards) | every job on the GCP runners (three pytest shards, two behave shards) | every job on Cloud Run (six pytest shards, three behave shards) |
+| CI: **postgres** (twelve PostgreSQL scenarios, a service container, #860) | `ubuntu-24.04` | self-hosted | `ubuntu-24.04` |
 | Integration (`integration.yml`) from its own manual run or a manual CI run | every job on `ubuntu-24.04` | every job on the self-hosted runner | every job on `ubuntu-24.04` |
 | Integration from a release dry run: **python** (pytest, behave) | self-hosted | self-hosted | self-hosted |
 | Integration from a release dry run: **image**, **image-variants**, **uvx** | `ubuntu-24.04` | self-hosted | `ubuntu-24.04` |
@@ -159,9 +160,10 @@ Trivy only reads the saved image, so the scan is unchanged.
 
 ### Queues and limits
 
-- Eight runners with 2 vCPU each take one job at a time. A CI run of a pull request is nine jobs
-  (lint, three pytest shards, two behave shards, coding tasks, web and the summary job) plus
-  two docs jobs, so two pull requests at once already queue.
+- Eight runners with 2 vCPU each take one job at a time. A CI run of a pull request is eleven jobs
+  (architecture debt, lint, three pytest shards, two behave shards, coding tasks, the PostgreSQL
+  scenarios, web and the summary job) plus two docs jobs, so two pull requests at once already
+  queue.
 - The summary job, the required check `Python (ruff, ty, pytest, behave)`, always runs on
   GitHub-hosted `ubuntu-24.04` (free for a public repository): it runs no repository code, so it
   never waits for a runner after the shards have passed.
@@ -217,7 +219,8 @@ sources are in `deploy/runners/cloudrun/` and `deploy/runners/cloud_run.py`.
 
 ### What the runner has
 
-- **No Docker.** Cloud Run cannot run it. CI's jobs need none: the lint job runs hadolint from the
+- **No Docker.** Cloud Run cannot run it. One CI job needs it, *PostgreSQL scenarios* (#860), and
+  runs on `ubuntu-24.04` in this mode. The others need none: the lint job runs hadolint from the
   binary in the image (copied from the same pinned `hadolint/hadolint` image the Docker path
   uses), and `test_runners.py` fails if a job with service containers or a Docker step could get
   the Cloud Run labels. Integration, the release's image scans and `eval.yml` keep their runners.
