@@ -208,7 +208,7 @@ def walked(root, *, recreate=False):
         git("rm", "--quiet", f"{there}giant.py", cwd=root)
         commit(root, "branch commit 2: delete")
         (root / there).mkdir(parents=True)
-    (root / there / "giant.py").write_text("".join(f"unrelated {n}\n" for n in range(1000)))
+    (root / there / "giant.py").write_text("".join(f"unrelated_{n} = {n}\n" for n in range(1000)))
     commit(root, "last branch commit: all new code under the old allowance")
     observed(root, size("giant.py", 1000, at=there))
     return base

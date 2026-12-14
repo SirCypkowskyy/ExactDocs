@@ -2,21 +2,20 @@
 
 import argparse
 import json
+import os
 import sys
-from collections.abc import Callable, Collection, Iterable
-from itertools import pairwise, starmap
+from collections.abc import Callable, Collection
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from archcheck import Violation, constants
+from archcheck import Module, Violation, constants, parse
 from archcheck.constants import (
     ADOPTABLE_RULES,
     ADOPTED,
     CANDIDATE,
-    CHECKED_BRANCH,
     CHECKER,
     DEBT,
     DEBT_SHARDS,
-    DIRECTORY_RULES,
     PINNED_DEBT_LIMITS,
 )
 from archcheck.debt import (
@@ -30,6 +29,9 @@ from archcheck.debt import (
     parse_ledger,
     split,
 )
+from archcheck.docstrings import lost_docstrings
+from archcheck.rules import Rule
+from debt_renames import follow_renames, renames, unpaired
 from local_git import git
 
 
@@ -95,110 +97,87 @@ def adopted(
     return reviewed
 
 
-def compose(steps: Iterable[dict[str, str]], splits: Collection[str]) -> dict[str, str]:
-    """Chain the renames of successive changes into one map from the first paths to the last.
+def _is_source(name: str) -> bool:
+    """Tell a Python file under ``packages/<package>/src`` from tests, evals and data."""
+    path = PurePosixPath(name)
+    return path.suffix == ".py" and path.parts[2:3] == ("src",)
 
-    A pair whose new path lies under the old module's package can be a split or the whole
-    module moving into its own package, and Git cannot tell which. The change's ledger says:
-    when a row names the old path in its fifth field, the pair is a split and ends the chain
-    at the old path. Otherwise it is followed like any rename. Neither reading admits debt:
-    a followed module cannot grow and gives nothing to other files, and a split must shrink.
 
-    Args:
-        steps: New path by old path for each change, oldest first.
-        splits: Paths the checked ledger names as the origin of a split.
+@dataclass(frozen=True, slots=True)
+class Changed:
+    """Both sides of the sources a change touched."""
 
-    Returns:
-        Current path by the path each file had before the first change.
+    before: list[Module]
+    """Base text of each modified, renamed or deleted source."""
+    after: list[Module]
+    """Head text of each modified, renamed or added source."""
+    renamed: dict[str, str]
+    """Head path by base path, for the renames Git detected."""
+
+
+def changed_sources(root: Path, sha: str) -> Changed:
+    """Parse both sides of each source the change touched, from one diff against the merge base.
+
+    The merge base keeps a docstring that the base branch added since out of the comparison.
+    The head side is the working tree, like the reports.
     """
-    current: dict[str, str] = {}
-    for step in steps:
-        first = {now: origin for origin, now in current.items()}
-        for old, new in step.items():
-            leaf = PurePosixPath(new).is_relative_to(PurePosixPath(old).with_suffix(""))
-            if not (leaf and old in splits):
-                current[first.get(old, old)] = new
-    return current
+    start = git(root, "merge-base", sha, "HEAD").decode().strip()
+    names = git(root, "diff", "--name-status", "-M", "-z", start, "--", "packages")
+    fields = names.decode().split("\0")
+    change = Changed([], [], {})
+    while len(fields) > 1:
+        status, old, *fields = fields
+        new = fields.pop(0) if status.startswith("R") else old
+        if status[0] in "MTRD" and _is_source(old):
+            text = git(root, "show", f"{start}:{old}").decode()
+            change.before.append(parse(PurePosixPath(old), text))
+        if status[0] in "MTRA" and _is_source(new):
+            change.after.append(parse(PurePosixPath(new), (root / new).read_bytes().decode()))
+        if status.startswith("R"):
+            change.renamed[old] = new
+    return change
 
 
-def follow_renames(
-    before: Entries, previous: Transfers, renames: dict[str, str]
-) -> tuple[Entries, Transfers]:
-    """Carry the base ledger over the files Git says the change renamed.
+def docstring_findings(root: Path, sha: str) -> list[str]:
+    """Print every docstring finding and return the ones that fail the job.
 
-    A finding of a renamed file is then the same finding at its new path, held by the same
-    rules as one that never moved: it cannot grow and needs no origin column. Git pairs each
-    deleted file with at most one added file by content, so an allowance cannot be claimed
-    by an unrelated file or divided among several. A row of ``DIRECTORY_RULES`` stays where
-    it is: it describes a directory, and Git pairs ``__init__.py`` files on a docstring.
-
-    Args:
-        before: Trusted base measurements.
-        previous: Origins already reviewed in the base.
-        renames: New path by old path.
-
-    Returns:
-        Both inventories keyed by the paths in the checked tree.
+    On GitHub each finding is also an annotation on its file, and the ones that pass are
+    appended to the job summary, because nobody opens the log of a green job.
     """
-    moved = {
-        key: key if key[1] in DIRECTORY_RULES else (renames.get(key[0], key[0]), *key[1:])
-        for key in before
-    }
-    return (
-        {moved[key]: value for key, value in before.items()},
-        {moved[key]: renames.get(origin, origin) for key, origin in previous.items()},
-    )
-
-
-def renames(root: Path, sha: str, splits: Collection[str]) -> dict[str, str]:
-    """New path by base path for each file Git pairs by content as renamed since the base.
-
-    Only changes that passed this check on their own are judged one at a time: the first-parent
-    history of ``CHECKED_BRANCH`` from the base up to where ``HEAD`` left it. A module moved in
-    one of them and cut by more than half in a later one is still the same module when a
-    release compares that branch with an older base. Everything after that point is one diff,
-    which reads the index and the working tree, so a move counts once it is staged. Commits
-    of the change under test are never steps: nobody checked them, and a move followed by a
-    rewrite would walk an allowance to unrelated code.
-
-    Args:
-        root: Repository to ask.
-        sha: Base commit.
-        splits: Paths the change's ledger names as the origin of a split.
-    """
-
-    def pairs(*revisions: str) -> dict[str, str]:
-        fields = (
-            git(root, "diff", "--name-status", "-z", "-M", "--diff-filter=R", *revisions)
-            .decode()
-            .split("\0")
-        )
-        return dict(zip(fields[1::3], fields[2::3], strict=True))
-
-    checked: list[str] = []
-    if git(root, "for-each-ref", f"refs/remotes/{CHECKED_BRANCH}"):
-        tip = git(root, "merge-base", "HEAD", CHECKED_BRANCH).decode().strip()
-        log = git(root, "rev-list", "--first-parent", "--reverse", f"{sha}..{tip}")
-        checked = log.decode().split()
-    marks = [sha, *checked]
-    return compose([*starmap(pairs, pairwise(marks)), pairs(marks[-1])], splits)
-
-
-def unpaired(root: Path, before: Entries, after: Entries, refusal: str) -> str:
-    """A hint for a refused new finding that a file gone from the tree also had in the base."""
-    gone = {(rule, symbol) for path, rule, symbol in before if not (root / path).exists()}
-    new = any(key not in before and key[1:] in gone for key in after)
-    if not (new and refusal.startswith("new debt")):
-        return ""
-    return (
-        "\nA base file with the same finding is gone. If the module moved, stage the move "
-        "(git mv, or git add both paths): Git pairs only files in the index, and only when the "
-        "new file keeps at least half of the old one. A leaf of a split names the old module "
-        "in the fifth field."
-    )
+    change = changed_sources(root, sha)
+    docs = lost_docstrings(change.before, change.after, change.renamed)
+    sys.stdout.write("".join(f"{item}\n" for item in docs))
+    removed = [item for item in docs if item.rule == Rule.DOCSTRING_REMOVED]
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        for item in docs:
+            level = "error" if item in removed else "warning"
+            text = str(item.message or item.rule).replace("%", "%25").replace("\n", "%0A")
+            sys.stdout.write(f"::{level} file={item.path},line={item.line}::{text}\n")
+        shown = [f"`{item.path}:{item.line}`\n\n```diff\n{item.message}\n```\n" for item in docs]
+        if shown := [row for row, item in zip(shown, docs, strict=True) if item not in removed]:
+            with Path(summary).open("a", encoding="utf-8") as file:
+                file.write("### Docstrings that lost text\n\n" + "\n".join(shown))
+    return [str(item) for item in removed]
 
 
 def verify(root: Path, base: str | None) -> None:
+    """Check the ledger and the docstrings, and report both before failing on either."""
+    removed = []
+    if base and base.strip():
+        removed = docstring_findings(root, commit_of(root, base))
+    check_ledger(root, base)
+    if removed:
+        message = f"{len(removed)} docstrings removed since the merge base:\n" + "\n".join(removed)
+        raise ValueError(message)
+
+
+def commit_of(root: Path, base: str) -> str:
+    """Resolve a revision to a commit without letting it be read as an option."""
+    sha = git(root, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}")
+    return sha.decode().strip()
+
+
+def check_ledger(root: Path, base: str | None) -> None:
     if (
         PINNED_DEBT_LIMITS["module-size"] != constants.MAX_LINES
         or constants.DEBT_LIMITS != PINNED_DEBT_LIMITS
@@ -225,8 +204,7 @@ def verify(root: Path, base: str | None) -> None:
     if not base.strip():
         message = "Missing base revision"
         raise ValueError(message)
-    sha = git(root, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}").decode()
-    sha = sha.strip()
+    sha = commit_of(root, base)
     existing = set(git(root, "ls-tree", "-r", "-z", "--name-only", sha).decode().split("\0"))
     if CHECKER.as_posix() not in existing:
         sys.stdout.write(f"No checker at {sha}. Verified the initial {len(actual)} findings.\n")
