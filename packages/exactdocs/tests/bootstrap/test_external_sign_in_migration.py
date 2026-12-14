@@ -5,14 +5,14 @@ from alembic import command
 from sqlalchemy import Connection, inspect, text
 
 from databases import SQL_BACKENDS
-from exactdocs.bootstrap.database import (
+from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import (
     _pragma,
     alembic_config,
     is_postgres,
     migrate,
     open_database,
 )
-from exactdocs.bootstrap.settings import Settings
 
 BEFORE, AFTER = "bc0d89570be4", "b7e4c1a9d305"
 TABLES = {"identity_external_identities", "identity_account_groups", "identity_sign_in_attempts"}
@@ -75,7 +75,7 @@ async def test_the_revision_goes_down_without_external_accounts_and_up_again(
     await migrate(engine)
     try:
         async with engine.connect() as connection:
-            # SQLite migrates with foreign keys off (bootstrap.database.migrate does the same):
+            # SQLite migrates with foreign keys off (as bootstrap.storage.database.migrate does):
             # recreating identity_accounts must not cascade into its sessions.
             await connection.run_sync(_foreign_keys, "OFF")
             async with connection.begin():

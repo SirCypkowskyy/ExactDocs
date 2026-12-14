@@ -9,9 +9,9 @@ from exactdocs.bootstrap.bridges import IdentityAccessPolicy
 from exactdocs.bootstrap.caller import current_person
 from exactdocs.bootstrap.connections import CatalogAndRetrievalForIngestion
 from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE, WEBHOOK_SECRETS_PURPOSE
-from exactdocs.bootstrap.database import is_postgres
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.telemetry import traced_job, traced_jobs
+from exactdocs.bootstrap.storage.database import is_postgres
+from exactdocs.bootstrap.telemetry.setup import traced_job, traced_jobs
 from exactdocs.catalog import CatalogModule
 from exactdocs.ingestion import IngestionModule, TagLocks, collect_job, import_job
 from exactdocs.ingestion.adapters.driven.asciidoc import AsciiDocConverter

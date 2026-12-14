@@ -107,7 +107,7 @@ from exactdocs.bootstrap.constants import (
     SDK_HEADER_VARIABLES,
     VERTEX_HOST,
 )
-from exactdocs.bootstrap.outbound import RoutedTransport, tls_verify
+from exactdocs.bootstrap.network.outbound import RoutedTransport, tls_verify
 from exactdocs.retrieval.adapters.driven.ai_judge_sdk import decides
 from exactdocs.retrieval.adapters.driven.http_reranker import HttpReranker, RerankDialect
 from exactdocs.retrieval.errors import ProviderUnsupportedError, RerankerError

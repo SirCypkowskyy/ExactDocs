@@ -5,8 +5,8 @@ from alembic import command
 from sqlalchemy import Connection, inspect, text
 
 from databases import SQL_BACKENDS
-from exactdocs.bootstrap.database import alembic_config, migrate, open_database
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import alembic_config, migrate, open_database
 
 BEFORE, AFTER = "4ffb525052ed", "e613cf99773e"
 COLUMNS = {"front_matter_tags", "rule_tags"}

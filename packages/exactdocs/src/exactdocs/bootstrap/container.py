@@ -13,7 +13,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from exactdocs.bootstrap._ai_startup import LocalRoles, warm_ai
 from exactdocs.bootstrap._identity_wiring import build_identity, build_usage
 from exactdocs.bootstrap._ingestion import build_ingestion, credential_vault
-from exactdocs.bootstrap._network import outbound_network, release_check
 from exactdocs.bootstrap._operations import LibraryOperations
 from exactdocs.bootstrap._read_side import ReadSide
 from exactdocs.bootstrap._worker import build_worker
@@ -26,7 +25,17 @@ from exactdocs.bootstrap.constants import (
     USAGE_FLUSH_SECONDS,
     WORK_DIR,
 )
-from exactdocs.bootstrap.database import (
+from exactdocs.bootstrap.embedding import requeue_daily
+from exactdocs.bootstrap.indexes.backends import DriftWatch, IndexBackends, build_index_backends
+from exactdocs.bootstrap.indexes.engine import PostgresSearchChoice
+from exactdocs.bootstrap.local_models import LocalModels
+from exactdocs.bootstrap.network.clients import outbound_network, release_check
+from exactdocs.bootstrap.network.outbound import describe as describe_outbound
+from exactdocs.bootstrap.open_access import OpenAccess
+from exactdocs.bootstrap.release_check import ReleaseCheck, checking
+from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.sign_in import SignInStandIns, revalidating
+from exactdocs.bootstrap.storage.database import (
     StartupError,
     check_schema_is_current,
     is_postgres,
@@ -35,18 +44,9 @@ from exactdocs.bootstrap.database import (
     open_spend_ledger_database,
     warn_unless_session,
 )
-from exactdocs.bootstrap.embedding import requeue_daily
-from exactdocs.bootstrap.indexes.backends import DriftWatch, IndexBackends, build_index_backends
-from exactdocs.bootstrap.indexes.engine import PostgresSearchChoice
-from exactdocs.bootstrap.instance_lock import using_instance
-from exactdocs.bootstrap.local_models import LocalModels
-from exactdocs.bootstrap.open_access import OpenAccess
-from exactdocs.bootstrap.outbound import describe as describe_outbound
-from exactdocs.bootstrap.release_check import ReleaseCheck, checking
-from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.sign_in import SignInStandIns, revalidating
+from exactdocs.bootstrap.storage.instance_lock import using_instance
+from exactdocs.bootstrap.storage.workdirs import held, new_work_root, sweep_abandoned_work
 from exactdocs.bootstrap.usage_meter import flushing
-from exactdocs.bootstrap.workdirs import held, new_work_root, sweep_abandoned_work
 from exactdocs.catalog import CatalogModule
 from exactdocs.catalog.ports.driving import ListLibraries, ListVersions
 from exactdocs.identity import IdentityModule

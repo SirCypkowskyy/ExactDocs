@@ -33,9 +33,9 @@ from exactdocs.bootstrap.constants import (
     MANIFEST_MEMBER,
 )
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import alembic_config, open_database, schema_head
 from exactdocs.bootstrap.secret_box import FernetSecretBox
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import alembic_config, open_database, schema_head
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteCredentialVault
 from exactdocs.ingestion.errors import CredentialsRequiredError
 from exactdocs.ingestion.models import AccessToken

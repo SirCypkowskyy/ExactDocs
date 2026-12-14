@@ -7,8 +7,8 @@ from alembic import command
 from sqlalchemy import Connection, inspect
 
 from databases import SQL_BACKENDS
-from exactdocs.bootstrap.database import alembic_config, migrate, open_database
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import alembic_config, migrate, open_database
 from exactdocs.ingestion.constants import UNFINISHED_JOBS_SQL
 
 BEFORE, AFTER = "3d8919f935dd", "97095cfef767"

@@ -7,7 +7,7 @@ from alembic import command
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from exactdocs.bootstrap.database import alembic_config
+from exactdocs.bootstrap.storage.database import alembic_config
 from exactdocs.retrieval.adapters.driven.sqlite_fts import SqliteSearchIndex
 from exactdocs.retrieval.constants import FORMAT
 from exactdocs.retrieval.models import TagFilter

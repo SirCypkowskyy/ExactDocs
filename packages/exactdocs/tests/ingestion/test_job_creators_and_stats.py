@@ -13,8 +13,8 @@ from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from databases import SQL_BACKENDS
-from exactdocs.bootstrap.database import migrate, open_database
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import migrate, open_database
 from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository
 from exactdocs.ingestion.constants import JOB_KINDS, MAX_STATS_DAYS, JobKind

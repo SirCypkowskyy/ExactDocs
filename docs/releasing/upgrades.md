@@ -73,5 +73,5 @@ After tagging a stable release, move `PREVIOUS_RELEASE` and `PREVIOUS_REVISION` 
 `features/steps/upgrade_steps.py` to it. The head is:
 
 ```bash
-uv run python -c "from alembic.script import ScriptDirectory; from exactdocs.bootstrap.database import alembic_config; print(ScriptDirectory.from_config(alembic_config()).get_current_head())"
+uv run python -c "from alembic.script import ScriptDirectory; from exactdocs.bootstrap.storage.database import alembic_config; print(ScriptDirectory.from_config(alembic_config()).get_current_head())"
 ```

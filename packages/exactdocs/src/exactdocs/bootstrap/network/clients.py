@@ -4,10 +4,10 @@ from functools import partial
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from exactdocs.bootstrap.database import StartupError
-from exactdocs.bootstrap.outbound import routed_transport
+from exactdocs.bootstrap.network.outbound import routed_transport
 from exactdocs.bootstrap.release_check import ReleaseCheck
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import StartupError
 from exactdocs_kernel import OutboundNetwork
 
 

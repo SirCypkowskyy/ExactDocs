@@ -67,16 +67,16 @@ from exactdocs.bootstrap.constants import (
     MOVE_TARGET_PREFIXES,
 )
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import (
+from exactdocs.bootstrap.secret_box import FernetSecretBox, read_key_file
+from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import (
     StartupError,
     _upgrade_postgres,
     open_database,
     schema_head,
     shown_url,
 )
-from exactdocs.bootstrap.instance_lock import InstanceInUseError, instance_exclusively
-from exactdocs.bootstrap.secret_box import FernetSecretBox, read_key_file
-from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.instance_lock import InstanceInUseError, instance_exclusively
 from exactdocs.ingestion.constants import UNFINISHED_JOBS_SQL
 from exactdocs.retrieval.adapters.driven.postgres_vectors import PostgresVectorIndex
 from exactdocs.retrieval.adapters.driven.sqlite_vectors import unpack

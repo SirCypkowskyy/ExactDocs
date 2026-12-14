@@ -19,9 +19,9 @@ from exactdocs.bootstrap.constants import (
     READINESS_PATH,
 )
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import schema_head
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import schema_head
 from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
 from exactdocs.retrieval.models import ModelRole
 

@@ -24,7 +24,7 @@ its token (a JWT: a Turso database token, or one signed with the key given to `s
 --auth-jwt-key-file`) as `authToken`, as Turso writes it; a server without authentication takes
 none. Log lines and errors never show the token. The extra installs Turso's `turso-serverless`
 driver (pure Python, no dependency, so every platform); it is not in the images. ExactDocs runs
-SQLite's own SQLAlchemy dialect over it (`sqlite+libsql`, in `bootstrap/libsql_database.py`),
+SQLite's own SQLAlchemy dialect over it (`sqlite+libsql`, in `bootstrap/storage/libsql.py`),
 each connection on a thread of its own as aiosqlite does, so every table, revision and query is
 SQLite's: the schema is migrated on start, and the search index is SQLite's FTS5. Tested against
 `ghcr.io/tursodatabase/libsql-server:v0.24.33`; CI runs the persistence contract tests' SQLite

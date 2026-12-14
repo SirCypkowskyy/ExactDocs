@@ -12,9 +12,9 @@ from pydantic_settings import SettingsError
 
 from app_lifespan import serving
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import StartupError
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings, Settings
+from exactdocs.bootstrap.storage.database import StartupError
 from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
 from exactdocs.catalog.models import HostKind, Library, LibraryId, VersionRef
 from exactdocs.identity.dtos import CreateFirstAdminCommand

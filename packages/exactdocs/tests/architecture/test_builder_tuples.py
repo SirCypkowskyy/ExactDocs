@@ -147,7 +147,7 @@ def test_a_result_its_caller_dictates_is_exempt_by_name() -> None:
     def other(self, url):
         return [], {'url': url}
 """
-    assert tuples(code, "bootstrap/libsql_database.py") == [("LibsqlDialect.other", 5)]
+    assert tuples(code, "bootstrap/storage/libsql.py") == [("LibsqlDialect.other", 5)]
     assert len(tuples(code, "bootstrap/_wire.py")) == 2
     errors = "def call_errors() -> tuple[type[Exception], ...]:\n    return KeyError, OSError"
     assert not tuples(errors, "bootstrap/ai_sdk.py")

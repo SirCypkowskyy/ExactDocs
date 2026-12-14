@@ -5,8 +5,8 @@ from alembic import command
 from sqlalchemy import Connection, MetaData, Table, inspect, select, text
 
 from databases import SQL_BACKENDS
-from exactdocs.bootstrap.database import alembic_config, migrate, open_database
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import alembic_config, migrate, open_database
 from exactdocs.retrieval.constants import SPEND_COUNTERS
 
 BEFORE, AFTER = "e8a3f5c2b917", "38424919f102"

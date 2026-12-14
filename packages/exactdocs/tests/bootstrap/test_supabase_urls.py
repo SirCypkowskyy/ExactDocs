@@ -4,8 +4,8 @@ import logging
 
 import pytest
 
-from exactdocs.bootstrap.database import StartupError, open_database
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import StartupError, open_database
 
 KEY = "supabase-url-tests-secret-key-0123456789ab"
 

@@ -24,16 +24,16 @@ import databases
 import integration
 from exactdocs.bootstrap.backup import BackupError, database_path
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import (
+from exactdocs.bootstrap.indexes.selection import vector_index
+from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import (
     StartupError,
     is_libsql,
     is_postgres,
     open_database,
     shown_url,
 )
-from exactdocs.bootstrap.indexes.selection import vector_index
-from exactdocs.bootstrap.libsql_database import _Connection, auth_token, server_url
-from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.libsql import _Connection, auth_token, server_url
 from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
 
 SERVER_URL = "libsql://db.example.com:8443?authToken=not-a-real-token"

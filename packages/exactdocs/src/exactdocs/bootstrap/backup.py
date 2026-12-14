@@ -56,8 +56,8 @@ from exactdocs.bootstrap.constants import (
     STALE_STAGING_SECONDS,
 )
 from exactdocs.bootstrap.container import ReadOnlyContainer
-from exactdocs.bootstrap.database import alembic_config, migrate, open_database
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import alembic_config, migrate, open_database
 
 type _Declared = dict[str, Any]
 """A manifest's entry for one member: ``{"sha256": str, "size": int}``, checked by ``_declared``."""

@@ -19,8 +19,8 @@ from sqlalchemy.engine import make_url
 import integration
 from databases import PostgresDatabase, postgres_database
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import ClosingQueuePool
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import ClosingQueuePool
 from exactdocs.ingestion import IngestionModule
 from exactdocs.ingestion.adapters.driven.dbos import DbosJobQueue
 from exactdocs.ingestion.adapters.driven.git_cli import MissingGit

@@ -19,15 +19,15 @@ from sqlalchemy.pool import QueuePool
 
 import integration
 from databases import SECRET_KEY, postgres_database, through_pgbouncer
-from exactdocs.bootstrap import database
 from exactdocs.bootstrap.constants import SESSION_PROBE
-from exactdocs.bootstrap.database import (
+from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage import database
+from exactdocs.bootstrap.storage.database import (
     migrate,
     open_database,
     shown_url,
     warn_unless_session,
 )
-from exactdocs.bootstrap.settings import Settings
 
 needs_postgres = integration.POSTGRES
 needs_pgbouncer = integration.PGBOUNCER

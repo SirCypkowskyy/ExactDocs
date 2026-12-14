@@ -5,10 +5,10 @@ Storing, activating and indexing a version take turns on one write lock, SQLite'
 imports the fixture docs repository (no network, no model) as 1, 2 and 4 libraries at once, each
 library in a process of its own, as several servers sharing a database would, and reads each
 import's wait for the turn and hold of it from the ``database.write_turn`` spans
-(``bootstrap/write_turns.py``) under the import's span. It runs on SQLite, and on PostgreSQL when
-a server is given (``--postgres-url``, or ``EXACTDOCS_TEST_POSTGRES_URL`` as the tests); a fresh
-database for every round. It writes ``write-turns.json`` and a Markdown summary; ``just
-bench-pages`` puts the summary on docs/benchmark/ingestion/write-turns.md.
+(``bootstrap/storage/write_turns.py``) under the import's span. It runs on SQLite, and on
+PostgreSQL when a server is given (``--postgres-url``, or ``EXACTDOCS_TEST_POSTGRES_URL`` as the
+tests); a fresh database for every round. It writes ``write-turns.json`` and a Markdown summary;
+``just bench-pages`` puts the summary on docs/benchmark/ingestion/write-turns.md.
 
 A child process (``--child``) builds a model-free container on the shared database (named in its
 environment, as the round's secret key), adds its library, says ``ready``, waits for ``go`` on
@@ -49,8 +49,8 @@ from exactdocs.bootstrap.constants import (
     WRITE_TURN_WAIT_METRIC,
 )
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import migrate, open_database
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import migrate, open_database
 from exactdocs.catalog.dtos import CreateLibraryCommand, HostKind
 from exactdocs.ingestion.constants import IMPORT_JOB
 from exactdocs.ingestion.models import Job, JobId

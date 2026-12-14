@@ -25,7 +25,6 @@ from app_lifespan import serving
 from databases import TERMINATE_WAIT_MS
 from exactdocs.bootstrap.ai_models import budgets
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import StartupError, open_database
 from exactdocs.bootstrap.embedding import (
     RequeueLeader,
     requeue_daily,
@@ -34,6 +33,7 @@ from exactdocs.bootstrap.embedding import (
 )
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings, BudgetSettings, Settings
+from exactdocs.bootstrap.storage.database import StartupError, open_database
 from exactdocs.identity.dtos import CreateFirstAdminCommand
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
 from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles

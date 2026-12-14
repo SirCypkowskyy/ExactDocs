@@ -1,8 +1,8 @@
 """How long writing transactions wait for the shared write turn, and hold it (#700).
 
 A transaction that asks for ``begin_immediate`` takes the database's one write turn: SQLite's
-``BEGIN IMMEDIATE``, PostgreSQL's ``WRITE_LOCK`` (``bootstrap/database.py``). ``WriteTurns`` takes
-it for the engine's ``begin`` event and times it:
+``BEGIN IMMEDIATE``, PostgreSQL's ``WRITE_LOCK`` (``bootstrap/storage/database.py``).
+``WriteTurns`` takes it for the engine's ``begin`` event and times it:
 
 - the wait, from asking for the turn to holding it, in the ``exactdocs.write_turn.wait``
   histogram (with ``error.type`` when the turn was not given: ``WriteTurnTimeoutError`` on

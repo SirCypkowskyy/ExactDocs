@@ -73,7 +73,7 @@ from exactdocs.bootstrap.constants import (
     WRITE_LOCK_TIMEOUT_MS,
 )
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.write_turns import WriteTurns
+from exactdocs.bootstrap.storage.write_turns import WriteTurns
 
 logger = logging.getLogger(__name__)
 

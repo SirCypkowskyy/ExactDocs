@@ -35,9 +35,9 @@ from app_lifespan import serving
 from exactdocs.bootstrap.constants import SDK_MODULE
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
-from exactdocs.bootstrap.otel_sdk import redact_query, scrub, without_prompts
 from exactdocs.bootstrap.settings import AiSettings, Settings
-from exactdocs.bootstrap.telemetry import (
+from exactdocs.bootstrap.telemetry.otel import redact_query, scrub, without_prompts
+from exactdocs.bootstrap.telemetry.setup import (
     TracedJobHandler,
     build_metrics_router,
     is_untraced,

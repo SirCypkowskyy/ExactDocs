@@ -22,8 +22,8 @@ from exactdocs.bootstrap.indexes.engine import PostgresSearchChoice
 from exactdocs.bootstrap.indexes.selection import search_index, vector_index
 from exactdocs.bootstrap.local_models import LocalModels
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.telemetry import agent_reads as telemetry_agent_reads
-from exactdocs.bootstrap.telemetry import search_tracer
+from exactdocs.bootstrap.telemetry.setup import agent_reads as telemetry_agent_reads
+from exactdocs.bootstrap.telemetry.setup import search_tracer
 from exactdocs.catalog import CatalogModule
 from exactdocs.retrieval import RetrievalModule
 from exactdocs.retrieval.adapters.driven.sqlite import (

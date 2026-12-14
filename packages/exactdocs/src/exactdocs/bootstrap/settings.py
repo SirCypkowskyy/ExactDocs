@@ -48,7 +48,7 @@ from exactdocs.bootstrap.constants import (
     SETTINGS_FILE_VARIABLE,
     SIGN_IN_PRESETS,
 )
-from exactdocs.bootstrap.outbound import resolve as resolve_outbound_settings
+from exactdocs.bootstrap.network.outbound import resolve as resolve_outbound_settings
 from exactdocs.identity.adapters.driven.oidc import secure_url
 from exactdocs.identity.constants import (
     LOCAL_SIGN_IN,

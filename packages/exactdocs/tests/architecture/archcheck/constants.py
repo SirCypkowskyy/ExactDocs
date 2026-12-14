@@ -233,7 +233,7 @@ ADOPTED_TUPLES: Final[Path] = ADOPTED / "builder-tuple.tsv"
 DICTATED_RESULTS: Final[frozenset[str]] = frozenset(
     {
         # SQLAlchemy calls it and unpacks the ``(args, kwargs)`` pair.
-        "exactdocs.bootstrap.libsql_database.LibsqlDialect.create_connect_args",
+        "exactdocs.bootstrap.storage.libsql.LibsqlDialect.create_connect_args",
         # ``except`` takes its exception classes as a tuple.
         "exactdocs.bootstrap.ai_sdk.call_errors",
     }

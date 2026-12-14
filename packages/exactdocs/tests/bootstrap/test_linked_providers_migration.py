@@ -6,8 +6,8 @@ from sqlalchemy import Connection, inspect, text
 from sqlalchemy.exc import IntegrityError
 
 from databases import SQL_BACKENDS
-from exactdocs.bootstrap.database import _pragma, alembic_config, migrate, open_database
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import _pragma, alembic_config, migrate, open_database
 
 BEFORE, AFTER = "6a1e4c9b2d75", "6f1d3b8a2c47"
 IDENTITY = (
