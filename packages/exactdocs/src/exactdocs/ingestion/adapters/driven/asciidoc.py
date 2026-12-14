@@ -36,6 +36,11 @@ import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 
+from exactdocs.ingestion.adapters.driven._markup import (
+    include_refusal,
+    markup_problem,
+    repository_path,
+)
 from exactdocs.ingestion.adapters.driven.markdown_writer import (
     code_span,
     dedented,
@@ -46,11 +51,7 @@ from exactdocs.ingestion.adapters.driven.markdown_writer import (
     slug,
     table_row,
 )
-from exactdocs.ingestion.constants import (
-    ASCIIDOC_SUFFIXES,
-    MAX_INCLUDE_DEPTH,
-    MAX_MARKUP_REASON,
-)
+from exactdocs.ingestion.constants import ASCIIDOC_SUFFIXES
 from exactdocs.ingestion.constants._asciidoc import (
     _ADMONITION_PARAGRAPH,
     _ADMONITIONS,
@@ -191,19 +192,7 @@ def _resolve(folder: str, target: str) -> str | None:
         The repository path, or None when it leaves the repository or is not a plain path.
     """
     target = target.strip()
-    if not target or "\\" in target or not target.isprintable() or "://" in target:
-        return None
-    parts = [] if target.startswith("/") else [p for p in folder.split("/") if p]
-    for part in target.split("/"):
-        if part == "..":
-            if not parts:
-                return None
-            parts.pop()
-        elif part not in {"", "."}:
-            parts.append(part)
-    if not parts or any(p.lower() == ".git" for p in parts):
-        return None
-    return "/".join(parts)
+    return repository_path("" if target.startswith("/") else folder, target)
 
 
 def _attribute_list(text: str) -> tuple[list[str], dict[str, str]]:
@@ -463,15 +452,7 @@ class _Preprocessor:
         optional = "optional" in f"{named.get('opts', '')},{named.get('options', '')}"
         path = _resolve(posixpath.dirname(source), target)
         chain = (*chain, source)
-        refused = (
-            "not a path inside the repository"
-            if path is None
-            else "it includes itself"
-            if path in chain
-            else f"more than {MAX_INCLUDE_DEPTH} levels deep"
-            if len(chain) > MAX_INCLUDE_DEPTH
-            else None
-        )
+        refused = include_refusal(path, chain)
         text: str | None = None
         if refused is None and path is not None:
             found = self.context.files.read(path)
@@ -1530,10 +1511,4 @@ def _problems(context: _Context) -> tuple[str, ...]:
     Returns:
         One problem, or none.
     """
-    said = list(dict.fromkeys(context.notes))
-    if not said:
-        return ()
-    text = "AsciiDoc: " + "; ".join(said)
-    if len(text) > MAX_MARKUP_REASON:
-        text = text[: MAX_MARKUP_REASON - 1] + "…"
-    return (text,)
+    return markup_problem("AsciiDoc", list(dict.fromkeys(context.notes)))

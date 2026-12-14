@@ -25,7 +25,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	extra-cla
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	extra-class	_Pending	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	extra-class	_Preprocessor	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	extra-class	_Writer	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	module-size	lines	1239
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	module-size	lines	1214
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/dbos.py	class-helper	enqueue_options	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/dbos.py	extra-class	DbosCheckpoints	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/dbos.py	extra-class	DbosScheduleSwitch	1
@@ -134,7 +134,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/restructuredtext.py	e
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/restructuredtext.py	extra-class	_Include	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/restructuredtext.py	extra-class	_LiteralInclude	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/restructuredtext.py	extra-class	_Writer	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/restructuredtext.py	module-size	lines	1371
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/restructuredtext.py	module-size	lines	1345
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	class-helper	_auto_sync	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	class-helper	_conflict_insert	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	class-helper	_job	1
