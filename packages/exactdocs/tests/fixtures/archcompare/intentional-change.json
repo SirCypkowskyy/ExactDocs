@@ -1,0 +1,8 @@
+{
+  "reason": "The two empty migration package files get a docstring that says what each package holds. No code changed.",
+  "fields": [
+    "resources.exactdocs/src/exactdocs/bootstrap/migrations/__init__.py",
+    "resources.exactdocs/src/exactdocs/bootstrap/migrations/versions/__init__.py"
+  ],
+  "sha256": "308c17b309ee059e3016cadfe6602e0e2319f1159f757a1f61593cbeb8c9151e"
+}
