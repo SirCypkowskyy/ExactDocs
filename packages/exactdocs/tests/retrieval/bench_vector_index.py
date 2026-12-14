@@ -21,8 +21,8 @@ import time
 from datetime import UTC, datetime
 from pathlib import Path
 
-from exactdocs.bootstrap._indexes import vector_index
 from exactdocs.bootstrap.container import Container
+from exactdocs.bootstrap.indexes.selection import vector_index
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteChunkRepository
 from exactdocs.retrieval.models import (

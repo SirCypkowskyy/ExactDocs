@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from exactdocs.bootstrap.search_engine import PostgresSearchChoice
+from exactdocs.bootstrap.indexes.engine import PostgresSearchChoice
 from exactdocs.retrieval.adapters.driven.sqlite_fts import SqliteSearchIndex
 
 

@@ -23,7 +23,7 @@ from pydantic_settings import SettingsError
 import integration
 import libsql_backends
 from exactdocs.bootstrap.database import StartupError
-from exactdocs.bootstrap.index_backends import IndexBackends, build_index_backends
+from exactdocs.bootstrap.indexes.backends import IndexBackends, build_index_backends
 from exactdocs.bootstrap.settings import Settings, read_config_file
 from exactdocs.retrieval.adapters.driven.libsql_index import (
     LibsqlSearchBackend,

@@ -12,7 +12,7 @@ from behave import given, then, when
 from behave.runner import Context
 
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.index_backends import IndexBackends
+from exactdocs.bootstrap.indexes.backends import IndexBackends
 from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
 from exactdocs.catalog.dtos import ActivateManifestCommand, ArticleIn, StoreManifestCommand
 from exactdocs.catalog.models import HostKind, Library, LibraryId, RefKind, VersionRef

@@ -36,7 +36,7 @@ backends on it, each with its options in
       so a backend that lags behind a removal never leaks a stale chunk.
 - **Optional extras.** A backend's client library is an optional extra
   (`pip install 'exactdocs[<extra>]'`), imported only by its adapter module, and that module only
-  when an operator names the backend (`bootstrap/index_backends.py` imports it by name).
+  when an operator names the backend (`bootstrap/indexes/backends.py` imports it by name).
     - An architecture test (`tests/architecture/test_index_backends.py`) checks that nothing else
       imports the extra's packages.
     - A missing extra, invalid options, or a backend that does not answer at start stop the instance

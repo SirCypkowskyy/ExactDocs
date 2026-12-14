@@ -36,13 +36,13 @@ from exactdocs.bootstrap.database import (
     warn_unless_session,
 )
 from exactdocs.bootstrap.embedding import requeue_daily
-from exactdocs.bootstrap.index_backends import DriftWatch, IndexBackends, build_index_backends
+from exactdocs.bootstrap.indexes.backends import DriftWatch, IndexBackends, build_index_backends
+from exactdocs.bootstrap.indexes.engine import PostgresSearchChoice
 from exactdocs.bootstrap.instance_lock import using_instance
 from exactdocs.bootstrap.local_models import LocalModels
 from exactdocs.bootstrap.open_access import OpenAccess
 from exactdocs.bootstrap.outbound import describe as describe_outbound
 from exactdocs.bootstrap.release_check import ReleaseCheck, checking
-from exactdocs.bootstrap.search_engine import PostgresSearchChoice
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.sign_in import SignInStandIns, revalidating
 from exactdocs.bootstrap.usage_meter import flushing
