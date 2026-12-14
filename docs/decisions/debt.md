@@ -72,7 +72,7 @@ A list stays what was reviewed. Once the base has it, CI still reads it on every
 row added to it or raised fails, because the release to a base without the file would take
 the larger list as reviewed. Deleting the file while its rule is still named in
 `ADOPTABLE_RULES` fails too. Bringing a deleted list back therefore needs the name added
-again in `archcheck/constants/_ledger.py`, where a reviewer sees it.
+again in `archcheck/constants/_debt.py`, where a reviewer sees it.
 
 `package-width` and `module-family` rows sit on `<dir>/__init__.py` and cannot be transferred.
 Splitting a crowded directory shrinks its row in place. The new subpackage gets no allowance:

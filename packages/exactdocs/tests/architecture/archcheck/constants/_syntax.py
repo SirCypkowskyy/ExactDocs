@@ -1,4 +1,4 @@
-"""Syntax the convention checks recognise: types, decorators, markers and docstring sections."""
+"""Syntax the convention checks recognise: types, bases, decorators and docstring sections."""
 
 import ast
 import re
@@ -18,8 +18,6 @@ GENERIC_TYPES: Final[set[str]] = {
     "Optional",
 }
 """Subscripted types that can introduce an uppercase alias."""
-KERNEL_VALUE_LAYERS: Final[set[str]] = {"listing", "network", "pagination"}
-"""Kernel modules holding shared business values."""
 TYPE_FACTORIES: Final[set[str]] = {"NewType", "TypeVar", "TypeVarTuple", "ParamSpec"}
 """Calls that bind types instead of constant values."""
 ACCESSORS: Final[set[str]] = {"setter", "deleter"}
@@ -35,7 +33,6 @@ SCOPES: Final[tuple[type[ast.AST], ...]] = (
 """Syntax nodes whose contents belong to a nested scope."""
 ARG_ENTRY: Final[re.Pattern[str]] = re.compile(r"\**(\w+)\s*(\([^)]*\))?\s*:")
 """A parameter entry under a Google-style argument heading."""
-
 CONSTANT_NAME: Final[re.Pattern[str]] = re.compile(r"^_*[A-Z][A-Z0-9_]*$")
 """Uppercase binding, including private names."""
 # `# conventions: allow-dict, allow-positional -- reason`; a later `# ...` comment ends the reason.
@@ -65,3 +62,23 @@ RETURNS_SECTIONS: Final[set[str]] = {"Returns", "Return"}
 """Headings that document a return value."""
 YIELDS_SECTIONS: Final[set[str]] = {"Yields", "Yield"}
 """Headings that document yielded values."""
+LITERAL_CALLS: Final[set[str]] = {
+    "re.compile",
+    "types.MappingProxyType",
+    "datetime.timedelta",
+    "frozenset",
+    "pathlib.Path",
+    "pathlib.PurePath",
+    "pathlib.PurePosixPath",
+}
+"""Known constructors for immutable bindings with fixed arguments."""
+ENUM_BASES: Final[set[str]] = {"Enum", "IntEnum", "StrEnum", "Flag", "IntFlag"}
+"""Enumeration members are declarations, including error reasons."""
+DATA_BASES: Final[set[str]] = ENUM_BASES | {
+    "BaseModel",
+    "RootModel",
+    "BaseSettings",
+    "TypedDict",
+    "NamedTuple",
+}
+"""Data and enumeration bases recognized on declaration layers."""

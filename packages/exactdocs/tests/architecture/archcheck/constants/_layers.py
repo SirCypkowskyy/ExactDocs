@@ -1,20 +1,9 @@
-"""Size thresholds, the layer order, bridge directions and the libraries each layer may use."""
+"""The layer order, kernel value layers, bridge directions and the libraries each layer may use."""
 
-import json
 from typing import Final
 
-from archcheck.constants._paths import PACKAGES
-
-_LIMITS: Final[dict[str, int]] = json.loads(
-    (PACKAGES.parent / "web/scripts/constants.json").read_text(encoding="utf-8")
-)["limits"]
-"""Thresholds shared with the web analyzer."""
-MAX_LINES: Final[int] = _LIMITS["MAX_LINES"]
-"""Physical lines allowed in one module, including a final unterminated line."""
-MAX_OUT: Final[int] = _LIMITS["MAX_OUT"]
-"""Review threshold for outgoing dependencies and builder inputs."""
-MAX_IN: Final[int] = _LIMITS["MAX_IN"]
-"""Review threshold for incoming dependencies."""
+KERNEL_VALUE_LAYERS: Final[set[str]] = {"listing", "network", "pagination"}
+"""Kernel modules holding shared business values."""
 LAYERS: Final[tuple[str, ...]] = (
     "constants",
     "errors",
@@ -25,16 +14,6 @@ LAYERS: Final[tuple[str, ...]] = (
     "module",
 )
 """Allowed dependency order, from innermost to outermost."""
-LITERAL_CALLS: Final[set[str]] = {
-    "re.compile",
-    "types.MappingProxyType",
-    "datetime.timedelta",
-    "frozenset",
-    "pathlib.Path",
-    "pathlib.PurePath",
-    "pathlib.PurePosixPath",
-}
-"""Known constructors for immutable bindings with fixed arguments."""
 BRIDGE_ROOT: Final[str] = "exactdocs.bootstrap.bridges"
 """Flat module or package defining cross-domain adapters."""
 BRIDGE_DIRECTIONS: Final[set[tuple[str, str]]] = {
@@ -47,17 +26,6 @@ BRIDGE_DIRECTIONS: Final[set[tuple[str, str]]] = {
     ("usage", "identity"),
 }
 """Runtime domain edges, from consumer to provider."""
-ENUM_BASES: Final[set[str]] = {"Enum", "IntEnum", "StrEnum", "Flag", "IntFlag"}
-"""Enumeration members are declarations, including error reasons."""
-DATA_BASES: Final[set[str]] = ENUM_BASES | {
-    "BaseModel",
-    "RootModel",
-    "BaseSettings",
-    "TypedDict",
-    "NamedTuple",
-}
-"""Data and enumeration bases recognized on declaration layers."""
-
 DATABASE_LIBRARIES: Final[list[str]] = [
     "sqlalchemy*",
     "alembic*",
