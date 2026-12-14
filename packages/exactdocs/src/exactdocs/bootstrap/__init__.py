@@ -1,7 +1,11 @@
 """Composition root: the only package allowed to import more than one domain.
 
 It picks adapters, wires domains to each other through ports, and builds the HTTP, MCP and CLI
-entry points.
+entry points. Bridges in ``bridges/`` implement one domain's driven port with another domain's
+driving port, and ``connections/`` groups them by consumer.
+
+Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/architecture/domains/),
+[Persistence](https://sircypkowskyy.github.io/ExactDocs/architecture/persistence/), [Telemetry](https://sircypkowskyy.github.io/ExactDocs/architecture/telemetry/).
 """
 
 import os

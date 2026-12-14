@@ -10,7 +10,6 @@ from fastapi.security import APIKeyCookie, HTTPAuthorizationCredentials, HTTPBea
 from pydantic import SecretStr
 
 from exactdocs.identity.constants import (
-    _THROTTLED,
     ACCESS_ASSERTION_HEADER,
     ACCESS_COOKIE,
     ACCESS_LOG_ACTION,
@@ -30,6 +29,7 @@ from exactdocs.identity.constants import (
     UNLINK_PROVIDER_DESCRIPTION,
     USERS_DESCRIPTION,
 )
+from exactdocs.identity.constants._http import _THROTTLED
 from exactdocs.identity.dtos import (
     AccessLogPage,
     AccessLogQuery,

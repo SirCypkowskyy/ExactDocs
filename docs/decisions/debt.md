@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859 |
+| **Issue** | #806, #859, #869, #870, #893 |
 
 ## Context
 
@@ -49,7 +49,9 @@ stale allowances, even if a PR edits the ledger to match new violations.
 A rule added after the ratchet starts with findings nobody has fixed yet. Its first rows go
 into `packages/exactdocs/tests/architecture/adopted/<rule>.tsv`, in the ledger's format: the
 builder result check (#869) found 47 positional results in 32 builders, and the package layout
-rules (#893) found 8 crowded directories, 8 sibling families and 7 module names. A base without
+rules (#893) found 8 crowded directories, 8 sibling families and 7 module names. The origin
+count started following helpers and local classes in #870, which put 6 builders over the limit
+of 15. No builder was over it before, so the wider count is adopted like a new rule. A base without
 a rule's file predates the rule. CI then compares that rule's rows with the file as if the base
 had recorded it. A listed row can shrink or disappear. A row outside the list, or one above its
 listed count, fails. CI still prints the additions and checks every other row. Once the base
@@ -57,14 +59,21 @@ contains the file, the ordinary ratchet applies, even if the last finding has di
 the module that implements the rule was renamed.
 
 Until main contains a rule, a test keeps every row of it in the ledger within its list, so a
-paydown on develop cannot block the release. When a split moves a listed `builder-tuple` or
-`module-name` row, keep its fifth field until that release, or move the row in the list too.
-When a module is renamed, move its rows in the list to the new path.
-After that release, delete the list; the test then has nothing to check for that rule.
+paydown on develop cannot block the release. When a split moves a listed `builder-tuple`,
+`builder-origins` or `module-name` row, keep its fifth field until that release. When a module
+is renamed, move its rows in the list to the new path; the check reads the base's list at the
+renamed paths, so that is no added row. After that release, delete the list and its rule's
+name in `ADOPTABLE_RULES` in one change; the test then has nothing to check for that rule.
 
 Only the rules named in `ADOPTABLE_RULES` can have a list, and only while the base ledger has
 no row of that rule. A list for any other rule fails the check, so it cannot admit new debt
 under a rule the base already enforces.
+
+A list stays what was reviewed. Once the base has it, CI still reads it on every change. A
+row added to it or raised fails, because the release to a base without the file would take
+the larger list as reviewed. Deleting the file while its rule is still named in
+`ADOPTABLE_RULES` fails too. Bringing a deleted list back therefore needs the name added
+again in `archcheck/constants.py`, where a reviewer sees it.
 
 `package-width` and `module-family` rows sit on `<dir>/__init__.py` and cannot be transferred.
 Splitting a crowded directory shrinks its row in place. The new subpackage gets no allowance:
@@ -82,7 +91,9 @@ the three modules at the package root, so they cannot carry debt.
 The check reads all eight files as one inventory and compares that union with the base. It
 fails on a missing file, any other file in the directory, a row in the wrong file, a key
 recorded twice and a leftover flat `debt.tsv`. An empty owner keeps an empty file. A transfer
-stays inside one file because its destination must sit below the source module.
+stays inside one file because its destination must sit below the source module. A module
+that Git reports as renamed into another owner's directory takes its rows to that owner's
+file, where they are held at the same numbers.
 
 A base from before #859 still has the flat file. The check reads it as the trusted inventory
 when that base has no shard directory. The split moved 2,244 rows owing 102,689 and changed none.
@@ -105,11 +116,23 @@ for the current one, then both totals.
    For example, moving `Reader.load` cannot pay for `Writer.load`. Once merged, the original
    path can stay as provenance or be removed. It grants no further allowance.
 5. For a moved or renamed module, record its rows at the new path with no fifth field. The
-   check asks Git which files the change renamed (`git diff --name-status -M` against the
-   base) and reads the base ledger at the new paths, so a moved finding is held like one that
-   stayed: it cannot grow. Git pairs a deleted file with one added file by content. A file
-   Git does not pair with the old one gets no allowance, whatever its row says. Stage the
-   move (`git mv`) before a local run, because the comparison reads the index.
+   check asks Git which files were renamed (`git diff --name-status -M`) and reads the base
+   ledger at the new paths, so a moved finding is held like one that stayed: it cannot grow.
+   Git pairs a deleted file with one added file by content. A file Git does not pair with
+   the old one gets no allowance, whatever its row says.
+
+   Git is asked once for each change between the base and the checked tree, following first
+   parents, and the answers are chained. Each of those changes passed this check on its own,
+   so a module moved in one pull request and cut by more than half in a later one is still
+   the same module when a release compares develop with main. Stage the move (`git mv`)
+   before a local run, because the last step reads the index. A refused "new debt" for a
+   finding that a deleted base file also had says so.
+
+   Two cases stay out of the rename map. When the new path lies inside the old module's
+   package (`models.py` to `models/_legacy.py`), the change is the split of step 3 and the
+   fifth field describes it. A `package-width` or `module-family` row stays on its directory,
+   because Git pairs `__init__.py` files on a shared docstring and the row counts the
+   directory's other files.
 
 ## Consequences
 
