@@ -10,6 +10,7 @@ from pathlib import Path
 
 from archcheck import Violation, constants
 from archcheck.constants import (
+    ADOPTABLE_RULES,
     ADOPTED,
     CANDIDATE,
     CHECKER,
@@ -58,19 +59,25 @@ def ledger(
     return parse_ledger(read(DEBT.as_posix()))
 
 
-def adopted(root: Path, existing: set[str]) -> Entries:
+def adopted(root: Path, existing: set[str], before: Entries) -> Entries:
     """Stand in for a base that predates a rule with the rows reviewed when it was added.
 
     ``adopted/<rule>.tsv`` holds those rows. For each list the base lacks, the ratchet treats
     its rows like recorded debt: each can shrink or go, none can grow and no other row of the
     rule can appear. A list the base already has changes nothing. The file is named after
-    the rule, so renaming the module that implements it changes nothing either.
+    the rule, so renaming the module that implements it changes nothing either. A list for a
+    rule outside ``ADOPTABLE_RULES``, or for one the base ledger already records, is refused:
+    it would admit new debt under an old rule.
     """
+    recorded = {rule for _, rule, _ in before}
     reviewed: Entries = {}
     for file in sorted((root / ADOPTED).glob("*.tsv")):
         name = file.relative_to(root).as_posix()
         if name in existing:
             continue
+        if file.stem not in ADOPTABLE_RULES or file.stem in recorded:
+            message = f"{name} adopts a rule the base already enforces"
+            raise ValueError(message)
         rows, origins = parse_ledger(file.read_bytes().decode())
         if origins or {rule for _, rule, _ in rows} - {file.stem}:
             message = f"{name} lists only {file.stem} rows, without transfers"
@@ -113,7 +120,7 @@ def verify(root: Path, base: str | None) -> None:
         sys.stdout.write(f"No checker at {sha}. Verified the initial {len(actual)} findings.\n")
         return
     before, previous = ledger(existing, lambda name: git(root, "show", f"{sha}:{name}"), flat=True)
-    check_changes(adopted(root, existing) | before, previous, actual, transfers, existing)
+    check_changes(adopted(root, existing, before) | before, previous, actual, transfers, existing)
     changed = delta(before, previous, actual, transfers)
     sys.stdout.write(
         "".join(f"{line}\n" for line in changed)

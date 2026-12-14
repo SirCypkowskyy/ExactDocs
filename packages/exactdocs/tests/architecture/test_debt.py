@@ -225,6 +225,57 @@ def test_a_base_without_the_tuple_rule_admits_any_part_of_the_reviewed_list(repo
         verify(root, base)
 
 
+def test_a_list_for_a_rule_the_base_already_enforces_admits_nothing(repo):
+    """The forged ``adopted/module-size.tsv`` of the review of #901."""
+    root, base = repo
+    grown = row(excess=21) + row("b.py", 109)
+    record(root, grown)
+    observed(root, size(lines=321), size("b.py", 409))
+    with pytest.raises(ValueError, match="debt grew"):
+        verify(root, base)
+    (root / ADOPTED).mkdir()
+    forged = root / ADOPTED / "module-size.tsv"
+    forged.write_text(grown, encoding="utf-8")
+    with pytest.raises(ValueError, match="already enforces"):
+        verify(root, base)
+    forged.unlink()
+    record(root, f"{CATALOG}a.py\tclass-helper\tReader.load\t1\n" + row())
+    observed(root, size(), dict(size(), rule="class-helper", symbol="Reader.load", value=1))
+    (root / ADOPTED / "class-helper.tsv").write_text(
+        f"{CATALOG}a.py\tclass-helper\tReader.load\t1\n", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="already enforces"):
+        verify(root, base)
+
+
+def test_a_new_rule_admits_its_listed_rows_and_nothing_wider(repo):
+    root, base = repo
+    init = "__init__.py"
+    listed = f"{CATALOG}{init}\tpackage-width\tmodules\t3\n"
+    wide = dict(size(init), rule="package-width", symbol="modules")
+    record(root, listed + row())
+    observed(root, dict(wide, value=12), size())
+    with pytest.raises(ValueError, match="new debt"):
+        verify(root, base)
+    (root / ADOPTED).mkdir()
+    (root / ADOPTED / "package-width.tsv").write_text(listed, encoding="utf-8")
+    verify(root, base)
+    record(root, listed.replace("\t3\n", "\t4\n") + row())
+    observed(root, dict(wide, value=13), size())
+    with pytest.raises(ValueError, match="debt grew"):
+        verify(root, base)
+    other = f"{CATALOG}x/{init}\tpackage-width\tmodules\t1\n"
+    record(root, listed + row() + other)
+    observed(root, dict(wide, value=12), size(), dict(wide, path=f"{CATALOG}x/{init}", value=10))
+    with pytest.raises(ValueError, match="new debt"):
+        verify(root, base)
+    (root / ADOPTED / "package-width.tsv").unlink()
+    base = commit(root, "the base records the rule and its list is gone")
+    (root / ADOPTED / "package-width.tsv").write_text(listed + other, encoding="utf-8")
+    with pytest.raises(ValueError, match="already enforces"):
+        verify(root, base)
+
+
 def test_a_base_with_the_reviewed_list_ratchets_tuples_whatever_file_implements_the_rule(repo):
     root, _ = repo
     reviewed = root / ADOPTED_TUPLES
