@@ -42,3 +42,22 @@ def read_sources(
         if not file.is_relative_to(packages / BUNDLED_WEB)
         and exclude.isdisjoint(file.relative_to(packages).parts)
     ]
+
+
+def by_name(modules: list[Module]) -> dict[str, Module]:
+    """Index modules by the name they are imported under.
+
+    Args:
+        modules: All parsed files.
+
+    Returns:
+        Each module by its dotted name.
+
+    Raises:
+        ValueError: Two files claim one import path, such as ``a.py`` and ``a/__init__.py``.
+    """
+    files = {module.name: module for module in modules}
+    if twice := sorted(str(module.path) for module in modules if files[module.name] is not module):
+        message = f"{', '.join(twice)} share an import path with another file"
+        raise ValueError(message)
+    return files

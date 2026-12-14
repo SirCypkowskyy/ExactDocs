@@ -26,7 +26,7 @@ def name_of(node: ast.expr) -> str:
             return ""
 
 
-def _is_docstring(node: ast.stmt | None) -> bool:
+def is_docstring(node: ast.stmt | None) -> bool:
     """Tell whether a statement is a bare string literal (an attribute docstring).
 
     Args:
