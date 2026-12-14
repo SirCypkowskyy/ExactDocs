@@ -380,7 +380,8 @@ def test_a_fresh_process_has_no_update_check_and_no_telemetry_sdk(inherited: str
     """
     code = (
         "import sys\n"
-        "import exactdocs.bootstrap.cli.main, exactdocs.bootstrap.http, exactdocs.bootstrap.mcp\n"
+        "import exactdocs.bootstrap.cli.commands\n"
+        "import exactdocs.bootstrap.http, exactdocs.bootstrap.mcp\n"
         "from fastapi.testclient import TestClient\n"
         "from fastmcp import settings\n"
         "from opentelemetry import _logs, metrics, trace\n"

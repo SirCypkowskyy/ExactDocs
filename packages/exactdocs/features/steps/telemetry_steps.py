@@ -25,7 +25,7 @@ from otlp_collector import Collector, Span, collecting
 from steps.http_steps import DEMO_COOKIE, store_demo_catalog
 from steps.search_steps import LIBRARY, import_versions
 
-CLI = "from exactdocs.bootstrap.cli.main import main; main()"
+CLI = "from exactdocs.bootstrap.cli.commands import main; main()"
 SEARCH_ROUTE = "/api/v1/libraries/{owner}/{repo}/search"
 SEARCH_SPANS = {
     "retrieval.search_docs",

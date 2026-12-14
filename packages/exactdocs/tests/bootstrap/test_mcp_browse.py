@@ -14,7 +14,7 @@ from fastmcp.server.auth import AccessToken
 from mcp.shared.exceptions import MCPError as McpError
 
 from exactdocs.bootstrap.access import caller
-from exactdocs.bootstrap.cli import main as cli
+from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.constants import APP_RENDERER_URI, RESOURCE_NOT_FOUND
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.mcp import build_mcp, build_stdio_mcp
@@ -447,7 +447,7 @@ def test_the_stdio_banner_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
         seen.update(kwargs)
 
     monkeypatch.setattr(FastMCP, "run_stdio_async", fake_run)
-    cli.app(["serve", "--stdio"], exit_on_error=False, result_action="return_value")
+    commands.app(["serve", "--stdio"], exit_on_error=False, result_action="return_value")
 
     assert seen == {"show_banner": False}
 

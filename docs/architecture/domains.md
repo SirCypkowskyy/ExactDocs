@@ -158,7 +158,7 @@ Bootstrap resolves it once and hands it to every client:
 | `exactdocs models pull` | `ai/hub.py` |
 | the index backends' factories | `network=`, for the kinds marked `outbound` |
 | the OpenTelemetry exporter | the same resolution |
-| libraries that read only the environment | `cli.main` writes the resolution into the process's standard variables (`outbound.publish`) |
+| libraries that read only the environment | `cli.commands` writes the resolution into the process's standard variables (`outbound.publish`) |
 
 Proxy credentials are never shown: `redact_url` and `OutboundNetwork.redact` mask them in reprs,
 logs and errors.

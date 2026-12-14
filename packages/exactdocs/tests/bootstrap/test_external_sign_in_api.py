@@ -19,7 +19,7 @@ from pydantic import SecretStr, ValidationError
 from pydantic_settings import SettingsError
 
 from exactdocs.bootstrap.access.sign_in import SignInStandIns
-from exactdocs.bootstrap.cli import main as cli
+from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings, read_config_file
@@ -342,7 +342,7 @@ def test_the_cli_refuses_to_reset_an_external_accounts_password(tmp_path: Path) 
         redirect_stdout(io.StringIO()),
         pytest.raises(SystemExit, match="signs in through an identity provider"),
     ):
-        cli.app(tokens, exit_on_error=False, result_action="return_value")
+        commands.app(tokens, exit_on_error=False, result_action="return_value")
 
 
 async def test_before_the_setup_no_external_sign_in_starts() -> None:

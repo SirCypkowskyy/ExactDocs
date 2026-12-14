@@ -14,7 +14,7 @@ from behave.runner import Context
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
-from exactdocs.bootstrap.cli import main as cli
+from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
@@ -57,7 +57,7 @@ def step_cli(context: Context, username: str, password: str) -> None:
         patch("sys.stdin", io.StringIO(password + "\n")),
         redirect_stdout(output),
     ):
-        cli.app(tokens, exit_on_error=False, result_action="return_value")
+        commands.app(tokens, exit_on_error=False, result_action="return_value")
     assert password not in output.getvalue()
 
 

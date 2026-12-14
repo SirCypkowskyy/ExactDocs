@@ -18,7 +18,7 @@ import uvicorn
 from behave import given, then, when
 from behave.runner import Context
 
-from exactdocs.bootstrap.cli import main as cli
+from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli.client import ApiClient, ClientConfig, machine_name
 from exactdocs.bootstrap.constants import TIMEOUT_SECONDS
 from exactdocs.bootstrap.container import Container
@@ -76,7 +76,7 @@ def _login(
         redirect_stderr(errors),
     ):
         try:
-            cli.app(["login", *args], exit_on_error=False, result_action="return_value")
+            commands.app(["login", *args], exit_on_error=False, result_action="return_value")
         except SystemExit as exc:
             context.exit_message = errors.getvalue() or str(exc.code)
     context.output = output.getvalue()
@@ -112,7 +112,7 @@ def step_logout(context: Context) -> None:
     env = {"EXACTDOCS_CLIENT_CONFIG": str(context.config_file)}
     output = io.StringIO()
     with patch.dict(os.environ, env), redirect_stdout(output):
-        cli.app(["logout"], exit_on_error=False, result_action="return_value")
+        commands.app(["logout"], exit_on_error=False, result_action="return_value")
     context.output = output.getvalue()
 
 

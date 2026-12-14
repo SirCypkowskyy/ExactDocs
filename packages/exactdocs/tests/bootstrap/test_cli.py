@@ -4,7 +4,7 @@ import io
 
 import pytest
 
-from exactdocs.bootstrap.cli import main as cli
+from exactdocs.bootstrap.cli import commands
 from exactdocs.identity.adapters.driven.memory import InMemoryFailedSignInLog
 
 GOOD = "correct horse battery staple"
@@ -12,7 +12,7 @@ GOOD = "correct horse battery staple"
 
 def run(monkeypatch: pytest.MonkeyPatch, stdin: str, *args: str) -> None:
     monkeypatch.setattr("sys.stdin", io.StringIO(stdin))
-    cli.app(["admin", "create", *args], exit_on_error=False, result_action="return_value")
+    commands.app(["admin", "create", *args], exit_on_error=False, result_action="return_value")
 
 
 def refused(monkeypatch: pytest.MonkeyPatch, stdin: str, *args: str) -> str:
@@ -50,7 +50,9 @@ def test_a_password_outside_the_bounds_names_both_bounds(
 
 def reset(monkeypatch: pytest.MonkeyPatch, stdin: str, *args: str) -> None:
     monkeypatch.setattr("sys.stdin", io.StringIO(stdin))
-    cli.app(["admin", "reset-password", *args], exit_on_error=False, result_action="return_value")
+    commands.app(
+        ["admin", "reset-password", *args], exit_on_error=False, result_action="return_value"
+    )
 
 
 def test_reset_password_changes_the_password_and_never_prints_it(
@@ -129,7 +131,7 @@ def test_serve_without_git_fails_fast_with_a_clear_message(
     monkeypatch.setenv("PATH", "")
 
     with pytest.raises(SystemExit) as raised:
-        cli.app(["serve"], exit_on_error=False, result_action="return_value")
+        commands.app(["serve"], exit_on_error=False, result_action="return_value")
 
     assert "git is not installed" in str(raised.value.code)
 
@@ -140,10 +142,10 @@ def test_serve_runs_one_process_even_when_web_concurrency_asks_for_more(
     """Jobs, their recovery and the tag lock assume one process (docs/architecture/jobs/)."""
     started: dict[str, object] = {}
     monkeypatch.setenv("WEB_CONCURRENCY", "4")
-    monkeypatch.setattr(cli, "_check_startup", lambda _settings: None)
-    monkeypatch.setattr(cli.uvicorn, "run", lambda *_args, **kwargs: started.update(kwargs))
+    monkeypatch.setattr(commands, "_check_startup", lambda _settings: None)
+    monkeypatch.setattr(commands.uvicorn, "run", lambda *_args, **kwargs: started.update(kwargs))
 
-    cli.app(["serve"], exit_on_error=False, result_action="return_value")
+    commands.app(["serve"], exit_on_error=False, result_action="return_value")
 
     assert started["workers"] == 1
     assert started["timeout_graceful_shutdown"] is None
@@ -155,10 +157,10 @@ def test_serve_on_postgresql_lets_web_concurrency_decide_and_bounds_shutdown(
     """On PostgreSQL each worker is a process of its own (#103); a stop must not hang."""
     started: dict[str, object] = {}
     monkeypatch.setenv("EXACTDOCS_DATABASE_URL", "postgresql://u:p@db/x")
-    monkeypatch.setattr(cli, "_check_startup", lambda _settings: None)
-    monkeypatch.setattr(cli.uvicorn, "run", lambda *_args, **kwargs: started.update(kwargs))
+    monkeypatch.setattr(commands, "_check_startup", lambda _settings: None)
+    monkeypatch.setattr(commands.uvicorn, "run", lambda *_args, **kwargs: started.update(kwargs))
 
-    cli.app(["serve"], exit_on_error=False, result_action="return_value")
+    commands.app(["serve"], exit_on_error=False, result_action="return_value")
 
     assert started["workers"] is None  # uvicorn reads WEB_CONCURRENCY
     assert started["timeout_graceful_shutdown"] == 30
@@ -166,7 +168,7 @@ def test_serve_on_postgresql_lets_web_concurrency_decide_and_bounds_shutdown(
 
 def user(monkeypatch: pytest.MonkeyPatch, stdin: str, *args: str) -> None:
     monkeypatch.setattr("sys.stdin", io.StringIO(stdin))
-    cli.app(["user", *args], exit_on_error=False, result_action="return_value")
+    commands.app(["user", *args], exit_on_error=False, result_action="return_value")
 
 
 def test_user_create_needs_the_setup_first(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -228,7 +230,7 @@ def test_user_disable_refuses_the_last_admin_and_an_unknown_name(
 
 
 def modes(*args: str) -> None:
-    cli.app(["ai", "modes", *args], exit_on_error=False, result_action="return_value")
+    commands.app(["ai", "modes", *args], exit_on_error=False, result_action="return_value")
 
 
 def test_ai_modes_sets_lists_and_resets_a_groups_rule(capsys: pytest.CaptureFixture[str]) -> None:

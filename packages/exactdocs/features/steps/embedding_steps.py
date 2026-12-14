@@ -19,7 +19,7 @@ from behave import given, then, when
 from behave.runner import Context
 from fastapi.testclient import TestClient
 
-from exactdocs.bootstrap.cli import main as cli
+from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings
@@ -318,7 +318,7 @@ def step_estimate(context: Context) -> None:
     env = {"EXACTDOCS_DATA_DIR": str(context.settings.data_dir), **context.ai_env}
     with patch.dict(os.environ, env), redirect_stdout(output), redirect_stderr(output):
         try:
-            cli.app(["ai", "estimate"], exit_on_error=False, result_action="return_value")
+            commands.app(["ai", "estimate"], exit_on_error=False, result_action="return_value")
             context.exit_code = 0
         except SystemExit as exc:
             context.exit_code = exc.code

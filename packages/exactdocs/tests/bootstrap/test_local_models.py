@@ -24,7 +24,7 @@ from exactdocs.bootstrap.ai.models import (
     configured_ai,
 )
 from exactdocs.bootstrap.ai.startup import _warn_undeclared_local, rerank_limits
-from exactdocs.bootstrap.cli import main as cli
+from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli.models_pull import pull
 from exactdocs.bootstrap.constants import (
     CROSS_ENCODER_MAX_TOKENS,
@@ -382,11 +382,11 @@ def test_the_pull_command_reports_each_model_and_fails_when_one_failed(
     monkeypatch.setenv("EXACTDOCS_MODELS_DIR", str(tmp_path))
     hub = FakeHub(models_dir)
     monkeypatch.setattr(
-        cli, "pull_models", lambda models, into, **_: pull(models, into, download=hub)
+        commands, "pull_models", lambda models, into, **_: pull(models, into, download=hub)
     )
 
     with pytest.raises(SystemExit) as exited:
-        cli.app(
+        commands.app(
             ["models", "pull", EMBEDDING, "acme/not-a-model"],
             exit_on_error=False,
             result_action="return_value",
@@ -403,9 +403,11 @@ def test_the_pull_command_pulls_the_two_defaults_when_none_is_named(
 ) -> None:
     monkeypatch.setenv("EXACTDOCS_MODELS_DIR", str(tmp_path))
     asked: list[Sequence[str]] = []
-    monkeypatch.setattr(cli, "pull_models", lambda models, _into, **_: asked.append(models) or [])
+    monkeypatch.setattr(
+        commands, "pull_models", lambda models, _into, **_: asked.append(models) or []
+    )
 
-    cli.app(["models", "pull"], exit_on_error=False, result_action="return_value")
+    commands.app(["models", "pull"], exit_on_error=False, result_action="return_value")
 
     assert asked == [("BAAI/bge-small-en-v1.5", "Xenova/ms-marco-MiniLM-L-6-v2")]
 

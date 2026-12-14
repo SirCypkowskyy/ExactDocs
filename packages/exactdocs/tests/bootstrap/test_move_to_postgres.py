@@ -25,7 +25,7 @@ from sqlalchemy.engine import make_url
 
 import integration
 from databases import ADMIN_URL, PostgresDatabase, postgres_database
-from exactdocs.bootstrap.cli import main as cli
+from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli import move_to_postgres as move
 from exactdocs.bootstrap.cli.move_to_postgres import (
     MoveError,
@@ -391,7 +391,7 @@ def test_a_local_command_while_a_move_copies_says_so_without_a_traceback(
     monkeypatch.setenv("EXACTDOCS_DATA_DIR", str(data))
 
     with instance_exclusively(data / "exactdocs.db"), pytest.raises(SystemExit) as stopped:
-        cli.app(["reindex"], exit_on_error=False, result_action="return_value")
+        commands.app(["reindex"], exit_on_error=False, result_action="return_value")
 
     assert isinstance(stopped.value.code, str)
     assert stopped.value.code.startswith("exactdocs: `exactdocs move-to-postgresql` is copying")

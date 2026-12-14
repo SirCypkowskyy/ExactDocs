@@ -1,6 +1,6 @@
 """The ``exactdocs`` command line and what its commands do.
 
-- ``main``: the ``exactdocs`` commands and the ``exactdocs`` script's entry point.
+- ``commands``: the ``exactdocs`` commands and the ``exactdocs`` script's entry point.
 - ``library``: what the library, docs and token commands do through ``ApiClient``.
 - ``client``: stored credentials and the REST API client the commands use.
 - ``backup``: ``exactdocs backup`` and ``exactdocs restore``.

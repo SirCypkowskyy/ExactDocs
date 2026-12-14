@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from databases import postgres_database
-from exactdocs.bootstrap.cli import main as cli
+from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
@@ -108,7 +108,7 @@ def _exactdocs(data_dir: Path, *args: str) -> tuple[int, str]:
         os.environ.pop("EXACTDOCS_DATABASE_URL", None)
         os.environ.pop("EXACTDOCS_SECRET_KEY", None)
         try:
-            cli.app(list(args), exit_on_error=False, result_action="return_value")
+            commands.app(list(args), exit_on_error=False, result_action="return_value")
         except SystemExit as exc:
             if isinstance(exc.code, str):
                 output.write(exc.code)

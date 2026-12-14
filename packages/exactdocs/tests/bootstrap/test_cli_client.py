@@ -13,9 +13,8 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
-from exactdocs.bootstrap.cli import client
+from exactdocs.bootstrap.cli import client, commands
 from exactdocs.bootstrap.cli import library as cli_library
-from exactdocs.bootstrap.cli import main as cli
 from exactdocs.bootstrap.cli.client import (
     ApiClient,
     ApiError,
@@ -182,7 +181,7 @@ def test_the_default_config_path_is_in_the_user_config_dir() -> None:
 
 
 # Local commands open the database; every other command must go through the REST client.
-def _commands(app: Any = cli.app, prefix: str = "") -> dict[str, Any]:
+def _commands(app: Any = commands.app, prefix: str = "") -> dict[str, Any]:
     """Flatten the cyclopts app into ``{"admin create": function}`` (uses a private attribute)."""
     found: dict[str, Any] = {}
     for name, sub in app._commands.items():  # ruff: ignore[private-member-access]
@@ -226,7 +225,7 @@ def test_the_client_modules_stay_free_of_the_server() -> None:
 
 
 def test_the_helpers_of_the_remote_commands_stay_free_of_the_server() -> None:
-    for helper in (cli._session, cli._credential, cli._call, cli._api):  # ruff: ignore[private-member-access]
+    for helper in (commands._session, commands._credential, commands._call, commands._api):  # ruff: ignore[private-member-access]
         source = inspect.getsource(helper)
         for forbidden in ("Container", "Settings", "_build(", "_run(", "sqlalchemy"):
             assert forbidden not in source, helper.__name__

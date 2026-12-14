@@ -12,7 +12,7 @@ from typing import Any
 from behave import then, when
 from behave.runner import Context
 
-CLI = "from exactdocs.bootstrap.cli.main import main; main()"
+CLI = "from exactdocs.bootstrap.cli.commands import main; main()"
 FRAMES = [
     {
         "jsonrpc": "2.0",

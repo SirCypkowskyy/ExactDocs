@@ -14,8 +14,8 @@ import pytest
 import yaml
 from pydantic import SecretStr
 
+from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli import library as cli_library
-from exactdocs.bootstrap.cli import main as cli
 from exactdocs.bootstrap.cli.client import ApiClient
 from exactdocs.bootstrap.cli.library import (
     UsageError,
@@ -328,7 +328,9 @@ def test_an_instance_without_libraries_exports_an_empty_list() -> None:
 
 def test_the_command_is_remote_and_parses() -> None:
     assert "sources export" not in LOCAL_COMMANDS
-    cli.app.parse_args(["sources", "export", "--output", "f.yaml", "--force"], exit_on_error=False)
+    commands.app.parse_args(
+        ["sources", "export", "--output", "f.yaml", "--force"], exit_on_error=False
+    )
 
 
 # --- against the app ---------------------------------------------------------------------------

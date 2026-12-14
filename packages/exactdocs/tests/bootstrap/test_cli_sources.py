@@ -11,8 +11,8 @@ import pytest
 from pydantic import SecretStr
 
 from exactdocs.bootstrap.cli import client as client_module
+from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli import library as cli_library
-from exactdocs.bootstrap.cli import main as cli
 from exactdocs.bootstrap.cli.client import ApiClient, ApiError, ClientError
 from exactdocs.bootstrap.cli.library import (
     SourcesFailedError,
@@ -197,7 +197,7 @@ def test_a_yaml_date_is_sent_as_text_for_the_server_to_judge(tmp_path: Path) -> 
 def test_the_commands_are_remote_and_parse() -> None:
     assert not {"sources plan", "sources apply"} & LOCAL_COMMANDS
     for line in ("sources plan f.yaml --json", "sources apply f.yaml --prune --json"):
-        cli.app.parse_args(line.split(), exit_on_error=False)
+        commands.app.parse_args(line.split(), exit_on_error=False)
 
 
 def _applied(libraries: list[str]) -> dict[str, object]:

@@ -126,7 +126,7 @@ def tls_verify(network: OutboundNetwork) -> ssl.SSLContext | bool:
 def publish(network: OutboundNetwork, environ: MutableMapping[str, str] = os.environ) -> None:
     """Write the resolution into the standard variables, for libraries that read only them.
 
-    Called once when the command line starts (``cli.main``), so an ``EXACTDOCS_`` override
+    Called once when the command line starts (``cli.commands``), so an ``EXACTDOCS_`` override
     reaches them too, in the server's worker processes as well (they inherit the environment).
     Variables the resolution leaves unset are left as they are.
 

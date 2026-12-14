@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from fastmcp import Client
 
-from exactdocs.bootstrap.cli import main as cli
+from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli.client import ClientError, resolve_url
 from exactdocs.bootstrap.cli.mcp_config import render
 from exactdocs.bootstrap.constants import CLIENTS, EXIT_USAGE, SKILL_PATH
@@ -25,7 +25,7 @@ CASES = [(c, mode) for c in CLIENTS for mode in ("http", "stdio", "http-with-tok
 
 
 def run(args: list[str]) -> None:
-    cli.app(args, exit_on_error=False, result_action="return_value")
+    commands.app(args, exit_on_error=False, result_action="return_value")
 
 
 def _extension(client: str) -> str:

@@ -13,7 +13,7 @@ from fastmcp import Client
 from fastmcp.client.client import CallToolResult
 from fastmcp.client.transports import StreamableHttpTransport
 
-from exactdocs.bootstrap.cli import main as cli
+from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli.client import ClientConfig
 
 HORSE = "correct horse battery staple"
@@ -28,7 +28,7 @@ def step_logged_in(context: Context) -> None:
         patch("sys.stdin", io.StringIO(HORSE + "\n")),
         redirect_stdout(io.StringIO()),
     ):
-        cli.app(args, exit_on_error=False, result_action="return_value")
+        commands.app(args, exit_on_error=False, result_action="return_value")
         context.stored_token = ClientConfig.resolve().token
 
 
@@ -37,7 +37,9 @@ def step_config(context: Context, options: str) -> None:
     output = io.StringIO()
     env = {"EXACTDOCS_CLIENT_CONFIG": str(context.config_file)}
     with patch.dict(os.environ, env), redirect_stdout(output):
-        cli.app(["config", *options.split()], exit_on_error=False, result_action="return_value")
+        commands.app(
+            ["config", *options.split()], exit_on_error=False, result_action="return_value"
+        )
     context.output = output.getvalue()
 
 
@@ -51,7 +53,9 @@ def step_config_password(context: Context, options: str) -> None:
         redirect_stdout(output),
         redirect_stderr(errors),
     ):
-        cli.app(["config", *options.split()], exit_on_error=False, result_action="return_value")
+        commands.app(
+            ["config", *options.split()], exit_on_error=False, result_action="return_value"
+        )
     context.output = output.getvalue()
     context.errors = errors.getvalue()
 

@@ -133,7 +133,7 @@ def serve(
         return
     _check_startup(settings)
     uvicorn.run(
-        "exactdocs.bootstrap.cli.main:asgi_app",
+        "exactdocs.bootstrap.cli.commands:asgi_app",
         factory=True,
         host=host or settings.host,
         port=port or settings.port,

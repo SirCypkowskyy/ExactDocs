@@ -112,6 +112,12 @@ packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	extra-class	ApiError	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	extra-class	ClientConfig	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	extra-class	ClientTimeoutError	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	module-size	lines	288
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	_mode_subject	1
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	_read_credentials	1
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	_read_login	2
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	_reindex	1
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	config.work	4
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	module-size	lines	1946
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_checked	2
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_chunking	2
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_follow	1
@@ -188,12 +194,6 @@ packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	extra-class	_AnchorRef
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	extra-class	_ExportDumper	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	extra-class	_NoAliasLoader	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	module-size	lines	1477
-packages/exactdocs/src/exactdocs/bootstrap/cli/main.py	builder-tuple	_mode_subject	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/main.py	builder-tuple	_read_credentials	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/main.py	builder-tuple	_read_login	2
-packages/exactdocs/src/exactdocs/bootstrap/cli/main.py	builder-tuple	_reindex	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/main.py	builder-tuple	config.work	4
-packages/exactdocs/src/exactdocs/bootstrap/cli/main.py	module-size	lines	1946
 packages/exactdocs/src/exactdocs/bootstrap/cli/models_pull.py	builder-tuple	default_models	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/models_pull.py	class-helper	_pull_one	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/models_pull.py	class-helper	default_models	1

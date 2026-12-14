@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from exactdocs.bootstrap.cli import main as cli
+from exactdocs.bootstrap.cli import commands
 
 PIN = json.loads(
     (Path(__file__).parents[1] / "contracts" / "context7" / "cli" / "ctx7-cli.json").read_text(
@@ -22,7 +22,7 @@ IMPLEMENTED = [name for name, pin in PIN["commands"].items() if pin["exactdocs"]
 def _help(command: str) -> str:
     out = io.StringIO()
     with redirect_stdout(out):
-        cli.app([command, "--help"], exit_on_error=False, result_action="return_value")
+        commands.app([command, "--help"], exit_on_error=False, result_action="return_value")
     # FORCE_COLOR (set in CI) styles the argument names; compare the plain text.
     return ANSI.sub("", out.getvalue())
 

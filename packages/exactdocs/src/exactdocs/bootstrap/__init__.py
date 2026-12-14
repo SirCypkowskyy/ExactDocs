@@ -5,12 +5,19 @@ entry points.
 
 What goes where:
 
-- ``container``, ``settings``, ``http``, ``mcp``, ``constants`` and ``cancellation`` stay at the
-  top: the container itself, its settings, the two servers it serves and what all of them share.
-- ``wiring/``: how the container builds each domain module.
-- ``bridges/`` and ``connections/``: adapters that let one domain call another through ports.
-- ``access/``: who may do what: callers, sign-in, MCP OAuth and the instance's secrets.
-- ``serving/``: what REST and MCP need around the domains while they answer.
+- ``container``, ``settings``, ``http``, ``mcp``, ``constants``, ``errors`` and ``cancellation``
+  stay at the top: the container itself, its settings, the two servers it serves and what all of
+  them share.
+- ``wiring/``: how the container builds each domain module, and the worker and release check
+  it runs beside them.
+- ``bridges/``: adapters that connect one domain's driven port to another domain's driving port.
+- ``connections/``: the set of bridges one domain is built with, made from the modules of the
+  domains it asks.
+- ``operations/``: use cases that need two domains, built on the driving ports of both.
+- ``access/``: who may do what: callers, library roles, sign-in and MCP OAuth.
+- ``secrets/``: the instance's secret key and what is sealed or derived with it.
+- ``serving/``: what REST and MCP need around the domains while they answer requests: the
+  REST envelope, probes, tool arguments, usage counting and the release check.
 - ``storage/``: the application database and the files beside it; ``migrations/``: its
   Alembic revisions.
 - ``indexes/``: which search and vector backends the settings pick.
