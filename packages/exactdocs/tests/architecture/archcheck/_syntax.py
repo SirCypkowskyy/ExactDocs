@@ -37,6 +37,18 @@ def docstring_text(node: ast.stmt | None) -> str | None:
     return None
 
 
+def is_docstring(node: ast.stmt | None) -> bool:
+    """Tell whether a statement is a bare string literal (an attribute docstring).
+
+    Args:
+        node: The statement after an assignment, or None at the end of a body.
+
+    Returns:
+        True when ``node`` is a string expression statement.
+    """
+    return docstring_text(node) is not None
+
+
 def attribute_docstrings(body: list[ast.stmt]) -> Iterator[tuple[ast.stmt, str | None]]:
     """Pair each statement of a body with the string literal on the next line.
 

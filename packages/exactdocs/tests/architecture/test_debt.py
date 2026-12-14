@@ -9,9 +9,8 @@ import yaml
 
 from archcheck import constants, read_sources
 from archcheck.constants import ADOPTED, ADOPTED_TUPLES, CHECKER, DEBT_SHARDS
-from archcheck.debt import parse_ledger
+from archcheck.debt import join, parse_ledger
 from archcheck.report import analyze
-from archcheck.shards import join
 from check_debt import main, verify
 from debt_repo import CATALOG, commit, observed, record, row, size
 from fixture_repo import git

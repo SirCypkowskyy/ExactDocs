@@ -16,5 +16,7 @@ packages/exactdocs-kernel/src/exactdocs_kernel/network.py	class-helper	_split_po
 packages/exactdocs-kernel/src/exactdocs_kernel/network.py	class-helper	_usable_proxy	1
 packages/exactdocs-kernel/src/exactdocs_kernel/network.py	class-helper	_with_scheme	1
 packages/exactdocs-kernel/src/exactdocs_kernel/network.py	module-size	lines	223
+packages/exactdocs-kernel/src/exactdocs_kernel/pagination.py	single-importer	decode_cursor	1
+packages/exactdocs-kernel/src/exactdocs_kernel/pagination.py	single-importer	encode_cursor	1
 packages/exactdocs-kernel/src/exactdocs_kernel/pagination.py	wrong-declaration	CursorWithOffsetError	1
 packages/exactdocs-kernel/src/exactdocs_kernel/pagination.py	wrong-declaration	InvalidCursorError	1

@@ -31,6 +31,11 @@ class Module:
         return ".".join(parts)
 
     @property
+    def package(self) -> str:
+        """Package its relative imports start from: itself for ``__init__.py``, else its parent."""
+        return self.name if self.path.stem == "__init__" else self.name.rpartition(".")[0]
+
+    @property
     def layout(self) -> Layout:
         """Shared interpretation of this module's import path."""
         return Layout.parse(self.name)

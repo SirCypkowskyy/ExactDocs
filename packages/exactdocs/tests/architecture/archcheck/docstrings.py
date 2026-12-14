@@ -43,6 +43,7 @@ from archcheck._statements import assignments, bodies
 from archcheck._syntax import attribute_docstrings, definitions, docstring_text
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
+from archcheck.rules import Rule
 
 
 def places(module: Module, path: str) -> Iterator[Place]:
@@ -160,7 +161,7 @@ def _pairs(before: list[Place], after: list[Place]) -> Iterator[tuple[Place, Pla
     yield from ((old, None) for old in before)
 
 
-def _lost(rule: str, place: Place, lead: str, lines: list[str]) -> Violation:
+def _lost(rule: Rule, place: Place, lead: str, lines: list[str]) -> Violation:
     """Build a finding that shows the lost lines under one lead line.
 
     Args:
@@ -206,13 +207,13 @@ def lost_docstrings(
             continue
         if head is None:
             lines = [f"-{row}" for row in base.text.splitlines()]
-            found.append(_lost("docstring-gone", base, "is gone with its text:", lines))
+            found.append(_lost(Rule.DOCSTRING_GONE, base, "is gone with its text:", lines))
         elif head.text is None:
             found.append(
                 Violation(
                     path=head.path,
                     line=head.line,
-                    rule="docstring-removed",
+                    rule=Rule.DOCSTRING_REMOVED,
                     symbol=head.name or "module",
                 )
             )
@@ -221,5 +222,5 @@ def lost_docstrings(
                 base.text.splitlines(), head.text.splitlines(), lineterm="", n=0
             )
             lines = [row for row in list(diff)[2:] if not row.startswith("@@")]
-            found.append(_lost("docstring-shortened", head, "lost text:", lines))
+            found.append(_lost(Rule.DOCSTRING_SHORTENED, head, "lost text:", lines))
     return sorted(found)

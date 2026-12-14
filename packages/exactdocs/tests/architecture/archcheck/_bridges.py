@@ -9,6 +9,7 @@ from archcheck._statements import statements
 from archcheck.constants import BRIDGE_DIRECTIONS, BRIDGE_ROOT
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
+from archcheck.rules import Rule
 
 
 def _side(target: str) -> tuple[str, str] | None:
@@ -79,7 +80,7 @@ def bridges(module: Module, index: Index) -> Iterator[tuple[str, list[list[str]]
                 Violation(
                     path=str(module.path),
                     line=node.lineno,
-                    rule="bridge-location" if not inside else "bridge-unresolved",
+                    rule=Rule.BRIDGE_LOCATION if not inside else "bridge-unresolved",
                     symbol=node.name,
                 )
             )
@@ -88,7 +89,7 @@ def bridges(module: Module, index: Index) -> Iterator[tuple[str, list[list[str]]
                 Violation(
                     path=str(module.path),
                     line=node.lineno,
-                    rule="bridge-consumer",
+                    rule=Rule.BRIDGE_CONSUMER,
                     symbol=f"{node.name}:{'+'.join(sorted(consumers))}",
                 )
             )
@@ -97,7 +98,7 @@ def bridges(module: Module, index: Index) -> Iterator[tuple[str, list[list[str]]
                 Violation(
                     path=str(module.path),
                     line=node.lineno,
-                    rule="bridge-direction",
+                    rule=Rule.BRIDGE_DIRECTION,
                     symbol=f"{node.name}:{consumer}->{provider}",
                 )
             )

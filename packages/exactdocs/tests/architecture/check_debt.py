@@ -3,8 +3,6 @@
 import argparse
 import json
 import os
-import shutil
-import subprocess  # ruff: ignore[suspicious-subprocess-import]  # read local Git objects
 import sys
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
@@ -26,26 +24,14 @@ from archcheck.debt import (
     check_changes,
     check_snapshot,
     delta,
+    join,
     measure,
     parse_ledger,
+    split,
 )
 from archcheck.docstrings import lost_docstrings
-from archcheck.shards import join, split
-
-
-def git(root: Path, *args: str) -> str:
-    """Read Git output without stripping the ledger's final newline."""
-    binary = shutil.which("git")
-    if not binary:
-        message = "git is required to compare architecture debt"
-        raise RuntimeError(message)
-    result = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]  # no shell
-        [binary, *args], cwd=root, capture_output=True, check=False
-    )
-    if result.returncode:
-        message = f"git {' '.join(args)}: {result.stderr.decode()}"
-        raise RuntimeError(message)
-    return result.stdout.decode()
+from archcheck.rules import Rule
+from local_git import git
 
 
 def ledger(
@@ -126,14 +112,16 @@ def changed_sources(root: Path, sha: str) -> Changed:
     The merge base keeps a docstring that the base branch added since out of the comparison.
     The head side is the working tree, like the reports.
     """
-    start = git(root, "merge-base", sha, "HEAD").strip()
-    fields = git(root, "diff", "--name-status", "-M", "-z", start, "--", "packages").split("\0")
+    start = git(root, "merge-base", sha, "HEAD").decode().strip()
+    names = git(root, "diff", "--name-status", "-M", "-z", start, "--", "packages")
+    fields = names.decode().split("\0")
     change = Changed([], [], {})
     while len(fields) > 1:
         status, old, *fields = fields
         new = fields.pop(0) if status.startswith("R") else old
         if status[0] in "MTRD" and _is_source(old):
-            change.before.append(parse(PurePosixPath(old), git(root, "show", f"{start}:{old}")))
+            text = git(root, "show", f"{start}:{old}").decode()
+            change.before.append(parse(PurePosixPath(old), text))
         if status[0] in "MTRA" and _is_source(new):
             change.after.append(parse(PurePosixPath(new), (root / new).read_bytes().decode()))
         if status.startswith("R"):
@@ -150,7 +138,7 @@ def docstring_findings(root: Path, sha: str) -> list[str]:
     change = changed_sources(root, sha)
     docs = lost_docstrings(change.before, change.after, change.renamed)
     sys.stdout.write("".join(f"{item}\n" for item in docs))
-    removed = [item for item in docs if item.rule == "docstring-removed"]
+    removed = [item for item in docs if item.rule == Rule.DOCSTRING_REMOVED]
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         for item in docs:
             level = "error" if item in removed else "warning"
@@ -176,7 +164,8 @@ def verify(root: Path, base: str | None) -> None:
 
 def commit_of(root: Path, base: str) -> str:
     """Resolve a revision to a commit without letting it be read as an option."""
-    return git(root, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}").strip()
+    sha = git(root, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}")
+    return sha.decode().strip()
 
 
 def check_ledger(root: Path, base: str | None) -> None:
@@ -208,13 +197,13 @@ def check_ledger(root: Path, base: str | None) -> None:
         message = "Missing base revision"
         raise ValueError(message)
     sha = commit_of(root, base)
-    existing = set(git(root, "ls-tree", "-r", "-z", "--name-only", sha).split("\0"))
+    existing = set(git(root, "ls-tree", "-r", "-z", "--name-only", sha).decode().split("\0"))
     if CHECKER.as_posix() not in existing:
         sys.stdout.write(f"No checker at {sha}. Verified the initial {len(actual)} findings.\n")
         return
 
     def show(name: str) -> str:
-        return git(root, "show", f"{sha}:{name}")
+        return git(root, "show", f"{sha}:{name}").decode()
 
     before, previous = ledger(existing, show, flat=True)
     check_changes(
