@@ -19,10 +19,11 @@ A list counts when two or more code-quoted values are joined by "or", or follow 
   or a longer one that ends in ``/``.
 
 Known limits. The rule misses a description held in a constant or built by an expression, a
-list written without code quotes, a list joined only by commas or "and", and a field typed
-through an alias of ``str``. ``DOCUMENTED_ENUM_EXCEPTIONS`` in ``constants.py`` holds the
-reviewed false positives the filters above let through, by domain and qualified name, so
-moving a module keeps its entry.
+list written without code quotes, and a list joined only by commas or "and". An alias of
+``str`` (``type X = str`` or ``X: TypeAlias = str``) is reported itself, from its docstring or
+the comments beside it; a field typed through it is not. ``DOCUMENTED_ENUM_EXCEPTIONS`` in
+``constants.py`` holds the reviewed false positives the filters above let through, by domain
+and qualified name, so moving a module keeps its entry.
 """
 
 import ast
@@ -185,6 +186,39 @@ def _candidates(module: Module) -> Iterator[tuple[int, str, str]]:
                 yield node.lineno, f"{name}.{arg.arg}", text
 
 
+def _aliases(module: Module) -> Iterator[tuple[int, str, str]]:
+    """Every module-level alias of ``str`` with its docstring and the comments beside it.
+
+    Args:
+        module: The parsed source.
+
+    Yields:
+        Line, name and documentation of each ``type X = str`` or ``X: TypeAlias = str``.
+    """
+    lines = module.source.splitlines()
+    body = module.tree.body
+    for statement, following in zip(body, [*body[1:], None], strict=True):
+        match statement:
+            case ast.TypeAlias(name=ast.Name(id=name), value=value) if _is_text(value):
+                pass
+            case ast.AnnAssign(
+                target=ast.Name(id=name), annotation=kind, value=ast.expr() as value
+            ) if name_of(kind) == "TypeAlias" and _is_text(value):
+                pass
+            case _:
+                continue
+        match following:
+            case ast.Expr(value=ast.Constant(value=str(text))):
+                pass
+            case _:
+                text = ""
+        start = statement.lineno - 1
+        while start and lines[start - 1].lstrip().startswith("#"):
+            start -= 1
+        comments = [line.partition("#")[2] for line in lines[start : statement.end_lineno]]
+        yield statement.lineno, name, " ".join([text, *comments])
+
+
 def documented_enums(module: Module) -> Iterator[Violation]:
     """Report each text field or parameter whose documentation lists a closed set of values.
 
@@ -194,7 +228,7 @@ def documented_enums(module: Module) -> Iterator[Violation]:
     Yields:
         One ``documented-enum`` finding per field or parameter, named ``Owner.field``.
     """
-    for line, symbol, text in _candidates(module):
+    for line, symbol, text in (*_candidates(module), *_aliases(module)):
         values = listed_values(text)
         if values and f"{module.domain}:{symbol}" not in DOCUMENTED_ENUM_EXCEPTIONS:
             yield module.violation(
