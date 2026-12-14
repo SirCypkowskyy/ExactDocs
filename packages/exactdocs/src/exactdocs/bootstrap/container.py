@@ -18,7 +18,7 @@ from exactdocs.bootstrap._operations import LibraryOperations
 from exactdocs.bootstrap._read_side import ReadSide
 from exactdocs.bootstrap._worker import build_worker
 from exactdocs.bootstrap.access.sign_in import SignInStandIns, revalidating
-from exactdocs.bootstrap.access.unrestricted import OpenAccess
+from exactdocs.bootstrap.access.unrestricted import UnrestrictedAccess
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
 from exactdocs.bootstrap.cancellation import being_cancelled
 from exactdocs.bootstrap.constants import (
@@ -239,7 +239,7 @@ class ReadOnlyContainer:
         read = ReadSide.build(
             engine,
             settings,
-            access=OpenAccess(),
+            access=UnrestrictedAccess(),
             read_only=True,
             spend_engine=spend_engine,
             index_backends=backends,

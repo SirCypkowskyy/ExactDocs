@@ -45,7 +45,9 @@ try:  # ruff: ignore[too-many-statements-in-try-clause]
     # shortcut: a base before the #896 serving move has rest at the top; drop once develop has it.
     try:
         from exactdocs.bootstrap.serving.rest import v1_openapi_json
-    except ModuleNotFoundError:
+    except ModuleNotFoundError as error:
+        if error.name != "exactdocs.bootstrap.serving":
+            raise
         from exactdocs.bootstrap.rest import v1_openapi_json  # ty: ignore[import-not-found]
     from exactdocs.bootstrap.settings import AiSettings, Settings
     from exactdocs.catalog.dtos import (

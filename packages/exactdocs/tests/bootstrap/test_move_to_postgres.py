@@ -27,7 +27,6 @@ import integration
 from databases import ADMIN_URL, PostgresDatabase, postgres_database
 from exactdocs.bootstrap import cli
 from exactdocs.bootstrap import move_to_postgres as move
-from exactdocs.bootstrap.access.secret_box import FernetSecretBox
 from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE, KEY_FILE, MOVE_TARGET_PREFIXES
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.errors import StartupError
@@ -39,6 +38,7 @@ from exactdocs.bootstrap.move_to_postgres import (
     is_copied,
     move_to_postgres,
 )
+from exactdocs.bootstrap.secrets.box import FernetSecretBox
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage import instance_lock
 from exactdocs.bootstrap.storage.database import schema_head

@@ -9,7 +9,6 @@ from exactdocs.bootstrap.access.caller import (
     current_api_identity,
     current_external_identity,
 )
-from exactdocs.bootstrap.access.instance_secrets import secret_box
 from exactdocs.bootstrap.access.sign_in import (
     SignInStandIns,
     cloudflare_access,
@@ -22,6 +21,7 @@ from exactdocs.bootstrap.bridges import (
     IdentitySearchers,
 )
 from exactdocs.bootstrap.constants import SIGN_IN_TOKENS_PURPOSE
+from exactdocs.bootstrap.secrets.instance import secret_box
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import is_postgres
 from exactdocs.identity import IdentityModule

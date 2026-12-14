@@ -84,15 +84,15 @@ sits outside its group. Callers import every bridge from `exactdocs.bootstrap.br
 The composition root composes it instead of adding a bridge against the direction: it wraps the
 catalog's driving port and asks the other domain's driving port once per page.
 
-- `ListLibrariesByAi` (`bootstrap/serving/library_filters.py`) turns retrieval's AI switch into the IDs the
+- `ListLibrariesByAi` (`bootstrap/operations/library_filters.py`) turns retrieval's AI switch into the IDs the
   catalog lists.
-- `ListVersionsWithChunks` (`bootstrap/serving/version_counts.py`) adds retrieval's chunk and embedded-chunk
+- `ListVersionsWithChunks` (`bootstrap/operations/version_counts.py`) adds retrieval's chunk and embedded-chunk
   counts of a whole page of versions (`CountVersionChunks`) to the catalog's list, which counts the
   articles itself (#513).
 
 ### Secrets: one box, one port per domain
 
-The instance's secret box is `bootstrap/access/secret_box.py:FernetSecretBox`:
+The instance's secret box is `bootstrap/secrets/box.py:FernetSecretBox`:
 
 - Fernet keyed from `EXACTDOCS_SECRET_KEY` with HKDF;
 - rotation through `EXACTDOCS_SECRET_KEY_PREVIOUS`;

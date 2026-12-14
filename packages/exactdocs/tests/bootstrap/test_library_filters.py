@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from exactdocs.bootstrap.serving.library_filters import ListLibrariesByAi
+from exactdocs.bootstrap.operations.library_filters import ListLibrariesByAi
 from exactdocs.catalog.dtos import LibraryList, ListLibrariesQuery
 
 OFF = frozenset({"/acme/off"})
