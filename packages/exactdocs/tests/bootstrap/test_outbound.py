@@ -132,7 +132,7 @@ async def test_the_start_says_how_it_connects_out_without_the_proxys_password(
     monkeypatch.setenv("EXACTDOCS_NO_PROXY", ".corp.example")
     container = Container.build(Settings())
 
-    with caplog.at_level(logging.INFO, logger="exactdocs.bootstrap.container"):
+    with caplog.at_level(logging.INFO, logger="exactdocs.bootstrap.network.clients"):
         async with container.running(jobs=False):
             pass
 

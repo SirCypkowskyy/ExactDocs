@@ -2,9 +2,9 @@
 
 from dataclasses import dataclass
 
-from exactdocs.bootstrap._network import outbound_network
 from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.bootstrap.ai.models import AiModels, ConfiguredAi, PydanticAiModels
+from exactdocs.bootstrap.network.clients import outbound_network
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.ports.driven import ModelFactory, SecretBox
 

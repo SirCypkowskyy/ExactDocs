@@ -6,6 +6,6 @@
 - ``wired_identity``: what ``identity`` returns: the domain with its policy and HTTP client.
 - ``ingestion``: the import pipeline, sharing its library locks with ingestion.
 - ``read_side``: the catalog and retrieval modules the server and read-only MCP tools share.
-- ``worker``: the DBOS worker connected to ingestion and the workflow database.
+- ``worker``: what runs beside requests: the DBOS worker and the release check.
 - ``executors``: the worker's executor IDs when processes share a PostgreSQL database.
 """

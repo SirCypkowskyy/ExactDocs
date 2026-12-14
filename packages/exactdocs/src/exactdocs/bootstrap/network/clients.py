@@ -1,14 +1,13 @@
 """Resolve outbound settings for the clients built at startup."""
 
-from functools import partial
-
-from sqlalchemy.ext.asyncio import AsyncEngine
+import logging
 
 from exactdocs.bootstrap.errors import StartupError
-from exactdocs.bootstrap.network.outbound import routed_transport
-from exactdocs.bootstrap.serving.release_check import ReleaseCheck
+from exactdocs.bootstrap.network.outbound import describe
 from exactdocs.bootstrap.settings import Settings
 from exactdocs_kernel import OutboundNetwork
+
+logger = logging.getLogger(__name__)
 
 
 def outbound_network(settings: Settings) -> OutboundNetwork:
@@ -30,18 +29,12 @@ def outbound_network(settings: Settings) -> OutboundNetwork:
         raise StartupError(str(error)) from None
 
 
-def release_check(settings: Settings, engine: AsyncEngine) -> ReleaseCheck:
-    """Apply the outbound policy to the optional release check.
+def log_outbound(settings: Settings) -> None:
+    """Say at start how outbound connections leave, when a proxy or a CA bundle is configured.
 
     Args:
-        settings: Release and proxy settings.
-        engine: Stores the operator's choice and the last check.
-
-    Returns:
-        The check, ready to start with the worker.
+        settings: The runtime configuration.
     """
-    return ReleaseCheck(
-        engine=engine,
-        configured=settings.update_check,
-        transport=partial(routed_transport, outbound_network(settings)),
-    )
+    network = outbound_network(settings)
+    if network.proxied or network.ca_bundle is not None:
+        logger.info("Outbound connections (#538): %s", describe(network))
