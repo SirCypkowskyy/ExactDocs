@@ -5,7 +5,11 @@ from typing import Any
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from exactdocs.retrieval.adapters.driving.http import C7Library, LibraryRetrievalIn
+from exactdocs.retrieval.adapters.driving.http import (
+    AccountRetrievalIn,
+    C7Library,
+    LibraryRetrievalIn,
+)
 from exactdocs.retrieval.constants import (
     AGENT_STEP_ARGUMENT_CHARS,
     CHARS_PER_TOKEN,
@@ -27,6 +31,7 @@ from exactdocs.retrieval.dtos import (
     SearchResultOut,
     SetLibraryRetrievalCommand,
 )
+from exactdocs.retrieval.models import RetrievalMode
 
 
 def field_schema(model: type[BaseModel], name: str) -> dict[str, Any]:
@@ -151,3 +156,30 @@ def test_a_heading_record_that_contradicts_a_first_part_is_refused(
 def test_a_part_index_is_never_negative() -> None:
     with pytest.raises(ValidationError):
         _chunk(["Guide"], [], part=-1)
+
+
+@pytest.mark.parametrize("model", [LibraryRetrievalIn, AccountRetrievalIn])
+def test_a_mode_is_read_in_any_case_and_an_unknown_one_stays_text(model: type[BaseModel]) -> None:
+    def read(mode: str) -> object:
+        return model.model_validate({"mode": mode}).model_dump()["mode"]
+
+    assert read("BM25") is RetrievalMode.BM25
+    assert read("  Hybrid_HyDE ") is RetrievalMode.HYBRID_HYDE
+    assert read("bm25") == "bm25"
+    unknown = read(" Fastest ")
+    assert (type(unknown), unknown) == (str, " Fastest ")
+    assert model.model_validate({}).model_dump()["mode"] is None
+    with pytest.raises(ValidationError):
+        read("x" * 300)
+
+
+@pytest.mark.parametrize("model", [LibraryRetrievalIn, AccountRetrievalIn])
+def test_the_schema_of_a_mode_lists_every_mode(model: type[BaseModel]) -> None:
+    schema = model.model_json_schema()
+    assert schema["$defs"]["RequestedMode"] == {
+        "type": "string",
+        "enum": ["bm25", "vector", "hybrid", "hybrid_hyde", "agentic"],
+    }
+    assert {"$ref": "#/$defs/RequestedMode", "maxLength": 256} in schema["properties"]["mode"][
+        "anyOf"
+    ]

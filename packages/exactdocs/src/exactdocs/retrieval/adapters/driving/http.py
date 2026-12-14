@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 from pydantic.alias_generators import to_camel
 
 from exactdocs.retrieval.adapters.driving._docs_text import format_docs
+from exactdocs.retrieval.adapters.driving._modes import RequestedMode
 from exactdocs.retrieval.constants import (
     _AT_VERSION,
     C7_VERSIONS_DESCRIPTION,
@@ -130,11 +131,9 @@ class LibraryRetrievalIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
 
-    mode: str | None = Field(default=None, max_length=MAX_NAME)
-    """`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`; it must be available with the
-    settings below (422 `mode_unavailable` names the missing model role otherwise). Null: the
-    instance's mode.
-    """
+    mode: RequestedMode | None = Field(default=None, max_length=MAX_NAME)
+    """The mode; it must be available with the settings below (422 `mode_unavailable` names the
+    missing model role otherwise). Null: the instance's mode."""
     ai_enabled: bool = True
     """False: nothing of the library is ever sent to an AI provider; its searches are BM25."""
     llm: str | None = Field(default=None, max_length=MAX_MODEL_REF)
@@ -884,9 +883,9 @@ class AccountRetrievalIn(BaseModel):
 
     model_config = ConfigDict(use_attribute_docstrings=True)
 
-    mode: str | None = Field(default=None, max_length=MAX_NAME)
-    """`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`: one the account may use and that
-    can run now. Null clears it: the library's mode applies again, else the instance's."""
+    mode: RequestedMode | None = Field(default=None, max_length=MAX_NAME)
+    """A mode the account may use and that can run now. Null clears it: the library's mode
+    applies again, else the instance's."""
 
 
 class ModeRuleIn(BaseModel):

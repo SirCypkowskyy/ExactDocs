@@ -14362,15 +14362,14 @@
           "mode": {
             "anyOf": [
               {
-                "type": "string",
+                "$ref": "#/components/schemas/RequestedMode",
                 "maxLength": 256
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Mode",
-            "description": "`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`: one the account may use and that\ncan run now. Null clears it: the library's mode applies again, else the instance's."
+            "description": "A mode the account may use and that can run now. Null clears it: the library's mode\napplies again, else the instance's."
           }
         },
         "type": "object",
@@ -18583,15 +18582,14 @@
           "mode": {
             "anyOf": [
               {
-                "type": "string",
+                "$ref": "#/components/schemas/RequestedMode",
                 "maxLength": 256
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Mode",
-            "description": "`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`; it must be available with the\nsettings below (422 `mode_unavailable` names the missing model role otherwise). Null: the\ninstance's mode."
+            "description": "The mode; it must be available with the settings below (422 `mode_unavailable` names the\nmissing model role otherwise). Null: the instance's mode."
           },
           "ai_enabled": {
             "type": "boolean",
@@ -21467,6 +21465,16 @@
         ],
         "title": "RepositoryRefs",
         "description": "What a repository offers as a ref, for the picker: its branches and its tags, by name."
+      },
+      "RequestedMode": {
+        "type": "string",
+        "enum": [
+          "bm25",
+          "vector",
+          "hybrid",
+          "hybrid_hyde",
+          "agentic"
+        ]
       },
       "RerankWith": {
         "type": "string",
