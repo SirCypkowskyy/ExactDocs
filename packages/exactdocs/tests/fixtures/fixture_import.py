@@ -89,16 +89,18 @@ def importer(container: Container) -> ImportVersionUseCase:
     )
 
 
-async def import_fixture(container: Container, docs_repo: DocsRepo) -> None:
+async def import_fixture(
+    container: Container, docs_repo: DocsRepo, *, library: str = LIBRARY, include: str = "docs/"
+) -> None:
     """Create the library and import every version into ``container``, which must be running."""
     await container.catalog.create_library(
         CreateLibraryCommand(
-            id=LIBRARY,
+            id=library,
             title="Docs",
             source_url=docs_repo.file_url,
             host=HostKind.GIT,
             default_branch="main",
-            include_paths=["docs/"],
+            include_paths=[include],
             chunking=EVERY_HEADING,
         )
     )
@@ -108,7 +110,7 @@ async def import_fixture(container: Container, docs_repo: DocsRepo) -> None:
         job = Job.queued(
             job_id=JobId(f"import-{ref}"),
             kind=IMPORT_JOB,
-            library=LIBRARY,
+            library=library,
             version=ref,
             commit_sha=shas[ref],
             ref_kind=kind,

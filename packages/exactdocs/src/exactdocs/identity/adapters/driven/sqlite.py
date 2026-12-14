@@ -38,8 +38,6 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from exactdocs.identity.constants import (
-    _LOCK_NOT_AVAILABLE,
-    _SIGN_IN_LOCKS,
     ACCOUNTS_PER_QUERY,
     FORGET_FAILURES_AFTER,
     FORGOTTEN_SIGN_INS_PER_TURN,
@@ -48,6 +46,7 @@ from exactdocs.identity.constants import (
     SIGN_IN_TURN_TIMEOUT,
     TEXT_SCALES,
 )
+from exactdocs.identity.constants._sqlite import _LOCK_NOT_AVAILABLE, _SIGN_IN_LOCKS
 from exactdocs.identity.models import (
     AccessChange,
     AccessEvent,

@@ -1,3 +1,12 @@
+"""Ports of the identity domain, the ``Protocol`` types its use cases are written against.
+
+- ``driving``: what the outside may ask of identity. Driving adapters and bridges call these.
+- ``driven``: what identity needs from the outside. Driven adapters and bridges implement these.
+
+This package re-exports the ports bootstrap and the tests import. Import any other from
+``identity.ports.driving`` or ``identity.ports.driven``.
+"""
+
 from exactdocs.identity.ports.driven import (
     AccessLog,
     AccountRepository,

@@ -210,6 +210,24 @@ Its `use_cases/__init__.py` re-exports the public names so callers keep their im
 - `models` and `errors` don't import Pydantic either.
 - Frameworks live in adapters and `bootstrap`.
 
+### Driving or driven?
+
+Ask which side starts the call.
+
+- **Driving** adapters start it. A request, a tool call, a CLI command or a queued job arrives
+  from outside, and the adapter turns it into a call on a driving port. Example:
+  `retrieval/adapters/driving/mcp.py` registers the `search_docs` tool and calls the
+  `SearchDocsText` port.
+- **Driven** adapters are called by the domain. A use case needs to store, fetch or compute
+  something outside itself, so it calls a driven port, and an adapter implements that port on a
+  real technology. Example: `retrieval/adapters/driven/lancedb_index.py` implements the
+  `SearchBackend` and `VectorBackend` ports on LanceDB.
+- A bridge in `bootstrap/bridges/` is both at once: it implements one domain's driven port by
+  calling another domain's driving port.
+
+Every `adapters/driving/__init__.py` and `adapters/driven/__init__.py` repeats this rule for its
+domain, so the answer is next to the code.
+
 !!! note "Naming"
 
     Naming follows Alistair Cockburn's own terms from *Hexagonal Architecture Explained* (2024):
