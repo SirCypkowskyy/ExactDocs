@@ -264,6 +264,8 @@ packages/exactdocs/src/exactdocs/ingestion/models.py	wrong-declaration	_RefusedS
 packages/exactdocs/src/exactdocs/ingestion/models.py	wrong-declaration	_SvgReader	1
 packages/exactdocs/src/exactdocs/ingestion/module.py	builder-inputs	IngestionModule.build	14
 packages/exactdocs/src/exactdocs/ingestion/module.py	builder-inputs	import_job	6
+packages/exactdocs/src/exactdocs/ingestion/module.py	builder-tuple	IngestionModule.build.settings_writers	1
+packages/exactdocs/src/exactdocs/ingestion/module.py	builder-tuple	import_job	1
 packages/exactdocs/src/exactdocs/ingestion/module.py	class-helper	_no_person	1
 packages/exactdocs/src/exactdocs/ingestion/module.py	class-helper	_wrapped	1
 packages/exactdocs/src/exactdocs/ingestion/module.py	class-helper	collect_job	1

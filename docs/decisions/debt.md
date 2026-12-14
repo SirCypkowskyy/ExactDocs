@@ -44,6 +44,21 @@ A manual run checks the selected commit. The required Python aggregate
 depends on this single job. The comparison rejects new identities, increased excess and
 stale allowances, even if a PR edits the ledger to match new violations.
 
+## Adding a rule
+
+The builder result check (#869) found 47 existing positional results in 32 builders.
+`packages/exactdocs/tests/architecture/adopted/builder-tuple.tsv` lists them in the ledger's
+format. A base without that file predates the rule. CI then compares the `builder-tuple`
+rows with the list as if the base had recorded it. A listed row can shrink or disappear.
+A row outside the list, or one above its listed count, fails. CI still prints the additions
+and checks every other row. Once the base contains the list, the ordinary ratchet applies,
+even if the last tuple has disappeared or the module that implements the rule was renamed.
+
+Until main contains the rule, a test keeps every `builder-tuple` row of the ledger within
+the list, so a paydown on develop cannot block the release. When a split moves a listed row,
+keep its fifth field until that release, or move the row in the list too. After that
+release, delete the list and the test.
+
 ## One file per owner
 
 Two PRs in different domains used to edit the same flat file, and a stale merge could lose
