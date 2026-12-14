@@ -10,4 +10,6 @@ class BuilderMetrics:
     inputs: int
     """Signature width excluding the method receiver."""
     origins: list[str]
-    """Resolved modules used by the builder."""
+    """Resolved modules the builder names itself."""
+    expanded_origins: list[str]
+    """The same, with those of the helpers it reaches in its own module."""

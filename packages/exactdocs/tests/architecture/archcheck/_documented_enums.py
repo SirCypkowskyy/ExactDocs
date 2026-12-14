@@ -38,7 +38,6 @@ from archcheck.constants import (
     PROSE_LEAD,
     PROSE_TAIL,
     QUOTED_VALUE,
-    TEXT_COLLECTIONS,
     VALUE_LIST,
 )
 from archcheck.diagnostic import Violation
@@ -63,7 +62,16 @@ def _is_text(annotation: ast.expr) -> bool:
             items = inner.elts if isinstance(inner, ast.Tuple) else [inner]
             if name_of(outer) == "Annotated":
                 return _is_text(items[0])
-            return name_of(outer) in TEXT_COLLECTIONS and any(_is_text(item) for item in items)
+            collections = {
+                "list",
+                "tuple",
+                "set",
+                "frozenset",
+                "Sequence",
+                "Collection",
+                "Optional",
+            }
+            return name_of(outer) in collections and any(_is_text(item) for item in items)
         case _:
             return False
 
