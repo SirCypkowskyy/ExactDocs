@@ -79,6 +79,11 @@ def adopted(root: Path, existing: set[str]) -> Entries:
     return reviewed
 
 
+def deleted(root: Path, existing: set[str]) -> set[str]:
+    """Base paths missing from the checked tree; their findings may move whole elsewhere."""
+    return {name for name in existing if not (root / name).exists()}
+
+
 def verify(root: Path, base: str | None) -> None:
     if (
         PINNED_DEBT_LIMITS["module-size"] != constants.MAX_LINES
@@ -113,7 +118,14 @@ def verify(root: Path, base: str | None) -> None:
         sys.stdout.write(f"No checker at {sha}. Verified the initial {len(actual)} findings.\n")
         return
     before, previous = ledger(existing, lambda name: git(root, "show", f"{sha}:{name}"), flat=True)
-    check_changes(adopted(root, existing) | before, previous, actual, transfers, existing)
+    check_changes(
+        adopted(root, existing) | before,
+        previous,
+        actual,
+        transfers,
+        existing,
+        deleted(root, existing),
+    )
     changed = delta(before, previous, actual, transfers)
     sys.stdout.write(
         "".join(f"{line}\n" for line in changed)

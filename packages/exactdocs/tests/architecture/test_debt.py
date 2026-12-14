@@ -64,6 +64,39 @@ def test_one_smaller_residual_can_move_to_a_new_package_leaf(repo):
     verify(root, commit(root, "split"))
 
 
+def test_a_deleted_module_can_move_whole_to_another_package(repo):
+    root, base = repo
+    (root / CATALOG / "a.py").unlink()
+    record(root, row("other/a.py", 20, "a.py"))
+    observed(root, size("other/a.py"))
+    verify(root, base)
+
+
+@pytest.mark.parametrize(
+    ("ledger", "items", "error"),
+    [
+        (row() + row("other/a.py", 10, "a.py"), [size(), size("other/a.py", 310)], "still present"),
+        (row("other/a.py", 10, "a.py"), [size("other/a.py", 310)], "outside the split package"),
+    ],
+)
+def test_a_relocation_needs_the_source_module_gone(repo, ledger, items, error):
+    """``a.py`` stays in the tree here, so the move is a split and must stay in its package."""
+    root, base = repo
+    record(root, ledger)
+    observed(root, *items)
+    with pytest.raises(ValueError, match=error):
+        verify(root, base)
+
+
+def test_a_relocated_module_cannot_grow(repo):
+    root, base = repo
+    (root / CATALOG / "a.py").unlink()
+    record(root, row("other/a.py", 21, "a.py"))
+    observed(root, size("other/a.py", 321))
+    with pytest.raises(ValueError, match="excess grew"):
+        verify(root, base)
+
+
 def test_unavailable_base_fails_closed(repo):
     root, _ = repo
     observed(root, size())

@@ -2,6 +2,7 @@
 
 from collections import Counter
 from collections.abc import Iterable
+from collections.abc import Set as AbstractSet
 from pathlib import PurePosixPath
 
 from archcheck.constants import DEBT_LIMITS
@@ -127,6 +128,7 @@ def check_changes(
     after: Entries,
     transfers: Transfers,
     existing: set[str],
+    removed: AbstractSet[str] = frozenset(),
 ) -> None:
     """Move a named finding once. Numeric excess must fall and occurrence counts cannot grow.
 
@@ -136,6 +138,7 @@ def check_changes(
         after: Current measurements.
         transfers: Origins declared in the change.
         existing: Paths present in the base tree.
+        removed: Base paths the change deleted. Their findings may move whole to a new file.
 
     Raises:
         ValueError: A finding grew, appeared or claimed an invalid transfer.
@@ -158,12 +161,18 @@ def check_changes(
         if old in retired:
             message = f"invalid transfer {old} -> {key}: another destination claimed this source"
             raise ValueError(message)
-        _check_move(old, key, before, after, existing)
+        _check_move(old, key, before, after, existing, relocated=old[0] in removed)
         retired.add(old)
 
 
-def _check_move(old: Key, key: Key, before: Entries, after: Entries, existing: set[str]) -> None:
+def _check_move(
+    old: Key, key: Key, before: Entries, after: Entries, existing: set[str], *, relocated: bool
+) -> None:
     """Check that the new finding can consume the retired one.
+
+    A split moves part of a module into a new leaf of its own package and must shrink a
+    numeric excess. A relocation moves a deleted module whole to a new path anywhere, so its
+    findings keep their value but cannot grow.
 
     Args:
         old: The declared source with the same rule and symbol.
@@ -171,6 +180,7 @@ def _check_move(old: Key, key: Key, before: Entries, after: Entries, existing: s
         before: Trusted base measurements.
         after: Current measurements.
         existing: Base tree paths.
+        relocated: The change deleted the source module.
 
     Raises:
         ValueError: The move creates debt or leaves the split package.
@@ -182,11 +192,13 @@ def _check_move(old: Key, key: Key, before: Entries, after: Entries, existing: s
         reason = "source finding still present"
     elif after[key] > before[old]:
         reason = f"excess grew from {before[old]} to {after[key]}"
-    elif rule in DEBT_LIMITS and after[key] == before[old]:
+    elif rule in DEBT_LIMITS and after[key] == before[old] and not relocated:
         reason = "numeric excess must shrink"
     elif path in existing:
         reason = "destination already existed"
-    elif not PurePosixPath(path).is_relative_to(PurePosixPath(old[0]).with_suffix("")):
+    elif not relocated and not PurePosixPath(path).is_relative_to(
+        PurePosixPath(old[0]).with_suffix("")
+    ):
         reason = "outside the split package"
     else:
         return
