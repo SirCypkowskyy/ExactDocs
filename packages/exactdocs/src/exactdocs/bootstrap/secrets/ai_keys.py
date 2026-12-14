@@ -3,10 +3,9 @@
 from dataclasses import dataclass, field
 from typing import Self
 
-from exactdocs.bootstrap.constants import AI_KEYS_PURPOSE
+from exactdocs.bootstrap.constants import AI_KEYS_PURPOSE, KEY_FILE
 from exactdocs.bootstrap.secrets.instance import (
     agent_cache_key,
-    existing_secret_box,
     hyde_cache_key,
     secret_box,
 )
@@ -36,9 +35,12 @@ class AiKeys:
         Returns:
             The keys available to this process.
         """
-        box = existing_secret_box if read_only else secret_box
+        # A read-only process never creates a key file: no key means no box.
+        has_key = settings.secret_key or (settings.data_dir / KEY_FILE).is_file()
         return cls(
-            provider_box=box(settings, AI_KEYS_PURPOSE),
+            provider_box=secret_box(settings, AI_KEYS_PURPOSE)
+            if has_key or not read_only
+            else None,
             hyde_cache_key=hyde_cache_key(settings, create=not read_only),
             agent_cache_key=agent_cache_key(settings, create=not read_only),
         )

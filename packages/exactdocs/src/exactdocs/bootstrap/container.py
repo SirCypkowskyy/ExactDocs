@@ -31,7 +31,8 @@ from exactdocs.bootstrap.embedding import requeue_daily
 from exactdocs.bootstrap.indexes.backends import DriftWatch, IndexBackends, build_index_backends
 from exactdocs.bootstrap.indexes.search_engine import PostgresSearchChoice
 from exactdocs.bootstrap.local_models import LocalModels
-from exactdocs.bootstrap.network.clients import log_outbound, outbound_network
+from exactdocs.bootstrap.network.clients import outbound_network
+from exactdocs.bootstrap.network.outbound import describe as describe_outbound
 from exactdocs.bootstrap.serving.release_check import ReleaseCheck, checking
 from exactdocs.bootstrap.serving.usage_meter import flushing
 from exactdocs.bootstrap.settings import Settings
@@ -78,6 +79,17 @@ from exactdocs.usage.dtos import PruneUsageCommand
 from exactdocs_kernel import Clock
 
 logger = logging.getLogger(__name__)
+
+
+def _log_outbound(settings: Settings) -> None:
+    """Say at start how outbound connections leave, when a proxy or a CA bundle is configured.
+
+    Args:
+        settings: The runtime configuration.
+    """
+    network = outbound_network(settings)
+    if network.proxied or network.ca_bundle is not None:
+        logger.info("Outbound connections (#538): %s", describe_outbound(network))
 
 
 def _log_late_failure(task: asyncio.Task[None]) -> None:
@@ -582,7 +594,7 @@ class Container:
         try:
             # Held while it runs: a move to PostgreSQL refuses meanwhile (#698).
             instance.enter_context(using_instance(self.engine))
-            log_outbound(self.settings)
+            _log_outbound(self.settings)
             await migrate(self.engine)
             await warn_unless_session(self.engine)  # a transaction-mode pooler (#279)
             if self.search_choice is not None:

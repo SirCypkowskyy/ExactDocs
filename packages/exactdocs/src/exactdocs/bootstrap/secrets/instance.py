@@ -84,18 +84,3 @@ def _cache_key(settings: Settings, purpose: bytes, *, create: bool) -> bytes | N
         return derived_key(read_key_file(path), purpose)
     except ValueError as error:  # fixed texts: they never repeat a key
         raise StartupError(str(error)) from None
-
-
-def existing_secret_box(settings: Settings, purpose: bytes) -> FernetSecretBox | None:
-    """Build the secret box only when a key exists (read-only processes never create one).
-
-    Args:
-        settings: The runtime configuration.
-        purpose: The HKDF context of this use.
-
-    Returns:
-        The box, or ``None`` without ``EXACTDOCS_SECRET_KEY`` and without a key file.
-    """
-    if settings.secret_key or (settings.data_dir / KEY_FILE).is_file():
-        return secret_box(settings, purpose)
-    return None

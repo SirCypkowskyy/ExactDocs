@@ -1,10 +1,13 @@
-"""Measure excess per named finding and check it against the previous inventory."""
+"""Measure excess per named finding and check it against the previous inventory.
+
+The ledger is kept as one file per owner and read back as one inventory.
+"""
 
 from collections import Counter
-from collections.abc import Collection, Iterable
+from collections.abc import Iterable, Mapping
 from pathlib import PurePosixPath
 
-from archcheck.constants import DEBT_LIMITS, DIRECTORY_RULES
+from archcheck.constants import DEBT_LIMITS, DEBT_OWNERS
 from archcheck.diagnostic import Violation
 
 type Key = tuple[str, str, str]
@@ -101,61 +104,6 @@ def delta(before: Entries, previous: Transfers, after: Entries, transfers: Trans
     ]
 
 
-def compose(steps: Iterable[dict[str, str]], splits: Collection[str]) -> dict[str, str]:
-    """Chain the renames of successive changes into one map from the first paths to the last.
-
-    A pair whose new path lies under the old module's package can be a split or the whole
-    module moving into its own package, and Git cannot tell which. The change's ledger says:
-    when a row names the old path in its fifth field, the pair is a split and ends the chain
-    at the old path. Otherwise it is followed like any rename. Neither reading admits debt:
-    a followed module cannot grow and gives nothing to other files, and a split must shrink.
-
-    Args:
-        steps: New path by old path for each change, oldest first.
-        splits: Paths the checked ledger names as the origin of a split.
-
-    Returns:
-        Current path by the path each file had before the first change.
-    """
-    current: dict[str, str] = {}
-    for step in steps:
-        first = {now: origin for origin, now in current.items()}
-        for old, new in step.items():
-            leaf = PurePosixPath(new).is_relative_to(PurePosixPath(old).with_suffix(""))
-            if not (leaf and old in splits):
-                current[first.get(old, old)] = new
-    return current
-
-
-def follow_renames(
-    before: Entries, previous: Transfers, renames: dict[str, str]
-) -> tuple[Entries, Transfers]:
-    """Carry the base ledger over the files Git says the change renamed.
-
-    A finding of a renamed file is then the same finding at its new path, held by the same
-    rules as one that never moved: it cannot grow and needs no origin column. Git pairs each
-    deleted file with at most one added file by content, so an allowance cannot be claimed
-    by an unrelated file or divided among several. A row of ``DIRECTORY_RULES`` stays where
-    it is: it describes a directory, and Git pairs ``__init__.py`` files on a docstring.
-
-    Args:
-        before: Trusted base measurements.
-        previous: Origins already reviewed in the base.
-        renames: New path by old path.
-
-    Returns:
-        Both inventories keyed by the paths in the checked tree.
-    """
-    moved = {
-        key: key if key[1] in DIRECTORY_RULES else (renames.get(key[0], key[0]), *key[1:])
-        for key in before
-    }
-    return (
-        {moved[key]: value for key, value in before.items()},
-        {moved[key]: renames.get(origin, origin) for key, origin in previous.items()},
-    )
-
-
 def check_snapshot(actual: Entries, recorded: Entries) -> None:
     """Require the checked-in allowances to equal the current diagnostics.
 
@@ -247,3 +195,76 @@ def _check_move(old: Key, key: Key, before: Entries, after: Entries, existing: s
         return
     message = f"invalid transfer {old} -> {key}: {reason}"
     raise ValueError(message)
+
+
+def owner(path: str) -> str:
+    """Name the shard that records findings for a source path.
+
+    Args:
+        path: Repository path of a finding or of a transfer source.
+
+    Returns:
+        The owner whose source prefix contains the path.
+
+    Raises:
+        ValueError: The path lies outside every owned prefix.
+    """
+    for name, prefix in DEBT_OWNERS.items():
+        if path.startswith(prefix):
+            return name
+    message = f"no debt shard owns {path}"
+    raise ValueError(message)
+
+
+def split(entries: Entries, transfers: Transfers) -> dict[str, str]:
+    """Render every shard, including the empty ones.
+
+    Args:
+        entries: Measured excess across the workspace.
+        transfers: Optional original paths, retained only on active findings.
+
+    Returns:
+        Sorted tab-separated text by shard file name.
+
+    Raises:
+        ValueError: A finding lies outside every owned prefix.
+    """
+    shards: dict[str, Entries] = {name: {} for name in DEBT_OWNERS}
+    for key, value in entries.items():
+        shards[owner(key[0])][key] = value
+    return {f"{name}.tsv": render(rows, transfers) for name, rows in shards.items()}
+
+
+def join(files: Mapping[str, str]) -> tuple[Entries, Transfers]:
+    """Read the shards as one inventory.
+
+    Args:
+        files: Text of each file in the shard directory, by name relative to it.
+
+    Returns:
+        Recorded excess and transfer sources across all owners.
+
+    Raises:
+        ValueError: The directory does not hold exactly one valid file per owner.
+    """
+    expected = {f"{name}.tsv" for name in DEBT_OWNERS}
+    for name in sorted(expected - files.keys()):
+        message = f"missing debt shard {name}"
+        raise ValueError(message)
+    for name in sorted(files.keys() - expected):
+        message = f"unexpected debt file {name}"
+        raise ValueError(message)
+    entries: Entries = {}
+    transfers: Transfers = {}
+    for name in sorted(expected):
+        rows, origins = parse_ledger(files[name])
+        for key in rows:
+            if key in entries:
+                message = f"duplicate debt entry {key} in {name}"
+                raise ValueError(message)
+            if f"{owner(key[0])}.tsv" != name:
+                message = f"misplaced debt entry {key[0]} in {name}"
+                raise ValueError(message)
+        entries |= rows
+        transfers |= origins
+    return entries, transfers

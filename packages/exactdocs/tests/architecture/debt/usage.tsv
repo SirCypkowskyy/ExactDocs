@@ -5,6 +5,11 @@ packages/exactdocs/src/exactdocs/usage/adapters/driven/sqlite.py	class-helper	_c
 packages/exactdocs/src/exactdocs/usage/adapters/driven/sqlite.py	class-helper	_conflict_insert	1
 packages/exactdocs/src/exactdocs/usage/adapters/driven/sqlite.py	misplaced-constant	key_columns	1
 packages/exactdocs/src/exactdocs/usage/models.py	module-size	lines	104
+packages/exactdocs/src/exactdocs/usage/models.py	single-importer	counted_library	1
+packages/exactdocs/src/exactdocs/usage/models.py	single-importer	period_of	1
+packages/exactdocs/src/exactdocs/usage/models.py	single-importer	periods_until	1
+packages/exactdocs/src/exactdocs/usage/models.py	single-importer	previous_of	1
+packages/exactdocs/src/exactdocs/usage/models.py	single-importer	ranks	1
 packages/exactdocs/src/exactdocs/usage/use_cases.py	class-helper	_bucket	1
 packages/exactdocs/src/exactdocs/usage/use_cases.py	class-helper	_counts	1
 packages/exactdocs/src/exactdocs/usage/use_cases.py	class-helper	_group	1

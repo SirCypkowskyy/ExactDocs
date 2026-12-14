@@ -63,7 +63,7 @@ Search is exact: `vec_distance_cosine` over one manifest's chunks, joined from
 - **Statistics.** Activating a space runs `ANALYZE` on its table, so the first searches after an
   embed are planned with statistics.
 - pgvector's Python package (`[ai]` extra) is imported then, for its SQLAlchemy type.
-- `bootstrap.indexes.selection.vector_index` picks the store by the database's dialect.
+- `bootstrap._indexes.vector_index` picks the store by the database's dialect.
 
 ## Background embedding (RET-01, #91)
 

@@ -38,6 +38,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `hub_client.py` | The Hugging Face Hub's HTTP client behind the instance's proxy (#538), for ``models pull`` only. |
 | `_identity.py` | Identity resources owned by the server. |
 | `_identity_wiring.py` | Connect identity to sign-in providers and usage reporting. |
+| `_indexes.py` | Choose the database search and vector adapters. |
 | `indexes/` | Search and vector indexes: which engine and backend answer, chosen at start. |
 | `_ingestion.py` | Build the import pipeline and share its library locks with ingestion. |
 | `local_models.py` | Builds the models of ``local`` profiles: fastembed in this process, from the models directory. |
