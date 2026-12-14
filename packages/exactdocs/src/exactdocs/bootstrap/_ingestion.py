@@ -9,6 +9,7 @@ from exactdocs.bootstrap.bridges import IdentityAccessPolicy
 from exactdocs.bootstrap.caller import current_person
 from exactdocs.bootstrap.connections import CatalogAndRetrievalForIngestion
 from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE, WEBHOOK_SECRETS_PURPOSE
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import is_postgres
 from exactdocs.bootstrap.telemetry.setup import traced_job, traced_jobs
@@ -208,3 +209,25 @@ def credential_vault(settings: Settings, engine: AsyncEngine) -> SqliteCredentia
         The vault shared by imports and repository management.
     """
     return SqliteCredentialVault(engine=engine, box=secret_box(settings, CREDENTIALS_KEY_PURPOSE))
+
+
+def require_shared_key(settings: Settings, engine: AsyncEngine) -> None:
+    """Refuse PostgreSQL without ``EXACTDOCS_SECRET_KEY``.
+
+    Each process would otherwise generate its own ``secret.key``, and credentials one sealed
+    could not be opened by the others.
+
+    Args:
+        settings: The instance's settings.
+        engine: The app's database.
+
+    Raises:
+        StartupError: On PostgreSQL without a configured key.
+    """
+    if is_postgres(engine) and settings.secret_key is None:
+        message = (
+            "On PostgreSQL every ExactDocs process must seal private repositories' "
+            "credentials with the same key: set EXACTDOCS_SECRET_KEY (at least 32 random "
+            "characters, e.g. `openssl rand -base64 32`) for all of them."
+        )
+        raise StartupError(message)

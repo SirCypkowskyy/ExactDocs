@@ -182,15 +182,14 @@ packages/exactdocs/src/exactdocs/bootstrap/client.py	module-size	lines	288
 packages/exactdocs/src/exactdocs/bootstrap/connections/__init__.py	module-family	catalog_*	1
 packages/exactdocs/src/exactdocs/bootstrap/constants.py	module-size	lines	807
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-inputs	Container.build	2
-packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.build	6
+packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.build	5
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-tuple	_system_git	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-tuple	_with_system_git	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_log_late_failure	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_require_shared_key	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_system_git	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_with_system_git	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	extra-class	Container	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	module-size	lines	359
+packages/exactdocs/src/exactdocs/bootstrap/container.py	module-size	lines	336
 packages/exactdocs/src/exactdocs/bootstrap/embedding.py	class-helper	requeue_daily	1
 packages/exactdocs/src/exactdocs/bootstrap/embedding.py	class-helper	requeue_nightly	1
 packages/exactdocs/src/exactdocs/bootstrap/embedding.py	class-helper	seconds_to_next_window	1
@@ -439,17 +438,17 @@ packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	class-helper	redact
 packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	class-helper	scrub	1
 packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	class-helper	without_prompts	1
 packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	module-size	lines	27
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	_as_given	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	_observed	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	_traced	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	agent_reads	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	build_metrics_router	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	is_untraced	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	search_tracer	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	start_telemetry	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	traced_job	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	traced_jobs	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	module-size	lines	3
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	_as_given	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry.py
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	_observed	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry.py
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	_traced	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry.py
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	agent_reads	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry.py
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	build_metrics_router	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry.py
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	is_untraced	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry.py
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	search_tracer	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry.py
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	start_telemetry	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry.py
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	traced_job	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry.py
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	traced_jobs	1	packages/exactdocs/src/exactdocs/bootstrap/telemetry.py
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	module-size	lines	2	packages/exactdocs/src/exactdocs/bootstrap/telemetry.py
 packages/exactdocs/src/exactdocs/bootstrap/usage_meter.py	class-helper	counted	1
 packages/exactdocs/src/exactdocs/bootstrap/usage_meter.py	class-helper	flushing	1
 packages/exactdocs/src/exactdocs/bootstrap/usage_meter.py	extra-class	CountedPorts	1
