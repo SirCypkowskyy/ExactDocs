@@ -11,9 +11,11 @@ What goes where:
 
 - ``container``, ``settings``, ``http``, ``mcp``, ``constants``, ``errors`` and ``cancellation``
   stay at the top: the container itself, its settings, the two servers it serves and what all of
-  them share.
-- ``wiring/``: how the container builds each domain module, and the worker and release check
-  it runs beside them.
+  them share. ``_indexes`` sits beside them: the pick of the database's own search and vector
+  adapters, private to the read side.
+- ``_wire/``: how the container builds each domain module, how it starts the AI models, and
+  the worker and release check it runs beside them. Private to bootstrap: each builder has
+  one caller.
 - ``bridges/``: adapters that connect one domain's driven port to another domain's driving port.
 - ``connections/``: the set of bridges one domain is built with, made from the modules of the
   domains it asks. It also holds ``_library_texts``, a bridge that cannot be filed under
@@ -26,7 +28,7 @@ What goes where:
 - ``storage/``: the application database and the files beside it; ``migrations/``: its
   Alembic revisions.
 - ``indexes/``: which search and vector backends the settings pick.
-- ``ai/``: AI model profiles, their SDKs and what starts them.
+- ``ai/``: AI model profiles, their SDKs and the local runtime.
 - ``network/``: outbound proxy and CA settings; ``telemetry/``: traces and metrics.
 - ``cli/``: the ``exactdocs`` command line.
 - ``skill/``: the agent skill file the server hands out.
@@ -42,7 +44,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | Part | What it holds |
 |---|---|
 | `access/` | Who may do what: callers, library roles, sign-in and MCP OAuth. |
-| `ai/` | AI models: provider profiles, the pydantic-ai and fastembed SDKs, and what starts them. |
+| `ai/` | AI models: provider profiles, the pydantic-ai and fastembed SDKs, and the local runtime. |
 | `bridges/` | Adapters that connect one domain's driven port to another domain's driving port. |
 | `cancellation.py` | Whether the running task is being cancelled, whatever its ``CancelledError`` turned into. |
 | `cli/` | The ``exactdocs`` command line and what its commands do. |
@@ -51,6 +53,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `container.py` |  |
 | `errors.py` | Errors any part of the composition root raises. |
 | `http.py` |  |
+| `_indexes.py` | Choose the database search and vector adapters. |
 | `indexes/` | Search and vector indexes: which engine and backend answer, chosen at start. |
 | `mcp.py` |  |
 | `migrations/` | Alembic migrations of the application database, run on start by ``exactdocs.bootstrap``. |
@@ -61,4 +64,4 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `settings.py` |  |
 | `storage/` | The application database and the files beside it. |
 | `telemetry/` | Telemetry (OPS-01): traces to a collector and metrics for Prometheus. |
-| `wiring/` | How the container builds each domain module and what runs beside them. |
+| `_wire/` | How the container builds each domain module and what runs beside them. |

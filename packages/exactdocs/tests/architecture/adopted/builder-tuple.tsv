@@ -1,3 +1,4 @@
+packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py	builder-tuple	_imports	1
 packages/exactdocs/src/exactdocs/bootstrap/access/caller.py	builder-tuple	bind_caller	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	builder-tuple	_github_watch.watched	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	builder-tuple	cloudflare_access	1
@@ -27,6 +28,5 @@ packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	builder-tup
 packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	builder-tuple	clamped	5
 packages/exactdocs/src/exactdocs/bootstrap/settings.py	builder-tuple	RoleRuleSettings.source	4
 packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	builder-tuple	exposition	1
-packages/exactdocs/src/exactdocs/bootstrap/wiring/ingestion.py	builder-tuple	_imports	1
 packages/exactdocs/src/exactdocs/ingestion/module.py	builder-tuple	IngestionModule.build.settings_writers	1
 packages/exactdocs/src/exactdocs/ingestion/module.py	builder-tuple	import_job	1

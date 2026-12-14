@@ -66,7 +66,7 @@ Keep public imports stable by re-exporting the names in `__init__.py` and listin
 `__all__`.
 
 Then build it in bootstrap (pick its driven adapters) and expose it in `bootstrap/http.py` and
-`bootstrap/mcp.py`. Put the wiring in that area's module in `bootstrap/wiring/` (`ingestion.py`,
+`bootstrap/mcp.py`. Put the wiring in that area's module in `bootstrap/_wire/` (`ingestion.py`,
 `identity.py`, `generation.py`, ...) or a new one there, and connect cross-domain bridges through
 `bootstrap/connections/`. Bootstrap has no flat `_x.py` modules: every other module goes into
 the subpackage whose docstring names its job (`access/`, `ai/`, `cli/`, `indexes/`, `network/`,
@@ -95,8 +95,8 @@ In **bootstrap/bridges/**, implement it with the provider's *driving* port, in a
 own under the consumer's group (`_retrieval/`), and re-export it from the group and from
 `bridges/__init__.py`. Add it to the consumer's connection in **bootstrap/connections/** and
 pass it to the consumer in its builder. Retrieval uses `CatalogForRetrieval` in
-`bootstrap/wiring/read_side.py` (see `CatalogSearchableVersions`). Ingestion uses
-`CatalogAndRetrievalForIngestion` in `bootstrap/wiring/ingestion.py`.
+`bootstrap/_wire/read_side.py` (see `CatalogSearchableVersions`). Ingestion uses
+`CatalogAndRetrievalForIngestion` in `bootstrap/_wire/ingestion.py`.
 
 ## Shared code
 

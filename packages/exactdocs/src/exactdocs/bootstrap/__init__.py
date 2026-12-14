@@ -7,9 +7,11 @@ What goes where:
 
 - ``container``, ``settings``, ``http``, ``mcp``, ``constants``, ``errors`` and ``cancellation``
   stay at the top: the container itself, its settings, the two servers it serves and what all of
-  them share.
-- ``wiring/``: how the container builds each domain module, and the worker and release check
-  it runs beside them.
+  them share. ``_indexes`` sits beside them: the pick of the database's own search and vector
+  adapters, private to the read side.
+- ``_wire/``: how the container builds each domain module, how it starts the AI models, and
+  the worker and release check it runs beside them. Private to bootstrap: each builder has
+  one caller.
 - ``bridges/``: adapters that connect one domain's driven port to another domain's driving port.
 - ``connections/``: the set of bridges one domain is built with, made from the modules of the
   domains it asks. It also holds ``_library_texts``, a bridge that cannot be filed under
@@ -22,7 +24,7 @@ What goes where:
 - ``storage/``: the application database and the files beside it; ``migrations/``: its
   Alembic revisions.
 - ``indexes/``: which search and vector backends the settings pick.
-- ``ai/``: AI model profiles, their SDKs and what starts them.
+- ``ai/``: AI model profiles, their SDKs and the local runtime.
 - ``network/``: outbound proxy and CA settings; ``telemetry/``: traces and metrics.
 - ``cli/``: the ``exactdocs`` command line.
 - ``skill/``: the agent skill file the server hands out.

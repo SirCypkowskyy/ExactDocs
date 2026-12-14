@@ -16,6 +16,7 @@ from archcheck.constants import (
 )
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
+from archcheck.rules import Rule
 
 
 def _fixed(value: ast.expr, names: dict[str, str]) -> bool:
@@ -164,20 +165,20 @@ def check(module: Module, context: Context) -> Iterator[Violation]:
             yield module.violation(
                 node.lineno,
                 symbol=name,
-                rule="constant-outside-constants",
+                rule=Rule.CONSTANT_OUTSIDE_CONSTANTS,
                 message=f"move `{name}` to the package's `constants.py` (or `constants/`)",
             )
         if not typed:
             yield module.violation(
                 node.lineno,
                 symbol=name,
-                rule="constant-not-final",
+                rule=Rule.CONSTANT_NOT_FINAL,
                 message=f"annotate `{name}` as `Final[<type>]`",
             )
         if not documented:
             yield module.violation(
                 node.lineno,
                 symbol=name,
-                rule="constant-without-docstring",
+                rule=Rule.CONSTANT_WITHOUT_DOCSTRING,
                 message=f'add a """docstring""" on the line after `{name}`',
             )
