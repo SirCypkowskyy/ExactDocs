@@ -1,6 +1,5 @@
-"""A job: its summary and page, enqueueing, reading and cancelling one, libraries by sync state."""
+"""A job: its summary, and enqueueing, reading and cancelling one."""
 
-from collections.abc import Collection
 from datetime import datetime
 from typing import Self
 
@@ -18,9 +17,6 @@ from exactdocs.ingestion.models import (
     ProblemCode,
     RefKind,
     VersionOrigin,
-)
-from exactdocs_kernel import (
-    Page,
 )
 
 
@@ -184,36 +180,6 @@ class JobSummary(Dto):
         )
 
 
-class JobList(Dto):
-    """A page of jobs, newest first unless sorted otherwise."""
-
-    jobs: list[JobSummary]
-    """The jobs in the requested order (highest ID, so newest, first by default)."""
-    next_cursor: str | None
-    """Pass as `cursor` to get the next page; null on the last page."""
-    total: int
-    """How many jobs match the filters, across every page; never counts a hidden library."""
-
-    @classmethod
-    def from_page(cls, page: Page[Job], *, cancellable: Collection[str] = ()) -> Self:
-        """Map a page of domain entities.
-
-        Args:
-            page: The jobs and the cursor of the next page.
-            cancellable: The IDs of the jobs the caller may cancel now.
-
-        Returns:
-            The page at the boundary.
-        """
-        return cls(
-            jobs=[
-                JobSummary.from_model(job, cancellable=job.id in cancellable) for job in page.items
-            ],
-            next_cursor=page.next_cursor,
-            total=len(page.items) if page.total is None else page.total,
-        )
-
-
 class EnqueueJobCommand(Dto):
     """Queue a job of ``kind`` for a library (and optionally one version of it)."""
 
@@ -245,17 +211,3 @@ class CancelJobCommand(Dto):
     """The job ID."""
     by: str | None = Field(default=None)
     """The user name of who cancels it; null for the instance itself."""
-
-
-class SyncStatesQuery(Dto):
-    """Which libraries to find by the state of their latest sync."""
-
-    states: list[JobState] = Field(min_length=1)
-    """The states the library's newest `import` or `refresh` job may be in."""
-
-
-class LibrariesInSyncStates(Dto):
-    """The libraries the caller may read whose latest sync is in one of the states asked for."""
-
-    libraries: list[str]
-    """Their IDs, case-folded and sorted; a library that never synced is in none."""

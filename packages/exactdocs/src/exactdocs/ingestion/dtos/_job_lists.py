@@ -1,22 +1,19 @@
-"""Job activity: the list queries, each library's latest job and the daily statistics."""
+"""Lists of jobs: the list queries and their page, and each library's latest job."""
 
-from collections.abc import Sequence
-from datetime import UTC, date, datetime
-from typing import Annotated, Literal, Self
+from collections.abc import Collection
+from datetime import UTC, datetime
+from typing import Annotated, Self
 
-from pydantic import ConfigDict, Field, field_validator
+from pydantic import Field, field_validator
 
 from exactdocs.ingestion.constants import (
     ERROR_CODE,
-    JOB_KINDS,
     JOB_SORT_FIELDS,
-    MAX_STATS_DAYS,
 )
 from exactdocs.ingestion.dtos._base import Dto
-from exactdocs.ingestion.dtos._jobs import PersonSummary
+from exactdocs.ingestion.dtos._jobs import JobSummary, PersonSummary
 from exactdocs.ingestion.models import (
     Job,
-    JobDayCount,
     JobState,
     VersionOrigin,
 )
@@ -25,7 +22,38 @@ from exactdocs_kernel import (
     MAX_LIMIT,
     MAX_NAME,
     MAX_OFFSET,
+    Page,
 )
+
+
+class JobList(Dto):
+    """A page of jobs, newest first unless sorted otherwise."""
+
+    jobs: list[JobSummary]
+    """The jobs in the requested order (highest ID, so newest, first by default)."""
+    next_cursor: str | None
+    """Pass as `cursor` to get the next page; null on the last page."""
+    total: int
+    """How many jobs match the filters, across every page; never counts a hidden library."""
+
+    @classmethod
+    def from_page(cls, page: Page[Job], *, cancellable: Collection[str] = ()) -> Self:
+        """Map a page of domain entities.
+
+        Args:
+            page: The jobs and the cursor of the next page.
+            cancellable: The IDs of the jobs the caller may cancel now.
+
+        Returns:
+            The page at the boundary.
+        """
+        return cls(
+            jobs=[
+                JobSummary.from_model(job, cancellable=job.id in cancellable) for job in page.items
+            ],
+            next_cursor=page.next_cursor,
+            total=len(page.items) if page.total is None else page.total,
+        )
 
 
 class LatestJob(Dto):
@@ -199,91 +227,3 @@ class ListJobsQuery(JobListQuery):
         default=None, min_length=1, description="Only jobs of this library, `/owner/repo`."
     )
     """Only jobs of this library."""
-
-
-class JobStatsQuery(Dto):
-    """Which UTC days the job statistics cover, both included; at most ``MAX_STATS_DAYS``."""
-
-    model_config = ConfigDict(validate_by_name=True, validate_by_alias=True)
-
-    bucket: Literal["day"] = "day"
-    """How jobs are grouped: `day` (UTC days) is the only bucket."""
-    start: date | None = Field(
-        default=None,
-        alias="from",
-        description=(
-            "The first UTC day counted (`YYYY-MM-DD`); default: 29 days before `to`. At most "
-            f"{MAX_STATS_DAYS} days are counted at once."
-        ),
-    )
-    """The first day counted, sent as `from`; its schema description names ``MAX_STATS_DAYS``."""
-    end: date | None = Field(
-        default=None,
-        alias="to",
-        description="The last UTC day counted (`YYYY-MM-DD`), included; default: today (UTC).",
-    )
-    """The last day counted, sent as `to`."""
-
-
-class JobDayStats(Dto):
-    """The jobs queued on one UTC day, counted by the state they are in now and by kind."""
-
-    day: date
-    """The UTC day the jobs were queued on."""
-    total: int
-    """How many jobs were queued that day."""
-    by_state: dict[JobState, int]
-    """How many of them are in each state now; every state is listed, 0 included."""
-    by_kind: dict[str, int]
-    """How many of them are of each kind; every kind is listed, 0 included."""
-
-
-class JobStats(Dto):
-    """Jobs per UTC day, every day of the range listed (a day without jobs counts 0)."""
-
-    bucket: Literal["day"]
-    """How the jobs are grouped: `day`."""
-    start: date = Field(serialization_alias="from")
-    """The first day counted, as `from`."""
-    end: date = Field(serialization_alias="to")
-    """The last day counted, included, as `to`."""
-    days: list[JobDayStats]
-    """One entry per day from `from` to `to`, oldest first."""
-
-    @classmethod
-    def of(cls, counts: Sequence[JobDayCount], *, start: date, end: date) -> Self:
-        """Spread the counts over every day of the range, zero-filling the days without jobs.
-
-        Args:
-            counts: The counts per (day, state, kind) that have jobs.
-            start: The first day.
-            end: The last day, included.
-
-        Returns:
-            The statistics, one entry per day.
-        """
-        kinds = list(JOB_KINDS) + sorted({c.kind for c in counts} - set(JOB_KINDS))
-        days: dict[date, tuple[dict[JobState, int], dict[str, int]]] = {}
-        day = start
-        while day <= end:
-            days[day] = (dict.fromkeys(JobState, 0), dict.fromkeys(kinds, 0))
-            day = date.fromordinal(day.toordinal() + 1)
-        for count in counts:
-            if count.day in days:
-                by_state, by_kind = days[count.day]
-                by_state[count.state] += count.count
-                by_kind[count.kind] += count.count
-        return cls(
-            bucket="day",
-            start=start,
-            end=end,
-            days=[
-                JobDayStats(
-                    day=day,
-                    total=sum(by_state.values()),
-                    by_state=by_state,
-                    by_kind=by_kind,
-                )
-                for day, (by_state, by_kind) in days.items()
-            ],
-        )

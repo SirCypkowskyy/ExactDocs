@@ -180,12 +180,6 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	extra-class	_
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	module-size	lines	483
 packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	module-size	lines	55
 packages/exactdocs/src/exactdocs/ingestion/constants/_models.py	module-size	lines	172
-packages/exactdocs/src/exactdocs/ingestion/dtos/_source_plans.py	class-helper	_rules_out	1	packages/exactdocs/src/exactdocs/ingestion/dtos.py
-packages/exactdocs/src/exactdocs/ingestion/dtos/_source_plans.py	class-helper	_schedule_out	1	packages/exactdocs/src/exactdocs/ingestion/dtos.py
-packages/exactdocs/src/exactdocs/ingestion/dtos/_source_plans.py	class-helper	declared_out	1	packages/exactdocs/src/exactdocs/ingestion/dtos.py
-packages/exactdocs/src/exactdocs/ingestion/dtos/_sources.py	class-helper	_clean_text	1	packages/exactdocs/src/exactdocs/ingestion/dtos.py
-packages/exactdocs/src/exactdocs/ingestion/dtos/_sources.py	class-helper	_source_ref	1	packages/exactdocs/src/exactdocs/ingestion/dtos.py
-packages/exactdocs/src/exactdocs/ingestion/dtos/_sources.py	class-helper	sources_json_schema	1	packages/exactdocs/src/exactdocs/ingestion/dtos.py
 packages/exactdocs/src/exactdocs/ingestion/errors.py	class-helper	_size	1
 packages/exactdocs/src/exactdocs/ingestion/errors.py	module-size	lines	633
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_bitbucket_refs	1

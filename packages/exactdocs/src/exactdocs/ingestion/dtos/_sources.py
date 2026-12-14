@@ -1,4 +1,4 @@
-"""The sources file: its entries and JSON schema, the commands that plan and apply it."""
+"""The sources file: its entries, and the commands that plan and apply it."""
 
 import unicodedata
 from typing import Annotated, Literal, Self
@@ -6,21 +6,19 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, field_validator, model_validator
 
 from exactdocs.ingestion.constants import (
-    FULL_SHA,
     MAX_SOURCE_DESCRIPTION,
     MAX_SOURCE_REF,
     MAX_SOURCE_REFS,
     MAX_SOURCE_TITLE,
     MAX_SOURCES,
     MAX_TAG_RULES,
-    SHORT_SHA,
-    SOURCES_SCHEMA_DIALECT,
-    SOURCES_SCHEMA_TITLE,
 )
-from exactdocs.ingestion.dtos._additions import ChunkingIn, TagRuleIn
+from exactdocs.ingestion.constants._dtos import (
+    _URL_DESCRIPTION,
+)
 from exactdocs.ingestion.dtos._base import Dto
-from exactdocs.ingestion.dtos._repositories import CheckRepositoryCommand
-from exactdocs.ingestion.dtos._settings import AutoSyncIn
+from exactdocs.ingestion.dtos._settings import AutoSyncIn, ChunkingIn, TagRuleIn
+from exactdocs.ingestion.dtos._text import clean_text, source_ref
 from exactdocs.ingestion.errors import InvalidRepositoryUrlError
 from exactdocs.ingestion.models import (
     RepositoryUrl,
@@ -29,46 +27,6 @@ from exactdocs.ingestion.models import (
 # ---------------------------------------------------------------- the sources file (TEAM-02)
 
 _SourceRef = Annotated[str, Field(min_length=1, max_length=MAX_SOURCE_REF)]
-
-
-def _source_ref(ref: str) -> str:
-    """Check one declared ref; a full commit SHA is spelled lower-case, as versions are.
-
-    Args:
-        ref: The ref as declared.
-
-    Returns:
-        The ref to compare with versions.
-
-    Raises:
-        ValueError: It is blank, has spaces or control characters, or is a short commit SHA.
-    """
-    if not ref.strip() or any(c.isspace() or not c.isprintable() for c in ref):
-        message = "a ref has no spaces or control characters"
-        raise ValueError(message)
-    if FULL_SHA.fullmatch(ref):
-        return ref.lower()
-    if SHORT_SHA.fullmatch(ref):
-        message = (
-            f"{ref!r} looks like a short commit SHA: "
-            "declare the full SHA (40 hex characters, 64 for SHA-256)"
-        )
-        raise ValueError(message)
-    return ref
-
-
-def _clean_text(text: str) -> str:
-    r"""Drop control and format characters (zero-width, bidi, tags, escapes); keep \n and \t.
-
-    Args:
-        text: Text a user typed.
-
-    Returns:
-        The text without those characters.
-    """
-    return "".join(
-        c for c in text if c in "\n\t" or unicodedata.category(c) not in {"Cc", "Cf", "Co", "Cs"}
-    )
 
 
 class SourceLibrary(Dto):
@@ -81,9 +39,9 @@ class SourceLibrary(Dto):
     url: str = Field(
         min_length=1,
         max_length=2048,
-        description=CheckRepositoryCommand.model_fields["url"].description,
+        description=_URL_DESCRIPTION,
     )
-    """The repository URL; its schema description is ``CheckRepositoryCommand.url``'s."""
+    """The repository URL; its schema description is ``_URL_DESCRIPTION``."""
     id: str | None = Field(
         default=None, min_length=1, max_length=200, pattern=r"^/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"
     )
@@ -141,7 +99,7 @@ class SourceLibrary(Dto):
         if any(unicodedata.category(c) in {"Zl", "Zp"} or c in "\n\r\v\f\x85" for c in title):
             message = "the title must be a single line"
             raise ValueError(message)
-        title = " ".join(_clean_text(title).split())
+        title = " ".join(clean_text(title).split())
         if not title:
             message = "the title must have visible text"
             raise ValueError(message)
@@ -158,7 +116,7 @@ class SourceLibrary(Dto):
         Returns:
             The cleaned description, or ``None``.
         """
-        return None if description is None else _clean_text(description).strip()
+        return None if description is None else clean_text(description).strip()
 
     @field_validator("refs")
     @classmethod
@@ -174,7 +132,7 @@ class SourceLibrary(Dto):
         Raises:
             ValueError: A ref is malformed or declared twice.
         """
-        checked = [_source_ref(r) for r in refs]
+        checked = [source_ref(r) for r in refs]
         if len(set(checked)) != len(checked):
             message = "a ref is declared twice"
             raise ValueError(message)
@@ -226,19 +184,6 @@ class SourcesFile(Dto):
                 raise ValueError(message)
             seen.add(library_id)
         return self
-
-
-def sources_json_schema() -> dict[str, object]:
-    """Return the JSON Schema of ``SourcesFile``: what is committed and served.
-
-    Returns:
-        The schema, with its dialect and title.
-    """
-    return {
-        "$schema": SOURCES_SCHEMA_DIALECT,
-        **SourcesFile.model_json_schema(),
-        "title": SOURCES_SCHEMA_TITLE,
-    }
 
 
 class PlanSourcesCommand(Dto):

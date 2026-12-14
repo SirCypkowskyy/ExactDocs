@@ -1,23 +1,30 @@
-"""Repositories: access and credentials, checks, refs and the webhooks a host calls."""
+"""A repository before it is imported: access, credentials, checks, refs and the preview."""
 
-from datetime import datetime
 from typing import Annotated, Literal, Self
 
 from pydantic import Field, SecretStr
 
 from exactdocs.ingestion.constants import (
+    PREVIEW_FILES_DESCRIPTION,
     REFS_TRUNCATED_DESCRIPTION,
 )
 from exactdocs.ingestion.constants._dtos import (
+    _CONTEXT7,
+    _CONTEXT7_WARNING,
     _CREDENTIAL_DESCRIPTION,
+    _EXCLUDE_PATHS_DESCRIPTION,
+    _INCLUDE_PATHS_DESCRIPTION,
+    _REF_DESCRIPTION,
+    _URL_DESCRIPTION,
 )
 from exactdocs.ingestion.dtos._base import Dto
 from exactdocs.ingestion.models import (
     AccessToken,
+    Context7Config,
     Credential,
     DeployKey,
+    RefKind,
     RepositoryHost,
-    Webhook,
 )
 
 
@@ -80,8 +87,8 @@ CredentialIn = Annotated[AccessTokenIn | DeployKeyIn, Field(discriminator="kind"
 class CheckRepositoryCommand(Dto):
     """Ask whether a git URL works, before anything is saved."""
 
-    url: str = Field(min_length=1, max_length=2048)
-    """HTTPS, HTTP, SSH (`ssh://` or `git@host:org/repo.git`) or file URL, without credentials."""
+    url: str = Field(min_length=1, max_length=2048, description=_URL_DESCRIPTION)
+    """The repository URL; its schema description is ``_URL_DESCRIPTION``."""
     credential: CredentialIn | None = Field(default=None, description=_CREDENTIAL_DESCRIPTION)
     """A credential to try the URL with; its schema description is ``_CREDENTIAL_DESCRIPTION``."""
 
@@ -101,15 +108,81 @@ class CheckedRepository(Dto):
     """
 
 
+class PreviousVersionOut(Dto):
+    """An older tag the repository's `context7.json` offers for import."""
+
+    tag: str
+    """The tag, as git names it."""
+    title: str
+    """Its display title; empty when the file gives none."""
+
+
+class Context7Out(Dto):
+    """What the repository's `context7.json` says (LIB-06). All of it is untrusted text.
+
+    `include_paths` / `exclude_paths` are its folders and excludes as ExactDocs patterns: what a
+    library added without paths imports.
+    """
+
+    project_title: str | None
+    """Its `projectTitle`; null when it has none."""
+    description: str | None
+    """Its `description`; null when it has none."""
+    folders: list[str]
+    """Its `folders`: the folders to import."""
+    exclude_folders: list[str]
+    """Its `excludeFolders`."""
+    exclude_files: list[str]
+    """Its `excludeFiles`."""
+    include_paths: list[str]
+    """`folders` as ExactDocs include patterns."""
+    exclude_paths: list[str]
+    """`excludeFolders` and `excludeFiles` as ExactDocs exclude patterns."""
+    rules: list[str]
+    """Shown to agents with every `query-docs` answer."""
+    previous_versions: list[PreviousVersionOut]
+    """Older tags to offer for import (`POST .../versions` each)."""
+    notes: list[str] = Field(default_factory=list)
+    """What was left out of the file (a `previousVersions` entry whose tag git would not take), and
+    why.
+    """
+
+    @classmethod
+    def from_model(cls, config: Context7Config) -> Self:
+        """Map a parsed file.
+
+        Args:
+            config: The parsed ``context7.json``.
+
+        Returns:
+            The file at the boundary.
+        """
+        selection = config.selection
+        return cls(
+            project_title=config.project_title,
+            description=config.description,
+            folders=list(config.folders),
+            exclude_folders=list(config.exclude_folders),
+            exclude_files=list(config.exclude_files),
+            include_paths=list(selection.include) if selection else [],
+            exclude_paths=list(selection.exclude) if selection else [],
+            rules=list(config.rules),
+            previous_versions=[
+                PreviousVersionOut(tag=v.tag, title=v.title) for v in config.previous_versions
+            ],
+            notes=list(config.notes),
+        )
+
+
 class ListRepositoryRefsQuery(Dto):
     """Ask a repository for its tags and branches (a private one with a credential)."""
 
     url: str = Field(
         min_length=1,
         max_length=2048,
-        description=CheckRepositoryCommand.model_fields["url"].description,
+        description=_URL_DESCRIPTION,
     )
-    """The repository URL; its schema description is ``CheckRepositoryCommand.url``'s."""
+    """The repository URL; its schema description is ``_URL_DESCRIPTION``."""
     credential: CredentialIn | None = Field(default=None, description=_CREDENTIAL_DESCRIPTION)
     """The credential of a private repository; it is used for this call only, never stored."""
 
@@ -136,95 +209,56 @@ class RepositoryRefs(Dto):
     """Whether a list was cut; its schema description is ``REFS_TRUNCATED_DESCRIPTION``."""
 
 
-# ---------------------------------------------------------------- push webhooks (TEAM-03)
+class PreviewRepositoryCommand(Dto):
+    """Ask which files an import would take (a dry run: nothing is fetched beyond the tree)."""
+
+    url: str = Field(
+        min_length=1,
+        max_length=2048,
+        description=_URL_DESCRIPTION,
+    )
+    """The repository URL; its schema description is ``_URL_DESCRIPTION``."""
+    ref: str | None = Field(
+        default=None,
+        min_length=1,
+        max_length=255,
+        description=_REF_DESCRIPTION,
+    )
+    """The ref to preview; its schema description is ``_REF_DESCRIPTION``."""
+    include_paths: list[str] = Field(
+        default_factory=list,
+        description=_INCLUDE_PATHS_DESCRIPTION,
+    )
+    """The paths to import; its schema description is ``_INCLUDE_PATHS_DESCRIPTION``."""
+    exclude_paths: list[str] = Field(
+        default_factory=list,
+        description=_EXCLUDE_PATHS_DESCRIPTION,
+    )
+    """The paths to leave out; its schema description is ``_EXCLUDE_PATHS_DESCRIPTION``."""
+    credential: CredentialIn | None = Field(default=None, description=_CREDENTIAL_DESCRIPTION)
+    """A credential for this preview only; its schema description is ``_CREDENTIAL_DESCRIPTION``."""
 
 
-class WebhookQuery(Dto):
-    """Name the library whose webhook is read, set or turned off."""
+class RepositoryPreview(Dto):
+    """The articles an import would take: the first ones, and how many there are in all."""
 
-    library: str = Field(min_length=1, max_length=200)
-    """The library ID, `/owner/repo`."""
-
-
-class WebhookOut(Dto):
-    """A library's push webhook: whether it is on and where forges send their pushes."""
-
-    library: str
-    """The library ID, `/owner/repo`."""
-    enabled: bool
-    """False when the library has no webhook secret: every delivery is refused."""
-    url: str | None = None
-    """Where a forge sends its pushes (`POST`); set by the HTTP API, null elsewhere."""
-    created_at: datetime | None = None
-    """When the secret was created or last rotated; null when off."""
-
-    @classmethod
-    def from_model(cls, webhook: Webhook) -> Self:
-        """Describe a webhook that is on, without its secret.
-
-        Args:
-            webhook: The library's webhook.
-
-        Returns:
-            The webhook at the boundary.
-        """
-        return cls(library=webhook.library, enabled=True, created_at=webhook.created_at)
-
-    @classmethod
-    def disabled(cls, library: str) -> Self:
-        """Describe a library without a webhook.
-
-        Args:
-            library: The library ID.
-
-        Returns:
-            The webhook, off.
-        """
-        return cls(library=library, enabled=False)
-
-
-class WebhookCreated(WebhookOut):
-    """A new or rotated webhook, with the secret: shown in this answer only, never again."""
-
-    secret: str
-    """The shared secret to paste into the forge's webhook settings (GitHub, Bitbucket: the
-    secret; GitLab: the secret token). It replaces the previous one at once."""
-
-    @classmethod
-    def created(cls, webhook: Webhook) -> Self:
-        """Describe the webhook with its secret.
-
-        Args:
-            webhook: The library's new webhook.
-
-        Returns:
-            The webhook and its secret.
-        """
-        return cls(
-            library=webhook.library,
-            enabled=True,
-            created_at=webhook.created_at,
-            secret=webhook.secret,
-        )
-
-
-class ReceiveWebhookCommand(Dto):
-    """A delivery from a forge, as received: verified before anything in it is read."""
-
-    library: str = Field(min_length=1, max_length=200)
-    """The library ID, `/owner/repo`, from the webhook's URL."""
-    headers: dict[str, str]
-    """The request's headers (names in any letter case)."""
-    body: bytes
-    """The raw body, exactly as received (the signature covers these bytes)."""
-
-
-class WebhookReceipt(Dto):
-    """What ExactDocs did with a delivery; the sync itself runs later, as a job."""
-
-    status: Literal["queued", "duplicate", "ignored"]
-    """`queued`: a `push` job runs the sync (a push of the same ref already waiting counts);
-    `duplicate`: this delivery was handled before; `ignored`: nothing it pushed is followed (an
-    untracked branch, a tag without auto-import, a ping)."""
-    job_ids: list[str] = []
-    """The `push` jobs queued by this delivery (empty when they joined waiting ones)."""
+    ref: str
+    """The tag or branch name, or the full SHA of a commit."""
+    ref_kind: RefKind
+    """Whether the ref is a tag, a branch or a commit."""
+    commit_sha: str
+    """The full SHA of the commit the ref names now: the tree that was listed."""
+    files: list[str] = Field(description=PREVIEW_FILES_DESCRIPTION)
+    """The first matching paths; its schema description is ``PREVIEW_FILES_DESCRIPTION``."""
+    total: int
+    """How many files match, also those not listed."""
+    truncated: bool
+    """True when `files` is cut (`total` is more than listed)."""
+    include_paths: list[str] = Field(default_factory=list)
+    """The paths applied: the ones sent, else those of `context7.json`."""
+    exclude_paths: list[str] = Field(default_factory=list)
+    """The exclusions applied: the ones sent, else those of `context7.json`."""
+    context7: Context7Out | None = Field(default=None, description=_CONTEXT7)
+    """The repository's `context7.json`; its schema description is ``_CONTEXT7``."""
+    context7_warning: str | None = Field(default=None, description=_CONTEXT7_WARNING)
+    """Why `context7.json` is ignored; its schema description is ``_CONTEXT7_WARNING``."""
