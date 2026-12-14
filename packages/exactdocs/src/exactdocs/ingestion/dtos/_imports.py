@@ -18,7 +18,7 @@ from exactdocs.ingestion.constants._dtos import (
     _URL_DESCRIPTION,
 )
 from exactdocs.ingestion.dtos._base import Dto
-from exactdocs.ingestion.dtos._jobs import JobSummary
+from exactdocs.ingestion.dtos._jobs._summaries import JobSummary
 from exactdocs.ingestion.dtos._repositories import Context7Out, CredentialIn
 from exactdocs.ingestion.dtos._settings import ChunkingIn, TagRuleIn
 from exactdocs.ingestion.models import (

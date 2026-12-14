@@ -18,7 +18,7 @@ from exactdocs.ingestion.constants._dtos import (
 )
 from exactdocs.ingestion.dtos._base import Dto
 from exactdocs.ingestion.dtos._settings import AutoSyncIn, ChunkingIn, TagRuleIn
-from exactdocs.ingestion.dtos._text import clean_text, source_ref
+from exactdocs.ingestion.dtos._sources._text import clean_text, source_ref
 from exactdocs.ingestion.errors import InvalidRepositoryUrlError
 from exactdocs.ingestion.models import (
     RepositoryUrl,

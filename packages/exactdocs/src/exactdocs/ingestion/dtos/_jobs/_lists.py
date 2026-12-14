@@ -11,7 +11,7 @@ from exactdocs.ingestion.constants import (
     JOB_SORT_FIELDS,
 )
 from exactdocs.ingestion.dtos._base import Dto
-from exactdocs.ingestion.dtos._jobs import JobSummary, PersonSummary
+from exactdocs.ingestion.dtos._jobs._summaries import JobSummary, PersonSummary
 from exactdocs.ingestion.models import (
     Job,
     JobState,

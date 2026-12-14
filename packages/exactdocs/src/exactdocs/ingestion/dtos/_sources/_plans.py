@@ -5,9 +5,9 @@ from typing import Literal, Self
 from pydantic import Field
 
 from exactdocs.ingestion.dtos._base import Dto
-from exactdocs.ingestion.dtos._mappers import declared_out
-from exactdocs.ingestion.dtos._source_changes import LibraryUpdateOut
-from exactdocs.ingestion.dtos._sources import SourceLibrary
+from exactdocs.ingestion.dtos._sources._changes import LibraryUpdateOut
+from exactdocs.ingestion.dtos._sources._file import SourceLibrary
+from exactdocs.ingestion.dtos._sources._mappers import declared_out
 from exactdocs.ingestion.models import (
     SourcesPlan,
 )

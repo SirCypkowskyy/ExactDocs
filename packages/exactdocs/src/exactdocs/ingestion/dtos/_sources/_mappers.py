@@ -8,7 +8,7 @@ from exactdocs.ingestion.constants import (
     SOURCES_SCHEMA_TITLE,
 )
 from exactdocs.ingestion.dtos._settings import AutoSyncIn, ChunkingIn, TagRuleIn
-from exactdocs.ingestion.dtos._sources import SourceLibrary, SourcesFile
+from exactdocs.ingestion.dtos._sources._file import SourceLibrary, SourcesFile
 from exactdocs.ingestion.models import (
     AutoSync,
     DeclaredLibrary,

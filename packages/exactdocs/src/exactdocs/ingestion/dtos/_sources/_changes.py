@@ -6,8 +6,8 @@ from exactdocs.ingestion.constants import (
     CHANGE_JOBS,
 )
 from exactdocs.ingestion.dtos._base import Dto
-from exactdocs.ingestion.dtos._mappers import rules_out, schedule_out
 from exactdocs.ingestion.dtos._settings import AutoSyncIn, ChunkingIn, TagRuleIn
+from exactdocs.ingestion.dtos._sources._mappers import rules_out, schedule_out
 from exactdocs.ingestion.models import (
     LibraryUpdate,
     SourcesField,
