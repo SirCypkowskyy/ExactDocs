@@ -135,8 +135,8 @@ bridge directions and optional backend factories. Run
   A display counts under `tuple[T, ...]` too, because two keys of one type fit that annotation.
   A forwarded `tuple[T, ...]`, a display with a starred item and a display returned under
   `Sequence`, `Iterable` or another abstract collection remain collections. `DICTATED_RESULTS`
-  in `archcheck/constants.py` exempts a builder whose result a framework or `except` dictates. The
-  docstring of `archcheck/_builder_tuples.py` lists what the rule misses.
+  in `archcheck/constants/_results.py` exempts a builder whose result a framework or `except`
+  dictates. The docstring of `archcheck/_builder_tuples.py` lists what the rule misses.
 - **Exposure.** A public module-level function that exactly one other module of its domain
   uses is `single-importer`: move it next to that importer, or make it private there.
   `tag_sources` in `catalog/use_cases/text.py` with one caller in `catalog/use_cases/` is the
@@ -163,7 +163,7 @@ bridge directions and optional backend factories. Run
       readers may not import the inner layer, so `catalog/dtos/__init__.py` re-exporting a
       model enum for a bridge is not a finding. A use case or a driven adapter that reads the
       name from the same place can import its home, so that makes it a second path.
-    - `EXTERNAL_CONTRACTS` in `archcheck/constants.py` and the stored step types in
+    - `EXTERNAL_CONTRACTS` in `archcheck/constants/_contracts.py` and the stored step types in
       `tests/ingestion/jobs-*-types.txt` and `jobs-*-errors.txt` exempt names that something
       outside the source reaches by path. The lists are read when the report runs, and a
       report without any of them fails.
