@@ -20,6 +20,8 @@ from exactdocs_kernel import (
 
 
 class Dto(BaseModel):
+    """Base of every identity DTO: frozen, no unknown fields, field docstrings as descriptions."""
+
     model_config = ConfigDict(frozen=True, extra="forbid", use_attribute_docstrings=True)
 
 

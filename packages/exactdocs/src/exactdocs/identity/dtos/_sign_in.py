@@ -12,9 +12,8 @@ from exactdocs.identity.constants import (
     ICON_PATH,
     MAX_RETURN_TO_LENGTH,
 )
-from exactdocs.identity.dtos._accounts import AccountSummary
+from exactdocs.identity.dtos._accounts import AccountSummary, SessionGrant
 from exactdocs.identity.dtos._base import Dto
-from exactdocs.identity.dtos._users import SessionGrant
 from exactdocs.identity.models import (
     SignInPolicy,
 )

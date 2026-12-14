@@ -1,4 +1,4 @@
-"""Interface preferences an account saves."""
+"""What an account chooses: interface preferences and the people leaderboard."""
 
 from typing import Literal, Self
 
@@ -142,3 +142,26 @@ class AccountPreferences(Dto):
             saved=preferences is not None,
             preferences=InterfacePreferences.from_model(preferences or Preferences()),
         )
+
+
+class LeaderboardPeopleQuery(Dto):
+    """Which of these accounts may be shown by name on the people leaderboard (#510)."""
+
+    account_ids: list[str]
+    """The accounts asked about (any number; unknown IDs are simply not among the answer)."""
+
+
+class LeaderboardPerson(Dto):
+    """An account that agreed to be shown by name on the people leaderboard."""
+
+    id: str
+    """The account ID."""
+    username: str
+    """Its username, as everyone sees it."""
+
+
+class LeaderboardPeople(Dto):
+    """The accounts among those asked about that may be shown by name."""
+
+    people: list[LeaderboardPerson]
+    """Existing, enabled accounts that opted in (`leaderboard_opt_in`), sorted by ID."""
