@@ -53,6 +53,7 @@ packages/exactdocs/src/exactdocs/catalog/models.py	class-helper	_path_words	1
 packages/exactdocs/src/exactdocs/catalog/models.py	class-helper	_sharing_words	1
 packages/exactdocs/src/exactdocs/catalog/models.py	class-helper	_stable_semver	1
 packages/exactdocs/src/exactdocs/catalog/models.py	module-size	lines	759
+packages/exactdocs/src/exactdocs/catalog/models.py	single-importer	close_paths	1
 packages/exactdocs/src/exactdocs/catalog/module.py	extra-class	CatalogModule	1
 packages/exactdocs/src/exactdocs/catalog/module.py	extra-class	_EveryoneMayDoAnything	1
 packages/exactdocs/src/exactdocs/catalog/module.py	extra-class	_NoLogos	1

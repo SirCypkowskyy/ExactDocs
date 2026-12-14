@@ -12,6 +12,7 @@ from archcheck.constants import (
 )
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
+from archcheck.rules import Rule
 
 
 def package_layout(modules: list[Module]) -> list[Violation]:
@@ -35,18 +36,18 @@ def package_layout(modules: list[Module]) -> list[Violation]:
         if len(stems) > MAX_MODULES:
             findings.append(
                 Violation(
-                    path=init, line=1, rule="package-width", symbol="modules", value=len(stems)
+                    path=init, line=1, rule=Rule.PACKAGE_WIDTH, symbol="modules", value=len(stems)
                 )
             )
         families = Counter(_prefix(stem) for stem in stems)
         findings.extend(
-            Violation(path=init, line=1, rule="module-family", symbol=f"{prefix}_*", value=count)
+            Violation(path=init, line=1, rule=Rule.MODULE_FAMILY, symbol=f"{prefix}_*", value=count)
             for prefix, count in sorted(families.items())
             if count > MAX_FAMILY and prefix not in FAMILY_EXEMPT
         )
         package = folder.name.lstrip("_")
         findings.extend(
-            Violation(path=str(folder / f"{stem}.py"), line=1, rule="module-name", symbol=stem)
+            Violation(path=str(folder / f"{stem}.py"), line=1, rule=Rule.MODULE_NAME, symbol=stem)
             for stem in sorted(stems)
             if _says_nothing(stem.lstrip("_"), package)
         )
