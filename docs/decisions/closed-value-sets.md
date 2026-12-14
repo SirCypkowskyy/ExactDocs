@@ -42,10 +42,12 @@ when the module it belongs in is over the size limit, and what happens to inputs
    change.
 4. Lenient inputs stay lenient. The retrieval mode fields accepted any letter case and
    surrounding spaces, and an unknown mode returned `UnavailableModeError` with the modes this
-   instance offers. Only the use case knows that list, so the field is typed
-   `Annotated[RetrievalMode | str, BeforeValidator(...)]`: a known value becomes the enum, an
-   unknown one reaches the use case as text and gets the same error. The JSON schema still
-   lists the `RetrievalMode` values.
+   instance offers. Only the use case knows that list, so the request field stays text:
+   `Annotated[str, StringConstraints(max_length=...), WithJsonSchema(...)]`, with a schema that
+   lists the `RetrievalMode` values. Nothing is converted at the boundary. The use case reads
+   the name as before, a mode is echoed in an error as it was sent, and an over-long or
+   non-string value fails with the same `string_too_long` and `string_type` errors as any text
+   field. A union `RetrievalMode | str` changed both of those errors.
 5. A private helper that takes its value from a regex group, a driver or the kernel is typed with
    a `Literal`, and each call site narrows the value with an explicit check or
    `typing.assert_never`. `cast` is not used for this. The narrowing helper goes in a small
