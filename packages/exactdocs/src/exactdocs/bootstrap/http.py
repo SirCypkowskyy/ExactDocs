@@ -1,3 +1,5 @@
+"""The FastAPI app: mounts each domain's routes, the sign-in routes, MCP and the web client."""
+
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Iterable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass

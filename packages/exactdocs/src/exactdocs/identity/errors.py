@@ -1,3 +1,5 @@
+"""Identity errors: invalid usernames and credentials, sign-in and account problems."""
+
 from collections.abc import Sequence
 
 from exactdocs_kernel import (

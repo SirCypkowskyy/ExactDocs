@@ -1,3 +1,5 @@
+"""Retrieval errors: empty searches, unavailable or forbidden modes, invalid mode rules."""
+
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime

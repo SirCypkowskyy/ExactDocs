@@ -1,3 +1,5 @@
+"""The container: builds every domain module once, with the adapters the settings pick."""
+
 import asyncio
 import logging
 import threading

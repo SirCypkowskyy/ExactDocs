@@ -1,3 +1,5 @@
+"""``RetrievalModule``: builds the use cases from the driven adapters bootstrap passes in."""
+
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta

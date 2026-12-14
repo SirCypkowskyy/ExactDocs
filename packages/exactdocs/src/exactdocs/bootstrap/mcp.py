@@ -1,3 +1,5 @@
+"""The MCP server: registers each domain's tools and maps domain errors to tool errors."""
+
 import base64
 import functools
 import json

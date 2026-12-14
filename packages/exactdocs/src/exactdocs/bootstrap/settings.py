@@ -1,3 +1,5 @@
+"""Settings from the environment and the ``EXACTDOCS_CONFIG_FILE`` TOML file: database, AI."""
+
 import os
 import re
 import tomllib
