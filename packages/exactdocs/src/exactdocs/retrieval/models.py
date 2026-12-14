@@ -7,7 +7,7 @@ import math
 import re
 import struct
 import unicodedata
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from datetime import UTC, date, datetime, timedelta
 from enum import IntEnum, StrEnum
@@ -19,7 +19,6 @@ from exactdocs.retrieval.constants import (
     _EXCLUDED_KINDS,
     _HOSTED_KINDS,
     _KIND_FIELDS,
-    _LANGUAGE_ALIASES,
     _OPTIONAL_KIND_FIELDS,
     _PLURALS,
     _SELF_HOSTED_KINDS,
@@ -56,12 +55,10 @@ from exactdocs.retrieval.constants import (
     DNS_LABEL,
     DOTTED_I_FOLDED,
     EMBEDDING_INPUT_FORMAT,
-    FUSION_WEIGHT,
     GUIDANCE_ANGLES,
     GUIDANCE_CUT,
     GUIDANCE_IGNORABLE,
     HEADER_NAME,
-    HEADING_SEPARATOR,
     INSTRUCTION_FILE_NAMES,
     JUDGE_BASE_TOKENS,
     JUDGE_CANDIDATE_OVERHEAD_TOKENS,
@@ -90,7 +87,6 @@ from exactdocs.retrieval.constants import (
     MAX_JUDGE_DOCUMENT_CHARS,
     MAX_JUDGE_QUERY_CHARS,
     MAX_MODEL_NAME,
-    MAX_NAME_CANDIDATES,
     MAX_REQUEST_TIMEOUT,
     MAX_RETRIES,
     MICROS_PER_USD,
@@ -117,29 +113,21 @@ from exactdocs.retrieval.constants import (
     RRF_K,
     SANDBOX_NOT_BELOW_TIMEOUT,
     SEARCH_DOCS,
-    SPEND_HISTORY_BEFORE_YEAR_ONE,
     SPEND_HISTORY_DEFAULT_DAYS,
     SPEND_HISTORY_DEFAULT_MONTHS,
     SPEND_HISTORY_MAX_DAYS,
     SPEND_HISTORY_MAX_MONTHS,
     SPEND_INSTANCE_ID,
-    SPEND_INSTANCE_WIDE_KINDS,
     SPEND_SCOPE_EMBEDDING,
     SPEND_SCOPE_INSTANCE,
     SPEND_SCOPE_KINDS,
     SPEND_SCOPE_LIBRARY,
     SPEND_SCOPE_USER,
-    STOP_WORDS,
     SUPPLEMENTARY_TOKENS,
     TOKENS_PER_MILLION,
-    VECTOR_SNIPPET_WORDS,
-    WEAK_MATCH_BELOW,
     WHOLE_FIRST_CHUNK_TOKEN_CAP,
 )
 from exactdocs.retrieval.errors import (
-    AmbiguousLibraryNameError,
-    DuplicateChunkError,
-    EmptySearchTextError,
     InvalidAgentBoundsError,
     InvalidBudgetError,
     InvalidEmbeddingSpaceError,
@@ -147,12 +135,10 @@ from exactdocs.retrieval.errors import (
     InvalidModelRefError,
     InvalidModeRuleError,
     InvalidProviderError,
-    InvalidSpendHistoryError,
     InvalidVectorError,
     LibraryBudgetAboveInstanceError,
     ModeNotAllowedError,
     UnavailableModeError,
-    UnknownLibraryNameError,
     UnknownSpendKeyError,
     VectorDimensionError,
 )
@@ -167,55 +153,6 @@ class DocTarget:
     """The library ID, `/owner/repo`."""
     version: str
     """The exact ref."""
-
-
-@dataclass(frozen=True, slots=True)  # conventions: allow-positional -- one-field value object
-class SearchText:
-    """What the agent is looking for: an identifier, an error code or a question."""
-
-    value: str
-    """The text as the agent wrote it."""
-
-    def __post_init__(self) -> None:
-        """Refuse blank text.
-
-        Raises:
-            EmptySearchTextError: The text is blank.
-        """
-        if not self.value.strip():
-            raise EmptySearchTextError
-
-
-def model_text(text: str, limit: int) -> str:
-    """Make model-written text safe to show: no control characters, at most ``limit`` long.
-
-    Args:
-        text: What the model wrote (a justification, a read call's argument).
-        limit: The most characters kept.
-
-    Returns:
-        The text with every control or format character (newlines too) replaced by a space,
-        cut to ``limit`` characters (``...`` at the end when it was cut).
-    """
-    clean = "".join(" " if unicodedata.category(c).startswith("C") else c for c in text).strip()
-    return clean if len(clean) <= limit else clean[: limit - 3] + "..."
-
-
-def model_markdown(text: str, limit: int) -> str:
-    """Make a model-written Markdown answer safe to show: no control characters but line breaks.
-
-    Args:
-        text: What the model wrote.
-        limit: The most characters kept.
-
-    Returns:
-        The text with every control or format character removed but line feeds and tabs
-        (carriage returns too), cut to ``limit`` characters (``...`` at the end when it was cut).
-    """
-    kept = "".join(
-        c for c in text if c in "\n\t" or not unicodedata.category(c).startswith("C")
-    ).strip()
-    return kept if len(kept) <= limit else kept[: limit - 3] + "..."
 
 
 def _is_mark(char: str) -> bool:
@@ -328,47 +265,6 @@ type ChunkKey = tuple[str, str, int]
 Shared by every manifest that holds the blob with the same chunking, so a vector keyed by it is
 computed once for all of them.
 """
-
-
-def chunk_id(
-    version_id: str,
-    article_path: str,
-    heading_path: Sequence[str],
-    occurrence_index: int,
-    content_hash: str,
-    part: int = 0,
-) -> ChunkId:
-    """Return the ID of a chunk inside one version, a pure function of where and what it is.
-
-    ``version_id`` is ``<library>/<ref>`` (`/acme/payments/main`). The same section of an
-    unchanged article keeps its ID when the version moves to a new commit, and the same blob in
-    another version gets another ID, so ``read_chunk`` names exactly one chunk. The fields are
-    JSON-encoded so no separator can make two different inputs collide. ``part`` is in the payload
-    only when it is above 0, so a chunk that is a whole section keeps the ID it had before
-    sections could be split (#141).
-
-    Args:
-        version_id: ``<library>/<ref>``.
-        article_path: The article's path.
-        heading_path: The chunk's heading path.
-        occurrence_index: Its section's index among sections with the same heading path.
-        content_hash: Hash of the chunk's text.
-        part: Its index among the parts of its section; 0 for a section not split.
-
-    Returns:
-        The chunk ID.
-    """
-    fields: list[object] = [
-        version_id,
-        article_path,
-        list(heading_path),
-        occurrence_index,
-        content_hash,
-    ]
-    if part:
-        fields.append(part)
-    payload = json.dumps(fields, ensure_ascii=False, separators=(",", ":"))
-    return ChunkId(hashlib.sha256(payload.encode()).hexdigest()[:32])
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -517,85 +413,6 @@ class Outline:
     """The chunk before the first heading, when the article has one."""
     sections: tuple[OutlineNode, ...]
     """The top-level headings."""
-
-
-def outline(sections: Sequence[SectionRef]) -> Outline:
-    """Build the heading tree of an article from its sections, given in document order.
-
-    Every heading a section records becomes a node pointing to that section: the one it starts
-    with, and those the chunking config merged into it (``starts_chunk`` false). A section stored
-    before heading records existed gives its own (last) heading only, so headings merged into it
-    are missing until its library is re-chunked. Two headings with the same path are two sibling
-    nodes; an ancestor heading no section records is a node without an entry.
-
-    Args:
-        sections: The article's sections, ordered by position.
-
-    Returns:
-        The tree, with the text before the first heading (if a chunk) apart as the preamble.
-    """
-    preamble = next((s for s in sections if not s.heading_path), None)
-    headings = [h for s in sections for h in _outline_headings(s)]
-    return Outline(preamble=preamble, sections=_outline_nodes(headings, 0))
-
-
-type _Heading = tuple[tuple[str, ...], OutlineEntry]
-"""A heading path and where the heading is."""
-
-
-def _outline_headings(section: SectionRef) -> list[_Heading]:
-    """List the headings a section holds, in order, each with where it is.
-
-    Args:
-        section: One section of the article.
-
-    Returns:
-        Its recorded headings, or its own heading when none were recorded (none for a preamble).
-    """
-    if section.headings is None:
-        if not section.heading_path:
-            return []
-        entry = OutlineEntry(chunk_id=section.chunk_id, anchor=section.anchor, starts_chunk=True)
-        return [(section.heading_path, entry)]
-    return [
-        (
-            h.heading_path,
-            OutlineEntry(chunk_id=section.chunk_id, anchor=h.anchor, starts_chunk=h.starts_chunk),
-        )
-        for h in section.headings
-        if h.heading_path
-    ]
-
-
-def _outline_nodes(headings: Sequence[_Heading], depth: int) -> tuple[OutlineNode, ...]:
-    """Group headings whose paths are all longer than ``depth`` into nodes at ``depth``.
-
-    Args:
-        headings: Consecutive headings in document order, each deeper than ``depth``.
-        depth: The index of the heading in each heading path that names the nodes.
-
-    Returns:
-        One node per heading at ``depth``, each with the deeper headings that follow it.
-    """
-    nodes: list[OutlineNode] = []
-    start = 0
-    while start < len(headings):
-        path, entry = headings[start]
-        prefix = path[: depth + 1]
-        own = entry if len(path) == depth + 1 else None
-        end = start + 1
-        while (
-            end < len(headings)
-            and len(headings[end][0]) > depth + 1
-            and headings[end][0][: depth + 1] == prefix
-        ):
-            end += 1
-        below = headings[start + 1 if own else start : end]
-        nodes.append(
-            OutlineNode(heading=prefix[-1], entry=own, children=_outline_nodes(below, depth + 1))
-        )
-        start = end
-    return tuple(nodes)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -804,27 +621,6 @@ class QuotedPhrases:
         return all(any(phrase in part for part in parts) for phrase in self.words)
 
 
-def leading_hit(chunk_id: ChunkId, score: float, content: str, terms: Collection[str]) -> SearchHit:
-    """Build the hit of a chunk no full-text match marked: its snippet is the start of its text.
-
-    Args:
-        chunk_id: The chunk.
-        score: Its score in the search.
-        content: The chunk's verbatim text.
-        terms: The query's terms (``search_terms``), marked where they occur.
-
-    Returns:
-        The hit; its snippet is the first ``VECTOR_SNIPPET_WORDS`` words of the text, verbatim
-        (a shorter text is its own snippet).
-    """
-    words = list(re.finditer(r"\S+", content))
-    end = words[VECTOR_SNIPPET_WORDS - 1].end() if len(words) > VECTOR_SNIPPET_WORDS else None
-    snippet = content[:end].strip()
-    return SearchHit(
-        chunk_id=chunk_id, score=score, snippet=snippet, highlights=highlights(snippet, terms)
-    )
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class FusedRank:
     """A chunk's place after fusing two rankings, and its place in each half."""
@@ -868,78 +664,6 @@ def _fused_ranks[K: str | tuple[str, str]](
     unranked = math.inf
     fused.sort(key=lambda f: (-f[1], f[2] or unranked, f[3] or unranked, f[0]))
     return fused
-
-
-def _scaled[K](scores: Mapping[K, float]) -> dict[K, float]:
-    """Scale scores to 0..1 over their own list (min-max).
-
-    Args:
-        scores: The scores by item.
-
-    Returns:
-        The scaled scores; all 1 when every score is the same.
-    """
-    low, high = min(scores.values(), default=0.0), max(scores.values(), default=0.0)
-    return {k: (v - low) / (high - low) if high > low else 1.0 for k, v in scores.items()}
-
-
-def _convex_ranks[K: str | tuple[str, str]](
-    bm25: Sequence[tuple[K, float]], vectors: Sequence[tuple[K, float]], weight: float
-) -> list[tuple[K, float, int | None, int | None]]:
-    """Fuse two scored rankings by a convex combination, whatever names their items.
-
-    Args:
-        bm25: The BM25 half with its scores, best first.
-        vectors: The vector half with its similarities, nearest first.
-        weight: The vector half's weight; BM25's is the rest.
-
-    Returns:
-        ``(item, score, bm25 rank, vector rank)`` of every item of either half once, best first,
-        ties broken as ``_fused_ranks`` breaks them.
-    """
-    words = _scaled(dict(reversed(bm25)))  # reversed: an item listed twice keeps its first score
-    close = _scaled(dict(reversed(vectors)))
-    bm25_rank = {c: r for r, c in enumerate(dict.fromkeys(c for c, _ in bm25), start=1)}
-    vector_rank = {c: r for r, c in enumerate(dict.fromkeys(c for c, _ in vectors), start=1)}
-    fused = [
-        (
-            c,
-            weight * close.get(c, 0.0) + (1 - weight) * words.get(c, 0.0),
-            bm25_rank.get(c),
-            vector_rank.get(c),
-        )
-        for c in dict.fromkeys([*bm25_rank, *vector_rank])
-    ]
-    unranked = math.inf
-    fused.sort(key=lambda f: (-f[1], f[2] or unranked, f[3] or unranked, f[0]))
-    return fused
-
-
-def convex_fusion(
-    bm25: Sequence[tuple[ChunkId, float]],
-    vectors: Sequence[tuple[ChunkId, float]],
-    weight: float = FUSION_WEIGHT,
-) -> list[FusedRank]:
-    """Fuse two scored rankings of one version's chunks by a convex combination (#745).
-
-    Each half's scores are scaled to 0..1 over that half (min-max), and a chunk scores ``weight``
-    times its vector score plus the rest times its BM25 score, 0 for a half it is not in. On the
-    golden set's held-out part it put the answer first more often than reciprocal rank fusion.
-    Ties go to the chunk BM25 ranks higher, then to the one the vectors rank higher, then to the
-    chunk ID, so the order is reproducible.
-
-    Args:
-        bm25: The BM25 half with its scores, best first.
-        vectors: The vector half with its similarities (higher is nearer), nearest first.
-        weight: The vector half's weight.
-
-    Returns:
-        Every chunk of either half once, best first.
-    """
-    return [
-        FusedRank(chunk_id=c, score=score, bm25_rank=b, vector_rank=v)
-        for c, score, b, v in _convex_ranks(bm25, vectors, weight)
-    ]
 
 
 def reciprocal_rank_fusion(
@@ -1000,27 +724,6 @@ def fuse_across_manifests(
     return [
         ManifestRank(manifest_id=m, chunk_id=c, score=score, bm25_rank=b, vector_rank=v)
         for (m, c), score, b, v in _fused_ranks(bm25, vectors, k)
-    ]
-
-
-def convex_fusion_across_manifests(
-    bm25: Sequence[tuple[tuple[str, ChunkId], float]],
-    vectors: Sequence[tuple[tuple[str, ChunkId], float]],
-    weight: float = FUSION_WEIGHT,
-) -> list[ManifestRank]:
-    """Fuse two scored rankings of chunks of several manifests, as ``convex_fusion`` does.
-
-    Args:
-        bm25: ``((manifest, chunk), score)`` of the BM25 half, best first.
-        vectors: ``((manifest, chunk), similarity)`` of the vector half, nearest first.
-        weight: The vector half's weight.
-
-    Returns:
-        Every chunk of either half once, best first.
-    """
-    return [
-        ManifestRank(manifest_id=m, chunk_id=c, score=score, bm25_rank=b, vector_rank=v)
-        for (m, c), score, b, v in _convex_ranks(bm25, vectors, weight)
     ]
 
 
@@ -1147,32 +850,6 @@ class IndexEntry:
     """The article's tags; a search's tag filter is applied to them before ranking."""
     vector: tuple[float, ...] | None = None
     """The chunk's vector in the space it is put in (vector backends); ``None`` for search."""
-
-
-def index_entry(
-    manifest: IndexedManifest, stored: StoredChunk, vector: tuple[float, ...] | None = None
-) -> IndexEntry:
-    """Make the external index entry of a stored chunk.
-
-    Args:
-        manifest: The chunk's manifest.
-        stored: The chunk with its row.
-        vector: Its vector, for a vector backend.
-
-    Returns:
-        The entry.
-    """
-    return IndexEntry(
-        manifest_id=manifest.manifest_id,
-        library=manifest.library,
-        version_id=manifest.version_id,
-        chunk_id=stored.row.chunk_id,
-        article_path=stored.row.article_path,
-        heading_path=stored.chunk.heading_path,
-        content=stored.chunk.content,
-        tags=stored.row.tags,
-        vector=vector,
-    )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1305,49 +982,6 @@ class ManifestStatus(StrEnum):
     OTHER = "other"  # a state this domain does not know; never remove such a manifest
 
 
-def article_chunk_rows(
-    version_id: str,
-    article_path: str,
-    chunk_set: ChunkSet,
-    tags: tuple[str, ...],
-) -> list[ManifestChunk]:
-    """Return the rows one article contributes to a manifest, linked to their neighbours.
-
-    Args:
-        version_id: ``<library>/<ref>`` of the manifest's version.
-        article_path: The article's path.
-        chunk_set: The article's chunks.
-        tags: The article's tags.
-
-    Returns:
-        One row per chunk, in reading order.
-
-    Raises:
-        DuplicateChunkError: Two chunks of the article would get the same ID.
-    """
-    ids = [
-        chunk_id(
-            version_id, article_path, c.heading_path, c.occurrence_index, c.content_hash, c.part
-        )
-        for c in chunk_set.chunks
-    ]
-    if len(set(ids)) != len(ids):
-        raise DuplicateChunkError(article_path)
-    return [
-        ManifestChunk(
-            chunk_id=id_,
-            article_path=article_path,
-            position=i,
-            total=len(ids),
-            prev_chunk_id=ids[i - 1] if i else None,
-            next_chunk_id=ids[i + 1] if i + 1 < len(ids) else None,
-            tags=tags,
-            chunk_set=chunk_set.key,
-        )
-        for i, id_ in enumerate(ids)
-    ]
-
-
 class TagMatch(StrEnum):
     """How a tag filter combines its tags."""
 
@@ -1363,26 +997,6 @@ class ResultGrouping(StrEnum):
     best first: the article that answers best comes first with everything of it that matched."""
     CHUNK = "chunk"
     """Each result on its own, best first."""
-
-
-def article_groups(articles: Sequence[str]) -> list[tuple[int, int]]:
-    """Group ranked results by article, as ``ResultGrouping.ARTICLE`` orders them.
-
-    The results are the same; only their order changes. An article's group takes the place of
-    its best result, and holds its results in their own order (best first).
-
-    Args:
-        articles: The article of each result, best result first (a key that names the article,
-            with its library when several are searched).
-
-    Returns:
-        ``(index of the result, 1-based rank of its group)`` for every result, in the new order.
-    """
-    rank: dict[str, int] = {}
-    for article in articles:
-        rank.setdefault(article, len(rank) + 1)
-    order = sorted(range(len(articles)), key=lambda i: (rank[articles[i]], i))
-    return [(i, rank[articles[i]]) for i in order]
 
 
 type Detail = Literal["concise", "detailed"]
@@ -1401,23 +1015,6 @@ def default_token_budget(*, reranked: bool) -> int:
         ``DEFAULT_QUERY_DOCS_TOKEN_BUDGET``.
     """
     return RERANKED_QUERY_DOCS_TOKEN_BUDGET if reranked else DEFAULT_QUERY_DOCS_TOKEN_BUDGET
-
-
-def text_budget(detail: Detail, *, reranked: bool) -> int:
-    """The size of ``search_docs``' text when no operator set a budget, in estimated tokens (#748).
-
-    Args:
-        detail: How much text the call asked for.
-        reranked: Whether a reranker reordered the results.
-
-    Returns:
-        ``WHOLE_FIRST_CHUNK_TOKEN_CAP`` for ``detailed``, else ``default_token_budget``.
-    """
-    return (
-        WHOLE_FIRST_CHUNK_TOKEN_CAP
-        if detail == "detailed"
-        else default_token_budget(reranked=reranked)
-    )
 
 
 class Packed(StrEnum):
@@ -1550,27 +1147,6 @@ class RerankWith(StrEnum):
     JUDGE = "judge"
     """The ``judge`` role: an LLM rates every candidate in one call, or a decision model behind
     a ``system-one`` profile gives each a probability in one call."""
-
-
-def pick_reranker(roles: Collection[ModelRole], wanted: RerankWith) -> RerankWith | None:
-    """Decide what reranks a library's searches.
-
-    The judge reranks only when chosen (the library's setting, else the instance's): its role
-    defaults to the ``llm`` role, so being configured is not enough to spend an LLM call on every
-    search. Chosen but not configured, the cross-encoder reranks when there is one.
-
-    Args:
-        roles: The roles configured for the library now.
-        wanted: The library's choice, else the instance's.
-
-    Returns:
-        The reranker, or ``None`` when nothing reranks.
-    """
-    if wanted is RerankWith.JUDGE and ModelRole.JUDGE in roles:
-        return RerankWith.JUDGE
-    if ModelRole.RERANKER in roles:
-        return RerankWith.CROSS_ENCODER
-    return None
 
 
 class RetrievalStep(StrEnum):
@@ -1758,29 +1334,6 @@ class ModeRule:
         if self.kind is ModeRuleKind.ROLE:
             return self.subject == searcher.role
         return self.subject in searcher.groups
-
-
-def allowed_modes(
-    rules: Iterable[ModeRule], searcher: Searcher | None
-) -> frozenset[RetrievalMode] | None:
-    """Work out the modes an account may use: what its role's and its groups' rules allow, together.
-
-    Rules only add to each other (there is no deny), and ``bm25`` is always allowed, so a search
-    can always be answered.
-
-    Args:
-        rules: The mode rules in force.
-        searcher: The account searching; ``None`` for work no person started.
-
-    Returns:
-        The allowed modes; ``None`` (every mode) when no rule matches the account.
-    """
-    if searcher is None:
-        return None
-    matching = [rule.modes for rule in rules if rule.matches(searcher)]
-    if not matching:
-        return None
-    return frozenset({RetrievalMode.BM25}).union(*matching)
 
 
 class FallbackReason(StrEnum):
@@ -2564,24 +2117,6 @@ def judged_scores(
     return tuple(scores[i] / JUDGE_MAX_SCORE for i in range(len(candidates)))
 
 
-def reorder(hits: Sequence[SearchHit], scores: Sequence[float]) -> tuple[SearchHit, ...]:
-    """Order the first hits by the reranker's scores; the rest keep their place after them.
-
-    Args:
-        hits: The candidates, best first as the mode found them.
-        scores: The reranker's score of each of the first ``len(scores)`` hits, in their order.
-
-    Returns:
-        The reranked hits, highest score first (ties keep the mode's order), each carrying its
-        reranker score, then the hits that were not reranked, unchanged.
-    """
-    head = sorted(zip(hits, scores, strict=False), key=lambda pair: -pair[1])
-    return (
-        *(replace(hit, score=score) for hit, score in head),
-        *hits[len(scores) :],
-    )
-
-
 def model_key(model: str) -> str:
     """Spell a model's name the way the tables keyed by model spell it.
 
@@ -2594,21 +2129,6 @@ def model_key(model: str) -> str:
         (``claude-haiku-5-5``), so providers' spellings of one model meet.
     """
     return model.rsplit("/", 1)[-1].lower().replace(".", "-")
-
-
-def weak_match(model: str | None, best: float) -> bool | None:
-    """Tell whether a reranked search's best score is under its reranker's threshold (#747).
-
-    Args:
-        model: The reranker's or the judge's model, as its provider spells it.
-        best: The best score it gave, from 0 to 1.
-
-    Returns:
-        True when the best match is weak, False when not, ``None`` when the model has no
-        measured threshold (``WEAK_MATCH_BELOW``).
-    """
-    below = WEAK_MATCH_BELOW.get(model_key(model or ""))
-    return None if below is None else best < below
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -2654,79 +2174,6 @@ class NameMatch(IntEnum):
     DESCRIPTION = 4  # only the description has all its words
 
 
-def _squash(text: str) -> str:
-    """Lowercase, letters and digits only: ``Next.js`` and ``nextjs`` and ``next-js`` agree.
-
-    Args:
-        text: A name.
-
-    Returns:
-        Its letters and digits, case-folded.
-    """
-    return "".join(c for c in unicodedata.normalize("NFKC", text).casefold() if c.isalnum())
-
-
-def _words(text: str) -> set[str]:
-    """Split a text into its distinct case-folded words.
-
-    Args:
-        text: A name, title or description.
-
-    Returns:
-        The words.
-    """
-    return {w for w in re.split(r"[^\w]+", unicodedata.normalize("NFKC", text).casefold()) if w}
-
-
-def _match_once(name: str, library: CatalogLibrary) -> NameMatch | None:
-    """Try the tiers best first, each only when the better ones failed (the description is dear).
-
-    Args:
-        name: The name, as written or without stop words.
-        library: The library.
-
-    Returns:
-        The best tier that holds, or ``None``.
-    """
-    wanted = _squash(name)
-    if not wanted:
-        return None
-    names = [_squash(library.id.rsplit("/", 1)[-1]), _squash(library.title)]
-    words = _words(name)
-    tiers = [
-        (NameMatch.ID, lambda: wanted == _squash(library.id)),
-        (NameMatch.EXACT, lambda: wanted in names),
-        (NameMatch.PREFIX, lambda: any(n.startswith(wanted) for n in names)),
-        (
-            NameMatch.PART,
-            lambda: (
-                any(wanted in n for n in [*names, _squash(library.id)])
-                or words <= _words(f"{library.id} {library.title}")
-            ),
-        ),
-        (NameMatch.DESCRIPTION, lambda: words <= _words(library.description)),
-    ]
-    return next((tier for tier, holds in tiers if holds()), None)
-
-
-def name_match(name: str, library: CatalogLibrary) -> NameMatch | None:
-    """Match a library name against ID, title and description in memory; ``None`` is no match.
-
-    The name is tried as written and without ``STOP_WORDS``; the better match counts. A name with
-    no letter or digit matches nothing. Ties are broken by ``rank_matches``.
-
-    Args:
-        name: The library name the agent wrote.
-        library: The library.
-
-    Returns:
-        How well the name matches, or ``None``.
-    """
-    kept = " ".join(w for w in re.split(r"[^\w]+", name) if w and w.casefold() not in STOP_WORDS)
-    found = [m for n in {name, kept} if (m := _match_once(n, library)) is not None]
-    return min(found, default=None)
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Candidate:
     """A library whose name matched, with how many chunks of its default version match the query."""
@@ -2737,103 +2184,6 @@ class Candidate:
     """How well its name matched."""
     hits: int = 0
     """Chunks of its default version that match the query, capped."""
-
-
-def rank_matches(candidates: Sequence[Candidate]) -> list[Candidate]:
-    """Order candidates, best first, by these rules in order.
-
-    1. A library named by its ID comes first, whatever the query finds.
-    2. A name found in the ID or title beats one found only in the description.
-    3. An exact or prefix name beats a mere part of a name (``react`` before ``preact``).
-    4. Within that, a library with hits for the query beats one without.
-    5. A closer name match (exact, then prefix).
-    6. More hits.
-    7. The library ID, so equal candidates always come out in the same order.
-
-    Args:
-        candidates: The libraries whose name matched.
-
-    Returns:
-        The candidates, best first.
-    """
-
-    def key(c: Candidate) -> tuple[int, int, int, int, int, int, str]:
-        """Sort key of a candidate: the rules above, in order.
-
-        Args:
-            c: The candidate.
-
-        Returns:
-            A tuple that sorts the better candidate first.
-        """
-        return (
-            int(c.match is not NameMatch.ID),
-            int(c.match is NameMatch.DESCRIPTION),
-            int(c.match >= NameMatch.PART),
-            int(c.hits == 0),
-            c.match,
-            -c.hits,
-            c.library.id,
-        )
-
-    return sorted(candidates, key=key)
-
-
-def named_library(name: str, candidates: Sequence[Candidate]) -> CatalogLibrary:
-    """Pick the one library a name means, where a tool wanted its ID (#573).
-
-    The name means a library when it is the only one at the best tier of ``name_match`` (an ID
-    or exact name beats a prefix, a prefix beats a part), or when it is the only match at all. A
-    match on the description alone never picks one of several libraries.
-
-    Args:
-        name: The name as the caller wrote it.
-        candidates: The libraries whose name matched, with how (``hits`` are not used).
-
-    Returns:
-        The library.
-
-    Raises:
-        UnknownLibraryNameError: No library matches.
-        AmbiguousLibraryNameError: Several match equally well; the error lists their IDs.
-    """
-    if not candidates:
-        raise UnknownLibraryNameError(name)
-    ranked = rank_matches(candidates)
-    best = [c for c in ranked if c.match is ranked[0].match]
-    if len(ranked) == 1 or (len(best) == 1 and best[0].match < NameMatch.DESCRIPTION):
-        return ranked[0].library
-    raise AmbiguousLibraryNameError(name, [c.library.id for c in ranked[:MAX_NAME_CANDIDATES]])
-
-
-def canonical_language(name: str) -> str:
-    """Return a code language in one spelling, so `TypeScript`, `ts` and `typescript` agree.
-
-    Args:
-        name: A language name or alias.
-
-    Returns:
-        Its one spelling.
-    """
-    lowered = name.strip().lower()
-    return _LANGUAGE_ALIASES.get(lowered, lowered)
-
-
-def language_first[T](
-    items: Sequence[T], languages: Callable[[T], Sequence[str]], wanted: str
-) -> list[T]:
-    """Put the items with code in ``wanted`` first; each group keeps its order (sort is stable).
-
-    Args:
-        items: The items, best first.
-        languages: The code languages of an item.
-        wanted: The language to put first.
-
-    Returns:
-        The items with code in ``wanted``, then the others.
-    """
-    want = canonical_language(wanted)
-    return sorted(items, key=lambda i: want not in {canonical_language(x) for x in languages(i)})
 
 
 # ---------------------------------------------------------------- AI provider profiles (#241)
@@ -3554,49 +2904,6 @@ class RoleSource(StrEnum):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class RoleBinding:
-    """The model one role uses for one library, and where that came from."""
-
-    role: ModelRole
-    """The role."""
-    ref: ModelRef
-    """Its model."""
-    source: RoleSource
-    """Instance, library override, or the judge's ``llm`` default."""
-    thinking: ThinkingLevel | None = None
-    """Its thinking level (#421); ``None``: the provider's default."""
-
-
-def bind_role(role: ModelRole, instance: InstanceRoles, library: LibraryAi) -> RoleBinding | None:
-    """Resolve the model a role uses: the library's, else the instance's (the judge: else ``llm``).
-
-    The thinking level resolves the same way, on its own: the library's level for the role, else
-    the instance's; a judge that is the ``llm`` role with no level of its own thinks as the
-    ``llm`` role does.
-
-    Args:
-        role: The role.
-        instance: The instance's roles.
-        library: The library's overrides (the default ones outside any library).
-
-    Returns:
-        The binding, or ``None`` when the role is not set or the library has AI off.
-    """
-    if not library.enabled:
-        return None
-    thinking = library.thinking(role) or instance.thinking(role)
-    if (own := library.override(role)) is not None:
-        return RoleBinding(role=role, ref=own, source=RoleSource.LIBRARY, thinking=thinking)
-    if (set_ := instance.explicit(role)) is not None:
-        return RoleBinding(role=role, ref=set_, source=RoleSource.INSTANCE, thinking=thinking)
-    if role is ModelRole.JUDGE and (llm := bind_role(ModelRole.LLM, instance, library)):
-        return RoleBinding(
-            role=role, ref=llm.ref, source=RoleSource.LLM, thinking=thinking or llm.thinking
-        )
-    return None
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class ModelCheck:
     """The outcome of one minimal call to a model (``exactdocs ai check``)."""
 
@@ -3757,87 +3064,6 @@ def as_float32(vector: Sequence[float]) -> tuple[float, ...]:
 
 
 # ---------------------------------------------------------------- embedding jobs
-@dataclass(frozen=True, slots=True, kw_only=True)
-class EmbeddingTarget:
-    """The embedding model the instance is configured with now (RET-01).
-
-    Its dimensions are known only when the operator set them: otherwise the model is asked once,
-    when its space is created. A space made by this target is ``matches``.
-    """
-
-    profile_kind: str
-    """The kind of the role's provider profile."""
-    model: str
-    """The embedding model, as the provider spells it."""
-    dimensions: int | None = None
-    """The configured dimensions (``EmbeddingSettings(dimensions=...)``), if any."""
-    input_format: int = EMBEDDING_INPUT_FORMAT
-    """What chunks are embedded from."""
-
-    @property
-    def identity(self) -> str:
-        """Name the space this target's vectors are compared in, as the agentic cache keys it.
-
-        Returns:
-            ``<kind>:<model>:<dimensions or auto>:<input format>``.
-        """
-        dimensions = "auto" if self.dimensions is None else str(self.dimensions)
-        return f"{self.profile_kind}:{self.model}:{dimensions}:{self.input_format}"
-
-    def matches(self, spec: EmbeddingSpec) -> bool:
-        """Say whether a space's vectors were made by this target.
-
-        Args:
-            spec: The space's spec.
-
-        Returns:
-            True when the kind, the model and the input format are this target's, and the
-            dimensions too when they are configured.
-        """
-        same = (spec.profile_kind, spec.model, spec.input_format) == (
-            self.profile_kind,
-            self.model,
-            self.input_format,
-        )
-        return same and (self.dimensions is None or spec.dimensions == self.dimensions)
-
-    def spec(self, dimensions: int) -> EmbeddingSpec:
-        """Describe the space this target's vectors go to.
-
-        Args:
-            dimensions: The vectors' size (configured, or what the model answered).
-
-        Returns:
-            The spec.
-        """
-        return EmbeddingSpec(
-            profile_kind=self.profile_kind,
-            model=self.model,
-            dimensions=dimensions,
-            input_format=self.input_format,
-        )
-
-
-def current_space(
-    target: EmbeddingTarget, spaces: Sequence[EmbeddingSpace]
-) -> EmbeddingSpace | None:
-    """Find the space the configured model embeds into and searches: the newest it made.
-
-    Args:
-        target: The configured model.
-        spaces: Every space, oldest first.
-
-    Returns:
-        The newest space of the target that is not retired, or ``None``.
-    """
-    return next(
-        (
-            s
-            for s in reversed(spaces)
-            if s.state is not SpaceState.RETIRED and target.matches(s.spec)
-        ),
-        None,
-    )
 
 
 class EmbeddingSkip(StrEnum):
@@ -3865,23 +3091,6 @@ class EmbeddingSource:
     """The chunk's heading and every heading above it."""
     content: str
     """The chunk's text."""
-
-
-def embedding_text(title: str, source: EmbeddingSource) -> str:
-    """Write the text a chunk is embedded from (input format 1).
-
-    The article title, then the heading path, then a blank line and the chunk's text; an empty
-    title or path is left out.
-
-    Args:
-        title: The article's title.
-        source: The chunk.
-
-    Returns:
-        The text sent to the embedding model.
-    """
-    head = [part for part in (title.strip(), HEADING_SEPARATOR.join(source.heading_path)) if part]
-    return "\n".join(head) + "\n\n" + source.content if head else source.content
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -3951,19 +3160,6 @@ class PendingChunks:
             The estimate, rounded up.
         """
         return -(-self.characters // CHARS_PER_TOKEN)
-
-
-def estimated_usd(tokens: int, usd_per_million: float | None) -> float | None:
-    """Price some input tokens.
-
-    Args:
-        tokens: The tokens.
-        usd_per_million: The input price per million tokens; ``None`` when unknown.
-
-    Returns:
-        US dollars, or ``None`` without a price.
-    """
-    return None if usd_per_million is None else tokens * usd_per_million / TOKENS_PER_MILLION
 
 
 class SpendWindow(StrEnum):
@@ -4199,130 +3395,6 @@ class SpendEntry:
             unpriced=self.unpriced + other.unpriced,
             local_tokens=self.local_tokens + other.local_tokens,
             token=None,
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SpendHistorySpan:
-    """What a spend history shows: one scope's rows of one window kind, over a range of windows.
-
-    Windows are UTC days or months, both ends included, at most ``SpendWindow.history_limit``.
-    """
-
-    scope_kind: str
-    """``instance``, ``embedding``, ``library`` or ``user`` (``SPEND_SCOPE_KINDS``)."""
-    scope_id: str
-    """The library ID (case-folded, as the ledger keeps it) or the account ID; empty for the
-    instance-wide kinds."""
-    window: SpendWindow
-    """Day or month."""
-    first: date
-    """The first window's first day."""
-    last: date
-    """The last window's first day."""
-
-    def __post_init__(self) -> None:
-        """Refuse a span the ledger cannot show.
-
-        Raises:
-            UnknownSpendKeyError: The kind is not one of ``SPEND_SCOPE_KINDS``.
-            InvalidSpendHistoryError: The scope ID does not fit the kind, a day is not a
-                window's first day, the span ends before it starts or holds too many windows.
-        """
-        if self.scope_kind not in SPEND_SCOPE_KINDS:
-            raise UnknownSpendKeyError(self.scope_kind)
-        problem = self._problem()
-        if problem is not None:
-            raise InvalidSpendHistoryError(problem)
-
-    def _problem(self) -> str | None:
-        """Find what keeps the span from being shown.
-
-        Returns:
-            What is wrong, or ``None`` when nothing is.
-        """
-        wide = self.scope_kind in SPEND_INSTANCE_WIDE_KINDS
-        if wide and self.scope_id != SPEND_INSTANCE_ID:
-            return f"the {self.scope_kind} scope takes no ID"
-        if not wide and not self.scope_id:
-            return f"the {self.scope_kind} scope needs an ID"
-        for day in (self.first, self.last):
-            if self.window.containing(day) != day:
-                return f"{day.isoformat()} does not start a month"
-        windows = self.windows
-        if windows < 1:
-            return f"it ends ({self.last.isoformat()}) before it starts ({self.first.isoformat()})"
-        if windows > (most := self.window.history_limit):
-            return f"{windows} {self.window.value}s asked for, at most {most} are shown"
-        return None
-
-    @classmethod
-    def of(
-        cls,
-        *,
-        scope_kind: str,
-        scope_id: str,
-        window: SpendWindow,
-        first: date | None,
-        last: date | None,
-        today: date,
-    ) -> SpendHistorySpan:
-        """Resolve a request for a spend history.
-
-        Any day of a window stands for the window. Without ``last`` the span ends with the
-        window holding today; without ``first`` it starts ``window.history_default`` windows
-        before its end, that one included.
-
-        Args:
-            scope_kind: The scope kind.
-            scope_id: The library ID (any letter case) or the account ID; empty for the
-                instance-wide kinds.
-            window: Day or month.
-            first: A day of the first window; ``None`` for the default.
-            last: A day of the last window; ``None`` for the one holding today.
-            today: Today (UTC).
-
-        Returns:
-            The span.
-
-        Raises:
-            InvalidSpendHistoryError: The default start would be before the first day there is.
-        """
-        end = window.containing(last or today)
-        if first is not None:
-            start = window.containing(first)
-        else:
-            try:
-                start = window.shift(end, 1 - window.history_default)
-            except (OverflowError, ValueError) as error:
-                raise InvalidSpendHistoryError(SPEND_HISTORY_BEFORE_YEAR_ONE) from error
-        if scope_kind == SPEND_SCOPE_LIBRARY:
-            scope_id = scope_id.casefold()
-        return cls(scope_kind=scope_kind, scope_id=scope_id, window=window, first=start, last=end)
-
-    @property
-    def windows(self) -> int:
-        """Count the windows the span holds.
-
-        Returns:
-            Both ends included; less than 1 for a span that ends before it starts.
-        """
-        return self.window.windows_between(self.first, self.last)
-
-    def keys(self) -> tuple[SpendKey, ...]:
-        """Name the row of every window of the span.
-
-        Returns:
-            One key per window, oldest first.
-        """
-        return tuple(
-            SpendKey(
-                scope_kind=self.scope_kind,
-                scope_id=self.scope_id,
-                window=self.window,
-                window_start=self.window.shift(self.first, offset),
-            )
-            for offset in range(self.windows)
         )
 
 
@@ -4686,88 +3758,6 @@ class Budgets:
                 if found is None or resets_at > found.resets_at:
                     found = ReachedBudget(limit=limit, scope_id=scope_id, resets_at=resets_at)
         return found
-
-
-def spend_entries(
-    at: datetime,
-    scopes: Sequence[tuple[str, str]],
-    *,
-    input_tokens: int,
-    output_tokens: int = 0,
-    requests: int,
-    price: ModelPrice | None,
-    local: bool = False,
-) -> tuple[SpendEntry, ...]:
-    """Write one call's usage as ledger entries: one per scope and UTC window.
-
-    Args:
-        at: When the calls were made.
-        scopes: (kind, ID) of each scope they count to.
-        input_tokens: Tokens the provider reported sending.
-        output_tokens: Tokens it reported receiving.
-        requests: Calls made.
-        price: The model's price, if known.
-        local: The model runs in this process (a ``local`` profile): its tokens are recorded as
-            ``local_tokens``, which no token budget counts.
-
-    Returns:
-        One entry per scope and window (day, month).
-    """
-    micros = 0 if price is None else price.usd_micros(input_tokens, output_tokens)
-    free = input_tokens + output_tokens if local else 0
-    return tuple(
-        SpendEntry(
-            scope_kind=kind,
-            scope_id=scope_id,
-            window=window,
-            window_start=window.start(at),
-            input_tokens=input_tokens,
-            output_tokens=output_tokens,
-            requests=requests,
-            usd_micros=micros,
-            unpriced=requests if price is None else 0,
-            local_tokens=free,
-        )
-        for kind, scope_id in scopes
-        for window in SpendWindow
-    )
-
-
-def embedding_spend(
-    at: datetime,
-    *,
-    library: str,
-    input_tokens: int,
-    requests: int,
-    usd_per_million: float | None,
-    local: bool = False,
-) -> tuple[SpendEntry, ...]:
-    """Write one embedding batch's usage as ledger entries.
-
-    The same rows LLM spend uses (docs/decisions/ai-retrieval/cost.md, *Cost and budgets*), the
-    instance's and the library's, plus the instance-wide ``embedding`` rows the separate
-    embedding budget reads.
-
-    Args:
-        at: When the calls were made.
-        library: The library whose chunks were embedded.
-        input_tokens: Tokens the provider reported.
-        requests: Calls made.
-        usd_per_million: The model's input price per million tokens, if known.
-        local: The model runs in this process: its tokens count toward no token budget.
-
-    Returns:
-        One entry per scope (embedding, instance, library) and window (day, month).
-    """
-    price = None if usd_per_million is None else ModelPrice(input_usd_per_million=usd_per_million)
-    return spend_entries(
-        at,
-        AiCaller(library=library).embedding_scopes(),
-        input_tokens=input_tokens,
-        requests=requests,
-        price=price,
-        local=local,
-    )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -5519,19 +4509,6 @@ class AgentCacheLookup:
     """The library's own budgets, as the search read them."""
     embedded: bool = False
     """The lookup already tried to embed the question (``store`` does not try again)."""
-
-
-def caller_audience(caller: str | None, *, key: bytes) -> str:
-    """Name the caller whose answers a ``scope = "caller"`` cache keeps apart.
-
-    Args:
-        caller: The account searching; ``None`` for a stdio MCP process.
-        key: The instance's agentic cache key.
-
-    Returns:
-        An HMAC-SHA256 (hex) of the account, never its name.
-    """
-    return hmac.new(key, f"caller:{caller or ''}".encode(), hashlib.sha256).hexdigest()
 
 
 class Access(StrEnum):

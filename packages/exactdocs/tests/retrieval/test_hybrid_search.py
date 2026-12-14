@@ -65,7 +65,6 @@ from exactdocs.retrieval.models import (
     SpendWindow,
     TagFilter,
     ThinkingLevel,
-    convex_fusion,
     identifier_tokens,
     reciprocal_rank_fusion,
 )
@@ -78,6 +77,7 @@ from exactdocs.retrieval.ports.driven import (
     VectorBackend,
 )
 from exactdocs.retrieval.use_cases import SearchDocsUseCase
+from exactdocs.retrieval.use_cases._rules import convex_fusion
 
 LIB = "/acme/payments"
 T0 = datetime(2026, 11, 7, 12, 0, tzinfo=UTC)

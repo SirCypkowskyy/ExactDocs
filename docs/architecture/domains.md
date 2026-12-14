@@ -190,6 +190,8 @@ Every domain has exactly these modules. Each may start as a module (`models.py`)
 package (`models/__init__.py` + submodules) with the same name. No other top-level names.
 For example, retrieval groups provider and role operations in `use_cases/_providers/`.
 Its `use_cases/__init__.py` re-exports the public names so callers keep their imports.
+A pure function or a record that only the use cases read sits with them, in `use_cases/_rules/`.
+`models` keeps what a port, an adapter or another model names.
 
 | Module | Holds | May import |
 |---|---|---|

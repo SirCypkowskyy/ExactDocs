@@ -72,7 +72,6 @@ from exactdocs.retrieval.models import (
     SpendKey,
     SpendWindow,
     ThinkingLevel,
-    spend_entries,
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports.driven import Reranker, RetrievalPipeline, SearchTracer
@@ -84,6 +83,7 @@ from exactdocs.retrieval.use_cases import (
     RetrievalModes,
     UntracedSearches,
 )
+from exactdocs.retrieval.use_cases._rules import spend_entries
 
 LIB = "/acme/payments"
 OTHER = "/acme/other"

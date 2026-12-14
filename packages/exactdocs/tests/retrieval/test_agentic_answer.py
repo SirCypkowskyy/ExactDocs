@@ -51,7 +51,6 @@ from exactdocs.retrieval.models import (
     SourceHost,
     SpendWindow,
     ThinkingLevel,
-    model_markdown,
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports.driven import (
@@ -61,6 +60,7 @@ from exactdocs.retrieval.ports.driven import (
     Reranker,
     SpendLedger,
 )
+from exactdocs.retrieval.use_cases._rules import model_markdown
 from exactdocs_kernel import Clock
 from scripted_explorer import answering, greedy, looping
 

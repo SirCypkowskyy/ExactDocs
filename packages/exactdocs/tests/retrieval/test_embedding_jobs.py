@@ -47,7 +47,6 @@ from exactdocs.retrieval.models import (
     EmbeddingSource,
     EmbeddingSpace,
     EmbeddingSpec,
-    EmbeddingTarget,
     FallbackReason,
     InstanceRoles,
     LibraryAi,
@@ -68,12 +67,11 @@ from exactdocs.retrieval.models import (
     SpaceState,
     SpendWindow,
     ThinkingLevel,
-    embedding_spend,
-    embedding_text,
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports import VectorIndex
 from exactdocs.retrieval.ports.driven import Reranker
+from exactdocs.retrieval.use_cases._rules import EmbeddingTarget, embedding_spend, embedding_text
 from library_access import FakeAccess
 
 LIB = "/acme/payments"

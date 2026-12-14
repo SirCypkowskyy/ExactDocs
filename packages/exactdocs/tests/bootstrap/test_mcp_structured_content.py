@@ -23,7 +23,7 @@ from exactdocs.bootstrap.settings import Settings
 from exactdocs.catalog.dtos import ActivateManifestCommand, ArticleIn, StoreManifestCommand
 from exactdocs.retrieval.constants import MORE_MATCHES
 from exactdocs.retrieval.dtos import ArticleChunksIn, ChunkIn, IndexManifestCommand
-from exactdocs.retrieval.models import chunk_id
+from exactdocs.retrieval.use_cases._rules import chunk_id
 from exactdocs_kernel import NOTICE
 
 pytestmark = pytest.mark.usefixtures("demo_catalog")

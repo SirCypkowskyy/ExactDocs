@@ -108,7 +108,7 @@ the instance's `[ai.reranker] top_n`).
 4. Under `asyncio.timeout` (`RerankLimits.timeout_for` the profile's kind), it builds the library's
    reranker (the `ModelFactory`'s `reranker`, typed as the `Reranker` driven port: query and
    documents in, one score each out) and calls it.
-5. `models.reorder` orders the scored head by score (ties keep the mode's order) and keeps the rest
+5. `_rules.reorder` orders the scored head by score (ties keep the mode's order) and keeps the rest
    after it. The use case then cuts to the limit (`PipelineAnswer.cut`).
 
 ### One profile read per search
@@ -155,7 +155,7 @@ Bootstrap's `ai_sdk.reranker` builds it on the profile's one guarded `httpx2` cl
 
 ### What reranks
 
-`RetrievalModes.choose` decides what reranks with `models.pick_reranker`:
+`RetrievalModes.choose` decides what reranks with `_rules.pick_reranker`:
 
 - the library's `rerank_with`, else the instance's (`EXACTDOCS_AI__RERANK_WITH`, `cross_encoder` by
   default);
@@ -216,7 +216,7 @@ one `Agent(output_type=list[Rating])`:
   answer fits with room for a model's reasoning.
 - **`agent_limits`**: `SpendLimits` over the ledger, `UsageLimits`.
 
-`Reranking` checks the ratings again with `judged_scores` before `models.reorder`, so the judge can
+`Reranking` checks the ratings again with `judged_scores` before `_rules.reorder`, so the judge can
 only reorder what it was given.
 
 | Outcome | `fallback_reason` |

@@ -37,14 +37,8 @@ from exactdocs.retrieval.errors import (
     EmbeddingFailedError,
     ProviderUnsupportedError,
 )
-from exactdocs.retrieval.models import (
-    EmbeddingSource,
-    SpendEntry,
-    SpendHistorySpan,
-    SpendKey,
-    SpendWindow,
-    embedding_spend,
-)
+from exactdocs.retrieval.models import EmbeddingSource, SpendEntry, SpendKey, SpendWindow
+from exactdocs.retrieval.use_cases._rules import SpendHistorySpan, embedding_spend
 
 T0 = datetime(2026, 11, 7, 23, 59, tzinfo=UTC)
 

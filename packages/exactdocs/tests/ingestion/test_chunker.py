@@ -18,7 +18,8 @@ from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.errors import InvalidChunkingConfigError
 from exactdocs.ingestion.models import ArticleChunk, ChunkingConfig, parse_article
 from exactdocs.ingestion.ports import Chunker
-from exactdocs.retrieval.models import Chunk, ChunkSet, article_chunk_rows
+from exactdocs.retrieval.models import Chunk, ChunkSet
+from exactdocs.retrieval.use_cases._rules import article_chunk_rows
 
 ADAPTERS: list[Callable[[ChunkingConfig], Chunker]] = [MarkdownChunker]
 # Every kind of setting a library can choose (LIB-09): the guarantees hold for each of them.

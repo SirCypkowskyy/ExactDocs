@@ -8,8 +8,9 @@ import pytest
 from exactdocs.retrieval.adapters.driven.memory import InMemoryLibraries
 from exactdocs.retrieval.dtos import ResolveLibraryNameQuery
 from exactdocs.retrieval.errors import AmbiguousLibraryNameError, UnknownLibraryNameError
-from exactdocs.retrieval.models import Access, Candidate, CatalogLibrary, NameMatch, named_library
+from exactdocs.retrieval.models import Access, Candidate, CatalogLibrary, NameMatch
 from exactdocs.retrieval.use_cases import ResolveLibraryNameUseCase
+from exactdocs.retrieval.use_cases._rules import named_library
 
 
 def lib(id_: str, title: str = "", description: str = "") -> CatalogLibrary:

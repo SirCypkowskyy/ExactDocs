@@ -2,7 +2,8 @@
 
 from dataclasses import dataclass
 
-from exactdocs.retrieval.models import InstanceRoles, LibraryAi, ModelRole, RoleBinding, bind_role
+from exactdocs.retrieval.models import InstanceRoles, LibraryAi, ModelRole
+from exactdocs.retrieval.use_cases._rules._policy import RoleBinding, bind_role
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

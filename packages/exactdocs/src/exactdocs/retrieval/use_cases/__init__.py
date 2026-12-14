@@ -16,6 +16,7 @@ from exactdocs.retrieval.use_cases._providers import (
     SetRoleThinkingUseCase,
     provider_configuration,
 )
+from exactdocs.retrieval.use_cases._rules import article_groups, embedding_text, text_budget
 from exactdocs.retrieval.use_cases._search import (
     AgentAnswerCaching,
     AgenticPipeline,
@@ -162,6 +163,9 @@ __all__ = [
     "UntracedSearches",
     "VectorPipeline",
     "VersionBrowser",
+    "article_groups",
+    "embedding_text",
     "provider_configuration",
     "section_cost",
+    "text_budget",
 ]

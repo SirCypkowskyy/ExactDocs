@@ -35,7 +35,7 @@
 - The browser applies the call's tag filter to every read.
 - The browser records each call as a step, and the first step that reached each article, which
   becomes a result's `explored_path`.
-- `explored_path` and `justification` go through `models.model_text` (no control characters, cut).
+- `explored_path` and `justification` go through `_rules.model_text` (no control characters, cut).
 
 ### Checking the answer
 

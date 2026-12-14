@@ -222,7 +222,6 @@ from exactdocs.retrieval.models import (
     EmbeddingSpace,
     EmbeddingSpaceId,
     EmbeddingSpec,
-    EmbeddingTarget,
     FallbackReason,
     GuidanceFiles,
     HeldVersion,
@@ -266,11 +265,9 @@ from exactdocs.retrieval.models import (
     SearchEngine,
     SearchHit,
     SearchIndexState,
-    SearchText,
     SectionRef,
     SpaceState,
     SpendEntry,
-    SpendHistorySpan,
     SpendKey,
     SpendWindow,
     StoredChunk,
@@ -281,38 +278,14 @@ from exactdocs.retrieval.models import (
     VectorCoverage,
     VectorHit,
     VersionDrift,
-    allowed_modes,
-    article_chunk_rows,
-    article_groups,
     as_float32,
-    caller_audience,
     checked_vector,
-    convex_fusion,
-    convex_fusion_across_manifests,
-    current_space,
     default_token_budget,
-    embedding_spend,
-    embedding_text,
-    estimated_usd,
-    index_entry,
     judge_window,
     judged_scores,
-    language_first,
-    leading_hit,
-    model_markdown,
-    model_text,
-    name_match,
-    named_library,
-    outline,
     pack,
-    pick_reranker,
-    rank_matches,
-    reorder,
     search_terms,
     source_link,
-    spend_entries,
-    text_budget,
-    weak_match,
 )
 from exactdocs.retrieval.ports.driven import (
     AccessPolicy,
@@ -359,6 +332,33 @@ from exactdocs.retrieval.ports.driven import (
     VersionArticles,
 )
 from exactdocs.retrieval.use_cases._providers import AiProviders, without_thinking
+from exactdocs.retrieval.use_cases._rules._embedding import (
+    EmbeddingTarget,
+    current_space,
+    embedding_text,
+)
+from exactdocs.retrieval.use_cases._rules._index_rows import article_chunk_rows, index_entry
+from exactdocs.retrieval.use_cases._rules._languages import language_first
+from exactdocs.retrieval.use_cases._rules._name_match import name_match, named_library, rank_matches
+from exactdocs.retrieval.use_cases._rules._outline import outline
+from exactdocs.retrieval.use_cases._rules._policy import allowed_modes, caller_audience
+from exactdocs.retrieval.use_cases._rules._ranking import (
+    article_groups,
+    convex_fusion,
+    convex_fusion_across_manifests,
+    leading_hit,
+    pick_reranker,
+    reorder,
+    text_budget,
+    weak_match,
+)
+from exactdocs.retrieval.use_cases._rules._spend import (
+    SpendHistorySpan,
+    embedding_spend,
+    estimated_usd,
+    spend_entries,
+)
+from exactdocs.retrieval.use_cases._rules._text import SearchText, model_markdown, model_text
 from exactdocs.retrieval.use_cases._section_cost import section_cost
 from exactdocs_kernel import NOTICE, Clock, SystemClock, inside, respelled, respelled_note
 

@@ -12,7 +12,8 @@ from exactdocs.retrieval.dtos import (
     SearchDocsTextResult,
     SearchResultOut,
 )
-from exactdocs.retrieval.models import Detail, article_groups, default_token_budget, text_budget
+from exactdocs.retrieval.models import Detail, default_token_budget
+from exactdocs.retrieval.use_cases._rules import article_groups, text_budget
 
 SHA = "c" * 40
 PACKAGE = Path(__file__).resolve().parents[2]
