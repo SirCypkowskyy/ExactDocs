@@ -1,239 +1,291 @@
-"""Find text fields and parameters whose documentation lists their allowed values.
+"""Find text fields, parameters, results and aliases whose documentation lists their values.
 
-A ``str`` (also ``str | None`` and a ``list``, ``tuple`` or another collection of ``str``)
-described as "`import`, `refresh` or `push`" has a closed set of values that only the prose
-states. The type should state it: an ``enum.StrEnum``, or a ``Literal`` where an enumeration
-is clearly too much. The rule reads the attribute docstring of a class field, a literal
-``Field(description=...)`` and the parameter's entry under ``Args:``.
+A ``str`` described as "`import`, `refresh` or `push`" has a closed set of values that only the
+prose states. The type should state it: an ``enum.StrEnum``, or a ``Literal`` for a set local
+to one function or module. ``_value_lists`` says which lists count.
 
-A list counts when two or more code-quoted values are joined by "or", or follow "one of" or
-"either". A value may carry a note in parentheses ("`bm25` (the default), `vector` or
-`hybrid`"). Prose that merely mentions values does not count:
+What is read, for ``str``, ``str | None``, ``Annotated``/``Final`` of it, a collection of it
+and a name that is an alias of it anywhere in the workspace:
 
-- examples, after "e.g.", "for example", "such as" or "like";
-- names of other things, straight after "a", "an" or "the" ("the `width` or `height`
-  attribute");
-- an open set, where the list continues with prose ("`admin` or `user`, or the group's
-  name");
-- formats and placeholders: a value with ``<``, ``{``, ``=``, ``#``, ``@``, ``?`` or ``://``,
-  or a longer one that ends in ``/``.
+- a class field: its attribute docstring and the ``description=`` or ``help=`` of any call in
+  its annotation or default (``Field``, ``Query``, ``Path``, ``Header``, ``Body``,
+  ``Parameter``);
+- a parameter: its ``Args:`` entry and the same calls in its annotation or default;
+- a result: the ``Returns:`` section, or the whole docstring of a property;
+- ``self.x: str`` in a method, from the docstring after it;
+- an alias: ``type X = str``, ``X: TypeAlias = str``, ``X = str`` and ``NewType("X", str)``,
+  from the docstring after it or the comments beside it.
 
-Known limits. The rule misses a description held in a constant or built by an expression, a
-list written without code quotes, and a list joined only by commas or "and". An alias of
-``str`` (``type X = str`` or ``X: TypeAlias = str``) is reported itself, from its docstring or
-the comments beside it; a field typed through it is not. ``DOCUMENTED_ENUM_EXCEPTIONS`` in
-``constants.py`` holds the reviewed false positives the filters above let through, by domain
-and qualified name, so moving a module keeps its entry.
+A description may be a literal, an f-string, a concatenation or a constant of the same module.
+Known limits. Not read: ``dict`` and ``Mapping`` keys, ``*args`` and ``**kwargs`` and a
+description held in a constant of another module. An alias is matched by its bare name.
+``DOCUMENTED_ENUM_EXCEPTIONS`` holds the reviewed false positives.
 """
 
 import ast
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 
-from archcheck._syntax import definitions, name_of
+from archcheck._statements import assignments
+from archcheck._syntax import arg_entries, definitions, followed_by_docstring, name_of, sections
+from archcheck._value_lists import listed_values
 from archcheck.constants import (
-    ARG_ENTRY,
     ARGS_SECTIONS,
-    CLOSED_LEAD,
+    DESCRIPTION_KEYWORDS,
     DOCUMENTED_ENUM_EXCEPTIONS,
-    FORMAT_VALUE,
-    PROSE_LEAD,
-    PROSE_TAIL,
-    QUOTED_VALUE,
-    VALUE_LIST,
+    PROPERTY_DECORATORS,
+    RETURNS_SECTIONS,
+    TEXT_COLLECTIONS,
+    TEXT_WRAPPERS,
 )
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
 
+type Candidate = tuple[int, str, str]
+"""One documented text value: its line, its qualified name and what documents it."""
 
-def _is_text(annotation: ast.expr) -> bool:
-    """Whether an annotation is ``str``, optionally nullable, annotated or in a collection.
+
+def _is_text(annotation: ast.expr | None, aliases: frozenset[str]) -> bool:
+    """Whether an annotation is ``str``, an alias of it, or wraps or collects one of them.
 
     Args:
-        annotation: Annotation of a field or parameter.
+        annotation: Annotation of a field, parameter or result, or the value of an alias.
+        aliases: Names bound to ``str`` somewhere in the workspace.
 
     Returns:
         True for ``str``, ``str | None``, ``Annotated[str, ...]``, ``list[str]`` and the like.
     """
     match annotation:
-        case ast.Name(id="str"):
-            return True
+        case ast.Name(id=name) | ast.Attribute(attr=name):
+            return name == "str" or name in aliases
         case ast.BinOp(op=ast.BitOr(), left=left, right=right):
-            return _is_text(left) or _is_text(right)
+            return _is_text(left, aliases) or _is_text(right, aliases)
         case ast.Subscript(value=outer, slice=inner):
             items = inner.elts if isinstance(inner, ast.Tuple) else [inner]
-            if name_of(outer) == "Annotated":
-                return _is_text(items[0])
-            collections = {
-                "list",
-                "tuple",
-                "set",
-                "frozenset",
-                "Sequence",
-                "Collection",
-                "Optional",
-            }
-            return name_of(outer) in collections and any(_is_text(item) for item in items)
+            if name_of(outer) in TEXT_WRAPPERS:
+                return _is_text(items[0], aliases)
+            return name_of(outer) in TEXT_COLLECTIONS and any(_is_text(i, aliases) for i in items)
         case _:
             return False
 
 
-def listed_values(text: str) -> list[str]:
-    """Values a description offers as the alternatives of a closed set.
+def _folded(expr: ast.expr, strings: dict[str, ast.expr]) -> str:
+    """Text of a literal, an f-string, a concatenation or a string constant of the module.
 
     Args:
-        text: Docstring, ``Field`` description or ``Args:`` entry of one field.
+        expr: Value of a ``description=`` or ``help=`` keyword.
+        strings: Module-level assignments by name.
 
     Returns:
-        The values of the first list that counts, or nothing when the text only mentions values.
+        The text that can be read without running code; empty for anything else.
     """
-    text = " ".join(text.split())
-    for run in VALUE_LIST.finditer(text):
-        before, after = text[: run.start()], text[run.end() :]
-        values = [value[1] for value in QUOTED_VALUE.finditer(run[0])]
-        joined = " or " in QUOTED_VALUE.sub("", run[0])
-        if not joined and not CLOSED_LEAD.search(before):
-            continue
-        if PROSE_LEAD.search(before) or PROSE_TAIL.match(after):
-            continue
-        if any(FORMAT_VALUE.search(value) for value in values):
-            continue
-        return values
-    return []
+    match expr:
+        case ast.Constant(value=str(text)):
+            return text
+        case ast.JoinedStr(values=parts):
+            return "".join(_folded(part, strings) for part in parts)
+        case ast.BinOp(op=ast.Add(), left=left, right=right):
+            return _folded(left, strings) + _folded(right, strings)
+        case ast.Name(id=name) if name in strings:
+            return _folded(strings.pop(name), strings)  # popped: a cycle ends here
+        case _:
+            return ""
 
 
-def _description(node: ast.AST | None) -> str:
-    """Literal ``description=`` of a ``Field(...)`` call in a default or an annotation.
+def _described(strings: dict[str, ast.expr], *nodes: ast.AST | None) -> str:
+    """Descriptions given to any call inside an annotation or a default.
 
     Args:
-        node: Annotation or default value, or None when there is neither.
+        strings: Module-level assignments by name.
+        *nodes: Annotation and default of one field or parameter; None for a missing one.
 
     Returns:
-        The description, or an empty string when there is none or it is not a literal.
+        Every ``description=`` and ``help=`` text, joined by spaces.
     """
-    for call in ast.walk(node) if node else ():
-        if isinstance(call, ast.Call) and name_of(call.func) == "Field":
-            for keyword in call.keywords:
-                value = keyword.value
-                if (
-                    keyword.arg == "description"
-                    and isinstance(value, ast.Constant)
-                    and isinstance(value.value, str)
-                ):
-                    return value.value
-    return ""
+    return " ".join(
+        _folded(keyword.value, dict(strings))
+        for node in nodes
+        if node is not None
+        for call in ast.walk(node)
+        if isinstance(call, ast.Call)
+        for keyword in call.keywords
+        if keyword.arg in DESCRIPTION_KEYWORDS
+    )
 
 
-def _entries(function: ast.FunctionDef | ast.AsyncFunctionDef) -> dict[str, str]:
-    """Text of each parameter's entry under ``Args:``, continuation lines included.
+def _alias_value(statement: ast.stmt) -> tuple[str, ast.expr] | None:
+    """Name and aliased type of a module-level alias statement.
 
     Args:
-        function: Function whose docstring is read.
+        statement: Any module-level statement.
 
     Returns:
-        Parameter name to its description; empty without a docstring.
+        The name and what it stands for, or None when the statement binds no alias.
     """
-    lines: list[str] = []
-    inside = False
-    for line in (ast.get_docstring(function) or "").splitlines():
-        if line[:1].strip():  # a line at the margin opens or closes a section
-            inside = line.rstrip(":") in ARGS_SECTIONS and line.endswith(":")
-        elif inside and line.strip():
-            lines.append(line)
-    indent = min((len(line) - len(line.lstrip()) for line in lines), default=0)
-    entries: dict[str, str] = {}
-    current = ""
-    for line in lines:
-        entry = ARG_ENTRY.match(line.strip()) if len(line) - len(line.lstrip()) == indent else None
-        if entry:
-            current = entry[1]
-            entries[current] = line.strip()[entry.end() :]
-        elif current:
-            entries[current] += " " + line.strip()
-    return entries
+    match statement:
+        case ast.TypeAlias(name=ast.Name(id=name), value=value):
+            return name, value
+        case ast.AnnAssign(target=ast.Name(id=name), annotation=kind, value=ast.expr() as value):
+            return (name, value) if name_of(kind) == "TypeAlias" else None
+        case ast.Assign(targets=[ast.Name(id=name)], value=ast.Call(func=func, args=[_, base])):
+            return (name, base) if name_of(func) == "NewType" else None
+        case ast.Assign(targets=[ast.Name(id=name)], value=ast.Name() as value):
+            return name, value
+        case _:
+            return None
 
 
-def _candidates(module: Module) -> Iterator[tuple[int, str, str]]:
-    """Every text field and parameter with what documents it.
+def alias_names(modules: Iterable[Module]) -> frozenset[str]:
+    """Names bound to ``str`` at module level anywhere in the workspace.
 
     Args:
-        module: The parsed source.
+        modules: Every source module of the report.
 
-    Yields:
-        Line, qualified name and documentation of each ``str`` field or parameter.
+    Returns:
+        Bare alias names. A field typed with one is read as text, whatever module it is in.
     """
-    for node, name, _ in definitions(module.tree):
-        if isinstance(node, ast.ClassDef):
-            for statement, following in zip(node.body, [*node.body[1:], None], strict=False):
-                if (
-                    isinstance(statement, ast.AnnAssign)
-                    and isinstance(statement.target, ast.Name)
-                    and _is_text(statement.annotation)
-                ):
-                    match following:
-                        case ast.Expr(value=ast.Constant(value=str(text))):
-                            pass
-                        case _:
-                            text = ""
-                    text += " " + _description(statement.value)
-                    text += " " + _description(statement.annotation)
-                    yield statement.lineno, f"{name}.{statement.target.id}", text
-            continue
-        entries = _entries(node)
-        arguments = node.args
-        for arg in (*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs):
-            if arg.annotation and _is_text(arg.annotation):
-                text = f"{entries.get(arg.arg, '')} {_description(arg.annotation)}"
-                yield node.lineno, f"{name}.{arg.arg}", text
+    return frozenset(
+        found[0]
+        for module in modules
+        for statement in module.tree.body
+        if (found := _alias_value(statement)) and _is_text(found[1], frozenset())
+    )
 
 
-def _aliases(module: Module) -> Iterator[tuple[int, str, str]]:
+def _aliases(module: Module) -> Iterator[Candidate]:
     """Every module-level alias of ``str`` with its docstring and the comments beside it.
 
     Args:
         module: The parsed source.
 
     Yields:
-        Line, name and documentation of each ``type X = str`` or ``X: TypeAlias = str``.
+        Each alias with what documents it.
     """
     lines = module.source.splitlines()
-    body = module.tree.body
-    for statement, following in zip(body, [*body[1:], None], strict=False):
-        match statement:
-            case ast.TypeAlias(name=ast.Name(id=name), value=value) if _is_text(value):
-                pass
-            case ast.AnnAssign(
-                target=ast.Name(id=name), annotation=kind, value=ast.expr() as value
-            ) if name_of(kind) == "TypeAlias" and _is_text(value):
-                pass
-            case _:
-                continue
-        match following:
-            case ast.Expr(value=ast.Constant(value=str(text))):
-                pass
-            case _:
-                text = ""
+    for statement, text in followed_by_docstring(module.tree.body):
+        found = _alias_value(statement)
+        if not found or not _is_text(found[1], frozenset()):
+            continue
         start = statement.lineno - 1
         while start and lines[start - 1].lstrip().startswith("#"):
             start -= 1
         comments = [line.partition("#")[2] for line in lines[start : statement.end_lineno]]
-        yield statement.lineno, name, " ".join([text, *comments])
+        yield statement.lineno, found[0], " ".join([text, *comments])
 
 
-def documented_enums(module: Module) -> Iterator[Violation]:
-    """Report each text field or parameter whose documentation lists a closed set of values.
+def _fields(
+    body: list[ast.stmt], owner: str, strings: dict[str, ast.expr], aliases: frozenset[str]
+) -> Iterator[Candidate]:
+    """Annotated text fields of a class body, and ``self.x: str`` of a method body.
+
+    Args:
+        body: Statements of a class or a function.
+        owner: Qualified name of the class the fields belong to.
+        strings: Module-level assignments by name.
+        aliases: Names bound to ``str`` somewhere in the workspace.
+
+    Yields:
+        Each field with its docstring and descriptions.
+    """
+    for statement, text in followed_by_docstring(body):
+        match statement:
+            case ast.AnnAssign(
+                target=ast.Name(id=name) | ast.Attribute(value=ast.Name(id="self"), attr=name),
+                annotation=annotation,
+                value=value,
+            ) if _is_text(annotation, aliases):
+                described = _described(strings, annotation, value)
+                yield statement.lineno, f"{owner}.{name}", f"{text} {described}"
+
+
+def _signature(
+    node: ast.FunctionDef | ast.AsyncFunctionDef,
+    name: str,
+    strings: dict[str, ast.expr],
+    aliases: frozenset[str],
+) -> Iterator[Candidate]:
+    """Text parameters and the text result of one function.
+
+    Args:
+        node: The function definition.
+        name: Its qualified name.
+        strings: Module-level assignments by name.
+        aliases: Names bound to ``str`` somewhere in the workspace.
+
+    Yields:
+        Each parameter, then the result (a property is documented by its whole docstring).
+    """
+    docstring = ast.get_docstring(node) or ""
+    found = sections(docstring)
+    entries = {k: v for s in ARGS_SECTIONS for k, v in arg_entries(found.get(s, [])).items()}
+    spec = node.args
+    positional = [*spec.posonlyargs, *spec.args]
+    defaults = [*[None] * (len(positional) - len(spec.defaults)), *spec.defaults]
+    for arg, default in zip(
+        [*positional, *spec.kwonlyargs], [*defaults, *spec.kw_defaults], strict=True
+    ):
+        if _is_text(arg.annotation, aliases):
+            described = _described(strings, arg.annotation, default)
+            text = f"{entries.get(arg.arg, '')} {described}"
+            yield arg.lineno, f"{name}.{arg.arg}", text
+    if _is_text(node.returns, aliases):
+        if PROPERTY_DECORATORS & {name_of(d) for d in node.decorator_list}:
+            yield node.lineno, name, docstring
+        else:
+            lines = [line for s in RETURNS_SECTIONS for line in found.get(s, [])]
+            yield node.lineno, f"{name}.return", " ".join(lines)
+
+
+def candidates(module: Module, aliases: frozenset[str]) -> Iterator[Candidate]:
+    """Every documented text value of a module.
 
     Args:
         module: The parsed source.
+        aliases: Names bound to ``str`` somewhere in the workspace.
 
     Yields:
-        One ``documented-enum`` finding per field or parameter, named ``Owner.field``.
+        Fields, parameters, results and aliases, each with what documents it.
     """
-    for line, symbol, text in (*_candidates(module), *_aliases(module)):
+    strings = {name: value for node in module.tree.body for name, value in assignments(node)}
+    for node, name, _ in definitions(module.tree):
+        if isinstance(node, ast.ClassDef):
+            yield from _fields(node.body, name, strings, aliases)
+        else:
+            yield from _signature(node, name, strings, aliases)
+            yield from _fields(node.body, name.rpartition(".")[0], strings, aliases)
+    yield from _aliases(module)
+
+
+def exception_key(module: Module, symbol: str) -> str:
+    """Key of a finding in ``DOCUMENTED_ENUM_EXCEPTIONS``.
+
+    Args:
+        module: The module that declares it.
+        symbol: Its qualified name in the module.
+
+    Returns:
+        ``domain/module:Owner.field``, the module path without the ``exactdocs.`` root.
+    """
+    return f"{module.name.removeprefix('exactdocs.').replace('.', '/')}:{symbol}"
+
+
+def documented_enums(module: Module, aliases: frozenset[str]) -> Iterator[Violation]:
+    """Report each text value whose documentation lists a closed set of values.
+
+    Args:
+        module: The parsed source.
+        aliases: Names bound to ``str`` somewhere in the workspace.
+
+    Yields:
+        One ``documented-enum`` finding per field, parameter, result or alias.
+    """
+    for line, symbol, text in candidates(module, aliases):
         values = listed_values(text)
-        if values and f"{module.domain}:{symbol}" not in DOCUMENTED_ENUM_EXCEPTIONS:
+        if values and exception_key(module, symbol) not in DOCUMENTED_ENUM_EXCEPTIONS:
+            listed = ", ".join(values)
             yield module.violation(
                 line,
                 rule="documented-enum",
                 symbol=symbol,
-                message=f"`{symbol}` is a str documented as {', '.join(values)}: use a StrEnum",
+                message=f"`{symbol}` is a str documented as {listed}: use a StrEnum, "
+                "or a Literal for a set local to one function or module",
             )

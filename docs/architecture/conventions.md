@@ -135,19 +135,23 @@ bridge directions and optional backend factories. Run
   A display counts under `tuple[T, ...]` too, because two keys of one type fit that annotation.
   A forwarded `tuple[T, ...]`, a display with a starred item and a display returned under
   `Sequence`, `Iterable` or another abstract collection remain collections. `DICTATED_RESULTS`
-  in `archcheck/constants.py` exempts a builder whose result a framework or `except` dictates. The
-  docstring of `archcheck/_builder_tuples.py` lists what the rule misses.
+  in `archcheck/constants/_results.py` exempts a builder whose result a framework or `except`
+  dictates. The docstring of `archcheck/_builder_tuples.py` lists what the rule misses.
 - **Closed value sets.** When a value has a closed set of allowed values, its type says so: an
-  `enum.StrEnum`, or a `Literal` where an enumeration is clearly too much. The report flags a
-  `str` field or parameter (also `str | None` and a `list` or `tuple` of `str`) whose attribute
-  docstring, literal `Field(description=...)` or `Args:` entry lists two or more code-quoted
-  values as alternatives: joined by "or", or after "one of" or "either". Examples ("e.g."),
-  names of other things ("the `width` or `height` attribute"), open sets ("`admin` or `user`,
-  or the group's name") and formats such as `/owner/repo` do not count.
-  `DOCUMENTED_ENUM_EXCEPTIONS` in `archcheck/constants.py` lists the reviewed false positives
-  with a reason each. A real closed set never goes there. An alias (`type X = str`,
-  `X: TypeAlias = str`) counts too, from its docstring or the comments beside it. The docstring
-  of `archcheck/_documented_enums.py` lists what the rule misses, and
+  `enum.StrEnum`, or a `Literal` for a set local to one function or module. The report flags
+  text (`str`, `str | None`, a collection of `str`, or an alias or `NewType` of `str`) whose
+  documentation lists two or more code-quoted values as alternatives: joined by "or", `/` or
+  `|`, or after "one of", "either" or "allowed values". It reads attribute docstrings, `Args:`
+  and `Returns:` entries, property docstrings, `self.x: str` in a method, any call's
+  `description=` or `help=` (`Field`, `Query`, `Parameter`), also through a module constant, an
+  f-string or `+`, and the docstring or comments of an alias. Examples ("e.g."), open sets
+  ("`admin` or `user`, or the group's name") and formats such as `/owner/repo` do not count.
+  `DOCUMENTED_ENUM_EXCEPTIONS` in `archcheck/constants/_documented_enums.py` lists the reviewed
+  false positives as `domain/module:Owner.field` with a reason each, and a test fails an entry
+  that no longer matches a finding. A real closed set never goes there. The rule does not read
+  `dict` keys, `*args` and `**kwargs`, lists joined by "and", bare comma lists or values in
+  double quotes; the docstrings of `archcheck/_documented_enums.py` and
+  `archcheck/_value_lists.py` list these limits.
   [Closed value sets are types](../decisions/closed-value-sets.md) says where an enum goes and
   when a `Literal` is enough.
 - **Dependencies.** Compare `direct` imports with `resolved` origins behind re-exports. Both

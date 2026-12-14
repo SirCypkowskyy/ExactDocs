@@ -4,16 +4,14 @@ import ast
 from collections.abc import Iterator
 
 from archcheck._context import Context
-from archcheck._syntax import name_of
+from archcheck._syntax import arg_entries, name_of, sections
 from archcheck.constants import (
     ACCESSORS,
-    ARG_ENTRY,
     ARGS_SECTIONS,
     NO_VALUE,
     PROPERTY_DECORATORS,
     RETURNS_SECTIONS,
     SCOPES,
-    SECTION,
     YIELDS_SECTIONS,
 )
 from archcheck.diagnostic import Violation
@@ -30,50 +28,6 @@ def _decorators(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> 
         ``{"property", "setter", ...}``: the last dotted component of each decorator.
     """
     return {name_of(decorator) for decorator in node.decorator_list}
-
-
-def _sections(docstring: str) -> dict[str, list[str]]:
-    """Split a Google-style docstring into its sections.
-
-    Args:
-        docstring: The cleaned docstring (``ast.get_docstring``).
-
-    Returns:
-        Section name (``Args``, ``Returns``...) to the lines under it.
-    """
-    sections: dict[str, list[str]] = {}
-    current: list[str] | None = None
-    for line in docstring.splitlines():
-        header = SECTION.match(line)
-        if header and not header["indent"]:
-            current = sections.setdefault(header["name"], [])
-        elif current is not None and line and not line[0].isspace():
-            current = None  # free text after the sections
-        elif current is not None:
-            current.append(line)
-    return sections
-
-
-def _documented_args(lines: list[str]) -> set[str]:
-    """Parameter names listed in an ``Args:`` section.
-
-    Args:
-        lines: The section's lines, still indented.
-
-    Returns:
-        The names at the section's first indentation level, without ``*``/``**``.
-    """
-    entries = [line for line in lines if line.strip()]
-    if not entries:
-        return set()
-    indent = min(len(line) - len(line.lstrip()) for line in entries)
-    names = set()
-    for line in entries:
-        if len(line) - len(line.lstrip()) == indent:
-            entry = ARG_ENTRY.match(line.strip())
-            if entry:
-                names.add(entry[1])
-    return names
 
 
 def _own_nodes(function: ast.FunctionDef | ast.AsyncFunctionDef) -> Iterator[ast.AST]:
@@ -134,7 +88,7 @@ def _parameters(function: ast.FunctionDef | ast.AsyncFunctionDef, *, method: boo
         method: Whether it is defined directly in a class body.
 
     Returns:
-        Every parameter name, without ``self``/``cls`` of a method and the ``_`` placeholder.
+        Every parameter name, without a method's receiver and the ``_`` placeholder.
     """
     arguments = function.args
     positional = [*arguments.posonlyargs, *arguments.args]
@@ -173,9 +127,9 @@ def _check_function(
             message=f"document `{qualname}` (Google style; private functions too)",
         )
         return
-    sections = _sections(docstring)
+    found = sections(docstring)
     expected = _parameters(function, method=method)
-    documented = set().union(*(_documented_args(sections.get(s, [])) for s in ARGS_SECTIONS))
+    documented = set().union(*(arg_entries(found.get(s, [])) for s in ARGS_SECTIONS))
     missing = [name for name in expected if name not in documented]
     if missing:
         yield module.violation(
@@ -189,7 +143,7 @@ def _check_function(
         return
     generator = _is_generator(function)
     wanted = YIELDS_SECTIONS if generator else RETURNS_SECTIONS
-    if not wanted & sections.keys():
+    if not wanted & found.keys():
         yield module.violation(
             function.lineno,
             rule="docstring-missing-returns",
