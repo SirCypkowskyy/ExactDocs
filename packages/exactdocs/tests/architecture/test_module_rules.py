@@ -133,6 +133,20 @@ def test_a_split_layer_accepts_only_declarations_from_its_sibling_modules(
 
 
 @pytest.mark.parametrize(
+    ("base", "accepted"), [("dtos/_base.py", True), ("models/_base.py", False)]
+)
+def test_a_sub_package_of_a_split_layer_builds_on_the_layer_s_bases(base, accepted) -> None:
+    module = base.removesuffix(".py").replace("/", ".")
+    importing = f"from exactdocs.catalog.{module} import Dto"
+    child = f"{importing}\nclass Query(Dto):\n    store: object\n    def save(self): ..."
+    found = scan(
+        {f"exactdocs/catalog/{base}": DTO, "exactdocs/catalog/dtos/_jobs/_lists.py": child}
+    )
+    flagged = {(item.rule, item.symbol) for item in found.diagnostics}
+    assert (("wrong-declaration", "Query") not in flagged) == accepted
+
+
+@pytest.mark.parametrize(
     ("base", "accepted"), [("class Boom(Exception): ...", True), (SERVICE, False)]
 )
 def test_a_split_errors_package_judges_sibling_bases_the_same_way(base, accepted) -> None:
