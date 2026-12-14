@@ -17,13 +17,10 @@ from exactdocs.identity.dtos._accounts import (
     AuthenticateQuery,
     ChangePasswordCommand,
     CreateFirstAdminCommand,
-    CreateUserCommand,
     ExternalTokenIdentity,
     LoginForTokenCommand,
-    NewPassword,
-    ResetPasswordCommand,
+    SessionGrant,
     SetupState,
-    SetUserDisabledCommand,
 )
 from exactdocs.identity.dtos._libraries import (
     AccountMemberships,
@@ -49,6 +46,9 @@ from exactdocs.identity.dtos._preferences import (
     AccountPreferences,
     GetPreferencesQuery,
     InterfacePreferences,
+    LeaderboardPeople,
+    LeaderboardPeopleQuery,
+    LeaderboardPerson,
     SavePreferencesCommand,
 )
 from exactdocs.identity.dtos._role_rules import (
@@ -86,11 +86,11 @@ from exactdocs.identity.dtos._tokens import (
     TokenSummary,
 )
 from exactdocs.identity.dtos._users import (
-    LeaderboardPeople,
-    LeaderboardPeopleQuery,
-    LeaderboardPerson,
+    CreateUserCommand,
+    NewPassword,
     PasswordReset,
-    SessionGrant,
+    ResetPasswordCommand,
+    SetUserDisabledCommand,
     ThrottleReset,
     UserList,
     UserListQuery,

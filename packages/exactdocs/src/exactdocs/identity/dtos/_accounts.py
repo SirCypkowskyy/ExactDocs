@@ -1,12 +1,11 @@
-"""Accounts and passwords: who is signed in, the first admin, sign-in and password changes."""
+"""The signed-in person: setup, sign-in, the session and token grants, their own password."""
 
-from typing import Literal, Self
+from typing import Self
 
 from pydantic import (
     AwareDatetime,
     Field,
     SecretStr,
-    model_validator,
 )
 
 from exactdocs.identity.constants import (
@@ -15,7 +14,6 @@ from exactdocs.identity.constants import (
     MAX_USERNAME_LENGTH,
     MIN_PASSWORD_LENGTH,
     NEW_PASSWORD_DESCRIPTION,
-    NEW_USERNAME_DESCRIPTION,
     TOKEN_NAME_DESCRIPTION,
     USERNAME_DESCRIPTION,
 )
@@ -131,52 +129,6 @@ class LoginForTokenCommand(LibrarySelection):
     """When the token stops working (in the future, with a timezone); omit it for no expiry."""
 
 
-class _OneAccount(Dto):
-    """Names one existing account, by exactly one of its id and its username."""
-
-    id: str | None = None
-    """The account's id (the users page names accounts this way)."""
-    username: str | None = None
-    """Login name of the account, compared case-insensitively (the command line's way)."""
-
-    @model_validator(mode="after")
-    def _exactly_one(self) -> Self:
-        """Check that exactly one of ``id`` and ``username`` is given.
-
-        Returns:
-            The command, unchanged.
-
-        Raises:
-            ValueError: Neither or both are given.
-        """
-        if (self.id is None) == (self.username is None):
-            message = "give exactly one of id and username"
-            raise ValueError(message)
-        return self
-
-
-class ResetPasswordCommand(_OneAccount):
-    """A new password for an existing account (the operator's recovery path)."""
-
-    password: SecretStr = Field(
-        min_length=MIN_PASSWORD_LENGTH,
-        max_length=MAX_PASSWORD_LENGTH,
-        description=f"The new password, {NEW_PASSWORD_DESCRIPTION}",
-    )
-    """The new password; its schema description names the length limits."""
-
-
-class NewPassword(Dto):
-    """A new password an operator sets for an account on the users page."""
-
-    password: SecretStr = Field(
-        min_length=MIN_PASSWORD_LENGTH,
-        max_length=MAX_PASSWORD_LENGTH,
-        description=f"The new password, {NEW_PASSWORD_DESCRIPTION}",
-    )
-    """The new password; its schema description names the length limits."""
-
-
 class ChangePasswordCommand(Dto):
     """A signed-in person's own password change: the current password, then the new one."""
 
@@ -191,23 +143,12 @@ class ChangePasswordCommand(Dto):
     """The new password; its schema description names the length limits (those of the setup)."""
 
 
-class SetUserDisabledCommand(_OneAccount):
-    """Disable an account (it is locked out at once) or enable it again."""
+class SessionGrant(Dto):
+    """A new session. ``token`` is the only copy of the secret; hand it to the browser."""
 
-    disabled: bool
-    """`true` to disable the account, `false` to let it sign in again."""
-
-
-class CreateUserCommand(Dto):
-    """A new local account, created by an operator. There is no self-signup."""
-
-    username: str = Field(max_length=4 * MAX_USERNAME_LENGTH, description=NEW_USERNAME_DESCRIPTION)
-    """Login name of the new account; its schema description is ``NEW_USERNAME_DESCRIPTION``."""
-    password: SecretStr = Field(
-        min_length=MIN_PASSWORD_LENGTH,
-        max_length=MAX_PASSWORD_LENGTH,
-        description=f"Password of the new account, {NEW_PASSWORD_DESCRIPTION}",
-    )
-    """Password of the new account; its schema description names the length limits."""
-    role: Literal["admin", "user"] = "user"
-    """`user` (the default) signs in and uses the instance; `admin` also manages accounts."""
+    token: SecretStr
+    """The session's secret, handed to the browser as the session cookie (never sent as JSON)."""
+    account: AccountSummary
+    """The account now signed in."""
+    max_age: int
+    """Seconds until the session cannot be used any more, even if never idle."""
