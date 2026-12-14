@@ -235,6 +235,7 @@ ADOPTED: Final[Path] = DEBT.with_name("adopted")
 ADOPTABLE_RULES: Final[frozenset[str]] = frozenset(
     {
         "builder-tuple",
+        "builder-origins",
         "package-width",
         "module-family",
         "module-name",

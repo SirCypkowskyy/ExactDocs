@@ -7,11 +7,13 @@ packages/exactdocs/src/exactdocs/bootstrap/_ai_startup.py	single-importer	local_
 packages/exactdocs/src/exactdocs/bootstrap/_ai_startup.py	single-importer	rerank_limits	1
 packages/exactdocs/src/exactdocs/bootstrap/_ai_startup.py	single-importer	warm_ai	1
 packages/exactdocs/src/exactdocs/bootstrap/_catalog.py	single-importer	build_catalog	1
+packages/exactdocs/src/exactdocs/bootstrap/_identity_wiring.py	builder-origins	build_identity	1
 packages/exactdocs/src/exactdocs/bootstrap/_identity_wiring.py	module-name	_identity_wiring	1
 packages/exactdocs/src/exactdocs/bootstrap/_identity_wiring.py	single-importer	build_identity	1
 packages/exactdocs/src/exactdocs/bootstrap/_identity_wiring.py	single-importer	build_usage	1
 packages/exactdocs/src/exactdocs/bootstrap/_indexes.py	single-importer	search_index	1
 packages/exactdocs/src/exactdocs/bootstrap/_indexes.py	single-importer	vector_index	1
+packages/exactdocs/src/exactdocs/bootstrap/_ingestion.py	builder-origins	build_ingestion	7
 packages/exactdocs/src/exactdocs/bootstrap/_ingestion.py	builder-tuple	_imports	1
 packages/exactdocs/src/exactdocs/bootstrap/_ingestion.py	single-importer	build_ingestion	1
 packages/exactdocs/src/exactdocs/bootstrap/_ingestion.py	single-importer	credential_vault	1
@@ -230,6 +232,8 @@ packages/exactdocs/src/exactdocs/bootstrap/client.py	single-importer	store	1
 packages/exactdocs/src/exactdocs/bootstrap/connections/__init__.py	module-family	catalog_*	1
 packages/exactdocs/src/exactdocs/bootstrap/constants.py	module-size	lines	807
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-inputs	Container.build	2
+packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.build	5
+packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.running	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-tuple	_system_git	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-tuple	_with_system_git	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_log_late_failure	1
@@ -305,6 +309,7 @@ packages/exactdocs/src/exactdocs/bootstrap/embedding.py	extra-class	RequeueLeade
 packages/exactdocs/src/exactdocs/bootstrap/embedding.py	single-importer	requeue_daily	1
 packages/exactdocs/src/exactdocs/bootstrap/executors.py	class-helper	_release	1
 packages/exactdocs/src/exactdocs/bootstrap/executors.py	class-helper	_slot	1
+packages/exactdocs/src/exactdocs/bootstrap/http.py	builder-origins	create_app	6
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_include_external_sign_in_routers	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_include_mode_routers	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_include_reading_routers	1
@@ -355,6 +360,7 @@ packages/exactdocs/src/exactdocs/bootstrap/local_models.py	extra-class	LocalMode
 packages/exactdocs/src/exactdocs/bootstrap/local_models.py	module-size	lines	164
 packages/exactdocs/src/exactdocs/bootstrap/local_models.py	single-importer	model_folder	1
 packages/exactdocs/src/exactdocs/bootstrap/local_models.py	single-importer	read_marker	1
+packages/exactdocs/src/exactdocs/bootstrap/mcp.py	builder-origins	build_mcp	2
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	_build	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	_register_adding	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	_resource_caller	1

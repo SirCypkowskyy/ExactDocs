@@ -279,7 +279,7 @@ def test_new_checker_meets_its_own_rules() -> None:
     assert sorted((item.rule, item.symbol, item.value) for item in layout if item.value > 1) == [
         ("package-width", "modules", 33)
     ]
-    assert len([item for item in layout if item.rule == "single-importer"]) == 22
+    assert len([item for item in layout if item.rule == "single-importer"]) == 23
 
 
 def test_bridge_aliases_resolve_under_the_consumer() -> None:
