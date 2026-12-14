@@ -6,9 +6,9 @@ import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import]  # read local Git objects
 import sys
 from collections.abc import Callable, Collection
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
-from archcheck import Violation, constants
+from archcheck import Module, Violation, constants, parse
 from archcheck.constants import (
     ADOPTABLE_RULES,
     ADOPTED,
@@ -27,6 +27,7 @@ from archcheck.debt import (
     measure,
     parse_ledger,
 )
+from archcheck.docstrings import lost_docstrings
 from archcheck.shards import join, split
 
 
@@ -86,6 +87,43 @@ def adopted(root: Path, existing: set[str], before: Entries) -> Entries:
     return reviewed
 
 
+def _is_source(name: str) -> bool:
+    """Tell a Python file under ``packages/<package>/src`` from tests, evals and data."""
+    path = PurePosixPath(name)
+    return path.suffix == ".py" and path.parts[2:3] == ("src",)
+
+
+def changed_sources(root: Path, sha: str) -> tuple[list[Module], list[Module], dict[str, str]]:
+    """Parse both sides of each source the change touched, from one diff against the merge base.
+
+    The merge base keeps a docstring that the base branch added since out of the comparison.
+    The head side is the working tree, like the reports. Returns the base modules, the head
+    modules and the head path of each renamed file.
+    """
+    start = git(root, "merge-base", sha, "HEAD").strip()
+    fields = git(root, "diff", "--name-status", "-M", "-z", start, "--", "packages").split("\0")
+    before, after, renamed = [], [], {}
+    while len(fields) > 1:
+        status, old, *fields = fields
+        new = fields.pop(0) if status.startswith("R") else old
+        if status[0] in "MTRD" and _is_source(old):
+            before.append(parse(PurePosixPath(old), git(root, "show", f"{start}:{old}")))
+        if status[0] in "MTRA" and _is_source(new):
+            after.append(parse(PurePosixPath(new), (root / new).read_bytes().decode()))
+        if status.startswith("R"):
+            renamed[old] = new
+    return before, after, renamed
+
+
+def check_docstrings(root: Path, sha: str) -> None:
+    """Print every docstring the change shortened and fail on each one it removed."""
+    docs = lost_docstrings(*changed_sources(root, sha))
+    sys.stdout.write("".join(f"{item}\n" for item in docs))
+    if removed := [str(item) for item in docs if item.rule == "docstring-removed"]:
+        message = f"{len(removed)} docstrings removed since the merge base:\n" + "\n".join(removed)
+        raise ValueError(message)
+
+
 def verify(root: Path, base: str | None) -> None:
     if (
         PINNED_DEBT_LIMITS["module-size"] != constants.MAX_LINES
@@ -127,6 +165,7 @@ def verify(root: Path, base: str | None) -> None:
         + f"Compared {len(before)} base findings owing {sum(before.values())} at {sha} "
         f"with {len(actual)} owing {sum(actual.values())} now. {len(changed)} rows changed.\n"
     )
+    check_docstrings(root, sha)
 
 
 def main() -> int:

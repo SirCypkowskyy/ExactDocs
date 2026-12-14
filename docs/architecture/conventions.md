@@ -137,6 +137,20 @@ bridge directions and optional backend factories. Run
   `Sequence`, `Iterable` or another abstract collection remain collections. `DICTATED_RESULTS`
   in `archcheck/constants.py` exempts a builder whose result a framework or `except` dictates. The
   docstring of `archcheck/_builder_tuples.py` lists what the rule misses.
+- **Docstrings that stay.** A change keeps the docstrings its merge base had. The debt job
+  takes one diff against the merge base and reads both sides of each changed Python file
+  under `packages/*/src`: module docstrings, classes, functions and the string under a
+  constant or field. A place that lost its docstring is `docstring-removed` and fails. A
+  docstring with fewer words is `docstring-shortened`: the job prints the lines that went
+  and passes, so the reviewer decides. Cutting an explanation to fit a module under 300
+  lines shows up there.
+    - A docstring follows its definition: the same name in the same file, then the same
+      name in another changed file, then a function or class with the same signature and
+      body under a new name. A file keeps its place through a rename and when `x.py`
+      becomes `x/__init__.py`. Moving code with its text intact reports nothing.
+    - Of two definitions with one name, each is paired once and keeps its own text.
+    - Deleted code has nothing to compare. The docstring of `archcheck/docstrings.py`
+      lists the other limits.
 - **Dependencies.** Compare `direct` imports with `resolved` origins behind re-exports. Both
   count distinct first-party modules. `domains` summarizes direct edges. `signals` highlight
   more than 10 callers or 15 dependencies for review. In bootstrap and each domain's module
@@ -165,6 +179,7 @@ bridge directions and optional backend factories. Run
 | No `abc.ABC`, no relative imports, every ruff rule incl. preview,<br/>Google docstrings that document every returned value and raised exception | ruff[^ruff] |
 | Constants placement, `Final` and docstrings; docstrings on every function<br/>with complete `Args:` / `Returns:`; field docstrings; `use_attribute_docstrings`;<br/>dataclass flags and exception markers | `test_conventions.py`[^conventions] |
 | At most 9 modules per package directory, no three siblings with one first word,<br/>no module name that repeats its package or ends in a filler word | the architecture report (`archcheck/_package_layout.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
+| A change removes no docstring; shortened ones are printed for review | `check_debt.py --base` (`archcheck/docstrings.py`),<br/>the *Architecture debt* job, `just arch-debt --base` |
 | Every package's `__init__.py` says what it holds | ruff `D104` for public packages;<br/>`test_every_private_package_says_what_it_holds` for `_` ones |
 | Each domain's `README.md` matches its docstrings; only the modules in `NO_DOCSTRING_YET`<br/>lack one; docs-site links in them point at existing pages. After a merge conflict in a<br/>README, rerun `just readmes` | `test_readmes.py` |
 | Protocol conformance, types | ty |
