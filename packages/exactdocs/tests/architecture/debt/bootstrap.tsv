@@ -179,7 +179,7 @@ packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_require_sh
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_system_git	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_with_system_git	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	extra-class	Container	1
-packages/exactdocs/src/exactdocs/bootstrap/container.py	module-size	lines	367
+packages/exactdocs/src/exactdocs/bootstrap/container.py	module-size	lines	371
 packages/exactdocs/src/exactdocs/bootstrap/database.py	class-helper	_begin	1
 packages/exactdocs/src/exactdocs/bootstrap/database.py	class-helper	_begin_postgres	1
 packages/exactdocs/src/exactdocs/bootstrap/database.py	class-helper	_begin_sqlite	1

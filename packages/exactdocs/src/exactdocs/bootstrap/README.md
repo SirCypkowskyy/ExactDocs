@@ -30,7 +30,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `client.py` | What the command line needs to be a client of the REST API: stored credentials and the client. |
 | `connections/` | The bridges one domain is built with, connected to the modules of the domains it asks. |
 | `constants.py` | Constants of `exactdocs.bootstrap`: every fixed value its modules share. |
-| `container.py` | The container: builds every domain module once, with the adapters the settings pick. |
+| `container.py` |  |
 | `database.py` | The one database: data directory, engine and the single Alembic history. |
 | `embedding.py` | Glue between retrieval's AI providers and ingestion's `embed` jobs (RET-01). |
 | `executors.py` | Executor IDs for the server processes that share a PostgreSQL database. |
