@@ -40,6 +40,7 @@ from exactdocs.identity.dtos import (
     GrantLibraryRoleCommand,
     UserListQuery,
 )
+from exactdocs.identity.models import LibraryRole
 from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
 from exactdocs.retrieval.constants import MODE_SUMMARIES
 from exactdocs.retrieval.dtos import ArticleChunksIn, ChunkIn, IndexManifestCommand
@@ -748,7 +749,7 @@ async def test_resource_lists_do_not_reuse_broader_authority_for_a_narrower_oaut
                 library="/acme/payments",
                 kind="group",
                 subject="docs",
-                role="viewer",
+                role=LibraryRole.VIEWER,
             )
         )
         token = AccessToken(token="", client_id=account.id, scopes=[])

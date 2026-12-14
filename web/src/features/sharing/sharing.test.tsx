@@ -8,13 +8,13 @@ import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { TestRouter } from "@/shared/lib/test-router";
 import { TooltipProvider } from "@/shared/ui/tooltip";
 import { SharingPage } from "./index";
-import { canManage, explainSharingError, givableRoles } from "./model/grant";
+import { canManage, explainSharingError, type Grant, givableRoles } from "./model/grant";
 import { grantsFilters, grantsParams, parseSharingView } from "./model/grants-view";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const BASE = "/api/v1/libraries/acme/payments";
-type Row = { kind: "user" | "group"; subject: string; role: string };
+type Row = Grant;
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 const refuse = (status: number, error: string, detail = error) =>
   json({ error, detail, fields: [] }, status);
@@ -192,8 +192,8 @@ describe("the sharing view", () => {
   });
 
   it("lets only the creator give, change or take away admin", () => {
-    const admin = { kind: "user" as const, subject: "bob", role: "admin" };
-    const creator = { kind: "user" as const, subject: "alice", role: "creator" };
+    const admin: Row = { kind: "user", subject: "bob", role: "admin" };
+    const creator: Row = { kind: "user", subject: "alice", role: "creator" };
     expect(givableRoles("admin")).toEqual(["viewer", "contributor"]);
     expect(givableRoles("creator")).toEqual(["viewer", "contributor", "admin"]);
     expect(canManage(admin, "admin")).toBe(false);
