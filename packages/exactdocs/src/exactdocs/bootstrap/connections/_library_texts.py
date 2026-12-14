@@ -1,7 +1,8 @@
 """The sources file's library title and description, stored through the catalog.
 
-Composed here, outside ``bridges``: the port takes and returns plain values, so the class has
-no ingestion model to import and the bridge-direction test could not read an edge from it.
+Kept beside the connection that hands it to ingestion, outside ``bridges``: the port takes and
+returns plain values, so the class has no ingestion model to import and the bridge-direction
+test could not read an edge from it.
 """
 
 from dataclasses import dataclass

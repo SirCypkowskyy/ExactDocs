@@ -12,7 +12,15 @@ from unittest.mock import patch
 
 from fastmcp import Client
 
-from archcompare.constants import EPOCH, FIXTURE_URI, TOOL_CALLS
+from archcompare.constants import (
+    API_LIBRARY,
+    EPOCH,
+    FIXTURE_URI,
+    LISTING_TEXT,
+    REFERENCE_LIBRARY,
+    RESOLVE_CASES,
+    TOOL_CALLS,
+)
 
 
 def write(output: Path, data: dict[str, Any]) -> None:
@@ -37,9 +45,17 @@ try:  # ruff: ignore[too-many-statements-in-try-clause]
     # shortcut: a base before the #896 serving move has rest at the top; drop once develop has it.
     try:
         from exactdocs.bootstrap.serving.rest import v1_openapi_json
-    except ModuleNotFoundError:
+    except ModuleNotFoundError as error:
+        if error.name != "exactdocs.bootstrap.serving":
+            raise
         from exactdocs.bootstrap.rest import v1_openapi_json  # ty: ignore[import-not-found]
     from exactdocs.bootstrap.settings import AiSettings, Settings
+    from exactdocs.catalog.dtos import (
+        ActivateManifestCommand,
+        RefKind,
+        StoreManifestCommand,
+        UpdateLibraryCommand,
+    )
     from exactdocs.retrieval.dtos import QueryDocsQuery, SearchDocsQuery
     from exactdocs.retrieval.models import FallbackReason, RetrievalMode, TagMatch
     from exactdocs.retrieval.use_cases import NoModelRoles
@@ -90,6 +106,51 @@ async def queries(container: Container) -> dict[str, Any]:
     return results
 
 
+async def call(client: Client, name: str, arguments: dict[str, str]) -> dict[str, Any]:
+    """Capture structured data and every content block in wire order."""
+    result = await client.call_tool(name, arguments)
+    return {
+        "structured": result.structured_content,
+        "content": [block.model_dump(mode="json") for block in result.content],
+    }
+
+
+async def listings(container: Container, repo: DocsRepo) -> dict[str, Any]:
+    """Add two libraries whose names and query hits disagree, once the other probes are captured.
+
+    Args:
+        container: Running application with the fixture imported and already probed.
+        repo: The fixture repository.
+
+    Returns:
+        Responses of resolve-library-id keyed by case.
+    """
+    await import_fixture(container, repo, library=API_LIBRARY, include="docs/api/")
+    await import_fixture(container, repo, library=REFERENCE_LIBRARY, include="docs/reference/")
+    catalog = container.catalog
+    for library, (title, description) in LISTING_TEXT.items():
+        await catalog.update_library(
+            UpdateLibraryCommand(id=library, title=title, description=description)
+        )
+    # 48 empty tags beside the three imported refs: one more than a listing shows.
+    for number in range(48):
+        stored = await catalog.store_manifest(
+            StoreManifestCommand(
+                library=API_LIBRARY,
+                ref=f"v0.1.{number}",
+                kind=RefKind.TAG,
+                commit_sha=f"{number:040x}",
+                articles=[],
+            )
+        )
+        await catalog.activate_manifest(ActivateManifestCommand(manifest_id=stored.manifest_id))
+    async with Client(build_mcp(container)) as mcp:
+        return {
+            case: await call(mcp, "resolve-library-id", arguments)
+            for case, arguments in RESOLVE_CASES.items()
+        }
+
+
 async def tools(container: Container) -> dict[str, Any]:
     """Read MCP contracts through the client.
 
@@ -101,13 +162,9 @@ async def tools(container: Container) -> dict[str, Any]:
     """
     async with Client(build_mcp(container)) as mcp:
         definitions = await mcp.list_tools()
-        payloads = {}
-        for name, arguments in TOOL_CALLS.items():
-            result = await mcp.call_tool(name, arguments)
-            payloads[name] = {
-                "structured": result.structured_content,
-                "content": [block.model_dump(mode="json") for block in result.content],
-            }
+        payloads = {
+            name: await call(mcp, name, arguments) for name, arguments in TOOL_CALLS.items()
+        }
         return {
             "definitions": {tool.name: tool.model_dump(mode="json") for tool in definitions},
             "calls": payloads,
@@ -127,18 +184,23 @@ async def run(repo: Path) -> dict[str, Any]:
     settings = Settings(ai=AiSettings(mode=RetrievalMode.HYBRID))
     container = Container.build(settings, model_roles=NoModelRoles())
     app = create_app(container)
+    fixture = DocsRepo(repo, repo.as_uri(), "")
     async with container.running(jobs=False):
         # Fix the import clock so MCP returns the same timestamps without masking fields.
         ticks = (EPOCH + timedelta(seconds=i) for i in count())
         with patch.object(SystemClock, "now", side_effect=ticks):
-            await import_fixture(container, DocsRepo(repo, repo.as_uri(), ""))
+            await import_fixture(container, fixture)
         spec = v1_openapi_json(app)
-        return {
-            "openapi": json.loads(spec),
-            "openapi_bytes": hashlib.sha256(spec.encode()).hexdigest(),
-            "mcp": await tools(container),
-            "queries": await queries(container),
-        }
+        mcp = await tools(container)
+        ranked = await queries(container)
+        with patch.object(SystemClock, "now", side_effect=ticks):
+            mcp["calls"].update(await listings(container, fixture))
+    return {
+        "openapi": json.loads(spec),
+        "openapi_bytes": hashlib.sha256(spec.encode()).hexdigest(),
+        "mcp": mcp,
+        "queries": ranked,
+    }
 
 
 def capture(repository: Path) -> dict[str, Any]:

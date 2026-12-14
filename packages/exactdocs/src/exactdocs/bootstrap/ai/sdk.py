@@ -647,8 +647,8 @@ def instrumentation() -> InstrumentationSettings:
     """Instrument model and embedding calls without their content (decision record, *Telemetry*).
 
     Spans and the ``gen_ai.client.token.usage`` and ``operation.cost`` metrics go to the global
-    providers ``otel_sdk`` sets up; their labels are the provider, the model, the operation and
-    the token type, never a library, a user or the query. No prompt or completion is recorded.
+    providers ``telemetry.otel`` sets up; their labels are the provider, the model, the operation
+    and the token type, never a library, a user or the query. No prompt or completion is recorded.
 
     Returns:
         The settings.

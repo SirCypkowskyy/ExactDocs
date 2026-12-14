@@ -50,6 +50,7 @@ from exactdocs.bootstrap.constants import (
     STAGING_PREFIX,
 )
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.mcp import build_stdio_mcp
 from exactdocs.bootstrap.mcp_config import Client, render
@@ -58,7 +59,6 @@ from exactdocs.bootstrap.models_pull import pull as pull_models
 from exactdocs.bootstrap.move_to_postgres import MoveError, MoveSummary, move_to_postgres
 from exactdocs.bootstrap.network.outbound import publish as publish_outbound
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage.database import StartupError
 from exactdocs.bootstrap.telemetry.setup import start_telemetry
 from exactdocs.identity.constants import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH
 from exactdocs.identity.dtos import (

@@ -18,8 +18,8 @@ from behave import given, then, when
 from behave.runner import Context
 
 from exactdocs.bootstrap.container import Container
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage.database import StartupError
 from exactdocs.identity.constants import SESSION_COOKIE, SIGN_IN_COOKIE
 from steps.external_sign_in_steps import (
     MovableClock,

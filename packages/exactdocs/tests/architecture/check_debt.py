@@ -10,6 +10,7 @@ from pathlib import Path
 
 from archcheck import Violation, constants
 from archcheck.constants import (
+    ADOPTABLE_RULES,
     ADOPTED,
     CANDIDATE,
     CHECKER,
@@ -23,6 +24,7 @@ from archcheck.debt import (
     check_changes,
     check_snapshot,
     delta,
+    follow_renames,
     measure,
     parse_ledger,
 )
@@ -58,19 +60,25 @@ def ledger(
     return parse_ledger(read(DEBT.as_posix()))
 
 
-def adopted(root: Path, existing: set[str]) -> Entries:
+def adopted(root: Path, existing: set[str], before: Entries) -> Entries:
     """Stand in for a base that predates a rule with the rows reviewed when it was added.
 
     ``adopted/<rule>.tsv`` holds those rows. For each list the base lacks, the ratchet treats
     its rows like recorded debt: each can shrink or go, none can grow and no other row of the
     rule can appear. A list the base already has changes nothing. The file is named after
-    the rule, so renaming the module that implements it changes nothing either.
+    the rule, so renaming the module that implements it changes nothing either. A list for a
+    rule outside ``ADOPTABLE_RULES``, or for one the base ledger already records, is refused:
+    it would admit new debt under an old rule.
     """
+    recorded = {rule for _, rule, _ in before}
     reviewed: Entries = {}
     for file in sorted((root / ADOPTED).glob("*.tsv")):
         name = file.relative_to(root).as_posix()
         if name in existing:
             continue
+        if file.stem not in ADOPTABLE_RULES or file.stem in recorded:
+            message = f"{name} adopts a rule the base already enforces"
+            raise ValueError(message)
         rows, origins = parse_ledger(file.read_bytes().decode())
         if origins or {rule for _, rule, _ in rows} - {file.stem}:
             message = f"{name} lists only {file.stem} rows, without transfers"
@@ -79,9 +87,13 @@ def adopted(root: Path, existing: set[str]) -> Entries:
     return reviewed
 
 
-def deleted(root: Path, existing: set[str]) -> set[str]:
-    """Base paths missing from the checked tree; their findings may move whole elsewhere."""
-    return {name for name in existing if not (root / name).exists()}
+def renames(root: Path, sha: str) -> dict[str, str]:
+    """New path by old path for each file Git pairs by content as renamed since the base.
+
+    The comparison reads the index and the working tree, so a move counts once it is staged.
+    """
+    fields = git(root, "diff", "--name-status", "-z", "-M", "--diff-filter=R", sha).split("\0")
+    return dict(zip(fields[1::3], fields[2::3], strict=True))
 
 
 def verify(root: Path, base: str | None) -> None:
@@ -118,14 +130,8 @@ def verify(root: Path, base: str | None) -> None:
         sys.stdout.write(f"No checker at {sha}. Verified the initial {len(actual)} findings.\n")
         return
     before, previous = ledger(existing, lambda name: git(root, "show", f"{sha}:{name}"), flat=True)
-    check_changes(
-        adopted(root, existing) | before,
-        previous,
-        actual,
-        transfers,
-        existing,
-        deleted(root, existing),
-    )
+    before, previous = follow_renames(before, previous, renames(root, sha))
+    check_changes(adopted(root, existing, before) | before, previous, actual, transfers, existing)
     changed = delta(before, previous, actual, transfers)
     sys.stdout.write(
         "".join(f"{line}\n" for line in changed)

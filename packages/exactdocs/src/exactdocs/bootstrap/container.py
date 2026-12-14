@@ -10,8 +10,9 @@ from typing import Self
 import httpx2
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from exactdocs.bootstrap._network import outbound_network, release_check
 from exactdocs.bootstrap.access.sign_in import SignInStandIns, revalidating
-from exactdocs.bootstrap.access.unrestricted import OpenAccess
+from exactdocs.bootstrap.access.unrestricted import UnrestrictedAccess
 from exactdocs.bootstrap.ai.embedding import requeue_daily
 from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.bootstrap.ai.startup import LocalRoles, warm_ai
@@ -24,15 +25,14 @@ from exactdocs.bootstrap.constants import (
     USAGE_FLUSH_SECONDS,
     WORK_DIR,
 )
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.indexes.backends import DriftWatch, IndexBackends, build_index_backends
-from exactdocs.bootstrap.indexes.engine import PostgresSearchChoice
-from exactdocs.bootstrap.network.clients import outbound_network, release_check
+from exactdocs.bootstrap.indexes.search_engine import PostgresSearchChoice
 from exactdocs.bootstrap.network.outbound import describe as describe_outbound
 from exactdocs.bootstrap.serving.release_check import ReleaseCheck, checking
 from exactdocs.bootstrap.serving.usage_meter import flushing
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import (
-    StartupError,
     check_schema_is_current,
     is_postgres,
     migrate,
@@ -239,7 +239,7 @@ class ReadOnlyContainer:
         read = ReadSide.build(
             engine,
             settings,
-            access=OpenAccess(),
+            access=UnrestrictedAccess(),
             read_only=True,
             spend_engine=spend_engine,
             index_backends=backends,

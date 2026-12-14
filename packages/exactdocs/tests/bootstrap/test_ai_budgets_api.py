@@ -31,9 +31,10 @@ from exactdocs.bootstrap.ai.embedding import (
 )
 from exactdocs.bootstrap.ai.models import budgets
 from exactdocs.bootstrap.container import Container
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings, BudgetSettings, Settings
-from exactdocs.bootstrap.storage.database import StartupError, open_database
+from exactdocs.bootstrap.storage.database import open_database
 from exactdocs.identity.dtos import CreateFirstAdminCommand
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
 from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles

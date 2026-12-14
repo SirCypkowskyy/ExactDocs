@@ -12,8 +12,8 @@ from exactdocs.bootstrap.ai.models import (
 )
 from exactdocs.bootstrap.ai.runtime import AiRuntime
 from exactdocs.bootstrap.constants import LOCAL_PROFILE, LOCAL_PROFILE_HINT
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage.database import StartupError
 from exactdocs.retrieval import RetrievalModule
 from exactdocs.retrieval.adapters.driven.genai_prices import GenaiPrices
 from exactdocs.retrieval.models import ModelRole, ProviderKind, ProviderProfile, RerankLimits

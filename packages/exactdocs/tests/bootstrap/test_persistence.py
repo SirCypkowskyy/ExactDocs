@@ -25,18 +25,18 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from exactdocs.bootstrap.constants import BUSY_TIMEOUT_MS, MIGRATION_TURN_SUFFIX, MIGRATIONS
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage import database
 from exactdocs.bootstrap.storage.database import (
-    StartupError,
-    alembic_config,
     current_revision,
     database_file,
     migrate,
     open_database,
     open_spend_ledger_database,
 )
+from exactdocs.bootstrap.storage.revisions import alembic_config
 from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
 from exactdocs.catalog.dtos import GetLibraryQuery, ListLibrariesQuery
 from exactdocs.catalog.errors import LibraryNotFoundError

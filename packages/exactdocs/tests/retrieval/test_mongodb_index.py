@@ -17,9 +17,9 @@ from pathlib import Path
 import pytest
 
 import integration
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.indexes.backends import build_index_backends
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage.database import StartupError
 from exactdocs.retrieval.adapters.driven.mongodb_index import (
     MongoHybridVectorBackend,
     MongoSearchBackend,
