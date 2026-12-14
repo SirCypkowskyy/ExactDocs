@@ -55,3 +55,4 @@ class Rule(StrEnum):
     DOCSTRING_REMOVED = "docstring-removed"
     DOCSTRING_SHORTENED = "docstring-shortened"
     DOCSTRING_GONE = "docstring-gone"
+    DOCUMENTED_ENUM = "documented-enum"
