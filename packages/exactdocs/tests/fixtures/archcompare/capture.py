@@ -220,6 +220,7 @@ def capture(repository: Path) -> dict[str, Any]:
         for path in packages.glob("*/src/**/*")
         if path.is_file()
         and path.suffix != ".pyc"
+        and path.name != "README.md"  # generated from docstrings (#895), not in the wheels
         and (path.suffix != ".py" or path.is_relative_to(MIGRATIONS))
     }
     # The same URL occurs in both structured fields and embedded JSON text.
