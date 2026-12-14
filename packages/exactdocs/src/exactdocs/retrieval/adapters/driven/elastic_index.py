@@ -23,8 +23,7 @@ field holds ``identifier_tokens`` of the heading path and text (``retryPolicy`` 
 are found by their whole and by their parts, as in the database's own indexes. The query is
 never parsed: each of its terms (``TextQuery.terms``) is a ``dis_max`` of one ``match`` per
 field, with the database engines' weights (``ELASTIC_FIELD_BOOSTS``), so a term counts in its
-best field as FTS5 saturates it once over all columns; the terms are OR-ed and their scores add
-up (#472).
+best field as FTS5 saturates it once over all columns; terms are OR-ed and their scores add (#472).
 
 **Native hybrid.** Elasticsearch fuses the BM25 and kNN halves with its RRF retriever;
 OpenSearch with a ``hybrid`` query and a normalisation search pipeline (``<prefix>-hybrid``,
@@ -40,9 +39,9 @@ import math
 import unicodedata
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from http import HTTPStatus
+from http import HTTPMethod, HTTPStatus
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import Any, Protocol
 
 from exactdocs.retrieval.constants import (
     ELASTIC_DISTANCE_DECIMALS,
@@ -106,7 +105,7 @@ class Engine(Protocol):
 
     async def request(
         self,
-        method: Literal["GET", "PUT", "POST", "DELETE", "HEAD"],
+        method: HTTPMethod,
         path: str,
         *,
         body: object = None,
@@ -128,8 +127,7 @@ class Engine(Protocol):
             The status and the JSON answer.
 
         Raises:
-            IndexBackendUnavailableError: The cluster could not be reached, or answered with an
-                error status not in ``allow``.
+            IndexBackendUnavailableError: Unreachable, or an error status not in ``allow``.
         """
         ...
 
@@ -155,8 +153,7 @@ class ElasticOptions:
     token: str | None = None
     """A bearer token (``token`` from the environment, or ``token_file``)."""
     ca_certs: str | None = None
-    """A PEM file of the certificate authorities a ``https`` cluster's certificate is checked
-    against (the system's when unset)."""
+    """A PEM file of the CAs that sign a ``https`` cluster's certificate (unset: the system's)."""
     verify_certs: bool = True
     """Whether the certificate is checked at all."""
     request_timeout: float = ELASTIC_REQUEST_TIMEOUT
@@ -182,15 +179,13 @@ def parse_options(
     Args:
         backend: The backend's name, for messages.
         options: The table (``[index_backends.<name>]`` or the environment's values: strings).
-        secrets: The secrets the engine takes (``api_key``, ``password``, ``token``), each also
-            as ``<secret>_file``.
+        secrets: The engine's secrets (``api_key``, ``password``, ``token``), each also as a file.
 
     Returns:
         The options.
 
     Raises:
-        ValueError: An option is unknown, missing or invalid, a secret is given twice, or a
-            secret file cannot be read.
+        ValueError: An unknown, missing or invalid option, or a secret given twice or unreadable.
     """
     given = {str(k).lower(): v for k, v in options.items() if v is not None and str(v)}
     known = ELASTIC_OPTIONS | set(secrets) | {f"{s}_file" for s in secrets}
@@ -568,8 +563,7 @@ class _Cluster:
     async def open(self) -> None:
         """Connect and check the cluster is the engine named, in a version that works.
 
-        ``IndexBackendUnavailableError`` when it cannot be reached, or is another engine or too
-        old; the client is closed then.
+        ``IndexBackendUnavailableError`` if unreachable, another engine or too old (then closed).
         """
         if self.engine is None:
             self.engine = self.connect(self.options)
@@ -588,7 +582,7 @@ class _Cluster:
         Raises:
             IndexBackendUnavailableError: It is another engine, or too old.
         """
-        about = (await engine.request("GET", "/")).body
+        about = (await engine.request(HTTPMethod.GET, "/")).body
         version = about.get("version", {}) if isinstance(about.get("version"), dict) else {}
         is_opensearch = version.get("distribution") == "opensearch"
         if is_opensearch != (self.flavour == OPENSEARCH_BACKEND):
@@ -610,7 +604,7 @@ class _Cluster:
 
     async def send(
         self,
-        method: Literal["GET", "PUT", "POST", "DELETE", "HEAD"],
+        method: HTTPMethod,
         path: str,
         *,
         body: object = None,
@@ -651,14 +645,16 @@ class _Cluster:
             IndexBackendUnavailableError: The cluster refused it.
         """
         if (
-            await self.send("HEAD", f"/{index}", allow=(HTTPStatus.NOT_FOUND,))
+            await self.send(HTTPMethod.HEAD, f"/{index}", allow=(HTTPStatus.NOT_FOUND,))
         ).status != HTTPStatus.NOT_FOUND:
             return
         body = {
             "settings": _settings(self.options, self.flavour),
             "mappings": _mappings(self.flavour, dimensions),
         }
-        answer = await self.send("PUT", f"/{index}", body=body, allow=(HTTPStatus.BAD_REQUEST,))
+        answer = await self.send(
+            HTTPMethod.PUT, f"/{index}", body=body, allow=(HTTPStatus.BAD_REQUEST,)
+        )
         if answer.status == HTTPStatus.BAD_REQUEST and not _already_exists(answer.body):
             raise IndexBackendUnavailableError(self.name, error_reason(answer.status, answer.body))
 
@@ -680,7 +676,7 @@ class _Cluster:
             if document is not None:
                 lines.append(json.dumps(document, ensure_ascii=False))
         answer = await self.send(
-            "POST",
+            HTTPMethod.POST,
             f"/{index}/_bulk",
             body="\n".join(lines) + "\n",
             params={"refresh": self.options.refresh},
@@ -703,7 +699,7 @@ class _Cluster:
             query: The query.
         """
         await self.send(
-            "POST",
+            HTTPMethod.POST,
             f"/{index}/_delete_by_query",
             body={"query": query},
             params={
@@ -739,7 +735,7 @@ class _Cluster:
             if after is not None:
                 composite["after"] = after
             answer = await self.send(
-                "POST",
+                HTTPMethod.POST,
                 f"/{index}/_search",
                 body={"size": 0, "query": query, "aggs": {"held": {"composite": composite}}},
                 allow=(HTTPStatus.NOT_FOUND,),
@@ -777,7 +773,7 @@ class _Cluster:
             "sort": [{"_score": "desc"}, {"chunk_id": "asc"}, {"manifest_id": "asc"}],
         }
         answer = await self.send(
-            "POST", f"/{index}/_search", body=body, allow=(HTTPStatus.NOT_FOUND,)
+            HTTPMethod.POST, f"/{index}/_search", body=body, allow=(HTTPStatus.NOT_FOUND,)
         )
         return [
             BackendHit(manifest_id=h["sort"][2], chunk_id=ChunkId(h["sort"][1]), score=h["sort"][0])
@@ -902,7 +898,7 @@ class ElasticSearchBackend:
             "aggs": {"versions": {"terms": {"field": "manifest_id", "size": len(wanted)}}},
         }
         answer = await self.cluster.send(
-            "POST", f"/{self.index}/_search", body=body, allow=(HTTPStatus.NOT_FOUND,)
+            HTTPMethod.POST, f"/{self.index}/_search", body=body, allow=(HTTPStatus.NOT_FOUND,)
         )
         buckets = answer.body.get("aggregations", {}).get("versions", {}).get("buckets", [])
         return {b["key"]: int(b["doc_count"]) for b in buckets if b["doc_count"]}
@@ -962,7 +958,7 @@ class ElasticVectorBackend:
             ],
         }
         answer = await self.cluster.send(
-            "PUT",
+            HTTPMethod.PUT,
             f"/_search/pipeline/{self.pipeline}",
             body=body,
             allow=(HTTPStatus.BAD_REQUEST, HTTPStatus.FORBIDDEN, HTTPStatus.NOT_FOUND),
@@ -1037,7 +1033,9 @@ class ElasticVectorBackend:
         Args:
             space_id: The space.
         """
-        await self.cluster.send("DELETE", f"/{self.index(space_id)}", allow=(HTTPStatus.NOT_FOUND,))
+        await self.cluster.send(
+            HTTPMethod.DELETE, f"/{self.index(space_id)}", allow=(HTTPStatus.NOT_FOUND,)
+        )
         self.created.discard(space_id)
 
     async def held(self, space_id: EmbeddingSpaceId, library: str | None) -> Sequence[HeldVersion]:
@@ -1081,7 +1079,10 @@ class ElasticVectorBackend:
             **self._knn(manifest_ids, query, tag_filter, k),
         }
         answer = await self.cluster.send(
-            "POST", f"/{self.index(space.id)}/_search", body=body, allow=(HTTPStatus.NOT_FOUND,)
+            HTTPMethod.POST,
+            f"/{self.index(space.id)}/_search",
+            body=body,
+            allow=(HTTPStatus.NOT_FOUND,),
         )
         hits = [
             BackendNeighbour(
@@ -1157,8 +1158,7 @@ class ElasticVectorBackend:
             window: How many of each half are fused (and returned at most).
 
         Returns:
-            The hits, best first; ``None`` when the cluster refused the query (then it is not
-            asked again).
+            The hits, best first; ``None`` when the cluster refused the query (not asked again).
         """
         words = _text_query(manifest_ids, query, tag_filter)
         params: dict[str, str] | None = None
@@ -1181,7 +1181,7 @@ class ElasticVectorBackend:
             }
         body["_source"] = ["manifest_id", "chunk_id"]
         answer = await self.cluster.send(
-            "POST",
+            HTTPMethod.POST,
             f"/{self.index(space.id)}/_search",
             body=body,
             params=params,

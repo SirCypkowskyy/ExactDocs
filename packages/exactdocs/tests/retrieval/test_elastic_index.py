@@ -11,6 +11,7 @@ native hybrid query with its fallback.
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
+from http import HTTPMethod
 from pathlib import Path
 
 import pytest
@@ -281,7 +282,7 @@ async def test_identifiers_are_found_whole_and_by_their_parts(
 async def test_the_keys_are_keyword_fields_filtered_inside_the_cluster(
     search: ElasticSearchBackend,
 ) -> None:
-    mapping = await search.cluster.send("GET", f"/{search.index}/_mapping")
+    mapping = await search.cluster.send(HTTPMethod.GET, f"/{search.index}/_mapping")
 
     fields = mapping.body[search.index]["mappings"]["properties"]
     assert {fields[k]["type"] for k in ("manifest_id", "library", "version_id", "tags")} == {
@@ -297,7 +298,7 @@ async def test_a_vector_index_per_space_holds_a_dense_vector_field(
     await vectors.put(SPACE, v1, [entry(v1, "a", "a", vector=(1.0, 0.0, 0.0))])
 
     index = vectors.index(SPACE.id)
-    mapping = await vectors.cluster.send("GET", f"/{index}/_mapping")
+    mapping = await vectors.cluster.send(HTTPMethod.GET, f"/{index}/_mapping")
 
     vector = mapping.body[index]["mappings"]["properties"]["vector"]
     assert vector["type"] in {"dense_vector", "knn_vector"}

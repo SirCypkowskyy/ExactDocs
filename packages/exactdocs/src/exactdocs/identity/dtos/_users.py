@@ -22,6 +22,7 @@ from exactdocs.identity.dtos._accounts import AccountSummary
 from exactdocs.identity.dtos._base import Dto, PageQuery
 from exactdocs.identity.models import (
     Account,
+    Role,
     activity_hour,
 )
 from exactdocs_kernel import (
@@ -94,7 +95,7 @@ class CreateUserCommand(Dto):
         description=f"Password of the new account, {NEW_PASSWORD_DESCRIPTION}",
     )
     """Password of the new account; its schema description names the length limits."""
-    role: Literal["admin", "user"] = "user"
+    role: Role = Role.USER
     """`user` (the default) signs in and uses the instance; `admin` also manages accounts."""
 
 
@@ -148,7 +149,7 @@ class UserSummary(AccountSummary):
         return cls(
             id=account.id,
             username=account.username.value,
-            role=account.role.value,
+            role=account.role,
             has_password=not account.is_external,
             created_at=account.created_at,
             disabled=account.is_disabled,
@@ -172,7 +173,7 @@ class UserListQuery(PageQuery):
         ),
     )
     """The sort field; its schema description names ``USER_SORT_FIELDS``."""
-    role: list[Literal["admin", "user"]] | None = Field(
+    role: list[Role] | None = Field(
         default=None, description="Only accounts with one of these roles; repeat for several."
     )
     """Only accounts with one of these roles."""

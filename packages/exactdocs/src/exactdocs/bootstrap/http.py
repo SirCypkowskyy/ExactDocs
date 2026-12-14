@@ -591,7 +591,7 @@ def _include_sync_triggers(
             ForbiddenError: The account is not an ``admin``.
         """
         account = await session_caller(request, request.cookies.get(SESSION_COOKIE))
-        if account.role != Role.ADMIN.value:
+        if account.role is not Role.ADMIN:
             message = "only an admin manages a library's webhook"
             raise ForbiddenError(message)
 
