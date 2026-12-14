@@ -37,8 +37,11 @@ def changed_lines(before: Any, after: Any) -> str:
         return text
     if len(text) <= LINE_WIDTH and "\n" not in before + after:
         return text
-    diff = unified_diff(before.splitlines(), after.splitlines(), "base", "head", n=1, lineterm="")
-    return "\n".join(["", *diff])
+    # Each line as a literal with its ending: texts that differ only there still differ here.
+    old, new = (
+        [repr(line) for line in value.splitlines(keepends=True)] for value in (before, after)
+    )
+    return "\n".join(["", *unified_diff(old, new, "base", "head", n=1, lineterm="")])
 
 
 def differences(

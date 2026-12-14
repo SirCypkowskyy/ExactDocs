@@ -160,8 +160,10 @@ The comparison covers generated OpenAPI, MCP definitions keyed by tool name and 
 then every retrieval question. It checks ordered BM25 hits and packed responses with hybrid
 configured and no model available. The fixture fixes the import clock. No remote model is used.
 Last it adds two libraries and calls `resolve-library-id` once per case in `RESOLVE_CASES`
-(`archcompare/constants.py`): one for each ranking rule, name tier and stop word. A change to
-long text is printed as a diff of the changed lines.
+(`archcompare/constants.py`): ranking rules 1 to 6, each name tier and every stop word. Rule 7,
+the ID as the last tie-break, has no case, because the names reach the ranking sorted by ID.
+The catalog cleans titles and version refs before it stores them, so the listing's flattening
+is checked on a description only. A change to long text is printed as a diff of its lines.
 
 The probe records `WEB_DIST`, `MIGRATIONS` and `SKILL_PATH` relative to the extracted packages.
 It hashes committed resources including migration Python files. Other Python source, bytecode

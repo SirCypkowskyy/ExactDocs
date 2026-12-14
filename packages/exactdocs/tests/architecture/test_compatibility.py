@@ -9,7 +9,14 @@ import pytest
 import yaml
 
 from archcompare import differences
-from archcompare.constants import API, ENUM_NAMES, REFERENCE, RESOLVE_CASES, ROOT, TOOL_CALLS
+from archcompare.constants import (
+    API_LIBRARY,
+    ENUM_NAMES,
+    REFERENCE_LIBRARY,
+    RESOLVE_CASES,
+    ROOT,
+    TOOL_CALLS,
+)
 from archcompare.diff import allowance, changed_lines, permits
 from archcompare.snapshot import commit, extract, pair, snapshot
 from fixture_import import LIBRARY
@@ -18,20 +25,21 @@ from fixture_repo import build
 LISTINGS = {
     "none-name": [],
     "none-query": [],
-    "one-name": [REFERENCE],
-    "one-query": [REFERENCE],
-    "many-name": [API, REFERENCE, LIBRARY],
-    "many-query": [REFERENCE, LIBRARY, API],
-    "id": [API, LIBRARY, REFERENCE],
-    "description": [API, REFERENCE],
-    "part": [API, LIBRARY],
-    "hits": [API, REFERENCE],
-    "closer": [REFERENCE, API],
-    "count": [LIBRARY, API, REFERENCE],
-    "words": [API],
-    "substring": [REFERENCE],
-    "stop-docs": [REFERENCE],
-    "stop-sdk": [REFERENCE],
+    "one-name": [LIBRARY],
+    "one-query": [LIBRARY],
+    "many-name": [API_LIBRARY, REFERENCE_LIBRARY, LIBRARY],
+    "many-query": [REFERENCE_LIBRARY, LIBRARY, API_LIBRARY],
+    "id": [API_LIBRARY, LIBRARY, REFERENCE_LIBRARY],
+    "description": [API_LIBRARY, REFERENCE_LIBRARY],
+    "part": [API_LIBRARY, REFERENCE_LIBRARY, LIBRARY],
+    "hits": [API_LIBRARY, REFERENCE_LIBRARY],
+    "closer": [REFERENCE_LIBRARY, API_LIBRARY],
+    "closer-with-fewer-hits": [REFERENCE_LIBRARY, API_LIBRARY],
+    "count": [LIBRARY, API_LIBRARY, REFERENCE_LIBRARY],
+    "words": [API_LIBRARY],
+    "substring": [REFERENCE_LIBRARY],
+    "stop-every": [REFERENCE_LIBRARY],
+    "stop-sdk": [API_LIBRARY, REFERENCE_LIBRARY],
 }
 """Library IDs each resolve-library-id case lists, best first."""
 
@@ -171,7 +179,7 @@ def test_required_comparison_has_full_history_and_both_pr_revisions() -> None:
     assert "${{ github.event.pull_request.head.sha }}" in inputs
 
 
-def test_resolve_library_listings_cover_every_ranking_rule(observed) -> None:
+def test_resolve_library_listings_come_in_the_ranked_order(observed) -> None:
     calls = observed[0]["mcp"]["calls"]
     cases = {f"resolve-library-id-{case}": ids for case, ids in LISTINGS.items()}
     assert set(cases) == set(RESOLVE_CASES)
@@ -196,9 +204,9 @@ def test_resolve_library_listings_cover_every_ranking_rule(observed) -> None:
         for library, entry in zip(ids, entries, strict=True):
             # Only the API library has more versions than a listing shows.
             assert entry.endswith("(and 1 more)\n- Source: file:///exactdocs-fixture") == (
-                library == API
+                library == API_LIBRARY
             )
-            if library == REFERENCE:
+            if library == REFERENCE_LIBRARY:
                 assert "\n- Description: Fictional guide\n" in entry
 
 
@@ -218,4 +226,13 @@ def test_a_shorter_separator_changes_exactly_the_multi_match_listings(observed) 
         new = after["mcp"]["calls"][case]["content"][1]["text"]
         assert new == old.replace("\n" + "-" * 10 + "\n", "\n" + "-" * 9 + "\n") != old
         # The printed change is the separator line itself, not the start of a long listing.
-        assert f"\n-{'-' * 10}\n+{'-' * 9}\n" in change
+        assert f"\n-{'-' * 10 + '\n'!r}\n+{'-' * 9 + '\n'!r}\n" in change
+
+
+def test_a_change_to_line_endings_alone_is_still_printed() -> None:
+    assert changed_lines("a\nb\n", "a\nb").endswith("\n-'b\\n'\n+'b'")
+    assert "\n-'a\\r\\n'\n+'a\\n'\n" in changed_lines("a\r\nb", "a\nb")
+    assert changed_lines("a", "b") == "'a' -> 'b'"
+    assert changed_lines(1, "1") == "1 -> '1'"
+    (change,) = differences({"x": "a\nb\n"}, {"x": "a\nb"}, show=changed_lines)
+    assert change.startswith("x: \n--- base\n+++ head\n")

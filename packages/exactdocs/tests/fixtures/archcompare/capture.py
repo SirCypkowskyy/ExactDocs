@@ -12,7 +12,15 @@ from unittest.mock import patch
 
 from fastmcp import Client
 
-from archcompare.constants import API, EPOCH, FIXTURE_URI, REFERENCE, RESOLVE_CASES, TOOL_CALLS
+from archcompare.constants import (
+    API_LIBRARY,
+    EPOCH,
+    FIXTURE_URI,
+    LISTING_TEXT,
+    REFERENCE_LIBRARY,
+    RESOLVE_CASES,
+    TOOL_CALLS,
+)
 
 
 def write(output: Path, data: dict[str, Any]) -> None:
@@ -110,15 +118,10 @@ async def listings(container: Container, repo: DocsRepo) -> dict[str, Any]:
     Returns:
         Responses of resolve-library-id keyed by case.
     """
-    await import_fixture(container, repo, library=API, include="docs/api/")
-    await import_fixture(container, repo, library=REFERENCE, include="docs/reference/")
+    await import_fixture(container, repo, library=API_LIBRARY, include="docs/api/")
+    await import_fixture(container, repo, library=REFERENCE_LIBRARY, include="docs/reference/")
     catalog = container.catalog
-    for library, title, description in (
-        (API, "Atlas Guide", "Endpoints"),
-        # The line break shows whether the listing still flattens untrusted text.
-        (REFERENCE, "Atlas", "Fictional\n  guide"),
-        (LIBRARY, "Fixture Docs API", "Full documentation"),
-    ):
+    for library, (title, description) in LISTING_TEXT.items():
         await catalog.update_library(
             UpdateLibraryCommand(id=library, title=title, description=description)
         )
@@ -126,7 +129,7 @@ async def listings(container: Container, repo: DocsRepo) -> dict[str, Any]:
     for number in range(48):
         stored = await catalog.store_manifest(
             StoreManifestCommand(
-                library=API,
+                library=API_LIBRARY,
                 ref=f"v0.1.{number}",
                 kind=RefKind.TAG,
                 commit_sha=f"{number:040x}",
