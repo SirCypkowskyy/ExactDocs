@@ -36,11 +36,9 @@ class AiKeys:
             The keys available to this process.
         """
         # A read-only process never creates a key file: no key means no box.
-        has_key = settings.secret_key or (settings.data_dir / KEY_FILE).is_file()
+        opens = not read_only or settings.secret_key or (settings.data_dir / KEY_FILE).is_file()
         return cls(
-            provider_box=secret_box(settings, AI_KEYS_PURPOSE)
-            if has_key or not read_only
-            else None,
+            provider_box=secret_box(settings, AI_KEYS_PURPOSE) if opens else None,
             hyde_cache_key=hyde_cache_key(settings, create=not read_only),
             agent_cache_key=agent_cache_key(settings, create=not read_only),
         )
