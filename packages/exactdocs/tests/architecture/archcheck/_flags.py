@@ -9,6 +9,7 @@ from archcheck._syntax import literal_true
 from archcheck.constants import FLAG_MARKERS
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
+from archcheck.rules import Rule
 
 
 def check(module: Module, context: Context) -> Iterator[Violation]:
@@ -49,7 +50,7 @@ def _check_dataclass(
         if not reason:
             yield module.violation(
                 decorator.lineno,
-                rule="exception-marker-without-reason",
+                rule=Rule.EXCEPTION_MARKER_WITHOUT_REASON,
                 message=f"`{name}` on `{node.name}` needs a reason: `# conventions: {name} -- why`",
             )
     missing = [
@@ -60,7 +61,7 @@ def _check_dataclass(
     if missing:
         yield module.violation(
             decorator.lineno,
-            rule="dataclass-flags",
+            rule=Rule.DATACLASS_FLAGS,
             message=(
                 f"`{node.name}`: add {', '.join(missing)}, or mark the decorator line with "
                 "`# conventions: allow-mutable-dataclass|allow-dict|allow-positional -- <reason>`"

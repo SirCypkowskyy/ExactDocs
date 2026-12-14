@@ -5,6 +5,7 @@ from typing import Final
 
 from archcheck.constants._layout import MAX_FAMILY, MAX_MODULES
 from archcheck.constants._limits import MAX_LINES, MAX_OUT
+from archcheck.rules import Rule
 
 DEBT: Final[Path] = Path("packages/exactdocs/tests/architecture/debt.tsv")
 """Flat ledger of every finding. Read only from a base that predates the shards."""
@@ -22,19 +23,19 @@ DEBT_OWNERS: Final[dict[str, str]] = {
 }
 """Source prefix behind each shard. A path outside all of them cannot carry debt."""
 DEBT_LIMITS: Final[dict[str, int]] = {
-    "module-size": MAX_LINES,
-    "package-width": MAX_MODULES,
-    "module-family": MAX_FAMILY,
-    "builder-inputs": MAX_OUT,
-    "builder-origins": MAX_OUT,
+    Rule.MODULE_SIZE: MAX_LINES,
+    Rule.PACKAGE_WIDTH: MAX_MODULES,
+    Rule.MODULE_FAMILY: MAX_FAMILY,
+    Rule.BUILDER_INPUTS: MAX_OUT,
+    Rule.BUILDER_ORIGINS: MAX_OUT,
 }
 """Numeric thresholds. Other violations count once per occurrence."""
 PINNED_DEBT_LIMITS: Final[dict[str, int]] = {
-    "module-size": 300,
-    "package-width": 9,
-    "module-family": 2,
-    "builder-inputs": 15,
-    "builder-origins": 15,
+    Rule.MODULE_SIZE: 300,
+    Rule.PACKAGE_WIDTH: 9,
+    Rule.MODULE_FAMILY: 2,
+    Rule.BUILDER_INPUTS: 15,
+    Rule.BUILDER_ORIGINS: 15,
 }
 """Reviewed limits, independent of the thresholds loaded from web/scripts/constants.json."""
 CANDIDATE: Final[Path] = Path("reports/debt")
@@ -44,7 +45,15 @@ CHECKER: Final[Path] = DEBT.with_name("check_debt.py")
 ADOPTED: Final[Path] = DEBT.with_name("adopted")
 """One file per rule added after the ratchet, named after the rule, with the rows it found first."""
 ADOPTABLE_RULES: Final[frozenset[str]] = frozenset(
-    {"builder-tuple", "builder-origins", "package-width", "module-family", "module-name"}
+    {
+        Rule.BUILDER_TUPLE,
+        Rule.BUILDER_ORIGINS,
+        Rule.PACKAGE_WIDTH,
+        Rule.MODULE_FAMILY,
+        Rule.MODULE_NAME,
+        Rule.SINGLE_IMPORTER,
+        Rule.DUPLICATE_EXPORT,
+    }
 )
 """Rules added after the ratchet. Only these may have a list in ``adopted/``."""
 ADOPTED_TUPLES: Final[Path] = ADOPTED / "builder-tuple.tsv"

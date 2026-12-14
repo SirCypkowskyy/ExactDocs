@@ -7,6 +7,7 @@ from archcheck._context import Context
 from archcheck._syntax import followed_by_docstring, name_of
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
+from archcheck.rules import Rule
 
 
 def check(module: Module, context: Context) -> Iterator[Violation]:
@@ -44,6 +45,6 @@ def _check_fields(module: Module, node: ast.ClassDef, qualname: str) -> Iterator
                     continue
                 yield module.violation(
                     line=statement.lineno,
-                    rule="field-without-docstring",
+                    rule=Rule.FIELD_WITHOUT_DOCSTRING,
                     message=f'`{qualname}.{name}`: add a """docstring""" on the line after it',
                 )

@@ -10,6 +10,7 @@ from archcheck._syntax import definitions, is_private, name_of
 from archcheck.constants import DATA_BASES, ENUM_BASES
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
+from archcheck.rules import Rule
 
 
 def _target(base: ast.expr, module: Module, bindings: dict[str, str]) -> str:
@@ -105,7 +106,10 @@ def _interface(module: Module) -> Iterator[Violation]:
                 continue
             if exported is None or len(exported) != len(value.elts):
                 yield Violation(
-                    path=str(module.path), line=node.lineno, rule="invalid-export", symbol="__all__"
+                    path=str(module.path),
+                    line=node.lineno,
+                    rule=Rule.INVALID_EXPORT,
+                    symbol="__all__",
                 )
     path = str(module.path)
     if exported is None and all(
@@ -119,13 +123,13 @@ def _interface(module: Module) -> Iterator[Violation]:
     ):
         return
     if exported is None:
-        yield Violation(path=path, line=1, rule="missing-exports", symbol="__all__")
+        yield Violation(path=path, line=1, rule=Rule.MISSING_EXPORTS, symbol="__all__")
         return
     for name in sorted(set(exported) ^ imported):
-        yield Violation(path=path, line=1, rule="export-mismatch", symbol=name)
+        yield Violation(path=path, line=1, rule=Rule.EXPORT_MISMATCH, symbol=name)
     for name in sorted(set(exported)):
         if is_private(name) or exported.count(name) > 1:
-            yield Violation(path=path, line=1, rule="invalid-export", symbol=name)
+            yield Violation(path=path, line=1, rule=Rule.INVALID_EXPORT, symbol=name)
 
 
 def inspect_shape(module: Module, index: Index) -> Iterator[Violation]:
@@ -149,15 +153,20 @@ def inspect_shape(module: Module, index: Index) -> Iterator[Violation]:
         if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             if module.is_constants or module.path.stem == "__init__":
                 yield Violation(
-                    path=path, line=node.lineno, rule="declaration-in-interface", symbol=node.name
+                    path=path,
+                    line=node.lineno,
+                    rule=Rule.DECLARATION_IN_INTERFACE,
+                    symbol=node.name,
                 )
             elif not isinstance(node, ast.ClassDef):
                 if not classes or (layer == "models" and not is_private(node.name)):
                     continue
-                yield Violation(path=path, line=node.lineno, rule="class-helper", symbol=node.name)
+                yield Violation(
+                    path=path, line=node.lineno, rule=Rule.CLASS_HELPER, symbol=node.name
+                )
     if not module.is_constants:
         for node, name, *_ in constants_in(module, bindings):
-            yield Violation(path=path, line=node.lineno, rule="misplaced-constant", symbol=name)
+            yield Violation(path=path, line=node.lineno, rule=Rule.MISPLACED_CONSTANT, symbol=name)
 
 
 def _judged(
@@ -235,11 +244,11 @@ def _classes(
         for cls, accepted in _judged(module, index, layer, {}):
             if not accepted:
                 yield Violation(
-                    path=path, line=cls.lineno, rule="wrong-declaration", symbol=cls.name
+                    path=path, line=cls.lineno, rule=Rule.WRONG_DECLARATION, symbol=cls.name
                 )
     else:
         for cls in classes[1:]:
-            yield Violation(path=path, line=cls.lineno, rule="extra-class", symbol=cls.name)
+            yield Violation(path=path, line=cls.lineno, rule=Rule.EXTRA_CLASS, symbol=cls.name)
     for definition, name, _ in definitions(module.tree):
         if isinstance(definition, ast.ClassDef) and "." in name:
-            yield Violation(path=path, line=definition.lineno, rule="nested-class", symbol=name)
+            yield Violation(path=path, line=definition.lineno, rule=Rule.NESTED_CLASS, symbol=name)
