@@ -1,0 +1,3 @@
+packages/exactdocs/src/exactdocs/bootstrap/_identity_wiring.py	module-name	_identity_wiring	1
+packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_ai_providers.py	module-name	_ai_providers	1
+packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_list_providers.py	module-name	_list_providers	1

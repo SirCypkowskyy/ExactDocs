@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from archcheck import constants, read_sources
-from archcheck.constants import ADOPTED_TUPLES, CHECKER, DEBT_SHARDS
+from archcheck.constants import ADOPTED, ADOPTED_TUPLES, CHECKER, DEBT_SHARDS
 from archcheck.debt import parse_ledger
 from archcheck.report import analyze
 from archcheck.shards import join
@@ -238,16 +238,18 @@ def test_a_base_with_the_reviewed_list_ratchets_tuples_whatever_file_implements_
         verify(root, clean)
 
 
-def test_the_release_onto_a_base_without_the_tuple_rule_admits_the_committed_ledger():
-    """Keeps a paydown or a split from blocking develop into main. Delete it with the list."""
+def test_the_release_onto_a_base_without_a_new_rule_admits_the_committed_ledger():
+    """Keeps a paydown or a split from blocking develop into main. Delete each list after it."""
     root = constants.PACKAGES.parent
-    reviewed, _ = parse_ledger((root / ADOPTED_TUPLES).read_text(encoding="utf-8"))
     shards = {
         file.name: file.read_text(encoding="utf-8") for file in (root / DEBT_SHARDS).iterdir()
     }
     recorded, origins = join(shards)
-    tuples = {key: value for key, value in recorded.items() if key[1] == "builder-tuple"}
-    assert tuples
-    for (path, rule, symbol), value in tuples.items():
-        listed = origins.get((path, rule, symbol), path), rule, symbol
-        assert value <= reviewed.get(listed, 0), listed
+    lists = sorted((root / ADOPTED).glob("*.tsv"))
+    assert lists
+    for file in lists:
+        reviewed, _ = parse_ledger(file.read_text(encoding="utf-8"))
+        rows = {key: value for key, value in recorded.items() if key[1] == file.stem}
+        for (path, rule, symbol), value in rows.items():
+            listed = origins.get((path, rule, symbol), path), rule, symbol
+            assert value <= reviewed.get(listed, 0), listed

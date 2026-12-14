@@ -48,6 +48,19 @@
     - Enum members and `__all__` are not constants.
     - A chained assignment (`A = B = 1`) and an assignment in a module-level `if`/`try`/`with`
       block define constants too.
+- **Narrow, named packages.** A package directory holds at most 9 modules beside its
+  `__init__.py`; past that, group them into subpackages. Subpackages and Alembic's
+  `migrations/versions` do not count.
+    - Three or more siblings that share a first word (`ai_endpoint.py`, `ai_models.py`,
+      `ai_sdk.py`) belong in a subpackage named after it (`ai/endpoint.py`, `ai/models.py`,
+      `ai/sdk.py`). A leading underscore is ignored.
+    - A module name does not repeat its package (`cli/cli_library.py` becomes `cli/library.py`)
+      and does not end in a word that says nothing: `_wiring`, `_utils`, `_util`, `_helpers`,
+      `_helper`, `_misc`, `_common`, `_stuff`, `_impl`.
+    - Every `__init__.py` has a docstring saying what the package holds.
+    - The report calls these `package-width`, `module-family` and `module-name`. Existing cases
+      are in the debt ledger and can only shrink; the first two count modules, so a ledger
+      row's number is how many modules are over the limit.
 - **Private by default.** A private module belongs to its domain. For example, ingestion may
   import its own `constants._asciidoc` and `models._user`. A private constant can be imported
   within the domain. Other private symbols stay in the defining module. For callers outside

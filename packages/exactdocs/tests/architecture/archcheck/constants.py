@@ -190,14 +190,34 @@ DEBT_OWNERS: Final[dict[str, str]] = {
     "web": "web/",
 }
 """Source prefix behind each shard. A path outside all of them cannot carry debt."""
+MAX_MODULES: Final[int] = 9
+"""Python modules allowed side by side in one package directory, not counting ``__init__.py``."""
+MAX_FAMILY: Final[int] = 2
+"""Sibling modules that may share a name prefix before they belong in a subpackage of that name."""
+FILLER_SUFFIXES: Final[tuple[str, ...]] = (
+    "_wiring",
+    "_utils",
+    "_util",
+    "_helpers",
+    "_helper",
+    "_misc",
+    "_common",
+    "_stuff",
+    "_impl",
+)
+"""Name endings that say nothing about what a module holds."""
 DEBT_LIMITS: Final[dict[str, int]] = {
     "module-size": MAX_LINES,
+    "package-width": MAX_MODULES,
+    "module-family": MAX_FAMILY,
     "builder-inputs": MAX_OUT,
     "builder-origins": MAX_OUT,
 }
 """Numeric thresholds. Other violations count once per occurrence."""
 PINNED_DEBT_LIMITS: Final[dict[str, int]] = {
     "module-size": 300,
+    "package-width": 9,
+    "module-family": 2,
     "builder-inputs": 15,
     "builder-origins": 15,
 }
@@ -206,7 +226,9 @@ CANDIDATE: Final[Path] = Path("reports/debt")
 """Proposed shards for reviewing reductions after running the check."""
 CHECKER: Final[Path] = DEBT.with_name("check_debt.py")
 """Presence in the base tree distinguishes an enforced comparison from initial adoption."""
-ADOPTED_TUPLES: Final[Path] = DEBT.with_name("adopted") / "builder-tuple.tsv"
+ADOPTED: Final[Path] = DEBT.with_name("adopted")
+"""One file per rule added after the ratchet, named after the rule, with the rows it found first."""
+ADOPTED_TUPLES: Final[Path] = ADOPTED / "builder-tuple.tsv"
 """Rows reviewed when the rule in the file name was added (#869). A base without it predates it."""
 DICTATED_RESULTS: Final[frozenset[str]] = frozenset(
     {

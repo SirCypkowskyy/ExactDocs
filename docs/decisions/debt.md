@@ -46,18 +46,20 @@ stale allowances, even if a PR edits the ledger to match new violations.
 
 ## Adding a rule
 
-The builder result check (#869) found 47 existing positional results in 32 builders.
-`packages/exactdocs/tests/architecture/adopted/builder-tuple.tsv` lists them in the ledger's
-format. A base without that file predates the rule. CI then compares the `builder-tuple`
-rows with the list as if the base had recorded it. A listed row can shrink or disappear.
-A row outside the list, or one above its listed count, fails. CI still prints the additions
-and checks every other row. Once the base contains the list, the ordinary ratchet applies,
-even if the last tuple has disappeared or the module that implements the rule was renamed.
+A rule added after the ratchet starts with findings nobody has fixed yet. Its first rows go
+into `packages/exactdocs/tests/architecture/adopted/<rule>.tsv`, in the ledger's format: the
+builder result check (#869) found 47 positional results in 32 builders, and the package layout
+rules (#893) found 8 crowded directories, 9 sibling families and 3 filler names. A base without
+a rule's file predates the rule. CI then compares that rule's rows with the file as if the base
+had recorded it. A listed row can shrink or disappear. A row outside the list, or one above its
+listed count, fails. CI still prints the additions and checks every other row. Once the base
+contains the file, the ordinary ratchet applies, even if the last finding has disappeared or
+the module that implements the rule was renamed.
 
-Until main contains the rule, a test keeps every `builder-tuple` row of the ledger within
-the list, so a paydown on develop cannot block the release. When a split moves a listed row,
-keep its fifth field until that release, or move the row in the list too. After that
-release, delete the list and the test.
+Until main contains a rule, a test keeps every row of it in the ledger within its list, so a
+paydown on develop cannot block the release. When a split moves a listed row, keep its fifth
+field until that release, or move the row in the list too. After that release, delete the
+list; the test then has nothing to check for that rule.
 
 ## One file per owner
 
