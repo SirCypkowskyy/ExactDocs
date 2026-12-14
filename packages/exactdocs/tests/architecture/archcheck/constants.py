@@ -209,9 +209,14 @@ CHECKER: Final[Path] = DEBT.with_name("check_debt.py")
 ADOPTED_TUPLES: Final[Path] = DEBT.with_name("adopted") / "builder-tuple.tsv"
 """Rows reviewed when the rule in the file name was added (#869). A base without it predates it."""
 DICTATED_RESULTS: Final[frozenset[str]] = frozenset(
-    {"exactdocs.bootstrap.libsql_database.LibsqlDialect.create_connect_args"}
+    {
+        # SQLAlchemy calls it and unpacks the ``(args, kwargs)`` pair.
+        "exactdocs.bootstrap.libsql_database.LibsqlDialect.create_connect_args",
+        # ``except`` takes its exception classes as a tuple.
+        "exactdocs.bootstrap.ai_sdk.call_errors",
+    }
 )
-"""Exempt from builder-tuple: SQLAlchemy calls this one and unpacks its ``(args, kwargs)``."""
+"""Builders exempt from builder-tuple: a caller they cannot change fixes the result's shape."""
 ABSTRACT_COLLECTIONS: Final[frozenset[str]] = frozenset(
     {"Collection", "Container", "Iterable", "Reversible", "Sequence"}
 )

@@ -46,7 +46,7 @@ stale allowances, even if a PR edits the ledger to match new violations.
 
 ## Adding a rule
 
-The builder result check (#869) found 48 existing positional results in 33 builders.
+The builder result check (#869) found 47 existing positional results in 32 builders.
 `packages/exactdocs/tests/architecture/adopted/builder-tuple.tsv` lists them in the ledger's
 format. A base without that file predates the rule. CI then compares the `builder-tuple`
 rows with the list as if the base had recorded it. A listed row can shrink or disappear.

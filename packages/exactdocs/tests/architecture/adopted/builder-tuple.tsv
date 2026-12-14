@@ -1,6 +1,5 @@
 packages/exactdocs/src/exactdocs/bootstrap/_ingestion.py	builder-tuple	_imports	1
 packages/exactdocs/src/exactdocs/bootstrap/ai_models.py	builder-tuple	PydanticAiModels._call	2
-packages/exactdocs/src/exactdocs/bootstrap/ai_sdk.py	builder-tuple	call_errors	1
 packages/exactdocs/src/exactdocs/bootstrap/ai_sdk.py	builder-tuple	check_embedding	1
 packages/exactdocs/src/exactdocs/bootstrap/backup.py	builder-tuple	_stage_and_write	1
 packages/exactdocs/src/exactdocs/bootstrap/backup.py	builder-tuple	_unpack	1
