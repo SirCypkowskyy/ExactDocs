@@ -3,7 +3,7 @@
 This module is light: it imports no fastembed. A model is found by its folder in
 ``EXACTDOCS_MODELS_DIR`` and the marker ``exactdocs models pull`` writes last, so a missing model
 is known at start without importing anything, and its role is turned off there (it is never
-downloaded). The first use, or the warm-up at start, imports ``bootstrap/local_sdk.py`` and
+downloaded). The first use, or the warm-up at start, imports ``bootstrap/ai/local_sdk.py`` and
 loads the model in a worker thread, once per process, from its folder only
 (``specific_model_path``, ``local_files_only``). Calls run on two small thread pools: one for
 the embedding jobs' document batches, one for what a search waits on (query embeddings,
@@ -258,7 +258,7 @@ class LocalModels:
         """Import fastembed's side (in a worker thread the first time: it takes a second or two).
 
         Returns:
-            ``exactdocs.bootstrap.local_sdk``.
+            ``exactdocs.bootstrap.ai.local_sdk``.
         """
         loaded = sys.modules.get(LOCAL_SDK_MODULE)
         if loaded is not None:

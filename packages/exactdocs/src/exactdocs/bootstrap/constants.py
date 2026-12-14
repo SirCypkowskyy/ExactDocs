@@ -951,7 +951,7 @@ RERANK_DIALECTS: Final[dict[str, str]] = {
 """The rerank dialect (``RerankDialect``) of each provider kind that has a rerank API: the
 Cohere-compatible ``/rerank`` (Cohere, Jina, Voyage and Azure AI Foundry through
 ``openai-compatible``), or TEI's."""
-AI_SDK_MODULE: Final[str] = "exactdocs.bootstrap.ai_sdk"
+AI_SDK_MODULE: Final[str] = "exactdocs.bootstrap.ai.sdk"
 """The module that imports pydantic-ai and the provider SDKs: loaded only once a role is used."""
 NO_KEY: Final[str] = "unused"
 """The key sent by a profile without one, instead of letting an SDK read ``*_API_KEY``."""
@@ -1003,10 +1003,10 @@ REQUEUE_UNLOCK: Final[str] = "SELECT pg_advisory_unlock(hashtextextended(:key, 0
 """Releases one hold of the re-queue's session lock."""
 
 # ---------------------------------------------------------------- local models (#245)
-LOCAL_SDK_MODULE: Final[str] = "exactdocs.bootstrap.local_sdk"
+LOCAL_SDK_MODULE: Final[str] = "exactdocs.bootstrap.ai.local_sdk"
 """The module that imports fastembed (the ``[local]`` extra): loaded only once a local model is
 used."""
-HUB_CLIENT_MODULE: Final[str] = "exactdocs.bootstrap.hub_client"
+HUB_CLIENT_MODULE: Final[str] = "exactdocs.bootstrap.ai.hub"
 """The Hugging Face Hub's client behind the outbound settings (#538), imported by ``models pull``
 only: it imports ``httpx`` and the Hub, which come with the ``[local]`` extra."""
 ENTRA_URL: Final[str] = "https://login.microsoftonline.com"

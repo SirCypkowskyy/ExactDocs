@@ -15,14 +15,16 @@ from pathlib import Path
 import pytest
 
 import tiny_models
-from exactdocs.bootstrap import cli, local_models
-from exactdocs.bootstrap._ai_startup import _warn_undeclared_local, rerank_limits
-from exactdocs.bootstrap.ai_models import (
+from exactdocs.bootstrap import cli
+from exactdocs.bootstrap.ai import local as local_models
+from exactdocs.bootstrap.ai.local import LocalModels
+from exactdocs.bootstrap.ai.models import (
     AiEmbeddingModels,
     AiModels,
     ConfiguredAi,
     configured_ai,
 )
+from exactdocs.bootstrap.ai.startup import _warn_undeclared_local, rerank_limits
 from exactdocs.bootstrap.constants import (
     CROSS_ENCODER_MAX_TOKENS,
     LOCAL_EXTRA,
@@ -31,7 +33,6 @@ from exactdocs.bootstrap.constants import (
     PINNED_MODEL_REVISIONS,
 )
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.local_models import LocalModels
 from exactdocs.bootstrap.models_pull import pull
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.adapters.driven.local_models import LocalEmbedder
@@ -174,7 +175,7 @@ GUARDED_LOCAL = """
 import asyncio
 from pathlib import Path
 import tiny_models
-from exactdocs.bootstrap.local_models import LocalModels
+from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.retrieval.adapters.driven.local_models import LocalEmbeddingModels
 from exactdocs.retrieval.models import ProfileOrigin, ProviderKind, ProviderProfile
 

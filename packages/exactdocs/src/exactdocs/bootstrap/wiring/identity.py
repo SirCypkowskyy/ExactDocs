@@ -2,7 +2,6 @@
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from exactdocs.bootstrap._identity import WiredIdentity
 from exactdocs.bootstrap.access.caller import (
     current_account_id,
     current_api_identity,
@@ -24,6 +23,7 @@ from exactdocs.bootstrap.constants import SIGN_IN_TOKENS_PURPOSE
 from exactdocs.bootstrap.network.clients import outbound_network
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import is_postgres
+from exactdocs.bootstrap.wiring.identity_resources import WiredIdentity
 from exactdocs.identity import IdentityModule
 from exactdocs.identity.adapters.driven.argon2id import Argon2idPasswordHasher
 from exactdocs.identity.adapters.driven.memory import InMemoryFailedSignInLog

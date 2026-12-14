@@ -23,14 +23,14 @@ from sqlalchemy import text
 import integration
 from app_lifespan import serving
 from databases import TERMINATE_WAIT_MS
-from exactdocs.bootstrap.ai_models import budgets
-from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.embedding import (
+from exactdocs.bootstrap.ai.embedding import (
     RequeueLeader,
     requeue_daily,
     requeue_nightly,
     seconds_to_next_window,
 )
+from exactdocs.bootstrap.ai.models import budgets
+from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings, BudgetSettings, Settings
 from exactdocs.bootstrap.storage.database import StartupError, open_database

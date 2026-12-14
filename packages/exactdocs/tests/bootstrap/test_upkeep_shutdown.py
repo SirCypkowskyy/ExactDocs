@@ -17,8 +17,8 @@ import pytest
 from sqlalchemy.exc import PendingRollbackError
 
 from exactdocs.bootstrap import container as container_module
+from exactdocs.bootstrap.ai.embedding import RequeueLeader, requeue_nightly
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.embedding import RequeueLeader, requeue_nightly
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.ingestion.dtos import QueuedEmbedding, QueueEmbeddingCommand
 

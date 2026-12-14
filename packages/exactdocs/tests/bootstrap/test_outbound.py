@@ -24,9 +24,9 @@ from fastapi import FastAPI
 from pydantic import SecretStr
 
 from app_lifespan import serving
-from exactdocs.bootstrap import ai_sdk
 from exactdocs.bootstrap.access.sign_in import sign_in_client
-from exactdocs.bootstrap.ai_models import PydanticAiModels
+from exactdocs.bootstrap.ai import sdk as ai_sdk
+from exactdocs.bootstrap.ai.models import PydanticAiModels
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.indexes.backends import build_index_backends

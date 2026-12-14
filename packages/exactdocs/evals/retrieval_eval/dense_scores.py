@@ -27,7 +27,7 @@ from typing import Any
 
 import numpy as np
 
-from exactdocs.bootstrap.local_models import LocalModels
+from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.local_models import LocalEmbeddings
 from retrieval_eval.grid_cli import local_embeddings

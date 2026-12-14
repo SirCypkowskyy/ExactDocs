@@ -88,7 +88,7 @@ from pydantic_ai.providers.vercel import VercelProvider
 from pydantic_ai.providers.vllm import VLLMProvider
 from pydantic_ai.settings import ModelSettings
 
-from exactdocs.bootstrap.ai_endpoint import Endpoint
+from exactdocs.bootstrap.ai.endpoint import Endpoint
 from exactdocs.bootstrap.constants import (
     AMBIENT_HEADERS,
     AZURE_OPENAI_HOST,

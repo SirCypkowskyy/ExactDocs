@@ -30,10 +30,11 @@ from pydantic_ai import Embedder
 from pydantic_ai.exceptions import DeprecatedModelWarning
 from pydantic_ai.models.instrumented import InstrumentationSettings, InstrumentedModel
 
-from exactdocs.bootstrap import ai_models, ai_sdk
-from exactdocs.bootstrap.ai_endpoint import Endpoint
-from exactdocs.bootstrap.ai_models import PydanticAiModels, configured_ai
-from exactdocs.bootstrap.ai_sdk import (
+from exactdocs.bootstrap.ai import models as ai_models
+from exactdocs.bootstrap.ai import sdk as ai_sdk
+from exactdocs.bootstrap.ai.endpoint import Endpoint
+from exactdocs.bootstrap.ai.models import PydanticAiModels, configured_ai
+from exactdocs.bootstrap.ai.sdk import (
     ForeignHostError,
     _anthropic_client,
     _official_url,

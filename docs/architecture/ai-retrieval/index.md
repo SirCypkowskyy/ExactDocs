@@ -36,7 +36,7 @@ retrieval* milestone, and built:
 ## Local models (#245)
 
 Bootstrap's `ModelFactory` is `AiModels`: `local` profiles go to `LocalModels`
-(`bootstrap/local_models.py`), every other kind to `PydanticAiModels`.
+(`bootstrap/ai/local.py`), every other kind to `PydanticAiModels`.
 
 ### Pulling and checking
 
@@ -44,14 +44,14 @@ Bootstrap's `ModelFactory` is `AiModels`: `local` profiles go to `LocalModels`
   the marker that `exactdocs models pull` writes last.
 - `exactdocs models pull` (`bootstrap/models_pull.py`) is the only code that contacts the Hub, at
   the commits `PINNED_MODEL_REVISIONS` fixes for the defaults.
-- At build time `ai_configuration` in `bootstrap/_ai_startup.py` turns off any instance role whose
+- At build time `ai_configuration` in `bootstrap/ai/startup.py` turns off any instance role whose
   local model is missing or was pulled at another pinned commit. The error names the pull command.
   A `local:` role with no `local` profile triggers a warning.
 
 ### Loading
 
 - Its first use, or `Container.running`'s warm-up for the instance's roles, imports
-  `bootstrap/local_sdk.py` (fastembed).
+  `bootstrap/ai/local_sdk.py` (fastembed).
 - It loads the model in a worker thread (the load lock is only ever taken there), once per process,
   with:
     - `specific_model_path` and `local_files_only`, which never reach Hub code;

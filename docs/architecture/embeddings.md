@@ -99,7 +99,7 @@ Rules around it:
   (`PipelineRequest.space`) and must search it, never the active one
   ([Hybrid search](ai-retrieval/modes.md#hybrid-search-92)).
 - Saving over REST the profile the embedding role uses queues the embedding too
-  (`bootstrap/embedding.py`), and the start queues what is missing in the background.
+  (`bootstrap/ai/embedding.py`), and the start queues what is missing in the background.
 - A search uses up its caller's LLM rate limit only once its version resolved.
 
 ### The spend ledger
