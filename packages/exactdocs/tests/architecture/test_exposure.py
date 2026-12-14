@@ -155,14 +155,16 @@ def test_turning_the_module_into_a_package_keeps_the_finding() -> None:
     [
         "tag_sources = _tag_sources",
         "from functools import partial\ntag_sources = partial(_tag_sources, 1)",
+        "import functools\ntag_sources = functools.partial(_tag_sources, 1)",
+        "tag_sources = lambda: _tag_sources()",
     ],
 )
 def test_a_public_alias_of_a_private_function_counts_as_the_function(alias: str) -> None:
-    files = {
-        "catalog/text.py": f"def _tag_sources(): ...\n{alias}\nLIMIT = 3",
-        "catalog/use.py": USE,
-    }
+    text = f"def _tag_sources(): ...\n{alias}\nLIMIT = 3"
+    files = {"catalog/text.py": text, "catalog/use.py": USE}
     assert [(path, name) for path, name, _ in lone(files)] == [("catalog/text.py", "tag_sources")]
+    registry = text.replace(alias, "tag_sources = register(_tag_sources)")
+    assert lone({"catalog/text.py": registry, "catalog/use.py": USE}) == []
 
 
 def test_a_function_in_a_constants_module_is_checked_and_a_class_is_not() -> None:

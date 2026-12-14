@@ -6,8 +6,11 @@ facade. An import statement alone is no use, so a facade that only re-exports is
 
 Limits:
 
-- ``single-importer`` covers module-level functions and public aliases of them. A class keeps
-  a file of its own under ``extra-class`` and cannot move into its importer.
+- ``single-importer`` covers module-level functions and public aliases of them: a plain
+  alias, a ``partial`` of a local function and a lambda. Any other call that takes a local
+  function (``ROUTES = register(_handler)``) binds something else, and an instance of a
+  callable class is not followed. A class keeps a file of its own under ``extra-class`` and
+  cannot move into its importer.
 - A second module that only binds the function (``_KEEP = tag_sources``) is a second importer.
   Uses are counted, calls are not told apart from other reads.
 - Tests, evals and deploy scripts are not production importers. A name they need by contract
@@ -24,7 +27,7 @@ from collections.abc import Iterator
 from archcheck._index import Index
 from archcheck._layout import Layout
 from archcheck._statements import assignments, imports, statements
-from archcheck._syntax import is_private
+from archcheck._syntax import is_private, name_of
 from archcheck.constants import (
     BOUNDARY_LAYERS,
     EXTERNAL_CONTRACTS,
@@ -122,9 +125,10 @@ def _functions(module: Module) -> Iterator[tuple[str, ast.stmt]]:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and not is_private(node.name):
             yield node.name, node
         for name, value in assignments(node):
-            parts = [value, *value.args] if isinstance(value, ast.Call) else [value]
+            bound = isinstance(value, ast.Call) and name_of(value.func) == "partial"
+            parts = value.args if isinstance(value, ast.Call) and bound else [value]
             wraps = any(isinstance(part, ast.Name) and part.id in local for part in parts)
-            if wraps and not is_private(name):
+            if (wraps or isinstance(value, ast.Lambda)) and not is_private(name):
                 yield name, node
 
 

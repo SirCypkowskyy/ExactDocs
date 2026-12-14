@@ -148,8 +148,9 @@ bridge directions and optional backend factories. Run
       `private-symbol` forbids a private name across modules, so a split forces the helper
       to be public. An importer outside that package is reported.
     - A function in a package `__init__.py` or in a constants module is checked like any
-      other, and a public alias of a private function (`run = _run`, `run = partial(_run, 1)`)
-      counts as the function. Classes are left alone, because a class keeps a file of its own.
+      other. A public alias of a private function (`run = _run`, `run = partial(_run, 1)`)
+      and a public lambda count as functions. Another call that takes a function, such as
+      `ROUTES = register(_handler)`, binds something else and is not checked. Classes are left alone, because a class keeps a file of its own.
     - The message recommends the move only when the importer sits in the same layer and
       stays within `MAX_LINES` with the function added. Otherwise it names the importer and
       stops.
