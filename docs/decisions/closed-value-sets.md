@@ -18,7 +18,7 @@
 
 `JobSummary.kind` was a `str` whose docstring listed eight job kinds. The type checker accepted
 any string there, the OpenAPI and MCP schemas said nothing about the allowed values, and the web
-client got `string`. The scan finds 65 such fields, parameters and results. Converting them raised
+client got `string`. The scan finds 68 such fields, parameters, results and aliases. Converting them raised
 questions the rule alone does not answer: where an enum goes when `errors` needs it, what to do
 when the module it belongs in is over the size limit, and what happens to inputs that accept
 `BM25` today.
@@ -42,10 +42,12 @@ when the module it belongs in is over the size limit, and what happens to inputs
    change.
 4. Lenient inputs stay lenient. The retrieval mode fields accepted any letter case and
    surrounding spaces, and an unknown mode returned `UnavailableModeError` with the modes this
-   instance offers. Only the use case knows that list, so the field is typed
-   `Annotated[RetrievalMode | str, BeforeValidator(...)]`: a known value becomes the enum, an
-   unknown one reaches the use case as text and gets the same error. The JSON schema still
-   lists the `RetrievalMode` values.
+   instance offers. Only the use case knows that list, so the request field stays text:
+   `Annotated[str, StringConstraints(max_length=...), WithJsonSchema(...)]`, with a schema that
+   lists the `RetrievalMode` values. Nothing is converted at the boundary. The use case reads
+   the name as before, a mode is echoed in an error as it was sent, and an over-long or
+   non-string value fails with the same `string_too_long` and `string_type` errors as any text
+   field. A union `RetrievalMode | str` changed both of those errors.
 5. A private helper that takes its value from a regex group, a driver or the kernel is typed with
    a `Literal`, and each call site narrows the value with an explicit check or
    `typing.assert_never`. `cast` is not used for this. The narrowing helper goes in a small
@@ -53,7 +55,9 @@ when the module it belongs in is over the size limit, and what happens to inputs
 6. The OpenAPI and MCP schemas gain `enum` lists. Each changed resource is declared in
    `tests/fixtures/archcompare/intentional-change.json` and listed in the pull request.
 7. The rule also reads `type X = str`, `X: TypeAlias = str` and `NewType("X", str)` with a
-   docstring or a comment that lists the values, and fields typed through such an alias.
+   docstring or a comment that lists the values, and fields typed through such an alias. A `NewType`
+   over `str` with two or more `Final[X]` constants is a closed set by structure and is reported
+   without any list in its documentation. That gives `JobKind` its ledger row.
 8. An enum keeps its class name as its OpenAPI component name (`Role`, `LibraryRole`), so the
    generated TS types are named like the Python ones.
 

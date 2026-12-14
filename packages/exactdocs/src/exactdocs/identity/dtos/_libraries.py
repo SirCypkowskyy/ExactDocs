@@ -91,7 +91,7 @@ class LibraryGrantRequest(Dto):
     """Whether `subject` is a username or a group name."""
     subject: str = Field(min_length=1, max_length=256)
     """The username, or the group's name as ExactDocs stores it (with the provider's prefix)."""
-    role: Literal["viewer", "contributor", "admin"]
+    role: Literal[LibraryRole.VIEWER, LibraryRole.CONTRIBUTOR, LibraryRole.ADMIN]
     """The role to give. `creator` is not given: the library's creator holds it."""
 
 

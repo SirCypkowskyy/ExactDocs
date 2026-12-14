@@ -195,6 +195,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	clas
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	parse_options	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	ElasticSearchBackend.name	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	ElasticVectorBackend.name	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	Engine.request.method	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	Flavour	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	ElasticOptions	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	ElasticSearchBackend	1

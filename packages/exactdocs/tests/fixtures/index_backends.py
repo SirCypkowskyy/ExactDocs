@@ -33,7 +33,6 @@ from collections.abc import AsyncGenerator, Callable, Collection, Mapping, Seque
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from dataclasses import dataclass
 from functools import partial
-from http import HTTPMethod
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -180,14 +179,12 @@ async def drop_indexes(backend: ElasticSearchBackend | ElasticVectorBackend) -> 
     """Delete every index and pipeline a test cluster backend's prefix names."""
     prefix = backend.cluster.options.index_prefix
     listed = await backend.cluster.send(
-        HTTPMethod.GET, f"/{prefix}-*", params={"expand_wildcards": "all"}, allow=(404,)
+        "GET", f"/{prefix}-*", params={"expand_wildcards": "all"}, allow=(404,)
     )
     for index in listed.body:
-        await backend.cluster.send(HTTPMethod.DELETE, f"/{index}", allow=(404,))
+        await backend.cluster.send("DELETE", f"/{index}", allow=(404,))
     if backend.cluster.flavour == "opensearch":
-        await backend.cluster.send(
-            HTTPMethod.DELETE, f"/_search/pipeline/{prefix}-hybrid", allow=(404,)
-        )
+        await backend.cluster.send("DELETE", f"/_search/pipeline/{prefix}-hybrid", allow=(404,))
 
 
 @asynccontextmanager

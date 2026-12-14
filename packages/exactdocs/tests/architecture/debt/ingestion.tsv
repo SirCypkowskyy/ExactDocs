@@ -190,6 +190,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	extra-class	_
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	module-size	lines	483
 packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	module-size	lines	55
 packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	package-width	modules	5
+packages/exactdocs/src/exactdocs/ingestion/constants/_models.py	documented-enum	JobKind	1
 packages/exactdocs/src/exactdocs/ingestion/constants/_models.py	module-size	lines	172
 packages/exactdocs/src/exactdocs/ingestion/dtos/_jobs/_lists.py	documented-enum	JobListQuery.kind	1
 packages/exactdocs/src/exactdocs/ingestion/dtos/_jobs/_lists.py	documented-enum	LatestJob.kind	1

@@ -159,27 +159,43 @@ def test_a_part_index_is_never_negative() -> None:
 
 
 @pytest.mark.parametrize("model", [LibraryRetrievalIn, AccountRetrievalIn])
-def test_a_mode_is_read_in_any_case_and_an_unknown_one_stays_text(model: type[BaseModel]) -> None:
+def test_a_mode_stays_the_text_that_was_sent(model: type[BaseModel]) -> None:
     def read(mode: str) -> object:
         return model.model_validate({"mode": mode}).model_dump()["mode"]
 
-    assert read("BM25") is RetrievalMode.BM25
-    assert read("  Hybrid_HyDE ") is RetrievalMode.HYBRID_HYDE
-    assert read("bm25") == "bm25"
-    unknown = read(" Fastest ")
-    assert (type(unknown), unknown) == (str, " Fastest ")
+    # The use case reads the name in any letter case and echoes it in its errors as sent.
+    assert [read("BM25"), read("  Hybrid_HyDE "), read(" Fastest ")] == [
+        "BM25",
+        "  Hybrid_HyDE ",
+        " Fastest ",
+    ]
     assert model.model_validate({}).model_dump()["mode"] is None
-    with pytest.raises(ValidationError):
-        read("x" * 300)
+
+
+@pytest.mark.parametrize("model", [LibraryRetrievalIn, AccountRetrievalIn])
+@pytest.mark.parametrize(
+    ("mode", "error", "message"),
+    [
+        ("x" * 300, "string_too_long", "String should have at most 256 characters"),
+        (5, "string_type", "Input should be a valid string"),
+    ],
+)
+def test_a_mode_that_is_no_short_text_fails_as_any_text_field_does(
+    model: type[BaseModel], mode: object, error: str, message: str
+) -> None:
+    with pytest.raises(ValidationError) as refused:
+        model.model_validate({"mode": mode})
+
+    assert [(e["loc"], e["type"], e["msg"]) for e in refused.value.errors()] == [
+        (("mode",), error, message)
+    ]
 
 
 @pytest.mark.parametrize("model", [LibraryRetrievalIn, AccountRetrievalIn])
 def test_the_schema_of_a_mode_lists_every_mode(model: type[BaseModel]) -> None:
     schema = model.model_json_schema()
-    assert schema["$defs"]["RequestedMode"] == {
-        "type": "string",
-        "enum": ["bm25", "vector", "hybrid", "hybrid_hyde", "agentic"],
-    }
-    assert {"$ref": "#/$defs/RequestedMode", "maxLength": 256} in schema["properties"]["mode"][
-        "anyOf"
-    ]
+    listed = schema["$defs"]["RequestedMode"]
+    assert (listed["type"], listed["maxLength"]) == ("string", 256)
+    assert listed["enum"] == [mode.value for mode in RetrievalMode]
+    assert "any letter case" in listed["description"]
+    assert {"$ref": "#/$defs/RequestedMode"} in schema["properties"]["mode"]["anyOf"]

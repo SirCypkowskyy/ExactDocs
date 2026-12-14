@@ -451,8 +451,8 @@ class ProviderIcon:
     carries it may be cached.
     """
 
-    media_type: Literal["image/png", "image/webp", "image/svg+xml"]
-    """The image format, sent as the ``Content-Type``."""
+    media_type: str
+    """``image/png``, ``image/webp`` or ``image/svg+xml``."""
     content: bytes = field(repr=False)
     """The file's bytes (an SVG's rebuilt from the allowlist)."""
 

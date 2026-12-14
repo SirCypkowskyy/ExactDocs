@@ -131,7 +131,7 @@ class LibraryRetrievalIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid", use_attribute_docstrings=True)
 
-    mode: RequestedMode | None = Field(default=None, max_length=MAX_NAME)
+    mode: RequestedMode | None = None
     """The mode; it must be available with the settings below (422 `mode_unavailable` names the
     missing model role otherwise). Null: the instance's mode."""
     ai_enabled: bool = True
@@ -883,7 +883,7 @@ class AccountRetrievalIn(BaseModel):
 
     model_config = ConfigDict(use_attribute_docstrings=True)
 
-    mode: RequestedMode | None = Field(default=None, max_length=MAX_NAME)
+    mode: RequestedMode | None = None
     """A mode the account may use and that can run now. Null clears it: the library's mode
     applies again, else the instance's."""
 

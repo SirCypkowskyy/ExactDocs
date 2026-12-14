@@ -141,10 +141,12 @@ bridge directions and optional backend factories. Run
   `enum.StrEnum`, or a `Literal` for a set local to one function or module. The report flags
   text (`str`, `str | None`, a collection of `str`, or an alias or `NewType` of `str`) whose
   documentation lists two or more code-quoted values as alternatives: joined by "or", `/` or
-  `|`, or after "one of", "either" or "allowed values". It reads attribute docstrings, `Args:`
-  and `Returns:` entries, property docstrings, `self.x: str` in a method, any call's
+  `|`, or after "one of", "either" or "allowed values". It reads attribute docstrings, `Args:`,
+  `Returns:` and `Yields:` entries, property docstrings, `self.x: str` in a method, any call's
   `description=` or `help=` (`Field`, `Query`, `Parameter`), also through a module constant, an
-  f-string or `+`, and the docstring or comments of an alias. Examples ("e.g."), open sets
+  f-string or `+`, and the docstring or comments of an alias. A `NewType` over `str` with
+  two or more `Final[X]` constants is reported whatever its documentation says
+  (`archcheck/_text_aliases.py`). Examples ("e.g."), open sets
   ("`admin` or `user`, or the group's name") and formats such as `/owner/repo` do not count.
   `DOCUMENTED_ENUM_EXCEPTIONS` in `archcheck/constants/_documented_enums.py` lists the reviewed
   false positives as `domain/module:Owner.field` with a reason each, and a test fails an entry
@@ -154,6 +156,29 @@ bridge directions and optional backend factories. Run
   `archcheck/_value_lists.py` list these limits.
   [Closed value sets are types](../decisions/closed-value-sets.md) says where an enum goes and
   when a `Literal` is enough.
+- **Docstrings that stay.** A change keeps the docstrings its merge base had. The debt job
+  takes one diff against the merge base and reads both sides of each changed Python file
+  under `packages/*/src`: module docstrings, classes, functions and the string under a
+  constant, a field or a `type` alias, also inside a module-level `if` or `try`. A place
+  that lost its docstring is `docstring-removed` and fails, and a docstring without a word
+  counts as lost. A docstring with fewer words is `docstring-shortened`. It passes, and the
+  reviewer decides. Cutting an explanation to fit a module under 300 lines shows up there.
+    - A docstring follows its definition: the same name in the same file, then the same
+      name in another changed file when it is documented there or has the same signature
+      and body, then a function or class with the same signature and body under a new
+      name. Docstrings are left out of the body that is compared, and so is a leading
+      underscore on a name, because `_Dto` becomes `Dto` once its subclasses sit in other
+      modules. An undocumented, different definition that shares a name is no move. A
+      file keeps its place through a rename, and the module docstring of `x.py` belongs to
+      `x/__init__.py` once that exists. Moving code with its text intact reports nothing.
+    - Of two definitions with one name, each is paired once and keeps its own text.
+    - A documented definition that found no pair is `docstring-gone`. That covers deleted
+      code and a definition renamed and edited in one change. It passes, with the text shown.
+    - On GitHub each finding is an annotation on its file in the Files changed view, and the
+      findings that pass are appended to the job summary with the lost lines. The findings
+      are printed before the ledger is checked, so a ledger failure does not hide them.
+    - Word count is the whole measure of shortening, so filler of the same length passes
+      unseen. The docstring of `archcheck/docstrings.py` lists the other limits.
 - **Exposure.** A public module-level function that exactly one other module of its domain
   uses is `single-importer`: move it next to that importer, or make it private there.
   `tag_sources` in `catalog/use_cases/text.py` with one caller in `catalog/use_cases/` is the
@@ -234,6 +259,7 @@ bridge directions and optional backend factories. Run
 | Constants placement, `Final` and docstrings; docstrings on every function<br/>with complete `Args:` / `Returns:`; field docstrings; `use_attribute_docstrings`;<br/>dataclass flags and exception markers | `test_conventions.py`[^conventions] |
 | A `str` whose documentation lists its allowed values is an enumeration (`documented-enum`) | the architecture report (`archcheck/_documented_enums.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
 | At most 9 modules per package directory, no three siblings with one first word,<br/>no module name that repeats its package or ends in a filler word | the architecture report (`archcheck/_package_layout.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
+| A change removes no docstring; shortened ones are printed for review | `check_debt.py --base` (`archcheck/docstrings.py`),<br/>the *Architecture debt* job, `just arch-debt --base` |
 | A public function has more than one importer, or one that needs the public name;<br/>a name is exported from one module | the architecture report (`archcheck/_exposure.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
 | Every package's `__init__.py` says what it holds | ruff `D104` for public packages;<br/>`test_every_private_package_says_what_it_holds` for `_` ones |
 | Each domain's `README.md` matches its docstrings; only the modules in `NO_DOCSTRING_YET`<br/>lack one; docs-site links in them point at existing pages. After a merge conflict in a<br/>README, rerun `just readmes` | `test_readmes.py` |

@@ -6400,7 +6400,10 @@ export interface components {
              */
             readonly truncated: boolean;
         };
-        /** @enum {string} */
+        /**
+         * @description A retrieval mode (see RetrievalMode), in any letter case and with or without spaces around it.
+         * @enum {string}
+         */
         readonly RequestedMode: "bm25" | "vector" | "hybrid" | "hybrid_hyde" | "agentic";
         /**
          * RerankWith

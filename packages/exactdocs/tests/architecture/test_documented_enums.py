@@ -3,7 +3,8 @@
 import pytest
 
 from archcheck import read_sources
-from archcheck._documented_enums import alias_names, candidates, exception_key
+from archcheck._documented_enums import candidates, exception_key
+from archcheck._text_aliases import text_aliases
 from archcheck._value_lists import listed_values
 from archcheck.constants import DOCUMENTED_ENUM_EXCEPTIONS
 from test_source_policy import findings
@@ -129,7 +130,7 @@ def test_an_exception_names_its_module_and_covers_no_namesake() -> None:
 
 def test_every_exception_still_matches_one_finding_in_the_source() -> None:
     modules = read_sources(exclude=frozenset())
-    aliases = alias_names(modules)
+    aliases = text_aliases(modules)
     found = [
         exception_key(module, symbol)
         for module in modules
@@ -148,6 +149,10 @@ def test_every_exception_still_matches_one_finding_in_the_source() -> None:
         ("`a`|`b`", ["a", "b"]),
         ("`ro` or `rw`, or None.", ["ro", "rw"]),
         ("`ro` or `rw` or nothing.", ["ro", "rw"]),
+        ("`ro` or `rw`, or unset.", ["ro", "rw"]),
+        ("`ro` or `rw`, or absent.", ["ro", "rw"]),
+        ("`ro` or `rw`, or the default.", ["ro", "rw"]),
+        ("`ro` OR `rw`.", ["ro", "rw"]),
         ("A `branch` or `tag`.", ["branch", "tag"]),
         ("The `asc` or `desc` order.", ["asc", "desc"]),
         ("Looks like `ro` or `rw`.", ["ro", "rw"]),
@@ -204,6 +209,21 @@ CASES = {
     '        `import` or `push`.\n    """\n',
     "a str property": "class Job:\n    @property\n    def kind(self) -> str:\n"
     '        """`import` or `push`."""\n',
+    "a yielded str": "from collections.abc import Iterator\n"
+    'def kinds() -> Iterator[str]:\n    """Kinds.\n\n    Yields:\n'
+    '        `import` or `push`.\n    """\n    yield "import"\n',
+    "a ClassVar": "from typing import ClassVar\n"
+    'class Job:\n    kind: ClassVar[str] = "import"\n    """`import` or `push`."""\n',
+    "a Union": "from typing import Union\n"
+    'class Job:\n    kind: Union[str, None]\n    """`import` or `push`."""\n',
+    "a NotRequired key": "from typing import NotRequired, TypedDict\n"
+    'class Job(TypedDict):\n    kind: NotRequired[str]\n    """`import` or `push`."""\n',
+    "a Mapped column": "from sqlalchemy.orm import Mapped\n"
+    'class Job:\n    kind: Mapped[str]\n    """`import` or `push`."""\n',
+    "a NewType with two constants": "from typing import Final, NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'IMPORT: Final[Kind] = Kind("import")\n"""Imports."""\n'
+    'PUSH: Final[Kind] = Kind("push")\n"""Pushes."""\n',
     "an attribute set in __init__": "class Job:\n    def __init__(self) -> None:\n"
     '        """Make it."""\n        self.kind: str = "import"\n'
     '        """`import` or `push`."""\n',
@@ -211,6 +231,11 @@ CASES = {
     'class Job:\n    kind: Final[str] = "import"\n    """`import` or `push`."""\n',
 }
 LIMITS = {
+    "a NewType with one constant": "from typing import Final, NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'IMPORT: Final[Kind] = Kind("import")\n"""Imports."""\n',
+    "a local variable": 'def run() -> None:\n    """Run."""\n    kind: str = "import"\n'
+    '    """`import` or `push`."""\n',
     "dict keys": 'class Job:\n    counts: dict[str, int]\n    """By kind: `import` or `push`."""\n',
     "*args and **kwargs": "def run(*kinds: str, **modes: str) -> None:\n"
     '    """Run.\n\n    Args:\n        *kinds: `import` or `push`.\n'

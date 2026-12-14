@@ -664,6 +664,8 @@ describe("access log in Polish", () => {
     ).toBe(
       "ExactDocs (wiersz poleceń lub zadanie) usunął bibliotekę i wszystkie przypisane do niej role",
     );
+    // A role the client does not know shows as the server sent it.
+    expect(polish(event({ role: "auditor" as never }))).toMatch(/rolę auditor$/);
     const parts = describeEvent(
       event({ role: "admin", previous_role: "viewer", kind: "group" }),
       "pl",

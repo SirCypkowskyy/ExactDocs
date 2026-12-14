@@ -7996,8 +7996,7 @@
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/RequestedMode",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/RequestedMode"
                 },
                 {
                   "type": "null"
@@ -14341,8 +14340,7 @@
           "mode": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/RequestedMode",
-                "maxLength": 256
+                "$ref": "#/components/schemas/RequestedMode"
               },
               {
                 "type": "null"
@@ -18546,8 +18544,7 @@
           "mode": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/RequestedMode",
-                "maxLength": 256
+                "$ref": "#/components/schemas/RequestedMode"
               },
               {
                 "type": "null"
@@ -21438,7 +21435,9 @@
           "hybrid",
           "hybrid_hyde",
           "agentic"
-        ]
+        ],
+        "maxLength": 256,
+        "description": "A retrieval mode (see RetrievalMode), in any letter case and with or without spaces around it."
       },
       "RerankWith": {
         "type": "string",
