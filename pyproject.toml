@@ -103,9 +103,9 @@ select = ["ALL"]
 ignore = [
     # no per-file copyright headers: the license lives in LICENSE
     "CPY",
-    # docstrings for modules, packages, magic methods and __init__ add noise, not information
+    # docstrings for modules, magic methods and __init__ add noise, not information; a package
+    # says what it holds (docs/architecture/conventions.md)
     "undocumented-public-module",
-    "undocumented-public-package",
     "undocumented-magic-method",
     "undocumented-public-init",
     # mutually exclusive with D211 / D212, which we keep
