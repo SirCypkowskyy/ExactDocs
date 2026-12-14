@@ -10,6 +10,7 @@ from archcheck._statements import dotted, imports
 from archcheck._syntax import definitions
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
+from archcheck.rules import Rule
 
 
 def edges(module: Module, index: Index) -> tuple[set[str], set[str], list[Violation]]:
@@ -59,12 +60,12 @@ def _issues(module: Module, index: Index, target: str, named: str, origin: str) 
         Rule names broken by this binding.
     """
     if not target:
-        yield "dynamic-import"
+        yield Rule.DYNAMIC_IMPORT
         return
     if target.endswith(".*"):
-        yield "wildcard-import"
+        yield Rule.WILDCARD_IMPORT
     if _deep(module, named):
-        yield "deep-reexport"
+        yield Rule.DEEP_REEXPORT
     if reason := privacy(module, target, index):
         yield reason
     for candidate in {named or target, origin}:

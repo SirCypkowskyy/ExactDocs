@@ -12,13 +12,13 @@ from typing import Any
 from sqlalchemy import NullPool
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from exactdocs.bootstrap._wire.executors import PostgresExecutorSlots
 from exactdocs.bootstrap.constants import JOBS_FILE
 from exactdocs.bootstrap.network.clients import outbound_network
 from exactdocs.bootstrap.network.outbound import routed_transport
 from exactdocs.bootstrap.serving.release_check import ReleaseCheck
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import ClosingQueuePool, is_postgres
-from exactdocs.bootstrap.wiring.executors import PostgresExecutorSlots
 from exactdocs.ingestion import IngestionModule
 from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker
 from exactdocs.ingestion.constants import QUEUE, SCHEDULE, STEPS_VERSION, WORKFLOW

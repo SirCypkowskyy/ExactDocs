@@ -44,7 +44,7 @@ Bootstrap's `ModelFactory` is `AiModels`: `local` profiles go to `LocalModels`
   the marker that `exactdocs models pull` writes last.
 - `exactdocs models pull` (`bootstrap/models_pull.py`) is the only code that contacts the Hub, at
   the commits `PINNED_MODEL_REVISIONS` fixes for the defaults.
-- At build time `ai_configuration` in `bootstrap/ai/startup.py` turns off any instance role whose
+- At build time `ai_configuration` in `bootstrap/_wire/ai_startup.py` turns off any instance role whose
   local model is missing or was pulled at another pinned commit. The error names the pull command.
   A `local:` role with no `local` profile triggers a warning.
 

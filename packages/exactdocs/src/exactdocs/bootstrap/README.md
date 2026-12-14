@@ -16,7 +16,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | Part | What it holds |
 |---|---|
 | `access/` | Who may do what: callers, library roles, sign-in and MCP OAuth. |
-| `ai/` | AI models: provider profiles, the pydantic-ai and fastembed SDKs, and what starts them. |
+| `ai/` | AI models: provider profiles, the pydantic-ai and fastembed SDKs, and the local runtime. |
 | `backup.py` | ``exactdocs backup`` and ``exactdocs restore``: one archive holds a whole instance. |
 | `bridges/` | Adapters that connect one domain's driven port to another domain's driving port. |
 | `cancellation.py` | Whether the running task is being cancelled, whatever its ``CancelledError`` turned into. |
@@ -28,6 +28,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `container.py` |  |
 | `errors.py` | Errors any part of the composition root raises. |
 | `http.py` |  |
+| `_indexes.py` | Choose the database search and vector adapters. |
 | `indexes/` | Search and vector indexes: which engine and backend answer, chosen at start. |
 | `mcp.py` |  |
 | `mcp_config.py` | Ready-to-paste MCP client configuration for an ExactDocs server (``exactdocs config``). |
@@ -41,4 +42,4 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `settings.py` |  |
 | `storage/` | The application database and the files beside it. |
 | `telemetry/` | Telemetry (OPS-01): traces to a collector and metrics for Prometheus. |
-| `wiring/` | How the container builds each domain module and what runs beside them. |
+| `_wire/` | How the container builds each domain module and what runs beside them. |

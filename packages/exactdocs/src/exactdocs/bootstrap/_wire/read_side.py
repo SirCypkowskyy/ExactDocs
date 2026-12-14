@@ -6,24 +6,24 @@ from typing import Self
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from exactdocs.bootstrap.ai.local import LocalModels
-from exactdocs.bootstrap.ai.models import AiEmbeddingModels
-from exactdocs.bootstrap.ai.startup import (
+from exactdocs.bootstrap._indexes import search_index, vector_index
+from exactdocs.bootstrap._wire.ai_startup import (
     LocalRoles,
     ai_configuration,
     local_roles,
     rerank_limits,
 )
+from exactdocs.bootstrap._wire.catalog import ReadAccess, build_catalog
+from exactdocs.bootstrap._wire.generation import Generation
+from exactdocs.bootstrap.ai.local import LocalModels
+from exactdocs.bootstrap.ai.models import AiEmbeddingModels
 from exactdocs.bootstrap.connections import CatalogForRetrieval
 from exactdocs.bootstrap.indexes.backends import IndexBackends, build_index_backends
 from exactdocs.bootstrap.indexes.search_engine import PostgresSearchChoice
-from exactdocs.bootstrap.indexes.selection import search_index, vector_index
 from exactdocs.bootstrap.secrets.ai_keys import AiKeys
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.telemetry.setup import agent_reads as telemetry_agent_reads
 from exactdocs.bootstrap.telemetry.setup import search_tracer
-from exactdocs.bootstrap.wiring.catalog import ReadAccess, build_catalog
-from exactdocs.bootstrap.wiring.generation import Generation
 from exactdocs.catalog import CatalogModule
 from exactdocs.retrieval import RetrievalModule
 from exactdocs.retrieval.adapters.driven.sqlite import (

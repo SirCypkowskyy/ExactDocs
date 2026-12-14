@@ -3,9 +3,9 @@
 import argparse
 import json
 import sys
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Iterable
 from itertools import pairwise, starmap
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from archcheck import Violation, constants
 from archcheck.constants import (
@@ -16,6 +16,7 @@ from archcheck.constants import (
     CHECKER,
     DEBT,
     DEBT_SHARDS,
+    DIRECTORY_RULES,
     PINNED_DEBT_LIMITS,
 )
 from archcheck.debt import (
@@ -23,13 +24,12 @@ from archcheck.debt import (
     Transfers,
     check_changes,
     check_snapshot,
-    compose,
     delta,
-    follow_renames,
+    join,
     measure,
     parse_ledger,
+    split,
 )
-from archcheck.shards import join, split
 from local_git import git
 
 
@@ -93,6 +93,61 @@ def adopted(
                 message = f"{name} raises {key} above the list in the base"
                 raise ValueError(message)
     return reviewed
+
+
+def compose(steps: Iterable[dict[str, str]], splits: Collection[str]) -> dict[str, str]:
+    """Chain the renames of successive changes into one map from the first paths to the last.
+
+    A pair whose new path lies under the old module's package can be a split or the whole
+    module moving into its own package, and Git cannot tell which. The change's ledger says:
+    when a row names the old path in its fifth field, the pair is a split and ends the chain
+    at the old path. Otherwise it is followed like any rename. Neither reading admits debt:
+    a followed module cannot grow and gives nothing to other files, and a split must shrink.
+
+    Args:
+        steps: New path by old path for each change, oldest first.
+        splits: Paths the checked ledger names as the origin of a split.
+
+    Returns:
+        Current path by the path each file had before the first change.
+    """
+    current: dict[str, str] = {}
+    for step in steps:
+        first = {now: origin for origin, now in current.items()}
+        for old, new in step.items():
+            leaf = PurePosixPath(new).is_relative_to(PurePosixPath(old).with_suffix(""))
+            if not (leaf and old in splits):
+                current[first.get(old, old)] = new
+    return current
+
+
+def follow_renames(
+    before: Entries, previous: Transfers, renames: dict[str, str]
+) -> tuple[Entries, Transfers]:
+    """Carry the base ledger over the files Git says the change renamed.
+
+    A finding of a renamed file is then the same finding at its new path, held by the same
+    rules as one that never moved: it cannot grow and needs no origin column. Git pairs each
+    deleted file with at most one added file by content, so an allowance cannot be claimed
+    by an unrelated file or divided among several. A row of ``DIRECTORY_RULES`` stays where
+    it is: it describes a directory, and Git pairs ``__init__.py`` files on a docstring.
+
+    Args:
+        before: Trusted base measurements.
+        previous: Origins already reviewed in the base.
+        renames: New path by old path.
+
+    Returns:
+        Both inventories keyed by the paths in the checked tree.
+    """
+    moved = {
+        key: key if key[1] in DIRECTORY_RULES else (renames.get(key[0], key[0]), *key[1:])
+        for key in before
+    }
+    return (
+        {moved[key]: value for key, value in before.items()},
+        {moved[key]: renames.get(origin, origin) for key, origin in previous.items()},
+    )
 
 
 def renames(root: Path, sha: str, splits: Collection[str]) -> dict[str, str]:

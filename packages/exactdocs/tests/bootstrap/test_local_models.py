@@ -16,6 +16,7 @@ import pytest
 
 import tiny_models
 from exactdocs.bootstrap import cli
+from exactdocs.bootstrap._wire.ai_startup import _warn_undeclared_local, rerank_limits
 from exactdocs.bootstrap.ai import local as local_models
 from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.bootstrap.ai.models import (
@@ -24,7 +25,6 @@ from exactdocs.bootstrap.ai.models import (
     ConfiguredAi,
     configured_ai,
 )
-from exactdocs.bootstrap.ai.startup import _warn_undeclared_local, rerank_limits
 from exactdocs.bootstrap.constants import (
     CROSS_ENCODER_MAX_TOKENS,
     LOCAL_EXTRA,
