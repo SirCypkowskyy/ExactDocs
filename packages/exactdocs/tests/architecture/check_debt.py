@@ -35,18 +35,16 @@ from debt_renames import follow_renames, renames, unpaired
 from local_git import git
 
 
-def ledger(
-    names: Collection[str], read: Callable[[str], str], *, flat: bool
-) -> tuple[Entries, Transfers]:
-    """Read the shards among the given repository paths, or the flat file of an older base."""
-    folder = f"{DEBT_SHARDS.as_posix()}/"
-    shards = {n.removeprefix(folder): read(n) for n in names if n.startswith(folder)}
-    if DEBT.as_posix() not in names:
-        return join(shards)
-    if shards or not flat:
+def ledger(names: Collection[str], read: Callable[[str], str]) -> tuple[Entries, Transfers]:
+    """Read the shards among the given repository paths, at head or at the base.
+
+    Main and develop hold only the shards, so a flat ``debt.tsv`` on either side is refused.
+    """
+    if DEBT.as_posix() in names:
         message = f"unexpected flat ledger {DEBT}"
         raise ValueError(message)
-    return parse_ledger(read(DEBT.as_posix()))
+    folder = f"{DEBT_SHARDS.as_posix()}/"
+    return join({n.removeprefix(folder): read(n) for n in names if n.startswith(folder)})
 
 
 def adopted(
@@ -192,9 +190,7 @@ def check_ledger(root: Path, base: str | None) -> None:
     actual = measure(findings)
     files = [root / DEBT, *(root / DEBT_SHARDS).rglob("*")]
     present = {file.relative_to(root).as_posix() for file in files if file.is_file()}
-    recorded, transfers = ledger(
-        present, lambda name: (root / name).read_bytes().decode(), flat=False
-    )
+    recorded, transfers = ledger(present, lambda name: (root / name).read_bytes().decode())
     (root / CANDIDATE).mkdir(exist_ok=True)
     for name, text in split(actual, transfers).items():
         (root / CANDIDATE / name).write_text(text, encoding="utf-8")
@@ -213,7 +209,7 @@ def check_ledger(root: Path, base: str | None) -> None:
     def show(name: str) -> str:
         return git(root, "show", f"{sha}:{name}").decode()
 
-    before, previous = ledger(existing, show, flat=True)
+    before, previous = ledger(existing, show)
     moved = renames(root, sha, set(transfers.values()))
     before, previous = follow_renames(before, previous, moved)
     try:

@@ -33,6 +33,7 @@ from fixture_repo import git
         ("", [size()], "unrecorded"),
         (row(excess=0), [], "invalid"),
         (row() * 2, [size()], "duplicate"),
+        (row(source="b.py"), [size()], "unexpected transfer on existing debt"),
         (row("a/b.py", 20, "a.py"), [size("a/b.py")], "numeric excess must shrink"),
         (
             row("a/existing.py", 10, "a.py"),
