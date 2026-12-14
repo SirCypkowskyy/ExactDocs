@@ -19,10 +19,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 import integration
 from databases import ADMIN_URL, SECRET_KEY, PostgresDatabase, postgres_database
 from exactdocs.bootstrap import database
+from exactdocs.bootstrap._indexes import vector_index
 from exactdocs.bootstrap.constants import WRITE_LOCK
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.database import open_database
-from exactdocs.bootstrap.indexes.selection import vector_index
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.postgres_vectors import PostgresVectorIndex
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteChunkRepository

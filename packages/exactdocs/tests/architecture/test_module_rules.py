@@ -288,7 +288,7 @@ def test_new_checker_meets_its_own_rules() -> None:
     layout = [item for item in found if item.rule in {"package-width", "module-family"}]
     assert [item for item in found if item not in layout] == []
     assert sorted((item.rule, item.symbol, item.value) for item in layout) == [
-        ("package-width", "modules", 31)
+        ("package-width", "modules", 32)
     ]
 
 
