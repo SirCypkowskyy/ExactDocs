@@ -5,8 +5,7 @@ import sys
 import pytest
 
 from archcheck.constants import DEBT, DEBT_OWNERS, DEBT_SHARDS
-from archcheck.debt import parse_ledger, render
-from archcheck.shards import join, split
+from archcheck.debt import join, parse_ledger, render, split
 from check_debt import main, verify
 from debt_repo import CATALOG, commit, observed, record, row, size
 from fixture_repo import git

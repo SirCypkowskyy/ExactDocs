@@ -16,6 +16,7 @@ from archcheck.constants import (
 )
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
+from archcheck.rules import Rule
 
 
 def _decorators(node: ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) -> set[str]:
@@ -123,7 +124,7 @@ def _check_function(
     if docstring is None:
         yield module.violation(
             function.lineno,
-            rule="function-without-docstring",
+            rule=Rule.FUNCTION_WITHOUT_DOCSTRING,
             message=f"document `{qualname}` (Google style; private functions too)",
         )
         return
@@ -134,7 +135,7 @@ def _check_function(
     if missing:
         yield module.violation(
             function.lineno,
-            rule="docstring-missing-args",
+            rule=Rule.DOCSTRING_MISSING_ARGS,
             message=f"`{qualname}`: list {', '.join(missing)} under `Args:`",
         )
     if decorators & PROPERTY_DECORATORS or decorators & ACCESSORS:
@@ -146,7 +147,7 @@ def _check_function(
     if not wanted & found.keys():
         yield module.violation(
             function.lineno,
-            rule="docstring-missing-returns",
+            rule=Rule.DOCSTRING_MISSING_RETURNS,
             message=(
                 f"`{qualname}`: describe the result under `{'Yields' if generator else 'Returns'}:`"
             ),

@@ -6,6 +6,7 @@ from archcheck._bridges import bridges
 from archcheck._builders import builders
 from archcheck._documented_enums import alias_names, documented_enums
 from archcheck._domain_metrics import DomainMetrics
+from archcheck._exposure import exposure
 from archcheck._graph import edges
 from archcheck._index import Index
 from archcheck._module_metrics import ModuleMetrics
@@ -15,6 +16,7 @@ from archcheck._shape import inspect_shape
 from archcheck.constants import MAX_IN, MAX_LINES, MAX_OUT
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
+from archcheck.rules import Rule
 
 
 def analyze(modules: list[Module]) -> Report:
@@ -28,7 +30,7 @@ def analyze(modules: list[Module]) -> Report:
     """
     index = Index(modules)
     aliases = alias_names(modules)
-    findings = []
+    findings = list(exposure(modules, index))
     dependencies = {}
     factories = {}
     links = {}
@@ -43,7 +45,9 @@ def analyze(modules: list[Module]) -> Report:
         for bridge, directions, issues in bridges(module, index):
             if bridge in links:
                 findings.append(
-                    Violation(path=str(module.path), line=1, rule="duplicate-bridge", symbol=bridge)
+                    Violation(
+                        path=str(module.path), line=1, rule=Rule.DUPLICATE_BRIDGE, symbol=bridge
+                    )
                 )
             links[bridge] = directions
             findings.extend(issues)
@@ -61,7 +65,7 @@ def analyze(modules: list[Module]) -> Report:
                 Violation(
                     path=str(module.path),
                     line=MAX_LINES + 1,
-                    rule="module-size",
+                    rule=Rule.MODULE_SIZE,
                     symbol="lines",
                     value=module.lines,
                 )
@@ -110,7 +114,7 @@ def _fan(row: ModuleMetrics) -> list[Violation]:
         Advisory thresholds crossed on either graph.
     """
     return [
-        Violation(path=row.path, line=1, rule="fan-" + side, symbol=graph, value=value)
+        Violation(path=row.path, line=1, rule=Rule(f"fan-{side}"), symbol=graph, value=value)
         for graph, incoming, outgoing in (
             ("direct", row.direct_in, row.direct_out),
             ("resolved", row.resolved_in, row.resolved_out),

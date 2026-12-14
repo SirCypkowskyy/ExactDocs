@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859, #869, #870, #893, #916 |
+| **Issue** | #806, #859, #869, #870, #871, #893, #916 |
 
 ## Context
 
@@ -51,9 +51,10 @@ into `packages/exactdocs/tests/architecture/adopted/<rule>.tsv`, in the ledger's
 builder result check (#869) found 47 positional results in 32 builders, and the package layout
 rules (#893) found 8 crowded directories, 8 sibling families and 7 module names. The origin
 count started following helpers and local classes in #870, which put 6 builders over the limit
-of 15. No builder was over it before, so the wider count is adopted like a new rule. The closed
-value set rule (#916) found 65 documented strings. A base without
-a rule's file predates the rule. CI then compares that rule's rows with the file as if the base
+of 15. No builder was over it before, so the wider count is adopted like a new rule. The exposure
+rules (#871) found 183 public functions with one importer and 5 second export paths. The closed
+value set rule (#916) found 65 documented strings. A base
+without a rule's file predates the rule. CI then compares that rule's rows with the file as if the base
 had recorded it. A listed row can shrink or disappear. A row outside the list, or one above its
 listed count, fails. CI still prints the additions and checks every other row. Once the base
 contains the file, the ordinary ratchet applies, even if the last finding has disappeared or
@@ -61,9 +62,9 @@ the module that implements the rule was renamed.
 
 Until main contains a rule, a test keeps every row of it in the ledger within its list, so a
 paydown on develop cannot block the release. When a split moves a listed `builder-tuple`,
-`builder-origins` or `module-name` row, keep its fifth field until that release. After that
-release, delete the list and its rule's name in `ADOPTABLE_RULES` in one change; the test then
-has nothing to check for that rule.
+`builder-origins`, `module-name`, `single-importer` or `duplicate-export` row, keep its fifth
+field until that release. After that release, delete the list and its rule's name in
+`ADOPTABLE_RULES` in one change; the test then has nothing to check for that rule.
 
 Only the rules named in `ADOPTABLE_RULES` can have a list, and only while the base ledger has
 no row of that rule. A list for any other rule fails the check, so it cannot admit new debt

@@ -22,10 +22,11 @@ from archcheck.debt import (
     check_changes,
     check_snapshot,
     delta,
+    join,
     measure,
     parse_ledger,
+    split,
 )
-from archcheck.shards import join, split
 from local_git import git
 
 
