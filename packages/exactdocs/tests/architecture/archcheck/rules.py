@@ -52,3 +52,6 @@ class Rule(StrEnum):
     MODEL_WITHOUT_ATTRIBUTE_DOCSTRINGS = "model-without-attribute-docstrings"
     DATACLASS_FLAGS = "dataclass-flags"
     EXCEPTION_MARKER_WITHOUT_REASON = "exception-marker-without-reason"
+    DOCSTRING_REMOVED = "docstring-removed"
+    DOCSTRING_SHORTENED = "docstring-shortened"
+    DOCSTRING_GONE = "docstring-gone"
