@@ -15,6 +15,7 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
+from exactdocs.bootstrap.cli import main as cli
 from exactdocs.bootstrap.cli.client import ApiClient, ApiError, ClientError
 from exactdocs.bootstrap.cli.library import (
     ImportFailedError,
@@ -31,7 +32,6 @@ from exactdocs.bootstrap.cli.library import (
     token_revoke,
     wait_for_job,
 )
-from exactdocs.bootstrap.cli.main import main as cli
 from exactdocs.bootstrap.constants import (
     EXIT_AUTH,
     EXIT_CONFLICT,

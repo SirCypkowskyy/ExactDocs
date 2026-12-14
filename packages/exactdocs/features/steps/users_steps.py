@@ -17,7 +17,7 @@ import httpx
 from behave import given, then, when
 from behave.runner import Context
 
-from exactdocs.bootstrap.cli.main import main as cli
+from exactdocs.bootstrap.cli import main as cli
 from exactdocs.identity.constants import SESSION_COOKIE
 
 OPERATOR = ("ada", "correct horse battery staple")

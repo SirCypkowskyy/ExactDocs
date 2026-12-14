@@ -26,8 +26,8 @@ from sqlalchemy.engine import make_url
 import integration
 from databases import ADMIN_URL, PostgresDatabase, postgres_database
 from exactdocs.bootstrap.access.secret_box import FernetSecretBox
+from exactdocs.bootstrap.cli import main as cli
 from exactdocs.bootstrap.cli import move_to_postgres as move
-from exactdocs.bootstrap.cli.main import main as cli
 from exactdocs.bootstrap.cli.move_to_postgres import (
     MoveError,
     _rowid,

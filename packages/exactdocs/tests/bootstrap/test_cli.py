@@ -4,7 +4,7 @@ import io
 
 import pytest
 
-from exactdocs.bootstrap.cli.main import main as cli
+from exactdocs.bootstrap.cli import main as cli
 from exactdocs.identity.adapters.driven.memory import InMemoryFailedSignInLog
 
 GOOD = "correct horse battery staple"

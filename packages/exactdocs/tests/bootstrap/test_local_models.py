@@ -24,7 +24,7 @@ from exactdocs.bootstrap.ai.models import (
     configured_ai,
 )
 from exactdocs.bootstrap.ai.startup import _warn_undeclared_local, rerank_limits
-from exactdocs.bootstrap.cli.main import main as cli
+from exactdocs.bootstrap.cli import main as cli
 from exactdocs.bootstrap.cli.models_pull import pull
 from exactdocs.bootstrap.constants import (
     CROSS_ENCODER_MAX_TOKENS,

@@ -19,7 +19,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from databases import postgres_database
-from exactdocs.bootstrap.cli.main import main as cli
+from exactdocs.bootstrap.cli import main as cli
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings

@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 from fastmcp import Client
 
+from exactdocs.bootstrap.cli import main as cli
 from exactdocs.bootstrap.cli.client import ClientError, resolve_url
-from exactdocs.bootstrap.cli.main import main as cli
 from exactdocs.bootstrap.cli.mcp_config import render
 from exactdocs.bootstrap.constants import CLIENTS, EXIT_USAGE, SKILL_PATH
 from exactdocs.bootstrap.container import Container
