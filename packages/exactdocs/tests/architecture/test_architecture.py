@@ -216,13 +216,13 @@ def test_kernel_depends_on_nothing_but_the_standard_library(module: str) -> None
     )
 
 
-def test_every_package_says_what_it_holds() -> None:
-    """Each ``__init__.py`` has a docstring that says what goes in the package."""
+def test_every_private_package_says_what_it_holds() -> None:
+    """Ruff's D104 checks public packages only; a ``_``-prefixed one needs a docstring too."""
     roots = (PACKAGE, Path(KERNEL_SRC) / "exactdocs_kernel")
     missing = [
         str(init.relative_to(ROOT.parent))
         for root in roots
-        for init in sorted(root.rglob("__init__.py"))
+        for init in sorted(root.rglob("_*/__init__.py"))
         if ast.get_docstring(ast.parse(init.read_text(encoding="utf-8"))) is None
     ]
     assert not missing, f"add a docstring to: {missing}"
