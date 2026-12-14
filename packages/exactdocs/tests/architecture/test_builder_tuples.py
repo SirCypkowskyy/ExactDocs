@@ -18,7 +18,7 @@ def test_positional_keys_are_reported_in_the_builder_that_returns_them() -> None
             return hyde, agent
         return pair(b'h', b'a')
 """
-    assert [(r.rule, r.symbol, r.line) for r in findings(code, "bootstrap/_keys.py")] == [
+    assert [(r.rule, r.symbol, r.line) for r in findings(code, "bootstrap/access/keys.py")] == [
         ("builder-tuple", "Keys.build.pair", 5)
     ]
 

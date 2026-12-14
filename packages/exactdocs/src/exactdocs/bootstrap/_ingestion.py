@@ -4,9 +4,9 @@ from collections.abc import Mapping
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from exactdocs.bootstrap._instance_secrets import secret_box
+from exactdocs.bootstrap.access.caller import current_person
+from exactdocs.bootstrap.access.instance_secrets import secret_box
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
-from exactdocs.bootstrap.caller import current_person
 from exactdocs.bootstrap.connections import CatalogAndRetrievalForIngestion
 from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE, WEBHOOK_SECRETS_PURPOSE
 from exactdocs.bootstrap.settings import Settings

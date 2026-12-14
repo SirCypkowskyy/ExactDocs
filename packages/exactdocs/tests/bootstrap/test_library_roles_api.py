@@ -24,7 +24,7 @@ from pydantic import SecretStr
 from sqlalchemy import text
 
 from app_lifespan import serving
-from exactdocs.bootstrap.caller import bind_caller
+from exactdocs.bootstrap.access.caller import bind_caller
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings

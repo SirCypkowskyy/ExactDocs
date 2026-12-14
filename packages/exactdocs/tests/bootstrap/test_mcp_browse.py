@@ -13,7 +13,8 @@ from fastmcp import Client, FastMCP
 from fastmcp.server.auth import AccessToken
 from mcp.shared.exceptions import MCPError as McpError
 
-from exactdocs.bootstrap import caller, cli
+from exactdocs.bootstrap import cli
+from exactdocs.bootstrap.access import caller
 from exactdocs.bootstrap.constants import APP_RENDERER_URI, RESOURCE_NOT_FOUND
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.mcp import build_mcp, build_stdio_mcp

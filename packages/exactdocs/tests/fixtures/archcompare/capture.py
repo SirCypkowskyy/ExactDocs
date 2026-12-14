@@ -33,7 +33,7 @@ try:  # ruff: ignore[too-many-statements-in-try-clause]
     from exactdocs.bootstrap.container import Container
     from exactdocs.bootstrap.http import create_app
     from exactdocs.bootstrap.mcp import build_mcp
-    from exactdocs.bootstrap.rest import v1_openapi_json
+    from exactdocs.bootstrap.serving.rest import v1_openapi_json
     from exactdocs.bootstrap.settings import AiSettings, Settings
     from exactdocs.retrieval.dtos import QueryDocsQuery, SearchDocsQuery
     from exactdocs.retrieval.models import FallbackReason, RetrievalMode, TagMatch

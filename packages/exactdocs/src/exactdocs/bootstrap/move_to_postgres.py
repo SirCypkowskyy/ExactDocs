@@ -52,6 +52,7 @@ from sqlalchemy.exc import ArgumentError, DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from sqlalchemy.types import TypeEngine
 
+from exactdocs.bootstrap.access.secret_box import FernetSecretBox, read_key_file
 from exactdocs.bootstrap.constants import (
     KEY_FILE,
     MIGRATION_LOCK,
@@ -67,7 +68,6 @@ from exactdocs.bootstrap.constants import (
     MOVE_TARGET_PREFIXES,
 )
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.secret_box import FernetSecretBox, read_key_file
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import (
     StartupError,

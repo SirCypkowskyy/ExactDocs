@@ -23,6 +23,7 @@ from alembic import command
 from sqlalchemy import Connection
 
 from exactdocs.bootstrap import backup, cli
+from exactdocs.bootstrap.access.secret_box import FernetSecretBox
 from exactdocs.bootstrap.backup import BackupError, create_backup, restore_backup
 from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE as CREDENTIALS
 from exactdocs.bootstrap.constants import (
@@ -33,7 +34,6 @@ from exactdocs.bootstrap.constants import (
     MANIFEST_MEMBER,
 )
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.secret_box import FernetSecretBox
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import alembic_config, open_database, schema_head
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteCredentialVault

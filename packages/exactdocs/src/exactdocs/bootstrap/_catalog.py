@@ -2,8 +2,8 @@
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from exactdocs.bootstrap.access.unrestricted import OpenAccess
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
-from exactdocs.bootstrap.open_access import OpenAccess
 from exactdocs.catalog import CatalogModule
 from exactdocs.catalog.adapters.driven.sqlite import (
     SqliteArticleCounts,

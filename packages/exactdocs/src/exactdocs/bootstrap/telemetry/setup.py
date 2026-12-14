@@ -32,7 +32,7 @@ from exactdocs.bootstrap.constants import (
     SDK_MODULE,
     UNTRACED_PATHS,
 )
-from exactdocs.bootstrap.rest import ErrorResponse
+from exactdocs.bootstrap.serving.rest import ErrorResponse
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.ingestion.models import Job, JobKind
 from exactdocs.ingestion.ports.driven import JobHandler, JobProgress

@@ -3,26 +3,26 @@
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from exactdocs.bootstrap._identity import WiredIdentity
-from exactdocs.bootstrap._instance_secrets import secret_box
-from exactdocs.bootstrap.bridges import (
-    IdentityAccessPolicy,
-    IdentityLeaderboardPeople,
-    IdentitySearchers,
-)
-from exactdocs.bootstrap.caller import (
+from exactdocs.bootstrap.access.caller import (
     current_account_id,
     current_api_identity,
     current_external_identity,
 )
-from exactdocs.bootstrap.constants import SIGN_IN_TOKENS_PURPOSE
-from exactdocs.bootstrap.network.clients import outbound_network
-from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.sign_in import (
+from exactdocs.bootstrap.access.instance_secrets import secret_box
+from exactdocs.bootstrap.access.sign_in import (
     SignInStandIns,
     cloudflare_access,
     sign_in_client,
     sign_in_providers,
 )
+from exactdocs.bootstrap.bridges import (
+    IdentityAccessPolicy,
+    IdentityLeaderboardPeople,
+    IdentitySearchers,
+)
+from exactdocs.bootstrap.constants import SIGN_IN_TOKENS_PURPOSE
+from exactdocs.bootstrap.network.clients import outbound_network
+from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import is_postgres
 from exactdocs.identity import IdentityModule
 from exactdocs.identity.adapters.driven.argon2id import Argon2idPasswordHasher

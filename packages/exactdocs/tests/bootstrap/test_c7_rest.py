@@ -12,7 +12,7 @@ from pydantic import SecretStr
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.mcp import build_mcp
-from exactdocs.bootstrap.rest import v1_openapi
+from exactdocs.bootstrap.serving.rest import v1_openapi
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.dtos import CreateFirstAdminCommand
 from exactdocs.retrieval.constants import CHARS_PER_TOKEN

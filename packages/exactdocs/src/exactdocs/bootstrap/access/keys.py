@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Self
 
-from exactdocs.bootstrap._instance_secrets import (
+from exactdocs.bootstrap.access.instance_secrets import (
     agent_cache_key,
     existing_secret_box,
     hyde_cache_key,
