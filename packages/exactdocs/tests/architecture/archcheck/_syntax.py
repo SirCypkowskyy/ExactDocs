@@ -23,7 +23,7 @@ def name_of(node: ast.expr) -> str:
             return ""
 
 
-def _is_docstring(node: ast.stmt | None) -> bool:
+def is_docstring(node: ast.stmt | None) -> bool:
     """Tell whether a statement is a bare string literal (an attribute docstring).
 
     Args:
@@ -50,7 +50,7 @@ def followed_by_docstring(body: list[ast.stmt]) -> Iterator[tuple[ast.stmt, bool
     """
     for index, node in enumerate(body):
         following = body[index + 1] if index + 1 < len(body) else None
-        yield node, _is_docstring(following)
+        yield node, is_docstring(following)
 
 
 def literal_true(value: ast.expr) -> bool:
