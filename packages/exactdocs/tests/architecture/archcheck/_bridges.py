@@ -6,7 +6,7 @@ from collections.abc import Iterator
 from archcheck._index import Index
 from archcheck._layout import Layout
 from archcheck._statements import statements
-from archcheck.constants import BRIDGE_CLASSES, BRIDGE_DIRECTIONS, BRIDGE_ROOT
+from archcheck.constants import BRIDGE_DIRECTIONS, BRIDGE_ROOT
 from archcheck.diagnostic import Violation
 from archcheck.module import Module
 
@@ -42,7 +42,9 @@ def bridges(module: Module, index: Index) -> Iterator[tuple[str, list[list[str]]
     """
     if module.domain != "bootstrap":
         return
-    inside = module.name == BRIDGE_ROOT or module.name.startswith(BRIDGE_ROOT + ".")
+    package = index.files.get(BRIDGE_ROOT)
+    registered = (package.exports or ()) if package else ()
+    inside = module.name.startswith(BRIDGE_ROOT + ".")
     for node in statements(module.tree):
         if not isinstance(node, ast.ClassDef):
             continue
@@ -50,7 +52,7 @@ def bridges(module: Module, index: Index) -> Iterator[tuple[str, list[list[str]]
         # often use unrelated domain enums inside their methods.
         scopes = (
             [node]
-            if inside or node.name in BRIDGE_CLASSES
+            if inside or node.name in registered
             else [field.annotation for field in node.body if isinstance(field, ast.AnnAssign)]
         )
         evidence = {
@@ -63,7 +65,7 @@ def bridges(module: Module, index: Index) -> Iterator[tuple[str, list[list[str]]
         edges = {(c, p) for c in consumers for p in providers if c != p}
         if (
             not inside
-            and node.name not in BRIDGE_CLASSES
+            and node.name not in registered
             and (
                 not edges
                 or node.name == "Container"
@@ -81,6 +83,15 @@ def bridges(module: Module, index: Index) -> Iterator[tuple[str, list[list[str]]
                     symbol=node.name,
                 )
             )
+        if inside and edges and _misfiled(module, consumers):
+            findings.append(
+                Violation(
+                    path=str(module.path),
+                    line=node.lineno,
+                    rule="bridge-consumer",
+                    symbol=f"{node.name}:{'+'.join(sorted(consumers))}",
+                )
+            )
         for consumer, provider in edges - BRIDGE_DIRECTIONS:
             findings.append(
                 Violation(
@@ -91,6 +102,22 @@ def bridges(module: Module, index: Index) -> Iterator[tuple[str, list[list[str]]
                 )
             )
         yield node.name, [list(edge) for edge in sorted(edges)], findings
+
+
+def _misfiled(module: Module, consumers: set[str]) -> bool:
+    """Compare a packaged bridge's group with the domains it serves.
+
+    Args:
+        module: Source inside the bridge package.
+        consumers: Domains whose driven ports the bridge implements.
+
+    Returns:
+        True for a bridge under another consumer, or one with a single consumer outside its group.
+    """
+    group = module.name.removeprefix(BRIDGE_ROOT).lstrip(".").partition(".")[0].lstrip("_")
+    if group in {consumer for consumer, _ in BRIDGE_DIRECTIONS}:
+        return consumers != {group}
+    return len(consumers) == 1
 
 
 def _wraps_provider(node: ast.ClassDef, module: Module, index: Index, providers: set[str]) -> bool:

@@ -4,7 +4,7 @@ import ast
 from collections.abc import Set as AbstractSet
 from pathlib import Path, PurePosixPath
 
-from archcheck.constants import EXCLUDED_PARTS, PACKAGES
+from archcheck.constants import BUNDLED_WEB, EXCLUDED_PARTS, PACKAGES
 from archcheck.module import Module
 
 
@@ -39,5 +39,6 @@ def read_sources(
             file.read_text(encoding="utf-8", newline=""),
         )
         for file in sorted(packages.glob("*/src/**/*.py"))
-        if exclude.isdisjoint(file.relative_to(packages).parts)
+        if not file.is_relative_to(packages / BUNDLED_WEB)
+        and exclude.isdisjoint(file.relative_to(packages).parts)
     ]

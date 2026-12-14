@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { analyze } from "./architecture.mjs";
+import { analyze, isSource } from "./architecture.mjs";
 
 function rules(body, path = "src/features/search/example.tsx") {
   return analyze({ [path]: body }).diagnostics.map((d) => d.rule);
@@ -106,4 +106,25 @@ it("allows fixed data in shared config only under the documented path", () => {
   expect(rules("export const LIMIT = 7;", "src/features/x/config/env.ts")).toEqual([
     "misplaced-constant",
   ]);
+});
+
+it("checks authored helpers in test directories and excludes only test files and setup", () => {
+  const paths = [
+    "src/features/search/tests/helper.ts",
+    "src/test/helper.tsx",
+    "src/__tests__/helper.ts",
+    "src/test/setup.ts",
+    "src/view.test.tsx",
+    "src/view.spec.ts",
+  ];
+  const files = Object.fromEntries(
+    paths.filter(isSource).map((path) => [path, "// line\n".repeat(400)]),
+  );
+  const large = analyze(files).diagnostics.filter((d) => d.rule === "module-size");
+  expect(large.map((d) => d.path).sort()).toEqual(
+    paths
+      .slice(0, 3)
+      .map((path) => `web/${path}`)
+      .sort(),
+  );
 });

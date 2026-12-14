@@ -10,6 +10,7 @@
 | Record | What it decides |
 |---|---|
 | [AI retrieval](ai-retrieval.md) | Models, ranking and Teams sign-in |
+| [Architecture debt](debt.md) | Source limits |
 | [PR comparisons](pr-comparison.md) | Declaring contract changes |
 | [16 KiB page limit](page-size.md) | Page splits and old anchors |
 | [Benchmark history](benchmark-history.md) | Where to find every run |
@@ -20,6 +21,7 @@
 | [Admin rule edits](admin-rule-edits.md) | How sign-in and rule edits preserve the last enabled admin |
 | [Retrieval mode rules](retrieval-mode-rules.md) | Who may use which retrieval mode, the order a search picks its mode in, and what a refusal does |
 | [The one-line notice and the `retrieval` field](retrieval-report.md) | What every result's notice says, how a search result reports the mode, its steps and models, and why the fields it replaced were removed at once |
+| [Answer cache](answer-cache.md) | Which 200 answers stay in a scope |
 | [Hybrid fusion](hybrid-fusion.md) | How hybrid search fuses its halves |
 | [Identifier parts and prefixes in the full-text index](lexical-search.md) | Why SQLite's index ranks by identifiers split in every column and matches long words as prefixes |
 | [The release check](release-check.md) | Why the check for a newer release is off by default, asks PyPI, and goes through the instance's proxy |

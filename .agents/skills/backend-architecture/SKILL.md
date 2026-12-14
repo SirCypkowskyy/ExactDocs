@@ -44,7 +44,7 @@ Full reasoning: `docs/architecture/` (start at `docs/architecture/domains.md`). 
 2. `dtos.py`: query/command + result as frozen Pydantic models; `from_model` classmethods.
 3. `ports/driving.py`: `class DoThing(Protocol): async def __call__(self, query: DoThingQuery) -> DoThingResult: ...`
 4. `ports/driven.py`: any new needs (`async` methods, domain types in and out).
-5. `use_cases.py`: `@dataclass(frozen=True, slots=True, kw_only=True) class DoThingUseCase` with driven ports
+5. `use_cases.py` or `use_cases/`: `@dataclass(frozen=True, slots=True, kw_only=True) class DoThingUseCase` with driven ports
    as fields and `async def __call__`.
 6. `module.py`: add the field `do_thing: DoThing` and build it in `build(...)`.
 7. Adapters: route in `adapters/driving/http.py`, tool in `adapters/driving/mcp.py`
@@ -61,8 +61,15 @@ src/exactdocs/<domain>/
   adapters/__init__.py  adapters/driving/__init__.py  adapters/driven/__init__.py
 ```
 
-Then build it in `bootstrap/container.py` (pick its driven adapters) and expose it in
-`bootstrap/http.py` and `bootstrap/mcp.py`. The architecture tests pick the new folder up
+Large domains can split `use_cases.py` into a `use_cases/` package, as retrieval does.
+Keep public imports stable by re-exporting the names in `__init__.py` and listing them in
+`__all__`.
+
+Then build it in bootstrap (pick its driven adapters) and expose it in `bootstrap/http.py` and
+`bootstrap/mcp.py`. Put the wiring in the private bootstrap module for that area (`_ingestion.py`,
+`_identity_wiring.py`, `_generation.py`, ...) or a new one, and connect cross-domain bridges through
+`bootstrap/connections/`. Keep `bootstrap/container.py` to composing those pieces: the debt check
+fails a PR that adds imports to it. The architecture tests pick the new folder up
 automatically.
 
 ## Persist something (SQLite)
@@ -81,8 +88,12 @@ class SearchableVersions(Protocol):
     async def find(self, library: str, ref: str | None) -> SearchableVersion | None: ...
 ```
 
-In **bootstrap/bridges.py**, implement it with the provider's *driving* port and wire it in
-`container.py`. See `CatalogSearchableVersions`.
+In **bootstrap/bridges/**, implement it with the provider's *driving* port, in a module of its
+own under the consumer's group (`_retrieval/`), and re-export it from the group and from
+`bridges/__init__.py`. Add it to the consumer's connection in **bootstrap/connections/** and
+pass it to the consumer in its builder. Retrieval uses `CatalogForRetrieval` in
+`bootstrap/_read_side.py` (see `CatalogSearchableVersions`). Ingestion uses
+`CatalogAndRetrievalForIngestion` in `bootstrap/_ingestion.py`.
 
 ## Shared code
 

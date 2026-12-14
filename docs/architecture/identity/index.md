@@ -153,5 +153,5 @@ account exists (default deny), and stops asking the database once one does. The 
 
 !!! tip "New read-path wiring"
 
-    Read-side wiring lives in `_build_read_side` in `bootstrap/container.py`. Anything new on the
+    Read-side wiring lives in `ReadSide.build` in `bootstrap/_read_side.py`. Anything new on the
     read path goes there so stdio inherits it.

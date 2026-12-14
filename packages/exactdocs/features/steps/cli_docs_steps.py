@@ -9,7 +9,7 @@ from behave.runner import Context
 
 from exactdocs.bootstrap.client import ClientConfig, store
 from exactdocs_kernel import NOTICE
-from steps.mcp_steps import call_tool
+from steps.mcp_steps import call_tool, listed_ids
 
 
 @given("the CLI holds that token")
@@ -35,7 +35,7 @@ def step_library(context: Context, name: str, query: str) -> None:
     assert context.output.startswith(NOTICE)
     call_tool(context, "resolve-library-id", {"libraryName": name, "query": query})
     listing = context.mcp_result.content[1].text
-    mcp_ids = re.findall(r"^- Context7-compatible library ID: (.+)$", listing, re.MULTILINE)
+    mcp_ids = listed_ids(listing)
     ours = re.findall(r"^ +Context7-compatible library ID: (.+)$", context.output, re.MULTILINE)
     assert ours == mcp_ids
     assert ours[0] == "/fixture/docs-repo"

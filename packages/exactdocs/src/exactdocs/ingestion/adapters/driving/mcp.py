@@ -66,7 +66,7 @@ from exactdocs.ingestion.errors import (
     VersionExistsError,
     VersionImportingError,
 )
-from exactdocs.ingestion.models import JobState, RepositoryUrl, SyncStatus
+from exactdocs.ingestion.models import JobState, PathSelection, RepositoryUrl, SyncStatus
 from exactdocs.ingestion.ports.driving import (
     AddLibrary,
     AddVersion,
@@ -480,24 +480,20 @@ class _Adder:
     async def _replace_paths(
         self, known: KnownLibrary, ref: str | None, paths: list[str]
     ) -> list[str]:
-        """Replace the include paths of a library with no imported version, then import again.
+        """Retry an empty library with new paths, keeping exclusions and tag rules.
 
-        The exclude paths and tag rules stay. ``update_library_settings`` refuses a caller who
-        may not configure the library. With no ``ref`` the refs of its latest failed imports
-        (``MAX_STATUS_JOBS``) are queued again, newest first; one the repository no longer has
-        is named, not queued.
+        Pin an explicit ref first. Otherwise save paths once and retry failed refs newest first.
 
         Args:
             known: The library; it has no imported version.
-            ref: The version to import; ``None`` for the refs whose import failed.
+            ref: Pin this version before saving paths, or retry each failed import.
             paths: The new include paths.
 
         Returns:
             The paths as stored, then one line per version.
-
-        Raises:
-            UnknownRefError: The ``ref`` given names nothing in the repository.
         """
+        if ref is not None:
+            return await self._add_version(known, ref, paths)
         updated = await self.update_library_settings(
             UpdateLibrarySettingsCommand(
                 library=known.id,
@@ -507,15 +503,13 @@ class _Adder:
             )
         )
         lines = [f"paths of {known.id}: {', '.join(updated.include_paths)}"[:MAX_ANSWER_PATHS]]
-        refs = [ref] if ref is not None else await self._failed_refs(known.id)
+        refs = await self._failed_refs(known.id)
         if not refs:
             return [*lines, *await self._busy(known.id, None)]
         for each in refs:
             try:
                 lines.extend(await self._add_version(known, each))
             except UnknownRefError:
-                if ref is not None:
-                    raise
                 # a failed ref the repository no longer has must not stop the others
                 lines.append(f"not queued: {known.id}@{_ref(each)}, {UnknownRefError.code}")
         return lines
@@ -536,12 +530,15 @@ class _Adder:
         )
         return list(dict.fromkeys(job.version for job in page.jobs if job.version))
 
-    async def _add_version(self, known: KnownLibrary, ref: str) -> list[str]:
+    async def _add_version(
+        self, known: KnownLibrary, ref: str, paths: list[str] | None = None
+    ) -> list[str]:
         """Queue a version unless it is indexed or importing already.
 
         Args:
             known: The library.
             ref: The version.
+            paths: Replacement includes for a retry before the first import.
 
         Returns:
             The queued import, the indexed version, or the import in progress.
@@ -552,13 +549,20 @@ class _Adder:
         try:
             added = await _respelling(
                 ref,
-                lambda r: self.add_version(AddVersionCommand(library=known.id, ref=r or ref)),
+                lambda r: self.add_version(
+                    AddVersionCommand(library=known.id, ref=r or ref, include_paths=paths)
+                ),
             )
         except VersionExistsError as exc:
             return [_indexed(known, exc.ref)]
         except VersionImportingError as exc:
-            return await self._busy(known.id, exc.ref)
-        return [_queued(added.library_id, added.ref, added.commit_sha, added.job_id)]
+            busy = await self._busy(known.id, exc.ref)
+            return busy if paths is None else [*busy, f"paths unchanged: {known.id}"]
+        queued = _queued(added.library_id, added.ref, added.commit_sha, added.job_id)
+        if paths is None:
+            return [queued]
+        saved = ", ".join(PathSelection.of(paths).include)
+        return [f"paths of {known.id}: {saved}"[:MAX_ANSWER_PATHS], queued]
 
     async def _sync(self, known: KnownLibrary) -> list[str]:
         """Re-sync the library's branches.

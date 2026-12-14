@@ -9,7 +9,7 @@ from exactdocs.retrieval.adapters.driven.memory import (
     InMemoryLibraryModes,
     InMemorySearchIndex,
 )
-from exactdocs.retrieval.adapters.driving.mcp import format_library
+from exactdocs.retrieval.adapters.driving._docs_text import format_libraries, format_library
 from exactdocs.retrieval.dtos import (
     ArticleChunksIn,
     ChunkIn,
@@ -321,7 +321,17 @@ def test_the_payload_matches_context7s_text_format() -> None:
         query_hits=1,
     )
 
-    assert format_library(one) == (
+    two = one.model_copy(
+        update={
+            "id": "/acme/refunds",
+            "title": "Refunds",
+            "description": "Money returns.",
+            "source_url": "https://github.com/acme/refunds",
+        }
+    )
+
+    assert format_libraries([one, two]) == (
+        "Available Libraries:\n\n"
         "- Title: Payments\n"
         "- Context7-compatible library ID: /acme/payments\n"
         "- Description: Money moves.\n"
@@ -329,5 +339,18 @@ def test_the_payload_matches_context7s_text_format() -> None:
         "- Articles: 3\n"
         "- Chunks: 9\n"
         "- Versions: v1.3.0, v1.4.0\n"
-        "- Source: https://github.com/acme/payments"
+        "- Source: https://github.com/acme/payments\n"
+        "----------\n"
+        "- Title: Refunds\n"
+        "- Context7-compatible library ID: /acme/refunds\n"
+        "- Description: Money returns.\n"
+        "- Default version: v1.4.0\n"
+        "- Articles: 3\n"
+        "- Chunks: 9\n"
+        "- Versions: v1.3.0, v1.4.0\n"
+        "- Source: https://github.com/acme/refunds"
     )
+
+
+def test_empty_listing_has_no_header() -> None:
+    assert format_libraries([]) == "No libraries found matching the provided name."

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TestRouter } from "@/shared/lib/test-router";
@@ -7,6 +7,7 @@ import { AddLibraryPage } from "./index";
 
 const SHA = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
 const HTTPS = "https://gitlab.example.com/acme/private";
+const OTHER = "https://gitlab.example.com/acme/other";
 const SSH = "git@gitlab.example.com:acme/private.git";
 const TOKEN = ["typed", "access", "value"].join("-");
 // Not a real key: only its shape counts. The body is what must never leak.
@@ -35,7 +36,12 @@ const err = (status: number, error: string, detail = "x"): Reply => ({
   body: { error, detail, fields: [] },
 });
 
-function serve(routes: { check?: (body: Record<string, unknown>) => Reply } = {}) {
+function serve(
+  routes: {
+    beforeAdd?: () => Promise<void>;
+    check?: (body: Record<string, unknown>) => Reply;
+  } = {},
+) {
   const calls: Call[] = [];
   vi.stubGlobal(
     "fetch",
@@ -50,7 +56,7 @@ function serve(routes: { check?: (body: Record<string, unknown>) => Reply } = {}
             status: 200,
             body: {
               host: "gitlab",
-              library_id: "/acme/private",
+              library_id: body.url === OTHER ? "/acme/other" : "/acme/private",
               default_branch: "main",
               host_key_fingerprint: String(body.url).startsWith("git@") ? FINGERPRINT : null,
             },
@@ -73,10 +79,11 @@ function serve(routes: { check?: (body: Record<string, unknown>) => Reply } = {}
         });
       }
       if (url.endsWith("/v1/libraries") && method === "POST") {
+        await routes.beforeAdd?.();
         return reply({
           status: 201,
           body: {
-            library_id: "/acme/private",
+            library_id: body.library_id,
             ref: "main",
             ref_kind: "branch",
             commit_sha: SHA,
@@ -285,6 +292,72 @@ describe("adding a private library", () => {
     await check();
     expect(await screen.findByText(/A token needs an https:\/\/ address/)).toBeInTheDocument();
     expect(calls).toEqual([]);
+  });
+
+  async function pendingAdd() {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const calls = serve({ beforeAdd: () => pending });
+    renderAdd();
+    const adds = () => calls.filter((c) => c.url.endsWith("/v1/libraries") && c.method === "POST");
+    await typeAddress(HTTPS);
+    await userEvent.click(screen.getByLabelText("This repository is private"));
+    const secret = screen.getByLabelText("Access token");
+    await userEvent.type(secret, TOKEN);
+    await check();
+    await userEvent.click(await screen.findByRole("button", { name: "Add library" }));
+    await waitFor(() => expect(adds()).toHaveLength(1));
+
+    return {
+      adds,
+      calls,
+      finish: () =>
+        act(async () => {
+          release();
+          await pending;
+        }),
+    };
+  }
+
+  it("clears the submitted token after an address keystroke is undone", async () => {
+    const { finish, calls } = await pendingAdd();
+    const address = screen.getByLabelText("Repository address");
+    await userEvent.type(address, "x{Backspace}");
+    expect(address).toHaveValue(HTTPS);
+    await check();
+    await screen.findByLabelText("Library ID");
+    await finish();
+    await waitFor(() => expect(screen.getByLabelText("Access token")).toHaveValue(""));
+
+    // Preview uses the checked copy, independently of the input.
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findAllByText("1 file matches.");
+    const preview = calls.find((c) => c.url.endsWith("/v1/repositories/preview"));
+    expect(preview?.body).toMatchObject({ url: HTTPS });
+    expect(preview?.body).not.toHaveProperty("credential");
+  });
+
+  it("keeps a newly checked token when the previous add succeeds late", async () => {
+    const { finish, adds } = await pendingAdd();
+    const next = `${TOKEN}-next`;
+    await userEvent.clear(screen.getByLabelText("Repository address"));
+    await typeAddress(OTHER);
+    const secret = screen.getByLabelText("Access token");
+    await userEvent.clear(secret);
+    await userEvent.type(secret, next);
+    await check();
+    expect(await screen.findByLabelText("Library ID")).toHaveValue("/acme/other");
+    await finish();
+    expect(screen.getByLabelText("Access token")).toHaveValue(next);
+
+    await userEvent.click(screen.getByRole("button", { name: "Add library" }));
+    await screen.findByRole("button", { name: "Add another" });
+    expect(adds().map((c) => c.body)).toMatchObject([
+      { url: HTTPS, credential: { kind: "token", token: TOKEN } },
+      { url: OTHER, credential: { kind: "token", token: next } },
+    ]);
   });
 
   it("starts over when the token changes after a check", async () => {

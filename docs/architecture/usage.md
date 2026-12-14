@@ -54,7 +54,7 @@ The nightly upkeep runs `PruneUsage`, deleting the days before `EXACTDOCS_USAGE_
 
 ## People are opt-in
 
-- The `People` port (`bootstrap/bridges.py:IdentityLeaderboardPeople`, over identity's
+- The `People` port (`bootstrap/bridges/_usage.py:IdentityLeaderboardPeople`, over identity's
   `FindLeaderboardPeople`) answers which accounts exist, are enabled and set the
   `leaderboard_opt_in` interface preference.
 - Whether the board is on is usage's own setting (`UsagePolicy`); identity only knows who agreed.

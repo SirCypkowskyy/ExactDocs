@@ -219,11 +219,34 @@ def test_only_the_chat_roles_think() -> None:
 # ---------------------------------------------------------------- calls
 
 
+async def test_instance_and_library_bindings_use_the_same_stored_judge_fallback() -> None:
+    roles = InstanceRoles(llm=GEMINI)
+    world = _world(roles)
+    await world.levels.save(ModelRole.LLM, LOW)
+    await world.modes.save(LIB, None, LibraryAi(enabled=False))
+    providers = AiProviders(
+        configured_profiles=(CORP,),
+        roles=roles,
+        library_modes=world.modes,
+        factory=world.factory,
+        thinking_levels=world.levels,
+    )
+
+    assert providers.roles_using(CORP.name) == [ModelRole.LLM, ModelRole.JUDGE]
+    assert [(b.role, b.thinking) for b in await providers.bindings()] == [
+        (ModelRole.LLM, LOW),
+        (ModelRole.JUDGE, LOW),
+    ]
+    assert await providers.model_for(ModelRole.JUDGE, LIB) is None
+    await providers.model_for(ModelRole.JUDGE, "/another/library")
+    assert world.factory.chats == [(GEMINI.model, LOW)]
+
+
 async def test_every_call_of_a_role_gets_the_level_that_applies_to_the_library() -> None:
     roles = InstanceRoles(llm=GEMINI, llm_thinking=LOW)
     world = _world(roles)
     providers = AiProviders(  # what an AI pipeline holds, as the module builds it
-        configured=(CORP,),
+        configured_profiles=(CORP,),
         roles=roles,
         library_modes=world.modes,
         factory=world.factory,
@@ -413,3 +436,22 @@ async def test_a_librarys_own_levels_are_stored_with_it(
     await modes.save(LIB, None, ai)
 
     assert await modes.ai_of(LIB) == ai
+
+
+async def test_role_snapshots_distinguish_configured_and_stored_thinking() -> None:
+    roles = InstanceRoles(llm=GEMINI)
+    world = _world(roles)
+    await world.levels.save(ModelRole.LLM, LOW)
+    providers = AiProviders(roles=roles, library_modes=world.modes, thinking_levels=world.levels)
+
+    configured = providers.without_stored_thinking(LibraryAi()).get(ModelRole.JUDGE)
+    effective = (await providers.with_stored_thinking(None)).get(ModelRole.JUDGE)
+    assert configured is not None
+    assert configured.thinking is None
+    assert effective is not None
+    assert effective.thinking == LOW
+
+    await world.modes.save(LIB, None, LibraryAi(llm_thinking=MINIMAL))
+    overridden = (await providers.with_stored_thinking(LIB)).get(ModelRole.JUDGE)
+    assert overridden is not None
+    assert overridden.thinking == MINIMAL

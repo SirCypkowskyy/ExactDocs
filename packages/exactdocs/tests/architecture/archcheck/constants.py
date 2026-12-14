@@ -8,9 +8,9 @@ from typing import Final
 
 PACKAGES: Final[Path] = Path(__file__).resolve().parents[4]
 """Root of the Python workspace."""
-GENERATED_PARTS: Final[frozenset[str]] = frozenset({"_web"})
-"""Exclude bundled web code everywhere. Handwritten revisions still need duplicate checks."""
-EXCLUDED_PARTS: Final[frozenset[str]] = GENERATED_PARTS | {"migrations"}
+BUNDLED_WEB: Final[Path] = Path("exactdocs/src/exactdocs/_web")
+"""Only the ignored bundle below packages, never a namesake in another domain."""
+EXCLUDED_PARTS: Final[frozenset[str]] = frozenset({"migrations"})
 """Alembic revision conventions differ from those of the application."""
 FIXTURES: Final[Path] = Path(__file__).resolve().parents[1] / "fixtures" / "conventions"
 """Sources used to pin convention diagnostics."""
@@ -144,41 +144,6 @@ DATA_BASES: Final[set[str]] = ENUM_BASES | {
 }
 """Data and enumeration bases recognized on declaration layers."""
 
-BRIDGE_CLASSES: Final[set[str]] = {
-    "CatalogActiveManifests",
-    "CatalogArticleSuggestions",
-    "CatalogArticleTitles",
-    "CatalogCollector",
-    "CatalogCreationIds",
-    "CatalogDefaultVersions",
-    "CatalogImportedTags",
-    "CatalogInstructionFiles",
-    "CatalogKnownLibraries",
-    "CatalogLibraries",
-    "CatalogLibraryIds",
-    "CatalogLibraryLogos",
-    "CatalogLibrarySettings",
-    "CatalogLibrarySources",
-    "CatalogLibraryVersions",
-    "CatalogManualTags",
-    "CatalogNewLibraries",
-    "CatalogRemovals",
-    "CatalogRenamedPaths",
-    "CatalogSearchableVersions",
-    "CatalogStoredArticles",
-    "CatalogVersionArticles",
-    "CatalogVersionCopier",
-    "CatalogVersionPublisher",
-    "IdentityAccessPolicy",
-    "IdentityLeaderboardPeople",
-    "IdentitySearchers",
-    "RetrievalChunkIndex",
-    "RetrievalCollector",
-    "RetrievalGuidancePolicy",
-    "RetrievalVersionEmbedder",
-}
-"""Registered bridge implementations. A move cannot silently drop one."""
-
 DATABASE_LIBRARIES: Final[list[str]] = [
     "sqlalchemy*",
     "alembic*",
@@ -209,3 +174,35 @@ FRAMEWORKS: Final[list[str]] = [
 """Framework patterns shared by ArchUnit and the resolved dependency report."""
 PYDANTIC_LAYERS: Final[tuple[str, ...]] = ("models", "errors")
 """Layers that cannot depend on Pydantic."""
+
+DEBT: Final[Path] = Path("packages/exactdocs/tests/architecture/debt.tsv")
+"""Flat ledger of every finding. Read only from a base that predates the shards."""
+DEBT_SHARDS: Final[Path] = DEBT.with_suffix("")
+"""Directory of committed findings, one sorted file per owner and one row per offending symbol."""
+DEBT_OWNERS: Final[dict[str, str]] = {
+    "bootstrap": "packages/exactdocs/src/exactdocs/bootstrap/",
+    "catalog": "packages/exactdocs/src/exactdocs/catalog/",
+    "identity": "packages/exactdocs/src/exactdocs/identity/",
+    "ingestion": "packages/exactdocs/src/exactdocs/ingestion/",
+    "retrieval": "packages/exactdocs/src/exactdocs/retrieval/",
+    "usage": "packages/exactdocs/src/exactdocs/usage/",
+    "kernel": "packages/exactdocs-kernel/",
+    "web": "web/",
+}
+"""Source prefix behind each shard. A path outside all of them cannot carry debt."""
+DEBT_LIMITS: Final[dict[str, int]] = {
+    "module-size": MAX_LINES,
+    "builder-inputs": MAX_OUT,
+    "builder-origins": MAX_OUT,
+}
+"""Numeric thresholds. Other violations count once per occurrence."""
+PINNED_DEBT_LIMITS: Final[dict[str, int]] = {
+    "module-size": 300,
+    "builder-inputs": 15,
+    "builder-origins": 15,
+}
+"""Reviewed limits, independent of the thresholds loaded from web/scripts/constants.json."""
+CANDIDATE: Final[Path] = Path("reports/debt")
+"""Proposed shards for reviewing reductions after running the check."""
+CHECKER: Final[Path] = DEBT.with_name("check_debt.py")
+"""Presence in the base tree distinguishes an enforced comparison from initial adoption."""

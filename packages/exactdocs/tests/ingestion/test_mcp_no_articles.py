@@ -196,10 +196,12 @@ async def test_paths_replace_those_of_a_library_with_no_version_and_import_again
 
 async def test_a_ref_given_with_the_paths_is_the_one_imported() -> None:
     known = KnownLibrary(id=LIBRARY, source_url="https://github.com/keycloak/keycloak")
-    recorder = Recorder(failed=["main"])
-    lines = await _adder(recorder, known)(LIBRARY, "26.0.0", ["docs/"])
+    recorder = Recorder(failed=["main"], gone=frozenset({"v26.0.0"}))
+    lines = await _adder(recorder, known)(LIBRARY, "v26.0.0", ["docs/"])
     assert lines[-1] == f"queued {LIBRARY}@26.0.0 (abcdef0), job job-2"
     assert [v.ref for v in recorder.versions] == ["26.0.0"]
+    assert recorder.versions[0].include_paths == ["docs/"]
+    assert not recorder.settings
 
 
 async def test_paths_for_a_library_with_a_version_are_refused() -> None:
@@ -220,3 +222,12 @@ async def test_a_failed_ref_the_repository_no_longer_has_does_not_stop_the_other
         f"not queued: {LIBRARY}@gone, unknown_ref",
         f"queued {LIBRARY}@main (abcdef0), job job-2",
     ]
+
+
+async def test_unknown_explicit_ref_never_changes_paths() -> None:
+    known = KnownLibrary(id=LIBRARY, source_url="https://github.com/keycloak/keycloak")
+    recorder = Recorder(failed=["main"], gone=frozenset({"26.0.0", "v26.0.0"}))
+    with pytest.raises(UnknownRefError):
+        await _adder(recorder, known)(LIBRARY, "26.0.0", ["docs/"])
+    assert recorder.settings == []
+    assert recorder.versions == []

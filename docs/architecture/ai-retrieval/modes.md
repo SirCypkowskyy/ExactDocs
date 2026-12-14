@@ -30,7 +30,7 @@
 - puts the configured profiles (read-only, injected by bootstrap from `EXACTDOCS_AI__...` and the
   `EXACTDOCS_CONFIG_FILE` TOML) in front of the `ProviderProfiles` port (`retrieval_ai_providers`,
   managed over REST);
-- implements `ModelRoles` (`ProfileModelRoles`): a role counts when it resolves to an existing
+- implements `ModelRoles` directly: a role counts when it resolves to an existing
   profile, and a library with AI off has none.
 
 Keys sent over REST go through retrieval's `SecretBox` port, which bootstrap fills with the Fernet
@@ -101,7 +101,7 @@ cheaper one did.
     3. limits the registry to what the caller may use (`ModePolicy`, #731): the mode rules
        (`[ai.mode_rules]`, then `ModeSettings`, `retrieval_mode_rules`) matched against the
        caller's role and groups, which the `Searchers` port gets from identity's `GetMemberships`
-       through `IdentitySearchers` in `bootstrap/bridges.py`. Identity is asked only while a rule
+       through `IdentitySearchers` in `bootstrap/bridges/`. Identity is asked only while a rule
        exists;
     4. picks the mode: the call's, else the account's own (`retrieval_account_modes`), else the
        library's (`LibraryModes` port, `retrieval_library_settings`), else the instance's

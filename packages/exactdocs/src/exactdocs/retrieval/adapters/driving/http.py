@@ -13,7 +13,7 @@ from fastapi.responses import PlainTextResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 from pydantic.alias_generators import to_camel
 
-from exactdocs.retrieval.adapters.driving.mcp import format_docs
+from exactdocs.retrieval.adapters.driving._docs_text import format_docs
 from exactdocs.retrieval.constants import (
     _AT_VERSION,
     C7_VERSIONS_DESCRIPTION,

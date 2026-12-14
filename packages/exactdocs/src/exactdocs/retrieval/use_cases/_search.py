@@ -1,3 +1,8 @@
+"""Search and the remaining retrieval use cases.
+
+Embedding, spend, mode rules and external indexes still need separate modules.
+"""
+
 import asyncio
 import logging
 import math
@@ -6,7 +11,6 @@ from contextlib import AbstractContextManager, nullcontext, suppress
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from functools import partial
-from typing import NoReturn
 
 from exactdocs.retrieval.constants import (
     AGENT_CHUNK_CHARS,
@@ -43,7 +47,6 @@ from exactdocs.retrieval.constants import (
     NO_VECTOR_STORE,
     PATH_PREFIX_POOL,
     PHRASE_POOL,
-    POINTER_TEXT,
     QUERY_DOCS,
     QUERY_DOCS_CANDIDATES,
     QUERY_EMBEDDING_TIMEOUT,
@@ -56,7 +59,6 @@ from exactdocs.retrieval.constants import (
     RULES_SHARE,
     SEARCH_ALL,
     SEARCH_DOCS,
-    SECTION_FRAMING_CHARS,
     SPEND_INSTANCE_ID,
     SPEND_SCOPE_EMBEDDING,
     SPEND_SCOPE_INSTANCE,
@@ -77,7 +79,6 @@ from exactdocs.retrieval.dtos import (
     ArticleOutlineOut,
     ArticleOutlineQuery,
     BudgetOut,
-    CheckProviderCommand,
     ChunkHeadingOut,
     ChunkOut,
     ChunkSetsOut,
@@ -110,16 +111,11 @@ from exactdocs.retrieval.dtos import (
     LibraryRetrievalOut,
     LibrarySearchResultOut,
     ListModeRulesQuery,
-    ModelCheckOut,
-    ModelChecksOut,
     ModeRuleOut,
     ModeRulesOut,
     ModesOut,
     ModeStatusOut,
     OpenEmbeddingSpaceCommand,
-    ProviderListOut,
-    ProviderNameQuery,
-    ProviderOut,
     PrunedHypothesesOut,
     QueryDocsQuery,
     QueryDocsResult,
@@ -137,10 +133,7 @@ from exactdocs.retrieval.dtos import (
     RetagArticlesCommand,
     RetaggedChunks,
     RetrievalOut,
-    RoleListOut,
-    RoleOut,
     SaveModeRuleCommand,
-    SaveProviderCommand,
     ScopeUsageOut,
     SearchAllQuery,
     SearchAllResult,
@@ -152,7 +145,6 @@ from exactdocs.retrieval.dtos import (
     SetAccountRetrievalCommand,
     SetChunkOut,
     SetLibraryRetrievalCommand,
-    SetRoleThinkingCommand,
     SpendHistoryEntryOut,
     SpendHistoryOut,
     SpendHistoryQuery,
@@ -175,25 +167,16 @@ from exactdocs.retrieval.errors import (
     HypothesisCacheError,
     IndexBackendUnavailableError,
     InvalidJudgmentError,
-    InvalidProviderError,
     InvalidVectorError,
     LibraryAccessDeniedError,
     LlmBudgetReachedError,
     LlmFailedError,
     ModeNotAllowedError,
     MovedSection,
-    NothingToCheckError,
-    ProviderExistsError,
-    ProviderInUseError,
-    ProviderReadOnlyError,
     ProviderUnsupportedError,
     RerankerError,
     RetiredEmbeddingSpaceError,
-    RoleConfiguredError,
-    RoleTakesNoThinkingError,
-    SecretKeyRequiredError,
     StaleChunkError,
-    ThinkingUnsupportedError,
     UnavailableModeError,
     UnknownEmbeddingSpaceError,
     UnknownIndexVersionError,
@@ -247,9 +230,7 @@ from exactdocs.retrieval.models import (
     IndexDrift,
     IndexedManifest,
     IndexKind,
-    InstanceRoles,
     JudgedCandidate,
-    KeySource,
     LibraryAi,
     LlmStep,
     ManifestChunk,
@@ -257,7 +238,6 @@ from exactdocs.retrieval.models import (
     ManifestPaths,
     ManifestStatus,
     ModeChoice,
-    ModelCheck,
     ModelPrice,
     ModelRef,
     ModelRole,
@@ -272,8 +252,6 @@ from exactdocs.retrieval.models import (
     PendingChunks,
     PipelineAnswer,
     PipelineRequest,
-    ProfileOrigin,
-    ProviderKind,
     ProviderProfile,
     QuotedPhrases,
     ReachedBudget,
@@ -284,7 +262,6 @@ from exactdocs.retrieval.models import (
     RerankWith,
     ResultGrouping,
     RetrievalMode,
-    RoleBinding,
     SearchableVersion,
     SearchEngine,
     SearchHit,
@@ -308,7 +285,6 @@ from exactdocs.retrieval.models import (
     article_chunk_rows,
     article_groups,
     as_float32,
-    bind_role,
     caller_audience,
     checked_vector,
     convex_fusion,
@@ -361,17 +337,14 @@ from exactdocs.retrieval.ports.driven import (
     Libraries,
     LibraryModes,
     LibraryVersions,
-    ModelFactory,
     ModelRoles,
     ModeSettings,
     NativeHybrid,
     NativeRerank,
     Prices,
-    ProviderProfiles,
     RenamedPaths,
     Reranker,
     RetrievalPipeline,
-    RoleThinkingLevels,
     SearchableVersions,
     SearchBackend,
     Searchers,
@@ -379,16 +352,17 @@ from exactdocs.retrieval.ports.driven import (
     SearchIndexMaintenance,
     SearchSpan,
     SearchTracer,
-    SecretBox,
     SpendLedger,
     StoredVectors,
     VectorBackend,
     VectorIndex,
     VersionArticles,
 )
+from exactdocs.retrieval.use_cases._providers import AiProviders, without_thinking
+from exactdocs.retrieval.use_cases._section_cost import section_cost
 from exactdocs_kernel import NOTICE, Clock, SystemClock, inside, respelled, respelled_note
 
-logger = logging.getLogger(__name__)
+logger = logging.getLogger(__package__)
 
 
 async def _confirmed_removals(
@@ -550,24 +524,6 @@ class UntracedSearches:
             mode: The mode that answered.
         """
         del cache, mode
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class NoModelRoles:
-    """Implements ``ports.driven.ModelRoles`` for an instance with no model configured."""
-
-    async def configured(self, library: str, ai: LibraryAi | None = None) -> frozenset[ModelRole]:
-        """Say that no role is set, for any library.
-
-        Args:
-            library: The library searched.
-            ai: The library's overrides being checked.
-
-        Returns:
-            The empty set: BM25 is the only mode.
-        """
-        del library, ai
-        return frozenset()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1297,11 +1253,11 @@ class RetrievalModes:
     policy: ModePolicy = field(default_factory=ModePolicy)
     """The mode rules and the accounts' own modes (#731); by default nothing limits anyone."""
 
-    async def for_caller(self, library: str, ai: LibraryAi | None = None) -> ModeRegistry:
+    async def for_caller(self, library: str | None, ai: LibraryAi | None = None) -> ModeRegistry:
         """Say which modes the account of the current request may name for a library's searches.
 
         Args:
-            library: The library, any letter case; empty for the instance's own roles.
+            library: The library, any letter case; ``None`` for the instance.
             ai: The library's overrides; ``None``: the stored.
 
         Returns:
@@ -1325,14 +1281,14 @@ class RetrievalModes:
         """
         if self.providers is None:
             return {}
-        bound = {role: bind_role(role, self.providers.roles, ai) for role in roles}
-        return {role: b.ref.model for role, b in bound.items() if b is not None}
+        bindings = self.providers.without_stored_thinking(ai)
+        return {role: b.ref.model for role in roles if (b := bindings.get(role)) is not None}
 
-    async def registry(self, library: str, ai: LibraryAi | None = None) -> ModeRegistry:
+    async def registry(self, library: str | None, ai: LibraryAi | None = None) -> ModeRegistry:
         """Say which modes can run now for a library's searches.
 
         Args:
-            library: The library, any letter case: roles can differ per library.
+            library: Library ID or ``None`` for the instance.
             ai: The library's overrides as they are about to be stored; ``None``: the stored.
 
         Returns:
@@ -3653,7 +3609,7 @@ class GetVectorStoreStateUseCase:
         if vectors is None:
             return VectorStoreStateOut(requirement=None, available=None)
         # A library without overrides: the instance's roles (no library overrides the embedder).
-        roles = await self.modes.roles.configured("", LibraryAi())
+        roles = await self.modes.roles.configured(None)
         if ModelRole.EMBEDDING not in roles:
             return VectorStoreStateOut(requirement=vectors.requirement(), available=None)
         return VectorStoreStateOut(
@@ -3829,26 +3785,6 @@ class ResolveLibraryNameUseCase:
         return ResolvedLibraryOut(name=query.name, id=named_library(query.name, readable).id)
 
 
-def _cost(section: DocSectionOut) -> int:
-    """Characters a section takes in the payload: its parts plus the fixed framing.
-
-    Args:
-        section: The section.
-
-    Returns:
-        Its size in characters.
-    """
-    pointer = len(POINTER_TEXT) if section.too_large else 0
-    return (
-        SECTION_FRAMING_CHARS
-        + len(section.title)
-        + len(section.source)
-        + len(section.chunk_id)
-        + len(section.content)
-        + pointer
-    )
-
-
 def _fit_rules(rules: Sequence[str], room: int) -> list[str]:
     """Take the library's rules in order until one does not fit ``room``; they precede any chunk.
 
@@ -3996,7 +3932,7 @@ class QueryDocsUseCase:
         # A default budget is the measured one (#734), up to the answer size before it; an
         # operator's budget stays a hard cap.
         packed = pack(
-            [(_cost(s), _cost(s.as_pointer())) for s in sections],
+            [(section_cost(s), section_cost(s.as_pointer())) for s in sections],
             budget,
             overhead=budget - room,
             whole_first=not self.token_budget,
@@ -4113,7 +4049,7 @@ class ListModesUseCase:
             The modes available with the instance's roles that the account of the current
             request may use (its mode rules, #731).
         """
-        return ModesOut(modes=list((await self.modes.for_caller("", LibraryAi())).usable()))
+        return ModesOut(modes=list((await self.modes.for_caller(None)).usable()))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -4176,9 +4112,7 @@ class SetLibraryRetrievalUseCase:
             if (reason := self.providers.factory.unsupported(profile)) is not None:
                 raise ProviderUnsupportedError(name, reason)
         # Only the library's own levels are refused here: the instance's were checked when set.
-        await self.providers.refuse_unsupported_thinking(
-            _without_thinking(self.providers.roles), ai
-        )
+        await self.providers.refuse_unsupported_thinking(without_thinking(self.providers.roles), ai)
         mode = None
         if command.mode is not None:
             mode = (await self.modes.registry(library, ai)).check(command.mode)
@@ -4201,7 +4135,7 @@ async def _account_retrieval(modes: RetrievalModes, account: str) -> AccountRetr
         Its own mode, the mode a search without one runs in on a library with no mode of its
         own, and each mode's state for the instance's own roles.
     """
-    registry = await modes.for_caller("", LibraryAi())
+    registry = await modes.for_caller(None)
     own = await modes.policy.own(account)
     choice = registry.choose(asked=None, account=own, library=None, instance=modes.instance_mode)
     return AccountRetrievalOut(
@@ -4255,7 +4189,7 @@ class SetAccountRetrievalUseCase:
         """
         mode = None
         if command.mode is not None:
-            mode = (await self.modes.for_caller("", LibraryAi())).check(command.mode)
+            mode = (await self.modes.for_caller(None)).check(command.mode)
         await self.modes.policy.settings.set_account_mode(command.account, mode)
         return await _account_retrieval(self.modes, command.account)
 
@@ -4281,7 +4215,7 @@ class ListModeRulesUseCase:
             rules=[ModeRuleOut.from_model(rule) for rule in await self.modes.policy.rules()],
             instance_mode=self.modes.instance_mode,
             # Not limited to the operator's own account: a rule is written for other accounts.
-            modes=ModeStatusOut.all_of(await self.modes.registry("", LibraryAi())),
+            modes=ModeStatusOut.all_of(await self.modes.registry(None)),
         )
 
 
@@ -4386,801 +4320,6 @@ def _parse_ref(text: str | None) -> ModelRef | None:
         The reference, or ``None``.
     """
     return None if text is None else ModelRef.parse(text)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class NoStoredThinking:
-    """Implements ``ports.driven.RoleThinkingLevels`` for a process that stores none."""
-
-    async def levels(self) -> Mapping[ModelRole, ThinkingLevel]:
-        """Read nothing.
-
-        Returns:
-            No level.
-        """
-        return {}
-
-    async def save(self, role: ModelRole, level: ThinkingLevel | None) -> None:
-        """Store nothing: such a process serves no REST API.
-
-        Args:
-            role: The role.
-            level: The level.
-        """
-        del role, level
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class NoStoredProfiles:
-    """Implements ``ports.driven.ProviderProfiles`` for a process that stores none (read-only)."""
-
-    async def all(self) -> Sequence[ProviderProfile]:
-        """List nothing.
-
-        Returns:
-            No profile.
-        """
-        return ()
-
-    async def get(self, name: str) -> ProviderProfile | None:
-        """Find nothing.
-
-        Args:
-            name: The name asked for.
-
-        Returns:
-            ``None``.
-        """
-        del name
-        return None
-
-    async def save(self, profile: ProviderProfile) -> None:
-        """Refuse to store.
-
-        Args:
-            profile: The profile.
-
-        Raises:
-            SecretKeyRequiredError: Always; this process cannot store profiles.
-        """
-        del profile
-        raise SecretKeyRequiredError
-
-    async def delete(self, name: str) -> bool:
-        """Delete nothing.
-
-        Args:
-            name: The name asked for.
-
-        Returns:
-            False.
-        """
-        del name
-        return False
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class NoModelFactory:
-    """Implements ``ports.driven.ModelFactory`` for a build that calls no model."""
-
-    def unsupported(self, profile: ProviderProfile) -> str | None:
-        """Say that nothing can be called.
-
-        Args:
-            profile: The profile.
-
-        Returns:
-            A fixed text.
-        """
-        del profile
-        return "this process calls no AI model"
-
-    async def chat_model(
-        self, profile: ProviderProfile, model: str, *, thinking: ThinkingLevel | None = None
-    ) -> object:
-        """Refuse.
-
-        Args:
-            profile: The profile.
-            model: The model.
-            thinking: The level (unused).
-
-        Returns:
-            Nothing: it raises ``ProviderUnsupportedError``.
-        """
-        del thinking
-        return self._refuse(profile, model)
-
-    async def thinking_unsupported(self, profile: ProviderProfile, model: str) -> str | None:
-        """Know nothing about any model.
-
-        Args:
-            profile: The profile.
-            model: The model.
-
-        Returns:
-            ``None``: that cannot be known here.
-        """
-        del profile, model
-        return None
-
-    async def embedder(self, profile: ProviderProfile, model: str) -> object:
-        """Refuse.
-
-        Args:
-            profile: The profile.
-            model: The model.
-
-        Returns:
-            Nothing: it raises ``ProviderUnsupportedError``.
-        """
-        return self._refuse(profile, model)
-
-    async def reranker(self, profile: ProviderProfile, model: str) -> Reranker:
-        """Refuse.
-
-        Args:
-            profile: The profile.
-            model: The model.
-
-        Returns:
-            Nothing: it raises ``ProviderUnsupportedError``.
-        """
-        return self._refuse(profile, model)
-
-    async def release(self, name: str) -> None:
-        """Hold nothing, so release nothing.
-
-        Args:
-            name: The profile's name.
-        """
-        del name
-
-    def _refuse(self, profile: ProviderProfile, model: str) -> NoReturn:
-        """Refuse to build a model.
-
-        Args:
-            profile: The profile.
-            model: The model.
-
-        Raises:
-            ProviderUnsupportedError: Always.
-        """
-        del model
-        raise ProviderUnsupportedError(profile.name, "this process calls no AI model")
-
-    async def check(
-        self,
-        profile: ProviderProfile,
-        model: str,
-        role: ModelRole,
-        *,
-        thinking: ThinkingLevel | None = None,
-    ) -> ModelCheck:
-        """Report that nothing can be called.
-
-        Args:
-            profile: The profile.
-            model: The model.
-            role: The role.
-            thinking: The level (unused).
-
-        Returns:
-            A failed check.
-        """
-        del thinking
-        return ModelCheck(
-            role=role,
-            profile=profile.name,
-            model=model,
-            ok=False,
-            error=self.unsupported(profile),
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class AiProviders:
-    """The instance's AI configuration: profiles (configured and stored), roles and overrides.
-
-    Configured profiles (the environment, the TOML file) are read-only and shadow a stored one of
-    the same name. Everything is read at each call, so a profile edited over the REST API counts
-    at the next one without a restart.
-    """
-
-    configured: Sequence[ProviderProfile] = ()
-    """The environment's and the file's profiles."""
-    stored: ProviderProfiles = field(default_factory=NoStoredProfiles)
-    """The profiles managed over the REST API."""
-    roles: InstanceRoles = field(default_factory=InstanceRoles)
-    """The instance's roles."""
-    library_modes: LibraryModes
-    """Each library's overrides."""
-    factory: ModelFactory = field(default_factory=NoModelFactory)
-    """Turns a profile into a callable model."""
-    box: SecretBox | None = None
-    """Seals keys sent over the REST API; ``None``: they cannot be stored."""
-    thinking_levels: RoleThinkingLevels = field(default_factory=NoStoredThinking)
-    """The roles' thinking levels set over the REST API (#421); a configured level wins."""
-
-    async def instance_roles(self) -> InstanceRoles:
-        """The instance's roles with the thinking levels stored over the REST API.
-
-        A level set in the environment or the configuration file wins over a stored one.
-
-        Returns:
-            The roles.
-        """
-        stored = await self.thinking_levels.levels()
-        return replace(
-            self.roles,
-            llm_thinking=self.roles.llm_thinking or stored.get(ModelRole.LLM),
-            judge_thinking=self.roles.judge_thinking or stored.get(ModelRole.JUDGE),
-        )
-
-    async def bindings(self) -> list[RoleBinding]:
-        """Resolve the instance's roles outside any library, with their thinking levels.
-
-        Returns:
-            One binding per role that is set (the judge may default to the LLM).
-        """
-        roles, defaults = await self.instance_roles(), LibraryAi()
-        return [b for r in ModelRole if (b := bind_role(r, roles, defaults)) is not None]
-
-    async def thinking_of(self, role: ModelRole, ai: LibraryAi) -> ThinkingLevel | None:
-        """Resolve the thinking level a role's calls send for a library.
-
-        Args:
-            role: The role.
-            ai: The library's overrides (the defaults outside any library).
-
-        Returns:
-            The level, or ``None`` for the provider's default.
-        """
-        binding = bind_role(role, await self.instance_roles(), ai)
-        return None if binding is None else binding.thinking
-
-    async def thinking_problem(self, binding: RoleBinding) -> str | None:
-        """Say why a binding's model cannot take its thinking level, when that is known.
-
-        Args:
-            binding: The role, its model and its level.
-
-        Returns:
-            Why not, or ``None`` when it can, has no level, or that cannot be known.
-        """
-        if binding.thinking is None:
-            return None
-        profile = await self.profile(binding.ref.profile)
-        if profile is None or self.factory.unsupported(profile) is not None:
-            return None
-        return await self.factory.thinking_unsupported(profile, binding.ref.model)
-
-    async def refuse_unsupported_thinking(self, roles: InstanceRoles, ai: LibraryAi) -> None:
-        """Refuse thinking levels the models they apply to cannot take.
-
-        Args:
-            roles: The instance's roles, with only the levels being saved.
-            ai: The library's overrides, as they are about to be.
-
-        Raises:
-            ThinkingUnsupportedError: A role's model cannot take its level.
-        """
-        for role in (ModelRole.LLM, ModelRole.JUDGE):
-            binding = bind_role(role, roles, ai)
-            if binding is None or binding.thinking is None:
-                continue
-            if (reason := await self.thinking_problem(binding)) is not None:
-                raise ThinkingUnsupportedError(role.value, str(binding.ref), reason)
-
-    def configured_profile(self, name: str) -> ProviderProfile | None:
-        """Find a configured profile.
-
-        Args:
-            name: Its name.
-
-        Returns:
-            The profile, or ``None``.
-        """
-        return next((p for p in self.configured if p.name == name), None)
-
-    async def profile(self, name: str) -> ProviderProfile | None:
-        """Find a profile: a configured one first, then a stored one.
-
-        Args:
-            name: Its name.
-
-        Returns:
-            The profile, or ``None``.
-        """
-        return self.configured_profile(name) or await self.stored.get(name)
-
-    async def profiles(self) -> list[ProviderProfile]:
-        """List every profile: the configured ones, then the stored ones they do not shadow.
-
-        Returns:
-            The profiles.
-        """
-        names = {p.name for p in self.configured}
-        stored = [p for p in await self.stored.all() if p.name not in names]
-        return [*sorted(self.configured, key=lambda p: p.name), *stored]
-
-    def instance_bindings(self) -> list[RoleBinding]:
-        """Resolve the instance's roles, outside any library.
-
-        Returns:
-            One binding per role that is set (the judge may default to the LLM).
-        """
-        defaults = LibraryAi()
-        return [b for r in ModelRole if (b := bind_role(r, self.roles, defaults)) is not None]
-
-    def roles_using(self, name: str) -> list[ModelRole]:
-        """Name the instance roles set to one of a profile's models.
-
-        Args:
-            name: The profile's name.
-
-        Returns:
-            The roles.
-        """
-        return [b.role for b in self.instance_bindings() if b.ref.profile == name]
-
-    async def configured_roles(self, ai: LibraryAi) -> frozenset[ModelRole]:
-        """Say which roles resolve to an existing profile under some overrides.
-
-        Args:
-            ai: The library's overrides (the defaults outside any library).
-
-        Returns:
-            The roles; empty with AI off.
-        """
-        found: set[ModelRole] = set()
-        for role in ModelRole:
-            binding = bind_role(role, self.roles, ai)
-            if binding is not None and await self.profile(binding.ref.profile) is not None:
-                found.add(role)
-        return frozenset(found)
-
-    async def resolved(
-        self, role: ModelRole, library: str, ai: LibraryAi | None = None
-    ) -> tuple[ModelRef, str] | None:
-        """Find the model a role uses for a library, and its profile's kind.
-
-        Args:
-            role: The role.
-            library: The library ID, any letter case.
-            ai: The library's overrides, when the caller read them already; ``None`` reads them.
-
-        Returns:
-            The model and the kind, or ``None`` when the role does not resolve.
-        """
-        found = await self.profile_for(role, library, ai)
-        return None if found is None else (found[0], found[1].kind.value)
-
-    async def profile_for(
-        self, role: ModelRole, library: str, ai: LibraryAi | None = None
-    ) -> tuple[ModelRef, ProviderProfile] | None:
-        """Find the model a role uses for a library, and its profile as it is now.
-
-        Args:
-            role: The role.
-            library: The library ID, any letter case.
-            ai: The library's overrides, when the caller read them already; ``None`` reads them.
-
-        Returns:
-            The model and the profile, or ``None`` when the role does not resolve.
-        """
-        if ai is None:
-            ai = await self.library_modes.ai_of(library)
-        binding = bind_role(role, self.roles, ai)
-        if binding is None:
-            return None
-        profile = await self.profile(binding.ref.profile)
-        return None if profile is None else (binding.ref, profile)
-
-    async def model_for(self, role: ModelRole, library: str) -> object | None:
-        """Build the model a role uses for a library, from the profile as it is now.
-
-        The path every AI pipeline takes (#91 onwards): resolve the role (the library's override,
-        else the instance's), read the profile (so an edit over the REST API counts at once), and
-        let the factory build it. A library with AI off gets nothing, and nothing is sent.
-
-        Args:
-            role: The role.
-            library: The library ID, any letter case.
-
-        Returns:
-            An opaque handle, or ``None`` when the role does not resolve for the library.
-        """
-        roles = await self.instance_roles()
-        binding = bind_role(role, roles, await self.library_modes.ai_of(library))
-        if binding is None:
-            return None
-        profile = await self.profile(binding.ref.profile)
-        if profile is None:
-            return None
-        match role:
-            case ModelRole.EMBEDDING:
-                return await self.factory.embedder(profile, binding.ref.model)
-            case ModelRole.RERANKER:
-                return await self.factory.reranker(profile, binding.ref.model)
-            case ModelRole.LLM | ModelRole.JUDGE:
-                return await self.factory.chat_model(
-                    profile, binding.ref.model, thinking=binding.thinking
-                )
-
-    async def check(
-        self, binding_role: ModelRole | None, ref: ModelRef, thinking: ThinkingLevel | None = None
-    ) -> ModelCheck:
-        """Make one minimal call, or say why it cannot be made.
-
-        Args:
-            binding_role: The role being checked; ``None`` when not a configured role.
-            ref: The profile and model.
-            thinking: A chat role's thinking level, as its calls send it.
-
-        Returns:
-            The outcome.
-        """
-        role = binding_role or ModelRole.LLM
-        profile = await self.profile(ref.profile)
-        if profile is None:
-            return ModelCheck(
-                role=binding_role,
-                profile=ref.profile,
-                model=ref.model,
-                ok=False,
-                error=f"no AI provider {ref.profile!r}",
-            )
-        if (reason := self.factory.unsupported(profile)) is not None:
-            return ModelCheck(
-                role=binding_role, profile=ref.profile, model=ref.model, ok=False, error=reason
-            )
-        return await self.factory.check(profile, ref.model, role, thinking=thinking)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ProfileModelRoles:
-    """Implements ``ports.driven.ModelRoles`` over the instance's profiles, roles and overrides.
-
-    A role counts when it resolves (the library's override, else the instance's; the judge else
-    the LLM) to a profile that exists. A library with AI off has none.
-    """
-
-    providers: AiProviders
-    """The profiles, the roles and the overrides."""
-
-    async def configured(self, library: str, ai: LibraryAi | None = None) -> frozenset[ModelRole]:
-        """Resolve every role for the library.
-
-        Args:
-            library: The library ID, any letter case.
-            ai: Overrides about to be stored; ``None`` reads the stored ones.
-
-        Returns:
-            The roles its searches may use.
-        """
-        if ai is None:
-            ai = await self.providers.library_modes.ai_of(library)
-        return await self.providers.configured_roles(ai)
-
-
-def _profile_from(
-    command: SaveProviderCommand, key: KeySource, sealed_key: str | None
-) -> ProviderProfile:
-    """Build a stored profile from a REST command.
-
-    Args:
-        command: The command.
-        key: Where its key comes from (``none`` or ``sealed``).
-        sealed_key: The sealed key, if any.
-
-    Returns:
-        The profile (``InvalidProviderError`` when it is not valid for its kind).
-    """
-    return ProviderProfile(
-        name=command.name,
-        kind=ProviderKind.parse(command.name, command.kind),
-        origin=ProfileOrigin.API,
-        base_url=command.base_url,
-        key=key,
-        sealed_key=sealed_key,
-        headers=tuple(command.headers.items()),
-        proxy=command.proxy,
-        request_timeout=command.request_timeout,
-        max_retries=command.max_retries,
-        api_version=command.api_version,
-        project=command.project,
-        location=command.location,
-        credentials_file=command.credentials_file,
-        adc=command.credentials == "adc",
-        platform=command.platform,
-        auth=command.auth,
-        resource=command.resource,
-    )
-
-
-def _provider_out(providers: AiProviders, profile: ProviderProfile) -> ProviderOut:
-    """Describe a profile with the roles that use it.
-
-    Args:
-        providers: The instance's AI configuration.
-        profile: The profile.
-
-    Returns:
-        Its description, without secrets.
-    """
-    return ProviderOut.from_model(
-        profile, providers.roles_using(profile.name), providers.factory.unsupported(profile)
-    )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ListProvidersUseCase:
-    """Implements ``ports.driving.ListProviders``."""
-
-    providers: AiProviders
-    """The instance's AI configuration."""
-
-    async def __call__(self) -> ProviderListOut:
-        """List every profile.
-
-        Returns:
-            The profiles, without keys or header values.
-        """
-        profiles = await self.providers.profiles()
-        return ProviderListOut(providers=[_provider_out(self.providers, p) for p in profiles])
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class GetProviderUseCase:
-    """Implements ``ports.driving.GetProvider``."""
-
-    providers: AiProviders
-    """The instance's AI configuration."""
-
-    async def __call__(self, query: ProviderNameQuery) -> ProviderOut:
-        """Read one profile.
-
-        Args:
-            query: Its name.
-
-        Returns:
-            The profile.
-
-        Raises:
-            UnknownProviderError: There is none of that name.
-        """
-        profile = await self.providers.profile(query.name)
-        if profile is None:
-            raise UnknownProviderError(query.name)
-        return _provider_out(self.providers, profile)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SaveProviderUseCase:
-    """Implements ``ports.driving.SaveProvider``."""
-
-    providers: AiProviders
-    """The instance's AI configuration."""
-
-    async def __call__(self, command: SaveProviderCommand) -> ProviderOut:
-        """Validate the profile, seal its key, store it.
-
-        Args:
-            command: The profile.
-
-        Returns:
-            The stored profile, without its key.
-
-        Raises:
-            ProviderReadOnlyError: A configured profile has the name.
-            ProviderExistsError: ``create`` and a stored profile has the name.
-            SecretKeyRequiredError: A key was sent and nothing can seal it.
-            InvalidProviderError: The profile is not valid for its kind.
-            ProviderUnsupportedError: This installation cannot call it.
-        """
-        providers = self.providers
-        if providers.configured_profile(command.name) is not None:
-            raise ProviderReadOnlyError(command.name)
-        existing = await providers.stored.get(command.name)
-        if command.create and existing is not None:
-            raise ProviderExistsError(command.name)
-        key, sealed = KeySource.NONE, None
-        if command.api_key is not None:
-            plaintext = command.api_key.get_secret_value().strip()
-            if not plaintext:
-                raise InvalidProviderError(command.name, "the key is empty")
-            if providers.box is None:
-                raise SecretKeyRequiredError
-            key, sealed = KeySource.SEALED, providers.box.seal(plaintext)
-        elif command.keep_key and existing is not None and existing.key is KeySource.SEALED:
-            key, sealed = KeySource.SEALED, existing.sealed_key
-        profile = _profile_from(command, key, sealed)
-        kept = command.api_key is None and key is KeySource.SEALED
-        if kept and existing is not None and not existing.same_endpoint(profile):
-            # The stored key never follows a profile to another endpoint.
-            reason = "its endpoint changed: send api_key again (or keep_key false)"
-            raise InvalidProviderError(command.name, reason)
-        if (reason := providers.factory.unsupported(profile)) is not None:
-            raise ProviderUnsupportedError(profile.name, reason)
-        await providers.stored.save(profile)
-        return _provider_out(providers, profile)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class DeleteProviderUseCase:
-    """Implements ``ports.driving.DeleteProvider``."""
-
-    providers: AiProviders
-    """The instance's AI configuration."""
-
-    async def __call__(self, command: ProviderNameQuery) -> None:
-        """Delete a stored profile no instance role uses.
-
-        A library override naming it stops resolving (that role is then not configured for the
-        library) until the profile exists again.
-
-        Args:
-            command: Its name.
-
-        Raises:
-            ProviderReadOnlyError: It is configured in the environment or the file.
-            ProviderInUseError: An instance role uses it.
-            UnknownProviderError: There is none of that name.
-        """
-        if self.providers.configured_profile(command.name) is not None:
-            raise ProviderReadOnlyError(command.name)
-        if roles := self.providers.roles_using(command.name):
-            raise ProviderInUseError(command.name, [r.value for r in roles])
-        if not await self.providers.stored.delete(command.name):
-            raise UnknownProviderError(command.name)
-        await self.providers.factory.release(command.name)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CheckProviderUseCase:
-    """Implements ``ports.driving.CheckProvider``."""
-
-    providers: AiProviders
-    """The instance's AI configuration."""
-
-    async def __call__(self, command: CheckProviderCommand) -> ModelChecksOut:
-        """Call the profile once per role that uses it, or once for the model named.
-
-        Args:
-            command: The profile, and optionally a role and a model.
-
-        Returns:
-            One check per call.
-
-        Raises:
-            UnknownProviderError: There is no such profile.
-            NothingToCheckError: No model was named and no role uses it.
-        """
-        if await self.providers.profile(command.name) is None:
-            raise UnknownProviderError(command.name)
-        if command.role is not None and command.model is not None:
-            ref = ModelRef(profile=command.name, model=command.model)
-            checks = [await self.providers.check(command.role, ref)]
-        else:
-            bindings = [b for b in await self.providers.bindings() if b.ref.profile == command.name]
-            if not bindings:
-                raise NothingToCheckError(command.name)
-            checks = [await self.providers.check(b.role, b.ref, b.thinking) for b in bindings]
-        return ModelChecksOut(checks=[ModelCheckOut.from_model(c) for c in checks])
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CheckRolesUseCase:
-    """Implements ``ports.driving.CheckRoles``."""
-
-    providers: AiProviders
-    """The instance's AI configuration."""
-
-    async def __call__(self) -> ModelChecksOut:
-        """Call every configured instance role once.
-
-        Returns:
-            One check per role that is set.
-        """
-        checks = [
-            await self.providers.check(b.role, b.ref, b.thinking)
-            for b in await self.providers.bindings()
-        ]
-        return ModelChecksOut(checks=[ModelCheckOut.from_model(c) for c in checks])
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ListRolesUseCase:
-    """Implements ``ports.driving.ListRoles``."""
-
-    providers: AiProviders
-    """The instance's AI configuration."""
-
-    async def __call__(self) -> RoleListOut:
-        """Show each instance role.
-
-        Returns:
-            One entry per role, set or not.
-        """
-        roles = await self.providers.instance_roles()
-        return RoleListOut(
-            roles=[await _role_out(self.providers, roles, role) for role in ModelRole]
-        )
-
-
-async def _role_out(providers: AiProviders, roles: InstanceRoles, role: ModelRole) -> RoleOut:
-    """Describe one instance role: its model, its thinking level and whether it can take it.
-
-    Args:
-        providers: The instance's AI configuration.
-        roles: The instance's roles with their stored thinking levels.
-        role: The role.
-
-    Returns:
-        The role.
-    """
-    binding = bind_role(role, roles, LibraryAi())
-    exists = binding is not None and await providers.profile(binding.ref.profile) is not None
-    thinking = roles.thinking(role) if binding is None else binding.thinking
-    return RoleOut(
-        role=role,
-        model=None if binding is None else str(binding.ref),
-        source=None if binding is None else binding.source,
-        profile_exists=exists,
-        thinking=thinking,
-        own_thinking=roles.thinking(role),
-        thinking_configured=providers.roles.thinking(role) is not None,
-        thinking_unsupported=(
-            await providers.thinking_problem(binding) if binding is not None and exists else None
-        ),
-    )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SetRoleThinkingUseCase:
-    """Implements ``ports.driving.SetRoleThinking``."""
-
-    providers: AiProviders
-    """The instance's AI configuration."""
-
-    async def __call__(self, command: SetRoleThinkingCommand) -> RoleOut:
-        """Check the level against the role's model, then store it.
-
-        Args:
-            command: The role and its level.
-
-        Returns:
-            The role as it is now.
-
-        Raises:
-            RoleTakesNoThinkingError: The role is not ``llm`` or ``judge``.
-            RoleConfiguredError: Its level is set in the environment or the configuration file.
-        """
-        role = command.role
-        if not role.thinks:
-            raise RoleTakesNoThinkingError(role.value)
-        if self.providers.roles.thinking(role) is not None:
-            raise RoleConfiguredError(role.value)
-        field_name = f"{role.value}_thinking"
-        roles = replace(await self.providers.instance_roles(), **{field_name: command.thinking})
-        if command.thinking is not None:  # only the level being set is checked
-            only = replace(_without_thinking(roles), **{field_name: command.thinking})
-            await self.providers.refuse_unsupported_thinking(only, LibraryAi())
-        await self.providers.thinking_levels.save(role, command.thinking)
-        return await _role_out(self.providers, roles, role)
-
-
-def _without_thinking(roles: InstanceRoles) -> InstanceRoles:
-    """Drop the instance's thinking levels, keeping its models.
-
-    Args:
-        roles: The roles.
-
-    Returns:
-        The same models with no level.
-    """
-    return replace(roles, llm_thinking=None, judge_thinking=None)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -6377,7 +5516,7 @@ class GetAnswerAvailabilityUseCase:
         reason = None
         if self.answerer is None:
             reason = "this build cannot run the agent"
-        elif await self.providers.profile_for(ModelRole.LLM, "", LibraryAi()) is None:
+        elif await self.providers.profile_for(ModelRole.LLM, None) is None:
             reason = "no llm role is configured"
         elif not _may_use_agent(await self.policy.allowed()):
             reason = "the agentic mode is not allowed for your account"
@@ -6450,7 +5589,7 @@ class AnswerQuestionUseCase:
             ModeNotAllowedError: The caller's mode rules leave out ``agentic``.
         """
         text = SearchText(value=query.question)
-        found = await self.providers.profile_for(ModelRole.LLM, "", LibraryAi())
+        found = await self.providers.profile_for(ModelRole.LLM, None)
         agentic = RetrievalMode.AGENTIC.value
         if self.answerer is None or found is None:
             raise UnavailableModeError(agentic, [], [ModelRole.LLM.value])
@@ -7162,7 +6301,7 @@ class AgenticPipeline:
         ai = ai or await self.providers.library_modes.ai_of(version.library)
         if not ai.enabled:
             return None  # nothing of the library is sent, its question embedding included
-        found = await self.providers.resolved(ModelRole.LLM, version.library, ai)
+        found = await self.providers.profile_for(ModelRole.LLM, version.library, ai)
         if found is None:
             return None
         return await self.cache.lookup(
@@ -7263,17 +6402,17 @@ class AgenticPipeline:
             AgentStoppedError: The run ended without an answer.
         """
         ai = request.library_ai or await self.providers.library_modes.ai_of(library)
-        found = await self.providers.resolved(ModelRole.LLM, library, ai)
+        found = await self.providers.profile_for(ModelRole.LLM, library, ai)
         if found is None:
             raise AgentStoppedError(FallbackReason.MODE_UNAVAILABLE.value, "no llm role")
-        ref, kind = found
+        ref, profile = found
         run = AgentRun(
             question=request.query,
             limit=request.limit,
             bounds=self.bounds,
             budgets=self.spend.budgets_for(ai),
             caller=AiCaller(library=library.casefold(), user=request.caller),
-            price=self.spend.prices.price(ref, kind),
+            price=self.spend.prices.price(ref, profile.kind.value),
         )
         try:
             async with asyncio.timeout(self.bounds.timeout):

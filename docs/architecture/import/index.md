@@ -147,7 +147,7 @@ Details:
       problem naming its target, including when the stored article is reused. No docs build runs.
     - A folder that cannot be listed fails the import.
     - `done`/`total` count the selected files.
-- **Bridges** (`bootstrap/bridges.py`):
+- **Bridges** (`bootstrap/bridges/`):
 
     | Bridge | Calls |
     |---|---|

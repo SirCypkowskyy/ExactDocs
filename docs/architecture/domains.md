@@ -50,9 +50,12 @@ flowchart TD
 1. The consumer declares what it needs as a *driven port* in its own vocabulary
    (`retrieval.ports.driven.SearchableVersions`).
 2. The composition root implements it with a **bridge** that calls the provider's *driving port*
-   (`bootstrap/bridges.py:CatalogSearchableVersions` uses `catalog.ports.driving.GetActiveManifest`
+   (`bootstrap/bridges/`: `CatalogSearchableVersions` uses `catalog.ports.driving.GetActiveManifest`
    and `GetLibrary`).
-3. Neither domain knows the other exists, so a domain can later move to its own package or service
+3. Group bridges by consumer in `bootstrap/connections/`. Retrieval gets its catalog bridges
+   from `CatalogForRetrieval.of(catalog)`. Ingestion needs two providers, so
+   `CatalogAndRetrievalForIngestion` combines both groups and wires removals across them.
+4. Neither domain knows the other exists, so a domain can later move to its own package or service
    without touching the other.
 
 ### Bridges are one-way
@@ -68,8 +71,13 @@ Identity and catalog call no domain for their own needs, and nothing calls inges
 the domain graph has no cycles.
 
 An architecture test (`tests/architecture/test_bridge_direction.py`) reads the imports of every
-bridge class in `bootstrap/bridges.py`: the consumer's `models` / `ports.driven` on one side, the
+bridge class in `bootstrap/bridges/`: the consumer's `models` / `ports.driven` on one side, the
 provider's `ports.driving` / `dtos` on the other. Only the edges above pass.
+
+Each bridge is filed under its consumer: `bridges/_retrieval/`, `bridges/_ingestion/`,
+`bridges/_usage.py`. `IdentityAccessPolicy` serves three consumers, so it sits beside the groups.
+The same test fails a bridge filed under another consumer, and one with a single consumer that
+sits outside its group. Callers import every bridge from `exactdocs.bootstrap.bridges`.
 
 ### When the catalog's answer needs another domain's data
 
@@ -99,8 +107,10 @@ checks it), so none depends on another's adapter to seal a secret.
 - **One key, one context per use.**
     - Every box is built from the same secret key with a `purpose`: the HKDF `info` its Fernet key
       is derived for.
-    - `bootstrap/container.py` builds one box per use and passes it to that domain's adapter, so a
-      text sealed for one use (a table, a domain) never opens in another.
+    - Bootstrap builds one box per use and passes it to that domain's adapter, so a text sealed
+      for one use (a table, a domain) never opens in another. Each builder selects the purpose.
+      `_identity_wiring.py` handles sign-in, `_ingestion.py` handles repository credentials and
+      webhook secrets, and `_ai_startup.py` handles provider keys.
     - Ingestion's repository credentials use `CREDENTIALS_KEY_PURPOSE`
       (`b"exactdocs credentials v1"`, in `bootstrap/constants.py`), the context they were always
       sealed with.
@@ -178,6 +188,8 @@ structure stays the same.
 
 Every domain has exactly these modules. Each may start as a module (`models.py`) and grow into a
 package (`models/__init__.py` + submodules) with the same name. No other top-level names.
+For example, retrieval groups provider and role operations in `use_cases/_providers/`.
+Its `use_cases/__init__.py` re-exports the public names so callers keep their imports.
 
 | Module | Holds | May import |
 |---|---|---|
@@ -187,7 +199,7 @@ package (`models/__init__.py` + submodules) with the same name. No other top-lev
 | `dtos.py` | boundary data: frozen Pydantic models (commands, queries, results)<br/>+ `from_model` mappers | `models`, `errors` |
 | `ports/driving.py` | **driving (primary) ports**: `Protocol`s for use cases the outside world calls | `dtos`, `models`, `errors` |
 | `ports/driven.py` | **driven (secondary) ports**: `Protocol`s for what the domain needs<br/>(repositories, gateways, other domains) | `models`, `errors` |
-| `use_cases.py` | one frozen dataclass per use case, `async __call__`, implements a driving port | all of the above |
+| `use_cases.py` or `use_cases/` | one frozen dataclass per use case, `async __call__`, implements a driving port | all of the above |
 | `module.py` | `<Domain>Module`: `build(**driven_adapters)` returns the wired driving ports | all of the above |
 | `adapters/driving/` | `http.py` (FastAPI router factory), `mcp.py` (FastMCP tool registration), `cli.py` | `ports`, `dtos`<br/>(never `use_cases`/`module`) |
 | `adapters/driven/` | `memory.py`, `sqlite.py`, `postgres.py`, `http_client.py`...<br/>implement driven ports | `ports`, `models`<br/>(never driving adapters) |

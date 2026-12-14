@@ -61,6 +61,10 @@ the library's `admin` role, as in the web UI; its exclude paths, tag rules and c
 indexed library's paths are changed in the web UI. Each answer starts with the notice that ref
 names and other repository text are untrusted data.
 
+When you retry with both `ref` and `paths`, ExactDocs checks the patterns before contacting
+the remote for refs. If that ref is already importing, the retry leaves the paths alone.
+The answer names the existing job and adds a line such as `paths unchanged: /keycloak/keycloak`.
+
 ## When an import finds no articles
 
 `import_status` names a failed job's error code and its message. After `no_articles` it also

@@ -241,6 +241,11 @@ def step_added_paths(context: Context, source: str, paths: str) -> None:
     context.job = answer.rsplit("job ", 1)[1]
 
 
+@when('{who} retries "{source}" at "{ref}" with paths "{paths}" over MCP')
+def step_retry_paths(context: Context, who: str, source: str, ref: str, paths: str) -> None:
+    _call(context, who, "add_docs", {"source": source, "ref": ref, "paths": paths.split(",")})
+
+
 @when('{who} calls add_docs with source "{source}" and the paths "{paths}"')
 def step_add_paths(context: Context, who: str, source: str, paths: str) -> None:
     context.calls_before = context.mirrored_git.calls
@@ -307,6 +312,7 @@ def step_created_log(context: Context, username: str, library: str) -> None:
 def step_second(context: Context) -> None:
     first, second = context.answers[-2:]
     job = first.rsplit("job ", 1)[1]
+    assert "paths unchanged" not in second, second
     assert second.startswith("already importing: /fixture/docs-repo@v1.4.0, job " + job), second
 
 

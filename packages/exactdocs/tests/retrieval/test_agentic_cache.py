@@ -5,13 +5,15 @@ The agent is the real one (pydantic-ai, harness Code Mode, Monty) on a scripted 
 agent run, which tells a cache hit from a run.
 """
 
+import asyncio
 import logging
 import re
-from collections.abc import AsyncIterator, Collection, Sequence
-from contextlib import AbstractContextManager, nullcontext
+from collections.abc import AsyncGenerator, AsyncIterator, Collection, Sequence
+from contextlib import AbstractContextManager, asynccontextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 
+import psycopg
 import pytest
 from opentelemetry.sdk.metrics import MeterProvider
 from opentelemetry.sdk.metrics.export import InMemoryMetricReader, NumberDataPoint
@@ -23,10 +25,12 @@ from pydantic_ai.messages import (
     UserPromptPart,
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
+from sqlalchemy import event
 
 from databases import SQL_BACKENDS
+from exactdocs.bootstrap._instance_secrets import agent_cache_key
 from exactdocs.bootstrap.constants import AGENT_CACHE_PURPOSE, HYDE_CACHE_PURPOSE
-from exactdocs.bootstrap.container import Container, _agent_cache_key
+from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.secret_box import derived_key
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.adapters.driven.ai_explorer import PydanticAiExplorer
@@ -94,6 +98,7 @@ from exactdocs.retrieval.models import (
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports.driven import AgentAnswerCache, Reranker
+from integration import POSTGRES
 from scripted_explorer import ScriptedModels, browsing
 
 LIB = "/acme/payments"
@@ -1417,21 +1422,35 @@ def _answer(
     )
 
 
-@pytest.fixture(params=["memory", *SQL_BACKENDS])
-async def cache(request: pytest.FixtureRequest) -> AsyncIterator[AgentAnswerCache]:
-    """Each cache adapter: in memory, and ``retrieval_agentic_answers`` on each SQL database.
-
-    Yields:
-        The cache.
-    """
-    if request.param == "memory":
-        yield InMemoryAgentAnswerCache()
-        return
+@asynccontextmanager
+async def _sql_cache(request: pytest.FixtureRequest) -> AsyncGenerator[SqliteAgentAnswerCache]:
     if request.param == "postgres":
         request.getfixturevalue("on_postgres")
     container = Container.build(Settings())
     async with container.running(jobs=False):
         yield SqliteAgentAnswerCache(engine=container.engine)
+
+
+@pytest.fixture(params=SQL_BACKENDS)
+async def shared(request: pytest.FixtureRequest) -> AsyncIterator[SqliteAgentAnswerCache]:
+    """The writable SQL store shared with a read-only process."""
+    async with _sql_cache(request) as store:
+        yield store
+
+
+@pytest.fixture(params=["memory", "overlay", *SQL_BACKENDS])
+async def cache(request: pytest.FixtureRequest) -> AsyncIterator[AgentAnswerCache]:
+    """Run the same contract against memory, a read-only overlay and both SQL backends."""
+    if request.param == "memory":
+        yield InMemoryAgentAnswerCache()
+        return
+    async with _sql_cache(request) as store:
+        if request.param == "overlay":
+            # The same question exists in both stores. An older shared copy must lose.
+            await store.put(_answer(FIRST, at=T0 - timedelta(seconds=1)))
+            yield ReadOnlyAgentAnswerCache(shared=store)
+        else:
+            yield store
 
 
 async def test_every_cache_stores_reads_a_scope_and_replaces_by_question(
@@ -1452,8 +1471,12 @@ async def test_every_cache_stores_reads_a_scope_and_replaces_by_question(
     assert await cache.scoped(elsewhere.scope) == [elsewhere]
 
 
-async def test_every_cache_keeps_the_newest_answers_of_a_scope(cache: AgentAnswerCache) -> None:
-    for i in range(AGENT_CACHE_PER_SCOPE + 2):
+@pytest.mark.parametrize("descending", [False, True])
+async def test_every_cache_keeps_the_newest_answers_of_a_scope(
+    cache: AgentAnswerCache, descending: bool
+) -> None:
+    arrivals = range(AGENT_CACHE_PER_SCOPE + 2)
+    for i in reversed(arrivals) if descending else arrivals:
         await cache.put(_answer(f"question {i}", at=T0 + timedelta(seconds=i)))
 
     found = await cache.scoped(_answer(FIRST).scope)
@@ -1476,7 +1499,7 @@ async def test_every_cache_forgets_by_manifest_and_by_library(cache: AgentAnswer
 
 async def test_every_cache_prunes_by_age_model_and_space(cache: AgentAnswerCache) -> None:
     old = _answer("old")
-    fresh = _answer("fresh", at=T0 + timedelta(days=2))
+    fresh = _answer(FIRST, at=T0 + timedelta(days=2))
     retired = _answer("retired", model="corp:retired", at=T0 + timedelta(days=2))
     moved = _answer("moved", similarity="local:m:auto:1", at=T0 + timedelta(days=2))
     moved = replace(moved, scope=replace(moved.scope, fingerprint="e" * 64))
@@ -1488,8 +1511,9 @@ async def test_every_cache_prunes_by_age_model_and_space(cache: AgentAnswerCache
     assert await cache.prune(T0, (), "bm25") == 1  # no model configured: every answer goes
 
 
-async def test_a_read_only_process_reads_shared_answers_and_keeps_its_own() -> None:
-    shared = InMemoryAgentAnswerCache()
+async def test_a_read_only_process_reads_shared_answers_and_keeps_its_own(
+    shared: SqliteAgentAnswerCache,
+) -> None:
     await shared.put(_answer(FIRST))
     cache = ReadOnlyAgentAnswerCache(shared=shared)
 
@@ -1498,7 +1522,7 @@ async def test_a_read_only_process_reads_shared_answers_and_keeps_its_own() -> N
 
     found = await cache.scoped(_answer(FIRST).scope)
     assert [a.created_at for a in found] == [T0 + timedelta(hours=2), T0 + timedelta(hours=1)]
-    assert len(shared.answers) == 1  # the shared store was not written
+    assert await shared.scoped(_answer(FIRST).scope) == [_answer(FIRST)]
     assert await cache.forget_library(LIB) == 2
     assert len(await cache.scoped(_answer(FIRST).scope)) == 1  # the shared one
 
@@ -1510,6 +1534,139 @@ def test_the_cache_key_is_derived_for_its_own_purpose_and_can_be_turned_off() ->
     )
     off = Settings(secret_key=secret)  # off by default
 
-    assert _agent_cache_key(on, create=False) == derived_key(secret, AGENT_CACHE_PURPOSE)
-    assert _agent_cache_key(on, create=False) != derived_key(secret, HYDE_CACHE_PURPOSE)
-    assert _agent_cache_key(off, create=False) is None
+    assert agent_cache_key(on, create=False) == derived_key(secret, AGENT_CACHE_PURPOSE)
+    assert agent_cache_key(on, create=False) != derived_key(secret, HYDE_CACHE_PURPOSE)
+    assert agent_cache_key(off, create=False) is None
+
+
+@pytest.mark.parametrize("descending", [False, True])
+async def test_every_cache_breaks_eviction_ties_by_descending_hash(
+    cache: AgentAnswerCache, descending: bool
+) -> None:
+    answers = sorted(
+        (_answer(f"tied {i}") for i in range(AGENT_CACHE_PER_SCOPE + 1)),
+        key=lambda a: a.question.question_hash,
+        reverse=True,
+    )
+    for answer in answers if descending else reversed(answers):
+        await cache.put(answer)
+    assert await cache.scoped(answers[0].scope) == answers[:-1]
+
+
+async def test_every_cache_ignores_stale_duplicates_and_replaces_exact_ties(
+    cache: AgentAnswerCache,
+) -> None:
+    current = _answer(FIRST)
+    await cache.put(current)
+    await cache.put(replace(current, created_at=T0 - timedelta(seconds=1)))
+    assert await cache.scoped(current.scope) == [current]
+    replacement = replace(current, candidates=12)
+    await cache.put(replacement)
+    assert await cache.scoped(current.scope) == [replacement]
+
+
+async def test_overlay_merges_two_full_stores_before_applying_the_limit(
+    shared: SqliteAgentAnswerCache,
+) -> None:
+    overlay = ReadOnlyAgentAnswerCache(shared=shared)
+    answers = [
+        _answer(f"question {i}", at=T0 + timedelta(seconds=i))
+        for i in range(2 * AGENT_CACHE_PER_SCOPE)
+    ]
+    for i, answer in enumerate(answers):
+        await (shared if i % 2 else overlay).put(answer)
+    assert await overlay.scoped(answers[0].scope) == answers[::-1][:AGENT_CACHE_PER_SCOPE]
+
+
+async def test_overlay_keeps_newer_shared_answer_and_prefers_local_on_an_exact_tie(
+    shared: SqliteAgentAnswerCache,
+) -> None:
+    overlay = ReadOnlyAgentAnswerCache(shared=shared)
+    current = _answer(FIRST)
+    await shared.put(current)
+    await overlay.put(replace(current, created_at=T0 - timedelta(seconds=1)))
+    assert await overlay.scoped(current.scope) == [current]
+    local = replace(current, candidates=12)
+    await overlay.put(local)
+    assert await overlay.scoped(current.scope) == [local]
+    assert await shared.scoped(current.scope) == [current]
+
+
+async def test_memory_global_eviction_uses_age_across_scopes() -> None:
+    store = InMemoryAgentAnswerCache(max_entries=1)
+    newest = _answer(FIRST, manifest="v2")
+    oldest = _answer(FIRST, manifest="v1", at=T0 - timedelta(seconds=1))
+    await store.put(newest)
+    await store.put(oldest)
+    assert await store.scoped(oldest.scope) == []
+    assert await store.scoped(newest.scope) == [newest]
+
+
+@pytest.mark.parametrize("shared", [pytest.param("postgres", marks=POSTGRES)], indirect=True)
+async def test_postgres_trims_concurrent_writes_before_they_commit(
+    shared: SqliteAgentAnswerCache,
+) -> None:
+    for i in range(AGENT_CACHE_PER_SCOPE - 1):
+        await shared.put(_answer(f"initial {i}"))
+    async with asyncio.timeout(15):
+        await _overlap_commits(shared)
+    assert await shared.forget(["m1"]) == AGENT_CACHE_PER_SCOPE
+
+
+async def _overlap_commits(cache: SqliteAgentAnswerCache) -> None:
+    """Pause after trimming until the other writer commits or waits for this transaction.
+
+    Without serialization both writers see only 199 previous entries, trim nothing
+    and leave 201 entries behind. Count the rows via forget, since reads are capped.
+    """
+    trimmed = asyncio.Event()
+    finished = asyncio.Event()
+
+    async def wait_for_writer(driver: psycopg.AsyncConnection) -> None:
+        trimmed.set()
+        async with driver.cursor() as cursor:
+            while not finished.is_set():
+                await cursor.execute(
+                    "SELECT EXISTS (SELECT FROM pg_locks WHERE locktype = 'advisory' "
+                    "AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid)))"
+                )
+                row = await cursor.fetchone()
+                assert row is not None
+                if row[0]:
+                    return
+                await asyncio.sleep(0.005)
+
+    def intercept(connection):
+        if not trimmed.is_set():
+            connection.connection.run_async(wait_for_writer)
+
+    async def second_writer():
+        await trimmed.wait()
+        try:
+            await cache.put(_answer("two"))
+        finally:
+            finished.set()
+
+    engine = cache.engine.sync_engine
+    event.listen(engine, "commit", intercept)
+    try:
+        await asyncio.gather(cache.put(_answer("one")), second_writer())
+    finally:
+        event.remove(engine, "commit", intercept)
+
+
+async def test_overlay_respects_a_lower_local_limit(shared: SqliteAgentAnswerCache) -> None:
+    local = InMemoryAgentAnswerCache(per_scope=1)
+    overlay = ReadOnlyAgentAnswerCache(shared=shared, local=local)
+    newest = _answer(FIRST, at=T0 + timedelta(microseconds=1))
+    await overlay.put(_answer(OTHER))
+    await shared.put(newest)
+    assert await overlay.scoped(newest.scope) == [newest]
+
+
+async def test_every_cache_orders_fractional_and_whole_utc_seconds(cache: AgentAnswerCache) -> None:
+    whole = _answer(FIRST)
+    fraction = _answer(OTHER, at=T0 + timedelta(microseconds=1))
+    for answer in (fraction, whole):
+        await cache.put(answer)
+    assert await cache.scoped(whole.scope) == [fraction, whole]
