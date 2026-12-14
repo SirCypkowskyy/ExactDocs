@@ -190,14 +190,38 @@ DEBT_OWNERS: Final[dict[str, str]] = {
     "web": "web/",
 }
 """Source prefix behind each shard. A path outside all of them cannot carry debt."""
+MAX_MODULES: Final[int] = 9
+"""Python modules allowed side by side in one package directory, not counting ``__init__.py``."""
+MAX_FAMILY: Final[int] = 2
+"""Sibling modules that may share a name prefix before they belong in a subpackage of that name."""
+FAMILY_EXEMPT: Final[frozenset[str]] = frozenset(
+    {"no", "get", "list", "check", "save", "delete", "set", "find", "make", "build"}
+)
+"""First words that are a verb or a negation: one use case each, and none names a package."""
+FILLER_WORDS: Final[tuple[str, ...]] = (
+    "wiring",
+    "utils",
+    "util",
+    "helpers",
+    "helper",
+    "misc",
+    "common",
+    "stuff",
+    "impl",
+)
+"""Last words of a module name that say nothing about what it holds."""
 DEBT_LIMITS: Final[dict[str, int]] = {
     "module-size": MAX_LINES,
+    "package-width": MAX_MODULES,
+    "module-family": MAX_FAMILY,
     "builder-inputs": MAX_OUT,
     "builder-origins": MAX_OUT,
 }
 """Numeric thresholds. Other violations count once per occurrence."""
 PINNED_DEBT_LIMITS: Final[dict[str, int]] = {
     "module-size": 300,
+    "package-width": 9,
+    "module-family": 2,
     "builder-inputs": 15,
     "builder-origins": 15,
 }
@@ -207,12 +231,13 @@ CANDIDATE: Final[Path] = Path("reports/debt")
 CHECKER: Final[Path] = DEBT.with_name("check_debt.py")
 """Presence in the base tree distinguishes an enforced comparison from initial adoption."""
 ADOPTED: Final[Path] = DEBT.with_name("adopted")
-"""Rows reviewed when a rule was added or widened, one file named after each rule (#869, #870).
-
-A base without a file predates that rule as it is checked now.
-"""
-ADOPTED_RULES: Final[frozenset[str]] = frozenset({"builder-tuple", "builder-origins"})
-"""The only rules with such a list. Any other file there would admit debt nobody reviewed."""
+"""One file per rule added after the ratchet, named after the rule, with the rows it found first."""
+ADOPTABLE_RULES: Final[frozenset[str]] = frozenset(
+    {"builder-tuple", "builder-origins", "package-width", "module-family", "module-name"}
+)
+"""Rules added after the ratchet. Only these may have a list in ``adopted/``."""
+ADOPTED_TUPLES: Final[Path] = ADOPTED / "builder-tuple.tsv"
+"""Rows reviewed when the rule in the file name was added (#869). A base without it predates it."""
 DICTATED_RESULTS: Final[frozenset[str]] = frozenset(
     {
         # SQLAlchemy calls it and unpacks the ``(args, kwargs)`` pair.

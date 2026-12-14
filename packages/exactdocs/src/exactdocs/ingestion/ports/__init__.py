@@ -1,3 +1,12 @@
+"""Ports of the ingestion domain, the ``Protocol`` types its use cases are written against.
+
+- ``driving``: what the outside may ask of ingestion. Driving adapters and bridges call these.
+- ``driven``: what ingestion needs from the outside. Driven adapters and bridges implement these.
+
+This package re-exports the ports bootstrap and the tests import. Import any other from
+``ingestion.ports.driving`` or ``ingestion.ports.driven``.
+"""
+
 from exactdocs.ingestion.ports.driven import (
     AccessPolicy,
     AutoSyncStore,

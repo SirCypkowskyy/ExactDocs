@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859, #869, #870 |
+| **Issue** | #806, #859 |
 
 ## Context
 
@@ -46,24 +46,28 @@ stale allowances, even if a PR edits the ledger to match new violations.
 
 ## Adding a rule
 
-The builder result check (#869) found 47 existing positional results in 32 builders.
-`packages/exactdocs/tests/architecture/adopted/builder-tuple.tsv` lists them in the ledger's
-format. A base without that file predates the rule. CI then compares the `builder-tuple`
-rows with the list as if the base had recorded it. A listed row can shrink or disappear.
-A row outside the list, or one above its listed count, fails. CI still prints the additions
-and checks every other row. Once the base contains the list, the ordinary ratchet applies,
-even if the last tuple has disappeared or the module that implements the rule was renamed.
+A rule added after the ratchet starts with findings nobody has fixed yet. Its first rows go
+into `packages/exactdocs/tests/architecture/adopted/<rule>.tsv`, in the ledger's format: the
+builder result check (#869) found 47 positional results in 32 builders, and the package layout
+rules (#893) found 8 crowded directories, 8 sibling families and 7 module names. A base without
+a rule's file predates the rule. CI then compares that rule's rows with the file as if the base
+had recorded it. A listed row can shrink or disappear. A row outside the list, or one above its
+listed count, fails. CI still prints the additions and checks every other row. Once the base
+contains the file, the ordinary ratchet applies, even if the last finding has disappeared or
+the module that implements the rule was renamed.
 
-The origin count started following helpers in #870. Six builders went over the limit of 15
-and owe 21 origins between them. `adopted/builder-origins.tsv` lists them and works the same
-way. A listed count also replaces a lower one the base recorded for the same builder, because
-the wider rule finds more in the same code. `ADOPTED_RULES` in `archcheck/constants.py` names
-the rules that may have a list. Any other file in `adopted/` fails the check.
+Until main contains a rule, a test keeps every row of it in the ledger within its list, so a
+paydown on develop cannot block the release. When a split moves a listed `builder-tuple` or
+`module-name` row, keep its fifth field until that release, or move the row in the list too.
+After that release, delete the list; the test then has nothing to check for that rule.
 
-Until main contains a rule, a test keeps every row of that rule in the ledger within its list,
-so a paydown on develop cannot block the release. When a split moves a listed row, keep its
-fifth field until that release, or move the row in the list too. After that release, delete
-the list, the rule's name in `ADOPTED_RULES` and its case in the test.
+Only the rules named in `ADOPTABLE_RULES` can have a list, and only while the base ledger has
+no row of that rule. A list for any other rule fails the check, so it cannot admit new debt
+under a rule the base already enforces.
+
+`package-width` and `module-family` rows sit on `<dir>/__init__.py` and cannot be transferred.
+Splitting a crowded directory shrinks its row in place. The new subpackage gets no allowance:
+it must hold at most 9 modules and no family from its first commit.
 
 ## One file per owner
 
