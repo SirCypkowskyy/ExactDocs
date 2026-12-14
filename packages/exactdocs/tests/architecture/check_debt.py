@@ -155,10 +155,11 @@ def renames(root: Path, sha: str) -> dict[str, str]:
     return direct | chained
 
 
-def unpaired(root: Path, before: Entries, after: Entries) -> str:
-    """A hint for a refused finding that a file gone from the tree also had in the base."""
+def unpaired(root: Path, before: Entries, after: Entries, refusal: str) -> str:
+    """A hint for a refused new finding that a file gone from the tree also had in the base."""
     gone = {(rule, symbol) for path, rule, symbol in before if not (root / path).exists()}
-    if not any(key not in before and key[1:] in gone for key in after):
+    new = any(key not in before and key[1:] in gone for key in after)
+    if not (new and refusal.startswith("new debt")):
         return ""
     return (
         "\nA base file with the same finding is gone. If the module moved, stage the move "
@@ -216,8 +217,7 @@ def verify(root: Path, base: str | None) -> None:
             existing,
         )
     except ValueError as error:
-        hint = unpaired(root, before, actual) if str(error).startswith("new debt") else ""
-        message = f"{error}{hint}"
+        message = f"{error}{unpaired(root, before, actual, str(error))}"
         raise ValueError(message) from None
     changed = delta(before, previous, actual, transfers)
     sys.stdout.write(
