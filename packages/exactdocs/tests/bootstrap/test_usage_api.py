@@ -32,6 +32,7 @@ from exactdocs.identity.dtos import (
     InterfacePreferences,
     SavePreferencesCommand,
 )
+from exactdocs.identity.models import LibraryRole
 from exactdocs.retrieval.dtos import ArticleChunksIn, ChunkIn, IndexManifestCommand
 
 HORSE = "correct horse battery staple"
@@ -186,7 +187,11 @@ async def _instance(settings: Settings) -> AsyncGenerator[Instance]:
             for name in ("alice", "bob"):
                 await identity.grant_library_role(
                     GrantLibraryRoleCommand(
-                        caller_id=ada.id, library=library, kind="user", subject=name, role="viewer"
+                        caller_id=ada.id,
+                        library=library,
+                        kind="user",
+                        subject=name,
+                        role=LibraryRole.VIEWER,
                     )
                 )
         yield Instance(container, app, accounts)
