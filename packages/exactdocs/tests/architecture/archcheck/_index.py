@@ -3,6 +3,7 @@
 import ast
 from collections.abc import Iterator
 
+from archcheck._sources import by_name
 from archcheck._statements import assignments, dotted, imports, statements
 from archcheck._syntax import name_of
 from archcheck.module import Module
@@ -17,10 +18,7 @@ class Index:
         Args:
             modules: All parsed files.
         """
-        self.files = {m.name: m for m in modules}
-        if len(self.files) != len(modules):
-            message = "A module and a package share an import path"
-            raise ValueError(message)
+        self.files = by_name(modules)
         self.bindings = {m.name: self.scope(m, m.tree) for m in modules}
 
         self.final_strings = {

@@ -82,6 +82,11 @@ arch-report:
 arch-debt *args: arch-report
     uv run python packages/exactdocs/tests/architecture/check_debt.py "$@"
 
+# Look for anything a move of top-level Python statements would not do: `just prove-move --base origin/develop`
+[positional-arguments]
+prove-move *args:
+    uv run python packages/exactdocs/tests/architecture/prove_move.py "$@"
+
 # Architecture rules only (ArchUnitPython)
 arch:
     uv run pytest packages/exactdocs/tests/architecture -q

@@ -2,8 +2,6 @@
 
 import argparse
 import json
-import shutil
-import subprocess  # ruff: ignore[suspicious-subprocess-import]  # read local Git objects
 import sys
 from collections.abc import Callable, Collection
 from pathlib import Path
@@ -29,21 +27,7 @@ from archcheck.debt import (
     parse_ledger,
     split,
 )
-
-
-def git(root: Path, *args: str) -> str:
-    """Read Git output without stripping the ledger's final newline."""
-    binary = shutil.which("git")
-    if not binary:
-        message = "git is required to compare architecture debt"
-        raise RuntimeError(message)
-    result = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true]  # no shell
-        [binary, *args], cwd=root, capture_output=True, check=False
-    )
-    if result.returncode:
-        message = f"git {' '.join(args)}: {result.stderr.decode()}"
-        raise RuntimeError(message)
-    return result.stdout.decode()
+from local_git import git
 
 
 def ledger(
@@ -128,14 +112,15 @@ def verify(root: Path, base: str | None) -> None:
     if not base.strip():
         message = "Missing base revision"
         raise ValueError(message)
-    sha = git(root, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}").strip()
-    existing = set(git(root, "ls-tree", "-r", "-z", "--name-only", sha).split("\0"))
+    sha = git(root, "rev-parse", "--verify", "--end-of-options", f"{base}^{{commit}}").decode()
+    sha = sha.strip()
+    existing = set(git(root, "ls-tree", "-r", "-z", "--name-only", sha).decode().split("\0"))
     if CHECKER.as_posix() not in existing:
         sys.stdout.write(f"No checker at {sha}. Verified the initial {len(actual)} findings.\n")
         return
 
     def show(name: str) -> str:
-        return git(root, "show", f"{sha}:{name}")
+        return git(root, "show", f"{sha}:{name}").decode()
 
     before, previous = ledger(existing, show, flat=True)
     check_changes(
