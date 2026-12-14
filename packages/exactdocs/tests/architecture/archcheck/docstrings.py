@@ -15,7 +15,8 @@ Docstrings are left out of the body that is compared, and so is one leading unde
 every name: a base class or helper has to become public when its users move to other
 modules. For the same reason step 2 reads ``_Query.limit`` and ``Query.limit`` as one name.
 A move that drops the text is therefore still a move. Every head place is paired once, so of
-two definitions with one name each keeps its own text.
+two definitions with one name each keeps its own text. Among several candidates the one
+with the same signature and body wins, then the one with the same text.
 
 A place that lost its docstring is ``docstring-removed``, and text without a word counts as
 lost. A docstring with fewer words is ``docstring-shortened``. A documented place that found
@@ -154,7 +155,10 @@ def _pairs(before: list[Place], after: list[Place]) -> Iterator[tuple[Place, Pla
             if not options:
                 unpaired.append(old)
                 continue
-            match = min(options, key=lambda new: (new.text != old.text, new.text is None))
+            match = min(
+                options,
+                key=lambda new: (new.shape != old.shape, new.text != old.text, new.text is None),
+            )
             pool.remove(match)
             yield old, match
         before = unpaired

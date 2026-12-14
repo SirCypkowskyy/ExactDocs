@@ -229,6 +229,29 @@ def test_an_unrelated_namesake_in_another_file_is_no_move() -> None:
     assert compare({"x.py": SCORER}, {"x.py": "", "_y.py": SCORER}) == []
 
 
+def test_a_documented_namesake_does_not_take_the_pair_of_the_definition_that_moved() -> None:
+    row = (
+        'class _Row:\n    """One stored hit with its rank, kept until rebuilt."""\n\n'
+        "    rank: int = 1\n"
+    )
+    after = {
+        "a.py": "",
+        "_b.py": "class _Row:\n    rank: int = 1\n",
+        "_c.py": 'class Row:\n    """Stub."""\n',
+    }
+    assert compare({"a.py": row}, after) == [("docstring-removed", "_b.py", "_Row", 1)]
+    run = (
+        "class A:\n    def run(self, hits):\n"
+        '        """Order the hits, ties in input order."""\n        return sorted(hits)\n'
+    )
+    after = {
+        "a.py": "",
+        "_b.py": "class A:\n    def run(self, hits):\n        return sorted(hits)\n",
+        "_c.py": 'class A:\n    def run(self):\n        """Run."""\n        return 1\n',
+    }
+    assert compare({"a.py": run}, after) == [("docstring-removed", "_b.py", "A.run", 2)]
+
+
 @pytest.mark.parametrize(
     ("moved", "expected"),
     [
