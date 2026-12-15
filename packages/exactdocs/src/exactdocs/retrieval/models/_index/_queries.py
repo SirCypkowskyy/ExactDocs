@@ -24,6 +24,7 @@ class TextQuery:
 class TagMatch(StrEnum):
     """How a tag filter combines its tags."""
 
+    __module__ = "exactdocs.retrieval.models"  # the OpenAPI key names it, as catalog's TagMatch
     ANY = "any"
     ALL = "all"
 
