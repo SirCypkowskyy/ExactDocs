@@ -60,7 +60,7 @@ from exactdocs.retrieval.ports.driven import (
     Reranker,
     SpendLedger,
 )
-from exactdocs.retrieval.use_cases._text import model_markdown
+from exactdocs.retrieval.use_cases._agentic import model_markdown
 from exactdocs_kernel import Clock
 from scripted_explorer import answering, greedy, looping
 

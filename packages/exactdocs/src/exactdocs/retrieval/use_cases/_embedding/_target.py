@@ -1,4 +1,4 @@
-"""The embedding space a library's vectors are written to."""
+"""The embedding model the instance is configured with."""
 
 from dataclasses import dataclass
 

@@ -334,7 +334,7 @@ from exactdocs.retrieval.ports.driven import (
     VectorIndex,
     VersionArticles,
 )
-from exactdocs.retrieval.use_cases._callers import allowed_modes, caller_audience
+from exactdocs.retrieval.use_cases._agentic import caller_audience, model_markdown, model_text
 from exactdocs.retrieval.use_cases._embedding import (
     EmbeddingTarget,
     current_space,
@@ -342,20 +342,14 @@ from exactdocs.retrieval.use_cases._embedding import (
 )
 from exactdocs.retrieval.use_cases._index_rows import article_chunk_rows, index_entry
 from exactdocs.retrieval.use_cases._languages import language_first
+from exactdocs.retrieval.use_cases._modes import allowed_modes, pick_reranker
 from exactdocs.retrieval.use_cases._name_match import name_match, named_library, rank_matches
 from exactdocs.retrieval.use_cases._outline import outline
 from exactdocs.retrieval.use_cases._providers import AiProviders, without_thinking
-from exactdocs.retrieval.use_cases._results import (
-    article_groups,
-    leading_hit,
-    pick_reranker,
-    reorder,
-    text_budget,
-    weak_match,
-)
-from exactdocs.retrieval.use_cases._section_cost import section_cost
+from exactdocs.retrieval.use_cases._response_size import section_cost, text_budget
+from exactdocs.retrieval.use_cases._results import article_groups, leading_hit, reorder, weak_match
+from exactdocs.retrieval.use_cases._search_text import SearchText
 from exactdocs.retrieval.use_cases._spend import embedding_spend, estimated_usd, spend_entries
-from exactdocs.retrieval.use_cases._text import SearchText, model_markdown, model_text
 from exactdocs_kernel import NOTICE, Clock, SystemClock, inside, respelled, respelled_note
 
 logger = logging.getLogger(__package__)

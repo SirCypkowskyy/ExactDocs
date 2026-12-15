@@ -22,7 +22,8 @@ from exactdocs.retrieval.use_cases._providers import (
     SetRoleThinkingUseCase,
     provider_configuration,
 )
-from exactdocs.retrieval.use_cases._results import article_groups, text_budget
+from exactdocs.retrieval.use_cases._response_size import section_cost, text_budget
+from exactdocs.retrieval.use_cases._results import article_groups
 from exactdocs.retrieval.use_cases._search import (
     AgentAnswerCaching,
     AgenticPipeline,
@@ -89,7 +90,6 @@ from exactdocs.retrieval.use_cases._search import (
     VectorPipeline,
     VersionBrowser,
 )
-from exactdocs.retrieval.use_cases._section_cost import section_cost
 
 __all__ = [
     "AgentAnswerCaching",

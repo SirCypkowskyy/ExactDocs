@@ -1,31 +1,10 @@
-"""Pick the reranker, apply its scores and tell a weak best match."""
+"""Apply a reranker's scores and tell a weak best match."""
 
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from dataclasses import replace
 
 from exactdocs.retrieval.constants import WEAK_MATCH_BELOW
-from exactdocs.retrieval.models import ModelRole, RerankWith, SearchHit, model_key
-
-
-def pick_reranker(roles: Collection[ModelRole], wanted: RerankWith) -> RerankWith | None:
-    """Decide what reranks a library's searches.
-
-    The judge reranks only when chosen (the library's setting, else the instance's): its role
-    defaults to the ``llm`` role, so being configured is not enough to spend an LLM call on every
-    search. Chosen but not configured, the cross-encoder reranks when there is one.
-
-    Args:
-        roles: The roles configured for the library now.
-        wanted: The library's choice, else the instance's.
-
-    Returns:
-        The reranker, or ``None`` when nothing reranks.
-    """
-    if wanted is RerankWith.JUDGE and ModelRole.JUDGE in roles:
-        return RerankWith.JUDGE
-    if ModelRole.RERANKER in roles:
-        return RerankWith.CROSS_ENCODER
-    return None
+from exactdocs.retrieval.models import SearchHit, model_key
 
 
 def reorder(hits: Sequence[SearchHit], scores: Sequence[float]) -> tuple[SearchHit, ...]:

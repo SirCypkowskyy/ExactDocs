@@ -190,22 +190,23 @@ Every domain has exactly these modules. Each may start as a module (`models.py`)
 package (`models/__init__.py` + submodules) with the same name. No other top-level names.
 For example, retrieval groups provider and role operations in `use_cases/_providers/`.
 Its `use_cases/__init__.py` re-exports the public names so callers keep their imports.
-A pure function or a record that only use cases read sits in `use_cases/`, in the module or
-package named after its topic: `_spend.py` prices model calls, `_results/` builds and reranks
-hits, `_providers/_binding/` resolves a role's model. The topic names the package, never the
-importer, so there is no `_rules` or `_shared` package.
-`models` keeps what a port, an adapter or another model names, and every fusion function, because
-they share one tie-break.
+`models` holds what a port, an adapter or another model names. A pure function or a record that
+only use cases read sits in `use_cases/` instead, in the module or package named after its topic:
+`_spend.py` prices model calls, `_results/` builds and reranks hits, `_providers/_binding/`
+resolves a role's model. Name a package after what its code is about, not after its callers or a
+word its contents share.
+Two exceptions are temporary: the fusion functions stay in `models.py` until #874 splits it, and
+`SpendHistorySpan` stays there until #916 types its scope.
 
 | Module | Holds | May import |
 |---|---|---|
 | `constants.py` | every constant of the domain, `Final` and documented<br/>(or a `constants/` package) | kernel |
 | `errors.py` | domain exceptions (subclasses of kernel errors) | kernel |
-| `models.py` | entities, value objects: `@dataclass(frozen=True, slots=True, kw_only=True)`,<br/>`NewType` ids, pure logic | `errors`, kernel |
+| `models.py` | entities, value objects: `@dataclass(frozen=True, slots=True, kw_only=True)`,<br/>`NewType` ids, pure logic that a port, an adapter or another model names | `errors`, kernel |
 | `dtos.py` | boundary data: frozen Pydantic models (commands, queries, results)<br/>+ `from_model` mappers | `models`, `errors` |
 | `ports/driving.py` | **driving (primary) ports**: `Protocol`s for use cases the outside world calls | `dtos`, `models`, `errors` |
 | `ports/driven.py` | **driven (secondary) ports**: `Protocol`s for what the domain needs<br/>(repositories, gateways, other domains) | `models`, `errors` |
-| `use_cases.py` or `use_cases/` | one frozen dataclass per use case, `async __call__`, implements a driving port | all of the above |
+| `use_cases.py` or `use_cases/` | one frozen dataclass per use case, `async __call__`, implements a driving port;<br/>pure functions and records only use cases read, in topic modules | all of the above |
 | `module.py` | `<Domain>Module`: `build(**driven_adapters)` returns the wired driving ports | all of the above |
 | `adapters/driving/` | `http.py` (FastAPI router factory), `mcp.py` (FastMCP tool registration), `cli.py` | `ports`, `dtos`<br/>(never `use_cases`/`module`) |
 | `adapters/driven/` | `memory.py`, `sqlite.py`, `postgres.py`, `http_client.py`...<br/>implement driven ports | `ports`, `models`<br/>(never driving adapters) |
