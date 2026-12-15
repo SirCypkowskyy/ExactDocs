@@ -8,7 +8,7 @@ from hashlib import sha256
 from pathlib import PurePosixPath
 
 from archcheck import Module, parse
-from archcheck._sources import by_name
+from archcheck.source import by_name
 from moveproof._statements import tabulate
 from moveproof.constants import MODULE_FILES, MODULE_NAMES
 from moveproof.models import Lead, Origin, Table

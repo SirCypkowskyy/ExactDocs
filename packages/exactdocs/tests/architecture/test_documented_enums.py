@@ -3,9 +3,7 @@
 import pytest
 
 from archcheck import read_sources
-from archcheck._documented_enums import candidates, exception_key
-from archcheck._text_aliases import text_aliases
-from archcheck._value_lists import listed_values
+from archcheck.closed_sets import candidates, exception_key, listed_values, text_aliases
 from archcheck.constants import DOCUMENTED_ENUM_EXCEPTIONS
 from test_source_policy import findings
 

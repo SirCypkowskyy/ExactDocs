@@ -4,7 +4,7 @@ import ast
 from collections.abc import Iterator
 
 from archcheck import Module
-from archcheck._statements import assignments
+from archcheck.source import assignments
 from moveproof._bindings import counterparts
 from moveproof._origins import Origins
 from moveproof.constants import COMPUTED, EXPORTS

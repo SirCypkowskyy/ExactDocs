@@ -7,7 +7,7 @@ from dataclasses import replace
 from pathlib import PurePosixPath
 
 from archcheck import Module, is_docstring
-from archcheck._statements import dotted
+from archcheck.source import dotted
 from moveproof._scan import imports, scan
 from moveproof.constants import BINDINGS, COOKIE, EXPORTS, FUTURE, TYPING_FLAG
 from moveproof.models import Imported, Lead, Origin, Statement, Table

@@ -6,8 +6,8 @@ from collections.abc import Iterator
 from functools import cache
 
 from archcheck import Module
-from archcheck._statements import dotted
-from archcheck._statements import imports as resolved
+from archcheck.source import dotted
+from archcheck.source import imports as resolved
 from moveproof.constants import ARGUMENT_READERS, COMPILER_SYMBOLS, NAMESPACE_BUILTINS
 from moveproof.models import Imported, Names
 
