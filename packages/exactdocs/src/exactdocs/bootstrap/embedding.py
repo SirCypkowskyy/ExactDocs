@@ -24,7 +24,7 @@ from exactdocs.bootstrap.constants import (
     REQUEUE_UNLOCK,
     WINDOW_RESET_GRACE_SECONDS,
 )
-from exactdocs.bootstrap.database import is_postgres
+from exactdocs.bootstrap.storage.database import is_postgres
 from exactdocs.ingestion.dtos import QueueEmbeddingCommand
 from exactdocs.ingestion.ports.driving import QueueEmbedding
 from exactdocs.retrieval.dtos import ProviderOut, SaveProviderCommand

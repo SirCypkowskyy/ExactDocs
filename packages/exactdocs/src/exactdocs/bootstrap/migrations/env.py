@@ -1,4 +1,4 @@
-"""Alembic environment: runs on the connection ``bootstrap.database.migrate`` hands in."""
+"""Alembic environment: runs on the connection ``bootstrap.storage.database.migrate`` hands in."""
 
 from alembic import context
 
@@ -13,7 +13,7 @@ context.configure(
     connection=connection,
     target_metadata=None,
     render_as_batch=connection.dialect.name == "sqlite",
-    transactional_ddl=True,  # both run DDL in the transaction `bootstrap.database` begins
+    transactional_ddl=True,  # both run DDL in the transaction `bootstrap.storage.database` begins
 )
 with context.begin_transaction():
     context.run_migrations()

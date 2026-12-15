@@ -29,7 +29,7 @@ from exactdocs.bootstrap.constants import (
     TOKENIZER_FILES,
 )
 from exactdocs.bootstrap.local_models import LocalModelInfo, model_folder, read_marker
-from exactdocs.bootstrap.outbound import proxy_cause, tls_verify
+from exactdocs.bootstrap.network.outbound import proxy_cause, tls_verify
 from exactdocs_kernel import OutboundNetwork, redact_url
 
 type Download = Callable[[str, Sequence[str], Path, str | None], str]

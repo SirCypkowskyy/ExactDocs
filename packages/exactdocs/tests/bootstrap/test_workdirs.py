@@ -7,7 +7,7 @@ import threading
 import time
 from pathlib import Path
 
-from exactdocs.bootstrap.workdirs import held, new_work_root, sweep_abandoned_work
+from exactdocs.bootstrap.storage.workdirs import held, new_work_root, sweep_abandoned_work
 
 
 def test_only_the_folders_of_processes_that_are_gone_are_removed(tmp_path: Path) -> None:

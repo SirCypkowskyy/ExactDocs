@@ -21,7 +21,7 @@ from types import ModuleType
 from exactdocs.bootstrap.ai_endpoint import Endpoint
 from exactdocs.bootstrap.constants import AI_SDK_MODULE, CHECK_TEXT, ENTRA_URL
 from exactdocs.bootstrap.local_models import LocalModels
-from exactdocs.bootstrap.outbound import proxy_cause
+from exactdocs.bootstrap.network.outbound import proxy_cause
 from exactdocs.bootstrap.settings import AiSettings, BudgetSettings
 from exactdocs.retrieval.adapters.driven.ai_embeddings import PydanticAiEmbeddingModels
 from exactdocs.retrieval.adapters.driven.local_models import LocalEmbedder, LocalEmbeddingModels

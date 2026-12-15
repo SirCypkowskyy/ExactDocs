@@ -23,10 +23,10 @@ packages/exactdocs/src/exactdocs/bootstrap/mcp_arguments.py	builder-tuple	clampe
 packages/exactdocs/src/exactdocs/bootstrap/models_pull.py	builder-tuple	default_models	1
 packages/exactdocs/src/exactdocs/bootstrap/move_to_postgres.py	builder-tuple	_rebuild_search_index	2
 packages/exactdocs/src/exactdocs/bootstrap/move_to_postgres.py	builder-tuple	_vector_row	1
-packages/exactdocs/src/exactdocs/bootstrap/otel_sdk.py	builder-tuple	exposition	1
 packages/exactdocs/src/exactdocs/bootstrap/settings.py	builder-tuple	RoleRuleSettings.source	4
 packages/exactdocs/src/exactdocs/bootstrap/sign_in.py	builder-tuple	_github_watch.watched	1
 packages/exactdocs/src/exactdocs/bootstrap/sign_in.py	builder-tuple	cloudflare_access	1
 packages/exactdocs/src/exactdocs/bootstrap/sign_in.py	builder-tuple	sign_in_providers	1
+packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	builder-tuple	exposition	1
 packages/exactdocs/src/exactdocs/ingestion/module.py	builder-tuple	IngestionModule.build.settings_writers	1
 packages/exactdocs/src/exactdocs/ingestion/module.py	builder-tuple	import_job	1

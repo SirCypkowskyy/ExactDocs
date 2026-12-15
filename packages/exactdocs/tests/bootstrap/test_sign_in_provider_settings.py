@@ -4,7 +4,7 @@ import httpx2
 import pytest
 from pydantic import ValidationError
 
-from exactdocs.bootstrap.database import StartupError
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.settings import Settings, SignInProviderSettings
 from exactdocs.bootstrap.sign_in import sign_in_providers
 from exactdocs_kernel import SystemClock

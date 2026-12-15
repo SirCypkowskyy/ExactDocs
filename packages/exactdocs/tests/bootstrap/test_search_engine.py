@@ -16,9 +16,9 @@ import integration
 from app_lifespan import serving
 from databases import PostgresDatabase
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
-from exactdocs.bootstrap.database import migrate, open_database
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import migrate, open_database
 from exactdocs.retrieval.adapters.driven import pg_search
 from exactdocs.retrieval.adapters.driven.pg_search import PgSearchIndex
 from exactdocs.retrieval.adapters.driven.postgres_fts import PostgresSearchIndex

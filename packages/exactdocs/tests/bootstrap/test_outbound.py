@@ -27,12 +27,12 @@ from app_lifespan import serving
 from exactdocs.bootstrap import ai_sdk
 from exactdocs.bootstrap.ai_models import PydanticAiModels
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import StartupError
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.indexes.backends import build_index_backends
 from exactdocs.bootstrap.indexes.kinds import IndexBackendKind
 from exactdocs.bootstrap.models_pull import hub_downloader, pull
-from exactdocs.bootstrap.outbound import publish, resolve
+from exactdocs.bootstrap.network.outbound import publish, resolve
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.sign_in import sign_in_client
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli, _environment

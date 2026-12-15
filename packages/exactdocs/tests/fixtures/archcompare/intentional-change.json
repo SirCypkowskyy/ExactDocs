@@ -1,23 +1,8 @@
 {
-  "reason": "The mode fields of the two retrieval settings bodies and the mode parameter of a library search name the new RequestedMode component, which lists the five retrieval modes (#916). The fields are still text: any letter case is read, an unknown mode still gets mode_unavailable, and the validation errors did not change.",
+  "reason": "Comments in two migration files name bootstrap.database, which moved to bootstrap.storage.database. No code changed.",
   "fields": [
-    "openapi.components.schemas.AccountRetrievalIn.properties.mode.anyOf[0].$ref",
-    "openapi.components.schemas.AccountRetrievalIn.properties.mode.anyOf[0].maxLength",
-    "openapi.components.schemas.AccountRetrievalIn.properties.mode.anyOf[0].type",
-    "openapi.components.schemas.AccountRetrievalIn.properties.mode.description",
-    "openapi.components.schemas.AccountRetrievalIn.properties.mode.title",
-    "openapi.components.schemas.LibraryRetrievalIn.properties.mode.anyOf[0].$ref",
-    "openapi.components.schemas.LibraryRetrievalIn.properties.mode.anyOf[0].maxLength",
-    "openapi.components.schemas.LibraryRetrievalIn.properties.mode.anyOf[0].type",
-    "openapi.components.schemas.LibraryRetrievalIn.properties.mode.description",
-    "openapi.components.schemas.LibraryRetrievalIn.properties.mode.title",
-    "openapi.components.schemas.RequestedMode",
-    "openapi.paths./api/v1/libraries/{owner}/{repo}/search.get.parameters[7].description",
-    "openapi.paths./api/v1/libraries/{owner}/{repo}/search.get.parameters[7].schema.anyOf[0].$ref",
-    "openapi.paths./api/v1/libraries/{owner}/{repo}/search.get.parameters[7].schema.anyOf[0].maxLength",
-    "openapi.paths./api/v1/libraries/{owner}/{repo}/search.get.parameters[7].schema.anyOf[0].type",
-    "openapi.paths./api/v1/libraries/{owner}/{repo}/search.get.parameters[7].schema.description",
-    "openapi_bytes"
+    "resources.exactdocs/src/exactdocs/bootstrap/migrations/env.py",
+    "resources.exactdocs/src/exactdocs/bootstrap/migrations/versions/20261104_3b8f0d6e2a71_retrieval_search.py"
   ],
-  "sha256": "9b47cd1836721d0afb04fc6bdadd2438125b350e8830af4e188628bf57ecc9bd"
+  "sha256": "5dd37bfb35c889065f82f6591fbe01f57817ac24b8cbcd939a7051ea3e9b249f"
 }

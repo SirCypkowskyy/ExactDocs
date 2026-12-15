@@ -31,9 +31,8 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `connections/` | The bridges one domain is built with, connected to the modules of the domains it asks. |
 | `constants.py` | Constants of ``exactdocs.bootstrap``: every fixed value its modules share. |
 | `container.py` |  |
-| `database.py` | The one database: data directory, engine and the single Alembic history. |
 | `embedding.py` | Glue between retrieval's AI providers and ingestion's ``embed`` jobs (RET-01). |
-| `executors.py` | Executor IDs for the server processes that share a PostgreSQL database. |
+| `errors.py` | Errors any part of the composition root raises. |
 | `_generation.py` | Give retrieval's AI calls one spend ledger and the right cache access for this process. |
 | `http.py` |  |
 | `hub_client.py` | The Hugging Face Hub's HTTP client behind the instance's proxy (#538), for ``models pull`` only. |
@@ -42,12 +41,10 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `_indexes.py` | Choose the database search and vector adapters. |
 | `indexes/` | Search and vector indexes: which engine and backend answer, chosen at start. |
 | `_ingestion.py` | Build the import pipeline and share its library locks with ingestion. |
-| `instance_lock.py` | The SQLite instance lock: who uses the database file right now (#698). |
 | `_instance_secrets.py` | Open instance secrets and derive purpose-specific cache keys. |
 | `_keys.py` | Open the provider box and derive separate keys for the two retrieval caches. |
 | `library_filters.py` | Filters of the libraries list that need two domains (`ai_enabled`, `sync_state`). |
 | `library_texts.py` | The sources file's library title and description, stored through the catalog. |
-| `libsql_database.py` | ExactDocs' own database on a libSQL server (#474): SQLite's dialect over Turso's driver. |
 | `local_models.py` | Builds the models of ``local`` profiles: fastembed in this process, from the models directory. |
 | `local_sdk.py` | The fastembed side of local models (the ``[local]`` extra): imported only once one is used. |
 | `mcp.py` |  |
@@ -57,11 +54,9 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `migrations/` | Alembic migrations of the application database, run on start by ``exactdocs.bootstrap``. |
 | `models_pull.py` | ``exactdocs models pull``: download local models into ``EXACTDOCS_MODELS_DIR`` (#245). |
 | `move_to_postgres.py` | ``exactdocs move-to-postgresql``: a stopped SQLite instance moves into an empty PostgreSQL one. |
-| `_network.py` | Resolve outbound settings for the clients built at startup. |
+| `network/` | Outbound connections: the proxy, NO_PROXY and CA bundle every client built at startup gets. |
 | `open_access.py` | Library roles for a process the owner runs: nobody is refused (``serve --stdio``). |
 | `_operations.py` | Compose driving ports that need more than one domain. |
-| `otel_sdk.py` | The OpenTelemetry SDK behind ``EXACTDOCS_TELEMETRY=otlp`` and ``EXACTDOCS_METRICS``. |
-| `outbound.py` | Outbound connections behind a corporate proxy (#538): one resolution, applied to every client. |
 | `probes.py` | Liveness and readiness probes for orchestrators, and the Host check that lets them through. |
 | `_read_side.py` | Build the catalog and retrieval modules shared by the server and read-only MCP tools. |
 | `release_check.py` | The release check (#736): tell operators when a newer stable ExactDocs release exists. |
@@ -70,9 +65,8 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `secret_box.py` | The instance's secret box: Fernet (AES-128-CBC with HMAC-SHA256) from ``cryptography``. |
 | `settings.py` |  |
 | `sign_in.py` | External sign-in wiring: identity providers from the settings, and the revalidation loop. |
-| `telemetry.py` | Telemetry (OPS-01): traces to a collector, metrics for Prometheus; off by default. |
+| `storage/` | The application database and the files beside it. |
+| `telemetry/` | Telemetry (OPS-01): traces to a collector and metrics for Prometheus. |
 | `usage_meter.py` | Usage counting where REST and MCP serve reads, searches and answers (#510). |
 | `version_counts.py` | The chunk counts of a library's versions list, which need two domains (#513). |
-| `workdirs.py` | Git work folders when several server processes may share one data directory (PostgreSQL). |
-| `_worker.py` | Connect the DBOS worker to ingestion and the workflow database. |
-| `write_turns.py` | How long writing transactions wait for the shared write turn, and hold it (#700). |
+| `_worker.py` | What the server runs beside its requests: the DBOS worker and the release check. |

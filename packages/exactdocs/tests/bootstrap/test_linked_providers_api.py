@@ -13,7 +13,7 @@ import pytest
 from pydantic import SecretStr
 
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import StartupError
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.sign_in import SignInStandIns

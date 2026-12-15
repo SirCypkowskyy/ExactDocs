@@ -17,7 +17,7 @@
 Storing, activating and indexing a version take turns on one write lock: SQLite's single writer,
 or PostgreSQL's `WRITE_LOCK` advisory lock
 ([Persistence](../../architecture/persistence.md#turn-taking)). The code that takes the turn
-(`bootstrap/write_turns.py`) records two times for each writing transaction, as histograms and on
+(`bootstrap/storage/write_turns.py`) records two times for each writing transaction, as histograms and on
 a `database.write_turn` span ([Telemetry](../../architecture/telemetry.md#write-turns)):
 
 - the **wait**, from asking for the turn to holding it;
