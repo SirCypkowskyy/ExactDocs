@@ -14,7 +14,7 @@ import logging
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import cast
+from typing import Literal, cast
 
 from exactdocs.bootstrap.cancellation import being_cancelled
 from exactdocs.bootstrap.constants import (
@@ -126,7 +126,7 @@ def _build(
     settings: Settings,
     kinds: Mapping[str, IndexBackendKind],
     name: str,
-    role: str,
+    role: Literal["search", "vectors"],
     network: OutboundNetwork,
 ) -> object | None:
     """Import a backend's adapter module and build it from its options.

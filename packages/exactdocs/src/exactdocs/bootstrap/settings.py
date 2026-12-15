@@ -1742,7 +1742,7 @@ def _backend_secrets_in(data: dict[str, Any]) -> list[str]:
     ]
 
 
-def _secrets_in(data: dict[str, Any], section: str, secret: str) -> list[str]:
+def _secrets_in(data: dict[str, Any], section: Literal["ai", "auth"], secret: str) -> list[str]:
     """Return where the file's ``[<section>.providers.<name>]`` tables hold ``secret``.
 
     Args:

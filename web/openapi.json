@@ -17072,7 +17072,12 @@
           "job_state": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "succeeded",
+                  "failed",
+                  "cancelled"
+                ]
               },
               {
                 "type": "null"
