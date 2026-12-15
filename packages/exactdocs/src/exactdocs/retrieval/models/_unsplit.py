@@ -5,14 +5,12 @@ import hmac
 import json
 import math
 import re
-import struct
 import unicodedata
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, fields, replace
 from datetime import UTC, date, datetime, timedelta
 from enum import IntEnum, StrEnum
-from itertools import groupby
-from typing import Literal, NewType, NoReturn, Self
+from typing import Literal, NoReturn, Self
 from urllib.parse import urlsplit, urlunsplit
 
 from exactdocs.retrieval.constants import (
@@ -25,7 +23,6 @@ from exactdocs.retrieval.constants import (
     _SHORTEST_PLURAL,
     _UNFOLDED_S_ENDINGS,
     _UNFOLDED_WORDS,
-    _WORD,
     ACCOUNT_ROLES,
     AGENT_CACHE_FORMAT,
     AGENT_CACHE_TERM_HASH_CHARS,
@@ -53,9 +50,6 @@ from exactdocs.retrieval.constants import (
     DENSE_CHARS_PER_TOKEN,
     DENSE_RUN,
     DNS_LABEL,
-    DOTTED_I_FOLDED,
-    EMBEDDING_INPUT_FORMAT,
-    FUSION_WEIGHT,
     GUIDANCE_ANGLES,
     GUIDANCE_CUT,
     GUIDANCE_IGNORABLE,
@@ -78,8 +72,6 @@ from exactdocs.retrieval.constants import (
     LIBRARY_BUDGET_TWICE,
     LOCAL_RERANK_TIMEOUT,
     MASK,
-    MAX_EMBEDDING_DIMENSIONS,
-    MAX_FLOAT32,
     MAX_GUIDANCE_CHARS,
     MAX_GUIDANCE_FILE_CHARS,
     MAX_GUIDANCE_FILES,
@@ -93,8 +85,6 @@ from exactdocs.retrieval.constants import (
     MICROS_PER_USD,
     MIN_AGENT_REPEATED_CALLS,
     MONTHS_PER_YEAR,
-    PHRASE_OTHER_CHARACTER,
-    PHRASE_WORD,
     PROFILE_NAME,
     QUESTION_ARTICLES,
     QUESTION_DIRECTIONS,
@@ -106,12 +96,10 @@ from exactdocs.retrieval.constants import (
     QUESTION_SYMBOL_SPELLINGS,
     QUESTION_SYMBOLS,
     QUESTION_WORDS,
-    QUOTED_PHRASE,
     RATE_LIMIT_BELOW_ONE,
     REPEATED_CALLS_TOO_LOW,
     REPLAY_RETAIN_DAYS,
     RERANKED_QUERY_DOCS_TOKEN_BUDGET,
-    RRF_K,
     SANDBOX_NOT_BELOW_TIMEOUT,
     SEARCH_DOCS,
     SPEND_HISTORY_BEFORE_YEAR_ONE,
@@ -133,18 +121,27 @@ from exactdocs.retrieval.constants import (
 from exactdocs.retrieval.errors import (
     InvalidAgentBoundsError,
     InvalidBudgetError,
-    InvalidEmbeddingSpaceError,
     InvalidJudgmentError,
     InvalidModelRefError,
     InvalidModeRuleError,
     InvalidProviderError,
     InvalidSpendHistoryError,
-    InvalidVectorError,
     LibraryBudgetAboveInstanceError,
     ModeNotAllowedError,
     UnavailableModeError,
     UnknownSpendKeyError,
-    VectorDimensionError,
+)
+from exactdocs.retrieval.models._index import (
+    Chunk,
+    ChunkHeading,
+    ChunkId,
+    ChunkSetKey,
+    EmbeddingSpace,
+    SearchHit,
+    TagFilter,
+    TagMatch,
+    phrase_words,
+    quoted_phrases,
 )
 from exactdocs_kernel import section_link
 
@@ -157,187 +154,6 @@ class DocTarget:
     """The library ID, `/owner/repo`."""
     version: str
     """The exact ref."""
-
-
-def _is_mark(char: str) -> bool:
-    """Tell whether a character is a combining mark.
-
-    Args:
-        char: One character.
-
-    Returns:
-        True for a Unicode mark (category M).
-    """
-    return unicodedata.category(char).startswith("M")
-
-
-def _is_segment_char(char: str) -> bool:
-    """Tell whether a character belongs inside a word part.
-
-    Args:
-        char: One character.
-
-    Returns:
-        True for a letter, a digit or a combining mark.
-    """
-    return char.isalnum() or _is_mark(char)
-
-
-def _is_word_char(char: str) -> bool:
-    """Tell whether a character belongs inside a word.
-
-    Args:
-        char: One character.
-
-    Returns:
-        True for a word part's characters and ``_``, ``.`` and ``-``.
-    """
-    return _is_segment_char(char) or char in "_.-"
-
-
-def identifier_tokens(text: str) -> str:
-    """Text for the extra indexed column: every word whole, plus its parts when it has several.
-
-    `retryPolicy` -> `retrypolicy retry policy`, `--dry-run` -> `--dry-run dry run`. Apply it
-    once to chunk text when indexing and to the query when searching, so both sides see the same
-    tokens. Parts split on `_`, `-`, `.`, case changes (`HTTPServer` -> `http server`) and
-    letter/digit changes (`base64` -> `base 64`). Output is NFC-normalized and casefolded
-    (`Straße` and `STRASSE` agree); combining marks stay inside their word. Leading dots and
-    trailing dots/dashes are stripped from the whole (`.env` -> `env`), leading dashes are kept.
-
-    Contract for the search adapters:
-
-    - The column must be tokenized so that `-`, `_` and `.` stay inside a token: FTS5
-      `tokenize="unicode61 tokenchars '-_.'"`; `pg_search`'s `_PG_SEARCH_PATTERN` matches.
-      With the default `unicode61` the whole tokens (`max_retries`, `--dry-run`) are lost.
-    - Query tokens are alternatives: `split()` the result and OR / rank them. Do not match them
-      as one phrase or AND them, or a query `retryPolicy` misses prose that says `retry policy`.
-
-    Args:
-        text: Chunk text or a query.
-
-    Returns:
-        The tokens, separated by spaces.
-    """
-    tokens: list[str] = []
-    for is_word, run in groupby(unicodedata.normalize("NFC", text), _is_word_char):
-        if not is_word:
-            continue
-        candidate = "".join(run)
-        whole = candidate.lstrip(".").rstrip(".-").casefold()
-        parts = [
-            part.casefold()
-            for is_segment, segment in groupby(candidate, _is_segment_char)
-            if is_segment
-            for part in _split_case("".join(segment))
-        ]
-        if parts:
-            tokens.append(whole)
-            tokens.extend(parts if len(parts) > 1 or parts[0] != whole else [])
-    return " ".join(tokens)
-
-
-def _split_case(segment: str) -> list[str]:
-    """Split one alphanumeric run at lower->Upper, ACRONYMWord and letter<->digit boundaries.
-
-    Args:
-        segment: One run of letters, digits and marks.
-
-    Returns:
-        Its parts, in order.
-    """
-    parts: list[str] = []
-    start = 0
-    for i in range(1, len(segment)):
-        prev, cur = segment[i - 1], segment[i]
-        after = segment[i + 1] if i + 1 < len(segment) else ""
-        if not _is_mark(cur) and (
-            prev.isdigit() != cur.isdigit()
-            or (cur.isupper() and (not prev.isupper() or after.islower()))
-        ):
-            parts.append(segment[start:i])
-            start = i
-    parts.append(segment[start:])
-    return parts
-
-
-ChunkId = NewType("ChunkId", str)
-type ChunkSetKey = tuple[str, str]  # (git blob SHA, chunking-config hash)
-type ChunkKey = tuple[str, str, int]
-"""One stored chunk: (git blob SHA, chunking-config hash, position in its chunk set).
-
-Shared by every manifest that holds the blob with the same chunking, so a vector keyed by it is
-computed once for all of them.
-"""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ChunkHeading:
-    """One heading a chunk holds: a chunking config may merge several headings into one chunk."""
-
-    heading_path: tuple[str, ...]
-    """The heading and every heading above it."""
-    anchor: str
-    """The heading's own anchor in the article."""
-    starts_chunk: bool
-    """True for the heading the chunk is named after; false for one merged into it."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Chunk:
-    """One section of an article, as the chunker cut it."""
-
-    heading_path: tuple[str, ...]
-    """The chunk's heading and every heading above it; empty for the preamble."""
-    occurrence_index: int
-    """Among sections with the same heading path: 0, 1, ... in reading order; every part of a
-    split section has its section's, so ``(heading_path, occurrence_index)`` names a section."""
-    content: str
-    """The chunk's text, verbatim."""
-    content_hash: str
-    """Hash of ``content``; part of the chunk's ID."""
-    anchor: str
-    """Anchor of the chunk's heading in the article; empty when it has none."""
-    code_languages: tuple[str, ...] = ()
-    """Languages of the chunk's fenced code blocks."""
-    headings: tuple[ChunkHeading, ...] | None = None
-    """Every heading the chunk holds, in order; ``None`` for a chunk stored before they were
-    recorded. Not part of ``ChunkSet.digest``: they follow from the text and the config hash."""
-    part: int = 0
-    """Among the parts of a section split at its blocks (#141): 0, 1, ...; 0 for a section not
-    split. Part of the chunk's ID when above 0."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ChunkSet:
-    """The ordered chunks of one blob under one chunking config; shared by every version."""
-
-    blob_sha: str
-    """The git blob SHA of the article."""
-    config_hash: str
-    """Hash of the chunking config the set was cut with."""
-    chunks: tuple[Chunk, ...]
-    """The chunks, in reading order."""
-
-    @property
-    def key(self) -> ChunkSetKey:
-        """Where the set is stored."""
-        return (self.blob_sha, self.config_hash)
-
-    @property
-    def digest(self) -> str:
-        """Fingerprint of the chunks, to notice a set stored under the same key but cut differently.
-
-        A key is (blob, ``config_hash``); the caller must change ``config_hash`` whenever the
-        chunker changes. The repository compares digests so a forgotten bump fails loudly.
-        """
-        parts = [
-            # ``part`` only when above 0: a set stored before parts existed keeps its digest
-            [list(c.heading_path), c.occurrence_index, c.content_hash, c.anchor]
-            + ([c.part] if c.part else [])
-            for c in self.chunks
-        ]
-        return hashlib.sha256(json.dumps(parts, separators=(",", ":")).encode()).hexdigest()
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -420,20 +236,6 @@ class Outline:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class IndexedManifest:
-    """A catalog manifest that has chunk rows. Its ID is held by value."""
-
-    manifest_id: str
-    """The catalog's manifest ID."""
-    version_id: str
-    """`<library>/<ref>`, as in `chunk_id`"""
-    library: str
-    """The library ID, lower case."""
-    indexed_at: datetime
-    """When the manifest was indexed."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class StoredChunk:
     """A chunk with its content, as ``read_chunk`` returns it."""
 
@@ -445,113 +247,6 @@ class StoredChunk:
     """The chunk as the manifest sees it."""
     chunk: Chunk
     """The chunk's content."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SearchHit:
-    """One chunk a search found: higher ``score`` is better, scores only compare within a search."""
-
-    chunk_id: ChunkId
-    """The chunk found."""
-    score: float
-    """Higher is better; only comparable within one search."""
-    snippet: str
-    """Verbatim text of the chunk (no marker added), possibly cut at either end."""
-    highlights: tuple[tuple[int, int], ...]
-    """[start, end) offsets into ``snippet``, in order."""
-    justification: str | None = None
-    """Why the agentic explorer picked the chunk, in its own words; ``None`` for other modes."""
-    explored_path: tuple[str, ...] = ()
-    """The read calls the agentic explorer made up to the one that reached this chunk's article,
-    in order (``search_docs(...)``, ``article_outline(guide/auth.md)``); empty for other modes."""
-    bm25_rank: int | None = None
-    """Its 1-based rank in the search's BM25 ranking, when the search ranked it with BM25."""
-    vector_rank: int | None = None
-    """Its 1-based rank in the search's vector ranking, when the search ranked it by vectors."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ManifestHit:
-    """A hit of a search over several manifests: which manifest (so which library) it came from."""
-
-    manifest_id: str
-    """The manifest the hit came from."""
-    hit: SearchHit
-    """The hit."""
-
-
-def search_terms(query: str) -> list[str]:
-    """Return the distinct alternatives a query is matched by: each word whole and by its parts.
-
-    Args:
-        query: The query text.
-
-    Returns:
-        The terms, in order.
-    """
-    return list(dict.fromkeys(identifier_tokens(query).split()))
-
-
-def phrase_runs(text: str) -> tuple[str, ...]:
-    """Return the runs of word characters of a text as typed: what ``phrase_words`` reads.
-
-    A run is a stretch of letters, digits, marks and ``-_.``, NFC-normalized, that holds a
-    letter or a digit (``--`` is none). One regular expression cuts the text (linear in its
-    length); the combining marks it holds, if any, join that expression's word characters.
-
-    Args:
-        text: A phrase, a heading or a chunk's text.
-
-    Returns:
-        The runs, in order, with their letter case and punctuation.
-    """
-    text = unicodedata.normalize("NFC", text)
-    marks = "".join(c for c in set(PHRASE_OTHER_CHARACTER.findall(text)) if _is_mark(c))
-    cut = re.compile(rf"[\w.\-{re.escape(marks)}]+") if marks else PHRASE_WORD
-    return tuple(run for run in cut.findall(text) if run.strip("_.-"))
-
-
-def phrase_words(text: str) -> tuple[str, ...]:
-    """Return the words of a text as a quoted phrase is matched by: whole, never by their parts.
-
-    A word is a run of letters, digits, marks and ``-_.`` (``phrase_runs``), casefolded (the
-    dotted capital ``İ`` as a plain ``i``, as the database indexes lowercase it), without
-    its leading dots and trailing dots or dashes (``large.`` and ``large...`` are ``large``,
-    ``.env`` is ``env``), as ``identifier_tokens`` writes it whole. Its parts (``retry`` and
-    ``policy`` of ``retry_policy``) are left out: they would make words that are not next to
-    each other look adjacent.
-
-    Args:
-        text: A phrase, a heading or a chunk's text.
-
-    Returns:
-        The words, in order.
-    """
-    return tuple(
-        run.lstrip(".").rstrip(".-").casefold().replace(DOTTED_I_FOLDED, "i")
-        for run in phrase_runs(text)
-    )
-
-
-def quoted_phrases(query: str) -> tuple[str, ...]:
-    """Return the phrases a query quotes: what stands between each pair of quotes (#695).
-
-    Straight double quotes (``"too large"``) or curly ones (``“too large”``, as a word processor
-    or a chat window types them) pair from the left; one that is never closed is a plain
-    character (and, like any punctuation, no part of a term). Only a phrase of two words or more
-    (``phrase_words``) is one: a quoted single word (``"repository_too_large"``) is that word,
-    matched as if unquoted. A phrase only narrows what matches: the query's terms
-    (``search_terms``) are the same with or without the quotes, and rank the matches as they
-    always do.
-
-    Args:
-        query: The query text.
-
-    Returns:
-        The distinct phrases, as typed (stripped), in order; empty when there is none.
-    """
-    found = ((m.group(1) or m.group(2) or "").strip() for m in QUOTED_PHRASE.finditer(query))
-    return tuple(dict.fromkeys(p for p in found if len(phrase_words(p)) > 1))
 
 
 def _spaced(words: Sequence[str]) -> str:
@@ -626,228 +321,6 @@ class QuotedPhrases:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class FusedRank:
-    """A chunk's place after fusing two rankings, and its place in each half."""
-
-    chunk_id: ChunkId
-    """The chunk."""
-    score: float
-    """Its fused score (``convex_fusion`` or ``reciprocal_rank_fusion``); higher is better."""
-    bm25_rank: int | None
-    """Its 1-based rank in the BM25 half, if it is there."""
-    vector_rank: int | None
-    """Its 1-based rank in the vector half, if it is there."""
-
-
-def _fused_ranks[K: str | tuple[str, str]](
-    bm25: Sequence[K], vectors: Sequence[K], k: int
-) -> list[tuple[K, float, int | None, int | None]]:
-    """Fuse two rankings with reciprocal rank fusion, whatever names their items.
-
-    Args:
-        bm25: The BM25 half, best first.
-        vectors: The vector half, nearest first.
-        k: The constant damping the weight of the first ranks.
-
-    Returns:
-        ``(item, score, bm25 rank, vector rank)`` of every item of either half once, best first:
-        ties go to the item BM25 ranks higher, then to the one the vectors rank higher, then to
-        the item itself, so the order is reproducible.
-    """
-    bm25_rank = {c: r for r, c in enumerate(dict.fromkeys(bm25), start=1)}
-    vector_rank = {c: r for r, c in enumerate(dict.fromkeys(vectors), start=1)}
-    fused = [
-        (
-            c,
-            sum(1 / (k + r) for r in (bm25_rank.get(c), vector_rank.get(c)) if r),
-            bm25_rank.get(c),
-            vector_rank.get(c),
-        )
-        for c in dict.fromkeys([*bm25_rank, *vector_rank])
-    ]
-    unranked = math.inf
-    fused.sort(key=lambda f: (-f[1], f[2] or unranked, f[3] or unranked, f[0]))
-    return fused
-
-
-def _scaled[K](scores: Mapping[K, float]) -> dict[K, float]:
-    """Scale scores to 0..1 over their own list (min-max).
-
-    Args:
-        scores: The scores by item.
-
-    Returns:
-        The scaled scores; all 1 when every score is the same.
-    """
-    low, high = min(scores.values(), default=0.0), max(scores.values(), default=0.0)
-    return {k: (v - low) / (high - low) if high > low else 1.0 for k, v in scores.items()}
-
-
-def _convex_ranks[K: str | tuple[str, str]](
-    bm25: Sequence[tuple[K, float]], vectors: Sequence[tuple[K, float]], weight: float
-) -> list[tuple[K, float, int | None, int | None]]:
-    """Fuse two scored rankings by a convex combination, whatever names their items.
-
-    Args:
-        bm25: The BM25 half with its scores, best first.
-        vectors: The vector half with its similarities, nearest first.
-        weight: The vector half's weight; BM25's is the rest.
-
-    Returns:
-        ``(item, score, bm25 rank, vector rank)`` of every item of either half once, best first,
-        ties broken as ``_fused_ranks`` breaks them.
-    """
-    words = _scaled(dict(reversed(bm25)))  # reversed: an item listed twice keeps its first score
-    close = _scaled(dict(reversed(vectors)))
-    bm25_rank = {c: r for r, c in enumerate(dict.fromkeys(c for c, _ in bm25), start=1)}
-    vector_rank = {c: r for r, c in enumerate(dict.fromkeys(c for c, _ in vectors), start=1)}
-    fused = [
-        (
-            c,
-            weight * close.get(c, 0.0) + (1 - weight) * words.get(c, 0.0),
-            bm25_rank.get(c),
-            vector_rank.get(c),
-        )
-        for c in dict.fromkeys([*bm25_rank, *vector_rank])
-    ]
-    unranked = math.inf
-    fused.sort(key=lambda f: (-f[1], f[2] or unranked, f[3] or unranked, f[0]))
-    return fused
-
-
-def convex_fusion(
-    bm25: Sequence[tuple[ChunkId, float]],
-    vectors: Sequence[tuple[ChunkId, float]],
-    weight: float = FUSION_WEIGHT,
-) -> list[FusedRank]:
-    """Fuse two scored rankings of one version's chunks by a convex combination (#745).
-
-    Each half's scores are scaled to 0..1 over that half (min-max), and a chunk scores ``weight``
-    times its vector score plus the rest times its BM25 score, 0 for a half it is not in. On the
-    golden set's held-out part it put the answer first more often than reciprocal rank fusion.
-    Ties go to the chunk BM25 ranks higher, then to the one the vectors rank higher, then to the
-    chunk ID, so the order is reproducible.
-
-    Args:
-        bm25: The BM25 half with its scores, best first.
-        vectors: The vector half with its similarities (higher is nearer), nearest first.
-        weight: The vector half's weight.
-
-    Returns:
-        Every chunk of either half once, best first.
-    """
-    return [
-        FusedRank(chunk_id=c, score=score, bm25_rank=b, vector_rank=v)
-        for c, score, b, v in _convex_ranks(bm25, vectors, weight)
-    ]
-
-
-def reciprocal_rank_fusion(
-    bm25: Sequence[ChunkId], vectors: Sequence[ChunkId], k: int = RRF_K
-) -> list[FusedRank]:
-    """Fuse two rankings of one version's chunks (RRF, Cormack et al. 2009).
-
-    Only ranks count, never scores, so BM25 scores and cosine distances need no common scale.
-    Ties go to the chunk BM25 ranks higher (exact identifiers first), then to the one the vectors
-    rank higher, then to the chunk ID, so the order is reproducible.
-
-    Args:
-        bm25: The BM25 half, best first.
-        vectors: The vector half, nearest first.
-        k: The constant damping the weight of the first ranks.
-
-    Returns:
-        Every chunk of either half once, best first.
-    """
-    return [
-        FusedRank(chunk_id=c, score=score, bm25_rank=b, vector_rank=v)
-        for c, score, b, v in _fused_ranks(bm25, vectors, k)
-    ]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ManifestRank:
-    """A chunk's place after fusing two rankings of several manifests (across libraries)."""
-
-    manifest_id: str
-    """The manifest (so the library version) the chunk was found in."""
-    chunk_id: ChunkId
-    """The chunk."""
-    score: float
-    """Its fused score (``convex_fusion`` or ``reciprocal_rank_fusion``); higher is better."""
-    bm25_rank: int | None
-    """Its 1-based rank in the BM25 half, if it is there."""
-    vector_rank: int | None
-    """Its 1-based rank in the vector half, if it is there."""
-
-
-def fuse_across_manifests(
-    bm25: Sequence[tuple[str, ChunkId]], vectors: Sequence[tuple[str, ChunkId]], k: int = RRF_K
-) -> list[ManifestRank]:
-    """Fuse two rankings of chunks of several manifests, as ``reciprocal_rank_fusion`` does.
-
-    A chunk ID can be in several manifests (the same section in two libraries): a chunk is named
-    by its manifest and its ID.
-
-    Args:
-        bm25: ``(manifest, chunk)`` of the BM25 half, best first.
-        vectors: ``(manifest, chunk)`` of the vector half, nearest first.
-        k: The constant damping the weight of the first ranks.
-
-    Returns:
-        Every chunk of either half once, best first.
-    """
-    return [
-        ManifestRank(manifest_id=m, chunk_id=c, score=score, bm25_rank=b, vector_rank=v)
-        for (m, c), score, b, v in _fused_ranks(bm25, vectors, k)
-    ]
-
-
-def convex_fusion_across_manifests(
-    bm25: Sequence[tuple[tuple[str, ChunkId], float]],
-    vectors: Sequence[tuple[tuple[str, ChunkId], float]],
-    weight: float = FUSION_WEIGHT,
-) -> list[ManifestRank]:
-    """Fuse two scored rankings of chunks of several manifests, as ``convex_fusion`` does.
-
-    Args:
-        bm25: ``((manifest, chunk), score)`` of the BM25 half, best first.
-        vectors: ``((manifest, chunk), similarity)`` of the vector half, nearest first.
-        weight: The vector half's weight.
-
-    Returns:
-        Every chunk of either half once, best first.
-    """
-    return [
-        ManifestRank(manifest_id=m, chunk_id=c, score=score, bm25_rank=b, vector_rank=v)
-        for (m, c), score, b, v in _convex_ranks(bm25, vectors, weight)
-    ]
-
-
-def highlights(text: str, terms: Collection[str]) -> tuple[tuple[int, int], ...]:
-    """Return ``[start, end)`` offsets of the words of ``text`` that match any of ``terms``.
-
-    A word matches when one of its `identifier_tokens` is a term, so `retryPolicy` is marked for
-    the query `retry`. Every search engine marks its snippets with this, so they agree.
-
-    Args:
-        text: A snippet.
-        terms: The query's terms (``search_terms``).
-
-    Returns:
-        The spans, in order.
-    """
-    wanted = set(terms)
-    spans = []
-    for match in _WORD.finditer(text):
-        if wanted & set(identifier_tokens(match.group()).split()):
-            word = match.group()
-            start = match.start() + len(word) - len(word.lstrip("."))
-            spans.append((start, match.end() - (len(word) - len(word.rstrip(".-")))))
-    return tuple(spans)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class Removed:
     """What a discard or collection deleted."""
 
@@ -855,146 +328,6 @@ class Removed:
     """Manifests whose chunk rows were deleted."""
     chunk_sets: int
     """Chunk sets deleted because no manifest used them any more."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SearchIndexState:
-    """The format the stored search index was built in, against the one this build writes.
-
-    A format names how entries are made from chunks (columns, tokenizer, ``identifier_tokens``).
-    An index in an older format still answers, built the old way, until it is rebuilt. One in a
-    newer format (written by a later release, before a downgrade) is left as it is.
-    ``stored_format`` is ``None`` when no format is recorded; a rebuild records it.
-    """
-
-    stored_format: int | None
-    """The format the stored index was built in; ``None`` if unknown."""
-    current_format: int
-    """The format this build writes."""
-    engine: SearchEngine
-    """The search engine that answers."""
-
-    @property
-    def needs_rebuild(self) -> bool:
-        """Whether the index is older than this build writes, or its format is unknown."""
-        return self.stored_format is None or self.stored_format < self.current_format
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RebuiltIndex:
-    """What a rebuild left: the format it is now in and how many chunks it holds."""
-
-    format: int
-    """The format the index was rebuilt in."""
-    entries: int
-    """Chunks the rebuilt index holds."""
-
-
-class SearchEngine(StrEnum):
-    """The engine that answers full-text searches (``/healthz`` reports it)."""
-
-    FTS5 = "fts5"
-    """SQLite: FTS5's BM25."""
-    PG_SEARCH = "pg_search"
-    """PostgreSQL with ParadeDB's `pg_search` extension: BM25."""
-    POSTGRES_FTS = "postgres_fts"
-    """PostgreSQL without `pg_search`: its full-text search, ranked with `ts_rank_cd`."""
-    MEMORY = "memory"
-    """The in-memory reference index (tests only)."""
-    EXTERNAL = "external"
-    """An external search backend (``EXACTDOCS_SEARCH_BACKEND``); ``/healthz`` names it."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class TextQuery:
-    """A full-text query as an external backend gets it: the text and the terms it matches by.
-
-    ``terms`` are ``search_terms(text)``: the words whole and by their identifier parts, lower
-    case. A backend matches any of them (they are alternatives) and never parses ``text`` as
-    syntax. ``search`` and ``count`` never get a query without terms; ``hybrid`` may (only its
-    vector counts then).
-    """
-
-    text: str
-    """The query as the caller typed it."""
-    terms: tuple[str, ...]
-    """The distinct terms it is matched by, in order; never empty."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class IndexEntry:
-    """One chunk of one version, as an external index holds it (derived from the stored chunks).
-
-    Entries are per version, never shared: the same blob in two versions is two entries, so a
-    search scoped to a version can only ever return that version's chunks (version isolation).
-    """
-
-    manifest_id: str
-    """The version's manifest: the key every search, put and delete is scoped by."""
-    library: str
-    """The library ID, lower case."""
-    version_id: str
-    """``<library>/<ref>``."""
-    chunk_id: ChunkId
-    """The chunk's ID in the version; unique within the manifest."""
-    article_path: str
-    """The article's path in the version."""
-    heading_path: tuple[str, ...]
-    """The chunk's heading and every heading above it."""
-    content: str
-    """The chunk's text, verbatim."""
-    tags: tuple[str, ...]
-    """The article's tags; a search's tag filter is applied to them before ranking."""
-    vector: tuple[float, ...] | None = None
-    """The chunk's vector in the space it is put in (vector backends); ``None`` for search."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class BackendHit:
-    """A chunk an external backend ranked: higher ``score`` is better, within one search."""
-
-    manifest_id: str
-    """The manifest (version) the chunk is in."""
-    chunk_id: ChunkId
-    """The chunk."""
-    score: float
-    """Higher is better; only comparable within one search."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class NativeRanking:
-    """A hybrid answer an external backend reranked with its own ranker (``NativeRerank``)."""
-
-    hits: tuple[BackendHit, ...]
-    """The hits, best first: the reranked ones (scored by the backend's ranker), then the rest
-    in the hybrid order."""
-    reranked: int
-    """How many of the first ``hits`` the backend's ranker reordered; 0 when it could not rerank
-    this time (the hits then keep the hybrid order)."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class BackendNeighbour:
-    """A chunk an external vector backend found near a query vector."""
-
-    manifest_id: str
-    """The manifest (version) the chunk is in."""
-    chunk_id: ChunkId
-    """The chunk."""
-    distance: float
-    """Cosine distance, 0 to 2: smaller is nearer, never below 0."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class HeldVersion:
-    """A version an external index holds entries of, and how many."""
-
-    manifest_id: str
-    """The version's manifest."""
-    library: str
-    """The library ID, lower case."""
-    entries: int
-    """How many entries the backend holds for it."""
 
 
 class IndexKind(StrEnum):
@@ -1079,13 +412,6 @@ class ManifestStatus(StrEnum):
     OTHER = "other"  # a state this domain does not know; never remove such a manifest
 
 
-class TagMatch(StrEnum):
-    """How a tag filter combines its tags."""
-
-    ANY = "any"
-    ALL = "all"
-
-
 class ResultGrouping(StrEnum):
     """How a search orders the results it returns."""
 
@@ -1158,34 +484,6 @@ def pack(
         else:
             packed.append(Packed.LEFT_OUT)
     return packed
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class TagFilter:
-    """Which chunks may be ranked: those whose article has any / all of ``tags``.
-
-    No tags keeps everything. The filter is applied before ranking, so the top ``limit`` are
-    the best of the matching chunks, not the matching part of the best chunks.
-    """
-
-    tags: tuple[str, ...] = ()
-    """The tags, normalized; none keeps every chunk."""
-    match: TagMatch = TagMatch.ANY
-    """Whether a chunk's article needs any or all of them."""
-
-    def keeps(self, chunk_tags: Collection[str]) -> bool:
-        """Tell whether a chunk with these tags passes.
-
-        Args:
-            chunk_tags: The tags of the chunk's article.
-
-        Returns:
-            True when the chunk may be ranked.
-        """
-        wanted = set(self.tags)
-        if self.match is TagMatch.ALL:
-            return wanted <= set(chunk_tags)
-        return not wanted or bool(wanted & set(chunk_tags))
 
 
 class ModelRole(StrEnum):
@@ -3022,144 +2320,6 @@ class ModelCheck:
     """Why it failed; never holds a key."""
 
 
-# ---------------------------------------------------------------- vector store
-EmbeddingSpaceId = NewType("EmbeddingSpaceId", int)
-
-
-class VectorMetric(StrEnum):
-    """How two vectors of a space are compared."""
-
-    COSINE = "cosine"
-    """Cosine distance: 1 minus the cosine of their angle (0 is the same direction)."""
-
-
-class SpaceState(StrEnum):
-    """Where an embedding space is in its life."""
-
-    BUILDING = "building"
-    """Created for a new model: versions are being embedded into it."""
-    ACTIVE = "active"
-    """The space hybrid searches use."""
-    RETIRED = "retired"
-    """Replaced by another space; its vectors are dropped and it takes no new ones."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class EmbeddingSpec:
-    """What makes vectors comparable: one model, its dimensions and what was embedded.
-
-    Two specs that differ in anything need two spaces: their vectors are never compared. The
-    profile's base URL or key is not part of it, so moving a model to another endpoint keeps
-    its space.
-    """
-
-    profile_kind: str
-    """The provider profile's kind (``openai``, ``local``...)."""
-    model: str
-    """The embedding model's name, as the provider spells it."""
-    dimensions: int
-    """How many numbers each vector holds."""
-    input_format: int = EMBEDDING_INPUT_FORMAT
-    """What a chunk's embedding is computed from (``EMBEDDING_INPUT_FORMAT``)."""
-    metric: VectorMetric = VectorMetric.COSINE
-    """How vectors are compared."""
-
-    def __post_init__(self) -> None:
-        """Refuse a spec no store can hold.
-
-        Raises:
-            InvalidEmbeddingSpaceError: No model or kind, or dimensions out of range.
-        """
-        if not self.model.strip() or not self.profile_kind.strip():
-            reason = "the profile kind and the model must not be blank"
-            raise InvalidEmbeddingSpaceError(reason)
-        if not 1 <= self.dimensions <= MAX_EMBEDDING_DIMENSIONS:
-            reason = f"dimensions must be between 1 and {MAX_EMBEDDING_DIMENSIONS}"
-            raise InvalidEmbeddingSpaceError(reason)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class EmbeddingSpace:
-    """A set of vectors made by one ``EmbeddingSpec``; vectors of two spaces never meet."""
-
-    id: EmbeddingSpaceId
-    """Given by the store when the space is created; never reused."""
-    spec: EmbeddingSpec
-    """The model and format every vector of the space was made with."""
-    state: SpaceState
-    """Building, active or retired."""
-    created_at: datetime
-    """When the space was created."""
-    activated_at: datetime | None = None
-    """When it became the active space, if it did."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class VectorHit:
-    """A chunk of the searched manifest and how far its vector is from the query's."""
-
-    chunk_id: ChunkId
-    """The chunk, as the manifest names it."""
-    distance: float
-    """The space's metric (cosine distance, 0 to 2): smaller is nearer, never below 0."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class VectorCoverage:
-    """How much of one manifest a space has vectors for."""
-
-    chunks: int
-    """The manifest's chunks."""
-    embedded: int
-    """Of those, how many have a vector in the space."""
-
-    @property
-    def complete(self) -> bool:
-        """Every chunk of the manifest has a vector (a manifest without chunks is complete).
-
-        Returns:
-            True when nothing is left to embed.
-        """
-        return self.embedded >= self.chunks
-
-
-def checked_vector(values: Sequence[float], dimensions: int) -> tuple[float, ...]:
-    """Return a vector that can be stored in, or searched in, a space of ``dimensions``.
-
-    Args:
-        values: The vector as a model returned it.
-        dimensions: The space's dimensions.
-
-    Returns:
-        The values as floats.
-
-    Raises:
-        VectorDimensionError: The length is not the space's.
-        InvalidVectorError: A value is not a finite float32, or every value is zero.
-    """
-    vector = tuple(float(v) for v in values)
-    if len(vector) != dimensions:
-        raise VectorDimensionError(dimensions, len(vector))
-    if not all(math.isfinite(v) and abs(v) <= MAX_FLOAT32 for v in vector) or not any(vector):
-        raise InvalidVectorError
-    return vector
-
-
-def as_float32(vector: Sequence[float]) -> tuple[float, ...]:
-    """Round a checked vector to 32-bit floats, as every vector store keeps it.
-
-    An external copy written from these values equals what the database stores, so a rebuild
-    from the database finds the same distances.
-
-    Args:
-        vector: The values (finite, within float32's range).
-
-    Returns:
-        The values a store reads back.
-    """
-    return struct.unpack(f"<{len(vector)}f", struct.pack(f"<{len(vector)}f", *vector))
-
-
 # ---------------------------------------------------------------- embedding jobs
 
 
@@ -3203,18 +2363,6 @@ class EmbeddedTexts:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class PendingArticle:
-    """How many of the pending chunks are embedded with one article's title."""
-
-    manifest_id: str
-    """The manifest the chunks are counted under (the first one holding each chunk)."""
-    article_path: str
-    """The article (the first path holding each chunk)."""
-    chunks: int
-    """The chunks."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class ManifestPaths:
     """Some articles of one manifest, by path: whose titles are embedded with their chunks."""
 
@@ -3222,41 +2370,6 @@ class ManifestPaths:
     """The manifest."""
     paths: tuple[str, ...]
     """The article paths."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class PendingChunks:
-    """Stored chunks some manifests hold that have no vector yet, each counted once."""
-
-    chunks: int
-    """Distinct stored chunks."""
-    characters: int
-    """Characters of their text and heading paths (titles are added by ``with_titles``)."""
-    articles: tuple[PendingArticle, ...] = ()
-    """Where the chunks are, per article: their titles are embedded with them."""
-
-    def with_titles(self, titles: Mapping[tuple[str, str], str]) -> PendingChunks:
-        """Count each chunk's article title in, as it is embedded (input format 1).
-
-        Args:
-            titles: The title of each (manifest ID, article path).
-
-        Returns:
-            The same chunks with their titles' characters added.
-        """
-        extra = sum(
-            len(titles.get((a.manifest_id, a.article_path), "")) * a.chunks for a in self.articles
-        )
-        return replace(self, characters=self.characters + extra)
-
-    @property
-    def estimated_tokens(self) -> int:
-        """Estimate their tokens at ``CHARS_PER_TOKEN`` characters each, never by a tokenizer.
-
-        Returns:
-            The estimate, rounded up.
-        """
-        return -(-self.characters // CHARS_PER_TOKEN)
 
 
 class SpendWindow(StrEnum):

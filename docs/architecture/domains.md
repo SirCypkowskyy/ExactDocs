@@ -195,8 +195,11 @@ only use cases read sits in `use_cases/` instead, in the module or package named
 `_spend.py` prices model calls, `_results/` builds and reranks hits, `_providers/_binding/`
 resolves a role's model. Name a package after what its code is about, not after its callers or a
 word its contents share.
-Two exceptions are temporary: the fusion functions stay in `models.py` until #874 splits it, and
-`SpendHistorySpan` stays there until #916 types its scope.
+One exception is temporary: `SpendHistorySpan` stays in `models` until #916 types its scope.
+Retrieval's `models` is a package whose `__init__.py` re-exports the names callers use. What the
+full-text and vector indexes store, are asked and answer is in `models/_index/`, which imports
+nothing from the rest of `models` (`tests/architecture/test_index_models.py`). The rest waits in
+`models/_unsplit.py` for #875 and #876.
 
 | Module | Holds | May import |
 |---|---|---|
