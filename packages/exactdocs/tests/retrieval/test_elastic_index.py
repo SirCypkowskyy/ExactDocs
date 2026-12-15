@@ -17,7 +17,7 @@ import pytest
 
 import integration
 from exactdocs.bootstrap.database import StartupError
-from exactdocs.bootstrap.index_backends import build_index_backends
+from exactdocs.bootstrap.indexes.backends import build_index_backends
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven import elasticsearch_index, opensearch_index
 from exactdocs.retrieval.adapters.driven.elastic_index import (

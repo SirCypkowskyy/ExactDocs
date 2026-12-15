@@ -39,9 +39,8 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `hub_client.py` | The Hugging Face Hub's HTTP client behind the instance's proxy (#538), for ``models pull`` only. |
 | `_identity.py` | Identity resources owned by the server. |
 | `_identity_wiring.py` | Connect identity to sign-in providers and usage reporting. |
-| `index_backends.py` | External search and vector backends (#352): chosen from the settings, opened at start. |
-| `index_kinds.py` | What registers an external index backend (#352): one entry of ``INDEX_BACKENDS``. |
 | `_indexes.py` | Choose the database search and vector adapters. |
+| `indexes/` | Search and vector indexes: which engine and backend answer, chosen at start. |
 | `_ingestion.py` | Build the import pipeline and share its library locks with ingestion. |
 | `instance_lock.py` | The SQLite instance lock: who uses the database file right now (#698). |
 | `_instance_secrets.py` | Open instance secrets and derive purpose-specific cache keys. |
@@ -68,12 +67,10 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `release_check.py` | The release check (#736): tell operators when a newer stable ExactDocs release exists. |
 | `repo_guidance.py` | Glue between retrieval's repo guidance setting and ingestion's ``reprocess`` job (RET-08). |
 | `rest.py` | Conventions of the REST API under ``/api/v1``: the error envelope and the OpenAPI document. |
-| `search_engine.py` | Which search engine answers on PostgreSQL: chosen at start from what the database offers. |
 | `secret_box.py` | The instance's secret box: Fernet (AES-128-CBC with HMAC-SHA256) from ``cryptography``. |
 | `settings.py` |  |
 | `sign_in.py` | External sign-in wiring: identity providers from the settings, and the revalidation loop. |
 | `telemetry.py` | Telemetry (OPS-01): traces to a collector, metrics for Prometheus; off by default. |
-| `_text_index.py` | The database's text index and its startup work. |
 | `usage_meter.py` | Usage counting where REST and MCP serve reads, searches and answers (#510). |
 | `version_counts.py` | The chunk counts of a library's versions list, which need two domains (#513). |
 | `workdirs.py` | Git work folders when several server processes may share one data directory (PostgreSQL). |

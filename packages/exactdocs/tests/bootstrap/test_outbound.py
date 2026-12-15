@@ -29,8 +29,8 @@ from exactdocs.bootstrap.ai_models import PydanticAiModels
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.database import StartupError
 from exactdocs.bootstrap.http import create_app
-from exactdocs.bootstrap.index_backends import build_index_backends
-from exactdocs.bootstrap.index_kinds import IndexBackendKind
+from exactdocs.bootstrap.indexes.backends import build_index_backends
+from exactdocs.bootstrap.indexes.kinds import IndexBackendKind
 from exactdocs.bootstrap.models_pull import hub_downloader, pull
 from exactdocs.bootstrap.outbound import publish, resolve
 from exactdocs.bootstrap.settings import Settings

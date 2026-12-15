@@ -66,7 +66,7 @@ def _bm25(engine: AsyncEngine) -> PgSearchIndex:
 async def test_without_pg_search_postgresql_full_text_search_answers(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    caplog.set_level(logging.INFO, "exactdocs.bootstrap.search_engine")
+    caplog.set_level(logging.INFO, "exactdocs.bootstrap.indexes.search_engine")
 
     health = await _health(Container.build(Settings()))
 
@@ -80,7 +80,7 @@ async def test_without_pg_search_postgresql_full_text_search_answers(
 async def test_an_available_but_uninstalled_pg_search_is_named_with_the_statement_that_adds_it(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    caplog.set_level(logging.INFO, "exactdocs.bootstrap.search_engine")
+    caplog.set_level(logging.INFO, "exactdocs.bootstrap.indexes.search_engine")
     container = Container.build(Settings())
 
     async with container.running(jobs=False):
@@ -203,7 +203,7 @@ async def test_a_read_only_process_does_not_make_the_bm25_index_and_falls_back(
     on_pg_search: PostgresDatabase, caplog: pytest.LogCaptureFixture
 ) -> None:
     del on_pg_search
-    caplog.set_level(logging.INFO, "exactdocs.bootstrap.search_engine")
+    caplog.set_level(logging.INFO, "exactdocs.bootstrap.indexes.search_engine")
     container = Container.build(Settings())
     async with container.running(jobs=False), container.engine.begin() as connection:
         await connection.exec_driver_sql("DROP INDEX retrieval_search_bm25")
@@ -271,7 +271,7 @@ async def test_a_reindex_and_a_first_start_build_together_leave_one_bm25_index()
 async def test_a_failed_bm25_build_falls_back_with_a_warning_instead_of_failing_the_start(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ) -> None:
-    caplog.set_level(logging.INFO, "exactdocs.bootstrap.search_engine")
+    caplog.set_level(logging.INFO, "exactdocs.bootstrap.indexes.search_engine")
     container = Container.build(Settings())
     async with container.running(jobs=False), container.engine.begin() as connection:
         await connection.exec_driver_sql("DROP INDEX retrieval_search_bm25")
