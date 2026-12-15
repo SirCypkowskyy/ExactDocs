@@ -2577,6 +2577,8 @@ export interface components {
              */
             readonly total: number;
         };
+        /** @enum {string} */
+        readonly AllTokensSort: "created_at" | "name" | "expires_at" | "last_used_at" | "owner" | "-created_at" | "-name" | "-expires_at" | "-last_used_at" | "-owner";
         /**
          * AnswerAvailabilityOut
          * @description Whether agentic answers can run on this instance now.
@@ -7668,6 +7670,8 @@ export interface components {
              */
             readonly total: number;
         };
+        /** @enum {string} */
+        readonly TokenSort: "created_at" | "name" | "expires_at" | "last_used_at" | "-created_at" | "-name" | "-expires_at" | "-last_used_at";
         /**
          * TokenSummary
          * @description A token as listed: everything but the secret.
@@ -8878,8 +8882,8 @@ export interface operations {
                  *     grant's username or group.
                  */
                 readonly q?: string | null;
-                /** @description Sort by one of created_at, name, expires_at, last_used_at; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by `expires_at` or `last_used_at`. An unknown field is a 422. */
-                readonly sort?: string | null;
+                /** @description The sort field; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by its expiry or last use. An unknown field is a 422. */
+                readonly sort?: components["schemas"]["TokenSort"] | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -9534,8 +9538,8 @@ export interface operations {
                  *     grant's username or group.
                  */
                 readonly q?: string | null;
-                /** @description Sort by one of created_at, name, expires_at, last_used_at, owner; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by `expires_at` or `last_used_at`; `owner` sorts by username. An unknown field is a 422. */
-                readonly sort?: string | null;
+                /** @description The sort field; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by its expiry or last use; `owner` sorts by username. An unknown field is a 422. */
+                readonly sort?: components["schemas"]["AllTokensSort"] | null;
                 /** @description Only the tokens of the account with this id. */
                 readonly owner_id?: string | null;
                 /**

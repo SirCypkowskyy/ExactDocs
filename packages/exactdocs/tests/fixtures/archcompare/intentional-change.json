@@ -1,23 +1,19 @@
 {
-  "reason": "The mode fields of the two retrieval settings bodies and the mode parameter of a library search name the new RequestedMode component, which lists the five retrieval modes (#916). The fields are still text: any letter case is read, an unknown mode still gets mode_unavailable, and the validation errors did not change.",
+  "reason": "The sort parameter of GET /api/v1/tokens and GET /api/v1/users/tokens names the new TokenSort and AllTokensSort components, which list each sort field with and without a leading '-' (#916). The parameters are still text: the use case reads them as before, an unknown field is still a 422, and the validation errors did not change.",
   "fields": [
-    "openapi.components.schemas.AccountRetrievalIn.properties.mode.anyOf[0].$ref",
-    "openapi.components.schemas.AccountRetrievalIn.properties.mode.anyOf[0].maxLength",
-    "openapi.components.schemas.AccountRetrievalIn.properties.mode.anyOf[0].type",
-    "openapi.components.schemas.AccountRetrievalIn.properties.mode.description",
-    "openapi.components.schemas.AccountRetrievalIn.properties.mode.title",
-    "openapi.components.schemas.LibraryRetrievalIn.properties.mode.anyOf[0].$ref",
-    "openapi.components.schemas.LibraryRetrievalIn.properties.mode.anyOf[0].maxLength",
-    "openapi.components.schemas.LibraryRetrievalIn.properties.mode.anyOf[0].type",
-    "openapi.components.schemas.LibraryRetrievalIn.properties.mode.description",
-    "openapi.components.schemas.LibraryRetrievalIn.properties.mode.title",
-    "openapi.components.schemas.RequestedMode",
-    "openapi.paths./api/v1/libraries/{owner}/{repo}/search.get.parameters[7].description",
-    "openapi.paths./api/v1/libraries/{owner}/{repo}/search.get.parameters[7].schema.anyOf[0].$ref",
-    "openapi.paths./api/v1/libraries/{owner}/{repo}/search.get.parameters[7].schema.anyOf[0].maxLength",
-    "openapi.paths./api/v1/libraries/{owner}/{repo}/search.get.parameters[7].schema.anyOf[0].type",
-    "openapi.paths./api/v1/libraries/{owner}/{repo}/search.get.parameters[7].schema.description",
+    "openapi.components.schemas.AllTokensSort",
+    "openapi.components.schemas.TokenSort",
+    "openapi.paths./api/v1/tokens.get.parameters[4].description",
+    "openapi.paths./api/v1/tokens.get.parameters[4].schema.anyOf[0].$ref",
+    "openapi.paths./api/v1/tokens.get.parameters[4].schema.anyOf[0].maxLength",
+    "openapi.paths./api/v1/tokens.get.parameters[4].schema.anyOf[0].type",
+    "openapi.paths./api/v1/tokens.get.parameters[4].schema.description",
+    "openapi.paths./api/v1/users/tokens.get.parameters[4].description",
+    "openapi.paths./api/v1/users/tokens.get.parameters[4].schema.anyOf[0].$ref",
+    "openapi.paths./api/v1/users/tokens.get.parameters[4].schema.anyOf[0].maxLength",
+    "openapi.paths./api/v1/users/tokens.get.parameters[4].schema.anyOf[0].type",
+    "openapi.paths./api/v1/users/tokens.get.parameters[4].schema.description",
     "openapi_bytes"
   ],
-  "sha256": "9b47cd1836721d0afb04fc6bdadd2438125b350e8830af4e188628bf57ecc9bd"
+  "sha256": "bad2f688687879e7706d2e6630424c2a2038f85ee0fe90419f1ef9106cc4b74f"
 }

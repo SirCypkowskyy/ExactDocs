@@ -68,7 +68,6 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	class-help
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	class-helper	repository_url_is_ssh	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	class-helper	sparse_patterns	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	class-helper	sweep_stale_fetches	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	documented-enum	GitCli._guard.return	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-class	GitCli	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-class	MissingGit	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-class	_Auth	1

@@ -13,6 +13,7 @@ from exactdocs.identity.dtos import (
     LibraryRolesQuery,
     MarkLibraryPrivateCommand,
 )
+from exactdocs.identity.models import LibraryRole
 from exactdocs.identity.ports.driving import (
     CanCreateLibrary,
     ClaimLibrary,
@@ -122,7 +123,7 @@ class IdentityAccessPolicy:
                 else self.external_identity(),
             )
         )
-        return found.allows(library, access.value)
+        return found.allows(library, LibraryRole(access.value))
 
     async def readable(self, libraries: Collection[str]) -> frozenset[str]:
         """Return the libraries the caller holds any role on.

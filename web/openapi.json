@@ -1008,17 +1008,16 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/TokenSort"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Sort by one of created_at, name, expires_at, last_used_at; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by `expires_at` or `last_used_at`. An unknown field is a 422.",
+              "description": "The sort field; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by its expiry or last use. An unknown field is a 422.",
               "title": "Sort"
             },
-            "description": "Sort by one of created_at, name, expires_at, last_used_at; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by `expires_at` or `last_used_at`. An unknown field is a 422."
+            "description": "The sort field; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by its expiry or last use. An unknown field is a 422."
           }
         ],
         "responses": {
@@ -1917,17 +1916,16 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/AllTokensSort"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Sort by one of created_at, name, expires_at, last_used_at, owner; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by `expires_at` or `last_used_at`; `owner` sorts by username. An unknown field is a 422.",
+              "description": "The sort field; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by its expiry or last use; `owner` sorts by username. An unknown field is a 422.",
               "title": "Sort"
             },
-            "description": "Sort by one of created_at, name, expires_at, last_used_at, owner; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by `expires_at` or `last_used_at`; `owner` sorts by username. An unknown field is a 422."
+            "description": "The sort field; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by its expiry or last use; `owner` sorts by username. An unknown field is a 422."
           },
           {
             "name": "owner_id",
@@ -14903,6 +14901,22 @@
         "title": "AllTokensList",
         "description": "A page of every account's tokens, newest first unless sorted otherwise."
       },
+      "AllTokensSort": {
+        "type": "string",
+        "enum": [
+          "created_at",
+          "name",
+          "expires_at",
+          "last_used_at",
+          "owner",
+          "-created_at",
+          "-name",
+          "-expires_at",
+          "-last_used_at",
+          "-owner"
+        ],
+        "maxLength": 256
+      },
       "AnswerAvailabilityOut": {
         "properties": {
           "available": {
@@ -23486,6 +23500,20 @@
         ],
         "title": "TokenList",
         "description": "A page of the caller's tokens, newest first unless sorted otherwise."
+      },
+      "TokenSort": {
+        "type": "string",
+        "enum": [
+          "created_at",
+          "name",
+          "expires_at",
+          "last_used_at",
+          "-created_at",
+          "-name",
+          "-expires_at",
+          "-last_used_at"
+        ],
+        "maxLength": 256
       },
       "TokenSummary": {
         "properties": {

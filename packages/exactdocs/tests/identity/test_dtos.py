@@ -7,22 +7,27 @@ import pytest
 from pydantic import BaseModel, ValidationError
 
 from exactdocs.identity.constants import (
+    ALL_TOKENS_SORT_FIELDS,
     MAX_PASSWORD_LENGTH,
     MAX_TOKEN_NAME_INPUT,
     MAX_TOKEN_NAME_LENGTH,
     MAX_USERNAME_LENGTH,
     MIN_PASSWORD_LENGTH,
+    TOKEN_SORT_FIELDS,
 )
 from exactdocs.identity.dtos import (
     AccessEventSummary,
     AccountMemberships,
     AccountSummary,
+    AllTokensQuery,
     CreateFirstAdminCommand,
     CreateTokenCommand,
     GrantListQuery,
     LibraryGrantSummary,
+    LibraryRoles,
     LoginForTokenCommand,
     ResetPasswordCommand,
+    TokenListQuery,
     UserListQuery,
 )
 from exactdocs.identity.models import (
@@ -72,6 +77,7 @@ def test_a_token_names_description_agrees_with_its_schema_limit(model: type[Base
         (UserListQuery, {"role": ["owner"]}),
         (GrantListQuery, {"role": ["owner"]}),
         (GrantListQuery, {"kind": ["team"]}),
+        (LibraryRoles, {"roles": {"/acme/docs": "owner"}}),
     ],
 )
 def test_a_value_outside_the_closed_set_is_refused(
@@ -124,3 +130,47 @@ def test_a_grant_and_an_access_event_keep_their_values_in_json() -> None:
 
     assert shown == {"kind": "user", "subject": "alice", "role": "viewer"}
     assert (logged["kind"], logged["role"], logged["previous_role"]) == ("user", "admin", "viewer")
+
+
+def test_library_roles_hold_members_and_keep_the_plain_value_in_json() -> None:
+    roles = LibraryRoles.model_validate({"roles": {"/acme/docs": "contributor"}})
+
+    assert roles.roles == {"/acme/docs": LibraryRole.CONTRIBUTOR}
+    assert roles.model_dump_json() == '{"roles":{"/acme/docs":"contributor"}}'
+    assert roles.allows("/ACME/docs", LibraryRole.VIEWER)
+    assert not roles.allows("/acme/docs", LibraryRole.ADMIN)
+    assert not roles.allows("/acme/other", LibraryRole.VIEWER)
+
+
+@pytest.mark.parametrize(
+    ("model", "fields"),
+    [(TokenListQuery, TOKEN_SORT_FIELDS), (AllTokensQuery, ALL_TOKENS_SORT_FIELDS)],
+)
+def test_a_token_sorts_schema_lists_each_field_both_ways(
+    model: type[BaseModel], fields: tuple[str, ...]
+) -> None:
+    schema = model.model_json_schema()
+    ref = field_schema(model, "sort")["anyOf"][0]["$ref"].rsplit("/", 1)[-1]
+
+    assert schema["$defs"][ref]["enum"] == [*fields, *(f"-{name}" for name in fields)]
+    assert "`expires_at`" not in field_schema(model, "sort")["description"]
+
+
+@pytest.mark.parametrize("model", [TokenListQuery, AllTokensQuery])
+def test_a_token_sort_stays_the_text_that_was_sent(model: type[BaseModel]) -> None:
+    # The use case reads the sort and answers an unknown field with its own 422.
+    assert model.model_validate({"sort": " -NAME "}).model_dump(mode="json")["sort"] == " -NAME "
+    assert model.model_validate({"sort": "token_hash"}).model_dump(mode="json")["sort"] == (
+        "token_hash"
+    )
+
+
+@pytest.mark.parametrize(("value", "error"), [("x" * 300, "string_too_long"), (3, "string_type")])
+@pytest.mark.parametrize("model", [TokenListQuery, AllTokensQuery])
+def test_a_token_sort_fails_like_any_text_field(
+    model: type[BaseModel], value: object, error: str
+) -> None:
+    with pytest.raises(ValidationError) as raised:
+        model.model_validate({"sort": value})
+
+    assert [(e["type"], e["loc"]) for e in raised.value.errors()] == [(error, ("sort",))]
