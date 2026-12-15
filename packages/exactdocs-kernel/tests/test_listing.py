@@ -5,9 +5,13 @@ from exactdocs_kernel import Sort, parse_sort, sort_schema
 FIELDS = ("created_at", "name")
 
 
-@pytest.mark.parametrize("value", sort_schema(FIELDS)["enum"])
-def test_every_value_the_sort_schema_lists_parses_back_to_itself(value: str) -> None:
-    assert parse_sort(value, allowed=FIELDS, default="-created_at").spec == value
+def test_every_value_the_sort_schema_lists_parses_back_to_itself() -> None:
+    values = sort_schema(FIELDS)["enum"]
+
+    assert isinstance(values, list)
+    assert len(values) == 2 * len(FIELDS)
+    for value in values:
+        assert parse_sort(value, allowed=FIELDS, default="-created_at").spec == value
 
 
 @pytest.mark.parametrize(
