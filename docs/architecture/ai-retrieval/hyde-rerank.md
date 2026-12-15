@@ -155,7 +155,7 @@ Bootstrap's `ai_sdk.reranker` builds it on the profile's one guarded `httpx2` cl
 
 ### What reranks
 
-`RetrievalModes.choose` decides what reranks with `pick_reranker` (`retrieval/use_cases/_results/`):
+`RetrievalModes.choose` decides what reranks with `pick_reranker` (`retrieval/use_cases/_modes/`):
 
 - the library's `rerank_with`, else the instance's (`EXACTDOCS_AI__RERANK_WITH`, `cross_encoder` by
   default);
