@@ -3,7 +3,7 @@ from dataclasses import replace
 from exactdocs.retrieval.dtos import RoleOut
 from exactdocs.retrieval.models import InstanceRoles, ModelRole
 from exactdocs.retrieval.use_cases._providers._ai_providers import AiProviders
-from exactdocs.retrieval.use_cases._providers._bindings import RoleBindings
+from exactdocs.retrieval.use_cases._providers._binding import RoleBindings
 
 
 async def role_out(providers: AiProviders, bindings: RoleBindings, role: ModelRole) -> RoleOut:

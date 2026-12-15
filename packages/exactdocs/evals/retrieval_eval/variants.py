@@ -46,14 +46,13 @@ from exactdocs.retrieval.constants import (
 from exactdocs.retrieval.models import (
     ChunkId,
     EmbeddingSource,
-    article_groups,
-    embedding_text,
     identifier_tokens,
     phrase_runs,
     phrase_words,
     reciprocal_rank_fusion,
     search_terms,
 )
+from exactdocs.retrieval.use_cases import article_groups, embedding_text
 from retrieval_eval.dataset import Answer, Hit, RetrievalDataset, fingerprint
 from retrieval_eval.fixture import model_free_container
 from retrieval_eval.golden import (
