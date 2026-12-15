@@ -5,7 +5,11 @@ module level. A field typed with one is text, whatever module it is in: aliases 
 their bare name. An alias that the workspace gives two or more constants is a closed set by
 structure, so its constants are reported as its values even when no prose lists them. A value
 built at run time (``X(row.kind)``) is a conversion at a boundary and does not make the set
-open.
+open. In a class body only ``Final`` and unannotated constants count: ``a: X = "v"`` there is a
+field's default, not a member of the set.
+
+Known limits. Not read as constants: ``A, B = X("a"), X("b")`` and a value passed by keyword
+(``X(value="a")``).
 """
 
 import ast
@@ -66,15 +70,17 @@ def _alias(statement: ast.stmt) -> tuple[str, ast.expr] | None:
     return found if found and is_text(found[1], ()) else None
 
 
-def _constant(statement: ast.stmt) -> tuple[str, str] | None:
+def _constant(statement: ast.stmt, *, in_class: bool) -> tuple[str, str] | None:
     """Alias and value of a constant declared with an alias of ``str``.
 
     Args:
         statement: A statement of a module or class body.
+        in_class: Whether the statement is in a class body, where ``A: X = ...`` is a field.
 
     Returns:
         The alias and the literal for ``A: Final[X] = X("v")``, ``A: Final[X] = "v"``,
-        ``A: X = ...``, ``A: Final = X("v")`` and ``A = X("v")``; None for anything else.
+        ``A: X = ...`` (module only), ``A: Final = X("v")`` and ``A = X("v")``; None for anything
+        else.
     """
     match statement:
         case ast.AnnAssign(annotation=annotation, value=ast.expr() as value):
@@ -94,7 +100,7 @@ def _constant(statement: ast.stmt) -> tuple[str, str] | None:
         case ast.Subscript(value=wrapper, slice=ast.Name(id=alias)) if name_of(wrapper) == "Final":
             return alias, text
         case ast.Name(id=alias) if alias != "Final":
-            return alias, text
+            return None if in_class else (alias, text)
         case _:
             return (built, text) if built else None
 
@@ -115,7 +121,9 @@ def text_aliases(modules: Iterable[Module]) -> dict[str, list[str]]:
     for tree in trees:
         for scope in ast.walk(tree):
             if isinstance(scope, ast.Module | ast.ClassDef):
-                for alias, text in filter(None, map(_constant, scope.body)):
+                in_class = isinstance(scope, ast.ClassDef)
+                constants = (_constant(s, in_class=in_class) for s in scope.body)
+                for alias, text in filter(None, constants):
                     if alias in found:
                         found[alias].append(text)
     return found

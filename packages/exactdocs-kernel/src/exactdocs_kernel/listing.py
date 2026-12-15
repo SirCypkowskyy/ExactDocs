@@ -10,7 +10,7 @@ import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
-from exactdocs_kernel.constants import MAX_LIMIT
+from exactdocs_kernel.constants import MAX_LIMIT, MAX_NAME
 from exactdocs_kernel.errors import ValidationError
 from exactdocs_kernel.pagination import (
     InvalidCursorError,
@@ -98,6 +98,24 @@ def parse_sort(raw: str | None, *, allowed: Sequence[str], default: str) -> Sort
     if field not in allowed:
         raise InvalidSortError(field, allowed)
     return Sort(field=field, descending=descending)
+
+
+def sort_schema(allowed: Sequence[str]) -> dict[str, object]:
+    """JSON schema of a ``sort`` parameter that ``parse_sort`` reads with ``allowed``.
+
+    Args:
+        allowed: The fields the list can be sorted by.
+
+    Returns:
+        A string schema whose ``enum`` holds each field, then each with ``-`` before it.
+    """
+    return {
+        "type": "string",
+        "enum": [*allowed, *(f"-{field}" for field in allowed)],
+        "maxLength": MAX_NAME,
+        "description": "A field to sort by, with '-' before it for descending. Spaces around it "
+        "are trimmed, and a blank value means the list's default sort.",
+    }
 
 
 def encode_sort_cursor(sort: Sort, *, key_field: str, value: SortValue, key: str) -> str:

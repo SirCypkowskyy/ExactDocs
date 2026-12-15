@@ -14915,7 +14915,8 @@
           "-last_used_at",
           "-owner"
         ],
-        "maxLength": 256
+        "maxLength": 256,
+        "description": "A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort."
       },
       "AnswerAvailabilityOut": {
         "properties": {
@@ -23513,7 +23514,8 @@
           "-expires_at",
           "-last_used_at"
         ],
-        "maxLength": 256
+        "maxLength": 256,
+        "description": "A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort."
       },
       "TokenSummary": {
         "properties": {

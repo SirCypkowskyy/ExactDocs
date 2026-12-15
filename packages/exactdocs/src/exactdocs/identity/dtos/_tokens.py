@@ -23,36 +23,22 @@ from exactdocs.identity.models import (
 from exactdocs_kernel import (
     MAX_NAME,
     Page,
+    sort_schema,
 )
 
 type TokenSort = Annotated[
-    str,
-    StringConstraints(max_length=MAX_NAME),
-    WithJsonSchema(
-        {
-            "type": "string",
-            "enum": [*TOKEN_SORT_FIELDS, *(f"-{name}" for name in TOKEN_SORT_FIELDS)],
-            "maxLength": MAX_NAME,
-        }
-    ),
+    str, StringConstraints(max_length=MAX_NAME), WithJsonSchema(sort_schema(TOKEN_SORT_FIELDS))
 ]
-"""A sort of the caller's tokens as a request names it: a field of ``TOKEN_SORT_FIELDS``, with
-``-`` before it for descending. The value stays the text that was sent, and the use case answers
-an unknown field with a 422."""
+"""A sort of the caller's tokens as a request names it, by a field of ``TOKEN_SORT_FIELDS``. The
+value stays the text that was sent, and the use case answers an unknown field with a 422."""
 type AllTokensSort = Annotated[
     str,
     StringConstraints(max_length=MAX_NAME),
-    WithJsonSchema(
-        {
-            "type": "string",
-            "enum": [*ALL_TOKENS_SORT_FIELDS, *(f"-{name}" for name in ALL_TOKENS_SORT_FIELDS)],
-            "maxLength": MAX_NAME,
-        }
-    ),
+    WithJsonSchema(sort_schema(ALL_TOKENS_SORT_FIELDS)),
 ]
-"""A sort of every account's tokens as a request names it: a field of
-``ALL_TOKENS_SORT_FIELDS``, with ``-`` before it for descending. The value stays the text that
-was sent, and the use case answers an unknown field with a 422."""
+"""A sort of every account's tokens as a request names it, by a field of
+``ALL_TOKENS_SORT_FIELDS``. The value stays the text that was sent, and the use case answers an
+unknown field with a 422."""
 
 
 class CreateTokenCommand(LibrarySelection):

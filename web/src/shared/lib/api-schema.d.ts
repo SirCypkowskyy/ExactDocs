@@ -2577,7 +2577,10 @@ export interface components {
              */
             readonly total: number;
         };
-        /** @enum {string} */
+        /**
+         * @description A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort.
+         * @enum {string}
+         */
         readonly AllTokensSort: "created_at" | "name" | "expires_at" | "last_used_at" | "owner" | "-created_at" | "-name" | "-expires_at" | "-last_used_at" | "-owner";
         /**
          * AnswerAvailabilityOut
@@ -7670,7 +7673,10 @@ export interface components {
              */
             readonly total: number;
         };
-        /** @enum {string} */
+        /**
+         * @description A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort.
+         * @enum {string}
+         */
         readonly TokenSort: "created_at" | "name" | "expires_at" | "last_used_at" | "-created_at" | "-name" | "-expires_at" | "-last_used_at";
         /**
          * TokenSummary

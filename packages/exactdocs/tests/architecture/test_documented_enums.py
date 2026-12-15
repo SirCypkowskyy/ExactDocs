@@ -259,6 +259,16 @@ LIMITS = {
     "*args and **kwargs": "def run(*kinds: str, **modes: str) -> None:\n"
     '    """Run.\n\n    Args:\n        *kinds: `import` or `push`.\n'
     '        **modes: `a` or `b`.\n    """\n',
+    "field defaults typed with an alias": "from pydantic import BaseModel, Field\n"
+    'type Sort = str\n"""A sort."""\n'
+    'class A(BaseModel):\n    sort: Sort = "name"\n    """The sort."""\n'
+    'class B(BaseModel):\n    sort: Sort = Field("-created_at")\n    """The sort."""\n'
+    'class C:\n    FIRST: Sort = "alice"\n    """First."""\n    SECOND: Sort = "bob"\n'
+    '    """Second."""\n',
+    "constants unpacked from a tuple or built by keyword": "from typing import NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'IMPORT, PUSH = Kind("import"), Kind("push")\n'
+    'REFRESH = Kind(value="refresh")\n',
 }
 
 

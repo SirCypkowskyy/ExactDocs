@@ -145,9 +145,9 @@ bridge directions and optional backend factories. Run
   `Returns:` and `Yields:` entries, property docstrings, `self.x: str` in a method, any call's
   `description=` or `help=` (`Field`, `Query`, `Parameter`), also through a module constant, an
   f-string or `+`, and the docstring or comments of an alias. An alias of `str` with two
-  or more constants declared with it (`A: Final[X] = X("a")`, `A: X = ...`, `A = X("a")`, in a
-  module or a class) is reported whatever its documentation says
-  (`archcheck/_text_aliases.py`). Examples ("e.g."), open sets
+  or more constants declared with it (`A: Final[X] = X("a")`, `A = X("a")`, and `A: X = ...` in
+  a module; in a class body `A: X = ...` is a field default and does not count) is reported
+  whatever its documentation says (`archcheck/_text_aliases.py`). Examples ("e.g."), open sets
   ("`admin` or `user`, or the group's name") and formats such as `/owner/repo` do not count.
   `DOCUMENTED_ENUM_EXCEPTIONS` in `archcheck/constants/_documented_enums.py` lists the reviewed
   false positives as `domain/module:Owner.field` with a reason each, and a test fails an entry

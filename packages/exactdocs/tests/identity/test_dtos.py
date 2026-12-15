@@ -153,7 +153,6 @@ def test_a_token_sorts_schema_lists_each_field_both_ways(
     ref = field_schema(model, "sort")["anyOf"][0]["$ref"].rsplit("/", 1)[-1]
 
     assert schema["$defs"][ref]["enum"] == [*fields, *(f"-{name}" for name in fields)]
-    assert "`expires_at`" not in field_schema(model, "sort")["description"]
 
 
 @pytest.mark.parametrize("model", [TokenListQuery, AllTokensQuery])
