@@ -1,5 +1,6 @@
 """Errors of ``exactdocs.catalog``: each one names what was asked for and why it failed."""
 
+from exactdocs.catalog.errors._manifests import ManifestNotPendingError, ManifestState
 from exactdocs.catalog.errors._unsplit import (
     AmbiguousCommitError,
     ArticleNotFoundError,
@@ -29,7 +30,6 @@ from exactdocs.catalog.errors._unsplit import (
     LibraryNotFoundError,
     LogoNotFoundError,
     ManifestNotFoundError,
-    ManifestNotPendingError,
     ManifestOutdatedError,
     RenameLinkMismatchError,
     SelfRenameError,
@@ -68,6 +68,7 @@ __all__ = [
     "ManifestNotFoundError",
     "ManifestNotPendingError",
     "ManifestOutdatedError",
+    "ManifestState",
     "RenameLinkMismatchError",
     "SelfRenameError",
     "StoredContentOutdatedError",

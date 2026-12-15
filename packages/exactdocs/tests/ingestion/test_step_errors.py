@@ -163,7 +163,7 @@ def test_every_domain_s_errors_are_checked() -> None:
     assert {
         "exactdocs_kernel.errors.SealedTextUnreadableError",  # not a DomainError
         "exactdocs_kernel.pagination.InvalidCursorError",  # outside an errors module
-        "exactdocs.catalog.errors.LibraryNotFoundError",
+        "exactdocs.catalog.errors._unsplit.LibraryNotFoundError",
         "exactdocs.identity.errors.InvalidTokenError",
         "exactdocs.ingestion.errors.RepositoryTooLargeError",
         "exactdocs.ingestion.adapters.driven.git_cli._OutputTooBigError",  # an adapter's own

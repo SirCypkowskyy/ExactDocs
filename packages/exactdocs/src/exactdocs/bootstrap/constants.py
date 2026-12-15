@@ -12,7 +12,7 @@ from types import MappingProxyType
 from typing import Final
 
 from exactdocs.bootstrap.indexes.kinds import IndexBackendKind
-from exactdocs.catalog.models import ManifestState
+from exactdocs.catalog.errors import ManifestState
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import ManifestStatus
 from exactdocs_kernel import (

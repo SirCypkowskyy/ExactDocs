@@ -275,22 +275,6 @@ class StoredContentOutdatedError(ConflictError):
         self.ref = ref
 
 
-class ManifestNotPendingError(ConflictError):
-    """Only a pending manifest can be activated; this one is already active or superseded."""
-
-    def __init__(self, manifest_id: str, state: str) -> None:
-        """Name the manifest and the state it is in.
-
-        Args:
-            manifest_id: The manifest ID.
-            state: Its state, ``active`` or ``superseded``.
-        """
-        super().__init__(
-            f"manifest {manifest_id!r} is {state}, only a pending one can be activated"
-        )
-        self.manifest_id = manifest_id
-
-
 class ArticleNotFoundError(NotFoundError):
     """The version has no active manifest, or its manifest has no such article."""
 

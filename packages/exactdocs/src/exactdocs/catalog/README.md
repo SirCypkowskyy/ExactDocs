@@ -21,7 +21,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `adapters/` | Adapters of the catalog domain, split by the direction of the call. |
 | `constants.py` | Constants of ``exactdocs.catalog``: every fixed value its modules share. |
 | `dtos/` | Data crossing the catalog boundary (into and out of driving ports). Immutable, validated. |
-| `errors.py` | Errors of ``exactdocs.catalog``: each one names what was asked for and why it failed. |
+| `errors/` | Errors of ``exactdocs.catalog``: each one names what was asked for and why it failed. |
 | `models.py` | Catalog entities and value objects. Pure Python: no frameworks, no I/O. |
 | `module.py` | Wiring of the catalog domain: driven adapters in, driving ports out. |
 | `ports/` | Ports of the catalog domain, the ``Protocol`` types its use cases are written against. |
