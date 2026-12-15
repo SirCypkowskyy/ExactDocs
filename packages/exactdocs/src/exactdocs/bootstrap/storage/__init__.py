@@ -6,5 +6,4 @@
 - ``instance_lock``: who uses the SQLite file right now.
 - ``write_turns``: how long writing transactions wait for the shared write turn.
 - ``workdirs``: git work folders when several server processes share one data directory.
-- ``executors``: executor IDs for server processes that share a PostgreSQL database.
 """

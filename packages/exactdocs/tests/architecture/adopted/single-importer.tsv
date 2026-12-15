@@ -9,7 +9,9 @@ packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	clo
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	revalidating	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	sign_in_client	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	sign_in_providers	1
-packages/exactdocs/src/exactdocs/bootstrap/ai_models.py	single-importer	configured_ai	1
+packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	single-importer	model_folder	1
+packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	single-importer	read_marker	1
+packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	single-importer	configured_ai	1
 packages/exactdocs/src/exactdocs/bootstrap/backup.py	single-importer	create_backup	1
 packages/exactdocs/src/exactdocs/bootstrap/backup.py	single-importer	restore_backup	1
 packages/exactdocs/src/exactdocs/bootstrap/backup.py	single-importer	sweep_stale_staging	1
@@ -41,10 +43,7 @@ packages/exactdocs/src/exactdocs/bootstrap/client.py	single-importer	normalize_u
 packages/exactdocs/src/exactdocs/bootstrap/client.py	single-importer	printable_text	1
 packages/exactdocs/src/exactdocs/bootstrap/client.py	single-importer	resolve_url	1
 packages/exactdocs/src/exactdocs/bootstrap/client.py	single-importer	store	1
-packages/exactdocs/src/exactdocs/bootstrap/embedding.py	single-importer	requeue_daily	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	single-importer	create_app	1
-packages/exactdocs/src/exactdocs/bootstrap/local_models.py	single-importer	model_folder	1
-packages/exactdocs/src/exactdocs/bootstrap/local_models.py	single-importer	read_marker	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	single-importer	build_mcp	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	single-importer	build_stdio_mcp	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp_config.py	single-importer	render	1
@@ -56,6 +55,7 @@ packages/exactdocs/src/exactdocs/bootstrap/network/outbound.py	single-importer	d
 packages/exactdocs/src/exactdocs/bootstrap/network/outbound.py	single-importer	from_environment	1
 packages/exactdocs/src/exactdocs/bootstrap/network/outbound.py	single-importer	publish	1
 packages/exactdocs/src/exactdocs/bootstrap/network/outbound.py	single-importer	resolve	1
+packages/exactdocs/src/exactdocs/bootstrap/operations/embedding.py	single-importer	requeue_daily	1
 packages/exactdocs/src/exactdocs/bootstrap/secrets/box.py	single-importer	derived_key	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/probes.py	single-importer	build_probes	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/release_check.py	single-importer	build_release_router	1

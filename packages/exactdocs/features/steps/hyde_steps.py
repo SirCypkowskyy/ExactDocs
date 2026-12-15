@@ -17,11 +17,11 @@ from behave import given, then, when
 from behave.runner import Context
 from fastapi.testclient import TestClient
 
-from exactdocs.bootstrap.ai_models import PydanticAiModels
+from exactdocs.bootstrap.ai.local import model_folder
+from exactdocs.bootstrap.ai.models import PydanticAiModels
 from exactdocs.bootstrap.constants import MODEL_MARKER
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
-from exactdocs.bootstrap.local_models import model_folder
 from exactdocs.bootstrap.settings import AiSettings
 from exactdocs.retrieval.adapters.driven.memory import HashEmbeddingModels
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger

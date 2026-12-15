@@ -2,7 +2,7 @@
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from exactdocs.bootstrap._identity import WiredIdentity
+from exactdocs.bootstrap._wire.wired_identity import WiredIdentity
 from exactdocs.bootstrap.access.caller import (
     current_account_id,
     current_api_identity,

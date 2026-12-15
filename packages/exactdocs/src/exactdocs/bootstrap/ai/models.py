@@ -1,8 +1,8 @@
 """Implements retrieval's ``ModelFactory`` port with pydantic-ai, imported only when called.
 
 This module is light: it imports no SDK. ``unsupported`` says, from the installed packages alone,
-whether a profile can be called here; the first call loads ``bootstrap/ai_sdk.py`` (pydantic-ai,
-the OpenAI, Anthropic and Google SDKs, azure-identity). Keys are produced at each call: a sealed
+whether a profile can be called here; the first call loads ``models_sdk.py`` (pydantic-ai, the
+OpenAI, Anthropic and Google SDKs, azure-identity). Keys are produced at each call: a sealed
 one is opened with the secret box (its own HKDF purpose), an ``api_key_file`` is read again (so a
 rotated secret counts), an environment key is held here and nowhere else. Each profile has one
 ``httpx2`` client, rebuilt (and the old one closed) when the profile changes.
@@ -18,9 +18,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from types import ModuleType
 
-from exactdocs.bootstrap.ai_endpoint import Endpoint
+from exactdocs.bootstrap.ai.endpoint import Endpoint
+from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.bootstrap.constants import AI_SDK_MODULE, CHECK_TEXT, ENTRA_URL
-from exactdocs.bootstrap.local_models import LocalModels
 from exactdocs.bootstrap.network.outbound import proxy_cause
 from exactdocs.bootstrap.settings import AiSettings, BudgetSettings
 from exactdocs.retrieval.adapters.driven.ai_embeddings import PydanticAiEmbeddingModels
@@ -166,7 +166,7 @@ class PydanticAiModels:
             profile: The profile.
 
         Returns:
-            ``exactdocs.bootstrap.ai_sdk``.
+            ``exactdocs.bootstrap.ai.models_sdk``.
 
         Raises:
             ProviderUnsupportedError: Something it needs is not installed.
@@ -211,7 +211,7 @@ class PydanticAiModels:
         """Build a profile's endpoint: its URL, its Entra ID token provider, its client.
 
         Args:
-            sdk: ``exactdocs.bootstrap.ai_sdk``.
+            sdk: ``exactdocs.bootstrap.ai.models_sdk``.
             profile: The profile.
             key: Its key, or ``None``.
 
@@ -385,7 +385,7 @@ class PydanticAiModels:
         """Make the one call a role's check makes.
 
         Args:
-            sdk: ``exactdocs.bootstrap.ai_sdk``.
+            sdk: ``exactdocs.bootstrap.ai.models_sdk``.
             profile: The profile.
             model: The model name.
             role: The role.

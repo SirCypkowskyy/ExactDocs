@@ -149,7 +149,7 @@ The provider SDKs are loaded in a worker thread, never on the event loop:
   rest);
 - turns every failure into a `RerankerError` without the URL, key or text.
 
-Bootstrap's `ai_sdk.reranker` builds it on the profile's one guarded `httpx2` client.
+Bootstrap's `ai.models_sdk.reranker` builds it on the profile's one guarded `httpx2` client.
 
 ## LLM judge (#96)
 
@@ -229,7 +229,7 @@ Its spend is recorded by the harness, not by `RetrievalModes._record_rerank`.
 
 ### A decision model as the judge (#735)
 
-A `system-one` profile's model is pydantic-ai's `SystemOneModel` (`ai_sdk._chat_builder`), built
+A `system-one` profile's model is pydantic-ai's `SystemOneModel` (`ai.models_sdk._chat_builder`), built
 on the profile's one guarded `httpx2` client with the profile's URL and key, never
 `SYSTEM_ONE_BASE_URL` or `SYSTEM_ONE_API_KEY`. It is a `DecisionModel`: it fills typed fields and
 writes no text, so `list[Rating]` with its `str` IDs cannot be asked of it. `ai_judge_sdk.judge`
@@ -247,4 +247,4 @@ request and with the same `agent_limits`:
 
 The window, the timeout, the budgets, the `judge` stage and the fallback reasons are the judge's.
 The API reports its input tokens, which the harness records. `exactdocs ai check` asks a decision
-model in the `judge` role one `bool` question (`ai_sdk.check_chat`).
+model in the `judge` role one `bool` question (`ai.models_sdk.check_chat`).

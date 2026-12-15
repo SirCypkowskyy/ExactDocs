@@ -1,4 +1,4 @@
-"""A provider profile ready to be called: shared by ``ai_models`` and ``ai_sdk``."""
+"""A provider profile ready to be called: shared by ``models`` and ``models_sdk``."""
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
