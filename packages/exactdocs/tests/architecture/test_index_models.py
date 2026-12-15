@@ -9,8 +9,8 @@ modules (#875, #876) changes no caller (#874).
 from pathlib import Path, PurePosixPath
 
 from archcheck import Index, Module, parse, read_sources
-from archcheck._graph import edges
 from archcheck.constants import PACKAGES
+from archcheck.dependencies import edges
 
 MODELS = "exactdocs.retrieval.models"
 INDEX = f"{MODELS}._index"
