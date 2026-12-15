@@ -7,10 +7,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from exactdocs.bootstrap.access.sign_in import SignInStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.sign_in import SignInStandIns
 from exactdocs.catalog.dtos import CreateLibraryCommand
 from exactdocs.identity.dtos import SetUserDisabledCommand
 from fake_github import FakeGithub

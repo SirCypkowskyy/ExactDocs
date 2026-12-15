@@ -114,7 +114,7 @@ CHECK_MODELS = """
 import hashlib, json, os
 from pathlib import Path
 from exactdocs.bootstrap.constants import DEFAULT_LOCAL_EMBEDDING, DEFAULT_LOCAL_RERANKER
-from exactdocs.bootstrap.local_models import LocalModels
+from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.retrieval.models import ModelRole
 problems = []
 folder = os.environ.get("EXACTDOCS_MODELS_DIR")

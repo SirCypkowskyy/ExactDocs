@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from exactdocs.bootstrap.version_counts import ListVersionsWithChunks
+from exactdocs.bootstrap.operations.version_counts import ListVersionsWithChunks
 from exactdocs.catalog.dtos import ListedVersion, ListVersionsQuery, VersionList
 from exactdocs.catalog.models import RefKind
 from exactdocs.retrieval.dtos import CountVersionChunksQuery, VersionChunkCounts, VersionChunksOut

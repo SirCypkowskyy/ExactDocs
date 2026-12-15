@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from exactdocs.bootstrap.models_pull import default_models
+from exactdocs.bootstrap.cli.models_pull import default_models
 
 ROOT = Path(__file__).parents[4]
 # deploy/ is not a package: load the script (the one shared ML list) as a namespace.

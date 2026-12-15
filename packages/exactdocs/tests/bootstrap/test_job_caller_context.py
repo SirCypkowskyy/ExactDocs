@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from exactdocs.bootstrap.caller import bind_caller, current_account_id
+from exactdocs.bootstrap.access.caller import bind_caller, current_account_id
 from exactdocs.ingestion.adapters.driven import dbos as dbos_queue
 from exactdocs.ingestion.adapters.driven.dbos import DbosJobQueue
 from exactdocs.ingestion.models import Job, JobId, JobKind

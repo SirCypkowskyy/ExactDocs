@@ -14,7 +14,7 @@
 Everything ExactDocs stores lives in the **data directory**: `EXACTDOCS_DATA_DIR`, which the Docker
 image sets to `/data`, else the platform user-data directory (so `uvx` and stdio MCP share it).
 
-`bootstrap/database.py`:
+`bootstrap/storage/database.py`:
 
 - creates it, and refuses to start if it is not writable;
 - opens one SQLite file in it (`EXACTDOCS_DATABASE_URL` overrides the path);
@@ -55,7 +55,7 @@ What changes:
   `WriteTurnTimeoutError`, as SQLite gives up after `BUSY_TIMEOUT_MS` (also 30 s).
 - `migrate()` runs in one transaction under another advisory lock: processes starting together
   migrate one after the other.
-- `WriteTurns` (`bootstrap/write_turns.py`) takes the turn on both databases. It times the wait
+- `WriteTurns` (`bootstrap/storage/write_turns.py`) takes the turn on both databases. It times the wait
   (asking to holding) and the hold (holding to the commit or rollback) of every turn:
   `exactdocs.write_turn.wait` and `.hold` histograms and a `database.write_turn` span
   ([Telemetry](telemetry.md#write-turns)).
@@ -222,7 +222,7 @@ The catalog's tables for versions, logos, manual tags and renames are described 
 
 ## Backup and restore (E10-06), SQLite only
 
-`bootstrap/backup.py`, behind the local `exactdocs backup` / `restore` commands. No domain is
+`bootstrap/cli/backup.py`, behind the local `exactdocs backup` / `restore` commands. No domain is
 involved: it works on the files the bootstrap owns.
 
 A backup is a gzipped tar of:
@@ -246,11 +246,11 @@ Then `migrate()` brings an older schema to head.
 
 ## Moving from SQLite to PostgreSQL (#698)
 
-`bootstrap/move_to_postgres.py`, behind the local `exactdocs move-to-postgresql URL`. No domain is
+`bootstrap/cli/move_to_postgres.py`, behind the local `exactdocs move-to-postgresql URL`. No domain is
 involved: it copies rows between the two databases the bootstrap owns, with every process stopped.
 
 - **The instance lock.** Every process that runs a container on a SQLite database holds a shared
-  `flock` on `exactdocs.db-instance.lock` next to it while it runs (`bootstrap/instance_lock.py`:
+  `flock` on `exactdocs.db-instance.lock` next to it while it runs (`bootstrap/storage/instance_lock.py`:
   `Container.running()`, so the server and the local commands, and `ReadOnlyContainer.running()`,
   which writes AI spend; not `backup`, which only reads). The file is created 0644, since it holds
   nothing and another user's process must open it, and is opened read-only where it cannot be
@@ -269,7 +269,7 @@ involved: it copies rows between the two databases the bootstrap owns, with ever
     - a database that holds `alembic_version`, a table with a domain prefix, or DBOS's schema.
 - **One PostgreSQL transaction** holds the rest, so a failure leaves the database empty:
     - it takes the migration's advisory lock and checks again that the database is empty, then
-      `_upgrade_postgres` migrates it (and collates its text columns), as `migrate()` does;
+      `upgrade_postgres` migrates it (and collates its text columns), as `migrate()` does;
     - the tables come from the migrated database (`information_schema`, generated columns left
       out) and must match SQLite's column for column; they are copied in foreign-key order
       (`copy_order`), in batches, each value converted to its column's type (`convert`: SQLite's
@@ -327,7 +327,7 @@ See *Upgrades* in [Releasing](../releasing/upgrades.md).
 `EXACTDOCS_DATABASE_URL=libsql://host?authToken=...` puts the database on a libSQL server (`sqld`,
 or Turso) with no change to any adapter.
 
-- `bootstrap/libsql_database.py` registers `sqlite+libsql`: SQLite's async dialect over Turso's
+- `bootstrap/storage/libsql.py` registers `sqlite+libsql`: SQLite's async dialect over Turso's
   `turso-serverless` DB-API driver (SQL over HTTP; the `libsql-database` extra, imported only
   there), run on a thread per connection through aiosqlite's `Connection` as `sqlite3` is.
 - The engine's dialect is `sqlite`, so every SQLite adapter, revision and query applies.

@@ -84,15 +84,15 @@ sits outside its group. Callers import every bridge from `exactdocs.bootstrap.br
 The composition root composes it instead of adding a bridge against the direction: it wraps the
 catalog's driving port and asks the other domain's driving port once per page.
 
-- `ListLibrariesByAi` (`bootstrap/library_filters.py`) turns retrieval's AI switch into the IDs the
+- `ListLibrariesByAi` (`bootstrap/operations/library_filters.py`) turns retrieval's AI switch into the IDs the
   catalog lists.
-- `ListVersionsWithChunks` (`bootstrap/version_counts.py`) adds retrieval's chunk and embedded-chunk
+- `ListVersionsWithChunks` (`bootstrap/operations/version_counts.py`) adds retrieval's chunk and embedded-chunk
   counts of a whole page of versions (`CountVersionChunks`) to the catalog's list, which counts the
   articles itself (#513).
 
 ### Secrets: one box, one port per domain
 
-The instance's secret box is `bootstrap/secret_box.py:FernetSecretBox`:
+The instance's secret box is `bootstrap/secrets/box.py:FernetSecretBox`:
 
 - Fernet keyed from `EXACTDOCS_SECRET_KEY` with HKDF;
 - rotation through `EXACTDOCS_SECRET_KEY_PREVIOUS`;
@@ -109,8 +109,8 @@ checks it), so none depends on another's adapter to seal a secret.
       is derived for.
     - Bootstrap builds one box per use and passes it to that domain's adapter, so a text sealed
       for one use (a table, a domain) never opens in another. Each builder selects the purpose.
-      `_identity_wiring.py` handles sign-in, `_ingestion.py` handles repository credentials and
-      webhook secrets, and `_ai_startup.py` handles provider keys.
+      `_wire/identity.py` handles sign-in, `_wire/ingestion.py` handles repository credentials
+      and webhook secrets, and `_wire/ai_startup.py` handles provider keys.
     - Ingestion's repository credentials use `CREDENTIALS_KEY_PURPOSE`
       (`b"exactdocs credentials v1"`, in `bootstrap/constants.py`), the context they were always
       sealed with.
@@ -155,10 +155,10 @@ Bootstrap resolves it once and hands it to every client:
 |---|---|
 | the CLI's, the sign-in providers' and the AI profiles' HTTP clients | `outbound.RoutedTransport`[^routed] |
 | git | `GitCli.network`: its environment, with the CA as `GIT_SSL_CAINFO` |
-| `exactdocs models pull` | `hub_client.py` |
+| `exactdocs models pull` | `ai/hub.py` |
 | the index backends' factories | `network=`, for the kinds marked `outbound` |
 | the OpenTelemetry exporter | the same resolution |
-| libraries that read only the environment | `cli.main` writes the resolution into the process's standard variables (`outbound.publish`) |
+| libraries that read only the environment | `cli.commands` writes the resolution into the process's standard variables (`outbound.publish`) |
 
 Proxy credentials are never shown: `redact_url` and `OutboundNetwork.redact` mask them in reprs,
 logs and errors.

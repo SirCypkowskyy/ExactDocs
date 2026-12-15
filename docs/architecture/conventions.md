@@ -53,7 +53,7 @@
   `migrations` do not count.
     - Three or more siblings that share a first word (`ai_endpoint.py`, `ai_models.py`,
       `ai_sdk.py`) belong in a subpackage named after it (`ai/endpoint.py`, `ai/models.py`,
-      `ai/sdk.py`). A leading underscore is ignored. A first word that is a verb or a negation
+      `ai/models_sdk.py`). A leading underscore is ignored. A first word that is a verb or a negation
       names one use case per module and no package, so `no`, `get`, `list`, `check`, `save`,
       `delete`, `set`, `find`, `make` and `build` are skipped.
     - A module name does not repeat its package, in singular or plural: `cli/cli_library.py`
@@ -144,9 +144,11 @@ bridge directions and optional backend factories. Run
   `|`, or after "one of", "either" or "allowed values". It reads attribute docstrings, `Args:`,
   `Returns:` and `Yields:` entries, property docstrings, `self.x: str` in a method, any call's
   `description=` or `help=` (`Field`, `Query`, `Parameter`), also through a module constant, an
-  f-string or `+`, and the docstring or comments of an alias. A `NewType` over `str` with
-  two or more `Final[X]` constants is reported whatever its documentation says
-  (`archcheck/_text_aliases.py`). Examples ("e.g."), open sets
+  f-string or `+`, and the docstring or comments of an alias. An alias of `str` with two
+  or more constants declared with it (`A: Final[X] = X("a")`, `A = X("a")`, and `A: X = ...` in
+  a module; in a class body only `Final`, `ClassVar` and unannotated constants count, since any
+  other annotated assignment there is a field default) is reported
+  whatever its documentation says (`archcheck/_text_aliases.py`). Examples ("e.g."), open sets
   ("`admin` or `user`, or the group's name") and formats such as `/owner/repo` do not count.
   `DOCUMENTED_ENUM_EXCEPTIONS` in `archcheck/constants/_documented_enums.py` lists the reviewed
   false positives as `domain/module:Owner.field` with a reason each, and a test fails an entry

@@ -12,7 +12,7 @@ from pydantic_settings import SettingsError
 
 from app_lifespan import serving
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import StartupError
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository

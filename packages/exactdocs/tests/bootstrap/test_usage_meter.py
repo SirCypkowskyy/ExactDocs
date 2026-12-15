@@ -4,9 +4,14 @@ import asyncio
 
 import pytest
 
-from exactdocs.bootstrap import usage_meter
-from exactdocs.bootstrap.caller import bind_caller, reset_caller
-from exactdocs.bootstrap.usage_meter import MeteredAnswer, MeteredSearchAll, UsageMeter, flushing
+from exactdocs.bootstrap.access.caller import bind_caller, reset_caller
+from exactdocs.bootstrap.serving import usage_meter
+from exactdocs.bootstrap.serving.usage_meter import (
+    MeteredAnswer,
+    MeteredSearchAll,
+    UsageMeter,
+    flushing,
+)
 from exactdocs.retrieval.dtos import (
     AnswerLibraryOut,
     AnswerQuery,

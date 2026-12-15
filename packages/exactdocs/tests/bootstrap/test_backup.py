@@ -22,8 +22,8 @@ import pytest
 from alembic import command
 from sqlalchemy import Connection
 
-from exactdocs.bootstrap import backup, cli
-from exactdocs.bootstrap.backup import BackupError, create_backup, restore_backup
+from exactdocs.bootstrap.cli import backup, commands
+from exactdocs.bootstrap.cli.backup import BackupError, create_backup, restore_backup
 from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE as CREDENTIALS
 from exactdocs.bootstrap.constants import (
     DATABASE_MEMBER,
@@ -33,9 +33,10 @@ from exactdocs.bootstrap.constants import (
     MANIFEST_MEMBER,
 )
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import alembic_config, open_database, schema_head
-from exactdocs.bootstrap.secret_box import FernetSecretBox
+from exactdocs.bootstrap.secrets.box import FernetSecretBox
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import open_database, schema_head
+from exactdocs.bootstrap.storage.revisions import alembic_config
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteCredentialVault
 from exactdocs.ingestion.errors import CredentialsRequiredError
 from exactdocs.ingestion.models import AccessToken
@@ -457,7 +458,7 @@ async def test_the_cli_backs_up_to_stdout_and_restores(
         patch.dict(os.environ, {"EXACTDOCS_DATA_DIR": str(started.data_dir)}),
         patch("sys.stdout", io.TextIOWrapper(piped, encoding="utf-8")),
     ):
-        cli.app(["backup", "-"], exit_on_error=False, result_action="return_value")
+        commands.app(["backup", "-"], exit_on_error=False, result_action="return_value")
         written = piped.getvalue()  # the wrapper closes it once dropped
     archive = tmp_path / "piped.tar.gz"
     archive.write_bytes(written)
@@ -470,7 +471,10 @@ async def test_the_cli_backs_up_to_stdout_and_restores(
     ):
         # A thread: the command runs its own event loop, as it does in a shell.
         await asyncio.to_thread(
-            cli.app, ["restore", str(archive)], exit_on_error=False, result_action="return_value"
+            commands.app,
+            ["restore", str(archive)],
+            exit_on_error=False,
+            result_action="return_value",
         )
 
     assert "Restored" in output.getvalue()
@@ -483,7 +487,7 @@ def test_the_cli_says_why_a_restore_is_refused(tmp_path: Path) -> None:
         patch.dict(os.environ, {"EXACTDOCS_DATA_DIR": str(tmp_path / "data")}),
         pytest.raises(SystemExit, match="exactdocs: There is no backup at"),
     ):
-        cli.app(
+        commands.app(
             ["restore", str(tmp_path / "missing.tar.gz")],
             exit_on_error=False,
             result_action="return_value",
@@ -632,4 +636,4 @@ def test_backup_to_a_terminal_is_refused(started: Settings) -> None:
         patch("sys.stdout.isatty", return_value=True),
         pytest.raises(SystemExit, match="redirect it"),
     ):
-        cli.app(["backup", "-"], exit_on_error=False, result_action="return_value")
+        commands.app(["backup", "-"], exit_on_error=False, result_action="return_value")

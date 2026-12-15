@@ -11,7 +11,7 @@ import pytest
 
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
-from exactdocs.bootstrap.rest import v1_openapi_json
+from exactdocs.bootstrap.serving.rest import v1_openapi_json
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.constants import MAX_TOKENS_PER_ACCOUNT
 

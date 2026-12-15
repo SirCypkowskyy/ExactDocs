@@ -16,7 +16,7 @@ pytestmark = integration.LOCAL_MODELS
 DEFAULTS = """
 import asyncio
 from pathlib import Path
-from exactdocs.bootstrap.local_models import LocalModels
+from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.retrieval.adapters.driven.local_models import LocalEmbeddingModels
 from exactdocs.retrieval.models import ModelRole, ProfileOrigin, ProviderKind, ProviderProfile
 

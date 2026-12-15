@@ -13,8 +13,8 @@ from unittest.mock import patch
 from behave import given, then, when
 from behave.runner import Context
 
-from exactdocs.bootstrap import cli
-from exactdocs.bootstrap.client import ApiClient
+from exactdocs.bootstrap.cli import commands
+from exactdocs.bootstrap.cli.client import ApiClient
 from steps.cli_login_steps import HORSE
 
 LIBRARY = "/fixture/docs-repo"
@@ -38,7 +38,7 @@ def run(context: Context, line: str, *, stdin: str = "", tty: bool = False) -> N
         redirect_stderr(errors),
     ):
         try:
-            cli.app(words, exit_on_error=False, result_action="return_value")
+            commands.app(words, exit_on_error=False, result_action="return_value")
         except SystemExit as exc:
             context.exit_code = exc.code if isinstance(exc.code, int) else 1
     context.output, context.errors = output.getvalue(), errors.getvalue()

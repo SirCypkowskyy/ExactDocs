@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from enum import StrEnum
 
 import pytest
 
@@ -33,6 +34,7 @@ from exactdocs.catalog.dtos import (
     ManifestStates,
     StoreManifestCommand,
 )
+from exactdocs.catalog.models import Access as CatalogAccess
 from exactdocs.catalog.models import (
     HostKind,
     Library,
@@ -45,9 +47,10 @@ from exactdocs.catalog.models import (
 )
 from exactdocs.catalog.module import CatalogModule
 from exactdocs.identity.dtos import AccountMemberships, MembershipsQuery
-from exactdocs.identity.models import Role
+from exactdocs.identity.models import LibraryRole, Role
 from exactdocs.ingestion.constants import PARSER_VERSION
 from exactdocs.ingestion.errors import StoredTextOutdatedError
+from exactdocs.ingestion.models import Access as IngestionAccess
 from exactdocs.ingestion.models import (
     ChunkingConfig,
     CopiedArticle,
@@ -62,6 +65,7 @@ from exactdocs.ingestion.models import (
 )
 from exactdocs.ingestion.models import RefKind as IngestionRefKind
 from exactdocs.ingestion.models import VersionOrigin as IngestionOrigin
+from exactdocs.retrieval.models import Access as RetrievalAccess
 from exactdocs.retrieval.models import DocTarget, KnownVersions, ManifestStatus, SourceHost
 from exactdocs_kernel import MAX_LIMIT
 
@@ -623,3 +627,9 @@ async def test_the_searcher_gets_identitys_role_as_a_plain_string() -> None:
     assert searcher is not None
     assert type(searcher.role) is str
     assert (searcher.role, searcher.groups) == ("admin", frozenset({"a1"}))
+
+
+@pytest.mark.parametrize("access", [CatalogAccess, IngestionAccess, RetrievalAccess])
+def test_every_access_level_is_a_library_role(access: type[StrEnum]) -> None:
+    # The access policy bridge converts with LibraryRole(access.value) inside a request.
+    assert {LibraryRole(level.value) for level in access} == set(LibraryRole)

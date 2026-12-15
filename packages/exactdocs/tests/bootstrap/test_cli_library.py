@@ -15,8 +15,9 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
-from exactdocs.bootstrap import cli
-from exactdocs.bootstrap.cli_library import (
+from exactdocs.bootstrap.cli import commands
+from exactdocs.bootstrap.cli.client import ApiClient, ApiError, ClientError
+from exactdocs.bootstrap.cli.library import (
     ImportFailedError,
     UsageError,
     apply_sources,
@@ -31,7 +32,6 @@ from exactdocs.bootstrap.cli_library import (
     token_revoke,
     wait_for_job,
 )
-from exactdocs.bootstrap.client import ApiClient, ApiError, ClientError
 from exactdocs.bootstrap.constants import (
     EXIT_AUTH,
     EXIT_CONFLICT,
@@ -375,9 +375,11 @@ def test_every_readme_cli_example_parses(command: str) -> None:
     words = shlex.split(command)[1:]
     if words[0] in {"serve", "admin"}:
         pytest.skip("local command")
-    cli.app.parse_args(words, exit_on_error=False)
+    commands.app.parse_args(words, exit_on_error=False)
     path = [w for w in words if not w.startswith("-")][:2]  # `token create`, `add`, ...
-    resolved = cli.app.parse_commands(path[:2] if path[0] in {"token", "version"} else path[:1])
+    resolved = commands.app.parse_commands(
+        path[:2] if path[0] in {"token", "version"} else path[:1]
+    )
     assert resolved[0]  # the command path of the example resolves
 
 
@@ -458,12 +460,12 @@ class Recorder:
 def server(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> object:
     """Point the CLI at a fake server and an empty config; set routes with ``server.use``."""
     recorder = Recorder({})
-    real = cli.ApiClient
+    real = commands.ApiClient
 
     def build(url: str, token: str | None = None) -> ApiClient:
         return real(url, token, transport=httpx2.MockTransport(recorder))
 
-    monkeypatch.setattr(cli, "ApiClient", build)
+    monkeypatch.setattr(commands, "ApiClient", build)
     monkeypatch.setenv("EXACTDOCS_CLIENT_CONFIG", str(tmp_path / "none.json"))
     monkeypatch.setenv("EXACTDOCS_URL", "http://localhost:3000")
     monkeypatch.setenv("EXACTDOCS_TOKEN", "exd_apitoken")
@@ -483,7 +485,7 @@ SESSION = {"state": "signed_in"}
 def _exit(args: list[str], stdin: str = "") -> int:
     with patch("sys.stdin", io.StringIO(stdin)):
         try:
-            cli.app(args, exit_on_error=False, result_action="return_value")
+            commands.app(args, exit_on_error=False, result_action="return_value")
         except SystemExit as exc:
             return exc.code if isinstance(exc.code, int) else 1
     return 0
@@ -662,7 +664,7 @@ def test_remove_asks_on_stderr_and_a_bad_target_is_refused_first(
     answer.isatty = lambda: True
     monkeypatch.setattr("sys.stdin", answer)
     with pytest.raises(SystemExit) as raised:
-        cli.app(["remove", "/a/b", "--json"], exit_on_error=False)
+        commands.app(["remove", "/a/b", "--json"], exit_on_error=False)
     out = capsys.readouterr()
     assert raised.value.code == EXIT_FAILED
     assert not out.out
@@ -733,7 +735,7 @@ def test_ctrl_c_exits_130(monkeypatch: pytest.MonkeyPatch) -> None:
         work.close()
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(cli.asyncio, "run", interrupted)
+    monkeypatch.setattr(commands.asyncio, "run", interrupted)
     monkeypatch.setenv("EXACTDOCS_URL", "http://localhost")
     monkeypatch.setenv("EXACTDOCS_TOKEN", "t")
     assert _exit(["libraries"]) == EXIT_INTERRUPTED
@@ -1000,7 +1002,7 @@ async def test_a_table_piped_to_another_program_keeps_one_line_per_row(tmp_path:
     server = await asyncio.start_server(serve, "127.0.0.1", 0)
     port = server.sockets[0].getsockname()[1]
     env = os.environ | {"EXACTDOCS_CLIENT_CONFIG": str(tmp_path / "config.json")}
-    script = "from exactdocs.bootstrap.cli import main; main()"
+    script = "from exactdocs.bootstrap.cli.commands import main; main()"
     try:
         process = await asyncio.create_subprocess_exec(
             sys.executable, "-c", script, "libraries",

@@ -1,11 +1,13 @@
 """API tokens: creating, listing and granting them."""
 
 from datetime import datetime
-from typing import Self
+from typing import Annotated, Self
 
 from pydantic import (
     AwareDatetime,
     Field,
+    StringConstraints,
+    WithJsonSchema,
 )
 
 from exactdocs.identity.constants import (
@@ -21,7 +23,22 @@ from exactdocs.identity.models import (
 from exactdocs_kernel import (
     MAX_NAME,
     Page,
+    sort_schema,
 )
+
+type TokenSort = Annotated[
+    str, StringConstraints(max_length=MAX_NAME), WithJsonSchema(sort_schema(TOKEN_SORT_FIELDS))
+]
+"""A sort of the caller's tokens as a request names it, by a field of ``TOKEN_SORT_FIELDS``. The
+value stays the text that was sent, and the use case answers an unknown field with a 422."""
+type AllTokensSort = Annotated[
+    str,
+    StringConstraints(max_length=MAX_NAME),
+    WithJsonSchema(sort_schema(ALL_TOKENS_SORT_FIELDS)),
+]
+"""A sort of every account's tokens as a request names it, by a field of
+``ALL_TOKENS_SORT_FIELDS``. The value stays the text that was sent, and the use case answers an
+unknown field with a 422."""
 
 
 class CreateTokenCommand(LibrarySelection):
@@ -73,16 +90,15 @@ class TokenSummary(LibrarySelection):
 class TokenListQuery(PageQuery):
     """How the caller's token list is filtered, sorted and paged."""
 
-    sort: str | None = Field(
+    sort: TokenSort | None = Field(
         default=None,
-        max_length=MAX_NAME,
         description=(
-            f"Sort by one of {', '.join(TOKEN_SORT_FIELDS)}; prefix `-` for descending. "
-            "Default: `-created_at`. A token that never expires or was never used sorts first "
-            "by `expires_at` or `last_used_at`. An unknown field is a 422."
+            "The sort field; prefix `-` for descending. Default: `-created_at`. A token that "
+            "never expires or was never used sorts first by its expiry or last use. An unknown "
+            "field is a 422."
         ),
     )
-    """The sort field; its schema description names ``TOKEN_SORT_FIELDS``."""
+    """The sort field; its schema lists ``TOKEN_SORT_FIELDS``."""
 
 
 class TokenList(Dto):
@@ -135,17 +151,15 @@ class AccountTokenSummary(TokenSummary):
 class AllTokensQuery(PageQuery):
     """How the list of every account's tokens is filtered, sorted and paged."""
 
-    sort: str | None = Field(
+    sort: AllTokensSort | None = Field(
         default=None,
-        max_length=MAX_NAME,
         description=(
-            f"Sort by one of {', '.join(ALL_TOKENS_SORT_FIELDS)}; prefix `-` for descending. "
-            "Default: `-created_at`. A token that never expires or was never used sorts first "
-            "by `expires_at` or `last_used_at`; `owner` sorts by username. An unknown field is "
-            "a 422."
+            "The sort field; prefix `-` for descending. Default: `-created_at`. A token that "
+            "never expires or was never used sorts first by its expiry or last use; `owner` "
+            "sorts by username. An unknown field is a 422."
         ),
     )
-    """The sort field; its schema description names ``ALL_TOKENS_SORT_FIELDS``."""
+    """The sort field; its schema lists ``ALL_TOKENS_SORT_FIELDS``."""
     owner_id: str | None = Field(default=None, max_length=MAX_NAME)
     """Only the tokens of the account with this id."""
     expired: bool | None = None
