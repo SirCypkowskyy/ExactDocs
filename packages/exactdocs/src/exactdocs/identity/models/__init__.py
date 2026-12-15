@@ -1,5 +1,6 @@
 """Identity entities and value objects. Pure Python: no frameworks, no I/O."""
 
+from exactdocs.identity.models._icons import IconMediaType, ProviderIcon
 from exactdocs.identity.models._unsplit import (
     AccessChange,
     AccessClaims,
@@ -23,7 +24,6 @@ from exactdocs.identity.models._unsplit import (
     Memberships,
     Motion,
     Preferences,
-    ProviderIcon,
     Role,
     RoleRule,
     RoleSnapshot,
@@ -71,6 +71,7 @@ __all__ = [
     "ExternalIdentity",
     "FailedSignIns",
     "Font",
+    "IconMediaType",
     "Language",
     "LibraryCreationPolicy",
     "LibraryGrant",

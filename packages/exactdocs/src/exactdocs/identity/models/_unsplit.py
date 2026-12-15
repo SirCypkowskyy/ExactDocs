@@ -42,6 +42,7 @@ from exactdocs.identity.errors import (
     LastOperatorError,
     NotAnOperatorError,
 )
+from exactdocs.identity.models._icons import ProviderIcon
 from exactdocs_kernel import LIBRARY_ID_PATTERN
 
 AccountId = NewType("AccountId", str)
@@ -441,29 +442,6 @@ class BuiltInIcon(StrEnum):
     GITHUB = "github"
     GOOGLE = "google"
     MICROSOFT = "microsoft"
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ProviderIcon:
-    """An operator's own icon for a sign-in provider, checked and sanitised when it was read.
-
-    ExactDocs serves it from its own origin; ``version`` changes with the content, so a URL that
-    carries it may be cached.
-    """
-
-    media_type: str
-    """``image/png``, ``image/webp`` or ``image/svg+xml``."""
-    content: bytes = field(repr=False)
-    """The file's bytes (an SVG's rebuilt from the allowlist)."""
-
-    @property
-    def version(self) -> str:
-        """A short digest of the content.
-
-        Returns:
-            The first 16 hex digits of its SHA-256.
-        """
-        return hashlib.sha256(self.content).hexdigest()[:16]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

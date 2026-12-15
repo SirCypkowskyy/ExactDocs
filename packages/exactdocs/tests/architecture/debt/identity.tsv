@@ -91,8 +91,7 @@ packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	Ac
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	ExternalTokenVerifier	1
 packages/exactdocs/src/exactdocs/identity/constants/_http.py	declaration-in-interface	CookieAttributes	1	packages/exactdocs/src/exactdocs/identity/constants.py
 packages/exactdocs/src/exactdocs/identity/errors.py	module-size	lines	256
-packages/exactdocs/src/exactdocs/identity/models/_unsplit.py	documented-enum	ProviderIcon.media_type	1
-packages/exactdocs/src/exactdocs/identity/models/_unsplit.py	module-size	lines	1216
+packages/exactdocs/src/exactdocs/identity/models/_unsplit.py	module-size	lines	1194
 packages/exactdocs/src/exactdocs/identity/module.py	builder-inputs	IdentityModule.build	5
 packages/exactdocs/src/exactdocs/identity/module.py	module-size	lines	155
 packages/exactdocs/src/exactdocs/identity/ports/driven.py	module-size	lines	772
