@@ -1,8 +1,10 @@
 """The sources file's library title and description, stored through the catalog.
 
-Kept beside the connection that hands it to ingestion, outside ``bridges``: the port takes and
-returns plain values, so the class has no ingestion model to import and the bridge-direction
-test could not read an edge from it.
+This is a bridge from ingestion to the catalog and belongs in ``bridges/_ingestion/``. It sits
+beside the connection that hands it to ingestion for two reasons. Its port takes and returns
+plain values, so the class imports no ingestion model and the bridge-direction test reads no
+edge from it. And ``bridges/_ingestion/`` already holds more modules than a package may, so
+the debt check refuses one more there until that package is split (#921).
 """
 
 from dataclasses import dataclass

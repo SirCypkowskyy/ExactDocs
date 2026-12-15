@@ -14,8 +14,10 @@ import pytest
 import yaml
 from pydantic import SecretStr
 
-from exactdocs.bootstrap import cli, cli_library
-from exactdocs.bootstrap.cli_library import (
+from exactdocs.bootstrap.cli import commands
+from exactdocs.bootstrap.cli import library as cli_library
+from exactdocs.bootstrap.cli.client import ApiClient
+from exactdocs.bootstrap.cli.library import (
     UsageError,
     _write_stdout,
     exit_code,
@@ -25,7 +27,6 @@ from exactdocs.bootstrap.cli_library import (
     sources_document,
     unfinished_note,
 )
-from exactdocs.bootstrap.client import ApiClient
 from exactdocs.bootstrap.constants import EXIT_USAGE, LOCAL_COMMANDS
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
@@ -327,7 +328,9 @@ def test_an_instance_without_libraries_exports_an_empty_list() -> None:
 
 def test_the_command_is_remote_and_parses() -> None:
     assert "sources export" not in LOCAL_COMMANDS
-    cli.app.parse_args(["sources", "export", "--output", "f.yaml", "--force"], exit_on_error=False)
+    commands.app.parse_args(
+        ["sources", "export", "--output", "f.yaml", "--force"], exit_on_error=False
+    )
 
 
 # --- against the app ---------------------------------------------------------------------------

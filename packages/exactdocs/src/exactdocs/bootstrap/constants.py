@@ -55,7 +55,7 @@ LOCAL_COMMANDS: Final[frozenset[str]] = frozenset(
 )
 """CLI commands that work on the local data directory instead of calling a server."""
 
-# ---------------------------------------------------------------- cli_library
+# ---------------------------------------------------------------- cli.library
 POLL_SECONDS: Final[float] = 1.0
 """How often ``--wait`` asks the server how a job is doing."""
 SYNC_FAILED_STATUS: Final[int] = 422

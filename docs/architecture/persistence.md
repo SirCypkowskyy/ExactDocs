@@ -222,7 +222,7 @@ The catalog's tables for versions, logos, manual tags and renames are described 
 
 ## Backup and restore (E10-06), SQLite only
 
-`bootstrap/backup.py`, behind the local `exactdocs backup` / `restore` commands. No domain is
+`bootstrap/cli/backup.py`, behind the local `exactdocs backup` / `restore` commands. No domain is
 involved: it works on the files the bootstrap owns.
 
 A backup is a gzipped tar of:
@@ -246,7 +246,7 @@ Then `migrate()` brings an older schema to head.
 
 ## Moving from SQLite to PostgreSQL (#698)
 
-`bootstrap/move_to_postgres.py`, behind the local `exactdocs move-to-postgresql URL`. No domain is
+`bootstrap/cli/move_to_postgres.py`, behind the local `exactdocs move-to-postgresql URL`. No domain is
 involved: it copies rows between the two databases the bootstrap owns, with every process stopped.
 
 - **The instance lock.** Every process that runs a container on a SQLite database holds a shared

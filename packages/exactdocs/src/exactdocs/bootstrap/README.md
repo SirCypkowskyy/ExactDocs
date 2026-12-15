@@ -5,8 +5,36 @@
 Composition root: the only package allowed to import more than one domain.
 
 It picks adapters, wires domains to each other through ports, and builds the HTTP, MCP and CLI
-entry points. Bridges in ``bridges/`` implement one domain's driven port with another domain's
-driving port, and ``connections/`` groups them by consumer.
+entry points.
+
+What goes where:
+
+- ``container``, ``settings``, ``http``, ``mcp``, ``constants``, ``errors`` and ``cancellation``
+  stay at the top: the container itself, its settings, the two servers it serves and what all of
+  them share. ``_indexes`` sits beside them: the pick of the database's own search and vector
+  adapters, private to the read side.
+- ``_wire/``: how the container builds each domain module, how it starts the AI models, and
+  the worker and release check it runs beside them. Private to bootstrap: each builder has
+  one caller.
+- ``bridges/``: adapters that connect one domain's driven port to another domain's driving port.
+- ``connections/``: the set of bridges one domain is built with, made from the modules of the
+  domains it asks. It also holds ``_library_texts``, a bridge that cannot be filed under
+  ``bridges/`` yet (its docstring says why).
+- ``operations/``: use cases that need two domains, built on the driving ports of both.
+- ``access/``: who may do what: callers, library roles, sign-in and MCP OAuth.
+- ``secrets/``: the instance's secret key and what is sealed or derived with it.
+- ``serving/``: what REST and MCP need around the domains while they answer requests: the
+  REST envelope, probes, tool arguments, usage counting and the release check.
+- ``storage/``: the application database and the files beside it; ``migrations/``: its
+  Alembic revisions.
+- ``indexes/``: which search and vector backends the settings pick.
+- ``ai/``: AI model profiles, their SDKs and the local runtime.
+- ``network/``: outbound proxy and CA settings; ``telemetry/``: traces and metrics.
+- ``cli/``: the ``exactdocs`` command line.
+- ``skill/``: the agent skill file the server hands out.
+
+A new module goes into the package whose list above names its job. When none fits, add a
+package rather than a tenth module at the top.
 
 Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/architecture/domains/),
 [Persistence](https://sircypkowskyy.github.io/ExactDocs/architecture/persistence/), [Telemetry](https://sircypkowskyy.github.io/ExactDocs/architecture/telemetry/).
@@ -17,12 +45,9 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 |---|---|
 | `access/` | Who may do what: callers, library roles, sign-in and MCP OAuth. |
 | `ai/` | AI models: provider profiles, the pydantic-ai and fastembed SDKs, and the local runtime. |
-| `backup.py` | ``exactdocs backup`` and ``exactdocs restore``: one archive holds a whole instance. |
 | `bridges/` | Adapters that connect one domain's driven port to another domain's driving port. |
 | `cancellation.py` | Whether the running task is being cancelled, whatever its ``CancelledError`` turned into. |
-| `cli.py` | ``exactdocs`` command line. |
-| `cli_library.py` | What the library, docs and token commands do through ``ApiClient``, and how they print it. |
-| `client.py` | What the command line needs to be a client of the REST API: stored credentials and the client. |
+| `cli/` | The ``exactdocs`` command line and what its commands do. |
 | `connections/` | The bridges one domain is built with, connected to the modules of the domains it asks. |
 | `constants.py` | Constants of ``exactdocs.bootstrap``: every fixed value its modules share. |
 | `container.py` |  |
@@ -31,10 +56,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `_indexes.py` | Choose the database search and vector adapters. |
 | `indexes/` | Search and vector indexes: which engine and backend answer, chosen at start. |
 | `mcp.py` |  |
-| `mcp_config.py` | Ready-to-paste MCP client configuration for an ExactDocs server (``exactdocs config``). |
 | `migrations/` | Alembic migrations of the application database, run on start by ``exactdocs.bootstrap``. |
-| `models_pull.py` | ``exactdocs models pull``: download local models into ``EXACTDOCS_MODELS_DIR`` (#245). |
-| `move_to_postgres.py` | ``exactdocs move-to-postgresql``: a stopped SQLite instance moves into an empty PostgreSQL one. |
 | `network/` | Outbound connections: the proxy, NO_PROXY and CA bundle every client built at startup gets. |
 | `operations/` | Use cases that need two domains, built on the driving ports of both. |
 | `secrets/` | The instance's secret key and what is sealed or derived with it. |
