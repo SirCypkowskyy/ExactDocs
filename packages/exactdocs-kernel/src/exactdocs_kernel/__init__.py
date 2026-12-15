@@ -51,6 +51,7 @@ from exactdocs_kernel.listing import (
     is_after,
     like_pattern,
     parse_sort,
+    sort_schema,
     sorted_page,
 )
 from exactdocs_kernel.network import (
@@ -134,5 +135,6 @@ __all__ = [
     "respelled",
     "respelled_note",
     "section_link",
+    "sort_schema",
     "sorted_page",
 ]
