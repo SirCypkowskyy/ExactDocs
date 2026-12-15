@@ -11,7 +11,7 @@ packages/exactdocs/src/exactdocs/bootstrap/storage/libsql.py	documented-enum	_Co
 packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	documented-enum	_reach.signal	1
 packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	documented-enum	exports.signal	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	documented-enum	_tag_condition.dialect	1
-packages/exactdocs/src/exactdocs/catalog/errors/__init__.py	documented-enum	ManifestNotPendingError.__init__.state	1
+packages/exactdocs/src/exactdocs/catalog/errors/_unsplit.py	documented-enum	ManifestNotPendingError.__init__.state	1
 packages/exactdocs/src/exactdocs/catalog/use_cases.py	documented-enum	_entry_value.field	1
 packages/exactdocs/src/exactdocs/identity/models.py	documented-enum	ProviderIcon.media_type	1
 packages/exactdocs/src/exactdocs/identity/use_cases.py	documented-enum	RevalidateExternalAccountsUseCase._check.return	1
