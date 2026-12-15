@@ -15,14 +15,14 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
-from exactdocs.bootstrap.database import (
-    StartupError,
+from exactdocs.bootstrap.errors import StartupError
+from exactdocs.bootstrap.mcp import build_stdio_mcp
+from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import (
     open_database,
     open_spend_ledger_database,
     spend_ledger_authorizer,
 )
-from exactdocs.bootstrap.mcp import build_stdio_mcp
-from exactdocs.bootstrap.settings import Settings
 from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
 from exactdocs.catalog.models import HostKind, Library, LibraryId, VersionRef
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger

@@ -23,7 +23,7 @@ from chromadb.api.client import Client
 
 import integration
 from chroma_server import chroma_vectors, place
-from exactdocs.bootstrap.index_backends import build_index_backends
+from exactdocs.bootstrap.indexes.backends import build_index_backends
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.chroma_index import (
     ChromaVectorBackend,

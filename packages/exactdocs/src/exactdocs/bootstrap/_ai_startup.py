@@ -11,7 +11,7 @@ from exactdocs.bootstrap.ai_models import (
     configured_ai,
 )
 from exactdocs.bootstrap.constants import LOCAL_PROFILE, LOCAL_PROFILE_HINT
-from exactdocs.bootstrap.database import StartupError
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.local_models import LocalModels
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval import RetrievalModule

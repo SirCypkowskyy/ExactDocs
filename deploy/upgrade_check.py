@@ -46,7 +46,7 @@ QUERIES = ("token", "retry_policy")
 HEALTH_RETRIES = 5  # a null reindex_required (database slow to answer) is asked again
 HEAD = (
     "from alembic.script import ScriptDirectory;"
-    "from exactdocs.bootstrap.database import alembic_config;"
+    "from exactdocs.bootstrap.storage.revisions import alembic_config;"
     "print(ScriptDirectory.from_config(alembic_config()).get_current_head())"
 )
 

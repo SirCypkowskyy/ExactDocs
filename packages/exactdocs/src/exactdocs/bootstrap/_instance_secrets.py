@@ -1,7 +1,7 @@
 """Open instance secrets and derive purpose-specific cache keys."""
 
 from exactdocs.bootstrap.constants import AGENT_CACHE_PURPOSE, HYDE_CACHE_PURPOSE, KEY_FILE
-from exactdocs.bootstrap.database import StartupError
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.secret_box import FernetSecretBox, derived_key, read_key_file
 from exactdocs.bootstrap.settings import Settings
 

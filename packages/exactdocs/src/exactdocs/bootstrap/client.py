@@ -36,7 +36,7 @@ from exactdocs.bootstrap.constants import (
     TOKEN_VARIABLE,
     URL_VARIABLE,
 )
-from exactdocs.bootstrap.outbound import from_environment, routed_transport
+from exactdocs.bootstrap.network.outbound import from_environment, routed_transport
 
 
 class ClientError(Exception):

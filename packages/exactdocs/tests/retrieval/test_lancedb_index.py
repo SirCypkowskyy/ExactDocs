@@ -20,7 +20,7 @@ from pathlib import Path
 import lancedb
 import pytest
 
-from exactdocs.bootstrap.index_backends import build_index_backends
+from exactdocs.bootstrap.indexes.backends import build_index_backends
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.lancedb_index import (
     LanceDBSearchBackend,

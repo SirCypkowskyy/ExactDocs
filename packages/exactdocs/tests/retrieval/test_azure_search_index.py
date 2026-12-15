@@ -22,8 +22,8 @@ from azure.identity import DefaultAzureCredential, ManagedIdentityCredential
 
 from azure_search_fake import API_KEY, ENDPOINT, TOKEN, FakeSearchService, documents_of
 from azure_search_server import fake_options
-from exactdocs.bootstrap.database import StartupError
-from exactdocs.bootstrap.index_backends import build_index_backends
+from exactdocs.bootstrap.errors import StartupError
+from exactdocs.bootstrap.indexes.backends import build_index_backends
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.azure_search_index import (
     AzureHybridVectorBackend,

@@ -44,7 +44,7 @@ from exactdocs.bootstrap.constants import (
     UNTRUSTED_HOST,
 )
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import current_revision, database_file_missing, schema_head
+from exactdocs.bootstrap.storage import database
 from exactdocs.retrieval.models import SearchEngine
 
 logger = logging.getLogger(__name__)
@@ -145,7 +145,7 @@ def build_probes(container: Container) -> Probes:
         what settles their checks when the app stops.
     """
     router = APIRouter(tags=["system"])
-    head = schema_head()
+    head = database.schema_head()
     methods = sorted(PROBE_METHODS)
     details = _OneCheckAtATime(
         check=partial(_database_details, container), budget=LIVENESS_DATABASE_SECONDS
@@ -316,9 +316,9 @@ async def _database_details(container: Container) -> Health:
     """
     try:
         # A thread: even a stat must not hold up the event loop liveness stands for.
-        if await asyncio.to_thread(database_file_missing, container.engine):
+        if await asyncio.to_thread(database.database_file_missing, container.engine):
             return _unknown()
-        revision = await current_revision(container.engine)
+        revision = await database.current_revision(container.engine)
         index = await container.retrieval.get_search_index_state()
         vectors = await container.retrieval.get_vector_store_state()
     except SQLAlchemyError, OSError:
@@ -350,9 +350,9 @@ async def _not_ready_because(container: Container, head: str | None) -> str | No
         A fixed sentence (no paths or error text: the probe needs no sign-in), or ``None``.
     """
     try:
-        if await asyncio.to_thread(database_file_missing, container.engine):
+        if await asyncio.to_thread(database.database_file_missing, container.engine):
             return "the database file is missing"
-        revision = await current_revision(container.engine)
+        revision = await database.current_revision(container.engine)
     except SQLAlchemyError, OSError:
         return READINESS_UNREACHABLE
     if revision != head:

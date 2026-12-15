@@ -24,7 +24,7 @@ from exactdocs.bootstrap.mcp import build_mcp
 from exactdocs.bootstrap.probes import ProbeAwareHostCheck, build_probes
 from exactdocs.bootstrap.release_check import build_release_router
 from exactdocs.bootstrap.rest import SetupGuard, add_error_handlers, error_responses, v1_openapi
-from exactdocs.bootstrap.telemetry import build_metrics_router, is_untraced, start_telemetry
+from exactdocs.bootstrap.telemetry.setup import build_metrics_router, is_untraced, start_telemetry
 from exactdocs.bootstrap.usage_meter import UsageMeter, counted
 from exactdocs.catalog.adapters.driving import http as catalog_http
 from exactdocs.catalog.dtos import GetLibraryQuery

@@ -22,8 +22,8 @@ from exactdocs.bootstrap.constants import (
     SIGN_IN_STOP_SECONDS,
     V1_PREFIX,
 )
-from exactdocs.bootstrap.database import StartupError
-from exactdocs.bootstrap.outbound import routed_transport
+from exactdocs.bootstrap.errors import StartupError
+from exactdocs.bootstrap.network.outbound import routed_transport
 from exactdocs.bootstrap.settings import Settings, SignInProviderSettings
 from exactdocs.identity.adapters.driven.cloudflare_access import CloudflareAccessVerifier
 from exactdocs.identity.adapters.driven.github import GithubProvider, github_api_url

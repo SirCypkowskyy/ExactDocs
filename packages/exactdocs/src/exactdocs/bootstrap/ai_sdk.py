@@ -107,7 +107,7 @@ from exactdocs.bootstrap.constants import (
     SDK_HEADER_VARIABLES,
     VERTEX_HOST,
 )
-from exactdocs.bootstrap.outbound import RoutedTransport, tls_verify
+from exactdocs.bootstrap.network.outbound import RoutedTransport, tls_verify
 from exactdocs.retrieval.adapters.driven.ai_judge_sdk import decides
 from exactdocs.retrieval.adapters.driven.http_reranker import HttpReranker, RerankDialect
 from exactdocs.retrieval.errors import ProviderUnsupportedError, RerankerError
@@ -647,8 +647,8 @@ def instrumentation() -> InstrumentationSettings:
     """Instrument model and embedding calls without their content (decision record, *Telemetry*).
 
     Spans and the ``gen_ai.client.token.usage`` and ``operation.cost`` metrics go to the global
-    providers ``otel_sdk`` sets up; their labels are the provider, the model, the operation and
-    the token type, never a library, a user or the query. No prompt or completion is recorded.
+    providers ``telemetry.otel`` sets up; their labels are the provider, the model, the operation
+    and the token type, never a library, a user or the query. No prompt or completion is recorded.
 
     Returns:
         The settings.

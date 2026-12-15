@@ -19,10 +19,10 @@ from pydantic_settings import SettingsError
 
 from exactdocs.bootstrap.constants import INDEX_BACKENDS, LIVENESS_PATH, LOCAL_COMMANDS
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import StartupError
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
-from exactdocs.bootstrap.index_backends import IndexBackends, build_index_backends
-from exactdocs.bootstrap.index_kinds import IndexBackendKind
+from exactdocs.bootstrap.indexes.backends import IndexBackends, build_index_backends
+from exactdocs.bootstrap.indexes.kinds import IndexBackendKind
 from exactdocs.bootstrap.settings import Settings, read_config_file
 from exactdocs.retrieval.adapters.driven.memory_index import (
     InMemorySearchBackend,

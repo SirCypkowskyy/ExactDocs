@@ -13,8 +13,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 import integration
 from databases import SQL_BACKENDS, PostgresDatabase
-from exactdocs.bootstrap.database import is_libsql, migrate, open_database
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import is_libsql, migrate, open_database
 from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository, jobs
 from exactdocs.ingestion.constants import ABOVE_EVERY_JOB_ID, JobKind

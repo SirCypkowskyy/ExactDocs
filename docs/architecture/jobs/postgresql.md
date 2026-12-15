@@ -17,7 +17,7 @@ runs once, and the partition limit of one per library holds across processes.
 
 ## Executor slots
 
-Each process runs under an **executor slot** (`bootstrap/executors.py`):
+Each process runs under an **executor slot** (`bootstrap/storage/executors.py`):
 
 - the lowest slot `n` whose two-key advisory lock (`EXECUTOR_LOCKS`, `n`) is free gives the executor
   ID `exactdocs-<n>`;

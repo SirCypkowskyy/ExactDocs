@@ -2,9 +2,9 @@
 
 ``EXACTDOCS_TELEMETRY=otlp`` exports to the operator's collector; ``EXACTDOCS_METRICS`` serves
 ``/metrics`` for Prometheus. Only the OpenTelemetry *API* is imported here, which records nothing
-until an SDK is set up. The SDK (``bootstrap/otel_sdk.py``) is loaded by ``start_telemetry`` when
-the operator turned either on, never otherwise: a default process has no SDK, no provider, no
-exporter and no ``/metrics``.
+until an SDK is set up. The SDK (``bootstrap/telemetry/otel.py``) is loaded by
+``start_telemetry`` when the operator turned either on, never otherwise: a default process has no
+SDK, no provider, no exporter and no ``/metrics``.
 """
 
 import hmac

@@ -8,9 +8,9 @@ import httpx
 import pytest
 
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import migrate
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import migrate
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository
 from exactdocs.ingestion.constants import JobKind
 from exactdocs.ingestion.dtos import GetJobQuery

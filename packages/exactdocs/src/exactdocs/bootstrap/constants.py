@@ -11,7 +11,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Final
 
-from exactdocs.bootstrap.index_kinds import IndexBackendKind
+from exactdocs.bootstrap.indexes.kinds import IndexBackendKind
 from exactdocs.catalog.models import ManifestState
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import ManifestStatus
@@ -280,7 +280,7 @@ LIBSQL_SCHEME: Final[str] = "libsql"
 """How `EXACTDOCS_DATABASE_URL` names a libSQL server (#474): ``libsql://host[:port]``."""
 LIBSQL_DRIVER: Final[str] = "sqlite+libsql"
 """The SQLAlchemy dialect a libSQL server's URL becomes: SQLite's, over ``turso-serverless``."""
-LIBSQL_DIALECT_MODULE: Final[str] = "exactdocs.bootstrap.libsql_database"
+LIBSQL_DIALECT_MODULE: Final[str] = "exactdocs.bootstrap.storage.libsql"
 """Where that dialect lives; SQLAlchemy imports it only when an engine names it."""
 LIBSQL_DIALECT_CLASS: Final[str] = "LibsqlDialect"
 """The dialect's class in ``LIBSQL_DIALECT_MODULE``."""
@@ -857,7 +857,7 @@ REDACTED: Final[str] = "REDACTED"
 """What a redacted URL query value is replaced with."""
 URL_QUERY_ATTRIBUTE: Final[str] = "url.query"
 """The request span attribute with the URL's query string (OpenTelemetry semantic conventions)."""
-SDK_MODULE: Final[str] = "exactdocs.bootstrap.otel_sdk"
+SDK_MODULE: Final[str] = "exactdocs.bootstrap.telemetry.otel"
 """The module that sets up the OpenTelemetry SDK, loaded only when telemetry or metrics are on."""
 JOB_TRACER_NAME: Final[str] = "exactdocs.ingestion"
 """OpenTelemetry instrumentation scope of the job spans and metrics."""
