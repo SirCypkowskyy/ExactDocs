@@ -114,12 +114,12 @@ from exactdocs.retrieval.models import (
     judge_prompt,
     judge_window,
     judged_scores,
-    pick_reranker,
-    spend_entries,
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports.driven import Reranker, RetrievalPipeline
 from exactdocs.retrieval.use_cases import Bm25Pipeline
+from exactdocs.retrieval.use_cases._modes import pick_reranker
+from exactdocs.retrieval.use_cases._spend import spend_entries
 
 LIB = "/acme/payments"
 QUERY = "retry"
