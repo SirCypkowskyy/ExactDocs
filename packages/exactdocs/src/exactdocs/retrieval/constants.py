@@ -107,7 +107,7 @@ MAX_HEADING_CHARS: Final[int] = 60
 MAX_HEADINGS: Final[int] = 8
 """Headings of a path quoted in an error message."""
 CHUNK_ID_SHAPE: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{32}")
-"""What a chunk ID looks like (``models.chunk_id``): a miss on anything else says so."""
+"""What a chunk ID looks like (``chunk_id`` makes them): a miss on anything else says so."""
 MAX_NAME_CANDIDATES: Final[int] = 10
 """Library IDs a library name that names none or several of them lists in its error."""
 

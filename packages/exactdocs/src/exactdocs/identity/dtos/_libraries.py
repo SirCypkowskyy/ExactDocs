@@ -38,23 +38,21 @@ class LibraryRolesQuery(Dto):
 class LibraryRoles(Dto):
     """An account's effective role on each library asked about."""
 
-    roles: dict[str, str]
-    """Library ID (lower-case) to the role: `viewer`, `contributor`, `admin` or `creator`. A
-    library the account has no role on is left out."""
+    roles: dict[str, LibraryRole]
+    """Library ID (lower-case) to the role. A library the account has no role on is left out."""
 
-    def allows(self, library: str, needed: str) -> bool:
+    def allows(self, library: str, needed: LibraryRole) -> bool:
         """Tell whether the account's role on a library is ``needed`` or higher.
 
         Args:
             library: The library ID, any case.
-            needed: The lowest role that may do it: `viewer`, `contributor`, `admin` or
-                `creator`.
+            needed: The lowest role that may do it.
 
         Returns:
             ``False`` when the account has no role on the library.
         """
         role = self.roles.get(library.casefold())
-        return role is not None and LibraryRole(role).allows(LibraryRole(needed))
+        return role is not None and role.allows(needed)
 
 
 class ClaimLibraryCommand(Dto):

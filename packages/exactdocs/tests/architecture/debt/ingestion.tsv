@@ -68,7 +68,6 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	class-help
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	class-helper	repository_url_is_ssh	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	class-helper	sparse_patterns	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	class-helper	sweep_stale_fetches	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	documented-enum	GitCli._guard.return	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-class	GitCli	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-class	MissingGit	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-class	_Auth	1
@@ -396,7 +395,6 @@ packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_too_large	
 packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_unhealed	1
 packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_versions	1
 packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	failure_code	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	documented-enum	_markup_name.return	1
 packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	AddLibraryUseCase	1
 packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	AddVersionUseCase	1
 packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	ApplySourcesUseCase	1

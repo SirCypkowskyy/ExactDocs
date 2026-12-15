@@ -50,11 +50,11 @@ from exactdocs.retrieval.models import (
     RerankWith,
     RoleSource,
     ThinkingLevel,
-    bind_role,
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports.driven import LibraryModes, Reranker, RoleThinkingLevels
 from exactdocs.retrieval.use_cases import AiProviders
+from exactdocs.retrieval.use_cases._providers._binding._resolve import bind_role
 
 LIB = "/acme/payments"
 CORP = ProviderProfile(

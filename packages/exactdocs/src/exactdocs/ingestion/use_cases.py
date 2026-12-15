@@ -4470,7 +4470,7 @@ class Skip:
     """The file's repository path, once known."""
 
 
-def _markup_name(path: str) -> str:
+def _markup_name(path: str) -> Literal["reStructuredText", "AsciiDoc"]:
     """Name an article's markup in words for users.
 
     Args:

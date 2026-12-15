@@ -93,7 +93,7 @@ class World:
         assert result.session is not None
         return result.session.account.id
 
-    async def roles(self, account: str, *libraries: str) -> dict[str, str]:
+    async def roles(self, account: str, *libraries: str) -> dict[str, LibraryRole]:
         found = await self.identity.resolve_library_roles(
             LibraryRolesQuery(account_id=account, libraries=list(libraries))
         )

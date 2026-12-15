@@ -224,6 +224,33 @@ CASES = {
     'Kind = NewType("Kind", str)\n"""What a job does."""\n'
     'IMPORT: Final[Kind] = Kind("import")\n"""Imports."""\n'
     'PUSH: Final[Kind] = Kind("push")\n"""Pushes."""\n',
+    "a type alias with two Final constants": "from typing import Final\n"
+    'type Kind = str\n"""What a job does."""\n'
+    'IMPORT: Final[Kind] = "import"\n"""Imports."""\nPUSH: Final[Kind] = "push"\n"""Pushes."""\n',
+    "constants with a bare Final": "from typing import Final, NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'IMPORT: Final = Kind("import")\n"""Imports."""\nPUSH: Final = Kind("push")\n"""Pushes."""\n',
+    "constants annotated with the alias": "from typing import NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'IMPORT: Kind = Kind("import")\n"""Imports."""\nPUSH: Kind = Kind("push")\n"""Pushes."""\n',
+    "constants without an annotation": "from typing import NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'IMPORT = Kind("import")\nPUSH = Kind("push")\n',
+    "constants inside a class": "from typing import Final, NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'class Kinds:\n    IMPORT: Final[Kind] = Kind("import")\n    """Imports."""\n'
+    '    PUSH: Final[Kind] = Kind("push")\n    """Pushes."""\n',
+    "ClassVar and bare Final constants in a class": "from typing import ClassVar, Final, NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'class Kinds:\n    IMPORT: ClassVar[Kind] = Kind("import")\n    """Imports."""\n'
+    '    PUSH: Final = Kind("push")\n    """Pushes."""\n',
+    "bare ClassVar constants in a class": "from typing import ClassVar, NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'class Kinds:\n    A: ClassVar = Kind("a")\n    """A."""\n    B: ClassVar = Kind("b")\n'
+    '    """B."""\n',
+    "constants whose values hold = and spaces": "from typing import Final, NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'A: Final[Kind] = Kind("a=b")\n"""One."""\nB: Final[Kind] = Kind("c d")\n"""Two."""\n',
     "an attribute set in __init__": "class Job:\n    def __init__(self) -> None:\n"
     '        """Make it."""\n        self.kind: str = "import"\n'
     '        """`import` or `push`."""\n',
@@ -240,6 +267,25 @@ LIMITS = {
     "*args and **kwargs": "def run(*kinds: str, **modes: str) -> None:\n"
     '    """Run.\n\n    Args:\n        *kinds: `import` or `push`.\n'
     '        **modes: `a` or `b`.\n    """\n',
+    "field defaults typed with an alias": "from pydantic import BaseModel, Field\n"
+    'type Sort = str\n"""A sort."""\n'
+    'class A(BaseModel):\n    sort: Sort = "name"\n    """The sort."""\n'
+    'class B(BaseModel):\n    sort: Sort = Field("-created_at")\n    """The sort."""\n'
+    'class C:\n    FIRST: Sort = "alice"\n    """First."""\n    SECOND: Sort = "bob"\n'
+    '    """Second."""\n',
+    "call defaults of optional and annotated fields": "from typing import Annotated, NewType\n"
+    "from pydantic import BaseModel, Field\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'class A(BaseModel):\n    kind: Kind | None = Kind("import")\n    """The kind."""\n'
+    'class B(BaseModel):\n    kind: Kind | None = Kind("push")\n    """The kind."""\n'
+    'class C(BaseModel):\n    kind: Annotated[Kind, Field()] = Kind("import")\n'
+    '    """The kind."""\n'
+    'class D(BaseModel):\n    kind: Annotated[Kind, Field()] = Kind("push")\n'
+    '    """The kind."""\n',
+    "constants unpacked from a tuple or built by keyword": "from typing import NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'IMPORT, PUSH = Kind("import"), Kind("push")\n'
+    'REFRESH = Kind(value="refresh")\n',
 }
 
 

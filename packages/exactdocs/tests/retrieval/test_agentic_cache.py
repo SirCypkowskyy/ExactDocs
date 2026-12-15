@@ -71,7 +71,6 @@ from exactdocs.retrieval.models import (
     ChunkId,
     DocTarget,
     EmbeddedTexts,
-    EmbeddingTarget,
     FallbackReason,
     InstanceRoles,
     LibraryAi,
@@ -98,6 +97,7 @@ from exactdocs.retrieval.models import (
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports.driven import AgentAnswerCache, Reranker
+from exactdocs.retrieval.use_cases._embedding import EmbeddingTarget
 from integration import POSTGRES
 from scripted_explorer import ScriptedModels, browsing
 
