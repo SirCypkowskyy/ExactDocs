@@ -198,8 +198,9 @@ word its contents share.
 One exception is temporary: `SpendHistorySpan` stays in `models` until #916 types its scope.
 Retrieval's `models` is a package whose `__init__.py` re-exports the names callers use. What the
 full-text and vector indexes store, are asked and answer is in `models/_index/`, which imports
-nothing from the rest of `models` (`tests/architecture/test_index_models.py`). The rest waits in
-`models/_unsplit.py` for #875 and #876.
+nothing from the rest of `models`. The rest waits in `models/_unsplit.py` for #875 and #876.
+Code outside `models/`, tests and evals included, imports neither module directly
+(`tests/architecture/test_index_models.py` checks both rules).
 
 | Module | Holds | May import |
 |---|---|---|
