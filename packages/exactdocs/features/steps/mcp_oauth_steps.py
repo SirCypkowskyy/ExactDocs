@@ -11,10 +11,10 @@ from behave import given, then, when
 from behave.runner import Context
 from fastapi.testclient import TestClient
 
+from exactdocs.bootstrap.access.sign_in import SignInStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.sign_in import SignInStandIns
 from exactdocs.catalog.dtos import CreateLibraryCommand
 
 fake_oidc = import_module("fake_oidc")  # test support on sys.path (environment.py)

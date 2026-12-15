@@ -15,12 +15,12 @@ from exactdocs.bootstrap._ai_startup import (
 from exactdocs.bootstrap._catalog import ReadAccess, build_catalog
 from exactdocs.bootstrap._generation import Generation
 from exactdocs.bootstrap._indexes import search_index, vector_index
-from exactdocs.bootstrap._keys import AiKeys
 from exactdocs.bootstrap.ai_models import AiEmbeddingModels
 from exactdocs.bootstrap.connections import CatalogForRetrieval
 from exactdocs.bootstrap.indexes.backends import IndexBackends, build_index_backends
 from exactdocs.bootstrap.indexes.search_engine import PostgresSearchChoice
 from exactdocs.bootstrap.local_models import LocalModels
+from exactdocs.bootstrap.secrets.ai_keys import AiKeys
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.telemetry.setup import agent_reads as telemetry_agent_reads
 from exactdocs.bootstrap.telemetry.setup import search_tracer

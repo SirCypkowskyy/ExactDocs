@@ -3,7 +3,7 @@
 The usage domain counts; which served request is a read, a search or an answer is decided here,
 where bootstrap hands the driving ports to the REST and MCP adapters. Each counted port is
 wrapped: the request is served first, then counted in memory (it never waits for the database)
-with the account and API token of the request (``bootstrap.caller``). A request that fails is
+with the account and API token of the request (``bootstrap.access.caller``). A request that fails is
 not counted. Calls made inside the server (the answering agent's own reads, the jobs) use the
 unwrapped ports and count nothing; so does a stdio MCP process, which opens the database
 read-only. A background loop writes the counts every ``USAGE_FLUSH_SECONDS``.
@@ -15,7 +15,7 @@ from collections.abc import AsyncGenerator, Iterable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
-from exactdocs.bootstrap.caller import current_account_id, current_api_identity
+from exactdocs.bootstrap.access.caller import current_account_id, current_api_identity
 from exactdocs.bootstrap.cancellation import being_cancelled
 from exactdocs.bootstrap.constants import USAGE_STOP_SECONDS
 from exactdocs.catalog import CatalogModule

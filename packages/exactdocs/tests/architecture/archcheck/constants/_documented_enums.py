@@ -77,7 +77,9 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "bootstrap/storage/libsql:_Cursor.executemany.sql": (
         "any SQL text; the docstring names the statement kinds"
     ),
-    "bootstrap/rest:FieldError.loc": "a path into the request; only its first item is a location",
+    "bootstrap/serving/rest:FieldError.loc": (
+        "a path into the request; only its first item is a location"
+    ),
     "bootstrap/settings:SignInProviderSettings.username_claim": (
         "any claim name; the two from ADFS are examples"
     ),

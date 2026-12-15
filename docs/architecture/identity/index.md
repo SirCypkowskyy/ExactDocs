@@ -103,7 +103,7 @@ On PostgreSQL:
 
 ## The setup guard
 
-`bootstrap/rest.py:SetupGuard` answers `403 setup_required` for everything under `/api/v1` until an
+`bootstrap/serving/rest.py:SetupGuard` answers `403 setup_required` for everything under `/api/v1` until an
 account exists (default deny), and stops asking the database once one does. The exemptions are
 `POST /setup`, `GET /session` and `openapi.json`.
 

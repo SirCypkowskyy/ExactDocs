@@ -17,11 +17,11 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
+from exactdocs.bootstrap.access.mcp_oauth import _storage
+from exactdocs.bootstrap.access.sign_in import SignInStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
-from exactdocs.bootstrap.mcp_oauth import _storage
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.sign_in import SignInStandIns
 from exactdocs.catalog.dtos import CreateLibraryCommand
 from exactdocs.identity.dtos import SetUserDisabledCommand
 from fake_oidc import CLIENT_ID, CLIENT_SECRET, ISSUER, FakeIssuer

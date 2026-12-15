@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from exactdocs.bootstrap.constants import JOBS_FILE
 from exactdocs.bootstrap.network.clients import outbound_network
 from exactdocs.bootstrap.network.outbound import routed_transport
-from exactdocs.bootstrap.release_check import ReleaseCheck
+from exactdocs.bootstrap.serving.release_check import ReleaseCheck
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import ClosingQueuePool, is_postgres
 from exactdocs.bootstrap.storage.executors import PostgresExecutorSlots

@@ -18,7 +18,7 @@ from exactdocs.bootstrap.bridges import (
     CatalogVersionCopier,
     CatalogVersionPublisher,
 )
-from exactdocs.bootstrap.library_texts import CatalogLibraryTexts
+from exactdocs.bootstrap.connections._library_texts import CatalogLibraryTexts
 from exactdocs.catalog import CatalogModule
 
 

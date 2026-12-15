@@ -2,8 +2,8 @@
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from exactdocs.bootstrap.access.unrestricted import UnrestrictedAccess
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
-from exactdocs.bootstrap.open_access import OpenAccess
 from exactdocs.catalog import CatalogModule
 from exactdocs.catalog.adapters.driven.sqlite import (
     SqliteArticleCounts,
@@ -18,7 +18,7 @@ from exactdocs.catalog.adapters.driven.sqlite import (
     SqliteStoredArticles,
 )
 
-type ReadAccess = IdentityAccessPolicy | OpenAccess
+type ReadAccess = IdentityAccessPolicy | UnrestrictedAccess
 """The same access policy governs catalog reads and retrieval in each startup mode."""
 
 

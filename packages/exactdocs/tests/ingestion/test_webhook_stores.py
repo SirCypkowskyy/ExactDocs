@@ -9,7 +9,7 @@ from sqlalchemy import text
 
 from databases import SQL_BACKENDS
 from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE, WEBHOOK_SECRETS_PURPOSE
-from exactdocs.bootstrap.secret_box import FernetSecretBox
+from exactdocs.bootstrap.secrets.box import FernetSecretBox
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import migrate, open_database
 from exactdocs.ingestion.adapters.driven.memory import (

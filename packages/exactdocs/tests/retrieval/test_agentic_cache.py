@@ -28,10 +28,10 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from sqlalchemy import event
 
 from databases import SQL_BACKENDS
-from exactdocs.bootstrap._instance_secrets import agent_cache_key
 from exactdocs.bootstrap.constants import AGENT_CACHE_PURPOSE, HYDE_CACHE_PURPOSE
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.secret_box import derived_key
+from exactdocs.bootstrap.secrets.box import derived_key
+from exactdocs.bootstrap.secrets.instance import agent_cache_key
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.adapters.driven.ai_explorer import PydanticAiExplorer
 from exactdocs.retrieval.adapters.driven.ai_judge import PydanticAiCandidateJudge

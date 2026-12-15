@@ -38,7 +38,7 @@ from exactdocs.bootstrap.move_to_postgres import (
     is_copied,
     move_to_postgres,
 )
-from exactdocs.bootstrap.secret_box import FernetSecretBox
+from exactdocs.bootstrap.secrets.box import FernetSecretBox
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage import instance_lock
 from exactdocs.bootstrap.storage.database import schema_head

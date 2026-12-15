@@ -33,7 +33,7 @@ from exactdocs.bootstrap.constants import (
     MANIFEST_MEMBER,
 )
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.secret_box import FernetSecretBox
+from exactdocs.bootstrap.secrets.box import FernetSecretBox
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import open_database, schema_head
 from exactdocs.bootstrap.storage.revisions import alembic_config

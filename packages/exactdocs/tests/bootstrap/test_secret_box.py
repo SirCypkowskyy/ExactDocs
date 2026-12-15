@@ -13,13 +13,13 @@ from pydantic import SecretStr
 from sqlalchemy import text
 
 from databases import SQL_BACKENDS
-from exactdocs.bootstrap import secret_box
-from exactdocs.bootstrap._instance_secrets import hyde_cache_key
 from exactdocs.bootstrap.constants import AGENT_CACHE_PURPOSE, HYDE_CACHE_PURPOSE, KEY_FILE
 from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE as CREDENTIALS
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.errors import StartupError
-from exactdocs.bootstrap.secret_box import FernetSecretBox, derived_key
+from exactdocs.bootstrap.secrets import box
+from exactdocs.bootstrap.secrets.box import FernetSecretBox, derived_key
+from exactdocs.bootstrap.secrets.instance import hyde_cache_key
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.bootstrap.storage.database import migrate, open_database
 from exactdocs.ingestion.adapters.driven.known_hosts import seed_known_hosts
@@ -257,7 +257,7 @@ def test_the_credentials_keep_the_context_they_were_always_sealed_with() -> None
 
 
 def test_the_secret_box_imports_no_domain() -> None:
-    source = Path(secret_box.__file__).read_text("utf-8")
+    source = Path(box.__file__).read_text("utf-8")
     domains = ("catalog", "identity", "ingestion", "retrieval")
 
     assert not [d for d in domains if f"exactdocs.{d}" in source]

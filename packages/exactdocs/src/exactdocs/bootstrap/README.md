@@ -15,6 +15,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 
 | Part | What it holds |
 |---|---|
+| `access/` | Who may do what: callers, library roles, sign-in and MCP OAuth. |
 | `ai_endpoint.py` | A provider profile ready to be called: shared by ``ai_models`` and ``ai_sdk``. |
 | `ai_models.py` | Implements retrieval's ``ModelFactory`` port with pydantic-ai, imported only when called. |
 | `_ai_runtime.py` | Keep the validated roles with the local runtime that checked their models. |
@@ -22,7 +23,6 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `_ai_startup.py` | Validate AI settings and warm the models used by this process. |
 | `backup.py` | ``exactdocs backup`` and ``exactdocs restore``: one archive holds a whole instance. |
 | `bridges/` | Adapters that connect one domain's driven port to another domain's driving port. |
-| `caller.py` | Who is making the current request, for library roles. |
 | `cancellation.py` | Whether the running task is being cancelled, whatever its ``CancelledError`` turned into. |
 | `_catalog.py` | Select the persistence adapters for catalog reads and writes. |
 | `cli.py` | ``exactdocs`` command line. |
@@ -41,32 +41,21 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `_indexes.py` | Choose the database search and vector adapters. |
 | `indexes/` | Search and vector indexes: which engine and backend answer, chosen at start. |
 | `_ingestion.py` | Build the import pipeline and share its library locks with ingestion. |
-| `_instance_secrets.py` | Open instance secrets and derive purpose-specific cache keys. |
-| `_keys.py` | Open the provider box and derive separate keys for the two retrieval caches. |
-| `library_filters.py` | Filters of the libraries list that need two domains (`ai_enabled`, `sync_state`). |
-| `library_texts.py` | The sources file's library title and description, stored through the catalog. |
 | `local_models.py` | Builds the models of ``local`` profiles: fastembed in this process, from the models directory. |
 | `local_sdk.py` | The fastembed side of local models (the ``[local]`` extra): imported only once one is used. |
 | `mcp.py` |  |
-| `mcp_arguments.py` | Take the arguments agents send as they mean them, before a tool validates them (#573). |
 | `mcp_config.py` | Ready-to-paste MCP client configuration for an ExactDocs server (``exactdocs config``). |
-| `mcp_oauth.py` | OAuth for MCP hosts that cannot paste an API token (Claude, ChatGPT). |
 | `migrations/` | Alembic migrations of the application database, run on start by ``exactdocs.bootstrap``. |
 | `models_pull.py` | ``exactdocs models pull``: download local models into ``EXACTDOCS_MODELS_DIR`` (#245). |
 | `move_to_postgres.py` | ``exactdocs move-to-postgresql``: a stopped SQLite instance moves into an empty PostgreSQL one. |
 | `network/` | Outbound connections: the proxy, NO_PROXY and CA bundle every client built at startup gets. |
-| `open_access.py` | Library roles for a process the owner runs: nobody is refused (``serve --stdio``). |
 | `_operations.py` | Compose driving ports that need more than one domain. |
-| `probes.py` | Liveness and readiness probes for orchestrators, and the Host check that lets them through. |
+| `operations/` | Use cases that need two domains, built on the driving ports of both. |
 | `_read_side.py` | Build the catalog and retrieval modules shared by the server and read-only MCP tools. |
-| `release_check.py` | The release check (#736): tell operators when a newer stable ExactDocs release exists. |
 | `repo_guidance.py` | Glue between retrieval's repo guidance setting and ingestion's ``reprocess`` job (RET-08). |
-| `rest.py` | Conventions of the REST API under ``/api/v1``: the error envelope and the OpenAPI document. |
-| `secret_box.py` | The instance's secret box: Fernet (AES-128-CBC with HMAC-SHA256) from ``cryptography``. |
+| `secrets/` | The instance's secret key and what is sealed or derived with it. |
+| `serving/` | What REST and MCP need around the domains while they answer requests. |
 | `settings.py` |  |
-| `sign_in.py` | External sign-in wiring: identity providers from the settings, and the revalidation loop. |
 | `storage/` | The application database and the files beside it. |
 | `telemetry/` | Telemetry (OPS-01): traces to a collector and metrics for Prometheus. |
-| `usage_meter.py` | Usage counting where REST and MCP serve reads, searches and answers (#510). |
-| `version_counts.py` | The chunk counts of a library's versions list, which need two domains (#513). |
 | `_worker.py` | What the server runs beside its requests: the DBOS worker and the release check. |

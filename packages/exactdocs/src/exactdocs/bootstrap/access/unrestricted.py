@@ -6,7 +6,7 @@ from enum import StrEnum
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class OpenAccess:
+class UnrestrictedAccess:
     """Implements the ``AccessPolicy`` ports of catalog, ingestion and retrieval with no roles."""
 
     async def can_create(self, library: str | None = None) -> bool:

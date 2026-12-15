@@ -1,4 +1,4 @@
-exactdocs.bootstrap.release_check.ReleaseCheckConfiguredError
+exactdocs.bootstrap.serving.release_check.ReleaseCheckConfiguredError
 exactdocs.catalog.errors.AmbiguousCommitError
 exactdocs.catalog.errors.ArticleNotFoundError
 exactdocs.catalog.errors.AssetNotFoundError

@@ -68,7 +68,7 @@ from exactdocs.bootstrap.constants import (
 )
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.errors import StartupError
-from exactdocs.bootstrap.secret_box import FernetSecretBox, read_key_file
+from exactdocs.bootstrap.secrets.box import FernetSecretBox, read_key_file
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import open_database, schema_head, shown_url
 from exactdocs.bootstrap.storage.instance_lock import InstanceInUseError, instance_exclusively
