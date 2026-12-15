@@ -43,7 +43,7 @@ import {
   USERS_TABLE,
 } from "../model/list-view";
 import { type RoleRuleList, rulesOf } from "../model/role-rule";
-import { explainUserError, type Role, type User } from "../model/user";
+import { explainUserError, type User } from "../model/user";
 import { rulesMessages } from "../rules-messages";
 import { CreateUserDialog } from "./create-user-dialog";
 import { ResetPasswordDialog } from "./reset-password-dialog";
@@ -65,9 +65,6 @@ interface SignInProvider {
 
 /** A provider's name in words, when it is configured; else its name as the account shows it. */
 type ProviderNames = ReadonlyMap<string, string>;
-
-/** A role the API sends, by its name; one this client does not know shows as sent. */
-const roleName = (m: UsersMessages, role: string) => m.roles[role as Role] ?? role;
 
 function UserCell({ user, you }: { user: User; you: boolean }) {
   const t = useMessages(messages).row;
@@ -121,7 +118,7 @@ const columnsOf = (
         <span className="inline-flex flex-wrap items-center gap-1.5">
           <Badge>
             <Icon aria-hidden="true" className="size-3" />
-            {roleName(m, row.original.role)}
+            {m.roles[row.original.role]}
           </Badge>
           {fromRule && (
             <span className="text-small text-muted-foreground">

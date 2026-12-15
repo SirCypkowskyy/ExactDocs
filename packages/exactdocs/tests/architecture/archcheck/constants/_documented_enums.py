@@ -64,10 +64,6 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "exactdocs_kernel/network:_published.return": (
         "any domain; the quoted values are the prefixes it loses"
     ),
-    "bootstrap/cli/commands:UrlOption": (
-        "any URL; the section comment above it names two options. A blank line there would end "
-        "this entry, and the file is over the size limit until it is split (#907)"
-    ),
     "bootstrap/cli/library:removal_prompt.target": (
         "`/owner/repo` and `/owner/repo/ref` are forms of an ID"
     ),

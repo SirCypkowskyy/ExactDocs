@@ -2098,27 +2098,18 @@ export interface components {
              * @enum {string}
              */
             readonly change: "library_created" | "granted" | "revoked" | "ownership_transferred" | "library_deleted" | "rule_added" | "rule_removed";
-            /**
-             * Kind
-             * @description Whether `subject` is a username or a group name; null for a deletion.
-             */
-            readonly kind: ("user" | "group") | null;
+            /** @description Whether `subject` is a username or a group name; null for a deletion. */
+            readonly kind: components["schemas"]["SubjectKind"] | null;
             /**
              * Subject
              * @description The username or group name the change is about; null for a deletion. An
              *     `ownership_transferred` event names the new creator.
              */
             readonly subject: string | null;
-            /**
-             * Role
-             * @description The role given, or the role taken away (`revoked`); null for a deletion.
-             */
-            readonly role: string | null;
-            /**
-             * Previous Role
-             * @description The role the subject held before; null when it held none.
-             */
-            readonly previous_role: string | null;
+            /** @description The role given, or the role taken away (`revoked`); null for a deletion. */
+            readonly role: components["schemas"]["LibraryRole"] | null;
+            /** @description The role the subject held before; null when it held none. */
+            readonly previous_role: components["schemas"]["LibraryRole"] | null;
             /**
              * @description The rule a `rule_added` or `rule_removed` event is about; such an event's `library` is
              *     empty.
@@ -2338,11 +2329,8 @@ export interface components {
              * @description The login name, normalised (NFKC, trimmed, case-folded): `Admin` signs in as `admin`.
              */
             readonly username: string;
-            /**
-             * Role
-             * @description What the account may do: `admin` (an operator, who also manages accounts) or `user`.
-             */
-            readonly role: string;
+            /** @description What the account may do: an `admin` is an operator, who also manages accounts. */
+            readonly role: components["schemas"]["Role"];
             /**
              * Has Password
              * @description Whether the account has a local password: it signs in with it and may change it
@@ -3752,12 +3740,10 @@ export interface components {
              */
             readonly password: string;
             /**
-             * Role
              * @description `user` (the default) signs in and uses the instance; `admin` also manages accounts.
              * @default user
-             * @enum {string}
              */
-            readonly role: "admin" | "user";
+            readonly role: components["schemas"]["Role"];
         };
         /**
          * DefaultVersionPin
@@ -4731,12 +4717,8 @@ export interface components {
          * @description Give a user or a group a role on a library (replacing the role they had).
          */
         readonly LibraryGrantRequest: {
-            /**
-             * Kind
-             * @description Whether `subject` is a username or a group name.
-             * @enum {string}
-             */
-            readonly kind: "user" | "group";
+            /** @description Whether `subject` is a username or a group name. */
+            readonly kind: components["schemas"]["SubjectKind"];
             /**
              * Subject
              * @description The username, or the group's name as ExactDocs stores it (with the provider's prefix).
@@ -4754,22 +4736,15 @@ export interface components {
          * @description One grant as the outside world sees it.
          */
         readonly LibraryGrantSummary: {
-            /**
-             * Kind
-             * @description Whether `subject` is a username or a group name.
-             * @enum {string}
-             */
-            readonly kind: "user" | "group";
+            /** @description Whether `subject` is a username or a group name. */
+            readonly kind: components["schemas"]["SubjectKind"];
             /**
              * Subject
              * @description The username, or the group's name.
              */
             readonly subject: string;
-            /**
-             * Role
-             * @description The role: `viewer`, `contributor`, `admin` or `creator`.
-             */
-            readonly role: string;
+            /** @description The role the grant gives on the library. */
+            readonly role: components["schemas"]["LibraryRole"];
         };
         /**
          * LibraryGrants
@@ -5033,6 +5008,18 @@ export interface components {
              */
             readonly repo_guidance: components["schemas"]["RepoGuidance"];
         };
+        /**
+         * LibraryRole
+         * @description What an account may do with one library (``viewer < contributor < admin < creator``).
+         *
+         *     ``viewer`` searches and reads. ``contributor`` also imports content (versions, syncs, tags).
+         *     ``admin`` also configures the library (paths, tag rules, chunking, retrieval, schedule) and
+         *     removes versions. ``creator`` also removes the library and grants the ``admin`` role. An
+         *     account's effective role on a library is the highest one it is granted, directly or through
+         *     a group.
+         * @enum {string}
+         */
+        readonly LibraryRole: "viewer" | "contributor" | "admin" | "creator";
         /**
          * LibrarySearchResultOut
          * @description A result of a search across libraries: also names the library and version it came from.
@@ -6542,6 +6529,15 @@ export interface components {
             readonly model?: string | null;
         };
         /**
+         * Role
+         * @description What an account may do on the instance (library roles are another matter, E12-05).
+         *
+         *     ``admin`` is an operator: besides everything a user does, it manages the local accounts.
+         *     The first account is always one. ``user`` signs in and uses the instance, nothing more.
+         * @enum {string}
+         */
+        readonly Role: "admin" | "user";
+        /**
          * RoleListOut
          * @description The instance's roles (set in the environment or the TOML file).
          */
@@ -7350,6 +7346,12 @@ export interface components {
          */
         readonly Subject: "libraries" | "people";
         /**
+         * SubjectKind
+         * @description Whom a library grant is for.
+         * @enum {string}
+         */
+        readonly SubjectKind: "user" | "group";
+        /**
          * SyncStatus
          * @description What a re-sync did with one version.
          * @enum {string}
@@ -7971,11 +7973,8 @@ export interface components {
              * @description The login name, normalised (NFKC, trimmed, case-folded): `Admin` signs in as `admin`.
              */
             readonly username: string;
-            /**
-             * Role
-             * @description What the account may do: `admin` (an operator, who also manages accounts) or `user`.
-             */
-            readonly role: string;
+            /** @description What the account may do: an `admin` is an operator, who also manages accounts. */
+            readonly role: components["schemas"]["Role"];
             /**
              * Has Password
              * @description Whether the account has a local password: it signs in with it and may change it
@@ -9126,7 +9125,7 @@ export interface operations {
                 /** @description Sort by one of created_at, username, role, last_active_at, token_count; prefix `-` for descending. Default: `created_at`. An unknown field is a 422. */
                 readonly sort?: string | null;
                 /** @description Only accounts with one of these roles; repeat for several. */
-                readonly role?: readonly ("admin" | "user")[] | null;
+                readonly role?: readonly components["schemas"]["Role"][] | null;
                 /** @description `true`: only disabled accounts; `false`: only enabled ones. */
                 readonly disabled?: boolean | null;
                 /** @description Only accounts that sign in through one of these: `password` for a local account, else the provider's name, as `provider` shows it (the provider the account was created through); repeat for several. */
@@ -10530,9 +10529,9 @@ export interface operations {
                 /** @description Sort by one of kind, subject, role; prefix `-` for descending. Default: `kind` (users, then groups, by name). `role` sorts from `viewer` up to `creator`. An unknown field is a 422. */
                 readonly sort?: string | null;
                 /** @description Only grants to users or to groups; repeat for both. */
-                readonly kind?: readonly ("user" | "group")[] | null;
+                readonly kind?: readonly components["schemas"]["SubjectKind"][] | null;
                 /** @description Only grants of one of these roles; repeat for several. */
-                readonly role?: readonly ("viewer" | "contributor" | "admin" | "creator")[] | null;
+                readonly role?: readonly components["schemas"]["LibraryRole"][] | null;
             };
             readonly header?: never;
             readonly path: {
