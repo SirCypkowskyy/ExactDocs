@@ -104,7 +104,7 @@ def _constant(statement: ast.stmt, *, in_class: bool) -> tuple[str, str] | None:
     match annotation:
         case ast.Subscript(slice=ast.Name(id=alias)) if marked:
             return alias, text
-        case ast.Name(id=alias) if alias != "Final":
+        case ast.Name(id=alias) if not marked:
             return alias, text
         case _:
             return (built, text) if built else None

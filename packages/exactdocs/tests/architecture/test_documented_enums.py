@@ -244,6 +244,10 @@ CASES = {
     'Kind = NewType("Kind", str)\n"""What a job does."""\n'
     'class Kinds:\n    IMPORT: ClassVar[Kind] = Kind("import")\n    """Imports."""\n'
     '    PUSH: Final = Kind("push")\n    """Pushes."""\n',
+    "bare ClassVar constants in a class": "from typing import ClassVar, NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'class Kinds:\n    A: ClassVar = Kind("a")\n    """A."""\n    B: ClassVar = Kind("b")\n'
+    '    """B."""\n',
     "constants whose values hold = and spaces": "from typing import Final, NewType\n"
     'Kind = NewType("Kind", str)\n"""What a job does."""\n'
     'A: Final[Kind] = Kind("a=b")\n"""One."""\nB: Final[Kind] = Kind("c d")\n"""Two."""\n',
