@@ -7,7 +7,7 @@ import shlex
 from behave import given, then
 from behave.runner import Context
 
-from exactdocs.bootstrap.client import ClientConfig, store
+from exactdocs.bootstrap.cli.client import ClientConfig, store
 from exactdocs_kernel import NOTICE
 from steps.mcp_steps import call_tool, listed_ids
 

@@ -55,7 +55,7 @@ LOCAL_COMMANDS: Final[frozenset[str]] = frozenset(
 )
 """CLI commands that work on the local data directory instead of calling a server."""
 
-# ---------------------------------------------------------------- cli_library
+# ---------------------------------------------------------------- cli.library
 POLL_SECONDS: Final[float] = 1.0
 """How often ``--wait`` asks the server how a job is doing."""
 SYNC_FAILED_STATUS: Final[int] = 422
@@ -396,7 +396,7 @@ HOST_TRUSTED: Final[str] = "exactdocs.host_trusted"
 RESOURCE_NOT_FOUND: Final[int] = -32002
 """JSON-RPC error code MCP uses for a resource that does not exist."""
 
-# ---------------------------------------------------------------- mcp_arguments
+# ---------------------------------------------------------------- tool_arguments
 LIBRARY_ARGUMENTS: Final[frozenset[str]] = frozenset({"library", "libraryId"})
 """Tool arguments that name a library: a name given there is resolved to the library's ID."""
 VERSIONED_ID: Final[re.Pattern[str]] = re.compile(r"(/[^/]+/[^/]+)/(.+)")
@@ -461,7 +461,7 @@ SETUP_EXEMPT: Final[frozenset[tuple[str, ...]]] = frozenset(
 out of that state, and `GET /session` is how the UI learns that it is in it.
 """
 
-# ---------------------------------------------------------------- secret_box
+# ---------------------------------------------------------------- secrets.box
 KEY_FILE: Final[str] = "secret.key"
 """File in the data directory that holds the generated secret key."""
 MIN_SECRET_KEY_LENGTH: Final[int] = 32
@@ -609,7 +609,7 @@ GOOGLE_AUTHORIZATION_PARAMS: Final[Mapping[str, str]] = MappingProxyType({"acces
 """Google sends a refresh token only when asked this way (OIDC's ``offline_access`` scope is
 refused there), and only at the person's first consent."""
 
-# ---------------------------------------------------------------- index_backends (#352)
+# ---------------------------------------------------------------- indexes.backends (#352)
 DATABASE_BACKEND: Final[str] = "database"
 """``EXACTDOCS_SEARCH_BACKEND`` / ``EXACTDOCS_VECTOR_BACKEND`` for ExactDocs' own database (the
 default): SQLite FTS5 and sqlite-vec, or PostgreSQL full-text search, pg_search and pgvector."""
@@ -895,7 +895,7 @@ WRITE_TURN_BUCKETS: Final[tuple[float, ...]] = (
 """Bucket bounds of the write-turn histograms, in seconds: up to the 30 s a turn may wait."""
 
 
-# ---------------------------------------------------------------- settings / ai_models (#241)
+# ---------------------------------------------------------------- settings / ai.models (#241)
 SETTINGS_FILE_VARIABLE: Final[str] = "EXACTDOCS_CONFIG_FILE"
 """Names the server's optional TOML configuration file; the environment wins over it. The CLI
 client's credentials file is another one (``CONFIG_FILE_VARIABLE``).
@@ -951,7 +951,7 @@ RERANK_DIALECTS: Final[dict[str, str]] = {
 """The rerank dialect (``RerankDialect``) of each provider kind that has a rerank API: the
 Cohere-compatible ``/rerank`` (Cohere, Jina, Voyage and Azure AI Foundry through
 ``openai-compatible``), or TEI's."""
-AI_SDK_MODULE: Final[str] = "exactdocs.bootstrap.ai_sdk"
+AI_SDK_MODULE: Final[str] = "exactdocs.bootstrap.ai.models_sdk"
 """The module that imports pydantic-ai and the provider SDKs: loaded only once a role is used."""
 NO_KEY: Final[str] = "unused"
 """The key sent by a profile without one, instead of letting an SDK read ``*_API_KEY``."""
@@ -1003,10 +1003,10 @@ REQUEUE_UNLOCK: Final[str] = "SELECT pg_advisory_unlock(hashtextextended(:key, 0
 """Releases one hold of the re-queue's session lock."""
 
 # ---------------------------------------------------------------- local models (#245)
-LOCAL_SDK_MODULE: Final[str] = "exactdocs.bootstrap.local_sdk"
+LOCAL_SDK_MODULE: Final[str] = "exactdocs.bootstrap.ai.local_sdk"
 """The module that imports fastembed (the ``[local]`` extra): loaded only once a local model is
 used."""
-HUB_CLIENT_MODULE: Final[str] = "exactdocs.bootstrap.hub_client"
+HUB_CLIENT_MODULE: Final[str] = "exactdocs.bootstrap.ai.hub"
 """The Hugging Face Hub's client behind the outbound settings (#538), imported by ``models pull``
 only: it imports ``httpx`` and the Hub, which come with the ``[local]`` extra."""
 ENTRA_URL: Final[str] = "https://login.microsoftonline.com"

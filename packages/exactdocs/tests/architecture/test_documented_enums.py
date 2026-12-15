@@ -121,8 +121,8 @@ def test_an_exception_names_its_module_and_covers_no_namesake() -> None:
         target: ``/owner/repo`` or ``/owner/repo/ref``.
     """
 '''
-    assert "bootstrap/cli_library:remove.target" in DOCUMENTED_ENUM_EXCEPTIONS
-    assert not enums(code, "bootstrap/cli_library.py")
+    assert "bootstrap/cli/library:remove.target" in DOCUMENTED_ENUM_EXCEPTIONS
+    assert not enums(code, "bootstrap/cli/library.py")
     assert enums(code, "bootstrap/cleanup.py") == ["remove.target"]
 
 

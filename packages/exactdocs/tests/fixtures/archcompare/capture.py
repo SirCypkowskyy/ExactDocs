@@ -42,7 +42,8 @@ try:  # ruff: ignore[too-many-statements-in-try-clause]
     from exactdocs.bootstrap.http import create_app
     from exactdocs.bootstrap.mcp import build_mcp
 
-    # shortcut: a base before the #896 serving move has rest at the top; drop once develop has it.
+    # shortcut: a base from before #905 has rest at the top of bootstrap, and the comparison runs
+    # this probe on it; drop the fallback once no open pull request forks from before #905 (#921).
     try:
         from exactdocs.bootstrap.serving.rest import v1_openapi_json
     except ModuleNotFoundError as error:

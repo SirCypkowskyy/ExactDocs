@@ -10,14 +10,14 @@ from typing import Self
 import httpx2
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from exactdocs.bootstrap._ai_startup import LocalRoles, warm_ai
-from exactdocs.bootstrap._identity_wiring import build_identity, build_usage
-from exactdocs.bootstrap._ingestion import build_ingestion, check_shared_key, credential_vault
-from exactdocs.bootstrap._operations import LibraryOperations
-from exactdocs.bootstrap._read_side import ReadSide
-from exactdocs.bootstrap._worker import build_worker, release_check
+from exactdocs.bootstrap._wire.ai_startup import LocalRoles, warm_ai
+from exactdocs.bootstrap._wire.identity import build_identity, build_usage
+from exactdocs.bootstrap._wire.ingestion import build_ingestion, check_shared_key, credential_vault
+from exactdocs.bootstrap._wire.read_side import ReadSide
+from exactdocs.bootstrap._wire.worker import build_worker, release_check
 from exactdocs.bootstrap.access.sign_in import SignInStandIns, revalidating
 from exactdocs.bootstrap.access.unrestricted import UnrestrictedAccess
+from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
 from exactdocs.bootstrap.cancellation import being_cancelled
 from exactdocs.bootstrap.constants import (
@@ -27,12 +27,12 @@ from exactdocs.bootstrap.constants import (
     USAGE_FLUSH_SECONDS,
     WORK_DIR,
 )
-from exactdocs.bootstrap.embedding import requeue_daily
 from exactdocs.bootstrap.indexes.backends import DriftWatch, IndexBackends, build_index_backends
 from exactdocs.bootstrap.indexes.search_engine import PostgresSearchChoice
-from exactdocs.bootstrap.local_models import LocalModels
 from exactdocs.bootstrap.network.clients import outbound_network
 from exactdocs.bootstrap.network.outbound import describe as describe_outbound
+from exactdocs.bootstrap.operations.embedding import requeue_daily
+from exactdocs.bootstrap.operations.library import LibraryOperations
 from exactdocs.bootstrap.serving.release_check import ReleaseCheck, checking
 from exactdocs.bootstrap.serving.usage_meter import flushing
 from exactdocs.bootstrap.settings import Settings

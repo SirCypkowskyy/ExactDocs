@@ -1,6 +1,6 @@
 """What the library, docs and token commands do through ``ApiClient``, and how they print it.
 
-Kept apart from ``cli.py`` so the work can be tested against an in-process server. Everything a
+Kept apart from ``commands.py`` so the work can be tested against an in-process server. Everything a
 server (or a repository) sends is untrusted: human output goes through ``printable``, and JSON
 output is ``json.dumps`` with its default ASCII escaping, so no control character reaches a
 terminal either way.
@@ -27,7 +27,7 @@ from urllib.parse import quote
 import yaml
 from pydantic import ValidationError
 
-from exactdocs.bootstrap.client import (
+from exactdocs.bootstrap.cli.client import (
     ApiClient,
     ApiError,
     ClientError,

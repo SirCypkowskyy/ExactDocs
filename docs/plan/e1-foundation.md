@@ -103,7 +103,7 @@ what guarantees readers never see half a version.
 - [ ] driving ports `StoreManifest`, `ActivateManifest` (one transaction flips the version's active manifest and commit SHA), `ListArticles` (path prefix, `limit` + `cursor`), `GetArticle` (version + path), `DiscardPendingManifests`, `CollectGarbage`
 - [ ] a failure during activation leaves the previous manifest active (test)
 - [ ] REST: `GET /api/v1/libraries/{owner}/{repo}/articles?ref=<ref>&path_prefix=...` (tree) and `GET .../article?ref=<ref>&path=<path>` (one article); no `ref` means the default version
-- [ ] architecture test for bridge direction: bridges in `bootstrap/bridges.py` go only retrieval → catalog and ingestion → catalog / retrieval, with no cycles (see [Architecture](../architecture/domains.md#bridges-are-one-way))
+- [ ] architecture test for bridge direction: bridges in `bootstrap/bridges/` go only retrieval → catalog and ingestion → catalog / retrieval, with no cycles (see [Architecture](../architecture/domains.md#bridges-are-one-way))
 - [ ] unit + adapter contract tests (memory, SQLite)
 
 **Notes.** The catalog knows nothing about chunks and holds no foreign keys to other domains;

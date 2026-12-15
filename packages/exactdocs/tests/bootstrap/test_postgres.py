@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 import integration
 from databases import ADMIN_URL, TERMINATE_WAIT_MS, PostgresDatabase
+from exactdocs.bootstrap._wire.executors import PostgresExecutorSlots
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
@@ -37,7 +38,6 @@ from exactdocs.bootstrap.storage.database import (
     migrate,
     open_database,
 )
-from exactdocs.bootstrap.storage.executors import PostgresExecutorSlots
 from exactdocs.ingestion.adapters.driven.postgres import PostgresLibraryLocks
 from exactdocs.ingestion.adapters.driving import dbos_worker
 from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker, SlotState

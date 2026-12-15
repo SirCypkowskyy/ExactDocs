@@ -5,10 +5,10 @@ from typing import Self
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from exactdocs.bootstrap.embedding import SaveProviderThenEmbed
+from exactdocs.bootstrap.operations.embedding import SaveProviderThenEmbed
 from exactdocs.bootstrap.operations.library_filters import ListLibrariesByAi, ListLibrariesBySync
+from exactdocs.bootstrap.operations.repo_guidance import SetRetrievalThenReprocess
 from exactdocs.bootstrap.operations.version_counts import ListVersionsWithChunks
-from exactdocs.bootstrap.repo_guidance import SetRetrievalThenReprocess
 from exactdocs.catalog import CatalogModule
 from exactdocs.catalog.ports.driving import ListLibraries, ListVersions
 from exactdocs.ingestion import IngestionModule

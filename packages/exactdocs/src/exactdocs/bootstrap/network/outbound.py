@@ -10,7 +10,7 @@ one is set). Every client ExactDocs builds takes them from there, explicitly:
   turns a failure on the way through a proxy into an error naming the proxy and the host;
 - ``git`` gets the resolution as its environment (``GitCli.network``), the CA as
   ``GIT_SSL_CAINFO`` (git's ``http.sslCAInfo``);
-- the Hugging Face Hub's client (``hub_client.py``), the index backends' clients and the
+- the Hugging Face Hub's client (``ai/hub.py``), the index backends' clients and the
   OpenTelemetry exporter take the proxy and the CA bundle as their own options;
 - the libraries that read only the environment (google-auth's token refresh, FastMCP's OAuth
   proxy, Chroma's and Elasticsearch's HTTP clients) see the same settings: ``publish`` writes
@@ -126,7 +126,7 @@ def tls_verify(network: OutboundNetwork) -> ssl.SSLContext | bool:
 def publish(network: OutboundNetwork, environ: MutableMapping[str, str] = os.environ) -> None:
     """Write the resolution into the standard variables, for libraries that read only them.
 
-    Called once when the command line starts (``cli.main``), so an ``EXACTDOCS_`` override
+    Called once when the command line starts (``cli.commands``), so an ``EXACTDOCS_`` override
     reaches them too, in the server's worker processes as well (they inherit the environment).
     Variables the resolution leaves unset are left as they are.
 
