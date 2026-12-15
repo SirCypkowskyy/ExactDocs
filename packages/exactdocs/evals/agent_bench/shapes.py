@@ -51,7 +51,8 @@ from exactdocs.retrieval.dtos import (
     SearchDocsTextResult,
     SearchResultOut,
 )
-from exactdocs.retrieval.models import Detail, Packed, text_budget
+from exactdocs.retrieval.models import Detail, Packed
+from exactdocs.retrieval.use_cases import text_budget
 
 JSON: Final[str] = "json"
 """The results as the server returns them: its structured content."""
