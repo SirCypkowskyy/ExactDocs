@@ -2276,11 +2276,10 @@ export interface components {
          */
         readonly AccountRetrievalIn: {
             /**
-             * Mode
-             * @description `bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`: one the account may use and that
-             *     can run now. Null clears it: the library's mode applies again, else the instance's.
+             * @description A mode the account may use and that can run now. Null clears it: the library's mode
+             *     applies again, else the instance's.
              */
-            readonly mode?: string | null;
+            readonly mode?: components["schemas"]["RequestedMode"] | null;
         };
         /**
          * AccountRetrievalOut
@@ -4838,12 +4837,10 @@ export interface components {
          */
         readonly LibraryRetrievalIn: {
             /**
-             * Mode
-             * @description `bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`; it must be available with the
-             *     settings below (422 `mode_unavailable` names the missing model role otherwise). Null: the
-             *     instance's mode.
+             * @description The mode; it must be available with the settings below (422 `mode_unavailable` names the
+             *     missing model role otherwise). Null: the instance's mode.
              */
-            readonly mode?: string | null;
+            readonly mode?: components["schemas"]["RequestedMode"] | null;
             /**
              * Ai Enabled
              * @description False: nothing of the library is ever sent to an AI provider; its searches are BM25.
@@ -6403,6 +6400,11 @@ export interface components {
              */
             readonly truncated: boolean;
         };
+        /**
+         * @description A retrieval mode (see RetrievalMode), in any letter case and with or without spaces around it.
+         * @enum {string}
+         */
+        readonly RequestedMode: "bm25" | "vector" | "hybrid" | "hybrid_hyde" | "agentic";
         /**
          * RerankWith
          * @description What reorders a search's best candidates when both are configured (#96).
@@ -13109,8 +13111,8 @@ export interface operations {
                 readonly tags?: readonly string[] | null;
                 readonly tags_match?: components["schemas"]["exactdocs__retrieval__models__TagMatch"];
                 readonly limit?: number | null;
-                /** @description `bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`, if available (422 `mode_unavailable` otherwise) and allowed for your account (403 `mode_not_allowed` otherwise). Default: your account's own mode, else the library's, else the instance's, else the best one configured. */
-                readonly mode?: string | null;
+                /** @description The retrieval mode, if available (422 `mode_unavailable` otherwise) and allowed for your account (403 `mode_not_allowed` otherwise). Default: your account's own mode, else the library's, else the instance's, else the best one configured. */
+                readonly mode?: components["schemas"]["RequestedMode"] | null;
                 /** @description `chunk` (default here): the results best first. `article`: the same results grouped by article, as MCP's `search_docs` returns them (each result's `group`). */
                 readonly group_by?: components["schemas"]["ResultGrouping"];
             };

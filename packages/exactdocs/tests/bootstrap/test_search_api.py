@@ -253,3 +253,34 @@ async def test_rest_search_all_takes_a_mode_and_several_libraries(
     assert too_many.status_code == 422
     joined = await signed_in.get(url, params={"q": "x", "library": "/no/body,/acme/pay"})
     assert joined.status_code == 404, "a comma separates libraries, as the web client sends them"
+
+
+async def test_rest_search_reads_a_mode_in_any_case_and_refuses_an_unknown_one(
+    signed_in: httpx.AsyncClient,
+) -> None:
+    padded = await signed_in.get(SEARCH, params={"q": "x", "mode": " BM25 "})
+    unknown = await signed_in.get(SEARCH, params={"q": "x", "mode": "fastest"})
+
+    # The library has no index here, so a mode that is accepted gets as far as that lookup.
+    assert padded.json()["error"] == "not_found"
+    assert (unknown.status_code, unknown.json()["error"]) == (422, "mode_unavailable")
+    assert "bm25" in unknown.json()["detail"]
+
+
+async def test_a_mode_that_is_no_short_text_keeps_its_validation_errors(
+    signed_in: httpx.AsyncClient,
+) -> None:
+    setting = "/api/v1/libraries/acme/payments/retrieval"
+    number = await signed_in.put(setting, json={"mode": 5})
+    long_body = await signed_in.put(setting, json={"mode": "x" * 300})
+    long_query = await signed_in.get(SEARCH, params={"q": "x", "mode": "x" * 300})
+    padded = await signed_in.get(SEARCH, params={"q": "x", "mode": " HYBRID "})
+
+    def fields(response: httpx.Response) -> list[tuple[list[str], str]]:
+        return [(field["loc"], field["type"]) for field in response.json()["fields"]]
+
+    assert fields(number) == [(["body", "mode"], "string_type")]
+    assert fields(long_body) == [(["body", "mode"], "string_too_long")]
+    assert fields(long_query) == [(["query", "mode"], "string_too_long")]
+    # A mode that cannot run is named as it was sent.
+    assert "retrieval mode ' HYBRID ' is not available" in padded.json()["detail"]
