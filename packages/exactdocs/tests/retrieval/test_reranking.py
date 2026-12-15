@@ -56,11 +56,11 @@ from exactdocs.retrieval.models import (
     SearchHit,
     SourceHost,
     ThinkingLevel,
-    reorder,
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports.driven import Reranker, RetrievalPipeline
 from exactdocs.retrieval.use_cases import AiProviders, Bm25Pipeline
+from exactdocs.retrieval.use_cases._results import reorder
 from exactdocs_kernel import SealedTextUnreadableError
 
 LIB = "/acme/payments"
