@@ -17,7 +17,7 @@ from redis.asyncio import Redis
 
 import integration
 from exactdocs.bootstrap.database import StartupError
-from exactdocs.bootstrap.index_backends import build_index_backends
+from exactdocs.bootstrap.indexes.backends import build_index_backends
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.redis_index import (
     RedisHybridVectorBackend,

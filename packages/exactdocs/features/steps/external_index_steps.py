@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient
 
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
-from exactdocs.bootstrap.index_backends import IndexBackends
+from exactdocs.bootstrap.indexes.backends import IndexBackends
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli
 from exactdocs.retrieval.adapters.driven.memory_index import (

@@ -24,7 +24,7 @@ from exactdocs.bootstrap.constants import (
     INDEX_DRIFT_LOGGED,
 )
 from exactdocs.bootstrap.database import StartupError
-from exactdocs.bootstrap.index_kinds import IndexBackendKind
+from exactdocs.bootstrap.indexes.kinds import IndexBackendKind
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.dtos import ExternalIndexScope, IndexDriftOut
 from exactdocs.retrieval.errors import IndexBackendUnavailableError

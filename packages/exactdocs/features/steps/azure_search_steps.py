@@ -23,7 +23,7 @@ from fastmcp import Client
 from azure_search_fake import API_KEY, ENDPOINT, FakeSearchService, documents_of, semantic_score
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
-from exactdocs.bootstrap.index_backends import IndexBackends
+from exactdocs.bootstrap.indexes.backends import IndexBackends
 from exactdocs.bootstrap.mcp import build_mcp
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.adapters.driven.azure_search_index import search_backend, vector_backend

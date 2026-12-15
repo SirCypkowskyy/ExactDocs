@@ -63,8 +63,10 @@ the module that implements the rule was renamed.
 Until main contains a rule, a test keeps every row of it in the ledger within its list, so a
 paydown on develop cannot block the release. When a split moves a listed `builder-tuple`,
 `builder-origins`, `module-name`, `single-importer` or `duplicate-export` row, keep its fifth
-field until that release. After that release, delete the list and its rule's name in
-`ADOPTABLE_RULES` in one change; the test then has nothing to check for that rule.
+field until that release. When a module is renamed, move its rows in the list to the new path;
+the check reads the base's list at the renamed paths, so that is no added row. After that
+release, delete the list and its rule's name in `ADOPTABLE_RULES` in one change; the test then
+has nothing to check for that rule.
 
 Only the rules named in `ADOPTABLE_RULES` can have a list, and only while the base ledger has
 no row of that rule. A list for any other rule fails the check, so it cannot admit new debt
@@ -92,7 +94,9 @@ the three modules at the package root, so they cannot carry debt.
 The check reads all eight files as one inventory and compares that union with the base. It
 fails on a missing file, any other file in the directory, a row in the wrong file, a key
 recorded twice and a leftover flat `debt.tsv`. An empty owner keeps an empty file. A transfer
-stays inside one file because its destination must sit below the source module.
+stays inside one file because its destination must sit below the source module. A module
+that Git reports as renamed into another owner's directory takes its rows to that owner's
+file, where they are held at the same numbers.
 
 A base from before #859 still has the flat file. The check reads it as the trusted inventory
 when that base has no shard directory. The split moved 2,244 rows owing 102,689 and changed none.
@@ -124,6 +128,30 @@ not fail. On GitHub both show as warnings on the file and in the job summary.
    Other rules can move the same qualified symbol with the same or fewer occurrences.
    For example, moving `Reader.load` cannot pay for `Writer.load`. Once merged, the original
    path can stay as provenance or be removed. It grants no further allowance.
+5. For a moved or renamed module, record its rows at the new path with no fifth field. The
+   check asks Git which files were renamed (`git diff --name-status -M`) and reads the base
+   ledger at the new paths, so a moved finding is held like one that stayed: it cannot grow.
+   Git pairs a deleted file with one added file by content. A file Git does not pair with
+   the old one gets no allowance, whatever its row says.
+
+   Changes that already passed this check are judged one at a time: the first-parent
+   commits of `origin/develop` between the base and the point where the checked tree left
+   that branch. Their answers are chained, so a module moved in one pull request and cut by
+   more than half in a later one is still the same module when a release compares develop
+   with main. Everything after that point is one diff. The commits of the branch under
+   test are never chained, because nobody checked them one by one: a move in one commit and
+   a rewrite in the next would otherwise carry an allowance to unrelated code. Inside one
+   pull request a moved module therefore has to keep at least half of its content. Stage
+   the move (`git mv`) before a local run, because the last diff reads the index. A refused
+   "new debt" for a finding that a deleted base file also had says so.
+
+   Two cases stay out of the rename map. A `package-width` or `module-family` row stays on
+   its directory, because Git pairs `__init__.py` files on a shared docstring and the row
+   counts the directory's other files. And when the new path lies inside the old module's
+   package (`models.py` to `models/_legacy.py`), the ledger decides. If some row names
+   `models.py` in its fifth field, the change is the split of step 3 and the fifth-field
+   rules apply to every row. If no row does, the whole module moved into its own package
+   and its rows are held like those of any renamed module.
 
 ## Consequences
 

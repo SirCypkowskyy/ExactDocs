@@ -11,7 +11,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Final
 
-from exactdocs.bootstrap.index_kinds import IndexBackendKind
+from exactdocs.bootstrap.indexes.kinds import IndexBackendKind
 from exactdocs.catalog.models import ManifestState
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import ManifestStatus
