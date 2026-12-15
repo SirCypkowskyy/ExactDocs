@@ -4,13 +4,13 @@ import ast
 from collections.abc import Iterator
 
 from archcheck.constants import DATA_BASES, ENUM_BASES
-from archcheck.conventions import constants_in
 from archcheck.rules import Rule
 from archcheck.source import (
     Index,
     Module,
     Violation,
     assignments,
+    constants_in,
     definitions,
     imports,
     is_private,

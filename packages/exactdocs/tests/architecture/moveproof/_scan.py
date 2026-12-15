@@ -5,8 +5,7 @@ import symtable
 from collections.abc import Iterator
 from functools import cache
 
-from archcheck import Module
-from archcheck.source import dotted
+from archcheck.source import Module, dotted
 from archcheck.source import imports as resolved
 from moveproof.constants import ARGUMENT_READERS, COMPILER_SYMBOLS, NAMESPACE_BUILTINS
 from moveproof.models import Imported, Names

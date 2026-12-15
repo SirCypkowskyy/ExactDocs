@@ -1,5 +1,6 @@
 """Reading sources without importing them: modules, their syntax, bindings and diagnostics."""
 
+from archcheck.source._bindings import constants_in
 from archcheck.source._diagnostic import Violation
 from archcheck.source._index import Index
 from archcheck.source._layout import Layout
@@ -29,6 +30,7 @@ __all__ = [
     "attribute_docstrings",
     "bodies",
     "by_name",
+    "constants_in",
     "definitions",
     "docstring_text",
     "dotted",
