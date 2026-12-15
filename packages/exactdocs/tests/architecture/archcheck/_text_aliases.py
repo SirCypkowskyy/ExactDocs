@@ -2,14 +2,19 @@
 
 An alias is ``type X = str``, ``X: TypeAlias = str``, ``X = str`` or ``NewType("X", str)`` at
 module level. A field typed with one is text, whatever module it is in: aliases are matched by
-their bare name. A ``NewType`` that the workspace gives two or more ``Final[X]`` constants is a
-closed set by structure, so its constants are reported as its values even when no prose lists
-them. A value built at run time (``X(row.kind)``) is a conversion at a boundary and does not
-make the set open.
+their bare name. An alias that the workspace gives two or more constants is a closed set by
+structure, so its constants are reported as its values even when no prose lists them. A value
+built at run time (``X(row.kind)``) is a conversion at a boundary and does not make the set
+open. In a class body only constants annotated ``Final`` or ``ClassVar``, and unannotated ones,
+count: ``a: X = "v"``, ``a: X | None = X("v")`` or ``a: Annotated[X, ...] = ...`` there is a
+field's default, not a member of the set.
+
+Known limits. Not read as constants: ``A, B = X("a"), X("b")`` and a value passed by keyword
+(``X(value="a")``).
 """
 
 import ast
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Iterable, Iterator
 
 from archcheck._syntax import followed_by_docstring, name_of
 from archcheck.constants import TEXT_COLLECTIONS, TEXT_WRAPPERS
@@ -66,55 +71,77 @@ def _alias(statement: ast.stmt) -> tuple[str, ast.expr] | None:
     return found if found and is_text(found[1], ()) else None
 
 
-def _constant(statement: ast.stmt) -> tuple[str, str] | None:
-    """Alias and value of a module-level ``NAME: Final[X] = X("value")``.
+def _constant(statement: ast.stmt, *, in_class: bool) -> tuple[str, str] | None:
+    """Alias and value of a constant declared with an alias of ``str``.
 
     Args:
-        statement: Any module-level statement.
+        statement: A statement of a module or class body.
+        in_class: Whether the statement is in a class body, where an annotation other than
+            ``Final`` or ``ClassVar`` makes it a field.
 
     Returns:
-        The name in ``Final[...]`` and the literal given to it, or None for anything else.
+        The alias and the literal for ``A: Final[X] = X("v")``, ``A: Final[X] = "v"`` (or
+        ``ClassVar``), ``A: X = ...`` (module only), ``A: Final = X("v")`` and ``A = X("v")``;
+        None for anything else.
     """
     match statement:
-        case ast.AnnAssign(
-            annotation=ast.Subscript(value=wrapper, slice=ast.Name(id=alias)),
-            value=ast.Call(args=[ast.Constant(value=str(text))]) | ast.Constant(value=str(text)),
-        ) if name_of(wrapper) == "Final":
-            return alias, text
+        case ast.AnnAssign(annotation=annotation, value=ast.expr() as value):
+            pass
+        case ast.Assign(value=value):
+            annotation = None
         case _:
             return None
+    match value:
+        case ast.Call(func=ast.Name(id=built), args=[ast.Constant(value=str(text))]):
+            pass
+        case ast.Constant(value=str(text)):
+            built = ""
+        case _:
+            return None
+    marked = annotation is not None and name_of(annotation) in {"Final", "ClassVar"}
+    if in_class and annotation is not None and not marked:
+        return None
+    match annotation:
+        case ast.Subscript(slice=ast.Name(id=alias)) if marked:
+            return alias, text
+        case ast.Name(id=alias) if not marked:
+            return alias, text
+        case _:
+            return (built, text) if built else None
 
 
 def text_aliases(modules: Iterable[Module]) -> dict[str, list[str]]:
-    """Aliases of ``str`` anywhere in the workspace, each with its ``Final`` constants.
+    """Aliases of ``str`` anywhere in the workspace, each with its constants.
 
     Args:
         modules: Every source module of the report.
 
     Returns:
-        Bare alias name to the values the workspace declares as ``Final[<alias>]``.
+        Bare alias name to the values that module and class bodies declare with it.
     """
-    bodies = [module.tree.body for module in modules]
+    trees = [module.tree for module in modules]
     found: dict[str, list[str]] = {
-        alias[0]: [] for body in bodies for statement in body if (alias := _alias(statement))
+        alias[0]: [] for tree in trees for statement in tree.body if (alias := _alias(statement))
     }
-    for body in bodies:
-        for constant in filter(None, map(_constant, body)):
-            if constant[0] in found:
-                found[constant[0]].append(constant[1])
+    for tree in trees:
+        for scope in ast.walk(tree):
+            if isinstance(scope, ast.Module | ast.ClassDef):
+                in_class = isinstance(scope, ast.ClassDef)
+                constants = (_constant(s, in_class=in_class) for s in scope.body)
+                for alias, text in filter(None, constants):
+                    if alias in found:
+                        found[alias].append(text)
     return found
 
 
-def alias_candidates(module: Module, aliases: Mapping[str, list[str]]) -> Iterator[Candidate]:
+def alias_candidates(module: Module) -> Iterator[Candidate]:
     """Every module-level alias of ``str`` with its docstring and the comments beside it.
 
     Args:
         module: The parsed source.
-        aliases: Aliases of ``str`` in the workspace (``text_aliases``).
 
     Yields:
-        Each alias with what documents it. One with two or more constants is documented by
-        them, written as a list of alternatives.
+        Each alias with what documents it.
     """
     lines = module.source.splitlines()
     for statement, text in followed_by_docstring(module.tree.body):
@@ -125,7 +152,4 @@ def alias_candidates(module: Module, aliases: Mapping[str, list[str]]) -> Iterat
         while start and lines[start - 1].lstrip().startswith("#"):
             start -= 1
         comments = [line.partition("#")[2] for line in lines[start : statement.end_lineno]]
-        values = aliases.get(found[0], [])
-        closed = len(values) > 1 and isinstance(statement, ast.Assign)
-        listed = " or ".join(f"`{value}`" for value in values) if closed else text
-        yield statement.lineno, found[0], " ".join([listed, *comments])
+        yield statement.lineno, found[0], " ".join([text, *comments])

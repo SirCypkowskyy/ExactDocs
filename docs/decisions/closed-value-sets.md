@@ -55,9 +55,9 @@ when the module it belongs in is over the size limit, and what happens to inputs
 6. The OpenAPI and MCP schemas gain `enum` lists. Each changed resource is declared in
    `tests/fixtures/archcompare/intentional-change.json` and listed in the pull request.
 7. The rule also reads `type X = str`, `X: TypeAlias = str` and `NewType("X", str)` with a
-   docstring or a comment that lists the values, and fields typed through such an alias. A `NewType`
-   over `str` with two or more `Final[X]` constants is a closed set by structure and is reported
-   without any list in its documentation. That gives `JobKind` its ledger row.
+   docstring or a comment that lists the values, and fields typed through such an alias. An alias
+   of `str` with two or more constants declared with it is a closed set by structure and is
+   reported without any list in its documentation. That gives `JobKind` its ledger row.
 8. An enum keeps its class name as its OpenAPI component name (`Role`, `LibraryRole`), so the
    generated TS types are named like the Python ones.
 

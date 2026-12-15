@@ -14,8 +14,8 @@ and a name that is an alias of it anywhere in the workspace:
 - a result: the ``Returns:`` or ``Yields:`` section, or the whole docstring of a property;
 - ``self.x: str`` in a method, from the docstring after it;
 - an alias: ``type X = str``, ``X: TypeAlias = str``, ``X = str`` and ``NewType("X", str)``,
-  from the docstring after it or the comments beside it (``_text_aliases``). A ``NewType``
-  with two or more ``Final[X]`` constants is a closed set whatever its documentation says.
+  from the docstring after it or the comments beside it (``_text_aliases``). An alias with
+  two or more constants declared with it is a closed set whatever its documentation says.
 
 A description may be a literal, an f-string, a concatenation or a constant of the same module.
 Known limits. Not read: ``dict`` and ``Mapping`` keys, ``*args`` and ``**kwargs`` and a
@@ -173,7 +173,7 @@ def candidates(module: Module, aliases: Mapping[str, list[str]]) -> Iterator[Can
             yield from _signature(node, name, strings, aliases)
             if owner := name.rpartition(".")[0]:
                 yield from _fields(node.body, owner, strings, aliases, ast.Attribute)
-    yield from alias_candidates(module, aliases)
+    yield from alias_candidates(module)
 
 
 def exception_key(module: Module, symbol: str) -> str:
@@ -200,7 +200,8 @@ def documented_enums(module: Module, aliases: Mapping[str, list[str]]) -> Iterat
         One ``documented-enum`` finding per field, parameter, result or alias.
     """
     for line, symbol, text in candidates(module, aliases):
-        values = listed_values(text)
+        constants = [] if "." in symbol else aliases.get(symbol, [])  # only an alias has no dot
+        values = constants if len(constants) > 1 else listed_values(text)
         if values and exception_key(module, symbol) not in DOCUMENTED_ENUM_EXCEPTIONS:
             listed = ", ".join(values)
             yield module.violation(

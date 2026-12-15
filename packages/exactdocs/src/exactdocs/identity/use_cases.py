@@ -2705,7 +2705,7 @@ class ResolveLibraryRolesUseCase:
             external_identity=query.external_identity,
             rules=self.rules,
         )
-        return LibraryRoles(roles={library: role.value for library, role in roles.items()})
+        return LibraryRoles(roles=dict(roles))
 
 
 def _access_event(
