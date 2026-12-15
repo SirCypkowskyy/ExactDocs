@@ -1,19 +1,8 @@
 {
-  "reason": "The sort parameter of GET /api/v1/tokens and GET /api/v1/users/tokens names the new TokenSort and AllTokensSort components, which list each sort field with and without a leading '-' and say that the value is trimmed and a blank one means the default (#916). The parameters are still text: the use case reads them as before, an unknown field is still a 422, and the validation errors did not change.",
+  "reason": "ErrorResponse.job_state lists the three states a finished job can end in (succeeded, failed, cancelled) as an enum in its schema (#916). The values and the JSON the API returns are unchanged.",
   "fields": [
-    "openapi.components.schemas.AllTokensSort",
-    "openapi.components.schemas.TokenSort",
-    "openapi.paths./api/v1/tokens.get.parameters[4].description",
-    "openapi.paths./api/v1/tokens.get.parameters[4].schema.anyOf[0].$ref",
-    "openapi.paths./api/v1/tokens.get.parameters[4].schema.anyOf[0].maxLength",
-    "openapi.paths./api/v1/tokens.get.parameters[4].schema.anyOf[0].type",
-    "openapi.paths./api/v1/tokens.get.parameters[4].schema.description",
-    "openapi.paths./api/v1/users/tokens.get.parameters[4].description",
-    "openapi.paths./api/v1/users/tokens.get.parameters[4].schema.anyOf[0].$ref",
-    "openapi.paths./api/v1/users/tokens.get.parameters[4].schema.anyOf[0].maxLength",
-    "openapi.paths./api/v1/users/tokens.get.parameters[4].schema.anyOf[0].type",
-    "openapi.paths./api/v1/users/tokens.get.parameters[4].schema.description",
+    "openapi.components.schemas.ErrorResponse.properties.job_state.anyOf[0].enum",
     "openapi_bytes"
   ],
-  "sha256": "e79fbad1d33f7943dbab5580482054e5e3efbd54ab2dcefe282fe6e9573a0d46"
+  "sha256": "da9b077a315eb696c89c2858b45833c3929543d48c159dc036bf0f83ee692994"
 }
