@@ -2,7 +2,7 @@
 
 import pytest
 
-from archcheck import _exposure
+from archcheck.dependencies import _exposure
 from test_source_policy import findings
 
 BRIDGES = "bootstrap/bridges/_ingestion"
