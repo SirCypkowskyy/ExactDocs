@@ -240,6 +240,10 @@ CASES = {
     'Kind = NewType("Kind", str)\n"""What a job does."""\n'
     'class Kinds:\n    IMPORT: Final[Kind] = Kind("import")\n    """Imports."""\n'
     '    PUSH: Final[Kind] = Kind("push")\n    """Pushes."""\n',
+    "ClassVar and bare Final constants in a class": "from typing import ClassVar, Final, NewType\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'class Kinds:\n    IMPORT: ClassVar[Kind] = Kind("import")\n    """Imports."""\n'
+    '    PUSH: Final = Kind("push")\n    """Pushes."""\n',
     "constants whose values hold = and spaces": "from typing import Final, NewType\n"
     'Kind = NewType("Kind", str)\n"""What a job does."""\n'
     'A: Final[Kind] = Kind("a=b")\n"""One."""\nB: Final[Kind] = Kind("c d")\n"""Two."""\n',
@@ -265,6 +269,15 @@ LIMITS = {
     'class B(BaseModel):\n    sort: Sort = Field("-created_at")\n    """The sort."""\n'
     'class C:\n    FIRST: Sort = "alice"\n    """First."""\n    SECOND: Sort = "bob"\n'
     '    """Second."""\n',
+    "call defaults of optional and annotated fields": "from typing import Annotated, NewType\n"
+    "from pydantic import BaseModel, Field\n"
+    'Kind = NewType("Kind", str)\n"""What a job does."""\n'
+    'class A(BaseModel):\n    kind: Kind | None = Kind("import")\n    """The kind."""\n'
+    'class B(BaseModel):\n    kind: Kind | None = Kind("push")\n    """The kind."""\n'
+    'class C(BaseModel):\n    kind: Annotated[Kind, Field()] = Kind("import")\n'
+    '    """The kind."""\n'
+    'class D(BaseModel):\n    kind: Annotated[Kind, Field()] = Kind("push")\n'
+    '    """The kind."""\n',
     "constants unpacked from a tuple or built by keyword": "from typing import NewType\n"
     'Kind = NewType("Kind", str)\n"""What a job does."""\n'
     'IMPORT, PUSH = Kind("import"), Kind("push")\n'

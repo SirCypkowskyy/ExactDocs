@@ -100,11 +100,12 @@ def parse_sort(raw: str | None, *, allowed: Sequence[str], default: str) -> Sort
     return Sort(field=field, descending=descending)
 
 
-def sort_schema(allowed: Sequence[str]) -> dict[str, object]:
+def sort_schema(allowed: Sequence[str], *, max_length: int = MAX_NAME) -> dict[str, object]:
     """JSON schema of a ``sort`` parameter that ``parse_sort`` reads with ``allowed``.
 
     Args:
         allowed: The fields the list can be sorted by.
+        max_length: The longest value the parameter takes, as its own constraint states.
 
     Returns:
         A string schema whose ``enum`` holds each field, then each with ``-`` before it.
@@ -112,7 +113,7 @@ def sort_schema(allowed: Sequence[str]) -> dict[str, object]:
     return {
         "type": "string",
         "enum": [*allowed, *(f"-{field}" for field in allowed)],
-        "maxLength": MAX_NAME,
+        "maxLength": max_length,
         "description": "A field to sort by, with '-' before it for descending. Spaces around it "
         "are trimmed, and a blank value means the list's default sort.",
     }

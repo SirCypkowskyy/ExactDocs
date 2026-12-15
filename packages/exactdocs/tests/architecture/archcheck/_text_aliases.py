@@ -5,7 +5,8 @@ module level. A field typed with one is text, whatever module it is in: aliases 
 their bare name. An alias that the workspace gives two or more constants is a closed set by
 structure, so its constants are reported as its values even when no prose lists them. A value
 built at run time (``X(row.kind)``) is a conversion at a boundary and does not make the set
-open. In a class body only ``Final`` and unannotated constants count: ``a: X = "v"`` there is a
+open. In a class body only constants annotated ``Final`` or ``ClassVar``, and unannotated ones,
+count: ``a: X = "v"``, ``a: X | None = X("v")`` or ``a: Annotated[X, ...] = ...`` there is a
 field's default, not a member of the set.
 
 Known limits. Not read as constants: ``A, B = X("a"), X("b")`` and a value passed by keyword
@@ -75,12 +76,13 @@ def _constant(statement: ast.stmt, *, in_class: bool) -> tuple[str, str] | None:
 
     Args:
         statement: A statement of a module or class body.
-        in_class: Whether the statement is in a class body, where ``A: X = ...`` is a field.
+        in_class: Whether the statement is in a class body, where an annotation other than
+            ``Final`` or ``ClassVar`` makes it a field.
 
     Returns:
-        The alias and the literal for ``A: Final[X] = X("v")``, ``A: Final[X] = "v"``,
-        ``A: X = ...`` (module only), ``A: Final = X("v")`` and ``A = X("v")``; None for anything
-        else.
+        The alias and the literal for ``A: Final[X] = X("v")``, ``A: Final[X] = "v"`` (or
+        ``ClassVar``), ``A: X = ...`` (module only), ``A: Final = X("v")`` and ``A = X("v")``;
+        None for anything else.
     """
     match statement:
         case ast.AnnAssign(annotation=annotation, value=ast.expr() as value):
@@ -96,11 +98,14 @@ def _constant(statement: ast.stmt, *, in_class: bool) -> tuple[str, str] | None:
             built = ""
         case _:
             return None
+    marked = annotation is not None and name_of(annotation) in {"Final", "ClassVar"}
+    if in_class and annotation is not None and not marked:
+        return None
     match annotation:
-        case ast.Subscript(value=wrapper, slice=ast.Name(id=alias)) if name_of(wrapper) == "Final":
+        case ast.Subscript(slice=ast.Name(id=alias)) if marked:
             return alias, text
         case ast.Name(id=alias) if alias != "Final":
-            return None if in_class else (alias, text)
+            return alias, text
         case _:
             return (built, text) if built else None
 
