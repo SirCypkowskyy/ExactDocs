@@ -39,8 +39,9 @@ Full reasoning: `docs/architecture/` (start at `docs/architecture/domains.md`). 
 
 ## Add a use case to an existing domain
 
-1. `models.py`: new entities/value objects (frozen, slotted, keyword-only dataclasses), invariants in `__post_init__`
-   raising errors from `errors.py`.
+1. `models.py`: new entities/value objects that a port, an adapter or another model names (frozen, slotted,
+   keyword-only dataclasses), invariants in `__post_init__` raising errors from `errors.py`. A pure function or
+   record that only use cases read goes in a topic module under `use_cases/` instead.
 2. `dtos.py`: query/command + result as frozen Pydantic models; `from_model` classmethods.
 3. `ports/driving.py`: `class DoThing(Protocol): async def __call__(self, query: DoThingQuery) -> DoThingResult: ...`
 4. `ports/driven.py`: any new needs (`async` methods, domain types in and out).
