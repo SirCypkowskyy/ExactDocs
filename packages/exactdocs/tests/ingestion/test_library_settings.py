@@ -33,7 +33,7 @@ from exactdocs.ingestion.errors import (
     RepositoryUnreachableError,
     ReprocessFailedError,
 )
-from exactdocs.ingestion.kinds import IMPORT_JOB, RECHUNK_JOB, REFRESH_JOB, REPROCESS_JOB, RETAG_JOB
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     ChunkingConfig,
     ImportedRef,
@@ -133,7 +133,12 @@ def make_module(
         index=NoIndex(),
         handlers=handlers
         if handlers is not None
-        else {REPROCESS_JOB: _noop, RECHUNK_JOB: _noop, RETAG_JOB: _noop, IMPORT_JOB: _noop},
+        else {
+            JobKind.REPROCESS: _noop,
+            JobKind.RECHUNK: _noop,
+            JobKind.RETAG: _noop,
+            JobKind.IMPORT: _noop,
+        },
         settings=settings,
     )
     return module, settings
@@ -167,7 +172,9 @@ async def test_changed_paths_queue_one_reprocess_job_for_every_version(sources, 
     assert updated.versions == ["v1.0.0", "main"]
     assert updated.exclude_paths == ["docs/archive/**"]
     queued = await jobs.list_for_library(LIBRARY)
-    assert [(j.id, j.kind, j.version) for j in queued] == [(updated.job_id, REPROCESS_JOB, None)]
+    assert [(j.id, j.kind, j.version) for j in queued] == [
+        (updated.job_id, JobKind.REPROCESS, None)
+    ]
     assert (await sources.get(LIBRARY)).selection.exclude == ("docs/archive/**",)
 
 
@@ -178,7 +185,7 @@ async def test_only_tag_rules_changed_queue_a_retag_job(sources, jobs, clock):
 
     assert updated.reprocess is SettingsChange.TAGS
     assert [r.tag for r in updated.tag_rules] == ["api"]  # normalized as stored
-    assert [j.kind for j in await jobs.list_for_library(LIBRARY)] == [RETAG_JOB]
+    assert [j.kind for j in await jobs.list_for_library(LIBRARY)] == [JobKind.RETAG]
 
 
 async def test_a_changed_chunking_queues_a_rechunk_job(sources, jobs, clock):
@@ -188,7 +195,7 @@ async def test_a_changed_chunking_queues_a_rechunk_job(sources, jobs, clock):
 
     assert updated.reprocess is SettingsChange.CHUNKING
     assert updated.chunking == ChunkingIn(split_level=2, max_chars=4000)
-    assert [j.kind for j in await jobs.list_for_library(LIBRARY)] == [RECHUNK_JOB]
+    assert [j.kind for j in await jobs.list_for_library(LIBRARY)] == [JobKind.RECHUNK]
     assert settings.saved[-1][2] == ChunkingConfig(split_depth=2, max_chars=4000)
     assert (await sources.get(LIBRARY)).chunking == ChunkingConfig(split_depth=2, max_chars=4000)
 
@@ -201,7 +208,7 @@ async def test_chunking_and_tag_rules_changed_queue_one_rechunk_which_re_tags_to
     updated = await module.update_library_settings(command(rules=[("docs/**", "d")], split_level=3))
 
     assert updated.reprocess is SettingsChange.CHUNKING
-    assert [j.kind for j in await jobs.list_for_library(LIBRARY)] == [RECHUNK_JOB]
+    assert [j.kind for j in await jobs.list_for_library(LIBRARY)] == [JobKind.RECHUNK]
 
 
 async def test_chunking_left_out_keeps_the_stored_one(sources, jobs, clock):
@@ -213,7 +220,10 @@ async def test_chunking_left_out_keeps_the_stored_one(sources, jobs, clock):
 
     assert tags.reprocess is SettingsChange.TAGS
     assert tags.chunking == ChunkingIn(split_level=2, max_chars=4000)
-    assert [j.kind for j in await jobs.list_for_library(LIBRARY)] == [RETAG_JOB, RECHUNK_JOB]
+    assert [j.kind for j in await jobs.list_for_library(LIBRARY)] == [
+        JobKind.RETAG,
+        JobKind.RECHUNK,
+    ]
     assert settings.saved[-1][2] == ChunkingConfig(split_depth=2, max_chars=4000)
     unchanged = await module.update_library_settings(command(rules=[("docs/**", "d")]))
     assert (unchanged.reprocess, unchanged.job_id) == (None, None)
@@ -225,7 +235,7 @@ async def test_changed_paths_and_chunking_queue_a_reprocess(sources, jobs, clock
     updated = await module.update_library_settings(command(exclude=["a/"], split_level=3))
 
     assert updated.reprocess is SettingsChange.PATHS  # a re-import chunks with the new config
-    assert [j.kind for j in await jobs.list_for_library(LIBRARY)] == [REPROCESS_JOB]
+    assert [j.kind for j in await jobs.list_for_library(LIBRARY)] == [JobKind.REPROCESS]
 
 
 async def test_a_tag_edit_while_a_rechunk_is_queued_reuses_it(sources, jobs, clock):
@@ -249,7 +259,7 @@ async def test_after_a_failed_rechunk_a_tag_edit_or_a_retry_re_chunks(sources, j
     tags = await module.update_library_settings(command(rules=[("docs/**", "d")], split_level=3))
 
     assert (retry.reprocess, tags.reprocess) == (SettingsChange.CHUNKING, SettingsChange.CHUNKING)
-    assert [j.kind for j in await jobs.list_for_library(LIBRARY)] == [RECHUNK_JOB] * 3
+    assert [j.kind for j in await jobs.list_for_library(LIBRARY)] == [JobKind.RECHUNK] * 3
 
 
 async def test_a_failed_reprocess_wins_over_a_chunking_edit(sources, jobs, clock):
@@ -352,7 +362,10 @@ async def test_a_queued_retag_job_does_not_stand_in_for_changed_paths(sources, j
     paths = await module.update_library_settings(command(exclude=["a/"], rules=[("docs/**", "d")]))
 
     assert paths.job_id != retag.job_id
-    assert [j.kind for j in await jobs.list_for_library(LIBRARY)] == [REPROCESS_JOB, RETAG_JOB]
+    assert [j.kind for j in await jobs.list_for_library(LIBRARY)] == [
+        JobKind.REPROCESS,
+        JobKind.RETAG,
+    ]
 
 
 async def test_a_running_job_is_not_reused(sources, jobs, clock):
@@ -382,7 +395,7 @@ async def test_a_first_import_still_running_is_re_processed_after_it(sources, jo
     module, _ = make_module(sources, jobs, clock)
     await module.enqueue_job(
         EnqueueJobCommand(
-            kind=IMPORT_JOB, library=LIBRARY, version="main", commit_sha="b" * 40,
+            kind=JobKind.IMPORT, library=LIBRARY, version="main", commit_sha="b" * 40,
             ref_kind=RefKind.BRANCH,
         )
     )  # fmt: skip
@@ -418,12 +431,15 @@ async def test_settings_are_put_back_when_the_job_cannot_be_queued(sources, jobs
 
 async def test_settings_need_the_re_processing_handlers(sources, jobs, clock):
     with pytest.raises(TypeError, match="reprocess, rechunk and retag"):
-        make_module(sources, jobs, clock, handlers={REPROCESS_JOB: _noop})
+        make_module(sources, jobs, clock, handlers={JobKind.REPROCESS: _noop})
 
 
 @pytest.mark.parametrize(
     ("first", "kind"),
-    [(command(exclude=["a/"]), REPROCESS_JOB), (command(rules=[("docs/**", "d")]), RETAG_JOB)],
+    [
+        (command(exclude=["a/"]), JobKind.REPROCESS),
+        (command(rules=[("docs/**", "d")]), JobKind.RETAG),
+    ],
 )
 async def test_the_same_settings_re_run_a_failed_job(sources, jobs, clock, first, kind):
     module, settings = make_module(sources, jobs, clock)
@@ -464,21 +480,21 @@ async def test_a_tag_edit_after_a_failed_reprocess_queues_a_reprocess(sources, j
     tags = await module.update_library_settings(command(exclude=["a/"], rules=[("docs/**", "d")]))
 
     assert tags.reprocess is SettingsChange.PATHS  # a retag alone would hide the failure
-    assert (await jobs.list_for_library(LIBRARY))[0].kind == REPROCESS_JOB
+    assert (await jobs.list_for_library(LIBRARY))[0].kind == JobKind.REPROCESS
 
 
 async def test_a_failed_reprocess_is_retried_even_after_a_newer_retag(sources, jobs, clock):
     module, _ = make_module(sources, jobs, clock)
     await module.update_library_settings(command(exclude=["a/"]))
     await _fail_running(jobs, clock)
-    await module.enqueue_job(EnqueueJobCommand(kind=RETAG_JOB, library=LIBRARY))
+    await module.enqueue_job(EnqueueJobCommand(kind=JobKind.RETAG, library=LIBRARY))
     await _succeed_running(jobs, clock)  # e.g. queued before this rule was in place
 
     again = await module.update_library_settings(command(exclude=["a/"]))
 
     assert again.reprocess is SettingsChange.PATHS
     newest = (await jobs.list_for_library(LIBRARY))[0]
-    assert (newest.kind, newest.state) == (REPROCESS_JOB, JobState.QUEUED)
+    assert (newest.kind, newest.state) == (JobKind.REPROCESS, JobState.QUEUED)
 
 
 async def test_a_reprocess_that_succeeded_since_lets_a_tag_edit_retag(sources, jobs, clock):
@@ -576,7 +592,7 @@ class Importer:
             raise self.failures[job.version]
 
 
-def library_job(kind=REPROCESS_JOB) -> Job:
+def library_job(kind=JobKind.REPROCESS) -> Job:
     return Job.queued(
         job_id=JobId("job"), kind=kind, library=LIBRARY, version=None, now=datetime.now(UTC)
     ).started(datetime.now(UTC))
@@ -589,8 +605,8 @@ async def test_every_version_is_re_imported_at_its_recorded_commit(sources):
     await ReprocessLibraryUseCase(sources=sources, importer=importer)(library_job(), progress)
 
     assert [(j.kind, j.version, j.commit_sha, j.ref_kind) for j in importer.seen] == [
-        (REFRESH_JOB, "v1.0.0", "a" * 40, RefKind.TAG),
-        (REFRESH_JOB, "main", "b" * 40, RefKind.BRANCH),  # where it is, not a newer tip
+        (JobKind.REFRESH, "v1.0.0", "a" * 40, RefKind.TAG),
+        (JobKind.REFRESH, "main", "b" * 40, RefKind.BRANCH),  # where it is, not a newer tip
     ]
     assert progress.reports == [(0, 2), (1, 2), (2, 2)]  # versions: never 100% between them
     assert progress.counters[-1] == (2, 2)
@@ -748,7 +764,7 @@ def article(
 
 def retag(sources, store: Store, index: Index, progress: Progress | None = None):
     return RetagLibraryUseCase(sources=sources, tags=store, index=index, tag_locks=TagLocks())(
-        library_job(RETAG_JOB), progress or Progress()
+        library_job(JobKind.RETAG), progress or Progress()
     )
 
 
@@ -837,12 +853,12 @@ async def test_a_resumed_retag_skips_the_versions_it_had_finished(sources):
     with pytest.raises(Killed):
         await RetagLibraryUseCase(
             sources=sources, tags=store, index=index, tag_locks=TagLocks(), checkpoints=steps
-        )(library_job(RETAG_JOB), Progress())
+        )(library_job(JobKind.RETAG), Progress())
     progress = Progress()
 
     await RetagLibraryUseCase(
         sources=sources, tags=store, index=index, tag_locks=TagLocks(), checkpoints=steps.resumed()
-    )(library_job(RETAG_JOB), progress)
+    )(library_job(JobKind.RETAG), progress)
 
     assert [m for m, _ in store.writes] == ["m1", "m2", "m2"]  # m1 is not re-tagged again
     assert [m for m, _ in index.retagged] == ["m1", "m2"]
@@ -886,7 +902,7 @@ async def test_a_cancelled_reprocess_stops_before_its_next_version(sources):
         sources=sources, importer=importer, checkpoints=StopOnCancel(inner=InMemoryCheckpoints())
     )
 
-    ended = await run_job(jobs, _queued(REPROCESS_JOB), handler)
+    ended = await run_job(jobs, _queued(JobKind.REPROCESS), handler)
 
     assert [j.version for j in importer.seen] == ["v1.0.0"]  # re-imported whole, then stopped
     assert (ended.state, ended.cancelled_by, ended.done) == (JobState.CANCELLED, WHO, 1)
@@ -910,7 +926,7 @@ async def test_a_cancelled_retag_stops_before_its_next_version(sources):
         checkpoints=StopOnCancel(inner=InMemoryCheckpoints()),
     )
 
-    ended = await run_job(jobs, _queued(RETAG_JOB), handler)
+    ended = await run_job(jobs, _queued(JobKind.RETAG), handler)
 
     assert [manifest for manifest, _ in index.retagged] == ["m-v1.0.0"]
     assert (ended.state, ended.done) == (JobState.CANCELLED, 1)

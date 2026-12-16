@@ -172,16 +172,7 @@ from exactdocs.ingestion.errors import (
     VersionImportingError,
     WebhookSecretUnreadableError,
 )
-from exactdocs.ingestion.kinds import (
-    CHANGE_JOBS,
-    EMBED_JOB,
-    IMPORT_JOB,
-    IMPORT_KINDS,
-    LIBRARY_KINDS,
-    PUSH_JOB,
-    REFRESH_JOB,
-    JobKind,
-)
+from exactdocs.ingestion.kinds import CHANGE_JOBS, IMPORT_KINDS, LIBRARY_KINDS, JobKind
 from exactdocs.ingestion.models import (
     Access,
     ArticleChunk,
@@ -1495,7 +1486,7 @@ async def _enqueue_import(
     """
     return await enqueue_job(
         EnqueueJobCommand(
-            kind=IMPORT_JOB,
+            kind=JobKind.IMPORT,
             library=library,
             version=resolved.name,
             commit_sha=resolved.commit_sha,
@@ -1722,7 +1713,7 @@ class SyncLibraryUseCase:
         newest: dict[str, Job] = {}
         for job in jobs:
             # A `push` job names its ref too, but says nothing about how the version fared.
-            if job.version and job.kind != PUSH_JOB:
+            if job.version and job.kind != JobKind.PUSH:
                 newest.setdefault(job.version, job)
         tips: dict[tuple[RefKind, str], str] = {}
         if checked:
@@ -1892,7 +1883,7 @@ class SyncLibraryUseCase:
         try:
             job = await self.enqueue_job(
                 EnqueueJobCommand(
-                    kind=REFRESH_JOB,  # fails, not resurrects, if the version is removed meanwhile
+                    kind=JobKind.REFRESH,  # fails, not resurrects, if the version was removed since
                     library=library,
                     version=current.ref,
                     commit_sha=tip,
@@ -1933,7 +1924,7 @@ class SyncLibraryUseCase:
         """
         return Job.queued(
             job_id=JobId(str(uuid.uuid7())),
-            kind=REFRESH_JOB,
+            kind=JobKind.REFRESH,
             library=library,
             version=current.ref,
             commit_sha=commit_sha,
@@ -2094,7 +2085,7 @@ class ReimportVersionUseCase:
         # The busy check is repeated, atomically, by ``enqueue_job`` (the repository).
         job = await self.enqueue_job(
             EnqueueJobCommand(
-                kind=REFRESH_JOB,
+                kind=JobKind.REFRESH,
                 library=library,
                 version=current.ref,
                 commit_sha=tip,
@@ -2463,7 +2454,7 @@ async def _versions(sources: LibrarySources, library: str) -> tuple[ImportedRef,
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ReprocessLibraryUseCase:
-    """Implements ``ports.driven.JobHandler`` for ``REPROCESS_JOB``.
+    """Implements ``ports.driven.JobHandler`` for ``JobKind.REPROCESS``.
 
     Re-imports each version of the library at the commit it serves (``done`` / ``total`` count
     versions), with the library's settings
@@ -2549,7 +2540,7 @@ async def _reimport(
     """
     one = replace(
         job,
-        kind=REFRESH_JOB,
+        kind=JobKind.REFRESH,
         version=current.ref,
         commit_sha=current.commit_sha,  # where it is, never where its branch is now
         ref_kind=current.kind,
@@ -2564,7 +2555,7 @@ async def _reimport(
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class RetagLibraryUseCase:
-    """Implements ``ports.driven.JobHandler`` for ``RETAG_JOB``: nothing is fetched or chunked.
+    """Implements ``ports.driven.JobHandler`` for ``JobKind.RETAG``: nothing is fetched or chunked.
 
     Each version's stored articles get the imported tags the library's tag rules give them now
     (with their stored front matter), in one catalog transaction per version, then their chunks
@@ -2657,7 +2648,7 @@ class RetagLibraryUseCase:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class RechunkLibraryUseCase:
-    """Implements ``ports.driven.JobHandler`` for ``RECHUNK_JOB``: nothing is fetched.
+    """Implements ``ports.driven.JobHandler`` for ``JobKind.RECHUNK``: nothing is fetched.
 
     Each version's active manifest is copied into a pending one (same articles, images and
     renames), its articles get the imported tags the tag rules give now, and they are cut with
@@ -2848,7 +2839,7 @@ class RechunkLibraryUseCase:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ImportVersionUseCase:
-    """Implements ``ports.driven.JobHandler`` for ``IMPORT_JOB``: a whole version or nothing.
+    """Implements ``ports.driven.JobHandler`` for ``JobKind.IMPORT``: a whole version or nothing.
 
     Fetch the pinned commit, read every selected file, parse those no earlier import stored (the
     same path, blob and ``PARSER_VERSION``: the others are taken from ``stored``, their tags
@@ -4067,7 +4058,7 @@ class _Batch:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class DiscardInterruptedImportUseCase:
-    """Implements ``ports.driven.RecoveryHook`` for ``IMPORT_JOB``."""
+    """Implements ``ports.driven.RecoveryHook`` for ``JobKind.IMPORT``."""
 
     versions: VersionPublisher
     """Discards the pending manifests."""
@@ -5339,7 +5330,7 @@ class EmbeddingQueue:
                 continue
             job = Job.queued(
                 job_id=_new_job_id(),
-                kind=EMBED_JOB,
+                kind=JobKind.EMBED,
                 library=version.library,
                 version=version.ref,
                 now=self.clock.now(),
@@ -5364,12 +5355,12 @@ class EmbeddingQueue:
         skipped = {
             job.version
             for job in await self.jobs.list_unfinished_for_library(library)
-            if job.kind == EMBED_JOB and job.state is JobState.QUEUED
+            if job.kind == JobKind.EMBED and job.state is JobState.QUEUED
         }
         if not retry_cancelled:
             skipped |= {
                 job.version
-                for job in await self.jobs.list_newest_of_kind(library, EMBED_JOB)
+                for job in await self.jobs.list_newest_of_kind(library, JobKind.EMBED)
                 if job.state is JobState.CANCELLED
             }
         return skipped
@@ -5428,7 +5419,7 @@ class EmbedAfterJob:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class EmbedVersionUseCase:
-    """Implements ``ports.driven.JobHandler`` for ``EMBED_JOB``: embeds one version (RET-01).
+    """Implements ``ports.driven.JobHandler`` for ``JobKind.EMBED``: embeds one version (RET-01).
 
     Durable steps: the plan, then one per batch of chunks, then the switch of spaces. A job that
     resumes after a crash continues at its first unfinished batch; a batch done twice stores the
@@ -6053,7 +6044,7 @@ class ReceiveWebhookUseCase:
             try:
                 job = await self.enqueue_job(
                     EnqueueJobCommand(
-                        kind=PUSH_JOB,
+                        kind=JobKind.PUSH,
                         library=library,
                         version=ref.name,
                         ref_kind=ref.kind,
@@ -6092,7 +6083,7 @@ async def _forget_shielded(deliveries: WebhookDeliveries, delivery: WebhookDeliv
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class PushJobUseCase:
-    """Implements ``ports.driven.JobHandler`` for ``PUSH_JOB``: what a pushed ref leads to.
+    """Implements ``ports.driven.JobHandler`` for ``JobKind.PUSH``: what a pushed ref leads to.
 
     A branch is synced alone (``SyncLibrary`` with ``refs``): the remote is listed with the
     stored credential and an import queued if its tip moved; a deleted branch gets

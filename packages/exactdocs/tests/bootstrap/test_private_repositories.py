@@ -18,7 +18,7 @@ from exactdocs.bootstrap.secrets.box import FernetSecretBox
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteCredentialVault
 from exactdocs.ingestion.dtos import EnqueueJobCommand
-from exactdocs.ingestion.kinds import REFRESH_JOB
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import AccessToken, RefKind
 from fixture_repo import DocsRepo
 
@@ -322,7 +322,7 @@ async def test_syncing_and_refreshing_a_private_library_use_its_stored_token(
     # a refresh job (what a moved branch queues) fetches with the same stored credential
     job = await container.ingestion.enqueue_job(
         EnqueueJobCommand(
-            kind=REFRESH_JOB,
+            kind=JobKind.REFRESH,
             library=added["library_id"],
             version="main",
             commit_sha=added["commit_sha"],

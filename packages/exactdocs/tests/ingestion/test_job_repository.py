@@ -4,6 +4,7 @@ import asyncio
 import json
 from collections.abc import AsyncIterator, Generator, Iterable, Mapping
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -20,8 +21,10 @@ from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository, jobs
 from exactdocs.ingestion.constants import ABOVE_EVERY_JOB_ID
 from exactdocs.ingestion.errors import PushQueuedError, VersionImportingError
 from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.models import Job, JobId, JobState, ProblemCode, RefKind
+from exactdocs.ingestion.models import Job, JobFilter, JobId, JobState, ProblemCode, RefKind
 from exactdocs.ingestion.ports import JobRepository
+from exactdocs.ingestion.use_cases import RecoverJobsUseCase
+from exactdocs_kernel import Sort, SystemClock
 
 T0 = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
 
@@ -655,3 +658,50 @@ async def test_the_newest_job_of_a_kind_of_each_version_is_listed(
     newest = await repository.list_newest_of_kind("/a/b", embed)
 
     assert sorted(job.id for job in newest) == ["a2", "b1"]
+
+
+async def a_newer_release_s(repository: JobRepository, job: Job) -> None:
+    """Store ``job`` as a newer release would: with a kind this one does not know."""
+    if isinstance(repository, InMemoryJobRepository):
+        repository.jobs[job.id] = replace(job, kind="future")
+        return
+    assert isinstance(repository, SqliteJobRepository)
+    await repository.add(job)
+    async with repository.engine.begin() as connection:
+        await connection.execute(jobs.update().values(kind="future").where(jobs.c.id == job.id))
+
+
+async def test_a_job_of_a_kind_this_release_does_not_know_is_left_to_the_release_that_stored_it(
+    repository: JobRepository, caplog: pytest.LogCaptureFixture
+) -> None:
+    await a_newer_release_s(repository, queued("j1", minute=0))  # older than j2, never claimed
+    await repository.add(queued("j2", minute=1, version="1.5"))
+    await a_newer_release_s(repository, queued("j3", library="/acme/ledger").started(T0))
+
+    with caplog.at_level("WARNING"):
+        listed = await repository.list_for_library("/acme/payments")
+    warnings = [record.message for record in caplog.records]
+    everything = JobFilter()
+    found = await repository.search(everything, sort=Sort(field="id"), after=None, limit=10)
+
+    assert [job.id for job in listed] == ["j2"]
+    assert warnings == ["left out 1 job(s) of a kind this release does not know"]
+    assert await repository.get(JobId("j1")) is None
+    assert [job.id for job in found] == ["j2"]
+    assert await repository.count(everything) == 1
+    assert [job.id for job in await repository.list_latest()] == ["j2"]
+    assert [job.id for job in await repository.list_queued()] == ["j2"]
+    assert await repository.list_running() == []
+
+    class Runner:
+        async def submit(self, job: Job) -> None:
+            submitted.append(job.id)
+
+    submitted: list[str] = []
+    await RecoverJobsUseCase(jobs=repository, clock=SystemClock(), hooks={}, runner=Runner())()
+    claimed = await repository.claim_next(T0)
+
+    assert submitted == ["j2"]  # what the worker does at startup
+    assert claimed is not None
+    assert claimed.id == "j2"  # the library's other job still runs
+    assert await repository.claim_next(T0) is None

@@ -8,7 +8,7 @@ import pytest
 from exactdocs.ingestion.dtos import EnqueueJobCommand, JobSummary
 from exactdocs.ingestion.errors import UnknownJobKindError
 from exactdocs.ingestion.kinds import IMPORT_KINDS, JOB_KINDS, GitTransport, JobKind
-from exactdocs.ingestion.models import Job, RepositoryUrl
+from exactdocs.ingestion.models import Job, ProposedId, RepositoryHost, RepositoryUrl
 
 OLD_IMPORT_JOB = (
     b"\x80\x05\x95\xfe\x00\x00\x00\x00\x00\x00\x00\x8c\x1aexactdocs.ingestion.models\x94"
@@ -80,3 +80,11 @@ def test_a_repository_url_names_its_transport(url: str, transport: GitTransport)
 
     assert repository.transport is transport
     assert repository.credential_scope.startswith(f"{transport.value}://")
+
+
+def test_a_scheme_parse_refuses_keeps_its_own_credential_scope() -> None:
+    url = "git://example.com:9418/acme/payments.git"  # only a test builds one without ``parse``
+    repository = RepositoryUrl(url=url, host_kind=RepositoryHost.GIT, library_id=ProposedId("/x/y"))
+
+    assert repository.transport is None
+    assert repository.credential_scope == "git://example.com:9418"

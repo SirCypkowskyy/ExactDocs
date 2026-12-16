@@ -14,7 +14,7 @@ from exactdocs.ingestion.errors import (
     PreviewBusyError,
     RepositoryUnreachableError,
 )
-from exactdocs.ingestion.kinds import IMPORT_JOB
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     Context7Config,
     Credential,
@@ -268,7 +268,7 @@ async def _run(job: object, progress: object, /) -> None: ...
 
 
 def build(tree: FakeTree | None, catalog: FakeCatalog) -> IngestionModule:
-    handlers: dict = {IMPORT_JOB: _run}
+    handlers: dict = {JobKind.IMPORT: _run}
     return IngestionModule.build(
         jobs=InMemoryJobRepository(),
         clock=SystemClock(),

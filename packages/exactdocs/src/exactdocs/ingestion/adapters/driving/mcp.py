@@ -65,7 +65,7 @@ from exactdocs.ingestion.errors import (
     VersionExistsError,
     VersionImportingError,
 )
-from exactdocs.ingestion.kinds import IMPORT_JOB
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import JobState, PathSelection, RepositoryUrl, SyncStatus
 from exactdocs.ingestion.ports.driving import (
     AddLibrary,
@@ -523,11 +523,10 @@ class _Adder:
         Returns:
             The refs.
         """
-        page = await self.list_library_jobs(
-            ListLibraryJobsQuery(
-                library=library, state=[JobState.FAILED], kind=[IMPORT_JOB], limit=MAX_STATUS_JOBS
-            )
+        failed = ListLibraryJobsQuery(
+            library=library, state=[JobState.FAILED], kind=[JobKind.IMPORT], limit=MAX_STATUS_JOBS
         )
+        page = await self.list_library_jobs(failed)
         return list(dict.fromkeys(job.version for job in page.jobs if job.version))
 
     async def _add_version(

@@ -19,11 +19,11 @@ from exactdocs.ingestion.adapters.driven.memory import InMemoryCredentialVault
 # shortcut: a base from before #916 keeps the job kinds in constants, and the revision comparison
 # imports this fixture on it; drop the fallback once no open pull request forks from before #916.
 try:
-    from exactdocs.ingestion.kinds import IMPORT_JOB
+    from exactdocs.ingestion.kinds import JobKind
 except ModuleNotFoundError as error:
     if error.name != "exactdocs.ingestion.kinds":
         raise
-    from exactdocs.ingestion.constants import IMPORT_JOB  # ty: ignore[missing-module-member]
+    from exactdocs.ingestion.constants import JobKind  # ty: ignore[missing-module-member]
 from exactdocs.ingestion.models import Job, JobId, RefKind
 from exactdocs.ingestion.use_cases import ImportVersionUseCase
 from exactdocs.retrieval.dtos import (
@@ -117,7 +117,7 @@ async def import_fixture(
     for ref, kind in VERSIONS.items():
         job = Job.queued(
             job_id=JobId(f"import-{ref}"),
-            kind=IMPORT_JOB,
+            kind=JobKind("import"),  # a NewType before #916, an enum since
             library=library,
             version=ref,
             commit_sha=shas[ref],

@@ -55,4 +55,4 @@ dataclass_flags.py:28: dataclass-flags: `WrongMarker`: add frozen=True, or mark 
 dataclass_flags.py:33: dataclass-flags: `Aliased`: add slots=True, kw_only=True, or mark the decorator line with `# conventions: allow-mutable-dataclass|allow-dict|allow-positional -- <reason>`
 marker_without_reason.py:6: exception-marker-without-reason: `allow-mutable-dataclass` on `NoDashes` needs a reason: `# conventions: allow-mutable-dataclass -- why`
 marker_without_reason.py:11: exception-marker-without-reason: `allow-mutable-dataclass` on `EmptyReason` needs a reason: `# conventions: allow-mutable-dataclass -- why`
-pkg/kinds.py:36: constant-not-final: annotate `SMALL_SIZES` as `Final[<type>]`
+pkg/kinds.py:51: constant-not-final: annotate `SMALL_SIZES` as `Final[<type>]`

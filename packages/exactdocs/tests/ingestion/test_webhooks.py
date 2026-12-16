@@ -26,7 +26,7 @@ from exactdocs.ingestion.errors import (
     MissingDeliveryIdError,
     WebhookSecretUnreadableError,
 )
-from exactdocs.ingestion.kinds import IMPORT_JOB, PUSH_JOB, REFRESH_JOB, JobKind
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     AutoSync,
     Credential,
@@ -370,7 +370,7 @@ def world(clock) -> World:
         sources=InMemoryLibrarySources(sources={LIBRARY: SOURCE}, versions={LIBRARY: versions}),
         removals=NoRemovals(),
         index=NoIndex(),
-        handlers={IMPORT_JOB: _noop, REFRESH_JOB: _noop},
+        handlers={JobKind.IMPORT: _noop, JobKind.REFRESH: _noop},
         auto_syncs=schedules,
         webhooks=secrets,
         webhook_deliveries=deliveries,
@@ -431,7 +431,7 @@ async def test_a_signed_push_to_a_branch_version_queues_one_push_job(world: Worl
     (job,) = world.jobs.jobs.values()
     assert (receipt.status, receipt.job_ids) == ("queued", [job.id])
     assert (job.kind, job.library, job.version, job.ref_kind, job.state, job.commit_sha) == (
-        PUSH_JOB,
+        JobKind.PUSH,
         LIBRARY,
         "main",
         RefKind.BRANCH,
@@ -467,7 +467,7 @@ async def test_a_burst_of_pushes_coalesces_into_one_queued_job(world: World) -> 
 
     assert {r.status for r in receipts} == {"queued"}
     assert [len(r.job_ids) for r in receipts] == [1, 0, 0, 0, 0]
-    assert len(of_kind(world, PUSH_JOB)) == 1
+    assert len(of_kind(world, JobKind.PUSH)) == 1
 
 
 async def test_another_ref_is_ignored_but_remembered(world: World) -> None:
@@ -690,9 +690,9 @@ async def test_the_push_job_syncs_the_pushed_branch_only(world: World) -> None:
 
     assert await world.module.run_next_job()  # the push job
 
-    (pushed,) = of_kind(world, PUSH_JOB)
+    (pushed,) = of_kind(world, JobKind.PUSH)
     assert pushed.state is JobState.SUCCEEDED, pushed
-    (refresh,) = of_kind(world, REFRESH_JOB)
+    (refresh,) = of_kind(world, JobKind.REFRESH)
     assert (refresh.version, refresh.commit_sha, refresh.state) == ("main", NEW, JobState.QUEUED)
     assert world.remote.listed == 1
 
@@ -718,7 +718,7 @@ async def test_the_push_handler_runs_inside_the_given_wrapper(world: World, cloc
         ),
         removals=NoRemovals(),
         index=NoIndex(),
-        handlers={IMPORT_JOB: _noop, REFRESH_JOB: _noop},
+        handlers={JobKind.IMPORT: _noop, JobKind.REFRESH: _noop},
         webhooks=world.secrets,
         webhook_deliveries=world.deliveries,
         wrap_handler=wrap,
@@ -728,8 +728,8 @@ async def test_the_push_handler_runs_inside_the_given_wrapper(world: World, cloc
 
     assert await module.run_next_job()
 
-    (pushed,) = of_kind(world, PUSH_JOB)
-    assert ran == [(PUSH_JOB, pushed.id)]
+    (pushed,) = of_kind(world, JobKind.PUSH)
+    assert ran == [(JobKind.PUSH, pushed.id)]
     assert pushed.state is JobState.SUCCEEDED
 
 
@@ -738,7 +738,7 @@ async def test_a_push_of_a_branch_that_did_not_move_queues_nothing(world: World)
 
     await run_all(world)
 
-    assert [j.kind for j in world.jobs.jobs.values()] == [PUSH_JOB]
+    assert [j.kind for j in world.jobs.jobs.values()] == [JobKind.PUSH]
 
 
 async def test_a_deleted_branch_records_ref_deleted_on_its_version(world: World) -> None:
@@ -752,13 +752,13 @@ async def test_a_deleted_branch_records_ref_deleted_on_its_version(world: World)
 
     await run_all(world)
 
-    (recorded,) = of_kind(world, REFRESH_JOB)
+    (recorded,) = of_kind(world, JobKind.REFRESH)
     assert (recorded.version, recorded.state, recorded.error_code) == (
         "main",
         JobState.FAILED,
         SyncErrorCode.REF_DELETED,
     )
-    assert of_kind(world, PUSH_JOB)[0].state is JobState.SUCCEEDED
+    assert of_kind(world, JobKind.PUSH)[0].state is JobState.SUCCEEDED
 
 
 async def test_a_pushed_tag_queues_the_auto_import_without_recording_a_check(world: World) -> None:
@@ -780,11 +780,11 @@ async def test_a_pushed_tag_queues_the_auto_import_without_recording_a_check(wor
 
     receipt = await world.module.receive_webhook(gitlab)
     assert receipt.status == "queued"
-    (pushed,) = of_kind(world, PUSH_JOB)
+    (pushed,) = of_kind(world, JobKind.PUSH)
     assert (pushed.version, pushed.ref_kind) == ("v2.1.0", RefKind.TAG)
     assert await world.module.run_next_job()
 
-    imports = of_kind(world, IMPORT_JOB)
+    imports = of_kind(world, JobKind.IMPORT)
     assert [(j.version, j.origin, j.commit_sha, j.ref_kind) for j in imports] == [
         ("v2.1.0", VersionOrigin.AUTO, TAG_SHA, RefKind.TAG)
     ]
@@ -800,7 +800,7 @@ async def test_a_tag_push_after_auto_import_was_turned_off_does_nothing(world: W
 
     await run_all(world)
 
-    assert [j.kind for j in world.jobs.jobs.values()] == [PUSH_JOB]
+    assert [j.kind for j in world.jobs.jobs.values()] == [JobKind.PUSH]
     assert world.remote.listed == 0
 
 
@@ -813,7 +813,7 @@ async def test_the_scheduled_check_still_imports_tags_through_the_shared_part(
     checks = await world.module.run_scheduled_checks()
 
     assert checks.checked == [LIBRARY]
-    assert [j.version for j in of_kind(world, IMPORT_JOB)] == ["v2.1.0"]
+    assert [j.version for j in of_kind(world, JobKind.IMPORT)] == ["v2.1.0"]
     stored = await world.schedules.get(LIBRARY)
     assert stored is not None
     assert isinstance(stored.checked_at, datetime)

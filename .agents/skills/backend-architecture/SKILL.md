@@ -26,7 +26,8 @@ Full reasoning: `docs/architecture/` (start at `docs/architecture/domains.md`). 
   imports only the kernel and the standard library.
 - Closed value sets are `StrEnum`s (`docs/decisions/closed-value-sets.md`). One that `errors`
   needs goes in the optional `kinds.py`, with the `Final` sets made of it, and
-  nothing else.
+  nothing else. An enum there holds members only (an enum with methods stays in `models`), and
+  a `Final` there names one of its enums in its annotation. Use the members, not aliases.
 - Every `@dataclass(frozen=True, slots=True, kw_only=True)`; otherwise a marker with a reason on
   the decorator line: `# conventions: allow-mutable-dataclass|allow-positional|allow-dict -- why`.
 - Every function and method, private and nested ones too, has a Google docstring with `Args:`

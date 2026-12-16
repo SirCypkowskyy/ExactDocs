@@ -201,10 +201,12 @@ kind = NewType('Kind', str)
         (
             "bad_kinds.py",
             {
+                ("wrong-declaration", "Shape"),
                 ("wrong-declaration", "Level"),
                 ("wrong-declaration", "Box"),
                 ("wrong-declaration", "smallest"),
                 ("misplaced-constant", "SMALL_SIZES"),
+                ("misplaced-constant", "LIMIT"),
             },
         ),
     ],

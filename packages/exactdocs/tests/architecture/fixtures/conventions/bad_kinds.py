@@ -2,12 +2,27 @@
 
 from dataclasses import dataclass
 from enum import IntEnum, StrEnum
+from typing import Final
 
 
 class Size(StrEnum):
     """How big a thing is."""
 
     SMALL = "small"
+
+
+class Shape(StrEnum):
+    """A closed set with behaviour: it belongs in ``models``."""
+
+    ROUND = "round"
+
+    def corners(self) -> int:
+        """Not a member.
+
+        Returns:
+            How many corners it has.
+        """
+        return 0
 
 
 class Level(IntEnum):
@@ -35,3 +50,5 @@ def smallest() -> Size:
 
 SMALL_SIZES = frozenset({Size.SMALL})
 """Not `Final`."""
+LIMIT: Final[int] = 3
+"""`Final`, but not a set of this module's enums: it belongs in ``constants``."""

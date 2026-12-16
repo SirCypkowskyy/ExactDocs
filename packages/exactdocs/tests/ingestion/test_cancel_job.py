@@ -13,7 +13,7 @@ from exactdocs.ingestion.errors import (
     JobNotFoundError,
     LibraryAccessDeniedError,
 )
-from exactdocs.ingestion.kinds import COLLECT_JOB, IMPORT_JOB, PUSH_JOB, JobKind
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import Job, JobId, JobState, RefKind
 from exactdocs.ingestion.ports.driven import JobProgress
 from exactdocs.ingestion.use_cases import (
@@ -35,7 +35,9 @@ T0 = datetime(2026, 11, 20, 12, 0, tzinfo=UTC)
 
 
 def queued(job_id: str = "j1", version: str = "v1") -> Job:
-    return Job.queued(job_id=JobId(job_id), kind=IMPORT_JOB, library=LIB, version=version, now=T0)
+    return Job.queued(
+        job_id=JobId(job_id), kind=JobKind.IMPORT, library=LIB, version=version, now=T0
+    )
 
 
 def cancel_use_case(jobs: InMemoryJobRepository, role: str | None = "contributor"):
@@ -53,9 +55,9 @@ async def test_a_queued_job_is_cancelled_at_once_and_never_starts() -> None:
         del progress
         ran.append(job.id)
 
-    await RunJobUseCase(jobs=jobs, clock=SystemClock(), handlers={IMPORT_JOB: handler}, hooks={})(
-        "j1"
-    )
+    await RunJobUseCase(
+        jobs=jobs, clock=SystemClock(), handlers={JobKind.IMPORT: handler}, hooks={}
+    )("j1")
 
     assert (answer.state, answer.cancelled_by) == (JobState.CANCELLED, WHO)
     assert answer.cancelled_at is not None
@@ -176,9 +178,11 @@ async def test_a_job_interrupted_while_it_was_being_cancelled_ends_cancelled() -
             raise AssertionError(job)
 
     await RecoverJobsUseCase(
-        jobs=jobs, clock=SystemClock(), hooks={IMPORT_JOB: hook}, runner=Runner()
+        jobs=jobs, clock=SystemClock(), hooks={JobKind.IMPORT: hook}, runner=Runner()
     )(resuming={"j2"})
-    await RunJobUseCase(jobs=jobs, clock=SystemClock(), handlers={}, hooks={IMPORT_JOB: hook})("j2")
+    await RunJobUseCase(jobs=jobs, clock=SystemClock(), handlers={}, hooks={JobKind.IMPORT: hook})(
+        "j2"
+    )
 
     assert cleaned == ["j1", "j2"]  # what each interrupted step left half done is discarded
     for job_id in ("j1", "j2"):
@@ -209,7 +213,7 @@ class _Cancelling:
 
 
 def _handler(kind: JobKind, work: _Cancelling):
-    if kind == PUSH_JOB:
+    if kind == JobKind.PUSH:
         return PushJobUseCase(
             sync_library=cast("Any", work),
             sources=cast("Any", None),
@@ -222,7 +226,7 @@ def _handler(kind: JobKind, work: _Cancelling):
 
 
 def _of_kind(kind: JobKind) -> Job:
-    pushed = kind == PUSH_JOB
+    pushed = kind == JobKind.PUSH
     return Job.queued(
         job_id=JobId("j1"),
         kind=kind,
@@ -233,7 +237,7 @@ def _of_kind(kind: JobKind) -> Job:
     )
 
 
-@pytest.mark.parametrize("kind", [PUSH_JOB, COLLECT_JOB])
+@pytest.mark.parametrize("kind", [JobKind.PUSH, JobKind.COLLECT])
 async def test_a_queued_push_or_collection_is_cancelled_and_never_runs(kind: JobKind) -> None:
     jobs = InMemoryJobRepository()
     await jobs.add(_of_kind(kind))
@@ -250,7 +254,7 @@ async def test_a_queued_push_or_collection_is_cancelled_and_never_runs(kind: Job
     assert (stored.state, stored.cancelled_by, work.calls) == (JobState.CANCELLED, WHO, 0)
 
 
-@pytest.mark.parametrize("kind", [PUSH_JOB, COLLECT_JOB])
+@pytest.mark.parametrize("kind", [JobKind.PUSH, JobKind.COLLECT])
 async def test_a_running_push_or_collection_finishes_and_says_who_asked(kind: JobKind) -> None:
     jobs = InMemoryJobRepository()
     work = _Cancelling(Canceller(jobs, job_id="j1"))

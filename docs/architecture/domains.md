@@ -206,7 +206,7 @@ evals included, imports none of the three directly
 | Module | Holds | May import |
 |---|---|---|
 | `constants.py` | every constant of the domain, `Final` and documented<br/>(or a `constants/` package) | kernel |
-| `kinds.py` | closed value sets as `StrEnum`s and the `Final` sets made of them<br/>(no other class, no function) | `constants`, kernel |
+| `kinds.py` | closed value sets as `StrEnum`s (members only) and the `Final` sets made of them<br/>(no other class, no function, no method) | `constants`, kernel |
 | `errors.py` | domain exceptions (subclasses of kernel errors) | `kinds`, kernel |
 | `models.py` | entities, value objects: `@dataclass(frozen=True, slots=True, kw_only=True)`,<br/>`NewType` ids, pure logic that a port, an adapter or another model names | `errors`, `kinds`, kernel |
 | `dtos.py` | boundary data: frozen Pydantic models (commands, queries, results)<br/>+ `from_model` mappers | `models`, `errors` |
@@ -225,7 +225,8 @@ evals included, imports none of the three directly
   decision 11), and a set that `errors` needs has to live below it, where `constants` cannot hold
   a class. `kinds` may import `constants`, not the other way round. The derived
   sets (`IMPORT_KINDS`, `JOB_KINDS` and the like) stay next to the enum, and readers import them
-  from `kinds`, never through `constants`.
+  from `kinds`, never through `constants`. A `Final` there names one of the module's enums in its
+  annotation. An enum there holds members only; one that needs a method stays in `models`.
 - Frameworks live in adapters and `bootstrap`.
 
 ### Driving or driven?

@@ -23,7 +23,7 @@ from exactdocs.ingestion.dtos import (
     SetAutoSyncCommand,
 )
 from exactdocs.ingestion.errors import InvalidAutoSyncError, RepositoryUnreachableError
-from exactdocs.ingestion.kinds import IMPORT_JOB, REFRESH_JOB
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     AutoSync,
     ImportedRef,
@@ -230,7 +230,7 @@ def make_module(
         ),
         removals=catalog,
         index=catalog,
-        handlers={IMPORT_JOB: _noop, REFRESH_JOB: _noop},
+        handlers={JobKind.IMPORT: _noop, JobKind.REFRESH: _noop},
         auto_syncs=schedules,
         schedule_switch=switch,
     )
@@ -243,7 +243,7 @@ def schedule(**fields: object) -> SetAutoSyncCommand:
 
 
 def imports(jobs: InMemoryJobRepository) -> dict[str, VersionOrigin]:
-    return {j.version or "": j.origin for j in jobs.jobs.values() if j.kind == IMPORT_JOB}
+    return {j.version or "": j.origin for j in jobs.jobs.values() if j.kind == JobKind.IMPORT}
 
 
 # ---------------------------------------------------------------- the plan (pure)
@@ -435,7 +435,7 @@ async def _fail_import(
     """Queue an import of v1.4.0 and fail it with ``code``."""
     job = await module.enqueue_job(
         EnqueueJobCommand(
-            kind=IMPORT_JOB,
+            kind=JobKind.IMPORT,
             library=LIBRARY,
             version="v1.4.0",
             commit_sha=commit,
@@ -505,7 +505,7 @@ async def test_refs_are_listed_once_when_tags_and_branches_are_both_checked(
     await module.run_scheduled_checks()
 
     assert remote.calls == 1
-    assert {j.version for j in jobs.jobs.values() if j.kind == REFRESH_JOB} == {"main"}
+    assert {j.version for j in jobs.jobs.values() if j.kind == JobKind.REFRESH} == {"main"}
 
 
 async def test_a_library_is_not_checked_again_before_its_interval_is_up(
@@ -556,7 +556,7 @@ async def test_branches_are_re_synced_when_asked(
     # The scheduled check queued it: automatic, naming no person (#512). The version keeps the
     # origin it was created with; a refresh never changes it.
     assert (job.kind, job.version, job.commit_sha, job.origin, job.created_by) == (
-        REFRESH_JOB,
+        JobKind.REFRESH,
         "main",
         NEW,
         VersionOrigin.AUTO,
@@ -569,7 +569,7 @@ async def test_a_tag_being_imported_is_not_queued_twice(
 ) -> None:
     await module.enqueue_job(
         EnqueueJobCommand(
-            kind=IMPORT_JOB,
+            kind=JobKind.IMPORT,
             library=LIBRARY,
             version="v1.4.0",
             commit_sha=SHA["v1.4.0"],
@@ -708,7 +708,7 @@ async def test_a_tag_import_a_person_cancelled_is_not_queued_again_until_the_tag
         jobs,
         clock,
         EnqueueJobCommand(
-            kind=IMPORT_JOB,
+            kind=JobKind.IMPORT,
             library=LIBRARY,
             version="v1.4.0",
             commit_sha=SHA["v1.4.0"],
@@ -739,7 +739,7 @@ async def test_a_branch_sync_a_person_cancelled_is_not_queued_again_by_the_sched
         jobs,
         clock,
         EnqueueJobCommand(
-            kind=REFRESH_JOB,
+            kind=JobKind.REFRESH,
             library=LIBRARY,
             version="main",
             commit_sha=NEW,

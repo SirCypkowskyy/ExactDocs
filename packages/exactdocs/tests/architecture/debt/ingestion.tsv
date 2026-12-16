@@ -101,7 +101,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py	extra-class
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py	extra-class	NoIndex	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py	extra-class	NoRemovals	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py	extra-class	NoStoredTags	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py	module-size	lines	516
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py	module-size	lines	517
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/restructuredtext.py	adapter-peer	exactdocs.ingestion.adapters.driven.markdown_writer.code_span	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/restructuredtext.py	adapter-peer	exactdocs.ingestion.adapters.driven.markdown_writer.dedented	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/restructuredtext.py	adapter-peer	exactdocs.ingestion.adapters.driven.markdown_writer.escape	1
@@ -157,7 +157,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	extra-class
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	extra-class	SqliteCredentialVault	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	extra-class	SqliteWebhookDeliveries	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	extra-class	SqliteWebhookSecrets	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	module-size	lines	860
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	module-size	lines	862
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	class-helper	_ignore_error	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	class-helper	_log_failed	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	class-helper	_request_cancel	1
@@ -186,7 +186,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	class-helper	
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	class-helper	resolve_addresses	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	extra-class	KnownLibrary	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	extra-class	_Adder	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	module-size	lines	483
+packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	module-size	lines	482
 packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	module-size	lines	27
 packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	package-width	modules	5
 packages/exactdocs/src/exactdocs/ingestion/constants/_models.py	module-size	lines	126
@@ -321,7 +321,7 @@ packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoSwitch	1
 packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoTexts	1
 packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoTree	1
 packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoWebhooks	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	module-size	lines	847
+packages/exactdocs/src/exactdocs/ingestion/module.py	module-size	lines	846
 packages/exactdocs/src/exactdocs/ingestion/ports/driven.py	module-size	lines	1263
 packages/exactdocs/src/exactdocs/ingestion/ports/driving.py	module-size	lines	420
 packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_activate	1
@@ -454,4 +454,4 @@ packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_Progress	1
 packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_Tally	1
 packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_Unparsable	1
 packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_VersionOutcome	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	module-size	lines	5878
+packages/exactdocs/src/exactdocs/ingestion/use_cases.py	module-size	lines	5869

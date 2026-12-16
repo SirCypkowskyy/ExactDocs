@@ -9,7 +9,7 @@ import logging
 from dataclasses import dataclass
 
 from exactdocs.ingestion.dtos import EnqueueJobCommand
-from exactdocs.ingestion.kinds import REPROCESS_JOB
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.ports.driving import EnqueueJob
 from exactdocs.retrieval.dtos import (
     GetLibraryRetrievalQuery,
@@ -56,7 +56,7 @@ class SetRetrievalThenReprocess:
         if before.repo_guidance is RepoGuidance.OFF and saved.repo_guidance is not RepoGuidance.OFF:
             try:
                 await self.enqueue_job(
-                    EnqueueJobCommand(kind=REPROCESS_JOB, library=saved.library.lower())
+                    EnqueueJobCommand(kind=JobKind.REPROCESS, library=saved.library.lower())
                 )
             except Exception:
                 logger.exception("could not re-import %s for its repo guidance", saved.library)

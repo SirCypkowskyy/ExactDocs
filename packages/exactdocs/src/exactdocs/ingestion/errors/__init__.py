@@ -1,6 +1,6 @@
 """Ingestion errors. Messages never contain the URL a user typed: it may hold a credential."""
 
-from exactdocs.ingestion.errors._refs import NotATagError, PushQueuedError, RefKind
+from exactdocs.ingestion.errors._refs import NotATagError, PushQueuedError
 from exactdocs.ingestion.errors._unsplit import (
     AmbiguousRefError,
     AutoImportFailedError,
@@ -104,7 +104,6 @@ __all__ = [
     "PreviewBusyError",
     "PushQueuedError",
     "RefDeletedError",
-    "RefKind",
     "RepositoryAuthRequiredError",
     "RepositoryTooLargeError",
     "RepositoryUnreachableError",

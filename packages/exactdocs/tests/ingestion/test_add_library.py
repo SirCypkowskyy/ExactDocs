@@ -13,7 +13,7 @@ from exactdocs.ingestion.errors import (
     UnknownJobKindError,
     UnknownRefError,
 )
-from exactdocs.ingestion.kinds import IMPORT_JOB
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     Credential,
     JobId,
@@ -97,7 +97,7 @@ def jobs() -> InMemoryJobRepository:
 def module(
     remote: FakeRemote, catalog: FakeCatalog, jobs: InMemoryJobRepository
 ) -> IngestionModule:
-    handlers: dict = {IMPORT_JOB: _run}
+    handlers: dict = {JobKind.IMPORT: _run}
     return IngestionModule.build(
         jobs=jobs,
         clock=SystemClock(),
@@ -132,7 +132,7 @@ async def test_the_default_branch_is_pinned_and_the_import_is_queued(
     job = await jobs.get(JobId(added.job_id))
     assert job is not None
     assert (job.kind, job.library, job.version, job.commit_sha, job.ref_kind) == (
-        IMPORT_JOB,
+        JobKind.IMPORT,
         "/acme/orders",
         "main",
         HEAD,

@@ -160,12 +160,11 @@ from exactdocs.ingestion.errors import (
     JobFinishedError,
     MissingDeliveryIdError,
     PatternProblem,
-    RefKind,
     TagProblem,
     UnknownRefError,
     UrlProblem,
 )
-from exactdocs.ingestion.kinds import GitTransport, JobKind
+from exactdocs.ingestion.kinds import GitTransport, JobKind, RefKind
 from exactdocs_kernel import MAX_TAGS, normalize_tag
 
 
@@ -1476,7 +1475,8 @@ class RepositoryUrl:
     @property
     def credential_scope(self) -> str:
         """``scheme://host[:port]``, lower-case: the only place a credential may be offered."""
-        return f"{self.transport}://{self.authority or self.hostname}"
+        scheme = self.transport or urlsplit(self.url).scheme.lower()  # never ``None://``
+        return f"{scheme}://{self.authority or self.hostname}"
 
     @classmethod
     def parse(cls, text: str) -> Self:

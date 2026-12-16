@@ -36,14 +36,15 @@ when the module it belongs in is over the size limit, and what happens to inputs
    and `__init__` re-exports the names callers import. Git pairs the old module with
    `_unsplit.py`, and its ledger rows follow it.
 2. An enum lives in the lowest layer that uses it. When a domain's `errors` needs an enum that
-   sits in `models`, the enum moves down into `errors`, so `models` imports it and the old path
-   keeps working. An error constructor takes the full shared enum, never a subset enum: which
-   members one error can carry is a runtime rule, not a second type. A public enum that is
-   pickled or named in the OpenAPI document may move with `__module__` pinned to its old path,
-   and it gets a test that loads a pickle written before the move. `RefKind` moved this way
-   (#916). Production code imports a moved enum from `errors`: the one-home rule
-   (`duplicate-export`) reports `models` as a second path when a production module reads the name
-   there, unless the path is in a stored type list. Tests may keep the old import.
+   sits in `models`, the enum moves down into that domain's `kinds` (decision 11), so `errors`
+   and `models` both import it there and the old path keeps working. An error constructor takes
+   the full shared enum, never a subset enum: which members one error can carry is a runtime
+   rule, not a second type. A public enum that is pickled or named in the OpenAPI document may
+   move with `__module__` pinned to its old path, and it gets a test that loads a pickle written
+   before the move. `RefKind` moved this way into `ingestion/kinds.py` (#916). Production code
+   imports a moved enum from `kinds`: the one-home rule (`duplicate-export`) reports `models` as
+   a second path when a production module reads the name there, unless the path is in a stored
+   type list. Tests may keep the old import.
 3. Values do not change. A `StrEnum` member equals its string, so database rows, JSON and pickles
    stay compatible. A type that is pickled gets a test that loads a payload written before the
    change.
@@ -81,10 +82,17 @@ when the module it belongs in is over the size limit, and what happens to inputs
     a set that `errors` needs has to live below it, where `constants` cannot hold a class. `kinds`
     may import `constants`, not the other way round. It holds closed
     value sets as `StrEnum`s and the module-level `Final` sets made of them (`IMPORT_KINDS`,
-    `JOB_KINDS`, `CHANGE_JOBS` and the `*_JOB` names). It holds no other class and no function.
+    `JOB_KINDS`, `CHANGE_JOBS`). It holds no other class and no function. An enum there holds
+    its members only, each with its docstring, and at most a `__module__` pin; it may extend
+    another enum of the same module. An enum that needs a method or a property stays in
+    `models`, because `kinds` is for the set of values and not for the logic around them. A
+    `Final` there names one of the module's enums in its annotation (`frozenset[JobKind]`,
+    `dict[str, JobKind]`, `JobKind`); any other fixed value, such as a limit, belongs in
+    `constants`. Code uses the members themselves (`JobKind.IMPORT`), not aliases of them.
     Readers import those sets from `kinds`; `constants` does not pass them on. The architecture
-    checker enforces this: another class or a function in `kinds` is a `wrong-declaration`,
-    and a value there that is not `Final` a `misplaced-constant`. `docs/architecture/domains.md`
+    checker enforces this: another class, a function or a method on an enum in `kinds` is a
+    `wrong-declaration`, and a value there that is not `Final`, or whose annotation names none
+    of the module's enums, a `misplaced-constant`. `docs/architecture/domains.md`
     and `conventions.md` describe the module.
 
 ## Consequences
@@ -93,7 +101,7 @@ when the module it belongs in is over the size limit, and what happens to inputs
   in `adopted/documented-enum.tsv` until they are converted.
 - Clients see the allowed values in the schemas, and the generated TS types narrow from `string`
   to a union. Web code that passed a plain `string` has to hold the union.
-- Some enums are imported from `errors` in new code and from `models` in old code. Both names are
+- Some enums are imported from `kinds` in new code and from `models` in old code. Both names are
   the same class.
 - A conversion that needs a new enum in an oversized module waits for that module's rename into
   a package. #916 lists which rows wait for which change.

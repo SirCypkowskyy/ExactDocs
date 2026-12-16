@@ -48,7 +48,7 @@ from exactdocs.ingestion.errors import (
     RepositoryTooLargeError,
     RepositoryUnreachableError,
 )
-from exactdocs.ingestion.kinds import IMPORT_JOB, REFRESH_JOB, JobKind
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     AccessToken,
     ArticleChunk,
@@ -419,7 +419,7 @@ def build_world(
     links: Mapping[str, str] | None = None,
     after_write: Callable[[Path], None] = lambda _: None,
     vault: InMemoryCredentialVault | None = None,
-    kind: JobKind = IMPORT_JOB,
+    kind: JobKind = JobKind.IMPORT,
     renames: RenameSource | None = None,
     imported: Sequence[ImportedRef] = (),
     earlier: Sequence[GitRename] = (),
@@ -490,7 +490,7 @@ async def test_a_version_is_stored_indexed_then_activated_and_progress_counts_fi
     assert world.gateway.fetched == [(SHA, "", ["refs/tags/v1"])]
 
 
-@pytest.mark.parametrize("kind", [IMPORT_JOB, REFRESH_JOB])
+@pytest.mark.parametrize("kind", [JobKind.IMPORT, JobKind.REFRESH])
 async def test_an_import_and_a_refresh_fetch_with_the_librarys_stored_credential(
     tmp_path: Path, kind: JobKind
 ) -> None:
@@ -505,7 +505,7 @@ async def test_an_import_and_a_refresh_fetch_with_the_librarys_stored_credential
     assert world.gateway.credentials == [token]
 
 
-@pytest.mark.parametrize("kind", [IMPORT_JOB, REFRESH_JOB])
+@pytest.mark.parametrize("kind", [JobKind.IMPORT, JobKind.REFRESH])
 async def test_a_public_library_is_fetched_without_a_credential(
     tmp_path: Path, kind: JobKind
 ) -> None:
@@ -516,7 +516,7 @@ async def test_a_public_library_is_fetched_without_a_credential(
     assert world.gateway.credentials == [None]
 
 
-@pytest.mark.parametrize("kind", [IMPORT_JOB, REFRESH_JOB])
+@pytest.mark.parametrize("kind", [JobKind.IMPORT, JobKind.REFRESH])
 async def test_an_unreadable_credential_fails_the_job_before_any_fetch(
     tmp_path: Path, kind: JobKind
 ) -> None:
@@ -754,7 +754,7 @@ async def test_a_fetch_that_fails_stores_nothing(world: World) -> None:
     assert world.log == []
 
 
-@pytest.mark.parametrize("kind", [IMPORT_JOB, REFRESH_JOB])
+@pytest.mark.parametrize("kind", [JobKind.IMPORT, JobKind.REFRESH])
 async def test_an_auth_demand_without_a_credential_means_the_repository_is_gone_or_private(
     tmp_path: Path, kind: JobKind
 ) -> None:
@@ -1245,7 +1245,9 @@ async def test_a_library_removed_before_the_import_runs_fails_the_job_cleanly(
 ) -> None:
     jobs = InMemoryJobRepository.of([make_job()])
     importer = replace(world.run, sources=InMemoryLibrarySources())
-    run_next = RunNextJobUseCase(jobs=jobs, clock=SystemClock(), handlers={IMPORT_JOB: importer})
+    run_next = RunNextJobUseCase(
+        jobs=jobs, clock=SystemClock(), handlers={JobKind.IMPORT: importer}
+    )
 
     assert await run_next()
 
@@ -1360,7 +1362,7 @@ async def test_a_resync_of_a_branch_chains_its_earlier_renames_with_the_new_ones
         renames=source,
         imported=[V13, before],
         earlier=[moved("docs/a.md", "docs/b.md", 70), moved("docs/x.md", "docs/gone.md")],
-        kind=REFRESH_JOB,
+        kind=JobKind.REFRESH,
     )
 
     await world.run(make_job("main", kind=RefKind.BRANCH), world.progress)
@@ -1383,7 +1385,7 @@ async def test_a_branch_synced_to_the_same_commit_keeps_its_map(tmp_path: Path) 
         renames=source,
         imported=[same],
         earlier=[moved("docs/a.md", "docs/install.md")],
-        kind=REFRESH_JOB,
+        kind=JobKind.REFRESH,
     )
 
     await world.run(make_job("main", kind=RefKind.BRANCH), world.progress)
@@ -1400,7 +1402,7 @@ async def test_a_failing_branch_sync_keeps_the_earlier_map(tmp_path: Path) -> No
         renames=FakeRenames(error=RepositoryUnreachableError("it took too long")),
         imported=[before],
         earlier=[moved("docs/a.md", "docs/install.md")],
-        kind=REFRESH_JOB,
+        kind=JobKind.REFRESH,
     )
 
     await world.run(make_job("main", kind=RefKind.BRANCH), world.progress)
@@ -1416,7 +1418,7 @@ async def test_a_resync_of_a_tag_gives_the_same_map_as_its_first_import(tmp_path
         {"docs/install.md": INSTALL.encode()},
         renames=source,
         imported=[V13, again],
-        kind=REFRESH_JOB,
+        kind=JobKind.REFRESH,
     )
 
     await world.run(make_job("v1.4.0"), world.progress)
@@ -2594,7 +2596,7 @@ def _logo_world(
     logos: Logos,
     *,
     readme: bytes = b"# Acme\n\nPayments.\n",
-    kind: JobKind = IMPORT_JOB,
+    kind: JobKind = JobKind.IMPORT,
 ) -> tuple[World, Files]:
     files = Files(held=held)
     world = build_world(
@@ -2607,7 +2609,7 @@ def _logo_world(
     return world, files
 
 
-@pytest.mark.parametrize("kind", [IMPORT_JOB, REFRESH_JOB])
+@pytest.mark.parametrize("kind", [JobKind.IMPORT, JobKind.REFRESH])
 async def test_the_default_versions_readme_logo_is_offered_cleaned_from_outside_the_selection(
     tmp_path: Path, kind: JobKind
 ) -> None:

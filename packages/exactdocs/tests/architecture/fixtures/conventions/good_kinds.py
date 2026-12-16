@@ -11,6 +11,17 @@ class Size(StrEnum):
     LARGE = "large"
 
 
+class Unit(StrEnum):
+    """A unit of measure; each kind of unit lists its own."""
+
+
+class Length(Unit):
+    """A unit of length."""
+
+    METRE = "m"
+    """One metre."""
+
+
 SMALL_SIZES: Final[frozenset[Size]] = frozenset({Size.SMALL})
 """Sizes that fit in a pocket."""
 BY_NAME: Final[dict[str, Size]] = {"s": Size.SMALL, "l": Size.LARGE}

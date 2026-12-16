@@ -31,6 +31,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from exactdocs.ingestion.adapters.driven._jobs import runnable
 from exactdocs.ingestion.constants import (
     ABOVE_EVERY_JOB_ID,
     ACTIVE_JOB_STATES,
@@ -45,7 +46,7 @@ from exactdocs.ingestion.errors import (
     VersionImportingError,
     WebhookSecretUnreadableError,
 )
-from exactdocs.ingestion.kinds import IMPORT_KINDS, PUSH_JOB, JobKind
+from exactdocs.ingestion.kinds import IMPORT_KINDS, JobKind
 from exactdocs.ingestion.models import (
     AutoSync,
     Credential,
@@ -180,7 +181,7 @@ class SqliteJobRepository:
         except IntegrityError as error:
             if job.kind in IMPORT_KINDS and job.state in ACTIVE_JOB_STATES and job.version:
                 raise VersionImportingError(job.library, job.version) from error
-            if job.kind == PUSH_JOB and job.state is JobState.QUEUED and job.ref_kind:
+            if job.kind == JobKind.PUSH and job.state is JobState.QUEUED and job.ref_kind:
                 raise PushQueuedError(job.library, job.version or "", job.ref_kind) from error
             raise
 
@@ -237,7 +238,7 @@ class SqliteJobRepository:
         async with self.engine.begin() as connection:
             await connection.execute(asked)
             row = (await connection.execute(select(jobs).where(jobs.c.id == job_id))).first()
-        return _job(row) if row else None
+        return _job(row) if row and row.kind in JobKind else None
 
     async def get(self, job_id: JobId) -> Job | None:
         """Return the job, or ``None``.
@@ -250,7 +251,7 @@ class SqliteJobRepository:
         """
         async with self.engine.connect() as connection:
             row = (await connection.execute(select(jobs).where(jobs.c.id == job_id))).first()
-        return _job(row) if row else None
+        return _job(row) if row and row.kind in JobKind else None
 
     async def list_for_library(self, library: str) -> Sequence[Job]:
         """Return the library's jobs, newest first (job IDs are time-ordered).
@@ -263,7 +264,7 @@ class SqliteJobRepository:
         """
         query = select(jobs).where(jobs.c.library == library).order_by(jobs.c.id.desc())
         async with self.engine.connect() as connection:
-            return [_job(row) for row in await connection.execute(query)]
+            return [_job(row) for row in runnable(await connection.execute(query))]
 
     async def list_newest_of_kind(self, library: str, kind: JobKind) -> Sequence[Job]:
         """Return the newest job of ``kind`` of each version of the library, in one query.
@@ -285,7 +286,7 @@ class SqliteJobRepository:
         )
         query = select(jobs).where(jobs.c.id.in_(newest))
         async with self.engine.connect() as connection:
-            return [_job(row) for row in await connection.execute(query)]
+            return [_job(row) for row in runnable(await connection.execute(query))]
 
     async def list_unfinished_for_library(self, library: str) -> Sequence[Job]:
         """Return the library's ``queued`` and ``running`` jobs, newest first.
@@ -306,7 +307,7 @@ class SqliteJobRepository:
             .order_by(jobs.c.id.desc())
         )
         async with self.engine.connect() as connection:
-            return [_job(row) for row in await connection.execute(query)]
+            return [_job(row) for row in runnable(await connection.execute(query))]
 
     async def list_page_for_library(
         self, library: str, *, before: str | None, limit: int
@@ -345,7 +346,7 @@ class SqliteJobRepository:
             .limit(limit)
         )
         async with self.engine.connect() as connection:
-            return [_job(row) for row in await connection.execute(query)]
+            return [_job(row) for row in runnable(await connection.execute(query))]
 
     def _filtered(self, job_filter: JobFilter) -> Select[Any]:
         """Build the query for the jobs that pass the filter, without order or limit.
@@ -356,7 +357,7 @@ class SqliteJobRepository:
         Returns:
             The query, selecting whole jobs.
         """
-        query = select(jobs)
+        query = select(jobs).where(jobs.c.kind.in_(tuple(JobKind)))
         if job_filter.libraries is not None:
             query = query.where(jobs.c.library.in_(sorted(job_filter.libraries)))
         if job_filter.states:
@@ -438,7 +439,7 @@ class SqliteJobRepository:
         if offset:
             query = query.offset(offset)
         async with self.engine.connect() as connection:
-            return [_job(row) for row in await connection.execute(query)]
+            return [_job(row) for row in runnable(await connection.execute(query))]
 
     async def count(self, job_filter: JobFilter) -> int:
         """Count the jobs that pass the filter.
@@ -474,7 +475,7 @@ class SqliteJobRepository:
         # group together. A `push` job names a ref but says nothing about how the version fared.
         newest = (
             select(func.max(jobs.c.id))
-            .where(jobs.c.kind != PUSH_JOB)
+            .where(jobs.c.kind != JobKind.PUSH)
             .group_by(jobs.c.library, jobs.c.version)
         )
         query = (
@@ -483,7 +484,7 @@ class SqliteJobRepository:
             .order_by(jobs.c.library, func.coalesce(jobs.c.version, ""))
         )
         async with self.engine.connect() as connection:
-            return [_job(row) for row in await connection.execute(query)]
+            return [_job(row) for row in runnable(await connection.execute(query))]
 
     async def sync_states(self) -> Mapping[str, JobState]:
         """Return the state of every library's newest ``import`` or ``refresh`` job, in one query.
@@ -557,7 +558,7 @@ class SqliteJobRepository:
         """
         query = select(jobs).where(jobs.c.state == JobState.RUNNING).order_by(jobs.c.id)
         async with self.engine.connect() as connection:
-            return [_job(row) for row in await connection.execute(query)]
+            return [_job(row) for row in runnable(await connection.execute(query))]
 
     async def list_queued(self) -> Sequence[Job]:
         """Return every job in the ``queued`` state, oldest first.
@@ -571,7 +572,7 @@ class SqliteJobRepository:
             .order_by(jobs.c.created_at, jobs.c.id)
         )
         async with self.engine.connect() as connection:
-            return [_job(row) for row in await connection.execute(query)]
+            return [_job(row) for row in runnable(await connection.execute(query))]
 
     async def claim_next(self, now: datetime) -> Job | None:
         """Atomically start the oldest queued job whose library has no running job.
@@ -594,6 +595,7 @@ class SqliteJobRepository:
         oldest = (
             select(jobs.c.id)
             .where(jobs.c.state == JobState.QUEUED, jobs.c.library.not_in(busy))
+            .where(jobs.c.kind.in_(tuple(JobKind)))  # a newer release's kind stays for it to run
             .order_by(jobs.c.created_at, jobs.c.id)
             .limit(1)
             .scalar_subquery()
@@ -606,7 +608,7 @@ class SqliteJobRepository:
         )
         async with self.engine.begin() as connection:
             row = (await connection.execute(claim)).first()
-        return _job(row) if row else None
+        return _job(row) if row and row.kind in JobKind else None
 
 
 def _text(moment: datetime | None) -> str | None:
