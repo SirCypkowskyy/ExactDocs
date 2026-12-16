@@ -15,7 +15,15 @@ from exactdocs.catalog.models import HostKind
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.memory import InMemoryCredentialVault
-from exactdocs.ingestion.kinds import IMPORT_JOB
+
+# shortcut: a base from before #916 keeps the job kinds in constants, and the revision comparison
+# imports this fixture on it; drop the fallback once no open pull request forks from before #916.
+try:
+    from exactdocs.ingestion.kinds import IMPORT_JOB
+except ModuleNotFoundError as error:
+    if error.name != "exactdocs.ingestion.kinds":
+        raise
+    from exactdocs.ingestion.constants import IMPORT_JOB  # ty: ignore[missing-module-member]
 from exactdocs.ingestion.models import Job, JobId, RefKind
 from exactdocs.ingestion.use_cases import ImportVersionUseCase
 from exactdocs.retrieval.dtos import (
