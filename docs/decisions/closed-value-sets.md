@@ -5,15 +5,16 @@
       `Literal` when the set is local to one function or module. A `str` whose documentation
       lists the options is debt, and the `documented-enum` rule reports it.
     - An enum lives in the lowest layer that uses it, and callers import it from there. The module
-      it left does not re-export it.
+      it left keeps the name only when the old path is a stored contract, a pickled path or an
+      OpenAPI key: the enum then pins `__module__` to that path, as `RefKind` does.
     - Values never change, and inputs that were lenient stay lenient.
 
 | | |
 |---|---|
-| **Status** | Accepted, 2026-12-14 |
+| **Status** | Accepted, 2026-12-14; amended 2026-12-16 (decisions 1, 2, 9 and 10) |
 | **Scope** | `packages/*/src`, the architecture report, the OpenAPI and MCP schemas |
 | **Issue** | #916, under #802 |
-| **Decided by** | The owner set the rule. The maintainer decided the points below under the owner's standing autonomy, 2026-12-14 |
+| **Decided by** | The owner set the rule. The maintainer decided the points below under the owner's standing autonomy, 2026-12-14, and the amendments of 2026-12-16 |
 
 ## Context
 
@@ -40,16 +41,23 @@ when the module it belongs in is over the size limit, and what happens to inputs
    stays in `adopted/single-importer.tsv` (#932). `_unsplit.py` is staging, with an issue for
    its split, and nothing outside its package imports it (`tests/architecture/test_unsplit_modules.py`).
 2. An enum lives in the lowest layer that uses it. When a domain's `errors` needs an enum that
-   sits in `models`, the enum moves down into `errors` and every caller imports it from there.
-   `models` imports it only for its own fields and does not re-export it: a second public path
-   to one name is a `duplicate-export` finding ("A name has one home",
-   `docs/architecture/conventions.md`). Each moved import changes in place, with no line added.
-   Errors that move into an `errors` package go straight into their topic modules, never into
-   `_unsplit.py`: a pickled step error records its module, so `jobs-12-errors.txt` lists the new
-   paths, and a path listed there must stay importable until `STEPS_VERSION` changes. An enum
-   whose pickle path is pinned (`RefKind`, `JobState` and the others in
-   `tests/ingestion/jobs-12-types.txt`) stays where it is. Its error constructor gets a small
-   enum in `errors` only when the values are the same set.
+   sits in `models`, the enum moves down into `errors` and callers import it from there. An
+   error constructor takes the full shared enum, never a subset enum: which members one error
+   can carry is a runtime rule, not a second type. By default `models` imports a moved enum only
+   for its own fields and does not re-export it: a second public path to one name is a
+   `duplicate-export` finding ("A name has one home", `docs/architecture/conventions.md`). Each
+   moved import changes in place, with no line added. The exception is an enum whose old
+   `models` path is a stored contract: the path is in a stored pickle list
+   (`tests/ingestion/jobs-12-types.txt`), or the enum's OpenAPI key is built from it. That enum
+   pins `__module__` to the old path, `models` keeps the name resolvable, and a test loads a
+   pickle written before the move. `duplicate-export` already exempts a path in a stored list.
+   `RefKind` moved this way (#916): its path is in `jobs-12-types.txt`, and its OpenAPI key is
+   `exactdocs__ingestion__models__RefKind`. `JobState` gets the same test when it moves. Its
+   path is in no stored list and its OpenAPI key is `JobState`, so today it would get no
+   re-export. Errors that move into an `errors` package go straight into their topic modules,
+   never into `_unsplit.py`: a pickled step error records its module, so `jobs-12-errors.txt`
+   lists the new paths, and a path listed there must stay importable until `STEPS_VERSION`
+   changes.
 3. Values do not change. A `StrEnum` member equals its string, so database rows, JSON and pickles
    stay compatible. A type that is pickled gets a test that loads a payload written before the
    change.
@@ -73,6 +81,15 @@ when the module it belongs in is over the size limit, and what happens to inputs
    reported without any list in its documentation. That gives `JobKind` its ledger row.
 8. An enum keeps its class name as its OpenAPI component name (`Role`, `LibraryRole`), so the
    generated TS types are named like the Python ones.
+9. An open set stays text. A field that carries any error's code, such as
+   `SyncedVersion.error_code`, is not typed as an enum of the codes its docstring happened to
+   name. Its docstring says the set is open and gives its values as examples. A type for error
+   codes is used where the codebase has one.
+10. `JobKind` and `RepositoryUrl.transport` become `StrEnum`s in a small public module that
+    `models` imports, and the `NewType` with its `Final` constants is deleted. The pickled job
+    types keep their module paths because they do not move. A stored job holds `kind` as a plain
+    `str`, and a member equals its string, so a test loads a job pickled before the change and
+    compares its `kind` with the enum.
 
 ## Consequences
 
@@ -80,10 +97,14 @@ when the module it belongs in is over the size limit, and what happens to inputs
   in `adopted/documented-enum.tsv` until they are converted.
 - Clients see the allowed values in the schemas, and the generated TS types narrow from `string`
   to a union. Web code that passed a plain `string` has to hold the union.
-- An enum that moved down is imported from `errors` everywhere, so the move changes every import
-  of it.
+- An enum that moved down is imported from `errors`, so the move changes every import of it. A
+  pinned enum's old path also stays valid, for stored pickles and the OpenAPI document.
 - A conversion that needs a new enum in an oversized module waits for that module's rename into
   a package. #916 lists which rows wait for which change.
+- `JobFinishedError` still takes text. Moving `JobState` into `errors` means
+  `ingestion/adapters/driving/mcp.py` imports it from there: one more line in a module over the
+  size limit, and `models` cannot pass the name on, because no stored contract names its
+  `models` path (decision 2). It waits for that adapter's split.
 
 ## Alternatives considered
 
@@ -91,4 +112,7 @@ when the module it belongs in is over the size limit, and what happens to inputs
   takes any string, which is what the rule reports.
 - Putting enums in `constants`. The checker reports a class there as `declaration-in-interface`.
 - Moving every enum the errors use, pickled ones included, and pinning `__module__`. One wrong pin
-  would make stored job payloads unreadable.
+  would make stored job payloads unreadable. Amended by decision 2: a public enum may move with a
+  pin and an old-pickle test, one enum at a time.
+- A subset enum for an error constructor (`succeeded`, `failed`, `cancelled` for
+  `JobFinishedError`). Rejected on 2026-12-16: it is a second type for one set.

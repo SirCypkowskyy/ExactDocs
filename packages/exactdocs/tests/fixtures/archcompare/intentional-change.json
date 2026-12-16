@@ -1,9 +1,8 @@
 {
-  "reason": "ErrorResponse.job_state lists the three states a finished job can end in (succeeded, failed, cancelled) as an enum in its schema, and its description no longer repeats them (#916). The values and the JSON the API returns are unchanged.",
+  "reason": "SyncedVersion.error_code carries any failed job's error code, so its description now says so and gives ref_deleted, tag_moved, unexpected and repo_unreachable as examples instead of listing three values as the only ones (#916). The field stays a nullable string and no value changes.",
   "fields": [
-    "openapi.components.schemas.ErrorResponse.properties.job_state.anyOf[0].enum",
-    "openapi.components.schemas.ErrorResponse.properties.job_state.description",
+    "openapi.components.schemas.SyncedVersion.properties.error_code.description",
     "openapi_bytes"
   ],
-  "sha256": "4640276c5ae6f8db869022765542e4d15591947eb7f7feba2bfd7301183f971e"
+  "sha256": "f68a740ddc98711bf76b41b46de25cb5092eb94b86acf517a765bd69cda079cb"
 }

@@ -2076,7 +2076,7 @@ class ReimportVersionUseCase:
         if current is None:
             raise UnknownVersionError(library, command.ref)
         if current.kind is not RefKind.TAG:
-            raise NotATagError(current.ref, current.kind.value)
+            raise NotATagError(current.ref, current.kind)
         if current.ref in _busy_refs(await self.jobs.list_unfinished_for_library(library)):
             raise VersionImportingError(library, current.ref)
         credential: Credential | None = None

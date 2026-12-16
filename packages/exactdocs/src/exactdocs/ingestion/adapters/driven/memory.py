@@ -68,12 +68,12 @@ class InMemoryJobRepository:
                 same = (other.library, other.version) == (job.library, job.version)
                 if same and other.kind in IMPORT_KINDS and other.state in ACTIVE_JOB_STATES:
                     raise VersionImportingError(job.library, job.version or "")
-        if job.kind == PUSH_JOB and job.state is JobState.QUEUED:
+        if job.kind == PUSH_JOB and job.state is JobState.QUEUED and job.version and job.ref_kind:
             key = (job.library, job.version, job.ref_kind)
             for other in self.jobs.values():
                 queued = other.kind == PUSH_JOB and other.state is JobState.QUEUED
                 if queued and (other.library, other.version, other.ref_kind) == key:
-                    raise PushQueuedError(job.library, job.version or "", job.ref_kind or "ref")
+                    raise PushQueuedError(job.library, job.version, job.ref_kind)
         self.jobs[job.id] = job
 
     async def save(self, job: Job) -> None:
