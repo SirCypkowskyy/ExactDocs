@@ -440,7 +440,7 @@ packages/exactdocs/src/exactdocs/bootstrap/settings.py	class-helper	_preset	1
 packages/exactdocs/src/exactdocs/bootstrap/settings.py	class-helper	_secrets_in	1
 packages/exactdocs/src/exactdocs/bootstrap/settings.py	class-helper	read_config_file	1
 packages/exactdocs/src/exactdocs/bootstrap/settings.py	documented-enum	_preset.kind	1
-packages/exactdocs/src/exactdocs/bootstrap/settings.py	module-size	lines	1462
+packages/exactdocs/src/exactdocs/bootstrap/settings.py	module-size	lines	1460
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	class-helper	_begin	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	class-helper	_begin_postgres	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	class-helper	_begin_sqlite	1

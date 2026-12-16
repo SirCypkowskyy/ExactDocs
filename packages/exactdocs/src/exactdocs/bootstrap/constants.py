@@ -15,8 +15,6 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Final
 
-from exactdocs.bootstrap.storage.constants import POSTGRES_DRIVER
-
 WORK_DIR: Final[str] = "work"
 """Under the data dir: one folder per running git fetch."""
 KNOWN_HOSTS_FILE: Final[str] = "known_hosts"
@@ -54,10 +52,6 @@ timeout (ms) ends a check whose packets a vanished host never acknowledges."""
 MAX_EXECUTORS: Final[int] = 1024
 """Slots tried before a process gives up: more server processes on one database than that is a
 mistake, not a deployment."""
-POSTGRES_DRIVERS: Final[frozenset[str]] = frozenset({"postgresql", POSTGRES_DRIVER})
-"""How `EXACTDOCS_DATABASE_URL` may name PostgreSQL; both mean psycopg 3."""
-LIBSQL_SCHEME: Final[str] = "libsql"
-"""How `EXACTDOCS_DATABASE_URL` names a libSQL server (#474): ``libsql://host[:port]``."""
 LOCAL_HOSTS: Final[tuple[str, ...]] = ("localhost", "127.0.0.1", "::1")
 """Hosts every instance accepts; anything else must be listed in EXACTDOCS_ALLOWED_HOSTS."""
 SIGN_IN_PRESETS: Final[Mapping[str, Mapping[str, object]]] = MappingProxyType(

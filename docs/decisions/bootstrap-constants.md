@@ -46,6 +46,7 @@ working.
    HKDF purposes and the local model profile: `_wire` already holds nine modules and has no
    room for a tenth. The container's files (`KNOWN_HOSTS_FILE`, `JOBS_FILE`) and the skill
    (`SKILL_PATH`) stay here too, though the CLI reads them, because the root defines them.
+   The module imports nothing from a subpackage.
 4. Builder origins decide a tie. `builder-origins` counts every constants module a builder
    names, so a builder near the limit of 15 keeps the same count:
     - The HKDF purposes stay together in `secrets`, because `build_identity`,
@@ -56,6 +57,9 @@ working.
       `OPENAPI_PATH`) from `serving/constants.py`. `OPENAPI_PATH` has to sit beside
       `V1_PREFIX` and `SETUP_EXEMPT`, and with the other three in the root module `create_app`
       would name one more module.
+    - `POSTGRES_DRIVERS` and `LIBSQL_SCHEME`, which only `settings.py` reads, sit in `storage`
+      beside `POSTGRES_DRIVER` and `LIBSQL_DRIVER`, the names they stand for. `settings.py` reads
+      each pair together, so its database URL builders name one constants module.
 5. A constant that no source module reads does not stay in the source. `LOCAL_COMMANDS` is
    read only by tests, so it moved to `tests/fixtures/local_commands.py`.
 6. For bootstrap, #897's criterion that "the old import path keeps working for every name" is
@@ -72,4 +76,4 @@ working.
 - Code outside the repository that imported a moved name from `exactdocs.bootstrap.constants`
   breaks. Bootstrap is the composition root, not an interface other code builds on.
 - `tests/fixtures/archcompare/capture.py` keeps a marked fallback to the old path, so
-  `just compare-revisions` still runs on a base from before #946.
+  `just compare-revisions` still runs on a base from before #946. #955 tracks removing it.

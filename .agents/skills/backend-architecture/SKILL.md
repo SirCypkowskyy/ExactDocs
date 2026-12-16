@@ -24,6 +24,8 @@ Full reasoning: `docs/architecture/` (start at `docs/architecture/domains.md`). 
 - Constants only in the package's `constants.py` (or `constants/` topic modules re-exported by
   its `__init__`), as `NAME: Final[T] = value` followed by a `"""docstring"""`. `constants`
   imports only the kernel and the standard library.
+  In bootstrap, a constant goes in the `constants.py` of the subpackage that reads it, with no
+  re-exports; see `docs/decisions/bootstrap-constants.md`.
 - Every `@dataclass(frozen=True, slots=True, kw_only=True)`; otherwise a marker with a reason on
   the decorator line: `# conventions: allow-mutable-dataclass|allow-positional|allow-dict -- why`.
 - Every function and method, private and nested ones too, has a Google docstring with `Args:`

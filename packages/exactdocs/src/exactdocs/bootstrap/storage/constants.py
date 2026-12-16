@@ -78,6 +78,10 @@ MIN_SQLITE: Final[tuple[int, ...]] = (3, 35)
 """Search uses `WITH ... AS MATERIALIZED`"""
 POSTGRES_DRIVER: Final[str] = "postgresql+psycopg"
 """The one PostgreSQL driver: psycopg 3, async. DBOS already depends on it."""
+POSTGRES_DRIVERS: Final[frozenset[str]] = frozenset({"postgresql", POSTGRES_DRIVER})
+"""How `EXACTDOCS_DATABASE_URL` may name PostgreSQL; both mean psycopg 3."""
+LIBSQL_SCHEME: Final[str] = "libsql"
+"""How `EXACTDOCS_DATABASE_URL` names a libSQL server (#474): ``libsql://host[:port]``."""
 LIBSQL_DRIVER: Final[str] = "sqlite+libsql"
 """The SQLAlchemy dialect a libSQL server's URL becomes: SQLite's, over ``turso-serverless``."""
 LIBSQL_DIALECT_MODULE: Final[str] = "exactdocs.bootstrap.storage.libsql"
