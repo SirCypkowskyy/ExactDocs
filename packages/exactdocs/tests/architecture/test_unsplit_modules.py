@@ -65,9 +65,18 @@ def test_no_module_outside_a_package_imports_its_unsplit_module() -> None:
         for part in ("tests", "evals", "features")
         for f in sorted(Path(root / part).rglob("*.py"))
     ]
-    packages = unsplit_packages()
-    assert {"exactdocs.identity.models", "exactdocs.retrieval.models"} <= packages
-    assert reach_ins(read_sources() + others, packages) == {}
+    assert reach_ins(read_sources() + others, unsplit_packages()) == {}
+
+
+def test_every_unsplit_module_below_a_src_folder_is_found(tmp_path: Path) -> None:
+    for path in (
+        "a/src/a/models/_unsplit.py",
+        "b/src/b/x/errors/_unsplit.py",
+        "c/tests/_unsplit.py",
+    ):
+        (tmp_path / path).parent.mkdir(parents=True)
+        (tmp_path / path).touch()
+    assert unsplit_packages(tmp_path) == {"a.models", "b.x.errors"}
 
 
 def test_a_module_outside_the_package_may_not_import_its_unsplit_module() -> None:
