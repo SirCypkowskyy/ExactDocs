@@ -1,39 +1,49 @@
 """Errors of ``exactdocs.catalog``: each one names what was asked for and why it failed."""
 
-from exactdocs.catalog.errors._manifests import ManifestNotPendingError, ManifestState
-from exactdocs.catalog.errors._unsplit import (
-    AmbiguousCommitError,
+from exactdocs.catalog.errors._articles import (
     ArticleNotFoundError,
-    AssetNotFoundError,
     ConflictingContentError,
-    ConflictingImageError,
     DuplicateArticlePathError,
-    DuplicateRenameError,
-    DuplicateVersionRefError,
     InvalidArticlePathError,
     InvalidBlobShaError,
-    InvalidCommitShaError,
-    InvalidImageTypeError,
-    InvalidImportTimeError,
     InvalidInstructionFileError,
-    InvalidLibraryIdError,
+    StoredContentOutdatedError,
+)
+from exactdocs.catalog.errors._images import (
+    AssetNotFoundError,
+    ConflictingImageError,
+    InvalidImageTypeError,
     InvalidLogoError,
-    InvalidManualTagsError,
+    LogoNotFoundError,
+)
+from exactdocs.catalog.errors._libraries import (
+    InvalidLibraryIdError,
     InvalidSettingsError,
-    InvalidSimilarityError,
-    InvalidTagFilterError,
-    InvalidVersionRefError,
     LibraryAccessDeniedError,
     LibraryAlreadyExistsError,
     LibraryCreationDeniedError,
     LibraryNotEmptyError,
     LibraryNotFoundError,
-    LogoNotFoundError,
+)
+from exactdocs.catalog.errors._manifests import (
     ManifestNotFoundError,
+    ManifestNotPendingError,
     ManifestOutdatedError,
+    ManifestState,
+)
+from exactdocs.catalog.errors._renames import (
+    DuplicateRenameError,
+    InvalidSimilarityError,
     RenameLinkMismatchError,
     SelfRenameError,
-    StoredContentOutdatedError,
+)
+from exactdocs.catalog.errors._tags import InvalidManualTagsError, InvalidTagFilterError
+from exactdocs.catalog.errors._versions import (
+    AmbiguousCommitError,
+    DuplicateVersionRefError,
+    InvalidCommitShaError,
+    InvalidImportTimeError,
+    InvalidVersionRefError,
     VersionNotFoundError,
 )
 

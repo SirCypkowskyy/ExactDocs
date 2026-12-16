@@ -1,8 +1,8 @@
-"""Errors about a manifest's state, and the states a manifest goes through."""
+"""Errors about manifests: finding one, activating it, and the states it goes through."""
 
 from enum import StrEnum
 
-from exactdocs_kernel import ConflictError
+from exactdocs_kernel import ConflictError, NotFoundError
 
 
 class ManifestState(StrEnum):
@@ -29,4 +29,30 @@ class ManifestNotPendingError(ConflictError):
         super().__init__(
             f"manifest {manifest_id!r} is {state}, only a pending one can be activated"
         )
+        self.manifest_id = manifest_id
+
+
+class ManifestNotFoundError(NotFoundError):
+    """No manifest has this ID."""
+
+    def __init__(self, manifest_id: str) -> None:
+        """Name the manifest.
+
+        Args:
+            manifest_id: The manifest ID asked for.
+        """
+        super().__init__(f"manifest {manifest_id!r} does not exist")
+        self.manifest_id = manifest_id
+
+
+class ManifestOutdatedError(ConflictError):
+    """A newer manifest of the version is already active; activating this one would go back."""
+
+    def __init__(self, manifest_id: str) -> None:
+        """Name the manifest.
+
+        Args:
+            manifest_id: The manifest that would replace a newer one.
+        """
+        super().__init__(f"manifest {manifest_id!r} is older than the active manifest")
         self.manifest_id = manifest_id
