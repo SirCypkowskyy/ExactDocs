@@ -4,7 +4,9 @@
     - A value with a closed set of allowed values is typed as an `enum.StrEnum`, or as a
       `Literal` when the set is local to one function or module. A `str` whose documentation
       lists the options is debt, and the `documented-enum` rule reports it.
-    - An enum lives in the lowest layer that uses it and is re-exported from where it used to be.
+    - An enum lives in the lowest layer that uses it, and callers import it from there. The module
+      it left keeps the name only when the old path is a stored contract, a pickled path or an
+      OpenAPI key: the enum then pins `__module__` to that path, as `RefKind` does.
     - Values never change, and inputs that were lenient stay lenient.
 
 | | |
@@ -29,21 +31,33 @@ when the module it belongs in is over the size limit, and what happens to inputs
    local to one function or module, such as the `marker` of one private helper. Where the
    standard library already has the type, use it: `http.HTTPMethod` for a request method. The
    size limit is no reason for a `Literal`. A module over 300 lines that needs a new enum first
-   becomes a package by a pure rename in its own commit (`models.py` to `models/__init__.py`),
-   and the enum goes in a new private module there (`models/_job_kinds.py`), re-exported from
-   `__init__`. The rename alone must change no ledger row. A package `__init__.py` holds no code
-   (the `missing-exports` rule), so a second commit moves the code on to `_unsplit.py` unchanged
-   and `__init__` re-exports the names callers import. Git pairs the old module with
-   `_unsplit.py`, and its ledger rows follow it.
+   becomes a package by a pure rename in its own commit (`models.py` to `models/__init__.py`).
+   A package `__init__` that holds code fails `missing-exports`, so a second commit moves the
+   code on to `models/_unsplit.py`, or straight into its topic modules, and leaves `__init__`
+   re-exporting it. Git pairs the old module with the file that keeps most of it, so its rows
+   follow. The enum goes in a new private module there (`models/_job_kinds.py`), re-exported
+   from `__init__`. Neither move may add or raise a ledger row. A `single-importer` row that
+   disappears only because the code sits behind the package interface is hidden, not paid: it
+   stays in `adopted/single-importer.tsv` (#932). `_unsplit.py` is staging, with an issue for
+   its split, and nothing outside its package imports it (`tests/architecture/test_unsplit_modules.py`).
 2. An enum lives in the lowest layer that uses it. When a domain's `errors` needs an enum that
-   sits in `models`, the enum moves down into `errors`, so `models` imports it and the old path
-   keeps working. An error constructor takes the full shared enum, never a subset enum: which
-   members one error can carry is a runtime rule, not a second type. A public enum that is
-   pickled or named in the OpenAPI document may move with `__module__` pinned to its old path,
-   and it gets a test that loads a pickle written before the move. `RefKind` moved this way
-   (#916). Production code imports a moved enum from `errors`: the one-home rule
-   (`duplicate-export`) reports `models` as a second path when a production module reads the name
-   there, unless the path is in a stored type list. Tests may keep the old import.
+   sits in `models`, the enum moves down into `errors` and callers import it from there. An
+   error constructor takes the full shared enum, never a subset enum: which members one error
+   can carry is a runtime rule, not a second type. By default `models` imports a moved enum only
+   for its own fields and does not re-export it: a second public path to one name is a
+   `duplicate-export` finding ("A name has one home", `docs/architecture/conventions.md`). Each
+   moved import changes in place, with no line added. The exception is an enum whose old
+   `models` path is a stored contract: the path is in a stored pickle list
+   (`tests/ingestion/jobs-12-types.txt`), or the enum's OpenAPI key is built from it. That enum
+   pins `__module__` to the old path, `models` keeps the name resolvable, and a test loads a
+   pickle written before the move. `duplicate-export` already exempts a path in a stored list.
+   `RefKind` moved this way (#916): its path is in `jobs-12-types.txt`, and its OpenAPI key is
+   `exactdocs__ingestion__models__RefKind`. `JobState` gets the same test when it moves. Its
+   path is in no stored list and its OpenAPI key is `JobState`, so today it would get no
+   re-export. Errors that move into an `errors` package go straight into their topic modules,
+   never into `_unsplit.py`: a pickled step error records its module, so `jobs-12-errors.txt`
+   lists the new paths, and a path listed there must stay importable until `STEPS_VERSION`
+   changes.
 3. Values do not change. A `StrEnum` member equals its string, so database rows, JSON and pickles
    stay compatible. A type that is pickled gets a test that loads a payload written before the
    change.
@@ -83,14 +97,14 @@ when the module it belongs in is over the size limit, and what happens to inputs
   in `adopted/documented-enum.tsv` until they are converted.
 - Clients see the allowed values in the schemas, and the generated TS types narrow from `string`
   to a union. Web code that passed a plain `string` has to hold the union.
-- Some enums are imported from `errors` in new code and from `models` in old code. Both names are
-  the same class.
+- An enum that moved down is imported from `errors`, so the move changes every import of it. A
+  pinned enum's old path also stays valid, for stored pickles and the OpenAPI document.
 - A conversion that needs a new enum in an oversized module waits for that module's rename into
   a package. #916 lists which rows wait for which change.
 - `JobFinishedError` still takes text. Moving `JobState` into `errors` means
   `ingestion/adapters/driving/mcp.py` imports it from there: one more line in a module over the
-  size limit, and `models` cannot pass the name on (decision 2). It waits for that adapter's
-  split.
+  size limit, and `models` cannot pass the name on, because no stored contract names its
+  `models` path (decision 2). It waits for that adapter's split.
 
 ## Alternatives considered
 

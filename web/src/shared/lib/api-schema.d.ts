@@ -3949,10 +3949,10 @@ export interface components {
             readonly library_id: string | null;
             /**
              * Job State
-             * @description On `job_finished`: the state the job ended in (`succeeded`, `failed` or `cancelled`).
+             * @description On `job_finished`: the state the job ended in.
              *     Null otherwise.
              */
-            readonly job_state: string | null;
+            readonly job_state: ("succeeded" | "failed" | "cancelled") | null;
             /**
              * Message
              * @description Alias of ``detail`` under the name context7's errors use (``{error, message}``).

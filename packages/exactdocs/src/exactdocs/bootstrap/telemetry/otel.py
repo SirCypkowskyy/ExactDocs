@@ -17,7 +17,7 @@ and the CA bundle unless ``OTEL_EXPORTER_OTLP_CERTIFICATE`` names another one.
 
 import os
 from collections.abc import Callable, Sequence
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import parse_qsl, urlencode
 
 import requests
@@ -100,11 +100,11 @@ def configure_sdk(
     return True
 
 
-def _reach(signal: str, network: OutboundNetwork) -> dict[str, Any]:
+def _reach(signal: Literal["TRACES", "METRICS"], network: OutboundNetwork) -> dict[str, Any]:
     """How one OTLP exporter reaches its collector: its session, and the CA bundle.
 
     Args:
-        signal: ``TRACES`` or ``METRICS``, for the signal's own endpoint variable.
+        signal: The signal, for its own endpoint variable.
         network: The outbound settings.
 
     Returns:
@@ -144,11 +144,11 @@ def exposition() -> tuple[bytes, str]:
     return generate_latest(REGISTRY), CONTENT_TYPE_LATEST
 
 
-def exports(signal: str) -> bool:
+def exports(signal: Literal["TRACES", "METRICS"]) -> bool:
     """Tell whether a signal has somewhere to go: an OTLP endpoint and no ``none`` exporter.
 
     Args:
-        signal: ``TRACES`` or ``METRICS``.
+        signal: The signal, as its endpoint variable spells it.
 
     Returns:
         Whether that signal is exported.

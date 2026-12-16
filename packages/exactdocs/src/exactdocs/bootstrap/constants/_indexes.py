@@ -8,7 +8,7 @@ from types import MappingProxyType
 from typing import Final
 
 from exactdocs.bootstrap.indexes.kinds import IndexBackendKind
-from exactdocs.catalog.models import ManifestState
+from exactdocs.catalog.errors import ManifestState
 from exactdocs.retrieval.models import ManifestStatus
 
 DATABASE_BACKEND: Final[str] = "database"
