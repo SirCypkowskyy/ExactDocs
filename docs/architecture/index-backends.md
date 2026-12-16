@@ -249,7 +249,7 @@ Each adapter is a module in `retrieval/adapters/driven/`.
 1. One adapter module in `retrieval/adapters/driven/` (the reference is `memory_index.py`; it holds
    nothing across a restart and is for tests).
 2. Its extra in `packages/exactdocs/pyproject.toml`.
-3. One `IndexBackendKind` in `INDEX_BACKENDS` (`bootstrap/constants.py`: name, module, the factory
+3. One `IndexBackendKind` in `INDEX_BACKENDS` (`bootstrap/constants/_indexes.py`: name, module, the factory
    function of each index it can hold, the extra and its packages).
 4. One `BackendCase` in `tests/fixtures/index_backends.py`.
 
