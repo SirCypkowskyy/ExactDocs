@@ -24,7 +24,7 @@ class ManifestNotPendingError(ConflictError):
 
         Args:
             manifest_id: The manifest ID.
-            state: Its state, ``active`` or ``superseded``.
+            state: Its state, which is never ``pending``.
         """
         super().__init__(
             f"manifest {manifest_id!r} is {state}, only a pending one can be activated"

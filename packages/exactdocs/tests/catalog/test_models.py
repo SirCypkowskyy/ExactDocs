@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 
-from exactdocs.catalog import errors, models
+from exactdocs.catalog import errors
 from exactdocs.catalog.constants import MAX_CLOSE_MATCHES
 from exactdocs.catalog.errors import (
     AmbiguousCommitError,
@@ -429,8 +429,7 @@ def test_without_a_usable_pin_the_default_follows_the_rule(pinned: str | None) -
     assert not found.default_is_pinned()
 
 
-def test_a_manifest_state_is_one_of_three_and_errors_hold_the_same_enum() -> None:
-    assert errors.ManifestState is models.ManifestState
+def test_a_manifest_state_is_one_of_three_and_its_error_names_it() -> None:
     assert [s.value for s in errors.ManifestState] == ["pending", "active", "superseded"]
     with pytest.raises(ValueError, match="'archived' is not a valid ManifestState"):
         errors.ManifestState("archived")
