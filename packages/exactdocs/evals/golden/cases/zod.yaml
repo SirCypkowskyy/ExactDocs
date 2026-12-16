@@ -1151,3 +1151,704 @@ cases:
   expected_output:
     hits: []
     reference: The Zod v4.6.7 documentation does not cover Protocol Buffers.
+
+# Added for #746 after the split (held out): written from the pinned docs, nobody tuned on them.
+
+- name: 'zod v3.23.8: How can I get the allowed values of a z.enum back as a tuple?'
+  inputs:
+    project: zod
+    version: v3.23.8
+    query: 'How can I get the allowed values of a z.enum back as a tuple?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v3.23.8, article: README.md, heading_path: [Zod enums]}
+    reference: >-
+      Read the `.options` property of the enum schema, e.g. `FishEnum.options` gives
+      `["Salmon", "Tuna", "Trout"]`; `.enum` gives an object of the values for autocompletion.
+    facts:
+    - the .options property returns the enum's values as a tuple
+    extra_facts:
+    - the .enum property gives an object of the values for autocompletion
+
+- name: 'zod v3.23.8: Is there a shorter alias for safeParseAsync?'
+  inputs:
+    project: zod
+    version: v3.23.8
+    query: 'Is there a shorter alias for safeParseAsync?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v3.23.8, article: README.md, heading_path: [Schema methods, .safeParseAsync]}
+    reference: >-
+      Yes, `.safeParseAsync` is aliased as `.spa`, e.g. `await stringSchema.spa("billie")`.
+    facts:
+    - .spa is an alias of .safeParseAsync
+    extra_facts:
+    - .safeParseAsync is the asynchronous version of .safeParse
+
+- name: 'zod v3.23.8: After calling .passthrough() on an object schema, which method makes it drop unknown keys again?'
+  inputs:
+    project: zod
+    version: v3.23.8
+    query: 'After calling .passthrough() on an object schema, which method makes it drop unknown keys again?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v3.23.8, article: README.md, heading_path: [Objects, .strip]}
+    reference: >-
+      Call `.strip()`, which resets the object schema to the default behaviour of
+      stripping unrecognized keys.
+    facts:
+    - .strip() resets an object schema to stripping unrecognized keys
+    extra_facts:
+    - stripping unrecognized keys is the default behaviour of object schemas
+
+- name: 'zod v3.23.8: How do I accept an optional form field that is either empty or a valid URL?'
+  inputs:
+    project: zod
+    version: v3.23.8
+    query: 'How do I accept an optional form field that is either empty or a valid URL?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v3.23.8, article: README.md, heading_path: [Unions]}
+    reference: >-
+      Union the URL validation with an empty-string literal, e.g.
+      `z.union([z.string().url().nullish(), z.literal("")])`, which accepts undefined, null, ""
+      and valid URLs but rejects other strings.
+    facts:
+    - union the string URL check with z.literal("")
+    - making the URL schema nullish also accepts undefined and null
+    extra_facts:
+    - an invalid URL string still fails
+
+- name: 'zod v3.23.8: How do I let a datetime string carry a timezone like +02:00?'
+  inputs:
+    project: zod
+    version: v3.23.8
+    query: 'How do I let a datetime string carry a timezone like +02:00?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v3.23.8, article: README.md, heading_path: [Strings, Datetimes]}
+    reference: >-
+      Pass `{ offset: true }` to `z.string().datetime()`; by default it allows no timezone
+      offsets, only `Z`, which is still accepted with the option.
+    facts:
+    - 'z.string().datetime({ offset: true }) allows timezone offsets'
+    extra_facts:
+    - by default z.string().datetime() rejects timezone offsets
+    - the Z suffix is still accepted with offset true
+    - the precision option constrains the allowed sub-second digits
+
+- name: 'zod v3.23.8: How do I write a helper that takes any schema, parses data with it and returns the correctly typed result instead of any?'
+  inputs:
+    project: zod
+    version: v3.23.8
+    query: 'How do I write a helper that takes any schema, parses data with it and returns the correctly typed result instead of any?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v3.23.8, article: README.md, heading_path: [Guides and concepts, Writing generic functions, Inferring the inferred type]}
+    - {version: v3.23.8, article: README.md, heading_path: [Guides and concepts, Writing generic functions]}
+    reference: >-
+      Make the generic parameter extend `z.ZodTypeAny` (`<T extends z.ZodTypeAny>(data: unknown,
+      schema: T)`) and cast the parse result with `as z.infer<T>`, since TypeScript otherwise types
+      it as `any`.
+    facts:
+    - the generic parameter should extend z.ZodTypeAny
+    - cast the result of schema.parse(data) as z.infer<T>
+    extra_facts:
+    - without the cast the parsed data is typed as any
+    - z.ZodTypeAny is shorthand for ZodType<any, any, any>
+
+- name: 'zod v3.23.8: Does .parse hand back the very object I passed in?'
+  inputs:
+    project: zod
+    version: v3.23.8
+    query: 'Does .parse hand back the very object I passed in?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v3.23.8, article: README.md, heading_path: [Schema methods, .parse]}
+    reference: >-
+      No. The value `.parse` returns is a deep clone of the input; on invalid data it
+      throws instead.
+    facts:
+    - .parse returns a deep clone of the input, not the same object
+    extra_facts:
+    - .parse throws an error when the data is invalid
+
+- name: 'zod v3.23.8: Why is there no way to declare a record with number keys?'
+  inputs:
+    project: zod
+    version: v3.23.8
+    query: 'Why is there no way to declare a record with number keys?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v3.23.8, article: README.md, heading_path: [Records]}
+    reference: >-
+      JavaScript casts every object key to a string at runtime, so a numeric key does not
+      exist at runtime; Zod bridges static and runtime types, so it offers no numeric-key record.
+    facts:
+    - JavaScript converts all object keys to strings at runtime
+    - Zod does not provide record schemas with numerical keys because runtime JavaScript has no numerical keys
+    extra_facts:
+    - TypeScript's Record<number, any> is hard to represent in Zod
+
+- name: 'zod v3.23.8: Why is .merge usually preferred over z.intersection for combining two object schemas?'
+  inputs:
+    project: zod
+    version: v3.23.8
+    query: 'Why is .merge usually preferred over z.intersection for combining two object schemas?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v3.23.8, article: README.md, heading_path: [Intersections]}
+    reference: >-
+      `.merge` returns a new `ZodObject`, while `z.intersection` (or `.and`) returns a
+      `ZodIntersection`, which lacks object methods such as `pick` and `omit`.
+    facts:
+    - A.merge(B) returns a ZodObject
+    - an intersection returns a ZodIntersection without object methods like pick and omit
+    extra_facts:
+    - A.and(B) is equivalent to z.intersection(A, B)
+
+- name: 'zod v3.23.8: What string validators did the 3.23 release add?'
+  inputs:
+    project: zod
+    version: v3.23.8
+    query: 'What string validators did the 3.23 release add?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v3.23.8, article: README.md, heading_path: [Strings]}
+    reference: >-
+      Zod 3.23 added `z.string().date()` (ISO date, YYYY-MM-DD), `z.string().time()` (ISO time),
+      `z.string().duration()` (ISO 8601 duration) and `z.string().base64()`.
+    facts:
+    - z.string().date() was added in 3.23
+    - z.string().time() was added in 3.23
+    - z.string().duration() was added in 3.23
+    - z.string().base64() was added in 3.23
+    extra_facts:
+    - z.string().date() checks the YYYY-MM-DD format
+
+- name: 'zod v3.23.8: Since which version can I coerce input to a Date without z.preprocess?'
+  inputs:
+    project: zod
+    version: v3.23.8
+    query: 'Since which version can I coerce input to a Date without z.preprocess?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v3.23.8, article: README.md, heading_path: [Dates]}
+    reference: >-
+      Since Zod 3.20, `z.coerce.date()` passes the input through `new Date(input)`; older
+      versions need `z.preprocess`.
+    facts:
+    - z.coerce.date() is available since zod 3.20
+    - older versions use z.preprocess for date coercion
+    extra_facts:
+    - z.coerce.date() passes the input through new Date(input)
+
+- name: 'zod v3.23.8: Must a .refine callback return a real boolean, and was that always the case?'
+  inputs:
+    project: zod
+    version: v3.23.8
+    query: 'Must a .refine callback return a real boolean, and was that always the case?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v3.23.8, article: README.md, heading_path: [Schema methods, .refine, Arguments]}
+    reference: >-
+      No. Any truthy return value passes validation; only before zod@1.6.2 did the
+      validation function have to return a boolean.
+    facts:
+    - any truthy return value passes the refinement
+    - before zod@1.6.2 the validation function had to return a boolean
+    extra_facts:
+    - the second argument of .refine takes options such as message and path
+
+- name: 'zod v4.0.17: Is there a ready-made schema for any value that can be encoded as JSON?'
+  inputs:
+    project: zod
+    version: v4.0.17
+    query: 'Is there a ready-made schema for any value that can be encoded as JSON?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v4.0.17, article: packages/docs/content/api.mdx, heading_path: [JSON]}
+    reference: >-
+      Yes, `z.json()`. It is a convenience for a lazy union of string, number, boolean, null, arrays
+      of JSON values and string-keyed records of JSON values.
+    facts:
+    - z.json() validates any JSON-encodable value
+    extra_facts:
+    - z.json() returns a lazy union of string, number, boolean, null, array and record schemas
+
+- name: 'zod v4.0.17: Which method changes a value during parsing but keeps the schema a ZodNumber or ZodString, unlike .transform()?'
+  inputs:
+    project: zod
+    version: v4.0.17
+    query: 'Which method changes a value during parsing but keeps the schema a ZodNumber or ZodString, unlike .transform()?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v4.0.17, article: packages/docs/content/v4/index.mdx, heading_path: [Refinements live inside schemas, .overwrite()]}
+    reference: >-
+      `.overwrite()`: it returns an instance of the original class and is stored as a refinement, so
+      it cannot change the inferred type (`z.number().overwrite(val => val ** 2).max(100)` is still a
+      `ZodNumber`).
+    facts:
+    - .overwrite() returns an instance of the original schema class
+    - .overwrite() does not change the inferred type
+    extra_facts:
+    - the overwrite function is stored as a refinement
+    - .trim(), .toLowerCase() and .toUpperCase() are implemented with .overwrite()
+
+- name: 'zod v4.0.17: My password-confirmation refine on an object is skipped because some unrelated field is invalid; how do I make it run anyway?'
+  inputs:
+    project: zod
+    version: v4.0.17
+    query: 'My password-confirmation refine on an object is skipped because some unrelated field is invalid; how do I make it run anyway?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v4.0.17, article: packages/docs/content/api.mdx, heading_path: [Refinements, '.refine() */}', when]}
+    reference: >-
+      Pass a `when` function in the refinement's options; it decides whether the refinement runs,
+      e.g. return `schema.pick({ password: true, confirmPassword: true }).safeParse(payload.value).success`
+      so the check runs whenever those two fields are valid.
+    facts:
+    - pass a when function in the options of .refine()
+    - the when function decides whether the refinement runs
+    extra_facts:
+    - by default refinements do not run after non-continuable issues have been found
+    - the documented example checks only the password fields with .pick() and safeParse
+
+- name: 'zod v4.0.17: How do I type an array whose first item is a string and the rest are any number of numbers?'
+  inputs:
+    project: zod
+    version: v4.0.17
+    query: 'How do I type an array whose first item is a string and the rest are any number of numbers?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v4.0.17, article: packages/docs/content/api.mdx, heading_path: [Tuples]}
+    reference: >-
+      Use a tuple with a rest argument, passed as the second argument:
+      `z.tuple([z.string()], z.number())`, inferred as `[string, ...number[]]`.
+    facts:
+    - z.tuple takes the variadic rest schema as its second argument
+    - 'z.tuple([z.string()], z.number()) infers [string, ...number[]]'
+
+- name: 'zod v4.0.17: What is the zod/v4/core package for, and should my app import from it?'
+  inputs:
+    project: zod
+    version: v4.0.17
+    query: 'What is the zod/v4/core package for, and should my app import from it?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v4.0.17, article: packages/docs/content/packages/core.mdx, heading_path: []}
+    - {version: v4.0.17, article: packages/docs/content/v4/index.mdx, heading_path: ['An extensible foundation: zod/v4/core'], alternative: true}
+    reference: >-
+      It holds the core classes and utilities that Zod and Zod Mini share; it is not meant
+      for direct use by most users but for other packages and schema libraries to build on.
+    facts:
+    - zod/v4/core contains the core classes and utilities shared by Zod and Zod Mini
+    - it is not meant to be used directly by most users but to be built on by other libraries
+    extra_facts:
+    - it exports the base class $ZodType that all schemas extend
+
+- name: 'zod v4.0.17: With a .transform() in a schema, what do z.input and z.output give me, and which one matches z.infer?'
+  inputs:
+    project: zod
+    version: v4.0.17
+    query: 'With a .transform() in a schema, what do z.input and z.output give me, and which one matches z.infer?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v4.0.17, article: packages/docs/content/basics.mdx, heading_path: [Inferring types]}
+    reference: >-
+      A transform can change the type, so the input and output diverge: for
+      `z.string().transform((val) => val.length)`, `z.input` is `string` and `z.output` is
+      `number`; `z.infer` is equivalent to `z.output`.
+    facts:
+    - z.input extracts the input type and z.output the output type
+    - z.infer is equivalent to z.output
+    extra_facts:
+    - for z.string().transform(val => val.length) the input is string and the output is number
+
+- name: 'zod v4.0.17: .nonempty() on an array used to type the result as [T, ...T[]]; what does it infer now, and how do I get the old type back?'
+  inputs:
+    project: zod
+    version: v4.0.17
+    query: '.nonempty() on an array used to type the result as [T, ...T[]]; what does it infer now, and how do I get the old type back?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v4.0.17, article: packages/docs/content/v4/changelog.mdx, heading_path: [z.array(), changes .nonempty() type]}
+    reference: >-
+      In Zod 4 `.nonempty()` behaves exactly like `.min(1)`, so `z.array(z.string()).nonempty()`
+      infers `string[]` instead of Zod 3's `[string, ...string[]]`. For the old type use a tuple
+      with a rest argument, `z.tuple([z.string()], z.string())`.
+    facts:
+    - .nonempty() now behaves identically to .min(1)
+    - 'z.array(z.string()).nonempty() infers string[] in Zod 4 instead of [string, ...string[]]'
+    - 'the old type is represented with z.tuple([z.string()], z.string())'
+
+- name: 'zod v4.0.17: Is .merge() still the way to combine two object schemas?'
+  inputs:
+    project: zod
+    version: v4.0.17
+    query: 'Is .merge() still the way to combine two object schemas?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v4.0.17, article: packages/docs/content/v4/changelog.mdx, heading_path: [z.object(), deprecates .merge()]}
+    reference: >-
+      No, `.merge()` is deprecated in Zod 4 in favour of `.extend()`, e.g.
+      `BaseSchema.extend(AdditionalSchema.shape)`; spreading both shapes into `z.object({...})` gives
+      the best TypeScript performance.
+    facts:
+    - .merge() is deprecated
+    - use .extend() with the other schema's shape instead
+    extra_facts:
+    - spreading both shapes into z.object() gives the best tsc performance
+    - .extend() avoids ambiguity around strictness inheritance
+
+- name: 'zod v4.0.17: I read query params with z.coerce.number(); what input type does that give me, and how do I make z.toJSONSchema() describe what clients send?'
+  inputs:
+    project: zod
+    version: v4.0.17
+    query: 'I read query params with z.coerce.number(); what input type does that give me, and how do I make z.toJSONSchema() describe what clients send?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v4.0.17, article: packages/docs/content/api.mdx, heading_path: [Primitives, Coercion]}
+    - {version: v4.0.17, article: packages/docs/content/v4/changelog.mdx, heading_path: [z.coerce updates], alternative: true}
+    - {version: v4.0.17, article: packages/docs/content/json-schema.mdx, heading_path: [Configuration, io]}
+    reference: >-
+      The input type of a coerced schema is `unknown` (pass a generic such as
+      `z.coerce.number<number>()` to narrow it). `z.toJSONSchema()` describes the output type by
+      default; pass `{ io: "input" }` to get the input side.
+    facts:
+    - the input type of z.coerce schemas is unknown
+    - z.toJSONSchema() represents the output type by default
+    - pass io "input" to z.toJSONSchema() to get the input type
+    extra_facts:
+    - a generic parameter like z.coerce.number<number>() sets a more specific input type
+
+- name: 'zod v4.0.17: While debugging, how do I get the rejected value included in each issue and print the whole error in readable form?'
+  inputs:
+    project: zod
+    version: v4.0.17
+    query: 'While debugging, how do I get the rejected value included in each issue and print the whole error in readable form?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v4.0.17, article: packages/docs/content/error-customization.mdx, heading_path: [Per-parse error customization, Include input in issues]}
+    - {version: v4.0.17, article: packages/docs/content/error-formatting.mdx, heading_path: [z.prettifyError()]}
+    - {version: v4.0.17, article: packages/docs/content/v4/index.mdx, heading_path: [Error pretty-printing], alternative: true}
+    reference: >-
+      Parse with `{ reportInput: true }` (e.g. `schema.parse(data, { reportInput: true })`) so each
+      issue carries an `input` field, then pass the error to `z.prettifyError()` for a
+      human-readable string.
+    facts:
+    - pass reportInput true to the parse call to include the input in issues
+    - z.prettifyError() returns a human-readable string of a ZodError
+    extra_facts:
+    - by default Zod leaves input out of issues to avoid logging sensitive data
+
+- name: 'zod v4.0.17: Which object schema throws on unknown keys, and what does it produce for additionalProperties in JSON Schema?'
+  inputs:
+    project: zod
+    version: v4.0.17
+    query: 'Which object schema throws on unknown keys, and what does it produce for additionalProperties in JSON Schema?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v4.0.17, article: packages/docs/content/api.mdx, heading_path: [Objects, z.strictObject]}
+    - {version: v4.0.17, article: packages/docs/content/json-schema.mdx, heading_path: [Object schemas]}
+    reference: >-
+      `z.strictObject()` throws when the input has unknown keys, and in JSON Schema it always sets
+      `additionalProperties: false`; a plain `z.object()` also sets it except in `"input"` mode, and
+      `z.looseObject()` never does.
+    facts:
+    - z.strictObject() throws an error on unknown keys
+    - z.strictObject() always sets additionalProperties false in JSON Schema
+    extra_facts:
+    - plain z.object() leaves additionalProperties unset in input mode
+    - z.looseObject() never sets additionalProperties false
+
+- name: 'zod v4.0.17: TypeScript complains that my recursive getter implicitly has an any return type; how do I fix it, and what does z.toJSONSchema() emit for the self-reference?'
+  inputs:
+    project: zod
+    version: v4.0.17
+    query: 'TypeScript complains that my recursive getter implicitly has an any return type; how do I fix it, and what does z.toJSONSchema() emit for the self-reference?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v4.0.17, article: packages/docs/content/api.mdx, heading_path: [Recursive objects, Circularity errors]}
+    - {version: v4.0.17, article: packages/docs/content/json-schema.mdx, heading_path: [Configuration, cycles]}
+    reference: >-
+      Add a return type annotation to the offending getter, e.g.
+      `get subactivities(): z.ZodNullable<z.ZodArray<typeof Activity>>`. When converting,
+      `z.toJSONSchema()` represents a cycle with a `$ref` by default; `cycles: "throw"` makes it
+      throw instead.
+    facts:
+    - a type annotation on the getter resolves the circularity error
+    - z.toJSONSchema() represents a cycle with $ref by default
+    extra_facts:
+    - 'setting cycles to "throw" makes z.toJSONSchema() throw on cycles'
+    - recursive type inference only works in certain scenarios because of TypeScript limitations
+
+- name: 'zod v4.6.7: Is there a validator for payment card numbers?'
+  inputs:
+    project: zod
+    version: v4.6.7
+    query: 'Is there a validator for payment card numbers?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v4.6.7, article: packages/docs/content/api.mdx, heading_path: [String formats, Credit card numbers]}
+    - {version: v4.6.7, article: packages/docs/content/blog/zod-4-5.mdx, heading_path: [z.creditCard()], alternative: true}
+    - {version: v4.6.7, article: packages/docs/content/api.mdx, heading_path: [String formats], alternative: true}
+    reference: >-
+      Yes, `z.creditCard()`: 12 to 19 digits with a valid Luhn checksum, optionally separated by
+      single spaces or hyphens.
+    facts:
+    - z.creditCard() validates credit card numbers
+    - it requires a valid Luhn checksum
+    extra_facts:
+    - it accepts 12 to 19 digits
+    - single spaces or hyphens are allowed as separators
+
+- name: 'zod v4.6.7: Which helper pulls one member out of a discriminated union by its tag value?'
+  inputs:
+    project: zod
+    version: v4.6.7
+    query: 'Which helper pulls one member out of a discriminated union by its tag value?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v4.6.7, article: packages/docs/content/api.mdx, heading_path: [Discriminated unions, z.getDiscriminatedOption()]}
+    - {version: v4.6.7, article: packages/docs/content/blog/zod-4-5.mdx, heading_path: [z.getDiscriminatedOption()], alternative: true}
+    reference: >-
+      `z.getDiscriminatedOption(union, value)`, e.g. `z.getDiscriminatedOption(MyResult, "success")`
+      returns the `Success` option; a value the union does not declare is a TypeScript error.
+    facts:
+    - z.getDiscriminatedOption(union, value) returns the option for that discriminator value
+    extra_facts:
+    - a value the union does not declare is a TypeScript error
+
+- name: 'zod v4.6.7: How do I check that a fetch Response has a 2xx status and was not redirected, without turning it into a plain object?'
+  inputs:
+    project: zod
+    version: v4.6.7
+    query: 'How do I check that a fetch Response has a 2xx status and was not redirected, without turning it into a plain object?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v4.6.7, article: packages/docs/content/api.mdx, heading_path: [Instanceof, 'z.properties() [#properties]']}
+    - {version: v4.6.7, article: packages/docs/content/blog/zod-4-6.mdx, heading_path: [z.properties()], alternative: true}
+    reference: >-
+      Use `z.instanceof(Response).properties({ status: z.number().min(200).max(299), redirected:
+      z.literal(false) })` (or `.check(...z.properties({...}))`); the properties are validated in
+      place, so the parsed value is the original `Response`.
+    facts:
+    - use z.instanceof(Response) with .properties() listing the property schemas
+    - the properties are validated in place, so the instance itself is kept
+    extra_facts:
+    - in Zod Mini spread z.properties() into .check()
+
+- name: 'zod v4.6.7: How do I validate a SHA-256 digest, including one encoded in base64?'
+  inputs:
+    project: zod
+    version: v4.6.7
+    query: 'How do I validate a SHA-256 digest, including one encoded in base64?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v4.6.7, article: packages/docs/content/api.mdx, heading_path: [String formats, Hashes]}
+    reference: >-
+      Use `z.hash("sha256")`, which expects hex by default; pass `{ enc: "base64" }` (or
+      `"base64url"`) for other encodings.
+    facts:
+    - z.hash("sha256") validates SHA-256 hashes
+    - hexadecimal encoding is the default
+    - the enc option set to "base64" accepts base64-encoded hashes
+    extra_facts:
+    - md5, sha1, sha384 and sha512 are also supported
+
+- name: 'zod v4.6.7: How do I make every key of an object schema omittable while still rejecting a key that is explicitly undefined?'
+  inputs:
+    project: zod
+    version: v4.6.7
+    query: 'How do I make every key of an object schema omittable while still rejecting a key that is explicitly undefined?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v4.6.7, article: packages/docs/content/api.mdx, heading_path: [Objects, .exactPartial()]}
+    - {version: v4.6.7, article: packages/docs/content/blog/zod-4-5.mdx, heading_path: [.exactPartial()], alternative: true}
+    reference: >-
+      Call `.exactPartial()` on the object schema (in Zod Mini `z.exactPartial(Recipe)`); it is like
+      `.partial()` but wraps each field in `exactOptional()` instead of `optional()`.
+    facts:
+    - call .exactPartial() on the object schema
+    - .exactPartial() wraps each field in exactOptional() instead of optional()
+    extra_facts:
+    - in Zod Mini it is the top-level function z.exactPartial()
+
+- name: 'zod v4.6.7: Why would I call .validate() instead of checking safeParse().success?'
+  inputs:
+    project: zod
+    version: v4.6.7
+    query: 'Why would I call .validate() instead of checking safeParse().success?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v4.6.7, article: packages/docs/content/basics.mdx, heading_path: [Handling errors]}
+    - {version: v4.6.7, article: packages/docs/content/blog/zod-4-6.mdx, heading_path: [.validate()], alternative: true}
+    reference: >-
+      `.validate()` only answers whether the input is valid: it returns a boolean without building a
+      `ZodError`, which makes it much faster on invalid input, and it acts as a type guard on the
+      schema's input type. Use `.validateAsync()` for async refinements.
+    facts:
+    - .validate() returns a boolean without constructing a ZodError
+    - it is faster than .safeParse().success on invalid input
+    - it acts as a type guard on the schema's input type
+    extra_facts:
+    - .validateAsync() covers schemas with async refinements
+    - there is also a top-level z.validate(schema, data)
+
+- name: 'zod v4.6.7: How does z.xor differ from z.union, and why can two object branches both match?'
+  inputs:
+    project: zod
+    version: v4.6.7
+    query: 'How does z.xor differ from z.union, and why can two object branches both match?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v4.6.7, article: packages/docs/content/api.mdx, heading_path: [Exclusive unions (XOR)]}
+    reference: >-
+      A union passes when any option matches, while `z.xor()` requires exactly one and fails on zero
+      or several matches. Object branches overlap because `z.object()` strips unknown keys instead of
+      rejecting them; making the narrower option strict keeps them exclusive.
+    facts:
+    - z.xor() requires exactly one option to match
+    - z.xor() fails when no option or more than one option matches
+    - object options overlap because z.object() strips unknown keys rather than rejecting them
+    extra_facts:
+    - z.strictObject() or .strict() on the narrower option makes branches mutually exclusive
+    - the issue for multiple matches lists the matching option indices in matches
+
+- name: 'zod v4.6.7: Since moving to Zod 4.6, z.emoji() rejects "#" and "123"; is that on purpose?'
+  inputs:
+    project: zod
+    version: v4.6.7
+    query: 'Since moving to Zod 4.6, z.emoji() rejects "#" and "123"; is that on purpose?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v4.6.7, article: packages/docs/content/blog/zod-4-6.mdx, heading_path: [Bug fixes, ⚠️ z.emoji() rejects component-only strings]}
+    reference: >-
+      Yes. Zod 4.6 fixed `z.emoji()` accepting strings made only of emoji components (digits, `#`,
+      `*`, lone joiners or modifiers); it now requires at least one pictograph, regional indicator or
+      keycap. Such strings were accepted in 4.5.
+    facts:
+    - z.emoji() no longer accepts strings made only of emoji components
+    - the pattern now requires at least one pictograph, regional indicator or keycap
+    - strings like "123" were accepted in 4.5
+    extra_facts:
+    - flags, skin-tone-modified emoji and ZWJ sequences are unchanged
+
+- name: 'zod v4.6.7: Why does .options on a z.enum of a numeric TypeScript enum list fewer values than before?'
+  inputs:
+    project: zod
+    version: v4.6.7
+    query: 'Why does .options on a z.enum of a numeric TypeScript enum list fewer values than before?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v4.6.7, article: packages/docs/content/blog/zod-4-6.mdx, heading_path: [Bug fixes, ⚠️ Numeric enum options no longer include the reverse mappings]}
+    reference: >-
+      Since 4.6, `.options` leaves out the reverse mappings that a numeric TypeScript enum carries at
+      runtime, so `enum Country { UK, Germany, France }` gives `[0, 1, 2]` instead of
+      `["UK", "Germany", "France", 0, 1, 2]` in 4.5.
+    facts:
+    - .options no longer includes the numeric enum's reverse mappings
+    - in 4.5 the reverse-mapping names were listed in .options as well
+    extra_facts:
+    - the parser already ignored the reverse-mapping keys
+    - the extra values in 4.5 failed to parse
+
+- name: 'zod v4.6.7: My upload field takes PNG or JPEG images; how do I express that with z.file(), and what will an OpenAPI tool see from z.toJSONSchema()?'
+  inputs:
+    project: zod
+    version: v4.6.7
+    query: 'My upload field takes PNG or JPEG images; how do I express that with z.file(), and what will an OpenAPI tool see from z.toJSONSchema()?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v4.6.7, article: packages/docs/content/api.mdx, heading_path: [Files]}
+    - {version: v4.6.7, article: packages/docs/content/json-schema.mdx, heading_path: [Conversion, File schemas]}
+    reference: >-
+      Pass an array to `.mime()`: `z.file().mime(["image/png", "image/jpeg"])`. `z.toJSONSchema()`
+      turns `z.file()` into `{ type: "string", format: "binary", contentEncoding: "binary" }`, with
+      MIME checks as `contentMediaType` and size checks as `minLength`/`maxLength`.
+    facts:
+    - .mime() accepts an array of MIME types
+    - z.file() converts to type string with format binary and contentEncoding binary
+    - MIME checks are represented as contentMediaType
+    extra_facts:
+    - size checks become minLength and maxLength
+    - .min() and .max() set the file size in bytes
+
+- name: 'zod v4.6.7: How do I install an app-wide error map, and with safeParse when does it actually get called?'
+  inputs:
+    project: zod
+    version: v4.6.7
+    query: 'How do I install an app-wide error map, and with safeParse when does it actually get called?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v4.6.7, article: packages/docs/content/error-customization.mdx, heading_path: [Global error customization]}
+    - {version: v4.6.7, article: packages/docs/content/blog/zod-4-6.mdx, heading_path: [Bug fixes, ⚠️ Error maps run on the first read of error]}
+    reference: >-
+      Set `customError` with `z.config({ customError: (iss) => ... })`. With `safeParse()` the error
+      is built lazily, so error maps run when `result.error` is first read, not at parse time; a
+      throwing `.parse()` builds its error immediately.
+    facts:
+    - 'a global error map is set with z.config({ customError })'
+    - with safeParse() error maps run when result.error is first read
+    extra_facts:
+    - global error messages have lower precedence than schema-level or per-parse messages
+    - .parse() builds and throws its error immediately
+    - an error map never runs if nothing reads the error
+
+- name: 'zod v4.6.7: How do I compute a fallback from the caught error when parsing fails, and does that fallback also apply when I encode a bad value?'
+  inputs:
+    project: zod
+    version: v4.6.7
+    query: 'How do I compute a fallback from the caught error when parsing fails, and does that fallback also apply when I encode a bad value?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v4.6.7, article: packages/docs/content/api.mdx, heading_path: [Catch]}
+    - {version: v4.6.7, article: packages/docs/content/codecs.mdx, heading_path: [How encoding works, Catch]}
+    reference: >-
+      Pass a function to `.catch()`; it is re-run whenever a catch value is needed and receives a
+      `ctx` whose `ctx.error` is the caught ZodError. `.catch()` only applies in the forward
+      (decode) direction, so `z.encode()` of an invalid value throws a ZodError.
+    facts:
+    - .catch() accepts a function that is re-executed to produce the fallback
+    - the function receives ctx with the caught error as ctx.error
+    - .catch() is only applied in the forward direction, not during encoding
+    extra_facts:
+    - encoding an invalid value throws a ZodError
+    - in Zod Mini the ctx has value and issues instead

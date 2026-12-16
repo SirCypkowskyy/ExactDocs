@@ -16,7 +16,10 @@
       points above today's ten results and no metric significantly worse. Without a reranker no
       way to return less reaches a third without losing answers.
     - Query and index changes help rank 1 by 3 to 6 points each; only stemming (+6.0, p 0.035) is
-      significant alone, and on the tuning part it lost rank 1. **Prefix matches with identifiers
+      significant alone, and on the tuning part it lost rank 1. On the held-out part grown to 313
+      answerable questions (#746) stemming, clean tokens and the identifiers column at 0.5 are
+      significant against plain BM25, and none adds anything on top of what ships
+      ([below](#on-the-larger-held-out-part-746)). **Prefix matches with identifiers
       split in every column** reach 78.2% (+8.3, p 0.012) with no metric significantly worse:
       ExactDocs' SQLite index does that since #732
       ([Identifier parts and prefixes](../../decisions/lexical-search.md)). A proximity boost was
@@ -47,9 +50,10 @@ little a search can return once it is up, with [`just retrieval-variants`](../..
 | Tested against | BM25 at `default` as shipped before #732 (index format 2), on the same questions (McNemar mid-p for recall, a permutation test for MRR and nDCG@10) |
 
 !!! warning "What 133 questions can show"
-    The held-out part confirms a difference of about 8 points and cannot tell 3 from none
-    ([Golden set](../golden-set.md#tuning-and-held-out-parts)). A gain marked not significant
-    below may be real. The failures of both parts were read before the candidates were chosen
+    The held-out part these results come from confirms a difference of about 8 points and cannot
+    tell 3 from none ([Golden set](../golden-set.md#tuning-and-held-out-parts)). A gain marked not
+    significant below may be real. Since #746 the part has 313 answerable questions; the lexical
+    variants were asked of it again ([below](#on-the-larger-held-out-part-746)). The failures of both parts were read before the candidates were chosen
     ([Why the first result is wrong](failures.md#what-this-reading-is-not)).
 
 ## Rerankers (#735)
@@ -236,6 +240,56 @@ What #743 left out, chosen on the tuning part and asked of the held-out part onc
   side run. Under
   `gte-reranker-modernbert-base` nothing changes, but its scores were recorded for the old
   candidates only.
+
+### On the larger held-out part (#746)
+
+#743's cheap changes moved rank 1 by 1.5 to 6 points on 133 questions, and none could be decided.
+#746 added 180 questions written after the split from the pinned docs, which nobody tuned on or
+read the failures of, and held them all out: the part now has 313 answerable questions and can
+detect a gain of 5 points when 10% of the cases change
+([Golden set](../golden-set.md#tuning-and-held-out-parts)). Every lexical variant above was asked of
+it once, with the settings it had. Each of #743's changes was also put on top of the search
+ExactDocs ships since #732 (`prefix-all+split-beside`), the question that decides whether to ship
+it; those five combinations were run on the tuning part first, where none moved rank 1 by more
+than 2.2 points (`news-0.8`, p 0.12).
+
+| Variant | rank 1 against BM25 | on top of the shipped search: rank 1 | recall@5 | Decision |
+|---|---|---|---|---|
+| the shipped search (`prefix-all+split-beside`) | **+9.3** (77.6%, p < 0.001) | 77.6% | 93.6% | stays |
+| the question's filler left out (`content-words`) | +2.6 (p 0.078) | -0.6 (p 0.55) | -0.3 (p 0.73) | not shipped |
+| tokens without a leading dot (`clean-tokens`) | **+2.9** (p 0.031) | not run: the split columns already hold the clean words; alone it is 6.4 points below the shipped search | | not shipped |
+| stemming (`stemmed`) | **+4.8** (p 0.009) | +0.0 (15 gained, 15 lost) | -1.0 (p 0.50) | not shipped |
+| the identifiers column at 0.5 (`identifiers-0.5`) | **+4.5** (p 0.008) | -1.0 (p 0.22) | -0.6 (p 0.38) | not shipped |
+| blog posts and changelogs at 0.8 (`news-0.8`) | +1.3 (p 0.063) | +0.0 (2 gained, 2 lost) | +0.0 | not shipped |
+| `content-words` and `news-0.8` | **+3.5** (p 0.023) | -0.3 (p 0.79) | -0.6 (p 0.51) | not shipped |
+| neighbouring words within 10 tokens (`proximity-near-10@0.25`) | +1.3 (p 0.33) | not run | | ruled out |
+| the heading at 10 times the text (`heading-10`) | -0.6 (p 0.25) | not run | | ruled out |
+
+Bold: significant at 5% (McNemar, mid-p), on the 313 answerable held-out questions.
+
+- **The larger part decides what 133 questions could not.** Against plain BM25, stemming
+  (+4.8), the heavier identifiers column (+4.5) and clean tokens (+2.9) are now significant at
+  rank 1, as the two filler-free combinations are. None moves recall@5 by more than 1.3 points.
+- **On top of what ships, none of them adds anything.** The shipped search splits identifiers in
+  every column and matches prefixes, which already holds what these changes reach: the largest
+  change at rank 1 is 1.0 point, and stemming gains 15 questions and loses 15. None comes near
+  the 5-point margin of recall@5 a change to a default needs
+  ([Recommended defaults](../defaults.md)), so nothing changes in what ExactDocs ships.
+- **The shipped search holds on the new questions.** On the 180 questions nobody read, it puts
+  the answer first for 77.2% against BM25's 67.2% (+10.0, 22 gained, 4 lost, p < 0.001), and in
+  the first five for 93.3% against 88.9% (+4.4, p 0.004). On the 133 of #737 it is +8.3 and +0.8,
+  as measured before: #732's gain was not a fit to the questions it was chosen on.
+- **The new questions are harder for keyword search.** BM25 at `default` answers 67.2% of them
+  first and 88.9% in the first five, against 69.9% and 93.2% of the 133 older ones; their words
+  overlap their sections less ([Golden set](../golden-set.md#the-cases-added-after-the-split)).
+
+The tables are under [The larger held-out part, every table](#the-larger-held-out-part-every-table),
+from `results/retrieval-variants-lexical.json`:
+
+```bash
+just retrieval-variants --offline --part held-out --against prefix-all+split-beside \
+  --only 'bm25,content-words*,clean-tokens,stemmed,identifiers-0.5,heading-10,proximity-*,prefix-*,split-*,news-0.8'
+```
 
 ## Hybrid search and fusion
 
@@ -679,4 +733,112 @@ Recall within the first 1,000, 2,000 and 4,000 estimated tokens (characters / 4)
 | `rerank:judge-haiku-5.5/results-3` | `default` | 1,072 [980, 1,168] | 676 [591, 768] | 79.7% [72.9, 86.5] | 95.5% [91.7, 98.5] | 97.7% [94.7, 100.0] | `bm25` at `default` | **+38.4** [+30.1, +46.6], p < 0.001 | **+22.6** [+15.0, +30.1], p < 0.001 | **+6.0** [+2.3, +10.5], p 0.0039 |
 | `rerank:judge-haiku-5.5/results-2` | `default` | 726 [654, 803] | 512 [441, 593] | 88.7% [82.7, 94.0] | 94.7% [91.0, 98.5] | 96.2% [92.5, 99.2] | `bm25` at `default` | **+47.4** [+38.4, +56.4], p < 0.001 | **+21.8** [+14.3, +29.3], p < 0.001 | +4.5 [+0.0, +9.0], p 0.065 |
 | `rerank:judge-haiku-5.5/results-1` | `default` | 405 [350, 466] | 412 [344, 488] | 85.0% [79.0, 91.0] | 88.7% [83.5, 94.0] | 90.2% [85.0, 94.7] | `bm25` at `default` | **+43.6** [+34.6, +52.6], p < 0.001 | **+15.8** [+7.5, +23.3], p < 0.001 | -1.5 [-8.3, +4.5], p 0.65 |
+<!-- /bench -->
+
+## The larger held-out part, every table
+
+The run of #746 above: 341 held-out cases, 313 of them answerable, each variant against the
+shipped search (`prefix-all+split-beside`).
+
+<!-- bench:retrieval-variants-lexical -->
+#### Every configuration
+
+| configuration | chunking | budget | status | recall@1 | recall@5 | recall@10 | MRR | nDCG@10 | wrong version | unanswerable clean / no answer | answerable empty | p50 ms | p95 ms | tokens/q | USD/1000q | index s |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `prefix-all+split-beside` | `default` | none | ran | 77.6% [72.8, 82.1] | 93.6% [90.7, 96.2] | 94.9% [92.3, 97.1] | 0.845 [0.810, 0.877] | 0.813 [0.780, 0.844] | 0 | 100.0% / 0.0% | 0.0% | 7.4 | 13.1 | 0 | 0.0000 | - |
+| `bm25` | `default` | none | ran | 68.4% [63.3, 73.5] | 90.7% [87.2, 93.9] | 92.3% [89.1, 95.2] | 0.779 [0.739, 0.816] | 0.760 [0.723, 0.794] | 0 | 100.0% / 0.0% | 0.0% | 3.6 | 6.5 | 0 | 0.0000 | - |
+| `content-words` | `default` | none | ran | 70.9% [65.8, 76.0] | 91.0% [87.5, 93.9] | 92.3% [89.1, 95.2] | 0.798 [0.760, 0.834] | 0.771 [0.735, 0.804] | 0 | 100.0% / 0.0% | 0.0% | 1.6 | 2.8 | 0 | 0.0000 | - |
+| `clean-tokens` | `default` | none | ran | 71.2% [66.1, 76.4] | 92.0% [88.8, 94.9] | 93.3% [90.4, 95.9] | 0.796 [0.757, 0.833] | 0.771 [0.735, 0.805] | 0 | 100.0% / 0.0% | 0.0% | 3.8 | 6.6 | 0 | 0.0000 | - |
+| `stemmed` | `default` | none | ran | 73.2% [68.0, 78.0] | 90.7% [87.2, 93.9] | 92.0% [88.8, 94.9] | 0.805 [0.766, 0.842] | 0.774 [0.739, 0.808] | 0 | 100.0% / 0.0% | 0.0% | 4.2 | 7.2 | 0 | 0.0000 | - |
+| `content-words+clean-tokens` | `default` | none | ran | 73.2% [68.0, 78.0] | 92.0% [88.8, 94.9] | 93.0% [90.1, 95.5] | 0.809 [0.771, 0.846] | 0.779 [0.744, 0.814] | 0 | 100.0% / 0.0% | 0.0% | 1.8 | 3.1 | 0 | 0.0000 | - |
+| `content-words+clean-tokens+stemmed` | `default` | none | ran | 77.0% [72.2, 81.5] | 93.3% [90.4, 95.9] | 94.2% [91.4, 96.8] | 0.835 [0.799, 0.870] | 0.799 [0.765, 0.831] | 0 | 100.0% / 0.0% | 0.0% | 1.9 | 3.2 | 0 | 0.0000 | - |
+| `identifiers-0.5` | `default` | none | ran | 72.8% [67.7, 77.6] | 91.7% [88.5, 94.6] | 93.0% [90.1, 95.5] | 0.808 [0.770, 0.844] | 0.780 [0.745, 0.814] | 0 | 100.0% / 0.0% | 0.0% | 3.7 | 6.4 | 0 | 0.0000 | - |
+| `content-words+identifiers-0.5` | `default` | none | ran | 72.8% [67.7, 77.6] | 92.0% [88.8, 94.9] | 93.6% [90.7, 96.2] | 0.814 [0.777, 0.849] | 0.787 [0.752, 0.820] | 0 | 100.0% / 0.0% | 0.0% | 1.6 | 2.9 | 0 | 0.0000 | - |
+| `heading-10` | `default` | none | ran | 67.7% [62.6, 72.8] | 91.0% [87.5, 94.2] | 92.3% [89.1, 95.2] | 0.777 [0.738, 0.815] | 0.759 [0.723, 0.793] | 0 | 100.0% / 0.0% | 0.0% | 3.7 | 6.5 | 0 | 0.0000 | - |
+| `proximity-phrase` | `default` | none | ran | 68.4% [62.9, 73.5] | 89.5% [85.9, 92.7] | 91.4% [88.2, 94.2] | 0.772 [0.732, 0.810] | 0.755 [0.718, 0.790] | 0 | 100.0% / 0.0% | 0.0% | 4.7 | 7.9 | 0 | 0.0000 | - |
+| `proximity-near-10@0.25` | `default` | none | ran | 69.7% [64.5, 74.8] | 90.4% [86.9, 93.6] | 92.7% [89.5, 95.5] | 0.787 [0.747, 0.824] | 0.764 [0.728, 0.799] | 0 | 100.0% / 0.0% | 0.0% | 5.1 | 8.3 | 0 | 0.0000 | - |
+| `prefix-identifiers` | `default` | none | ran | 71.6% [66.5, 76.4] | 90.7% [87.2, 93.9] | 92.0% [88.8, 94.9] | 0.795 [0.756, 0.832] | 0.766 [0.730, 0.801] | 0 | 100.0% / 0.0% | 0.0% | 3.8 | 6.7 | 0 | 0.0000 | - |
+| `prefix-all` | `default` | none | ran | 76.0% [71.2, 80.5] | 91.7% [88.5, 94.6] | 92.7% [89.5, 95.5] | 0.826 [0.788, 0.861] | 0.797 [0.762, 0.831] | 0 | 100.0% / 0.0% | 0.0% | 7.3 | 13.0 | 0 | 0.0000 | - |
+| `split-tokens` | `default` | none | ran | 75.4% [70.6, 80.2] | 91.4% [88.2, 94.2] | 93.0% [90.1, 95.5] | 0.822 [0.784, 0.858] | 0.792 [0.756, 0.825] | 0 | 100.0% / 0.0% | 0.0% | 3.7 | 6.5 | 0 | 0.0000 | - |
+| `split-tokens+identifiers-0` | `default` | none | ran | 76.0% [71.2, 80.5] | 91.0% [87.9, 94.2] | 92.7% [89.5, 95.5] | 0.823 [0.785, 0.860] | 0.791 [0.755, 0.825] | 0 | 100.0% / 0.0% | 0.0% | 3.9 | 6.7 | 0 | 0.0000 | - |
+| `prefix-all+split-tokens+identifiers-0` | `default` | none | ran | 78.0% [73.2, 82.4] | 93.3% [90.4, 95.9] | 94.9% [92.3, 97.1] | 0.846 [0.810, 0.878] | 0.813 [0.780, 0.844] | 0 | 100.0% / 0.0% | 0.0% | 6.5 | 11.3 | 0 | 0.0000 | - |
+| `prefix-all+split-tokens` | `default` | none | ran | 77.6% [72.8, 82.1] | 93.6% [90.7, 96.2] | 94.9% [92.3, 97.1] | 0.845 [0.810, 0.878] | 0.813 [0.779, 0.844] | 0 | 100.0% / 0.0% | 0.0% | 6.3 | 10.6 | 0 | 0.0000 | - |
+| `prefix-all+split-beside+identifiers-0` | `default` | none | ran | 77.6% [72.8, 82.1] | 93.0% [90.1, 95.5] | 94.9% [92.3, 97.1] | 0.845 [0.809, 0.877] | 0.812 [0.779, 0.844] | 0 | 100.0% / 0.0% | 0.0% | 6.8 | 12.0 | 0 | 0.0000 | - |
+| `prefix-all+identifiers-1` | `default` | none | ran | 75.7% [70.9, 80.5] | 92.0% [88.8, 94.9] | 92.7% [89.5, 95.5] | 0.824 [0.787, 0.860] | 0.792 [0.757, 0.826] | 0 | 100.0% / 0.0% | 0.0% | 6.9 | 11.3 | 0 | 0.0000 | - |
+| `prefix-all+split-beside+content-words` | `default` | none | ran | 77.0% [72.2, 81.5] | 93.3% [90.4, 95.9] | 94.6% [92.0, 96.8] | 0.840 [0.804, 0.873] | 0.808 [0.775, 0.840] | 0 | 100.0% / 0.0% | 0.0% | 4.1 | 8.1 | 0 | 0.0000 | - |
+| `prefix-all+split-beside+stemmed` | `default` | none | ran | 77.6% [72.8, 82.1] | 92.7% [89.5, 95.2] | 93.9% [91.0, 96.5] | 0.843 [0.806, 0.876] | 0.804 [0.770, 0.836] | 0 | 100.0% / 0.0% | 0.0% | 7.3 | 13.0 | 0 | 0.0000 | - |
+| `prefix-all+split-beside+identifiers-0.5` | `default` | none | ran | 76.7% [71.9, 81.2] | 93.0% [90.1, 95.5] | 94.2% [91.4, 96.8] | 0.835 [0.799, 0.868] | 0.803 [0.769, 0.835] | 0 | 100.0% / 0.0% | 0.0% | 6.9 | 11.9 | 0 | 0.0000 | - |
+| `prefix-all+split-beside+news-0.8` | `default` | none | ran | 77.6% [72.8, 82.1] | 93.6% [90.7, 96.2] | 94.9% [92.3, 97.1] | 0.845 [0.810, 0.878] | 0.813 [0.781, 0.845] | 0 | 100.0% / 0.0% | 0.0% | 6.8 | 11.9 | 0 | 0.0000 | - |
+| `prefix-all+split-beside+content-words+news-0.8` | `default` | none | ran | 77.3% [72.5, 81.8] | 93.0% [90.1, 95.5] | 94.6% [92.0, 96.8] | 0.841 [0.806, 0.874] | 0.810 [0.776, 0.841] | 0 | 100.0% / 0.0% | 0.0% | 4.2 | 8.1 | 0 | 0.0000 | - |
+| `news-0.8` | `default` | none | ran | 69.7% [64.5, 74.8] | 91.0% [87.5, 94.2] | 92.7% [89.5, 95.5] | 0.786 [0.746, 0.823] | 0.765 [0.728, 0.799] | 0 | 100.0% / 0.0% | 0.0% | 3.7 | 6.4 | 0 | 0.0000 | - |
+| `content-words+news-0.8` | `default` | none | ran | 71.9% [66.8, 76.7] | 91.0% [87.5, 93.9] | 92.3% [89.1, 95.2] | 0.804 [0.766, 0.840] | 0.774 [0.739, 0.807] | 0 | 100.0% / 0.0% | 0.0% | 1.7 | 3.0 | 0 | 0.0000 | - |
+
+In brackets: the 95% interval, a percentile bootstrap over the cases (10,000 resamples, seed 489).
+
+#### Against the shipped search
+
+Each result against its budget's default, on the answerable cases both answered: the difference (recall@k in points, MRR and nDCG@10 as scores), its paired bootstrap interval in brackets, and the p-value of McNemar's test (mid-p) for recall@k or of a sign-flip permutation test for MRR and nDCG@10. **Bold**: significant at 5%.
+
+| configuration | chunking | budget | against | recall@1 | recall@5 | recall@10 | MRR | nDCG@10 |
+|---|---|---|---|---|---|---|---|---|
+| `bm25` | `default` | none | `prefix-all+split-beside` at `default` | **-9.3** [-13.4, -5.4], p < 0.001 | **-2.9** [-5.4, -0.6], p 0.021 | **-2.6** [-4.8, -0.6], p 0.022 | **-0.066** [-0.091, -0.041], p < 0.001 | **-0.053** [-0.073, -0.034], p < 0.001 |
+| `content-words` | `default` | none | `prefix-all+split-beside` at `default` | **-6.7** [-10.5, -2.9], p < 0.001 | **-2.6** [-5.1, -0.3], p 0.035 | **-2.6** [-4.5, -0.6], p 0.012 | **-0.047** [-0.072, -0.023], p < 0.001 | **-0.042** [-0.062, -0.023], p < 0.001 |
+| `clean-tokens` | `default` | none | `prefix-all+split-beside` at `default` | **-6.4** [-9.6, -3.2], p < 0.001 | -1.6 [-3.8, +0.6], p 0.18 | -1.6 [-3.8, +0.3], p 0.15 | **-0.049** [-0.071, -0.028], p < 0.001 | **-0.041** [-0.059, -0.024], p < 0.001 |
+| `stemmed` | `default` | none | `prefix-all+split-beside` at `default` | **-4.5** [-8.9, +0.0], p 0.049 | **-2.9** [-5.8, -0.3], p 0.041 | **-2.9** [-5.4, -0.6], p 0.021 | **-0.040** [-0.070, -0.011], p 0.0079 | **-0.038** [-0.062, -0.016], p 0.0015 |
+| `content-words+clean-tokens` | `default` | none | `prefix-all+split-beside` at `default` | **-4.5** [-7.7, -1.3], p 0.0059 | -1.6 [-3.8, +0.6], p 0.18 | **-1.9** [-3.8, -0.3], p 0.039 | **-0.036** [-0.058, -0.015], p < 0.001 | **-0.033** [-0.051, -0.016], p < 0.001 |
+| `content-words+clean-tokens+stemmed` | `default` | none | `prefix-all+split-beside` at `default` | -0.6 [-4.8, +3.5], p 0.76 | -0.3 [-2.9, +1.9], p 0.8 | -0.6 [-2.6, +1.3], p 0.55 | -0.010 [-0.036, +0.016], p 0.48 | -0.013 [-0.034, +0.007], p 0.21 |
+| `identifiers-0.5` | `default` | none | `prefix-all+split-beside` at `default` | **-4.8** [-8.0, -1.9], p 0.0025 | -1.9 [-3.8, +0.0], p 0.065 | **-1.9** [-3.8, -0.3], p 0.039 | **-0.036** [-0.056, -0.018], p < 0.001 | **-0.032** [-0.048, -0.018], p < 0.001 |
+| `content-words+identifiers-0.5` | `default` | none | `prefix-all+split-beside` at `default` | **-4.8** [-7.7, -1.9], p 0.0015 | -1.6 [-3.8, +0.3], p 0.15 | -1.3 [-2.9, +0.0], p 0.12 | **-0.031** [-0.050, -0.012], p 0.0018 | **-0.026** [-0.042, -0.011], p < 0.001 |
+| `heading-10` | `default` | none | `prefix-all+split-beside` at `default` | **-9.9** [-13.7, -6.1], p < 0.001 | **-2.6** [-4.8, -0.3], p 0.035 | **-2.6** [-4.8, -0.6], p 0.022 | **-0.068** [-0.092, -0.044], p < 0.001 | **-0.054** [-0.073, -0.036], p < 0.001 |
+| `proximity-phrase` | `default` | none | `prefix-all+split-beside` at `default` | **-9.3** [-14.1, -4.8], p < 0.001 | **-4.2** [-7.0, -1.6], p 0.0026 | **-3.5** [-6.1, -1.0], p 0.0075 | **-0.073** [-0.104, -0.043], p < 0.001 | **-0.057** [-0.082, -0.033], p < 0.001 |
+| `proximity-near-10@0.25` | `default` | none | `prefix-all+split-beside` at `default` | **-8.0** [-11.8, -4.5], p < 0.001 | **-3.2** [-5.8, -1.0], p 0.013 | **-2.2** [-4.5, -0.3], p 0.039 | **-0.058** [-0.083, -0.035], p < 0.001 | **-0.048** [-0.068, -0.030], p < 0.001 |
+| `prefix-identifiers` | `default` | none | `prefix-all+split-beside` at `default` | **-6.1** [-9.6, -2.9], p < 0.001 | **-2.9** [-5.4, -0.6], p 0.021 | **-2.9** [-5.1, -1.0], p 0.0063 | **-0.050** [-0.072, -0.028], p < 0.001 | **-0.046** [-0.066, -0.028], p < 0.001 |
+| `prefix-all` | `default` | none | `prefix-all+split-beside` at `default` | -1.6 [-4.8, +1.6], p 0.34 | -1.9 [-3.8, +0.0], p 0.065 | **-2.2** [-4.2, -0.6], p 0.0078 | -0.019 [-0.040, +0.001], p 0.063 | -0.015 [-0.031, +0.001], p 0.063 |
+| `split-tokens` | `default` | none | `prefix-all+split-beside` at `default` | -2.2 [-4.8, +0.3], p 0.12 | -2.2 [-4.5, +0.0], p 0.057 | **-1.9** [-3.8, -0.3], p 0.039 | **-0.023** [-0.042, -0.005], p 0.012 | **-0.021** [-0.037, -0.006], p 0.0053 |
+| `split-tokens+identifiers-0` | `default` | none | `prefix-all+split-beside` at `default` | -1.6 [-4.2, +1.0], p 0.24 | **-2.6** [-4.8, -0.3], p 0.035 | **-2.2** [-4.2, -0.6], p 0.021 | **-0.022** [-0.040, -0.004], p 0.019 | **-0.021** [-0.037, -0.006], p 0.0056 |
+| `prefix-all+split-tokens+identifiers-0` | `default` | none | `prefix-all+split-beside` at `default` | +0.3 [+0.0, +1.0], p 0.5 | -0.3 [-1.3, +0.6], p 0.62 | +0.0 [+0.0, +0.0], p 1 | +0.001 [-0.003, +0.005], p 0.85 | +0.000 [-0.002, +0.003], p 0.83 |
+| `prefix-all+split-tokens` | `default` | none | `prefix-all+split-beside` at `default` | +0.0 [-1.0, +1.0], p 1 | +0.0 [-1.0, +1.0], p 1 | +0.0 [+0.0, +0.0], p 1 | +0.000 [-0.005, +0.005], p 0.88 | +0.000 [-0.003, +0.004], p 0.97 |
+| `prefix-all+split-beside+identifiers-0` | `default` | none | `prefix-all+split-beside` at `default` | +0.0 [+0.0, +0.0], p 1 | -0.6 [-1.6, +0.0], p 0.25 | +0.0 [+0.0, +0.0], p 1 | -0.000 [-0.003, +0.002], p 0.72 | -0.001 [-0.004, +0.003], p 0.73 |
+| `prefix-all+identifiers-1` | `default` | none | `prefix-all+split-beside` at `default` | -1.9 [-4.8, +1.0], p 0.21 | -1.6 [-3.5, +0.0], p 0.07 | **-2.2** [-4.2, -0.3], p 0.021 | **-0.021** [-0.040, -0.002], p 0.032 | **-0.021** [-0.037, -0.006], p 0.0065 |
+| `prefix-all+split-beside+content-words` | `default` | none | `prefix-all+split-beside` at `default` | -0.6 [-2.6, +1.3], p 0.55 | -0.3 [-1.9, +1.3], p 0.73 | -0.3 [-1.0, +0.0], p 0.5 | -0.005 [-0.018, +0.006], p 0.39 | -0.005 [-0.015, +0.005], p 0.39 |
+| `prefix-all+split-beside+stemmed` | `default` | none | `prefix-all+split-beside` at `default` | +0.0 [-3.5, +3.5], p 1 | -1.0 [-3.8, +1.9], p 0.5 | -1.0 [-3.2, +1.0], p 0.39 | -0.003 [-0.027, +0.022], p 0.84 | -0.008 [-0.030, +0.013], p 0.45 |
+| `prefix-all+split-beside+identifiers-0.5` | `default` | none | `prefix-all+split-beside` at `default` | -1.0 [-2.6, +0.3], p 0.22 | -0.6 [-1.9, +0.6], p 0.38 | -0.6 [-1.6, +0.0], p 0.25 | **-0.010** [-0.019, -0.002], p 0.016 | **-0.009** [-0.017, -0.003], p 0.0099 |
+| `prefix-all+split-beside+news-0.8` | `default` | none | `prefix-all+split-beside` at `default` | +0.0 [-1.3, +1.3], p 1 | +0.0 [+0.0, +0.0], p 1 | +0.0 [+0.0, +0.0], p 1 | +0.000 [-0.006, +0.007], p 0.9 | +0.001 [-0.005, +0.006], p 0.77 |
+| `prefix-all+split-beside+content-words+news-0.8` | `default` | none | `prefix-all+split-beside` at `default` | -0.3 [-2.6, +1.9], p 0.79 | -0.6 [-2.6, +1.0], p 0.51 | -0.3 [-1.0, +0.0], p 0.5 | -0.004 [-0.018, +0.009], p 0.6 | -0.003 [-0.015, +0.008], p 0.61 |
+| `news-0.8` | `default` | none | `prefix-all+split-beside` at `default` | **-8.0** [-12.1, -4.2], p < 0.001 | **-2.6** [-4.8, -0.3], p 0.035 | **-2.2** [-4.5, -0.3], p 0.039 | **-0.059** [-0.084, -0.034], p < 0.001 | **-0.048** [-0.068, -0.029], p < 0.001 |
+| `content-words+news-0.8` | `default` | none | `prefix-all+split-beside` at `default` | **-5.8** [-9.6, -2.2], p 0.0026 | **-2.6** [-5.1, -0.3], p 0.035 | **-2.6** [-4.5, -0.6], p 0.012 | **-0.041** [-0.066, -0.018], p 0.0014 | **-0.038** [-0.058, -0.020], p < 0.001 |
+
+#### Within a token budget
+
+Recall within the first 1,000, 2,000 and 4,000 estimated tokens (characters / 4) of the text returned, the results read whole and in order: a case counts when the result that first answers it ends within the budget (#575). Context: the estimated tokens of all the text returned per question (each chunk's content); to the first hit: up to and including the first result that answers. In brackets: the 95% interval. Against: the shipped search, the difference in points and the p-value of McNemar's test (mid-p), **bold** when significant.
+
+| configuration | chunking | context tokens / q | tokens to first hit | within 1,000 | within 2,000 | within 4,000 | against | 1,000 | 2,000 | 4,000 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `prefix-all+split-beside` | `default` | 3,527 [3,377, 3,681] | 1,409 [1,288, 1,538] | 44.4% [39.0, 49.8] | 72.2% [67.4, 77.3] | 91.4% [88.2, 94.2] | - | - | - | - |
+| `bm25` | `default` | 3,425 [3,287, 3,572] | 1,429 [1,307, 1,562] | 40.3% [34.8, 45.7] | 70.3% [65.2, 75.4] | 89.8% [86.3, 93.0] | `prefix-all+split-beside` at `default` | **-4.2** [-8.0, -0.3], p 0.044 | -1.9 [-5.4, +1.6], p 0.28 | -1.6 [-4.5, +1.3], p 0.29 |
+| `content-words` | `default` | 3,326 [3,185, 3,471] | 1,364 [1,248, 1,484] | 40.3% [34.8, 45.7] | 72.5% [67.4, 77.3] | 89.5% [85.9, 93.0] | `prefix-all+split-beside` at `default` | -4.2 [-8.3, +0.0], p 0.054 | +0.3 [-3.5, +4.2], p 0.87 | -1.9 [-4.5, +0.6], p 0.14 |
+| `clean-tokens` | `default` | 3,464 [3,321, 3,615] | 1,423 [1,296, 1,556] | 41.2% [35.8, 46.7] | 71.6% [66.5, 76.4] | 89.8% [86.3, 93.0] | `prefix-all+split-beside` at `default` | -3.2 [-7.0, +0.3], p 0.099 | -0.6 [-3.8, +2.2], p 0.69 | -1.6 [-4.5, +1.3], p 0.29 |
+| `stemmed` | `default` | 3,494 [3,361, 3,638] | 1,396 [1,265, 1,532] | 44.4% [39.0, 49.8] | 71.9% [66.8, 76.7] | 88.2% [84.4, 91.7] | `prefix-all+split-beside` at `default` | +0.0 [-4.5, +4.5], p 1 | -0.3 [-4.2, +3.5], p 0.87 | **-3.2** [-6.1, -0.6], p 0.027 |
+| `content-words+clean-tokens` | `default` | 3,373 [3,227, 3,523] | 1,385 [1,264, 1,510] | 40.9% [35.5, 46.3] | 72.2% [67.1, 77.3] | 90.1% [86.6, 93.3] | `prefix-all+split-beside` at `default` | -3.5 [-7.3, +0.3], p 0.073 | +0.0 [-3.5, +3.5], p 1 | -1.3 [-3.5, +1.0], p 0.27 |
+| `content-words+clean-tokens+stemmed` | `default` | 3,490 [3,348, 3,637] | 1,405 [1,281, 1,536] | 43.5% [38.0, 48.9] | 73.8% [68.7, 78.6] | 90.1% [86.6, 93.3] | `prefix-all+split-beside` at `default` | -1.0 [-5.4, +3.5], p 0.68 | +1.6 [-1.9, +5.1], p 0.39 | -1.3 [-3.8, +1.3], p 0.36 |
+| `identifiers-0.5` | `default` | 3,640 [3,493, 3,792] | 1,434 [1,306, 1,566] | 41.5% [36.1, 47.0] | 69.7% [64.5, 74.8] | 89.1% [85.6, 92.3] | `prefix-all+split-beside` at `default` | -2.9 [-6.1, +0.3], p 0.076 | -2.6 [-5.8, +0.6], p 0.12 | -2.2 [-4.8, +0.0], p 0.077 |
+| `content-words+identifiers-0.5` | `default` | 3,496 [3,348, 3,653] | 1,411 [1,286, 1,538] | 41.2% [35.8, 46.7] | 71.6% [66.5, 76.4] | 90.4% [86.9, 93.6] | `prefix-all+split-beside` at `default` | **-3.2** [-6.4, -0.3], p 0.043 | -0.6 [-3.5, +2.2], p 0.66 | -1.0 [-2.9, +1.0], p 0.34 |
+| `heading-10` | `default` | 3,426 [3,288, 3,571] | 1,432 [1,308, 1,565] | 40.6% [35.1, 46.3] | 70.0% [64.9, 75.1] | 90.1% [86.6, 93.3] | `prefix-all+split-beside` at `default` | -3.8 [-7.7, +0.0], p 0.06 | -2.2 [-5.4, +1.0], p 0.18 | -1.3 [-4.2, +1.6], p 0.38 |
+| `proximity-phrase` | `default` | 3,358 [3,217, 3,505] | 1,382 [1,258, 1,512] | 41.5% [36.1, 47.0] | 70.3% [65.2, 75.4] | 88.5% [85.0, 92.0] | `prefix-all+split-beside` at `default` | -2.9 [-7.3, +1.6], p 0.21 | -1.9 [-5.8, +1.9], p 0.34 | -2.9 [-5.8, +0.0], p 0.064 |
+| `proximity-near-10@0.25` | `default` | 3,389 [3,249, 3,536] | 1,400 [1,278, 1,529] | 41.9% [36.4, 47.3] | 70.9% [65.8, 75.7] | 89.8% [86.3, 93.0] | `prefix-all+split-beside` at `default` | -2.6 [-6.4, +1.3], p 0.21 | -1.3 [-4.8, +2.2], p 0.5 | -1.6 [-4.2, +1.0], p 0.24 |
+| `prefix-identifiers` | `default` | 3,330 [3,198, 3,467] | 1,372 [1,251, 1,497] | 41.5% [36.1, 47.3] | 70.0% [64.9, 75.1] | 90.1% [86.6, 93.3] | `prefix-all+split-beside` at `default` | -2.9 [-6.4, +0.3], p 0.099 | -2.2 [-5.8, +1.0], p 0.2 | -1.3 [-3.8, +1.3], p 0.33 |
+| `prefix-all` | `default` | 3,463 [3,322, 3,608] | 1,360 [1,241, 1,485] | 43.8% [38.3, 49.5] | 71.6% [66.5, 76.4] | 90.4% [86.9, 93.6] | `prefix-all+split-beside` at `default` | -0.6 [-3.8, +2.6], p 0.7 | -0.6 [-3.5, +2.2], p 0.66 | -1.0 [-3.5, +1.6], p 0.45 |
+| `split-tokens` | `default` | 3,527 [3,378, 3,682] | 1,386 [1,260, 1,519] | 43.1% [37.7, 48.9] | 72.5% [67.4, 77.3] | 89.5% [85.9, 92.7] | `prefix-all+split-beside` at `default` | -1.3 [-4.5, +1.9], p 0.44 | +0.3 [-2.6, +3.2], p 0.83 | -1.9 [-4.2, +0.3], p 0.12 |
+| `split-tokens+identifiers-0` | `default` | 3,445 [3,298, 3,603] | 1,362 [1,238, 1,488] | 44.1% [38.7, 49.8] | 72.2% [67.1, 77.3] | 89.1% [85.6, 92.7] | `prefix-all+split-beside` at `default` | -0.3 [-3.5, +2.9], p 0.84 | +0.0 [-2.6, +2.6], p 1 | -2.2 [-4.8, +0.0], p 0.077 |
+| `prefix-all+split-tokens+identifiers-0` | `default` | 3,484 [3,334, 3,638] | 1,394 [1,273, 1,525] | 44.7% [39.3, 50.5] | 72.8% [67.7, 77.6] | 91.7% [88.5, 94.6] | `prefix-all+split-beside` at `default` | +0.3 [+0.0, +1.0], p 0.5 | +0.6 [-0.6, +1.9], p 0.38 | +0.3 [+0.0, +1.0], p 0.5 |
+| `prefix-all+split-tokens` | `default` | 3,544 [3,396, 3,699] | 1,418 [1,294, 1,551] | 44.4% [38.7, 49.8] | 72.2% [67.1, 77.0] | 91.0% [87.9, 93.9] | `prefix-all+split-beside` at `default` | +0.0 [-1.3, +1.3], p 1 | +0.0 [-1.3, +1.3], p 1 | -0.3 [-1.0, +0.0], p 0.5 |
+| `prefix-all+split-beside+identifiers-0` | `default` | 3,462 [3,315, 3,616] | 1,392 [1,271, 1,520] | 44.7% [39.3, 50.5] | 72.8% [68.0, 78.0] | 91.7% [88.5, 94.6] | `prefix-all+split-beside` at `default` | +0.3 [+0.0, +1.0], p 0.5 | +0.6 [+0.0, +1.6], p 0.25 | +0.3 [+0.0, +1.0], p 0.5 |
+| `prefix-all+identifiers-1` | `default` | 3,899 [3,739, 4,061] | 1,455 [1,325, 1,590] | 42.2% [36.7, 47.6] | 68.4% [63.3, 73.5] | 88.2% [84.7, 91.7] | `prefix-all+split-beside` at `default` | -2.2 [-4.8, +0.3], p 0.096 | **-3.8** [-7.3, -0.6], p 0.024 | **-3.2** [-5.8, -1.0], p 0.0074 |
+| `prefix-all+split-beside+content-words` | `default` | 3,413 [3,268, 3,565] | 1,387 [1,267, 1,512] | 43.8% [38.3, 49.5] | 72.8% [67.7, 77.6] | 92.3% [89.1, 95.2] | `prefix-all+split-beside` at `default` | -0.6 [-2.9, +1.6], p 0.61 | +0.6 [-1.6, +2.9], p 0.58 | +1.0 [+0.0, +2.2], p 0.12 |
+| `prefix-all+split-beside+stemmed` | `default` | 3,581 [3,435, 3,729] | 1,405 [1,274, 1,546] | 44.4% [38.7, 49.8] | 72.8% [67.7, 77.6] | 89.5% [85.9, 92.7] | `prefix-all+split-beside` at `default` | +0.0 [-3.5, +3.5], p 1 | +0.6 [-2.9, +4.2], p 0.74 | -1.9 [-4.8, +1.0], p 0.21 |
+| `prefix-all+split-beside+identifiers-0.5` | `default` | 3,792 [3,638, 3,952] | 1,501 [1,360, 1,647] | 42.8% [37.4, 48.2] | 68.0% [62.9, 73.2] | 88.2% [84.7, 91.7] | `prefix-all+split-beside` at `default` | -1.6 [-3.8, +0.6], p 0.18 | **-4.2** [-7.0, -1.6], p 0.0013 | **-3.2** [-5.1, -1.3], p < 0.001 |
+| `prefix-all+split-beside+news-0.8` | `default` | 3,569 [3,418, 3,725] | 1,442 [1,316, 1,575] | 43.5% [38.0, 49.2] | 71.2% [66.5, 76.4] | 90.1% [86.6, 93.3] | `prefix-all+split-beside` at `default` | -1.0 [-2.6, +0.6], p 0.29 | -1.0 [-2.6, +0.3], p 0.22 | -1.3 [-2.6, -0.3], p 0.062 |
+| `prefix-all+split-beside+content-words+news-0.8` | `default` | 3,461 [3,316, 3,614] | 1,411 [1,290, 1,538] | 42.8% [37.4, 48.2] | 71.9% [66.8, 76.7] | 92.3% [89.1, 95.2] | `prefix-all+split-beside` at `default` | -1.6 [-4.2, +0.6], p 0.21 | -0.3 [-2.9, +1.9], p 0.8 | +1.0 [+0.0, +2.2], p 0.12 |
+| `news-0.8` | `default` | 3,462 [3,321, 3,609] | 1,431 [1,309, 1,557] | 39.6% [34.2, 45.1] | 69.3% [64.2, 74.4] | 90.1% [86.6, 93.3] | `prefix-all+split-beside` at `default` | **-4.8** [-8.9, -1.0], p 0.02 | -2.9 [-6.4, +0.6], p 0.11 | -1.3 [-4.2, +1.6], p 0.38 |
+| `content-words+news-0.8` | `default` | 3,360 [3,220, 3,506] | 1,374 [1,258, 1,497] | 39.9% [34.5, 45.4] | 71.9% [66.8, 76.7] | 89.5% [85.9, 93.0] | `prefix-all+split-beside` at `default` | **-4.5** [-8.6, -0.3], p 0.036 | -0.3 [-4.5, +3.8], p 0.88 | -1.9 [-4.5, +0.6], p 0.14 |
 <!-- /bench -->

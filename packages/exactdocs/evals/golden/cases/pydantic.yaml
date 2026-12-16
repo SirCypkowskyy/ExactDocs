@@ -1182,3 +1182,707 @@ cases:
   expected_output:
     hits: []
     reference: No pinned version of the Pydantic documentation mentions MessagePack.
+
+# Added for #746 after the split (held out): written from the pinned docs, nobody tuned on them.
+- name: 'pydantic v1.10.22: Which class do I subclass to write a model parameterized by a TypeVar?'
+  inputs:
+    project: pydantic
+    version: v1.10.22
+    query: 'Which class do I subclass to write a model parameterized by a TypeVar?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v1.10.22, article: docs/usage/models.md, heading_path: [Generic Models]}
+    reference: >-
+      Inherit from pydantic.generics.GenericModel together with typing.Generic, passing the TypeVar
+      instances to Generic, and use the TypeVars as the field annotations.
+    facts:
+    - the model inherits from pydantic.generics.GenericModel
+    - it also inherits from typing.Generic, parameterized with the TypeVar instances
+    extra_facts:
+    - the TypeVars are used as annotations where other types should be substituted
+    - pydantic generates a cached concrete BaseModel with create_model, so there is essentially no overhead
+
+- name: 'pydantic v1.10.22: When calling .dict() on a model with a list of submodels, what key drops one field from every item?'
+  inputs:
+    project: pydantic
+    version: v1.10.22
+    query: 'When calling .dict() on a model with a list of submodels, what key drops one field from every item?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v1.10.22, article: docs/usage/exporting_models.md, heading_path: [Advanced include and exclude]}
+    reference: >-
+      Use the special key '__all__' in the exclude dictionary for the list field; otherwise dict()
+      expects integer keys to pick list elements one by one. The same works for json() and copy().
+    facts:
+    - the '__all__' key applies the exclusion to every member of the list or tuple
+    extra_facts:
+    - otherwise integer keys select individual list or tuple elements
+    - the same holds for the json and copy methods
+
+- name: 'pydantic v1.10.22: Which BaseSettings option splits an env var like DB__HOST into a nested model value?'
+  inputs:
+    project: pydantic
+    version: v1.10.22
+    query: 'Which BaseSettings option splits an env var like DB__HOST into a nested model value?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v1.10.22, article: docs/usage/settings.md, heading_path: [Parsing environment variable values]}
+    reference: >-
+      The env_nested_delimiter setting (for example '__') in Config, or the _env_nested_delimiter
+      keyword argument at instantiation; FOO__BAR__BAZ=123 becomes FOO={'BAR': {'BAZ': 123}}.
+    facts:
+    - the env_nested_delimiter config setting
+    extra_facts:
+    - it can also be passed as the _env_nested_delimiter keyword argument on instantiation
+    - nested variables take precedence over the top-level variable's JSON value
+
+- name: 'pydantic v1.10.22: How do I build a model class at runtime when its fields are only known then?'
+  inputs:
+    project: pydantic
+    version: v1.10.22
+    query: 'How do I build a model class at runtime when its fields are only known then?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v1.10.22, article: docs/usage/models.md, heading_path: [Dynamic model creation]}
+    reference: >-
+      Call create_model with the model name and the fields as keyword arguments, each either a
+      (type, default) tuple or just a default; __config__ and __base__ customise it and
+      __validators__ adds validators.
+    facts:
+    - call create_model to create the model on the fly
+    - each field is given as a (type, default value) tuple or just a default value
+    extra_facts:
+    - the __config__ and __base__ keyword arguments customise the model or extend a base model
+    - validators can be added with a dict passed to __validators__
+
+- name: 'pydantic v1.10.22: With @validate_arguments, can I check a set of arguments without the function actually running?'
+  inputs:
+    project: pydantic
+    version: v1.10.22
+    query: 'With @validate_arguments, can I check a set of arguments without the function actually running?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v1.10.22, article: docs/usage/validation_decorator.md, heading_path: [Validate without calling the function]}
+    reference: >-
+      Yes. Call the validate method bound to the decorated function; by default validation happens by
+      calling the function itself.
+    facts:
+    - yes, call the validate method bound to the decorated function
+    extra_facts:
+    - by default arguments are validated by calling the decorated function
+
+- name: 'pydantic v1.10.22: How do I control how .json() encodes a type such as timedelta for one model?'
+  inputs:
+    project: pydantic
+    version: v1.10.22
+    query: 'How do I control how .json() encodes a type such as timedelta for one model?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v1.10.22, article: docs/usage/exporting_models.md, heading_path: [model.json(...), json_encoders]}
+    reference: >-
+      Set json_encoders in the model's Config: a dict whose keys are types (or type names for forward
+      references) and whose values are functions serialising that type. timedelta defaults to a float
+      of total seconds; timedelta_isoformat gives ISO 8601.
+    facts:
+    - set the json_encoders property in the model's Config
+    - its keys are types (or names of types) and its values are functions that serialise that type
+    extra_facts:
+    - by default timedelta is encoded as a float of total seconds; timedelta_isoformat is an ISO 8601 alternative
+    - json_encoders are merged on inheritance, the child's encoders taking precedence
+
+- name: 'pydantic v1.10.22: Why does dict(model) leave nested models as model objects when .dict() converts them?'
+  inputs:
+    project: pydantic
+    version: v1.10.22
+    query: 'Why does dict(model) leave nested models as model objects when .dict() converts them?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v1.10.22, article: docs/usage/exporting_models.md, heading_path: [dict(model) and iteration]}
+    reference: >-
+      dict(model) and iterating over the model return the raw field values, so sub-models are not
+      converted to dictionaries, unlike .dict(), which converts them recursively.
+    facts:
+    - dict(model) and iterating over a model return the raw field values
+    - so sub-models are not converted to dictionaries
+
+- name: 'pydantic v1.10.22: Why did a field with no type hint move after the annotated fields in my model?'
+  inputs:
+    project: pydantic
+    version: v1.10.22
+    query: 'Why did a field with no type hint move after the annotated fields in my model?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v1.10.22, article: docs/usage/models.md, heading_path: [Field Ordering]}
+    reference: >-
+      Since v1.0 every annotated field (annotation-only or with a default) comes before every field
+      without an annotation; within each group the definition order is kept. This is a Python
+      limitation, so annotate all fields to keep the order.
+    facts:
+    - all fields with annotations precede all fields without an annotation
+    - within each group fields stay in the order they were defined
+    extra_facts:
+    - this is due to limitations of Python
+    - adding type annotations to all fields is recommended to preserve the order
+    - validation runs in field order, so validators can only access earlier fields
+
+- name: 'pydantic v1.10.22: Does stricturl still accept a quote_plus argument in 1.10?'
+  inputs:
+    project: pydantic
+    version: v1.10.22
+    query: 'Does stricturl still accept a quote_plus argument in 1.10?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v1.10.22, article: docs/usage/types.md, heading_path: [Pydantic Types, URLs]}
+    reference: >-
+      No. stricturl only took the optional quote_plus argument in v1.10.0 and v1.10.1 (where URL
+      components were sometimes percent encoded); it was removed in v1.10.2.
+    facts:
+    - no, quote_plus was removed in v1.10.2
+    - it was only accepted in v1.10.0 and v1.10.1
+    extra_facts:
+    - in those versions URL components were percent encoded in some cases
+
+- name: 'pydantic v1.10.22: What did 1.10 add for refusing infinity and NaN in float fields?'
+  inputs:
+    project: pydantic
+    version: v1.10.22
+    query: 'What did 1.10 add for refusing infinity and NaN in float fields?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v1.10.22, article: docs/usage/model_config.md, heading_path: [Options]}
+    - {version: v1.10.22, article: docs/usage/types.md, heading_path: [Constrained Types, Arguments to confloat], alternative: true}
+    reference: >-
+      v1.10 added allow_inf_nan (a Config option and a confloat argument); it defaults to True, and
+      setting it to False rejects +inf, -inf and NaN, for compatibility with JSON.
+    facts:
+    - the allow_inf_nan setting was added in v1.10
+    - setting it to False disallows +inf, -inf and NaN values
+    extra_facts:
+    - it defaults to True
+    - False is meant for compatibility with JSON
+
+- name: 'pydantic v1.10.22: How do I generate aliases for all fields automatically, and can mypy flag when that breaks __init__ type checking?'
+  inputs:
+    project: pydantic
+    version: v1.10.22
+    query: 'How do I generate aliases for all fields automatically, and can mypy flag when that breaks __init__ type checking?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v1.10.22, article: docs/usage/model_config.md, heading_path: [Alias Generator]}
+    - {version: v1.10.22, article: docs/usage/model_config.md, heading_path: [Options], alternative: true}
+    - {version: v1.10.22, article: docs/mypy_plugin.md, heading_path: ['Optional Capabilities:', Prevent the use of required dynamic aliases]}
+    reference: >-
+      Set alias_generator in Config to a callable that maps a field name to its alias. With the mypy
+      plugin setting warn_required_dynamic_aliases = True, mypy reports an error whenever an alias
+      generator is used on a model with allow_population_by_field_name=False, since mypy then treats
+      every __init__ argument as optional.
+    facts:
+    - set alias_generator in Config to a callable that takes a field name and returns an alias
+    - the mypy plugin setting warn_required_dynamic_aliases reports an error when an alias generator is used with allow_population_by_field_name=False
+    extra_facts:
+    - with such aliases mypy treats all __init__ arguments as optional
+    - to_lower_camel generates lower camel case aliases
+
+- name: 'pydantic v1.10.22: How do I keep a password out of logs and still load it into settings from a Docker secret?'
+  inputs:
+    project: pydantic
+    version: v1.10.22
+    query: 'How do I keep a password out of logs and still load it into settings from a Docker secret?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v1.10.22, article: docs/usage/types.md, heading_path: [Pydantic Types, Secret Types]}
+    - {version: v1.10.22, article: docs/usage/settings.md, heading_path: [Secret Support, 'Use Case: Docker Secrets']}
+    reference: >-
+      Type the field as SecretStr (or SecretBytes), which keeps it out of logging and tracebacks, and
+      set secrets_dir = '/run/secrets' in the BaseSettings Config, Docker's default mount point; then
+      create the secret with docker secret create and pass it with --secret.
+    facts:
+    - use SecretStr (or SecretBytes) so the value is not visible in logging or tracebacks
+    - set secrets_dir in the settings Config to /run/secrets, where Docker mounts secrets by default
+    extra_facts:
+    - secret types are formatted as '**********' on conversion to JSON
+    - the secret is created with docker secret create and supplied with --secret on docker service create
+
+- name: 'pydantic v2.5.3: How can I tell a pydantic dataclass apart from a plain stdlib one, since is_dataclass is True for both?'
+  inputs:
+    project: pydantic
+    version: v2.5.3
+    query: 'How can I tell a pydantic dataclass apart from a plain stdlib one, since is_dataclass is True for both?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v2.5.3, article: docs/concepts/dataclasses.md, heading_path: [Stdlib dataclasses and Pydantic dataclasses, Checking if a dataclass is a pydantic dataclass]}
+    reference: >-
+      Use pydantic.dataclasses.is_pydantic_dataclass, which is True only for pydantic dataclasses;
+      dataclasses.is_dataclass is True for both.
+    facts:
+    - pydantic.dataclasses.is_pydantic_dataclass checks specifically for a pydantic dataclass
+
+- name: 'pydantic v2.5.3: My model annotates a field with a class defined further down; what do I call once that class exists?'
+  inputs:
+    project: pydantic
+    version: v2.5.3
+    query: 'My model annotates a field with a class defined further down; what do I call once that class exists?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v2.5.3, article: docs/concepts/models.md, heading_path: [Rebuild model schema]}
+    - {version: v2.5.3, article: docs/errors/usage_errors.md, heading_path: [Class not fully defined], alternative: true}
+    reference: >-
+      Call Model.model_rebuild() after defining the referenced class; until then Pydantic raises a
+      class-not-fully-defined error. model_rebuild() replaces v1's update_forward_refs().
+    facts:
+    - call model_rebuild() on the model after the referenced class is defined
+    extra_facts:
+    - model_rebuild() replaced update_forward_refs() from V1
+    - on the outermost model it builds the schema for all nested levels, so every type must be ready
+    - before that, using the model raises a class-not-fully-defined PydanticUserError
+
+- name: 'pydantic v2.5.3: How do I get the real value of a SecretStr into model_dump_json output?'
+  inputs:
+    project: pydantic
+    version: v2.5.3
+    query: 'How do I get the real value of a SecretStr into model_dump_json output?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v2.5.3, article: docs/examples/secrets.md, heading_path: [Serialize SecretStr and SecretBytes as plain-text]}
+    reference: >-
+      Add a field_serializer for the secret fields with when_used='json' that returns
+      v.get_secret_value(); by default secrets are dumped to JSON as '**********'.
+    facts:
+    - add a field_serializer for the secret field with when_used='json'
+    - the serializer returns the value's get_secret_value()
+    extra_facts:
+    - by default SecretStr and SecretBytes are serialized as '**********' in JSON
+    - model_dump() still shows the masked secret
+
+- name: 'pydantic v2.5.3: How do I replace the default text of validation errors with my own wording?'
+  inputs:
+    project: pydantic
+    version: v2.5.3
+    query: 'How do I replace the default text of validation errors with my own wording?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v2.5.3, article: docs/errors/errors.md, heading_path: [Error messages, Customize error messages]}
+    reference: >-
+      Write a custom error handler: catch the ValidationError, loop over e.errors(), and for each
+      error whose type has a custom message, replace its msg (formatted with the error's ctx if any).
+    facts:
+    - write a custom error handler that goes over the ValidationError's errors()
+    - look up a custom message by each error's type and replace the error's msg with it
+    extra_facts:
+    - the custom message can be formatted with the error's ctx
+
+- name: 'pydantic v2.5.3: How do I ship a package that hooks into every validation call, e.g. to log failures?'
+  inputs:
+    project: pydantic
+    version: v2.5.3
+    query: 'How do I ship a package that hooks into every validation call, e.g. to log failures?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v2.5.3, article: docs/concepts/plugins.md, heading_path: []}
+    - {version: v2.5.3, article: docs/concepts/plugins.md, heading_path: [Build a plugin]}
+    reference: >-
+      Write a Pydantic plugin (experimental): expose it through a Python entry point in the pydantic
+      group of pyproject.toml, wrap validate_python, validate_json or validate_strings, and implement
+      on_enter, on_success and on_error (called when validation fails).
+    facts:
+    - the plugin is installed through a Python entry point in the pydantic group
+    - the plugin wraps validate_python, validate_json or validate_strings
+    - it implements the on_enter, on_success and on_error callbacks; on_error is called when validation fails
+    extra_facts:
+    - plugin support is experimental and may change in minor releases
+    - users pass settings to plugins with plugin_settings in the model config
+    - the order plugins are loaded in is not guaranteed
+
+- name: 'pydantic v2.5.3: I passed a list into a model, but the attribute is a different list object; why?'
+  inputs:
+    project: pydantic
+    version: v2.5.3
+    query: 'I passed a list into a model, but the attribute is a different list object; why?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v2.5.3, article: docs/concepts/models.md, heading_path: [Attribute copies]}
+    - {version: v2.5.3, article: docs/migration.md, heading_path: [Migration guide, Changes to pydantic.BaseModel], alternative: true}
+    reference: >-
+      Arguments passed to the constructor are in many cases copied so that they can be validated and,
+      where necessary, coerced. Models passed in are used as is unless revalidate_instances is
+      'always'.
+    facts:
+    - constructor arguments are often copied to perform validation and, where necessary, coercion
+    extra_facts:
+    - models passed as arguments are used as is, not copied
+    - setting revalidate_instances to 'always' overrides that
+
+- name: 'pydantic v2.5.3: Can a 2.x minor release change the wording of error messages, and what should my code check instead?'
+  inputs:
+    project: pydantic
+    version: v2.5.3
+    query: 'Can a 2.x minor release change the wording of error messages, and what should my code check instead?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v2.5.3, article: docs/version-policy.md, heading_path: [Pydantic V2]}
+    reference: >-
+      Yes. Changing the msg, ctx and loc fields of ValidationError errors is not considered a
+      breaking change and may happen in minor releases; the error type will not change, so code
+      that parses errors should use type.
+    facts:
+    - yes, changes to the msg, ctx and loc of ValidationError errors are not breaking and may occur in minor releases
+    - the error type will not change, so code should check type
+    extra_facts:
+    - V2 minor releases make no intentional breaking changes
+    - deprecated methods are not removed until V3
+
+- name: 'pydantic v2.5.3: What happened to pydantic.generics.GenericModel in v2?'
+  inputs:
+    project: pydantic
+    version: v2.5.3
+    query: 'What happened to pydantic.generics.GenericModel in v2?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v2.5.3, article: docs/migration.md, heading_path: [Migration guide, Changes to pydantic.generics.GenericModel]}
+    reference: >-
+      It was removed as no longer necessary: a generic model now subclasses BaseModel and
+      Generic directly, as in class MyGenericModel(BaseModel, Generic[T]).
+    facts:
+    - GenericModel has been removed
+    - generic models now subclass BaseModel and Generic[T] directly
+    extra_facts:
+    - type parameters of a V2 generic model cannot be V1 models
+    - isinstance checks against parametrized generics are discouraged; subclass the parametrized class instead
+
+- name: 'pydantic v2.5.3: After upgrading, passing an HttpUrl field where a str is expected breaks; what changed?'
+  inputs:
+    project: pydantic
+    version: v2.5.3
+    query: 'After upgrading, passing an HttpUrl field where a str is expected breaks; what changed?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v2.5.3, article: docs/migration.md, heading_path: [Migration guide, Url and Dsn types in pydantic.networks no longer inherit from str]}
+    reference: >-
+      In v2 the Url and Dsn types no longer inherit from str; they are built on new Url and
+      MultiHostUrl classes, so convert them with str(url). Validation now uses Rust's url crate and
+      appends a slash when there is no path.
+    facts:
+    - Url and Dsn types no longer inherit from str
+    - convert them with str(url) to pass them to APIs that expect a str
+    extra_facts:
+    - they are built on new Url and MultiHostUrl classes using Annotated
+    - URL validation uses Rust's url crate and appends a slash when no path is given
+
+- name: 'pydantic v2.5.3: Where is the Color type now that I have moved to v2?'
+  inputs:
+    project: pydantic
+    version: v2.5.3
+    query: 'Where is the Color type now that I have moved to v2?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v2.5.3, article: docs/migration.md, heading_path: [Migration guide, Color and Payment Card Numbers moved to pydantic-extra-types]}
+    - {version: v2.5.3, article: docs/migration.md, heading_path: [Moved in Pydantic V2], alternative: true}
+    reference: >-
+      It moved to the separately installed pydantic-extra-types package (pydantic.color becomes
+      pydantic_extra_types.color), together with the payment card number types.
+    facts:
+    - Color moved to the separate pydantic-extra-types package
+    extra_facts:
+    - the payment card number types moved there too
+
+- name: 'pydantic v2.5.3: What is the v2 name of @validate_arguments, and how do I require one argument to be greater than 10?'
+  inputs:
+    project: pydantic
+    version: v2.5.3
+    query: 'What is the v2 name of @validate_arguments, and how do I require one argument to be greater than 10?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v2.5.3, article: docs/migration.md, heading_path: [Migration guide, Changes to validators, '@validate_arguments has been renamed to @validate_call']}
+    - {version: v2.5.3, article: docs/concepts/validation_decorator.md, heading_path: [Using Field to describe function arguments]}
+    reference: >-
+      It is now @validate_call. Constrain a parameter with Field in an Annotated hint, e.g.
+      num: Annotated[int, Field(gt=10)]; Field is used as the default only with default_factory.
+    facts:
+    - '@validate_arguments has been renamed to @validate_call'
+    - annotate the parameter with Annotated[int, Field(gt=10)]
+    extra_facts:
+    - the v1 decorator's validate attribute (validating arguments without calling the function) was not kept
+    - Field is used as the default value only when default_factory is given
+    - alias can be used with the decorator as normal
+
+- name: 'pydantic v2.5.3: How do I stop one field from being reassigned, and how do I make the whole model read-only?'
+  inputs:
+    project: pydantic
+    version: v2.5.3
+    query: 'How do I stop one field from being reassigned, and how do I make the whole model read-only?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v2.5.3, article: docs/concepts/fields.md, heading_path: [Immutability]}
+    - {version: v2.5.3, article: docs/concepts/models.md, heading_path: [Faux immutability]}
+    reference: >-
+      Use Field(frozen=True) on the field; for the whole model set model_config['frozen'] = True
+      (ConfigDict(frozen=True)). Assignment then raises a ValidationError, though mutable values
+      such as a dict can still be changed in place.
+    facts:
+    - Field(frozen=True) prevents assigning a new value to that field
+    - model_config['frozen'] = True makes the whole model immutable
+    extra_facts:
+    - assigning then raises a ValidationError
+    - frozen replaces v1's allow_mutation = False config
+    - mutable values such as a dict field can still be changed in place
+
+- name: 'pydantic v2.14.3: Which annotation leaves a field out of the generated JSON schema?'
+  inputs:
+    project: pydantic
+    version: v2.14.3
+    query: 'Which annotation leaves a field out of the generated JSON schema?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v2.14.3, article: docs/concepts/json_schema.md, heading_path: [Customizing JSON Schema, SkipJsonSchema annotation]}
+    reference: >-
+      The SkipJsonSchema annotation (pydantic.json_schema.SkipJsonSchema) skips an included field, or
+      part of a field's specification, from the generated JSON schema.
+    facts:
+    - the SkipJsonSchema annotation
+    extra_facts:
+    - it can also skip only part of a field's specification
+
+- name: 'pydantic v2.14.3: My before validator accepts ints as well as strings; which argument fixes the input type shown in the JSON schema?'
+  inputs:
+    project: pydantic
+    version: v2.14.3
+    query: 'My before validator accepts ints as well as strings; which argument fixes the input type shown in the JSON schema?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v2.14.3, article: docs/concepts/validators.md, heading_path: [JSON Schema and field validators]}
+    - {version: v2.14.3, article: docs/concepts/json_schema.md, heading_path: [Customizing JSON Schema, WithJsonSchema annotation], alternative: true}
+    reference: >-
+      Pass json_schema_input_type to the field validator, e.g.
+      @field_validator('value', mode='before', json_schema_input_type=int | str). Without it Pydantic
+      uses the field type (Any for plain validators).
+    facts:
+    - the json_schema_input_type argument of the validator
+    extra_facts:
+    - if it is not given, the field type is used, except for plain validators where it defaults to Any
+
+- name: 'pydantic v2.14.3: How do I validate every record in a newline-delimited JSON file?'
+  inputs:
+    project: pydantic
+    version: v2.14.3
+    query: 'How do I validate every record in a newline-delimited JSON file?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v2.14.3, article: docs/examples/files.md, heading_path: [JSON lines files]}
+    reference: >-
+      Read the .jsonl file, split it into lines and validate each line with
+      Model.model_validate_json(line), giving a list of models.
+    facts:
+    - read the file and split it into lines
+    - validate each line with the model's model_validate_json
+    extra_facts:
+    - a .jsonl file is a sequence of JSON objects separated by newlines
+
+- name: 'pydantic v2.14.3: How do I make a field default to a value derived from another field the caller passed?'
+  inputs:
+    project: pydantic
+    version: v2.14.3
+    query: 'How do I make a field default to a value derived from another field the caller passed?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v2.14.3, article: docs/concepts/fields.md, heading_path: [Default values]}
+    reference: >-
+      Give the field a default_factory that takes one required argument; it receives the already
+      validated data as a dict, e.g. Field(default_factory=lambda data: data['email']). Only fields
+      defined earlier are in that data. Added in v2.10.
+    facts:
+    - use a default_factory that takes a single required argument
+    - that argument receives the already validated data as a dictionary
+    extra_facts:
+    - the data only holds fields defined before this one
+    - default factories taking validated data were added in v2.10
+
+- name: 'pydantic v2.14.3: What is a core schema, and where does a model class keep it?'
+  inputs:
+    project: pydantic
+    version: v2.14.3
+    query: 'What is a core schema, and where does a model class keep it?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v2.14.3, article: docs/internals/architecture.md, heading_path: [Model definition, 'Communicating between pydantic and pydantic-core: the core schema']}
+    reference: >-
+      A core schema is a structured, serializable Python dict (TypedDict definitions) describing
+      validation and serialization logic; it is how pydantic communicates with pydantic-core. A
+      model's core schema is set as its __pydantic_core_schema__ attribute.
+    facts:
+    - a structured, serializable Python dictionary describing validation and serialization logic
+    - it is the data structure used to communicate between pydantic and pydantic-core
+    - a model stores it in the __pydantic_core_schema__ attribute
+    extra_facts:
+    - every core schema has a required type key
+    - the GenerateSchema class generates core schemas
+    - custom core schemas cannot be defined
+
+- name: 'pydantic v2.14.3: How does Pydantic turn a string forward-reference annotation into a real type at runtime?'
+  inputs:
+    project: pydantic
+    version: v2.14.3
+    query: 'How does Pydantic turn a string forward-reference annotation into a real type at runtime?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v2.14.3, article: docs/internals/resolving_annotations.md, heading_path: [The challenges of runtime evaluation]}
+    - {version: v2.14.3, article: docs/internals/resolving_annotations.md, heading_path: [Resolving annotations at class definition], alternative: true}
+    reference: >-
+      It evaluates the forward reference with the built-in eval(), passing a global and a local
+      namespace, roughly as typing.get_type_hints() does.
+    facts:
+    - the forward reference is evaluated with the built-in eval() function
+    - eval() is given a global and a local namespace
+    extra_facts:
+    - the logic roughly follows typing.get_type_hints()
+
+- name: 'pydantic v2.14.3: If an experimental feature graduates, what happens to its experimental import path?'
+  inputs:
+    project: pydantic
+    version: v2.14.3
+    query: 'If an experimental feature graduates, what happens to its experimental import path?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v2.14.3, article: docs/version-policy.md, heading_path: [Experimental Features, Lifecycle of Experimental Features]}
+    reference: >-
+      The feature is copied to the main module (or gets a copy without the experimental_ prefix)
+      while the experimental version keeps working with a warning; later its code is replaced by a
+      stub that errors with instructions, and finally it is removed.
+    facts:
+    - the feature is copied to the main module (or a copy without the experimental_ prefix is created)
+    - the experimental version stays for a while but warns when used
+    - later its code is removed, leaving a stub with an error message and instructions
+    - finally the experimental version is removed entirely
+    extra_facts:
+    - an unsuccessful feature is removed with little notice, leaving an error stub
+
+- name: 'pydantic v2.14.3: What should I pass to create_model instead of __validators__ as of 2.14?'
+  inputs:
+    project: pydantic
+    version: v2.14.3
+    query: 'What should I pass to create_model instead of __validators__ as of 2.14?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v2.14.3, article: docs/concepts/models.md, heading_path: [Dynamic model creation]}
+    reference: >-
+      The __namespace__ argument, added in v2.14; unlike __validators__ it can add any attribute
+      (computed fields, properties, methods). __validators__ will be deprecated in v3.
+    facts:
+    - the __namespace__ argument, added in v2.14
+    extra_facts:
+    - __validators__ will be deprecated in v3
+    - __namespace__ can provide any attribute, such as computed fields, properties or methods
+    - namespace keys must not clash with field names
+
+- name: 'pydantic v2.14.3: How are pydantic-core releases tagged now that it lives in the pydantic repo, and since which version?'
+  inputs:
+    project: pydantic
+    version: v2.14.3
+    query: 'How are pydantic-core releases tagged now that it lives in the pydantic repo, and since which version?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v2.14.3, article: docs/version-policy.md, heading_path: [Tagging conventions]}
+    reference: >-
+      Since v2.13 pydantic-core is a workspace member inside the pydantic repository, and its
+      releases are tagged core-vx.y.z; pydantic's own tags are prefixed with v.
+    facts:
+    - since v2.13 pydantic-core is merged into the pydantic repository
+    - pydantic-core releases are tagged core-vx.y.z
+    extra_facts:
+    - pydantic's own release tags are prefixed with v
+
+- name: 'pydantic v2.14.3: How do I turn on the Pydantic mypy plugin, and does Pyrefly need any setup?'
+  inputs:
+    project: pydantic
+    version: v2.14.3
+    query: 'How do I turn on the Pydantic mypy plugin, and does Pyrefly need any setup?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v2.14.3, article: docs/integrations/mypy.md, heading_path: [Enabling the Plugin]}
+    - {version: v2.14.3, article: docs/migration.md, heading_path: [Migration guide, Mypy plugins], alternative: true}
+    - {version: v2.14.3, article: docs/integrations/pyrefly.md, heading_path: []}
+    reference: >-
+      Add pydantic.mypy to the plugins list in the mypy config (mypy.ini or pyproject.toml). Pyrefly
+      needs nothing: its Pydantic support works out of the box once both are installed.
+    facts:
+    - add pydantic.mypy to the plugins list in the mypy config file
+    - Pyrefly supports Pydantic out of the box with no extra configuration
+    extra_facts:
+    - pydantic.v1 models also need the pydantic.v1.mypy plugin
+
+- name: 'pydantic v2.14.3: How do I validate a SQLAlchemy object whose metadata column clashes with a reserved name, and can attribute reading be enabled for just one call?'
+  inputs:
+    project: pydantic
+    version: v2.14.3
+    query: 'How do I validate a SQLAlchemy object whose metadata column clashes with a reserved name, and can attribute reading be enabled for just one call?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v2.14.3, article: docs/examples/orms.md, heading_path: [SQLAlchemy]}
+    - {version: v2.14.3, article: docs/concepts/models.md, heading_path: [Arbitrary class instances]}
+    reference: >-
+      Name the SQLAlchemy attribute metadata_ (the column stays 'metadata') and give the Pydantic
+      field alias='metadata_', so it is populated from the attribute. Attribute reading can be
+      turned on in config (from_attributes=True) or for one call with
+      model_validate(obj, from_attributes=True).
+    facts:
+    - use a Pydantic alias (metadata_) for the field that clashes with SQLAlchemy's reserved name
+    - pass from_attributes=True to model_validate() to enable it for a single call
+    extra_facts:
+    - it can also be enabled for the model with the from_attributes config value
+    - this works because aliases have priority over field names for field population
+
+- name: 'pydantic v2.14.3: How do I hand request-specific data to my validators and my serializers?'
+  inputs:
+    project: pydantic
+    version: v2.14.3
+    query: 'How do I hand request-specific data to my validators and my serializers?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v2.14.3, article: docs/concepts/validators.md, heading_path: [Validation info, Validation context]}
+    - {version: v2.14.3, article: docs/examples/custom_validators.md, heading_path: [Validating Nested Model Fields], alternative: true}
+    - {version: v2.14.3, article: docs/concepts/serialization.md, heading_path: [Serialization info, Serialization context]}
+    reference: >-
+      Pass a context object to the validation methods (e.g. model_validate(data, context=...)) and
+      read it in validators via info.context; likewise pass a context to the serialization methods
+      and read SerializationInfo.context in serializers. A context cannot be given to Model(...)
+      directly; a ContextVar and a custom __init__ work around that.
+    facts:
+    - pass a context to the validation methods and read it in validators via the ValidationInfo context property
+    - pass a context to the serialization methods and read it in serializers via the SerializationInfo context property
+    extra_facts:
+    - a context cannot be provided when calling Model(...) directly; a ContextVar with a custom __init__ works around it

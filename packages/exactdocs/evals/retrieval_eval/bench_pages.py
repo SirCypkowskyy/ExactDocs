@@ -31,7 +31,7 @@ from retrieval_eval import bench_history
 from retrieval_eval.dataset import GoldenKind
 from retrieval_eval.golden import load_cases, load_corpus, load_golden
 from retrieval_eval.golden_failures import FAILURES_FILE, failures_block, load_failures
-from retrieval_eval.golden_review import load_review, review_block
+from retrieval_eval.golden_review import REVIEW_ADDED_FILE, load_review, review_block
 from retrieval_eval.grid_cli import GridReport
 from retrieval_eval.grid_cli import page_block as grid_block
 from retrieval_eval.grounded_docs import GroundedDocsReport, page_blocks, results_block
@@ -55,6 +55,8 @@ GRID_VARIANTS: Final[str] = "retrieval-grid-variants.json"
 """The recorded run of the grid's windows, baselines, h6 hybrid cells and bge-base (#494)."""
 VARIANTS: Final[str] = "retrieval-variants.json"
 """The recorded run of the search variants on the held-out part (#732)."""
+VARIANTS_LEXICAL: Final[str] = "retrieval-variants-lexical.json"
+"""The lexical variants on the held-out part grown by #746, against the shipped search."""
 VARIANT_SECTIONS: Final[tuple[str, ...]] = (
     "## Every configuration",
     "## Against the budget's default",
@@ -401,21 +403,24 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
         if path.exists()
         else {}
     )
-    path = results / VARIANTS
-    variants = (
-        {
-            "retrieval-variants": variants_block(
-                RetrievalBenchReport.model_validate_json(path.read_text("utf-8"))
-            )
-        }
-        if path.exists()
-        else {}
-    )
+    variants = {
+        name: variants_block(RetrievalBenchReport.model_validate_json(path.read_text("utf-8")))
+        for name, file in (
+            ("retrieval-variants", VARIANTS),
+            ("retrieval-variants-lexical", VARIANTS_LEXICAL),
+        )
+        if (path := results / file).exists()
+    }
     rows = history(results) if rows is None else rows
     return {
         "golden": golden_block(),
         "retrieval-failures": failures_block_of(retrieval),
         "golden-review": review_block(load_review()),
+        **(
+            {"golden-review-added": review_block(load_review(REVIEW_ADDED_FILE))}
+            if REVIEW_ADDED_FILE.exists()
+            else {}
+        ),
         "ingestion": ingestion_block(ingestion),
         **retrieval_blocks(retrieval),
         **agent_blocks(agent),

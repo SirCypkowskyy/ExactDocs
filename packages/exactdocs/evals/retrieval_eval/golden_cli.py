@@ -45,7 +45,7 @@ from retrieval_eval.golden import (
     section_problems,
 )
 from retrieval_eval.golden_failures import FAILURES_FILE, failure_problems, load_failures
-from retrieval_eval.golden_review import REVIEW_FILE, review_file_problems
+from retrieval_eval.golden_review import REVIEW_ADDED_FILE, REVIEW_FILE, review_file_problems
 from retrieval_eval.golden_split import (
     SPLIT_FILE,
     SPLIT_SEED,
@@ -263,6 +263,12 @@ def _validate(corpus: Corpus, cases_dir: Path, repos: dict[str, Path], projects:
     cases, problems = load_cases(cases_dir)
     problems += schema_problems(cases, corpus)
     problems += review_file_problems(cases, cases_dir.parent / REVIEW_FILE.name)
+    split = cases_dir.parent / SPLIT_FILE.name
+    added = set(load_split(split).added) if split.exists() else set()
+    problems += review_file_problems(
+        [(project, case) for project, case in cases if case.name in added],
+        cases_dir.parent / REVIEW_ADDED_FILE.name,
+    )
     problems += part_file_problems([case for _, case in cases], cases_dir.parent)
     wanted = {p.id for p in selected(corpus, projects)}
     checked = [(project, case) for project, case in cases if project in wanted]
@@ -309,10 +315,13 @@ def _split(cases_dir: Path, seed: int) -> int:
     if problems:
         sys.stderr.write("\n".join(problems) + "\n")
         return 1
-    golden = [case for _, case in cases]
-    dataset = Dataset[Question, Answer, CaseInfo](name="golden", cases=golden)
-    split = Split(seed=seed, drawn_from=fingerprint(dataset), held_out=draw_split(golden, seed))
     path = cases_dir.parent / SPLIT_FILE.name
+    added = load_split(path).added if path.exists() else []  # written after the draw: kept out
+    golden = [case for _, case in cases if case.name not in added]
+    dataset = Dataset[Question, Answer, CaseInfo](name="golden", cases=golden)
+    split = Split(
+        seed=seed, drawn_from=fingerprint(dataset), held_out=draw_split(golden, seed), added=added
+    )
     text = yaml.safe_dump(split.model_dump(), sort_keys=False, allow_unicode=True, width=1000)
     path.write_text(SPLIT_HEADER + text, encoding="utf-8")
     sys.stdout.write(
