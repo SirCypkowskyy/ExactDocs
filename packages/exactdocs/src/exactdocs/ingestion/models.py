@@ -1453,9 +1453,10 @@ class RepositoryUrl:
     """The proposed library ID."""
 
     @property
-    def transport(self) -> GitTransport:
-        """How git reaches the repository; ``ssh`` also for ``user@host:path``."""
-        return GitTransport(urlsplit(self.url).scheme.lower() if "://" in self.url else "ssh")
+    def transport(self) -> GitTransport | None:
+        """How git reaches the repository; ``None`` for a scheme ``parse`` refuses."""
+        scheme = urlsplit(self.url).scheme.lower() if "://" in self.url else "ssh"
+        return GitTransport(scheme) if scheme in GitTransport else None
 
     @property
     def hostname(self) -> str:

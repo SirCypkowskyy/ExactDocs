@@ -259,7 +259,7 @@ packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_update_of	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_uses_bounded	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_webp_size	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_write_svg	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	module-size	lines	4524
+packages/exactdocs/src/exactdocs/ingestion/models.py	module-size	lines	4525
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	admonition_block	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	branch_name	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	check_credential_fits	1
