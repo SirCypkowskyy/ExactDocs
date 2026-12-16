@@ -127,8 +127,9 @@ not fail. On GitHub both show as warnings on the file and in the job summary.
    package. The same rule and symbol must disappear at the source. Only one destination
    can claim that row. Size, builder inputs and builder origins must strictly decrease.
    Other rules can move the same qualified symbol with the same or fewer occurrences.
-   For example, moving `Reader.load` cannot pay for `Writer.load`. Once merged, the original
-   path can stay as provenance or be removed. It grants no further allowance.
+   For example, moving `Reader.load` cannot pay for `Writer.load`. Keep the original path
+   in the fifth field until main has the row at its new path: the release check against main
+   still finds the row there. The field grants no further allowance.
 
    A split that turns `models.py` into a package leaves modules directly in `models/`, such
    as `models/_unsplit.py`, whose rows name `models.py` (#950). Such a module is a leftover
