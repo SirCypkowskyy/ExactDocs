@@ -79,7 +79,6 @@ from exactdocs.retrieval.models import (
     SpendWindow,
     ThinkingLevel,
     identifier_tokens,
-    normalized_query,
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports.driven import (
@@ -609,7 +608,9 @@ async def test_a_new_manifest_of_the_version_invalidates_and_collection_deletes(
 
 
 def test_queries_are_normalized_by_case_and_whitespace() -> None:
-    assert normalized_query("  How   do I\tRETRY ") == "how do i retry"
+    assert HydeKey.of("m", WRITER, "  How   do I\tRETRY ", key=KEY) == HydeKey.of(
+        "m", WRITER, "how do i retry", key=KEY
+    )
     assert HydeKey.of("m", WRITER, "Retry  calls", key=KEY) == HydeKey.of(
         "m", WRITER, "retry calls", key=KEY
     )
@@ -655,7 +656,9 @@ def test_the_query_hash_is_keyed_by_the_instance() -> None:
     other = HydeKey.of("m", WRITER, QUESTION, key=b"x" * 32)
 
     assert mine.query_hash != other.query_hash
-    assert mine.query_hash != hashlib.sha256(normalized_query(QUESTION).encode()).hexdigest()
+    assert (
+        mine.query_hash != hashlib.sha256(QUESTION.encode()).hexdigest()
+    )  # QUESTION is normalized
 
 
 async def test_the_in_memory_cache_keeps_the_most_recently_used_answers() -> None:

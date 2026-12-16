@@ -1,4 +1,4 @@
-"""Retrieval value objects not yet split into topic modules (#875, #876). Pure Python, no I/O."""
+"""Retrieval value objects not yet split into topic modules (#876). Pure Python, no I/O."""
 
 import hashlib
 import hmac
