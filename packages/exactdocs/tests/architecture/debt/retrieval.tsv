@@ -623,7 +623,7 @@ packages/exactdocs/src/exactdocs/retrieval/module.py	class-helper	_searches	1
 packages/exactdocs/src/exactdocs/retrieval/module.py	documented-enum	RetrievalModule.build.agent_cache_scope	1
 packages/exactdocs/src/exactdocs/retrieval/module.py	extra-class	RetrievalModule	1
 packages/exactdocs/src/exactdocs/retrieval/module.py	extra-class	_Backends	1
-packages/exactdocs/src/exactdocs/retrieval/module.py	module-size	lines	581
+packages/exactdocs/src/exactdocs/retrieval/module.py	module-size	lines	573
 packages/exactdocs/src/exactdocs/retrieval/ports/driven.py	module-size	lines	1979
 packages/exactdocs/src/exactdocs/retrieval/ports/driving.py	module-size	lines	642
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/__init__.py	package-width	modules	8

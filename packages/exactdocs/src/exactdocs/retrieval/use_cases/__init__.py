@@ -5,6 +5,7 @@ this package. They are exported for ``packages/exactdocs/evals``, which may not 
 private module.
 """
 
+from exactdocs.retrieval.use_cases._administration import ProviderAdministration
 from exactdocs.retrieval.use_cases._embedding import embedding_text
 from exactdocs.retrieval.use_cases._providers import (
     AiProviders,
@@ -145,6 +146,7 @@ __all__ = [
     "OpenEmbeddingSpaceUseCase",
     "PlanEmbeddingUseCase",
     "PriceBook",
+    "ProviderAdministration",
     "PruneHypothesesUseCase",
     "QueryDocsUseCase",
     "ReadChunkUseCase",

@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from exactdocs.bootstrap._indexes import search_index, vector_index
 from exactdocs.bootstrap._wire.ai_startup import (
     LocalRoles,
+    agent_bounds,
     ai_configuration,
     local_roles,
     rerank_limits,
@@ -33,7 +34,7 @@ from exactdocs.retrieval.adapters.driven.sqlite import (
     SqliteProviderProfiles,
     SqliteRoleThinkingLevels,
 )
-from exactdocs.retrieval.models import AgentBounds, RetrievalMode
+from exactdocs.retrieval.models import RetrievalMode
 from exactdocs.retrieval.ports.driven import (
     AgentReads,
     EmbeddingModels,
@@ -159,7 +160,7 @@ class ReadSide:
             explorer=generation.explorer,
             answerer=generation.answerer,
             version_articles=from_catalog.version_articles,
-            agent_bounds=AgentBounds(**settings.ai.agentic.model_dump()),
+            agent_bounds=agent_bounds(settings),
             agent_reads=agent_reads or telemetry_agent_reads(settings),
             hypotheses=generation.hyde,
             hypothesis_cache=generation.hypotheses,

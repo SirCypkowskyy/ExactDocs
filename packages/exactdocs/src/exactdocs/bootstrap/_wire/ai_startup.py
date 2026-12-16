@@ -16,7 +16,13 @@ from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval import RetrievalModule
 from exactdocs.retrieval.adapters.driven.genai_prices import GenaiPrices
-from exactdocs.retrieval.models import ModelRole, ProviderKind, ProviderProfile, RerankLimits
+from exactdocs.retrieval.models import (
+    AgentBounds,
+    ModelRole,
+    ProviderKind,
+    ProviderProfile,
+    RerankLimits,
+)
 from exactdocs.retrieval.ports.driven import ModelFactory
 from exactdocs.retrieval.use_cases import PriceBook
 from exactdocs_kernel import DomainError
@@ -109,6 +115,18 @@ def rerank_limits(settings: Settings) -> RerankLimits:
         timeout=settings.ai.reranker.timeout,
         judge_timeout=settings.ai.judge.timeout,
     )
+
+
+def agent_bounds(settings: Settings) -> AgentBounds:
+    """Read how far one agentic search or answer may go (``[ai.agentic]``).
+
+    Args:
+        settings: The runtime configuration.
+
+    Returns:
+        The bounds.
+    """
+    return AgentBounds(**settings.ai.agentic.model_dump())
 
 
 def local_roles(configured: ConfiguredAi) -> LocalRoles:
