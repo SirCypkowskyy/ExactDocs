@@ -30,7 +30,7 @@ from collections.abc import Generator, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import starmap
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import SecretStr
 from sqlalchemy import (
@@ -795,7 +795,7 @@ async def _copy_table(
     return copied
 
 
-def _rowid(db: sqlite3.Connection, name: str) -> str:
+def _rowid(db: sqlite3.Connection, name: str) -> Literal["rowid", "NULL"]:
     """Name what identifies a row in messages: its ``rowid``, none for ``WITHOUT ROWID``.
 
     Args:

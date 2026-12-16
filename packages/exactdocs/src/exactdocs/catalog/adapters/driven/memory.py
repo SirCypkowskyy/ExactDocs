@@ -10,6 +10,7 @@ from exactdocs.catalog.errors import (
     ManifestNotFoundError,
     ManifestNotPendingError,
     ManifestOutdatedError,
+    ManifestState,
     StoredContentOutdatedError,
     VersionNotFoundError,
 )
@@ -26,7 +27,6 @@ from exactdocs.catalog.models import (
     ManifestId,
     ManifestInstruction,
     ManifestRename,
-    ManifestState,
     ManualTag,
     ManualTags,
     RenameDirection,

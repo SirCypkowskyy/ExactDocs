@@ -4,7 +4,7 @@ import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from http import HTTPStatus
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler
@@ -76,8 +76,8 @@ class ErrorResponse(BaseModel):
     """On `library_id_taken`: the ID of the library that already exists, e.g. `/acme/payments`.
     Null otherwise.
     """
-    job_state: str | None = None
-    """On `job_finished`: the state the job ended in (`succeeded`, `failed` or `cancelled`).
+    job_state: Literal["succeeded", "failed", "cancelled"] | None = None
+    """On `job_finished`: the state the job ended in.
     Null otherwise.
     """
 
@@ -179,7 +179,7 @@ async def _domain_error(_: Request, exc: Exception) -> Response:
         detail=str(exc),
         close_matches=close,
         library_id=str(taken) if taken else None,
-        job_state=str(ended) if ended else None,
+        job_state=ended or None,  # ingestion keeps it as text already
     )
     retry = isinstance(exc, (BusyError, RateLimitedError))
     headers = {"Retry-After": str(exc.retry_after)} if retry else None
