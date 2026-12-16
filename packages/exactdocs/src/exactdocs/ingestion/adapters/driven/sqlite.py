@@ -209,8 +209,8 @@ class SqliteJobRepository:
         """Ask to cancel a queued or running job in one UPDATE; a finished one is left alone.
 
         The statement decides the race with the worker: a queued job becomes ``cancelled`` (its
-        ``CASE`` reads the row as it was), a running one is only flagged; a job that ended, or
-        that was asked already, matches nothing.
+        ``CASE`` reads the row as it was), a running one is only flagged; a job that ended, that
+        was asked already or of a kind this release does not know matches nothing.
 
         Args:
             job_id: The job's ID.
@@ -226,7 +226,7 @@ class SqliteJobRepository:
             .where(
                 jobs.c.id == job_id,
                 jobs.c.state.in_([JobState.QUEUED, JobState.RUNNING]),
-                jobs.c.cancelled_at.is_(None),
+                jobs.c.cancelled_at.is_(None) & jobs.c.kind.in_(tuple(JobKind)),
             )
             .values(
                 state=case((queued, JobState.CANCELLED.value), else_=jobs.c.state),
@@ -551,14 +551,14 @@ class SqliteJobRepository:
             await connection.execute(doomed)
 
     async def list_running(self) -> Sequence[Job]:
-        """Return every job in the ``running`` state.
+        """Return every job in the ``running`` state, a kind this release does not know included.
 
         Returns:
             The running jobs, by ID.
         """
         query = select(jobs).where(jobs.c.state == JobState.RUNNING).order_by(jobs.c.id)
         async with self.engine.connect() as connection:
-            return [_job(row) for row in runnable(await connection.execute(query))]
+            return [_job(row) for row in await connection.execute(query)]
 
     async def list_queued(self) -> Sequence[Job]:
         """Return every job in the ``queued`` state, oldest first.
@@ -587,15 +587,15 @@ class SqliteJobRepository:
         Returns:
             The started job, or ``None`` when no queued job may start.
         """
+        known = jobs.c.kind.in_(tuple(JobKind))  # a newer release's kind stays for it to run
         async with self.engine.connect() as connection:
-            waiting = select(jobs.c.id).where(jobs.c.state == JobState.QUEUED).limit(1)
+            waiting = select(jobs.c.id).where(jobs.c.state == JobState.QUEUED, known).limit(1)
             if (await connection.execute(waiting)).first() is None:
                 return None
         busy = select(jobs.c.library).where(jobs.c.state == JobState.RUNNING)
         oldest = (
             select(jobs.c.id)
-            .where(jobs.c.state == JobState.QUEUED, jobs.c.library.not_in(busy))
-            .where(jobs.c.kind.in_(tuple(JobKind)))  # a newer release's kind stays for it to run
+            .where(jobs.c.state == JobState.QUEUED, jobs.c.library.not_in(busy), known)
             .order_by(jobs.c.created_at, jobs.c.id)
             .limit(1)
             .scalar_subquery()
@@ -743,7 +743,7 @@ def _job(row: Row) -> Job:
     problems = tuple(_problem(p) for p in json.loads(row.problems))
     return Job(
         id=JobId(row.id),
-        kind=JobKind(row.kind),
+        kind=JobKind(row.kind) if row.kind in JobKind else row.kind,  # a newer release's stays text
         library=row.library,
         version=row.version,
         commit_sha=row.commit_sha,

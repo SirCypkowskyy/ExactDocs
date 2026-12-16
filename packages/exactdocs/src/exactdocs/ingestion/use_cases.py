@@ -65,6 +65,7 @@ from exactdocs.ingestion.constants import (
     SAVE_EVERY_SECONDS,
     UNEXPECTED_BACKOFF_CAP,
     UNEXPECTED_ERROR,
+    UNKNOWN_KIND_ERROR,
     WEBHOOK_DELIVERY_TTL,
     WEBHOOK_SECRET_BYTES,
 )
@@ -838,8 +839,9 @@ class RecoverJobsUseCase:
         without a hook has nothing to clean up. A hook that raises fails its job instead
         of keeping the app from starting, because re-running over unclean state would be worse.
         A job in ``resuming`` is the runner's to resume (from its last durable step) and is
-        left alone. Every other queued job is then submitted to the runner, oldest first: also
-        the ones queued while it was not running.
+        left alone. A job of a kind this release does not know, which a newer release left
+        ``running``, fails with ``unknown_job_kind``. Every other queued job is then submitted to
+        the runner, oldest first: also the ones queued while it was not running.
 
         Args:
             resuming: IDs of the jobs the runner resumes on its own.
@@ -849,6 +851,10 @@ class RecoverJobsUseCase:
         # running job is never re-queued here.
         for job in await self.jobs.list_running():
             if job.id in resuming:
+                continue
+            if job.kind not in JobKind:  # its release is gone; failing it frees its library's queue
+                error = f"{UnknownJobKindError(job.kind)}: a newer release started it and is gone"
+                await self.jobs.save(job.failed(error, self.clock.now(), code=UNKNOWN_KIND_ERROR))
                 continue
             hook = self.hooks.get(job.kind)
             try:

@@ -31,13 +31,13 @@ when the module it belongs in is over the size limit, and what happens to inputs
 1. The type enforces a closed set. `enum.StrEnum` is the default. `Literal[...]` is for a set
    local to one function or module, such as the `marker` of one private helper. Where the
    standard library already has the type, use it: `http.HTTPMethod` for a request method. The
-   size limit is no reason for a `Literal`. A module over 300 lines that needs a new enum first
+   size limit is no reason for a `Literal`. A new enum goes in the domain's `kinds` module
+   (decision 11). A module over 300 lines that has to change for it, `kinds` included, first
    becomes a package by a pure rename in its own commit (`models.py` to `models/__init__.py`).
    A package `__init__` that holds code fails `missing-exports`, so a second commit moves the
    code on to `models/_unsplit.py`, or straight into its topic modules, and leaves `__init__`
    re-exporting it. Git pairs the old module with the file that keeps most of it, so its rows
-   follow. The enum goes in a new private module there (`models/_job_kinds.py`), re-exported
-   from `__init__`. Neither move may add or raise a ledger row. A `single-importer` row that
+   follow. Neither move may add or raise a ledger row. A `single-importer` row that
    disappears only because the code sits behind the package interface is hidden, not paid: it
    stays in `adopted/single-importer.tsv` (#932). `_unsplit.py` is staging, with an issue for
    its split, and nothing outside its package imports it (`tests/architecture/test_unsplit_modules.py`).

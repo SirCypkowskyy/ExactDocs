@@ -116,6 +116,8 @@ UNEXPECTED_BACKOFF_CAP: Final[timedelta] = timedelta(days=1)
 """The longest wait before an auto import that failed ``unexpected`` again is retried."""
 UNEXPECTED_ERROR: Final[str] = "unexpected"
 """The ``error_code`` of a job that failed on something no domain error describes (a bug)."""
+UNKNOWN_KIND_ERROR: Final[str] = "unknown_job_kind"
+"""The ``error_code`` of a running job of a kind this release does not know, failed at startup."""
 _GIT_SUFFIX: Final[re.Pattern[str]] = re.compile(r"\.git\Z", re.IGNORECASE)
 """The ``.git`` a repository URL may end with."""
 _HOST: Final[re.Pattern[str]] = re.compile(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?")

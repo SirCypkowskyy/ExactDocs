@@ -131,6 +131,7 @@ from exactdocs.ingestion.constants._models import (
     UNEXPECTED_BACKOFF_CAP,
     UNEXPECTED_ERROR,
     UNFINISHED_JOBS_SQL,
+    UNKNOWN_KIND_ERROR,
     ChunkerName,
 )
 from exactdocs.ingestion.constants._restructuredtext import (
@@ -319,6 +320,7 @@ __all__ = [
     "UNEXPECTED_BACKOFF_CAP",
     "UNEXPECTED_ERROR",
     "UNFINISHED_JOBS_SQL",
+    "UNKNOWN_KIND_ERROR",
     "WATCH_SECONDS",
     "WEBHOOK_DELIVERY_TTL",
     "WEBHOOK_SECRET_BYTES",

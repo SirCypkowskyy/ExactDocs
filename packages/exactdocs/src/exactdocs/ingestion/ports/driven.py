@@ -248,7 +248,7 @@ class JobRepository(Protocol):
         ...
 
     async def list_running(self) -> Sequence[Job]:
-        """Return every job in the ``running`` state.
+        """Return every job in the ``running`` state, a kind this release does not know included.
 
         Returns:
             The running jobs.

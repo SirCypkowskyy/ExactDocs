@@ -695,12 +695,32 @@ async def a_newer_release_s(repository: JobRepository, job: Job) -> None:
         await connection.execute(jobs.update().values(kind="future").where(jobs.c.id == job.id))
 
 
-async def test_a_job_of_a_kind_this_release_does_not_know_is_left_to_the_release_that_stored_it(
+async def stored(repository: JobRepository, job_id: str) -> tuple[str, str | None, bool]:
+    """The state, error code and whether a cancel was recorded, read past the kind filter."""
+    if isinstance(repository, InMemoryJobRepository):
+        job = repository.jobs[JobId(job_id)]
+        return job.state, job.error_code, job.cancelled_at is not None
+    assert isinstance(repository, SqliteJobRepository)
+    async with repository.engine.connect() as connection:
+        row = (await connection.execute(jobs.select().where(jobs.c.id == job_id))).one()
+    return row.state, row.error_code, row.cancelled_at is not None
+
+
+class Runner:
+    """Records what recovery submits."""
+
+    def __init__(self) -> None:
+        self.submitted: list[str] = []
+
+    async def submit(self, job: Job) -> None:
+        self.submitted.append(job.id)
+
+
+async def test_a_queued_job_of_a_kind_this_release_does_not_know_is_left_to_its_release(
     repository: JobRepository, caplog: pytest.LogCaptureFixture
 ) -> None:
     await a_newer_release_s(repository, queued("j1", minute=0))  # older than j2, never claimed
     await repository.add(queued("j2", minute=1, version="1.5"))
-    await a_newer_release_s(repository, queued("j3", library="/acme/ledger").started(T0))
 
     with caplog.at_level("WARNING"):
         listed = await repository.list_for_library("/acme/payments")
@@ -711,21 +731,42 @@ async def test_a_job_of_a_kind_this_release_does_not_know_is_left_to_the_release
     assert [job.id for job in listed] == ["j2"]
     assert warnings == ["left out 1 job(s) of a kind this release does not know"]
     assert await repository.get(JobId("j1")) is None
+    assert await repository.cancel(JobId("j1"), by="admin", now=T0) is None
+    assert await stored(repository, "j1") == ("queued", None, False)  # not cancelled either
     assert [job.id for job in found] == ["j2"]
     assert await repository.count(everything) == 1
     assert [job.id for job in await repository.list_latest()] == ["j2"]
     assert [job.id for job in await repository.list_queued()] == ["j2"]
     assert await repository.list_running() == []
 
-    class Runner:
-        async def submit(self, job: Job) -> None:
-            submitted.append(job.id)
-
-    submitted: list[str] = []
-    await RecoverJobsUseCase(jobs=repository, clock=SystemClock(), hooks={}, runner=Runner())()
+    runner = Runner()
+    await RecoverJobsUseCase(jobs=repository, clock=SystemClock(), hooks={}, runner=runner)()
     claimed = await repository.claim_next(T0)
 
-    assert submitted == ["j2"]  # what the worker does at startup
+    assert runner.submitted == ["j2"]  # what the worker does at startup
     assert claimed is not None
     assert claimed.id == "j2"  # the library's other job still runs
     assert await repository.claim_next(T0) is None
+    assert await stored(repository, "j1") == ("queued", None, False)
+
+
+async def test_recovery_fails_a_running_job_of_an_unknown_kind_whose_release_is_gone(
+    repository: JobRepository,
+) -> None:
+    await a_newer_release_s(repository, queued("b1").started(T0))
+    await repository.add(queued("b2", minute=1, version="1.5"))  # the same library
+    runner = Runner()
+    recover = RecoverJobsUseCase(jobs=repository, clock=SystemClock(), hooks={}, runner=runner)
+
+    assert await repository.claim_next(T0) is None  # b1 holds the library
+    await recover(resuming={"b1"})  # a newer release still runs it: left alone
+    assert await stored(repository, "b1") == ("running", None, False)
+    assert await repository.claim_next(T0) is None
+
+    await recover()
+    claimed = await repository.claim_next(T0)
+
+    assert await stored(repository, "b1") == ("failed", "unknown_job_kind", False)
+    assert runner.submitted == ["b2", "b2"]
+    assert claimed is not None
+    assert claimed.id == "b2"

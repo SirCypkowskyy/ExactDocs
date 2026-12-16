@@ -103,8 +103,7 @@ class InMemoryJobRepository:
         Returns:
             The job after the request, or ``None`` when there is none.
         """
-        job = self.jobs.get(job_id)
-        if job is None or job.finished or job.cancel_requested:
+        if (job := await self.get(job_id)) is None or job.finished or job.cancel_requested:
             return job
         self.jobs[job_id] = job.cancelling(by, now)
         return self.jobs[job_id]
@@ -339,12 +338,12 @@ class InMemoryJobRepository:
                 del self.jobs[job.id]
 
     async def list_running(self) -> Sequence[Job]:
-        """Return every job in the ``running`` state.
+        """Return every job in the ``running`` state, a kind this release does not know included.
 
         Returns:
             The running jobs.
         """
-        return runnable(job for job in self.jobs.values() if job.state is JobState.RUNNING)
+        return [job for job in self.jobs.values() if job.state is JobState.RUNNING]
 
     async def list_queued(self) -> Sequence[Job]:
         """Return every job in the ``queued`` state, oldest first.
