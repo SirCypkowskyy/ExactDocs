@@ -195,9 +195,8 @@ packages/exactdocs/src/exactdocs/ingestion/dtos/_jobs/_lists.py	documented-enum	
 packages/exactdocs/src/exactdocs/ingestion/dtos/_jobs/_lists.py	documented-enum	LatestJob.kind	1
 packages/exactdocs/src/exactdocs/ingestion/dtos/_jobs/_summaries.py	documented-enum	JobSummary.kind	1
 packages/exactdocs/src/exactdocs/ingestion/dtos/_sources/_changes.py	documented-enum	LibraryUpdateOut.job_kind	1
-packages/exactdocs/src/exactdocs/ingestion/errors/_unsplit.py	class-helper	_size	1
-packages/exactdocs/src/exactdocs/ingestion/errors/_unsplit.py	documented-enum	JobFinishedError.__init__.state	1
-packages/exactdocs/src/exactdocs/ingestion/errors/_unsplit.py	module-size	lines	597
+packages/exactdocs/src/exactdocs/ingestion/errors/_jobs.py	documented-enum	JobFinishedError.__init__.state	1	packages/exactdocs/src/exactdocs/ingestion/errors.py
+packages/exactdocs/src/exactdocs/ingestion/errors/_limits.py	class-helper	_size	1	packages/exactdocs/src/exactdocs/ingestion/errors.py
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_bitbucket_refs	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_exclude	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_folder	1

@@ -1,4 +1,4 @@
-"""What a ref is, and the errors that name a ref by its kind."""
+"""What a ref is, and the errors about a ref: its kind, a tag, a commit or a missing ref."""
 
 from enum import StrEnum
 
@@ -48,3 +48,103 @@ class PushQueuedError(ConflictError):
         """
         super().__init__(f"a sync of {kind} {ref!r} in library {library!r} is already queued")
         self.library, self.ref, self.kind = library, ref, kind
+
+
+class CommitUnavailableError(ValidationError):
+    """The repository no longer serves the commit a version is pinned to (a force-pushed branch)."""
+
+    code = "commit_unavailable"
+
+    def __init__(self) -> None:
+        """Create the error with its fixed message."""
+        super().__init__("the repository does not serve the pinned commit any more")
+
+
+class TagNotMovedError(ConflictError):
+    """A re-import was asked for a tag that still names the commit its version serves."""
+
+    code = "tag_not_moved"
+
+    def __init__(self, library: str, ref: str, commit_sha: str) -> None:
+        """Name the tag and the commit it still points at.
+
+        Args:
+            library: The library ID.
+            ref: The tag.
+            commit_sha: The commit the tag and the version both name.
+        """
+        super().__init__(
+            f"the tag {ref!r} of library {library!r} still points at commit {commit_sha}, "
+            "which the version serves: there is nothing to re-import"
+        )
+        self.library, self.ref, self.commit_sha = library, ref, commit_sha
+
+
+class TagProblem(StrEnum):
+    """Why a tag or a tag rule is refused."""
+
+    INVALID = (
+        "a tag is lower-case letters, digits, '.', '+', '-' and '_' (not first), "
+        "at most 40 characters"
+    )
+    TOO_MANY = "too many tag rules"
+
+
+class InvalidTagError(ValidationError):
+    """A tag of a tag rule cannot be used."""
+
+    code = "invalid_tag"
+
+    def __init__(self, problem: TagProblem) -> None:
+        """Say why the tag is refused.
+
+        Args:
+            problem: What is wrong with the tag or the rules.
+        """
+        super().__init__(f"invalid tag: {problem.value}")
+
+
+class UnknownRefError(ValidationError):
+    """The repository has no tag, branch or commit like the requested ref."""
+
+    code = "unknown_ref"
+
+    def __init__(self, ref: str | None) -> None:
+        """Name the ref the repository lacks.
+
+        Args:
+            ref: The requested ref; None when the default branch was asked for and there is none.
+        """
+        if ref is None:
+            super().__init__("the repository has no default branch: choose a tag or branch")
+        else:
+            super().__init__(f"the repository has no tag, branch or commit {ref!r}")
+
+
+class AmbiguousRefError(ValidationError):
+    """A short commit SHA starts more than one commit."""
+
+    code = "ambiguous_ref"
+
+    def __init__(self, prefix: str) -> None:
+        """Name the short SHA that is ambiguous.
+
+        Args:
+            prefix: The short SHA as given.
+        """
+        super().__init__(f"commit {prefix!r} is ambiguous: use more characters of the SHA")
+
+
+class RefDeletedError(ValidationError):
+    """The tag a re-import was asked for is gone from the repository."""
+
+    code = "ref_deleted"
+
+    def __init__(self, ref: str) -> None:
+        """Name the tag that is gone.
+
+        Args:
+            ref: The tag.
+        """
+        super().__init__(f"the tag {ref!r} no longer exists in the repository")
+        self.ref = ref
