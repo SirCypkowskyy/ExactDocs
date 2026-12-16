@@ -237,3 +237,80 @@ def test_a_row_deeper_in_the_package_keeps_the_old_range(repo):
     record(root, helper_row("a/_index/_fusion/x.py", origin=f"{CATALOG}a/_index/_fusion.py"))
     observed(root, helper("a/_index/_fusion/x.py"))
     verify(root, base)
+
+
+@pytest.mark.parametrize(
+    ("target", "field"), [("a/_core.py", ""), ("a/_core.py", "a.py"), ("a/_core/main.py", "")]
+)
+def test_a_leftover_renamed_whole_keeps_its_rows_while_another_row_names_its_origin(
+    repo, target, field
+):
+    """``a/_index/x.py`` names ``a.py`` for good. Nothing takes a row from ``_unsplit.py``."""
+    root, _ = repo
+    leftovers(root)
+    record(root, kept(helper_row("a/_index/x.py", "C.z")))
+    base = commit(root, "a row in a subpackage names a.py")
+    (root / CATALOG / target).parent.mkdir(exist_ok=True)
+    git("mv", UNSPLIT, f"{CATALOG}{target}", cwd=root)
+    origin = ORIGIN if field else ""
+    record(
+        root,
+        row(target, 100, field)
+        + helper_row(target, "B.y", origin=origin)
+        + helper_row("a/_index/x.py", "C.z"),
+    )
+    observed(
+        root,
+        size(target, 400),
+        helper(target, "B.y"),
+        helper("a/_index/x.py", "C.z"),
+    )
+    verify(root, base)
+
+
+def test_a_leftover_renamed_beside_a_move_from_another_leftover(repo):
+    root, _ = repo
+    base = leftovers(root)
+    (root / CATALOG / "a/_rest.py").write_text("".join(f"rest_{n} = {n}\n" for n in range(200)))
+    record(root, kept(helper_row("a/_rest.py")))
+    measured(root, helper("a/_rest.py"))
+    verify(root, base)
+    base = commit(root, "A.x moved to a/_rest.py")
+    git("mv", f"{CATALOG}a/_rest.py", f"{CATALOG}a/_renamed.py", cwd=root)
+    record(
+        root,
+        row("a/_unsplit.py", 100, "a.py")
+        + helper_row("a/_p.py", "B.y")
+        + helper_row("a/_renamed.py"),
+    )
+    observed(root, size("a/_unsplit.py", 400), helper("a/_p.py", "B.y"), helper("a/_renamed.py"))
+    verify(root, base)
+
+
+@pytest.mark.parametrize("field", ["a.py", ""])
+def test_a_renamed_leftover_reaches_main_only_with_its_original_module(repo, field):
+    """main still has the rows on ``a.py``. Another row names ``a.py``, so Git's pair is a split."""
+    root, _ = repo
+    (root / CATALOG / "a.py").write_text(lines(320))
+    record(root, row() + helper_row("a.py", origin="") + helper_row("a.py", "C.z", origin=""))
+    main = commit(root, "main: rows on a.py")
+    git("mv", ORIGIN, UNSPLIT, cwd=root)
+    (root / UNSPLIT).write_text(lines(319))
+    git("add", UNSPLIT, cwd=root)
+    deep = helper_row("a/_index/x.py", "C.z")
+    record(root, row("a/_unsplit.py", 19, "a.py") + helper_row("a/_unsplit.py") + deep)
+    deep_seen = helper("a/_index/x.py", "C.z")
+    observed(root, size("a/_unsplit.py", 319), helper("a/_unsplit.py"), deep_seen)
+    verify(root, main)
+    split = commit(root, "develop: split a.py")
+    git("mv", UNSPLIT, f"{CATALOG}a/_core.py", cwd=root)
+    origin = ORIGIN if field else ""
+    record(root, row("a/_core.py", 19, field) + helper_row("a/_core.py", origin=origin) + deep)
+    observed(root, size("a/_core.py", 319), helper("a/_core.py"), deep_seen)
+    verify(root, split)
+    commit(root, "develop: rename the leftover")
+    if field:
+        verify(root, main)
+    else:
+        with pytest.raises(ValueError, match="new debt"):
+            verify(root, main)

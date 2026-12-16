@@ -1,10 +1,8 @@
-"""Measure excess per named finding and check it against the previous inventory.
-
-The ledger is kept as one file per owner and read back as one inventory.
-"""
+"""Measure excess per named finding and check it against the previous inventory's shards."""
 
 from collections import Counter
 from collections.abc import Iterable, Mapping
+from pathlib import PurePosixPath
 
 from archcheck.constants import DEBT_LIMITS, DEBT_OWNERS
 from archcheck.source import Violation
@@ -121,6 +119,110 @@ def check_snapshot(actual: Entries, recorded: Entries) -> None:
         if value > recorded.get(key, 0):
             message = f"unrecorded debt {key}: measured {value}, recorded {recorded.get(key, 0)}"
             raise ValueError(message)
+
+
+def check_changes(
+    before: Entries, previous: Transfers, after: Entries, transfers: Transfers, existing: set[str]
+) -> None:
+    """Move a named finding once. Numeric excess must fall and occurrence counts cannot grow.
+
+    Args:
+        before: Trusted base measurements.
+        previous: Origins already reviewed in the base.
+        after: Current measurements.
+        transfers: Origins declared in the change.
+        existing: Paths present in the base tree.
+
+    Raises:
+        ValueError: A finding grew, appeared or claimed an invalid transfer.
+    """
+    retired: set[Key] = set()
+    for key, value in after.items():
+        if key in before:
+            if value > before[key]:
+                message = f"debt grew {key}: {before[key]} -> {value}"
+                raise ValueError(message)
+            if key in transfers and transfers[key] != previous.get(key):
+                message = f"unexpected transfer on existing debt {key}"
+                raise ValueError(message)
+            continue
+        if key not in transfers:
+            message = f"new debt {key}: {value}"
+            raise ValueError(message)
+        old = source(key, transfers[key], before, previous, existing)
+        if old in retired:
+            message = f"invalid transfer {old} -> {key}: another destination claimed this source"
+            raise ValueError(message)
+        _check_move(old, key, transfers[key], before, after, existing)
+        retired.add(old)
+
+
+def source(key: Key, origin: str, before: Entries, previous: Transfers, existing: set[str]) -> Key:
+    """Find the base row a transfer consumes: the one at the declared path, if the base has it.
+
+    Otherwise, if the declared module is gone from the base tree, it is the row of the same
+    rule and symbol on a leftover: a module directly in its package whose row names it.
+
+    Args:
+        key: The new finding.
+        origin: Its fifth field.
+        before: Trusted base measurements.
+        previous: Origins already reviewed in the base.
+        existing: Base tree paths.
+
+    Returns:
+        The source key, or the declared one when nothing else matches.
+
+    Raises:
+        ValueError: Two leftover rows match, so the source is ambiguous.
+    """
+    declared = origin, *key[1:]
+    if declared in before or origin in existing:
+        return declared
+    package = PurePosixPath(origin).with_suffix("")
+    found = [k for k in before if k[1:] == key[1:] and previous.get(k) == origin]
+    found = [k for k in found if PurePosixPath(k[0]).parent == package]
+    if len(found) > 1:
+        message = f"invalid transfer {declared} -> {key}: rows on {found} match"
+        raise ValueError(message)
+    return found[0] if found else declared
+
+
+def _check_move(
+    old: Key, key: Key, origin: str, before: Entries, after: Entries, existing: set[str]
+) -> None:
+    """Check that the new finding can consume the retired one.
+
+    Args:
+        old: The source with the same rule and symbol.
+        key: The new finding.
+        origin: The new finding's fifth field. The destination must lie in its package.
+        before: Trusted base measurements.
+        after: Current measurements.
+        existing: Base tree paths.
+
+    Raises:
+        ValueError: The move creates debt or leaves the split package or its owner's file.
+    """
+    path, rule, _ = key
+    if old not in before:
+        reason = "no source with this rule and symbol"
+    elif old in after:
+        reason = "source finding still present"
+    elif after[key] > before[old]:
+        reason = f"excess grew from {before[old]} to {after[key]}"
+    elif rule in DEBT_LIMITS and after[key] == before[old]:
+        reason = "numeric excess must shrink"
+    elif path in existing:
+        reason = "destination already existed"
+    elif owner(path) != owner(old[0]):
+        reason = "into another owner's file"
+    elif not PurePosixPath(path).is_relative_to(PurePosixPath(origin).with_suffix("")):
+        reason = "outside the split package"
+    else:
+        return
+    message = f"invalid transfer {old} -> {key}: {reason}"
+    raise ValueError(message)
 
 
 def owner(path: str) -> str:

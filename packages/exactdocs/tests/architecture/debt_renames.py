@@ -18,7 +18,8 @@ def compose(steps: Iterable[dict[str, str]], splits: Mapping[str, str]) -> dict[
     at the old path. Otherwise it is followed like any rename. Neither reading admits debt:
     a followed module cannot grow and gives nothing to other files, and a split must shrink.
     A module left by an earlier split, such as ``models/_unsplit.py``, is split the same way
-    when Git pairs it with a sibling that kept most of it.
+    when Git pairs it with a path deeper in its directory. Paired with a module beside it,
+    it is followed: that module then holds its rows as a leftover too.
 
     Args:
         steps: New path by old path for each change, oldest first.
@@ -31,7 +32,8 @@ def compose(steps: Iterable[dict[str, str]], splits: Mapping[str, str]) -> dict[
     for step in steps:
         first = {now: origin for origin, now in current.items()}
         for old, new in step.items():
-            if not (old in splits and PurePosixPath(new).is_relative_to(splits[old])):
+            deeper = PurePosixPath(new).parent != PurePosixPath(old).parent
+            if not (old in splits and deeper and PurePosixPath(new).is_relative_to(splits[old])):
                 current[first.get(old, old)] = new
     return current
 

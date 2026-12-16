@@ -21,16 +21,17 @@ from archcheck.constants import (
 from archcheck.debt import (
     Entries,
     Transfers,
+    check_changes,
     check_snapshot,
     delta,
     join,
     measure,
     parse_ledger,
+    source,
     split,
 )
 from archcheck.docstrings import lost_docstrings
 from archcheck.rules import Rule
-from archcheck.transfers import check_changes, leftover
 from debt_renames import follow_renames, renames, unpaired
 from local_git import git
 
@@ -102,15 +103,18 @@ def split_packages(
 ) -> dict[str, str]:
     """Each path the change splits, with the directory its pieces may fill.
 
-    A path the change names in a fifth field is split into its own package. A module that an
-    earlier split left in place of a named origin (``models/_unsplit.py`` for ``models.py``)
-    is split into its directory, the origin's package.
+    A path the change names in a fifth field is split into its own package. A leftover of an
+    earlier split (``models/_unsplit.py`` for ``models.py``, see ``source``) is split into its
+    directory when a new row of the change takes one of its rows. A leftover nobody takes
+    from can be renamed whole.
     """
-    cited = set(transfers.values())
-    splits = {path: PurePosixPath(path).with_suffix("").as_posix() for path in cited}
-    for key in before:
-        if (origin := previous.get(key)) in cited and leftover(key[0], origin, existing):
-            splits[key[0]] = PurePosixPath(key[0]).parent.as_posix()
+    splits = {path: PurePosixPath(path).with_suffix("").as_posix() for path in transfers.values()}
+    for key, origin in transfers.items():
+        if (
+            key not in before
+            and (held := source(key, origin, before, previous, existing))[0] != origin
+        ):
+            splits[held[0]] = PurePosixPath(held[0]).parent.as_posix()
     return splits
 
 

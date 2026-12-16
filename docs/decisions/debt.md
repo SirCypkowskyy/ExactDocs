@@ -145,6 +145,10 @@ not fail. On GitHub both show as warnings on the file and in the job summary.
    have it on `models.py`. A row can move again between releases: from `models/_reader.py`
    to `models/_writer.py`, still naming `models.py`. Naming the leftover itself
    (`models/_unsplit.py`) keeps the older range: only paths under `models/_unsplit/`.
+   A row moved into a subpackage, such as `models/_reader/core.py`, is no longer on a
+   leftover. It cannot move again until the next release, and after that only under
+   `models/_reader/core/`. Make that a row's last move, or move it to a module directly in
+   `models/` first.
 
    Nothing else gets this range. A module deeper in the package
    (`models/_index/_fusion.py`) is not a leftover, so its rows move only under its own
@@ -174,10 +178,15 @@ not fail. On GitHub both show as warnings on the file and in the job summary.
    package (`models.py` to `models/_legacy.py`), the ledger decides. If some row names
    `models.py` in its fifth field, the change is the split of step 3 and the fifth-field
    rules apply to every row. If no row does, the whole module moved into its own package
-   and its rows are held like those of any renamed module. A leftover whose origin the
-   ledger names is a split in the same way when Git pairs it with any path in its
-   directory, for example when `models/_unsplit.py` is deleted and `models/_reader.py`
-   keeps most of it.
+   and its rows are held like those of any renamed module. A leftover is a split only when
+   a new row of the change takes one of its rows through `models.py` and Git pairs it with
+   a path deeper in its directory, for example when `models/_unsplit.py` is deleted and
+   `models/_reader/core.py` keeps most of it. Its rows then stay on the leftover for the
+   new rows to claim. Paired with a module beside it, such as `models/_core.py` in a plain
+   rename, a leftover is followed like any renamed module, and the new module is a
+   leftover too. Keep `models.py` in the fifth field of its rows: while another row names
+   `models.py`, the release to main reads the pair of `models.py` with the new module as a
+   split, and only that field finds the rows main still has there.
 
 ## Consequences
 
