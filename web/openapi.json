@@ -23092,7 +23092,7 @@
               }
             ],
             "title": "Error Code",
-            "description": "Why a `failed` version could not be synced: `ref_deleted` (the branch or tag is gone\nupstream), `tag_moved` (the tag names another commit now; it is re-imported only when\nconfirmed, with `versions/reimport`) or `unexpected` (its import could not be queued); null\notherwise."
+            "description": "Why a `failed` version could not be synced: the error code of the job that failed, which\ncan be any error's code, e.g. `ref_deleted` (the branch or tag is gone upstream), `tag_moved`\n(the tag names another commit now; it is re-imported only when confirmed, with\n`versions/reimport`), `unexpected` (its import could not be queued) or `repo_unreachable`;\nnull otherwise."
           },
           "error": {
             "anyOf": [

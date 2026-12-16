@@ -1,19 +1,8 @@
 {
-  "reason": "The sort parameter of GET /api/v1/tokens and GET /api/v1/users/tokens names the new TokenSort and AllTokensSort components, which list each sort field with and without a leading '-' and say that the value is trimmed and a blank one means the default (#916). The parameters are still text: the use case reads them as before, an unknown field is still a 422, and the validation errors did not change.",
+  "reason": "SyncedVersion.error_code carries any failed job's error code, so its description now says so and gives ref_deleted, tag_moved, unexpected and repo_unreachable as examples instead of listing three values as the only ones (#916). The field stays a nullable string and no value changes.",
   "fields": [
-    "openapi.components.schemas.AllTokensSort",
-    "openapi.components.schemas.TokenSort",
-    "openapi.paths./api/v1/tokens.get.parameters[4].description",
-    "openapi.paths./api/v1/tokens.get.parameters[4].schema.anyOf[0].$ref",
-    "openapi.paths./api/v1/tokens.get.parameters[4].schema.anyOf[0].maxLength",
-    "openapi.paths./api/v1/tokens.get.parameters[4].schema.anyOf[0].type",
-    "openapi.paths./api/v1/tokens.get.parameters[4].schema.description",
-    "openapi.paths./api/v1/users/tokens.get.parameters[4].description",
-    "openapi.paths./api/v1/users/tokens.get.parameters[4].schema.anyOf[0].$ref",
-    "openapi.paths./api/v1/users/tokens.get.parameters[4].schema.anyOf[0].maxLength",
-    "openapi.paths./api/v1/users/tokens.get.parameters[4].schema.anyOf[0].type",
-    "openapi.paths./api/v1/users/tokens.get.parameters[4].schema.description",
+    "openapi.components.schemas.SyncedVersion.properties.error_code.description",
     "openapi_bytes"
   ],
-  "sha256": "e79fbad1d33f7943dbab5580482054e5e3efbd54ab2dcefe282fe6e9573a0d46"
+  "sha256": "63bc55634ab43ab9cb5ff7314c12a11ca2afa14d2006c3958dbbf3d9394459ae"
 }
