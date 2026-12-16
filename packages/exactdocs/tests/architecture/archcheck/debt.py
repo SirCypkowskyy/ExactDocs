@@ -8,7 +8,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import PurePosixPath
 
 from archcheck.constants import DEBT_LIMITS, DEBT_OWNERS
-from archcheck.diagnostic import Violation
+from archcheck.source import Violation
 
 type Key = tuple[str, str, str]
 type Entries = dict[Key, int]

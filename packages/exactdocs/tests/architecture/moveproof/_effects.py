@@ -4,7 +4,7 @@ import ast
 import builtins
 from collections.abc import Iterator
 
-from archcheck._statements import assignments, dotted, statements
+from archcheck.source import assignments, dotted, statements
 from moveproof._origins import Origins
 from moveproof.constants import (
     BINDINGS,

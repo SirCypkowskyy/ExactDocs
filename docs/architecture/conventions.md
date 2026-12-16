@@ -136,7 +136,7 @@ bridge directions and optional backend factories. Run
   A forwarded `tuple[T, ...]`, a display with a starred item and a display returned under
   `Sequence`, `Iterable` or another abstract collection remain collections. `DICTATED_RESULTS`
   in `archcheck/constants/_results.py` exempts a builder whose result a framework or `except`
-  dictates. The docstring of `archcheck/_builder_tuples.py` lists what the rule misses.
+  dictates. The docstring of `archcheck/builders/_tuples.py` lists what the rule misses.
 - **Closed value sets.** When a value has a closed set of allowed values, its type says so: an
   `enum.StrEnum`, or a `Literal` for a set local to one function or module. The report flags
   text (`str`, `str | None`, a collection of `str`, or an alias or `NewType` of `str`) whose
@@ -147,15 +147,15 @@ bridge directions and optional backend factories. Run
   f-string or `+`, and the docstring or comments of an alias. An alias of `str` with two
   or more constants declared with it (`A: Final[X] = X("a")`, `A = X("a")`, and `A: X = ...` in
   a module; in a class body only `Final`, `ClassVar` and unannotated constants count, since any
-  other annotated assignment there is a field default) is reported
-  whatever its documentation says (`archcheck/_text_aliases.py`). Examples ("e.g."), open sets
+  other annotated assignment there is a field default) is reported whatever its
+  documentation says (`archcheck/closed_sets/_text_aliases.py`). Examples ("e.g."), open sets
   ("`admin` or `user`, or the group's name") and formats such as `/owner/repo` do not count.
   `DOCUMENTED_ENUM_EXCEPTIONS` in `archcheck/constants/_documented_enums.py` lists the reviewed
   false positives as `domain/module:Owner.field` with a reason each, and a test fails an entry
   that no longer matches a finding. A real closed set never goes there. The rule does not read
   `dict` keys, `*args` and `**kwargs`, lists joined by "and", bare comma lists or values in
-  double quotes; the docstrings of `archcheck/_documented_enums.py` and
-  `archcheck/_value_lists.py` list these limits.
+  double quotes; the docstrings of `archcheck/closed_sets/_documented_enums.py` and
+  `archcheck/closed_sets/_value_lists.py` list these limits.
   [Closed value sets are types](../decisions/closed-value-sets.md) says where an enum goes and
   when a `Literal` is enough.
 - **Docstrings that stay.** A change keeps the docstrings its merge base had. The debt job
@@ -217,7 +217,8 @@ bridge directions and optional backend factories. Run
     - Known limits: a second module that only binds the function (`_KEEP = tag_sources`) is a
       second importer, because uses are counted and calls are not told apart from other
       reads. A finding sits on the definition, so removing one of two callers reports a file
-      the change did not touch. The docstring of `archcheck/_exposure.py` lists the rest.
+      the change did not touch. The docstring of `archcheck/dependencies/_exposure.py` lists
+      the rest.
 - **Rule names.** Every rule name is a member of `Rule` in `archcheck/rules.py`, a `StrEnum`.
   Checker code names a rule through it, and the ledger and reports keep the plain text.
 - **Dependencies.** Compare `direct` imports with `resolved` origins behind re-exports. Both
@@ -238,7 +239,8 @@ bridge directions and optional backend factories. Run
   module is the intended way to bring a builder under the limit, as #853 and #857 did for
   the container. The report gives both lists per builder, `origins` and `expanded_origins`,
   and the finding names the modules reached only through helpers. The docstring of
-  `archcheck/_reach/_follow.py` lists what the rule misses and where it counts too much.
+  `archcheck/builders/_reach/_follow.py` lists what the rule misses and where it counts too
+  much.
 - **Boundaries.** ArchUnit and the report share framework patterns. A capability port without
   a direction, such as `ports/_search.py`, follows the driven restriction on importing DTOs.
   A `ports/__init__.py` may re-export both sides. The checker reads bridge names from
@@ -259,10 +261,10 @@ bridge directions and optional backend factories. Run
 | No domain imports `cryptography` (the secret box is bootstrap's) | `test_architecture.py` |
 | No `abc.ABC`, no relative imports, every ruff rule incl. preview,<br/>Google docstrings that document every returned value and raised exception | ruff[^ruff] |
 | Constants placement, `Final` and docstrings; docstrings on every function<br/>with complete `Args:` / `Returns:`; field docstrings; `use_attribute_docstrings`;<br/>dataclass flags and exception markers | `test_conventions.py`[^conventions] |
-| A `str` whose documentation lists its allowed values is an enumeration (`documented-enum`) | the architecture report (`archcheck/_documented_enums.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
-| At most 9 modules per package directory, no three siblings with one first word,<br/>no module name that repeats its package or ends in a filler word | the architecture report (`archcheck/_package_layout.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
+| A `str` whose documentation lists its allowed values is an enumeration (`documented-enum`) | the architecture report (`archcheck/closed_sets/_documented_enums.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
+| At most 9 modules per package directory, no three siblings with one first word,<br/>no module name that repeats its package or ends in a filler word | the architecture report (`archcheck/shape/_package_layout.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
 | A change removes no docstring; shortened ones are printed for review | `check_debt.py --base` (`archcheck/docstrings.py`),<br/>the *Architecture debt* job, `just arch-debt --base` |
-| A public function has more than one importer, or one that needs the public name;<br/>a name is exported from one module | the architecture report (`archcheck/_exposure.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
+| A public function has more than one importer, or one that needs the public name;<br/>a name is exported from one module | the architecture report (`archcheck/dependencies/_exposure.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
 | Every package's `__init__.py` says what it holds | ruff `D104` for public packages;<br/>`test_every_private_package_says_what_it_holds` for `_` ones |
 | Each domain's `README.md` matches its docstrings; only the modules in `NO_DOCSTRING_YET`<br/>lack one; docs-site links in them point at existing pages. After a merge conflict in a<br/>README, rerun `just readmes` | `test_readmes.py` |
 | Protocol conformance, types | ty |
