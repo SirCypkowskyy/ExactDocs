@@ -35,7 +35,7 @@ from exactdocs.bootstrap.cli.client import (
     printable,
     printable_text,
 )
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.cli.constants import (
     CONFLICT_STATUS,
     EXIT_AUTH,
     EXIT_CONFLICT,

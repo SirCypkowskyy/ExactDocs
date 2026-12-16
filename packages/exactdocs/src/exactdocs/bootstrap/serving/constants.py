@@ -53,8 +53,6 @@ UNTRUSTED_HOST: Final[str] = "untrusted_host"
 """Request state key set on a probe request whose ``Host`` is not trusted: it gets no details."""
 HOST_TRUSTED: Final[str] = "exactdocs.host_trusted"
 """ASGI scope key the Host check's probe sets when Starlette's own check accepts the Host."""
-RESOURCE_NOT_FOUND: Final[int] = -32002
-"""JSON-RPC error code MCP uses for a resource that does not exist."""
 LIBRARY_ARGUMENTS: Final[frozenset[str]] = frozenset({"library", "libraryId"})
 """Tool arguments that name a library: a name given there is resolved to the library's ID."""
 VERSIONED_ID: Final[re.Pattern[str]] = re.compile(r"(/[^/]+/[^/]+)/(.+)")
@@ -75,12 +73,6 @@ NOTES_SCHEMA: Final[Mapping[str, object]] = MappingProxyType(
     }
 )
 """The ``notes`` property every structured tool result may carry (#573)."""
-SKILL_PATH: Final[Path] = Path(__file__).parent.parent / "skill" / "SKILL.md"
-"""The agent skill the server ships and serves as an MCP resource."""
-APP_RENDERER_URI: Final[str] = "ui://exactdocs/renderer.html"
-"""The MCP Apps UI resource of ``view_article`` and ``view_search``: Prefab's renderer, bundled
-into one page, so a host loads nothing from a third party (FastMCP's own ``app=True`` renderer
-loads Prefab from a CDN)."""
 V1_PREFIX: Final[str] = "/api/v1"
 """Path prefix of version 1 of the REST API."""
 OPENAPI_PATH: Final[str] = f"{V1_PREFIX}/openapi.json"

@@ -38,21 +38,21 @@ from exactdocs.bootstrap.cli.client import (
     resolve_url,
     store,
 )
-from exactdocs.bootstrap.cli.library import exit_code
-from exactdocs.bootstrap.cli.mcp_config import Client, render
-from exactdocs.bootstrap.cli.models_pull import default_models, hub_downloader
-from exactdocs.bootstrap.cli.models_pull import pull as pull_models
-from exactdocs.bootstrap.cli.move_to_postgres import MoveError, MoveSummary, move_to_postgres
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.cli.constants import (
     CLIENTS,
     DEFAULT_TOKEN_DAYS,
     EXIT_FAILED,
     EXIT_INTERRUPTED,
     EXIT_USAGE,
     SHUTDOWN_GRACE_SECONDS,
-    SKILL_PATH,
     STAGING_PREFIX,
 )
+from exactdocs.bootstrap.cli.library import exit_code
+from exactdocs.bootstrap.cli.mcp_config import Client, render
+from exactdocs.bootstrap.cli.models_pull import default_models, hub_downloader
+from exactdocs.bootstrap.cli.models_pull import pull as pull_models
+from exactdocs.bootstrap.cli.move_to_postgres import MoveError, MoveSummary, move_to_postgres
+from exactdocs.bootstrap.constants import SKILL_PATH
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
@@ -151,9 +151,9 @@ def serve(
     )
 
 
-# Every command is either local (opens the database, lives in LOCAL_COMMANDS) or a client of the
-# REST API: those take `url` and `token` like the two options below, build their client
-# with `_api()` and run their work with `_call()`. A test pins the split.
+# Every command is either local (opens the database, listed in the tests' LOCAL_COMMANDS) or a
+# client of the REST API: those take `url` and `token` like the two options below, build their
+# client with `_api()` and run their work with `_call()`. A test pins the split.
 type UrlOption = Annotated[
     str | None, Parameter(help="Server URL (default: EXACTDOCS_URL, config).")
 ]

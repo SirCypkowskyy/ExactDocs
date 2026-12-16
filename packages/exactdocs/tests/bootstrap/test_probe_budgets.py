@@ -23,13 +23,13 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.pool import QueuePool
 
 from app_lifespan import serving
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.container import Container
+from exactdocs.bootstrap.http import create_app
+from exactdocs.bootstrap.serving.constants import (
     LIVENESS_PATH,
     READINESS_PATH,
     READINESS_TIMEOUT_SECONDS,
 )
-from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from slow_database import SlowDatabase
 

@@ -20,7 +20,7 @@ from behave.runner import Context
 
 from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli.client import ApiClient, ClientConfig, machine_name
-from exactdocs.bootstrap.constants import TIMEOUT_SECONDS
+from exactdocs.bootstrap.cli.constants import TIMEOUT_SECONDS
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 

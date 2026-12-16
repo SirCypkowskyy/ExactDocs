@@ -32,6 +32,7 @@
 | [Search text](search-text.md) | Best chunks whole in `search_docs` |
 | [PostgreSQL scenarios on changes to packages](postgres-on-prs.md) | Twelve run in CI |
 | [Closed value sets are types](closed-value-sets.md) | `StrEnum`, not a documented `str` |
+| [Bootstrap's constants live with their subpackage](bootstrap-constants.md) | One `constants.py` per bootstrap subpackage, no re-exports |
 
 ## All decisions
 

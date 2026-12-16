@@ -1,4 +1,7 @@
-"""AI models: hosted providers, the local models (#245) and the nightly embedding upkeep."""
+"""AI models: hosted providers and the local models (#245).
+
+The nightly embedding upkeep keeps its own in ``operations/constants.py``.
+"""
 
 import re
 from typing import Final
@@ -74,23 +77,9 @@ CHECK_TEXT: Final[str] = "ExactDocs connectivity check"
 """What a check embeds, reranks against itself, and has a decision model judge."""
 CHECK_QUESTION: Final[str] = "Is this text a connectivity check?"
 """The one yes/no question ``exactdocs ai check`` asks a decision model in the ``judge`` role."""
-WINDOW_RESET_GRACE_SECONDS: Final[float] = 5.0
-"""Embedding is queued again this long after each UTC midnight, once the spend windows reset."""
-REQUEUE_JITTER_SECONDS: Final[float] = 300.0
-"""At most this many seconds more, at random, before the midnight re-queue: processes and
-instances sharing a provider do not all wake together."""
-REQUEUE_LOCK_KEY: Final[str] = "exactdocs:embedding:requeue"
-"""The PostgreSQL advisory lock whose holder runs the midnight re-queue of embedding."""
-REQUEUE_TRY_LOCK: Final[str] = "SELECT pg_try_advisory_lock(hashtextextended(:key, 0))"
-"""Takes the re-queue's session lock if no other process holds it, without waiting."""
-REQUEUE_UNLOCK: Final[str] = "SELECT pg_advisory_unlock(hashtextextended(:key, 0))"
-"""Releases one hold of the re-queue's session lock."""
 LOCAL_SDK_MODULE: Final[str] = "exactdocs.bootstrap.ai.local_sdk"
 """The module that imports fastembed (the ``[local]`` extra): loaded only once a local model is
 used."""
-HUB_CLIENT_MODULE: Final[str] = "exactdocs.bootstrap.ai.hub"
-"""The Hugging Face Hub's client behind the outbound settings (#538), imported by ``models pull``
-only: it imports ``httpx`` and the Hub, which come with the ``[local]`` extra."""
 ENTRA_URL: Final[str] = "https://login.microsoftonline.com"
 """Entra ID's sign-in endpoint: the instance's proxy for it is what the Entra ID credentials of
 an AI profile get with ``ai.use_instance_proxy`` (#538)."""
@@ -102,12 +91,6 @@ LOCAL_EXTRA: Final[str] = (
 """What a ``local`` profile needs when fastembed or ONNX Runtime is not installed."""
 LOCAL_MODULES: Final[tuple[str, ...]] = ("fastembed", "onnxruntime")
 """The modules a ``local`` profile's models import."""
-DEFAULT_LOCAL_EMBEDDING: Final[str] = "BAAI/bge-small-en-v1.5"
-"""The default local embedding model (384 dimensions, 67 MB quantized ONNX)."""
-DEFAULT_LOCAL_RERANKER: Final[str] = "Xenova/ms-marco-MiniLM-L-6-v2"
-"""The default local cross-encoder (91 MB)."""
-MODELS_SUBDIR: Final[str] = "models"
-"""Where models live in the data directory unless ``EXACTDOCS_MODELS_DIR`` says otherwise."""
 MODEL_MARKER: Final[str] = "exactdocs-model.json"
 """Written last by ``exactdocs models pull`` in a model's folder: the model is complete."""
 MODEL_NAME: Final[re.Pattern[str]] = re.compile(
@@ -156,12 +139,3 @@ LOCAL_PROFILE: Final[str] = "local"
 """The profile name the docs' ``local:<model>`` roles use."""
 LOCAL_PROFILE_HINT: Final[str] = "EXACTDOCS_AI__PROVIDERS__LOCAL__KIND=local"
 """How an operator declares the ``local`` profile a ``local:<model>`` role names."""
-HUB_FILES: Final[tuple[str, ...]] = (
-    "config.json",
-    "tokenizer.json",
-    "tokenizer_config.json",
-    "special_tokens_map.json",
-)
-"""The tokenizer and configuration files fetched with a model's ONNX file."""
-TOKENIZER_FILES: Final[tuple[str, ...]] = ("tokenizer.json", "tokenizer_config.json")
-"""Files a pulled model must have besides its ONNX file (the others are optional)."""

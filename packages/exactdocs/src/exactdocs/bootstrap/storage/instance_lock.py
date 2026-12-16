@@ -18,8 +18,12 @@ from pathlib import Path
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from exactdocs.bootstrap.constants import INSTANCE_LOCK_MODE, INSTANCE_LOCK_SUFFIX, READ_ONLY_ERRNOS
 from exactdocs.bootstrap.errors import StartupError
+from exactdocs.bootstrap.storage.constants import (
+    INSTANCE_LOCK_MODE,
+    INSTANCE_LOCK_SUFFIX,
+    READ_ONLY_ERRNOS,
+)
 from exactdocs.bootstrap.storage.database import database_file, is_libsql
 
 logger = logging.getLogger(__name__)

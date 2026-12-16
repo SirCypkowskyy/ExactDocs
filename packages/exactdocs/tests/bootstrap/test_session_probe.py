@@ -19,9 +19,9 @@ from sqlalchemy.pool import QueuePool
 
 import integration
 from databases import SECRET_KEY, postgres_database, through_pgbouncer
-from exactdocs.bootstrap.constants import SESSION_PROBE
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage import database
+from exactdocs.bootstrap.storage.constants import SESSION_PROBE
 from exactdocs.bootstrap.storage.database import (
     migrate,
     open_database,

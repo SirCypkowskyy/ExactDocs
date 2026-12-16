@@ -1,5 +1,7 @@
 """RUN-02: the default install is small and model-free (no ML libraries, no model weights)."""
 
+import ast
+import importlib
 import importlib.util
 import json
 import os
@@ -160,6 +162,20 @@ def _lock(default: list[str], extra: list[str]) -> dict:
             {"name": "torch"},
         ]
     }
+
+
+def test_the_image_check_imports_names_that_exist() -> None:
+    # CHECK_MODELS runs only inside the -local image, so a moved name would surface there first.
+    imports = [
+        node
+        for node in ast.parse(check_artifacts.CHECK_MODELS).body
+        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("exactdocs")
+    ]
+    assert imports
+    for node in imports:
+        module = importlib.import_module(node.module or "")
+        missing = [alias.name for alias in node.names if not hasattr(module, alias.name)]
+        assert not missing, ast.unparse(node)
 
 
 def test_an_ml_package_in_an_optional_extra_is_allowed() -> None:

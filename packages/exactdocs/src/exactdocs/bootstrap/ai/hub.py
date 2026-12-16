@@ -21,7 +21,8 @@ from typing import Any
 import httpx
 from huggingface_hub import constants, set_client_factory
 
-from exactdocs.bootstrap.constants import DEFAULT_PORTS, HUB_TIMEOUT_SECONDS
+from exactdocs.bootstrap.ai.constants import HUB_TIMEOUT_SECONDS
+from exactdocs.bootstrap.network.constants import DEFAULT_PORTS
 from exactdocs_kernel import OutboundNetwork, proxy_failure
 
 

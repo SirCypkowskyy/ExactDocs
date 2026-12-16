@@ -24,8 +24,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Final, override
 
+from exactdocs.bootstrap.ai.constants import LOCAL_MEMORY_ARENA, LOCAL_SDK_MODULE
 from exactdocs.bootstrap.ai.local import model_folder, onnx_threads, read_marker
-from exactdocs.bootstrap.constants import LOCAL_MEMORY_ARENA, LOCAL_SDK_MODULE
 
 PATH: Final[str] = "/v1/embeddings"
 """Where the endpoint answers, under the base URL ``http://127.0.0.1:<port>/v1``."""

@@ -17,13 +17,10 @@ from types import MappingProxyType
 
 import httpx2
 
-from exactdocs.bootstrap.constants import (
-    GOOGLE_AUTHORIZATION_PARAMS,
-    SIGN_IN_STOP_SECONDS,
-    V1_PREFIX,
-)
+from exactdocs.bootstrap.access.constants import GOOGLE_AUTHORIZATION_PARAMS, SIGN_IN_STOP_SECONDS
 from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.network.outbound import routed_transport
+from exactdocs.bootstrap.serving.constants import V1_PREFIX
 from exactdocs.bootstrap.settings import Settings, SignInProviderSettings
 from exactdocs.identity.adapters.driven.cloudflare_access import CloudflareAccessVerifier
 from exactdocs.identity.adapters.driven.github import GithubProvider, github_api_url

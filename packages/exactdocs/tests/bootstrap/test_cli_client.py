@@ -26,13 +26,13 @@ from exactdocs.bootstrap.cli.client import (
     read_stored,
     store,
 )
-from exactdocs.bootstrap.constants import LOCAL_COMMANDS
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.constants import FIRST_WAIT, FREE_FAILURES
 from exactdocs.identity.dtos import CreateFirstAdminCommand
 from forward_proxy import clear_outbound, forward_proxy
+from local_commands import LOCAL_COMMANDS
 from tls_stand_in import CompanyCa, company_ca, https_server
 
 HORSE = "correct horse battery staple"

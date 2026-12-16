@@ -13,15 +13,10 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from exactdocs import __version__
 from exactdocs.bootstrap.access.caller import bind_caller, reset_caller
-from exactdocs.bootstrap.constants import (
-    MCP_PATH,
-    OPENAPI_PATH,
-    WEB_DIST,
-)
-from exactdocs.bootstrap.constants._serving import _UNSAFE_METHODS
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.mcp import build_mcp
 from exactdocs.bootstrap.serving import rest
+from exactdocs.bootstrap.serving.constants import _UNSAFE_METHODS, MCP_PATH, OPENAPI_PATH, WEB_DIST
 from exactdocs.bootstrap.serving.probes import ProbeAwareHostCheck, build_probes
 from exactdocs.bootstrap.serving.release_check import build_release_router
 from exactdocs.bootstrap.serving.usage_meter import UsageMeter, counted

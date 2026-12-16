@@ -17,6 +17,15 @@ from pydantic import SecretStr
 
 from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli.client import ApiClient, ApiError, ClientError
+from exactdocs.bootstrap.cli.constants import (
+    EXIT_AUTH,
+    EXIT_CONFLICT,
+    EXIT_FAILED,
+    EXIT_IMPORT,
+    EXIT_INTERRUPTED,
+    EXIT_NOT_FOUND,
+    EXIT_USAGE,
+)
 from exactdocs.bootstrap.cli.library import (
     ImportFailedError,
     UsageError,
@@ -31,15 +40,6 @@ from exactdocs.bootstrap.cli.library import (
     token_list,
     token_revoke,
     wait_for_job,
-)
-from exactdocs.bootstrap.constants import (
-    EXIT_AUTH,
-    EXIT_CONFLICT,
-    EXIT_FAILED,
-    EXIT_IMPORT,
-    EXIT_INTERRUPTED,
-    EXIT_NOT_FOUND,
-    EXIT_USAGE,
 )
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app

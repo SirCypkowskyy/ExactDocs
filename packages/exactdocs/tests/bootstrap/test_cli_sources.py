@@ -14,6 +14,7 @@ from exactdocs.bootstrap.cli import client as client_module
 from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli import library as cli_library
 from exactdocs.bootstrap.cli.client import ApiClient, ApiError, ClientError
+from exactdocs.bootstrap.cli.constants import EXIT_AUTH, EXIT_FAILED, EXIT_USAGE, MAX_SOURCES_BYTES
 from exactdocs.bootstrap.cli.library import (
     SourcesFailedError,
     UsageError,
@@ -22,18 +23,12 @@ from exactdocs.bootstrap.cli.library import (
     plan_sources,
     read_sources,
 )
-from exactdocs.bootstrap.constants import (
-    EXIT_AUTH,
-    EXIT_FAILED,
-    EXIT_USAGE,
-    LOCAL_COMMANDS,
-    MAX_SOURCES_BYTES,
-)
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.dtos import CreateFirstAdminCommand
 from fixture_repo import DocsRepo
+from local_commands import LOCAL_COMMANDS
 
 HORSE = "correct horse battery staple"
 

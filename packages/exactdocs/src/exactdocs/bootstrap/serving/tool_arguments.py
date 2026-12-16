@@ -28,7 +28,7 @@ from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.tools import Tool, ToolResult
 from mcp import types as mt
 
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.serving.constants import (
     LIBRARY_ARGUMENTS,
     NOTES,
     NOTES_SCHEMA,
