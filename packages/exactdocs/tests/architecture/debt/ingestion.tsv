@@ -190,9 +190,8 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	module-size	l
 packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	module-size	lines	27
 packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	package-width	modules	5
 packages/exactdocs/src/exactdocs/ingestion/constants/_models.py	module-size	lines	126
-packages/exactdocs/src/exactdocs/ingestion/errors/_unsplit.py	class-helper	_size	1
-packages/exactdocs/src/exactdocs/ingestion/errors/_unsplit.py	documented-enum	JobFinishedError.__init__.state	1
-packages/exactdocs/src/exactdocs/ingestion/errors/_unsplit.py	module-size	lines	597
+packages/exactdocs/src/exactdocs/ingestion/errors/_jobs.py	documented-enum	JobFinishedError.__init__.state	1	packages/exactdocs/src/exactdocs/ingestion/errors.py
+packages/exactdocs/src/exactdocs/ingestion/errors/_limits.py	class-helper	_size	1	packages/exactdocs/src/exactdocs/ingestion/errors.py
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_bitbucket_refs	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_exclude	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_folder	1

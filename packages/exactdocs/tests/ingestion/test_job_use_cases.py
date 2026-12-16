@@ -3,6 +3,7 @@
 import asyncio
 from datetime import UTC, datetime
 
+import pydantic
 import pytest
 
 from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository
@@ -17,13 +18,13 @@ from exactdocs.ingestion.errors import (
     UnknownJobKindError,
 )
 from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.models import Job, JobId, JobState, ProblemCode
+from exactdocs.ingestion.models import Job, JobId, JobState, ProblemCode, RefKind
 from exactdocs.ingestion.ports import JobProgress
 from exactdocs.ingestion.use_cases import GetJobUseCase, ListLibraryJobsUseCase
 from exactdocs_kernel import InvalidCursorError, ValidationError
 from library_access import FakeAccess
 
-IMPORT = JobKind("import")
+IMPORT = JobKind.IMPORT
 
 
 def enqueue(kind: str = "import", library: str = "/acme/payments") -> EnqueueJobCommand:
@@ -459,3 +460,11 @@ async def test_hidden_job_id_uses_the_same_not_found_error_as_a_missing_job(jobs
         with pytest.raises(JobNotFoundError) as caught:
             await get_job(GetJobQuery(job_id=identifier))
         assert "/acme/secret" not in str(caught.value)
+
+
+@pytest.mark.parametrize("given", [{"version": "main"}, {"ref_kind": RefKind.BRANCH}])
+def test_a_push_job_must_name_its_ref_and_what_it_is(given: dict[str, object]) -> None:
+    with pytest.raises(pydantic.ValidationError, match="version and ref_kind are required"):
+        EnqueueJobCommand.model_validate({"kind": "push", "library": "/acme/docs", **given})
+    complete = {"version": "main", "ref_kind": RefKind.BRANCH}
+    assert EnqueueJobCommand.model_validate({"kind": "push", "library": "/a/b", **complete})

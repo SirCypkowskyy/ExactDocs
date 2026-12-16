@@ -11,10 +11,10 @@ from exactdocs.catalog.constants import (
     DEFAULT_GRACE_SECONDS,
 )
 from exactdocs.catalog.dtos._base import Dto
+from exactdocs.catalog.errors import ManifestState
 from exactdocs.catalog.models import (
     GarbageCollected,
     HostKind,
-    ManifestState,
 )
 
 

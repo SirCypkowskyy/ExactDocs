@@ -17072,14 +17072,19 @@
           "job_state": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "succeeded",
+                  "failed",
+                  "cancelled"
+                ]
               },
               {
                 "type": "null"
               }
             ],
             "title": "Job State",
-            "description": "On `job_finished`: the state the job ended in (`succeeded`, `failed` or `cancelled`).\nNull otherwise."
+            "description": "On `job_finished`: the state the job ended in.\nNull otherwise."
           },
           "message": {
             "type": "string",

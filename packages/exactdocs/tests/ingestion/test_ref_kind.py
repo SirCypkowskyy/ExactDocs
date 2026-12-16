@@ -37,10 +37,11 @@ def test_an_old_pickle_of_ref_kind_still_loads_and_pickles_the_same() -> None:
     assert pickle.dumps(RefKind.BRANCH, protocol=5) == OLD_REF_KIND
 
 
-def test_an_old_push_queued_error_still_decodes() -> None:
+def test_an_old_push_queued_error_comes_back_with_the_enum() -> None:
     error = pickle.loads(OLD_PUSH_QUEUED)  # ruff: ignore[suspicious-pickle-usage]  # literal above
     assert isinstance(error, PushQueuedError)
     assert (error.library, error.ref, error.kind) == ("/acme/docs", "main", RefKind.BRANCH)
+    assert isinstance(error.kind, RefKind)
 
 
 def test_the_errors_name_the_kind_as_plain_text() -> None:
@@ -50,3 +51,8 @@ def test_the_errors_name_the_kind_as_plain_text() -> None:
         "'main' is a branch, not a tag: a branch follows its tip with a sync"
     )
     assert str(NotATagError("abc123", RefKind.COMMIT)).endswith("a commit never changes")
+
+
+def test_a_tag_is_never_the_kind_of_a_not_a_tag_error() -> None:
+    with pytest.raises(ValueError, match="only for a branch or a commit"):
+        NotATagError("v1", RefKind.TAG)

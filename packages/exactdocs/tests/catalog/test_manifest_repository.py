@@ -38,6 +38,7 @@ from exactdocs.catalog.errors import (
     ManifestNotFoundError,
     ManifestNotPendingError,
     ManifestOutdatedError,
+    ManifestState,
     StoredContentOutdatedError,
     VersionNotFoundError,
 )
@@ -53,7 +54,6 @@ from exactdocs.catalog.models import (
     ManifestImage,
     ManifestInstruction,
     ManifestRename,
-    ManifestState,
     ManualTag,
     ManualTags,
     RefKind,
@@ -406,7 +406,7 @@ async def test_a_superseded_or_unknown_manifest_cannot_be_activated(stores: Stor
     await stores.manifests.activate(ManifestId("m1"), at=T0)
     await stores.manifests.activate(ManifestId("m2"), at=T0)
 
-    with pytest.raises(ManifestNotPendingError):  # superseded
+    with pytest.raises(ManifestNotPendingError, match="'m1' is superseded, only"):
         await stores.manifests.activate(ManifestId("m1"), at=T0)
     with pytest.raises(ManifestNotFoundError):
         await stores.manifests.activate(ManifestId("nope"), at=T0)

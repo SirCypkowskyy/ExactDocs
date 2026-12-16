@@ -3,11 +3,9 @@
 from datetime import datetime
 from typing import Self
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
-from exactdocs.ingestion.constants import (
-    ERROR_CODE,
-)
+from exactdocs.ingestion.constants import ERROR_CODE
 from exactdocs.ingestion.dtos._base import Dto
 from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
@@ -194,6 +192,24 @@ class EnqueueJobCommand(Dto):
     """What `version` is."""
     origin: VersionOrigin = Field(default=VersionOrigin.MANUAL)
     """Given to the version by its first import: `auto` ones may be pruned."""
+
+    @model_validator(mode="after")
+    def _push_names_its_ref(self) -> Self:
+        """Refuse a ``push`` job that does not name its ref and what the ref is.
+
+        A queued push is kept once per (library, ref, ref kind), and a push without both
+        would never meet another one, so it would run once per delivery.
+
+        Returns:
+            The command.
+
+        Raises:
+            ValueError: A ``push`` job has no ``version`` or no ``ref_kind``.
+        """
+        if self.kind == JobKind.PUSH and (self.version is None or self.ref_kind is None):
+            message = "a push job names its ref: version and ref_kind are required"
+            raise ValueError(message)
+        return self
 
 
 class GetJobQuery(Dto):
