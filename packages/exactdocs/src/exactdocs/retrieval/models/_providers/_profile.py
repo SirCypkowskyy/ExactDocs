@@ -7,20 +7,16 @@ from urllib.parse import urlsplit, urlunsplit
 from exactdocs.retrieval.constants import (
     _KIND_FIELDS,
     _OPTIONAL_KIND_FIELDS,
-    CREDENTIAL_HEADER_SUFFIXES,
-    CREDENTIAL_HEADERS,
     DEFAULT_REQUEST_TIMEOUT,
     DEFAULT_RETRIES,
     DNS_LABEL,
-    HEADER_NAME,
     MASK,
-    MAX_HEADER_VALUE,
-    MAX_HEADERS,
     MAX_REQUEST_TIMEOUT,
     MAX_RETRIES,
     PROFILE_NAME,
 )
 from exactdocs.retrieval.errors import InvalidProviderError
+from exactdocs.retrieval.models._providers._endpoint import check_headers, is_url
 from exactdocs.retrieval.models._providers._kinds import (
     AnthropicPlatform,
     AzureAuth,
@@ -124,9 +120,9 @@ class ProviderProfile:
             self._fail("a sealed key needs its sealed text, and only then")
         if (self.key is KeySource.FILE) != bool(self.key_file):
             self._fail("api_key_file needs a path, and only then")
-        if self.base_url is not None and not _is_url(self.base_url, {"http", "https"}):
+        if self.base_url is not None and not is_url(self.base_url, {"http", "https"}):
             self._fail("base_url must be an http:// or https:// URL")
-        if self.proxy is not None and not _is_url(self.proxy, {"http", "https", "socks5"}):
+        if self.proxy is not None and not is_url(self.proxy, {"http", "https", "socks5"}):
             self._fail("proxy must be an http://, https:// or socks5:// URL")
         if not 0 < self.request_timeout <= MAX_REQUEST_TIMEOUT:
             self._fail(f"request_timeout must be above 0 and at most {MAX_REQUEST_TIMEOUT:g}")
@@ -139,27 +135,7 @@ class ProviderProfile:
                     f"{field_name} must be a single name of letters, digits and inner hyphens "
                     "(63 at most): it becomes part of the endpoint's host or path"
                 )
-        self._check_headers()
-
-    def _check_headers(self) -> None:
-        """At most ``MAX_HEADERS`` extra headers, token names, one-line values, no credentials.
-
-        A header that carries a credential would sit unsealed in the database and the file:
-        the key belongs in the key field, which is sealed (or read from a file).
-        """
-        if len(self.headers) > MAX_HEADERS:
-            self._fail(f"at most {MAX_HEADERS} headers")
-        for header, value in self.headers:
-            if not HEADER_NAME.fullmatch(header):
-                self._fail("a header name must be an HTTP token")
-            lowered = header.lower()
-            if lowered in CREDENTIAL_HEADERS or lowered.endswith(CREDENTIAL_HEADER_SUFFIXES):
-                self._fail(
-                    f"header {header} carries a credential: use the key field (api_key, "
-                    "api_key_file), which is sealed"
-                )
-            if len(value) > MAX_HEADER_VALUE or any(c in value for c in "\r\n\0"):
-                self._fail(f"the value of header {header} is too long or holds a line break")
+        check_headers(self.name, self.headers)
 
     def _check_kind_fields(self) -> None:
         """Refuse fields that do not apply to the kind (and the Anthropic platform)."""
@@ -321,20 +297,3 @@ class ProviderProfile:
             return self.proxy
         host = parts.netloc.rpartition("@")[2]
         return urlunsplit(parts._replace(netloc=f"{parts.username}:{MASK}@{host}"))
-
-
-def _is_url(text: str, schemes: set[str]) -> bool:
-    """Tell whether ``text`` is an absolute URL with a host in one of ``schemes``.
-
-    Args:
-        text: The URL.
-        schemes: The schemes allowed.
-
-    Returns:
-        True when it is.
-    """
-    try:
-        parts = urlsplit(text)
-    except ValueError:
-        return False
-    return parts.scheme in schemes and bool(parts.hostname) and not any(c.isspace() for c in text)
