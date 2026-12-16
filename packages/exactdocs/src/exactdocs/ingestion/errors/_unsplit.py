@@ -572,25 +572,6 @@ class AmbiguousRefError(ValidationError):
         super().__init__(f"commit {prefix!r} is ambiguous: use more characters of the SHA")
 
 
-class NotATagError(ValidationError):
-    """Only a tag version is re-imported on request: a branch follows its tip with a sync."""
-
-    code = "not_a_tag"
-
-    def __init__(self, ref: str, kind: str) -> None:
-        """Say what the ref is instead, and how such a version is kept current.
-
-        Args:
-            ref: The version's ref.
-            kind: What the ref is: ``branch`` or ``commit``.
-        """
-        follow = (
-            "a branch follows its tip with a sync" if kind == "branch" else "a commit never changes"
-        )
-        super().__init__(f"{ref!r} is a {kind}, not a tag: {follow}")
-        self.ref = ref
-
-
 class RefDeletedError(ValidationError):
     """The tag a re-import was asked for is gone from the repository."""
 
@@ -817,23 +798,6 @@ class WebhookSecretUnreadableError(DomainError):
         """
         super().__init__(f"the webhook secret of {library!r} cannot be read; set a new one")
         self.library = library
-
-
-class PushQueuedError(ConflictError):
-    """A ``push`` job of this (library, ref, ref kind) already waits: the new push joins it."""
-
-    code = "push_queued"
-
-    def __init__(self, library: str, ref: str, kind: str) -> None:
-        """Name the library, the ref and its kind (a branch and a tag may share a name).
-
-        Args:
-            library: The library ID.
-            ref: The pushed branch or tag.
-            kind: ``branch`` or ``tag``.
-        """
-        super().__init__(f"a sync of {kind} {ref!r} in library {library!r} is already queued")
-        self.library, self.ref, self.kind = library, ref, kind
 
 
 class AutoImportFailedError(DomainError):

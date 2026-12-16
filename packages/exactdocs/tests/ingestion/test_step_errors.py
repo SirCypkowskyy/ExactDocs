@@ -165,7 +165,7 @@ def test_every_domain_s_errors_are_checked() -> None:
         "exactdocs_kernel.pagination.InvalidCursorError",  # outside an errors module
         "exactdocs.catalog.errors.LibraryNotFoundError",
         "exactdocs.identity.errors.InvalidTokenError",
-        "exactdocs.ingestion.errors.RepositoryTooLargeError",
+        "exactdocs.ingestion.errors._unsplit.RepositoryTooLargeError",
         "exactdocs.ingestion.adapters.driven.git_cli._OutputTooBigError",  # an adapter's own
         "exactdocs.retrieval.errors.EmbeddingFailedError",
         "exactdocs.usage.errors.InvalidRetentionError",

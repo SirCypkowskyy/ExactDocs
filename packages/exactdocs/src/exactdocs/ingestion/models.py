@@ -162,6 +162,7 @@ from exactdocs.ingestion.errors import (
     JobFinishedError,
     MissingDeliveryIdError,
     PatternProblem,
+    RefKind,
     TagProblem,
     UnknownRefError,
     UrlProblem,
@@ -1982,14 +1983,6 @@ class ArticleChunk:
     headings: tuple[ChunkHeading, ...] | None = None
     """Every heading the chunk holds, in order; ``None`` when not recorded (a chunk set stored
     before heading records existed)."""
-
-
-class RefKind(StrEnum):
-    """What a requested ref turned out to be."""
-
-    TAG = "tag"
-    BRANCH = "branch"
-    COMMIT = "commit"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
