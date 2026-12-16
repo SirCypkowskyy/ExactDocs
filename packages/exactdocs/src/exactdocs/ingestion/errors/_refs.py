@@ -24,10 +24,18 @@ class NotATagError(ValidationError):
 
         Args:
             ref: The version's ref.
-            kind: What the ref is: ``branch`` or ``commit``.
+            kind: What the ref is, never ``tag``.
+
+        Raises:
+            ValueError: ``kind`` is a tag, which this error cannot be about.
         """
+        if kind is RefKind.TAG:
+            message = f"{ref!r} is a tag: NotATagError is only for a branch or a commit"
+            raise ValueError(message)
         follow = (
-            "a branch follows its tip with a sync" if kind == "branch" else "a commit never changes"
+            "a branch follows its tip with a sync"
+            if kind is RefKind.BRANCH
+            else "a commit never changes"
         )
         super().__init__(f"{ref!r} is a {kind}, not a tag: {follow}")
         self.ref = ref
@@ -44,10 +52,23 @@ class PushQueuedError(ConflictError):
         Args:
             library: The library ID.
             ref: The pushed branch or tag.
-            kind: ``branch`` or ``tag``.
+            kind: What the ref is, never ``commit``.
         """
         super().__init__(f"a sync of {kind} {ref!r} in library {library!r} is already queued")
-        self.library, self.ref, self.kind = library, ref, kind
+        self.library, self.ref, self.kind = library, ref, RefKind(kind)
+
+    def __setstate__(self, state: dict[str, object] | None) -> None:
+        """Restore a pickled error; one stored before #916 holds ``kind`` as text.
+
+        Unpickling restores the attributes without calling ``__init__`` (``_rebuild``), so the
+        conversion to ``RefKind`` happens here too.
+
+        Args:
+            state: The pickled attributes, if any.
+        """
+        if state and "kind" in state:
+            state = {**state, "kind": RefKind(str(state["kind"]))}
+        super().__setstate__(state)
 
 
 class CommitUnavailableError(ValidationError):
