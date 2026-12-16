@@ -4,7 +4,8 @@ from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 
 from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository
-from exactdocs.ingestion.constants import ACTIVE_JOB_STATES, IMPORT_JOB
+from exactdocs.ingestion.constants import ACTIVE_JOB_STATES
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import Job, JobId
 
 T0 = datetime(2026, 1, 1, tzinfo=UTC)
@@ -60,7 +61,7 @@ def finished_imports(library: str, count: int, *, version: str = "old") -> list[
     return [
         Job.queued(
             job_id=JobId(f"0000-done-{number:05}"),
-            kind=IMPORT_JOB,
+            kind=JobKind.IMPORT,
             library=library,
             version=version,
             now=T0 + timedelta(seconds=number),

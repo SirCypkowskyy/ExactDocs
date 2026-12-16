@@ -105,6 +105,9 @@ lifespan (`Container.running()`).
 - Workflows that ended, or of another `STEPS_VERSION`, are deleted at start.
 - A job's workflow is deleted when it ends (its steps hold the whole text of an import).
 - A hook that raises fails its job instead of blocking the start.
+- A newer release sharing the database can store a kind this one does not know. This release
+  never claims, lists or cancels such a job. At start it fails one left `running` with
+  `unknown_job_kind`, unless its workflow is resuming, so the library's queue moves on.
 
 ### Polling
 

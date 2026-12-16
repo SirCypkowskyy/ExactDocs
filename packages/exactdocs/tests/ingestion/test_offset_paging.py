@@ -8,8 +8,8 @@ import pytest
 from pydantic import ValidationError
 
 from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository
-from exactdocs.ingestion.constants import JobKind
 from exactdocs.ingestion.dtos import ListJobsQuery, ListLibraryJobsQuery
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import Job, JobId
 from exactdocs.ingestion.use_cases import ListJobsUseCase, ListLibraryJobsUseCase
 from exactdocs_kernel import MAX_OFFSET, CursorWithOffsetError

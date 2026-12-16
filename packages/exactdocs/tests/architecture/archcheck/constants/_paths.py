@@ -24,5 +24,7 @@ FIXTURE_PATHS: Final[dict[str, str]] = {
     "marker_without_reason.py": "marker_without_reason.py",
     "good_module.py": "good_module.py",
     "good_constants.py": "pkg/constants/_limits.py",
+    "good_kinds.py": "pkg/kinds.py",
+    "bad_kinds.py": "pkg/kinds.py",
 }
 """Fixture names and virtual paths in diagnostic order."""

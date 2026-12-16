@@ -5,6 +5,7 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 from archcheck import parse
+from archcheck.constants import FIXTURES
 from archcheck.report import analyze
 
 
@@ -191,6 +192,31 @@ kind = NewType('Kind', str)
     }
     assert "misplaced-constant" not in rules("def frozenset(x): return x\nstate = frozenset([1])")
     assert not rules("VALUE = 3", "exactdocs/catalog/constants/_limits.py")
+
+
+@pytest.mark.parametrize(
+    ("fixture", "expected"),
+    [
+        ("good_kinds.py", set()),
+        (
+            "bad_kinds.py",
+            {
+                ("wrong-declaration", "Shape"),
+                ("wrong-declaration", "Level"),
+                ("wrong-declaration", "Box"),
+                ("wrong-declaration", "smallest"),
+                ("misplaced-constant", "SMALL_SIZES"),
+                ("misplaced-constant", "LIMIT"),
+            },
+        ),
+    ],
+)
+def test_kinds_hold_only_str_enums_and_final_sets_of_them(
+    fixture: str, expected: set[tuple[str, str]]
+) -> None:
+    body = (FIXTURES / fixture).read_text(encoding="utf-8")
+    found = scan({"exactdocs/catalog/kinds.py": body}).diagnostics
+    assert {(v.rule, v.symbol) for v in found} == expected
 
 
 def test_import_chains_distinguish_direct_and_resolved_owners() -> None:

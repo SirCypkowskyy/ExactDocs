@@ -8,7 +8,6 @@ from exactdocs.ingestion.adapters.driven.memory import (
     NoIndex,
     NoRemovals,
 )
-from exactdocs.ingestion.constants import IMPORT_JOB, RECHUNK_JOB, REPROCESS_JOB, RETAG_JOB
 from exactdocs.ingestion.dtos import AddVersionCommand
 from exactdocs.ingestion.errors import (
     AmbiguousRefError,
@@ -18,6 +17,7 @@ from exactdocs.ingestion.errors import (
     VersionExistsError,
     VersionImportingError,
 )
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     Credential,
     ImportedRef,
@@ -122,7 +122,12 @@ def module(jobs: InMemoryJobRepository, sources, remote) -> IngestionModule:
         index=NoIndex(),
         sources=sources,
         settings=Settings(),
-        handlers={IMPORT_JOB: _run, RECHUNK_JOB: _run, REPROCESS_JOB: _run, RETAG_JOB: _run},
+        handlers={
+            JobKind.IMPORT: _run,
+            JobKind.RECHUNK: _run,
+            JobKind.REPROCESS: _run,
+            JobKind.RETAG: _run,
+        },
     )
 
 
@@ -140,7 +145,7 @@ async def test_a_tag_is_pinned_and_its_import_queued(
     job = await jobs.get(JobId(added.job_id))
     assert job is not None
     assert (job.kind, job.library, job.version, job.commit_sha, job.ref_kind) == (
-        IMPORT_JOB,
+        JobKind.IMPORT,
         "/acme/orders",
         "v1.3.0",
         OLD,

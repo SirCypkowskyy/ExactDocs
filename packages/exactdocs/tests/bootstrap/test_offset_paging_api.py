@@ -26,7 +26,7 @@ from exactdocs.identity.adapters.driven.sqlite import (
 from exactdocs.identity.constants import SESSION_COOKIE
 from exactdocs.identity.models import Account, AccountId, Role, Session, Username, hash_token
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository
-from exactdocs.ingestion.constants import JobKind
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import Job, JobId
 from exactdocs_kernel import MAX_OFFSET
 

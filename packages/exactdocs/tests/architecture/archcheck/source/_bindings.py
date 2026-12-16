@@ -106,6 +106,31 @@ def _classification(
     return (False, False) if _fixed(value, names) else None
 
 
+def _scopes(module: Module, names: dict[str, str]) -> list[tuple[ast.AST, str]]:
+    """The module and each class whose fields may be constants: every class but an enum.
+
+    Args:
+        module: Source file.
+        names: Visible module bindings.
+
+    Returns:
+        Each scope with the prefix that qualifies its names.
+    """
+    scopes: list[tuple[ast.AST, str]] = [(module.tree, "")]
+    enums: set[str] = set()  # this module's enums, which another of its classes may extend
+    for cls, qualified, _ in definitions(module.tree):
+        if not isinstance(cls, ast.ClassDef):
+            continue
+        if any(
+            (names.get(name_of(b)) or name_of(b)).split(".")[-1] in ENUM_BASES | enums
+            for b in cls.bases
+        ):
+            enums.add(cls.name)
+        else:
+            scopes.append((cls, qualified + "."))
+    return scopes
+
+
 def constants_in(
     module: Module, names: dict[str, str]
 ) -> Iterator[tuple[ast.stmt, str, bool, bool, bool]]:
@@ -120,13 +145,7 @@ def constants_in(
     """
     if module.domain == "bootstrap" and module.layer == "migrations":
         return
-    scopes: list[tuple[ast.AST, str]] = [(module.tree, "")]
-    for cls, qualified, _ in definitions(module.tree):
-        if isinstance(cls, ast.ClassDef) and not any(
-            (names.get(name_of(b)) or name_of(b)).split(".")[-1] in ENUM_BASES for b in cls.bases
-        ):
-            scopes.append((cls, qualified + "."))
-    for scope, prefix in scopes:
+    for scope, prefix in _scopes(module, names):
         for body in bodies(scope):
             for node, documented in followed_by_docstring(body):
                 values = assignments(node)
