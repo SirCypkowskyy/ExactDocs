@@ -21,17 +21,16 @@ from archcheck.constants import (
 from archcheck.debt import (
     Entries,
     Transfers,
-    check_changes,
     check_snapshot,
     delta,
     join,
-    leftover,
     measure,
     parse_ledger,
     split,
 )
 from archcheck.docstrings import lost_docstrings
 from archcheck.rules import Rule
+from archcheck.transfers import check_changes, leftover
 from debt_renames import follow_renames, renames, unpaired
 from local_git import git
 
