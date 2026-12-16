@@ -1,3 +1,5 @@
+"""Build the MCP server and expose the domain tools and resources."""
+
 import base64
 import functools
 import json
@@ -382,19 +384,10 @@ def _build(
         resolve_library_id=retrieval.resolve_library_id,
         query_docs=reads.query_docs,
         list_modes=retrieval.list_modes,
-        caller=_token_account,
+        caller=current_account_id,
         app=app,
     )
     return mcp
-
-
-def _token_account() -> str | None:
-    """Name the account of the current MCP request, from its verified credential.
-
-    Returns:
-        The account ID; ``None`` over stdio and in-process clients, which carry no token.
-    """
-    return current_account_id()
 
 
 def _resource_caller() -> str | None:

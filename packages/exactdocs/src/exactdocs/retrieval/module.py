@@ -1,7 +1,9 @@
+"""Build the retrieval domain's use cases from their driven ports."""
+
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Any, Self
+from typing import Self
 
 from exactdocs.retrieval.constants import (
     DEFAULT_AGENT_CACHE_TTL_DAYS,
@@ -180,7 +182,6 @@ from exactdocs.retrieval.use_cases import (
     SaveModeRuleUseCase,
     SaveProviderUseCase,
     SearchAllLibrariesUseCase,
-    SearchDocsTextUseCase,
     SearchDocsUseCase,
     SetAccountRetrievalUseCase,
     SetLibraryRetrievalUseCase,
@@ -189,6 +190,7 @@ from exactdocs.retrieval.use_cases import (
     UntracedSearches,
     VectorPipeline,
     provider_configuration,
+    search_ports,
 )
 from exactdocs_kernel import Clock, SystemClock
 
@@ -718,7 +720,7 @@ class RetrievalModule:
             providers=providers,
         )
         return cls(
-            **_searches(
+            **search_ports(
                 SearchDocsUseCase(
                     versions=searchable,
                     known=known_versions,
@@ -863,19 +865,3 @@ class RetrievalModule:
             get_ai_usage=GetAiUsageUseCase(spend=ai_spend),
             get_spend_history=GetSpendHistoryUseCase(spend=ai_spend),
         )
-
-
-def _searches(search: SearchDocsUseCase, token_budget: int | None) -> dict[str, Any]:
-    """The module's two ports of one search: its results, and the same for ``search_docs``' text.
-
-    Args:
-        search: The search.
-        token_budget: The operator's size of the text, in estimated tokens; ``None``: the default.
-
-    Returns:
-        ``search_docs`` and ``search_docs_text``, as ``RetrievalModule`` takes them.
-    """
-    return {
-        "search_docs": search,
-        "search_docs_text": SearchDocsTextUseCase(search=search, token_budget=token_budget),
-    }

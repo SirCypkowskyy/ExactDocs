@@ -1,3 +1,5 @@
+"""Load and validate ExactDocs configuration from the environment and files."""
+
 import os
 import re
 import tomllib
@@ -1707,7 +1709,16 @@ def read_config_file(path: Path) -> dict[str, Any]:
     found = sorted(SECRETS_REFUSED_IN_FILE & data.keys())
     found += _secrets_in(data, "ai", "api_key")
     found += _secrets_in(data, "auth", "client_secret")
-    found += _backend_secrets_in(data)
+    tables = data.get("index_backends", {})
+    if isinstance(tables, dict):
+        found += [
+            f"index_backends.{name}.{option}"
+            for name, options in tables.items()
+            if isinstance(options, dict)
+            for option in options
+            if not option.lower().endswith("_file")
+            and option.lower().endswith(INDEX_BACKEND_SECRET_SUFFIXES)
+        ]
     if found:
         message = (
             f"{path} holds secrets ({', '.join(found)}): keep keys out of the configuration file; "
@@ -1718,28 +1729,6 @@ def read_config_file(path: Path) -> dict[str, Any]:
         )
         raise SettingsError(message)
     return data
-
-
-def _backend_secrets_in(data: dict[str, Any]) -> list[str]:
-    """Return where the file's ``[index_backends.<name>]`` tables hold a secret.
-
-    Args:
-        data: The parsed file.
-
-    Returns:
-        The dotted paths of the options that look like keys, tokens or passwords.
-    """
-    tables = data.get("index_backends", {})
-    if not isinstance(tables, dict):
-        return []
-    return [
-        f"index_backends.{name}.{option}"
-        for name, options in tables.items()
-        if isinstance(options, dict)
-        for option in options
-        if not option.lower().endswith("_file")
-        and option.lower().endswith(INDEX_BACKEND_SECRET_SUFFIXES)
-    ]
 
 
 def _secrets_in(data: dict[str, Any], section: str, secret: str) -> list[str]:

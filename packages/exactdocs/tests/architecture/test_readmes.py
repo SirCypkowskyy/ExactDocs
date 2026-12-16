@@ -6,16 +6,6 @@ import pytest
 
 from write_readmes import NOTICE, PACKAGES, ROOT, docstring, render
 
-NO_DOCSTRING_YET = {
-    "bootstrap/container.py",
-    "bootstrap/http.py",
-    "bootstrap/mcp.py",
-    "bootstrap/settings.py",
-    "identity/errors.py",
-    "retrieval/errors.py",
-    "retrieval/module.py",
-}
-"""Modules over 300 lines whose docstring would grow their debt; they get one when split (#910)."""
 DOCS_SITE = re.compile(
     r"https://sircypkowskyy\.github\.io/ExactDocs/([\w/-]*?)/?(?:#[\w-]*)?(?=[\s)>]|$)"
 )
@@ -29,15 +19,14 @@ def test_the_readme_is_generated_from_the_docstrings(package) -> None:
     assert readme.read_text(encoding="utf-8") == render(package), "run `just readmes`"
 
 
-def test_only_the_listed_modules_lack_a_docstring() -> None:
-    """The list can only shrink: a listed module that gains a docstring must leave it."""
+def test_every_module_has_a_docstring() -> None:
     missing = {
         f"{package.name}/{module.name}"
         for package in PACKAGES
         for module in package.glob("*.py")
         if not docstring(module)
     }
-    assert missing == NO_DOCSTRING_YET
+    assert missing == set()
 
 
 @pytest.mark.parametrize("package", PACKAGES, ids=lambda package: package.name)
