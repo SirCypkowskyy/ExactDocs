@@ -3,7 +3,8 @@
 A module that becomes a package moves its code to ``_unsplit.py`` behind an ``__init__`` that
 re-exports it, until the code is cut into topic modules (docs/decisions/closed-value-sets.md,
 decision 1). Callers that read it through the package need no change at each cut. This holds
-for every ``_unsplit.py`` under ``packages/*/src``, tests, evals and behave steps included.
+for every ``_unsplit.py`` under ``packages/*/src``, tests, evals, behave steps and the
+``deploy/`` scripts included.
 """
 
 from pathlib import Path, PurePosixPath
@@ -60,10 +61,12 @@ def with_module(path: str, source: str) -> dict[str, list[str]]:
 
 def test_no_module_outside_a_package_imports_its_unsplit_module() -> None:
     root = PACKAGES / "exactdocs"
+    folders = [root / "tests", root / "evals", root / "features", PACKAGES.parent / "deploy"]
     others = [
         parse(PurePosixPath(f.relative_to(PACKAGES.parent).as_posix()), f.read_text("utf-8"))
-        for part in ("tests", "evals", "features")
-        for f in sorted(Path(root / part).rglob("*.py"))
+        for folder in folders
+        for f in sorted(folder.rglob("*.py"))
+        if "node_modules" not in f.parts
     ]
     assert reach_ins(read_sources() + others, unsplit_packages()) == {}
 
@@ -83,6 +86,7 @@ def test_a_module_outside_the_package_may_not_import_its_unsplit_module() -> Non
     for path in (
         "packages/exactdocs/src/exactdocs/identity/use_cases.py",
         "packages/exactdocs/tests/t.py",
+        "deploy/smoke_local.py",
     ):
         for source in (
             f"from {PACKAGE}._unsplit import Role",
