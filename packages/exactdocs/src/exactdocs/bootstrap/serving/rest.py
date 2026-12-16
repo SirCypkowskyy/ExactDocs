@@ -18,12 +18,12 @@ from starlette.responses import PlainTextResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from exactdocs.bootstrap.constants import (
-    _STATUS_BY_ERROR,
     DOCSTRING_SECTIONS,
     ERROR_DESCRIPTIONS,
     SETUP_EXEMPT,
     V1_PREFIX,
 )
+from exactdocs.bootstrap.constants._serving import _STATUS_BY_ERROR
 from exactdocs_kernel import (
     BusyError,
     DomainError,

@@ -300,7 +300,7 @@ packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	extra-class	_
 packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	module-size	lines	848
 packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	single-importer	move_to_postgres	1
 packages/exactdocs/src/exactdocs/bootstrap/connections/__init__.py	module-family	catalog_*	1
-packages/exactdocs/src/exactdocs/bootstrap/constants.py	module-size	lines	807
+packages/exactdocs/src/exactdocs/bootstrap/constants/__init__.py	module-size	lines	206	packages/exactdocs/src/exactdocs/bootstrap/constants.py
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-inputs	Container.build	2
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.build	5
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.running	1
