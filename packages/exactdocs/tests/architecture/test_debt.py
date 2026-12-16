@@ -156,6 +156,54 @@ def test_the_split_of_step_3_passes_when_git_pairs_the_old_module_with_a_leaf(re
     verify(root, base)
 
 
+UNSPLIT = f"{CATALOG}a/_unsplit.py"
+
+
+def helper(path, value=1):
+    return dict(size(path), rule="class-helper", symbol="Reader.load", value=value)
+
+
+@pytest.mark.parametrize(
+    ("path", "value", "source", "error"),
+    [
+        ("a/_reader.py", 1, UNSPLIT, None),
+        ("a/_reader/load.py", 1, UNSPLIT, None),
+        ("a/_reader.py", 2, UNSPLIT, "excess grew from 1 to 2"),
+        ("b.py", 1, UNSPLIT, "outside the split package"),
+        ("a/_reader.py", 1, f"{CATALOG}a.py", "no source"),
+        ("a/_reader.py", 1, "", "new debt"),
+    ],
+)
+def test_a_row_left_by_a_split_can_move_to_a_sibling_in_the_original_package(
+    repo, path, value, source, error
+):
+    """``a/_unsplit.py`` replaced ``a.py``, so its rows may go anywhere under ``a/``."""
+    root, _ = repo
+    record(root, row() + f"{UNSPLIT}\tclass-helper\tReader.load\t1\t{CATALOG}a.py\n")
+    base = commit(root, "a.py split into a/_unsplit.py")
+    origin = f"\t{source}" if source else ""
+    record(root, row() + f"{CATALOG}{path}\tclass-helper\tReader.load\t{value}{origin}\n")
+    observed(root, size(), helper(path, value))
+    if error is None:
+        verify(root, base)
+    else:
+        with pytest.raises(ValueError, match=error):
+            verify(root, base)
+
+
+def test_a_size_row_left_by_a_split_must_still_shrink_at_a_sibling(repo):
+    root, _ = repo
+    record(root, row() + row("a/_unsplit.py", 30, "a.py"))
+    base = commit(root, "a.py split into a/_unsplit.py")
+    record(root, row() + row("a/_rest.py", 30, "a/_unsplit.py"))
+    observed(root, size(), size("a/_rest.py", 330))
+    with pytest.raises(ValueError, match="numeric excess must shrink"):
+        verify(root, base)
+    record(root, row() + row("a/_rest.py", 29, "a/_unsplit.py"))
+    observed(root, size(), size("a/_rest.py", 329))
+    verify(root, base)
+
+
 def paid_down_after_a_move(root):
     """Two checked changes on the protected branch: move ``a.py``, then cut it to 400 lines."""
     (root / CATALOG / "a.py").write_text(lines(1000))

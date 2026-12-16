@@ -161,12 +161,17 @@ def check_changes(
         if old in retired:
             message = f"invalid transfer {old} -> {key}: another destination claimed this source"
             raise ValueError(message)
-        _check_move(old, key, before, after, existing)
+        _check_move(old, key, before, after, existing, previous.get(old))
         retired.add(old)
 
 
-def _check_move(old: Key, key: Key, before: Entries, after: Entries, existing: set[str]) -> None:
+def _check_move(
+    old: Key, key: Key, before: Entries, after: Entries, existing: set[str], origin: str | None
+) -> None:
     """Check that the new finding can consume the retired one.
+
+    A source that a split left behind, such as ``models/_unsplit.py``, records the module it
+    replaced. Its rows may then go anywhere under that module's package, not only under its own.
 
     Args:
         old: The declared source with the same rule and symbol.
@@ -174,6 +179,7 @@ def _check_move(old: Key, key: Key, before: Entries, after: Entries, existing: s
         before: Trusted base measurements.
         after: Current measurements.
         existing: Base tree paths.
+        origin: The fifth field of the source row in the base, if it has one.
 
     Raises:
         ValueError: The move creates debt or leaves the split package.
@@ -189,7 +195,10 @@ def _check_move(old: Key, key: Key, before: Entries, after: Entries, existing: s
         reason = "numeric excess must shrink"
     elif path in existing:
         reason = "destination already existed"
-    elif not PurePosixPath(path).is_relative_to(PurePosixPath(old[0]).with_suffix("")):
+    elif not any(
+        PurePosixPath(path).is_relative_to(PurePosixPath(module).with_suffix(""))
+        for module in (old[0], origin or old[0])
+    ):
         reason = "outside the split package"
     else:
         return
