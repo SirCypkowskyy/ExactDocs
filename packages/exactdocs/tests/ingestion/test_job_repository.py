@@ -4,11 +4,13 @@ import asyncio
 import json
 from collections.abc import AsyncIterator, Generator, Iterable, Mapping
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from sqlalchemy import event, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 import integration
@@ -564,6 +566,29 @@ async def test_a_second_queued_push_of_a_ref_is_refused_but_a_running_one_lets_i
     await repository.add(push("p2"))
     with pytest.raises(PushQueuedError):
         await repository.add(push("p5"))
+
+
+@pytest.mark.parametrize("missing", ["version", "ref_kind"])
+async def test_queued_pushes_without_a_ref_or_its_kind_never_meet(
+    repository: JobRepository, missing: str
+) -> None:
+    # EnqueueJobCommand refuses such a push; a repository given one keeps each, as SQL's NULLs do.
+    await repository.add(replace(push("p1"), **{missing: None}))
+    await repository.add(replace(push("p2"), **{missing: None}))
+
+    assert {job.id for job in await repository.list_queued()} == {"p1", "p2"}
+
+
+async def test_another_constraint_is_not_reported_as_a_queued_push() -> None:
+    engine = open_database(Settings())
+    await migrate(engine)
+    repository = SqliteJobRepository(engine=engine)
+    try:
+        await repository.add(replace(push("p1"), version=None))
+        with pytest.raises(IntegrityError):  # the job ID exists: no push is queued for a ref
+            await repository.add(replace(push("p1"), version=None))
+    finally:
+        await engine.dispose()
 
 
 # ---------------------------------------------------------------- cancellation (#432)

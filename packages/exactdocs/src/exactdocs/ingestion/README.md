@@ -21,7 +21,7 @@ Docs: [Import](https://sircypkowskyy.github.io/ExactDocs/architecture/import/), 
 | `adapters/` | Adapters of the ingestion domain, split by the direction of the call. |
 | `constants/` | Constants of ``exactdocs.ingestion``: every fixed value its modules share. |
 | `dtos/` | Data crossing the ingestion boundary (into and out of driving ports). Immutable, validated. |
-| `errors.py` | Ingestion errors. Messages never contain the URL a user typed: it may hold a credential. |
+| `errors/` | Ingestion errors. Messages never contain the URL a user typed: it may hold a credential. |
 | `models.py` | Pure ingestion logic: git URL parsing and article parsing (front matter, title, invisibles). |
 | `module.py` | Wiring of the ingestion domain: driven adapters in, driving ports out. |
 | `ports/` | Ports of the ingestion domain, the ``Protocol`` types its use cases are written against. |
