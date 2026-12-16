@@ -196,11 +196,11 @@ packages/exactdocs/src/exactdocs/ingestion/dtos/_jobs/_lists.py	documented-enum	
 packages/exactdocs/src/exactdocs/ingestion/dtos/_jobs/_summaries.py	documented-enum	JobSummary.kind	1
 packages/exactdocs/src/exactdocs/ingestion/dtos/_sources/_changes.py	documented-enum	LibraryUpdateOut.job_kind	1
 packages/exactdocs/src/exactdocs/ingestion/dtos/_versions.py	documented-enum	SyncedVersion.error_code	1
-packages/exactdocs/src/exactdocs/ingestion/errors.py	class-helper	_size	1
-packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	JobFinishedError.__init__.state	1
-packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	NotATagError.__init__.kind	1
-packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	PushQueuedError.__init__.kind	1
-packages/exactdocs/src/exactdocs/ingestion/errors.py	module-size	lines	633
+packages/exactdocs/src/exactdocs/ingestion/errors/__init__.py	class-helper	_size	1
+packages/exactdocs/src/exactdocs/ingestion/errors/__init__.py	documented-enum	JobFinishedError.__init__.state	1
+packages/exactdocs/src/exactdocs/ingestion/errors/__init__.py	documented-enum	NotATagError.__init__.kind	1
+packages/exactdocs/src/exactdocs/ingestion/errors/__init__.py	documented-enum	PushQueuedError.__init__.kind	1
+packages/exactdocs/src/exactdocs/ingestion/errors/__init__.py	module-size	lines	633
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_bitbucket_refs	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_exclude	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_folder	1
