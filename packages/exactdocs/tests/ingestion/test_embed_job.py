@@ -10,10 +10,7 @@ from cancelling import WHO, Canceller, run_job
 from exactdocs.ingestion.adapters.driven.memory import InMemoryCheckpoints, InMemoryJobRepository
 from exactdocs.ingestion.constants import (
     EMBED_ATTEMPTS,
-    EMBED_JOB,
     EMBED_RETRY_SECONDS,
-    IMPORT_JOB,
-    JobKind,
 )
 from exactdocs.ingestion.dtos import (
     CancelJobCommand,
@@ -22,6 +19,7 @@ from exactdocs.ingestion.dtos import (
     QueueEmbeddingCommand,
 )
 from exactdocs.ingestion.errors import EmbeddingUnavailableError, UnknownJobKindError
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     EmbeddedBatch,
     EmbedPlan,
@@ -137,7 +135,7 @@ class Progress:
 
 
 def _job(
-    kind: JobKind = EMBED_JOB, ref: str | None = "v1", state: JobState = JobState.RUNNING
+    kind: JobKind = JobKind.EMBED, ref: str | None = "v1", state: JobState = JobState.RUNNING
 ) -> Job:
     job = Job.queued(job_id=JobId(f"{kind}-{ref}"), kind=kind, library=LIB, version=ref, now=T0)
     return job if state is JobState.QUEUED else job.started(T0)
@@ -239,7 +237,7 @@ async def test_a_new_space_queues_every_other_version_once() -> None:
 
     await world.handler()(_job(), Progress())
 
-    assert [(j.kind, j.version) for j in world.runner.submitted] == [(EMBED_JOB, "v2")]
+    assert [(j.kind, j.version) for j in world.runner.submitted] == [(JobKind.EMBED, "v2")]
     assert "queue the other versions" in world.steps.ran
 
 
@@ -251,7 +249,7 @@ async def test_an_embedding_queued_already_is_found_among_the_unfinished_jobs() 
     queued = await world.queue(LIB)
 
     assert queued == 1
-    assert [(j.kind, j.version) for j in world.runner.submitted] == [(EMBED_JOB, "v2")]
+    assert [(j.kind, j.version) for j in world.runner.submitted] == [(JobKind.EMBED, "v2")]
 
 
 async def test_a_running_embed_job_does_not_count_as_queued() -> None:
@@ -271,9 +269,9 @@ async def test_an_import_queues_the_embedding_of_its_library_when_it_succeeds() 
         del progress
         imported.append(job.id)
 
-    await EmbedAfterJob(inner=importer, queue=world.queue)(_job(IMPORT_JOB), Progress())
+    await EmbedAfterJob(inner=importer, queue=world.queue)(_job(JobKind.IMPORT), Progress())
 
-    assert imported == [f"{IMPORT_JOB}-v1"]
+    assert imported == [f"{JobKind.IMPORT}-v1"]
     assert [(j.library, j.version) for j in world.runner.submitted] == [(LIB, "v1")]
     # The instance queued it on its own (#512): automatic, and no person is named.
     assert [(j.origin, j.created_by) for j in world.runner.submitted] == [
@@ -289,7 +287,7 @@ async def test_a_failed_import_queues_nothing_and_a_failed_queue_fails_no_import
         raise RuntimeError
 
     with pytest.raises(RuntimeError):
-        await EmbedAfterJob(inner=fails, queue=world.queue)(_job(IMPORT_JOB), Progress())
+        await EmbedAfterJob(inner=fails, queue=world.queue)(_job(JobKind.IMPORT), Progress())
     assert world.runner.submitted == []
 
     class Broken(Embedder):
@@ -300,7 +298,7 @@ async def test_a_failed_import_queues_nothing_and_a_failed_queue_fails_no_import
         del job, progress
 
     broken = World(Broken())
-    await EmbedAfterJob(inner=succeeds, queue=broken.queue)(_job(IMPORT_JOB), Progress())
+    await EmbedAfterJob(inner=succeeds, queue=broken.queue)(_job(JobKind.IMPORT), Progress())
 
 
 async def test_the_module_runs_embed_jobs_and_embeds_after_imports_only_with_an_embedder(
@@ -312,20 +310,20 @@ async def test_the_module_runs_embed_jobs_and_embeds_after_imports_only_with_an_
         del progress
         imported.append(job.library)
 
-    without = build_module({IMPORT_JOB: importer})
+    without = build_module({JobKind.IMPORT: importer})
     assert (await without.queue_embedding(QueueEmbeddingCommand())).queued == 0
     with pytest.raises(UnknownJobKindError):
-        await without.enqueue_job(EnqueueJobCommand(kind=EMBED_JOB, library=LIB, version="v1"))
+        await without.enqueue_job(EnqueueJobCommand(kind=JobKind.EMBED, library=LIB, version="v1"))
 
     embedder = Embedder(missing={(LIB, "v1"): 3})
-    module = build_module({IMPORT_JOB: importer}, embedder=embedder)
-    job = await module.enqueue_job(EnqueueJobCommand(kind=EMBED_JOB, library=LIB, version="v1"))
+    module = build_module({JobKind.IMPORT: importer}, embedder=embedder)
+    job = await module.enqueue_job(EnqueueJobCommand(kind=JobKind.EMBED, library=LIB, version="v1"))
     assert await module.run_next_job()
     assert (await module.get_job(GetJobQuery(job_id=job.id))).state is JobState.SUCCEEDED
     assert embedder.missing[LIB, "v1"] == 0
 
     embedder.missing[LIB, "v2"] = 1
-    await module.enqueue_job(EnqueueJobCommand(kind=IMPORT_JOB, library=LIB, version="v2"))
+    await module.enqueue_job(EnqueueJobCommand(kind=JobKind.IMPORT, library=LIB, version="v2"))
     assert await module.run_next_job()  # the import, which queues the embedding of v2
     assert await module.run_next_job()  # the embedding
     assert imported == [LIB]
@@ -386,7 +384,7 @@ async def test_a_model_that_never_answers_fails_the_job_after_a_bounded_number_o
 
 async def test_a_cancelled_embedding_sends_no_batch_after_the_one_in_flight() -> None:
     world = World(Embedder(missing={(LIB, "v1"): 7}))
-    world.embedder.on_batch = Canceller(world.jobs, job_id=f"{EMBED_JOB}-v1")  # mid-batch 1
+    world.embedder.on_batch = Canceller(world.jobs, job_id=f"{JobKind.EMBED}-v1")  # mid-batch 1
     handler = EmbedVersionUseCase(
         embedder=world.embedder, queue=world.queue, checkpoints=StopOnCancel(inner=world.steps)
     )
@@ -417,7 +415,7 @@ async def test_the_module_stops_a_cancelled_embedding_and_queues_it_again_when_a
 ) -> None:
     embedder = Embedder(missing={(LIB, "v1"): 5})
     module = build_module(embedder=embedder)
-    job = await module.enqueue_job(EnqueueJobCommand(kind=EMBED_JOB, library=LIB, version="v1"))
+    job = await module.enqueue_job(EnqueueJobCommand(kind=JobKind.EMBED, library=LIB, version="v1"))
 
     async def cancel() -> None:
         await module.cancel_job(CancelJobCommand(job_id=job.id, by=WHO))

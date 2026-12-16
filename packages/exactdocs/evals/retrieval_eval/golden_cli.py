@@ -25,7 +25,7 @@ from exactdocs.catalog.dtos import (
     SetLibrarySettingsCommand,
 )
 from exactdocs.catalog.models import HostKind
-from exactdocs.ingestion.constants import IMPORT_JOB
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import Job, JobId, ProblemCode, RefKind
 from exactdocs_kernel import SystemClock
 from fixture_import import importer
@@ -174,7 +174,7 @@ async def import_corpus(
             )
             job = Job.queued(
                 job_id=JobId(f"golden-{project.id}-{version.name}"),
-                kind=IMPORT_JOB,
+                kind=JobKind.IMPORT,
                 library=project.library,
                 version=version.name,
                 commit_sha=version.commit,

@@ -7,7 +7,8 @@ Rules (the name is printed in every failure, next to ``file:line``):
 
 ``constant-outside-constants``
     A module-level constant (an ``UPPER_CASE`` name, or anything annotated ``Final``) is defined
-    outside a ``constants.py`` module or a ``constants/`` package.
+    outside a ``constants.py`` module or a ``constants/`` package. A domain's ``kinds`` module may
+    hold ``Final`` sets of its closed value sets too.
 ``constant-not-final``
     A constant is not annotated ``Final[<type>]``.
 ``constant-without-docstring``

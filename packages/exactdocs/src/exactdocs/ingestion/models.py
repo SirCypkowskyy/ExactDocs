@@ -90,7 +90,6 @@ from exactdocs.ingestion.constants import (
     SIGNATURE_SCHEME,
     SOURCE_MISMATCH,
     TAGS,
-    JobKind,
 )
 from exactdocs.ingestion.constants._chunker import _ADMONITION_MARKER, _CODE_INDENT
 from exactdocs.ingestion.constants._models import (
@@ -131,7 +130,6 @@ from exactdocs.ingestion.constants._models import (
     _README_LOGO_TOKENS,
     _README_NAV_CHARS,
     _SCHEME,
-    _SCHEMES,
     _SCP_LIKE,
     _SHA_PREFIX,
     _SSH_USER,
@@ -162,11 +160,11 @@ from exactdocs.ingestion.errors import (
     JobFinishedError,
     MissingDeliveryIdError,
     PatternProblem,
-    RefKind,
     TagProblem,
     UnknownRefError,
     UrlProblem,
 )
+from exactdocs.ingestion.kinds import GitTransport, JobKind, RefKind
 from exactdocs_kernel import MAX_TAGS, normalize_tag
 
 
@@ -1454,9 +1452,10 @@ class RepositoryUrl:
     """The proposed library ID."""
 
     @property
-    def transport(self) -> str:
-        """``https``, ``http``, ``ssh`` (also ``user@host:path``) or ``file``."""
-        return urlsplit(self.url).scheme.lower() if "://" in self.url else "ssh"
+    def transport(self) -> GitTransport | None:
+        """How git reaches the repository; ``None`` for a scheme ``parse`` refuses."""
+        scheme = urlsplit(self.url).scheme.lower() if "://" in self.url else "ssh"
+        return GitTransport(scheme) if scheme in GitTransport else None
 
     @property
     def hostname(self) -> str:
@@ -1476,7 +1475,8 @@ class RepositoryUrl:
     @property
     def credential_scope(self) -> str:
         """``scheme://host[:port]``, lower-case: the only place a credential may be offered."""
-        return f"{self.transport}://{self.authority or self.hostname}"
+        scheme = self.transport or urlsplit(self.url).scheme.lower()  # never ``None://``
+        return f"{scheme}://{self.authority or self.hostname}"
 
     @classmethod
     def parse(cls, text: str) -> Self:
@@ -1541,7 +1541,7 @@ def _split_url(url: str) -> tuple[str, list[str], bool]:
     except ValueError:
         raise InvalidRepositoryUrlError(UrlProblem.MALFORMED) from None
     scheme, host = parts.scheme.lower(), (parts.hostname or "").lower()
-    if scheme not in _SCHEMES:
+    if scheme not in GitTransport:
         raise InvalidRepositoryUrlError(UrlProblem.SCHEME)
     if scheme == "file":
         if host not in {"", "localhost"} or port is not None or "@" in parts.netloc:

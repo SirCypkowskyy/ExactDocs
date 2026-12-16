@@ -1,17 +1,9 @@
-"""What a ref is, and the errors about a ref: its kind, a tag, a commit or a missing ref."""
+"""The errors about a ref: its kind, a tag, a commit or a missing ref."""
 
 from enum import StrEnum
 
+from exactdocs.ingestion.kinds import RefKind
 from exactdocs_kernel import ConflictError, ValidationError
-
-
-class RefKind(StrEnum):
-    """What a requested ref turned out to be."""
-
-    __module__ = "exactdocs.ingestion.models"  # stored jobs and the OpenAPI key name it there
-    TAG = "tag"
-    BRANCH = "branch"
-    COMMIT = "commit"
 
 
 class NotATagError(ValidationError):

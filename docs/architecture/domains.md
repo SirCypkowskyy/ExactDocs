@@ -206,8 +206,9 @@ evals included, imports none of the three directly
 | Module | Holds | May import |
 |---|---|---|
 | `constants.py` | every constant of the domain, `Final` and documented<br/>(or a `constants/` package) | kernel |
-| `errors.py` | domain exceptions (subclasses of kernel errors) | kernel |
-| `models.py` | entities, value objects: `@dataclass(frozen=True, slots=True, kw_only=True)`,<br/>`NewType` ids, pure logic that a port, an adapter or another model names | `errors`, kernel |
+| `kinds.py` | closed value sets as `StrEnum`s (members only) and the `Final` sets made of them<br/>(no other class, no function, no method) | `constants`, kernel |
+| `errors.py` | domain exceptions (subclasses of kernel errors) | `kinds`, kernel |
+| `models.py` | entities, value objects: `@dataclass(frozen=True, slots=True, kw_only=True)`,<br/>`NewType` ids, pure logic that a port, an adapter or another model names | `errors`, `kinds`, kernel |
 | `dtos.py` | boundary data: frozen Pydantic models (commands, queries, results)<br/>+ `from_model` mappers | `models`, `errors` |
 | `ports/driving.py` | **driving (primary) ports**: `Protocol`s for use cases the outside world calls | `dtos`, `models`, `errors` |
 | `ports/driven.py` | **driven (secondary) ports**: `Protocol`s for what the domain needs<br/>(repositories, gateways, other domains) | `models`, `errors` |
@@ -217,9 +218,15 @@ evals included, imports none of the three directly
 | `adapters/driven/` | `memory.py`, `sqlite.py`, `postgres.py`, `http_client.py`...<br/>implement driven ports | `ports`, `models`<br/>(never driving adapters) |
 | `__init__.py` | public API for `bootstrap`: the `Module` | |
 
-- The core (`errors`, `models`, `dtos`, `ports`, `use_cases`, `module`) never imports FastAPI,
+- The core (`kinds`, `errors`, `models`, `dtos`, `ports`, `use_cases`, `module`) never imports FastAPI,
   FastMCP, Starlette, uvicorn, httpx, SQLAlchemy or DBOS.
-- `models` and `errors` don't import Pydantic either.
+- `kinds`, `models` and `errors` don't import Pydantic either.
+- `kinds` is optional. A closed set of values is a type (`docs/decisions/closed-value-sets.md`,
+  decision 11), and a set that `errors` needs has to live below it, where `constants` cannot hold
+  a class. `kinds` may import `constants`, not the other way round. The derived
+  sets (`IMPORT_KINDS`, `JOB_KINDS` and the like) stay next to the enum, and readers import them
+  from `kinds`, never through `constants`. A `Final` there names one of the module's enums in its
+  annotation. An enum there holds members only; one that needs a method stays in `models`.
 - Frameworks live in adapters and `bootstrap`.
 
 ### Driving or driven?

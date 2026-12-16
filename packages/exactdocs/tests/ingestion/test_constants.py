@@ -2,11 +2,11 @@
 
 from exactdocs.ingestion.constants import (
     ACTIVE_JOB_STATES,
-    CHANGE_JOBS,
     CHECKED_KINDS,
     KNOWN_HOSTS,
     LEGACY_CODES,
 )
+from exactdocs.ingestion.kinds import CHANGE_JOBS
 from exactdocs.ingestion.models import (
     JobState,
     ProblemCode,

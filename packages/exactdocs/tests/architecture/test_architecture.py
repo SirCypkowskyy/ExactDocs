@@ -25,7 +25,7 @@ DOMAINS = sorted(
 
 # The fixed module set of every domain. Each entry may be a module (`x.py`) or a package (`x/`).
 REQUIRED = {"__init__", "models", "dtos", "ports", "use_cases", "adapters", "module"}
-OPTIONAL = {"errors", "constants"}
+OPTIONAL = {"errors", "constants", "kinds"}
 
 # Layers are optional per domain (e.g. `errors`) and may be a module or a package.
 _ALLOW_EMPTY = CheckOptions(allow_empty_tests=True)

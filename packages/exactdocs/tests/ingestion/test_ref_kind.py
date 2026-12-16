@@ -1,11 +1,12 @@
-"""``RefKind`` lives in ``ingestion.errors`` and keeps the identity stored jobs gave it (#916)."""
+"""``RefKind`` lives in ``ingestion.kinds`` and keeps the identity stored jobs gave it (#916)."""
 
 import pickle  # ruff: ignore[suspicious-pickle-import]  # fixed, trusted fixtures
 
 import pytest
 
-from exactdocs.ingestion import errors, models
-from exactdocs.ingestion.errors import NotATagError, PushQueuedError, RefKind
+from exactdocs.ingestion import kinds, models
+from exactdocs.ingestion.errors import NotATagError, PushQueuedError
+from exactdocs.ingestion.kinds import RefKind
 
 # ``pickle.dumps(RefKind.BRANCH, protocol=5)`` before #916, when ``models.py`` defined the enum.
 OLD_REF_KIND = (
@@ -24,7 +25,7 @@ OLD_PUSH_QUEUED = (
 
 
 def test_the_enum_is_one_class_under_its_stored_module() -> None:
-    assert errors.RefKind is models.RefKind
+    assert kinds.RefKind is models.RefKind
     assert RefKind.__module__ == "exactdocs.ingestion.models"
     assert [k.value for k in RefKind] == ["tag", "branch", "commit"]
     with pytest.raises(ValueError, match="'ref' is not a valid RefKind"):

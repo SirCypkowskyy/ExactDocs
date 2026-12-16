@@ -5,11 +5,9 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
-from exactdocs.ingestion.constants import (
-    ERROR_CODE,
-    PUSH_JOB,
-)
+from exactdocs.ingestion.constants import ERROR_CODE
 from exactdocs.ingestion.dtos._base import Dto
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     FileProblem,
     Job,
@@ -82,10 +80,8 @@ class JobSummary(Dto):
 
     id: str
     """The job ID, for `/jobs/{id}`."""
-    kind: str
-    """What the job does: `import`, `refresh`, `reprocess`, `retag`, `rechunk`, `collect`,
-    `embed` or `push`.
-    """
+    kind: JobKind
+    """What the job does."""
     library: str
     """The library ID, `/owner/repo`."""
     version: str | None
@@ -210,7 +206,7 @@ class EnqueueJobCommand(Dto):
         Raises:
             ValueError: A ``push`` job has no ``version`` or no ``ref_kind``.
         """
-        if self.kind == PUSH_JOB and (self.version is None or self.ref_kind is None):
+        if self.kind == JobKind.PUSH and (self.version is None or self.ref_kind is None):
             message = "a push job names its ref: version and ref_kind are required"
             raise ValueError(message)
         return self

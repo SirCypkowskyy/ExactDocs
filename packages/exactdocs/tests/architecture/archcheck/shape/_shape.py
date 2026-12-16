@@ -56,6 +56,10 @@ def _declaration(node: ast.ClassDef, layer: str, targets: set[str], known: set[s
     bases = {target.split(".")[-1] for target in targets}
     if layer == "ports":
         return "Protocol" in bases
+    if layer == "kinds":  # members only: an enum with behaviour stays in ``models``
+        methods = (ast.FunctionDef, ast.AsyncFunctionDef)
+        enum = "StrEnum" in bases or bool(targets & known)
+        return enum and not any(isinstance(n, methods) for n in node.body)
     if layer == "errors":
         return bool(bases & ENUM_BASES or targets & known) or any(
             b.endswith(("Error", "Warning")) or b == "Exception" for b in bases
@@ -164,6 +168,10 @@ def inspect_shape(module: Module, index: Index) -> Iterator[Violation]:
                     rule=Rule.DECLARATION_IN_INTERFACE,
                     symbol=node.name,
                 )
+            elif module.is_kinds and not isinstance(node, ast.ClassDef):
+                yield Violation(
+                    path=path, line=node.lineno, rule=Rule.WRONG_DECLARATION, symbol=node.name
+                )
             elif not isinstance(node, ast.ClassDef):
                 if not classes or (layer == "models" and not is_private(node.name)):
                     continue
@@ -171,7 +179,25 @@ def inspect_shape(module: Module, index: Index) -> Iterator[Violation]:
                     path=path, line=node.lineno, rule=Rule.CLASS_HELPER, symbol=node.name
                 )
     if not module.is_constants:
-        for node, name, *_ in constants_in(module, bindings):
+        yield from _misplaced(module, bindings)
+
+
+def _misplaced(module: Module, bindings: dict[str, str]) -> Iterator[Violation]:
+    """Report fixed values outside ``constants``; ``kinds`` keeps the ``Final`` sets of its enums.
+
+    Args:
+        module: A module that is not a constants module.
+        bindings: Its import aliases.
+
+    Yields:
+        One finding per misplaced constant.
+    """
+    own = {n.name for n in module.tree.body if isinstance(n, ast.ClassDef)}
+    for node, name, _, typed, _ in constants_in(module, bindings):
+        typing = ast.walk(node.annotation) if isinstance(node, ast.AnnAssign) else ()
+        names = {n.id for n in typing if isinstance(n, ast.Name)}
+        if not (module.is_kinds and typed and names & own):
+            path = str(module.path)
             yield Violation(path=path, line=node.lineno, rule=Rule.MISPLACED_CONSTANT, symbol=name)
 
 
@@ -246,7 +272,7 @@ def _classes(
         Unexpected class declarations.
     """
     path = str(module.path)
-    if layer in {"ports", "errors", "models", "dtos"}:
+    if layer in {"kinds", "ports", "errors", "models", "dtos"}:
         for cls, accepted in _judged(module, index, layer, {}):
             if not accepted:
                 yield Violation(
