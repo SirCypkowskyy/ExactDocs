@@ -182,8 +182,8 @@ class SqliteJobRepository:
         except IntegrityError as error:
             if job.kind in IMPORT_KINDS and job.state in ACTIVE_JOB_STATES and job.version:
                 raise VersionImportingError(job.library, job.version) from error
-            if job.kind == PUSH_JOB and job.state is JobState.QUEUED and job.ref_kind:
-                raise PushQueuedError(job.library, job.version or "", job.ref_kind) from error
+            if (job.kind, job.state) == (PUSH_JOB, "queued") and job.version and job.ref_kind:
+                raise PushQueuedError(job.library, job.version, job.ref_kind) from error
             raise
 
     async def save(self, job: Job) -> None:
