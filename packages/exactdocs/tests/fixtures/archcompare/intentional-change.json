@@ -1,8 +1,28 @@
 {
-  "reason": "SyncedVersion.error_code carries any failed job's error code, so its description now says so and gives ref_deleted, tag_moved, unexpected and repo_unreachable as examples instead of listing three values as the only ones (#916). The field stays a nullable string and no value changes.",
+  "reason": "Job kinds are a closed set now (#916): JobSummary.kind, LatestJob.kind and LibraryUpdateOut.job_kind name the new JobKind enum, and the jobs lists' kind filter lists every kind as RequestedJobKind while it stays text, so an unknown kind still matches nothing. The kind docstrings no longer repeat the values the enum lists. No value changes.",
   "fields": [
-    "openapi.components.schemas.SyncedVersion.properties.error_code.description",
+    "openapi.components.schemas.JobKind",
+    "openapi.components.schemas.JobSummary.properties.kind.$ref",
+    "openapi.components.schemas.JobSummary.properties.kind.description",
+    "openapi.components.schemas.JobSummary.properties.kind.title",
+    "openapi.components.schemas.JobSummary.properties.kind.type",
+    "openapi.components.schemas.LatestJob.properties.kind.$ref",
+    "openapi.components.schemas.LatestJob.properties.kind.description",
+    "openapi.components.schemas.LatestJob.properties.kind.title",
+    "openapi.components.schemas.LatestJob.properties.kind.type",
+    "openapi.components.schemas.LibraryUpdateOut.properties.job_kind.anyOf[0].$ref",
+    "openapi.components.schemas.LibraryUpdateOut.properties.job_kind.anyOf[0].type",
+    "openapi.components.schemas.LibraryUpdateOut.properties.job_kind.title",
+    "openapi.components.schemas.RequestedJobKind",
+    "openapi.paths./api/v1/jobs.get.parameters[1].description",
+    "openapi.paths./api/v1/jobs.get.parameters[1].schema.anyOf[0].items.$ref",
+    "openapi.paths./api/v1/jobs.get.parameters[1].schema.anyOf[0].items.type",
+    "openapi.paths./api/v1/jobs.get.parameters[1].schema.description",
+    "openapi.paths./api/v1/libraries/{owner}/{repo}/jobs.get.parameters[3].description",
+    "openapi.paths./api/v1/libraries/{owner}/{repo}/jobs.get.parameters[3].schema.anyOf[0].items.$ref",
+    "openapi.paths./api/v1/libraries/{owner}/{repo}/jobs.get.parameters[3].schema.anyOf[0].items.type",
+    "openapi.paths./api/v1/libraries/{owner}/{repo}/jobs.get.parameters[3].schema.description",
     "openapi_bytes"
   ],
-  "sha256": "f68a740ddc98711bf76b41b46de25cb5092eb94b86acf517a765bd69cda079cb"
+  "sha256": "1050a167e5a8acd8dfe8b993aa5d44dae218b75ba9ce5062ab4876da62b66356"
 }
