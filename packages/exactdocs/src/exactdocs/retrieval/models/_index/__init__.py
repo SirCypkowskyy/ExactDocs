@@ -1,0 +1,97 @@
+"""What the full-text and vector indexes store, are asked and answer."""
+
+from exactdocs.retrieval.models._index._chunks import (
+    Chunk,
+    ChunkHeading,
+    ChunkId,
+    ChunkKey,
+    ChunkSet,
+    ChunkSetKey,
+)
+from exactdocs.retrieval.models._index._fusion import (
+    convex_fusion,
+    convex_fusion_across_manifests,
+    fuse_across_manifests,
+    reciprocal_rank_fusion,
+)
+from exactdocs.retrieval.models._index._hits import (
+    BackendHit,
+    BackendNeighbour,
+    ManifestHit,
+    NativeRanking,
+    SearchHit,
+    VectorHit,
+)
+from exactdocs.retrieval.models._index._queries import TagFilter, TagMatch, TextQuery
+from exactdocs.retrieval.models._index._stored import (
+    HeldVersion,
+    IndexedManifest,
+    IndexEntry,
+    RebuiltIndex,
+    SearchEngine,
+    SearchIndexState,
+)
+from exactdocs.retrieval.models._index._terms import (
+    highlights,
+    identifier_tokens,
+    phrase_runs,
+    phrase_words,
+    quoted_phrases,
+    search_terms,
+)
+from exactdocs.retrieval.models._index._vectors import (
+    EmbeddingSpace,
+    EmbeddingSpaceId,
+    EmbeddingSpec,
+    PendingArticle,
+    PendingChunks,
+    SpaceState,
+    VectorCoverage,
+    VectorMetric,
+    as_float32,
+    checked_vector,
+)
+
+__all__ = [
+    "BackendHit",
+    "BackendNeighbour",
+    "Chunk",
+    "ChunkHeading",
+    "ChunkId",
+    "ChunkKey",
+    "ChunkSet",
+    "ChunkSetKey",
+    "EmbeddingSpace",
+    "EmbeddingSpaceId",
+    "EmbeddingSpec",
+    "HeldVersion",
+    "IndexEntry",
+    "IndexedManifest",
+    "ManifestHit",
+    "NativeRanking",
+    "PendingArticle",
+    "PendingChunks",
+    "RebuiltIndex",
+    "SearchEngine",
+    "SearchHit",
+    "SearchIndexState",
+    "SpaceState",
+    "TagFilter",
+    "TagMatch",
+    "TextQuery",
+    "VectorCoverage",
+    "VectorHit",
+    "VectorMetric",
+    "as_float32",
+    "checked_vector",
+    "convex_fusion",
+    "convex_fusion_across_manifests",
+    "fuse_across_manifests",
+    "highlights",
+    "identifier_tokens",
+    "phrase_runs",
+    "phrase_words",
+    "quoted_phrases",
+    "reciprocal_rank_fusion",
+    "search_terms",
+]
