@@ -197,10 +197,11 @@ resolves a role's model. Name a package after what its code is about, not after 
 word its contents share.
 One exception is temporary: `SpendHistorySpan` stays in `models` until #916 types its scope.
 Retrieval's `models` is a package whose `__init__.py` re-exports the names callers use. What the
-full-text and vector indexes store, are asked and answer is in `models/_index/`, which imports
-nothing from the rest of `models`. The rest waits in `models/_unsplit.py` for #875 and #876.
-Code outside `models/`, tests and evals included, imports neither module directly
-(`tests/architecture/test_index_models.py` checks both rules).
+full-text and vector indexes store, are asked and answer is in `models/_index/`. The provider
+profiles and the model roles are in `models/_providers/`. Neither imports anything else from
+`models`. The rest waits in `models/_unsplit.py` for #876. Code outside `models/`, tests and
+evals included, imports none of the three directly
+(`tests/architecture/test_index_models.py` checks these rules).
 
 | Module | Holds | May import |
 |---|---|---|
