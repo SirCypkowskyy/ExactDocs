@@ -1,9 +1,10 @@
 """Retrieval's models package: see docs/architecture/domains.md.
 
 ``retrieval/models/_index/`` holds what the full-text and vector indexes store, are asked and
-answer, and reaches nothing else in ``models``. Every other module, tests and evals included,
-reads the models through ``retrieval.models`` alone, so cutting ``_unsplit`` into topic
-modules (#875, #876) changes no caller (#874).
+answer (#874). ``retrieval/models/_providers/`` holds the provider profiles and model roles
+(#875). Neither reaches anything else in ``models``. Every other module, tests and evals
+included, reads the models through ``retrieval.models`` alone, so cutting ``_unsplit`` into
+topic modules (#876) changes no caller.
 """
 
 from pathlib import Path, PurePosixPath
@@ -14,12 +15,16 @@ from archcheck.dependencies import edges
 
 MODELS = "exactdocs.retrieval.models"
 INDEX = f"{MODELS}._index"
+PROVIDERS = f"{MODELS}._providers"
+CLOSED = (INDEX, PROVIDERS)
 ROOT = "packages/exactdocs/src/exactdocs/retrieval/models"
 FIXTURE = {
     f"{ROOT}/__init__.py": f"from {MODELS}._unsplit import Budgets\n__all__ = ['Budgets']\n",
     f"{ROOT}/_unsplit.py": "class Budgets: ...\n",
     f"{ROOT}/_index/__init__.py": "",
     f"{ROOT}/_index/_chunks.py": "class ChunkId: ...\n",
+    f"{ROOT}/_providers/__init__.py": "",
+    f"{ROOT}/_providers/_roles.py": "class ModelRole: ...\n",
 }
 
 
@@ -29,13 +34,13 @@ def below(name: str, package: str) -> bool:
 
 
 def leaks(modules: list[Module]) -> dict[str, list[str]]:
-    """Name what an index module reaches outside ``_index`` and what others import privately."""
+    """Name what a closed module reaches outside its package and what others import privately."""
     index = Index(modules)
     found = {}
     for module in modules:
         direct, resolved, _ = edges(module, index)
-        if below(module.name, INDEX):
-            wrong = {t for t in direct | resolved if below(t, MODELS) and not below(t, INDEX)}
+        if home := next((c for c in CLOSED if below(module.name, c)), None):
+            wrong = {t for t in direct | resolved if below(t, MODELS) and not below(t, home)}
         elif below(module.name, MODELS):
             continue
         else:
@@ -59,20 +64,27 @@ def test_the_index_models_reach_nothing_else_and_callers_use_the_interface() -> 
         for f in sorted(Path(root / part).rglob("*.py"))
     ]
     sources = read_sources()
-    assert any(below(m.name, INDEX) and m.name != INDEX for m in sources)
+    for closed in CLOSED:
+        assert any(below(m.name, closed) and m.name != closed for m in sources)
     assert leaks(sources + others) == {}
 
 
-def test_an_index_module_may_not_reach_the_rest_of_the_models() -> None:
-    leaf = f"{ROOT}/_index/_deep/_leaf.py"
-    for source in (
-        f"from {MODELS} import Budgets",
-        "from exactdocs.retrieval import models\nmodels.Budgets",
-        f"import importlib\nimportlib.import_module('{MODELS}')",
-        f"from {MODELS} import _unsplit",
+def test_a_closed_module_may_not_reach_the_rest_of_the_models() -> None:
+    for folder, sibling in (
+        ("_index", f"{INDEX}._chunks import ChunkId"),
+        ("_providers", f"{PROVIDERS}._roles import ModelRole"),
     ):
-        assert with_module(leaf, source), source
-    assert not with_module(leaf, f"from {INDEX}._chunks import ChunkId")
+        leaf = f"{ROOT}/{folder}/_deep/_leaf.py"
+        for source in (
+            f"from {MODELS} import Budgets",
+            "from exactdocs.retrieval import models\nmodels.Budgets",
+            f"import importlib\nimportlib.import_module('{MODELS}')",
+            f"from {MODELS} import _unsplit",
+        ):
+            assert with_module(leaf, source), source
+        assert not with_module(leaf, f"from {sibling}")
+    assert with_module(f"{ROOT}/_providers/_x.py", f"from {INDEX}._chunks import ChunkId")
+    assert with_module(f"{ROOT}/_index/_x.py", f"from {PROVIDERS}._roles import ModelRole")
 
 
 def test_other_modules_import_the_models_through_their_interface() -> None:
@@ -80,4 +92,5 @@ def test_other_modules_import_the_models_through_their_interface() -> None:
     for path in (dtos, "packages/exactdocs/tests/t.py"):
         assert with_module(path, f"from {MODELS}._unsplit import Budgets")
         assert with_module(path, f"from {MODELS} import _index")
+        assert with_module(path, f"from {MODELS}._providers import ModelRole")
         assert not with_module(path, f"from {MODELS} import Budgets")
