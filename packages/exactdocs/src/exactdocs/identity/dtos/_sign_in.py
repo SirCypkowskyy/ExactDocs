@@ -15,6 +15,7 @@ from exactdocs.identity.constants import (
 from exactdocs.identity.dtos._accounts import AccountSummary, SessionGrant
 from exactdocs.identity.dtos._base import Dto
 from exactdocs.identity.models import (
+    IconMediaType,
     SignInPolicy,
 )
 
@@ -112,7 +113,7 @@ class AccountLinkStart(Dto):
 class ProviderIconFile(Dto):
     """A provider's own icon, as ExactDocs serves it."""
 
-    media_type: Literal["image/png", "image/webp", "image/svg+xml"]
+    media_type: IconMediaType
     """Its type, checked from its content."""
     content: bytes = Field(repr=False)
     """The file's bytes (an SVG's sanitised)."""

@@ -5,9 +5,12 @@ import zlib
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
 
 from exactdocs.identity.adapters.driven.icons import check_icon, read_icon
 from exactdocs.identity.constants import MAX_ICON_BYTES, MAX_ICON_PIXELS
+from exactdocs.identity.dtos import ProviderIconFile
+from exactdocs.identity.models import IconMediaType
 
 SVG = 'xmlns="http://www.w3.org/2000/svg"'
 
@@ -60,10 +63,22 @@ def svg(body: str, attributes: str = 'viewBox="0 0 24 24"') -> bytes:
 def test_the_type_is_told_by_the_content(content: bytes, media_type: str) -> None:
     icon = check_icon(content)
 
-    assert icon.media_type == media_type
+    assert icon.media_type is IconMediaType(media_type)
     assert len(icon.version) == 16
     if media_type != "image/svg+xml":
         assert icon.content == content  # raster images are served as they are
+
+
+def test_an_icon_file_takes_only_the_three_image_types_and_keeps_the_plain_value() -> None:
+    icon = check_icon(png(32, 32))
+    served = ProviderIconFile(media_type=icon.media_type, content=icon.content, version="v")
+
+    assert served.model_dump(mode="json", include={"media_type"}) == {"media_type": "image/png"}
+    assert [t.value for t in IconMediaType] == ["image/png", "image/webp", "image/svg+xml"]
+    with pytest.raises(ValidationError, match="enum"):
+        ProviderIconFile.model_validate({"media_type": "image/gif", "content": b"", "version": "v"})
+    with pytest.raises(ValueError, match="image/gif"):
+        IconMediaType("image/gif")
 
 
 @pytest.mark.parametrize(

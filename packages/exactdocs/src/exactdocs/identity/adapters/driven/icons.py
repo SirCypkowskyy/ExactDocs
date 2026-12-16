@@ -30,7 +30,7 @@ from exactdocs.identity.constants._icons import (
     _WEBP_VP8L_END,
     _WEBP_VP8X_END,
 )
-from exactdocs.identity.models import ProviderIcon
+from exactdocs.identity.models import IconMediaType, ProviderIcon
 
 
 def read_icon(path: Path) -> ProviderIcon:
@@ -70,11 +70,11 @@ def check_icon(content: bytes) -> ProviderIcon:
         message = f"the icon is larger than {MAX_ICON_BYTES} bytes"
         raise ValueError(message)
     if content.startswith(ICON_PNG_SIGNATURE):
-        media_type, (width, height) = "image/png", _png_size(content)
+        media_type, (width, height) = IconMediaType.PNG, _png_size(content)
     elif content[:4] == b"RIFF" and content[8:12] == b"WEBP":
-        media_type, (width, height) = "image/webp", _webp_size(content)
+        media_type, (width, height) = IconMediaType.WEBP, _webp_size(content)
     else:
-        media_type = "image/svg+xml"
+        media_type = IconMediaType.SVG
         content, (width, height) = sanitised_svg(content)
     if width == 0 or height == 0:
         message = "the icon has no pixels"
