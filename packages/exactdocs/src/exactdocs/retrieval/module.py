@@ -70,11 +70,8 @@ from exactdocs.retrieval.ports.driving import (
     AnswerQuestion,
     ArticleOutline,
     CheckExternalIndexes,
-    CheckProvider,
-    CheckRoles,
     CollectChunks,
     CountVersionChunks,
-    DeleteProvider,
     DiscardPendingChunks,
     EmbedBatch,
     EstimateEmbedding,
@@ -86,15 +83,12 @@ from exactdocs.retrieval.ports.driving import (
     GetChunkSets,
     GetEmbeddingProgress,
     GetLibraryRetrieval,
-    GetProvider,
     GetSearchIndexState,
     GetSpendHistory,
     GetVectorStoreState,
     IndexManifest,
     ListModeRules,
     ListModes,
-    ListProviders,
-    ListRoles,
     ListUnembeddedVersions,
     OpenEmbeddingSpace,
     PlanEmbedding,
@@ -109,13 +103,11 @@ from exactdocs.retrieval.ports.driving import (
     ResolveLibraryName,
     RetagArticles,
     SaveModeRule,
-    SaveProvider,
     SearchAllLibraries,
     SearchDocs,
     SearchDocsText,
     SetAccountRetrieval,
     SetLibraryRetrieval,
-    SetRoleThinking,
 )
 from exactdocs.retrieval.use_cases import (
     AgentAnswerCaching,
@@ -181,6 +173,7 @@ from exactdocs.retrieval.use_cases import (
     UnrecordedAgentReads,
     UntracedSearches,
     VectorPipeline,
+    provider_configuration,
 )
 from exactdocs_kernel import Clock, SystemClock
 
@@ -357,22 +350,8 @@ class RetrievalModule:
     """Sets or clears a library's retrieval mode."""
     forget_library: ForgetLibrary
     """Drops what retrieval keeps for a removed library."""
-    list_providers: ListProviders
-    """Every AI provider profile, without secrets."""
-    get_provider: GetProvider
-    """One AI provider profile."""
-    save_provider: SaveProvider
-    """Creates or replaces a profile over the REST API, its key sealed."""
-    delete_provider: DeleteProvider
-    """Deletes a stored profile."""
-    check_provider: CheckProvider
-    """One minimal call per role that uses a profile."""
-    check_roles: CheckRoles
-    """One minimal call per instance role (``exactdocs ai check``)."""
-    list_roles: ListRoles
-    """The instance's roles."""
-    set_role_thinking: SetRoleThinking
-    """Sets an instance role's thinking level over the REST API (#421)."""
+    administration: ProviderAdministration
+    """The ports that administer AI providers and roles: list, get, save, delete, check."""
     open_embedding_space: OpenEmbeddingSpace
     """Finds the embedding space of a model, or creates one when the model changed."""
     plan_embedding: PlanEmbedding
@@ -589,7 +568,7 @@ class RetrievalModule:
         search, maintenance, vectors = backends.search, backends.maintenance, backends.vectors
         clock = clock or SystemClock()
         tracer = tracer or UntracedSearches()
-        administration = ProviderAdministration.of(
+        providers = provider_configuration(
             configured=configured_profiles,
             stored=stored_profiles,
             roles=instance_roles,
@@ -607,7 +586,7 @@ class RetrievalModule:
             library_modes=library_modes,
         )
         runs = EmbeddingRuns(
-            providers=administration.providers,
+            providers=providers,
             vectors=vectors,
             chunks=chunks,
             manifests=manifests,
@@ -635,7 +614,7 @@ class RetrievalModule:
             )
         prune_hypotheses = PruneHypothesesUseCase(
             hypotheses=hypothesis_cache or NoHypothesisCache(),
-            providers=administration.providers,
+            providers=providers,
             clock=clock,
             ttl=hyde_cache_ttl,
             caching=caching,
@@ -661,7 +640,7 @@ class RetrievalModule:
             if hypotheses is not None:
                 built[RetrievalMode.HYBRID_HYDE] = HydePipeline(
                     hybrid=hybrid,
-                    providers=administration.providers,
+                    providers=providers,
                     writer=hypotheses,
                     cache=prune_hypotheses.hypotheses
                     if hyde_cache_key is not None
@@ -673,7 +652,7 @@ class RetrievalModule:
                 )
         if explorer is not None:
             built[RetrievalMode.AGENTIC] = AgenticPipeline(
-                providers=administration.providers,
+                providers=providers,
                 chunks=chunks,
                 search=search,
                 spend=ai_spend,
@@ -692,12 +671,12 @@ class RetrievalModule:
                 configured=tuple(mode_rules),
             ),
             pipelines={**built, **(pipelines or {})},
-            roles=roles or administration.providers,
+            roles=roles or providers,
             library_modes=library_modes,
             instance_mode=instance_mode,
             vectors=vectors,
             reranking=Reranking(
-                providers=administration.providers,
+                providers=providers,
                 chunks=chunks,
                 limits=rerank_limits or RerankLimits(),
                 judge=judge,
@@ -707,7 +686,7 @@ class RetrievalModule:
             embedded=runs,
             spend=ai_spend,
             chunks=chunks,
-            providers=administration.providers,
+            providers=providers,
         )
         return cls(
             **_searches(
@@ -734,7 +713,7 @@ class RetrievalModule:
                 defaults=defaults,
                 versions=searchable,
                 access=access,
-                providers=administration.providers,
+                providers=providers,
                 chunks=chunks,
                 search=search,
                 spend=ai_spend,
@@ -746,7 +725,7 @@ class RetrievalModule:
                 policy=modes.policy,
             ),
             get_answer_availability=GetAnswerAvailabilityUseCase(
-                providers=administration.providers,
+                providers=providers,
                 answerer=answerer,
                 bounds=agent_bounds or AgentBounds(),
                 policy=modes.policy,
@@ -831,19 +810,12 @@ class RetrievalModule:
             set_library_retrieval=SetLibraryRetrievalUseCase(
                 libraries=libraries,
                 modes=modes,
-                providers=administration.providers,
+                providers=providers,
                 answers=answers,
                 access=access,
             ),
             forget_library=ForgetLibraryUseCase(library_modes=library_modes, answers=answers),
-            list_providers=administration.list_providers,
-            get_provider=administration.get_provider,
-            save_provider=administration.save_provider,
-            delete_provider=administration.delete_provider,
-            check_provider=administration.check_provider,
-            check_roles=administration.check_roles,
-            list_roles=administration.list_roles,
-            set_role_thinking=administration.set_role_thinking,
+            administration=ProviderAdministration.over(providers),
             open_embedding_space=OpenEmbeddingSpaceUseCase(vectors=vectors, clock=clock),
             plan_embedding=PlanEmbeddingUseCase(runs=runs, versions=searchable),
             embed_batch=EmbedBatchUseCase(runs=runs),

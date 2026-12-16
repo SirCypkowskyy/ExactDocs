@@ -1681,7 +1681,7 @@ async def _ai_check(settings: Settings) -> ModelChecksOut:
     """
     container = _build(settings)
     async with container.running(jobs=False):  # migrates first, as `serve` would
-        return await container.retrieval.check_roles()
+        return await container.retrieval.administration.check_roles()
 
 
 @ai.command(name="estimate")
