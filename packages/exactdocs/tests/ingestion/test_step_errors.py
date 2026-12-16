@@ -14,6 +14,7 @@ import enum
 import importlib
 import inspect
 import pickle  # ruff: ignore[suspicious-pickle-import]  # DBOS's serializer, on our own errors
+import pickletools
 import types
 import typing
 from collections.abc import Iterator, Sequence
@@ -70,7 +71,7 @@ ERRORS = sorted(
         *(  # and the errors modules' other exceptions (SealedTextUnreadableError)
             error
             for module in MODULES
-            if module.__name__.endswith(".errors")
+            if "errors" in module.__name__.split(".")  # an errors module, or one in its package
             for error in vars(module).values()
             if inspect.isclass(error)
             and issubclass(error, BaseException)
@@ -165,7 +166,7 @@ def test_every_domain_s_errors_are_checked() -> None:
         "exactdocs_kernel.pagination.InvalidCursorError",  # outside an errors module
         "exactdocs.catalog.errors.LibraryNotFoundError",
         "exactdocs.identity.errors.InvalidTokenError",
-        "exactdocs.ingestion.errors._unsplit.RepositoryTooLargeError",
+        "exactdocs.ingestion.errors._limits.RepositoryTooLargeError",
         "exactdocs.ingestion.adapters.driven.git_cli._OutputTooBigError",  # an adapter's own
         "exactdocs.retrieval.errors.EmbeddingFailedError",
         "exactdocs.usage.errors.InvalidRetentionError",
@@ -212,10 +213,73 @@ def test_recorded_error_paths_still_resolve_to_the_errors_we_round_trip() -> Non
     # Runtime discovery alone misses the old name after an error is moved or removed.
     historical = Path(__file__).with_name("jobs-12-errors.txt").read_text().splitlines()
     assert len(set(historical)) == len(historical)
+    pickled = {_resolve(path) for error in ERRORS for path in _pickled_paths(error)}
     for path in historical:
-        module, _, name = path.rpartition(".")
-        error = getattr(importlib.import_module(module), name)
-        assert error in ERRORS, path
+        assert _resolve(path) in ERRORS or _resolve(path) in pickled, path
+
+
+def _resolve(path: str) -> object:
+    """The object a pickle's ``module.name`` loads."""
+    module, _, name = path.rpartition(".")
+    return getattr(importlib.import_module(module), name)
+
+
+def _pickled_paths(error: type[BaseException]) -> set[str]:
+    """The first-party paths a pickle of ``error`` names: its type, ``_rebuild``, its state's."""
+    named = _named_globals(pickle.dumps(_build(error)))
+    return {path for path in named if path.partition(".")[0] in {"exactdocs", "exactdocs_kernel"}}
+
+
+def _named_globals(data: bytes) -> set[str]:
+    """Every ``module.name`` a pickle names, from its ``GLOBAL`` and ``STACK_GLOBAL`` opcodes.
+
+    ``STACK_GLOBAL`` takes the two strings pushed just before it, each written out or read back
+    from the memo, so the walk keeps what each opcode pushed and what each memo slot holds.
+    """
+    found: set[str] = set()
+    pushed: list[object] = []
+    memo: dict[int, object] = {}
+    for opcode, arg, _ in pickletools.genops(data):
+        match opcode.name:
+            case "GLOBAL":
+                found.add(str(arg).replace(" ", "."))
+                pushed.append(None)
+            case "STACK_GLOBAL":
+                found.add(f"{pushed[-2]}.{pushed[-1]}")
+                pushed.append(None)
+            case "MEMOIZE":
+                memo[len(memo)] = pushed[-1]
+            case "PUT" | "BINPUT" | "LONG_BINPUT":
+                memo[int(arg)] = pushed[-1]
+            case "GET" | "BINGET" | "LONG_BINGET":
+                pushed.append(memo[int(arg)])
+            case _:
+                pushed.append(arg)  # a string's value; no other argument is read as a name
+    return found
+
+
+def test_every_module_path_an_error_pickles_is_on_a_stored_list() -> None:
+    # A path a payload names must keep resolving until STEPS_VERSION changes: an enum in an
+    # error's state as much as the error. Catalog's and every other domain's errors count too.
+    stored = {
+        line
+        for name in ("jobs-12-errors.txt", "jobs-12-types.txt")
+        for line in Path(__file__).with_name(name).read_text().splitlines()
+    }
+    missing = {
+        f"{error.__module__}.{error.__qualname__}": sorted(unlisted)
+        for error in ERRORS
+        if (unlisted := _pickled_paths(error) - stored)
+    }
+    assert missing == {}
+
+
+def test_the_walk_finds_a_name_the_memo_hands_back() -> None:
+    twice = pickle.dumps((UrlProblem.EMPTY, UrlProblem.SCHEME))
+    assert _named_globals(twice) == {"exactdocs.ingestion.errors._repositories.UrlProblem"}
+    assert _named_globals(pickle.dumps(UrlProblem.EMPTY, protocol=0)) == {
+        "exactdocs.ingestion.errors._repositories.UrlProblem"
+    }
 
 
 def test_a_jobs_12_error_still_decodes_with_its_attributes() -> None:
