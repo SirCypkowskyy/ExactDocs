@@ -1,8 +1,9 @@
 {
-  "reason": "ErrorResponse.job_state lists the three states a finished job can end in (succeeded, failed, cancelled) as an enum in its schema (#916). The values and the JSON the API returns are unchanged.",
+  "reason": "ErrorResponse.job_state lists the three states a finished job can end in (succeeded, failed, cancelled) as an enum in its schema, and its description no longer repeats them (#916). The values and the JSON the API returns are unchanged.",
   "fields": [
     "openapi.components.schemas.ErrorResponse.properties.job_state.anyOf[0].enum",
+    "openapi.components.schemas.ErrorResponse.properties.job_state.description",
     "openapi_bytes"
   ],
-  "sha256": "da9b077a315eb696c89c2858b45833c3929543d48c159dc036bf0f83ee692994"
+  "sha256": "4640276c5ae6f8db869022765542e4d15591947eb7f7feba2bfd7301183f971e"
 }

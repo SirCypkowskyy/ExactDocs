@@ -359,7 +359,7 @@ def _existing_file(url: URL, *, mode: Literal["ro", "rw"]) -> URL:
 
     Args:
         url: The database URL.
-        mode: SQLite's ``mode`` URI parameter (``ro`` or ``rw``).
+        mode: SQLite's ``mode`` URI parameter.
 
     Returns:
         The file's URI; query parameters of ``EXACTDOCS_DATABASE_URL`` do not carry over.

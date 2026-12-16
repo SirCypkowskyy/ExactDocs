@@ -1747,7 +1747,7 @@ def _secrets_in(data: dict[str, Any], section: Literal["ai", "auth"], secret: st
 
     Args:
         data: The parsed file.
-        section: ``ai`` or ``auth``.
+        section: The top-level table whose providers are searched.
         secret: The field that must not be in the file.
 
     Returns:

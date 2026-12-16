@@ -77,7 +77,7 @@ class ErrorResponse(BaseModel):
     Null otherwise.
     """
     job_state: Literal["succeeded", "failed", "cancelled"] | None = None
-    """On `job_finished`: the state the job ended in (`succeeded`, `failed` or `cancelled`).
+    """On `job_finished`: the state the job ended in.
     Null otherwise.
     """
 

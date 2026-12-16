@@ -4,7 +4,7 @@ import json
 import re
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import httpx
 import pytest
@@ -167,6 +167,13 @@ def test_the_job_state_of_an_error_is_one_of_the_ended_states() -> None:
         ErrorResponse.model_validate(
             {"error": "job_finished", "detail": "-", "job_state": "running"}
         )
+
+
+def test_the_job_state_of_an_error_is_exactly_a_finished_job_state() -> None:
+    # Becomes Literal[JobState.SUCCEEDED, ...] when rest.py is split (#916); this still holds then.
+    ended, _ = get_args(ErrorResponse.model_fields["job_state"].annotation)
+    unfinished = {JobState.QUEUED, JobState.RUNNING}
+    assert set(get_args(ended)) == {state.value for state in JobState} - unfinished
 
 
 async def test_validation_errors_are_422_with_field_details(client: httpx.AsyncClient) -> None:

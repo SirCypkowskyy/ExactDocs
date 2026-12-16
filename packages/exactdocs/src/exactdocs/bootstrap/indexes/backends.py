@@ -135,7 +135,7 @@ def _build(
         settings: The settings, for the backend's options.
         kinds: The registered backends.
         name: The backend named in the settings.
-        role: ``search`` or ``vectors``.
+        role: Which index the backend holds.
         network: The outbound settings, for a backend that connects over the network.
 
     Returns:

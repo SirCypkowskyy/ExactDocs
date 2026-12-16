@@ -365,7 +365,7 @@ class _Connection:
         """Set how the driver begins a transaction on its own (``None``: never).
 
         Args:
-            value: ``None``, ``DEFERRED``, ``IMMEDIATE`` or ``EXCLUSIVE``.
+            value: The mode of the ``BEGIN`` the driver issues itself.
         """
         self._inner.isolation_level = value
 

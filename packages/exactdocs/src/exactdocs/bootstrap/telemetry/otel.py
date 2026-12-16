@@ -104,7 +104,7 @@ def _reach(signal: Literal["TRACES", "METRICS"], network: OutboundNetwork) -> di
     """How one OTLP exporter reaches its collector: its session, and the CA bundle.
 
     Args:
-        signal: ``TRACES`` or ``METRICS``, for the signal's own endpoint variable.
+        signal: The signal, for its own endpoint variable.
         network: The outbound settings.
 
     Returns:
@@ -148,7 +148,7 @@ def exports(signal: Literal["TRACES", "METRICS"]) -> bool:
     """Tell whether a signal has somewhere to go: an OTLP endpoint and no ``none`` exporter.
 
     Args:
-        signal: ``TRACES`` or ``METRICS``.
+        signal: The signal, as its endpoint variable spells it.
 
     Returns:
         Whether that signal is exported.

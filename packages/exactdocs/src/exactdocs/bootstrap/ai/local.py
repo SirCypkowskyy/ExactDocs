@@ -233,7 +233,7 @@ class LocalModels:
         dropped unused.
 
         Args:
-            kind: ``documents`` or ``queries``.
+            kind: Which of the two pools: the one for documents or the one for queries.
 
         Returns:
             The pool.
