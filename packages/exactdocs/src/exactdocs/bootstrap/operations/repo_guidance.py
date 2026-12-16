@@ -8,8 +8,8 @@ no instruction file, and a sync of an unchanged commit (or a tag) imports nothin
 import logging
 from dataclasses import dataclass
 
-from exactdocs.ingestion.constants import REPROCESS_JOB
 from exactdocs.ingestion.dtos import EnqueueJobCommand
+from exactdocs.ingestion.kinds import REPROCESS_JOB
 from exactdocs.ingestion.ports.driving import EnqueueJob
 from exactdocs.retrieval.dtos import (
     GetLibraryRetrievalQuery,

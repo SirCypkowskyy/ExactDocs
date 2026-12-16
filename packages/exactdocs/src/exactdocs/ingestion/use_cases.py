@@ -34,9 +34,7 @@ from typing import BinaryIO, Literal, Self
 
 from exactdocs.ingestion.constants import (
     ACTIVE_JOB_STATES,
-    CHANGE_JOBS,
     CHECKED_KINDS,
-    COLLECT_JOB,
     CONTEXT7_FILE,
     CONTEXT7_MAX_BYTES,
     DEFAULT_GRACE_SECONDS,
@@ -47,14 +45,10 @@ from exactdocs.ingestion.constants import (
     DEFAULT_MAX_IMPORT_BYTES,
     DEFAULT_STATS_DAYS,
     EMBED_ATTEMPTS,
-    EMBED_JOB,
     EMBED_RETRY_SECONDS,
-    IMPORT_JOB,
-    IMPORT_KINDS,
     INSTRUCTIONS_NOT_READ,
     JOB_SORT_FIELDS,
     KNOWN_BATCH,
-    LIBRARY_KINDS,
     MAX_CONTROL_RATIO,
     MAX_IMAGES,
     MAX_INCLUDES,
@@ -67,15 +61,12 @@ from exactdocs.ingestion.constants import (
     OUTSIDE_IMAGES_BATCH,
     PARSER_VERSION,
     PERMANENT_IMPORT_FAILURES,
-    PUSH_JOB,
-    REFRESH_JOB,
     SAVE_EVERY_FILES,
     SAVE_EVERY_SECONDS,
     UNEXPECTED_BACKOFF_CAP,
     UNEXPECTED_ERROR,
     WEBHOOK_DELIVERY_TTL,
     WEBHOOK_SECRET_BYTES,
-    JobKind,
 )
 from exactdocs.ingestion.constants._use_cases import _BOMS, _CASE_CLASH, _MAX_DOUBLINGS, _NOT_TEXT
 from exactdocs.ingestion.dtos import (
@@ -180,6 +171,16 @@ from exactdocs.ingestion.errors import (
     VersionExistsError,
     VersionImportingError,
     WebhookSecretUnreadableError,
+)
+from exactdocs.ingestion.kinds import (
+    CHANGE_JOBS,
+    EMBED_JOB,
+    IMPORT_JOB,
+    IMPORT_KINDS,
+    LIBRARY_KINDS,
+    PUSH_JOB,
+    REFRESH_JOB,
+    JobKind,
 )
 from exactdocs.ingestion.models import (
     Access,
@@ -442,9 +443,8 @@ class EnqueueJobUseCase:
         Raises:
             UnknownJobKindError: No handler runs jobs of that kind.
         """
-        kind = JobKind(command.kind)
-        if kind not in self.handlers:
-            raise UnknownJobKindError(kind)
+        if command.kind not in JobKind or (kind := JobKind(command.kind)) not in self.handlers:
+            raise UnknownJobKindError(command.kind)
         job = Job.queued(
             job_id=_new_job_id(),
             kind=kind,
@@ -1037,7 +1037,7 @@ async def _attempt(handler: JobHandler | None, job: Job, progress: JobProgress) 
         How it ended; ``None`` for a job that stopped at a step boundary, cancelled.
     """
     if handler is None:
-        return _Ended(failure=f"no handler is registered for job kind {job.kind!r}")
+        return _Ended(failure=f"no handler is registered for job kind {str(job.kind)!r}")
     try:
         await _stop_if_cancelled()  # cancelled while it was being started
         await handler(job, progress)
@@ -4697,9 +4697,9 @@ async def _queue_collection(
     """
     try:
         for job in await jobs.list_unfinished_for_library(removed.library):
-            if job.kind == COLLECT_JOB and job.state is JobState.QUEUED:
+            if job.kind == JobKind.COLLECT and job.state is JobState.QUEUED:
                 return job.id
-        job = await enqueue_job(EnqueueJobCommand(kind=COLLECT_JOB, library=removed.library))
+        job = await enqueue_job(EnqueueJobCommand(kind=JobKind.COLLECT, library=removed.library))
     except Exception:
         log.exception("could not queue the collection after removing %s", removed.library)
         return None
@@ -4849,7 +4849,7 @@ class RemoveLibraryUseCase:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class CollectGarbageUseCase:
-    """Implements ``ports.driven.JobHandler`` for ``COLLECT_JOB``.
+    """Implements ``ports.driven.JobHandler`` for ``JobKind.COLLECT``.
 
     Runs each domain's collector in order (the catalog first: retrieval keeps what the catalog
     still knows), then fails the job if any collector failed, after the others had their turn.

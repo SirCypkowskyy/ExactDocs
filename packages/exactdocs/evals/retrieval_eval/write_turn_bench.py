@@ -53,7 +53,7 @@ from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import migrate, open_database
 from exactdocs.catalog.dtos import CreateLibraryCommand
 from exactdocs.catalog.models import HostKind
-from exactdocs.ingestion.constants import IMPORT_JOB
+from exactdocs.ingestion.kinds import IMPORT_JOB
 from exactdocs.ingestion.models import Job, JobId
 from exactdocs.retrieval.use_cases import NoModelRoles
 from exactdocs_kernel import SystemClock

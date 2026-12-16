@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 import pytest
 
 from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository, NoIndex, NoRemovals
-from exactdocs.ingestion.constants import IMPORT_JOB, MAX_LISTED_REFS
+from exactdocs.ingestion.constants import MAX_LISTED_REFS
 from exactdocs.ingestion.dtos import AddLibraryCommand, ListRepositoryRefsQuery, TagRuleIn
 from exactdocs.ingestion.errors import (
     InvalidPathPatternError,
@@ -13,6 +13,7 @@ from exactdocs.ingestion.errors import (
     UnknownJobKindError,
     UnknownRefError,
 )
+from exactdocs.ingestion.kinds import IMPORT_JOB
 from exactdocs.ingestion.models import (
     Credential,
     JobId,

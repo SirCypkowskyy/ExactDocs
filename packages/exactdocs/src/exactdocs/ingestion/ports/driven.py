@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
-from exactdocs.ingestion.constants import JobKind
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     Access,
     ArticleChunk,

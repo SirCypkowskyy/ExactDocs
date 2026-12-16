@@ -19,7 +19,6 @@ from exactdocs.ingestion.adapters.driven.memory import (
     NoIndex,
     NoRemovals,
 )
-from exactdocs.ingestion.constants import IMPORT_JOB, PUSH_JOB, REFRESH_JOB, JobKind
 from exactdocs.ingestion.dtos import ReceiveWebhookCommand, WebhookQuery
 from exactdocs.ingestion.errors import (
     InvalidWebhookPayloadError,
@@ -27,6 +26,7 @@ from exactdocs.ingestion.errors import (
     MissingDeliveryIdError,
     WebhookSecretUnreadableError,
 )
+from exactdocs.ingestion.kinds import IMPORT_JOB, PUSH_JOB, REFRESH_JOB, JobKind
 from exactdocs.ingestion.models import (
     AutoSync,
     Credential,

@@ -54,7 +54,8 @@ from exactdocs.catalog.dtos import (
 from exactdocs.catalog.models import HostKind
 from exactdocs.catalog.models import RefKind as CatalogRefKind
 from exactdocs.identity.dtos import CreateFirstAdminCommand
-from exactdocs.ingestion.models import Job, JobId, JobKind, RefKind
+from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.models import Job, JobId, RefKind
 from exactdocs.retrieval.adapters.driven.opentelemetry import OpenTelemetrySearchTracer
 from exactdocs.retrieval.dtos import ArticleChunksIn, ChunkIn, IndexManifestCommand
 from exactdocs_kernel import SystemClock

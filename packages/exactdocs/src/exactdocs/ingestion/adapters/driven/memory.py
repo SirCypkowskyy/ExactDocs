@@ -5,12 +5,12 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Self, cast
 
-from exactdocs.ingestion.constants import ACTIVE_JOB_STATES, IMPORT_KINDS, PUSH_JOB, JobKind
 from exactdocs.ingestion.errors import (
     CredentialsRequiredError,
     PushQueuedError,
     VersionImportingError,
 )
+from exactdocs.ingestion.kinds import IMPORT_KINDS, PUSH_JOB, JobKind
 from exactdocs.ingestion.models import (
     ArticleChunk,
     AutoSync,
@@ -63,10 +63,10 @@ class InMemoryJobRepository:
             VersionImportingError: ``job`` is an unfinished import of a ref that has one.
             PushQueuedError: ``job`` is a queued push of a ref that has one queued.
         """
-        if job.kind in IMPORT_KINDS and job.state in ACTIVE_JOB_STATES and job.version:
+        if job.kind in IMPORT_KINDS and not job.finished and job.version:
             for other in self.jobs.values():
                 same = (other.library, other.version) == (job.library, job.version)
-                if same and other.kind in IMPORT_KINDS and other.state in ACTIVE_JOB_STATES:
+                if same and other.kind in IMPORT_KINDS and not other.finished:
                     raise VersionImportingError(job.library, job.version or "")
         if job.kind == PUSH_JOB and job.state is JobState.QUEUED and job.ref_kind:
             key = (job.library, job.version, job.ref_kind)
@@ -158,11 +158,7 @@ class InMemoryJobRepository:
         Returns:
             The library's unfinished jobs, highest ID first.
         """
-        mine = [
-            job
-            for job in self.jobs.values()
-            if job.library == library and job.state in ACTIVE_JOB_STATES
-        ]
+        mine = [job for job in self.jobs.values() if job.library == library and not job.finished]
         return sorted(mine, key=lambda job: job.id, reverse=True)
 
     async def list_page_for_library(

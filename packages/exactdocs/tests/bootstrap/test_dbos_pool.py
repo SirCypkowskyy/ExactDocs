@@ -26,8 +26,9 @@ from exactdocs.ingestion.adapters.driven.dbos import DbosJobQueue
 from exactdocs.ingestion.adapters.driven.git_cli import MissingGit
 from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository, NoIndex, NoRemovals
 from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker
-from exactdocs.ingestion.constants import QUEUE, STEPS_VERSION, WORKFLOW, JobKind
+from exactdocs.ingestion.constants import QUEUE, STEPS_VERSION, WORKFLOW
 from exactdocs.ingestion.dtos import EnqueueJobCommand
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import Job
 from exactdocs.ingestion.ports import JobProgress
 from exactdocs_kernel import SystemClock

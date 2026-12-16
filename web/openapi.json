@@ -12185,17 +12185,17 @@
                 {
                   "type": "array",
                   "items": {
-                    "type": "string"
+                    "$ref": "#/components/schemas/RequestedJobKind"
                   }
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Only jobs of one of these kinds (`import`, `embed`, ...); repeatable.",
+              "description": "Only jobs of one of these kinds; repeat the parameter for several.",
               "title": "Kind"
             },
-            "description": "Only jobs of one of these kinds (`import`, `embed`, ...); repeatable."
+            "description": "Only jobs of one of these kinds; repeat the parameter for several."
           },
           {
             "name": "origin",
@@ -12829,17 +12829,17 @@
                 {
                   "type": "array",
                   "items": {
-                    "type": "string"
+                    "$ref": "#/components/schemas/RequestedJobKind"
                   }
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Only jobs of one of these kinds (`import`, `embed`, ...); repeatable.",
+              "description": "Only jobs of one of these kinds; repeat the parameter for several.",
               "title": "Kind"
             },
-            "description": "Only jobs of one of these kinds (`import`, `embed`, ...); repeatable."
+            "description": "Only jobs of one of these kinds; repeat the parameter for several."
           },
           {
             "name": "origin",
@@ -17370,6 +17370,21 @@
         "title": "JobDayStats",
         "description": "The jobs queued on one UTC day, counted by the state they are in now and by kind."
       },
+      "JobKind": {
+        "type": "string",
+        "enum": [
+          "import",
+          "refresh",
+          "reprocess",
+          "retag",
+          "rechunk",
+          "collect",
+          "embed",
+          "push"
+        ],
+        "title": "JobKind",
+        "description": "What a job does. The job statistics list the kinds in this order."
+      },
       "JobList": {
         "properties": {
           "jobs": {
@@ -17468,9 +17483,8 @@
             "description": "The job ID, for `/jobs/{id}`."
           },
           "kind": {
-            "type": "string",
-            "title": "Kind",
-            "description": "What the job does: `import`, `refresh`, `reprocess`, `retag`, `rechunk`, `collect`,\n`embed` or `push`."
+            "$ref": "#/components/schemas/JobKind",
+            "description": "What the job does."
           },
           "library": {
             "type": "string",
@@ -17691,9 +17705,8 @@
             "description": "The job ID, for `/jobs/{id}`."
           },
           "kind": {
-            "type": "string",
-            "title": "Kind",
-            "description": "What the job does: `import`, `refresh`, `reprocess`, `retag`, `rechunk`, `collect`,\n`embed` or `push`."
+            "$ref": "#/components/schemas/JobKind",
+            "description": "What the job does."
           },
           "library": {
             "type": "string",
@@ -19407,13 +19420,12 @@
           "job_kind": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/JobKind"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Job Kind",
             "description": "The job the settings change queues: `reprocess`, `rechunk` or `retag`; null: none."
           },
           "undeclared_versions": {
@@ -21441,6 +21453,20 @@
         ],
         "title": "RepositoryRefs",
         "description": "What a repository offers as a ref, for the picker: its branches and its tags, by name."
+      },
+      "RequestedJobKind": {
+        "type": "string",
+        "enum": [
+          "import",
+          "refresh",
+          "reprocess",
+          "retag",
+          "rechunk",
+          "collect",
+          "embed",
+          "push"
+        ],
+        "description": "A job kind (see JobKind); a kind no job has matches nothing."
       },
       "RequestedMode": {
         "type": "string",

@@ -4135,6 +4135,12 @@ export interface components {
             };
         };
         /**
+         * JobKind
+         * @description What a job does. The job statistics list the kinds in this order.
+         * @enum {string}
+         */
+        readonly JobKind: "import" | "refresh" | "reprocess" | "retag" | "rechunk" | "collect" | "embed" | "push";
+        /**
          * JobList
          * @description A page of jobs, newest first unless sorted otherwise.
          */
@@ -4200,12 +4206,8 @@ export interface components {
              * @description The job ID, for `/jobs/{id}`.
              */
             readonly id: string;
-            /**
-             * Kind
-             * @description What the job does: `import`, `refresh`, `reprocess`, `retag`, `rechunk`, `collect`,
-             *     `embed` or `push`.
-             */
-            readonly kind: string;
+            /** @description What the job does. */
+            readonly kind: components["schemas"]["JobKind"];
             /**
              * Library
              * @description The library ID, `/owner/repo`.
@@ -4340,12 +4342,8 @@ export interface components {
              * @description The job ID, for `/jobs/{id}`.
              */
             readonly id: string;
-            /**
-             * Kind
-             * @description What the job does: `import`, `refresh`, `reprocess`, `retag`, `rechunk`, `collect`,
-             *     `embed` or `push`.
-             */
-            readonly kind: string;
+            /** @description What the job does. */
+            readonly kind: components["schemas"]["JobKind"];
             /**
              * Library
              * @description The library ID, `/owner/repo`.
@@ -5297,11 +5295,8 @@ export interface components {
             readonly refs_to_add: readonly string[];
             /** @description The scheduled check, when it is turned on, off or changed. */
             readonly auto_sync: components["schemas"]["AutoSyncChange"] | null;
-            /**
-             * Job Kind
-             * @description The job the settings change queues: `reprocess`, `rechunk` or `retag`; null: none.
-             */
-            readonly job_kind: string | null;
+            /** @description The job the settings change queues: `reprocess`, `rechunk` or `retag`; null: none. */
+            readonly job_kind: components["schemas"]["JobKind"] | null;
             /**
              * Undeclared Versions
              * @description `manual` versions the file does not declare (`auto` ones belong to the schedule).
@@ -6405,6 +6400,11 @@ export interface components {
              */
             readonly truncated: boolean;
         };
+        /**
+         * @description A job kind (see JobKind); a kind no job has matches nothing.
+         * @enum {string}
+         */
+        readonly RequestedJobKind: "import" | "refresh" | "reprocess" | "retag" | "rechunk" | "collect" | "embed" | "push";
         /**
          * @description A retrieval mode (see RetrievalMode), in any letter case and with or without spaces around it.
          * @enum {string}
@@ -16049,8 +16049,8 @@ export interface operations {
             readonly query?: {
                 /** @description Only jobs in one of these states; repeat the parameter for several. */
                 readonly state?: readonly components["schemas"]["JobState"][] | null;
-                /** @description Only jobs of one of these kinds (`import`, `embed`, ...); repeatable. */
-                readonly kind?: readonly string[] | null;
+                /** @description Only jobs of one of these kinds; repeat the parameter for several. */
+                readonly kind?: readonly components["schemas"]["RequestedJobKind"][] | null;
                 /** @description Only jobs with one of these origins: `auto` (the instance queued it on its own) or `manual`; repeat the parameter for both. */
                 readonly origin?: readonly components["schemas"]["exactdocs__ingestion__models__VersionOrigin"][] | null;
                 /** @description Only jobs for this exact ref. */
@@ -16381,8 +16381,8 @@ export interface operations {
             readonly query?: {
                 /** @description Only jobs in one of these states; repeat the parameter for several. */
                 readonly state?: readonly components["schemas"]["JobState"][] | null;
-                /** @description Only jobs of one of these kinds (`import`, `embed`, ...); repeatable. */
-                readonly kind?: readonly string[] | null;
+                /** @description Only jobs of one of these kinds; repeat the parameter for several. */
+                readonly kind?: readonly components["schemas"]["RequestedJobKind"][] | null;
                 /** @description Only jobs with one of these origins: `auto` (the instance queued it on its own) or `manual`; repeat the parameter for both. */
                 readonly origin?: readonly components["schemas"]["exactdocs__ingestion__models__VersionOrigin"][] | null;
                 /** @description Only jobs for this exact ref. */

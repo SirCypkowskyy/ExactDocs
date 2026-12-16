@@ -9,6 +9,7 @@ from exactdocs.ingestion.constants import (
     ERROR_CODE,
 )
 from exactdocs.ingestion.dtos._base import Dto
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     FileProblem,
     Job,
@@ -81,10 +82,8 @@ class JobSummary(Dto):
 
     id: str
     """The job ID, for `/jobs/{id}`."""
-    kind: str
-    """What the job does: `import`, `refresh`, `reprocess`, `retag`, `rechunk`, `collect`,
-    `embed` or `push`.
-    """
+    kind: JobKind
+    """What the job does."""
     library: str
     """The library ID, `/owner/repo`."""
     version: str | None

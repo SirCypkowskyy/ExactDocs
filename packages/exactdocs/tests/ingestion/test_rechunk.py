@@ -14,12 +14,13 @@ from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryJobRepository,
     InMemoryLibrarySources,
 )
-from exactdocs.ingestion.constants import PARSER_VERSION, RECHUNK_JOB, REFRESH_JOB
+from exactdocs.ingestion.constants import PARSER_VERSION
 from exactdocs.ingestion.errors import (
     RepositoryUnreachableError,
     ReprocessFailedError,
     StoredTextOutdatedError,
 )
+from exactdocs.ingestion.kinds import RECHUNK_JOB, REFRESH_JOB
 from exactdocs.ingestion.models import (
     ArticleChunk,
     ChunkingConfig,

@@ -50,7 +50,7 @@ from exactdocs.identity.dtos import (
     RevokeLibraryRoleCommand,
 )
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository
-from exactdocs.ingestion.constants import JobKind
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import Job, JobId
 
 IMPORTED = datetime(2026, 11, 4, 12, 0, tzinfo=UTC)

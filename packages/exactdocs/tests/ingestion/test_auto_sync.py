@@ -15,7 +15,6 @@ from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryJobRepository,
     InMemoryLibrarySources,
 )
-from exactdocs.ingestion.constants import IMPORT_JOB, REFRESH_JOB
 from exactdocs.ingestion.dtos import (
     DisableAutoSyncCommand,
     EnqueueJobCommand,
@@ -24,6 +23,7 @@ from exactdocs.ingestion.dtos import (
     SetAutoSyncCommand,
 )
 from exactdocs.ingestion.errors import InvalidAutoSyncError, RepositoryUnreachableError
+from exactdocs.ingestion.kinds import IMPORT_JOB, REFRESH_JOB
 from exactdocs.ingestion.models import (
     AutoSync,
     ImportedRef,

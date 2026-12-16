@@ -7,13 +7,14 @@ from dataclasses import dataclass, field
 import pytest
 
 from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository, NoIndex, NoRemovals
-from exactdocs.ingestion.constants import CONTEXT7_MAX_BYTES, IMPORT_JOB, MAX_CONTEXT7_RULES
+from exactdocs.ingestion.constants import CONTEXT7_MAX_BYTES, MAX_CONTEXT7_RULES
 from exactdocs.ingestion.dtos import AddLibraryCommand, PreviewRepositoryCommand
 from exactdocs.ingestion.errors import (
     InvalidContext7Error,
     PreviewBusyError,
     RepositoryUnreachableError,
 )
+from exactdocs.ingestion.kinds import IMPORT_JOB
 from exactdocs.ingestion.models import (
     Context7Config,
     Credential,

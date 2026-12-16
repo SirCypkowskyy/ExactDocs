@@ -17,8 +17,9 @@ from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import is_libsql, migrate, open_database
 from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository, jobs
-from exactdocs.ingestion.constants import ABOVE_EVERY_JOB_ID, JobKind
+from exactdocs.ingestion.constants import ABOVE_EVERY_JOB_ID
 from exactdocs.ingestion.errors import PushQueuedError, VersionImportingError
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import Job, JobId, JobState, ProblemCode, RefKind
 from exactdocs.ingestion.ports import JobRepository
 
@@ -79,7 +80,7 @@ async def test_every_field_survives_a_round_trip(repository: JobRepository) -> N
 
 
 async def test_a_version_less_job_stays_version_less(repository: JobRepository) -> None:
-    job = Job.queued(job_id=JobId("j1"), kind=JobKind("sync"), library="/a/b", version=None, now=T0)
+    job = Job.queued(job_id=JobId("j1"), kind=JobKind.COLLECT, library="/a/b", version=None, now=T0)
 
     await repository.add(job)
 

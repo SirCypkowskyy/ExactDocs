@@ -14,7 +14,7 @@ from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryJobRepository,
     InMemoryLibrarySources,
 )
-from exactdocs.ingestion.constants import IMPORT_JOB, MAX_SOURCES
+from exactdocs.ingestion.constants import MAX_SOURCES
 from exactdocs.ingestion.dtos import (
     AddedLibrary,
     AddedVersion,
@@ -35,6 +35,7 @@ from exactdocs.ingestion.dtos import (
     sources_json_schema,
 )
 from exactdocs.ingestion.errors import InvalidSourcesError, UnknownRefError
+from exactdocs.ingestion.kinds import IMPORT_JOB
 from exactdocs.ingestion.models import (
     AutoSync,
     ChunkingConfig,

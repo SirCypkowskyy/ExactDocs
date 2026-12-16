@@ -34,12 +34,9 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from exactdocs.ingestion.constants import (
     ABOVE_EVERY_JOB_ID,
     ACTIVE_JOB_STATES,
-    IMPORT_KINDS,
     LEGACY_CODES,
-    PUSH_JOB,
     QUEUED_PUSH_SQL,
     UNFINISHED_JOBS_SQL,
-    JobKind,
 )
 from exactdocs.ingestion.errors import (
     CredentialsRequiredError,
@@ -48,6 +45,7 @@ from exactdocs.ingestion.errors import (
     VersionImportingError,
     WebhookSecretUnreadableError,
 )
+from exactdocs.ingestion.kinds import IMPORT_KINDS, PUSH_JOB, JobKind
 from exactdocs.ingestion.models import (
     AutoSync,
     Credential,

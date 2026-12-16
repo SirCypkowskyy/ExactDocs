@@ -7,14 +7,14 @@ import pytest
 
 from cancelling import WHO, Canceller, run_job
 from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository
-from exactdocs.ingestion.constants import COLLECT_JOB, IMPORT_JOB, PUSH_JOB
 from exactdocs.ingestion.dtos import CancelJobCommand, GetJobQuery, ListLibraryJobsQuery
 from exactdocs.ingestion.errors import (
     JobFinishedError,
     JobNotFoundError,
     LibraryAccessDeniedError,
 )
-from exactdocs.ingestion.models import Job, JobId, JobKind, JobState, RefKind
+from exactdocs.ingestion.kinds import COLLECT_JOB, IMPORT_JOB, PUSH_JOB, JobKind
+from exactdocs.ingestion.models import Job, JobId, JobState, RefKind
 from exactdocs.ingestion.ports.driven import JobProgress
 from exactdocs.ingestion.use_cases import (
     CancelJobUseCase,

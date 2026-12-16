@@ -11,25 +11,25 @@ from types import MappingProxyType
 from typing import Never, Self
 
 from exactdocs.ingestion.constants import (
-    COLLECT_JOB,
     DEFAULT_GRACE_SECONDS,
     DEFAULT_IMPORT_BATCH_FILES,
     DEFAULT_MAX_ARTICLE_BYTES,
     DEFAULT_MAX_IMAGE_BYTES,
     DEFAULT_MAX_IMAGES_BYTES,
     DEFAULT_MAX_IMPORT_BYTES,
+)
+from exactdocs.ingestion.errors import GitNotInstalledError
+from exactdocs.ingestion.kinds import (
+    COLLECT_JOB,
     EMBED_AFTER_KINDS,
-    EMBED_JOB,
     IMPORT_JOB,
     LIBRARY_KINDS,
-    PUSH_JOB,
     RECHUNK_JOB,
     REFRESH_JOB,
     REPROCESS_JOB,
     RETAG_JOB,
     JobKind,
 )
-from exactdocs.ingestion.errors import GitNotInstalledError
 from exactdocs.ingestion.models import (
     Access,
     AutoSync,
@@ -810,7 +810,7 @@ class IngestionModule:
                     else handler
                     for kind, handler in kinds.items()
                 },
-                EMBED_JOB: EmbedVersionUseCase(
+                JobKind.EMBED: EmbedVersionUseCase(
                     embedder=embedder,
                     queue=embedding,
                     # A cancelled job stops before its next batch; the batches done are kept.
@@ -889,8 +889,8 @@ class IngestionModule:
             )
 
         update_library_settings, add_version = settings_writers()
-        kinds[PUSH_JOB] = _wrapped(
-            PUSH_JOB,
+        kinds[JobKind.PUSH] = _wrapped(
+            JobKind.PUSH,
             PushJobUseCase(
                 sync_library=sync_library,
                 sources=sources,

@@ -8,7 +8,6 @@ from exactdocs.ingestion.adapters.driven.memory import (
     NoIndex,
     NoRemovals,
 )
-from exactdocs.ingestion.constants import IMPORT_JOB, RECHUNK_JOB, REPROCESS_JOB, RETAG_JOB
 from exactdocs.ingestion.dtos import AddVersionCommand
 from exactdocs.ingestion.errors import (
     AmbiguousRefError,
@@ -18,6 +17,7 @@ from exactdocs.ingestion.errors import (
     VersionExistsError,
     VersionImportingError,
 )
+from exactdocs.ingestion.kinds import IMPORT_JOB, RECHUNK_JOB, REPROCESS_JOB, RETAG_JOB
 from exactdocs.ingestion.models import (
     Credential,
     ImportedRef,

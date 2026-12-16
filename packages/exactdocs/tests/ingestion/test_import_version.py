@@ -26,7 +26,6 @@ from exactdocs.ingestion.adapters.driven.memory import (
 )
 from exactdocs.ingestion.adapters.driven.restructuredtext import RestructuredTextConverter
 from exactdocs.ingestion.constants import (
-    IMPORT_JOB,
     LOGO_FILES,
     MAX_INCLUDES,
     MAX_INSTRUCTION_DIRS,
@@ -36,8 +35,6 @@ from exactdocs.ingestion.constants import (
     MAX_LOGO_BYTES,
     MAX_WANTED_IMAGES,
     PARSER_VERSION,
-    REFRESH_JOB,
-    JobKind,
 )
 from exactdocs.ingestion.errors import (
     CheckoutUnreadableError,
@@ -51,6 +48,7 @@ from exactdocs.ingestion.errors import (
     RepositoryTooLargeError,
     RepositoryUnreachableError,
 )
+from exactdocs.ingestion.kinds import IMPORT_JOB, REFRESH_JOB, JobKind
 from exactdocs.ingestion.models import (
     AccessToken,
     ArticleChunk,

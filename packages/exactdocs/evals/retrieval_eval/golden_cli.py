@@ -25,7 +25,7 @@ from exactdocs.catalog.dtos import (
     SetLibrarySettingsCommand,
 )
 from exactdocs.catalog.models import HostKind
-from exactdocs.ingestion.constants import IMPORT_JOB
+from exactdocs.ingestion.kinds import IMPORT_JOB
 from exactdocs.ingestion.models import Job, JobId, ProblemCode, RefKind
 from exactdocs_kernel import SystemClock
 from fixture_import import importer

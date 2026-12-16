@@ -16,13 +16,6 @@ from exactdocs.ingestion.adapters.driven.memory import (
     NoIndex,
     NoRemovals,
 )
-from exactdocs.ingestion.constants import (
-    IMPORT_JOB,
-    RECHUNK_JOB,
-    REFRESH_JOB,
-    REPROCESS_JOB,
-    RETAG_JOB,
-)
 from exactdocs.ingestion.dtos import (
     ChunkingIn,
     EnqueueJobCommand,
@@ -40,6 +33,7 @@ from exactdocs.ingestion.errors import (
     RepositoryUnreachableError,
     ReprocessFailedError,
 )
+from exactdocs.ingestion.kinds import IMPORT_JOB, RECHUNK_JOB, REFRESH_JOB, REPROCESS_JOB, RETAG_JOB
 from exactdocs.ingestion.models import (
     ChunkingConfig,
     ImportedRef,

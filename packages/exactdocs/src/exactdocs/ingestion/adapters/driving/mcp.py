@@ -29,7 +29,6 @@ from pydantic import Field
 from exactdocs.ingestion.constants import (
     ACTIVE_JOB_STATES,
     HTTPS_PORT,
-    IMPORT_JOB,
     MAX_ANSWER_ERROR,
     MAX_ANSWER_PATHS,
     MAX_ANSWER_REF,
@@ -66,6 +65,7 @@ from exactdocs.ingestion.errors import (
     VersionExistsError,
     VersionImportingError,
 )
+from exactdocs.ingestion.kinds import IMPORT_JOB
 from exactdocs.ingestion.models import JobState, PathSelection, RepositoryUrl, SyncStatus
 from exactdocs.ingestion.ports.driving import (
     AddLibrary,

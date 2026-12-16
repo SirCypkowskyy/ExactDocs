@@ -10,10 +10,7 @@ from cancelling import WHO, Canceller, run_job
 from exactdocs.ingestion.adapters.driven.memory import InMemoryCheckpoints, InMemoryJobRepository
 from exactdocs.ingestion.constants import (
     EMBED_ATTEMPTS,
-    EMBED_JOB,
     EMBED_RETRY_SECONDS,
-    IMPORT_JOB,
-    JobKind,
 )
 from exactdocs.ingestion.dtos import (
     CancelJobCommand,
@@ -22,6 +19,7 @@ from exactdocs.ingestion.dtos import (
     QueueEmbeddingCommand,
 )
 from exactdocs.ingestion.errors import EmbeddingUnavailableError, UnknownJobKindError
+from exactdocs.ingestion.kinds import EMBED_JOB, IMPORT_JOB, JobKind
 from exactdocs.ingestion.models import (
     EmbeddedBatch,
     EmbedPlan,

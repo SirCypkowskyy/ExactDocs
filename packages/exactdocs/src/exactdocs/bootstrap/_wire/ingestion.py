@@ -31,7 +31,8 @@ from exactdocs.ingestion.adapters.driven.sqlite import (
     SqliteWebhookDeliveries,
     SqliteWebhookSecrets,
 )
-from exactdocs.ingestion.constants import SCHEDULE, JobKind
+from exactdocs.ingestion.constants import SCHEDULE
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.ports.driven import (
     Chunker,
     GitGateway,

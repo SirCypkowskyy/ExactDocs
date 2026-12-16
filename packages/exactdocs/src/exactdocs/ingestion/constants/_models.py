@@ -2,7 +2,7 @@
 
 import re
 from datetime import timedelta
-from typing import Final, Literal, NewType
+from typing import Final, Literal
 
 from exactdocs.ingestion.constants._asciidoc import ASCIIDOC_SUFFIXES
 from exactdocs.ingestion.constants._restructuredtext import (
@@ -118,8 +118,6 @@ UNEXPECTED_ERROR: Final[str] = "unexpected"
 """The ``error_code`` of a job that failed on something no domain error describes (a bug)."""
 _GIT_SUFFIX: Final[re.Pattern[str]] = re.compile(r"\.git\Z", re.IGNORECASE)
 """The ``.git`` a repository URL may end with."""
-_SCHEMES: Final[frozenset[str]] = frozenset({"https", "http", "ssh", "file"})
-"""URL schemes a repository may be imported over."""
 _HOST: Final[re.Pattern[str]] = re.compile(r"[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?")
 """A host name, lower-case."""
 _SSH_USER: Final[re.Pattern[str]] = re.compile(r"[A-Za-z0-9_][A-Za-z0-9._-]*")
@@ -252,41 +250,8 @@ MAX_CHECK_ERROR: Final[int] = 500
 _ORDER_WIDTH: Final[int] = 8
 """What ``_NUMERIC_REF`` allows: ``1.4`` ranks as ``1.4.0.0.0.0.0.0``"""
 
-# ---------------------------------------------------------------- job kinds
-JobKind = NewType("JobKind", str)
-"""What a job does; the kinds below are the ones the ingestion domain runs."""
-IMPORT_JOB: Final[JobKind] = JobKind("import")
-"""The kind of job that imports one version of a library."""
-REFRESH_JOB: Final[JobKind] = JobKind("refresh")
-"""Imports a version the catalog has; fails if it was removed meanwhile (no resurrection)."""
-IMPORT_KINDS: Final[frozenset[JobKind]] = frozenset({IMPORT_JOB, REFRESH_JOB})
-"""Kinds of job that import; removal waits for them and the sync state counts them."""
-REPROCESS_JOB: Final[JobKind] = JobKind("reprocess")
-"""Re-imports every version of a library at its commit after its paths changed (one job)."""
-RETAG_JOB: Final[JobKind] = JobKind("retag")
-"""Re-tags every version of a library from its stored articles after its tag rules changed."""
-RECHUNK_JOB: Final[JobKind] = JobKind("rechunk")
-"""Re-chunks (and re-tags) every version from its stored articles after its chunking changed."""
-LIBRARY_KINDS: Final[frozenset[JobKind]] = frozenset({REPROCESS_JOB, RECHUNK_JOB, RETAG_JOB})
-"""Kinds of job that touch every version of the library (their ``version`` is ``None``)."""
-COLLECT_JOB: Final[JobKind] = JobKind("collect")
-"""The kind of job that frees what removed or replaced versions left on disk."""
-EMBED_JOB: Final[JobKind] = JobKind("embed")
-"""Embeds one version with the instance's embedding model, a durable step per batch (RET-01)."""
-PUSH_JOB: Final[JobKind] = JobKind("push")
-"""Syncs one pushed branch, or auto-imports after one pushed tag, when a forge's webhook said so."""
 QUEUED_PUSH_SQL: Final[str] = "state = 'queued' AND kind = 'push'"
 """The rows of the unique index that keeps one queued ``push`` job per (library, ref, kind)."""
-EMBED_AFTER_KINDS: Final[frozenset[JobKind]] = frozenset(
-    {IMPORT_JOB, REFRESH_JOB, REPROCESS_JOB, RECHUNK_JOB}
-)
-"""Kinds of job whose new chunks need embedding: each queues ``embed`` jobs when it succeeds."""
-CHANGE_JOBS: Final[dict[str, JobKind]] = {
-    "paths": REPROCESS_JOB,
-    "chunking": RECHUNK_JOB,
-    "tags": RETAG_JOB,
-}
-"""The job that applies each kind of settings change (keyed by ``SettingsChange`` value)."""
 ACTIVE_JOB_STATES: Final[frozenset[str]] = frozenset({"queued", "running"})
 """A job in one of these states (``JobState`` values) is unfinished: at most one import per
 (library, ref) may be.
@@ -305,17 +270,6 @@ being used.
 JOB_SORT_FIELDS: Final[tuple[str, ...]] = ("id", "created_at", "state", "kind", "library")
 """What the jobs lists can be sorted by (columns that are never null); `-id` is the default, which
 is newest first."""
-JOB_KINDS: Final[tuple[JobKind, ...]] = (
-    IMPORT_JOB,
-    REFRESH_JOB,
-    REPROCESS_JOB,
-    RETAG_JOB,
-    RECHUNK_JOB,
-    COLLECT_JOB,
-    EMBED_JOB,
-    PUSH_JOB,
-)
-"""Every kind of job, in the order the job statistics list them (each day counts every one)."""
 DEFAULT_STATS_DAYS: Final[int] = 30
 """Days the job statistics cover when the request names no start: the last 30, today included."""
 MAX_STATS_DAYS: Final[int] = 366

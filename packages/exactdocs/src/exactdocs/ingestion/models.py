@@ -90,7 +90,6 @@ from exactdocs.ingestion.constants import (
     SIGNATURE_SCHEME,
     SOURCE_MISMATCH,
     TAGS,
-    JobKind,
 )
 from exactdocs.ingestion.constants._chunker import _ADMONITION_MARKER, _CODE_INDENT
 from exactdocs.ingestion.constants._models import (
@@ -131,7 +130,6 @@ from exactdocs.ingestion.constants._models import (
     _README_LOGO_TOKENS,
     _README_NAV_CHARS,
     _SCHEME,
-    _SCHEMES,
     _SCP_LIKE,
     _SHA_PREFIX,
     _SSH_USER,
@@ -167,6 +165,7 @@ from exactdocs.ingestion.errors import (
     UnknownRefError,
     UrlProblem,
 )
+from exactdocs.ingestion.kinds import GitTransport, JobKind
 from exactdocs_kernel import MAX_TAGS, normalize_tag
 
 
@@ -1454,9 +1453,9 @@ class RepositoryUrl:
     """The proposed library ID."""
 
     @property
-    def transport(self) -> str:
-        """``https``, ``http``, ``ssh`` (also ``user@host:path``) or ``file``."""
-        return urlsplit(self.url).scheme.lower() if "://" in self.url else "ssh"
+    def transport(self) -> GitTransport:
+        """How git reaches the repository; ``ssh`` also for ``user@host:path``."""
+        return GitTransport(urlsplit(self.url).scheme.lower() if "://" in self.url else "ssh")
 
     @property
     def hostname(self) -> str:
@@ -1541,7 +1540,7 @@ def _split_url(url: str) -> tuple[str, list[str], bool]:
     except ValueError:
         raise InvalidRepositoryUrlError(UrlProblem.MALFORMED) from None
     scheme, host = parts.scheme.lower(), (parts.hostname or "").lower()
-    if scheme not in _SCHEMES:
+    if scheme not in GitTransport:
         raise InvalidRepositoryUrlError(UrlProblem.SCHEME)
     if scheme == "file":
         if host not in {"", "localhost"} or port is not None or "@" in parts.netloc:

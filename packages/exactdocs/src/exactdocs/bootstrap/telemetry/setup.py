@@ -34,8 +34,8 @@ from exactdocs.bootstrap.constants import (
 )
 from exactdocs.bootstrap.serving.rest import ErrorResponse
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.ingestion.models import Job, JobKind
-from exactdocs.ingestion.ports.driven import JobHandler, JobProgress
+from exactdocs.ingestion.models import Job
+from exactdocs.ingestion.ports.driven import JobHandler, JobKind, JobProgress
 from exactdocs.retrieval.adapters.driven.opentelemetry import (
     OpenTelemetryAgentReads,
     OpenTelemetrySearchTracer,

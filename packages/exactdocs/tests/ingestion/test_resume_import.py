@@ -15,7 +15,7 @@ from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryCredentialVault,
     InMemoryJobRepository,
 )
-from exactdocs.ingestion.constants import IMPORT_JOB, REFRESH_JOB
+from exactdocs.ingestion.kinds import IMPORT_JOB, REFRESH_JOB, JobKind
 from exactdocs.ingestion.models import (
     ArticleChunk,
     ArticleTags,
@@ -26,7 +26,6 @@ from exactdocs.ingestion.models import (
     ImportSource,
     Job,
     JobId,
-    JobKind,
     JobState,
     ParsedArticle,
     PathSelection,
