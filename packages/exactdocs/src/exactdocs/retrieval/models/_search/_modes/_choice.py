@@ -5,13 +5,10 @@ from dataclasses import dataclass, field, replace
 
 from exactdocs.retrieval.models._providers import ModelRef, ModelRole, ProviderProfile
 from exactdocs.retrieval.models._search._cache import AgentCacheLookup
-from exactdocs.retrieval.models._search._modes import (
-    FallbackReason,
-    ModeSource,
-    RerankWith,
-    RetrievalMode,
-)
+from exactdocs.retrieval.models._search._modes._fallback import FallbackReason
+from exactdocs.retrieval.models._search._modes._kinds import ModeSource, RetrievalMode
 from exactdocs.retrieval.models._search._overrides import LibraryAi
+from exactdocs.retrieval.models._search._rerank import RerankWith
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

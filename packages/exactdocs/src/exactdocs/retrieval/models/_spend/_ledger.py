@@ -5,7 +5,7 @@ from datetime import date
 
 from exactdocs.retrieval.constants import SPEND_SCOPE_KINDS
 from exactdocs.retrieval.errors import UnknownSpendKeyError
-from exactdocs.retrieval.models._search._spend._windows import SpendWindow
+from exactdocs.retrieval.models._spend._windows import SpendWindow
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

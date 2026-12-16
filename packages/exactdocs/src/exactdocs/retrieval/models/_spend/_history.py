@@ -11,8 +11,8 @@ from exactdocs.retrieval.constants import (
     SPEND_SCOPE_LIBRARY,
 )
 from exactdocs.retrieval.errors import InvalidSpendHistoryError, UnknownSpendKeyError
-from exactdocs.retrieval.models._search._spend._ledger import SpendKey
-from exactdocs.retrieval.models._search._spend._windows import SpendWindow
+from exactdocs.retrieval.models._spend._ledger import SpendKey
+from exactdocs.retrieval.models._spend._windows import SpendWindow
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

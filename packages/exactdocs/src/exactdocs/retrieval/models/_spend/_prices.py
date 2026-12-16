@@ -1,6 +1,8 @@
-"""What a model costs, how the price tables spell its name, and who a call is made for."""
+"""What a model costs, who a call is made for, and what one LLM step runs within."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 
 from exactdocs.retrieval.constants import (
     MICROS_PER_USD,
@@ -11,6 +13,7 @@ from exactdocs.retrieval.constants import (
     SPEND_SCOPE_USER,
     TOKENS_PER_MILLION,
 )
+from exactdocs.retrieval.models._spend._budgets import Budgets
 
 
 def model_key(model: str) -> str:
@@ -100,3 +103,17 @@ class AiCaller:
             The account ID; empty for callers without one (one stdio process).
         """
         return self.user or ""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class LlmStep:
+    """What one LLM step (HyDE) runs for, and the budgets it runs within (#95)."""
+
+    caller: AiCaller
+    """The library and the account it counts to."""
+    budgets: Budgets
+    """The limits its spend is checked against, as ``AiSpend.budgets_for`` gives them."""
+    price: ModelPrice | None
+    """The model's price as the price book has it; ``None``: the bundled price list."""
+    clock: Callable[[], datetime]
+    """Decides the UTC windows its spend lands in."""

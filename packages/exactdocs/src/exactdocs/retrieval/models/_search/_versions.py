@@ -1,9 +1,19 @@
-"""The library versions a search may run on, and links into their sources."""
+"""The exact library version a search runs on, and links into its sources."""
 
 from dataclasses import dataclass
 from enum import StrEnum
 
 from exactdocs_kernel import section_link
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DocTarget:
+    """The exact library version a search is pinned to. Version is a hard filter."""
+
+    library: str
+    """The library ID, `/owner/repo`."""
+    version: str
+    """The exact ref."""
 
 
 class SourceHost(StrEnum):

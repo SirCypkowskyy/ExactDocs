@@ -1,22 +1,4 @@
-"""The pydantic-ai side of ``ai_judge``: loaded only once a judge rates candidates.
-
-One ``Agent(output_type=list[Rating])`` per search: every candidate rated in a single call,
-each rating a positional ID (``c1`` ...) and a whole score from 0 to ``JUDGE_MAX_SCORE``
-(bounded by the schema). The prompt delimits the query and the candidates as untrusted text
-(``judge_prompt``) and the instructions say so. An output validator refuses ratings that are not
-exactly one per candidate given (``judged_scores``), with no retry (``retries=0``): a judge that
-names an ID it was not given, which a candidate's text may have asked for, is refused at once and
-the search keeps its order. The run is inside the limits of every LLM step (``agent_limits``)
-and an output token cap that grows with the candidates (``judge_max_tokens``). The model comes
-instrumented from the factory, without content.
-
-A decision model (#735: pydantic-ai's ``DecisionModel``, here the System One API's) writes no
-text and fills no list, so it is asked another way, still in one request: the state is the query
-and the candidates by position (``decision_state``, sent as JSON), and the output type has one
-field per candidate, a number from 0 to 1 whose question is ``DECISION_QUESTION``. pydantic-ai
-sends each field as a yes/no question and the field gets the probability of yes; it refuses an
-answer that is not exactly one probability per question. The same limits and spend apply.
-"""
+"""The judge calls on pydantic-ai: a list judge (``judge``) and a decision model (``decides``)."""
 
 from collections.abc import Sequence
 from typing import Annotated, Any
@@ -30,6 +12,10 @@ from pydantic_ai.run import AgentRunResult
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai_harness.spend_limits import SpendLimitExceeded
 
+from exactdocs.retrieval.adapters.driven.ai_judge_sdk._inputs import (
+    decision_state,
+    judge_max_tokens,
+)
 from exactdocs.retrieval.adapters.driven.harness_spend import AgentLimits, agent_limits
 from exactdocs.retrieval.constants import DECISION_QUESTION, JUDGE_INSTRUCTIONS, JUDGE_MAX_SCORE
 from exactdocs.retrieval.errors import InvalidJudgmentError, LlmBudgetReachedError, LlmFailedError
@@ -38,9 +24,7 @@ from exactdocs.retrieval.models import (
     JudgeRating,
     JudgeVerdict,
     LlmStep,
-    decision_state,
     judge_id,
-    judge_max_tokens,
     judge_prompt,
     judged_scores,
 )

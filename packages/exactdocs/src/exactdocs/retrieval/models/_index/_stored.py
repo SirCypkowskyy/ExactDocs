@@ -107,3 +107,36 @@ class HeldVersion:
     """The library ID, lower case."""
     entries: int
     """How many entries the backend holds for it."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Removed:
+    """What a discard or collection deleted."""
+
+    manifests: int
+    """Manifests whose chunk rows were deleted."""
+    chunk_sets: int
+    """Chunk sets deleted because no manifest used them any more."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RebuiltVersions:
+    """What a rebuild of the external indexes wrote."""
+
+    versions: int
+    """Versions written."""
+    search_entries: int
+    """Entries written to the search backend."""
+    vector_entries: int
+    """Entries written to the vector backend (every live space)."""
+    orphans: int
+    """Versions deleted from a backend because the database no longer has them."""
+
+
+class ManifestStatus(StrEnum):
+    """What the catalog says about a manifest ID; an unknown ID is absent from its answer."""
+
+    PENDING = "pending"
+    ACTIVE = "active"
+    SUPERSEDED = "superseded"
+    OTHER = "other"  # a state this domain does not know; never remove such a manifest

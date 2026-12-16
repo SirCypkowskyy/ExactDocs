@@ -5,7 +5,8 @@ from dataclasses import dataclass, replace
 from exactdocs.retrieval.constants import SEARCH_DOCS
 from exactdocs.retrieval.models._index import EmbeddingSpace, SearchHit, TagFilter
 from exactdocs.retrieval.models._search._cache import AgentCacheLookup
-from exactdocs.retrieval.models._search._modes import FallbackReason, RetrievalMode
+from exactdocs.retrieval.models._search._modes._fallback import FallbackReason
+from exactdocs.retrieval.models._search._modes._kinds import RetrievalMode
 from exactdocs.retrieval.models._search._overrides import LibraryAi
 from exactdocs.retrieval.models._search._versions import SearchableVersion
 

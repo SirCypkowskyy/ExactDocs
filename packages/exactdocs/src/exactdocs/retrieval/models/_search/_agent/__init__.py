@@ -1,10 +1,5 @@
-"""The agentic explorer and answerer: their bounds, reads, guidance files and answers."""
+"""The agentic explorer: its bounds, its runs, the articles it reads and its guidance."""
 
-from exactdocs.retrieval.models._search._agent._answers import (
-    AnswerCitation,
-    AnswerDraft,
-    AnswerUsage,
-)
 from exactdocs.retrieval.models._search._agent._articles import (
     AgentPick,
     AgentRead,
@@ -21,9 +16,6 @@ __all__ = [
     "AgentPick",
     "AgentRead",
     "AgentRun",
-    "AnswerCitation",
-    "AnswerDraft",
-    "AnswerUsage",
     "ArticleEntry",
     "ArticleText",
     "GuidanceFiles",

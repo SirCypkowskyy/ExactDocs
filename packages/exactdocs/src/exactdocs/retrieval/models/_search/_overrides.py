@@ -10,8 +10,8 @@ from exactdocs.retrieval.constants import (
 )
 from exactdocs.retrieval.errors import InvalidBudgetError
 from exactdocs.retrieval.models._providers import ModelRef, ModelRole, ThinkingLevel
-from exactdocs.retrieval.models._search._modes import RerankWith
-from exactdocs.retrieval.models._search._spend import BudgetLimit, SpendWindow
+from exactdocs.retrieval.models._search._rerank import RerankWith
+from exactdocs.retrieval.models._spend import BudgetLimit, SpendWindow
 
 
 class RepoGuidance(StrEnum):

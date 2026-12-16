@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from exactdocs.retrieval.models._search._cache._entries import CachedAgentAnswer, CachedQuestion
 from exactdocs.retrieval.models._search._cache._scopes import AgentCacheScope
-from exactdocs.retrieval.models._search._spend import BudgetLimit
+from exactdocs.retrieval.models._spend import BudgetLimit
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

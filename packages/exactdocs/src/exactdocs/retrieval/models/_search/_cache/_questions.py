@@ -20,8 +20,8 @@ from exactdocs.retrieval.constants import (
     QUESTION_SYMBOLS,
     QUESTION_WORDS,
 )
+from exactdocs.retrieval.models._index import QuotedPhrases
 from exactdocs.retrieval.models._search._hyde import normalized_query
-from exactdocs.retrieval.models._search._phrases import QuotedPhrases
 
 
 def _folded(word: str) -> str:

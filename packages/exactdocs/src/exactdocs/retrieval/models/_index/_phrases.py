@@ -1,10 +1,10 @@
-"""The phrases a query quotes (#695)."""
+"""The phrases a query quotes (#695) and whether a section holds them."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Self
 
-from exactdocs.retrieval.models._index import phrase_words, quoted_phrases
+from exactdocs.retrieval.models._index._terms import phrase_words, quoted_phrases
 
 
 def _spaced(words: Sequence[str]) -> str:

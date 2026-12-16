@@ -11,13 +11,9 @@ from exactdocs.retrieval.constants import (
     SPEND_SCOPE_LIBRARY,
 )
 from exactdocs.retrieval.errors import InvalidBudgetError, LibraryBudgetAboveInstanceError
-from exactdocs.retrieval.models._search._spend._ledger import SpendEntry, SpendKey
-from exactdocs.retrieval.models._search._spend._limits import (
-    BudgetCeiling,
-    BudgetLimit,
-    ReachedBudget,
-)
-from exactdocs.retrieval.models._search._spend._windows import SpendWindow
+from exactdocs.retrieval.models._spend._ledger import SpendEntry, SpendKey
+from exactdocs.retrieval.models._spend._limits import BudgetCeiling, BudgetLimit, ReachedBudget
+from exactdocs.retrieval.models._spend._windows import SpendWindow
 
 
 def _raised_over(value: int | None, ceiling: int | None, stored: int | None) -> bool:

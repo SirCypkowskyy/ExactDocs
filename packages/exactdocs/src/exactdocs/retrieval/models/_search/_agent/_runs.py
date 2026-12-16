@@ -17,7 +17,7 @@ from exactdocs.retrieval.constants import (
 )
 from exactdocs.retrieval.errors import InvalidAgentBoundsError
 from exactdocs.retrieval.models._search._agent._guidance import GuidanceFiles
-from exactdocs.retrieval.models._search._spend import AiCaller, Budgets, ModelPrice
+from exactdocs.retrieval.models._spend import AiCaller, Budgets, ModelPrice
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

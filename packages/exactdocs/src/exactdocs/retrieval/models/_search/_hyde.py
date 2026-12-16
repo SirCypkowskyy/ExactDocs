@@ -1,14 +1,11 @@
-"""HyDE (#95): a cached hypothetical answer's key, the answer, and the LLM step writing it."""
+"""HyDE (#95): the key of a cached hypothetical answer, and the answer."""
 
 import hashlib
 import hmac
 import unicodedata
-from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
 
 from exactdocs.retrieval.models._providers import ModelRef
-from exactdocs.retrieval.models._search._spend import AiCaller, Budgets, ModelPrice
 
 
 def normalized_query(query: str) -> str:
@@ -68,17 +65,3 @@ class HypotheticalAnswer:
     """Tokens the provider reported sending."""
     output_tokens: int = 0
     """Tokens it reported receiving."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class LlmStep:
-    """What one LLM step (HyDE) runs for, and the budgets it runs within (#95)."""
-
-    caller: AiCaller
-    """The library and the account it counts to."""
-    budgets: Budgets
-    """The limits its spend is checked against, as ``AiSpend.budgets_for`` gives them."""
-    price: ModelPrice | None
-    """The model's price as the price book has it; ``None``: the bundled price list."""
-    clock: Callable[[], datetime]
-    """Decides the UTC windows its spend lands in."""

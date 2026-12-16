@@ -1,4 +1,4 @@
-"""Search models: modes, spend, the agent and its caches, and what reading returns."""
+"""How a search runs: its version, its mode, its reranking, the agent and what it returns."""
 
 from exactdocs.retrieval.models._search._access import Access
 from exactdocs.retrieval.models._search._agent import (
@@ -6,9 +6,6 @@ from exactdocs.retrieval.models._search._agent import (
     AgentPick,
     AgentRead,
     AgentRun,
-    AnswerCitation,
-    AnswerDraft,
-    AnswerUsage,
     ArticleEntry,
     ArticleText,
     GuidanceFiles,
@@ -16,6 +13,7 @@ from exactdocs.retrieval.models._search._agent import (
     ServedArticle,
     ServedArticles,
 )
+from exactdocs.retrieval.models._search._answers import AnswerCitation, AnswerDraft, AnswerUsage
 from exactdocs.retrieval.models._search._cache import (
     AgentCacheLookup,
     AgentCacheScope,
@@ -24,34 +22,7 @@ from exactdocs.retrieval.models._search._cache import (
     CachedQuestion,
     question_terms,
 )
-from exactdocs.retrieval.models._search._drift import (
-    DriftKind,
-    IndexDrift,
-    IndexKind,
-    ManifestStatus,
-    RebuiltVersions,
-    Removed,
-    VersionDrift,
-)
-from exactdocs.retrieval.models._search._embedding import (
-    EmbeddedTexts,
-    EmbeddingSkip,
-    EmbeddingSource,
-    ManifestPaths,
-)
-from exactdocs.retrieval.models._search._hyde import HydeKey, HypotheticalAnswer, LlmStep
-from exactdocs.retrieval.models._search._judge import (
-    JudgedCandidate,
-    JudgeRating,
-    JudgeVerdict,
-    decision_state,
-    estimated_tokens,
-    judge_id,
-    judge_max_tokens,
-    judge_prompt,
-    judge_window,
-    judged_scores,
-)
+from exactdocs.retrieval.models._search._hyde import HydeKey, HypotheticalAnswer
 from exactdocs.retrieval.models._search._libraries import (
     Candidate,
     CatalogLibrary,
@@ -60,51 +31,45 @@ from exactdocs.retrieval.models._search._libraries import (
 )
 from exactdocs.retrieval.models._search._modes import (
     FallbackReason,
+    ModeChoice,
+    ModeRegistry,
     ModeRule,
     ModeRuleKind,
     ModeSource,
-    RerankLimits,
-    RerankWith,
+    PipelineAnswer,
+    PipelineRequest,
     RetrievalMode,
     RetrievalStep,
     Searcher,
 )
-from exactdocs.retrieval.models._search._overrides import LibraryAi, RepoGuidance
-from exactdocs.retrieval.models._search._phrases import QuotedPhrases
-from exactdocs.retrieval.models._search._pipeline import (
-    ModeChoice,
-    ModeRegistry,
-    PipelineAnswer,
-    PipelineRequest,
-)
-from exactdocs.retrieval.models._search._reading import (
-    Detail,
-    DocTarget,
-    ManifestChunk,
+from exactdocs.retrieval.models._search._outlines import (
     Outline,
     OutlineEntry,
     OutlineNode,
+    SectionRef,
+)
+from exactdocs.retrieval.models._search._overrides import LibraryAi, RepoGuidance
+from exactdocs.retrieval.models._search._packing import (
+    Detail,
     Packed,
     ResultGrouping,
-    SectionRef,
-    StoredChunk,
     default_token_budget,
     pack,
 )
-from exactdocs.retrieval.models._search._spend import (
-    AiCaller,
-    BudgetCeiling,
-    BudgetLimit,
-    Budgets,
-    ModelPrice,
-    ReachedBudget,
-    SpendEntry,
-    SpendHistorySpan,
-    SpendKey,
-    SpendWindow,
-    model_key,
+from exactdocs.retrieval.models._search._rerank import (
+    JudgedCandidate,
+    JudgeRating,
+    JudgeVerdict,
+    RerankLimits,
+    RerankWith,
+    estimated_tokens,
+    judge_id,
+    judge_prompt,
+    judge_window,
+    judged_scores,
 )
 from exactdocs.retrieval.models._search._versions import (
+    DocTarget,
     KnownVersions,
     SearchableVersion,
     SourceHost,
@@ -119,15 +84,11 @@ __all__ = [
     "AgentPick",
     "AgentRead",
     "AgentRun",
-    "AiCaller",
     "AnswerCitation",
     "AnswerDraft",
     "AnswerUsage",
     "ArticleEntry",
     "ArticleText",
-    "BudgetCeiling",
-    "BudgetLimit",
-    "Budgets",
     "CachedAgentAnswer",
     "CachedPick",
     "CachedQuestion",
@@ -135,32 +96,21 @@ __all__ = [
     "CatalogLibrary",
     "Detail",
     "DocTarget",
-    "DriftKind",
-    "EmbeddedTexts",
-    "EmbeddingSkip",
-    "EmbeddingSource",
     "FallbackReason",
     "GuidanceFiles",
     "HydeKey",
     "HypotheticalAnswer",
-    "IndexDrift",
-    "IndexKind",
     "InstructionFile",
     "JudgeRating",
     "JudgeVerdict",
     "JudgedCandidate",
     "KnownVersions",
     "LibraryAi",
-    "LlmStep",
-    "ManifestChunk",
-    "ManifestPaths",
-    "ManifestStatus",
     "ModeChoice",
     "ModeRegistry",
     "ModeRule",
     "ModeRuleKind",
     "ModeSource",
-    "ModelPrice",
     "NameMatch",
     "Outline",
     "OutlineEntry",
@@ -168,10 +118,6 @@ __all__ = [
     "Packed",
     "PipelineAnswer",
     "PipelineRequest",
-    "QuotedPhrases",
-    "ReachedBudget",
-    "RebuiltVersions",
-    "Removed",
     "RepoGuidance",
     "RerankLimits",
     "RerankWith",
@@ -184,22 +130,13 @@ __all__ = [
     "ServedArticle",
     "ServedArticles",
     "SourceHost",
-    "SpendEntry",
-    "SpendHistorySpan",
-    "SpendKey",
-    "SpendWindow",
-    "StoredChunk",
     "VersionCounts",
-    "VersionDrift",
-    "decision_state",
     "default_token_budget",
     "estimated_tokens",
     "judge_id",
-    "judge_max_tokens",
     "judge_prompt",
     "judge_window",
     "judged_scores",
-    "model_key",
     "pack",
     "question_terms",
     "source_link",

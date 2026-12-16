@@ -1890,7 +1890,7 @@ DECISION_QUESTION: Final[str] = (
 )
 """What a decision model (#735) is asked about each candidate, one yes/no question per candidate
 in one request: it answers the probability of yes. The question names the parts of the state it
-is about (``models.decision_state``), as TypeSafe recommend for Jev, and asks one thing."""
+is about (``ai_judge_sdk.decision_state``), as TypeSafe recommend for Jev, and asks one thing."""
 
 # ---------------------------------------------------------------- adapters/driven/http_reranker
 MAX_RERANK_DOCUMENT_CHARS: Final[int] = 8000
