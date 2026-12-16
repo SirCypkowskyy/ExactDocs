@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 
 from exactdocs.identity.models._accounts import AccountId
-from exactdocs.identity.models._unsplit import LibraryRole, RoleRule
+from exactdocs.identity.models._role_rules import LibraryRole, RoleRule
 
 
 class SubjectKind(StrEnum):

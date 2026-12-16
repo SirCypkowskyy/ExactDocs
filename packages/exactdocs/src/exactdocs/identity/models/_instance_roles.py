@@ -3,50 +3,11 @@
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
-from exactdocs.identity.constants import DEFAULT_LIBRARY_ROLE_RULE, ROLE_RULES_ACTION
+from exactdocs.identity.constants import ROLE_RULES_ACTION
 from exactdocs.identity.errors import AccountDisabledError, LastOperatorError, NotAnOperatorError
 from exactdocs.identity.models._accounts import Account, AccountId, Role
-from exactdocs.identity.models._memberships import Memberships, RuleSource
-from exactdocs.identity.models._unsplit import LibraryRole, RoleRule, RuleGrant, SignInPolicy
-
-
-def default_library_role_rule(role: LibraryRole) -> RoleRule:
-    """Return ``[auth].default_library_role`` as a read-only rule matching every account.
-
-    Args:
-        role: The default role; only ``viewer`` makes a usable rule.
-
-    Returns:
-        The rule, for every library that is not private; building it refuses any other role
-        (``InvalidRoleRuleError``).
-    """
-    return RoleRule(
-        id=DEFAULT_LIBRARY_ROLE_RULE,
-        provider=None,
-        source=RuleSource.EVERYONE,
-        value="",
-        grant=RuleGrant(role.value),
-        configured=True,
-    )
-
-
-def github_rule_targets(
-    rules: Iterable[RoleRule], provider: str
-) -> tuple[frozenset[str], frozenset[str]]:
-    """Return the GitHub organizations and teams the rules of a provider name.
-
-    Args:
-        rules: The rules in force.
-        provider: The GitHub provider's name.
-
-    Returns:
-        The organizations and the ``org/team`` names, case folded.
-    """
-    mine = [rule for rule in rules if rule.provider == provider]
-    return (
-        frozenset(r.value.casefold() for r in mine if r.source is RuleSource.GITHUB_ORG),
-        frozenset(r.value.casefold() for r in mine if r.source is RuleSource.GITHUB_TEAM),
-    )
+from exactdocs.identity.models._role_rules import Memberships, RoleRule, RuleGrant
+from exactdocs.identity.models._sign_in_policy import SignInPolicy, rule_matches
 
 
 def instance_role_by_rules(
@@ -63,7 +24,7 @@ def instance_role_by_rules(
         ``admin`` while an ``instance_admin`` rule matches, else ``user``.
     """
     admin = any(
-        rule.grant is RuleGrant.INSTANCE_ADMIN and rule.matches(memberships, policies)
+        rule.grant is RuleGrant.INSTANCE_ADMIN and rule_matches(rule, memberships, policies)
         for rule in rules
     )
     return Role.ADMIN if admin else Role.USER

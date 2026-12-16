@@ -24,8 +24,6 @@ from exactdocs.identity.models._icons import BuiltInIcon, IconMediaType, Provide
 from exactdocs.identity.models._instance_roles import (
     RoleSnapshot,
     SignInRules,
-    default_library_role_rule,
-    github_rule_targets,
     instance_role_by_rules,
     instance_roles_after_edit,
     keeps_an_enabled_admin,
@@ -39,7 +37,6 @@ from exactdocs.identity.models._library_access import (
     SubjectKind,
     effective_role,
 )
-from exactdocs.identity.models._memberships import Memberships, RuleSource
 from exactdocs.identity.models._preferences import (
     Contrast,
     Font,
@@ -50,6 +47,16 @@ from exactdocs.identity.models._preferences import (
     TextSpacing,
     Theme,
 )
+from exactdocs.identity.models._role_rules import (
+    LibraryCreationPolicy,
+    LibraryRole,
+    Memberships,
+    RoleRule,
+    RuleGrant,
+    RuleSource,
+    default_library_role_rule,
+    github_rule_targets,
+)
 from exactdocs.identity.models._sign_in_guards import (
     FailedSignIns,
     address_key,
@@ -57,13 +64,7 @@ from exactdocs.identity.models._sign_in_guards import (
     known_sign_ins_prefix,
     safe_return_to,
 )
-from exactdocs.identity.models._unsplit import (
-    LibraryCreationPolicy,
-    LibraryRole,
-    RoleRule,
-    RuleGrant,
-    SignInPolicy,
-)
+from exactdocs.identity.models._sign_in_policy import SignInPolicy, rule_matches
 
 __all__ = [
     "AccessChange",
@@ -116,6 +117,7 @@ __all__ = [
     "keeps_an_enabled_admin",
     "known_sign_in_key",
     "known_sign_ins_prefix",
+    "rule_matches",
     "safe_return_to",
     "sign_in_role",
     "username_candidates",
