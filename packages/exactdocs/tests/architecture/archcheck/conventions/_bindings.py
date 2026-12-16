@@ -22,7 +22,7 @@ def check(module: Module, context: Context) -> Iterator[Violation]:
     for node, name, documented, typed, enforced in constants_in(module, names):
         if not enforced:
             continue
-        if not module.is_constants:
+        if not module.is_constants and not module.is_kinds:
             yield module.violation(
                 node.lineno,
                 symbol=name,

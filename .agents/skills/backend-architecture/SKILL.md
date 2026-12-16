@@ -11,11 +11,11 @@ Full reasoning: `docs/architecture/` (start at `docs/architecture/domains.md`). 
 
 - A domain never imports another domain or `bootstrap`. Only `exactdocs_kernel` is shared.
 - Ports are `typing.Protocol`. Nothing inherits from a port (no `abc.ABC`, ruff bans it).
-- The core (`errors`, `models`, `dtos`, `ports`, `use_cases`, `module`) imports no framework.
-  `models`/`errors` don't import Pydantic.
+- The core (`kinds`, `errors`, `models`, `dtos`, `ports`, `use_cases`, `module`) imports no
+  framework. `kinds`/`models`/`errors` don't import Pydantic.
 - Driving adapters depend on driving ports; driven adapters implement driven ports. Adapters
   never import `use_cases` or `module`, nor each other.
-- Only these names at a domain's top level: `__init__`, `constants`, `errors`, `models`, `dtos`, `ports/`
+- Only these names at a domain's top level: `__init__`, `constants`, `kinds`, `errors`, `models`, `dtos`, `ports/`
   (`driving`, `driven`), `use_cases`, `module`, `adapters/` (`driving/`, `driven/`). Any of the
   modules may become a package of the same name when it grows.
 
@@ -24,6 +24,9 @@ Full reasoning: `docs/architecture/` (start at `docs/architecture/domains.md`). 
 - Constants only in the package's `constants.py` (or `constants/` topic modules re-exported by
   its `__init__`), as `NAME: Final[T] = value` followed by a `"""docstring"""`. `constants`
   imports only the kernel and the standard library.
+- Closed value sets are `StrEnum`s (`docs/decisions/closed-value-sets.md`). One that `errors`
+  needs goes in the optional `kinds.py`, with the `Final` sets made of it, and
+  nothing else.
 - Every `@dataclass(frozen=True, slots=True, kw_only=True)`; otherwise a marker with a reason on
   the decorator line: `# conventions: allow-mutable-dataclass|allow-positional|allow-dict -- why`.
 - Every function and method, private and nested ones too, has a Google docstring with `Args:`

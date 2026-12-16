@@ -75,6 +75,11 @@ class Module:
         return "constants" in self.name.split(".")
 
     @property
+    def is_kinds(self) -> bool:
+        """A domain's ``kinds`` module or package: closed value sets and ``Final`` sets of them."""
+        return self.layer == "kinds"
+
+    @property
     def exports(self) -> tuple[str, ...] | None:
         """Names explicitly listed in a literal package interface."""
         for node in self.tree.body:

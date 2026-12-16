@@ -4,8 +4,8 @@
 
     - Ports are `Protocol`s, never ABCs; everything is a frozen, slotted, keyword-only dataclass
       unless a marked comment says why not.
-    - Constants live in `constants.py`, typed `Final` and documented. Everything else is private
-      unless re-exported.
+    - Constants live in `constants.py`, typed `Final` and documented; a set made of a closed set
+      of values may live beside it in `kinds.py`. Everything else is private unless re-exported.
     - Every function, field and MCP tool is documented in Google style, and a checker enforces it.
     - The rules are enforced by tests, ruff, ty and fallow ([What enforces it](#what-enforces-it)).
 
@@ -46,6 +46,11 @@
       fixed data as well as uppercase and `Final` declarations. The existing mandatory checks
       retain their scope until the baseline is in place.
     - Enum members and `__all__` are not constants.
+    - The one other home for a `Final` is a domain's `kinds` module, next to the closed value set
+      it is made of: `IMPORT_KINDS: Final[frozenset[JobKind]]` lives in `ingestion/kinds.py` with
+      `JobKind`. `kinds` holds `StrEnum`s and such sets only, no other class and no function, and
+      sits between `constants` and `errors` in the layer order
+      (`docs/decisions/closed-value-sets.md`, decision 11).
     - A chained assignment (`A = B = 1`) and an assignment in a module-level `if`/`try`/`with`
       block define constants too.
 - **Narrow, named packages.** A package directory holds at most 9 modules beside its

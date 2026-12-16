@@ -9,7 +9,7 @@
 
 | | |
 |---|---|
-| **Status** | Accepted, 2026-12-14; amended 2026-12-16 (decisions 1, 2, 9 and 10) |
+| **Status** | Accepted, 2026-12-14; amended 2026-12-16 (decisions 1, 2, 9, 10 and 11) |
 | **Scope** | `packages/*/src`, the architecture report, the OpenAPI and MCP schemas |
 | **Issue** | #916, under #802 |
 | **Decided by** | The owner set the rule. The maintainer decided the points below under the owner's standing autonomy, 2026-12-14, and the amendments of 2026-12-16 |
@@ -76,6 +76,16 @@ when the module it belongs in is over the size limit, and what happens to inputs
     types keep their module paths because they do not move. A stored job holds `kind` as a plain
     `str`, and a member equals its string, so a test loads a job pickled before the change and
     compares its `kind` with the enum.
+11. That small module is `kinds`, an optional standard module of every domain, between
+    `constants` and `errors` in the layer order. The owner's rule makes a closed set a type, and
+    a set that `errors` needs has to live below it, where `constants` cannot hold a class. `kinds`
+    may import `constants`, not the other way round. It holds closed
+    value sets as `StrEnum`s and the module-level `Final` sets made of them (`IMPORT_KINDS`,
+    `JOB_KINDS`, `CHANGE_JOBS` and the `*_JOB` names). It holds no other class and no function.
+    Readers import those sets from `kinds`; `constants` does not pass them on. The architecture
+    checker enforces this: another class or a function in `kinds` is a `wrong-declaration`,
+    and a value there that is not `Final` a `misplaced-constant`. `docs/architecture/domains.md`
+    and `conventions.md` describe the module.
 
 ## Consequences
 
@@ -97,6 +107,9 @@ when the module it belongs in is over the size limit, and what happens to inputs
 - Keeping enums in `models` and passing `.value` to the error constructors. The constructor then
   takes any string, which is what the rule reports.
 - Putting enums in `constants`. The checker reports a class there as `declaration-in-interface`.
+  Decision 11 gives them `kinds` instead, so `constants` stays free of classes.
+- Putting `JobKind` in `errors`, the lowest layer that may hold a class before decision 11. It is
+  not an error, and the sets made of it would still have nowhere to live.
 - Moving every enum the errors use, pickled ones included, and pinning `__module__`. One wrong pin
   would make stored job payloads unreadable. Amended by decision 2: a public enum may move with a
   pin and an old-pickle test, one enum at a time.
