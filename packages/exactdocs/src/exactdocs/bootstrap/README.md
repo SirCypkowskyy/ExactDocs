@@ -49,7 +49,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `cancellation.py` | Whether the running task is being cancelled, whatever its ``CancelledError`` turned into. |
 | `cli/` | The ``exactdocs`` command line and what its commands do. |
 | `connections/` | The bridges one domain is built with, connected to the modules of the domains it asks. |
-| `constants.py` | Constants of ``exactdocs.bootstrap``: every fixed value its modules share. |
+| `constants/` | Constants of ``exactdocs.bootstrap``: every fixed value of its modules. |
 | `container.py` |  |
 | `errors.py` | Errors any part of the composition root raises. |
 | `http.py` |  |
