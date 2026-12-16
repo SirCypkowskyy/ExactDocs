@@ -94,8 +94,8 @@ the three modules at the package root, so they cannot carry debt.
 The check reads all eight files as one inventory and compares that union with the base. It
 fails on a missing file, any other file in the directory, a row in the wrong file, a key
 recorded twice and a leftover flat `debt.tsv`. An empty owner keeps an empty file. A transfer
-stays inside one file because its destination must sit below the source module or the module
-that source was split from. A module
+stays inside one file: its destination must sit below the source module or the package of
+the module that source replaced, and a move into another owner's file is refused. A module
 that Git reports as renamed into another owner's directory takes its rows to that owner's
 file, where they are held at the same numbers.
 
@@ -128,18 +128,29 @@ not fail. On GitHub both show as warnings on the file and in the job summary.
    can claim that row. Size, builder inputs and builder origins must strictly decrease.
    Other rules can move the same qualified symbol with the same or fewer occurrences.
    For example, moving `Reader.load` cannot pay for `Writer.load`. Once merged, the original
-   path can stay as provenance or be removed. It grants no further allowance, only room to
-   move, as the next paragraph says.
+   path can stay as provenance or be removed. It grants no further allowance.
 
-   A source row that has its own fifth field also opens that module's package (#950). After
-   `models.py` was split into `models/_unsplit.py`, the rows there still name `models.py`. One
-   of them may move to `models/_reader.py`, with `models/_unsplit.py` as its source, as well as
-   to a path under `models/_unsplit/`. The other conditions stay: the destination is new, the
-   row disappears at the source, one destination claims it and the excess does not grow. A
-   path outside `models/` is still refused, and so is a row that names `models.py` directly,
-   because the base has no row there. Only the source row's own fifth field counts. A row
-   moved to `models/_reader.py` names `models/_unsplit.py`, so its next move can only go under
-   `models/_reader/` or `models/_unsplit/`.
+   A split that turns `models.py` into a package leaves modules directly in `models/`, such
+   as `models/_unsplit.py`, whose rows name `models.py` (#950). Such a module is a leftover
+   while `models.py` is gone from the base tree. A row on a leftover moves to any new path
+   under `models/`, such as `models/_reader.py`, when the new row names `models.py` as its
+   fifth field. The check looks for the source at `models.py` first. When the base has no row
+   there, it takes the row with the same rule and symbol on the leftover that names
+   `models.py`. If two leftovers hold one, the move is refused as ambiguous. The other
+   conditions still apply: the destination is new and in the source's owner file, the row
+   disappears at the source, one destination claims it and the excess does not grow.
+
+   Keep `models.py` in the fifth field on every later move. The same row then finds its
+   source against develop, where it sits on a leftover, and against main, which may still
+   have it on `models.py`. A row can move again between releases: from `models/_reader.py`
+   to `models/_writer.py`, still naming `models.py`. Naming the leftover itself
+   (`models/_unsplit.py`) keeps the older range: only paths under `models/_unsplit/`.
+
+   Nothing else gets this range. A module deeper in the package
+   (`models/_index/_fusion.py`) is not a leftover, so its rows move only under its own
+   package. A fifth field whose module still exists, or whose package does not hold the
+   source row, opens nothing either. That covers a module moved whole, which keeps its old
+   field, and an origin that Git reports as renamed.
 5. For a moved or renamed module, record its rows at the new path with no fifth field. The
    check asks Git which files were renamed (`git diff --name-status -M`) and reads the base
    ledger at the new paths, so a moved finding is held like one that stayed: it cannot grow.
@@ -163,7 +174,10 @@ not fail. On GitHub both show as warnings on the file and in the job summary.
    package (`models.py` to `models/_legacy.py`), the ledger decides. If some row names
    `models.py` in its fifth field, the change is the split of step 3 and the fifth-field
    rules apply to every row. If no row does, the whole module moved into its own package
-   and its rows are held like those of any renamed module.
+   and its rows are held like those of any renamed module. A leftover whose origin the
+   ledger names is a split in the same way when Git pairs it with any path in its
+   directory, for example when `models/_unsplit.py` is deleted and `models/_reader.py`
+   keeps most of it.
 
 ## Consequences
 

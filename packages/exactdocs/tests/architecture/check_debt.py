@@ -25,6 +25,7 @@ from archcheck.debt import (
     check_snapshot,
     delta,
     join,
+    leftover,
     measure,
     parse_ledger,
     split,
@@ -95,6 +96,23 @@ def adopted(
                 message = f"{name} raises {key} above the list in the base"
                 raise ValueError(message)
     return reviewed
+
+
+def split_packages(
+    before: Entries, previous: Transfers, transfers: Transfers, existing: set[str]
+) -> dict[str, str]:
+    """Each path the change splits, with the directory its pieces may fill.
+
+    A path the change names in a fifth field is split into its own package. A module that an
+    earlier split left in place of a named origin (``models/_unsplit.py`` for ``models.py``)
+    is split into its directory, the origin's package.
+    """
+    cited = set(transfers.values())
+    splits = {path: PurePosixPath(path).with_suffix("").as_posix() for path in cited}
+    for key in before:
+        if (origin := previous.get(key)) in cited and leftover(key[0], origin, existing):
+            splits[key[0]] = PurePosixPath(key[0]).parent.as_posix()
+    return splits
 
 
 def _is_source(name: str) -> bool:
@@ -214,7 +232,7 @@ def check_ledger(root: Path, base: str | None) -> None:
         return git(root, "show", f"{sha}:{name}").decode()
 
     before, previous = ledger(existing, show, flat=True)
-    moved = renames(root, sha, set(transfers.values()))
+    moved = renames(root, sha, split_packages(before, previous, transfers, existing))
     before, previous = follow_renames(before, previous, moved)
     try:
         check_changes(
