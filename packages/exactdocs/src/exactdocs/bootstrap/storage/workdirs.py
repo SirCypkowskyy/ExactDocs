@@ -16,7 +16,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.storage.constants import (
     CLAIM_PAUSE_SECONDS,
     CLAIM_TRIES,
     PROCESS_WORK_OWNER,

@@ -3,7 +3,7 @@
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 
-from exactdocs.bootstrap.constants import STATUSES
+from exactdocs.bootstrap.bridges.constants import STATUSES
 from exactdocs.catalog.dtos import GetActiveManifestQuery, GetManifestStatesQuery
 from exactdocs.catalog.ports.driving import GetActiveManifest, GetManifestStates
 from exactdocs.retrieval.models import DocTarget, ManifestStatus

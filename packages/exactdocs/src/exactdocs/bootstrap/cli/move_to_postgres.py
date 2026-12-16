@@ -52,8 +52,12 @@ from sqlalchemy.exc import ArgumentError, DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 from sqlalchemy.types import TypeEngine
 
-from exactdocs.bootstrap.constants import (
-    KEY_FILE,
+from exactdocs.bootstrap.container import Container
+from exactdocs.bootstrap.errors import StartupError
+from exactdocs.bootstrap.secrets.box import FernetSecretBox, read_key_file
+from exactdocs.bootstrap.secrets.constants import KEY_FILE
+from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.constants import (
     MIGRATION_LOCK,
     MIGRATIONS,
     MOVE_BATCH_BYTES,
@@ -66,10 +70,6 @@ from exactdocs.bootstrap.constants import (
     MOVE_SKIPPED_TABLES,
     MOVE_TARGET_PREFIXES,
 )
-from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.errors import StartupError
-from exactdocs.bootstrap.secrets.box import FernetSecretBox, read_key_file
-from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import open_database, schema_head, shown_url
 from exactdocs.bootstrap.storage.instance_lock import InstanceInUseError, instance_exclusively
 from exactdocs.bootstrap.storage.revisions import upgrade_postgres

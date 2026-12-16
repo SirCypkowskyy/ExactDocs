@@ -30,7 +30,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from exactdocs import __version__
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.container import Container
+from exactdocs.bootstrap.serving.constants import (
     HEALTH_ALIAS_PATH,
     HOST_TRUSTED,
     LIVENESS_DATABASE_SECONDS,
@@ -43,7 +44,6 @@ from exactdocs.bootstrap.constants import (
     READINESS_UNREACHABLE,
     UNTRUSTED_HOST,
 )
-from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.storage import database
 from exactdocs.retrieval.models import SearchEngine
 

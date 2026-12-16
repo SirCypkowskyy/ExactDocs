@@ -30,10 +30,7 @@ from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 
 from exactdocs.bootstrap.constants import (
-    DATABASE_BACKEND,
     INDEX_BACKEND_SECRET_SUFFIXES,
-    INDEX_BACKENDS,
-    LIBSQL_DRIVER,
     LIBSQL_SCHEME,
     LOCAL_HOSTS,
     MICROSOFT_CONSUMERS,
@@ -41,14 +38,15 @@ from exactdocs.bootstrap.constants import (
     MICROSOFT_LOGIN,
     MICROSOFT_MULTI_TENANTS,
     MODELS_SUBDIR,
-    POSTGRES_DRIVER,
     POSTGRES_DRIVERS,
     PRESET_FIXED_FIELDS,
     SECRETS_REFUSED_IN_FILE,
     SETTINGS_FILE_VARIABLE,
     SIGN_IN_PRESETS,
 )
+from exactdocs.bootstrap.indexes.constants import DATABASE_BACKEND, INDEX_BACKENDS
 from exactdocs.bootstrap.network.outbound import resolve as resolve_outbound_settings
+from exactdocs.bootstrap.storage.constants import LIBSQL_DRIVER, POSTGRES_DRIVER
 from exactdocs.identity.adapters.driven.oidc import secure_url
 from exactdocs.identity.constants import (
     LOCAL_SIGN_IN,

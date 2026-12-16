@@ -26,7 +26,7 @@ from pathlib import Path
 from types import ModuleType
 from typing import Literal, NoReturn, cast
 
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.ai.constants import (
     CHECK_TEXT,
     LOCAL_DOCUMENT_WORKERS,
     LOCAL_EXTRA,

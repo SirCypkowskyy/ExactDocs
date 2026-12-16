@@ -24,16 +24,12 @@ from sqlalchemy import Connection
 
 from exactdocs.bootstrap.cli import backup, commands
 from exactdocs.bootstrap.cli.backup import BackupError, create_backup, restore_backup
-from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE as CREDENTIALS
-from exactdocs.bootstrap.constants import (
-    DATABASE_MEMBER,
-    JOBS_FILE,
-    KEY_FILE,
-    KNOWN_HOSTS_FILE,
-    MANIFEST_MEMBER,
-)
+from exactdocs.bootstrap.cli.constants import DATABASE_MEMBER, MANIFEST_MEMBER
+from exactdocs.bootstrap.constants import JOBS_FILE, KNOWN_HOSTS_FILE
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.secrets.box import FernetSecretBox
+from exactdocs.bootstrap.secrets.constants import CREDENTIALS_KEY_PURPOSE as CREDENTIALS
+from exactdocs.bootstrap.secrets.constants import KEY_FILE
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import open_database, schema_head
 from exactdocs.bootstrap.storage.revisions import alembic_config

@@ -1,7 +1,7 @@
 """The application database and the files beside it.
 
-Drivers, locks, migrations, the work folders and executor slots of each process, and the move
-from SQLite to PostgreSQL.
+Drivers, locks, migrations, the work folders of each process, the write-turn metrics and the
+move from SQLite to PostgreSQL.
 """
 
 import errno
@@ -11,7 +11,7 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Final
 
-from exactdocs.bootstrap.constants._security import (
+from exactdocs.bootstrap.secrets.constants import (
     AI_KEYS_PURPOSE,
     CREDENTIALS_KEY_PURPOSE,
     SIGN_IN_TOKENS_PURPOSE,
@@ -26,24 +26,6 @@ CLAIM_PAUSE_SECONDS: Final[float] = 0.01
 """The pause between two tries."""
 PROCESS_WORK_OWNER: Final[str] = ".owner"
 """The file in a process folder its process keeps locked (``flock``) for as long as it lives."""
-EXECUTOR_PREFIX: Final[str] = "exactdocs-"
-"""On PostgreSQL each server process runs DBOS as ``exactdocs-<slot>`` (``executors.py``)."""
-EXECUTOR_LOCKS: Final[int] = 0x45584443
-"""First key of the two-key PostgreSQL advisory locks that hold the executor slots (the second is
-the slot); two-key locks never collide with the one-key locks of ``WRITE_LOCK`` and the others."""
-SLOT_KEEPALIVES: Final[dict[str, int]] = {
-    "keepalives": 1,
-    "keepalives_idle": 30,
-    "keepalives_interval": 10,
-    "keepalives_count": 3,
-    "tcp_user_timeout": 10_000,
-}
-"""libpq TCP keepalives of the connection that holds a process's executor slot: it idles for the
-process's whole life, and a NAT or load balancer would otherwise drop it unnoticed. The user
-timeout (ms) ends a check whose packets a vanished host never acknowledges."""
-MAX_EXECUTORS: Final[int] = 1024
-"""Slots tried before a process gives up: more server processes on one database than that is a
-mistake, not a deployment."""
 MIGRATIONS: Final[Path] = Path(__file__).parent.parent / "migrations"
 """Folder of the Alembic revisions that build the database."""
 BUSY_TIMEOUT_MS: Final[int] = 30_000
@@ -96,10 +78,6 @@ MIN_SQLITE: Final[tuple[int, ...]] = (3, 35)
 """Search uses `WITH ... AS MATERIALIZED`"""
 POSTGRES_DRIVER: Final[str] = "postgresql+psycopg"
 """The one PostgreSQL driver: psycopg 3, async. DBOS already depends on it."""
-POSTGRES_DRIVERS: Final[frozenset[str]] = frozenset({"postgresql", POSTGRES_DRIVER})
-"""How `EXACTDOCS_DATABASE_URL` may name PostgreSQL; both mean psycopg 3."""
-LIBSQL_SCHEME: Final[str] = "libsql"
-"""How `EXACTDOCS_DATABASE_URL` names a libSQL server (#474): ``libsql://host[:port]``."""
 LIBSQL_DRIVER: Final[str] = "sqlite+libsql"
 """The SQLAlchemy dialect a libSQL server's URL becomes: SQLite's, over ``turso-serverless``."""
 LIBSQL_DIALECT_MODULE: Final[str] = "exactdocs.bootstrap.storage.libsql"
@@ -231,3 +209,19 @@ MOVE_INTEGER_LIMITS: Final[Mapping[str, int]] = MappingProxyType(
 ``-bound <= v < bound``. A column of one of them may own a sequence."""
 MOVE_FOREIGN_KEY_ORPHANS_SHOWN: Final[int] = 5
 """A move refused for rows whose parent is gone names this many of them."""
+WRITE_TURN_SCOPE: Final[str] = "exactdocs.database"
+"""OpenTelemetry instrumentation scope of the write-turn spans and metrics (#700)."""
+WRITE_TURN_SPAN: Final[str] = "database.write_turn"
+"""The span of one writing transaction's turn: from asking for it to its commit or rollback."""
+WRITE_TURN_WAIT_METRIC: Final[str] = "exactdocs.write_turn.wait"
+"""Histogram of how long a writing transaction waited for the write turn (``BEGIN IMMEDIATE`` on
+SQLite, ``WRITE_LOCK`` on PostgreSQL); also the span attribute holding that wait, in seconds."""
+WRITE_TURN_HOLD_METRIC: Final[str] = "exactdocs.write_turn.hold"
+"""Histogram of how long a writing transaction held the write turn, from taking it to asking for
+its commit or rollback; also the span attribute holding that time, in seconds."""
+DB_SYSTEM_ATTRIBUTE: Final[str] = "db.system.name"
+"""The attribute naming the database (``sqlite``, ``postgresql``: semantic conventions)."""
+WRITE_TURN_BUCKETS: Final[tuple[float, ...]] = (
+    0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30,
+)  # fmt: skip
+"""Bucket bounds of the write-turn histograms, in seconds: up to the 30 s a turn may wait."""

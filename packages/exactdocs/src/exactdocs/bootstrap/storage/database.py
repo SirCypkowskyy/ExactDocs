@@ -40,7 +40,9 @@ from sqlalchemy.pool import ConnectionPoolEntry, QueuePool
 from sqlalchemy.util import await_
 
 from exactdocs.bootstrap.cancellation import being_cancelled
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.errors import StartupError
+from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.constants import (
     BUSY_TIMEOUT_MS,
     LIBSQL_DIALECT_CLASS,
     LIBSQL_DIALECT_DRIVER,
@@ -68,8 +70,6 @@ from exactdocs.bootstrap.constants import (
     WRITE_LOCK,
     WRITE_LOCK_TIMEOUT_MS,
 )
-from exactdocs.bootstrap.errors import StartupError
-from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.revisions import alembic_config, upgrade_postgres
 from exactdocs.bootstrap.storage.write_turns import WriteTurns
 

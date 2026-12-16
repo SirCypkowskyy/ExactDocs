@@ -44,7 +44,7 @@ from sqlalchemy.engine import URL
 from sqlalchemy.engine.interfaces import ConnectArgsType
 from sqlalchemy.util import await_
 
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.storage.constants import (
     LIBSQL_CHUNK_ROWS,
     LIBSQL_CLIENT_FUNCTIONS,
     LIBSQL_DIALECT_DRIVER,

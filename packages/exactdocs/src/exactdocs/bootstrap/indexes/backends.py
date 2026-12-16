@@ -17,13 +17,13 @@ from datetime import UTC, datetime
 from typing import Literal, cast
 
 from exactdocs.bootstrap.cancellation import being_cancelled
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.errors import StartupError
+from exactdocs.bootstrap.indexes.constants import (
     DATABASE_BACKEND,
     INDEX_BACKENDS,
     INDEX_DRIFT_CHECK_SECONDS,
     INDEX_DRIFT_LOGGED,
 )
-from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.indexes.kinds import IndexBackendKind
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.dtos import ExternalIndexScope, IndexDriftOut

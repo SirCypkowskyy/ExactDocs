@@ -37,10 +37,23 @@ def write(output: Path, data: dict[str, Any]) -> None:
 try:  # ruff: ignore[too-many-statements-in-try-clause]
     import exactdocs
     import exactdocs_kernel
-    from exactdocs.bootstrap.constants import MIGRATIONS, SKILL_PATH, WEB_DIST
+    from exactdocs.bootstrap.constants import SKILL_PATH
     from exactdocs.bootstrap.container import Container
     from exactdocs.bootstrap.http import create_app
     from exactdocs.bootstrap.mcp import build_mcp
+
+    # shortcut: a base from before #946 has these in the constants facade, and the comparison runs
+    # this probe on it; drop the fallback once no open pull request forks from before #946.
+    try:
+        from exactdocs.bootstrap.serving.constants import WEB_DIST
+        from exactdocs.bootstrap.storage.constants import MIGRATIONS
+    except ModuleNotFoundError as error:
+        if error.name != "exactdocs.bootstrap.serving.constants":
+            raise
+        from exactdocs.bootstrap.constants import (
+            MIGRATIONS,  # ty: ignore[missing-module-member]
+            WEB_DIST,  # ty: ignore[missing-module-member]
+        )
 
     # shortcut: a base from before #905 has rest at the top of bootstrap, and the comparison runs
     # this probe on it; drop the fallback once no open pull request forks from before #905 (#921).

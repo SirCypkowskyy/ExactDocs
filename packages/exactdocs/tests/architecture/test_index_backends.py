@@ -13,7 +13,7 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 from archcheck import Index, parse, read_sources
-from exactdocs.bootstrap.constants import INDEX_BACKENDS
+from exactdocs.bootstrap.indexes.constants import INDEX_BACKENDS
 from exactdocs.bootstrap.indexes.kinds import IndexBackendKind
 
 ROOT = Path(__file__).resolve().parents[2]

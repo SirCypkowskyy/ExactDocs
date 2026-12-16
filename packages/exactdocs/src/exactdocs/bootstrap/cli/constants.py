@@ -1,6 +1,6 @@
 """The ``exactdocs`` command line.
 
-Its commands and exit codes, its HTTP client, backups and ``mcp-config``.
+Its commands and exit codes, its HTTP client, backups, ``mcp-config`` and the model download.
 """
 
 import re
@@ -8,33 +8,24 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import Final
 
+HUB_CLIENT_MODULE: Final[str] = "exactdocs.bootstrap.ai.hub"
+"""The Hugging Face Hub's client behind the outbound settings (#538), imported by ``models pull``
+only: it imports ``httpx`` and the Hub, which come with the ``[local]`` extra."""
+DEFAULT_LOCAL_EMBEDDING: Final[str] = "BAAI/bge-small-en-v1.5"
+"""The default local embedding model (384 dimensions, 67 MB quantized ONNX)."""
+DEFAULT_LOCAL_RERANKER: Final[str] = "Xenova/ms-marco-MiniLM-L-6-v2"
+"""The default local cross-encoder (91 MB)."""
+HUB_FILES: Final[tuple[str, ...]] = (
+    "config.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "special_tokens_map.json",
+)
+"""The tokenizer and configuration files fetched with a model's ONNX file."""
+TOKENIZER_FILES: Final[tuple[str, ...]] = ("tokenizer.json", "tokenizer_config.json")
+"""Files a pulled model must have besides its ONNX file (the others are optional)."""
 DEFAULT_TOKEN_DAYS: Final[int] = 90
 """Lifetime of an API token created on the command line when ``--days`` is not given."""
-LOCAL_COMMANDS: Final[frozenset[str]] = frozenset(
-    {
-        "serve",
-        "reindex",
-        "backup",
-        "restore",
-        "move-to-postgresql",
-        "admin create",
-        "admin reset-password",
-        "user create",
-        "user disable",
-        "user enable",
-        "user reset-password",
-        "ai check",
-        "ai estimate",
-        # The mode rules need an operator's session over REST, like the accounts (#731).
-        "ai modes list",
-        "ai modes allow",
-        "ai modes reset",
-        "index check",
-        "index rebuild",
-        "models pull",
-    }
-)
-"""CLI commands that work on the local data directory instead of calling a server."""
 POLL_SECONDS: Final[float] = 1.0
 """How often ``--wait`` asks the server how a job is doing."""
 SYNC_FAILED_STATUS: Final[int] = 422

@@ -1,6 +1,6 @@
 """Search and vector indexes: the external backends (#352) and their drift checks.
 
-Also the catalog manifest states as retrieval reads them.
+The catalog manifest states as retrieval reads them are in ``bridges/constants.py``.
 """
 
 from collections.abc import Mapping
@@ -8,8 +8,6 @@ from types import MappingProxyType
 from typing import Final
 
 from exactdocs.bootstrap.indexes.kinds import IndexBackendKind
-from exactdocs.catalog.errors import ManifestState
-from exactdocs.retrieval.models import ManifestStatus
 
 DATABASE_BACKEND: Final[str] = "database"
 """``EXACTDOCS_SEARCH_BACKEND`` / ``EXACTDOCS_VECTOR_BACKEND`` for ExactDocs' own database (the
@@ -145,28 +143,8 @@ INDEX_BACKENDS: Final[Mapping[str, IndexBackendKind]] = MappingProxyType(
 """The external index backends, by name. Adding one is one adapter module in
 ``retrieval/adapters/driven``, its optional extra in ``pyproject.toml``, one entry here, and its
 case in the shared contract suites (``tests/fixtures/index_backends.py``)."""
-INDEX_BACKEND_SECRET_SUFFIXES: Final[tuple[str, ...]] = (
-    "api_key",
-    "apikey",
-    "key",
-    "password",
-    "secret",
-    "token",
-    "credentials",
-)
-"""``[index_backends.<name>]`` options the TOML file may not hold: secrets come from the
-environment (``EXACTDOCS_INDEX_BACKENDS__<NAME>__<OPTION>``) or an option ending in ``_file``."""
 INDEX_DRIFT_CHECK_SECONDS: Final[float] = 300.0
 """How often a server compares its external indexes with the database (first at start);
 ``/healthz`` reports what the last check found."""
 INDEX_DRIFT_LOGGED: Final[int] = 10
 """Drifted versions a check names in the log; the rest are counted."""
-STATUSES: Final[dict[ManifestState, ManifestStatus]] = {
-    ManifestState.PENDING: ManifestStatus.PENDING,
-    ManifestState.ACTIVE: ManifestStatus.ACTIVE,
-    ManifestState.SUPERSEDED: ManifestStatus.SUPERSEDED,
-}
-"""Retrieval's status of each catalog manifest state.
-
-Explicit, so a state the catalog adds later cannot crash retrieval: it maps to ``OTHER`` (kept).
-"""

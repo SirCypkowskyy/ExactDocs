@@ -20,7 +20,7 @@ import httpx
 from behave import given, then, when
 from behave.runner import Context
 
-from exactdocs.bootstrap.constants import DATABASE_MEMBER
+from exactdocs.bootstrap.cli.constants import DATABASE_MEMBER
 from exactdocs.bootstrap.settings import Settings, UsageSettings
 from steps.http_steps import DEMO_COOKIE, running_with
 from steps.library_roles_steps import get_person, send_as
