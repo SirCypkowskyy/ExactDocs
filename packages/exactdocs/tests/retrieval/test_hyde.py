@@ -8,6 +8,7 @@ the docs' terms lands near their chunks while the question's words do not.
 
 import asyncio
 import hashlib
+import hmac
 import logging
 from collections.abc import AsyncIterator, Collection, Mapping, Sequence
 from contextlib import AbstractContextManager, nullcontext
@@ -610,6 +611,11 @@ async def test_a_new_manifest_of_the_version_invalidates_and_collection_deletes(
 def test_queries_are_normalized_by_case_and_whitespace() -> None:
     assert HydeKey.of("m", WRITER, "  How   do I\tRETRY ", key=KEY) == HydeKey.of(
         "m", WRITER, "how do i retry", key=KEY
+    )
+    # Stored HyDE and agentic cache hashes are built from this exact text: pin it.
+    assert (
+        HydeKey.of("m", WRITER, "  How   do I\tRETRY ", key=KEY).query_hash
+        == hmac.new(KEY, b"how do i retry", hashlib.sha256).hexdigest()
     )
     assert HydeKey.of("m", WRITER, "Retry  calls", key=KEY) == HydeKey.of(
         "m", WRITER, "retry calls", key=KEY
