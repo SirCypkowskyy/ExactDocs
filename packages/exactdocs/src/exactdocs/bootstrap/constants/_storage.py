@@ -1,6 +1,7 @@
 """The application database and the files beside it.
 
-Drivers, locks, migrations, and the move from SQLite to PostgreSQL.
+Drivers, locks, migrations, the work folders and executor slots of each process, and the move
+from SQLite to PostgreSQL.
 """
 
 import errno
@@ -10,13 +11,39 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Final
 
-from exactdocs.bootstrap.constants._secrets import (
+from exactdocs.bootstrap.constants._security import (
     AI_KEYS_PURPOSE,
     CREDENTIALS_KEY_PURPOSE,
     SIGN_IN_TOKENS_PURPOSE,
     WEBHOOK_SECRETS_PURPOSE,
 )
 
+PROCESS_WORK_PREFIX: Final[str] = "process-"
+"""On PostgreSQL each process keeps its fetch folders under `work/process-*` (``workdirs.py``)."""
+CLAIM_TRIES: Final[int] = 100
+"""How often a process tries to create and lock its work folder while sweeps race it."""
+CLAIM_PAUSE_SECONDS: Final[float] = 0.01
+"""The pause between two tries."""
+PROCESS_WORK_OWNER: Final[str] = ".owner"
+"""The file in a process folder its process keeps locked (``flock``) for as long as it lives."""
+EXECUTOR_PREFIX: Final[str] = "exactdocs-"
+"""On PostgreSQL each server process runs DBOS as ``exactdocs-<slot>`` (``executors.py``)."""
+EXECUTOR_LOCKS: Final[int] = 0x45584443
+"""First key of the two-key PostgreSQL advisory locks that hold the executor slots (the second is
+the slot); two-key locks never collide with the one-key locks of ``WRITE_LOCK`` and the others."""
+SLOT_KEEPALIVES: Final[dict[str, int]] = {
+    "keepalives": 1,
+    "keepalives_idle": 30,
+    "keepalives_interval": 10,
+    "keepalives_count": 3,
+    "tcp_user_timeout": 10_000,
+}
+"""libpq TCP keepalives of the connection that holds a process's executor slot: it idles for the
+process's whole life, and a NAT or load balancer would otherwise drop it unnoticed. The user
+timeout (ms) ends a check whose packets a vanished host never acknowledges."""
+MAX_EXECUTORS: Final[int] = 1024
+"""Slots tried before a process gives up: more server processes on one database than that is a
+mistake, not a deployment."""
 MIGRATIONS: Final[Path] = Path(__file__).parent.parent / "migrations"
 """Folder of the Alembic revisions that build the database."""
 BUSY_TIMEOUT_MS: Final[int] = 30_000

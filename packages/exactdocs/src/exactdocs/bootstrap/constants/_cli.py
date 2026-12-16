@@ -1,7 +1,6 @@
 """The ``exactdocs`` command line.
 
-Its commands and exit codes, its HTTP client and the outbound variables it shares with the
-server, backups and ``mcp-config``.
+Its commands and exit codes, its HTTP client, backups and ``mcp-config``.
 """
 
 import re
@@ -97,18 +96,6 @@ CONFIG_FILE_VARIABLE: Final[str] = "EXACTDOCS_CLIENT_CONFIG"
 """Environment variable that points the CLI client at another credentials file (it was
 ``EXACTDOCS_CONFIG_FILE`` before that became the server's TOML configuration file, #241).
 """
-OUTBOUND_OVERRIDES: Final[Mapping[str, str]] = MappingProxyType(
-    {
-        "http_proxy": "EXACTDOCS_HTTP_PROXY",
-        "https_proxy": "EXACTDOCS_HTTPS_PROXY",
-        "no_proxy": "EXACTDOCS_NO_PROXY",
-        "ca_bundle": "EXACTDOCS_CA_BUNDLE",
-    }
-)
-"""The ``EXACTDOCS_`` variables that replace the standard outbound ones (#538), by the setting
-they fill: the server reads them as settings, the CLI's client from its environment."""
-DEFAULT_PORTS: Final[dict[str, int]] = {"http": 80, "https": 443}
-"""The port each URL scheme implies, so ``https://x`` and ``https://x:443`` are one server."""
 MAX_TOKEN_NAME_LENGTH: Final[int] = (
     64  # the server's limit, so a long hostname is cut instead of refused
 )
@@ -183,6 +170,3 @@ EXIT_AUTH: Final[int] = 5
 """The server refused the credentials, or none are configured."""
 EXIT_IMPORT: Final[int] = 6
 """The import the command waited for did not complete."""
-PROXY_FAILURE_MARKERS: Final[tuple[str, ...]] = ("the proxy ", "through the proxy ")
-"""How the messages of ``exactdocs_kernel.proxy_failure`` read: an error saying either is the one
-that names the proxy and the host."""

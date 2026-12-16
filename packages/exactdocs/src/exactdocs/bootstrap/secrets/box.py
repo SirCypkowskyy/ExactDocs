@@ -25,7 +25,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from exactdocs.bootstrap.constants import MIN_SECRET_KEY_LENGTH
-from exactdocs.bootstrap.constants._secrets import _OWNER_ONLY
+from exactdocs.bootstrap.constants._security import _OWNER_ONLY
 from exactdocs_kernel import SealedTextUnreadableError
 
 log = logging.getLogger(__name__)

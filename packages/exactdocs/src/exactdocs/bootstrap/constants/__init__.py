@@ -1,22 +1,10 @@
-"""Constants of ``exactdocs.bootstrap``: every fixed value its modules share.
+"""Constants of ``exactdocs.bootstrap``: every fixed value of its modules.
 
-Each is ``Final`` and documented; see docs/architecture/conventions.md. Public ones are
-re-exported here from their topic module; private ones are imported from their topic module by
-their only user.
+Each is ``Final`` and documented (docs/architecture/conventions.md). They live in private topic
+modules and most have one user. This package re-exports the public ones only to keep imports
+stable until each subpackage owns its constants (#946); private ones are imported directly.
 """
 
-from exactdocs.bootstrap.constants._access import (
-    GOOGLE_AUTHORIZATION_PARAMS,
-    LOCAL_HOSTS,
-    MCP_OAUTH_SUBDIR,
-    MICROSOFT_CONSUMERS,
-    MICROSOFT_CONSUMERS_TENANT_ID,
-    MICROSOFT_LOGIN,
-    MICROSOFT_MULTI_TENANTS,
-    PRESET_FIXED_FIELDS,
-    SIGN_IN_PRESETS,
-    SIGN_IN_STOP_SECONDS,
-)
 from exactdocs.bootstrap.constants._ai import (
     AI_SDK_MODULE,
     AMBIENT_HEADERS,
@@ -71,7 +59,6 @@ from exactdocs.bootstrap.constants._cli import (
     CONFLICT_STATUS,
     COPY_CHUNK_BYTES,
     DATABASE_MEMBER,
-    DEFAULT_PORTS,
     DEFAULT_TOKEN_DAYS,
     EXIT_AUTH,
     EXIT_CONFLICT,
@@ -90,14 +77,12 @@ from exactdocs.bootstrap.constants._cli import (
     MAX_SOURCES_BYTES,
     MAX_TOKEN_NAME_LENGTH,
     NAME,
-    OUTBOUND_OVERRIDES,
     PAGE,
     PLACEHOLDER,
     POLL_RETRIES,
     POLL_SECONDS,
     PRIVATE_FILE_MODE,
     PRIVATE_NOTE,
-    PROXY_FAILURE_MARKERS,
     RESTORE_FREE_MARGIN_BYTES,
     SHUTDOWN_GRACE_SECONDS,
     SOURCES_EXPORT_HEADER,
@@ -115,16 +100,8 @@ from exactdocs.bootstrap.constants._cli import (
     YAML_12_PLAIN_SCALAR,
 )
 from exactdocs.bootstrap.constants._container import (
-    CLAIM_PAUSE_SECONDS,
-    CLAIM_TRIES,
-    EXECUTOR_LOCKS,
-    EXECUTOR_PREFIX,
     JOBS_FILE,
     KNOWN_HOSTS_FILE,
-    MAX_EXECUTORS,
-    PROCESS_WORK_OWNER,
-    PROCESS_WORK_PREFIX,
-    SLOT_KEEPALIVES,
     UPKEEP_RECANCEL_SECONDS,
     UPKEEP_STOP_SECONDS,
     USAGE_FLUSH_SECONDS,
@@ -138,15 +115,30 @@ from exactdocs.bootstrap.constants._indexes import (
     INDEX_DRIFT_LOGGED,
     STATUSES,
 )
-from exactdocs.bootstrap.constants._secrets import (
+from exactdocs.bootstrap.constants._network import (
+    DEFAULT_PORTS,
+    OUTBOUND_OVERRIDES,
+    PROXY_FAILURE_MARKERS,
+)
+from exactdocs.bootstrap.constants._security import (
     AGENT_CACHE_PURPOSE,
     AI_KEYS_PURPOSE,
     CREDENTIALS_KEY_PURPOSE,
+    GOOGLE_AUTHORIZATION_PARAMS,
     HYDE_CACHE_PURPOSE,
     KEY_FILE,
+    LOCAL_HOSTS,
+    MCP_OAUTH_SUBDIR,
+    MICROSOFT_CONSUMERS,
+    MICROSOFT_CONSUMERS_TENANT_ID,
+    MICROSOFT_LOGIN,
+    MICROSOFT_MULTI_TENANTS,
     MIN_SECRET_KEY_LENGTH,
+    PRESET_FIXED_FIELDS,
     SECRETS_REFUSED_IN_FILE,
     SETTINGS_FILE_VARIABLE,
+    SIGN_IN_PRESETS,
+    SIGN_IN_STOP_SECONDS,
     SIGN_IN_TOKENS_PURPOSE,
     WEBHOOK_SECRETS_PURPOSE,
 )
@@ -187,7 +179,11 @@ from exactdocs.bootstrap.constants._serving import (
 )
 from exactdocs.bootstrap.constants._storage import (
     BUSY_TIMEOUT_MS,
+    CLAIM_PAUSE_SECONDS,
+    CLAIM_TRIES,
     COLLATED_PREFIXES,
+    EXECUTOR_LOCKS,
+    EXECUTOR_PREFIX,
     INSTANCE_LOCK_MODE,
     INSTANCE_LOCK_SUFFIX,
     LIBSQL_CHUNK_ROWS,
@@ -203,6 +199,7 @@ from exactdocs.bootstrap.constants._storage import (
     LIBSQL_TLS_KEY,
     LIBSQL_TOKEN_KEY,
     LOCK_NOT_AVAILABLE,
+    MAX_EXECUTORS,
     MIGRATION_LOCK,
     MIGRATION_TURN_NOTICE_SECONDS,
     MIGRATION_TURN_POLL_SECONDS,
@@ -222,9 +219,12 @@ from exactdocs.bootstrap.constants._storage import (
     MOVE_TARGET_PREFIXES,
     POSTGRES_DRIVER,
     POSTGRES_DRIVERS,
+    PROCESS_WORK_OWNER,
+    PROCESS_WORK_PREFIX,
     READ_ONLY_ERRNOS,
     SECURE_SSLMODES,
     SESSION_PROBE,
+    SLOT_KEEPALIVES,
     SPEND_LEDGER_TABLES,
     SQLITE_READ_ACTIONS,
     SQLITE_READ_PRAGMAS,

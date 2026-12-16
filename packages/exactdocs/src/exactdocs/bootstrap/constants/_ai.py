@@ -1,4 +1,4 @@
-"""AI models: hosted providers, the local models and the nightly embedding upkeep."""
+"""AI models: hosted providers, the local models (#245) and the nightly embedding upkeep."""
 
 import re
 from typing import Final

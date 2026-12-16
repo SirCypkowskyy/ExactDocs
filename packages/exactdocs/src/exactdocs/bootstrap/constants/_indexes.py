@@ -1,4 +1,4 @@
-"""Search and vector indexes: the external backends and their drift checks.
+"""Search and vector indexes: the external backends (#352) and their drift checks.
 
 Also the catalog manifest states as retrieval reads them.
 """

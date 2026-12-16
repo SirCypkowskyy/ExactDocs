@@ -1,6 +1,7 @@
 """What the HTTP app serves around the domains.
 
-Paths, probes, the REST envelope, MCP tool arguments, the usage meter and the release check.
+Paths, probes, the REST envelope, MCP tool arguments, the usage meter and the release check
+(#736).
 """
 
 import re

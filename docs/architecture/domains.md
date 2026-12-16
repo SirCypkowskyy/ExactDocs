@@ -112,7 +112,7 @@ checks it), so none depends on another's adapter to seal a secret.
       `_wire/identity.py` handles sign-in, `_wire/ingestion.py` handles repository credentials
       and webhook secrets, and `_wire/ai_startup.py` handles provider keys.
     - Ingestion's repository credentials use `CREDENTIALS_KEY_PURPOSE`
-      (`b"exactdocs credentials v1"`, in `bootstrap/constants/_secrets.py`), the context they were always
+      (`b"exactdocs credentials v1"`, in `bootstrap/constants/_security.py`), the context they were always
       sealed with.
     - A new use takes a new context (`b"exactdocs <use> v1"`). One example is the push webhook
       secrets' `WEBHOOK_SECRETS_PURPOSE`, `b"exactdocs webhook secrets v1"`, sealed by
