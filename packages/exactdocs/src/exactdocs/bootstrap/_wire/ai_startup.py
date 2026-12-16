@@ -3,6 +3,7 @@
 import logging
 from dataclasses import replace
 
+from exactdocs.bootstrap.ai.constants import LOCAL_PROFILE, LOCAL_PROFILE_HINT
 from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.bootstrap.ai.models import (
     AiModels,
@@ -11,7 +12,6 @@ from exactdocs.bootstrap.ai.models import (
     configured_ai,
 )
 from exactdocs.bootstrap.ai.runtime import AiRuntime
-from exactdocs.bootstrap.constants import LOCAL_PROFILE, LOCAL_PROFILE_HINT
 from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval import RetrievalModule

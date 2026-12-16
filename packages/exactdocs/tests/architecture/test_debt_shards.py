@@ -114,7 +114,7 @@ def test_a_transfer_cannot_claim_debt_from_another_shard(repo):
     base = commit(root, "identity owes")
     record(root, f"{CATALOG}a/b.py\tmodule-size\tlines\t10\t{IDENTITY}a.py\n")
     observed(root, size("a/b.py", 310))
-    with pytest.raises(ValueError, match="outside the split package"):
+    with pytest.raises(ValueError, match="into another owner's file"):
         verify(root, base)
 
 

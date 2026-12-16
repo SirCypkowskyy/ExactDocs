@@ -32,8 +32,8 @@ from key_value.aio.stores.filetree import (
 )
 from key_value.aio.wrappers.encryption import FernetEncryptionWrapper
 
+from exactdocs.bootstrap.access.constants import MCP_OAUTH_SUBDIR
 from exactdocs.bootstrap.access.sign_in import client_secret_reader
-from exactdocs.bootstrap.constants import MCP_OAUTH_SUBDIR
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity import IdentityModule
 from exactdocs.identity.adapters.driving.mcp import (

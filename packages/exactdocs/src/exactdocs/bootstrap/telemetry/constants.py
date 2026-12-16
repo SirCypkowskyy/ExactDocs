@@ -1,8 +1,11 @@
-"""Traces and metrics: OTLP variables, what is redacted, and the job and write-turn metrics."""
+"""Traces and metrics: OTLP variables, what is redacted, and the job metrics.
+
+The write-turn metrics sit with the write turns, in ``storage/constants.py``.
+"""
 
 from typing import Final
 
-from exactdocs.bootstrap.constants._serving import PROBE_PATHS
+from exactdocs.bootstrap.serving.constants import PROBE_PATHS
 
 SERVICE_NAME: Final[str] = "exactdocs"
 """``service.name`` of the exported telemetry, unless ``OTEL_SERVICE_NAME`` names another."""
@@ -76,19 +79,3 @@ JOB_DURATION_BUCKETS: Final[tuple[float, ...]] = (
     0.1, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300, 600, 1800, 3600,
 )  # fmt: skip
 """Bucket bounds of the job duration histogram, in seconds: from a no-op sync to a large import."""
-WRITE_TURN_SCOPE: Final[str] = "exactdocs.database"
-"""OpenTelemetry instrumentation scope of the write-turn spans and metrics (#700)."""
-WRITE_TURN_SPAN: Final[str] = "database.write_turn"
-"""The span of one writing transaction's turn: from asking for it to its commit or rollback."""
-WRITE_TURN_WAIT_METRIC: Final[str] = "exactdocs.write_turn.wait"
-"""Histogram of how long a writing transaction waited for the write turn (``BEGIN IMMEDIATE`` on
-SQLite, ``WRITE_LOCK`` on PostgreSQL); also the span attribute holding that wait, in seconds."""
-WRITE_TURN_HOLD_METRIC: Final[str] = "exactdocs.write_turn.hold"
-"""Histogram of how long a writing transaction held the write turn, from taking it to asking for
-its commit or rollback; also the span attribute holding that time, in seconds."""
-DB_SYSTEM_ATTRIBUTE: Final[str] = "db.system.name"
-"""The attribute naming the database (``sqlite``, ``postgresql``: semantic conventions)."""
-WRITE_TURN_BUCKETS: Final[tuple[float, ...]] = (
-    0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30,
-)  # fmt: skip
-"""Bucket bounds of the write-turn histograms, in seconds: up to the 30 s a turn may wait."""

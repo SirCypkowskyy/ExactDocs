@@ -13,12 +13,12 @@ from pydantic import SecretStr
 from sqlalchemy import text
 
 from databases import SQL_BACKENDS
-from exactdocs.bootstrap.constants import AGENT_CACHE_PURPOSE, HYDE_CACHE_PURPOSE, KEY_FILE
-from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE as CREDENTIALS
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.secrets import box
 from exactdocs.bootstrap.secrets.box import FernetSecretBox, derived_key
+from exactdocs.bootstrap.secrets.constants import AGENT_CACHE_PURPOSE, HYDE_CACHE_PURPOSE, KEY_FILE
+from exactdocs.bootstrap.secrets.constants import CREDENTIALS_KEY_PURPOSE as CREDENTIALS
 from exactdocs.bootstrap.secrets.instance import hyde_cache_key
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.bootstrap.storage.database import migrate, open_database

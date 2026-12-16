@@ -1,0 +1,831 @@
+# The review of the cases added after the split (#746): the verdict on every case of a seeded,
+# stratified sample of them alone, as review.yaml does for the set of #490.
+#
+# Drawn with `just golden-review sample --added --seed 746` (three cases per kind and project) from
+# the added cases as they were before any fix (`drawn_from` is their fingerprint), and checked
+# against the docs at each pinned commit by independent agents that did not write the cases, with
+# #490's adversarial brief. `kind` is the stratum the case was drawn from. `just golden-validate`
+# checks this file against the added cases; `just bench-pages` renders its summary on
+# docs/benchmark/golden-set.md. Problem categories: docs/evals/golden-set.md#reviewing-the-golden-set.
+sample: {seed: 746, per_stratum: 3, drawn_from: 'sha256:c310f0108c69ea3b'}
+entries:
+- case: 'electron v30.0.0: I call app.addRecentDocument on Windows but the file never shows up in the
+    JumpList. Why?'
+  project: electron
+  kind: conceptual
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: recent-documents.md Windows Notes states the registration rule and the new-instance behaviour.
+    app.md addRecentDocument says nothing about registration; jump-list-item.md's "registered as a handler"
+    note is about custom file links, not addRecentDocument.
+- case: 'electron v38.0.0: What happens when I register a global shortcut that another application already
+    uses, and can I detect it?'
+  project: electron
+  kind: conceptual
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: global-shortcut.md register ("will silently fail", "Returns boolean") and isRegistered ("will
+    still return false") state every fact. registerAll repeats the silent failure but returns nothing,
+    so it does not answer as well. The keyboard-shortcuts tutorial does not mention the conflict.
+- case: 'electron v45.3.2: Why shouldn''t I load native Node addons inside a Web Worker, even ones that
+    claim to be thread-safe?'
+  project: electron
+  kind: conceptual
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: multithreading.md Native Node.js modules is the only place that states the single-threaded assumption
+    and that process.dlopen is not thread safe. asar-archives.md mentions process.dlopen only as an asar-patched
+    API.
+- case: 'electron v30.0.0: For a video player, how do I stop the display from sleeping during playback
+    and find out when the laptop switches to battery?'
+  project: electron
+  kind: cross-page
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: powerSaveBlocker.start(type) defines prevent-display-sleep ("Keeps system and screen active")
+    and powerMonitor 'on-battery' says when it is emitted. The module example shows start('prevent-display-sleep')
+    without saying what it does, and isOnBatteryPower only names the events, so neither answers as well.
+    The facts come from two articles.
+- case: 'electron v30.0.0: How do I take a screenshot of what my window currently shows and get PNG bytes
+    I can write to a file?'
+  project: electron
+  kind: cross-page
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: contents.capturePage and win.capturePage (an alternative) say "Omitting rect will capture the
+    whole visible page" and that the call resolves with a NativeImage. image.toPNG returns the PNG Buffer.
+    webview capturePage is for a webview tag rather than the window, and offscreen-rendering only shows
+    toPNG in an example.
+- case: 'electron v45.3.2: How do I give a renderer a direct MessagePort to a utility process so the two
+    can talk without relaying through main?'
+  project: electron
+  kind: cross-page
+  verdict: fixed
+  problems:
+  - missing-section
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: 'The renderer part is answered just as well by message-channel-main.md [MessageChannelMain > Class:
+    MessageChannelMain] ("const { port1, port2 } = new MessageChannelMain(); w.webContents.postMessage(''port'',
+    null, [port2])") and by message-ports.md [Example use cases > Worker process] (new MessageChannelMain(),
+    webContents.postMessage(..., [port1]), "without going through the main process"). Both were added
+    as alternatives to contents.postMessage.'
+- case: 'electron v38.0.0: Every download in my app opens a save dialog. How do I write the file straight
+    to a path I choose?'
+  project: electron
+  kind: how-to
+  verdict: fixed
+  problems:
+  - unsupported-fact
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: The alternative downloadItem.savePath section never names setSavePath, so it cannot support the
+    asked fact "call item.setSavePath(path) ...". The fact now reads "set the save path with item.setSavePath(path)
+    (or the item.savePath property) inside the session's will-download handler", which matches the reference
+    and each alternative. No other article mentions setSavePath.
+- case: 'electron v45.3.2: My protocol.handle scheme works in normal windows but not in one that uses
+    a persist: partition. How do I fix that?'
+  project: electron
+  kind: how-to
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: protocol.md "Using protocol with a custom partition or session" states both facts. session.md
+    ses.protocol only says "A Protocol object for this session" and never mentions the default session.
+- case: 'electron v45.3.2: On Windows I want a toast whose whole layout I define myself, not just a title
+    and body. How do I send it from the main process?'
+  project: electron
+  kind: how-to
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: notifications.md "Use advanced notifications" states toastXml, show(), that it supersedes other
+    options, the setAppUserModelId requirement and the error case. The toastXml option of the notification.md
+    constructor says it supersedes other properties but does not cover show() or setAppUserModelId, so
+    it does not answer as well.
+- case: 'electron v30.0.0: What values can powerMonitor.getSystemIdleState return, and what unit is its
+    threshold in?'
+  project: electron
+  kind: identifier-lookup
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: power-monitor.md getSystemIdleState says "Can be active, idle, locked or unknown" and "(in seconds)".
+    The breaking-changes entries only cover the rename from querySystemIdleState.
+- case: 'electron v45.3.2: Which call keeps my app''s Dock icon bouncing until the user brings the app
+    to the front?'
+  project: electron
+  kind: identifier-lookup
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: dock.md dock.bounce says critical bounces "until either the application becomes active or the
+    request is canceled". The win.flashFrame breaking change flashes until flashFrame(false), not until
+    the app becomes active, and shim.bounce is for an AppShimHost, so neither is a fair second answer.
+- case: 'electron v45.3.2: desktopCapturer.getSources is slow because it renders a preview of every window.
+    Which option skips that?'
+  project: electron
+  kind: identifier-lookup
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: The thumbnailSize option in desktop-capturer.md getSources ("Set width or height to 0 ... save
+    the processing time") is the only section that states this. desktop-capturer-source.md only refers
+    to thumbnailSize.
+- case: 'electron v30.0.0: After moving to Electron 30 a cross-origin iframe in my app can no longer use
+    browser features. What do I have to add?'
+  project: electron
+  kind: version-change
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: The breaking-changes.md (30.0) entry states that the allow attribute is needed, and v38 keeps
+    the same entry. No other v30 section mentions Permission Policy or the iframe allow attribute.
+- case: 'electron v45.3.2: Can contentTracing still save traces as JSON in Electron 45, and if not, how
+    do I get JSON?'
+  project: electron
+  kind: version-change
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: The breaking-changes.md (45.0) Perfetto entry states every fact, traceconv included. content-tracing.md
+    stopRecording says the data is Perfetto and that JSON is no longer supported but never mentions traceconv,
+    so it does not answer as well. v38 has no such change, which is consistent.
+- case: 'electron v45.3.2: Screen sharing broke after upgrading to Electron 45 although my permission
+    handler allows media. What changed?'
+  project: electron
+  kind: version-change
+  verdict: fixed
+  problems:
+  - wrong-section
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: The alternative session.md ses.setPermissionRequestHandler only describes current behaviour ("Requests
+    for camera or microphone devices are reported as media instead"). It never says anything changed or
+    that a handler granting only media must now also grant display-capture, so it does not answer "What
+    changed?" as well as the 45.0 breaking-changes entry. The alternative was removed. v38's session.md
+    (display-capture covers only the Screen Capture API, media covers camera/mic/speakers) is consistent
+    with the change.
+- case: 'pydantic v2.14.3: How does Pydantic turn a string forward-reference annotation into a real type
+    at runtime?'
+  project: pydantic
+  kind: conceptual
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: resolving_annotations.md:62 "the built-in eval() function is used by passing the forward reference,
+    a global, and a local namespace"; the class-definition section is already an alternative. git grep
+    for eval()/get_type_hints finds no other page at v2.14.3.
+- case: 'pydantic v2.14.3: If an experimental feature graduates, what happens to its experimental import
+    path?'
+  project: pydantic
+  kind: conceptual
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: version-policy.md Lifecycle steps 3a-3c state all four facts; concepts/experimental.md only links
+    to the policy. No other page describes the lifecycle.
+- case: 'pydantic v2.5.3: Can a 2.x minor release change the wording of error messages, and what should
+    my code check instead?'
+  project: pydantic
+  kind: conceptual
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: version-policy.md:21 "Changing the msg, ctx, and loc fields ... type will not change ... you should
+    use type". errors/errors.md lists the fields but says nothing about their stability; the blog only
+    promises semver.
+- case: 'pydantic v1.10.22: How do I keep a password out of logs and still load it into settings from
+    a Docker secret?'
+  project: pydantic
+  kind: cross-page
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: types.md:743 "not ... visible in logging or tracebacks" (prose, not the include); settings.md:236-239
+    secrets_dir = /run/secrets in an inline fence and the note. The only hits for logging and /run/secrets
+    at v1.10.22; two articles are needed.
+- case: 'pydantic v2.14.3: How do I hand request-specific data to my validators and my serializers?'
+  project: pydantic
+  kind: cross-page
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: validators.md:640 and serialization.md:507 each state their half; each only links to the other,
+    so cross-page holds. custom_validators.md is already an alternative for the validation part; no other
+    page passes context=.
+- case: 'pydantic v2.5.3: What is the v2 name of @validate_arguments, and how do I require one argument
+    to be greater than 10?'
+  project: pydantic
+  kind: cross-page
+  verdict: fixed
+  problems:
+  - ambiguous
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: 'Extra fact "raw_function and validate attributes ... were not kept" (migration.md) is contradicted
+    at v2.5.3 by validation_decorator.md [Raw function]: "The raw function which was decorated is accessible
+    ... repeat.raw_function(...)". Narrowed the extra fact to the validate attribute only. Asked facts
+    and sections checked: migration.md:370 and validation_decorator.md:197.'
+- case: 'pydantic v2.14.3: How do I make a field default to a value derived from another field the caller
+    passed?'
+  project: pydantic
+  kind: how-to
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: fields.md:166 "The default factory can also take a single required argument ... already validated
+    data will be passed as a dictionary". validation_errors.md [default_factory_not_called] only covers
+    the error case; no other section answers.
+- case: 'pydantic v2.14.3: How do I validate every record in a newline-delimited JSON file?'
+  project: pydantic
+  kind: how-to
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: files.md:165-166 splitlines() then model_validate_json(line) in an inline fence; git grep jsonl/json
+    lines/newline hits only this section at v2.14.3.
+- case: 'pydantic v2.5.3: How do I get the real value of a SecretStr into model_dump_json output?'
+  project: pydantic
+  kind: how-to
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: examples/secrets.md:20-22 field_serializer(..., when_used="json") returning get_secret_value();
+    the only get_secret_value in v2.5.3 docs. serialization.md uses SecretStr only in include/exclude
+    examples.
+- case: 'pydantic v1.10.22: When calling .dict() on a model with a list of submodels, what key drops one
+    field from every item?'
+  project: pydantic
+  kind: identifier-lookup
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: exporting_models.md:145 states the __all__ key in prose (not only in the included example); the
+    only other hit is the example .py, which is not served.
+- case: 'pydantic v1.10.22: Which class do I subclass to write a model parameterized by a TypeVar?'
+  project: pydantic
+  kind: identifier-lookup
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: 'models.md [Generic Models] prose: "inherits from pydantic.generics.GenericModel and typing.Generic";
+    the create_model note backs the extra fact. Other GenericModel hits are example .py files and the
+    v2 plan blog.'
+- case: 'pydantic v2.14.3: Which annotation leaves a field out of the generated JSON schema?'
+  project: pydantic
+  kind: identifier-lookup
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: json_schema.md:627 SkipJsonSchema "skip an included field (or part of a field's specifications)";
+    line 307 is only a list item linking to it; the PydanticOmit recipe (line 1183) is a custom generator,
+    not an annotation.
+- case: 'pydantic v1.10.22: Does stricturl still accept a quote_plus argument in 1.10?'
+  project: pydantic
+  kind: version-change
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: 'types.md:622 warning "In V1.10.0 and v1.10.1 stricturl also took an optional quote_plus ... removed
+    in v1.10.2"; quote_plus appears nowhere in v2.5.3/v2.14.3 docs, so no contradiction. The 1.10.0/1.10.1
+    fact stays asked: "no" alone would mislead for "in 1.10".'
+- case: 'pydantic v2.14.3: What should I pass to create_model instead of __validators__ as of 2.14?'
+  project: pydantic
+  kind: version-change
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: models.md:1491-1493 version-added v2.14 __namespace__ "recommended ... instead of __validators__";
+    v2.5.3 models.md:1086 documents only __validators__, so the change is real. usage_errors.md covers
+    only the key-clash error.
+- case: 'pydantic v2.5.3: What happened to pydantic.generics.GenericModel in v2?'
+  project: pydantic
+  kind: version-change
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: migration.md:137 "no longer necessary, and has been removed ... class MyGenericModel(BaseModel,
+    Generic[T])"; blog pydantic-v2.md:734 is the plan ("can be removed"), not as good; v1.10.22 documents
+    GenericModel, consistent with the change.
+- case: 'starlette 0.27.0: After I consume the body chunk by chunk with request.stream(), why does request.json()
+    fail?'
+  project: starlette
+  kind: conceptual
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: requests.md:105-107 at 0.27.0 states both facts ("byte chunks are provided without storing the
+    entire body to memory. Any subsequent calls to .body(), .form(), or .json() will raise an error");
+    git grep for stream() finds no other section.
+- case: 'starlette 0.27.0: Why does Starlette keep request.auth separate from request.user?'
+  project: starlette
+  kind: conceptual
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: authentication.md [AuthCredentials] states the separation and the independent privileges; authentication.md
+    [] only names request.auth without the reason; .scopes correctly extra.
+- case: 'starlette 1.10.0: Why should I keep database lookups out of my Jinja templates even though Jinja
+    can render asynchronously?'
+  project: starlette
+  kind: conceptual
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: templates.md:142-148 at 1.10.0 states the recommendation; grep for I/O / database lookups finds
+    no other section. The docs give the rule rather than a deeper reason, and the facts ask only for the
+    rule.
+- case: 'starlette 0.27.0: How do I send a signup email after the response goes out, and will app shutdown
+    wait for it to finish?'
+  project: starlette
+  kind: cross-page
+  verdict: fixed
+  problems:
+  - missing-section
+  - wrong-section
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: background.md [Background Task] was an alternative of background.md [], but [] never shows background=
+    (only "should be attached to a response") and [Background Task] never says it runs after the response
+    is sent, so they are two parts. background.md [BackgroundTasks] (lines 42-66) shows the same signup
+    example with `JSONResponse(message, background=tasks)`. Made [Background Task] a part, added [BackgroundTasks]
+    as its alternative, and widened the fact to "BackgroundTask (or BackgroundTasks)".
+- case: 'starlette 0.52.1: How do I return a file as a download under a name I choose, and does sending
+    it block the event loop?'
+  project: starlette
+  kind: cross-page
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: responses.md:172-173 (filename, content_disposition_type default attachment) and threadpool.md:3-7
+    (FileResponse served in a thread pool) at 0.52.1; grep for thread pool and Content-Disposition finds
+    only release-note lines that do not answer it.
+- case: 'starlette 0.52.1: How do I send JSON error bodies both for HTTPException and when my auth backend
+    raises AuthenticationError?'
+  project: starlette
+  kind: cross-page
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: exceptions.md [] maps HTTPException to a JSONResponse handler; authentication.md [Custom authentication
+    error responses] shows on_error. exceptions.md [Errors and handled exceptions] has a JSONResponse
+    handler only for Exception/500, so it is not an alternative.
+- case: 'starlette 0.27.0: How do I run my TestClient tests on Trio rather than asyncio?'
+  project: starlette
+  kind: how-to
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: testclient.md:79-83 at 0.27.0 is the only how-to for backend="trio" (index.md and release notes
+    only mention Trio support); default and anyio facts correctly extra.
+- case: 'starlette 1.10.0: How do I have JSON responses serialized with orjson?'
+  project: starlette
+  kind: how-to
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: responses.md:115-136 at 1.10.0 is the only orjson mention; subclass + render are stated, the recommendation
+    is extra.
+- case: 'starlette 1.10.0: How do I stop GZipMiddleware from compressing application/x-ndjson while keeping
+    its built-in exclusions?'
+  project: starlette
+  kind: how-to
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: middleware.md:369 at 1.10.0 states exclude_content_types, DEFAULT_EXCLUDED_CONTENT_TYPES "importable,
+    to extend rather than replace", case-insensitive matching and type/*; release-notes.md:128 only says
+    the parameter was added.
+- case: 'starlette 0.27.0: Which calls does a databases Database object give me for running SQLAlchemy
+    Core queries?'
+  project: starlette
+  kind: identifier-lookup
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: database.md:100-104 at 0.27.0 lists all five calls; database.md [] uses only fetch_all in an example,
+    not a list.
+- case: 'starlette 0.52.1: Which CORSMiddleware setting decides how long a browser keeps the CORS answer
+    cached, and what is the default?'
+  project: starlette
+  kind: identifier-lookup
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: middleware.md:81 at 0.52.1 "max_age - Sets a maximum time in seconds for browsers to cache CORS
+    responses. Defaults to 600."; other max_age hits are SessionMiddleware and set_cookie.
+- case: 'starlette 0.52.1: Which convertors can I use in a route path out of the box?'
+  project: starlette
+  kind: identifier-lookup
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: routing.md:42-76 at 0.52.1 lists str (default), int, float, uuid, path and register_url_convertor;
+    release-note hits do not list the convertors.
+- case: 'starlette 0.27.0: Since which release can request.form() be used with async with?'
+  project: starlette
+  kind: version-change
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: release-notes.md:60 at 0.27.0 "Allow Request.form() as a context manager" under 0.24.0 Added;
+    the same line stands at 0.52.1; requests.md shows async with but not since when.
+- case: 'starlette 0.52.1: TestClient no longer accepts allow_redirects. What happened to it?'
+  project: starlette
+  kind: version-change
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: release-notes.md:219 (0.43.0 Removed) and :507 (0.29.0 Added follow_redirects) at 0.52.1 are the
+    only hits for allow_redirects/follow_redirects; both stand at 1.10.0; the replacement is correctly
+    extra.
+- case: 'starlette 1.10.0: What is the oldest Python version Starlette 1.10.0 supports?'
+  project: starlette
+  kind: version-change
+  verdict: fixed
+  problems:
+  - wrong-section
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: The alternative release-notes.md [1.8.0 (October 13, 2026)] says only "This release drops Python
+    3.10 support", which implies but does not state 3.11; only [1.8.0 > Changed] line 52 states "Require
+    Python 3.11 or later". Removed the alternative. "1.8.0 dropped Python 3.10 support" moved to extra_facts
+    (the question does not ask when). No later release drops 3.11.
+- case: 'tanstack-query v4.36.1: Does data passed as initialData get stored in the query cache or is it
+    only shown temporarily?'
+  project: tanstack-query
+  kind: conceptual
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: 'initial-query-data.md:18 "IMPORTANT: `initialData` is persisted to the cache ... use `placeholderData`"
+    and useQuery.md:166 "`initialData` **is persisted** to the cache" (listed as alternative). placeholder-query-data.md
+    only implies it by contrast; the [] intro says "prepopulate its cache", weaker. Fact split per rule.'
+- case: 'tanstack-query v5.90.3: Why can a query sit in pending with nothing in flight while the user
+    is offline?'
+  project: tanstack-query
+  kind: conceptual
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: 'network-mode.md [Network Mode: online] states the default mode, pending + fetchStatus paused,
+    and the continue on reconnect. queries.md [Why two different states?] says a mounting query "could
+    also be `paused` if there is no network connection" but not the online default, so it is not as complete;
+    migrating-to-react-query-4 notes do not state the pending/paused pair.'
+- case: 'tanstack-query v5.90.3: Why does going back to a list page land me at my old scroll position
+    without extra code?'
+  project: tanstack-query
+  kind: conceptual
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: scroll-restoration.md:8 "query results are cached and able to be retrieved synchronously when
+    a query is rendered ... (the default time is 5 minutes)". git grep for scroll restoration finds no
+    other React page at v5.90.3.
+- case: 'tanstack-query v4.36.1: In React Native, how do I persist the query cache to AsyncStorage and
+    drop it automatically when I ship a new build?'
+  project: tanstack-query
+  kind: cross-page
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: createAsyncStoragePersister.md [Usage] gives the persister and PersistQueryClientProvider persistOptions;
+    persistQueryClient.md:36-41 [Cache Busting] "If the cache that is found does not also have that buster
+    string, it will be discarded" with buildHash; [API > Options] buster comment is a fair alternative.
+    Two articles each add a needed part, so cross-page holds. [Removal] only lists "busted" and is weaker.
+- case: 'tanstack-query v4.36.1: When the connection drops, what happens to a query that is retrying and
+    to a mutation that failed because of it?'
+  project: tanstack-query
+  kind: cross-page
+  verdict: fixed
+  problems:
+  - missing-section
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: 'migrating-to-react-query-3.md:502 [New features > Retry/offline mutations] repeats mutations.md
+    [Retry] verbatim: "If mutations fail because the device is offline, they will be retried in the same
+    order when the device reconnects" (and the no-retry default). Added it as an alternative of the mutations
+    part.'
+- case: 'tanstack-query v5.90.3: How do I turn on the ESLint plugin recommended rules in eslint.config.js,
+    and what does its exhaustive-deps rule enforce?'
+  project: tanstack-query
+  kind: cross-page
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: eslint-plugin-query.md [Flat Config > Recommended setup] shows ...pluginQuery.configs['flat/recommended'];
+    exhaustive-deps.md [] "Every variable that is used inside the queryFn should be added to the query
+    key". query-keys.md:94 describes the practice and links the rule but does not say what the rule enforces,
+    so not an equal alternative.
+- case: 'tanstack-query v5.0.0: How do I let users abort a slow todos request from a Cancel button?'
+  project: tanstack-query
+  kind: how-to
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: query-cancellation.md [Manual Cancellation] "allow the user to click a cancel button ... call
+    `queryClient.cancelQueries({ queryKey })`, which will cancel the query and revert it", with signal
+    caveat and a Cancel button example; QueryClient.md [queryClient.cancelQueries] alternative states
+    the method. The doc frames cancelQueries alone as the answer, so keeping signal as extra is defensible.
+- case: 'tanstack-query v5.0.0: In React Native, how do I make queries refetch when the app returns to
+    the foreground?'
+  project: tanstack-query
+  kind: how-to
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: react-native.md [Refetch on App focus] and window-focus-refetching.md [Managing Focus in React
+    Native] both show AppState change -> focusManager.setFocused(status === 'active') with the Platform.OS
+    web check; git grep AppState finds no other page at v5.0.0.
+- case: 'tanstack-query v5.90.3: My edit mutation returns the updated todo, how do I put it in the cache
+    without another request?'
+  project: tanstack-query
+  kind: how-to
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: 'updates-from-mutation-responses.md [] onSuccess -> queryClient.setQueryData([''todo'', { id:
+    variables.id }], data). QueryClient.md setQueryData and optimistic-updates.md do not tie it to the
+    mutation response; no duplicate in v5.90.3 (the refresh-todos case is about invalidation).'
+- case: 'tanstack-query v4.36.1: Which QueryClient method reads the cached data of every query under a
+    key prefix in one call?'
+  project: tanstack-query
+  kind: identifier-lookup
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: 'QueryClient.md:198-215 getQueriesData: "get the cached data of multiple queries ... If there
+    are no matching queries, an empty array", returns [queryKey, data] tuples. Only page naming getQueriesData
+    at v4.36.1.'
+- case: 'tanstack-query v5.0.0: What does dehydrate leave out by default, and which option makes it include
+    failed queries too?'
+  project: tanstack-query
+  kind: identifier-lookup
+  verdict: fixed
+  problems:
+  - missing-section
+  - wrong-reference
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: ssr.md:440,458 [Error handling] "`dehydrate(...)` only includes successful queries, not failed
+    ones" and "to include failed queries ... use the option `shouldDehydrateQuery`" answers both asked
+    facts; added as alternative. The reference left out the extra fact hydration.md:31 "Defaults to only
+    including paused mutations"; added it.
+- case: 'tanstack-query v5.0.0: Which useInfiniteQuery option caps how many pages stay in data?'
+  project: tanstack-query
+  kind: identifier-lookup
+  verdict: fixed
+  problems:
+  - missing-section
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: migrating-to-v5.md:338 [Breaking Changes > Removed refetchPage in favor of maxPages] "a new `maxPages`
+    option for infinite queries to limit the number of pages to store in the query data and to refetch";
+    added as alternative.
+- case: 'tanstack-query v5.0.0: Which browser event triggers refetch-on-focus in v5, and is focus still
+    one of them?'
+  project: tanstack-query
+  kind: version-change
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: 'migrating-to-v5.md:302 "The `visibilitychange` event is used exclusively now". Real change: v4.36.1
+    window-focus-refetching.md:51 and focusManager.md:24 "Listen to visibilitychange and focus"; v5.90.3
+    still states it. v5 guide/reference only show a custom listener, not the default.'
+- case: 'tanstack-query v5.0.0: query.remove() is gone in v5, how do I throw away a query from the cache
+    now, say on logout?'
+  project: tanstack-query
+  kind: version-change
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: 'migrating-to-v5.md:156 "if you still need to remove a query, you can use `queryClient.removeQueries({queryKey:
+    key})`" (mentions logout); QueryClient.md [queryClient.removeQueries] alternative. v4.36.1 useQuery
+    still returns remove, so the change holds.'
+- case: 'tanstack-query v5.90.3: Why does v5 report the app as online even when navigator.onLine says
+    false?'
+  project: tanstack-query
+  kind: version-change
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: 'migrating-to-v5.md:289-291 and onlineManager.md:8-12 (alternative) both state navigator.onLine
+    is no longer used and v5 starts online: true, listening only to online/offline events. The asked "why"
+    is that mechanism; the Chromium false negatives are the reason for the change, kept extra. Same text
+    at v5.0.0.'
+- case: 'zod v3.23.8: Why is .merge usually preferred over z.intersection for combining two object schemas?'
+  project: zod
+  kind: conceptual
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: README.md:1630 (Intersections) states .merge returns a ZodObject and A.and(B) a ZodIntersection
+    lacking pick/omit; the [Objects > .merge] section (README.md:1154) only says it equals A.extend(B.shape)
+    and does not compare with intersections. No duplicate at v3.23.8.
+- case: 'zod v4.6.7: How does z.xor differ from z.union, and why can two object branches both match?'
+  project: zod
+  kind: conceptual
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: api.mdx:1924 and the strip/strict paragraph in [Exclusive unions (XOR)] state every fact; other
+    xor mentions at v4.6.7 are a blog-4.5 commit line and a compile.mdx list item, neither answers. The
+    v4.0.17 xor case is another version.
+- case: 'zod v4.6.7: Why would I call .validate() instead of checking safeParse().success?'
+  project: zod
+  kind: conceptual
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: basics.mdx:133 (boolean, never builds an error, type guard on input, faster than .safeParse().success
+    on invalid input) and blog/zod-4-6.mdx [.validate()] each state the asked facts and are correctly
+    alternatives; compile.mdx:178 only links z.validate(). The extra fact z.validate(schema, data) is
+    stated in basics.mdx:133.
+- case: 'zod v4.0.17: I read query params with z.coerce.number(); what input type does that give me, and
+    how do I make z.toJSONSchema() describe what clients send?'
+  project: zod
+  kind: cross-page
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: api.mdx:51 and changelog.mdx:369 (alternatives) state the unknown input type; json-schema.mdx:439
+    [Configuration > io] states output by default and io "input". Two articles each add a needed part,
+    so cross-page holds. json-schema.mdx:132 only shows io input for objects.
+- case: 'zod v4.0.17: Which object schema throws on unknown keys, and what does it produce for additionalProperties
+    in JSON Schema?'
+  project: zod
+  kind: cross-page
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: api.mdx:998-1008 [Objects > z.strictObject] states it throws on unknown keys; json-schema.mdx:142-143
+    [Object schemas] states strictObject always and looseObject never set additionalProperties false,
+    and :122 the input-mode rule. changelog.mdx:429 names strictObject as the .strict() replacement without
+    saying it throws. Line-41 case (instead of .strict()) asks something else.
+- case: 'zod v4.6.7: How do I compute a fallback from the caught error when parsing fails, and does that
+    fallback also apply when I encode a bad value?'
+  project: zod
+  kind: cross-page
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: api.mdx [Catch] states the re-executed function and shows ctx.error as the caught ZodError (code
+    comment, prose does not contradict); codecs.mdx:277 states .catch() applies only forward. api.mdx:2981
+    and compile.mdx:121 mention .catch() but answer neither part.
+- case: 'zod v3.23.8: How do I write a helper that takes any schema, parses data with it and returns the
+    correctly typed result instead of any?'
+  project: zod
+  kind: how-to
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: '[Writing generic functions > Inferring the inferred type] states the ZodTypeAny generic and the
+    as z.infer<T> cast, and that the result is otherwise any; the parent section states the ZodTypeAny
+    shorthand (extra). No other v3.23.8 section covers it; no duplicate.'
+- case: 'zod v4.0.17: How do I type an array whose first item is a string and the rest are any number
+    of numbers?'
+  project: zod
+  kind: how-to
+  verdict: fixed
+  problems:
+  - wrong-section
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: The alternative changelog.mdx [z.array() > changes .nonempty() type] only shows z.tuple([z.string()],
+    z.string()) => [string, ...string[]] (changelog.mdx:524) to replace .nonempty(); it does not state
+    that the rest can be another type, or the asked fact z.tuple([z.string()], z.number()) => [string,
+    ...number[]] (api.mdx:1494). Removed the alternative; api.mdx [Tuples] alone remains.
+- case: 'zod v4.6.7: How do I validate a SHA-256 digest, including one encoded in base64?'
+  project: zod
+  kind: how-to
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: api.mdx:638-642 [String formats > Hashes] states hex default and enc base64; the [String formats]
+    list (api.mdx:279) has only z.hash("sha256") without encodings, so it does not answer as well.
+- case: 'zod v4.0.17: Which method changes a value during parsing but keeps the schema a ZodNumber or
+    ZodString, unlike .transform()?'
+  project: zod
+  kind: identifier-lookup
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: v4/index.mdx:904 states .overwrite() returns an instance of the original class and does not change
+    the inferred type; api.mdx has no .overwrite section at v4.0.17, and packages/zod.mdx:48, mini.mdx:189
+    and v4/index.mdx:390 only list it.
+- case: 'zod v4.6.7: Is there a validator for payment card numbers?'
+  project: zod
+  kind: identifier-lookup
+  verdict: fixed
+  problems:
+  - missing-section
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: api.mdx:276 in [String formats] reads "z.creditCard();    // credit card number (Luhn checksum)",
+    which gives both asked facts (the validator exists, Luhn checksum). Added api.mdx [String formats]
+    as an alternative.
+- case: 'zod v4.6.7: Which helper pulls one member out of a discriminated union by its tag value?'
+  project: zod
+  kind: identifier-lookup
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: api.mdx:2019 and blog/zod-4-5.mdx:196 (alternatives) both state z.getDiscriminatedOption(union,
+    value) and the TypeScript error; grep finds only a commit line otherwise.
+- case: 'zod v3.23.8: Must a .refine callback return a real boolean, and was that always the case?'
+  project: zod
+  kind: version-change
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: README.md:2017 states any truthy value passes and that before zod@1.6.2 it had to return a boolean;
+    the only other "truthy" hit is z.coerce.boolean. v4.0.17 api.mdx:1886 (return a falsy value to signal
+    failure) does not contradict it.
+- case: 'zod v4.0.17: Is .merge() still the way to combine two object schemas?'
+  project: zod
+  kind: version-change
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: changelog.mdx:470 states .merge() is deprecated for .extend(); v3.23.8 README.md:1154 documents
+    .merge without deprecation, so the change is real. api.mdx [Objects > .extend()] (spread syntax, "merge
+    multiple objects") never says .merge() is deprecated, so it does not answer as well.
+- case: 'zod v4.6.7: Since moving to Zod 4.6, z.emoji() rejects "#" and "123"; is that on purpose?'
+  project: zod
+  kind: version-change
+  verdict: correct
+  problems: []
+  reviewer: independent review agent (adversarial brief; not the agent that wrote the cases)
+  date: '2026-12-16'
+  note: blog/zod-4-6.mdx:221-231 states the fix, the new anchor requirement and "was accepted in 4.5";
+    the commit line :338 and the blog-4.5 backtracking fix (:349) do not answer as well. v4.0.17 does
+    not contradict it.

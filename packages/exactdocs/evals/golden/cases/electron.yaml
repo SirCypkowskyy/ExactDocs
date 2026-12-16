@@ -1186,3 +1186,726 @@ cases:
     hits: []
     reference: >-
       The Electron v38.0.0 documentation does not mention Bun; no pinned version does.
+
+# Added for #746 after the split (held out): written from the pinned docs, nobody tuned on them.
+- name: 'electron v30.0.0: What does shell.trashItem give back, and where does the file end up on each platform?'
+  inputs:
+    project: electron
+    version: v30.0.0
+    query: 'What does shell.trashItem give back, and where does the file end up on each platform?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v30.0.0, article: docs/api/shell.md, heading_path: [shell, Methods, shell.trashItem(path)]}
+    reference: >-
+      It returns a `Promise<void>` that resolves when the operation has completed and rejects if
+      there was an error. The item goes to the OS trash: Trash on macOS, the Recycle Bin on Windows
+      and a desktop-environment-specific location on Linux.
+    facts:
+    - it returns a Promise<void> that resolves when the operation has completed
+    - the promise rejects if there was an error deleting the item
+    - the item goes to the Trash on macOS, the Recycle Bin on Windows and a desktop-environment-specific location on Linux
+
+- name: 'electron v30.0.0: What values can powerMonitor.getSystemIdleState return, and what unit is its threshold in?'
+  inputs:
+    project: electron
+    version: v30.0.0
+    query: 'What values can powerMonitor.getSystemIdleState return, and what unit is its threshold in?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v30.0.0, article: docs/api/power-monitor.md, heading_path: [powerMonitor, Methods, powerMonitor.getSystemIdleState(idleThreshold)]}
+    reference: >-
+      It returns a string, one of `active`, `idle`, `locked` or `unknown`. `idleThreshold` is the
+      time in seconds before the system counts as idle; `locked` is only reported on supported
+      systems.
+    facts:
+    - it returns one of active, idle, locked or unknown
+    - idleThreshold is a time in seconds
+    extra_facts:
+    - locked is only available on supported systems
+
+- name: 'electron v30.0.0: How do I show a long task''s percentage on the taskbar or Dock icon, and remove it when done?'
+  inputs:
+    project: electron
+    version: v30.0.0
+    query: 'How do I show a long task''s percentage on the taskbar or Dock icon, and remove it when done?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v30.0.0, article: docs/tutorial/progress-bar.md, heading_path: [Progress Bars, Overview]}
+    - {version: v30.0.0, article: docs/api/browser-window.md, heading_path: [BrowserWindow, 'Class: BrowserWindow extends BaseWindow', Instance Methods, 'win.setProgressBar(progress[, options])'], alternative: true}
+    - {version: v30.0.0, article: docs/api/base-window.md, heading_path: [BaseWindow, 'Class: BaseWindow', Instance Methods, 'win.setProgressBar(progress[, options])'], alternative: true}
+    reference: >-
+      Call `win.setProgressBar(progress)` on the window with a value between 0 and 1 (0.63 for
+      63%). Pass a negative value such as -1 to remove the bar; a value above 1 shows an
+      indeterminate bar on Windows.
+    facts:
+    - call setProgressBar on the window with a value between 0 and 1
+    - a negative value removes the progress bar
+    extra_facts:
+    - a value above 1 switches to an indeterminate progress bar on Windows
+
+- name: 'electron v30.0.0: How can the main process catch a key combo such as Ctrl+I before the web page gets the keydown?'
+  inputs:
+    project: electron
+    version: v30.0.0
+    query: 'How can the main process catch a key combo such as Ctrl+I before the web page gets the keydown?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v30.0.0, article: docs/api/web-contents.md, heading_path: [webContents, 'Class: WebContents', Instance Events, 'Event: ''before-input-event''']}
+    - {version: v30.0.0, article: docs/tutorial/keyboard-shortcuts.md, heading_path: [Keyboard Shortcuts, Example, Shortcuts within a BrowserWindow, Intercepting events in the main process], alternative: true}
+    reference: >-
+      Listen for the `before-input-event` event on the window's `webContents`; it is emitted before
+      the page's `keydown` and `keyup` events are dispatched. Check `input.control` and `input.key`
+      in the handler and call `event.preventDefault()` to keep the keystroke from the page.
+    facts:
+    - listen for the before-input-event event on the window's webContents
+    - it is emitted before keydown and keyup are dispatched in the page
+    - the handler checks the input object, e.g. input.control and input.key
+    extra_facts:
+    - event.preventDefault() prevents the page's keydown and keyup events and the menu shortcuts
+
+- name: 'electron v30.0.0: How do I put play and pause buttons on my window''s taskbar thumbnail preview in Windows?'
+  inputs:
+    project: electron
+    version: v30.0.0
+    query: 'How do I put play and pause buttons on my window''s taskbar thumbnail preview in Windows?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v30.0.0, article: docs/tutorial/windows-taskbar.md, heading_path: [Taskbar Customization, JumpList, Thumbnail Toolbars, Examples, Set thumbnail toolbar]}
+    - {version: v30.0.0, article: docs/api/browser-window.md, heading_path: [BrowserWindow, 'Class: BrowserWindow extends BaseWindow', Instance Methods, win.setThumbarButtons(buttons) Windows], alternative: true}
+    - {version: v30.0.0, article: docs/api/base-window.md, heading_path: [BaseWindow, 'Class: BaseWindow', Instance Methods, win.setThumbarButtons(buttons) Windows], alternative: true}
+    reference: >-
+      Call `win.setThumbarButtons()` with an array of button objects, each with an `icon`
+      (a NativeImage), a `click` handler and optionally a `tooltip` and `flags`.
+    facts:
+    - call win.setThumbarButtons with an array of buttons
+    - each button has an icon and a click handler
+    extra_facts:
+    - a button can also have a tooltip and flags such as dismissonclick
+
+- name: 'electron v30.0.0: I call app.addRecentDocument on Windows but the file never shows up in the JumpList. Why?'
+  inputs:
+    project: electron
+    version: v30.0.0
+    query: 'I call app.addRecentDocument on Windows but the file never shows up in the JumpList. Why?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v30.0.0, article: docs/tutorial/recent-documents.md, heading_path: [Recent Documents, Additional information, Windows Notes]}
+    reference: >-
+      On Windows the app must be registered as a handler of the document's file type; otherwise the
+      file does not appear in the JumpList even after it was added. Clicking a file there starts a
+      new instance of the app with the file's path as a command-line argument.
+    facts:
+    - on Windows the app must be registered as a handler of the document's file type
+    - without that registration the file does not appear in the JumpList even after being added
+    extra_facts:
+    - clicking a file in the JumpList starts a new instance with the path as a command-line argument
+
+- name: 'electron v30.0.0: Why does a Chromium upgrade always land in a new Electron major version?'
+  inputs:
+    project: electron
+    version: v30.0.0
+    query: 'Why does a Chromium upgrade always land in a new Electron major version?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v30.0.0, article: docs/tutorial/electron-versioning.md, heading_path: [Electron Versioning, SemVer]}
+    reference: >-
+      Electron follows SemVer and maps Chromium version updates to major version increments, since
+      most Chromium updates are considered breaking. Node.js major updates and Electron breaking API
+      changes also bump the major; fix-related Chromium patches go into patch releases.
+    facts:
+    - Chromium version updates are major version increments
+    - most Chromium updates are considered breaking
+    extra_facts:
+    - Node.js major version updates and Electron breaking API changes are also major increments
+    - fix-related Chromium patches are patch version increments
+
+- name: 'electron v30.0.0: After moving to Electron 30 a cross-origin iframe in my app can no longer use browser features. What do I have to add?'
+  inputs:
+    project: electron
+    version: v30.0.0
+    query: 'After moving to Electron 30 a cross-origin iframe in my app can no longer use browser features. What do I have to add?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v30.0.0, article: docs/breaking-changes.md, heading_path: [Breaking Changes, Planned Breaking API Changes (30.0), 'Behavior Changed: cross-origin iframes now use Permission Policy to access features']}
+    reference: >-
+      From Electron 30 cross-origin iframes use Permission Policy: list the features the iframe may
+      access in its `allow` attribute.
+    facts:
+    - cross-origin iframes must list the features they may access in the iframe's allow attribute
+    extra_facts:
+    - the change is that cross-origin iframes now use Permission Policy, from Electron 30
+
+- name: 'electron v30.0.0: process.getIOCounters() is undefined after upgrading to Electron 30. Where did it go?'
+  inputs:
+    project: electron
+    version: v30.0.0
+    query: 'process.getIOCounters() is undefined after upgrading to Electron 30. Where did it go?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v30.0.0, article: docs/breaking-changes.md, heading_path: [Breaking Changes, Planned Breaking API Changes (30.0), 'Removed: process.getIOCounters()']}
+    reference: >-
+      It was removed in Electron 30 because Chromium removed access to that information.
+    facts:
+    - process.getIOCounters() was removed in Electron 30
+    extra_facts:
+    - Chromium removed access to this information
+
+- name: 'electron v30.0.0: Our launch script passes --disable-color-correct-rendering. Does Electron 30 still honor it?'
+  inputs:
+    project: electron
+    version: v30.0.0
+    query: 'Our launch script passes --disable-color-correct-rendering. Does Electron 30 still honor it?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v30.0.0, article: docs/breaking-changes.md, heading_path: [Breaking Changes, Planned Breaking API Changes (30.0), 'Removed: The --disable-color-correct-rendering switch']}
+    reference: >-
+      No. Electron 30 removed the switch. It was never formally documented, and Chromium now
+      supports color spaces better, so the flag should not be needed.
+    facts:
+    - the --disable-color-correct-rendering switch is removed in Electron 30
+    extra_facts:
+    - the switch was never formally documented
+    - Chromium's better color space support means the flag should not be needed
+
+- name: 'electron v30.0.0: For a video player, how do I stop the display from sleeping during playback and find out when the laptop switches to battery?'
+  inputs:
+    project: electron
+    version: v30.0.0
+    query: 'For a video player, how do I stop the display from sleeping during playback and find out when the laptop switches to battery?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v30.0.0, article: docs/api/power-save-blocker.md, heading_path: [powerSaveBlocker, Methods, powerSaveBlocker.start(type)]}
+    - {version: v30.0.0, article: docs/api/power-monitor.md, heading_path: [powerMonitor, Events, 'Event: ''on-battery'' macOS  Windows']}
+    reference: >-
+      Call `powerSaveBlocker.start('prevent-display-sleep')`, which keeps the system and the screen
+      active and returns a blocker ID. Listen for the `powerMonitor` `on-battery` event, emitted on
+      macOS and Windows when the system changes to battery power.
+    facts:
+    - powerSaveBlocker.start('prevent-display-sleep') keeps the system and screen active
+    - powerMonitor emits the on-battery event when the system changes to battery power
+    extra_facts:
+    - powerSaveBlocker.start returns an integer blocker ID
+    - prevent-display-sleep takes precedence over prevent-app-suspension
+    - on-battery is emitted on macOS and Windows
+
+- name: 'electron v30.0.0: How do I take a screenshot of what my window currently shows and get PNG bytes I can write to a file?'
+  inputs:
+    project: electron
+    version: v30.0.0
+    query: 'How do I take a screenshot of what my window currently shows and get PNG bytes I can write to a file?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v30.0.0, article: docs/api/web-contents.md, heading_path: [webContents, 'Class: WebContents', Instance Methods, 'contents.capturePage([rect, opts])']}
+    - {version: v30.0.0, article: docs/api/browser-window.md, heading_path: [BrowserWindow, 'Class: BrowserWindow extends BaseWindow', Instance Methods, 'win.capturePage([rect, opts])'], alternative: true}
+    - {version: v30.0.0, article: docs/api/native-image.md, heading_path: [nativeImage, 'Class: NativeImage', Instance Methods, 'image.toPNG([options])']}
+    reference: >-
+      Call `capturePage()` on the window or its `webContents`; without a `rect` it captures the whole
+      visible page and resolves with a `NativeImage`. Call `image.toPNG()` on it to get a Buffer of
+      PNG-encoded data.
+    facts:
+    - capturePage() resolves with a NativeImage
+    - omitting rect captures the whole visible page
+    - image.toPNG() returns a Buffer with the PNG-encoded data
+    extra_facts:
+    - toPNG takes an optional scaleFactor, 1.0 by default
+
+- name: 'electron v38.0.0: Which switch writes Chromium''s internal log to a file, and where does that file go if I don''t name one?'
+  inputs:
+    project: electron
+    version: v38.0.0
+    query: 'Which switch writes Chromium''s internal log to a file, and where does that file go if I don''t name one?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v38.0.0, article: docs/api/command-line-switches.md, heading_path: [Supported Command Line Switches, Electron CLI Flags, '--enable-logging[=file]']}
+    reference: >-
+      Pass `--enable-logging=file`. Logs go to the file given by `--log-file=...`, or to
+      `electron_debug.log` in the user-data directory when `--log-file` is not specified. Plain
+      `--enable-logging` prints to stderr.
+    facts:
+    - pass --enable-logging=file
+    - without --log-file the logs go to electron_debug.log in the user-data directory
+    extra_facts:
+    - plain --enable-logging prints the logs on stderr
+    - the ELECTRON_ENABLE_LOGGING environment variable has the same effect as --enable-logging
+    - on Windows, logs from child processes cannot be sent to stderr
+
+- name: 'electron v38.0.0: How do I read the accent color the user picked for the whole OS, and what format does it come back in?'
+  inputs:
+    project: electron
+    version: v38.0.0
+    query: 'How do I read the accent color the user picked for the whole OS, and what format does it come back in?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v38.0.0, article: docs/api/system-preferences.md, heading_path: [systemPreferences, Methods, systemPreferences.getAccentColor() Windows macOS]}
+    reference: >-
+      Call `systemPreferences.getAccentColor()` (Windows and macOS). It returns the color as an RGBA
+      hexadecimal string such as `"aabbccdd"`.
+    facts:
+    - systemPreferences.getAccentColor() returns the system-wide accent color
+    - the color is a string in RGBA hexadecimal form, e.g. "aabbccdd"
+    extra_facts:
+    - it is available on Windows and macOS
+    - on macOS it needs 10.14 Mojave or newer
+
+- name: 'electron v38.0.0: Which app API registers my app to start automatically when the user signs in to the computer?'
+  inputs:
+    project: electron
+    version: v38.0.0
+    query: 'Which app API registers my app to start automatically when the user signs in to the computer?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v38.0.0, article: docs/api/app.md, heading_path: [app, Methods, app.setLoginItemSettings(settings) macOS Windows]}
+    reference: >-
+      `app.setLoginItemSettings({ openAtLogin: true })` on macOS and Windows; `openAtLogin: false`
+      removes the app as a login item. With Squirrel on Windows, set `path` to the stub launcher one
+      directory up.
+    facts:
+    - app.setLoginItemSettings with openAtLogin set to true
+    - it is available on macOS and Windows
+    extra_facts:
+    - openAtLogin false removes the app as a login item
+    - with Squirrel on Windows the path should point to the stub launcher one directory up
+
+- name: 'electron v38.0.0: My users write in both English and French. How do I make the built-in spellchecker check both on Windows?'
+  inputs:
+    project: electron
+    version: v38.0.0
+    query: 'My users write in both English and French. How do I make the built-in spellchecker check both on Windows?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v38.0.0, article: docs/tutorial/spellchecker.md, heading_path: [SpellChecker, 'How to set the languages the spellchecker uses?']}
+    - {version: v38.0.0, article: docs/api/session.md, heading_path: [session, 'Class: Session', Instance Methods, ses.setSpellCheckerLanguages(languages)], alternative: true}
+    reference: >-
+      Call `session.setSpellCheckerLanguages(['en-US', 'fr'])` on the window's session; the
+      supported codes are in `availableSpellCheckerLanguages`. On macOS the OS spellchecker detects
+      the language itself and the call does nothing.
+    facts:
+    - call setSpellCheckerLanguages on the session with an array of language codes such as ['en-US', 'fr']
+    - availableSpellCheckerLanguages lists the supported language codes
+    extra_facts:
+    - on macOS the native spellchecker detects the language automatically, so the languages cannot be set there
+
+- name: 'electron v38.0.0: Every download in my app opens a save dialog. How do I write the file straight to a path I choose?'
+  inputs:
+    project: electron
+    version: v38.0.0
+    query: 'Every download in my app opens a save dialog. How do I write the file straight to a path I choose?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v38.0.0, article: docs/api/download-item.md, heading_path: ['Class: DownloadItem', Instance Methods, downloadItem.setSavePath(path)]}
+    - {version: v38.0.0, article: docs/api/download-item.md, heading_path: ['Class: DownloadItem', Instance Properties, downloadItem.savePath], alternative: true}
+    - {version: v38.0.0, article: docs/api/download-item.md, heading_path: ['Class: DownloadItem'], alternative: true}
+    reference: >-
+      Handle the session's `will-download` event and call `item.setSavePath(path)` (or set
+      `item.savePath`) there; when no save path is set, Electron usually prompts a save dialog.
+    facts:
+    - set the save path with item.setSavePath(path) (or the item.savePath property) inside the session's will-download handler
+    extra_facts:
+    - without a save path Electron usually prompts a save dialog
+
+- name: 'electron v38.0.0: Why does the main process need MessageChannelMain instead of the regular MessageChannel, and can I hand a port over with ipcRenderer.send?'
+  inputs:
+    project: electron
+    version: v38.0.0
+    query: 'Why does the main process need MessageChannelMain instead of the regular MessageChannel, and can I hand a port over with ipcRenderer.send?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v38.0.0, article: docs/tutorial/message-ports.md, heading_path: [MessagePorts in Electron, MessagePorts in the main process]}
+    reference: >-
+      The main process is not a web page and has no Blink integration, so it lacks the `MessagePort`
+      and `MessageChannel` classes; Electron adds `MessagePortMain` and `MessageChannelMain` for it.
+      Ports can only be transferred with the `postMessage` methods (`ipcRenderer.postMessage`,
+      `WebContents.postMessage`), not with `send` or `invoke`.
+    facts:
+    - the main process has no Blink integration, so it has no MessagePort or MessageChannel classes
+    - Electron adds MessagePortMain and MessageChannelMain for the main process
+    - ports cannot be transferred with send or invoke, only with the postMessage methods
+    extra_facts:
+    - passing ports via the main process can connect pages that could not otherwise communicate
+
+- name: 'electron v38.0.0: navigator.onLine says true. Does that mean my Electron app can actually reach the internet?'
+  inputs:
+    project: electron
+    version: v38.0.0
+    query: 'navigator.onLine says true. Does that mean my Electron app can actually reach the internet?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v38.0.0, article: docs/tutorial/online-offline-events.md, heading_path: ['Online/Offline Event Detection', Overview]}
+    reference: >-
+      No. `navigator.onLine` is false only when all network requests are guaranteed to fail and true
+      in every other case, so true can be a false positive (for example with virtual Ethernet
+      adapters that are always connected). Check internet access by other means.
+    facts:
+    - true does not guarantee internet access
+    - navigator.onLine is false only when all network requests are guaranteed to fail, true otherwise
+    extra_facts:
+    - virtualization software with always-connected virtual Ethernet adapters can cause false positives
+    - determining internet access needs an additional check of your own
+
+- name: 'electron v38.0.0: What happens when I register a global shortcut that another application already uses, and can I detect it?'
+  inputs:
+    project: electron
+    version: v38.0.0
+    query: 'What happens when I register a global shortcut that another application already uses, and can I detect it?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v38.0.0, article: docs/api/global-shortcut.md, heading_path: [globalShortcut, Methods, 'globalShortcut.register(accelerator, callback)']}
+    - {version: v38.0.0, article: docs/api/global-shortcut.md, heading_path: [globalShortcut, Methods, globalShortcut.isRegistered(accelerator)]}
+    reference: >-
+      The registration fails silently: `globalShortcut.register` returns false, and
+      `globalShortcut.isRegistered` also returns false for that accelerator. Operating systems do
+      this on purpose so applications do not fight over global shortcuts.
+    facts:
+    - registering an accelerator taken by another application silently fails
+    - register returns a boolean saying whether registration succeeded
+    - isRegistered still returns false when another application holds the accelerator
+    extra_facts:
+    - the operating systems intend this so applications do not fight over global shortcuts
+
+- name: 'electron v38.0.0: webFrame.routingId and findFrameByRoutingId are flagged as deprecated. What do I switch to?'
+  inputs:
+    project: electron
+    version: v38.0.0
+    query: 'webFrame.routingId and findFrameByRoutingId are flagged as deprecated. What do I switch to?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v38.0.0, article: docs/breaking-changes.md, heading_path: [Breaking Changes, Planned Breaking API Changes (38.0), 'Deprecated: webFrame.routingId property']}
+    - {version: v38.0.0, article: docs/api/web-frame.md, heading_path: [webFrame, Properties, webFrame.routingId Readonly Deprecated], alternative: true}
+    - {version: v38.0.0, article: docs/breaking-changes.md, heading_path: [Breaking Changes, Planned Breaking API Changes (38.0), 'Deprecated: webFrame.findFrameByRoutingId(routingId)']}
+    - {version: v38.0.0, article: docs/api/web-frame.md, heading_path: [webFrame, Methods, webFrame.findFrameByRoutingId(routingId) Deprecated], alternative: true}
+    reference: >-
+      Electron 38 deprecates both: use `webFrame.frameToken` instead of `webFrame.routingId`, and
+      `webFrame.findFrameByToken(frameToken)` instead of `webFrame.findFrameByRoutingId(routingId)`.
+    facts:
+    - use webFrame.frameToken instead of webFrame.routingId
+    - use webFrame.findFrameByToken(frameToken) instead of findFrameByRoutingId
+    extra_facts:
+    - both are deprecated in Electron 38 and will be removed
+
+- name: 'electron v38.0.0: My webContents plugin-crashed listener never fires on Electron 38. Is that event still there?'
+  inputs:
+    project: electron
+    version: v38.0.0
+    query: 'My webContents plugin-crashed listener never fires on Electron 38. Is that event still there?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v38.0.0, article: docs/breaking-changes.md, heading_path: [Breaking Changes, Planned Breaking API Changes (38.0), 'Removed: plugin-crashed event']}
+    reference: >-
+      No. Electron 38 removed the `plugin-crashed` event from `webContents`.
+    facts:
+    - the plugin-crashed event was removed from webContents in Electron 38
+
+- name: 'electron v38.0.0: If I fork a utility process as soon as my script starts and post to it before its listener is attached, will that work?'
+  inputs:
+    project: electron
+    version: v38.0.0
+    query: 'If I fork a utility process as soon as my script starts and post to it before its listener is attached, will that work?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v38.0.0, article: docs/api/utility-process.md, heading_path: [utilityProcess, Methods, 'utilityProcess.fork(modulePath[, args][, options])']}
+    - {version: v38.0.0, article: docs/api/parent-port.md, heading_path: [parentPort, Events, 'Event: ''message''']}
+    reference: >-
+      `utilityProcess.fork` can only be called after the app's `ready` event, so fork it once the
+      app is ready. A message posted before the child registers its handler is not lost: messages
+      on `process.parentPort` are queued until a `message` handler is registered.
+    facts:
+    - utilityProcess.fork can only be called after the app's ready event has been emitted
+    - messages arriving on parentPort are queued until a message handler is registered
+    extra_facts:
+    - the child receives the message event with the payload in data and any transferred ports in ports
+
+- name: 'electron v38.0.0: I want a see-through overlay window whose clicks fall through to the apps underneath. What do I need?'
+  inputs:
+    project: electron
+    version: v38.0.0
+    query: 'I want a see-through overlay window whose clicks fall through to the apps underneath. What do I need?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v38.0.0, article: docs/tutorial/custom-window-styles.md, heading_path: [Custom Window Styles, Transparent windows]}
+    - {version: v38.0.0, article: docs/api/structures/base-window-options.md, heading_path: [BaseWindowConstructorOptions Object], alternative: true}
+    - {version: v38.0.0, article: docs/tutorial/custom-window-interactions.md, heading_path: [Custom Window Interactions, Click-through windows]}
+    - {version: v38.0.0, article: docs/api/browser-window.md, heading_path: [BrowserWindow, 'Class: BrowserWindow extends BaseWindow', Instance Methods, 'win.setIgnoreMouseEvents(ignore[, options])'], alternative: true}
+    - {version: v38.0.0, article: docs/api/base-window.md, heading_path: [BaseWindow, 'Class: BaseWindow', Instance Methods, 'win.setIgnoreMouseEvents(ignore[, options])'], alternative: true}
+    reference: >-
+      Create the window with `transparent: true` and call `win.setIgnoreMouseEvents(true)` so it
+      ignores all mouse events, passing them to the window below.
+    facts:
+    - set transparent to true in the window's constructor options
+    - call win.setIgnoreMouseEvents(true) to make the window ignore mouse events
+
+- name: 'electron v45.3.2: Which call keeps my app''s Dock icon bouncing until the user brings the app to the front?'
+  inputs:
+    project: electron
+    version: v45.3.2
+    query: 'Which call keeps my app''s Dock icon bouncing until the user brings the app to the front?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v45.3.2, article: docs/api/dock.md, heading_path: ['Class: Dock', Instance Methods, 'dock.bounce([type]) macOS']}
+    reference: >-
+      `app.dock.bounce('critical')`: the icon bounces until the app becomes active or the request
+      is canceled. The default, `informational`, bounces for one second. It returns a request ID and
+      only works while the app is not focused (it returns -1 otherwise).
+    facts:
+    - dock.bounce with the type critical
+    - with critical the icon bounces until the app becomes active or the request is canceled
+    extra_facts:
+    - the default type informational bounces for one second
+    - it returns an ID representing the request
+    - when the app is focused it returns -1
+
+- name: 'electron v45.3.2: desktopCapturer.getSources is slow because it renders a preview of every window. Which option skips that?'
+  inputs:
+    project: electron
+    version: v45.3.2
+    query: 'desktopCapturer.getSources is slow because it renders a preview of every window. Which option skips that?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v45.3.2, article: docs/api/desktop-capturer.md, heading_path: [desktopCapturer, Methods, desktopCapturer.getSources(options)]}
+    reference: >-
+      Set `thumbnailSize` with a width or height of 0; that saves the processing time of capturing
+      each window and screen. The default thumbnail size is 150 x 150.
+    facts:
+    - set the thumbnailSize width or height to 0
+    - this saves the time spent capturing the content of each window and screen
+    extra_facts:
+    - the default thumbnail size is 150 x 150
+
+- name: 'electron v45.3.2: On Windows I want a toast whose whole layout I define myself, not just a title and body. How do I send it from the main process?'
+  inputs:
+    project: electron
+    version: v45.3.2
+    query: 'On Windows I want a toast whose whole layout I define myself, not just a title and body. How do I send it from the main process?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v45.3.2, article: docs/tutorial/notifications.md, heading_path: [Notifications, Platform considerations, Windows, Use advanced notifications]}
+    reference: >-
+      Pass an XML string that follows Microsoft's Toast XML schema as the `toastXml` option of
+      `new Notification()` and call `show()`; it supersedes the other notification options. Call
+      `app.setAppUserModelId()` before showing it. Invalid XML means no toast and a `failed` event.
+    facts:
+    - pass a Toast XML string as the toastXml option of the Notification constructor and call show()
+    - toastXml supersedes the other notification options
+    - app.setAppUserModelId() must be called before showing the notification
+    extra_facts:
+    - malformed XML means the notification does not appear and the failed event is emitted
+    - local image paths must be absolute file:/// URLs
+
+- name: 'electron v45.3.2: My protocol.handle scheme works in normal windows but not in one that uses a persist: partition. How do I fix that?'
+  inputs:
+    project: electron
+    version: v45.3.2
+    query: 'My protocol.handle scheme works in normal windows but not in one that uses a persist: partition. How do I fix that?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v45.3.2, article: docs/api/protocol.md, heading_path: [protocol, Using protocol with a custom partition or session]}
+    reference: >-
+      A protocol is registered on one session, the default session unless you say otherwise. A
+      window with its own `partition` uses another session, so register the handler on that session
+      explicitly, e.g. `session.fromPartition('persist:example').protocol.handle(...)`.
+    facts:
+    - a protocol is registered to a specific session, the default session if none is given
+    - register the handler on that partition's session, e.g. session.fromPartition(partition).protocol.handle
+
+- name: 'electron v45.3.2: How can users drag a file out of my app''s window and drop it on their desktop?'
+  inputs:
+    project: electron
+    version: v45.3.2
+    query: 'How can users drag a file out of my app''s window and drop it on their desktop?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v45.3.2, article: docs/tutorial/native-file-drag-drop.md, heading_path: ['Native File Drag & Drop', Overview]}
+    - {version: v45.3.2, article: docs/tutorial/native-file-drag-drop.md, heading_path: ['Native File Drag & Drop', Example, Main.js]}
+    - {version: v45.3.2, article: docs/api/web-contents.md, heading_path: [webContents, 'Class: WebContents', Instance Methods, contents.startDrag(item)], alternative: true}
+    reference: >-
+      Call `webContents.startDrag(item)` in response to the page's `ondragstart` event (the
+      tutorial sends an IPC message from the preload); `item` gives the file's path and an icon to
+      show under the cursor.
+    facts:
+    - call webContents.startDrag(item) in response to the ondragstart event
+    - the item gives the path of the file being dragged and an icon
+
+- name: 'electron v45.3.2: What is an app shim on macOS, and what does showing my windows through one change?'
+  inputs:
+    project: electron
+    version: v45.3.2
+    query: 'What is an app shim on macOS, and what does showing my windows through one change?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v45.3.2, article: docs/api/app-shim-host.md, heading_path: ['Class: AppShimHost']}
+    reference: >-
+      An app shim is a small, experimental macOS app in its own bundle that displays windows for
+      your app. Your app still creates each window, loads its content and handles its events, but
+      the native window belongs to the shim's process, so the Dock, app switcher, Mission Control and
+      Stage Manager show it under the shim's name and icon.
+    facts:
+    - an app shim is a small macOS app in its own bundle that displays windows on behalf of your app
+    - your app still creates the window, loads its content and handles its events
+    - the native window belongs to the shim's process
+    - the Dock, app switcher, Mission Control and Stage Manager show the window under the shim's name and icon
+    extra_facts:
+    - app shims are experimental
+    - the app receives an AppShimHost in the app-shim-connected event after calling app.startAppShimServer()
+
+- name: 'electron v45.3.2: Why shouldn''t I load native Node addons inside a Web Worker, even ones that claim to be thread-safe?'
+  inputs:
+    project: electron
+    version: v45.3.2
+    query: 'Why shouldn''t I load native Node addons inside a Web Worker, even ones that claim to be thread-safe?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v45.3.2, article: docs/tutorial/multithreading.md, heading_path: [Multithreading, Native Node.js modules]}
+    reference: >-
+      Most native modules assume a single-threaded environment, so in Web Workers they lead to
+      crashes and memory corruption. Even a thread-safe module is unsafe because `process.dlopen` is
+      not thread safe; the only safe way is to load no native modules after workers start.
+    facts:
+    - most native modules assume a single-threaded environment and cause crashes and memory corruption in workers
+    - even thread-safe modules are unsafe because process.dlopen is not thread safe
+    extra_facts:
+    - the only safe way is to load no native modules after the Web Workers have started
+
+- name: 'electron v45.3.2: Can contentTracing still save traces as JSON in Electron 45, and if not, how do I get JSON?'
+  inputs:
+    project: electron
+    version: v45.3.2
+    query: 'Can contentTracing still save traces as JSON in Electron 45, and if not, how do I get JSON?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v45.3.2, article: docs/breaking-changes.md, heading_path: [Breaking Changes, Breaking API Changes (45.0), 'Behavior Changed: contentTracing recordings use the Perfetto protobuf format']}
+    reference: >-
+      No. `contentTracing.stopRecording()` now always writes the Perfetto protobuf format and the
+      legacy JSON format is no longer available. Convert a recording to JSON with Perfetto's
+      `traceconv` tool, or open it in the Perfetto UI or Trace Processor.
+    facts:
+    - stopRecording now always writes the Perfetto protobuf format
+    - the legacy JSON trace format is no longer available
+    - Perfetto's traceconv tool can convert a recording to the legacy JSON format
+    extra_facts:
+    - recordings can be opened in the Perfetto UI or queried with Trace Processor
+
+- name: 'electron v45.3.2: Screen sharing broke after upgrading to Electron 45 although my permission handler allows media. What changed?'
+  inputs:
+    project: electron
+    version: v45.3.2
+    query: 'Screen sharing broke after upgrading to Electron 45 although my permission handler allows media. What changed?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v45.3.2, article: docs/breaking-changes.md, heading_path: [Breaking Changes, Breaking API Changes (45.0), 'Behavior Changed: screen capture requests are reported as display-capture in setPermissionRequestHandler']}
+    reference: >-
+      Requests to capture the screen, a window or a tab now reach `setPermissionRequestHandler` as
+      `display-capture` instead of `media`, which now only covers camera and microphone. A handler
+      that grants only `media` must also grant `display-capture`.
+    facts:
+    - screen, window and tab capture requests are now reported as display-capture
+    - media is now only used for camera and microphone
+    - the handler must also grant display-capture to keep screen sharing working
+    extra_facts:
+    - for display-capture requests details.mediaTypes lists video and/or audio
+    - a cross-origin iframe capturing with chromeMediaSource constraints now needs allow="display-capture"
+
+- name: 'electron v45.3.2: How do I show an unread count on the app icon, both on the macOS Dock and on the Windows taskbar?'
+  inputs:
+    project: electron
+    version: v45.3.2
+    query: 'How do I show an unread count on the app icon, both on the macOS Dock and on the Windows taskbar?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v45.3.2, article: docs/api/app.md, heading_path: [app, Methods, 'app.setBadgeCount([count]) Linux macOS']}
+    - {version: v45.3.2, article: docs/api/dock.md, heading_path: ['Class: Dock', Instance Methods, dock.setBadge(text) macOS], alternative: true}
+    - {version: v45.3.2, article: docs/api/browser-window.md, heading_path: [BrowserWindow, 'Class: BrowserWindow extends BaseWindow', Instance Methods, 'win.setOverlayIcon(overlay, description) Windows']}
+    - {version: v45.3.2, article: docs/api/base-window.md, heading_path: [BaseWindow, 'Class: BaseWindow', Instance Methods, 'win.setOverlayIcon(overlay, description) Windows'], alternative: true}
+    - {version: v45.3.2, article: docs/tutorial/windows-taskbar.md, heading_path: [Taskbar Customization, JumpList, Icon Overlays in Taskbar], alternative: true}
+    reference: >-
+      On macOS set the Dock badge with `app.setBadgeCount(count)` (0 hides it) or
+      `app.dock.setBadge(text)`. Windows has no badge count; put a small overlay on the taskbar
+      button with `win.setOverlayIcon(overlay, description)`.
+    facts:
+    - on macOS app.setBadgeCount (or dock.setBadge) shows the badge on the Dock icon
+    - on Windows win.setOverlayIcon puts an overlay icon on the window's taskbar button
+    extra_facts:
+    - setting the badge count to 0 hides the badge
+    - the overlay is 16 x 16 pixels and passing null clears it
+    - setBadgeCount also works on Linux
+
+- name: 'electron v45.3.2: My video call page needs the webcam on macOS. How do I trigger the system consent prompt, and how does my permission request handler spot the camera request?'
+  inputs:
+    project: electron
+    version: v45.3.2
+    query: 'My video call page needs the webcam on macOS. How do I trigger the system consent prompt, and how does my permission request handler spot the camera request?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v45.3.2, article: docs/api/system-preferences.md, heading_path: [systemPreferences, Methods, systemPreferences.askForMediaAccess(mediaType) macOS]}
+    - {version: v45.3.2, article: docs/api/session.md, heading_path: [session, 'Class: Session', Instance Methods, ses.setPermissionRequestHandler(handler)]}
+    reference: >-
+      Call `systemPreferences.askForMediaAccess('camera')`, which resolves with true or false; the
+      app needs `NSCameraUsageDescription` in its Info.plist. In
+      `session.setPermissionRequestHandler`, camera and microphone requests arrive as the `media`
+      permission (screen capture is `display-capture`).
+    facts:
+    - systemPreferences.askForMediaAccess('camera') asks for consent and resolves with true or false
+    - camera requests reach setPermissionRequestHandler as the media permission
+    extra_facts:
+    - NSCameraUsageDescription must be set in the app's Info.plist
+    - if access was already denied it must be changed in the preference pane and no alert appears
+    - screen, window and tab capture is reported as display-capture rather than media
+
+- name: 'electron v45.3.2: How do I give a renderer a direct MessagePort to a utility process so the two can talk without relaying through main?'
+  inputs:
+    project: electron
+    version: v45.3.2
+    query: 'How do I give a renderer a direct MessagePort to a utility process so the two can talk without relaying through main?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v45.3.2, article: docs/api/utility-process.md, heading_path: [utilityProcess, 'Class: UtilityProcess', Instance Methods, 'child.postMessage(message, [transfer])']}
+    - {version: v45.3.2, article: docs/api/web-contents.md, heading_path: [webContents, 'Class: WebContents', Instance Methods, 'contents.postMessage(channel, message, [transfer])']}
+    - {version: v45.3.2, article: docs/api/web-frame-main.md, heading_path: [webFrameMain, 'Class: WebFrameMain', Instance Methods, 'frame.postMessage(channel, message, [transfer])'], alternative: true}
+    - {version: v45.3.2, article: docs/api/message-channel-main.md, heading_path: [MessageChannelMain, 'Class: MessageChannelMain'], alternative: true}
+    - {version: v45.3.2, article: docs/tutorial/message-ports.md, heading_path: [MessagePorts in Electron, Example use cases, Worker process], alternative: true}
+    reference: >-
+      In the main process create `new MessageChannelMain()`, send `port1` to the utility process
+      with `child.postMessage(message, [port1])` (it arrives in `e.ports` on `process.parentPort`)
+      and `port2` to the renderer with `webContents.postMessage(channel, message, [port2])`, where it
+      arrives in the event's `ports` as a DOM `MessagePort`.
+    facts:
+    - create a port pair with new MessageChannelMain() in the main process
+    - send one port to the utility process with child.postMessage(message, [port])
+    - send the other port to the renderer with webContents.postMessage(channel, message, [port])
+    extra_facts:
+    - the utility process reads the port from e.ports in process.parentPort's message event
+    - in the renderer the port is in the event's ports property as a native DOM MessagePort

@@ -34,7 +34,7 @@ from opentelemetry.trace import Status
 from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, generate_latest
 
 from exactdocs import __version__
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.telemetry.constants import (
     CERTIFICATE_VARIABLE,
     EXPORTER_VARIABLE,
     GEN_AI_PREFIX,

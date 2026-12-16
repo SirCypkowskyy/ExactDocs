@@ -43,13 +43,13 @@ from psycopg import sql
 from pydantic import BaseModel, ConfigDict, SecretStr
 from sqlalchemy.engine import make_url
 
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.container import Container
+from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.constants import (
     WRITE_TURN_HOLD_METRIC,
     WRITE_TURN_SPAN,
     WRITE_TURN_WAIT_METRIC,
 )
-from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import migrate, open_database
 from exactdocs.catalog.dtos import CreateLibraryCommand
 from exactdocs.catalog.models import HostKind

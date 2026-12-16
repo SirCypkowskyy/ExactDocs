@@ -90,16 +90,35 @@ def test_a_part_is_the_cases_the_split_puts_in_it() -> None:
     assert fingerprint(held) != fingerprint(tuning)
 
 
+def test_cases_added_after_the_draw_are_held_out_and_left_out_of_the_balance() -> None:
+    cases = _cases({("a", "how-to"): 4})
+    names = [c.name or "" for c in cases]
+    dataset = Dataset[Question, Answer, CaseInfo](name="golden", cases=cases)
+    split = Split(seed=1, drawn_from="x", held_out=[names[0]], added=names[2:])
+
+    assert split_problems(cases, split) == []  # 1 of the 2 drawn cases held out
+    assert [c.name for c in part_of(dataset, "held-out", split).cases] == [names[0], *names[2:]]
+    again = split.model_copy(update={"added": [names[0], "gone"]})
+    assert split_problems(cases, again)[:1] == ["gone: held out in split.yaml, but no such case"]
+    assert "split.yaml lists a held-out case twice" in split_problems(cases, again)
+
+
 def test_the_recorded_split_fits_the_golden_set() -> None:
     golden = load_golden()
     split = load_split()
 
     assert split_problems(golden.cases, split) == []
     assert split.seed == SPLIT_SEED
-    sizes = [len(part_of(golden, part, split).cases) for part in ("tuning", "held-out")]
+    drawn = Dataset[Question, Answer, CaseInfo](
+        name="golden", cases=[c for c in golden.cases if c.name not in split.added]
+    )
+    sizes = [len(part_of(drawn, part, split).cases) for part in ("tuning", "held-out")]
     assert abs(sizes[0] - sizes[1]) <= 1
-    if split.drawn_from == fingerprint(golden):  # until cases are added or renamed
-        assert split.held_out == draw_split(golden.cases, split.seed)
+    if split.drawn_from == fingerprint(drawn):  # until drawn cases are changed or renamed
+        assert split.held_out == draw_split(drawn.cases, split.seed)
+    held = part_of(golden, "held-out", split).cases
+    # #746: 5 points with 10% of the cases changing is detected at 80% power from about 310
+    assert sum(bool(c.expected_output and c.expected_output.hits) for c in held) >= 310
 
 
 def test_the_split_command_records_the_draw_and_validate_checks_it(tmp_path: Path) -> None:

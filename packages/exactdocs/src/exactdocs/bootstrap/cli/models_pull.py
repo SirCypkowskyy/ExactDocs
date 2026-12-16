@@ -16,17 +16,19 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from exactdocs.bootstrap.ai.local import LocalModelInfo, model_folder, read_marker
-from exactdocs.bootstrap.constants import (
-    DEFAULT_LOCAL_EMBEDDING,
-    DEFAULT_LOCAL_RERANKER,
-    HUB_CLIENT_MODULE,
-    HUB_FILES,
+from exactdocs.bootstrap.ai.constants import (
     LOCAL_EXTRA,
     LOCAL_MODULES,
     LOCAL_SDK_MODULE,
     MODEL_MARKER,
     PINNED_MODEL_REVISIONS,
+)
+from exactdocs.bootstrap.ai.local import LocalModelInfo, model_folder, read_marker
+from exactdocs.bootstrap.cli.constants import (
+    DEFAULT_LOCAL_EMBEDDING,
+    DEFAULT_LOCAL_RERANKER,
+    HUB_CLIENT_MODULE,
+    HUB_FILES,
     TOKENIZER_FILES,
 )
 from exactdocs.bootstrap.network.outbound import proxy_cause, tls_verify

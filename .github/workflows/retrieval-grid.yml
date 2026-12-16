@@ -78,7 +78,7 @@ jobs:
         env:
           MODELS: ${{ matrix.models }}
         run: >-
-          uv run python -c "import os; from exactdocs.bootstrap.constants import
+          uv run python -c "import os; from exactdocs.bootstrap.ai.constants import
           PINNED_MODEL_REVISIONS as p; print('key=grid-models-' + '-'.join([m.replace('/', '_')
           + '@' + r[:12] for m, r in sorted(p.items())] + [m.replace('/', '_') for m in
           os.environ['MODELS'].split()]))" >> "$GITHUB_OUTPUT"

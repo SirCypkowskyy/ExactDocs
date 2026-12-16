@@ -26,8 +26,9 @@ from typing import Final
 
 from pydantic import BaseModel, ConfigDict
 
+from exactdocs.bootstrap.ai.constants import LOCAL_PROFILE
 from exactdocs.bootstrap.ai.local import LocalModels, model_folder, read_marker
-from exactdocs.bootstrap.constants import DEFAULT_LOCAL_RERANKER, LOCAL_PROFILE
+from exactdocs.bootstrap.cli.constants import DEFAULT_LOCAL_RERANKER
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.ingestion.models import ChunkingConfig, ParsedArticle, parse_article

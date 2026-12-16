@@ -1,7 +1,4 @@
-"""Measure excess per named finding and check it against the previous inventory.
-
-The ledger is kept as one file per owner and read back as one inventory.
-"""
+"""Measure excess per named finding and check it against the previous inventory's shards."""
 
 from collections import Counter
 from collections.abc import Iterable, Mapping
@@ -125,11 +122,7 @@ def check_snapshot(actual: Entries, recorded: Entries) -> None:
 
 
 def check_changes(
-    before: Entries,
-    previous: Transfers,
-    after: Entries,
-    transfers: Transfers,
-    existing: set[str],
+    before: Entries, previous: Transfers, after: Entries, transfers: Transfers, existing: set[str]
 ) -> None:
     """Move a named finding once. Numeric excess must fall and occurrence counts cannot grow.
 
@@ -156,27 +149,60 @@ def check_changes(
         if key not in transfers:
             message = f"new debt {key}: {value}"
             raise ValueError(message)
-        _, rule, symbol = key
-        old = transfers[key], rule, symbol
+        old = source(key, transfers[key], before, previous, existing)
         if old in retired:
             message = f"invalid transfer {old} -> {key}: another destination claimed this source"
             raise ValueError(message)
-        _check_move(old, key, before, after, existing)
+        _check_move(old, key, transfers[key], before, after, existing)
         retired.add(old)
 
 
-def _check_move(old: Key, key: Key, before: Entries, after: Entries, existing: set[str]) -> None:
+def source(key: Key, origin: str, before: Entries, previous: Transfers, existing: set[str]) -> Key:
+    """Find the base row a transfer consumes: the one at the declared path, if the base has it.
+
+    Otherwise, if the declared module is gone from the base tree, it is the row of the same
+    rule and symbol on a leftover: a module directly in its package whose row names it.
+
+    Args:
+        key: The new finding.
+        origin: Its fifth field.
+        before: Trusted base measurements.
+        previous: Origins already reviewed in the base.
+        existing: Base tree paths.
+
+    Returns:
+        The source key, or the declared one when nothing else matches.
+
+    Raises:
+        ValueError: Two leftover rows match, so the source is ambiguous.
+    """
+    declared = origin, *key[1:]
+    if declared in before or origin in existing:
+        return declared
+    package = PurePosixPath(origin).with_suffix("")
+    found = [k for k in before if k[1:] == key[1:] and previous.get(k) == origin]
+    found = [k for k in found if PurePosixPath(k[0]).parent == package]
+    if len(found) > 1:
+        message = f"invalid transfer {declared} -> {key}: rows on {found} match"
+        raise ValueError(message)
+    return found[0] if found else declared
+
+
+def _check_move(
+    old: Key, key: Key, origin: str, before: Entries, after: Entries, existing: set[str]
+) -> None:
     """Check that the new finding can consume the retired one.
 
     Args:
-        old: The declared source with the same rule and symbol.
+        old: The source with the same rule and symbol.
         key: The new finding.
+        origin: The new finding's fifth field. The destination must lie in its package.
         before: Trusted base measurements.
         after: Current measurements.
         existing: Base tree paths.
 
     Raises:
-        ValueError: The move creates debt or leaves the split package.
+        ValueError: The move creates debt or leaves the split package or its owner's file.
     """
     path, rule, _ = key
     if old not in before:
@@ -189,7 +215,9 @@ def _check_move(old: Key, key: Key, before: Entries, after: Entries, existing: s
         reason = "numeric excess must shrink"
     elif path in existing:
         reason = "destination already existed"
-    elif not PurePosixPath(path).is_relative_to(PurePosixPath(old[0]).with_suffix("")):
+    elif owner(path) != owner(old[0]):
+        reason = "into another owner's file"
+    elif not PurePosixPath(path).is_relative_to(PurePosixPath(origin).with_suffix("")):
         reason = "outside the split package"
     else:
         return

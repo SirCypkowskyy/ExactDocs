@@ -9,7 +9,7 @@ variable where the client expands them) unless the caller passes the real one.
 import json
 from typing import Literal
 
-from exactdocs.bootstrap.constants import NAME, PLACEHOLDER, STDIO
+from exactdocs.bootstrap.cli.constants import NAME, PLACEHOLDER, STDIO
 
 type Client = Literal["claude", "claude-desktop", "cursor", "vscode", "codex"]
 

@@ -28,15 +28,15 @@ from opentelemetry.trace import StatusCode
 from sqlalchemy import Connection, event
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.storage.constants import (
     DB_SYSTEM_ATTRIBUTE,
-    ERROR_TYPE_ATTRIBUTE,
     WRITE_TURN_BUCKETS,
     WRITE_TURN_HOLD_METRIC,
     WRITE_TURN_SCOPE,
     WRITE_TURN_SPAN,
     WRITE_TURN_WAIT_METRIC,
 )
+from exactdocs.bootstrap.telemetry.constants import ERROR_TYPE_ATTRIBUTE
 
 type Statements = Callable[[Connection], None]
 """What a ``begin`` listener runs on the connection whose transaction begins."""

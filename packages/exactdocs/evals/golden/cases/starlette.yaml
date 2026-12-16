@@ -1116,3 +1116,664 @@ cases:
   expected_output:
     hits: []
     reference: The Starlette 1.10.0 documentation does not describe a dependency injection system.
+
+# Added for #746 after the split (held out): written from the pinned docs, nobody tuned on them.
+- name: 'starlette 0.27.0: Which calls does a databases Database object give me for running SQLAlchemy Core queries?'
+  inputs:
+    project: starlette
+    version: '0.27.0'
+    query: 'Which calls does a databases Database object give me for running SQLAlchemy Core queries?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: '0.27.0', article: docs/database.md, heading_path: [Queries]}
+    reference: >-
+      `await database.fetch_all(query)`, `await database.fetch_one(query)`, `async for row in
+      database.iterate(query)`, `await database.execute(query)` and `await database.execute_many(query)`.
+    facts:
+    - await database.fetch_all(query) is supported
+    - await database.fetch_one(query) is supported
+    - database.iterate(query) is used with async for
+    - await database.execute(query) and await database.execute_many(query) are supported
+
+- name: 'starlette 0.27.0: What close code does WebSocketException use when I do not pass one?'
+  inputs:
+    project: starlette
+    version: '0.27.0'
+    query: 'What close code does WebSocketException use when I do not pass one?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: '0.27.0', article: docs/exceptions.md, heading_path: [WebSocketException]}
+    reference: >-
+      The signature is `WebSocketException(code=1008, reason=None)`, so the code defaults to 1008; any
+      code valid in the WebSocket specification can be set.
+    facts:
+    - the code defaults to 1008
+    extra_facts:
+    - reason defaults to None
+    - any code valid in the specification can be set
+
+- name: 'starlette 0.27.0: With the databases package, how do I keep each test case from persisting its writes?'
+  inputs:
+    project: starlette
+    version: '0.27.0'
+    query: 'With the databases package, how do I keep each test case from persisting its writes?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: '0.27.0', article: docs/database.md, heading_path: [Test isolation]}
+    reference: >-
+      When a `TESTING` setting is on, create the database as `databases.Database(TEST_DATABASE_URL,
+      force_rollback=True)`; with the `client` fixture (`with TestClient(app)`) each test case gets a
+      full rollback. Set `environ['TESTING']` before importing the app.
+    facts:
+    - create the Database with force_rollback=True during testing
+    extra_facts:
+    - a separate test database URL is used when TESTING is set
+    - TESTING is set with starlette.config.environ before the app is imported
+    - the client fixture uses TestClient as a context manager
+
+- name: 'starlette 0.27.0: How do I run my TestClient tests on Trio rather than asyncio?'
+  inputs:
+    project: starlette
+    version: '0.27.0'
+    query: 'How do I run my TestClient tests on Trio rather than asyncio?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: '0.27.0', article: docs/testclient.md, heading_path: [Selecting the Async backend]}
+    reference: >-
+      Pass `backend="trio"` to `TestClient`, e.g. `with TestClient(app, backend="trio") as client:`.
+      By default asyncio is used; `backend_options` go to `anyio.start_blocking_portal()`.
+    facts:
+    - pass backend="trio" to TestClient
+    extra_facts:
+    - asyncio is used by default
+    - backend and backend_options are passed to anyio.start_blocking_portal()
+
+- name: 'starlette 0.27.0: How do I add my own Jinja filter, say one that turns Markdown into HTML?'
+  inputs:
+    project: starlette
+    version: '0.27.0'
+    query: 'How do I add my own Jinja filter, say one that turns Markdown into HTML?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: '0.27.0', article: docs/templates.md, heading_path: []}
+    reference: >-
+      Write the filter function and register it on the `env` property of `Jinja2Templates`, e.g.
+      `templates.env.filters['marked'] = marked_filter`.
+    facts:
+    - register the function in the env property's filters, templates.env.filters
+
+- name: 'starlette 0.27.0: Why does Starlette keep request.auth separate from request.user?'
+  inputs:
+    project: starlette
+    version: '0.27.0'
+    query: 'Why does Starlette keep request.auth separate from request.user?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: '0.27.0', article: docs/authentication.md, heading_path: [AuthCredentials]}
+    reference: >-
+      Credentials are a separate concept from users: an authentication scheme should be able to grant
+      or restrict privileges independently of who the user is. `request.auth` is an `AuthCredentials`
+      exposing `.scopes`.
+    facts:
+    - authentication credentials are a separate concept from users
+    - a scheme should be able to grant or restrict privileges independently of the user identity
+    extra_facts:
+    - request.auth exposes .scopes through AuthCredentials
+
+- name: 'starlette 0.27.0: After I consume the body chunk by chunk with request.stream(), why does request.json() fail?'
+  inputs:
+    project: starlette
+    version: '0.27.0'
+    query: 'After I consume the body chunk by chunk with request.stream(), why does request.json() fail?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: '0.27.0', article: docs/requests.md, heading_path: [Request, Body]}
+    reference: >-
+      `.stream()` hands over the byte chunks without keeping the whole body in memory, so any later
+      call to `.body()`, `.form()` or `.json()` raises an error.
+    facts:
+    - stream() provides the chunks without storing the entire body in memory
+    - later calls to body(), form() or json() raise an error
+
+- name: 'starlette 0.27.0: My Exception handler builds a JSON error when a background task fails. Does the client ever see it?'
+  inputs:
+    project: starlette
+    version: '0.27.0'
+    query: 'My Exception handler builds a JSON error when a background task fails. Does the client ever see it?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: '0.27.0', article: docs/exceptions.md, heading_path: [Errors and handled exceptions]}
+    reference: >-
+      No. The handler is still called for the background task's exception, but the response was already
+      sent, so the response it returns is discarded. Only an error raised before the response was sent
+      gets the handler's response.
+    facts:
+    - the response was already sent, so the handler's response is discarded
+    extra_facts:
+    - the error handler is still called for the background task's exception
+    - an error before the response was sent uses the handler's response
+
+- name: 'starlette 0.27.0: I upgraded past 0.21 and my TestClient tests broke. What changed?'
+  inputs:
+    project: starlette
+    version: '0.27.0'
+    query: 'I upgraded past 0.21 and my TestClient tests broke. What changed?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: '0.27.0', article: docs/release-notes.md, heading_path: ['0.21.0']}
+    - {version: '0.27.0', article: docs/release-notes.md, heading_path: ['0.21.0', Changed], alternative: true}
+    reference: >-
+      0.21.0 replaced the HTTP client under `TestClient`, `requests`, with `httpx`. Their APIs differ a
+      bit, so test suites will likely break; the `bump-testclient` tool helps migrate.
+    facts:
+    - 0.21.0 replaced requests with httpx in TestClient
+    extra_facts:
+    - the two clients differ a bit in their API
+    - the bump-testclient tool helps the migration
+
+- name: 'starlette 0.27.0: Since which release can request.form() be used with async with?'
+  inputs:
+    project: starlette
+    version: '0.27.0'
+    query: 'Since which release can request.form() be used with async with?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: '0.27.0', article: docs/release-notes.md, heading_path: ['0.24.0', Added]}
+    reference: Since 0.24.0, which allowed `Request.form()` as a context manager.
+    facts:
+    - 0.24.0 allowed Request.form() as a context manager
+
+- name: 'starlette 0.27.0: How do I read a comma-separated list of allowed hosts from .env and feed it to TrustedHostMiddleware?'
+  inputs:
+    project: starlette
+    version: '0.27.0'
+    query: 'How do I read a comma-separated list of allowed hosts from .env and feed it to TrustedHostMiddleware?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: '0.27.0', article: docs/config.md, heading_path: []}
+    - {version: '0.27.0', article: docs/config.md, heading_path: [CommaSeparatedStrings], alternative: true}
+    - {version: '0.27.0', article: docs/middleware.md, heading_path: [TrustedHostMiddleware]}
+    - {version: '0.27.0', article: docs/middleware.md, heading_path: [Using middleware], alternative: true}
+    reference: >-
+      Read it with `config('ALLOWED_HOSTS', cast=CommaSeparatedStrings)` and pass it as `allowed_hosts`
+      in `Middleware(TrustedHostMiddleware, allowed_hosts=...)`. Wildcards like `*.example.com` work;
+      a request with a bad Host header gets a 400.
+    facts:
+    - read the value with config(..., cast=CommaSeparatedStrings)
+    - pass it as allowed_hosts to TrustedHostMiddleware
+    extra_facts:
+    - wildcard domains such as *.example.com are supported
+    - a request that does not validate gets a 400 response
+
+- name: 'starlette 0.27.0: How do I send a signup email after the response goes out, and will app shutdown wait for it to finish?'
+  inputs:
+    project: starlette
+    version: '0.27.0'
+    query: 'How do I send a signup email after the response goes out, and will app shutdown wait for it to finish?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: '0.27.0', article: docs/background.md, heading_path: []}
+    - {version: '0.27.0', article: docs/background.md, heading_path: [Background Task]}
+    - {version: '0.27.0', article: docs/background.md, heading_path: [BackgroundTasks], alternative: true}
+    - {version: '0.27.0', article: docs/lifespan.md, heading_path: []}
+    reference: >-
+      Attach a `BackgroundTask(send_welcome_email, to_address=email)` to the response with
+      `background=`; it runs only once the response has been sent. Yes: the lifespan teardown runs once
+      all connections have closed and in-process background tasks have completed.
+    facts:
+    - attach a BackgroundTask (or BackgroundTasks) to the response with background=
+    - the task runs only after the response has been sent
+    - the lifespan teardown runs once in-process background tasks have completed
+
+- name: 'starlette 0.52.1: What values does GZipMiddleware accept for compresslevel, and which one is used by default?'
+  inputs:
+    project: starlette
+    version: '0.52.1'
+    query: 'What values does GZipMiddleware accept for compresslevel, and which one is used by default?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: '0.52.1', article: docs/middleware.md, heading_path: [GZipMiddleware]}
+    reference: >-
+      An integer from 1 to 9, defaulting to 9. Lower values compress faster with larger output, higher
+      values slower with smaller output.
+    facts:
+    - compresslevel is an integer from 1 to 9
+    - it defaults to 9
+    extra_facts:
+    - lower values compress faster but give larger files
+
+- name: 'starlette 0.52.1: Which CORSMiddleware setting decides how long a browser keeps the CORS answer cached, and what is the default?'
+  inputs:
+    project: starlette
+    version: '0.52.1'
+    query: 'Which CORSMiddleware setting decides how long a browser keeps the CORS answer cached, and what is the default?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: '0.52.1', article: docs/middleware.md, heading_path: [CORSMiddleware]}
+    reference: '`max_age`, the maximum time in seconds browsers cache CORS responses; it defaults to 600.'
+    facts:
+    - the max_age argument sets it, in seconds
+    - it defaults to 600
+
+- name: 'starlette 0.52.1: Which convertors can I use in a route path out of the box?'
+  inputs:
+    project: starlette
+    version: '0.52.1'
+    query: 'Which convertors can I use in a route path out of the box?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: '0.52.1', article: docs/routing.md, heading_path: [Path Parameters]}
+    reference: >-
+      `str` (the default), `int`, `float`, `uuid` and `path` (the rest of the path, slashes included),
+      used as `{user_id:int}`. Others can be added with `register_url_convertor`.
+    facts:
+    - str is the default convertor
+    - int, float and uuid are available
+    - path captures the rest of the path including slashes
+    extra_facts:
+    - convertors are written after a colon, like {user_id:int}
+    - custom convertors are registered with register_url_convertor
+
+- name: 'starlette 0.52.1: How do I make Config look up only variables that start with APP_?'
+  inputs:
+    project: starlette
+    version: '0.52.1'
+    query: 'How do I make Config look up only variables that start with APP_?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: '0.52.1', article: docs/config.md, heading_path: [Reading prefixed environment variables]}
+    reference: >-
+      Create it as `Config(env_prefix='APP_')`; then `config('DEBUG')` reads `APP_DEBUG`, and a missing
+      prefixed variable raises `KeyError`.
+    facts:
+    - pass env_prefix='APP_' to Config
+    - config('DEBUG') then reads APP_DEBUG
+    extra_facts:
+    - a prefixed variable that is not defined raises KeyError
+
+- name: 'starlette 0.52.1: How do I send JSON from a websocket endpoint as binary frames instead of text?'
+  inputs:
+    project: starlette
+    version: '0.52.1'
+    query: 'How do I send JSON from a websocket endpoint as binary frames instead of text?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: '0.52.1', article: docs/websockets.md, heading_path: [Sending data]}
+    - {version: '0.52.1', article: docs/release-notes.md, heading_path: ['0.10.0'], alternative: true}
+    reference: Call `websocket.send_json(data, mode="binary")`; JSON is sent over text frames by default.
+    facts:
+    - use websocket.send_json(data, mode="binary")
+    extra_facts:
+    - JSON goes over text data frames by default
+
+- name: 'starlette 0.52.1: Is request.state the very dict my lifespan yielded, or a copy of it?'
+  inputs:
+    project: starlette
+    version: '0.52.1'
+    query: 'Is request.state the very dict my lifespan yielded, or a copy of it?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: '0.52.1', article: docs/lifespan.md, heading_path: [Lifespan State]}
+    reference: >-
+      A copy: each request receives a shallow copy of the state the lifespan handler yielded, so the
+      objects in it are shared between the lifespan and the requests.
+    facts:
+    - requests receive a shallow copy of the lifespan state
+    extra_facts:
+    - the state shares objects between the lifespan and the requests
+
+- name: 'starlette 0.52.1: Why pass middleware through Starlette(middleware=...) rather than wrapping the app object myself?'
+  inputs:
+    project: starlette
+    version: '0.52.1'
+    query: 'Why pass middleware through Starlette(middleware=...) rather than wrapping the app object myself?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: '0.52.1', article: docs/middleware.md, heading_path: [Using middleware in other frameworks]}
+    reference: >-
+      Wrapping (`app = TrustedHostMiddleware(app, ...)`) is the general pattern for any ASGI app, but
+      with a Starlette app the `middleware=` list keeps everything inside a single outermost
+      `ServerErrorMiddleware` and keeps the top-level `app` instance.
+    facts:
+    - everything stays wrapped in a single outermost ServerErrorMiddleware
+    - the top-level app instance is preserved
+    extra_facts:
+    - wrapping the app instance is the general pattern for other ASGI applications
+
+- name: 'starlette 0.52.1: Can I still run Starlette 0.52.1 on Python 3.9?'
+  inputs:
+    project: starlette
+    version: '0.52.1'
+    query: 'Can I still run Starlette 0.52.1 on Python 3.9?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: '0.52.1', article: docs/release-notes.md, heading_path: ['0.50.0 (November 1, 2025)', Removed]}
+    - {version: '0.52.1', article: docs/release-notes.md, heading_path: ['0.49.3 (November 1, 2025)'], alternative: true}
+    reference: No. 0.50.0 dropped Python 3.9 support; 0.49.3 was the last release that supported it.
+    facts:
+    - no, Python 3.9 support was dropped in 0.50.0
+    extra_facts:
+    - 0.49.3 is the last release that supports Python 3.9
+
+- name: 'starlette 0.52.1: TestClient no longer accepts allow_redirects. What happened to it?'
+  inputs:
+    project: starlette
+    version: '0.52.1'
+    query: 'TestClient no longer accepts allow_redirects. What happened to it?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: '0.52.1', article: docs/release-notes.md, heading_path: ['0.43.0 (December 25, 2024)', Removed]}
+    - {version: '0.52.1', article: docs/release-notes.md, heading_path: ['0.29.0 (July 13, 2023)', Added]}
+    reference: >-
+      0.43.0 removed the deprecated `allow_redirects` argument from `TestClient`; `TestClient` has had a
+      `follow_redirects` parameter since 0.29.0.
+    facts:
+    - the deprecated allow_redirects argument was removed in 0.43.0
+    extra_facts:
+    - TestClient got a follow_redirects parameter in 0.29.0
+
+- name: 'starlette 0.52.1: What became of the max_file_size option of MultiPartParser?'
+  inputs:
+    project: starlette
+    version: '0.52.1'
+    query: 'What became of the max_file_size option of MultiPartParser?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: '0.52.1', article: docs/release-notes.md, heading_path: ['0.46.0 (February 22, 2025)', Changed]}
+    reference: 0.46.0 renamed `MultiPartParser`'s `max_file_size` to `spool_max_size`.
+    facts:
+    - max_file_size was renamed to spool_max_size in 0.46.0
+
+- name: 'starlette 0.52.1: How do I return a file as a download under a name I choose, and does sending it block the event loop?'
+  inputs:
+    project: starlette
+    version: '0.52.1'
+    query: 'How do I return a file as a download under a name I choose, and does sending it block the event loop?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: '0.52.1', article: docs/responses.md, heading_path: [FileResponse]}
+    - {version: '0.52.1', article: docs/threadpool.md, heading_path: [Thread Pool]}
+    reference: >-
+      Return `FileResponse(path, filename="report.pdf")`: the filename goes into `Content-Disposition`,
+      whose type defaults to "attachment". It does not block: Starlette serves `FileResponse` files in a
+      thread pool to keep the event loop free.
+    facts:
+    - FileResponse with filename= puts the name in Content-Disposition
+    - content_disposition_type defaults to attachment
+    - Starlette uses a thread pool when serving files with FileResponse, to avoid blocking the event loop
+    extra_facts:
+    - file responses include Content-Length, Last-Modified and ETag headers
+
+- name: 'starlette 0.52.1: How do I send JSON error bodies both for HTTPException and when my auth backend raises AuthenticationError?'
+  inputs:
+    project: starlette
+    version: '0.52.1'
+    query: 'How do I send JSON error bodies both for HTTPException and when my auth backend raises AuthenticationError?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: '0.52.1', article: docs/exceptions.md, heading_path: []}
+    - {version: '0.52.1', article: docs/authentication.md, heading_path: [Custom authentication error responses]}
+    reference: >-
+      Register a handler for `HTTPException` in `exception_handlers` that returns
+      `JSONResponse({"detail": exc.detail}, status_code=exc.status_code)`, and pass
+      `on_error=` to `AuthenticationMiddleware` with a function `(request, exc)` that returns a
+      `JSONResponse`.
+    facts:
+    - map HTTPException to a handler returning a JSONResponse in exception_handlers
+    - pass an on_error function returning a JSONResponse to AuthenticationMiddleware
+    extra_facts:
+    - exc.headers can be passed on to the response
+
+- name: 'starlette 1.10.0: Above what chunk size does GZipMiddleware hand compression off to a worker thread?'
+  inputs:
+    project: starlette
+    version: '1.10.0'
+    query: 'Above what chunk size does GZipMiddleware hand compression off to a worker thread?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: '1.10.0', article: docs/middleware.md, heading_path: [GZipMiddleware]}
+    - {version: '1.10.0', article: docs/release-notes.md, heading_path: ['1.4.0 (August 5, 2026)', Added], alternative: true}
+    reference: >-
+      Chunks of at least `thread_minimum_size` bytes, 131072 (128 KiB) by default, are compressed in a
+      worker thread; smaller ones are compressed inline.
+    facts:
+    - the thread_minimum_size argument sets it
+    - it defaults to 131072 bytes (128 KiB)
+    extra_facts:
+    - smaller chunks are compressed inline
+
+- name: 'starlette 1.10.0: Which Request method pushes a resource to the client over HTTP/2, and what happens without server support?'
+  inputs:
+    project: starlette
+    version: '1.10.0'
+    query: 'Which Request method pushes a resource to the client over HTTP/2, and what happens without server support?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: '1.10.0', article: docs/server-push.md, heading_path: [Request.send_push_promise]}
+    reference: >-
+      `await request.send_push_promise(path)`, with the resource's path as a string; when server push is
+      not available it does nothing.
+    facts:
+    - request.send_push_promise(path) starts the push
+    - it does nothing if server push is not available
+    extra_facts:
+    - path is a string with the resource's path
+
+- name: 'starlette 1.10.0: How do I stop GZipMiddleware from compressing application/x-ndjson while keeping its built-in exclusions?'
+  inputs:
+    project: starlette
+    version: '1.10.0'
+    query: 'How do I stop GZipMiddleware from compressing application/x-ndjson while keeping its built-in exclusions?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: '1.10.0', article: docs/middleware.md, heading_path: [GZipMiddleware]}
+    reference: >-
+      Pass `exclude_content_types` built from the importable `DEFAULT_EXCLUDED_CONTENT_TYPES` plus
+      `"application/x-ndjson"`, extending the defaults rather than replacing them. Matching is
+      case-insensitive and ignores parameters like `charset`.
+    facts:
+    - pass the content types in exclude_content_types
+    - extend the importable DEFAULT_EXCLUDED_CONTENT_TYPES instead of replacing it
+    extra_facts:
+    - matching is case-insensitive and ignores parameters like charset
+    - type/* entries such as image/* are supported
+
+- name: 'starlette 1.10.0: How do I have JSON responses serialized with orjson?'
+  inputs:
+    project: starlette
+    version: '1.10.0'
+    query: 'How do I have JSON responses serialized with orjson?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: '1.10.0', article: docs/responses.md, heading_path: [JSONResponse, Custom JSON serialization]}
+    reference: >-
+      Subclass `JSONResponse` and override `render(self, content)` to return `orjson.dumps(content)`;
+      the docs suggest the plain `JSONResponse` unless you are micro-optimising or need non-standard types.
+    facts:
+    - subclass JSONResponse
+    - override render() to return orjson.dumps(content)
+    extra_facts:
+    - sticking with JSONResponse is recommended unless micro-optimising or serializing non-standard types
+
+- name: 'starlette 1.10.0: My app is embedded in iframes on other sites. How do I give it a separate session cookie per top-level site?'
+  inputs:
+    project: starlette
+    version: '1.10.0'
+    query: 'My app is embedded in iframes on other sites. How do I give it a separate session cookie per top-level site?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: '1.10.0', article: docs/middleware.md, heading_path: [SessionMiddleware]}
+    reference: >-
+      Set `partitioned=True` on `SessionMiddleware`, together with `https_only=True` and, for cross-site
+      embeds, `same_site="none"`.
+    facts:
+    - set partitioned=True on SessionMiddleware
+    - also set https_only=True
+    - set same_site="none" for cross-site embeds
+    extra_facts:
+    - partitioned defaults to False
+
+- name: 'starlette 1.10.0: I only wrote a get method on my HTTPEndpoint, so why does its 405 Allow header list HEAD?'
+  inputs:
+    project: starlette
+    version: '1.10.0'
+    query: 'I only wrote a get method on my HTTPEndpoint, so why does its 405 Allow header list HEAD?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: '1.10.0', article: docs/endpoints.md, heading_path: [HTTPEndpoint]}
+    - {version: '1.10.0', article: docs/release-notes.md, heading_path: ['1.9.0 (October 18, 2026)', Fixed], alternative: true}
+    reference: >-
+      A `get` handler also answers `HEAD` requests unless the endpoint defines its own `head`, so `HEAD`
+      is listed in the `Allow` header of the 405 responses for unmapped methods.
+    facts:
+    - a get handler also serves HEAD requests
+    - so HEAD is listed in the Allow header of 405 responses
+    extra_facts:
+    - an endpoint can define its own head handler
+
+- name: 'starlette 1.10.0: Why should I keep database lookups out of my Jinja templates even though Jinja can render asynchronously?'
+  inputs:
+    project: starlette
+    version: '1.10.0'
+    query: 'Why should I keep database lookups out of my Jinja templates even though Jinja can render asynchronously?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: '1.10.0', article: docs/templates.md, heading_path: [Asynchronous template rendering]}
+    reference: >-
+      Jinja2 does support async rendering, but the recommendation is to keep templates free of I/O such
+      as database lookups: the endpoint should do all I/O, evaluate the queries strictly in the view and
+      put the final results in the context.
+    facts:
+    - the recommendation is that endpoints perform all I/O
+    - evaluate database queries in the view and pass the final results in the context
+    extra_facts:
+    - Jinja2 supports async template rendering
+
+- name: 'starlette 1.10.0: Does client.stream() on TestClient still wait for the whole app to finish?'
+  inputs:
+    project: starlette
+    version: '1.10.0'
+    query: 'Does client.stream() on TestClient still wait for the whole app to finish?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: '1.10.0', article: docs/release-notes.md, heading_path: ['1.9.0 (October 18, 2026)', Changed]}
+    reference: >-
+      No. Since 1.9.0 `TestClient` streams response bodies, so `client.stream()` returns before the
+      application finishes; closing an unfinished streamed response cancels the application.
+    facts:
+    - since 1.9.0 TestClient streams response bodies
+    - client.stream() returns before the application finishes
+    extra_facts:
+    - closing an unfinished streamed response cancels the application
+
+- name: 'starlette 1.10.0: What is the oldest Python version Starlette 1.10.0 supports?'
+  inputs:
+    project: starlette
+    version: '1.10.0'
+    query: 'What is the oldest Python version Starlette 1.10.0 supports?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: '1.10.0', article: docs/release-notes.md, heading_path: ['1.8.0 (October 13, 2026)', Changed]}
+    reference: Python 3.11; 1.8.0 dropped Python 3.10 support.
+    facts:
+    - Python 3.11 or later is required
+    extra_facts:
+    - 1.8.0 dropped Python 3.10 support
+
+- name: 'starlette 1.10.0: How do I preload a stylesheet with 103 Early Hints when the CSS lives in a StaticFiles mount?'
+  inputs:
+    project: starlette
+    version: '1.10.0'
+    query: 'How do I preload a stylesheet with 103 Early Hints when the CSS lives in a StaticFiles mount?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: '1.10.0', article: docs/early-hints.md, heading_path: [Request.send_early_hints]}
+    - {version: '1.10.0', article: docs/staticfiles.md, heading_path: [StaticFiles]}
+    - {version: '1.10.0', article: docs/routing.md, heading_path: [Submounting routes], alternative: true}
+    reference: >-
+      Mount `StaticFiles(directory="static")` at `/static`, then in the endpoint call
+      `await request.send_early_hints("</static/style.css>; rel=preload; as=style")` before the slow
+      work. The final response must still reference the stylesheet; without server support the call does
+      nothing.
+    facts:
+    - call await request.send_early_hints() with a Link value for the stylesheet
+    - send the hints before the slow work of the endpoint
+    - mount StaticFiles(directory="static") at /static
+    extra_facts:
+    - the final response must still reference the resource
+    - the method does nothing if the ASGI server does not support Early Hints
+
+- name: 'starlette 1.10.0: How do I read a typed lifespan resource in a websocket endpoint and exercise it in a TestClient test?'
+  inputs:
+    project: starlette
+    version: '1.10.0'
+    query: 'How do I read a typed lifespan resource in a websocket endpoint and exercise it in a TestClient test?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: '1.10.0', article: docs/lifespan.md, heading_path: [Accessing State]}
+    - {version: '1.10.0', article: docs/testclient.md, heading_path: [Testing WebSocket sessions]}
+    - {version: '1.10.0', article: docs/lifespan.md, heading_path: [Running lifespan in tests]}
+    - {version: '1.10.0', article: docs/testclient.md, heading_path: [], alternative: true}
+    reference: >-
+      Annotate the endpoint's parameter as `WebSocket[State]` and read `websocket.state["http_client"]`.
+      In the test, open `with TestClient(app) as client:` so the lifespan runs, then
+      `with client.websocket_connect("/ws") as websocket:`.
+    facts:
+    - annotate the parameter as WebSocket[State] and read websocket.state["key"]
+    - open the session with client.websocket_connect() in a with block
+    - use TestClient as a context manager so the lifespan runs
+
+- name: 'starlette 1.10.0: What do I need to install for SessionMiddleware, and how do I keep its cookie off plain HTTP?'
+  inputs:
+    project: starlette
+    version: '1.10.0'
+    query: 'What do I need to install for SessionMiddleware, and how do I keep its cookie off plain HTTP?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: '1.10.0', article: docs/index.md, heading_path: [Introduction, Dependencies]}
+    - {version: '1.10.0', article: docs/middleware.md, heading_path: [SessionMiddleware]}
+    reference: >-
+      Install `itsdangerous` (also part of `starlette[full]`), and set `https_only=True` so the cookie
+      gets the `Secure` flag and is only sent over HTTPS.
+    facts:
+    - SessionMiddleware requires itsdangerous
+    - set https_only=True to add the Secure flag
+    extra_facts:
+    - starlette[full] installs all the optional dependencies
+    - the session cookie is always HttpOnly

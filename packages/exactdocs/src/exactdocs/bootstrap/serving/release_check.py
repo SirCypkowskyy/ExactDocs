@@ -31,7 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from exactdocs import __version__
 from exactdocs.bootstrap.cancellation import being_cancelled
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.serving.constants import (
     RELEASE_CHECK_EVERY,
     RELEASE_CHECK_POLL_SECONDS,
     RELEASE_CHECK_STOP_SECONDS,

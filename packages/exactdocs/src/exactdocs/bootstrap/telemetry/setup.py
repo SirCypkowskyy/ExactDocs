@@ -21,7 +21,9 @@ from fastapi.responses import JSONResponse
 from opentelemetry import metrics, trace
 from pydantic import SecretStr
 
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.serving.rest import ErrorResponse
+from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.telemetry.constants import (
     ERROR_TYPE_ATTRIBUTE,
     JOB_DURATION_BUCKETS,
     JOB_DURATION_METRIC,
@@ -32,8 +34,6 @@ from exactdocs.bootstrap.constants import (
     SDK_MODULE,
     UNTRACED_PATHS,
 )
-from exactdocs.bootstrap.serving.rest import ErrorResponse
-from exactdocs.bootstrap.settings import Settings
 from exactdocs.ingestion.models import Job
 from exactdocs.ingestion.ports.driven import JobHandler, JobKind, JobProgress
 from exactdocs.retrieval.adapters.driven.opentelemetry import (

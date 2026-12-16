@@ -20,7 +20,7 @@ packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	class-helper	cloudf
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	class-helper	revalidating	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	class-helper	sign_in_client	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	class-helper	sign_in_providers	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	module-size	lines	69
+packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	module-size	lines	66
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	client_secret_reader	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	cloudflare_access	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	revalidating	1
@@ -113,7 +113,7 @@ packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	restore_ba
 packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	sweep_stale_staging	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	extra-class	BackupSummary	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	extra-class	RestoreSummary	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	module-size	lines	390
+packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	module-size	lines	389
 packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	single-importer	create_backup	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	single-importer	restore_backup	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	single-importer	sweep_stale_staging	1
@@ -132,7 +132,7 @@ packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	extra-class	ApiClient	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	extra-class	ApiError	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	extra-class	ClientConfig	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	extra-class	ClientTimeoutError	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	module-size	lines	288
+packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	module-size	lines	287
 packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	config_path	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	forget	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	machine_name	1
@@ -300,7 +300,6 @@ packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	extra-class	_
 packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	module-size	lines	848
 packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	single-importer	move_to_postgres	1
 packages/exactdocs/src/exactdocs/bootstrap/connections/__init__.py	module-family	catalog_*	1
-packages/exactdocs/src/exactdocs/bootstrap/constants/__init__.py	module-size	lines	206	packages/exactdocs/src/exactdocs/bootstrap/constants.py
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-inputs	Container.build	2
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.build	5
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.running	1
@@ -325,7 +324,7 @@ packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_route_paths	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_username_of	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	create_app	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	extra-class	OriginCheck	1
-packages/exactdocs/src/exactdocs/bootstrap/http.py	module-size	lines	423
+packages/exactdocs/src/exactdocs/bootstrap/http.py	module-size	lines	418
 packages/exactdocs/src/exactdocs/bootstrap/http.py	single-importer	create_app	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	builder-tuple	IndexBackends.names	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	class-helper	_build	1
@@ -441,7 +440,7 @@ packages/exactdocs/src/exactdocs/bootstrap/settings.py	class-helper	_preset	1
 packages/exactdocs/src/exactdocs/bootstrap/settings.py	class-helper	_secrets_in	1
 packages/exactdocs/src/exactdocs/bootstrap/settings.py	class-helper	read_config_file	1
 packages/exactdocs/src/exactdocs/bootstrap/settings.py	documented-enum	_preset.kind	1
-packages/exactdocs/src/exactdocs/bootstrap/settings.py	module-size	lines	1464
+packages/exactdocs/src/exactdocs/bootstrap/settings.py	module-size	lines	1460
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	class-helper	_begin	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	class-helper	_begin_postgres	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	class-helper	_begin_sqlite	1

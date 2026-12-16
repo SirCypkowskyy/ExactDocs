@@ -35,12 +35,13 @@ from exactdocs.bootstrap.cli.move_to_postgres import (
     is_copied,
     move_to_postgres,
 )
-from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE, KEY_FILE, MOVE_TARGET_PREFIXES
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.secrets.box import FernetSecretBox
+from exactdocs.bootstrap.secrets.constants import CREDENTIALS_KEY_PURPOSE, KEY_FILE
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage import instance_lock
+from exactdocs.bootstrap.storage.constants import MOVE_TARGET_PREFIXES
 from exactdocs.bootstrap.storage.database import schema_head
 from exactdocs.bootstrap.storage.instance_lock import instance_exclusively, instance_lock_path
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteChunkRepository

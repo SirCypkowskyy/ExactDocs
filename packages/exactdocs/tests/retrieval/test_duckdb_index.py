@@ -18,7 +18,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from exactdocs.bootstrap.constants import INDEX_BACKENDS
+from exactdocs.bootstrap.indexes.constants import INDEX_BACKENDS
 from exactdocs.retrieval.adapters.driven import duckdb_index
 from exactdocs.retrieval.adapters.driven.duckdb_index import (
     DuckDBSearchBackend,

@@ -12,14 +12,14 @@ import pytest
 from sqlalchemy.pool import QueuePool
 
 from exactdocs import __version__
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.container import Container
+from exactdocs.bootstrap.http import create_app
+from exactdocs.bootstrap.serving.constants import (
     HEALTH_ALIAS_PATH,
     LIVENESS_PATH,
     PROBE_PATHS,
     READINESS_PATH,
 )
-from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import schema_head
 from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles

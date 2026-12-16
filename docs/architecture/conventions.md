@@ -27,7 +27,8 @@
 - **Constants in `constants.py`.** A module-level constant (an `UPPER_CASE` name, or anything
   `Final`) lives only in its package's `constants.py`, or in a `constants/` package whose
   `__init__.py` re-exports the public ones from private topic modules (`constants/_git.py`, see
-  `ingestion`).
+  `ingestion`). Bootstrap's subpackages each keep their own `constants.py`, and nothing
+  re-exports them ([record](../decisions/bootstrap-constants.md)).
     - Each is typed `Final[<type>]` and followed by an attribute docstring:
 
         ```python
