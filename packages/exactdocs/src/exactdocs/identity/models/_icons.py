@@ -1,8 +1,17 @@
-"""The icon an operator gives a sign-in provider, and the image types it may have."""
+"""The icons a sign-in provider shows: a built-in one, or an operator's own and its image types."""
 
 import hashlib
 from dataclasses import dataclass, field
 from enum import StrEnum
+
+
+class BuiltInIcon(StrEnum):
+    """An icon the web UI ships for a well-known provider; named, never served by ExactDocs."""
+
+    DISCORD = "discord"
+    GITHUB = "github"
+    GOOGLE = "google"
+    MICROSOFT = "microsoft"
 
 
 class IconMediaType(StrEnum):
