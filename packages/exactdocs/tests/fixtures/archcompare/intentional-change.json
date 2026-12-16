@@ -4,5 +4,5 @@
     "openapi.components.schemas.SyncedVersion.properties.error_code.description",
     "openapi_bytes"
   ],
-  "sha256": "63bc55634ab43ab9cb5ff7314c12a11ca2afa14d2006c3958dbbf3d9394459ae"
+  "sha256": "f68a740ddc98711bf76b41b46de25cb5092eb94b86acf517a765bd69cda079cb"
 }
