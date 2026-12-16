@@ -198,10 +198,12 @@ word its contents share.
 One exception is temporary: `SpendHistorySpan` stays in `models` until #916 types its scope.
 Retrieval's `models` is a package whose `__init__.py` re-exports the names callers use. What the
 full-text and vector indexes store, are asked and answer is in `models/_index/`. The provider
-profiles and the model roles are in `models/_providers/`. Neither imports anything else from
-`models`. The rest waits in `models/_unsplit.py` for #876. Code outside `models/`, tests and
-evals included, imports none of the three directly
-(`tests/architecture/test_index_models.py` checks these rules).
+profiles, the model roles and the instance's roles are in `models/_providers/`. Neither imports
+anything else from `models`. Everything else is in `models/_search/` (#876), one subpackage
+or module per topic: retrieval modes, spend and budgets, the LLM judge, the agent and its
+answer cache, and what the reading tools return. Code outside `models/`, tests and evals
+included, imports none of the three directly (`tests/architecture/test_index_models.py` checks
+these rules).
 
 | Module | Holds | May import |
 |---|---|---|

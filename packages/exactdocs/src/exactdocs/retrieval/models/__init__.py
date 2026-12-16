@@ -46,6 +46,7 @@ from exactdocs.retrieval.models._index import (
 from exactdocs.retrieval.models._providers import (
     AnthropicPlatform,
     AzureAuth,
+    InstanceRoles,
     KeySource,
     ModelCheck,
     ModelRef,
@@ -56,7 +57,7 @@ from exactdocs.retrieval.models._providers import (
     RoleSource,
     ThinkingLevel,
 )
-from exactdocs.retrieval.models._unsplit import (
+from exactdocs.retrieval.models._search import (
     Access,
     AgentBounds,
     AgentCacheLookup,
@@ -90,7 +91,6 @@ from exactdocs.retrieval.models._unsplit import (
     HypotheticalAnswer,
     IndexDrift,
     IndexKind,
-    InstanceRoles,
     InstructionFile,
     JudgedCandidate,
     JudgeRating,

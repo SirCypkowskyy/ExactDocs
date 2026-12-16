@@ -2,9 +2,10 @@
 
 ``retrieval/models/_index/`` holds what the full-text and vector indexes store, are asked and
 answer (#874). ``retrieval/models/_providers/`` holds the provider profiles and model roles
-(#875). Neither reaches anything else in ``models``. Every other module, tests and evals
-included, reads the models through ``retrieval.models`` alone, so cutting ``_unsplit`` into
-topic modules (#876) changes no caller.
+(#875). Neither reaches anything else in ``models``. ``retrieval/models/_search/`` holds the
+rest, cut into topic modules (#876). Every other module, tests and evals included, reads the
+models through ``retrieval.models`` alone, so moving a model between the three changes no
+caller.
 """
 
 from pathlib import Path, PurePosixPath

@@ -139,3 +139,58 @@ class ModelCheck:
     """An embedding model's vector size."""
     error: str | None = None
     """Why it failed; never holds a key."""
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class InstanceRoles:
+    """The roles the operator set for the whole instance (environment or TOML file)."""
+
+    embedding: ModelRef | None = None
+    """Embeds chunks and queries; instance-wide only (one vector space per instance)."""
+    reranker: ModelRef | None = None
+    """Reorders candidates."""
+    llm: ModelRef | None = None
+    """HyDE and the agentic explorer."""
+    judge: ModelRef | None = None
+    """The LLM judge; the ``llm`` role when unset."""
+    llm_thinking: ThinkingLevel | None = None
+    """The ``llm`` role's thinking level; ``None``: the provider's default."""
+    judge_thinking: ThinkingLevel | None = None
+    """The ``judge`` role's thinking level; ``None``: the ``llm`` role's when the judge is the
+    LLM, else the provider's default."""
+
+    def thinking(self, role: ModelRole) -> ThinkingLevel | None:
+        """Read the thinking level set for ``role`` itself (no default).
+
+        Args:
+            role: The role.
+
+        Returns:
+            Its level; always ``None`` for a role that does not think.
+        """
+        match role:
+            case ModelRole.LLM:
+                return self.llm_thinking
+            case ModelRole.JUDGE:
+                return self.judge_thinking
+            case _:
+                return None
+
+    def explicit(self, role: ModelRole) -> ModelRef | None:
+        """Read the model set for ``role`` itself (no default).
+
+        Args:
+            role: The role.
+
+        Returns:
+            Its model, or ``None``.
+        """
+        match role:
+            case ModelRole.EMBEDDING:
+                return self.embedding
+            case ModelRole.RERANKER:
+                return self.reranker
+            case ModelRole.LLM:
+                return self.llm
+            case ModelRole.JUDGE:
+                return self.judge

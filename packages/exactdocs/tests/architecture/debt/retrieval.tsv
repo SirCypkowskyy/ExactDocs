@@ -599,25 +599,17 @@ packages/exactdocs/src/exactdocs/retrieval/errors.py	wrong-declaration	MovedSect
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_fusion.py	class-helper	_convex_ranks	1	packages/exactdocs/src/exactdocs/retrieval/models.py
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_fusion.py	class-helper	_fused_ranks	1	packages/exactdocs/src/exactdocs/retrieval/models.py
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_fusion.py	class-helper	_scaled	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_escaped	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_folded	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_guidance_path	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_guidance_text	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_is_name	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_question_text	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_question_tokens	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_raised_over	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_sent_candidate	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_sent_text	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_spaced	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_tighter	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	documented-enum	BudgetLimit.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	documented-enum	Searcher.role	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	documented-enum	SpendEntry.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	documented-enum	SpendHistorySpan.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	documented-enum	SpendKey.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	documented-enum	_Token	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	module-size	lines	2943	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_search/_agent/_guidance.py	class-helper	_guidance_path	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_search/_agent/_guidance.py	class-helper	_guidance_text	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_search/_cache/_questions.py	documented-enum	_Token	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_search/_modes/_rules.py	documented-enum	Searcher.role	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_search/_phrases.py	class-helper	_spaced	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_search/_spend/_budgets.py	class-helper	_raised_over	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_search/_spend/_budgets.py	class-helper	_tighter	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_search/_spend/_history.py	documented-enum	SpendHistorySpan.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_search/_spend/_ledger.py	documented-enum	SpendEntry.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_search/_spend/_ledger.py	documented-enum	SpendKey.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_search/_spend/_limits.py	documented-enum	BudgetLimit.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
 packages/exactdocs/src/exactdocs/retrieval/module.py	builder-inputs	RetrievalModule.build	47
 packages/exactdocs/src/exactdocs/retrieval/module.py	class-helper	_searches	1
 packages/exactdocs/src/exactdocs/retrieval/module.py	documented-enum	RetrievalModule.build.agent_cache_scope	1
