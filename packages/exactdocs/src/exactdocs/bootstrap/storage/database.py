@@ -23,7 +23,7 @@ import threading
 import time
 from collections.abc import AsyncGenerator
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import unquote, urlparse
 
 import aiosqlite
@@ -354,12 +354,12 @@ def _open_read_only(url: URL) -> AsyncEngine:
     return engine
 
 
-def _existing_file(url: URL, *, mode: str) -> URL:
+def _existing_file(url: URL, *, mode: Literal["ro", "rw"]) -> URL:
     """Name an existing SQLite file as a URI opened in this mode; it is never created.
 
     Args:
         url: The database URL.
-        mode: SQLite's ``mode`` URI parameter (``ro`` or ``rw``).
+        mode: SQLite's ``mode`` URI parameter.
 
     Returns:
         The file's URI; query parameters of ``EXACTDOCS_DATABASE_URL`` do not carry over.

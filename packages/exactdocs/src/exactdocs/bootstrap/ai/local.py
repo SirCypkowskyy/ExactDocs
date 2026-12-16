@@ -24,7 +24,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
-from typing import NoReturn, cast
+from typing import Literal, NoReturn, cast
 
 from exactdocs.bootstrap.constants import (
     CHECK_TEXT,
@@ -226,14 +226,14 @@ class LocalModels:
         """
         raise ProviderUnsupportedError(profile.name, reason)
 
-    def _pool(self, kind: str) -> ThreadPoolExecutor:
+    def _pool(self, kind: Literal["documents", "queries"]) -> ThreadPoolExecutor:
         """Return one of the two pools, made at first use.
 
         No lock: a pool starts no thread before its first call, so one made twice by a race is
         dropped unused.
 
         Args:
-            kind: ``documents`` or ``queries``.
+            kind: Which of the two pools: the one for documents or the one for queries.
 
         Returns:
             The pool.
