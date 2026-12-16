@@ -32,6 +32,7 @@ from exactdocs.ingestion.models import (
     JobId,
     JobState,
     Person,
+    RefKind,
     VersionOrigin,
 )
 from exactdocs.ingestion.ports import JobRepository
@@ -286,7 +287,13 @@ async def test_a_job_the_instance_queues_on_its_own_names_nobody() -> None:
     jobs = InMemoryJobRepository()
 
     queued = await enqueue(jobs)(
-        EnqueueJobCommand(kind="push", library="/acme/payments", origin=VersionOrigin.AUTO)
+        EnqueueJobCommand(
+            kind="push",
+            library="/acme/payments",
+            version="main",
+            ref_kind=RefKind.BRANCH,
+            origin=VersionOrigin.AUTO,
+        )
     )
 
     assert (queued.created_by, queued.origin) == (None, VersionOrigin.AUTO)

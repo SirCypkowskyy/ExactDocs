@@ -238,7 +238,7 @@ def _named_globals(data: bytes) -> set[str]:
     """
     found: set[str] = set()
     pushed: list[object] = []
-    memo: dict[int, object] = {}
+    memo: dict[object, object] = {}
     for opcode, arg, _ in pickletools.genops(data):
         match opcode.name:
             case "GLOBAL":
@@ -250,9 +250,9 @@ def _named_globals(data: bytes) -> set[str]:
             case "MEMOIZE":
                 memo[len(memo)] = pushed[-1]
             case "PUT" | "BINPUT" | "LONG_BINPUT":
-                memo[int(arg)] = pushed[-1]
+                memo[arg] = pushed[-1]
             case "GET" | "BINGET" | "LONG_BINGET":
-                pushed.append(memo[int(arg)])
+                pushed.append(memo[arg])
             case _:
                 pushed.append(arg)  # a string's value; no other argument is read as a name
     return found
