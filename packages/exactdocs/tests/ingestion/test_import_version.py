@@ -14,8 +14,9 @@ from typing import Self
 import pytest
 
 from exactdocs.ingestion import ImportExtras, ImportLimits, TagLocks, import_job
-from exactdocs.ingestion.adapters.driven.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
+from exactdocs.ingestion.adapters.driven.markup.asciidoc import AsciiDocConverter
+from exactdocs.ingestion.adapters.driven.markup.restructuredtext import RestructuredTextConverter
 from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryCheckpoints,
     InMemoryCredentialVault,
@@ -25,7 +26,6 @@ from exactdocs.ingestion.adapters.driven.memory import (
     NoStoredTags,
 )
 from exactdocs.ingestion.adapters.driven.readme import MarkdownReadmeParser
-from exactdocs.ingestion.adapters.driven.restructuredtext import RestructuredTextConverter
 from exactdocs.ingestion.constants import (
     LOGO_FILES,
     MAX_INCLUDES,

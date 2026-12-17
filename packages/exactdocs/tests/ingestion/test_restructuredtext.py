@@ -8,7 +8,7 @@ import pytest
 from markdown_it import MarkdownIt
 
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
-from exactdocs.ingestion.adapters.driven.restructuredtext import RestructuredTextConverter
+from exactdocs.ingestion.adapters.driven.markup.restructuredtext import RestructuredTextConverter
 from exactdocs.ingestion.constants import MAX_INCLUDE_DEPTH
 from exactdocs.ingestion.models import (
     ConvertedArticle,

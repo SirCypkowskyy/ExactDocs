@@ -39,12 +39,9 @@ from docutils.core import publish_doctree
 from docutils.parsers.rst import Directive, directives, roles
 from docutils.parsers.rst.states import Inliner
 
-from exactdocs.ingestion.adapters.driven._markup import (
-    include_path,
-    markup_problem,
-    repository_path,
-)
-from exactdocs.ingestion.adapters.driven.markdown_writer import (
+from exactdocs.ingestion.adapters.driven.markup._includes import include_path, repository_path
+from exactdocs.ingestion.adapters.driven.markup._problems import markup_problem
+from exactdocs.ingestion.adapters.driven.markup.markdown_writer import (
     code_span,
     dedented,
     escape,

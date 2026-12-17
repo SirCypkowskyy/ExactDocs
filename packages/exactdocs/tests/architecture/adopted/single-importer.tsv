@@ -85,8 +85,8 @@ packages/exactdocs/src/exactdocs/catalog/models.py	single-importer	close_paths	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	single-importer	claim_strings	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	single-importer	request_json	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	single-importer	text	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_writer.py	single-importer	joined	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_writer.py	single-importer	wrapped	1
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/markdown_writer.py	single-importer	joined	1
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/markdown_writer.py	single-importer	wrapped	1
 packages/exactdocs/src/exactdocs/ingestion/dtos/_sources/_mappers.py	single-importer	sources_json_schema	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	admonition_block	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	branch_name	1
