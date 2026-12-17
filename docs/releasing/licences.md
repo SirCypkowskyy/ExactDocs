@@ -2,21 +2,25 @@
 
 !!! abstract "TL;DR"
     - What is published carries the licences of what it holds (#533).
-    - Wheels and sdists carry the repository's `LICENSE`; the web UI carries
-      `THIRD_PARTY_NOTICES.txt`; `check_artifacts.py wheel` fails a wheel without either.
+    - Wheels and sdists carry the repository's `LICENSE` and `NOTICE`; the web UI carries
+      `THIRD_PARTY_NOTICES.txt`; `check_artifacts.py wheel` fails a wheel without the `LICENSE` or
+      the UI's notices.
     - In the images, each Python distribution carries its licence, and the `-local` models' licences
       are in `/opt/exactdocs/models/NOTICE`.
 
 | What | Carries | Checked by |
 |---|---|---|
-| wheels and sdists of `exactdocs` and `exactdocs-kernel` | the repository's `LICENSE` | `tests/ci/test_licenses.py`, the release's *Build Python distributions* job |
+| wheels and sdists of `exactdocs` and `exactdocs-kernel` | the repository's `LICENSE` and `NOTICE` | `tests/ci/test_licenses.py`, the release's *Build Python distributions* job |
 | the web UI | `THIRD_PARTY_NOTICES.txt` | `check_artifacts.py wheel` |
 | the images | each Python distribution's licence; the `-local` models' `NOTICE` | |
 | test data from other projects | its source and licence, beside it | |
 
 ## Wheels and sdists
 
-- `license-files` in each `pyproject.toml` names the `LICENSE`.
+- `license-files` in each `pyproject.toml` names the `LICENSE` and the `NOTICE`.
+- The `LICENSE` is the Apache 2.0 text word for word, with the appendix's placeholder line filled
+  in as `Copyright 2026 Cyprian Gburek`; the `NOTICE` names ExactDocs and repeats that line
+  (Apache 2.0, section 4(d)).
 - PEP 639 allows no path outside the package, so each package holds a copy, which
   `tests/ci/test_licenses.py` keeps equal to the root one.
 
