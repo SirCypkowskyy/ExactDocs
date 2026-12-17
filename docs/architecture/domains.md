@@ -197,21 +197,22 @@ resolves a role's model. Name a package after what its code is about, not after 
 word its contents share.
 One exception is temporary: `SpendHistorySpan` stays in `models` until #916 types its scope.
 Retrieval's `models` is a package whose `__init__.py` re-exports the names callers use. It has
-four parts:
+five parts:
 
+- `models/_access.py`: the library role required to read, import, administer or remove a library.
 - `models/_index/`: what the full-text and vector indexes store, are asked and answer, the
   manifest chunks, embedding jobs, removals and how an index drifts from its versions.
 - `models/_providers/`: provider profiles, model roles and the instance's roles.
 - `models/_spend/`: the spend ledger, model prices, budgets and the LLM steps they price.
 - `models/_search/`: how a search runs. That covers the version and library it targets, its
-  retrieval mode, its reranking and judge prompts, the agent and its answer cache, and what the
-  reading tools return.
+  pipeline request and answer, retrieval mode, reranking and judge prompts, the agent
+  and its answer cache, and what the reading tools return.
 
-The first three import nothing else from `models`. `_search` reads them through their
-`__init__.py`, and its own parts import each other in one order (the `LAYERS` in the test), a
-later part through an earlier part's `__init__.py`. Code outside `models/`, tests and evals
-included, imports none of the four directly (`tests/architecture/test_index_models.py` checks
-these rules).
+The first four import nothing else from `models`. `_search` may import `_access` directly and
+reads the three packages through their `__init__.py`. Its own parts import each other in one
+order (the `LAYERS` in the test). A later part reads an earlier part through its public
+interface. Code outside `models/`, tests and evals included, imports none of the five directly.
+`tests/architecture/test_index_models.py` checks these rules.
 
 | Module | Holds | May import |
 |---|---|---|

@@ -266,6 +266,11 @@ def test_includes_are_read_relative_to_the_including_file() -> None:
     assert text == "# Guide\n\n## Intro\n\nFrom the shared folder.\n"
 
 
+def test_absolute_include_starts_at_the_repository_root() -> None:
+    files = {"x.adoc": "Root.\n", "docs/guides/x.adoc": "Local.\n"}
+    assert body("include::/x.adoc[]\n", files) == "Root.\n"
+
+
 def test_an_include_target_may_name_attributes() -> None:
     files = {"docs/guides/topics/a.adoc": "Topic A.\n"}
     text = body(":topics: topics\n\ninclude::{topics}/a.adoc[]\n", files)

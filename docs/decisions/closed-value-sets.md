@@ -37,9 +37,9 @@ when the module it belongs in is over the size limit, and what happens to inputs
    A package `__init__` that holds code fails `missing-exports`, so a second commit moves the
    code on to `models/_unsplit.py`, or straight into its topic modules, and leaves `__init__`
    re-exporting it. Git pairs the old module with the file that keeps most of it, so its rows
-   follow. Neither move may add or raise a ledger row. A `single-importer` row that
-   disappears only because the code sits behind the package interface is hidden, not paid: it
-   stays in `adopted/single-importer.tsv` (#932). `_unsplit.py` is staging, with an issue for
+   follow. Neither move may add or raise a ledger row. A `single-importer` row does not
+   disappear because the code sits behind the package interface: an interface that hands out
+   the whole module is no reason to keep a function public (#932). `_unsplit.py` is staging, with an issue for
    its split, and nothing outside its package imports it (`tests/architecture/test_unsplit_modules.py`).
 2. An enum lives in the lowest layer that uses it. When a domain's `errors` needs an enum that sits
    in `models`, the enum moves down into that domain's `kinds` (decision 11), and `errors`, `models`
