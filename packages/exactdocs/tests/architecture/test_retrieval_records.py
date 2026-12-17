@@ -3,9 +3,10 @@
 Builder-origins follows a class only inside the builder's own module, so the ports a record's
 fields name count for no builder (#980). Until the metric sees them, these tests hold the line
 docs/decisions/retrieval-sub-builders.md draws: the build takes the pinned records and nothing
-else but the clock and the tracer, each record has at most ``MAX_OUT`` fields, and one production
-function fills each record as a group. ``Agents`` is at 15: the next agent setting needs a record
-of its own, not a sixteenth field.
+else but the clock and the tracer, each record has at most ``MAX_OUT`` fields and nests no group
+of its own, and one production function fills each record as a group. ``Agents`` is at 15: the
+next agent setting needs a record of its own on the build's signature, not a sixteenth field and
+not a nested group.
 """
 
 import ast
@@ -133,9 +134,11 @@ def typed(function: ast.FunctionDef | ast.AsyncFunctionDef, known: Names) -> dic
 def filling(call: ast.Call, known: Names, variables: dict[str, str]) -> str | None:
     """Say which record a call fills: a record called with arguments, or a changed copy of one.
 
-    shortcut: a copy counts only when ``replace``'s first argument is a record call or a name
-    annotated with a record; an attribute (``self.spending``) or an unannotated variable is not
-    seen, until #980 measures record fields directly.
+    shortcut: a copy counts only when ``dataclasses.replace``'s first argument is a record call or
+    a name annotated with a record. Not seen, until #980 measures record fields directly: a copy
+    of an attribute (``self.spending``) or of an unannotated variable, ``copy.replace``,
+    ``__replace__``, a record class aliased by assignment (``s = Spending``), and a string
+    annotation (``s: "Spending"``).
     """
     record = record_named(call.func, known)
     if record is not None:
@@ -212,6 +215,38 @@ def test_inputs_define_the_pinned_records_and_no_others() -> None:
         f"retrieval/module/_inputs/ defines {sorted(found)}, the pinned set is {sorted(RECORDS)}."
         f" A record is one group of adapters a caller supplies together; see 'Adding a"
         f" sub-builder' in {ADR} before adding one, then update RECORDS and the ADR"
+    )
+
+
+def nested(hint: object) -> set[str]:
+    """Name the dataclasses inside a field's type that are not ``retrieval.models`` values.
+
+    Args:
+        hint: The field's type; ``| None`` and generic arguments are looked through.
+
+    Returns:
+        ``<module>.<class>`` of each such dataclass.
+    """
+    found: set[str] = set()
+    value = f"{getattr(hint, '__module__', '')}.".startswith("exactdocs.retrieval.models.")
+    if isinstance(hint, type) and dataclasses.is_dataclass(hint) and not value:
+        found.add(f"{hint.__module__}.{hint.__qualname__}")
+    for argument in typing.get_args(hint):
+        found |= nested(argument)
+    return found
+
+
+def test_a_record_nests_no_group_of_its_own() -> None:
+    inside = {
+        f"{name}.{field}": sorted(groups)
+        for name, kind in taken_records().items()
+        for field, hint in typing.get_type_hints(kind).items()
+        if (groups := nested(hint))
+    }
+    assert not inside, (
+        f"{inside}: a record's field holds a dataclass that is not a value of retrieval.models."
+        f" A group of adapters is a new record and goes on RetrievalModule.build's signature,"
+        f" where the pin, the cap and the filler rule see it ({ADR})"
     )
 
 

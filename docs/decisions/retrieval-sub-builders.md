@@ -142,11 +142,16 @@ ports so a builder names fewer modules is the device rule 5 rules out.
   fields at most, named for what they hold. `tests/architecture/test_retrieval_records.py`
   holds those limits until the metric counts the ports a builder reads through a record's
   fields (#980). It reads the records from the build's signature, wherever they are defined,
-  and also rejects a dataclass in `_inputs/` that the build doesn't take. A filler is a call to
-  a record with arguments, under any import alias, or a `dataclasses.replace` of a record
-  call or of a name annotated with a record. A copy of an attribute or of an unannotated
-  variable is not seen; the test says so where it matches calls. `Searches.build` shows the
-  size of the gap: it reads eleven driven ports through record fields and measures 4 origins.
+  and also rejects a dataclass in `_inputs/` that the build doesn't take. A record's field may
+  hold a dataclass only if it is a value of `retrieval.models`, looking through `| None` and
+  generic arguments: a nested group of adapters is a new record on the build's signature. A
+  filler is a call to a record with arguments, under any import alias, or a
+  `dataclasses.replace` of a record call or of a name annotated with a record. The test does
+  not see a copy of an attribute or of an unannotated variable, `copy.replace`,
+  `__replace__`, a record class aliased by assignment (`s = Spending`), or a string annotation
+  (`s: "Spending"`). It says so where it matches calls, and #980's rule has to cover them.
+  `Searches.build` shows the size of the gap: it reads eleven driven ports through record
+  fields and measures 4 origins.
 - Moving a use case changes the origins of the sub-builder that builds it, and of
   `Foundation.build` for `UntracedSearches`. Splitting a port module changes the origins of
   every builder that names a port, in its code or its signature:
