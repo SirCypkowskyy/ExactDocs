@@ -13,6 +13,51 @@ from exactdocs_kernel import (
 )
 
 
+class UnknownSignInProviderError(NotFoundError):
+    """No sign-in provider of this name is configured."""
+
+    code = "unknown_provider"
+
+    def __init__(self) -> None:
+        """Create the error with its fixed message."""
+        super().__init__("no sign-in provider of this name is configured")
+
+
+class ExternalSignInFailedError(UnauthenticatedError):
+    """An external sign-in could not be completed and proves nothing about who the caller is.
+
+    The browser binding, the ``state``, the attempt's age, the code exchange or the ID token
+    (signature, issuer, audience, times, ``nonce``) did not check out. Deliberately not told
+    apart: the adapter logs the reason, the caller only learns to start again.
+    """
+
+    code = "sign_in_failed"
+
+    def __init__(self) -> None:
+        """Create the error with its fixed message."""
+        super().__init__("the sign-in could not be completed; start it again")
+
+
+class SignInCancelledError(UnauthenticatedError):
+    """The identity provider answered the sign-in with an error (the person cancelled, say)."""
+
+    code = "sign_in_cancelled"
+
+    def __init__(self) -> None:
+        """Create the error with its fixed message."""
+        super().__init__("the identity provider did not sign you in")
+
+
+class NotAllowedError(ForbiddenError):
+    """The provider vouched for the person, who is in none of its allowed groups."""
+
+    code = "not_allowed"
+
+    def __init__(self) -> None:
+        """Create the error with its fixed message."""
+        super().__init__("not a member of an allowed group")
+
+
 class AccountDisabledError(ForbiddenError):
     """An operator disabled the account an external identity is linked to."""
 
@@ -144,20 +189,6 @@ class GithubAccessDeniedError(ProviderAccessRevokedError):
         UnauthenticatedError.__init__(self, reason)
 
 
-class InvalidPreferencesError(ValidationError):
-    """Interface preferences hold a value the interface does not offer."""
-
-    code = "invalid_preferences"
-
-    def __init__(self, reason: str) -> None:
-        """Create the error.
-
-        Args:
-            reason: Which preference is wrong, and what it may be.
-        """
-        super().__init__(reason)
-
-
 class NoLinkedAccountError(ForbiddenError):
     """A provider that creates no accounts vouched for an identity no account has linked."""
 
@@ -246,26 +277,3 @@ class LinkRefusedError(DomainError):
         self.code = refusal.code
         self.refusal = refusal
         self.return_to = return_to
-
-
-for _error in (
-    AccountDisabledError,
-    UsernameUnavailableError,
-    ProviderUnavailableError,
-    AccessAssertionRefusedError,
-    ProviderAccessRevokedError,
-    ExternalAccountError,
-    LibraryRoleRequiredError,
-    InvalidGrantError,
-    UnknownGrantError,
-    GithubAccessDeniedError,
-    InvalidPreferencesError,
-    NoLinkedAccountError,
-    IdentityLinkedElsewhereError,
-    ProviderAlreadyLinkedError,
-    ProviderNotLinkedError,
-    LastSignInMethodError,
-    NoProviderIconError,
-    LinkRefusedError,
-):
-    _error.__module__ = "exactdocs.identity.errors"

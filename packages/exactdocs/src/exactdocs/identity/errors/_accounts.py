@@ -1,4 +1,4 @@
-"""Errors raised for local accounts, credentials and sign-in attempts."""
+"""Errors raised for local accounts, their credentials and preferences, and sign-in attempts."""
 
 from exactdocs_kernel import (
     ConflictError,
@@ -213,72 +213,15 @@ class SignInThrottledError(RateLimitedError):
         )
 
 
-class UnknownSignInProviderError(NotFoundError):
-    """No sign-in provider of this name is configured."""
+class InvalidPreferencesError(ValidationError):
+    """Interface preferences hold a value the interface does not offer."""
 
-    code = "unknown_provider"
+    code = "invalid_preferences"
 
-    def __init__(self) -> None:
-        """Create the error with its fixed message."""
-        super().__init__("no sign-in provider of this name is configured")
+    def __init__(self, reason: str) -> None:
+        """Create the error.
 
-
-class ExternalSignInFailedError(UnauthenticatedError):
-    """An external sign-in could not be completed and proves nothing about who the caller is.
-
-    The browser binding, the ``state``, the attempt's age, the code exchange or the ID token
-    (signature, issuer, audience, times, ``nonce``) did not check out. Deliberately not told
-    apart: the adapter logs the reason, the caller only learns to start again.
-    """
-
-    code = "sign_in_failed"
-
-    def __init__(self) -> None:
-        """Create the error with its fixed message."""
-        super().__init__("the sign-in could not be completed; start it again")
-
-
-class SignInCancelledError(UnauthenticatedError):
-    """The identity provider answered the sign-in with an error (the person cancelled, say)."""
-
-    code = "sign_in_cancelled"
-
-    def __init__(self) -> None:
-        """Create the error with its fixed message."""
-        super().__init__("the identity provider did not sign you in")
-
-
-class NotAllowedError(ForbiddenError):
-    """The provider vouched for the person, who is in none of its allowed groups."""
-
-    code = "not_allowed"
-
-    def __init__(self) -> None:
-        """Create the error with its fixed message."""
-        super().__init__("not a member of an allowed group")
-
-
-for _error in (
-    InvalidUsernameError,
-    AlreadySetUpError,
-    InvalidCredentialsError,
-    WrongPasswordError,
-    NotSignedInError,
-    UnknownAccountError,
-    ReservedUsernameError,
-    UsernameTakenError,
-    NotSetUpError,
-    LastOperatorError,
-    NotAnOperatorError,
-    InvalidTokenNameError,
-    InvalidTokenExpiryError,
-    TooManyTokensError,
-    InvalidTokenError,
-    UnknownTokenError,
-    SignInThrottledError,
-    UnknownSignInProviderError,
-    ExternalSignInFailedError,
-    SignInCancelledError,
-    NotAllowedError,
-):
-    _error.__module__ = "exactdocs.identity.errors"
+        Args:
+            reason: Which preference is wrong, and what it may be.
+        """
+        super().__init__(reason)

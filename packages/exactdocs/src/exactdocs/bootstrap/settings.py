@@ -1705,6 +1705,7 @@ def read_config_file(path: Path) -> dict[str, Any]:
     found = sorted(SECRETS_REFUSED_IN_FILE & data.keys())
     found += _secrets_in(data, "ai", "api_key")
     found += _secrets_in(data, "auth", "client_secret")
+    # [index_backends.<name>] options that look like keys, tokens or passwords; *_file names a file
     tables = data.get("index_backends", {})
     if isinstance(tables, dict):
         found += [

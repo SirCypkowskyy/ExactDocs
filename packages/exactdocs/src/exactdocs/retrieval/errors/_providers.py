@@ -205,20 +205,3 @@ class NothingToCheckError(ValidationError):
         """
         super().__init__(f"no role uses AI provider {data(name)}; name a role and a model to check")
         self.name = name
-
-
-for _error in (
-    InvalidProviderError,
-    InvalidModelRefError,
-    UnknownProviderError,
-    ProviderExistsError,
-    ProviderReadOnlyError,
-    ProviderInUseError,
-    ThinkingUnsupportedError,
-    RoleTakesNoThinkingError,
-    RoleConfiguredError,
-    SecretKeyRequiredError,
-    ProviderUnsupportedError,
-    NothingToCheckError,
-):
-    _error.__module__ = "exactdocs.retrieval.errors"

@@ -1,11 +1,11 @@
-"""Errors raised when stored chunks no longer match the active version."""
+"""Errors raised for duplicate chunk IDs, and for stored chunks that no longer match the version."""
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 from exactdocs.retrieval.constants import MAX_HEADING_CHARS
 from exactdocs.retrieval.errors._quoting import data, headings
-from exactdocs_kernel import ConflictError
+from exactdocs_kernel import ConflictError, ValidationError
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -107,9 +107,14 @@ class ChunkSetMismatchError(ConflictError):
         )
 
 
-for _error in (
-    MovedSection,
-    StaleChunkError,
-    ChunkSetMismatchError,
-):
-    _error.__module__ = "exactdocs.retrieval.errors"
+class DuplicateChunkError(ValidationError):
+    """Two chunks of one article would get the same chunk ID."""
+
+    def __init__(self, article_path: str) -> None:
+        """Name the article.
+
+        Args:
+            article_path: The article with two chunks of one ID.
+        """
+        super().__init__(f"article {article_path!r} has two chunks with the same ID")
+        self.article_path = article_path

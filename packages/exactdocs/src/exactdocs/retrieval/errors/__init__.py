@@ -10,7 +10,6 @@ from exactdocs.retrieval.errors._ai import (
     InvalidBudgetError,
     InvalidJudgmentError,
     InvalidSpendHistoryError,
-    LibraryAccessDeniedError,
     LibraryBudgetAboveInstanceError,
     LlmBudgetReachedError,
     LlmFailedError,
@@ -19,6 +18,7 @@ from exactdocs.retrieval.errors._ai import (
 )
 from exactdocs.retrieval.errors._chunks import (
     ChunkSetMismatchError,
+    DuplicateChunkError,
     MovedSection,
     StaleChunkError,
 )
@@ -46,19 +46,21 @@ from exactdocs.retrieval.errors._providers import (
     ThinkingUnsupportedError,
     UnknownProviderError,
 )
-from exactdocs.retrieval.errors._search import (
-    AmbiguousLibraryNameError,
-    ArticleNotFoundError,
-    ChunkNotFoundError,
+from exactdocs.retrieval.errors._requests import (
     ConfiguredModeRuleError,
-    DuplicateChunkError,
     EmptySearchTextError,
     InvalidModeRuleError,
     ModeNotAllowedError,
     UnavailableModeError,
+    UnknownModeRuleError,
+)
+from exactdocs.retrieval.errors._search import (
+    AmbiguousLibraryNameError,
+    ArticleNotFoundError,
+    ChunkNotFoundError,
+    LibraryAccessDeniedError,
     UnknownLibraryError,
     UnknownLibraryNameError,
-    UnknownModeRuleError,
     VersionNotIndexedError,
 )
 

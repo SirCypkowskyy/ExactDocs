@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from exactdocs.retrieval.errors._quoting import data
-from exactdocs_kernel import DomainError, ForbiddenError, ValidationError
+from exactdocs_kernel import DomainError, ValidationError
 
 
 class EmbeddingFailedError(DomainError):
@@ -234,37 +234,3 @@ class InvalidJudgmentError(DomainError):
         """
         super().__init__(f"the judge's ratings were refused: {fault}")
         self.fault = fault
-
-
-class LibraryAccessDeniedError(ForbiddenError):
-    """The caller's role on the library is too low for what they asked."""
-
-    def __init__(self, library_id: str, needed: str) -> None:
-        """Name the library and the role it takes.
-
-        Args:
-            library_id: The library asked about.
-            needed: The lowest library role that may do it.
-        """
-        super().__init__(f"library {library_id!r}: this needs the {needed} role")
-        self.library_id = library_id
-
-
-for _error in (
-    EmbeddingFailedError,
-    LlmFailedError,
-    LlmBudgetReachedError,
-    HypothesisCacheError,
-    AgentCacheError,
-    AiBudgetReachedError,
-    UnknownSpendKeyError,
-    InvalidSpendHistoryError,
-    InvalidBudgetError,
-    LibraryBudgetAboveInstanceError,
-    RerankerError,
-    AgentStoppedError,
-    InvalidAgentBoundsError,
-    InvalidJudgmentError,
-    LibraryAccessDeniedError,
-):
-    _error.__module__ = "exactdocs.retrieval.errors"

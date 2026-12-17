@@ -276,7 +276,7 @@ bridge directions and optional backend factories. Run
 | A change removes no docstring; shortened ones are printed for review | `check_debt.py --base` (`archcheck/docstrings.py`),<br/>the *Architecture debt* job, `just arch-debt --base` |
 | A public function has more than one importer, or one that needs the public name;<br/>a name is exported from one module | the architecture report (`archcheck/dependencies/_exposure.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
 | Every package's `__init__.py` says what it holds | ruff `D104` for public packages;<br/>`test_every_private_package_says_what_it_holds` for `_` ones |
-| Each domain's `README.md` matches its docstrings; only the modules in `NO_DOCSTRING_YET`<br/>lack one; docs-site links in them point at existing pages. After a merge conflict in a<br/>README, rerun `just readmes` | `test_readmes.py` |
+| Each domain's `README.md` matches its docstrings; every module and top-level subpackage<br/>of a domain, bootstrap and the kernel has a docstring (`test_every_module_has_a_docstring`);<br/>docs-site links in them point at existing pages. After a merge conflict in a README, rerun<br/>`just readmes` | `test_readmes.py` |
 | Protocol conformance, types | ty |
 | Web: features don't import each other; `shared` imports no feature;<br/>routes use feature public APIs | fallow (`web/.fallowrc.json`) + Biome `noRestrictedImports` |
 

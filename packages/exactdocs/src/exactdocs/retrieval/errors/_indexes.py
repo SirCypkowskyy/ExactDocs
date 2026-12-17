@@ -116,16 +116,3 @@ class UnknownIndexVersionError(NotFoundError):
         """
         where = f" of {data(library)}" if library else ""
         super().__init__(f"no indexed version {data(ref)}{where}")
-
-
-for _error in (
-    InvalidEmbeddingSpaceError,
-    UnknownEmbeddingSpaceError,
-    RetiredEmbeddingSpaceError,
-    VectorDimensionError,
-    InvalidVectorError,
-    VectorStoreUnavailableError,
-    IndexBackendUnavailableError,
-    UnknownIndexVersionError,
-):
-    _error.__module__ = "exactdocs.retrieval.errors"

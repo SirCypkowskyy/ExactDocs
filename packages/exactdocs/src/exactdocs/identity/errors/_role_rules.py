@@ -62,13 +62,3 @@ class RoleRuleExistsError(ConflictError):
     def __init__(self) -> None:
         """Create the error with its fixed message."""
         super().__init__("this provider already has a rule with this source and grant")
-
-
-for _error in (
-    InvalidRoleRuleError,
-    UnknownRoleRuleError,
-    ConfiguredRuleError,
-    RulesConfiguredOnlyError,
-    RoleRuleExistsError,
-):
-    _error.__module__ = "exactdocs.identity.errors"
