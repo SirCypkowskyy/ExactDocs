@@ -774,12 +774,14 @@ async def test_reads_report_only_new_unknown_job_ids(
     ]
 
 
-async def test_claim_reports_unknown_jobs_once_and_limits_the_examples(
+async def test_queue_reports_unknown_jobs_once_and_limits_the_examples(
     repository: JobRepository, caplog: pytest.LogCaptureFixture
 ) -> None:
     for n in range(6):
         await a_newer_release_s(repository, queued(f"a{n}", version=str(n)))
     assert await repository.claim_next(T0) is None
+    assert caplog.messages == []
+    assert await repository.list_queued() == []
     assert len(caplog.messages) == 1
     assert "left out 6" in caplog.messages[0]
     assert "'a4' ('future')" in caplog.messages[0]

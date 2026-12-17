@@ -2,7 +2,6 @@
 
 from collections.abc import Sequence
 
-from exactdocs.ingestion.constants import UNKNOWN_KIND_ERROR
 from exactdocs_kernel import ConflictError, DomainError, NotFoundError, ValidationError
 
 
@@ -63,14 +62,6 @@ class UnknownJobKindError(ValidationError):
         """
         super().__init__(f"unknown job kind {kind!r}")
         self.kind = kind
-
-    def recovery_failure(self) -> tuple[str, str]:
-        """Describe a job left running after its release disappeared.
-
-        Returns:
-            The stored failure message and its code.
-        """
-        return f"{self}: a newer release started it and is gone", UNKNOWN_KIND_ERROR
 
 
 class InvalidProgressError(ValidationError):

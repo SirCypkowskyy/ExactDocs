@@ -65,6 +65,7 @@ from exactdocs.ingestion.constants import (
     SAVE_EVERY_SECONDS,
     UNEXPECTED_BACKOFF_CAP,
     UNEXPECTED_ERROR,
+    UNKNOWN_KIND_ERROR,
     WEBHOOK_DELIVERY_TTL,
     WEBHOOK_SECRET_BYTES,
 )
@@ -197,7 +198,6 @@ from exactdocs.ingestion.models import (
     IncludeRefused,
     InstructionPolicy,
     Job,
-    JobFilter,
     JobId,
     JobState,
     LibraryUpdate,
@@ -610,16 +610,7 @@ async def _job_page(
     after = (
         decode_sort_cursor(query.cursor, sort, key_field="id") if query.cursor is not None else None
     )
-    job_filter = JobFilter(
-        libraries=libraries,
-        states=frozenset(query.state or ()),
-        kinds=frozenset(query.kind or ()),
-        origins=frozenset(query.origin or ()),
-        version=query.version,
-        text=query.q,
-        created_after=query.created_after,
-        created_before=query.created_before,
-    )
+    job_filter = query.to_model(libraries)
     found = await jobs.search(
         job_filter,
         sort=sort,
@@ -852,8 +843,8 @@ class RecoverJobsUseCase:
             if job.id in resuming:
                 continue
             if job.kind not in JobKind:  # its release is gone; failing it frees its library's queue
-                error, code = UnknownJobKindError(job.kind).recovery_failure()
-                await self.jobs.save(job.failed(error, self.clock.now(), code=code))
+                error = f"{UnknownJobKindError(job.kind)}: a newer release started it and is gone"
+                await self.jobs.save(job.failed(error, self.clock.now(), code=UNKNOWN_KIND_ERROR))
                 log.warning("failed job %s: %s", job.id, error)
                 continue
             hook = self.hooks.get(job.kind)

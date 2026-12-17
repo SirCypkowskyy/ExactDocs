@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Self, cast
 
-from exactdocs.ingestion.adapters.driven._jobs import RunnableJobs
+from exactdocs.ingestion.adapters.driven._jobs import RunnableJobs, matching
 from exactdocs.ingestion.errors import (
     CredentialsRequiredError,
     PushQueuedError,
@@ -36,11 +36,13 @@ from exactdocs_kernel import NotFoundError, Sort, SortValue, is_after
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class InMemoryJobRepository(RunnableJobs):
+class InMemoryJobRepository:
     """Implements ``ports.driven.JobRepository``. For tests."""
 
     jobs: dict[JobId, Job] = field(default_factory=dict)
     """The stored jobs, by ID."""
+    _reported: RunnableJobs = field(default_factory=RunnableJobs, init=False, compare=False)
+    """Tracks unknown job IDs already reported by this store."""
 
     @classmethod
     def of(cls, jobs: Iterable[Job]) -> Self:
@@ -117,7 +119,7 @@ class InMemoryJobRepository(RunnableJobs):
         Returns:
             The job, or ``None``.
         """
-        return self.known(self.jobs.get(job_id))
+        return self._reported.known(self.jobs.get(job_id))
 
     async def list_for_library(self, library: str) -> Sequence[Job]:
         """Return the library's jobs, newest first (job IDs are time-ordered).
@@ -129,7 +131,7 @@ class InMemoryJobRepository(RunnableJobs):
             Every job of the library.
         """
         mine = [job for job in self.jobs.values() if job.library == library]
-        return sorted(self.keep(mine), key=lambda job: job.id, reverse=True)
+        return sorted(self._reported.keep(mine), key=lambda job: job.id, reverse=True)
 
     async def list_newest_of_kind(self, library: str, kind: JobKind) -> Sequence[Job]:
         """Return the newest job of ``kind`` of each version of the library.
@@ -159,7 +161,7 @@ class InMemoryJobRepository(RunnableJobs):
             The library's unfinished jobs, highest ID first.
         """
         mine = [job for job in self.jobs.values() if job.library == library and not job.finished]
-        return sorted(self.keep(mine), key=lambda job: job.id, reverse=True)
+        return sorted(self._reported.keep(mine), key=lambda job: job.id, reverse=True)
 
     async def list_page_for_library(
         self, library: str, *, before: str | None, limit: int
@@ -179,37 +181,7 @@ class InMemoryJobRepository(RunnableJobs):
             for job in self.jobs.values()
             if job.library == library and (before is None or job.id < before)
         ]
-        return self.keep(sorted(mine, key=lambda job: job.id, reverse=True)[:limit])
-
-    def _matching(self, job_filter: JobFilter) -> list[Job]:
-        """Return the jobs that pass the filter, in no particular order.
-
-        Args:
-            job_filter: Which jobs.
-
-        Returns:
-            The matching jobs.
-        """
-        needle = job_filter.text.lower() if job_filter.text else None
-        floor = job_filter.created_after
-        ceiling = job_filter.created_before
-        return [
-            job
-            for job in self.keep(self.jobs.values())
-            if (job_filter.libraries is None or job.library in job_filter.libraries)
-            and (not job_filter.states or job.state in job_filter.states)
-            and (not job_filter.kinds or job.kind in job_filter.kinds)
-            and (not job_filter.origins or job.origin in job_filter.origins)
-            and (job_filter.version is None or job.version == job_filter.version)
-            and (floor is None or job.created_at >= floor)
-            and (ceiling is None or job.created_at < ceiling)
-            and (
-                needle is None
-                or any(
-                    needle in (text or "").lower() for text in (job.version, job.library, job.error)
-                )
-            )
-        ]
+        return self._reported.keep(sorted(mine, key=lambda job: job.id, reverse=True)[:limit])
 
     async def search(
         self,
@@ -251,7 +223,9 @@ class InMemoryJobRepository(RunnableJobs):
             }[sort.field]
 
         ordered = sorted(
-            self._matching(job_filter), key=lambda j: (value(j), j.id), reverse=sort.descending
+            matching(self._reported.keep(self.jobs.values()), job_filter),
+            key=lambda j: (value(j), j.id),
+            reverse=sort.descending,
         )
         if after is not None:
             ordered = [j for j in ordered if is_after((value(j), j.id), after, sort=sort)]
@@ -266,7 +240,7 @@ class InMemoryJobRepository(RunnableJobs):
         Returns:
             How many there are.
         """
-        return len(self._matching(job_filter))
+        return len(matching(self._reported.keep(self.jobs.values()), job_filter))
 
     async def libraries(self) -> Sequence[str]:
         """Return every library that has a job, as spelled in the jobs.
@@ -288,7 +262,9 @@ class InMemoryJobRepository(RunnableJobs):
         for job in sorted(self.jobs.values(), key=lambda job: job.id):
             if job.kind != JobKind.PUSH:  # names a ref, says nothing about how the version fared
                 newest[job.library, job.version] = job
-        return sorted(self.keep(newest.values()), key=lambda job: (job.library, job.version or ""))
+        return sorted(
+            self._reported.keep(newest.values()), key=lambda job: (job.library, job.version or "")
+        )
 
     async def sync_states(self) -> Mapping[str, JobState]:
         """Return the state of every library's newest ``import`` or ``refresh`` job.
@@ -352,7 +328,7 @@ class InMemoryJobRepository(RunnableJobs):
             The queued jobs.
         """
         waiting = [job for job in self.jobs.values() if job.state is JobState.QUEUED]
-        return sorted(self.keep(waiting), key=lambda job: (job.created_at, job.id))
+        return sorted(self._reported.keep(waiting), key=lambda job: (job.created_at, job.id))
 
     async def claim_next(self, now: datetime) -> Job | None:
         """Atomically start the oldest queued job whose library has no running job.
@@ -364,7 +340,12 @@ class InMemoryJobRepository(RunnableJobs):
             The started job, or ``None`` when no queued job may start.
         """
         busy = {job.library for job in self.jobs.values() if job.state is JobState.RUNNING}
-        for job in await self.list_queued():
+        waiting = [
+            job
+            for job in self.jobs.values()
+            if job.state is JobState.QUEUED and job.kind in JobKind
+        ]
+        for job in sorted(waiting, key=lambda job: (job.created_at, job.id)):
             if job.library not in busy:
                 started = job.started(now)
                 self.jobs[job.id] = started

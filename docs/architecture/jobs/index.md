@@ -117,7 +117,7 @@ lifespan (`Container.running()`).
 - Every 30 s the worker hands the queued jobs to DBOS again (`SubmitQueuedJobs`; queuing an ID it
   already has is a no-op), so a job DBOS did not take when it was queued still runs without a
   restart.
-- After a rollback, the first queue poll, claim check or list read that skips an unknown job
+- After a rollback, the first queue poll, lookup or list read that skips an unknown job
   warns with the number of newly seen jobs and up to five IDs and kinds. Each process remembers
   reported IDs across reads. A smaller queue or a different page does not repeat the warning.
   A new unknown ID triggers another warning. Restarting clears that history.
