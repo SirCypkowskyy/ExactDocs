@@ -26,10 +26,10 @@ from exactdocs.identity.ports.driven import (
     SessionRepository,
     TokenRepository,
 )
-from exactdocs.identity.use_cases._accounts._lookup import _find_account
-from exactdocs.identity.use_cases._listing import _contains, _sortable
+from exactdocs.identity.use_cases._accounts._lookup import find_account
+from exactdocs.identity.use_cases._listing import contains, sortable
 from exactdocs.identity.use_cases._role_rules._in_force import RoleRules
-from exactdocs.identity.use_cases._sign_in._throttle import _clear_throttle
+from exactdocs.identity.use_cases._sign_in._throttle import clear_throttle
 from exactdocs_kernel import Clock, parse_sort, sorted_page
 
 
@@ -81,7 +81,7 @@ class ListUsersUseCase:
         users = [
             u
             for u in users
-            if _contains(u.username, query.q)
+            if contains(u.username, query.q)
             and (query.role is None or u.role in query.role)
             and (query.disabled is None or u.disabled is query.disabled)
             and (query.provider is None or (u.provider or LOCAL_SIGN_IN) in query.provider)
@@ -91,10 +91,10 @@ class ListUsersUseCase:
             sort=sort,
             key_field="id",
             values={
-                "created_at": lambda u: _sortable(u.created_at),
+                "created_at": lambda u: sortable(u.created_at),
                 "username": lambda u: u.username,
                 "role": lambda u: u.role,
-                "last_active_at": lambda u: _sortable(u.last_active_at),
+                "last_active_at": lambda u: sortable(u.last_active_at),
                 "token_count": lambda u: u.token_count,
             },
             key=lambda u: u.id,
@@ -167,7 +167,7 @@ class CreateUserUseCase:
         )
         if not await self.accounts.add(account):
             raise UsernameTakenError
-        await _clear_throttle(self.failures, username.value)
+        await clear_throttle(self.failures, username.value)
         return UserSummary.from_model(account)
 
 
@@ -207,7 +207,7 @@ class SetUserDisabledUseCase:
         Raises:
             LastOperatorError: The account is the last enabled admin.
         """
-        account = await _find_account(
+        account = await find_account(
             self.accounts, account_id=command.id, username=command.username
         )
         if command.disabled == account.is_disabled:

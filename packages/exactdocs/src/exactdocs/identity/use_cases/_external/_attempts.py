@@ -24,14 +24,13 @@ from exactdocs.identity.models import (
     SignInAttempt,
     SignInPolicy,
     hash_token,
-    safe_return_to,
 )
 from exactdocs.identity.ports.driven import (
     ExternalIdentityRepository,
     SignInAttemptRepository,
     SignInProvider,
 )
-from exactdocs.identity.use_cases._external._providers import _configured
+from exactdocs.identity.use_cases._external._providers import configured, safe_return_to
 from exactdocs_kernel import Clock
 
 
@@ -57,7 +56,7 @@ class StartExternalSignInUseCase:
         Returns:
             The provider's authorization URL and the binding for the browser.
         """
-        provider, policy = _configured(self.providers, self.policies, command.provider)
+        provider, policy = configured(self.providers, self.policies, command.provider)
         return await _begin(
             provider,
             policy,
@@ -149,7 +148,7 @@ class StartAccountLinkUseCase:
                 Access only).
             ProviderAlreadyLinkedError: The account has an identity of the provider already.
         """
-        provider, policy = _configured(self.providers, self.policies, command.provider)
+        provider, policy = configured(self.providers, self.policies, command.provider)
         if not session_token:
             raise NotSignedInError
         links = await self.externals.list_for_account(AccountId(account.id))

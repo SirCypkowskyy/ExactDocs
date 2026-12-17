@@ -1,8 +1,11 @@
-"""Calls to a configured sign-in provider that several use cases share."""
+"""Steps of the external sign-in flow its use cases share: the provider, the code, the way back."""
 
 import logging
+import unicodedata
 from collections.abc import Mapping
+from urllib.parse import urlsplit
 
+from exactdocs.identity.constants import MAX_RETURN_TO_LENGTH
 from exactdocs.identity.dtos import FinishExternalSignInCommand
 from exactdocs.identity.errors import (
     ExternalSignInFailedError,
@@ -15,7 +18,7 @@ from exactdocs.identity.ports.driven import SignInProvider
 logger = logging.getLogger(__name__)
 
 
-def _configured(
+def configured(
     providers: Mapping[str, SignInProvider], policies: Mapping[str, SignInPolicy], name: str
 ) -> tuple[SignInProvider, SignInPolicy]:
     """Return the configured provider of this name with its policy.
@@ -37,7 +40,7 @@ def _configured(
     return provider, policy
 
 
-async def _exchange(
+async def exchange(
     provider: SignInProvider,
     policy: SignInPolicy,
     attempt: SignInAttempt,
@@ -66,3 +69,30 @@ async def _exchange(
     return await provider.exchange(
         code=command.code, code_verifier=attempt.code_verifier, nonce=attempt.nonce
     )
+
+
+def safe_return_to(raw: str | None) -> str:
+    """Return where to send the browser after an external sign-in: a same-origin path only.
+
+    Anything else (an absolute URL, ``//host``, a backslash, a control character, the sign-in
+    page itself) becomes ``/``, so the sign-in can never be used as an open redirect.
+
+    Args:
+        raw: The path the sign-in was started with, if any.
+
+    Returns:
+        ``raw`` when it is a path on this server, else ``/``.
+    """
+    if (
+        not raw
+        or not raw.startswith("/")
+        or raw.startswith("//")
+        or len(raw) > MAX_RETURN_TO_LENGTH
+    ):
+        return "/"
+    if any(c == "\\" or unicodedata.category(c).startswith("C") for c in raw):
+        return "/"
+    parts = urlsplit(raw)
+    if parts.scheme or parts.netloc or parts.path in {"/sign-in", "/setup"}:
+        return "/"
+    return raw

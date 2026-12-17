@@ -29,7 +29,7 @@ from exactdocs.identity.errors import InvalidTokenExpiryError, TooManyTokensErro
 from exactdocs.identity.models import AccountId, ApiToken, hash_token
 from exactdocs.identity.ports.driven import AccountRepository, TokenRepository
 from exactdocs.identity.ports.driving import Authenticate, CreateToken
-from exactdocs.identity.use_cases._listing import _contains, _sortable
+from exactdocs.identity.use_cases._listing import contains, sortable
 from exactdocs_kernel import Clock, parse_sort, sorted_page
 
 
@@ -127,16 +127,16 @@ class ListTokensUseCase:
         """
         sort = parse_sort(query.sort, allowed=TOKEN_SORT_FIELDS, default="-created_at")
         found = await self.tokens.list_for_account(AccountId(account.id))
-        tokens = [TokenSummary.from_model(t) for t in found if _contains(t.name, query.q)]
+        tokens = [TokenSummary.from_model(t) for t in found if contains(t.name, query.q)]
         page = sorted_page(
             tokens,
             sort=sort,
             key_field="id",
             values={
-                "created_at": lambda t: _sortable(t.created_at),
+                "created_at": lambda t: sortable(t.created_at),
                 "name": lambda t: t.name.casefold(),
-                "expires_at": lambda t: _sortable(t.expires_at),
-                "last_used_at": lambda t: _sortable(t.last_used_at),
+                "expires_at": lambda t: sortable(t.expires_at),
+                "last_used_at": lambda t: sortable(t.last_used_at),
             },
             key=lambda t: t.id,
             limit=query.limit,
@@ -175,7 +175,7 @@ class ListAllTokensUseCase:
         tokens = [
             AccountTokenSummary.of(t, owners.get(t.account_id, ""))
             for t in await self.tokens.list_all()
-            if _contains(t.name, query.q)
+            if contains(t.name, query.q)
             and (query.owner_id is None or t.account_id == query.owner_id)
             and (query.expired is None or t.is_expired(now) is query.expired)
             and (query.unused is None or (t.last_used_at is None) is query.unused)
@@ -185,10 +185,10 @@ class ListAllTokensUseCase:
             sort=sort,
             key_field="id",
             values={
-                "created_at": lambda t: _sortable(t.created_at),
+                "created_at": lambda t: sortable(t.created_at),
                 "name": lambda t: t.name.casefold(),
-                "expires_at": lambda t: _sortable(t.expires_at),
-                "last_used_at": lambda t: _sortable(t.last_used_at),
+                "expires_at": lambda t: sortable(t.expires_at),
+                "last_used_at": lambda t: sortable(t.last_used_at),
                 "owner": lambda t: t.owner,
             },
             key=lambda t: t.id,

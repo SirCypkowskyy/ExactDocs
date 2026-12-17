@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 
 
-def _contains(text: str, needle: str | None) -> bool:
+def contains(text: str, needle: str | None) -> bool:
     """Tell whether a list item passes the text filter ``q``.
 
     Args:
@@ -16,7 +16,7 @@ def _contains(text: str, needle: str | None) -> bool:
     return not needle or needle.casefold() in text.casefold()
 
 
-def _sortable(moment: datetime | None) -> str:
+def sortable(moment: datetime | None) -> str:
     """Return a time as text that sorts in time order.
 
     Args:

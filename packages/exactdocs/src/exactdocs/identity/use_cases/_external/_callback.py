@@ -34,7 +34,6 @@ from exactdocs.identity.models import (
     SignInPolicy,
     SignInRules,
     hash_token,
-    username_candidates,
 )
 from exactdocs.identity.ports.driven import (
     AccountRepository,
@@ -45,14 +44,15 @@ from exactdocs.identity.ports.driven import (
     SignInProvider,
 )
 from exactdocs.identity.ports.driving import IdentifyCaller
-from exactdocs.identity.use_cases._external._providers import _configured, _exchange
+from exactdocs.identity.use_cases._external._providers import configured, exchange
 from exactdocs.identity.use_cases._role_rules._in_force import RoleRules
-from exactdocs.identity.use_cases._role_rules._resolution import _sign_in_rules
+from exactdocs.identity.use_cases._role_rules._resolution import sign_in_rules
 from exactdocs.identity.use_cases._sign_in._sessions import (
-    _external_access_ended,
-    _record_activity,
-    _start_session,
+    external_access_ended,
+    record_activity,
+    start_session,
 )
+from exactdocs.identity.use_cases._usernames import username_candidates
 from exactdocs_kernel import Clock, DomainError
 
 logger = logging.getLogger(__name__)
@@ -111,7 +111,7 @@ class FinishExternalSignInUseCase:
         Raises:
             LinkRefusedError: A link was refused, after its attempt was found.
         """
-        provider, policy = _configured(self.providers, self.policies, command.provider)
+        provider, policy = configured(self.providers, self.policies, command.provider)
         attempt = await self._take_attempt(command)
         if attempt.link_session_hash is not None:
             try:
@@ -121,10 +121,10 @@ class FinishExternalSignInUseCase:
             return ExternalSignInResult(
                 session=None, return_to=attempt.return_to, linked=policy.name
             )
-        grant = await _exchange(provider, policy, attempt, command)
+        grant = await exchange(provider, policy, attempt, command)
         account = await self._account_for(policy, grant)
-        await _record_activity(self.accounts, account, self.clock.now())
-        session = await _start_session(
+        await record_activity(self.accounts, account, self.clock.now())
+        session = await start_session(
             self.sessions, self.clock, AccountSummary.from_model(account), previous_token
         )
         return ExternalSignInResult(session=session, return_to=attempt.return_to)
@@ -161,7 +161,7 @@ class FinishExternalSignInUseCase:
             logger.info("link through %s refused: the callback is another session's", policy.name)
             raise ExternalSignInFailedError
         account = await self.identify_caller(session_token)
-        grant = await _exchange(provider, policy, attempt, command)
+        grant = await exchange(provider, policy, attempt, command)
         claims = grant.claims
         if not policy.admits(claims.groups):
             logger.info("link through %s refused: not in an allowed group", policy.name)
@@ -255,7 +255,7 @@ class FinishExternalSignInUseCase:
                 await self._end_access(account.id, now)
             logger.info("external sign-in through %s refused: not in an allowed group", policy.name)
             raise NotAllowedError
-        role_policy = _sign_in_rules(self.rules, policy, claims)
+        role_policy = sign_in_rules(self.rules, policy, claims)
         groups = policy.stored_groups(claims.groups)
         sealed = None if grant.refresh_token is None else self.box.seal(grant.refresh_token)
         identity = ExternalIdentity(
@@ -315,7 +315,7 @@ class FinishExternalSignInUseCase:
         if not policy.admits(grant.claims.groups):
             logger.info("external sign-in through %s refused: not in an allowed group", policy.name)
             raise NotAllowedError
-        if await _external_access_ended(self.externals, account, now):
+        if await external_access_ended(self.externals, account, now):
             logger.info(
                 "sign-in through linked %s refused: the account's access ended", policy.name
             )

@@ -30,10 +30,10 @@ from exactdocs.identity.models import (
     RuleGrant,
     RuleSource,
     SignInRules,
-    instance_roles_after_edit,
 )
 from exactdocs.identity.ports.driven import AccessLog, AccountRepository, RecomputeRoles
 from exactdocs.identity.use_cases._role_rules._in_force import RoleRules
+from exactdocs.identity.use_cases._role_rules._resolution import instance_roles_after_edit
 from exactdocs_kernel import Clock
 
 

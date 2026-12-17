@@ -43,9 +43,9 @@ from exactdocs.identity.models import (
     LibraryGrant,
     LibraryRole,
     SubjectKind,
-    effective_role,
 )
 from exactdocs.identity.module import IdentityModule
+from exactdocs.identity.use_cases._role_rules._resolution import effective_role
 from exactdocs_kernel import SystemClock
 
 LIBRARY = "/acme/payments"

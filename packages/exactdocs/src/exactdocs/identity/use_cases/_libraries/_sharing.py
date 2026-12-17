@@ -31,9 +31,9 @@ from exactdocs.identity.ports.driven import (
     ExternalIdentityRepository,
     LibraryGrantRepository,
 )
-from exactdocs.identity.use_cases._libraries._events import _access_event
+from exactdocs.identity.use_cases._libraries._events import access_event
 from exactdocs.identity.use_cases._role_rules._in_force import RoleRules
-from exactdocs.identity.use_cases._role_rules._resolution import _library_roles
+from exactdocs.identity.use_cases._role_rules._resolution import library_roles
 from exactdocs_kernel import (
     Clock,
     InvalidCursorError,
@@ -75,7 +75,7 @@ class Sharing:
         Raises:
             LibraryRoleRequiredError: The caller is not an ``admin`` of the library.
         """
-        roles = await _library_roles(
+        roles = await library_roles(
             accounts=self.accounts,
             externals=self.externals,
             grants=self.grants,
@@ -142,7 +142,7 @@ class Sharing:
             previous_role: The role the subject held before, if any.
         """
         await self.log.record(
-            _access_event(self.clock, grant.library, caller_id, change, grant, previous_role)
+            access_event(self.clock, grant.library, caller_id, change, grant, previous_role)
         )
 
     async def account_id_of(self, shown: str) -> AccountId:

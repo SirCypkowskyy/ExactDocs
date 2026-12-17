@@ -9,7 +9,7 @@ from exactdocs.identity.ports.driven import FailedSignInLog
 logger = logging.getLogger(__name__)
 
 
-async def _clear_throttle(failures: FailedSignInLog, username: str) -> ThrottleReset:
+async def clear_throttle(failures: FailedSignInLog, username: str) -> ThrottleReset:
     """Drop a username's sign-in throttle count and every address remembered for it.
 
     The client addresses' own counts and other usernames' stay. A throttle that is busy or
@@ -23,10 +23,10 @@ async def _clear_throttle(failures: FailedSignInLog, username: str) -> ThrottleR
     Returns:
         ``cleared``, ``busy`` (the log skipped a step) or ``failed`` (a step raised).
     """
-    count = await _forget_throttle(
+    count = await forget_throttle(
         lambda: failures.forget(f"username:{username}"), "a username's count was not reset"
     )
-    remembered = await _forget_throttle(
+    remembered = await forget_throttle(
         lambda: failures.forget_remembered(username),
         "a username's remembered sign-ins were not forgotten",
     )
@@ -35,7 +35,7 @@ async def _clear_throttle(failures: FailedSignInLog, username: str) -> ThrottleR
     return "failed" if "failed" in outcomes else "busy" if "busy" in outcomes else "cleared"
 
 
-async def _forget_throttle(forget: Callable[[], Awaitable[bool]], what: str) -> ThrottleReset:
+async def forget_throttle(forget: Callable[[], Awaitable[bool]], what: str) -> ThrottleReset:
     """Await one of the throttle's forgets, reporting rather than raising a failure.
 
     Args:

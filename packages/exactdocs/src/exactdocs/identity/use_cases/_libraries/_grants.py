@@ -21,7 +21,7 @@ from exactdocs.identity.models import (
     SubjectKind,
 )
 from exactdocs.identity.use_cases._libraries._sharing import Sharing
-from exactdocs.identity.use_cases._listing import _contains
+from exactdocs.identity.use_cases._listing import contains
 from exactdocs_kernel import parse_sort, sorted_page
 
 
@@ -136,7 +136,7 @@ class ListLibraryGrantsUseCase:
         grants = [
             g
             for g in everyone
-            if _contains(g.subject, query.q)
+            if contains(g.subject, query.q)
             and (query.kind is None or g.kind in query.kind)
             and (query.role is None or g.role in query.role)
         ]

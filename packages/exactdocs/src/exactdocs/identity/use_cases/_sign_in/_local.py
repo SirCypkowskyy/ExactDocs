@@ -34,7 +34,7 @@ from exactdocs.identity.ports.driven import (
     SessionRepository,
 )
 from exactdocs.identity.ports.driving import Authenticate
-from exactdocs.identity.use_cases._sign_in._sessions import _record_activity, _start_session
+from exactdocs.identity.use_cases._sign_in._sessions import record_activity, start_session
 from exactdocs_kernel import Clock
 
 
@@ -171,7 +171,7 @@ class AuthenticateUseCase:
         if address and known:
             await self.failures.refund(address, now)
             await self.failures.remember_sign_in(known, self.clock.now())
-        await _record_activity(self.repository, account, now)
+        await record_activity(self.repository, account, now)
         return AccountSummary.from_model(account)
 
 
@@ -208,7 +208,7 @@ class SignInUseCase:
             The new session, with its secret token.
         """
         account = await self.authenticate(query, client=client)
-        return await _start_session(self.sessions, self.clock, account, previous_token)
+        return await start_session(self.sessions, self.clock, account, previous_token)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

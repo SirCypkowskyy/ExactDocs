@@ -22,14 +22,14 @@ from exactdocs.identity.models import (
     ExternalIdentity,
     Role,
     SignInRules,
-    access_username_candidates,
 )
 from exactdocs.identity.ports.driven import (
     AccessAssertionVerifier,
     AccountRepository,
     ExternalIdentityRepository,
 )
-from exactdocs.identity.use_cases._sign_in._sessions import _external_access_ended, _record_activity
+from exactdocs.identity.use_cases._sign_in._sessions import external_access_ended, record_activity
+from exactdocs.identity.use_cases._usernames import access_username_candidates
 from exactdocs_kernel import Clock
 
 logger = logging.getLogger(__name__)
@@ -87,7 +87,7 @@ class IdentifyAccessCallerUseCase:
             account = await self._person(self.policy, claims)
         if account is None:
             raise NotSignedInError
-        await _record_activity(self.accounts, account, self.clock.now())
+        await record_activity(self.accounts, account, self.clock.now())
         return AccountSummary.from_model(account)
 
     async def _service_account(self, policy: AccessPolicy, client_id: str) -> Account | None:
@@ -115,7 +115,7 @@ class IdentifyAccessCallerUseCase:
                 username.value,
             )
             return None
-        if account.is_disabled or await _external_access_ended(
+        if account.is_disabled or await external_access_ended(
             self.externals, account, self.clock.now()
         ):
             logger.info("Cloudflare Access: the account of service token %r is disabled", client_id)

@@ -1,8 +1,10 @@
 """How rules, grants and groups resolve to a role."""
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
 
+from exactdocs.identity.constants import ROLE_RULES_ACTION
 from exactdocs.identity.dtos import ExternalTokenIdentity
+from exactdocs.identity.errors import LastOperatorError, NotAnOperatorError
 from exactdocs.identity.models import (
     AccountId,
     ExternalClaims,
@@ -10,9 +12,11 @@ from exactdocs.identity.models import (
     LibraryRole,
     Memberships,
     Role,
+    RoleSnapshot,
     SignInPolicy,
     SignInRules,
-    effective_role,
+    instance_role_by_rules,
+    keeps_an_enabled_admin,
 )
 from exactdocs.identity.ports.driven import (
     AccountRepository,
@@ -22,7 +26,7 @@ from exactdocs.identity.ports.driven import (
 from exactdocs.identity.use_cases._role_rules._in_force import RoleRules
 
 
-def _sign_in_rules(
+def sign_in_rules(
     rules: RoleRules | None, policy: SignInPolicy, claims: ExternalClaims
 ) -> SignInRules:
     """Capture only static policy before the repository takes its write turn.
@@ -40,7 +44,7 @@ def _sign_in_rules(
     return SignInRules(configured=tuple(rules.configured()), policies=rules.policies)
 
 
-async def _policy_role(
+async def policy_role(
     rules: RoleRules | None, policy: SignInPolicy, claims: ExternalClaims
 ) -> Role:
     """Return the account role a provider's claims give: its ``admin_groups`` and the rules.
@@ -62,7 +66,7 @@ async def _policy_role(
     )
 
 
-async def _caller_memberships(
+async def caller_memberships(
     accounts: AccountRepository,
     externals: ExternalIdentityRepository,
     account_id: str,
@@ -97,7 +101,7 @@ async def _caller_memberships(
     return account.is_operator, await externals.memberships_of(account.id)
 
 
-async def _library_roles(
+async def library_roles(
     *,
     accounts: AccountRepository,
     externals: ExternalIdentityRepository,
@@ -127,7 +131,7 @@ async def _library_roles(
         The role on each library the account has one on, by lower-case library ID.
     """
     wanted = {library.casefold() for library in libraries}
-    caller = await _caller_memberships(accounts, externals, account_id, external_identity)
+    caller = await caller_memberships(accounts, externals, account_id, external_identity)
     if caller is None:
         return {}
     operator, memberships = caller
@@ -143,4 +147,52 @@ async def _library_roles(
         for library, role in (await rules.library_roles(memberships, wanted)).items():
             if library not in roles or role.rank > roles[library].rank:
                 roles[library] = role
+    return roles
+
+
+def effective_role(grants: Iterable[LibraryGrant]) -> LibraryRole | None:
+    """Return the highest role of the grants.
+
+    Args:
+        grants: The grants that apply to one account on one library.
+
+    Returns:
+        The highest role, or ``None`` without a grant.
+    """
+    return max((grant.role for grant in grants), key=lambda role: role.rank, default=None)
+
+
+def instance_roles_after_edit(
+    snapshot: RoleSnapshot,
+    *,
+    policy: SignInRules,
+    provider: str | None,
+    actor: AccountId,
+) -> dict[AccountId, Role]:
+    """Authorize the editor and compute one indivisible set of role changes.
+
+    Args:
+        snapshot: Proposed stored rules and current accounts and memberships.
+        policy: Configured rules and provider policies.
+        provider: Provider whose rule changed.
+        actor: Account requesting the edit.
+
+    Returns:
+        New roles for origin accounts at this provider.
+
+    Raises:
+        NotAnOperatorError: The editor lost access before acquiring the write turn.
+        LastOperatorError: The edit would leave no enabled operator.
+    """
+    if not any(a.id == actor and not a.is_disabled and a.is_operator for a in snapshot.accounts):
+        raise NotAnOperatorError(ROLE_RULES_ACTION)
+    rules = (*policy.configured, *snapshot.stored)
+    roles = {
+        account: instance_role_by_rules(rules, found, policy.policies)
+        for account, found in snapshot.memberships.items()
+        if found.provider == provider and provider in policy.policies
+    }
+    if not keeps_an_enabled_admin(snapshot.accounts, roles):
+        msg = "changing this rule would leave no enabled admin"
+        raise LastOperatorError(msg)
     return roles

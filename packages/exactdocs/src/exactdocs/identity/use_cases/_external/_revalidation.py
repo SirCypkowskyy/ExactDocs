@@ -22,7 +22,7 @@ from exactdocs.identity.ports.driven import (
     SignInProvider,
 )
 from exactdocs.identity.use_cases._role_rules._in_force import RoleRules
-from exactdocs.identity.use_cases._role_rules._resolution import _sign_in_rules
+from exactdocs.identity.use_cases._role_rules._resolution import sign_in_rules
 from exactdocs_kernel import Clock, SealedTextUnreadableError
 
 logger = logging.getLogger(__name__)
@@ -132,7 +132,7 @@ class RevalidateExternalAccountsUseCase:
                     next_check_at=now + policy.revalidate_every,
                     access_until=policy.access_until(now, refreshable=True),
                 ),
-                role_policy=_sign_in_rules(self.rules, policy, claims),
+                role_policy=sign_in_rules(self.rules, policy, claims),
                 groups=policy.stored_groups(claims.groups),
                 roles=claims.roles,
             )

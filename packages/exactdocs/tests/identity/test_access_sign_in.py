@@ -40,9 +40,9 @@ from exactdocs.identity.models import (
     AccountId,
     Role,
     Username,
-    access_username_candidates,
 )
 from exactdocs.identity.module import IdentityModule
+from exactdocs.identity.use_cases._usernames import access_username_candidates
 from exactdocs_kernel import SealedTextUnreadableError
 
 TEAM = "https://team.cloudflareaccess.com"

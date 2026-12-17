@@ -15,7 +15,7 @@ from exactdocs.identity.models import (
     SubjectKind,
 )
 from exactdocs.identity.ports.driven import AccessLog, LibraryGrantRepository, PrivateLibraries
-from exactdocs.identity.use_cases._libraries._events import _access_event
+from exactdocs.identity.use_cases._libraries._events import access_event
 from exactdocs_kernel import Clock
 
 
@@ -45,7 +45,7 @@ class ClaimLibraryUseCase:
             role=LibraryRole.CREATOR,
         )
         await self.log.record(
-            _access_event(
+            access_event(
                 self.clock, library, command.account_id, AccessChange.LIBRARY_CREATED, creator
             )
         )
@@ -74,7 +74,7 @@ class DropLibraryGrantsUseCase:
         library = command.library.casefold()
         await self.grants.clear(library)
         await self.log.record(
-            _access_event(self.clock, library, command.actor_id, AccessChange.LIBRARY_DELETED)
+            access_event(self.clock, library, command.actor_id, AccessChange.LIBRARY_DELETED)
         )
 
 

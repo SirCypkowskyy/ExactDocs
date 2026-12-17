@@ -19,7 +19,7 @@ from exactdocs_kernel import Clock
 logger = logging.getLogger(__name__)
 
 
-async def _record_activity(accounts: AccountRepository, account: Account, now: datetime) -> None:
+async def record_activity(accounts: AccountRepository, account: Account, now: datetime) -> None:
     """Record that the account was active at ``now``: at most one write per hour.
 
     Activity is a sign-in (a password, an identity provider) or a request authenticated as the
@@ -41,7 +41,7 @@ async def _record_activity(accounts: AccountRepository, account: Account, now: d
         logger.warning("could not record account activity")
 
 
-async def _start_session(
+async def start_session(
     sessions: SessionRepository,
     clock: Clock,
     account: AccountSummary,
@@ -81,7 +81,7 @@ async def _start_session(
     )
 
 
-async def _external_access_ended(
+async def external_access_ended(
     externals: ExternalIdentityRepository, account: Account, now: datetime
 ) -> bool:
     """Whether an external account's access has ended (``access_until`` passed, or no link).

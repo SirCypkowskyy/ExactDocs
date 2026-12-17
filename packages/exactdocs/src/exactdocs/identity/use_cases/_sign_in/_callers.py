@@ -20,7 +20,7 @@ from exactdocs.identity.ports.driven import (
     TokenRepository,
 )
 from exactdocs.identity.ports.driving import IdentifyAccessCaller, IdentifyCaller
-from exactdocs.identity.use_cases._sign_in._sessions import _external_access_ended, _record_activity
+from exactdocs.identity.use_cases._sign_in._sessions import external_access_ended, record_activity
 from exactdocs_kernel import Clock
 
 logger = logging.getLogger(__name__)
@@ -72,7 +72,7 @@ class IdentifyCallerUseCase:
         if (
             account is None
             or account.is_disabled
-            or await _external_access_ended(self.externals, account, now)
+            or await external_access_ended(self.externals, account, now)
         ):
             # Expired, or its account is gone or disabled. Disabling deletes the account's
             # sessions already; this also refuses one a sign-in racing the disable created.
@@ -82,7 +82,7 @@ class IdentifyCallerUseCase:
             raise NotSignedInError
         if now - session.last_used_at >= TOUCH_INTERVAL:
             await self.sessions.touch(token_hash, now)
-        await _record_activity(self.accounts, account, now)
+        await record_activity(self.accounts, account, now)
         return AccountSummary.from_model(account)
 
 
@@ -187,7 +187,7 @@ class IdentifyTokenUseCase:
         if (
             account is None
             or account.is_disabled
-            or await _external_access_ended(self.externals, account, now)
+            or await external_access_ended(self.externals, account, now)
         ):
             raise InvalidTokenError
         if found.last_used_at is None or now - found.last_used_at >= TOUCH_INTERVAL:
@@ -195,7 +195,7 @@ class IdentifyTokenUseCase:
                 await self.tokens.touch(token_hash, now)
             except Exception:  # ruff: ignore[blind-except] - bookkeeping must not break a valid token
                 logger.warning("could not record API token use")
-        await _record_activity(self.accounts, account, now)
+        await record_activity(self.accounts, account, now)
         return ApiTokenIdentity(
             **AccountSummary.from_model(account).model_dump(),
             token_id=found.id,

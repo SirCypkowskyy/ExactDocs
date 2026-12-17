@@ -12,7 +12,7 @@ from exactdocs.identity.models import (
 from exactdocs_kernel import Clock
 
 
-def _access_event(
+def access_event(
     clock: Clock,
     library: str,
     actor: str | None,

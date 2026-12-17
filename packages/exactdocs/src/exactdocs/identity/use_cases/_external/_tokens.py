@@ -11,16 +11,17 @@ from exactdocs.identity.errors import (
     NoLinkedAccountError,
     NotAllowedError,
 )
-from exactdocs.identity.models import Memberships, SignInPolicy, username_candidates
+from exactdocs.identity.models import Memberships, SignInPolicy
 from exactdocs.identity.ports.driven import (
     AccountRepository,
     ExternalIdentityRepository,
     SignInProvider,
 )
-from exactdocs.identity.use_cases._external._providers import _configured
+from exactdocs.identity.use_cases._external._providers import configured
 from exactdocs.identity.use_cases._role_rules._in_force import RoleRules
-from exactdocs.identity.use_cases._role_rules._resolution import _policy_role
-from exactdocs.identity.use_cases._sign_in._sessions import _record_activity
+from exactdocs.identity.use_cases._role_rules._resolution import policy_role
+from exactdocs.identity.use_cases._sign_in._sessions import record_activity
+from exactdocs.identity.use_cases._usernames import username_candidates
 from exactdocs_kernel import Clock
 
 logger = logging.getLogger(__name__)
@@ -69,7 +70,7 @@ class IdentifyExternalTokenUseCase:
             NotAllowedError: The provider puts the person in no allowed group.
             NoLinkedAccountError: No account is linked, and the provider creates none.
         """
-        adapter, policy = _configured(self.providers, self.policies, provider)
+        adapter, policy = configured(self.providers, self.policies, provider)
         claims = await adapter.verify_id_token(token)
         link = await self.externals.get(claims.issuer, claims.subject)
         account = None if link is None else await self.accounts.get_by_id(link.account_id)
@@ -83,7 +84,7 @@ class IdentifyExternalTokenUseCase:
         if link is None and not policy.auto_create_users:
             logger.info("MCP OAuth through %s refused: no account is linked", policy.name)
             raise NoLinkedAccountError
-        role = await _policy_role(self.rules, policy, claims)
+        role = await policy_role(self.rules, policy, claims)
         memberships = Memberships(
             provider=policy.name, groups=policy.stored_groups(claims.groups), roles=claims.roles
         )
@@ -91,7 +92,7 @@ class IdentifyExternalTokenUseCase:
             # A linked identity only signs in: the account's own role and groups stand.
             role, memberships = account.role, await self.externals.memberships_of(account.id)
         if account is not None:
-            await _record_activity(self.accounts, account, self.clock.now())
+            await record_activity(self.accounts, account, self.clock.now())
             caller = AccountSummary(
                 id=account.id,
                 username=account.username.value,

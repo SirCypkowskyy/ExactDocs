@@ -25,8 +25,8 @@ from exactdocs.identity.ports.driven import (
     TokenRepository,
 )
 from exactdocs.identity.ports.driving import Authenticate
-from exactdocs.identity.use_cases._accounts._lookup import _find_account
-from exactdocs.identity.use_cases._sign_in._throttle import _clear_throttle, _forget_throttle
+from exactdocs.identity.use_cases._accounts._lookup import find_account
+from exactdocs.identity.use_cases._sign_in._throttle import clear_throttle, forget_throttle
 from exactdocs_kernel import Clock
 
 
@@ -74,7 +74,7 @@ class ResetPasswordUseCase:
         Raises:
             ExternalAccountError: The account signs in through an identity provider.
         """
-        account = await _find_account(
+        account = await find_account(
             self.accounts, account_id=command.id, username=command.username
         )
         if account.is_external:
@@ -83,7 +83,7 @@ class ResetPasswordUseCase:
         await self.accounts.set_password_hash(account.id, password_hash)
         await self.sessions.delete_for_account(account.id)
         await self.tokens.delete_for_account(account.id)
-        throttle = await _clear_throttle(self.failures, str(account.username))
+        throttle = await clear_throttle(self.failures, str(account.username))
         return PasswordReset(account=AccountSummary.from_model(account), throttle=throttle)
 
 
@@ -151,17 +151,17 @@ class ChangePasswordUseCase:
             stored.id, keep=hash_token(session_token) if session_token else None
         )
         username = stored.username.value
-        await _clear_throttle(self.failures, username)
+        await clear_throttle(self.failures, username)
         if client:
             known = known_sign_in_key(stored.username, address_key(client))
-            await _forget_throttle(
+            await forget_throttle(
                 lambda: _remember(self.failures, known, self.clock.now()),
                 "the address the password was changed from is not remembered",
             )
 
 
 async def _remember(failures: FailedSignInLog, key: str, now: datetime) -> bool:
-    """Remember a successful sign-in, in the shape ``_forget_throttle`` reports on.
+    """Remember a successful sign-in, in the shape ``forget_throttle`` reports on.
 
     Args:
         failures: The sign-in throttle.

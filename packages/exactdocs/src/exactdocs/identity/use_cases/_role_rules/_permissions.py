@@ -16,7 +16,7 @@ from exactdocs.identity.ports.driven import (
     LibraryGrantRepository,
 )
 from exactdocs.identity.use_cases._role_rules._in_force import RoleRules
-from exactdocs.identity.use_cases._role_rules._resolution import _caller_memberships, _library_roles
+from exactdocs.identity.use_cases._role_rules._resolution import caller_memberships, library_roles
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -41,7 +41,7 @@ class ResolveLibraryRolesUseCase:
         Returns:
             Library ID to role.
         """
-        roles = await _library_roles(
+        roles = await library_roles(
             accounts=self.accounts,
             externals=self.externals,
             grants=self.grants,
@@ -75,7 +75,7 @@ class CanCreateLibraryUseCase:
         Returns:
             Whether the valid caller is an operator or matches the creation policy.
         """
-        caller = await _caller_memberships(
+        caller = await caller_memberships(
             self.accounts, self.externals, query.account_id, query.external_identity
         )
         if caller is None:
@@ -101,7 +101,7 @@ class GetMembershipsUseCase:
     """Current stored provider groups for ordinary credentials."""
 
     async def __call__(self, query: MembershipsQuery) -> AccountMemberships | None:
-        """Resolve the caller's role and groups as library roles do (``_caller_memberships``).
+        """Resolve the caller's role and groups as library roles do (``caller_memberships``).
 
         Args:
             query: The stable caller and optional verified OAuth principal.
@@ -109,7 +109,7 @@ class GetMembershipsUseCase:
         Returns:
             The role and the groups; ``None`` for a disabled or unknown account.
         """
-        caller = await _caller_memberships(
+        caller = await caller_memberships(
             self.accounts, self.externals, query.account_id, query.external_identity
         )
         if caller is None:

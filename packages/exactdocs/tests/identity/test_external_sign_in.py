@@ -83,13 +83,13 @@ from exactdocs.identity.models import (
     SignInPolicy,
     SignInRules,
     Username,
-    safe_return_to,
-    username_candidates,
 )
 from exactdocs.identity.module import IdentityModule
 from exactdocs.identity.ports import AccountRepository, ExternalIdentityRepository
 from exactdocs.identity.ports.driven import LinkOutcome
 from exactdocs.identity.use_cases._external import _tokens as external_tokens
+from exactdocs.identity.use_cases._external._providers import safe_return_to
+from exactdocs.identity.use_cases._usernames import username_candidates
 from exactdocs_kernel import SealedTextUnreadableError
 
 ISSUER = "https://idp.example.com"

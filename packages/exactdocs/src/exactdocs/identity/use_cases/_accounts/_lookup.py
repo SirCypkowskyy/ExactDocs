@@ -5,7 +5,7 @@ from exactdocs.identity.models import Account, AccountId, Username
 from exactdocs.identity.ports.driven import AccountRepository
 
 
-async def _find_account(
+async def find_account(
     accounts: AccountRepository, *, account_id: str | None, username: str | None
 ) -> Account:
     """Return the account an operator named, by its id or by its username.
