@@ -7,18 +7,13 @@ import asyncio
 import logging
 import math
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
-from contextlib import AbstractContextManager, nullcontext, suppress
+from contextlib import suppress
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from functools import partial
 
 from exactdocs.retrieval.constants import (
-    AGENT_CHUNK_CHARS,
-    AGENT_LIST_LIMIT,
-    AGENT_READ_CHARS,
-    AGENT_SEARCH_LIMIT,
     AGENT_STAGE,
-    AGENT_STEP_ARGUMENT_CHARS,
     AGENTIC_ANSWER_CACHE,
     ANSWER_STAGE,
     BM25_SIMILARITY,
@@ -28,7 +23,6 @@ from exactdocs.retrieval.constants import (
     DEFAULT_BM25_CACHE_THRESHOLD,
     DEFAULT_EMBEDDING_BATCH,
     DEFAULT_SEARCH_LIMIT,
-    EXTERNAL_HIT_MARGIN,
     EXTERNAL_PAGE,
     EXTERNAL_WRITE_ATTEMPTS,
     EXTERNAL_WRITE_RETRY_SECONDS,
@@ -39,10 +33,8 @@ from exactdocs.retrieval.constants import (
     HYDE_TIMEOUT,
     MAX_ANSWER_CHARS,
     MAX_ANSWER_LIBRARIES,
-    MAX_EXPLORED_STEPS,
     MAX_JUSTIFICATION_CHARS,
     MAX_QUOTE_CHARS,
-    MAX_RESOLVED,
     MAX_SEARCHED_LIBRARIES,
     NO_VECTOR_STORE,
     PATH_PREFIX_POOL,
@@ -50,7 +42,6 @@ from exactdocs.retrieval.constants import (
     QUERY_DOCS,
     QUERY_DOCS_CANDIDATES,
     QUERY_EMBEDDING_TIMEOUT,
-    QUERY_HITS_CAP,
     READ_BEFORE_STOP,
     RERANKED_SEARCH_LIMIT,
     RRF_DEPTH,
@@ -69,7 +60,6 @@ from exactdocs.retrieval.constants import (
 )
 from exactdocs.retrieval.dtos import (
     AccountRetrievalOut,
-    AiUsageOut,
     AnswerAvailabilityOut,
     AnswerLibraryOut,
     AnswerQuery,
@@ -78,7 +68,6 @@ from exactdocs.retrieval.dtos import (
     AnswerUsageOut,
     ArticleOutlineOut,
     ArticleOutlineQuery,
-    BudgetOut,
     ChunkHeadingOut,
     ChunkOut,
     ChunkSetsOut,
@@ -87,27 +76,14 @@ from exactdocs.retrieval.dtos import (
     CoverageOut,
     DiscardPendingChunksCommand,
     DocSectionOut,
-    EmbedBatchCommand,
-    EmbeddedBatchOut,
-    EmbeddingEstimateOut,
-    EmbeddingPlanOut,
-    EmbeddingProgressOut,
-    EmbeddingSpaceOut,
-    EmbeddingSpaceProgressOut,
-    EmbedVersionCommand,
-    ExternalIndexScope,
-    FinishedEmbeddingOut,
-    FinishEmbeddingCommand,
     ForgetLibraryCommand,
     GetAccountRetrievalQuery,
     GetChunkSetsQuery,
     GetLibraryRetrievalQuery,
-    IndexDriftOut,
     IndexedManifestOut,
     IndexManifestCommand,
     LibraryBudgets,
     LibraryFacetOut,
-    LibraryMatchOut,
     LibraryRetrievalOut,
     LibrarySearchResultOut,
     ListModeRulesQuery,
@@ -115,26 +91,19 @@ from exactdocs.retrieval.dtos import (
     ModeRulesOut,
     ModesOut,
     ModeStatusOut,
-    OpenEmbeddingSpaceCommand,
     PrunedHypothesesOut,
     QueryDocsQuery,
     QueryDocsResult,
     RankedChunkOut,
     ReadChunkQuery,
     RebuiltIndexOut,
-    RebuiltVersionsOut,
     RemoveChunksCommand,
     RemovedChunks,
     RemoveModeRuleCommand,
-    ResolvedLibraryOut,
-    ResolveLibraryIdQuery,
-    ResolveLibraryIdResult,
-    ResolveLibraryNameQuery,
     RetagArticlesCommand,
     RetaggedChunks,
     RetrievalOut,
     SaveModeRuleCommand,
-    ScopeUsageOut,
     SearchAllQuery,
     SearchAllResult,
     SearchDocsQuery,
@@ -145,21 +114,13 @@ from exactdocs.retrieval.dtos import (
     SetAccountRetrievalCommand,
     SetChunkOut,
     SetLibraryRetrievalCommand,
-    SpendHistoryEntryOut,
-    SpendHistoryOut,
-    SpendHistoryQuery,
-    SpentOut,
-    UnembeddedVersionsOut,
-    UnembeddedVersionsQuery,
     VectorStoreStateOut,
     VersionChunkCounts,
     VersionChunksOut,
-    VersionRefOut,
 )
 from exactdocs.retrieval.errors import (
     AgentCacheError,
     AgentStoppedError,
-    AiBudgetReachedError,
     ArticleNotFoundError,
     ChunkNotFoundError,
     ConfiguredModeRuleError,
@@ -194,21 +155,16 @@ from exactdocs.retrieval.models import (
     AgentCacheLookup,
     AgentCacheScope,
     AgentPick,
-    AgentRead,
     AgentRun,
     AiCaller,
     AnswerCitation,
     AnswerDraft,
     AnswerUsage,
-    ArticleEntry,
-    ArticleText,
     BudgetLimit,
     Budgets,
     CachedAgentAnswer,
     CachedPick,
     CachedQuestion,
-    Candidate,
-    CatalogLibrary,
     Chunk,
     ChunkHeading,
     ChunkId,
@@ -219,10 +175,8 @@ from exactdocs.retrieval.models import (
     DocTarget,
     DriftKind,
     EmbeddedTexts,
-    EmbeddingSkip,
     EmbeddingSpace,
     EmbeddingSpaceId,
-    EmbeddingSpec,
     FallbackReason,
     GuidanceFiles,
     HeldVersion,
@@ -235,27 +189,20 @@ from exactdocs.retrieval.models import (
     LlmStep,
     ManifestChunk,
     ManifestHit,
-    ManifestPaths,
     ManifestStatus,
     ModeChoice,
-    ModelPrice,
     ModelRef,
     ModelRole,
     ModeRegistry,
     ModeRule,
     ModeRuleKind,
     ModeSource,
-    NameMatch,
     NativeRanking,
-    Outline,
     Packed,
-    PendingChunks,
     PipelineAnswer,
     PipelineRequest,
     ProviderProfile,
     QuotedPhrases,
-    ReachedBudget,
-    RebuiltIndex,
     RebuiltVersions,
     RepoGuidance,
     RerankLimits,
@@ -263,25 +210,17 @@ from exactdocs.retrieval.models import (
     ResultGrouping,
     RetrievalMode,
     SearchableVersion,
-    SearchEngine,
     SearchHit,
-    SearchIndexState,
     SectionRef,
     SpaceState,
-    SpendEntry,
-    SpendHistorySpan,
-    SpendKey,
     SpendWindow,
     StoredChunk,
     TagFilter,
     TagMatch,
     TextQuery,
     ThinkingLevel,
-    VectorCoverage,
     VectorHit,
     VersionDrift,
-    as_float32,
-    checked_vector,
     convex_fusion,
     convex_fusion_across_manifests,
     default_token_budget,
@@ -300,7 +239,6 @@ from exactdocs.retrieval.ports.driven import (
     AnswerProgress,
     ArticleSuggestions,
     ArticleTitles,
-    CallRates,
     CandidateJudge,
     ChunkRepository,
     DefaultVersions,
@@ -315,42 +253,37 @@ from exactdocs.retrieval.ports.driven import (
     LibraryModes,
     LibraryVersions,
     ModelRoles,
-    ModeSettings,
     NativeHybrid,
     NativeRerank,
-    Prices,
     RenamedPaths,
     Reranker,
     RetrievalPipeline,
     SearchableVersions,
     SearchBackend,
-    Searchers,
     SearchIndex,
     SearchIndexMaintenance,
     SearchSpan,
     SearchTracer,
-    SpendLedger,
     StoredVectors,
     VectorBackend,
     VectorIndex,
     VersionArticles,
 )
 from exactdocs.retrieval.use_cases._agentic import caller_audience, model_markdown, model_text
-from exactdocs.retrieval.use_cases._embedding import (
-    EmbeddingTarget,
-    current_space,
-    embedding_text,
-)
+from exactdocs.retrieval.use_cases._answering import LibrariesScope, VersionBrowser
+from exactdocs.retrieval.use_cases._caches import NoAgentAnswerCache, NoHypothesisCache
+from exactdocs.retrieval.use_cases._embedding import EmbeddingTarget, current_space
 from exactdocs.retrieval.use_cases._index_rows import article_chunk_rows, index_entry
 from exactdocs.retrieval.use_cases._languages import language_first
-from exactdocs.retrieval.use_cases._modes import allowed_modes, pick_reranker
-from exactdocs.retrieval.use_cases._name_match import name_match, named_library, rank_matches
+from exactdocs.retrieval.use_cases._mode_rules import ModePolicy
+from exactdocs.retrieval.use_cases._modes import pick_reranker
 from exactdocs.retrieval.use_cases._outline import outline
 from exactdocs.retrieval.use_cases._providers import AiProviders, without_thinking
 from exactdocs.retrieval.use_cases._response_size import section_cost, text_budget
 from exactdocs.retrieval.use_cases._results import article_groups, leading_hit, reorder, weak_match
 from exactdocs.retrieval.use_cases._search_text import SearchText
-from exactdocs.retrieval.use_cases._spend import embedding_spend, estimated_usd, spend_entries
+from exactdocs.retrieval.use_cases._spending import AiSpend, PriceBook
+from exactdocs.retrieval.use_cases._tracing import UnrecordedAgentReads, UntracedSearches
 from exactdocs_kernel import NOTICE, Clock, SystemClock, inside, respelled, respelled_note
 
 logger = logging.getLogger(__package__)
@@ -452,72 +385,6 @@ async def _asked_version(
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _UntracedSpan:
-    """Implements ``ports.driven.SearchSpan`` by recording nothing."""
-
-    def answered_by(self, mode: str) -> None:
-        """Record nothing.
-
-        Args:
-            mode: The mode that answered.
-        """
-        del mode
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class UnrecordedAgentReads:
-    """Implements ``ports.driven.AgentReads`` by recording nothing (no trace is kept)."""
-
-    def record(self, read: AgentRead) -> None:
-        """Record nothing.
-
-        Args:
-            read: The read.
-        """
-        del read
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class UntracedSearches:
-    """Implements ``ports.driven.SearchTracer`` by recording nothing (telemetry is off)."""
-
-    def span(
-        self, name: str, *, mode: str, query: str | None = None, **attributes: str | None
-    ) -> AbstractContextManager[SearchSpan]:
-        """Open nothing.
-
-        Args:
-            name: The search, or the search and its stage after a dot.
-            mode: The retrieval mode the search runs in.
-            query: The query text.
-            attributes: Further labels.
-
-        Returns:
-            A context manager that does nothing.
-        """
-        del name, mode, query, attributes
-        return nullcontext(_UntracedSpan())
-
-    def fallback(self, *, mode: str, reason: str) -> None:
-        """Count nothing.
-
-        Args:
-            mode: The mode that answered.
-            reason: Why it did.
-        """
-        del mode, reason
-
-    def cache_hit(self, *, cache: str, mode: str) -> None:
-        """Count nothing.
-
-        Args:
-            cache: Which cache.
-            mode: The mode that answered.
-        """
-        del cache, mode
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class Bm25Pipeline:
     """Implements ``ports.driven.RetrievalPipeline`` for ``bm25``: the full-text index alone."""
 
@@ -544,637 +411,6 @@ class Bm25Pipeline:
             reranked=0,
             complete=len(found) <= request.limit,
         )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class NoSpendLedger:
-    """Implements ``ports.driven.SpendLedger`` for a build that records nothing (tests)."""
-
-    async def add(self, entries: Sequence[SpendEntry]) -> None:
-        """Record nothing.
-
-        Args:
-            entries: The usage.
-        """
-        del entries
-
-    async def get(self, keys: Sequence[SpendKey]) -> dict[SpendKey, SpendEntry]:
-        """Read nothing.
-
-        Args:
-            keys: The rows.
-
-        Returns:
-            No rows: nothing was spent.
-        """
-        del keys
-        return {}
-
-    async def since(self, first: date) -> list[SpendEntry]:
-        """Read nothing.
-
-        Args:
-            first: The earliest window start.
-
-        Returns:
-            No rows.
-        """
-        del first
-        return []
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class NoHypothesisCache:
-    """Implements ``ports.driven.HypotheticalAnswerCache`` for a build that keeps none."""
-
-    async def get(self, key: HydeKey) -> str | None:
-        """Find nothing.
-
-        Args:
-            key: The key.
-
-        Returns:
-            ``None``.
-        """
-        del key
-        return None
-
-    async def put(self, key: HydeKey, answer: str, at: datetime) -> None:
-        """Keep nothing.
-
-        Args:
-            key: The key.
-            answer: The answer.
-            at: When it was written.
-        """
-        del key, answer, at
-
-    async def forget(self, manifest_ids: Collection[str]) -> int:
-        """Delete nothing.
-
-        Args:
-            manifest_ids: The manifests.
-
-        Returns:
-            0.
-        """
-        del manifest_ids
-        return 0
-
-    async def prune(self, written_before: datetime, keep_models: Collection[str]) -> int:
-        """Delete nothing.
-
-        Args:
-            written_before: The cutoff.
-            keep_models: The models kept.
-
-        Returns:
-            0.
-        """
-        del written_before, keep_models
-        return 0
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class NoAgentAnswerCache:
-    """Implements ``ports.driven.AgentAnswerCache`` for a build that keeps none."""
-
-    async def scoped(self, scope: AgentCacheScope) -> Sequence[CachedAgentAnswer]:
-        """Find nothing.
-
-        Args:
-            scope: The scope.
-
-        Returns:
-            Nothing.
-        """
-        del scope
-        return ()
-
-    async def put(self, answer: CachedAgentAnswer) -> None:
-        """Keep nothing.
-
-        Args:
-            answer: The answer.
-        """
-        del answer
-
-    async def forget(self, manifest_ids: Collection[str]) -> int:
-        """Delete nothing.
-
-        Args:
-            manifest_ids: The manifests.
-
-        Returns:
-            0.
-        """
-        del manifest_ids
-        return 0
-
-    async def forget_library(self, library: str) -> int:
-        """Delete nothing.
-
-        Args:
-            library: The library.
-
-        Returns:
-            0.
-        """
-        del library
-        return 0
-
-    async def prune(
-        self, written_before: datetime, keep_models: Collection[str], keep_similarity: str
-    ) -> int:
-        """Delete nothing.
-
-        Args:
-            written_before: The cutoff.
-            keep_models: The models kept.
-            keep_similarity: The space kept.
-
-        Returns:
-            0.
-        """
-        del written_before, keep_models, keep_similarity
-        return 0
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class PriceBook:
-    """Prices models: the operator's price for a ``<profile>:<model>``, else the bundled list.
-
-    In-process models (``local``) cost nothing; their tokens are still recorded, but count toward
-    no token budget (``SpendEntry.local_tokens``). Never fetched over the network.
-    """
-
-    listed: Prices | None = None
-    """The bundled price list; without it only overrides and free kinds are priced."""
-    overrides: Mapping[str, ModelPrice] = field(default_factory=dict)
-    """The operator's prices (``[ai.prices."<profile>:<model>"]``)."""
-
-    def price(self, ref: ModelRef, profile_kind: str) -> ModelPrice | None:
-        """Find a model's price.
-
-        Args:
-            ref: The model, ``<profile>:<model>``.
-            profile_kind: Its profile's kind.
-
-        Returns:
-            The price, or ``None`` when nobody knows it.
-        """
-        if (override := self.overrides.get(str(ref))) is not None:
-            return override
-        if profile_kind in FREE_PROFILE_KINDS:
-            return ModelPrice(input_usd_per_million=0.0)
-        if self.listed is None:
-            return None
-        listed_input = self.listed.input_usd_per_million(profile_kind, ref.model)
-        if listed_input is None:
-            return None
-        listed_output = self.listed.output_usd_per_million(profile_kind, ref.model)
-        return ModelPrice(
-            input_usd_per_million=listed_input, output_usd_per_million=listed_output or 0.0
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class AiSpend:
-    """Records what AI calls spend and enforces the budgets and the LLM search rate limit.
-
-    One ledger for everything (docs/decisions/ai-retrieval/cost.md, *Cost and budgets*): LLM agents
-    write to it through the harness ``SpendLimits`` (its ``BatchSpendStore`` adapter), the
-    embedding job and rerank calls through ``record``. Every check runs before the call or batch,
-    so a burst can overshoot by the calls already in flight. A limit never fails a search: it
-    skips the step, and the result says why.
-    """
-
-    ledger: SpendLedger
-    """The ``retrieval_ai_spend`` rows."""
-    budgets: Budgets = field(default_factory=Budgets)
-    """The limits; none by default."""
-    rates: CallRates | None = None
-    """Counts LLM searches per caller; without it they are not rate limited."""
-    prices: PriceBook = field(default_factory=PriceBook)
-    """Prices what is recorded."""
-    clock: Clock = field(default_factory=SystemClock)
-    """Decides the UTC windows."""
-    library_modes: LibraryModes | None = None
-    """Each library's own budgets; without it only the instance's limits apply."""
-
-    async def own_budgets(self, library: str) -> tuple[BudgetLimit, ...]:
-        """Read a library's own budgets.
-
-        Args:
-            library: The library ID, any letter case.
-
-        Returns:
-            Its budgets; none without ``library_modes``.
-        """
-        if self.library_modes is None:
-            return ()
-        return (await self.library_modes.ai_of(library)).budgets
-
-    async def all_own_budgets(self) -> Mapping[str, tuple[BudgetLimit, ...]]:
-        """Read every library's own budgets at once.
-
-        Returns:
-            Each library's budgets that has some, by case-folded ID; none without
-            ``library_modes``.
-        """
-        return {} if self.library_modes is None else await self.library_modes.budgets()
-
-    async def limits_for(
-        self, scopes: Sequence[tuple[str, str]], own: Sequence[BudgetLimit] | None = None
-    ) -> Budgets:
-        """Find the limits a call that counts to these scopes is checked against.
-
-        Args:
-            scopes: (kind, ID) of each scope a call would count to.
-            own: The library's own budgets as already read; ``None`` reads them.
-
-        Returns:
-            The instance's limits, with the library's own applied where they are tighter.
-        """
-        if own is None:
-            library = next((i for kind, i in scopes if kind == SPEND_SCOPE_LIBRARY), None)
-            own = () if library is None else await self.own_budgets(library)
-        return self.budgets.for_library(own)
-
-    async def reached(
-        self, scopes: Sequence[tuple[str, str]], own: Sequence[BudgetLimit] | None = None
-    ) -> ReachedBudget | None:
-        """Find a limit one of these scopes has used up now.
-
-        Args:
-            scopes: (kind, ID) of each scope a call would count to.
-            own: The library's own budgets as already read; ``None`` reads them.
-
-        Returns:
-            The limit, or ``None`` when the call may be made.
-        """
-        now = self.clock.now()
-        budgets = await self.limits_for(scopes, own)
-        keys = budgets.keys(scopes, now)
-        if not keys:
-            return None
-        return budgets.reached(scopes, await self.ledger.get(keys), now)
-
-    def budgets_for(self, ai: LibraryAi) -> Budgets:
-        """Give the budgets an LLM step of a library runs within (``agent_limits``).
-
-        The tighter of the library's own limits and the instance's apply, so the harness check
-        inside the agent (HyDE's writer, the agentic explorer) sees the same limits as
-        ``llm_step`` before it.
-
-        Args:
-            ai: The library's overrides, as read for the search.
-
-        Returns:
-            The instance's limits, with the library's own applied where they are tighter.
-        """
-        return self.budgets.for_library(ai.budgets)
-
-    async def llm_step(
-        self, caller: AiCaller, own: Sequence[BudgetLimit] | None = None
-    ) -> FallbackReason | None:
-        """Decide whether a search may run its LLM step now (and count it if so).
-
-        Args:
-            caller: The library and the account searching.
-            own: The library's own budgets as already read; ``None`` reads them.
-
-        Returns:
-            ``llm_budget_reached`` or ``llm_rate_limited`` when the step must be skipped, else
-            ``None``. A search refused for its budget is not counted against the rate limit.
-        """
-        if await self.reached(caller.scopes(), own) is not None:
-            return FallbackReason.LLM_BUDGET_REACHED
-        limit = self.budgets.llm_searches_per_minute
-        if (
-            limit is not None
-            and self.rates is not None
-            and not await self.rates.allow(caller.rate_key, limit, self.clock.now())
-        ):
-            return FallbackReason.LLM_RATE_LIMITED
-        return None
-
-    async def paid_call(
-        self, caller: AiCaller, own: Sequence[BudgetLimit] | None = None
-    ) -> FallbackReason | None:
-        """Decide whether a paid call that is not an LLM search (a rerank) may be made now.
-
-        Args:
-            caller: The library and the account searching.
-            own: The library's own budgets as already read; ``None`` reads them.
-
-        Returns:
-            ``llm_budget_reached`` when a limit is used up, else ``None``.
-        """
-        if await self.reached(caller.scopes(), own) is not None:
-            return FallbackReason.LLM_BUDGET_REACHED
-        return None
-
-    async def embedding_batch(self, library: str) -> None:
-        """Refuse the next embedding batch of a library if a budget it counts to is used up.
-
-        Args:
-            library: The library being embedded.
-
-        Raises:
-            AiBudgetReachedError: The embedding, instance or library budget is used up; the job
-                stops and is queued again when the window resets.
-        """
-        reached = await self.reached(AiCaller(library=library).embedding_scopes())
-        if reached is not None:
-            limit = reached.limit
-            period = "daily" if limit.window is SpendWindow.DAY else "monthly"
-            what = f"the {period} {limit.scope_kind} budget"
-            raise AiBudgetReachedError(what, reached.resets_at)
-
-    async def record(
-        self,
-        scopes: Sequence[tuple[str, str]],
-        *,
-        ref: ModelRef,
-        profile_kind: str,
-        input_tokens: int,
-        output_tokens: int = 0,
-        requests: int = 1,
-    ) -> None:
-        """Record a call that ran outside an agent (a rerank, a query embedding).
-
-        A ``local`` model's tokens are recorded as ``local_tokens``: shown in the usage, never
-        counted toward a token budget.
-
-        Args:
-            scopes: (kind, ID) of each scope it counts to.
-            ref: The model called.
-            profile_kind: Its profile's kind.
-            input_tokens: Tokens the provider reported sending.
-            output_tokens: Tokens it reported receiving.
-            requests: Calls made.
-        """
-        await self.ledger.add(
-            spend_entries(
-                self.clock.now(),
-                scopes,
-                input_tokens=input_tokens,
-                output_tokens=output_tokens,
-                requests=requests,
-                price=self.prices.price(ref, profile_kind),
-                local=profile_kind in FREE_PROFILE_KINDS,
-            )
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class GetAiUsageUseCase:
-    """Implements ``ports.driving.GetAiUsage``."""
-
-    spend: AiSpend
-    """The ledger and the budgets."""
-
-    async def __call__(self) -> AiUsageOut:
-        """Read this month's rows and set each scope's budgets against them.
-
-        Returns:
-            The instance and the embedding budget, then every library and user, by ID.
-        """
-        now = self.spend.clock.now()
-        month = SpendWindow.MONTH.start(now)
-        today = SpendWindow.DAY.start(now)
-        rows = {row.key: row for row in await self.spend.ledger.since(month)}
-        own = await self.spend.all_own_budgets()  # every library's, in one read
-        spenders = {(k.scope_kind, k.scope_id) for k in rows}
-        spent_libraries = {i.casefold() for kind, i in spenders if kind == SPEND_SCOPE_LIBRARY}
-        # A library with budgets of its own is listed even before it spends anything.
-        spenders |= {(SPEND_SCOPE_LIBRARY, i) for i in own if i not in spent_libraries}
-        scopes: dict[tuple[str, str], None] = {
-            (SPEND_SCOPE_INSTANCE, SPEND_INSTANCE_ID): None,
-            (SPEND_SCOPE_EMBEDDING, SPEND_INSTANCE_ID): None,
-        }
-        for scope in sorted(spenders):
-            scopes.setdefault(scope, None)
-        return AiUsageOut(
-            at=now,
-            llm_searches_per_minute=self.spend.budgets.llm_searches_per_minute,
-            scopes=[
-                self._scope(kind, scope_id, rows, today, month, now, own)
-                for kind, scope_id in scopes
-            ],
-        )
-
-    def _scope(
-        self,
-        kind: str,
-        scope_id: str,
-        rows: Mapping[SpendKey, SpendEntry],
-        today: date,
-        month: date,
-        now: datetime,
-        own: Mapping[str, tuple[BudgetLimit, ...]],
-    ) -> ScopeUsageOut:
-        """Show one scope.
-
-        Args:
-            kind: The scope kind.
-            scope_id: The scope ID.
-            rows: This month's rows.
-            today: Today's window start.
-            month: This month's window start.
-            now: When the rows were read.
-            own: Every library's own budgets, by case-folded library ID.
-
-        Returns:
-            Its spend today and this month, and its budgets (a library's own applied, and shown
-            where the instance's lower limit applies instead).
-        """
-
-        def row(window: SpendWindow, start: date) -> SpendEntry:
-            """Find a window's row.
-
-            Args:
-                window: Day or month.
-                start: The window's first day.
-
-            Returns:
-                Its totals; zero when it has none.
-            """
-            key = SpendKey(scope_kind=kind, scope_id=scope_id, window=window, window_start=start)
-            return rows.get(key) or SpendEntry.empty(key)
-
-        spent = {
-            SpendWindow.DAY: row(SpendWindow.DAY, today),
-            SpendWindow.MONTH: row(SpendWindow.MONTH, month),
-        }
-        budgets = self.spend.budgets
-        mine: tuple[BudgetLimit, ...] = ()
-        if kind == SPEND_SCOPE_LIBRARY:
-            mine = own.get(scope_id.casefold(), ())
-            budgets = budgets.for_library(mine)
-        return ScopeUsageOut(
-            scope=kind,
-            id=scope_id,
-            day=SpentOut.from_model(spent[SpendWindow.DAY]),
-            month=SpentOut.from_model(spent[SpendWindow.MONTH]),
-            budgets=[
-                BudgetOut.from_model(
-                    limit,
-                    spent[limit.window],
-                    now,
-                    next((m for m in mine if m.window is limit.window), None),
-                )
-                for limit in budgets.limits
-                if limit.scope_kind == kind
-            ],
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class GetSpendHistoryUseCase:
-    """Implements ``ports.driving.GetSpendHistory``."""
-
-    spend: AiSpend
-    """The ledger, and the clock that says which day today is."""
-
-    async def __call__(self, query: SpendHistoryQuery) -> SpendHistoryOut:
-        """Read the scope's rows of the range in one read and fill the windows without one.
-
-        Args:
-            query: The scope, the window and the range.
-
-        Returns:
-            One entry per window, oldest first.
-        """
-        span = SpendHistorySpan.of(
-            scope_kind=query.scope,
-            scope_id=query.id,
-            window=query.window,
-            first=query.first,
-            last=query.last,
-            today=SpendWindow.DAY.start(self.spend.clock.now()),
-        )
-        keys = span.keys()
-        rows = await self.spend.ledger.get(keys)
-        return SpendHistoryOut(
-            scope=query.scope,
-            id=span.scope_id,
-            window=span.window,
-            first=span.first,
-            last=span.last,
-            entries=[
-                SpendHistoryEntryOut.from_model(rows.get(key) or SpendEntry.empty(key))
-                for key in keys
-            ],
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class NoModeSettings:
-    """Implements ``ports.driven.ModeSettings`` for a process that stores none (tests, evals)."""
-
-    async def rules(self) -> Sequence[ModeRule]:
-        """Read nothing.
-
-        Returns:
-            No rule.
-        """
-        return ()
-
-    async def save_rule(self, rule: ModeRule) -> None:
-        """Store nothing.
-
-        Args:
-            rule: The rule.
-        """
-        del rule
-
-    async def remove_rule(self, kind: ModeRuleKind, subject: str) -> bool:
-        """Delete nothing.
-
-        Args:
-            kind: ``role`` or ``group``.
-            subject: The role or the group.
-
-        Returns:
-            False.
-        """
-        del kind, subject
-        return False
-
-    async def account_mode(self, account: str) -> RetrievalMode | None:
-        """Find nothing.
-
-        Args:
-            account: The account's ID.
-
-        Returns:
-            ``None``.
-        """
-        del account
-        return None
-
-    async def set_account_mode(self, account: str, mode: RetrievalMode | None) -> None:
-        """Store nothing.
-
-        Args:
-            account: The account's ID.
-            mode: The mode.
-        """
-        del account, mode
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ModePolicy:
-    """Which modes the account searching may use, and the default it chose for itself (#731).
-
-    The rules are the configuration file's (``[ai.mode_rules]``), then the stored ones; a stored
-    rule for a role or group the configuration names is ignored. They are read at every search,
-    so a change counts at the next one.
-    """
-
-    settings: ModeSettings = field(default_factory=NoModeSettings)
-    """The stored rules and the accounts' own modes."""
-    searchers: Searchers | None = None
-    """Who is searching; without it nobody is known, so no rule limits anyone."""
-    configured: tuple[ModeRule, ...] = ()
-    """The configuration file's rules, read-only."""
-
-    async def rules(self) -> list[ModeRule]:
-        """List the rules in force.
-
-        Returns:
-            The configured rules, then the stored ones whose role or group no configured rule
-            names.
-        """
-        named = {(rule.kind, rule.subject) for rule in self.configured}
-        stored = [r for r in await self.settings.rules() if (r.kind, r.subject) not in named]
-        return [*self.configured, *stored]
-
-    async def allowed(self) -> frozenset[RetrievalMode] | None:
-        """Work out the modes the account of the current request may use.
-
-        Returns:
-            The modes its role's and its groups' rules allow, together, with BM25; ``None``
-            (every mode) when no rule matches it, when there is no rule, or when no person made
-            the request.
-        """
-        rules = await self.rules()
-        if not rules or self.searchers is None:  # nobody is asked about while nothing limits
-            return None
-        return allowed_modes(rules, await self.searchers.current())
-
-    async def own(self, account: str | None) -> RetrievalMode | None:
-        """Read the default mode an account chose for its own searches.
-
-        Args:
-            account: The account searching; ``None`` for a stdio MCP process.
-
-        Returns:
-            Its mode, or ``None``.
-        """
-        return None if account is None else await self.settings.account_mode(account)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -3624,158 +2860,6 @@ class RebuildSearchIndexUseCase:
         return RebuiltIndexOut.from_model(await self.maintenance.rebuild())
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ResolveLibraryIdUseCase:
-    """Implements ``ports.driving.ResolveLibraryId``."""
-
-    libraries: Libraries
-    """The catalog's libraries, matched by name."""
-    versions: SearchableVersions
-    """Resolves each match's default version."""
-    search: SearchIndex
-    """Counts each default version's chunks matching the query."""
-    chunks: ChunkRepository
-    """Counts each default version's articles and chunks."""
-    tracer: SearchTracer = field(default_factory=UntracedSearches)
-    """Observes the search and its stages (traces); records nothing by default."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(self, query: ResolveLibraryIdQuery) -> ResolveLibraryIdResult:
-        """Match the name, then let the default versions' hits for ``query`` re-rank the matches.
-
-        Args:
-            query: The library name and what the caller wants to look up.
-
-        Returns:
-            The matching libraries, best first.
-        """
-        # A blank name is refused (EmptySearchTextError); no query ranks by name alone, as
-        # context7 does with an empty one (#573).
-        name = SearchText(value=query.library_name)
-        text = SearchText(value=query.query) if query.query else None
-        mode = RetrievalMode.BM25.value
-        with self.tracer.span(
-            "resolve_library_id", mode=mode, query=text.value if text else name.value
-        ):
-            return await self._resolve(text, name, mode)
-
-    async def _resolve(
-        self, text: SearchText | None, name: SearchText, mode: str
-    ) -> ResolveLibraryIdResult:
-        """Match the names, then rank them by their hits, one span per stage.
-
-        Args:
-            text: The validated query text; ``None``: no hits are counted.
-            name: The validated library name.
-            mode: The retrieval mode the hits are found in.
-
-        Returns:
-            The matching libraries, best first.
-        """
-        with self.tracer.span("resolve_library_id.versions", mode=mode):
-            named = [
-                (lib, found)
-                for lib in await self.libraries.all()
-                if (found := name_match(name.value, lib)) is not None
-            ]
-            # Pre-order by name only, so the cut keeps the best names; hits re-rank within it.
-            named.sort(key=lambda m: (m[1], m[0].id))
-            allowed = await self.access.readable([lib.id for lib, _ in named])
-            named = [(lib, found) for lib, found in named if lib.id.casefold() in allowed]
-            readable = await self._readable(named)
-        with self.tracer.span("resolve_library_id.rank", mode=mode):
-            hits = await asyncio.gather(
-                *(
-                    self.search.search(
-                        version.manifest_id,
-                        text.value,
-                        TagFilter(tags=(), match=TagMatch.ANY),
-                        QUERY_HITS_CAP,
-                    )
-                    if text is not None
-                    else _no_hits()
-                    for _, _, version in readable
-                )
-            )
-        ranked = rank_matches(
-            [
-                Candidate(library=lib, match=found, hits=len(h))
-                for (lib, found, _), h in zip(readable, hits, strict=True)
-            ]
-        )
-        manifests = {lib.id: version.manifest_id for lib, _, version in readable}
-        with self.tracer.span("resolve_library_id.chunks", mode=mode):
-            counts = await asyncio.gather(
-                *(self.chunks.counts(manifests[c.library.id]) for c in ranked)
-            )
-        return ResolveLibraryIdResult(
-            matches=[
-                LibraryMatchOut.from_candidate(c, n.articles, n.chunks)
-                for c, n in zip(ranked, counts, strict=True)
-            ]
-        )
-
-    async def _readable(
-        self, named: Sequence[tuple[CatalogLibrary, NameMatch]]
-    ) -> list[tuple[CatalogLibrary, NameMatch, SearchableVersion]]:
-        """Take the best names that have a readable default version, ``MAX_RESOLVED`` at most.
-
-        Libraries with nothing imported are dropped before the cut, so they cost no slot.
-
-        Args:
-            named: The libraries whose name matched, best name first.
-
-        Returns:
-            Each kept library with its match and default version.
-        """
-        found: list[tuple[CatalogLibrary, NameMatch, SearchableVersion]] = []
-        for start in range(0, len(named), MAX_RESOLVED):
-            batch = named[start : start + MAX_RESOLVED]
-            versions = await asyncio.gather(*(self.versions.find(lib.id, None) for lib, _ in batch))
-            found += [(lib, m, v) for (lib, m), v in zip(batch, versions, strict=True) if v]
-            if len(found) >= MAX_RESOLVED:
-                break
-        return found[:MAX_RESOLVED]
-
-
-async def _no_hits() -> Sequence[SearchHit]:
-    """Stand in for a search not made: a ``resolve-library-id`` without a query counts no hits.
-
-    Returns:
-        No hits.
-    """
-    return ()
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ResolveLibraryNameUseCase:
-    """Implements ``ports.driving.ResolveLibraryName``."""
-
-    libraries: Libraries
-    """The catalog's libraries, matched by name."""
-    access: AccessPolicy
-    """Decides what the caller may read: other libraries are never named or picked."""
-
-    async def __call__(self, query: ResolveLibraryNameQuery) -> ResolvedLibraryOut:
-        """Pick the one readable library the name means, as ``resolve-library-id`` matches names.
-
-        Args:
-            query: The name.
-
-        Returns:
-            The library's ID.
-        """
-        named = [
-            Candidate(library=lib, match=found)
-            for lib in await self.libraries.all()
-            if (found := name_match(query.name, lib)) is not None
-        ]
-        allowed = await self.access.readable([c.library.id for c in named])
-        readable = [c for c in named if c.library.id.casefold() in allowed]
-        return ResolvedLibraryOut(name=query.name, id=named_library(query.name, readable).id)
-
-
 def _fit_rules(rules: Sequence[str], room: int) -> list[str]:
     """Take the library's rules in order until one does not fit ``room``; they precede any chunk.
 
@@ -4311,45 +3395,6 @@ def _parse_ref(text: str | None) -> ModelRef | None:
         The reference, or ``None``.
     """
     return None if text is None else ModelRef.parse(text)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class OpenEmbeddingSpaceUseCase:
-    """Implements ``ports.driving.OpenEmbeddingSpace``."""
-
-    vectors: VectorIndex | None
-    """The vector store; ``None`` when this instance has none."""
-    clock: Clock
-    """Stamps a new space."""
-
-    async def __call__(self, command: OpenEmbeddingSpaceCommand) -> EmbeddingSpaceOut:
-        """Return the newest space of exactly this spec that is not retired, or create one.
-
-        Changing only the endpoint of a model keeps its space; changing the model, its
-        dimensions or the input format makes a new one.
-
-        Args:
-            command: The model the instance embeds with now.
-
-        Returns:
-            The space, and whether this call created it.
-
-        Raises:
-            VectorStoreUnavailableError: The instance has no vector store.
-        """
-        if self.vectors is None:
-            raise VectorStoreUnavailableError
-        spec = EmbeddingSpec(
-            profile_kind=command.profile_kind,
-            model=command.model,
-            dimensions=command.dimensions,
-            input_format=command.input_format,
-        )
-        for space in reversed(await self.vectors.spaces()):
-            if space.spec == spec and space.state is not SpaceState.RETIRED:
-                return EmbeddingSpaceOut.from_model(space, created=False)
-        space = await self.vectors.create_space(spec, self.clock.now())
-        return EmbeddingSpaceOut.from_model(space, created=True)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -5017,415 +4062,6 @@ class VectorPipeline:
             The nearest chunks, or BM25's with the reason the vectors were not used.
         """
         return await self.hybrid.nearest_only(request)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class VersionBrowser:
-    """Implements ``ports.driven.DocsBrowser``: the explorer's read tools within the caller's scope.
-
-    The scope is what the caller may see: the pinned version (``version.manifest_id``) and the
-    search's tag filter. Every read goes to that manifest (chunks, outlines, BM25) or to the
-    catalog's articles, of which an answer served from another manifest is dropped, so nothing of
-    another version reaches the agent; an article or chunk the tag filter excludes reads as not
-    found. The browser is the agent's ``deps``: no tool argument can name a library, a version
-    or a tag. ``admit`` is the output guardrail's check, by the same rules.
-
-    A library-level access check (ACL-02/04) does not belong here: the browser is already bound to
-    one version, so it goes where ``SearchDocs`` resolves the library and ref, before any pipeline
-    runs. Only per-article visibility would be added here, to the reads and to ``admit``.
-
-    Each call is recorded as a step of the explored path (its argument is model-written text:
-    control characters are dropped and it is cut at ``AGENT_STEP_ARGUMENT_CHARS``), and the first
-    step that reached each article is remembered, so each result can say how the agent got to it.
-    Each is also a read of the run's trace (``reads``): the version and manifest it was bound to
-    and those of what it served, never its argument or the text.
-    """
-
-    version: SearchableVersion
-    """The exact version searched."""
-    chunks: ChunkRepository
-    """Its chunks and outlines."""
-    search: SearchIndex
-    """Its BM25 index."""
-    articles: VersionArticles | None = None
-    """Its articles' list and Markdown; without it the agent lists and reads none."""
-    tag_filter: TagFilter = field(default_factory=TagFilter)
-    """The search's tag filter."""
-    reads: AgentReads = field(default_factory=UnrecordedAgentReads)
-    """The run's trace."""
-    searched_by: str = SEARCH_DOCS
-    """The search the agent runs for, as its trace names it."""
-    steps: list[str] = field(default_factory=list)
-    """Every call made, in order (``read_chunk(<id>)``)."""
-    reached: dict[str, int] = field(default_factory=dict)
-    """The index in ``steps`` of the first call that reached each article path."""
-    seen: set[ChunkId] = field(default_factory=set)
-    """Every chunk a call returned or named."""
-
-    @property
-    def _pinned(self) -> str:
-        """Name the version searched as a chunk names its own.
-
-        Returns:
-            ``<library>/<ref>``.
-        """
-        return f"{self.version.library}/{self.version.version}"
-
-    def _step(self, tool: str, argument: str, paths: Sequence[str] = ()) -> None:
-        """Record a call and the articles it reached.
-
-        Args:
-            tool: The read function, e.g. ``article_outline``.
-            argument: Its argument as the model wrote it.
-            paths: The article paths it returned or read.
-        """
-        self.steps.append(f"{tool}({model_text(argument, AGENT_STEP_ARGUMENT_CHARS)})")
-        for path in paths:
-            self.reached.setdefault(path, len(self.steps) - 1)
-
-    def _trace(self, tool: str, served: Sequence[tuple[str, str]]) -> None:
-        """Record a read in the run's trace.
-
-        Args:
-            tool: The read function.
-            served: ``(<library>/<ref>, manifest)`` of each thing it returned to the agent.
-        """
-        self.reads.record(
-            AgentRead(
-                search=self.searched_by,
-                tool=tool,
-                pinned_version=self._pinned,
-                pinned_manifest=self.version.manifest_id,
-                served_versions=tuple(dict.fromkeys(v for v, _ in served)),
-                served_manifests=tuple(dict.fromkeys(m for _, m in served)),
-            )
-        )
-
-    def path_to(self, article_path: str) -> tuple[str, ...]:
-        """Say how the agent reached an article: the calls up to the first that reached it.
-
-        Args:
-            article_path: The article of a picked chunk.
-
-        Returns:
-            The calls, in order, at most the last ``MAX_EXPLORED_STEPS`` up to the one that
-            reached it; every call made (as many) when none reached it.
-        """
-        end = self.reached.get(article_path, len(self.steps) - 1) + 1
-        return tuple(self.steps[max(0, end - MAX_EXPLORED_STEPS) : end])
-
-    async def _kept(self, path: str) -> bool:
-        """Say whether the search's tag filter keeps an article of the version.
-
-        Args:
-            path: The article's path.
-
-        Returns:
-            True when there is no filter, or the article's tags pass it.
-        """
-        if not self.tag_filter.tags:
-            return True
-        sections = await self.chunks.article(self.version.manifest_id, path)
-        if not sections:
-            return False
-        first = await self.chunks.get(self.version.manifest_id, sections[0].chunk_id)
-        return first is not None and self.tag_filter.keeps(first.row.tags)
-
-    async def list_articles(self, prefix: str = "") -> Sequence[ArticleEntry]:
-        """List the version's articles under a folder.
-
-        Args:
-            prefix: A folder; empty for every article.
-
-        Returns:
-            At most ``AGENT_LIST_LIMIT`` articles; none when the catalog answered from another
-            manifest.
-        """
-        self._step("list_articles", prefix)
-        page = None
-        if self.articles is not None:
-            page = await self.articles.list(self.version, prefix, AGENT_LIST_LIMIT, self.tag_filter)
-        if page is None or page.manifest_id != self.version.manifest_id:
-            self._trace("list_articles", ())
-            return ()
-        listed = page.articles[:AGENT_LIST_LIMIT]
-        self._trace("list_articles", [(self._pinned, page.manifest_id)] if listed else ())
-        return listed
-
-    async def article_outline(self, path: str) -> Outline | None:
-        """Read an article's heading tree from the version's chunk rows.
-
-        Args:
-            path: The article's path.
-
-        Returns:
-            The outline, or ``None`` when the version has no such article.
-        """
-        sections = await self.chunks.article(self.version.manifest_id, path)
-        if sections and not await self._kept(path):
-            sections = []
-        self._step("article_outline", path, [path] if sections else [])
-        served = [(self._pinned, self.version.manifest_id)] if sections else []
-        self._trace("article_outline", served)  # rows of this manifest's chunk store only
-        if not sections:
-            return None
-        self.seen.update(s.chunk_id for s in sections)
-        return outline(sections)
-
-    async def read_article(self, path: str) -> ArticleText | None:
-        """Read an article's Markdown, cut at ``AGENT_READ_CHARS``.
-
-        Args:
-            path: The article's path.
-
-        Returns:
-            Its text, or ``None`` when the version has no such article (or the catalog answered
-            from another manifest).
-        """
-        served = None
-        if self.articles is not None and await self._kept(path):
-            served = await self.articles.read(self.version, path)
-        if served is not None and served.manifest_id != self.version.manifest_id:
-            served = None  # a re-sync activated another manifest meanwhile
-        self._step("read_article", path, [] if served is None else [path])
-        self._trace("read_article", [] if served is None else [(self._pinned, served.manifest_id)])
-        if served is None:
-            return None
-        return ArticleText(
-            path=path,
-            content=served.content[:AGENT_READ_CHARS],
-            truncated=len(served.content) > AGENT_READ_CHARS,
-        )
-
-    async def read_chunk(self, chunk_id: str) -> StoredChunk | None:
-        """Read one chunk of the version, cut at ``AGENT_CHUNK_CHARS``.
-
-        Args:
-            chunk_id: Its ID.
-
-        Returns:
-            The chunk, or ``None`` when the version has no such chunk.
-        """
-        stored = await self.chunks.get(self.version.manifest_id, ChunkId(chunk_id))
-        if stored is not None and not self.tag_filter.keeps(stored.row.tags):
-            stored = None
-        self._step("read_chunk", chunk_id, [] if stored is None else [stored.row.article_path])
-        self._trace(
-            "read_chunk", [] if stored is None else [(stored.version_id, stored.manifest_id)]
-        )
-        if stored is None:
-            return None
-        self.seen.add(stored.row.chunk_id)
-        content = stored.chunk.content[:AGENT_CHUNK_CHARS]
-        return replace(stored, chunk=replace(stored.chunk, content=content))
-
-    async def search_docs(self, query: str, limit: int) -> Sequence[tuple[SearchHit, StoredChunk]]:
-        """Search the version with BM25, within the search's tag filter.
-
-        Args:
-            query: The words to look for.
-            limit: How many hits at most (1 to ``AGENT_SEARCH_LIMIT``).
-
-        Returns:
-            The best hits with their chunks, best first; nothing for a blank query.
-        """
-        if not query.strip():
-            self._step("search_docs", query)
-            self._trace("search_docs", ())
-            return ()
-        wanted = min(max(limit, 1), AGENT_SEARCH_LIMIT)
-        manifest = self.version.manifest_id
-        found = await self.search.search(manifest, query, self.tag_filter, wanted)
-        stored = await self.chunks.get_many(manifest, [h.chunk_id for h in found])
-        pairs = [(h, stored[h.chunk_id]) for h in found if h.chunk_id in stored]
-        self._step("search_docs", query, [c.row.article_path for _, c in pairs])
-        self._trace("search_docs", [(c.version_id, c.manifest_id) for _, c in pairs])
-        self.seen.update(h.chunk_id for h, _ in pairs)
-        return pairs
-
-    def searched(self, query: str, found: Sequence[StoredChunk]) -> None:
-        """Record a BM25 search made over several versions, this one included (an answer's).
-
-        Args:
-            query: The words searched for.
-            found: The chunks of this version it returned.
-        """
-        self._step("search_docs", query, [c.row.article_path for c in found])
-        self._trace("search_docs", [(c.version_id, c.manifest_id) for c in found])
-        self.seen.update(c.row.chunk_id for c in found)
-
-    async def admit(self, chunk_ids: Sequence[str]) -> Sequence[str]:
-        """Keep the chunk IDs the pinned version holds and the tag filter keeps.
-
-        Args:
-            chunk_ids: The agent's picks, as the model wrote them.
-
-        Returns:
-            The admitted IDs, in order, once each.
-        """
-        wanted = list(dict.fromkeys(ChunkId(c) for c in chunk_ids))
-        stored = await self.chunks.get_many(self.version.manifest_id, wanted) if wanted else {}
-        return [c for c in wanted if c in stored and self.tag_filter.keeps(stored[c].row.tags)]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class LibrariesScope:
-    """Implements ``ports.driven.LibrariesBrowser``: the answering agent's reads (#428).
-
-    One ``VersionBrowser`` per library of the question's scope, each pinned to that library's
-    default version and the call's tag filter, so every read keeps the rules of an agentic search
-    of one version (and records the same trace). A library is named by the model, so it is looked
-    up in the scope (any letter case); one outside it reads as not found. ``read`` remembers the
-    chunks the agent read, in order: the sources of an answer whose run stopped.
-    """
-
-    browsers: Mapping[str, VersionBrowser]
-    """A browser per library of the scope, by case-folded library ID, in the order chosen."""
-    search: SearchIndex
-    """The BM25 index, searched over every library of the scope at once."""
-    chunks: ChunkRepository
-    """The chunks of the scope's versions."""
-    tag_filter: TagFilter = field(default_factory=TagFilter)
-    """The call's tag filter."""
-    read: list[tuple[str, ChunkId]] = field(default_factory=list)
-    """``(library, chunk)`` of every chunk the agent read, in order."""
-
-    def _browser(self, library: str) -> VersionBrowser | None:
-        """Find the browser of a library the model named.
-
-        Args:
-            library: The library ID as the model wrote it.
-
-        Returns:
-            Its browser, or ``None`` when the library is not in the scope.
-        """
-        return self.browsers.get(library.strip().casefold())
-
-    def spelled(self, library: str) -> str | None:
-        """Spell a library the model named as the scope does.
-
-        Args:
-            library: The library ID as the model wrote it.
-
-        Returns:
-            The scope's spelling, or ``None`` when the library is not in the scope.
-        """
-        browser = self._browser(library)
-        return None if browser is None else browser.version.library
-
-    def libraries(self) -> Sequence[tuple[str, str]]:
-        """Name the libraries of the scope.
-
-        Returns:
-            ``(library, version)`` of each, in the order chosen.
-        """
-        return [(b.version.library, b.version.version) for b in self.browsers.values()]
-
-    async def search_docs(
-        self, query: str, library: str | None, limit: int
-    ) -> Sequence[tuple[str, SearchHit, StoredChunk]]:
-        """Search the scope (or one library of it) with BM25, within the tag filter.
-
-        Args:
-            query: The words to look for.
-            library: One library of the scope; ``None`` for all of them in one ranking.
-            limit: How many hits at most (1 to ``AGENT_SEARCH_LIMIT``).
-
-        Returns:
-            ``(library, hit, chunk)`` of the best hits, best first; nothing for a blank query or
-            a library outside the scope.
-        """
-        wanted = min(max(limit, 1), AGENT_SEARCH_LIMIT)
-        if library is not None:
-            browser = self._browser(library)
-            if browser is None:
-                return ()
-            found = await browser.search_docs(query, wanted)
-            return [(browser.version.library, hit, chunk) for hit, chunk in found]
-        if not query.strip():
-            return ()
-        by_manifest = {b.version.manifest_id: b for b in self.browsers.values()}
-        hits = await self.search.search_many(list(by_manifest), query, self.tag_filter, wanted)
-        wanted_chunks: dict[str, list[ChunkId]] = {}
-        for found_hit in hits:
-            wanted_chunks.setdefault(found_hit.manifest_id, []).append(found_hit.hit.chunk_id)
-        stored = await self.chunks.get_across(wanted_chunks)
-        found_all = [
-            (by_manifest[f.manifest_id], f.hit, stored[f.manifest_id, f.hit.chunk_id])
-            for f in hits
-            if (f.manifest_id, f.hit.chunk_id) in stored
-        ]
-        for browser in by_manifest.values():  # each library's explored path and trace
-            mine = [c for b, _, c in found_all if b is browser]
-            browser.searched(query, mine)
-        return [(b.version.library, hit, chunk) for b, hit, chunk in found_all]
-
-    async def list_articles(self, library: str, prefix: str = "") -> Sequence[ArticleEntry]:
-        """List a library's articles under a folder.
-
-        Args:
-            library: A library of the scope.
-            prefix: A folder; empty for every article.
-
-        Returns:
-            The articles; none for a library outside the scope.
-        """
-        browser = self._browser(library)
-        return () if browser is None else await browser.list_articles(prefix)
-
-    async def article_outline(self, library: str, path: str) -> Outline | None:
-        """Read an article's heading tree.
-
-        Args:
-            library: A library of the scope.
-            path: The article's path.
-
-        Returns:
-            The outline, or ``None`` when the library is outside the scope or has no such article.
-        """
-        browser = self._browser(library)
-        return None if browser is None else await browser.article_outline(path)
-
-    async def read_chunk(self, library: str, chunk_id: str) -> StoredChunk | None:
-        """Read one chunk, cut at ``AGENT_CHUNK_CHARS``.
-
-        Args:
-            library: A library of the scope.
-            chunk_id: Its ID.
-
-        Returns:
-            The chunk, or ``None`` when it is not in the scope.
-        """
-        browser = self._browser(library)
-        if browser is None:
-            return None
-        stored = await browser.read_chunk(chunk_id)
-        if stored is not None:
-            self.read.append((browser.version.library, stored.row.chunk_id))
-        return stored
-
-    async def admit(self, cited: Sequence[tuple[str, str]]) -> Sequence[tuple[str, str]]:
-        """Keep the ``(library, chunk ID)`` pairs the scope holds and the tag filter keeps.
-
-        Args:
-            cited: The agent's citations, as the model wrote them.
-
-        Returns:
-            The admitted pairs, in order, once each, each library as the scope spells it.
-        """
-        by_library: dict[str, list[str]] = {}
-        for library, chunk_id in cited:
-            if (browser := self._browser(library)) is not None:
-                by_library.setdefault(browser.version.library, []).append(chunk_id)
-        admitted: set[tuple[str, str]] = set()
-        for library, chunk_ids in by_library.items():
-            browser = self.browsers[library.casefold()]
-            admitted.update((library, c) for c in await browser.admit(chunk_ids))
-        kept: dict[tuple[str, str], None] = {}
-        for library, chunk_id in cited:
-            if (name := self.spelled(library)) is not None and (name, chunk_id) in admitted:
-                kept.setdefault((name, chunk_id))
-        return list(kept)
 
 
 def _tightest(owns: Sequence[Sequence[BudgetLimit]]) -> tuple[BudgetLimit, ...]:
@@ -6735,379 +5371,6 @@ class HydePipeline:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class PlanEmbeddingUseCase:
-    """Implements ``ports.driving.PlanEmbedding``."""
-
-    runs: EmbeddingRuns
-    """The embedding model and its spaces."""
-    versions: SearchableVersions
-    """Finds the version's active manifest."""
-
-    async def __call__(self, command: EmbedVersionCommand) -> EmbeddingPlanOut:
-        """Pick the version's space (creating it for a new model) and count what is missing.
-
-        Args:
-            command: The version.
-
-        Returns:
-            The plan; ``skipped`` when nothing of the version is to be sent.
-        """
-        configured = await self.runs.configured()
-        if configured is None:
-            return _skipped(EmbeddingSkip.NO_MODEL)
-        if not (await self.runs.providers.library_modes.ai_of(command.library)).enabled:
-            return _skipped(EmbeddingSkip.AI_OFF)
-        if self.runs.vectors is None or not await self.runs.vectors.available():
-            # No store, or its extension cannot be loaded (pgvector's `vector` not in the
-            # PostgreSQL database): nothing could be stored, so nothing is sent.
-            return _skipped(EmbeddingSkip.VECTOR_STORE_UNAVAILABLE)
-        version = await self.versions.find(command.library, command.ref)
-        if version is None:
-            return _skipped(EmbeddingSkip.NO_VERSION)
-        async with self.runs.lock:
-            space = await self.runs.space(configured.target)
-            created = space is None
-            if space is None:
-                dimensions = configured.target.dimensions
-                if dimensions is None:
-                    dimensions = await (await self.runs.model(configured)).dimensions()
-                spec = configured.target.spec(dimensions)
-                space = await self.runs.store().create_space(spec, self.runs.clock.now())
-        # Each chunk once, as the batches embed it: not the manifest's rows, one per path (#431).
-        missing = await self.runs.store().count_missing(space.id, version.manifest_id)
-        return EmbeddingPlanOut(
-            space_id=space.id,
-            manifest_id=version.manifest_id,
-            missing=missing,
-            created=created,
-            skipped=None,
-        )
-
-
-def _skipped(reason: EmbeddingSkip) -> EmbeddingPlanOut:
-    """Plan to send nothing.
-
-    Args:
-        reason: Why.
-
-    Returns:
-        The plan.
-    """
-    return EmbeddingPlanOut(
-        space_id=None, manifest_id=None, missing=0, created=False, skipped=reason
-    )
-
-
-def _done(left: int | None = None) -> EmbeddedBatchOut:
-    """Say a batch embedded nothing and the job is done.
-
-    Args:
-        left: The chunks still without a vector; ``None`` when the job stops without counting.
-
-    Returns:
-        The batch.
-    """
-    return EmbeddedBatchOut(embedded=0, input_tokens=0, left=left, finished=True)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class EmbedBatchUseCase:
-    """Implements ``ports.driving.EmbedBatch``."""
-
-    runs: EmbeddingRuns
-    """The embedding model and its spaces."""
-
-    async def __call__(self, command: EmbedBatchCommand) -> EmbeddedBatchOut:
-        """Embed the next chunks of the manifest without a vector, and record the usage.
-
-        Args:
-            command: The plan's version, manifest and space.
-
-        Returns:
-            What was stored; ``finished`` when nothing is left, or nothing may be sent any more.
-        """
-        runs = self.runs
-        configured = await runs.configured()
-        if configured is None or runs.vectors is None:
-            return _done()
-        if not (await runs.providers.library_modes.ai_of(command.library)).enabled:
-            return _done()  # switched off meanwhile: nothing more of it is sent
-        space = await runs.space(configured.target)
-        if space is None or space.id != command.space_id:
-            return _done()  # the model changed: its own jobs embed the version
-        local = configured.target.profile_kind in FREE_PROFILE_KINDS
-        if runs.spend is not None and not local:  # before the batch: a used-up budget stops it
-            await runs.spend.embedding_batch(command.library)  # a local model costs nothing (#284)
-        vectors = runs.store()
-        keys = await vectors.missing(space.id, command.manifest_id, runs.batch_size)
-        sources = await runs.chunks.embedding_sources(command.manifest_id, keys)
-        if not sources:  # nothing left, or found embedded by a job sharing chunks with this one
-            return _done(await vectors.count_missing(space.id, command.manifest_id))
-        ordered = sorted(sources)
-        titles: Mapping[str, str] = {}
-        if runs.titles is not None:  # the plan's manifest: the job's library runs one job at a time
-            paths = tuple(sorted({sources[k].article_path for k in ordered}))
-            titles = await runs.titles.titles(
-                ManifestPaths(manifest_id=command.manifest_id, paths=paths)
-            )
-        texts = [
-            embedding_text(titles.get(sources[k].article_path, ""), sources[k]) for k in ordered
-        ]
-        embedded = await (await runs.model(configured)).embed_documents(texts)
-        if runs.spend is not None:
-            await runs.spend.ledger.add(
-                embedding_spend(
-                    runs.clock.now(),
-                    input_tokens=embedded.input_tokens,
-                    requests=embedded.requests,
-                    library=command.library,
-                    usd_per_million=runs.price(configured),
-                    local=local,
-                )
-            )
-        try:
-            stored = await vectors.upsert(
-                space.id, dict(zip(ordered, embedded.vectors, strict=True))
-            )
-            # Counted again rather than worked out: other jobs embed chunks shared with this one.
-            left = await vectors.count_missing(space.id, command.manifest_id)
-        except RetiredEmbeddingSpaceError:
-            return _done()
-        return EmbeddedBatchOut(
-            embedded=stored,
-            input_tokens=embedded.input_tokens,
-            left=left,
-            finished=len(keys) < runs.batch_size or stored == 0,
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class FinishEmbeddingUseCase:
-    """Implements ``ports.driving.FinishEmbedding``."""
-
-    runs: EmbeddingRuns
-    """The embedding model and its spaces."""
-
-    async def __call__(self, command: FinishEmbeddingCommand) -> FinishedEmbeddingOut:
-        """Activate the configured model's space once it covers every version; retire older ones.
-
-        Until then the older spaces stay (a search of a version the new space does not cover
-        answers BM25 meanwhile); afterwards their vectors are dropped.
-
-        Args:
-            command: The space a job embedded into.
-
-        Returns:
-            Its state, and the spaces retired now.
-
-        Raises:
-            UnknownEmbeddingSpaceError: No space has this ID.
-        """
-        runs = self.runs
-        vectors = runs.store()
-        async with runs.lock:
-            spaces = await vectors.spaces()
-            space = next((s for s in spaces if s.id == command.space_id), None)
-            if space is None:
-                raise UnknownEmbeddingSpaceError(command.space_id)
-            configured = await runs.configured()
-            current = None if configured is None else current_space(configured.target, spaces)
-            if current is None or current.id != space.id:
-                return _finished(space, [])  # another model is configured now: not this one's
-            if space.state is SpaceState.BUILDING:
-                for version in await runs.active_versions():
-                    if not await runs.covers(space, version.manifest_id):
-                        return _finished(space, [])
-                space = await vectors.activate_space(space.id, runs.clock.now())
-            # Every other space, newer ones too: a model switched to and then away from (A, B,
-            # back to A) leaves a half-filled space that no configured model will finish.
-            retired = [
-                s.id for s in spaces if s.id != space.id and s.state is not SpaceState.RETIRED
-            ]
-            for space_id in retired:
-                await vectors.retire_space(space_id)
-        return _finished(space, retired)
-
-
-def _finished(space: EmbeddingSpace, retired: Sequence[EmbeddingSpaceId]) -> FinishedEmbeddingOut:
-    """Describe a space after ``FinishEmbedding``.
-
-    Args:
-        space: The space.
-        retired: The spaces retired now.
-
-    Returns:
-        The DTO.
-    """
-    return FinishedEmbeddingOut(space_id=space.id, state=space.state, retired=list(retired))
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ListUnembeddedVersionsUseCase:
-    """Implements ``ports.driving.ListUnembeddedVersions``."""
-
-    runs: EmbeddingRuns
-    """The embedding model and its spaces."""
-
-    async def __call__(self, query: UnembeddedVersionsQuery) -> UnembeddedVersionsOut:
-        """List the versions the configured model's space does not cover (all without a space).
-
-        Args:
-            query: Every library, or one.
-
-        Returns:
-            The versions; none when no embedding model or no vector store is configured, and
-            none of a library while a budget its embedding counts to is used up, unless the
-            model is a ``local`` one, which no budget stops (#284).
-        """
-        configured = await self.runs.configured()
-        if configured is None or self.runs.vectors is None:
-            return UnembeddedVersionsOut(versions=[])
-        space = await self.runs.space(configured.target)
-        local = configured.target.profile_kind in FREE_PROFILE_KINDS
-        spent: dict[str, bool] = {}
-        versions: list[VersionRefOut] = []
-        for v in await self.runs.active_versions(query.library):
-            if space is not None and await self.runs.covers(space, v.manifest_id):
-                continue
-            if v.library not in spent:
-                spent[v.library] = not local and await self._spent(v.library)
-            if not spent[v.library]:
-                versions.append(VersionRefOut(library=v.library, ref=v.ref))
-        return UnembeddedVersionsOut(versions=versions)
-
-    async def _spent(self, library: str) -> bool:
-        """Say whether a budget keeps the library from being embedded now.
-
-        Its versions are queued again when the window resets, not now: a job would only stop
-        before its first batch.
-
-        Args:
-            library: The library.
-
-        Returns:
-            True when a budget its embedding counts to is used up.
-        """
-        if self.runs.spend is None:
-            return False
-        scopes = AiCaller(library=library).embedding_scopes()
-        return await self.runs.spend.reached(scopes) is not None
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class EstimateEmbeddingUseCase:
-    """Implements ``ports.driving.EstimateEmbedding``."""
-
-    runs: EmbeddingRuns
-    """The embedding model and its spaces."""
-
-    async def __call__(self) -> EmbeddingEstimateOut:
-        """Count what the configured model has not embedded, and price it.
-
-        Returns:
-            The estimate; zeros and no model when no embedding model is configured. Fails with
-            ``VectorStoreUnavailableError`` when the instance has no vector store.
-        """
-        configured = await self.runs.configured()
-        if configured is None:
-            return EmbeddingEstimateOut(
-                model=None,
-                space_id=None,
-                versions=0,
-                chunks=0,
-                characters=0,
-                estimated_tokens=0,
-                usd_per_million_tokens=None,
-                estimated_usd=None,
-            )
-        space = await self.runs.space(configured.target)
-        versions = await self.runs.active_versions()
-        pending = await self.runs.store().pending(
-            None if space is None else space.id, [v.manifest_id for v in versions]
-        )
-        pending = pending.with_titles(await self._titles(pending))
-        price = self.runs.price(configured)
-        return EmbeddingEstimateOut(
-            model=str(configured.ref),
-            space_id=None if space is None else space.id,
-            versions=len(versions),
-            chunks=pending.chunks,
-            characters=pending.characters,
-            estimated_tokens=pending.estimated_tokens,
-            usd_per_million_tokens=price,
-            estimated_usd=estimated_usd(pending.estimated_tokens, price),
-        )
-
-    async def _titles(self, pending: PendingChunks) -> dict[tuple[str, str], str]:
-        """Read the titles the pending chunks are embedded with: one lookup per manifest.
-
-        Args:
-            pending: The chunks, per article.
-
-        Returns:
-            The title of each (manifest ID, article path).
-        """
-        if self.runs.titles is None:
-            return {}
-        by_manifest: dict[str, set[str]] = {}
-        for article in pending.articles:
-            by_manifest.setdefault(article.manifest_id, set()).add(article.article_path)
-        found: dict[tuple[str, str], str] = {}
-        for manifest_id, paths in sorted(by_manifest.items()):
-            titles = await self.runs.titles.titles(
-                ManifestPaths(manifest_id=manifest_id, paths=tuple(sorted(paths)))
-            )
-            found |= {(manifest_id, path): title for path, title in titles.items()}
-        return found
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class GetEmbeddingProgressUseCase:
-    """Implements ``ports.driving.GetEmbeddingProgress``."""
-
-    runs: EmbeddingRuns
-    """The embedding model and its spaces."""
-
-    async def __call__(self) -> EmbeddingProgressOut:
-        """Count, per space that is not retired, the versions and chunks it has vectors for.
-
-        Returns:
-            The configured model and the spaces, oldest first; no space without a vector store.
-        """
-        configured = await self.runs.configured()
-        model = None if configured is None else str(configured.ref)
-        if self.runs.vectors is None:
-            return EmbeddingProgressOut(model=model, spaces=[])
-        store = self.runs.store()
-        spaces = [s for s in await store.spaces() if s.state is not SpaceState.RETIRED]
-        current = None if configured is None else await self.runs.space(configured.target)
-        versions = await self.runs.active_versions() if spaces else []
-        progress: list[EmbeddingSpaceProgressOut] = []
-        manifests = [v.manifest_id for v in versions]
-        empty = VectorCoverage(chunks=0, embedded=0)
-        for space in spaces:
-            per_manifest = await store.coverage_many(space.id, manifests)  # one query per space
-            covered = [per_manifest.get(m, empty) for m in manifests]
-            progress.append(
-                EmbeddingSpaceProgressOut(
-                    id=space.id,
-                    profile_kind=space.spec.profile_kind,
-                    model=space.spec.model,
-                    dimensions=space.spec.dimensions,
-                    state=space.state,
-                    current=current is not None and current.id == space.id,
-                    created_at=space.created_at,
-                    activated_at=space.activated_at,
-                    versions=len(versions),
-                    versions_embedded=sum(c.complete for c in covered),
-                    chunks=sum(c.chunks for c in covered),
-                    chunks_embedded=sum(min(c.embedded, c.chunks) for c in covered),
-                )
-            )
-        return EmbeddingProgressOut(model=model, spaces=progress)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class CountVersionChunksUseCase:
     """Implements ``ports.driving.CountVersionChunks`` (#513).
 
@@ -7591,437 +5854,3 @@ class ExternalIndexes:
                 if space.state is SpaceState.RETIRED:
                     await self.drop_space(space.id)
         return len(orphans)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ExternalSearchIndex:
-    """Implements ``ports.driven.SearchIndex`` and ``SearchIndexMaintenance`` on a backend.
-
-    The backend ranks; the snippets are cut from the stored chunks (``leading_hit``), and a hit
-    the database no longer has (a removal the backend has not caught up with) is dropped. The
-    backends match words, not phrases: a quoted phrase (#695) is checked here on the stored
-    chunks (``QuotedPhrases``), on a ranking ``PHRASE_POOL`` deep; the database's own index,
-    which applies phrases itself, counts the matches of a query that quotes one, and adds the
-    chunks it finds when too few of that ranking hold the phrase (``search_many``). The
-    database's own index is still written, so switching back needs no reindex, and its format is
-    what ``exactdocs reindex`` keeps current; a rebuild also writes the backend again.
-    """
-
-    backend: SearchBackend
-    """The external search backend."""
-    chunks: ChunkRepository
-    """The stored chunks: snippets come from them."""
-    local: SearchIndex
-    """The database's own full-text index, still written."""
-    maintenance: SearchIndexMaintenance
-    """Reads and rebuilds the database's index."""
-    mirror: ExternalIndexes
-    """Writes the backend again on a rebuild."""
-
-    async def index(self, chunk_set: ChunkSet) -> None:
-        """Index a stored chunk set in the database's index (the import writes the backend).
-
-        Args:
-            chunk_set: The stored chunk set.
-        """
-        await self.local.index(chunk_set)
-
-    async def search(
-        self, manifest_id: str, query: str, tag_filter: TagFilter, limit: int
-    ) -> Sequence[SearchHit]:
-        """Return at most ``limit`` chunks of this manifest, best first.
-
-        Args:
-            manifest_id: The manifest searched.
-            query: The query text.
-            tag_filter: Which tags a chunk's article must carry.
-            limit: The most hits.
-
-        Returns:
-            The hits, best first.
-        """
-        return [f.hit for f in await self.search_many([manifest_id], query, tag_filter, limit)]
-
-    async def search_many(
-        self, manifest_ids: Sequence[str], query: str, tag_filter: TagFilter, limit: int
-    ) -> Sequence[ManifestHit]:
-        """Return at most ``limit`` chunks of any of these manifests, best first.
-
-        Args:
-            manifest_ids: The manifests searched.
-            query: The query text.
-            tag_filter: Which tags a chunk's article must carry.
-            limit: The most hits.
-
-        Returns:
-            The hits, best first, each naming its manifest. With a quoted phrase, those of the
-            backend's ``PHRASE_POOL`` best that hold it, in the backend's order. When fewer than
-            ``limit`` do, the database's own index is asked too, which applies the phrase over
-            every chunk with its own engine (SQLite's ignores accents, #706) and also counts
-            them (``count_many``). Its chunks are added, and none of the backend's lost: when it
-            finds nothing the backend did not, the backend's answer stands; when it finds every
-            chunk the backend kept and more, its answer is the answer; when each found chunks
-            the other did not, the backend's come first, then the database index's others, each
-            scored at most the backend's last score. So
-            the count can be lower than the hits when the backend holds a chunk the database's
-            index misses (four dots after the phrase on SQLite).
-        """
-        terms = tuple(search_terms(query))
-        wanted = list(dict.fromkeys(manifest_ids))
-        if not terms or not wanted or limit < 1:
-            return []
-        phrases = QuotedPhrases.of(query)
-        depth = (max(limit, PHRASE_POOL) if phrases else limit) + EXTERNAL_HIT_MARGIN
-        hits = await self.backend.search(
-            wanted, TextQuery(text=query, terms=terms), tag_filter, depth
-        )
-        allowed = set(wanted)
-        hits = [h for h in hits if h.manifest_id in allowed]  # version isolation, whatever it did
-        asked: dict[str, list[ChunkId]] = {}
-        for hit in hits:
-            asked.setdefault(hit.manifest_id, []).append(hit.chunk_id)
-        stored = await self.chunks.get_across(asked)
-        kept = [
-            ManifestHit(
-                manifest_id=h.manifest_id,
-                hit=leading_hit(h.chunk_id, h.score, chunk.chunk.content, terms),
-            )
-            for h in hits
-            if (chunk := stored.get((h.manifest_id, h.chunk_id))) is not None
-            and phrases.held_by(chunk.chunk.heading_path, chunk.chunk.content)
-        ][:limit]
-        if not phrases or len(kept) >= limit:
-            return kept
-        local = await self.local.search_many(wanted, query, tag_filter, limit)
-        held = {(f.manifest_id, f.hit.chunk_id) for f in kept}
-        found = {(f.manifest_id, f.hit.chunk_id) for f in local}
-        if found <= held:
-            return kept  # nothing new: the backend's answer and ranking stand
-        if held <= found:
-            return local  # all the backend's and more: one ranking, the database index's
-        # The database index's scores are on another scale: capped at the backend's last, so
-        # the scores never rise down the list (a client sorting by score keeps the order).
-        floor = kept[-1].hit.score
-        extra = [
-            replace(f, hit=replace(f.hit, score=min(f.hit.score, floor)))
-            for f in local
-            if (f.manifest_id, f.hit.chunk_id) not in held
-        ]
-        return [*kept, *extra][:limit]
-
-    async def count_many(
-        self, manifest_ids: Sequence[str], query: str, tag_filter: TagFilter
-    ) -> Mapping[str, int]:
-        """Return how many chunks of each manifest match, uncapped; zero counts are left out.
-
-        Args:
-            manifest_ids: The manifests searched.
-            query: The query text.
-            tag_filter: Which tags a chunk's article must carry.
-
-        Returns:
-            How many chunks match, by manifest ID: the backend's count, or the database index's
-            for a query that quotes a phrase (the backend would count every chunk with a word);
-            ``search_many`` can return more: chunks the backend holds and that index misses.
-        """
-        terms = tuple(search_terms(query))
-        wanted = list(dict.fromkeys(manifest_ids))
-        if not terms or not wanted:
-            return {}
-        if QuotedPhrases.of(query):
-            return await self.local.count_many(wanted, query, tag_filter)
-        counts = await self.backend.count(wanted, TextQuery(text=query, terms=terms), tag_filter)
-        return {m: n for m, n in counts.items() if n and m in set(wanted)}
-
-    async def state(self) -> SearchIndexState:
-        """Report the database index's format, with the external engine as the one answering.
-
-        Returns:
-            The stored and current formats, and ``external``.
-        """
-        return replace(await self.maintenance.state(), engine=SearchEngine.EXTERNAL)
-
-    async def rebuild(self) -> RebuiltIndex:
-        """Rebuild the database's index, then write every version to the backend again.
-
-        Returns:
-            The database index's new format and how many chunks it holds.
-        """
-        rebuilt = await self.maintenance.rebuild()
-        await self.mirror.rebuild(None, None)
-        return rebuilt
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ExternalVectorIndex:
-    """Implements ``ports.driven.VectorIndex``: the database keeps the vectors, a backend searches.
-
-    Spaces, coverage and what is left to embed are the database store's; every vector it takes
-    is copied first to each version holding its chunk, and ``nearest`` asks the backend, keeping
-    only chunks the database still has. A backend that does not answer a search is
-    ``VectorStoreUnavailableError``: hybrid then answers with BM25 and says why.
-    """
-
-    store: VectorIndex
-    """The database's vector store: the source of every copy."""
-    backend: VectorBackend
-    """The external vector backend."""
-    chunks: ChunkRepository
-    """Tells which chunks of a version still exist."""
-    mirror: ExternalIndexes
-    """Copies the vectors to the backend."""
-
-    def requirement(self) -> str:
-        """Name what the database's store needs to keep vectors.
-
-        Returns:
-            The store's requirement.
-        """
-        return self.store.requirement()
-
-    async def available(self) -> bool:
-        """Say whether the database's store can keep the vectors the backend is copied from.
-
-        Returns:
-            The store's answer.
-        """
-        return await self.store.available()
-
-    async def spaces(self) -> Sequence[EmbeddingSpace]:
-        """List every space, retired ones too, oldest first.
-
-        Returns:
-            The store's spaces.
-        """
-        return await self.store.spaces()
-
-    async def create_space(self, spec: EmbeddingSpec, at: datetime) -> EmbeddingSpace:
-        """Create a space in the store (the backend makes its own on the first copy).
-
-        Args:
-            spec: The model and format its vectors will be made with.
-            at: When it is created.
-
-        Returns:
-            The new space.
-        """
-        return await self.store.create_space(spec, at)
-
-    async def activate_space(self, space_id: EmbeddingSpaceId, at: datetime) -> EmbeddingSpace:
-        """Mark the space active in the store.
-
-        Args:
-            space_id: The space.
-            at: When it became active.
-
-        Returns:
-            The space as it is now.
-        """
-        return await self.store.activate_space(space_id, at)
-
-    async def retire_space(self, space_id: EmbeddingSpaceId) -> None:
-        """Retire the space in the store, then drop the backend's copy.
-
-        Args:
-            space_id: The space.
-        """
-        await self.store.retire_space(space_id)
-        await self.mirror.drop_space(space_id)
-
-    async def upsert(
-        self, space_id: EmbeddingSpaceId, vectors: Mapping[ChunkKey, Sequence[float]]
-    ) -> int:
-        """Copy the vectors to every version holding their chunks, then store them.
-
-        Args:
-            space_id: The space.
-            vectors: The vector of each chunk.
-
-        Returns:
-            How many vectors the store took.
-        """
-        space = await self._live(space_id)
-        checked = {
-            k: as_float32(checked_vector(v, space.spec.dimensions)) for k, v in vectors.items()
-        }
-        await self.mirror.copy_vectors(space, checked)
-        return await self.store.upsert(space_id, checked)
-
-    async def delete(self, space_id: EmbeddingSpaceId, keys: Collection[ChunkKey]) -> int:
-        """Delete the backend's copies of these chunks' vectors, then the stored vectors.
-
-        Args:
-            space_id: The space.
-            keys: The chunks.
-
-        Returns:
-            How many stored vectors were deleted.
-        """
-        await self._live(space_id)
-        await self.mirror.remove_vectors(space_id, keys)
-        return await self.store.delete(space_id, keys)
-
-    async def nearest(
-        self,
-        space_id: EmbeddingSpaceId,
-        manifest_id: str,
-        query: Sequence[float],
-        tag_filter: TagFilter,
-        limit: int,
-    ) -> Sequence[VectorHit]:
-        """Ask the backend for the manifest's nearest chunks, keeping those the database has.
-
-        Args:
-            space_id: The space.
-            manifest_id: The version's manifest.
-            query: The query's vector.
-            tag_filter: Which chunks may be returned.
-            limit: How many hits to return at most.
-
-        Returns:
-            The nearest chunks, nearest first.
-
-        Raises:
-            VectorStoreUnavailableError: The backend did not answer.
-        """
-        space = await self._live(space_id)
-        vector = checked_vector(query, space.spec.dimensions)
-        try:
-            near = await self.backend.nearest(
-                space, [manifest_id], vector, tag_filter, limit + EXTERNAL_HIT_MARGIN
-            )
-        except IndexBackendUnavailableError as error:
-            raise VectorStoreUnavailableError(str(error)) from error
-        near = [h for h in near if h.manifest_id == manifest_id]
-        stored = await self.chunks.get_many(manifest_id, [h.chunk_id for h in near])
-        return [
-            VectorHit(chunk_id=h.chunk_id, distance=h.distance)
-            for h in near
-            if h.chunk_id in stored
-        ][:limit]
-
-    async def coverage(self, space_id: EmbeddingSpaceId, manifest_id: str) -> VectorCoverage:
-        """Count the manifest's chunks and those with a stored vector.
-
-        Args:
-            space_id: The space.
-            manifest_id: The version's manifest.
-
-        Returns:
-            The store's counts.
-        """
-        return await self.store.coverage(space_id, manifest_id)
-
-    async def coverage_many(
-        self, space_id: EmbeddingSpaceId, manifest_ids: Collection[str]
-    ) -> Mapping[str, VectorCoverage]:
-        """Count, for each manifest, its chunks and those with a stored vector.
-
-        Args:
-            space_id: The space.
-            manifest_ids: The versions' manifests.
-
-        Returns:
-            The store's counts per manifest.
-        """
-        return await self.store.coverage_many(space_id, manifest_ids)
-
-    async def missing(
-        self, space_id: EmbeddingSpaceId, manifest_id: str, limit: int
-    ) -> Sequence[ChunkKey]:
-        """Return chunks of the manifest the store has no vector for yet.
-
-        Args:
-            space_id: The space.
-            manifest_id: The version's manifest.
-            limit: How many keys at most.
-
-        Returns:
-            The store's answer.
-        """
-        return await self.store.missing(space_id, manifest_id, limit)
-
-    async def count_missing(self, space_id: EmbeddingSpaceId, manifest_id: str) -> int:
-        """Count the chunks ``missing`` would return without a limit.
-
-        Args:
-            space_id: The space.
-            manifest_id: The version's manifest.
-
-        Returns:
-            The store's count.
-        """
-        return await self.store.count_missing(space_id, manifest_id)
-
-    async def pending(
-        self, space_id: EmbeddingSpaceId | None, manifest_ids: Collection[str]
-    ) -> PendingChunks:
-        """Count the stored chunks of these manifests without a vector in the space.
-
-        Args:
-            space_id: The space; ``None`` counts every chunk.
-            manifest_ids: The manifests.
-
-        Returns:
-            The store's counts.
-        """
-        return await self.store.pending(space_id, manifest_ids)
-
-    async def _live(self, space_id: EmbeddingSpaceId) -> EmbeddingSpace:
-        """Read a space that is not retired.
-
-        Args:
-            space_id: The space.
-
-        Returns:
-            It.
-
-        Raises:
-            UnknownEmbeddingSpaceError: No space has this ID.
-            RetiredEmbeddingSpaceError: It was retired.
-        """
-        for space in await self.store.spaces():
-            if space.id == space_id:
-                if space.state is SpaceState.RETIRED:
-                    raise RetiredEmbeddingSpaceError(space_id)
-                return space
-        raise UnknownEmbeddingSpaceError(space_id)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CheckExternalIndexesUseCase:
-    """Implements ``ports.driving.CheckExternalIndexes``."""
-
-    external: ExternalIndexes
-    """Compares the backends with the stored chunks."""
-
-    async def __call__(self, scope: ExternalIndexScope) -> IndexDriftOut:
-        """Compare every external backend with the stored chunks of the versions in scope.
-
-        Args:
-            scope: Which versions.
-
-        Returns:
-            What drifted.
-        """
-        return IndexDriftOut.from_model(await self.external.drift(scope.library, scope.version))
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RebuildExternalIndexesUseCase:
-    """Implements ``ports.driving.RebuildExternalIndexes``."""
-
-    external: ExternalIndexes
-    """Writes the backends from the stored chunks."""
-
-    async def __call__(self, scope: ExternalIndexScope) -> RebuiltVersionsOut:
-        """Write the versions in scope to every external backend again.
-
-        Args:
-            scope: Which versions.
-
-        Returns:
-            What was written.
-        """
-        rebuilt = await self.external.rebuild(scope.library, scope.version)
-        return RebuiltVersionsOut.from_model(rebuilt, self.external.kinds)

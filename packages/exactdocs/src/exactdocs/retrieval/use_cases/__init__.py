@@ -6,7 +6,25 @@ private module.
 """
 
 from exactdocs.retrieval.use_cases._administration import ProviderAdministration
+from exactdocs.retrieval.use_cases._answering import LibrariesScope, VersionBrowser
+from exactdocs.retrieval.use_cases._caches import NoAgentAnswerCache, NoHypothesisCache
 from exactdocs.retrieval.use_cases._embedding import embedding_text
+from exactdocs.retrieval.use_cases._embedding_runs import (
+    EmbedBatchUseCase,
+    EstimateEmbeddingUseCase,
+    FinishEmbeddingUseCase,
+    GetEmbeddingProgressUseCase,
+    ListUnembeddedVersionsUseCase,
+    OpenEmbeddingSpaceUseCase,
+    PlanEmbeddingUseCase,
+)
+from exactdocs.retrieval.use_cases._external import (
+    CheckExternalIndexesUseCase,
+    ExternalSearchIndex,
+    ExternalVectorIndex,
+    RebuildExternalIndexesUseCase,
+)
+from exactdocs.retrieval.use_cases._mode_rules import ModePolicy, NoModeSettings
 from exactdocs.retrieval.use_cases._providers import (
     AiProviders,
     CheckProviderUseCase,
@@ -23,61 +41,42 @@ from exactdocs.retrieval.use_cases._providers import (
     SetRoleThinkingUseCase,
     provider_configuration,
 )
+from exactdocs.retrieval.use_cases._resolution import (
+    ResolveLibraryIdUseCase,
+    ResolveLibraryNameUseCase,
+)
 from exactdocs.retrieval.use_cases._response_size import section_cost, text_budget
 from exactdocs.retrieval.use_cases._results import article_groups
 from exactdocs.retrieval.use_cases._search import (
     AgentAnswerCaching,
     AgenticPipeline,
-    AiSpend,
     AnswerQuestionUseCase,
     ArticleOutlineUseCase,
     Bm25Pipeline,
-    CheckExternalIndexesUseCase,
     CollectChunksUseCase,
     CountVersionChunksUseCase,
     DiscardPendingChunksUseCase,
-    EmbedBatchUseCase,
     EmbeddingRuns,
-    EstimateEmbeddingUseCase,
     ExternalIndexes,
-    ExternalSearchIndex,
-    ExternalVectorIndex,
-    FinishEmbeddingUseCase,
     ForgetLibraryUseCase,
     GetAccountRetrievalUseCase,
-    GetAiUsageUseCase,
     GetAnswerAvailabilityUseCase,
     GetChunkSetsUseCase,
-    GetEmbeddingProgressUseCase,
     GetLibraryRetrievalUseCase,
     GetSearchIndexStateUseCase,
-    GetSpendHistoryUseCase,
     GetVectorStoreStateUseCase,
     HybridPipeline,
     HydePipeline,
     IndexManifestUseCase,
-    LibrariesScope,
     ListModeRulesUseCase,
     ListModesUseCase,
-    ListUnembeddedVersionsUseCase,
-    ModePolicy,
-    NoAgentAnswerCache,
-    NoHypothesisCache,
-    NoModeSettings,
-    NoSpendLedger,
-    OpenEmbeddingSpaceUseCase,
-    PlanEmbeddingUseCase,
-    PriceBook,
     PruneHypothesesUseCase,
     QueryDocsUseCase,
     ReadChunkUseCase,
-    RebuildExternalIndexesUseCase,
     RebuildSearchIndexUseCase,
     RemoveChunksUseCase,
     RemoveModeRuleUseCase,
     Reranking,
-    ResolveLibraryIdUseCase,
-    ResolveLibraryNameUseCase,
     RetagArticlesUseCase,
     RetrievalModes,
     SaveModeRuleUseCase,
@@ -86,11 +85,16 @@ from exactdocs.retrieval.use_cases._search import (
     SearchDocsUseCase,
     SetAccountRetrievalUseCase,
     SetLibraryRetrievalUseCase,
-    UnrecordedAgentReads,
-    UntracedSearches,
     VectorPipeline,
-    VersionBrowser,
 )
+from exactdocs.retrieval.use_cases._spending import (
+    AiSpend,
+    GetAiUsageUseCase,
+    GetSpendHistoryUseCase,
+    NoSpendLedger,
+    PriceBook,
+)
+from exactdocs.retrieval.use_cases._tracing import UnrecordedAgentReads, UntracedSearches
 
 __all__ = [
     "AgentAnswerCaching",
