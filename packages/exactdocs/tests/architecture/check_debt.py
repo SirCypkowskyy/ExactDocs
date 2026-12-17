@@ -25,11 +25,11 @@ from archcheck.debt import (
     check_snapshot,
     delta,
     join,
-    measure,
     parse_ledger,
     source,
     split,
 )
+from archcheck.debt_measure import measure
 from archcheck.docstrings import lost_docstrings
 from archcheck.rules import Rule
 from debt_remeasure import admitted, announce
