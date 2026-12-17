@@ -22,7 +22,11 @@ def _job(name: str = "pytest") -> dict[str, Any]:
 
 
 def test_macos_pytest_runs_nightly_and_on_demand() -> None:
-    triggers = _workflow()[True]
+    workflow = _workflow()
+    triggers = workflow[True]
+
+    # A manual run on main must not cancel the nightly run testing develop.
+    assert "github.event_name" in workflow["concurrency"]["group"]
 
     assert set(triggers) == {"schedule", "workflow_dispatch"}
     assert len(triggers["schedule"]) == 1

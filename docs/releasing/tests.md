@@ -49,8 +49,8 @@ only-managed`, see [CONTRIBUTING.md](https://github.com/SirCypkowskyy/ExactDocs/
 No pull request runs it. It runs nightly on develop, and on demand:
 *Actions → macOS → Run workflow*, or `gh workflow run macos.yml --ref <branch>`. A failed nightly
 run opens an issue titled *macOS pytest fails on develop*, or comments on the open one, with a link
-to the run that names the failing tests. A schedule runs the workflow file of `main`, so the nightly
-run starts after the release that brings the file there.
+to the run that names the failing tests. Both triggers become available once a release brings
+`macos.yml` to the default branch, `main`. The nightly job checks out `develop` explicitly.
 
 ### The PostgreSQL scenarios
 

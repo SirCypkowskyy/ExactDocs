@@ -18,7 +18,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: macos-${{ github.ref }}
+  group: macos-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
