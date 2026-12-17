@@ -28,7 +28,7 @@ from exactdocs.catalog.models import HostKind, Library, LibraryId, VersionRef
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
 from exactdocs.retrieval.models import SpendEntry, SpendKey, SpendWindow
 
-CLI = "from exactdocs.bootstrap.cli.commands import main; main()"
+CLI = "from exactdocs.bootstrap.cli.commands.entry import main; main()"
 INITIALIZE = {
     "jsonrpc": "2.0",
     "id": 1,

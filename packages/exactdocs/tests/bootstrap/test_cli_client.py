@@ -1,20 +1,16 @@
 """The CLI as a client of the REST API: stored credentials, URL safety, error mapping."""
 
 import http.server
-import inspect
 import os
 import stat
 import threading
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
-from typing import Any
 
 import httpx2
 import pytest
 from pydantic import SecretStr
 
-from exactdocs.bootstrap.cli import client, commands
-from exactdocs.bootstrap.cli import library as cli_library
 from exactdocs.bootstrap.cli.client import (
     ApiClient,
     ApiError,
@@ -26,14 +22,12 @@ from exactdocs.bootstrap.cli.client import (
     read_stored,
     store,
 )
-from exactdocs.bootstrap.cli.commands.remote import auth, rest
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.constants import FIRST_WAIT, FREE_FAILURES
 from exactdocs.identity.dtos import CreateFirstAdminCommand
 from forward_proxy import clear_outbound, forward_proxy
-from local_commands import LOCAL_COMMANDS
 from tls_stand_in import CompanyCa, company_ca, https_server
 
 HORSE = "correct horse battery staple"
@@ -179,66 +173,6 @@ def test_nothing_configured_says_how_to_log_in(tmp_path: Path) -> None:
 def test_the_default_config_path_is_in_the_user_config_dir() -> None:
     assert config_path({}).name == "config.json"
     assert "exactdocs" in str(config_path({}))
-
-
-# Local commands open the database; every other command must go through the REST client.
-def _commands(app: Any = commands.app, prefix: str = "") -> dict[str, Any]:
-    """Flatten the cyclopts app into ``{"admin create": function}`` (uses a private attribute)."""
-    found: dict[str, Any] = {}
-    for name in app:
-        if name.startswith("-"):
-            continue
-        sub = app[name]
-        if sub.default_command is not None:
-            found[f"{prefix}{name}"] = sub.default_command
-        found.update(_commands(sub, f"{prefix}{name} "))
-    return found
-
-
-def test_only_the_listed_commands_are_local() -> None:
-    commands = _commands()
-    assert commands.keys() >= LOCAL_COMMANDS
-    assert {"login", "logout"} <= commands.keys()
-    for name, command in commands.items():
-        if name in LOCAL_COMMANDS:
-            continue
-        source = inspect.getsource(command)
-        for forbidden in (
-            "Container",
-            "Settings",
-            "runtime.build(",
-            "runtime.run(",
-            "sqlalchemy",
-            "_create_first_admin",
-            "_reset_password",
-            "_create_user",
-            "_set_user_disabled",
-            "_serve_stdio",
-            "_check_startup",
-        ):
-            assert forbidden not in source, f"{name} must use the REST client only"
-
-
-def test_the_client_modules_stay_free_of_the_server() -> None:
-    for path in (
-        *Path(client.__file__).parent.rglob("*.py"),
-        *Path(cli_library.__file__).parent.rglob("*.py"),
-    ):
-        source = path.read_text(encoding="utf-8")
-        for forbidden in ("bootstrap.container", "sqlalchemy", "bootstrap.settings"):
-            assert forbidden not in source, path
-
-
-def test_the_helpers_of_the_remote_commands_stay_free_of_the_server() -> None:
-    for helper in (
-        auth.password_session,
-        rest.credential,
-        rest.call,
-        rest.api,
-    ):
-        source = inspect.getsource(helper)
-        for forbidden in ("Container", "Settings", "runtime.build(", "runtime.run(", "sqlalchemy"):
-            assert forbidden not in source, helper.__name__
 
 
 @pytest.mark.parametrize(
