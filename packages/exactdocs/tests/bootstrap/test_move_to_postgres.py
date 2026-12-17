@@ -26,15 +26,15 @@ from sqlalchemy.engine import make_url
 import integration
 from databases import ADMIN_URL, PostgresDatabase, postgres_database
 from exactdocs.bootstrap.cli import commands
-from exactdocs.bootstrap.cli import move_to_postgres as move
 from exactdocs.bootstrap.cli.move_to_postgres import (
     MoveError,
-    _rowid,
+    _move,
     convert,
     copy_order,
     is_copied,
     move_to_postgres,
 )
+from exactdocs.bootstrap.cli.move_to_postgres._rows import _rowid
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.secrets.box import FernetSecretBox
@@ -328,6 +328,18 @@ async def test_a_key_that_does_not_open_the_credentials_is_refused(instance: Ins
 
     with pytest.raises(MoveError, match="1 in ingestion_library_credentials"):
         await move_to_postgres(settings, UNREACHABLE)
+
+
+async def test_an_unreachable_target_leaves_the_sqlite_instance_intact(instance: Instance) -> None:
+    await _with_vectors(instance)
+    with _sqlite(instance.database) as db:
+        before = db.serialize()
+
+    with pytest.raises(MoveError, match="Cannot reach"):
+        await move_to_postgres(instance.settings, UNREACHABLE)
+
+    with _sqlite(instance.database) as db:
+        assert db.serialize() == before
 
 
 async def test_the_previous_key_opens_what_it_sealed(instance: Instance) -> None:
@@ -688,7 +700,7 @@ async def test_emptiness_is_checked_again_under_the_migration_lock(
     async def looked_too_early(*_: object) -> None:
         return None
 
-    monkeypatch.setattr(move, "_refuse_unless_empty", looked_too_early)
+    monkeypatch.setattr(_move, "refuse_unless_empty", looked_too_early)
 
     with pytest.raises(MoveError, match="not empty: it already holds catalog_libraries"):
         await move_to_postgres(instance.settings, target.url)
