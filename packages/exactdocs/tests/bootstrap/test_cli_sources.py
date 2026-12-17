@@ -10,9 +10,9 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
-from exactdocs.bootstrap.cli import client as client_module
 from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli.client import ApiClient, ApiError, ClientError
+from exactdocs.bootstrap.cli.client import _api as client_module
 from exactdocs.bootstrap.cli.constants import EXIT_AUTH, EXIT_FAILED, EXIT_USAGE, MAX_SOURCES_BYTES
 from exactdocs.bootstrap.cli.library import (
     SourcesFailedError,

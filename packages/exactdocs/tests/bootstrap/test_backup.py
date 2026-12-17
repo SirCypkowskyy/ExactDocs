@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import sqlite3
 import stat
 import tarfile
@@ -22,7 +23,7 @@ import pytest
 from alembic import command
 from sqlalchemy import Connection
 
-from exactdocs.bootstrap.cli import backup, commands
+from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli.backup import BackupError, create_backup, restore_backup
 from exactdocs.bootstrap.cli.constants import DATABASE_MEMBER, MANIFEST_MEMBER
 from exactdocs.bootstrap.constants import JOBS_FILE, KNOWN_HOSTS_FILE
@@ -536,9 +537,7 @@ async def test_a_restore_that_does_not_fit_is_refused_before_writing(
 ) -> None:
     archive = tmp_path / "backup.tar.gz"
     create_backup(started, archive)
-    monkeypatch.setattr(
-        backup.shutil, "disk_usage", lambda _: SimpleNamespace(total=1, used=1, free=1024)
-    )
+    monkeypatch.setattr(shutil, "disk_usage", lambda _: SimpleNamespace(total=1, used=1, free=1024))
 
     with pytest.raises(BackupError, match="Not enough room under"):
         await restore_backup(target, archive)

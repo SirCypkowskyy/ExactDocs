@@ -89,56 +89,15 @@ packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	module
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	package-width	modules	10
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_retrieval/__init__.py	module-family	catalog_*	8
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_retrieval/__init__.py	package-width	modules	2
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	builder-tuple	_stage_and_write	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	builder-tuple	_unpack	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_check_room	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_copy_member	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_declared	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_existing_ancestor	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_extract	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_manifest	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_open_archive	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_refuse_newer	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_revision	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_sha256	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_sidecar	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_snapshot	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_stage	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_stage_and_write	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_unpack	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_write_archive	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	create_backup	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	database_path	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	restore_backup	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	sweep_stale_staging	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	extra-class	BackupSummary	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	extra-class	RestoreSummary	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	module-size	lines	389
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	single-importer	create_backup	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	single-importer	restore_backup	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	single-importer	sweep_stale_staging	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	_is_loopback	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	config_path	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	forget	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	is_loopback_url	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	machine_name	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	normalize_url	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	printable	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	printable_text	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	read_stored	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	resolve_url	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	store	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	extra-class	ApiClient	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	extra-class	ApiError	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	extra-class	ClientConfig	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	extra-class	ClientTimeoutError	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	module-size	lines	287
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	config_path	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	forget	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	machine_name	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	normalize_url	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	printable_text	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	store	1
+packages/exactdocs/src/exactdocs/bootstrap/cli/backup/_create.py	builder-tuple	_stage_and_write	1	packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/backup/_create.py	single-importer	create_backup	1	packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/backup/_create.py	single-importer	sweep_stale_staging	1	packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/backup/_restore.py	builder-tuple	_unpack	1	packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/backup/_restore.py	single-importer	restore_backup	1	packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/client/_credentials.py	single-importer	forget	1	packages/exactdocs/src/exactdocs/bootstrap/cli/client.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/client/_credentials.py	single-importer	store	1	packages/exactdocs/src/exactdocs/bootstrap/cli/client.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/client/_display.py	single-importer	printable_text	1	packages/exactdocs/src/exactdocs/bootstrap/cli/client.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/client/_settings.py	single-importer	machine_name	1	packages/exactdocs/src/exactdocs/bootstrap/cli/client.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/accounts.py	builder-tuple	_read_credentials	1	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/ai_modes.py	builder-tuple	_mode_subject	1	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/indexes.py	builder-tuple	_reindex	1	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
