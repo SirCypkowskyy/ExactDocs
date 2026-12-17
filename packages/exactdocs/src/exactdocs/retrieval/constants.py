@@ -1888,9 +1888,9 @@ JUDGE_INSTRUCTIONS: Final[str] = (
 DECISION_QUESTION: Final[str] = (
     "Does the documentation passage in `candidates.{id}` answer the search query in `query`?"
 )
-"""What a decision model (#735) is asked about each candidate, one yes/no question per candidate
-in one request: it answers the probability of yes. The question names the parts of the state it
-is about (``ai_judge_sdk.decision_state``), as TypeSafe recommend for Jev, and asks one thing."""
+"""What a decision model (#735) is asked about each candidate, one yes/no question per candidate in
+one request: it gives the probability of yes. The question names the parts of the state it is about
+(``ai_judge_sdk._inputs.decision_state``), as TypeSafe recommend for Jev, and asks one thing."""
 
 # ---------------------------------------------------------------- adapters/driven/http_reranker
 MAX_RERANK_DOCUMENT_CHARS: Final[int] = 8000

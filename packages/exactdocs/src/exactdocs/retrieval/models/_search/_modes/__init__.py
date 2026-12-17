@@ -8,7 +8,6 @@ from exactdocs.retrieval.models._search._modes._kinds import (
     RetrievalStep,
 )
 from exactdocs.retrieval.models._search._modes._registry import ModeRegistry
-from exactdocs.retrieval.models._search._modes._requests import PipelineAnswer, PipelineRequest
 from exactdocs.retrieval.models._search._modes._rules import ModeRule, ModeRuleKind, Searcher
 
 __all__ = [
@@ -18,8 +17,6 @@ __all__ = [
     "ModeRule",
     "ModeRuleKind",
     "ModeSource",
-    "PipelineAnswer",
-    "PipelineRequest",
     "RetrievalMode",
     "RetrievalStep",
     "Searcher",
