@@ -93,7 +93,7 @@ takes the `AsyncEngine`, and a case in the adapter contract test next to the mem
 Don't import it. In the **consumer**, declare a driven port in its own words:
 
 ```python
-# retrieval/ports/driven.py
+# retrieval/ports/driven/
 class SearchableVersions(Protocol):
     async def find(self, library: str, ref: str | None) -> SearchableVersion | None: ...
 ```

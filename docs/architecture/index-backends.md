@@ -44,7 +44,7 @@ backends on it, each with its options in
 
 ## The extension point
 
-Retrieval declares the backend ports in `ports/driven.py`:
+Retrieval declares the backend ports in `ports/driven/`:
 
 | Port | What a backend implements |
 |---|---|
