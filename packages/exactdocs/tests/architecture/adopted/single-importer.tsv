@@ -140,14 +140,12 @@ packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	caller_audi
 packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	convex_fusion	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	convex_fusion_across_manifests	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	current_space	1
-packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	decision_state	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	embedding_spend	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	embedding_text	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	estimated_tokens	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	estimated_usd	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	index_entry	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	judge_id	1
-packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	judge_max_tokens	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	judge_prompt	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	judge_window	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	single-importer	language_first	1

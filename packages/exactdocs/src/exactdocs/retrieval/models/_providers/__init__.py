@@ -9,6 +9,7 @@ from exactdocs.retrieval.models._providers._kinds import (
 )
 from exactdocs.retrieval.models._providers._profile import ProviderProfile
 from exactdocs.retrieval.models._providers._roles import (
+    InstanceRoles,
     ModelCheck,
     ModelRef,
     ModelRole,
@@ -19,6 +20,7 @@ from exactdocs.retrieval.models._providers._roles import (
 __all__ = [
     "AnthropicPlatform",
     "AzureAuth",
+    "InstanceRoles",
     "KeySource",
     "ModelCheck",
     "ModelRef",

@@ -244,7 +244,7 @@ async def main():
     })
     container = Container.build(Settings(ai=ai))
     async with container.running(jobs=False):
-        modes = await container.retrieval.check_roles()
+        modes = await container.retrieval.administration.check_roles()
         return [c.role for c in modes.checks]
 
 roles = asyncio.run(main())

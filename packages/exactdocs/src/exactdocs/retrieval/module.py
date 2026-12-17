@@ -70,11 +70,8 @@ from exactdocs.retrieval.ports.driving import (
     AnswerQuestion,
     ArticleOutline,
     CheckExternalIndexes,
-    CheckProvider,
-    CheckRoles,
     CollectChunks,
     CountVersionChunks,
-    DeleteProvider,
     DiscardPendingChunks,
     EmbedBatch,
     EstimateEmbedding,
@@ -86,15 +83,12 @@ from exactdocs.retrieval.ports.driving import (
     GetChunkSets,
     GetEmbeddingProgress,
     GetLibraryRetrieval,
-    GetProvider,
     GetSearchIndexState,
     GetSpendHistory,
     GetVectorStoreState,
     IndexManifest,
     ListModeRules,
     ListModes,
-    ListProviders,
-    ListRoles,
     ListUnembeddedVersions,
     OpenEmbeddingSpace,
     PlanEmbedding,
@@ -109,13 +103,11 @@ from exactdocs.retrieval.ports.driving import (
     ResolveLibraryName,
     RetagArticles,
     SaveModeRule,
-    SaveProvider,
     SearchAllLibraries,
     SearchDocs,
     SearchDocsText,
     SetAccountRetrieval,
     SetLibraryRetrieval,
-    SetRoleThinking,
 )
 from exactdocs.retrieval.use_cases import (
     AgentAnswerCaching,
@@ -125,11 +117,8 @@ from exactdocs.retrieval.use_cases import (
     ArticleOutlineUseCase,
     Bm25Pipeline,
     CheckExternalIndexesUseCase,
-    CheckProviderUseCase,
-    CheckRolesUseCase,
     CollectChunksUseCase,
     CountVersionChunksUseCase,
-    DeleteProviderUseCase,
     DiscardPendingChunksUseCase,
     EmbedBatchUseCase,
     EmbeddingRuns,
@@ -145,7 +134,6 @@ from exactdocs.retrieval.use_cases import (
     GetChunkSetsUseCase,
     GetEmbeddingProgressUseCase,
     GetLibraryRetrievalUseCase,
-    GetProviderUseCase,
     GetSearchIndexStateUseCase,
     GetSpendHistoryUseCase,
     GetVectorStoreStateUseCase,
@@ -154,8 +142,6 @@ from exactdocs.retrieval.use_cases import (
     IndexManifestUseCase,
     ListModeRulesUseCase,
     ListModesUseCase,
-    ListProvidersUseCase,
-    ListRolesUseCase,
     ListUnembeddedVersionsUseCase,
     ModePolicy,
     NoAgentAnswerCache,
@@ -165,6 +151,7 @@ from exactdocs.retrieval.use_cases import (
     OpenEmbeddingSpaceUseCase,
     PlanEmbeddingUseCase,
     PriceBook,
+    ProviderAdministration,
     PruneHypothesesUseCase,
     QueryDocsUseCase,
     ReadChunkUseCase,
@@ -178,13 +165,11 @@ from exactdocs.retrieval.use_cases import (
     RetagArticlesUseCase,
     RetrievalModes,
     SaveModeRuleUseCase,
-    SaveProviderUseCase,
     SearchAllLibrariesUseCase,
     SearchDocsTextUseCase,
     SearchDocsUseCase,
     SetAccountRetrievalUseCase,
     SetLibraryRetrievalUseCase,
-    SetRoleThinkingUseCase,
     UnrecordedAgentReads,
     UntracedSearches,
     VectorPipeline,
@@ -365,22 +350,8 @@ class RetrievalModule:
     """Sets or clears a library's retrieval mode."""
     forget_library: ForgetLibrary
     """Drops what retrieval keeps for a removed library."""
-    list_providers: ListProviders
-    """Every AI provider profile, without secrets."""
-    get_provider: GetProvider
-    """One AI provider profile."""
-    save_provider: SaveProvider
-    """Creates or replaces a profile over the REST API, its key sealed."""
-    delete_provider: DeleteProvider
-    """Deletes a stored profile."""
-    check_provider: CheckProvider
-    """One minimal call per role that uses a profile."""
-    check_roles: CheckRoles
-    """One minimal call per instance role (``exactdocs ai check``)."""
-    list_roles: ListRoles
-    """The instance's roles."""
-    set_role_thinking: SetRoleThinking
-    """Sets an instance role's thinking level over the REST API (#421)."""
+    administration: ProviderAdministration
+    """The ports that administer AI providers and roles: list, get, save, delete, check."""
     open_embedding_space: OpenEmbeddingSpace
     """Finds the embedding space of a model, or creates one when the model changed."""
     plan_embedding: PlanEmbedding
@@ -844,14 +815,7 @@ class RetrievalModule:
                 access=access,
             ),
             forget_library=ForgetLibraryUseCase(library_modes=library_modes, answers=answers),
-            list_providers=ListProvidersUseCase(providers=providers),
-            get_provider=GetProviderUseCase(providers=providers),
-            save_provider=SaveProviderUseCase(providers=providers),
-            delete_provider=DeleteProviderUseCase(providers=providers),
-            check_provider=CheckProviderUseCase(providers=providers),
-            check_roles=CheckRolesUseCase(providers=providers),
-            list_roles=ListRolesUseCase(providers=providers),
-            set_role_thinking=SetRoleThinkingUseCase(providers=providers),
+            administration=ProviderAdministration.over(providers),
             open_embedding_space=OpenEmbeddingSpaceUseCase(vectors=vectors, clock=clock),
             plan_embedding=PlanEmbeddingUseCase(runs=runs, versions=searchable),
             embed_batch=EmbedBatchUseCase(runs=runs),

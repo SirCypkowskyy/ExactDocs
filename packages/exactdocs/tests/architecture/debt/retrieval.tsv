@@ -1,6 +1,6 @@
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	module-family	ai_*	9
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	module-family	ai_*	8
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	module-family	sqlite_*	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	package-width	modules	31
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	package-width	modules	30
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_answerer_sdk	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ArticleItem	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ArticleOutlineResult	1
@@ -94,13 +94,13 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_guidance_sdk.py	si
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_hyde.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_hyde_sdk	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_hyde_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.harness_spend.agent_limits	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_judge.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_judge_sdk	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_judge_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.harness_spend.AgentLimits	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_judge_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.harness_spend.agent_limits	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_judge_sdk.py	class-helper	_decide	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_judge_sdk.py	class-helper	_ratings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_judge_sdk.py	class-helper	_run	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_judge_sdk.py	class-helper	decides	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_judge_sdk.py	class-helper	judge	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_judge_sdk/_calls.py	adapter-peer	exactdocs.retrieval.adapters.driven.harness_spend.AgentLimits	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_judge_sdk/_calls.py	adapter-peer	exactdocs.retrieval.adapters.driven.harness_spend.agent_limits	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_judge_sdk/_calls.py	class-helper	_decide	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_judge_sdk/_calls.py	class-helper	_ratings	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_judge_sdk/_calls.py	class-helper	_run	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_judge_sdk/_calls.py	class-helper	decides	1
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_judge_sdk/_calls.py	class-helper	judge	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/azure_search_index.py	class-helper	_any_of	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/azure_search_index.py	class-helper	_api_key	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/azure_search_index.py	class-helper	_connection	1
@@ -599,31 +599,23 @@ packages/exactdocs/src/exactdocs/retrieval/errors.py	wrong-declaration	MovedSect
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_fusion.py	class-helper	_convex_ranks	1	packages/exactdocs/src/exactdocs/retrieval/models.py
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_fusion.py	class-helper	_fused_ranks	1	packages/exactdocs/src/exactdocs/retrieval/models.py
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_fusion.py	class-helper	_scaled	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_escaped	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_folded	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_guidance_path	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_guidance_text	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_is_name	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_question_text	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_question_tokens	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_raised_over	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_sent_candidate	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_sent_text	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_spaced	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	class-helper	_tighter	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	documented-enum	BudgetLimit.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	documented-enum	Searcher.role	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	documented-enum	SpendEntry.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	documented-enum	SpendHistorySpan.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	documented-enum	SpendKey.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	documented-enum	_Token	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_unsplit.py	module-size	lines	2943	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_index/_phrases.py	class-helper	_spaced	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_search/_agent/_guidance.py	class-helper	_guidance_path	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_search/_agent/_guidance.py	class-helper	_guidance_text	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_search/_cache/_questions.py	documented-enum	_Token	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_search/_modes/_rules.py	documented-enum	Searcher.role	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_spend/_budgets.py	class-helper	_raised_over	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_spend/_budgets.py	class-helper	_tighter	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_spend/_history.py	documented-enum	SpendHistorySpan.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_spend/_ledger.py	documented-enum	SpendEntry.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_spend/_ledger.py	documented-enum	SpendKey.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
+packages/exactdocs/src/exactdocs/retrieval/models/_spend/_limits.py	documented-enum	BudgetLimit.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
 packages/exactdocs/src/exactdocs/retrieval/module.py	builder-inputs	RetrievalModule.build	47
 packages/exactdocs/src/exactdocs/retrieval/module.py	class-helper	_searches	1
 packages/exactdocs/src/exactdocs/retrieval/module.py	documented-enum	RetrievalModule.build.agent_cache_scope	1
 packages/exactdocs/src/exactdocs/retrieval/module.py	extra-class	RetrievalModule	1
 packages/exactdocs/src/exactdocs/retrieval/module.py	extra-class	_Backends	1
-packages/exactdocs/src/exactdocs/retrieval/module.py	module-size	lines	581
+packages/exactdocs/src/exactdocs/retrieval/module.py	module-size	lines	545
 packages/exactdocs/src/exactdocs/retrieval/ports/driven.py	module-size	lines	1979
 packages/exactdocs/src/exactdocs/retrieval/ports/driving.py	module-size	lines	642
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/__init__.py	package-width	modules	8

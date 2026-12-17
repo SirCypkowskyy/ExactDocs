@@ -1,4 +1,8 @@
-"""Validate AI settings and warm the models used by this process."""
+"""Validate AI settings and warm the models used by this process.
+
+It also reads the AI limits the read side passes on: rerank limits and ``agent_bounds``, how far
+one agentic search may go, so ``ReadSide.build`` names this module instead of the models.
+"""
 
 import logging
 from dataclasses import replace
@@ -16,7 +20,13 @@ from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval import RetrievalModule
 from exactdocs.retrieval.adapters.driven.genai_prices import GenaiPrices
-from exactdocs.retrieval.models import ModelRole, ProviderKind, ProviderProfile, RerankLimits
+from exactdocs.retrieval.models import (
+    AgentBounds,
+    ModelRole,
+    ProviderKind,
+    ProviderProfile,
+    RerankLimits,
+)
 from exactdocs.retrieval.ports.driven import ModelFactory
 from exactdocs.retrieval.use_cases import PriceBook
 from exactdocs_kernel import DomainError
@@ -111,6 +121,18 @@ def rerank_limits(settings: Settings) -> RerankLimits:
     )
 
 
+def agent_bounds(settings: Settings) -> AgentBounds:
+    """Read how far one agentic search or answer may go (``[ai.agentic]``).
+
+    Args:
+        settings: The runtime configuration.
+
+    Returns:
+        The bounds.
+    """
+    return AgentBounds(**settings.ai.agentic.model_dump())
+
+
 def local_roles(configured: ConfiguredAi) -> LocalRoles:
     """List the instance roles set to a model of a configured ``local`` profile.
 
@@ -175,11 +197,11 @@ async def warm_ai(retrieval: RetrievalModule, local: LocalModels, local_roles: L
         local: Loads the local models.
         local_roles: The instance roles on local profiles whose model was pulled.
     """
-    profiles = (await retrieval.list_providers()).providers
+    profiles = (await retrieval.administration.list_providers()).providers
     if any(p.kind is not ProviderKind.LOCAL for p in profiles):
         await PydanticAiModels().warm()
     await local.warm(local_roles)
-    for role in (await retrieval.list_roles()).roles:
+    for role in (await retrieval.administration.list_roles()).roles:
         if role.thinking is not None and role.thinking_unsupported is not None:
             logger.warning(
                 "AI role %s (%s) cannot take thinking level %s (%s): its calls leave it out",
