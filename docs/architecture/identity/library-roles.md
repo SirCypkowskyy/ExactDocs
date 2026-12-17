@@ -60,7 +60,7 @@ hold the role × action matrix.
 
 ## Who is the caller for roles
 
-- The caller is the account of the request. `bootstrap/caller.py` holds it in a context variable
+- The caller is the account of the request. `bootstrap/access/caller.py` holds it in a context variable
   that the REST `protected` router binds (session or API token), and reads the MCP token otherwise.
 - **No caller means the instance's own work**: the command line, `serve --stdio`, a scheduled check,
   a job, a push webhook. No role limits it, as the process owner already has the data directory.

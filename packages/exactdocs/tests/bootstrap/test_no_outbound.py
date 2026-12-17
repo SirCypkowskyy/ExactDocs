@@ -74,7 +74,8 @@ from exactdocs.bootstrap.bridges import (
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.catalog.dtos import CreateLibraryCommand, HostKind
+from exactdocs.catalog.dtos import CreateLibraryCommand
+from exactdocs.catalog.models import HostKind
 from exactdocs.identity.dtos import CreateFirstAdminCommand
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
@@ -380,7 +381,8 @@ def test_a_fresh_process_has_no_update_check_and_no_telemetry_sdk(inherited: str
     """
     code = (
         "import sys\n"
-        "import exactdocs.bootstrap.cli, exactdocs.bootstrap.http, exactdocs.bootstrap.mcp\n"
+        "import exactdocs.bootstrap.cli.commands\n"
+        "import exactdocs.bootstrap.http, exactdocs.bootstrap.mcp\n"
         "from fastapi.testclient import TestClient\n"
         "from fastmcp import settings\n"
         "from opentelemetry import _logs, metrics, trace\n"
@@ -391,7 +393,7 @@ def test_a_fresh_process_has_no_update_check_and_no_telemetry_sdk(inherited: str
         "with TestClient(app, base_url='http://localhost') as client:\n"
         "    assert client.get('/api/health').status_code == 200\n"
         "assert settings.check_for_updates == 'off', settings.check_for_updates\n"
-        "assert 'exactdocs.bootstrap.otel_sdk' not in sys.modules\n"
+        "assert 'exactdocs.bootstrap.telemetry.otel' not in sys.modules\n"
         "loaded = [m for m in sys.modules\n"
         "          if m.startswith(('logfire', 'opentelemetry.sdk', 'prometheus_client'))]\n"
         "assert not loaded, loaded\n"

@@ -15,7 +15,7 @@ from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryCredentialVault,
     InMemoryJobRepository,
 )
-from exactdocs.ingestion.constants import IMPORT_JOB, REFRESH_JOB
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     ArticleChunk,
     ArticleTags,
@@ -26,7 +26,6 @@ from exactdocs.ingestion.models import (
     ImportSource,
     Job,
     JobId,
-    JobKind,
     JobState,
     ParsedArticle,
     PathSelection,
@@ -196,7 +195,7 @@ def importer(
 async def run(use_case: ImportVersionUseCase, jobs: InMemoryJobRepository) -> Job:
     job = Job.queued(
         job_id=JobId("j1"),
-        kind=IMPORT_JOB,
+        kind=JobKind.IMPORT,
         library="/a/b",
         version="main",
         commit_sha=SHA,
@@ -311,7 +310,9 @@ class CancelAfterFirstBatch:
         await self.inner.parsing(parsed=parsed, taken=taken)
 
 
-@pytest.mark.parametrize("kind", [IMPORT_JOB, REFRESH_JOB])  # a sync's re-import is a refresh
+@pytest.mark.parametrize(
+    "kind", [JobKind.IMPORT, JobKind.REFRESH]
+)  # a sync's re-import is a refresh
 async def test_a_cancelled_import_stops_between_batches_and_publishes_nothing(
     tmp_path: Path, kind: JobKind
 ) -> None:

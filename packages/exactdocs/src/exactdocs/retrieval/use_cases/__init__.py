@@ -1,5 +1,12 @@
-"""Retrieval use cases available to the composition root."""
+"""Retrieval use cases available to the composition root.
 
+``article_groups``, ``embedding_text`` and ``text_budget`` have no production reader outside
+this package. They are exported for ``packages/exactdocs/evals``, which may not import a
+private module.
+"""
+
+from exactdocs.retrieval.use_cases._administration import ProviderAdministration
+from exactdocs.retrieval.use_cases._embedding import embedding_text
 from exactdocs.retrieval.use_cases._providers import (
     AiProviders,
     CheckProviderUseCase,
@@ -16,6 +23,8 @@ from exactdocs.retrieval.use_cases._providers import (
     SetRoleThinkingUseCase,
     provider_configuration,
 )
+from exactdocs.retrieval.use_cases._response_size import section_cost, text_budget
+from exactdocs.retrieval.use_cases._results import article_groups
 from exactdocs.retrieval.use_cases._search import (
     AgentAnswerCaching,
     AgenticPipeline,
@@ -82,7 +91,6 @@ from exactdocs.retrieval.use_cases._search import (
     VectorPipeline,
     VersionBrowser,
 )
-from exactdocs.retrieval.use_cases._section_cost import section_cost
 
 __all__ = [
     "AgentAnswerCaching",
@@ -138,6 +146,7 @@ __all__ = [
     "OpenEmbeddingSpaceUseCase",
     "PlanEmbeddingUseCase",
     "PriceBook",
+    "ProviderAdministration",
     "PruneHypothesesUseCase",
     "QueryDocsUseCase",
     "ReadChunkUseCase",
@@ -162,6 +171,9 @@ __all__ = [
     "UntracedSearches",
     "VectorPipeline",
     "VersionBrowser",
+    "article_groups",
+    "embedding_text",
     "provider_configuration",
     "section_cost",
+    "text_budget",
 ]

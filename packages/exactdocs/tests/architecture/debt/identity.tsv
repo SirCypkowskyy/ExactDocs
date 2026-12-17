@@ -9,7 +9,6 @@ packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py	class-helper
 packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py	class-helper	_member	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py	class-helper	github_api_url	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/github.py	module-size	lines	159
-packages/exactdocs/src/exactdocs/identity/adapters/driven/icons.py	module-size	lines	4
 packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	class-helper	_apply_roles	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	class-helper	_current_accounts	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/memory.py	class-helper	_revision	1
@@ -32,6 +31,9 @@ packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	class-helper
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	class-helper	text	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	extra-class	OAuth2Provider	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	module-size	lines	42
+packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	single-importer	claim_strings	1
+packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	single-importer	request_json	1
+packages/exactdocs/src/exactdocs/identity/adapters/driven/oauth2.py	single-importer	text	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	adapter-peer	exactdocs.identity.adapters.driven.oauth2.claim_strings	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	class-helper	_claim	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	class-helper	_error	1
@@ -41,7 +43,7 @@ packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	class-helper	_
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	class-helper	secure_url	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	extra-class	OidcProvider	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	extra-class	_Discovery	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	module-size	lines	486
+packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	module-size	lines	484
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_access_conditions	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_access_event	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_account	1
@@ -82,16 +84,13 @@ packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	SqliteTokenRepository	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	_TurnQueue	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	_TurnTimeoutError	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	module-size	lines	2224
+packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	module-size	lines	2223
 packages/exactdocs/src/exactdocs/identity/adapters/driving/http.py	module-size	lines	1110
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	AccessAssertionAsBearer	1
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	AccessTokenVerifier	1
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	ExternalTokenVerifier	1
-packages/exactdocs/src/exactdocs/identity/constants.py	declaration-in-interface	CookieAttributes	1
-packages/exactdocs/src/exactdocs/identity/constants.py	module-size	lines	149
-packages/exactdocs/src/exactdocs/identity/dtos.py	module-size	lines	1174
+packages/exactdocs/src/exactdocs/identity/constants/_http.py	declaration-in-interface	CookieAttributes	1	packages/exactdocs/src/exactdocs/identity/constants.py
 packages/exactdocs/src/exactdocs/identity/errors.py	module-size	lines	256
-packages/exactdocs/src/exactdocs/identity/models.py	module-size	lines	1218
 packages/exactdocs/src/exactdocs/identity/module.py	builder-inputs	IdentityModule.build	5
 packages/exactdocs/src/exactdocs/identity/module.py	module-size	lines	155
 packages/exactdocs/src/exactdocs/identity/ports/driven.py	module-size	lines	772
@@ -118,6 +117,7 @@ packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_remember	1
 packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_sign_in_rules	1
 packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_sortable	1
 packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_start_session	1
+packages/exactdocs/src/exactdocs/identity/use_cases.py	documented-enum	RevalidateExternalAccountsUseCase._check.return	1
 packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	AddRoleRuleUseCase	1
 packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	AuthenticateUseCase	1
 packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	CanCreateLibraryUseCase	1

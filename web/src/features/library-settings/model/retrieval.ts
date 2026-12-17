@@ -126,7 +126,7 @@ interface RoleDraft {
 
 export interface RetrievalDraft {
   /** `""`: the instance's mode. */
-  mode: string;
+  mode: "" | RetrievalMode;
   aiEnabled: boolean;
   llm: RoleDraft;
   judge: RoleDraft;

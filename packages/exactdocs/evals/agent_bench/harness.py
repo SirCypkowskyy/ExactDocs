@@ -127,7 +127,8 @@ class AgentRun(_Model):
     read: list[Section] = Field(default_factory=list)
     """The sections (and whole articles) the agent read in full, in order."""
     retrieval_modes: list[str] = Field(default_factory=list)
-    """``<mode>`` or ``<mode> (<fallback reason>)`` of each search, in order."""
+    """``<mode>`` or ``<mode> (<fallback reason>)`` of each search, in order, then ``; weak
+    match`` when the server's result said so (#747), whether or not the model was shown it."""
     input_tokens: int = 0
     """Input tokens over every model request of the run."""
     output_tokens: int = 0
@@ -274,7 +275,8 @@ class Recorder:
             retrieval = result.get("retrieval") or {}
             reason = retrieval.get("fallback_reason")
             mode = str(retrieval.get("mode"))
-            self.modes.append(f"{mode} ({reason})" if reason else mode)
+            mode = f"{mode} ({reason})" if reason else mode
+            self.modes.append(f"{mode}; weak match" if retrieval.get("weak_match") else mode)
 
 
 def _section(chunk: Mapping[str, Any]) -> Section:

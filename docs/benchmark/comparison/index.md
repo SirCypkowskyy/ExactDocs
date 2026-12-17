@@ -49,7 +49,8 @@ when a page no longer matches its run.
   ([Fairness](fairness.md#context7-version-coverage-and-query-date)). Of #494's plain baselines,
   the keyword grep over the raw Markdown is recorded (55.8% recall@5 against BM25's 91.4%,
   [Windows and baselines](../retrieval/grid-variants.md)); the fixed-window RAG is declared in
-  the grid but has not run.
+  the grid but has not run. Neither row moved when the grid's BM25 switched to the index ExactDocs
+  ships (#824): grep needs no index, and the BM25 figure is ExactDocs' own search.
 - **Agents** ([Agents](agents.md)): no docs, ExactDocs and Grounded Docs. The `context7` arm is
   built (#495) and has not run; its results would not be published either, for the same reason.
 - **Coding tasks** ([Coding tasks](coding.md)): no docs and ExactDocs, without a harness and in

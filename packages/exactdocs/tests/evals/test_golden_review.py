@@ -390,6 +390,38 @@ def test_sample_writes_a_sheet_and_a_review_to_fill_in(
     assert {e["kind"] for e in draft["entries"]} == set(KINDS)
 
 
+def test_the_cases_added_after_the_split_are_sampled_and_reviewed_alone(
+    upstream: tuple[Corpus, dict[str, Path]], tmp_path: Path
+) -> None:
+    corpus, _ = upstream
+    corpus_file = tmp_path / "corpus.yaml"
+    corpus_file.write_text(yaml.safe_dump(corpus.model_dump(mode="json")), encoding="utf-8")
+    cases_dir = tmp_path / "cases"
+    cases_dir.mkdir()
+    drawn, added = _case("How do I install it?", "how-to"), _case("Why restart?", "how-to")
+    (cases_dir / "demo.yaml").write_text(
+        yaml.safe_dump({"name": "demo", "cases": [_dumped(drawn), _dumped(added)]}),
+        encoding="utf-8",
+    )
+    split = {"seed": 1, "drawn_from": "x", "held_out": [drawn.name], "added": [added.name]}
+    (tmp_path / "split.yaml").write_text(yaml.safe_dump(split), encoding="utf-8")
+    common = ["--offline", "--corpus", str(corpus_file), "--cases", str(cases_dir)]
+    cache = ["--cache-dir", str(tmp_path / "cache")]
+    out = tmp_path / "out"
+
+    assert (
+        main(["sample", "--added", "--per-stratum", "5", *common, *cache, "--out", str(out)]) == 0
+    )
+
+    draft = yaml.safe_load((out / "review-draft.yaml").read_text(encoding="utf-8"))
+    assert [e["case"] for e in draft["entries"]] == [added.name]
+    assert golden_main(["validate", *common, *cache]) == 0
+    entry = _entry(drawn, "demo", verdict="correct").model_dump(mode="json")
+    review = {"sample": {"seed": 1, "per_stratum": 1, "drawn_from": "x"}, "entries": [entry]}
+    (tmp_path / "review-added.yaml").write_text(yaml.safe_dump(review), encoding="utf-8")
+    assert golden_main(["validate", *common, *cache]) == 1  # a drawn case is no added one
+
+
 def test_golden_validate_checks_the_review_beside_the_cases(
     upstream: tuple[Corpus, dict[str, Path]], tmp_path: Path
 ) -> None:

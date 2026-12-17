@@ -189,6 +189,7 @@ from exactdocs.identity.models import (
     instance_role_by_rules,
     instance_roles_after_edit,
     known_sign_in_key,
+    rule_matches,
     safe_return_to,
     username_candidates,
 )
@@ -1134,11 +1135,10 @@ class ListUsersUseCase:
         if self.rules is None:
             return {}, []
         rules, policies = await self.rules.in_force(), self.rules.policies
-        local = Memberships(provider=None)
         return {
-            account: [rule.id for rule in rules if rule.matches(found, policies)]
+            account: [rule.id for rule in rules if rule_matches(rule, found, policies)]
             for account, found in (await self.externals.memberships_by_account()).items()
-        }, [rule.id for rule in rules if rule.matches(local, policies)]
+        }, [rule.id for rule in rules if rule_matches(rule, Memberships(provider=None), policies)]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1183,7 +1183,7 @@ class CreateUserUseCase:
             id=AccountId(uuid7().hex),
             username=username,
             password_hash=await self.hasher.hash(command.password.get_secret_value()),
-            role=Role(command.role),
+            role=command.role,
             created_at=self.clock.now(),
         )
         if not await self.accounts.add(account):
@@ -1580,13 +1580,13 @@ class IdentifyExternalTokenUseCase:
         if link is None and not policy.auto_create_users:
             logger.info("MCP OAuth through %s refused: no account is linked", policy.name)
             raise NoLinkedAccountError
-        role = (await _policy_role(self.rules, policy, claims)).value
+        role = await _policy_role(self.rules, policy, claims)
         memberships = Memberships(
             provider=policy.name, groups=policy.stored_groups(claims.groups), roles=claims.roles
         )
         if account is not None and link is not None and not link.is_origin:
             # A linked identity only signs in: the account's own role and groups stand.
-            role, memberships = account.role.value, await self.externals.memberships_of(account.id)
+            role, memberships = account.role, await self.externals.memberships_of(account.id)
         if account is not None:
             await _record_activity(self.accounts, account, self.clock.now())
             caller = AccountSummary(
@@ -2491,7 +2491,7 @@ class RoleRules:
         if memberships.provider is None and not memberships.groups:
             # A local account matches only the default role: no need to read the stored rules.
             return [] if self.default_role is None else [self.default_role]
-        return [r for r in await self.in_force() if r.matches(memberships, self.policies)]
+        return [r for r in await self.in_force() if rule_matches(r, memberships, self.policies)]
 
     async def instance_role(self, memberships: Memberships) -> Role:
         """Return the account role the rules give (``admin_groups`` among them).
@@ -2619,7 +2619,7 @@ async def _caller_memberships(
             or (account is not None and account.is_disabled)
         ):
             return None
-        return external_identity.account.role == Role.ADMIN.value, external_identity.memberships
+        return external_identity.account.role is Role.ADMIN, external_identity.memberships
     if account is None or account.is_disabled:
         return None
     return account.is_operator, await externals.memberships_of(account.id)
@@ -2705,7 +2705,7 @@ class ResolveLibraryRolesUseCase:
             external_identity=query.external_identity,
             rules=self.rules,
         )
-        return LibraryRoles(roles={library: role.value for library, role in roles.items()})
+        return LibraryRoles(roles=dict(roles))
 
 
 def _access_event(
@@ -3066,7 +3066,7 @@ class GrantLibraryRoleUseCase:
         """
         library = command.library.casefold()
         caller = await self.sharing.caller_role(command.caller_id, library)
-        kind = SubjectKind(command.kind)
+        kind = command.kind
         subject = await self.sharing.subject_id(kind, command.subject)
         held = await self.sharing.grants.get(library, kind, subject)
         if held is not None and held.role is LibraryRole.CREATOR:
@@ -3114,7 +3114,7 @@ class RevokeLibraryRoleUseCase:
         """
         library = command.library.casefold()
         caller = await self.sharing.caller_role(command.caller_id, library)
-        kind = SubjectKind(command.kind)
+        kind = command.kind
         subject = await self.sharing.subject_id(kind, command.subject)
         held = await self.sharing.grants.get(library, kind, subject)
         if held is None:
@@ -3172,7 +3172,7 @@ class ListLibraryGrantsUseCase:
             cursor=query.cursor,
             offset=query.offset,
         )
-        creator = next((g.subject for g in everyone if g.role == LibraryRole.CREATOR.value), None)
+        creator = next((g.subject for g in everyone if g.role is LibraryRole.CREATOR), None)
         rules = [] if self.sharing.rules is None else await self.sharing.rules.reaching(library)
         return LibraryGrantList.from_page(
             page,
@@ -3619,7 +3619,7 @@ class GetMembershipsUseCase:
             return None
         operator, memberships = caller
         role = Role.ADMIN if operator else Role.USER
-        return AccountMemberships(role=role.value, groups=sorted(memberships.groups))
+        return AccountMemberships(role=role, groups=sorted(memberships.groups))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

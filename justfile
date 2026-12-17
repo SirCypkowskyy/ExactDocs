@@ -82,6 +82,11 @@ arch-report:
 arch-debt *args: arch-report
     uv run python packages/exactdocs/tests/architecture/check_debt.py "$@"
 
+# Look for anything a move of top-level Python statements would not do: `just prove-move --base origin/develop`
+[positional-arguments]
+prove-move *args:
+    uv run python packages/exactdocs/tests/architecture/prove_move.py "$@"
+
 # Architecture rules only (ArchUnitPython)
 arch:
     uv run pytest packages/exactdocs/tests/architecture -q
@@ -202,8 +207,12 @@ web-test:
 
 # Regenerate web/openapi.json from the app, then the web's TypeScript types from it (commit both)
 api:
-    uv run python -c "import tempfile; from pathlib import Path; from exactdocs.bootstrap.container import Container; from exactdocs.bootstrap.http import create_app; from exactdocs.bootstrap.rest import v1_openapi_json; from exactdocs.bootstrap.settings import Settings; print(v1_openapi_json(create_app(Container.build(Settings(data_dir=Path(tempfile.mkdtemp()))))), end='')" > {{ web }}/openapi.json
+    uv run python -c "import tempfile; from pathlib import Path; from exactdocs.bootstrap.container import Container; from exactdocs.bootstrap.http import create_app; from exactdocs.bootstrap.serving.rest import v1_openapi_json; from exactdocs.bootstrap.settings import Settings; print(v1_openapi_json(create_app(Container.build(Settings(data_dir=Path(tempfile.mkdtemp()))))), end='')" > {{ web }}/openapi.json
     cd {{ web }} && pnpm gen:api
+
+# Regenerate each domain's README.md from its package docstrings (commit them; CI checks)
+readmes:
+    uv run python packages/exactdocs/tests/architecture/write_readmes.py
 
 # Regenerate docs/schemas/exactdocs.sources.schema.json from the sources file's model (commit it)
 sources-schema:

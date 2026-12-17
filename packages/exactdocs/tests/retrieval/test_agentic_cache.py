@@ -28,10 +28,10 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from sqlalchemy import event
 
 from databases import SQL_BACKENDS
-from exactdocs.bootstrap._instance_secrets import agent_cache_key
-from exactdocs.bootstrap.constants import AGENT_CACHE_PURPOSE, HYDE_CACHE_PURPOSE
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.secret_box import derived_key
+from exactdocs.bootstrap.secrets.box import derived_key
+from exactdocs.bootstrap.secrets.constants import AGENT_CACHE_PURPOSE, HYDE_CACHE_PURPOSE
+from exactdocs.bootstrap.secrets.instance import agent_cache_key
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.adapters.driven.ai_explorer import PydanticAiExplorer
 from exactdocs.retrieval.adapters.driven.ai_judge import PydanticAiCandidateJudge
@@ -71,7 +71,6 @@ from exactdocs.retrieval.models import (
     ChunkId,
     DocTarget,
     EmbeddedTexts,
-    EmbeddingTarget,
     FallbackReason,
     InstanceRoles,
     LibraryAi,
@@ -98,6 +97,7 @@ from exactdocs.retrieval.models import (
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports.driven import AgentAnswerCache, Reranker
+from exactdocs.retrieval.use_cases._embedding import EmbeddingTarget
 from integration import POSTGRES
 from scripted_explorer import ScriptedModels, browsing
 

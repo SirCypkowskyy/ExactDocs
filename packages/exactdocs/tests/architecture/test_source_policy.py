@@ -189,7 +189,7 @@ def test_renamed_factory_returning_a_service_still_counts() -> None:
 def test_bootstrap_can_read_public_package_version_metadata() -> None:
     assert not findings(
         "from exactdocs import __version__",
-        "bootstrap/cli.py",
+        "bootstrap/cli/commands.py",
         **{"__init__.py": "from ._version import __version__\n__all__=['__version__']"},
     )
 
@@ -221,7 +221,8 @@ def wire({args}):
     return one, a0
 """
     assert [(r.rule, r.symbol) for r in findings(code, "bootstrap/_wire.py")] == [
-        ("builder-inputs", "wire")
+        ("builder-inputs", "wire"),
+        ("builder-tuple", "wire"),
     ]
 
 

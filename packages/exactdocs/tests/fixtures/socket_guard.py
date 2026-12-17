@@ -100,7 +100,7 @@ async def main():
                 await ask()
             except VersionNotIndexedError:
                 pass
-        checks = await container.retrieval.check_roles()
+        checks = await container.retrieval.administration.check_roles()
         assert checks.checks == [], checks
 
 asyncio.run(main())
@@ -129,10 +129,10 @@ async def main():
     container = Container.build(Settings(ai=ai))
     async with container.running(jobs=False):
         only_chat = CheckProviderCommand(name="corp", role="llm", model="gpt-4.1-mini")
-        chat = await container.retrieval.check_provider(only_chat)
+        chat = await container.retrieval.administration.check_provider(only_chat)
         assert chat.ok, chat
         tiktoken_after_chat = "tiktoken" in sys.modules
-        return tiktoken_after_chat, await container.retrieval.check_roles()
+        return tiktoken_after_chat, await container.retrieval.administration.check_roles()
 
 tiktoken_after_chat, checks = asyncio.run(main())
 encodings = sys.modules["tiktoken.registry"].ENCODINGS if "tiktoken.registry" in sys.modules else {}

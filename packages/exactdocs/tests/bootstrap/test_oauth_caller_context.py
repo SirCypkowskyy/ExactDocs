@@ -7,7 +7,7 @@ import pytest
 from fastapi import FastAPI, Request
 from fastmcp.server.auth import AccessToken
 
-from exactdocs.bootstrap import caller
+from exactdocs.bootstrap.access import caller
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import _protected_router
 from exactdocs.bootstrap.settings import Settings

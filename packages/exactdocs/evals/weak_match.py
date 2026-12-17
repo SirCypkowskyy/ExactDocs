@@ -75,7 +75,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     # The golden set's loader needs the test-support directory, as in run_retrieval_variants.py.
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests" / "fixtures"))
     golden = import_module("retrieval_eval.golden")
-    held = set(import_module("retrieval_eval.golden_split").load_split().held_out)
+    held = import_module("retrieval_eval.golden_split").load_split().held
     cases = golden.load_golden().cases
     names = [c.name or "" for c in cases]
     unanswerable = {

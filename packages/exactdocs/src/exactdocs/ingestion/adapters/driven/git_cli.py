@@ -1110,7 +1110,7 @@ class GitCli:
             # Also when git itself is gone: a helper (git-remote-https, ssh) may still hold the
             # pipes. The group id stays valid while any member lives.
             tripped = guard is not None and guard.done() and not guard.cancelled()
-            by_files = tripped and guard is not None and guard.result() == "files"
+            by_files = tripped and guard is not None and guard.result()
             if guard:
                 guard.cancel()
             _kill_group(process)
@@ -1126,7 +1126,7 @@ class GitCli:
             raise RepositoryUnreachableError(reason)
         return _Output(stdout=out, stderr=stderr, code=code)
 
-    async def _guard(self, process: Process, folder: Path, max_bytes: int) -> str:
+    async def _guard(self, process: Process, folder: Path, max_bytes: int) -> bool:
         """Return (after killing git) as soon as ``folder`` holds too many bytes or files.
 
         Args:
@@ -1135,14 +1135,14 @@ class GitCli:
             max_bytes: The most bytes it may hold.
 
         Returns:
-            Which limit was hit: ``"files"`` or ``"bytes"``.
+            Whether the file limit was hit; otherwise the byte limit was.
         """
         while True:
             await asyncio.sleep(self.watch_interval)
             size, count = await asyncio.to_thread(_measure, folder)
             if count > self.max_fetch_files or size > max_bytes:
                 _kill_group(process)
-                return "files" if count > self.max_fetch_files else "bytes"
+                return count > self.max_fetch_files
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

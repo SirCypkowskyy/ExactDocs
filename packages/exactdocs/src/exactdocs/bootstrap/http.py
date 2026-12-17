@@ -12,20 +12,15 @@ from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from exactdocs import __version__
-from exactdocs.bootstrap.caller import bind_caller, reset_caller
-from exactdocs.bootstrap.constants import (
-    _UNSAFE_METHODS,
-    MCP_PATH,
-    OPENAPI_PATH,
-    WEB_DIST,
-)
+from exactdocs.bootstrap.access.caller import bind_caller, reset_caller
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.mcp import build_mcp
-from exactdocs.bootstrap.probes import ProbeAwareHostCheck, build_probes
-from exactdocs.bootstrap.release_check import build_release_router
-from exactdocs.bootstrap.rest import SetupGuard, add_error_handlers, error_responses, v1_openapi
-from exactdocs.bootstrap.telemetry import build_metrics_router, is_untraced, start_telemetry
-from exactdocs.bootstrap.usage_meter import UsageMeter, counted
+from exactdocs.bootstrap.serving import rest
+from exactdocs.bootstrap.serving.constants import _UNSAFE_METHODS, MCP_PATH, OPENAPI_PATH, WEB_DIST
+from exactdocs.bootstrap.serving.probes import ProbeAwareHostCheck, build_probes
+from exactdocs.bootstrap.serving.release_check import build_release_router
+from exactdocs.bootstrap.serving.usage_meter import UsageMeter, counted
+from exactdocs.bootstrap.telemetry.setup import build_metrics_router, is_untraced, start_telemetry
 from exactdocs.catalog.adapters.driving import http as catalog_http
 from exactdocs.catalog.dtos import GetLibraryQuery
 from exactdocs.identity.adapters.driving import http as identity_http
@@ -404,7 +399,7 @@ def create_app(container: Container) -> FastAPI:
         # up an SDK (none otherwise, so none are made). It never adds exporters of its own.
         telemetry={"exclude": is_untraced, "auto_configure": False},
     )
-    add_error_handlers(app)
+    rest.add_error_handlers(app)
 
     async def setup_required() -> bool:
         """Tell whether the instance still needs its first admin.
@@ -415,7 +410,7 @@ def create_app(container: Container) -> FastAPI:
         return (await container.identity.get_setup_state()).setup_required
 
     # Innermost, so the host and origin checks below still run first.
-    app.add_middleware(SetupGuard, setup_required=setup_required)
+    app.add_middleware(rest.SetupGuard, setup_required=setup_required)
     # DNS-rebinding guard for the whole app (REST, UI and MCP), one allowlist for all.
     app.add_middleware(
         OriginCheck,
@@ -431,7 +426,7 @@ def create_app(container: Container) -> FastAPI:
     if settings.metrics:
         app.include_router(build_metrics_router(token=settings.metrics_token))
 
-    v1 = APIRouter(prefix="/v1", responses=error_responses())
+    v1 = APIRouter(prefix="/v1", responses=rest.error_responses())
     # Reachable without a caller: setup, sign-in/state/out, token login (and the webhook route of
     # `_include_sync_triggers`). A test pins this list.
     v1.include_router(
@@ -486,13 +481,13 @@ def create_app(container: Container) -> FastAPI:
     # signed-in operator only, as ``/users`` is. A library role is no reason to reach them.
     protected.include_router(
         retrieval_http.build_ai_router(
-            list_providers=container.retrieval.list_providers,
-            get_provider=container.retrieval.get_provider,
+            list_providers=container.retrieval.administration.list_providers,
+            get_provider=container.retrieval.administration.get_provider,
             save_provider=container.save_provider,
-            delete_provider=container.retrieval.delete_provider,
-            check_provider=container.retrieval.check_provider,
-            list_roles=container.retrieval.list_roles,
-            set_role_thinking=container.retrieval.set_role_thinking,
+            delete_provider=container.retrieval.administration.delete_provider,
+            check_provider=container.retrieval.administration.check_provider,
+            list_roles=container.retrieval.administration.list_roles,
+            set_role_thinking=container.retrieval.administration.set_role_thinking,
             estimate_embedding=container.retrieval.estimate_embedding,
             get_embedding_progress=container.retrieval.get_embedding_progress,
             get_ai_usage=container.retrieval.get_ai_usage,
@@ -546,7 +541,7 @@ def create_app(container: Container) -> FastAPI:
         Returns:
             The OpenAPI document.
         """
-        return v1_openapi(app)
+        return rest.v1_openapi(app)
 
     # Behind Cloudflare Access, its token is the bearer of an MCP request that sends none.
     served = (
@@ -591,7 +586,7 @@ def _include_sync_triggers(
             ForbiddenError: The account is not an ``admin``.
         """
         account = await session_caller(request, request.cookies.get(SESSION_COOKIE))
-        if account.role != Role.ADMIN.value:
+        if account.role is not Role.ADMIN:
             message = "only an admin manages a library's webhook"
             raise ForbiddenError(message)
 

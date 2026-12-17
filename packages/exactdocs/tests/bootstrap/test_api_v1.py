@@ -4,16 +4,20 @@ import json
 import re
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any
+from typing import Any, get_args
 
 import httpx
 import pytest
+from fastapi import FastAPI
+from pydantic import ValidationError
 
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
-from exactdocs.bootstrap.rest import v1_openapi_json
+from exactdocs.bootstrap.serving.rest import ErrorResponse, add_error_handlers, v1_openapi_json
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.constants import MAX_TOKENS_PER_ACCOUNT
+from exactdocs.ingestion.errors import JobFinishedError
+from exactdocs.ingestion.models import JobState
 
 pytestmark = pytest.mark.usefixtures("demo_catalog")
 
@@ -135,6 +139,41 @@ async def test_domain_errors_use_the_envelope(client: httpx.AsyncClient) -> None
         "library_id": None,
         "job_state": None,
     }
+
+
+async def test_a_finished_job_names_its_state_as_plain_text() -> None:
+    app = FastAPI()
+    add_error_handlers(app)
+
+    @app.post("/api/v1/jobs/j1/cancel")
+    async def cancel() -> None:
+        job = "j1"
+        raise JobFinishedError(job, JobState.FAILED)
+
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://localhost") as client:
+        response = await client.post("/api/v1/jobs/j1/cancel")
+
+    assert response.status_code == 409
+    assert (response.json()["error"], response.json()["job_state"]) == ("job_finished", "failed")
+
+
+def test_the_job_state_of_an_error_is_one_of_the_ended_states() -> None:
+    body = ErrorResponse.model_validate(
+        {"error": "job_finished", "detail": "-", "job_state": "cancelled"}
+    )
+    assert json.loads(body.model_dump_json())["job_state"] == "cancelled"
+    with pytest.raises(ValidationError, match="literal_error"):
+        ErrorResponse.model_validate(
+            {"error": "job_finished", "detail": "-", "job_state": "running"}
+        )
+
+
+def test_the_job_state_of_an_error_is_exactly_a_finished_job_state() -> None:
+    # Becomes Literal[JobState.SUCCEEDED, ...] when rest.py is split (#916); this still holds then.
+    ended, _ = get_args(ErrorResponse.model_fields["job_state"].annotation)
+    unfinished = {JobState.QUEUED, JobState.RUNNING}
+    assert set(get_args(ended)) == {state.value for state in JobState} - unfinished
 
 
 async def test_validation_errors_are_422_with_field_details(client: httpx.AsyncClient) -> None:

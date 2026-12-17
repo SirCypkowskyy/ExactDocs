@@ -7,14 +7,15 @@ The provider is a scripted fake that trusts any code (the OIDC adapter's own che
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
-from typing import Any, Protocol
+from typing import Annotated, Any, Protocol
 
 import pytest
-from pydantic import SecretStr
+from pydantic import SecretStr, Strict
 
 from databases import SQL_BACKENDS
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.identity import use_cases
 from exactdocs.identity.adapters.driven.memory import (
     InMemoryAccessLog,
     InMemoryAccountRepository,
@@ -77,6 +78,7 @@ from exactdocs.identity.models import (
     ExternalClaims,
     ExternalGrant,
     ExternalIdentity,
+    IconMediaType,
     ProviderIcon,
     Role,
     SignInPolicy,
@@ -1080,6 +1082,29 @@ async def test_an_oauth_token_cannot_revive_a_dangling_account_link() -> None:
         await world.identity.identify_external_token("corp", "tok")
 
 
+class StrictAccountSummary(AccountSummary):
+    """Refuses a role given as a plain string, which pydantic would otherwise turn into a member."""
+
+    role: Annotated[Role, Strict()]
+
+
+@pytest.mark.parametrize("linked", [True, False])
+async def test_oauth_sign_in_hands_the_role_over_as_an_enum_member(
+    monkeypatch: pytest.MonkeyPatch, linked: bool
+) -> None:
+    monkeypatch.setattr(use_cases, "AccountSummary", StrictAccountSummary)
+    world = build()
+    world.provider.add("u-1", "alice", "exactdocs-admins")
+    if linked:
+        await sign_in(world, "u-1")
+    world.provider.id_tokens["tok"] = world.provider.people["u-1"]
+
+    caller = await world.identity.identify_external_token("corp", "tok")
+
+    assert caller.linked is linked
+    assert caller.account.role is Role.ADMIN
+
+
 async def test_oauth_groups_use_the_same_provider_prefix_as_web_groups() -> None:
     world = build(policy(group_prefix="corp:"))
     world.provider.add("u-1", "alice", "docs")
@@ -1421,7 +1446,7 @@ async def test_an_unlinked_id_token_is_refused_where_no_accounts_are_created() -
 
 
 async def test_providers_carry_their_icons() -> None:
-    icon = ProviderIcon(media_type="image/png", content=b"png bytes")
+    icon = ProviderIcon(media_type=IconMediaType.PNG, content=b"png bytes")
     world = build(
         policy(icon=BuiltInIcon.GOOGLE),
         policy(name="own", display_name="Own", icon_file=icon),
@@ -1452,5 +1477,6 @@ async def test_providers_carry_their_icons() -> None:
 def test_a_policy_has_one_icon_at_most() -> None:
     with pytest.raises(ValueError, match="icon or icon_file"):
         policy(
-            icon=BuiltInIcon.GOOGLE, icon_file=ProviderIcon(media_type="image/png", content=b"x")
+            icon=BuiltInIcon.GOOGLE,
+            icon_file=ProviderIcon(media_type=IconMediaType.PNG, content=b"x"),
         )

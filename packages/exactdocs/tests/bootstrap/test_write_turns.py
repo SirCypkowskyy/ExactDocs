@@ -1,8 +1,8 @@
 """How long a writing transaction waits for the shared write turn, and holds it (#700).
 
 The turn is SQLite's ``BEGIN IMMEDIATE`` or PostgreSQL's ``WRITE_LOCK``; both are timed where they
-are taken (``bootstrap/database.py``), as histograms and as a span per turn. PostgreSQL's cases are
-integration tests (``SQL_BACKENDS``).
+are taken (``bootstrap/storage/database.py``), as histograms and as a span per turn.
+PostgreSQL's cases are integration tests (``SQL_BACKENDS``).
 """
 
 import asyncio
@@ -21,10 +21,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 import integration
 from databases import SQL_BACKENDS
-from exactdocs.bootstrap import database
-from exactdocs.bootstrap.database import WriteTurnTimeoutError, open_database
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.write_turns import WriteTurns
+from exactdocs.bootstrap.storage import database
+from exactdocs.bootstrap.storage.database import WriteTurnTimeoutError, open_database
+from exactdocs.bootstrap.storage.write_turns import WriteTurns
 
 HOLD = 0.3
 """How long the first writer keeps the turn in the tests where a second one waits for it."""

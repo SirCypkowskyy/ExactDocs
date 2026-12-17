@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 import pytest
 
-from exactdocs.bootstrap.repo_guidance import SetRetrievalThenReprocess
+from exactdocs.bootstrap.operations.repo_guidance import SetRetrievalThenReprocess
 from exactdocs.ingestion.dtos import EnqueueJobCommand, JobSummary
 from exactdocs.retrieval.dtos import (
     GetLibraryRetrievalQuery,

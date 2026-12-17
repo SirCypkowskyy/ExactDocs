@@ -8,7 +8,7 @@ import httpx2
 import pytest
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from exactdocs.bootstrap.release_check import (
+from exactdocs.bootstrap.serving.release_check import (
     ReleaseCheck,
     ReleaseCheckConfiguredError,
     newer,

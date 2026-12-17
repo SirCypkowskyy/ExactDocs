@@ -11,8 +11,8 @@ import pytest
 import integration
 from databases import SQL_BACKENDS
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import open_database
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import open_database
 from exactdocs.identity.adapters.driven.memory import (
     InMemoryAccountRepository,
     InMemoryExternalIdentityRepository,

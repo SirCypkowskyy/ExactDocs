@@ -115,7 +115,7 @@ mongodb = ["pymongo==4.20.1"]
 libsql = ["libsql==0.1.11"]
 # ExactDocs' own database on a libSQL server (#474, EXACTDOCS_DATABASE_URL=libsql://host): Turso's
 # DB-API driver for SQL over HTTP, pure Python on the standard library (no dependency, so every
-# platform), imported only by `bootstrap/libsql_database.py`, and only once the URL names libSQL.
+# platform), imported only by `bootstrap/storage/libsql.py`, and only once the URL names libSQL.
 # Not in the images. Exact pin: 0.1.0 (2026-07-27) is the first and latest release; tested against
 # `ghcr.io/tursodatabase/libsql-server` (deploy/libsql-test-server.sh).
 libsql-database = ["turso-serverless==0.1.0"]
@@ -137,7 +137,7 @@ azure-search = ["azure-search-documents==12.0.0", "azure-identity==1.27.1"]
 weaviate = ["weaviate-client==4.25.0"]
 
 [project.scripts]
-exactdocs = "exactdocs.bootstrap.cli:main"
+exactdocs = "exactdocs.bootstrap.cli.commands:main"
 
 [project.urls]
 Repository = "https://github.com/SirCypkowskyy/ExactDocs"
@@ -204,6 +204,8 @@ fallback-version = "0.0.0"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/exactdocs"]
+# Generated for readers of the repository (`just readmes`); nothing reads them at run time.
+exclude = ["src/**/README.md"]
 # The web UI is built by `pnpm build` and copied here in CI/Docker; it is gitignored.
 artifacts = ["src/exactdocs/_web/**"]
 
