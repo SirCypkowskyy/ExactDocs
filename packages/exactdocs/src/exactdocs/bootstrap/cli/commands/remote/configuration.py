@@ -9,6 +9,7 @@ from cyclopts.validators import Number
 from exactdocs.bootstrap.cli import library as lib
 from exactdocs.bootstrap.cli.client import (
     ClientConfig,
+    printable,
     resolve_url,
 )
 from exactdocs.bootstrap.cli.commands.remote.auth import password_session
@@ -145,7 +146,7 @@ def config(
                     api, name or f"mcp-{client}", expires_in or DEFAULT_TOKEN_DAYS
                 )
                 sys.stderr.write(
-                    lib.printable(
+                    printable(
                         f"exactdocs: created token {grant['name']!r} ({grant['id']}); "
                         f'revoke it with "exactdocs token revoke {grant["id"]}"'
                     )
