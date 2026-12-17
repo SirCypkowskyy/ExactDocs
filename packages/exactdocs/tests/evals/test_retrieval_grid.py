@@ -17,9 +17,11 @@ from exactdocs.retrieval.adapters.driven.memory import HashEmbeddingModels
 from exactdocs.retrieval.models import EmbeddedTexts
 from exactdocs.retrieval.ports.driven import Embeddings
 from retrieval_bench_stand_ins import tiny_corpus
+from retrieval_eval.golden import load_golden
 from retrieval_eval.grid import (
     Cell,
     Grid,
+    Passage,
     PassageIndex,
     grep,
     load_grid,
@@ -34,8 +36,9 @@ from retrieval_eval.grid_cli import (
     main,
     page_block,
 )
-from retrieval_eval.ingestion import Article, measure
+from retrieval_eval.ingestion import Article, Chunk, measure
 from retrieval_eval.retrieval_bench import Budget
+from retrieval_eval.variants import Index, load_variants
 
 FENCE = "```"
 CODE = "\n".join(f"    value_{i} = compute({i})" for i in range(30))
@@ -141,6 +144,38 @@ async def test_a_search_returns_nothing_of_another_version(search: str) -> None:
     assert {passages[i].version for i in found.passages} == {"v1"}
     assert "pip" in passages[found.passages[0]].chunk.content
     assert (index.cost.tokens > 0) is (search != "bm25")  # embedding the corpus is counted
+
+
+async def test_bm25_ranks_golden_questions_as_the_shipped_search_does() -> None:
+    golden = [
+        c for c in load_golden().cases if c.inputs.version == "v2.14.3" and c.expected_output.hits
+    ]
+    chunks = [  # one version's expected sections, each holding its reference answer
+        Chunk(
+            heading_path=tuple(c.expected_output.hits[0].heading_path),
+            content=c.expected_output.reference,
+            headings=(tuple(c.expected_output.hits[0].heading_path),),
+            chunk_id=str(at),
+        )
+        for at, c in enumerate(golden)
+    ]
+    passages = [
+        Passage(project="pydantic", version="v2.14.3", article=f"{c.chunk_id}.md", title="t",
+                chunk=c, shown=c.content)
+        for c in chunks
+    ]  # fmt: skip
+    grid = await PassageIndex.build(_cell(), passages, None)
+    shipped = Index.of({("pydantic", "v2.14.3"): {f"{c.chunk_id}.md": [c] for c in chunks}})
+    variant = next(v for v in load_variants() if v.name == "prefix-all+split-beside")
+    try:
+        for case in golden[:5]:
+            found = await grid.search("pydantic", "v2.14.3", case.inputs.query)
+            expected = [shipped.chunks[at].chunk.chunk_id for at, _ in shipped.bm25(variant, case)]
+            assert [chunks[i].chunk_id for i in found.passages] == expected[: len(found.passages)]
+            assert len(found.passages) == min(len(expected), 10)
+    finally:
+        grid.close()
+        shipped.close()
 
 
 async def test_widened_hits_that_repeat_are_returned_once() -> None:

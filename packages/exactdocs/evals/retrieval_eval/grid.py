@@ -27,14 +27,14 @@ from pydantic import BaseModel, ConfigDict, model_validator
 
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.models import ChunkingConfig, ParsedArticle
-from exactdocs.retrieval.adapters.driven.sqlite_fts import fts_row
+from exactdocs.retrieval.adapters.driven.sqlite_fts import fts_match, fts_row
 from exactdocs.retrieval.constants import (
     CHARS_PER_TOKEN,
-    HEADING_WEIGHT,
-    IDENTIFIERS_WEIGHT,
-    PATH_WEIGHT,
+    FTS5_TABLE,
+    FTS_COLUMNS,
+    FTS_NAMES,
+    FTS_WEIGHTS,
     RRF_DEPTH,
-    TEXT_WEIGHT,
 )
 from exactdocs.retrieval.models import (
     ChunkId,
@@ -54,22 +54,23 @@ GREP_CONTEXT: Final[int] = 3
 """Lines kept around a matching line, as ``rg -C 3`` prints them."""
 RAW: Final[str] = "raw"
 """The chunking name of the grep baseline: the files as they are."""
-_FTS_TABLE: Final[str] = (
-    "CREATE VIRTUAL TABLE passages USING fts5(heading, path, text, identifiers, "
-    "project UNINDEXED, version UNINDEXED, tokenize=\"unicode61 tokenchars '-_.'\")"
+_FTS_TABLES: Final[tuple[str, ...]] = (
+    f"CREATE VIRTUAL TABLE passages USING {FTS5_TABLE}",
+    "CREATE TABLE held (rowid INTEGER PRIMARY KEY, project TEXT, version TEXT)",
 )
-"""ExactDocs' FTS5 columns and tokenizer (``LIBSQL_SEARCH_TABLES``), plus the project and version
-each passage is filtered by."""
+"""ExactDocs' FTS5 table (``FTS5_TABLE``), and the project and version each passage is filtered
+by, kept apart so ``bm25()`` sees the shipped columns only."""
 _FTS_SEARCH: Final[str] = (
-    "SELECT rowid FROM passages WHERE passages MATCH ? AND project = ? AND version = ? "
-    "ORDER BY bm25(passages, ?, ?, ?, ?), rowid LIMIT ?"
+    "SELECT passages.rowid FROM passages JOIN held ON held.rowid = passages.rowid "  # ruff: ignore[hardcoded-sql-expression]
+    "WHERE passages MATCH ? AND held.project = ? AND held.version = ? "
+    f"ORDER BY bm25(passages, {FTS_WEIGHTS}), passages.rowid LIMIT ?"
 )
-"""Ranks one version's passages as ExactDocs' SQLite index does (column weights included)."""
+"""Ranks one version's passages as ExactDocs' SQLite index does (``FTS_COLUMNS``' weights)."""
 _FTS_INSERT: Final[str] = (
-    "INSERT INTO passages (rowid, heading, path, text, identifiers, project, version) "
-    "VALUES (:rowid, :heading, :path, :text, :identifiers, :project, :version)"
+    f"INSERT INTO passages (rowid, {FTS_NAMES}) "  # ruff: ignore[hardcoded-sql-expression]
+    f"VALUES (:rowid, {', '.join(f':{name}' for name, _ in FTS_COLUMNS)})"
 )
-"""Adds one passage."""
+"""Adds one passage's ``fts_row``."""
 ARTICLE_NEIGHBOURS: Final[int] = 1
 """``expand: article``: the chunks taken on either side of each hit, in its article."""
 
@@ -508,17 +509,18 @@ class PassageIndex:
         database = None
         if cell.search in {"bm25", "hybrid"}:
             database = sqlite3.connect(":memory:")
-            database.execute(_FTS_TABLE)
+            for table in _FTS_TABLES:
+                database.execute(table)
             database.executemany(
                 _FTS_INSERT,
                 [
-                    {
-                        **fts_row(i, p.chunk.heading_path, p.text(prefixed=cell.prefix_indexed)),
-                        "project": p.project,
-                        "version": p.version,
-                    }
+                    fts_row(i, p.chunk.heading_path, p.text(prefixed=cell.prefix_indexed))
                     for i, p in enumerate(passages)
                 ],
+            )
+            database.executemany(
+                "INSERT INTO held VALUES (?, ?, ?)",
+                [(i, p.project, p.version) for i, p in enumerate(passages)],
             )
         vectors: tuple[tuple[float, ...], ...] = ()
         tokens = 0
@@ -544,7 +546,7 @@ class PassageIndex:
             self.database.close()
 
     def _bm25(self, project: str, version: str, query: str, limit: int) -> list[int]:
-        """Rank one version's passages by BM25.
+        """Rank one version's passages by BM25, matched as ExactDocs matches (``fts_match``).
 
         Args:
             project: The project.
@@ -555,13 +557,11 @@ class PassageIndex:
         Returns:
             Passage indexes, best first.
         """
-        terms = search_terms(query)
-        if self.database is None or not terms:
+        match = fts_match(search_terms(query))
+        if self.database is None or match is None:
             return []
-        match = " OR ".join('"' + t.replace('"', '""') + '"' for t in terms)
-        weights = (HEADING_WEIGHT, PATH_WEIGHT, TEXT_WEIGHT, IDENTIFIERS_WEIGHT)
         with closing(self.database.cursor()) as cursor:
-            rows = cursor.execute(_FTS_SEARCH, (match, project, version, *weights, limit))
+            rows = cursor.execute(_FTS_SEARCH, (match, project, version, limit))
             return [row[0] for row in rows]
 
     async def _dense(
