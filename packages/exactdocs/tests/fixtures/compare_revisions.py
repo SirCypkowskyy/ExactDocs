@@ -7,8 +7,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from archcompare import differences
-from archcompare.constants import ALLOWANCE
-from archcompare.diff import allowance, permits
+from archcompare.constants import ALLOWANCE, LINE_WIDTH
+from archcompare.diff import allowance, changed_lines, permits
 from archcompare.snapshot import approval, commit, extract, pair
 from fixture_repo import build
 
@@ -37,8 +37,9 @@ def main() -> int:
     if "probe_error" in before or "probe_error" in after:
         return 1
     changes = differences(before, after)
-    for change in changes[:30]:
-        sys.stdout.write(change[:320] + "\n")
+    for change in differences(before, after, show=changed_lines)[:30]:
+        # A diff already holds only the changed lines. Added and removed JSON stays cut.
+        sys.stdout.write((change if "\n" in change else change[:LINE_WIDTH]) + "\n")
     query_changes = sum(change.startswith("queries.") for change in changes)
     sys.stdout.write(
         f"{len(before['queries'])} queries, {query_changes} query differences, "

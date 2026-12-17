@@ -72,9 +72,15 @@ from exactdocs.retrieval.models import (
     SpendKey,
     SpendWindow,
     ThinkingLevel,
-    spend_entries,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+    Spending,
+)
 from exactdocs.retrieval.ports.driven import Reranker, RetrievalPipeline, SearchTracer
 from exactdocs.retrieval.use_cases import (
     AiProviders,
@@ -84,6 +90,7 @@ from exactdocs.retrieval.use_cases import (
     RetrievalModes,
     UntracedSearches,
 )
+from exactdocs.retrieval.use_cases._spending import spend_entries
 
 LIB = "/acme/payments"
 OTHER = "/acme/other"
@@ -224,44 +231,51 @@ async def _build(
         base_url=None if reranker_kind is ProviderKind.LOCAL else "https://llm.example.com/v1",
     )
     module = RetrievalModule.build(
-        defaults=InMemoryDefaultVersions(),
-        libraries=InMemoryLibraries(
-            libraries=[
-                CatalogLibrary(
-                    id=lib,
-                    title=lib,
-                    description="",
-                    source_url="https://github.com/acme/x",
-                    default_version="v2",
-                    versions=("v2",),
-                    version_count=1,
-                )
-                for lib in (LIB, OTHER)
-            ]
+        catalog=CatalogReads(
+            defaults=InMemoryDefaultVersions(),
+            libraries=InMemoryLibraries(
+                libraries=[
+                    CatalogLibrary(
+                        id=lib,
+                        title=lib,
+                        description="",
+                        source_url="https://github.com/acme/x",
+                        default_version="v2",
+                        versions=("v2",),
+                        version_count=1,
+                    )
+                    for lib in (LIB, OTHER)
+                ]
+            ),
+            searchable=versions,
+            manifests=versions,
         ),
-        searchable=versions,
-        manifests=versions,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=modes or InMemoryLibraryModes(),
-        roles=None if embedding else Roles(frozenset(roles)),
-        configured_profiles=[profile, ON_CPU],
-        instance_roles=InstanceRoles(
-            reranker=ModelRef(profile="corp", model="rerank"),
-            embedding=ModelRef(profile="corp", model="a") if embedding else None,
+        stores=IndexStores(
+            chunks=chunks,
+            search=index,
+            maintenance=index,
+            vectors=InMemoryVectorIndex(chunks=chunks) if embedding else None,
         ),
-        models=factory,
-        pipelines=fakes,
-        vectors=InMemoryVectorIndex(chunks=chunks) if embedding else None,
-        embedding_models=models if embedding else None,
-        spend=ledger,
-        prices=StaticPrices(input_prices={("openai-compatible", "a"): 0.02}),
-        price_overrides=price_overrides,
-        budgets=budgets,
-        call_rates=InMemoryCallRates() if rates else None,
+        policy=SearchPolicy(library_modes=modes or InMemoryLibraryModes(), pipelines=fakes),
+        providers=ModelProviders(
+            roles=None if embedding else Roles(frozenset(roles)),
+            configured_profiles=[profile, ON_CPU],
+            instance_roles=InstanceRoles(
+                reranker=ModelRef(profile="corp", model="rerank"),
+                embedding=ModelRef(profile="corp", model="a") if embedding else None,
+            ),
+            models=factory,
+            embedding_models=models if embedding else None,
+            embedding_batch_size=1,
+        ),
+        spending=Spending(
+            spend=ledger,
+            prices=StaticPrices(input_prices={("openai-compatible", "a"): 0.02}),
+            price_overrides=price_overrides,
+            budgets=budgets,
+            call_rates=InMemoryCallRates() if rates else None,
+        ),
         clock=clock,
-        embedding_batch_size=1,
         tracer=tracer,
     )
     for library, manifest, ref, text in [

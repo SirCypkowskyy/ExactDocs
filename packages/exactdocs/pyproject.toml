@@ -4,10 +4,10 @@ dynamic = ["version", "dependencies"]
 description = "Self-hosted, version-accurate documentation for AI coding agents (MCP server)."
 readme = "README.md"
 license = "Apache-2.0"
-# A copy of the repository's LICENSE (PEP 639 allows no path outside the package), so the wheel
-# and the sdist carry it; packages/exactdocs/tests/ci/test_licenses.py keeps
+# Copies of the repository's LICENSE and NOTICE (PEP 639 allows no path outside the package), so
+# the wheel and the sdist carry them; packages/exactdocs/tests/ci/test_licenses.py keeps
 # the copies equal.
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.14"
 authors = [{ name = "Cyprian Gburek" }]
 keywords = ["mcp", "documentation", "rag", "ai-agents", "fastmcp"]
@@ -33,7 +33,7 @@ classifiers = [
 # if it stops doing so.
 ai = [
     "pydantic-ai-slim[openai,anthropic,google]>=2.73.0",
-    "pydantic-ai-harness==0.79.0",
+    "pydantic-ai-harness==0.80.0",
     "pydantic-monty==1.7.0",
     "sqlite-vec==0.1.9",
     "pgvector==0.5.1",
@@ -53,7 +53,7 @@ local = [
 # Qdrant as the vector backend (#355, EXACTDOCS_VECTOR_BACKEND=qdrant): imported only by
 # `retrieval/adapters/driven/qdrant_index.py`, and only once an operator names the backend. Not in
 # the image. Exact pin, tested against the `qdrant/qdrant` server of the same minor (CI service).
-qdrant = ["qdrant-client==1.20.0"]
+qdrant = ["qdrant-client==1.20.1"]
 # External index backends (#354): imported only by their adapter module, and only when
 # EXACTDOCS_SEARCH_BACKEND / EXACTDOCS_VECTOR_BACKEND names the backend. The 8.x client talks to
 # Elasticsearch 8 and 9 (9 accepts its `compatible-with=8` requests; the 9.x client refuses 8)
@@ -115,7 +115,7 @@ mongodb = ["pymongo==4.20.1"]
 libsql = ["libsql==0.1.11"]
 # ExactDocs' own database on a libSQL server (#474, EXACTDOCS_DATABASE_URL=libsql://host): Turso's
 # DB-API driver for SQL over HTTP, pure Python on the standard library (no dependency, so every
-# platform), imported only by `bootstrap/libsql_database.py`, and only once the URL names libSQL.
+# platform), imported only by `bootstrap/storage/libsql.py`, and only once the URL names libSQL.
 # Not in the images. Exact pin: 0.1.0 (2026-07-27) is the first and latest release; tested against
 # `ghcr.io/tursodatabase/libsql-server` (deploy/libsql-test-server.sh).
 libsql-database = ["turso-serverless==0.1.0"]
@@ -137,7 +137,7 @@ azure-search = ["azure-search-documents==12.0.0", "azure-identity==1.27.1"]
 weaviate = ["weaviate-client==4.25.0"]
 
 [project.scripts]
-exactdocs = "exactdocs.bootstrap.cli:main"
+exactdocs = "exactdocs.bootstrap.cli.commands.entry:main"
 
 [project.urls]
 Repository = "https://github.com/SirCypkowskyy/ExactDocs"
@@ -204,6 +204,8 @@ fallback-version = "0.0.0"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/exactdocs"]
+# Generated for readers of the repository (`just readmes`); nothing reads them at run time.
+exclude = ["src/**/README.md"]
 # The web UI is built by `pnpm build` and copied here in CI/Docker; it is gitignored.
 artifacts = ["src/exactdocs/_web/**"]
 

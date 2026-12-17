@@ -13,7 +13,9 @@ from fastmcp import Client, FastMCP
 from fastmcp.server.auth import AccessToken
 from mcp.shared.exceptions import MCPError as McpError
 
-from exactdocs.bootstrap import caller, cli
+from exactdocs.bootstrap.access import caller
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
+from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.constants import APP_RENDERER_URI, RESOURCE_NOT_FOUND
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.mcp import build_mcp, build_stdio_mcp
@@ -40,16 +42,12 @@ from exactdocs.identity.dtos import (
     GrantLibraryRoleCommand,
     UserListQuery,
 )
+from exactdocs.identity.models import LibraryRole
 from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
 from exactdocs.retrieval.constants import MODE_SUMMARIES
 from exactdocs.retrieval.dtos import ArticleChunksIn, ChunkIn, IndexManifestCommand
-from exactdocs.retrieval.models import (
-    ModelRole,
-    PipelineAnswer,
-    PipelineRequest,
-    RetrievalMode,
-    chunk_id,
-)
+from exactdocs.retrieval.models import ModelRole, PipelineAnswer, PipelineRequest, RetrievalMode
+from exactdocs.retrieval.use_cases._index_rows import chunk_id
 from exactdocs_kernel import MAX_NOTICE, NOTICE, NOTICE_IN_FULL
 
 pytestmark = pytest.mark.usefixtures("demo_catalog", "_fresh_resource_list")
@@ -282,8 +280,10 @@ async def test_the_mode_argument_names_only_bm25_without_a_model(container: Cont
 async def test_the_mode_argument_lists_each_mode_the_instance_can_run_on_a_line() -> None:
     container = Container.build(
         Settings(),
-        model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING})),
-        pipelines={RetrievalMode.HYBRID: NeverRuns()},
+        retrieval=RetrievalStandIns(
+            model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING})),
+            pipelines={RetrievalMode.HYBRID: NeverRuns()},
+        ),
     )
 
     lines = (await _mode_argument(container)).splitlines()
@@ -446,7 +446,7 @@ def test_the_stdio_banner_is_off(monkeypatch: pytest.MonkeyPatch) -> None:
         seen.update(kwargs)
 
     monkeypatch.setattr(FastMCP, "run_stdio_async", fake_run)
-    cli.app(["serve", "--stdio"], exit_on_error=False, result_action="return_value")
+    commands.app(["serve", "--stdio"], exit_on_error=False, result_action="return_value")
 
     assert seen == {"show_banner": False}
 
@@ -753,7 +753,7 @@ async def test_resource_lists_do_not_reuse_broader_authority_for_a_narrower_oaut
                 library="/acme/payments",
                 kind="group",
                 subject="docs",
-                role="viewer",
+                role=LibraryRole.VIEWER,
             )
         )
         token = AccessToken(token="", client_id=account.id, scopes=[])

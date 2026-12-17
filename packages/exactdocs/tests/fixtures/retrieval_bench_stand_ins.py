@@ -13,6 +13,7 @@ import yaml
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.adapters.driven.memory import HashEmbeddingModels
@@ -151,7 +152,9 @@ def stand_in_container(settings: Settings, *, agent_reads: AgentReads | None = N
     """
     return Container.build(
         settings,
-        model_factory=MarkerFactory(chat=lambda: FunctionModel(_stand_in, model_name=LLM)),
-        embedding_models=HashEmbeddingModels(size=DIMENSIONS, by_terms=True),
-        agent_reads=agent_reads,
+        retrieval=RetrievalStandIns(
+            model_factory=MarkerFactory(chat=lambda: FunctionModel(_stand_in, model_name=LLM)),
+            embedding_models=HashEmbeddingModels(size=DIMENSIONS, by_terms=True),
+            agent_reads=agent_reads,
+        ),
     )

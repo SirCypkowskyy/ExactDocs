@@ -1,30 +1,25 @@
-"""Measure excess per named finding and check it against the previous inventory."""
+"""Render, parse, split and join the per-owner ledger and compare it with the base."""
 
-from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Mapping
 from pathlib import PurePosixPath
 
-from archcheck.constants import DEBT_LIMITS
-from archcheck.diagnostic import Violation
-
-type Key = tuple[str, str, str]
-type Entries = dict[Key, int]
-type Transfers = dict[Key, str]
+from archcheck.constants import DEBT_LIMITS, DEBT_OWNERS
+from archcheck.debt_measure import Entries, Key, Transfers
 
 
-def measure(findings: Iterable[Violation]) -> Entries:
-    """Ignore diagnostic locations and count repeated offenders.
+def _row(key: Key, value: int, transfers: Transfers) -> str:
+    """Write one ledger line, with its transfer source when it has one.
 
     Args:
-        findings: Both source inventories, excluding advisory signals.
+        key: Source path, rule and offending symbol.
+        value: Measured excess.
+        transfers: Optional original paths.
 
     Returns:
-        Excess by source path, rule and offending symbol.
+        The tab-separated row, ending in LF.
     """
-    totals: Counter[Key] = Counter()
-    for item in findings:
-        totals[item.path, item.rule, item.symbol] += item.value - DEBT_LIMITS.get(item.rule, 0)
-    return dict(totals)
+    origin = (transfers[key],) if key in transfers else ()
+    return "\t".join((*key, str(value), *origin)) + "\n"
 
 
 def render(entries: Entries, transfers: Transfers) -> str:
@@ -37,13 +32,7 @@ def render(entries: Entries, transfers: Transfers) -> str:
     Returns:
         Sorted tab-separated ledger.
     """
-    rows = []
-    for key, value in sorted(entries.items()):
-        fields = [*key, str(value)]
-        if key in transfers:
-            fields.append(transfers[key])
-        rows.append("\t".join(fields) + "\n")
-    return "".join(rows)
+    return "".join(_row(key, value, transfers) for key, value in sorted(entries.items()))
 
 
 def parse_ledger(text: str) -> tuple[Entries, Transfers]:
@@ -90,8 +79,8 @@ def delta(before: Entries, previous: Transfers, after: Entries, transfers: Trans
     Returns:
         Each changed finding in ledger order, its base row marked ``-`` and its current row ``+``.
     """
-    old = dict(zip(sorted(before), render(before, previous).splitlines(), strict=True))
-    new = dict(zip(sorted(after), render(after, transfers).splitlines(), strict=True))
+    old = {key: _row(key, value, previous).rstrip("\n") for key, value in before.items()}
+    new = {key: _row(key, value, transfers).rstrip("\n") for key, value in after.items()}
     return [
         sign + rows[key]
         for key in sorted(old.keys() | new.keys())
@@ -122,11 +111,7 @@ def check_snapshot(actual: Entries, recorded: Entries) -> None:
 
 
 def check_changes(
-    before: Entries,
-    previous: Transfers,
-    after: Entries,
-    transfers: Transfers,
-    existing: set[str],
+    before: Entries, previous: Transfers, after: Entries, transfers: Transfers, existing: set[str]
 ) -> None:
     """Move a named finding once. Numeric excess must fall and occurrence counts cannot grow.
 
@@ -153,27 +138,60 @@ def check_changes(
         if key not in transfers:
             message = f"new debt {key}: {value}"
             raise ValueError(message)
-        _, rule, symbol = key
-        old = transfers[key], rule, symbol
+        old = source(key, transfers[key], before, previous, existing)
         if old in retired:
             message = f"invalid transfer {old} -> {key}: another destination claimed this source"
             raise ValueError(message)
-        _check_move(old, key, before, after, existing)
+        _check_move(old, key, transfers[key], before, after, existing)
         retired.add(old)
 
 
-def _check_move(old: Key, key: Key, before: Entries, after: Entries, existing: set[str]) -> None:
+def source(key: Key, origin: str, before: Entries, previous: Transfers, existing: set[str]) -> Key:
+    """Find the base row a transfer consumes: the one at the declared path, if the base has it.
+
+    Otherwise, if the declared module is gone from the base tree, it is the row of the same
+    rule and symbol on a leftover: a module directly in its package whose row names it.
+
+    Args:
+        key: The new finding.
+        origin: Its fifth field.
+        before: Trusted base measurements.
+        previous: Origins already reviewed in the base.
+        existing: Base tree paths.
+
+    Returns:
+        The source key, or the declared one when nothing else matches.
+
+    Raises:
+        ValueError: Two leftover rows match, so the source is ambiguous.
+    """
+    declared = origin, *key[1:]
+    if declared in before or origin in existing:
+        return declared
+    package = PurePosixPath(origin).with_suffix("")
+    found = [k for k in before if k[1:] == key[1:] and previous.get(k) == origin]
+    found = [k for k in found if PurePosixPath(k[0]).parent == package]
+    if len(found) > 1:
+        message = f"invalid transfer {declared} -> {key}: rows on {found} match"
+        raise ValueError(message)
+    return found[0] if found else declared
+
+
+def _check_move(
+    old: Key, key: Key, origin: str, before: Entries, after: Entries, existing: set[str]
+) -> None:
     """Check that the new finding can consume the retired one.
 
     Args:
-        old: The declared source with the same rule and symbol.
+        old: The source with the same rule and symbol.
         key: The new finding.
+        origin: The new finding's fifth field. The destination must lie in its package.
         before: Trusted base measurements.
         after: Current measurements.
         existing: Base tree paths.
 
     Raises:
-        ValueError: The move creates debt or leaves the split package.
+        ValueError: The move creates debt or leaves the split package or its owner's file.
     """
     path, rule, _ = key
     if old not in before:
@@ -186,9 +204,84 @@ def _check_move(old: Key, key: Key, before: Entries, after: Entries, existing: s
         reason = "numeric excess must shrink"
     elif path in existing:
         reason = "destination already existed"
-    elif not PurePosixPath(path).is_relative_to(PurePosixPath(old[0]).with_suffix("")):
+    elif owner(path) != owner(old[0]):
+        reason = "into another owner's file"
+    elif not PurePosixPath(path).is_relative_to(PurePosixPath(origin).with_suffix("")):
         reason = "outside the split package"
     else:
         return
     message = f"invalid transfer {old} -> {key}: {reason}"
     raise ValueError(message)
+
+
+def owner(path: str) -> str:
+    """Name the shard that records findings for a source path.
+
+    Args:
+        path: Repository path of a finding or of a transfer source.
+
+    Returns:
+        The owner whose source prefix contains the path.
+
+    Raises:
+        ValueError: The path lies outside every owned prefix.
+    """
+    for name, prefix in DEBT_OWNERS.items():
+        if path.startswith(prefix):
+            return name
+    message = f"no debt shard owns {path}"
+    raise ValueError(message)
+
+
+def split(entries: Entries, transfers: Transfers) -> dict[str, str]:
+    """Render every shard, including the empty ones.
+
+    Args:
+        entries: Measured excess across the workspace.
+        transfers: Optional original paths, retained only on active findings.
+
+    Returns:
+        Sorted tab-separated text by shard file name.
+
+    Raises:
+        ValueError: A finding lies outside every owned prefix.
+    """
+    shards: dict[str, Entries] = {name: {} for name in DEBT_OWNERS}
+    for key, value in entries.items():
+        shards[owner(key[0])][key] = value
+    return {f"{name}.tsv": render(rows, transfers) for name, rows in shards.items()}
+
+
+def join(files: Mapping[str, str]) -> tuple[Entries, Transfers]:
+    """Read the shards as one inventory.
+
+    Args:
+        files: Text of each file in the shard directory, by name relative to it.
+
+    Returns:
+        Recorded excess and transfer sources across all owners.
+
+    Raises:
+        ValueError: The directory does not hold exactly one valid file per owner.
+    """
+    expected = {f"{name}.tsv" for name in DEBT_OWNERS}
+    for name in sorted(expected - files.keys()):
+        message = f"missing debt shard {name}"
+        raise ValueError(message)
+    for name in sorted(files.keys() - expected):
+        message = f"unexpected debt file {name}"
+        raise ValueError(message)
+    entries: Entries = {}
+    transfers: Transfers = {}
+    for name in sorted(expected):
+        rows, origins = parse_ledger(files[name])
+        for key in rows:
+            if key in entries:
+                message = f"duplicate debt entry {key} in {name}"
+                raise ValueError(message)
+            if f"{owner(key[0])}.tsv" != name:
+                message = f"misplaced debt entry {key[0]} in {name}"
+                raise ValueError(message)
+        entries |= rows
+        transfers |= origins
+    return entries, transfers

@@ -1,7 +1,7 @@
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from dataclasses import dataclass, field
+from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import (
@@ -11,7 +11,6 @@ from sqlalchemy import (
     Integer,
     MetaData,
     Row,
-    Select,
     Table,
     Text,
     case,
@@ -19,7 +18,6 @@ from sqlalchemy import (
     func,
     insert,
     literal_column,
-    or_,
     select,
     text,
     tuple_,
@@ -31,15 +29,13 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from exactdocs.ingestion.adapters.driven._jobs import RunnableJobs, filtered, utc_text
 from exactdocs.ingestion.constants import (
     ABOVE_EVERY_JOB_ID,
     ACTIVE_JOB_STATES,
-    IMPORT_KINDS,
     LEGACY_CODES,
-    PUSH_JOB,
     QUEUED_PUSH_SQL,
     UNFINISHED_JOBS_SQL,
-    JobKind,
 )
 from exactdocs.ingestion.errors import (
     CredentialsRequiredError,
@@ -48,6 +44,7 @@ from exactdocs.ingestion.errors import (
     VersionImportingError,
     WebhookSecretUnreadableError,
 )
+from exactdocs.ingestion.kinds import IMPORT_KINDS, JobKind
 from exactdocs.ingestion.models import (
     AutoSync,
     Credential,
@@ -67,7 +64,7 @@ from exactdocs.ingestion.models import (
     load_credential,
 )
 from exactdocs.ingestion.ports.driven import SecretBox
-from exactdocs_kernel import SealedTextUnreadableError, Sort, SortValue, like_pattern
+from exactdocs_kernel import SealedTextUnreadableError, Sort, SortValue
 
 # The ingestion's tables, prefixed `ingestion_`. The schema itself is created by an Alembic
 # revision in `exactdocs.bootstrap`; this is only the adapter's query-side description of it.
@@ -164,6 +161,8 @@ class SqliteJobRepository:
 
     engine: AsyncEngine
     """The database the jobs table lives in."""
+    _reported: RunnableJobs = field(default_factory=RunnableJobs, init=False, compare=False)
+    """Tracks unknown job IDs already reported by this store."""
 
     async def add(self, job: Job) -> None:
         """Store a new job; the unique index refuses a second unfinished import of a ref.
@@ -182,8 +181,8 @@ class SqliteJobRepository:
         except IntegrityError as error:
             if job.kind in IMPORT_KINDS and job.state in ACTIVE_JOB_STATES and job.version:
                 raise VersionImportingError(job.library, job.version) from error
-            if job.kind == PUSH_JOB and job.state is JobState.QUEUED and job.version:
-                raise PushQueuedError(job.library, job.version, job.ref_kind or "ref") from error
+            if (job.kind, job.state) == (JobKind.PUSH, "queued") and job.version and job.ref_kind:
+                raise PushQueuedError(job.library, job.version, job.ref_kind) from error
             raise
 
     async def save(self, job: Job) -> None:
@@ -210,8 +209,8 @@ class SqliteJobRepository:
         """Ask to cancel a queued or running job in one UPDATE; a finished one is left alone.
 
         The statement decides the race with the worker: a queued job becomes ``cancelled`` (its
-        ``CASE`` reads the row as it was), a running one is only flagged; a job that ended, or
-        that was asked already, matches nothing.
+        ``CASE`` reads the row as it was), a running one is only flagged; a job that ended, that
+        was asked already or of a kind this release does not know matches nothing.
 
         Args:
             job_id: The job's ID.
@@ -227,7 +226,7 @@ class SqliteJobRepository:
             .where(
                 jobs.c.id == job_id,
                 jobs.c.state.in_([JobState.QUEUED, JobState.RUNNING]),
-                jobs.c.cancelled_at.is_(None),
+                jobs.c.cancelled_at.is_(None) & jobs.c.kind.in_(tuple(JobKind)),
             )
             .values(
                 state=case((queued, JobState.CANCELLED.value), else_=jobs.c.state),
@@ -239,7 +238,7 @@ class SqliteJobRepository:
         async with self.engine.begin() as connection:
             await connection.execute(asked)
             row = (await connection.execute(select(jobs).where(jobs.c.id == job_id))).first()
-        return _job(row) if row else None
+        return _job(found) if (found := self._reported.known(row)) is not None else None
 
     async def get(self, job_id: JobId) -> Job | None:
         """Return the job, or ``None``.
@@ -252,7 +251,7 @@ class SqliteJobRepository:
         """
         async with self.engine.connect() as connection:
             row = (await connection.execute(select(jobs).where(jobs.c.id == job_id))).first()
-        return _job(row) if row else None
+        return _job(found) if (found := self._reported.known(row)) is not None else None
 
     async def list_for_library(self, library: str) -> Sequence[Job]:
         """Return the library's jobs, newest first (job IDs are time-ordered).
@@ -265,7 +264,7 @@ class SqliteJobRepository:
         """
         query = select(jobs).where(jobs.c.library == library).order_by(jobs.c.id.desc())
         async with self.engine.connect() as connection:
-            return [_job(row) for row in await connection.execute(query)]
+            return [_job(row) for row in self._reported.keep(await connection.execute(query))]
 
     async def list_newest_of_kind(self, library: str, kind: JobKind) -> Sequence[Job]:
         """Return the newest job of ``kind`` of each version of the library, in one query.
@@ -287,7 +286,7 @@ class SqliteJobRepository:
         )
         query = select(jobs).where(jobs.c.id.in_(newest))
         async with self.engine.connect() as connection:
-            return [_job(row) for row in await connection.execute(query)]
+            return [_job(row) for row in self._reported.keep(await connection.execute(query))]
 
     async def list_unfinished_for_library(self, library: str) -> Sequence[Job]:
         """Return the library's ``queued`` and ``running`` jobs, newest first.
@@ -308,7 +307,7 @@ class SqliteJobRepository:
             .order_by(jobs.c.id.desc())
         )
         async with self.engine.connect() as connection:
-            return [_job(row) for row in await connection.execute(query)]
+            return [_job(row) for row in self._reported.keep(await connection.execute(query))]
 
     async def list_page_for_library(
         self, library: str, *, before: str | None, limit: int
@@ -347,42 +346,7 @@ class SqliteJobRepository:
             .limit(limit)
         )
         async with self.engine.connect() as connection:
-            return [_job(row) for row in await connection.execute(query)]
-
-    def _filtered(self, job_filter: JobFilter) -> Select[Any]:
-        """Build the query for the jobs that pass the filter, without order or limit.
-
-        Args:
-            job_filter: Which jobs.
-
-        Returns:
-            The query, selecting whole jobs.
-        """
-        query = select(jobs)
-        if job_filter.libraries is not None:
-            query = query.where(jobs.c.library.in_(sorted(job_filter.libraries)))
-        if job_filter.states:
-            query = query.where(jobs.c.state.in_(sorted(s.value for s in job_filter.states)))
-        if job_filter.kinds:
-            query = query.where(jobs.c.kind.in_(sorted(job_filter.kinds)))
-        if job_filter.origins:
-            query = query.where(jobs.c.origin.in_(sorted(o.value for o in job_filter.origins)))
-        if job_filter.version is not None:
-            query = query.where(jobs.c.version == job_filter.version)
-        if job_filter.created_after is not None:
-            query = query.where(jobs.c.created_at >= _utc_text(job_filter.created_after))
-        if job_filter.created_before is not None:
-            query = query.where(jobs.c.created_at < _utc_text(job_filter.created_before))
-        if job_filter.text:
-            pattern = like_pattern(job_filter.text)
-            query = query.where(
-                or_(
-                    func.lower(jobs.c.library).like(pattern, escape="\\"),
-                    func.lower(func.coalesce(jobs.c.version, "")).like(pattern, escape="\\"),
-                    func.lower(func.coalesce(jobs.c.error, "")).like(pattern, escape="\\"),
-                )
-            )
-        return query
+            return [_job(row) for row in self._reported.keep(await connection.execute(query))]
 
     async def search(
         self,
@@ -412,7 +376,7 @@ class SqliteJobRepository:
             The jobs in order, with their problems.
         """
         column = jobs.c[sort.field]
-        query = self._filtered(job_filter)
+        query = filtered(jobs, job_filter)
         order: tuple[Any, ...] = (
             (column.desc(), jobs.c.id.desc()) if sort.descending else (column, jobs.c.id)
         )
@@ -440,7 +404,7 @@ class SqliteJobRepository:
         if offset:
             query = query.offset(offset)
         async with self.engine.connect() as connection:
-            return [_job(row) for row in await connection.execute(query)]
+            return [_job(row) for row in self._reported.keep(await connection.execute(query))]
 
     async def count(self, job_filter: JobFilter) -> int:
         """Count the jobs that pass the filter.
@@ -451,7 +415,7 @@ class SqliteJobRepository:
         Returns:
             How many there are.
         """
-        query = select(func.count()).select_from(self._filtered(job_filter).subquery())
+        query = select(func.count()).select_from(filtered(jobs, job_filter).subquery())
         async with self.engine.connect() as connection:
             return (await connection.execute(query)).scalar_one()
 
@@ -476,7 +440,7 @@ class SqliteJobRepository:
         # group together. A `push` job names a ref but says nothing about how the version fared.
         newest = (
             select(func.max(jobs.c.id))
-            .where(jobs.c.kind != PUSH_JOB)
+            .where(jobs.c.kind != JobKind.PUSH)
             .group_by(jobs.c.library, jobs.c.version)
         )
         query = (
@@ -485,7 +449,7 @@ class SqliteJobRepository:
             .order_by(jobs.c.library, func.coalesce(jobs.c.version, ""))
         )
         async with self.engine.connect() as connection:
-            return [_job(row) for row in await connection.execute(query)]
+            return [_job(row) for row in self._reported.keep(await connection.execute(query))]
 
     async def sync_states(self) -> Mapping[str, JobState]:
         """Return the state of every library's newest ``import`` or ``refresh`` job, in one query.
@@ -523,7 +487,7 @@ class SqliteJobRepository:
         day = func.substr(jobs.c.created_at, literal_column("1"), literal_column("10"))
         query = (
             select(day.label("day"), jobs.c.state, jobs.c.kind, func.count().label("jobs"))
-            .where(jobs.c.created_at >= _utc_text(start), jobs.c.created_at < _utc_text(end))
+            .where(jobs.c.created_at >= utc_text(start), jobs.c.created_at < utc_text(end))
             .group_by(day, jobs.c.state, jobs.c.kind)
         )
         async with self.engine.connect() as connection:
@@ -552,7 +516,7 @@ class SqliteJobRepository:
             await connection.execute(doomed)
 
     async def list_running(self) -> Sequence[Job]:
-        """Return every job in the ``running`` state.
+        """Return every job in the ``running`` state, a kind this release does not know included.
 
         Returns:
             The running jobs, by ID.
@@ -573,7 +537,7 @@ class SqliteJobRepository:
             .order_by(jobs.c.created_at, jobs.c.id)
         )
         async with self.engine.connect() as connection:
-            return [_job(row) for row in await connection.execute(query)]
+            return [_job(row) for row in self._reported.keep(await connection.execute(query))]
 
     async def claim_next(self, now: datetime) -> Job | None:
         """Atomically start the oldest queued job whose library has no running job.
@@ -588,14 +552,15 @@ class SqliteJobRepository:
         Returns:
             The started job, or ``None`` when no queued job may start.
         """
+        known = jobs.c.kind.in_(tuple(JobKind))  # a newer release's kind stays for it to run
         async with self.engine.connect() as connection:
-            waiting = select(jobs.c.id).where(jobs.c.state == JobState.QUEUED).limit(1)
+            waiting = select(jobs.c.id).where(jobs.c.state == JobState.QUEUED, known).limit(1)
             if (await connection.execute(waiting)).first() is None:
                 return None
         busy = select(jobs.c.library).where(jobs.c.state == JobState.RUNNING)
         oldest = (
             select(jobs.c.id)
-            .where(jobs.c.state == JobState.QUEUED, jobs.c.library.not_in(busy))
+            .where(jobs.c.state == JobState.QUEUED, jobs.c.library.not_in(busy), known)
             .order_by(jobs.c.created_at, jobs.c.id)
             .limit(1)
             .scalar_subquery()
@@ -608,7 +573,7 @@ class SqliteJobRepository:
         )
         async with self.engine.begin() as connection:
             row = (await connection.execute(claim)).first()
-        return _job(row) if row else None
+        return _job(row) if row and row.kind in JobKind else None
 
 
 def _text(moment: datetime | None) -> str | None:
@@ -621,18 +586,6 @@ def _text(moment: datetime | None) -> str | None:
         The text, or None.
     """
     return moment.isoformat(timespec="microseconds") if moment else None
-
-
-def _utc_text(moment: datetime) -> str:
-    """Spell a moment as the stored columns do, in UTC, so text order is time order.
-
-    Args:
-        moment: The moment (with an offset).
-
-    Returns:
-        ISO-8601 text with microseconds and a ``+00:00`` offset.
-    """
-    return moment.astimezone(UTC).isoformat(timespec="microseconds")
 
 
 def _moment(text: str | None) -> datetime | None:
@@ -743,7 +696,7 @@ def _job(row: Row) -> Job:
     problems = tuple(_problem(p) for p in json.loads(row.problems))
     return Job(
         id=JobId(row.id),
-        kind=JobKind(row.kind),
+        kind=JobKind(row.kind) if row.kind in JobKind else row.kind,  # a newer release's stays text
         library=row.library,
         version=row.version,
         commit_sha=row.commit_sha,

@@ -23,13 +23,11 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Final, Protocol
 
-from exactdocs.bootstrap.constants import (
-    DEFAULT_LOCAL_EMBEDDING,
-    DEFAULT_LOCAL_RERANKER,
-    LOCAL_PROFILE,
-)
+from exactdocs.bootstrap.ai.constants import LOCAL_PROFILE
+from exactdocs.bootstrap.ai.local import model_folder, read_marker
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
+from exactdocs.bootstrap.cli.constants import DEFAULT_LOCAL_EMBEDDING, DEFAULT_LOCAL_RERANKER
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.local_models import model_folder, read_marker
 from exactdocs.bootstrap.settings import (
     AiSettings,
     ChatRoleSettings,
@@ -322,7 +320,7 @@ def _build(settings: Settings, *, agent_reads: AgentReads | None = None) -> Cont
     Returns:
         The container.
     """
-    return Container.build(settings, agent_reads=agent_reads)
+    return Container.build(settings, retrieval=RetrievalStandIns(agent_reads=agent_reads))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -49,7 +49,7 @@ def _rebuild(columns: tuple[str, ...], row: _Row, format_: int) -> None:
         f"CREATE VIRTUAL TABLE retrieval_search USING fts5({', '.join(columns)}, {_TOKENIZER})"
     )
     insert = sa.text(
-        f"INSERT INTO retrieval_search (rowid, {', '.join(columns)}) "  # ruff: ignore[hardcoded-sql-expression]
+        f"INSERT INTO retrieval_search (rowid, {', '.join(columns)}) "  # ruff: ignore[suspicious-sql-string-construction]
         f"VALUES (:rowid, {', '.join(':' + c for c in columns)})"
     )
     connection = op.get_bind()

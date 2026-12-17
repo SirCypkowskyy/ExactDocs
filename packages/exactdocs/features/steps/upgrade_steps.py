@@ -19,11 +19,12 @@ from behave.runner import Context
 from fastapi.testclient import TestClient
 from sqlalchemy import Connection, text
 
-from exactdocs.bootstrap import database
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import alembic_config, open_database
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage import database
+from exactdocs.bootstrap.storage.database import open_database
+from exactdocs.bootstrap.storage.revisions import alembic_config
 from exactdocs.identity.constants import SESSION_COOKIE
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli
 from steps.http_steps import DEMO_COOKIE, OfflineGit, store_demo_catalog
@@ -34,7 +35,7 @@ from steps.search_steps import LIBRARY, import_versions
 # on a data directory and starts this build on it (deploy/upgrade_check.py); this scenario is the
 # in-process half: the data is written now, then the schema is taken back to that revision.
 PREVIOUS_RELEASE, PREVIOUS_REVISION = "v0.11.0", "38424919f102"
-CLI = "from exactdocs.bootstrap.cli import main; main()"
+CLI = "from exactdocs.bootstrap.cli.commands.entry import main; main()"
 QUERY = "retry_policy"
 
 

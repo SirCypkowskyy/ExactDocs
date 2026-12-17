@@ -1,3 +1,12 @@
+"""Ports of the retrieval domain, the ``Protocol`` types its use cases are written against.
+
+- ``driving``: what the outside may ask of retrieval. Driving adapters and bridges call these.
+- ``driven``: what retrieval needs from the outside. Driven adapters and bridges implement these.
+
+This package re-exports the ports bootstrap and the tests import. Import any other from
+``retrieval.ports.driving`` or ``retrieval.ports.driven``.
+"""
+
 from exactdocs.retrieval.ports.driven import (
     AccessPolicy,
     ActiveManifests,

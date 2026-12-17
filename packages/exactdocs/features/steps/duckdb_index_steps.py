@@ -33,7 +33,7 @@ SEARCH = f"/api/v1/libraries{LIBRARY}/search"
 EMBEDDING_SECONDS = 60.0
 KEYWORDS = "connection_pool"
 QUESTION = "how do I retry failed calls"
-CLI = "from exactdocs.bootstrap.cli import main; main()"
+CLI = "from exactdocs.bootstrap.cli.commands.entry import main; main()"
 
 
 @given("ExactDocs is configured with a DuckDB database file")
@@ -118,7 +118,7 @@ def step_written(context: Context) -> None:
     for table in ("exactdocs_search", _space_table(connection)):
         rows = dict(
             connection.execute(
-                f"SELECT version_id, count(*) FROM {table} "  # ruff: ignore[hardcoded-sql-expression]
+                f"SELECT version_id, count(*) FROM {table} "  # ruff: ignore[suspicious-sql-string-construction]
                 "WHERE library = $library GROUP BY version_id",
                 {"library": LIBRARY},
             ).fetchall()
@@ -126,7 +126,7 @@ def step_written(context: Context) -> None:
         assert set(rows) == expected, (table, rows)
         assert all(rows.values()), (table, rows)
     (dimensions,) = connection.execute(
-        f"SELECT array_length(any_value(vector)) FROM {_space_table(connection)}"  # ruff: ignore[hardcoded-sql-expression]
+        f"SELECT array_length(any_value(vector)) FROM {_space_table(connection)}"  # ruff: ignore[suspicious-sql-string-construction]
     ).fetchone() or (0,)
     assert dimensions > 0
 
@@ -155,7 +155,7 @@ def step_answered(context: Context) -> None:
     connection = _duckdb(context)
     for table in ("exactdocs_search", _space_table(connection)):
         connection.execute(
-            f"DELETE FROM {table} WHERE version_id = $version",  # ruff: ignore[hardcoded-sql-expression]
+            f"DELETE FROM {table} WHERE version_id = $version",  # ruff: ignore[suspicious-sql-string-construction]
             {"version": f"{LIBRARY}/{gone}"},
         )
     for query, mode in searches:

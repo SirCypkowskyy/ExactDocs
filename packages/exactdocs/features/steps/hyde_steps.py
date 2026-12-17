@@ -17,11 +17,12 @@ from behave import given, then, when
 from behave.runner import Context
 from fastapi.testclient import TestClient
 
-from exactdocs.bootstrap.ai_models import PydanticAiModels
-from exactdocs.bootstrap.constants import MODEL_MARKER
+from exactdocs.bootstrap.ai.constants import MODEL_MARKER
+from exactdocs.bootstrap.ai.local import model_folder
+from exactdocs.bootstrap.ai.models import PydanticAiModels
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
-from exactdocs.bootstrap.local_models import model_folder
 from exactdocs.bootstrap.settings import AiSettings
 from exactdocs.retrieval.adapters.driven.memory import HashEmbeddingModels
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
@@ -136,8 +137,10 @@ def serve_with_llm(
     (folder / MODEL_MARKER).write_text(json.dumps(marker), encoding="utf-8")
     container = Container.build(
         settings,
-        model_factory=GatewayChatLocalEmbeddings(),
-        embedding_models=HashEmbeddingModels(size=DIMENSIONS, by_terms=True),
+        retrieval=RetrievalStandIns(
+            model_factory=GatewayChatLocalEmbeddings(),
+            embedding_models=HashEmbeddingModels(size=DIMENSIONS, by_terms=True),
+        ),
     )
     context.container = container
     context.hyde = True

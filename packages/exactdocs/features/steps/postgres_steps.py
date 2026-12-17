@@ -29,7 +29,7 @@ from expected_queries import leads
 from steps.http_steps import running_with
 from steps.search_steps import import_versions, step_search_table
 
-CLI = "from exactdocs.bootstrap.cli import main; main()"
+CLI = "from exactdocs.bootstrap.cli.commands.entry import main; main()"
 CREDENTIALS = {"username": "admin", "password": "a long enough test password"}
 REF = "v1.4.0"
 VERSIONS = ("v1.3.0", "v1.4.0")  # as the ranking suite imports them

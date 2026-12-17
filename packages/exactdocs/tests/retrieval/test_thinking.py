@@ -50,11 +50,17 @@ from exactdocs.retrieval.models import (
     RerankWith,
     RoleSource,
     ThinkingLevel,
-    bind_role,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+)
 from exactdocs.retrieval.ports.driven import LibraryModes, Reranker, RoleThinkingLevels
 from exactdocs.retrieval.use_cases import AiProviders
+from exactdocs.retrieval.use_cases._providers._binding._resolve import bind_role
 
 LIB = "/acme/payments"
 CORP = ProviderProfile(
@@ -151,18 +157,20 @@ def _world(roles: InstanceRoles) -> World:
         version_count=1,
     )
     module = RetrievalModule.build(
-        searchable=_NoVersions(),
-        libraries=InMemoryLibraries(libraries=[library]),
-        defaults=InMemoryDefaultVersions(),
-        manifests=_NoVersions(),
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=modes,
-        configured_profiles=(CORP,),
-        instance_roles=roles,
-        models=factory,
-        thinking_levels=levels,
+        catalog=CatalogReads(
+            searchable=_NoVersions(),
+            libraries=InMemoryLibraries(libraries=[library]),
+            defaults=InMemoryDefaultVersions(),
+            manifests=_NoVersions(),
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=modes),
+        providers=ModelProviders(
+            configured_profiles=(CORP,),
+            instance_roles=roles,
+            models=factory,
+            thinking_levels=levels,
+        ),
     )
     return World(module=module, factory=factory, modes=modes, levels=levels)
 
@@ -269,7 +277,7 @@ async def test_ai_check_calls_each_role_with_its_level() -> None:
     world = _world(InstanceRoles(llm=GEMINI, llm_thinking=LOW, judge=JUDGE))
     await world.levels.save(ModelRole.JUDGE, MINIMAL)
 
-    await world.module.check_roles()
+    await world.module.administration.check_roles()
 
     assert world.factory.checks == [
         (ModelRole.LLM, GEMINI.model, LOW),
@@ -283,7 +291,7 @@ async def test_ai_check_calls_each_role_with_its_level() -> None:
 async def test_the_roles_show_each_level_and_where_it_is_set() -> None:
     world = _world(InstanceRoles(llm=GEMINI, llm_thinking=LOW))
 
-    roles = {r.role: r for r in (await world.module.list_roles()).roles}
+    roles = {r.role: r for r in (await world.module.administration.list_roles()).roles}
 
     assert (roles[ModelRole.LLM].thinking, roles[ModelRole.LLM].thinking_configured) == (
         LOW,
@@ -300,11 +308,11 @@ async def test_the_roles_show_each_level_and_where_it_is_set() -> None:
 
 async def test_an_admin_sets_and_clears_a_roles_level_over_the_api() -> None:
     world = _world(InstanceRoles(llm=GEMINI, judge=JUDGE))
-    set_level = world.module.set_role_thinking
+    set_level = world.module.administration.set_role_thinking
 
     shown = await set_level(SetRoleThinkingCommand(role=ModelRole.JUDGE, thinking=MINIMAL))
     assert (shown.thinking, shown.thinking_configured) == (MINIMAL, False)
-    await world.module.check_roles()
+    await world.module.administration.check_roles()
     cleared = await set_level(SetRoleThinkingCommand(role=ModelRole.JUDGE, thinking=None))
 
     assert cleared.thinking is None
@@ -316,7 +324,7 @@ async def test_a_level_set_in_the_configuration_cannot_be_changed_over_the_api()
     world = _world(InstanceRoles(llm=GEMINI, llm_thinking=LOW))
 
     with pytest.raises(RoleConfiguredError, match="EXACTDOCS_AI__LLM__THINKING"):
-        await world.module.set_role_thinking(
+        await world.module.administration.set_role_thinking(
             SetRoleThinkingCommand(role=ModelRole.LLM, thinking=HIGH)
         )
     assert await world.levels.levels() == {}
@@ -326,7 +334,7 @@ async def test_a_role_that_does_not_think_takes_no_level() -> None:
     world = _world(InstanceRoles(llm=GEMINI))
 
     with pytest.raises(RoleTakesNoThinkingError):
-        await world.module.set_role_thinking(
+        await world.module.administration.set_role_thinking(
             SetRoleThinkingCommand(role=ModelRole.RERANKER, thinking=LOW)
         )
 
@@ -335,7 +343,7 @@ async def test_a_level_the_roles_model_cannot_take_is_refused_naming_role_and_mo
     world = _world(InstanceRoles(llm=FLAT))
 
     with pytest.raises(ThinkingUnsupportedError) as refused:
-        await world.module.set_role_thinking(
+        await world.module.administration.set_role_thinking(
             SetRoleThinkingCommand(role=ModelRole.LLM, thinking=HIGH)
         )
 
@@ -346,7 +354,7 @@ async def test_a_level_the_roles_model_cannot_take_is_refused_naming_role_and_mo
 async def test_the_roles_say_when_a_configured_level_cannot_be_taken() -> None:
     world = _world(InstanceRoles(llm=FLAT, llm_thinking=HIGH))
 
-    roles = {r.role: r for r in (await world.module.list_roles()).roles}
+    roles = {r.role: r for r in (await world.module.administration.list_roles()).roles}
 
     assert roles[ModelRole.LLM].thinking_unsupported == "it has no thinking setting"
 

@@ -26,9 +26,11 @@ from typing import Final
 
 from pydantic import BaseModel, ConfigDict
 
-from exactdocs.bootstrap.constants import DEFAULT_LOCAL_RERANKER, LOCAL_PROFILE
+from exactdocs.bootstrap.ai.constants import LOCAL_PROFILE
+from exactdocs.bootstrap.ai.local import LocalModels, model_folder, read_marker
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
+from exactdocs.bootstrap.cli.constants import DEFAULT_LOCAL_RERANKER
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.local_models import LocalModels, model_folder, read_marker
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.ingestion.models import ChunkingConfig, ParsedArticle, parse_article
 from exactdocs.retrieval.adapters.driven.local_models import LocalEmbeddingModels
@@ -259,7 +261,7 @@ def _container(settings: Settings, *, agent_reads: AgentReads | None = None) -> 
     Returns:
         The container.
     """
-    return Container.build(settings, agent_reads=agent_reads)
+    return Container.build(settings, retrieval=RetrievalStandIns(agent_reads=agent_reads))
 
 
 def _read(projects: Sequence[Project], repos: Mapping[str, Path]) -> _Corpus:

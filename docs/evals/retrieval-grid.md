@@ -68,8 +68,10 @@ returns. Settings:
 - **Windows** ignore headings, code blocks and tables. A window's heading path is the one it
   starts in.
 - **`search`**:
-    - `bm25`: an in-memory SQLite FTS5 table with the columns, weights and tokenizer of ExactDocs'
-      index, BM25 statistics over the whole corpus, each search filtered to the version asked;
+    - `bm25`: an in-memory SQLite FTS5 table made from ExactDocs' own `FTS_COLUMNS` and
+      `FTS5_TABLE` (columns, weights, tokenizer) and queried with its `fts_match` (terms of four
+      characters or more also match as prefixes), BM25 statistics over the whole corpus, each
+      search filtered to the version asked. It ranks as the shipped search does (#824);
     - `dense`: cosine to the query over the `embedding` model's vectors;
     - `hybrid`: both, fused by RRF as ExactDocs fused them before #745;
     - `grep`: the baseline below.

@@ -36,7 +36,7 @@ backends on it, each with its options in
       so a backend that lags behind a removal never leaks a stale chunk.
 - **Optional extras.** A backend's client library is an optional extra
   (`pip install 'exactdocs[<extra>]'`), imported only by its adapter module, and that module only
-  when an operator names the backend (`bootstrap/index_backends.py` imports it by name).
+  when an operator names the backend (`bootstrap/indexes/backends.py` imports it by name).
     - An architecture test (`tests/architecture/test_index_backends.py`) checks that nothing else
       imports the extra's packages.
     - A missing extra, invalid options, or a backend that does not answer at start stop the instance
@@ -56,8 +56,8 @@ Retrieval declares the backend ports in `ports/driven.py`:
 
 [^textquery]: The query comes as its text and its terms (`TextQuery`), never as syntax.
 
-[^hybrid]: A vector backend that ranks words and vectors together itself. `RetrievalModule.build`
-    checks for it (a `runtime_checkable` Protocol), and `HybridPipeline` then asks the backend once
+[^hybrid]: A vector backend that ranks words and vectors together itself. `Backends.build`, which
+    `RetrievalModule.build` calls, checks for it (a `runtime_checkable` Protocol), and `HybridPipeline` then asks the backend once
     instead of fusing BM25 and the vectors with reciprocal rank fusion.
 
 [^rerank]: `NativeRanking` holds the hits, and how many of the first ones the backend's own ranker
@@ -66,7 +66,7 @@ Retrieval declares the backend ports in `ports/driven.py`:
 
 ### Native rerank (#473)
 
-- `RetrievalModule.build` checks for `NativeRerank` like `NativeHybrid`.
+- `Backends.build` checks for `NativeRerank` like `NativeHybrid`.
 - `HybridPipeline` asks it instead of `hybrid` when the search asks for reranking (the rerank flag,
   `PipelineRequest.rerank`: a reranker is configured for the library).
 - An answer it reranked (`reranked` > 0) says so (a `rerank` step), and `RetrievalModes.rerank`
@@ -249,7 +249,7 @@ Each adapter is a module in `retrieval/adapters/driven/`.
 1. One adapter module in `retrieval/adapters/driven/` (the reference is `memory_index.py`; it holds
    nothing across a restart and is for tests).
 2. Its extra in `packages/exactdocs/pyproject.toml`.
-3. One `IndexBackendKind` in `INDEX_BACKENDS` (`bootstrap/constants.py`: name, module, the factory
+3. One `IndexBackendKind` in `INDEX_BACKENDS` (`bootstrap/indexes/constants.py`: name, module, the factory
    function of each index it can hold, the extra and its packages).
 4. One `BackendCase` in `tests/fixtures/index_backends.py`.
 

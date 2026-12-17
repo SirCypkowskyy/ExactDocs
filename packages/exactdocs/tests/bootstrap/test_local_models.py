@@ -15,24 +15,26 @@ from pathlib import Path
 import pytest
 
 import tiny_models
-from exactdocs.bootstrap import cli, local_models
-from exactdocs.bootstrap._ai_startup import _warn_undeclared_local, rerank_limits
-from exactdocs.bootstrap.ai_models import (
-    AiEmbeddingModels,
-    AiModels,
-    ConfiguredAi,
-    configured_ai,
-)
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap._wire.ai_startup import _warn_undeclared_local, rerank_limits
+from exactdocs.bootstrap.ai import local as local_models
+from exactdocs.bootstrap.ai.constants import (
     CROSS_ENCODER_MAX_TOKENS,
     LOCAL_EXTRA,
     LOCAL_SDK_MODULE,
     MODEL_MARKER,
     PINNED_MODEL_REVISIONS,
 )
+from exactdocs.bootstrap.ai.local import LocalModels
+from exactdocs.bootstrap.ai.models import (
+    AiEmbeddingModels,
+    AiModels,
+    ConfiguredAi,
+    configured_ai,
+)
+from exactdocs.bootstrap.cli import commands
+from exactdocs.bootstrap.cli.commands.local import models as command_models
+from exactdocs.bootstrap.cli.models_pull import pull
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.local_models import LocalModels
-from exactdocs.bootstrap.models_pull import pull
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.adapters.driven.local_models import LocalEmbedder
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
@@ -174,7 +176,7 @@ GUARDED_LOCAL = """
 import asyncio
 from pathlib import Path
 import tiny_models
-from exactdocs.bootstrap.local_models import LocalModels
+from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.retrieval.adapters.driven.local_models import LocalEmbeddingModels
 from exactdocs.retrieval.models import ProfileOrigin, ProviderKind, ProviderProfile
 
@@ -243,7 +245,7 @@ async def main():
     })
     container = Container.build(Settings(ai=ai))
     async with container.running(jobs=False):
-        modes = await container.retrieval.check_roles()
+        modes = await container.retrieval.administration.check_roles()
         return [c.role for c in modes.checks]
 
 roles = asyncio.run(main())
@@ -381,11 +383,13 @@ def test_the_pull_command_reports_each_model_and_fails_when_one_failed(
     monkeypatch.setenv("EXACTDOCS_MODELS_DIR", str(tmp_path))
     hub = FakeHub(models_dir)
     monkeypatch.setattr(
-        cli, "pull_models", lambda models, into, **_: pull(models, into, download=hub)
+        command_models,
+        "pull_models",
+        lambda models, into, **_: pull(models, into, download=hub),
     )
 
     with pytest.raises(SystemExit) as exited:
-        cli.app(
+        commands.app(
             ["models", "pull", EMBEDDING, "acme/not-a-model"],
             exit_on_error=False,
             result_action="return_value",
@@ -402,9 +406,11 @@ def test_the_pull_command_pulls_the_two_defaults_when_none_is_named(
 ) -> None:
     monkeypatch.setenv("EXACTDOCS_MODELS_DIR", str(tmp_path))
     asked: list[Sequence[str]] = []
-    monkeypatch.setattr(cli, "pull_models", lambda models, _into, **_: asked.append(models) or [])
+    monkeypatch.setattr(
+        command_models, "pull_models", lambda models, _into, **_: asked.append(models) or []
+    )
 
-    cli.app(["models", "pull"], exit_on_error=False, result_action="return_value")
+    commands.app(["models", "pull"], exit_on_error=False, result_action="return_value")
 
     assert asked == [("BAAI/bge-small-en-v1.5", "Xenova/ms-marco-MiniLM-L-6-v2")]
 

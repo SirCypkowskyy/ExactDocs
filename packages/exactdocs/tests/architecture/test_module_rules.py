@@ -5,7 +5,9 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 from archcheck import parse
+from archcheck.constants import FIXTURES
 from archcheck.report import analyze
+from archcheck.rules import Rule
 
 
 def scan(files: dict[str, str]):
@@ -64,6 +66,101 @@ def test_declaration_modules_need_real_declarations() -> None:
     )
 
 
+DTO = "from pydantic import BaseModel\nclass Dto(BaseModel): ..."
+SERVICE = "class Service:\n    store: object\n    def save(self): ..."
+"""Not a declaration: a field and a method that ignores it."""
+
+
+@pytest.mark.parametrize(
+    ("files", "importing", "base", "accepted"),
+    [
+        ({"dtos/_base.py": DTO}, "from exactdocs.catalog.dtos._base import Dto", "Dto", True),
+        (
+            {"dtos/_base.py": DTO},
+            "from exactdocs.catalog.dtos._base import Dto as Base",
+            "Base",
+            True,
+        ),
+        ({"dtos/_base.py": DTO}, "from exactdocs.catalog.dtos import _base", "_base.Dto", True),
+        # Not checked in a sibling: another layer, a re-import, the stdlib, a function.
+        ({"models/_base.py": DTO}, "from exactdocs.catalog.models._base import Dto", "Dto", False),
+        (
+            {"models.py": DTO, "dtos/_base.py": "from exactdocs.catalog.models import Dto"},
+            "from exactdocs.catalog.dtos._base import Dto",
+            "Dto",
+            False,
+        ),
+        (
+            {"dtos/_base.py": "from threading import Thread"},
+            "from exactdocs.catalog.dtos._base import Thread",
+            "Thread",
+            False,
+        ),
+        (
+            {"dtos/_base.py": "def make(): ..."},
+            "from exactdocs.catalog.dtos._base import make",
+            "make",
+            False,
+        ),
+        # A sibling class its own check rejects, and a foreign class with an accepted name.
+        (
+            {"dtos/_base.py": SERVICE},
+            "from exactdocs.catalog.dtos._base import Service",
+            "Service",
+            False,
+        ),
+        (
+            {"dtos/_base.py": DTO, "use_cases.py": SERVICE.replace("Service", "Dto")},
+            (
+                "from exactdocs.catalog.dtos._base import Dto\n"
+                "from exactdocs.catalog.use_cases import Dto as Impl"
+            ),
+            "Impl",
+            False,
+        ),
+    ],
+)
+def test_a_split_layer_accepts_only_declarations_from_its_sibling_modules(
+    files, importing, base, accepted
+) -> None:
+    child = f"{importing}\nclass Query({base}):\n    store: object\n    def save(self): ..."
+    found = scan(
+        {
+            **{f"exactdocs/catalog/{p}": b for p, b in files.items()},
+            "exactdocs/catalog/dtos/_query.py": child,
+        }
+    )
+    flagged = {(item.rule, item.symbol) for item in found.diagnostics}
+    assert (("wrong-declaration", "Query") not in flagged) == accepted
+
+
+@pytest.mark.parametrize(
+    ("base", "accepted"), [("dtos/_base.py", True), ("models/_base.py", False)]
+)
+def test_a_sub_package_of_a_split_layer_builds_on_the_layer_s_bases(base, accepted) -> None:
+    module = base.removesuffix(".py").replace("/", ".")
+    importing = f"from exactdocs.catalog.{module} import Dto"
+    child = f"{importing}\nclass Query(Dto):\n    store: object\n    def save(self): ..."
+    found = scan(
+        {f"exactdocs/catalog/{base}": DTO, "exactdocs/catalog/dtos/_jobs/_lists.py": child}
+    )
+    flagged = {(item.rule, item.symbol) for item in found.diagnostics}
+    assert (("wrong-declaration", "Query") not in flagged) == accepted
+
+
+@pytest.mark.parametrize(
+    ("base", "accepted"), [("class Boom(Exception): ...", True), (SERVICE, False)]
+)
+def test_a_split_errors_package_judges_sibling_bases_the_same_way(base, accepted) -> None:
+    name = base.split("(")[0].split(":")[0].removeprefix("class ")
+    child = f"from exactdocs.catalog.errors._base import {name}\nclass Other({name}): ..."
+    found = scan(
+        {"exactdocs/catalog/errors/_base.py": base, "exactdocs/catalog/errors/_x.py": child}
+    )
+    flagged = {(item.rule, item.symbol) for item in found.diagnostics}
+    assert (("wrong-declaration", "Other") not in flagged) == accepted
+
+
 def test_constants_include_fixed_tables_and_respect_shadowed_constructors() -> None:
     body = """from typing import Final as F, NewType
 from types import MappingProxyType as freeze
@@ -96,6 +193,31 @@ kind = NewType('Kind', str)
     }
     assert "misplaced-constant" not in rules("def frozenset(x): return x\nstate = frozenset([1])")
     assert not rules("VALUE = 3", "exactdocs/catalog/constants/_limits.py")
+
+
+@pytest.mark.parametrize(
+    ("fixture", "expected"),
+    [
+        ("good_kinds.py", set()),
+        (
+            "bad_kinds.py",
+            {
+                ("wrong-declaration", "Shape"),
+                ("wrong-declaration", "Level"),
+                ("wrong-declaration", "Box"),
+                ("wrong-declaration", "smallest"),
+                ("misplaced-constant", "SMALL_SIZES"),
+                ("misplaced-constant", "LIMIT"),
+            },
+        ),
+    ],
+)
+def test_kinds_hold_only_str_enums_and_final_sets_of_them(
+    fixture: str, expected: set[tuple[str, str]]
+) -> None:
+    body = (FIXTURES / fixture).read_text(encoding="utf-8")
+    found = scan({"exactdocs/catalog/kinds.py": body}).diagnostics
+    assert {(v.rule, v.symbol) for v in found} == expected
 
 
 def test_import_chains_distinguish_direct_and_resolved_owners() -> None:
@@ -179,14 +301,41 @@ def test_flat_and_packaged_builders_count_every_input(path: str) -> None:
     )
 
 
+ENTRY_POINTS = {
+    ("builders/_builders.py", "builders"),
+    ("closed_sets/_documented_enums.py", "documented_enums"),
+    ("closed_sets/_text_aliases.py", "text_aliases"),
+    ("dependencies/_bridges.py", "bridges"),
+    ("dependencies/_exposure.py", "exposure"),
+    ("dependencies/_graph.py", "edges"),
+    ("shape/_package_layout.py", "package_layout"),
+    ("shape/_shape.py", "inspect_shape"),
+    ("source/_syntax.py", "attribute_docstrings"),
+    ("source/_syntax.py", "docstring_text"),
+}
+
+
 def test_new_checker_meets_its_own_rules() -> None:
+    """``single-importer`` reports only the pinned entry points, each called by ``report``.
+
+    Every subpackage hands its rule to that orchestrator through its ``__init__``. Moving the
+    rules next to it would undo the subpackages, so these stay; any other function with one
+    importer is still reported (#932).
+    """
     here = Path(__file__).parent
     files = {
         str(f.relative_to(here)): f.read_text(encoding="utf-8")
         for f in (here / "archcheck").rglob("*.py")
     }
     assert files
-    assert scan(files).diagnostics == []
+    found = scan(files).diagnostics
+    assert [d for d in found if d.rule != Rule.SINGLE_IMPORTER] == []
+    single = {
+        (d.path.removeprefix("packages/exactdocs/src/archcheck/"), d.symbol)
+        for d in found
+        if d.rule == Rule.SINGLE_IMPORTER
+    }
+    assert single == ENTRY_POINTS
 
 
 def test_bridge_aliases_resolve_under_the_consumer() -> None:

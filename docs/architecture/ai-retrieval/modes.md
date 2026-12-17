@@ -42,9 +42,9 @@ REST counts at the next call.
 ### The `ModelFactory`
 
 The `ModelFactory` port (`unsupported`, `chat_model`, `embedder`, `reranker`, `check`) is implemented
-in bootstrap by `ai_models.PydanticAiModels`, which imports no SDK itself.
+in bootstrap by `ai.models.PydanticAiModels`, which imports no SDK itself.
 
-- The first call loads `ai_sdk.py` (pydantic-ai, the OpenAI, Anthropic and Google SDKs,
+- The first call loads `ai/models_sdk.py` (pydantic-ai, the OpenAI, Anthropic and Google SDKs,
   azure-identity) and builds every client with explicit values.
 - Before that it removes `OPENAI_CUSTOM_HEADERS` / `ANTHROPIC_CUSTOM_HEADERS` from the process: the
   SDKs merge them over the key, in the constructor, so `copy()` cannot undo them.
@@ -77,7 +77,7 @@ on Bedrock):
 - come from configuration only and take no `base_url` (`ProviderProfile` refuses both), so their
   endpoint is always derived;
 - `resource`, `location` and `project` are single DNS labels;
-- `ai_sdk._official_url` builds a derived endpoint with `httpx2.URL(scheme=..., host=...)` and
+- `ai.models_sdk._official_url` builds a derived endpoint with `httpx2.URL(scheme=..., host=...)` and
   refuses a host that is not the provider's exact endpoint form (`AZURE_OPENAI_HOST`,
   `FOUNDRY_HOST`, `BEDROCK_HOST`, `VERTEX_HOST`).
 
@@ -93,7 +93,7 @@ Each mode is a `RetrievalPipeline` driven port: `run(PipelineRequest) -> Pipelin
 version goes in; hits and the mode that really answered come out, with a `fallback_reason` when a
 cheaper one did.
 
-- `RetrievalModule.build` registers `Bm25Pipeline` and any further pipelines it is given.
+- `RetrievalModule.build` registers `Bm25Pipeline` and any further pipelines its `SearchPolicy` gives.
 - `RetrievalModes` (in `use_cases`):
     1. asks the `ModelRoles` port which roles the searched library may use (per library: one with AI
        off has none);

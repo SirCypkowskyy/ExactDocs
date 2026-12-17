@@ -43,8 +43,8 @@ from exactdocs.retrieval.models import (
     SpendHistorySpan,
     SpendKey,
     SpendWindow,
-    embedding_spend,
 )
+from exactdocs.retrieval.use_cases._spending import embedding_spend
 
 T0 = datetime(2026, 11, 7, 23, 59, tzinfo=UTC)
 

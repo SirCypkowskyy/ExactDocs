@@ -10,11 +10,20 @@ from exactdocs.bootstrap.bridges import (
     RetrievalChunkIndex,
 )
 from exactdocs.bootstrap.container import Container
-from exactdocs.catalog.dtos import ChunkingIn, CreateLibraryCommand, HostKind
+from exactdocs.catalog.dtos import ChunkingIn, CreateLibraryCommand
+from exactdocs.catalog.models import HostKind
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.memory import InMemoryCredentialVault
-from exactdocs.ingestion.constants import IMPORT_JOB
+
+# shortcut: a base from before #916 keeps the job kinds in constants, and the revision comparison
+# imports this fixture on it; drop the fallback once no open pull request forks from before #916.
+try:
+    from exactdocs.ingestion.kinds import JobKind
+except ModuleNotFoundError as error:
+    if error.name != "exactdocs.ingestion.kinds":
+        raise
+    from exactdocs.ingestion.constants import JobKind  # ty: ignore[missing-module-member]
 from exactdocs.ingestion.models import Job, JobId, RefKind
 from exactdocs.ingestion.use_cases import ImportVersionUseCase
 from exactdocs.retrieval.dtos import (
@@ -88,16 +97,18 @@ def importer(container: Container) -> ImportVersionUseCase:
     )
 
 
-async def import_fixture(container: Container, docs_repo: DocsRepo) -> None:
+async def import_fixture(
+    container: Container, docs_repo: DocsRepo, *, library: str = LIBRARY, include: str = "docs/"
+) -> None:
     """Create the library and import every version into ``container``, which must be running."""
     await container.catalog.create_library(
         CreateLibraryCommand(
-            id=LIBRARY,
+            id=library,
             title="Docs",
             source_url=docs_repo.file_url,
             host=HostKind.GIT,
             default_branch="main",
-            include_paths=["docs/"],
+            include_paths=[include],
             chunking=EVERY_HEADING,
         )
     )
@@ -106,8 +117,8 @@ async def import_fixture(container: Container, docs_repo: DocsRepo) -> None:
     for ref, kind in VERSIONS.items():
         job = Job.queued(
             job_id=JobId(f"import-{ref}"),
-            kind=IMPORT_JOB,
-            library=LIBRARY,
+            kind=JobKind("import"),  # a NewType before #916, an enum since
+            library=library,
             version=ref,
             commit_sha=shas[ref],
             ref_kind=kind,

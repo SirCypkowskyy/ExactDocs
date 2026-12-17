@@ -7,7 +7,7 @@ export type Account = components["schemas"]["AccountSummary"];
 /** An identity provider the sign-in page offers next to the password form. */
 export type SignInProvider = components["schemas"]["SignInProviderSummary"];
 
-// Mirrors the backend's rules (identity/dtos.py, identity/model); the server stays the authority.
+// Mirrors the backend's rules (identity/dtos/, identity/models.py); the server stays the authority.
 export const MIN_PASSWORD_LENGTH = 12;
 export const MAX_PASSWORD_LENGTH = 1024;
 const MAX_USERNAME_LENGTH = 64;
@@ -16,9 +16,7 @@ const MAX_USERNAME_LENGTH = 64;
 export type Area = "app" | "sign-in" | "setup";
 
 export type GuardTarget =
-  | { to: "/setup" }
-  | { to: "/sign-in"; search: { next?: string | undefined } }
-  | { to: "/" };
+  { to: "/setup" } | { to: "/sign-in"; search: { next?: string | undefined } } | { to: "/" };
 
 /**
  * Where to send a visitor whose session is `state` and who is asking for `area` at `here`

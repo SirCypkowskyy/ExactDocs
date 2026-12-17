@@ -40,10 +40,7 @@ from exactdocs.identity.errors import (
 )
 from exactdocs.identity.models import (
     AccountId,
-    LibraryGrant,
     LibraryRole,
-    SubjectKind,
-    effective_role,
 )
 from exactdocs.identity.module import IdentityModule
 from exactdocs_kernel import SystemClock
@@ -92,8 +89,14 @@ class World:
         kind: Literal["user", "group"] = "user",
     ) -> object:
         return await self.identity.grant_library_role(
-            GrantLibraryRoleCommand(
-                caller_id=self.ids[caller], library=LIBRARY, kind=kind, subject=subject, role=role
+            GrantLibraryRoleCommand.model_validate(
+                {
+                    "caller_id": self.ids[caller],
+                    "library": LIBRARY,
+                    "kind": kind,
+                    "subject": subject,
+                    "role": role,
+                }
             )
         )
 
@@ -138,16 +141,6 @@ def test_the_roles_are_ordered_viewer_contributor_admin_creator() -> None:
         assert high.allows(low)
         assert not low.allows(high)
     assert all(role.allows(role) for role in order)
-
-
-def test_the_effective_role_is_the_highest_granted() -> None:
-    grants = [
-        LibraryGrant(library=LIBRARY, kind=SubjectKind.USER, subject="b", role=role)
-        for role in (LibraryRole.CONTRIBUTOR, LibraryRole.VIEWER, LibraryRole.ADMIN)
-    ]
-
-    assert effective_role(grants) is LibraryRole.ADMIN
-    assert effective_role([]) is None
 
 
 async def test_an_account_without_a_grant_has_no_role(world: World) -> None:

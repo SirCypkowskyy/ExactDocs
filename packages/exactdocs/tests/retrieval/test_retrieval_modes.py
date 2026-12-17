@@ -66,11 +66,17 @@ from exactdocs.retrieval.models import (
     SearchableVersion,
     Searcher,
     SourceHost,
-    allowed_modes,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+)
 from exactdocs.retrieval.ports.driven import LibraryModes, ModeSettings, RetrievalPipeline
 from exactdocs.retrieval.use_cases import Bm25Pipeline
+from exactdocs.retrieval.use_cases._modes import allowed_modes
 
 LIB = "/acme/payments"
 EMBEDDING, RERANKER, LLM = ModelRole.EMBEDDING, ModelRole.RERANKER, ModelRole.LLM
@@ -192,35 +198,41 @@ async def _build(
     configured = set(roles)
     ai_off: set[str] = set()
     module = RetrievalModule.build(
-        defaults=InMemoryDefaultVersions(),
-        libraries=InMemoryLibraries(
-            libraries=[
-                CatalogLibrary(
-                    id=LIB,
-                    title="Payments",
-                    description="",
-                    source_url="https://github.com/acme/payments",
-                    default_version="v2",
-                    versions=("v1", "v2"),
-                    version_count=2,
-                )
-            ]
+        catalog=CatalogReads(
+            defaults=InMemoryDefaultVersions(),
+            libraries=InMemoryLibraries(
+                libraries=[
+                    CatalogLibrary(
+                        id=LIB,
+                        title="Payments",
+                        description="",
+                        source_url="https://github.com/acme/payments",
+                        default_version="v2",
+                        versions=("v1", "v2"),
+                        version_count=2,
+                    )
+                ]
+            ),
+            searchable=versions,
+            manifests=versions,
         ),
-        searchable=versions,
-        manifests=versions,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=library_modes or InMemoryLibraryModes(),
-        roles=MutableRoles(configured, ai_off),
-        instance_mode=instance,
-        pipelines=fakes,
-        searchers=StaticSearchers(searcher=searcher),
-        mode_settings=mode_settings or InMemoryModeSettings(),
-        mode_rules=mode_rules,
-        vectors=None
-        if vector_store is None
-        else InMemoryVectorIndex(chunks=chunks, can_search=vector_store),
+        stores=IndexStores(
+            chunks=chunks,
+            search=index,
+            maintenance=index,
+            vectors=None
+            if vector_store is None
+            else InMemoryVectorIndex(chunks=chunks, can_search=vector_store),
+        ),
+        policy=SearchPolicy(
+            library_modes=library_modes or InMemoryLibraryModes(),
+            instance_mode=instance,
+            pipelines=fakes,
+            searchers=StaticSearchers(searcher=searcher),
+            mode_settings=mode_settings or InMemoryModeSettings(),
+            mode_rules=mode_rules,
+        ),
+        providers=ModelProviders(roles=MutableRoles(configured, ai_off)),
     )
     for manifest, ref, text in [("m1", "v1", "retry_policy is old"), ("m2", "v2", "Use a token.")]:
         await module.index_manifest(

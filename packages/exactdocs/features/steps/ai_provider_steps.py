@@ -21,7 +21,8 @@ from behave import given, then, when
 from behave.runner import Context
 from fastapi.testclient import TestClient
 
-from exactdocs.bootstrap import cli
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
+from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings, Settings
@@ -68,7 +69,7 @@ def _serve(context: Context, ai: dict | AiSettings, pipelines: dict | None = Non
     context.add_cleanup(stack.close)
     ai_settings = ai if isinstance(ai, AiSettings) else AiSettings.model_validate(ai)
     settings = context.settings.model_copy(update={"ai": ai_settings})
-    container = Container.build(settings, pipelines=pipelines)
+    container = Container.build(settings, retrieval=RetrievalStandIns(pipelines=pipelines))
     context.client = stack.enter_context(
         TestClient(
             create_app(container),
@@ -107,7 +108,7 @@ def step_ai_check(context: Context) -> None:
     try:
         with patch.dict(os.environ, env), redirect_stdout(output), redirect_stderr(output):
             try:
-                cli.app(["ai", "check"], exit_on_error=False, result_action="return_value")
+                commands.app(["ai", "check"], exit_on_error=False, result_action="return_value")
                 context.exit_code = 0
             except SystemExit as exc:
                 context.exit_code = exc.code

@@ -13,8 +13,9 @@ from pathlib import Path
 from typing import Final
 
 import yaml
+from pydantic_evals import Dataset
 
-from retrieval_eval.dataset import fingerprint
+from retrieval_eval.dataset import Answer, CaseInfo, Question, fingerprint
 from retrieval_eval.golden import (
     CASES_DIR,
     CORPUS_FILE,
@@ -26,6 +27,7 @@ from retrieval_eval.golden import (
 )
 from retrieval_eval.golden_cli import selected
 from retrieval_eval.golden_review import (
+    REVIEW_ADDED_FILE,
     REVIEW_FILE,
     Section,
     checks_markdown,
@@ -36,6 +38,7 @@ from retrieval_eval.golden_review import (
     sheet_markdown,
     version_sections,
 )
+from retrieval_eval.golden_split import SPLIT_FILE, load_split
 
 REPORT_DIR: Final[Path] = Path("reports/golden-review")
 """Where the sheet and the checks go, by default."""
@@ -83,7 +86,12 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--corpus", type=Path, default=CORPUS_FILE, help=argparse.SUPPRESS)
     parser.add_argument("--cases", type=Path, default=CASES_DIR, help=argparse.SUPPRESS)
-    parser.add_argument("--review", type=Path, default=REVIEW_FILE, help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--added",
+        action="store_true",
+        help="sample, summary: only the cases split.yaml adds after the draw (#746)",
+    )
+    parser.add_argument("--review", type=Path, help=argparse.SUPPRESS)
     return parser
 
 
@@ -130,6 +138,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         The exit code: 1 when the corpus cannot be fetched or a case file does not load.
     """
     args = _parser().parse_args(argv)
+    args.review = args.review or (REVIEW_ADDED_FILE if args.added else REVIEW_FILE)
     if args.command == "summary":
         sys.stdout.write(review_block(load_review(args.review)) + "\n")
         return 0
@@ -140,7 +149,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         sys.stderr.write("\n".join(problems) + "\n")
         return 1
     wanted = {p.id for p in projects}
-    cases = [(p, c) for p, c in cases if p in wanted]
+    added = set(load_split(args.cases.parent / SPLIT_FILE.name).added) if args.added else None
+    cases = [(p, c) for p, c in cases if p in wanted and (added is None or c.name in added)]
     needs_cache = args.command == "checks" or not args.no_text
     try:
         repos = (
@@ -173,6 +183,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     sheet = sheet_markdown(sample, corpus, texts, seed=args.seed)
     (args.out / "sheet.md").write_text(sheet, encoding="utf-8")
     drawn = fingerprint(load_golden(args.cases))
+    if added is not None:
+        drawn = fingerprint(
+            Dataset[Question, Answer, CaseInfo](name="added", cases=[c for _, c in cases])
+        )
     (args.out / "review-draft.yaml").write_text(
         _draft(sample, args.seed, args.per_stratum, drawn), encoding="utf-8"
     )

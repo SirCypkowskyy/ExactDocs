@@ -31,9 +31,9 @@ from exactdocs.retrieval.models import (
     SearchableVersion,
     SectionRef,
     SourceHost,
-    outline,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import CatalogReads, IndexStores, RetrievalModule, SearchPolicy
+from exactdocs.retrieval.use_cases._outline import outline
 from exactdocs_kernel import NOTICE
 
 LIB = "/acme/payments"
@@ -102,14 +102,14 @@ async def retrieval() -> RetrievalModule:
     index = InMemorySearchIndex(chunks=chunks)
     fake = FakeVersions()
     module = RetrievalModule.build(
-        defaults=InMemoryDefaultVersions(),
-        libraries=InMemoryLibraries(),
-        searchable=fake,
-        manifests=fake,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=InMemoryLibraryModes(),
+        catalog=CatalogReads(
+            defaults=InMemoryDefaultVersions(),
+            libraries=InMemoryLibraries(),
+            searchable=fake,
+            manifests=fake,
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=InMemoryLibraryModes()),
     )
     for manifest, ref, articles in [
         ("m13", "v1.3.0", [article("docs/guide/setup.md", [(["Setup"], "# Setup")])]),
@@ -218,15 +218,15 @@ async def test_a_wrong_path_lists_the_close_matches_of_that_version() -> None:
     index = InMemorySearchIndex(chunks=chunks)
     fake, suggestions = FakeVersions(), FakeSuggestions(asked=[])
     module = RetrievalModule.build(
-        defaults=InMemoryDefaultVersions(),
-        libraries=InMemoryLibraries(),
-        searchable=fake,
-        manifests=fake,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=InMemoryLibraryModes(),
-        suggestions=suggestions,
+        catalog=CatalogReads(
+            defaults=InMemoryDefaultVersions(),
+            libraries=InMemoryLibraries(),
+            searchable=fake,
+            manifests=fake,
+            suggestions=suggestions,
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=InMemoryLibraryModes()),
     )
 
     with pytest.raises(ArticleNotFoundError) as missing:
@@ -370,14 +370,14 @@ async def test_an_outline_of_merged_chunks_lists_every_heading_and_marks_the_mer
     index = InMemorySearchIndex(chunks=chunks)
     fake = FakeVersions()
     module = RetrievalModule.build(
-        defaults=InMemoryDefaultVersions(),
-        libraries=InMemoryLibraries(),
-        searchable=fake,
-        manifests=fake,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=InMemoryLibraryModes(),
+        catalog=CatalogReads(
+            defaults=InMemoryDefaultVersions(),
+            libraries=InMemoryLibraries(),
+            searchable=fake,
+            manifests=fake,
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=InMemoryLibraryModes()),
     )
 
     def heading(*path: str, anchor: str, starts: bool = False) -> ChunkHeadingIn:

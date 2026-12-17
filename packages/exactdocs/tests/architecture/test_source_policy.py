@@ -189,7 +189,7 @@ def test_renamed_factory_returning_a_service_still_counts() -> None:
 def test_bootstrap_can_read_public_package_version_metadata() -> None:
     assert not findings(
         "from exactdocs import __version__",
-        "bootstrap/cli.py",
+        "bootstrap/cli/commands.py",
         **{"__init__.py": "from ._version import __version__\n__all__=['__version__']"},
     )
 
@@ -221,8 +221,22 @@ def wire({args}):
     return one, a0
 """
     assert [(r.rule, r.symbol) for r in findings(code, "bootstrap/_wire.py")] == [
-        ("builder-inputs", "wire")
+        ("builder-inputs", "wire"),
+        ("builder-tuple", "wire"),
     ]
+
+
+def test_lazy_registration_exempts_only_the_named_handlers_inputs() -> None:
+    args = ",".join(f"a{i}" for i in range(16))
+    code = f"def add({args}): return Service(), a0\ndef wire({args}): pass"
+    registry = """
+app.command("exactdocs.bootstrap.catalog:add", help="Add a library.")
+app.command("exactdocs.bootstrap.other:wire")
+"""
+    assert [
+        (r.rule, r.symbol)
+        for r in findings(code, "bootstrap/catalog.py", **{"bootstrap/registry.py": registry})
+    ] == [("builder-tuple", "add"), ("builder-inputs", "wire")]
 
 
 def test_final_module_path_exposes_imports_and_respects_shadowing() -> None:

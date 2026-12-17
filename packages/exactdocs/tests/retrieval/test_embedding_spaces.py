@@ -21,7 +21,7 @@ from exactdocs.retrieval.models import (
     SearchableVersion,
     SpaceState,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import CatalogReads, IndexStores, RetrievalModule, SearchPolicy
 
 T0 = datetime(2026, 11, 7, 12, 0, tzinfo=UTC)
 A_384 = OpenEmbeddingSpaceCommand(profile_kind="openai", model="a", dimensions=384)
@@ -52,16 +52,15 @@ def _module(vectors: InMemoryVectorIndex | None) -> RetrievalModule:
     chunks = InMemoryChunkRepository()
     search = InMemorySearchIndex(chunks=chunks)
     return RetrievalModule.build(
-        searchable=Nothing(),
-        libraries=InMemoryLibraries(),
-        defaults=InMemoryDefaultVersions(),
-        manifests=Nothing(),
-        chunks=chunks,
-        search=search,
-        maintenance=search,
-        library_modes=InMemoryLibraryModes(),
+        catalog=CatalogReads(
+            searchable=Nothing(),
+            libraries=InMemoryLibraries(),
+            defaults=InMemoryDefaultVersions(),
+            manifests=Nothing(),
+        ),
+        stores=IndexStores(chunks=chunks, search=search, maintenance=search, vectors=vectors),
+        policy=SearchPolicy(library_modes=InMemoryLibraryModes()),
         clock=Clock(),
-        vectors=vectors,
     )
 
 

@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 
 from exactdocs.bootstrap._indexes import vector_index
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings
@@ -200,9 +201,11 @@ def step_no_sqlite_vec(context: Context, mode: str) -> None:
     settings = context.settings.model_copy(update={"ai": AiSettings(mode=RetrievalMode(mode))})
     container = Container.build(
         settings,
-        model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING})),
-        pipelines={RetrievalMode.HYBRID: StandInHybrid()},
         vector_extension=_broken_extension,
+        retrieval=RetrievalStandIns(
+            model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING})),
+            pipelines={RetrievalMode.HYBRID: StandInHybrid()},
+        ),
     )
     context.client = stack.enter_context(
         TestClient(

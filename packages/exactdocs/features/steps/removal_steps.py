@@ -142,7 +142,7 @@ def _stored(context: Context, blobs: set[str]) -> dict[str, int]:
                 ("texts", "catalog_article_contents"),
                 ("chunk sets", "retrieval_chunk_sets"),
             ):
-                rows = await connection.execute(text(f"SELECT DISTINCT blob_sha FROM {table}"))  # ruff: ignore[hardcoded-sql-expression]
+                rows = await connection.execute(text(f"SELECT DISTINCT blob_sha FROM {table}"))  # ruff: ignore[suspicious-sql-string-construction]
                 found[name] = len(blobs & {row[0] for row in rows})
             return found
 

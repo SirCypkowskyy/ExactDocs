@@ -37,6 +37,8 @@ from retrieval_eval.golden import GOLDEN_DIR, UNANSWERABLE, Corpus, GoldenCase, 
 
 REVIEW_FILE: Final[Path] = GOLDEN_DIR / "review.yaml"
 """The review's verdicts in the repository."""
+REVIEW_ADDED_FILE: Final[Path] = GOLDEN_DIR / "review-added.yaml"
+"""The review of a sample of the cases written after the split (#746), drawn from them alone."""
 Z_95: Final[float] = 1.959963984540054
 """The standard normal quantile of a two-sided 95% interval."""
 COPY_RUN: Final[int] = 5
@@ -373,7 +375,7 @@ def review_block(review: Review) -> str:
         "",
         "| Kind | Wrong / reviewed |",
         "|---|---|",
-        *(f"| `{k}` | {w} / {n} |" for k, (w, n) in s.by_kind.items()),
+        *(f"| `{k}` | {w} / {n} |" for k, (w, n) in s.by_kind.items() if n),
         "",
         "| Project | Wrong / reviewed |",
         "|---|---|",

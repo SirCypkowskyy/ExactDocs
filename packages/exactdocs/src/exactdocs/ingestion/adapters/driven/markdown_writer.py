@@ -6,6 +6,7 @@ reader read them back.
 
 import re
 from collections.abc import Sequence
+from typing import Literal
 
 from exactdocs.ingestion.constants._markdown_writer import (
     _INLINE_SPECIAL,
@@ -124,7 +125,7 @@ def inline_first(blocks: list[str], label: str) -> list[str]:
     return [label, *blocks]
 
 
-def wrapped(marker: str, text: str) -> str:
+def wrapped(marker: Literal["*", "**"], text: str) -> str:
     """Wrap inline Markdown in emphasis markers (spaces at its ends stay outside).
 
     Args:

@@ -103,7 +103,7 @@
 ## Telemetry
 
 - pydantic-ai's own OpenTelemetry instrumentation, `InstrumentationSettings(include_content=False)`,
-  on the global providers that `bootstrap/otel_sdk.py` sets up (never Logfire, see
+  on the global providers that `bootstrap/telemetry/otel.py` sets up (never Logfire, see
   [Telemetry](../../architecture/telemetry.md)). Spans for model and embedding calls nest under the
   existing `retrieval.<search>` spans, with new stages `embed_query`, `hyde`, `rerank`, `judge` and
   `agent`; agent tool calls nest inside `run_code`.

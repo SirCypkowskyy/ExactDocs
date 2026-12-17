@@ -7,9 +7,12 @@
       stable release, a tag on `develop` a dev pre-release, to PyPI and ghcr.io.
     - Updating never means importing everything again: the database migrates on start, and a
       search-index format change is rebuilt with `exactdocs reindex`.
-    - Pull requests run the fast checks only. The integration tests run when started by hand, and
+    - Pull requests run the fast checks, and twelve PostgreSQL scenarios when `packages/`
+      changes. The other integration tests run when started by hand, and
       the release runs the model-free eval gates, the size budgets and the image scans before it
       publishes. The full eval runs by hand (`eval.yml`).
+
+Before releasing, check for an open [macOS pytest fails on develop](https://github.com/SirCypkowskyy/ExactDocs/issues?q=is%3Aissue+is%3Aopen+in%3Atitle+%22macOS+pytest+fails+on+develop%22) issue.
 
 ## Pages
 

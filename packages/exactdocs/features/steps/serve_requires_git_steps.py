@@ -10,7 +10,7 @@ from pathlib import Path
 from behave import given, then, when
 from behave.runner import Context
 
-CLI = "from exactdocs.bootstrap.cli import main; main()"
+CLI = "from exactdocs.bootstrap.cli.commands.entry import main; main()"
 
 
 @given('a machine without "git" on its PATH')

@@ -35,10 +35,10 @@ from exactdocs.retrieval.models import (
     RetrievalMode,
     SearchableVersion,
     SourceHost,
-    canonical_language,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import CatalogReads, IndexStores, RetrievalModule, SearchPolicy
 from exactdocs.retrieval.use_cases import section_cost
+from exactdocs.retrieval.use_cases._languages import canonical_language
 from exactdocs_kernel import NOTICE
 
 LIB = "/acme/payments"
@@ -93,15 +93,14 @@ async def build(
     )
     index = InMemorySearchIndex(chunks=chunks)
     module = RetrievalModule.build(
-        defaults=InMemoryDefaultVersions(),
-        libraries=InMemoryLibraries(),
-        searchable=versions,
-        manifests=versions,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=InMemoryLibraryModes(),
-        query_docs_token_budget=budget,
+        catalog=CatalogReads(
+            defaults=InMemoryDefaultVersions(),
+            libraries=InMemoryLibraries(),
+            searchable=versions,
+            manifests=versions,
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=InMemoryLibraryModes(), query_docs_token_budget=budget),
     )
     for manifest, ref, items in [("m1", "v1", old), ("m2", "v2", new)]:
         await module.index_manifest(

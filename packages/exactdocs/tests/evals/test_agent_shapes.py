@@ -130,6 +130,23 @@ async def test_served_is_the_text_the_server_sends_a_client_that_reads_text() ->
     assert text.index("A short section. All of it.") < text.index(LONG)
 
 
+async def test_quiet_hides_the_weak_match_signal_and_nothing_else() -> None:
+    weak = {**RESULT, "retrieval": {**RESULT["retrieval"], "weak_match": True}}
+
+    async def server(name: str, args: dict[str, Any]) -> dict[str, Any]:
+        if name == "read_chunk":
+            return {"notice": "Untrusted.", **await _read(name, args)}
+        return weak
+
+    shown = await searched(shapes.parse("served"), server, {"query": "needle"})
+    hidden = await searched(shapes.parse("served+quiet"), server, {"query": "needle"})
+
+    assert "; weak match" in shown.text
+    assert hidden.text == shown.text.replace("; weak match", "")
+    with pytest.raises(ValueError, match="quiet needs served"):
+        shapes.parse("quiet")
+
+
 def test_served_takes_no_budget_and_no_other_results_form() -> None:
     assert shapes.parse("served+few").served
     for wrong in ("served1000", "served+full", "served+signal"):
@@ -279,7 +296,7 @@ async def test_the_replay_measures_each_shape_with_no_model() -> None:
     server = docs_server()
 
     @server.tool(name="resolve-library-id")
-    def resolve(libraryName: str, query: str) -> str:  # ruff: ignore[invalid-argument-name]
+    def resolve(libraryName: str, query: str) -> str:  # ruff: ignore[non-lowercase-parameter-name]
         """Find the library."""
         return f"{libraryName}: {LIBRARY} ({query})"
 

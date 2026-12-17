@@ -15,7 +15,7 @@
 Identity providers are configured in settings only (`[auth.providers.<name>]`,
 `bootstrap/settings.py:SignInProviderSettings`); nothing about them is stored.
 
-`bootstrap/sign_in.py` turns each into:
+`bootstrap/access/sign_in.py` turns each into:
 
 - the domain's `SignInPolicy` (`models.py`: who is admitted, `admin_groups`, `group_prefix`, the
   revalidation times);
@@ -26,7 +26,7 @@ The redirect URI is built from `EXACTDOCS_PUBLIC_URL`.
 
 ## MCP over OAuth
 
-`EXACTDOCS_MCP_OAUTH_PROVIDER`: `bootstrap/mcp_oauth.py` runs FastMCP's `OIDCProxy` for the chosen
+`EXACTDOCS_MCP_OAUTH_PROVIDER`: `bootstrap/access/mcp_oauth.py` runs FastMCP's `OIDCProxy` for the chosen
 provider and combines it with the API-token verifier through `MultiAuth`.
 
 - The proxy's token verifier (`identity/adapters/driving/mcp.py:ExternalTokenVerifier`) calls the
@@ -36,7 +36,7 @@ provider and combines it with the API-token verifier through `MultiAuth`.
 - A disabled account is refused at the next call. The groups are those of the ID token the proxy
   holds, so a group change shows when it expires and the host renews it.
 - The verifier carries a frozen `ExternalTokenIdentity` object in request-local access-token claims.
-  `bootstrap/caller.py` accepts only that object type for the same authenticated account; JSON
+  `bootstrap/access/caller.py` accepts only that object type for the same authenticated account; JSON
   claims cannot assert it.
 - Library role resolution uses its mapped groups and policy role, while still denying disabled or
   missing linked accounts. OAuth-only callers can use group grants without creating accounts or

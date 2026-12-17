@@ -1135,3 +1135,708 @@ cases:
   expected_output:
     hits: []
     reference: The TanStack Query documentation does not mention React's useOptimistic hook.
+
+# Added for #746 after the split (held out): written from the pinned docs, nobody tuned on them.
+
+- name: 'tanstack-query v4.36.1: Which hook gives me a count of in-flight mutations for an app-wide saving indicator?'
+  inputs:
+    project: tanstack-query
+    version: v4.36.1
+    query: 'Which hook gives me a count of in-flight mutations for an app-wide saving indicator?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v4.36.1, article: docs/react/reference/useIsMutating.md, heading_path: []}
+    - {version: v4.36.1, article: docs/react/reference/QueryClient.md, heading_path: [queryClient.isMutating], alternative: true}
+    reference: >-
+      `useIsMutating()` returns the number of mutations that are currently fetching; it also takes
+      mutation filters, e.g. `useIsMutating({ mutationKey: ['posts'] })`.
+    facts:
+    - useIsMutating returns the number of mutations currently fetching
+    extra_facts:
+    - it accepts mutation filters such as a mutationKey
+
+- name: 'tanstack-query v4.36.1: Which QueryClient method reads the cached data of every query under a key prefix in one call?'
+  inputs:
+    project: tanstack-query
+    version: v4.36.1
+    query: 'Which QueryClient method reads the cached data of every query under a key prefix in one call?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v4.36.1, article: docs/react/reference/QueryClient.md, heading_path: [queryClient.getQueriesData]}
+    reference: >-
+      `queryClient.getQueriesData(filters)` synchronously returns the data of all queries matching the
+      query key or filters, as an array of `[queryKey, data]` tuples (`[]` when nothing matches).
+    facts:
+    - queryClient.getQueriesData returns the cached data of all queries matching a query key or filters
+    - the result is an array of [queryKey, data] tuples
+    extra_facts:
+    - it returns an empty array when no query matches
+
+- name: 'tanstack-query v4.36.1: Which QueryCache method returns the whole Query instance for a key, not just its data?'
+  inputs:
+    project: tanstack-query
+    version: v4.36.1
+    query: 'Which QueryCache method returns the whole Query instance for a key, not just its data?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v4.36.1, article: docs/react/reference/QueryCache.md, heading_path: [queryCache.find]}
+    reference: >-
+      `queryCache.find(queryKey)` returns the existing query instance from the cache, with all of its
+      state; it returns `undefined` when the query does not exist.
+    facts:
+    - queryCache.find returns the query instance for a query key
+    extra_facts:
+    - it returns undefined if the query does not exist
+
+- name: 'tanstack-query v4.36.1: How do I keep failing queries in my tests from writing errors to the console?'
+  inputs:
+    project: tanstack-query
+    version: v4.36.1
+    query: 'How do I keep failing queries in my tests from writing errors to the console?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v4.36.1, article: docs/react/guides/testing.md, heading_path: [Turn off network error logging]}
+    reference: >-
+      Create the test `QueryClient` with a custom `logger` whose `error` is a no-op when
+      `process.env.NODE_ENV === 'test'`, keeping `console.log` and `console.warn` for the rest.
+    facts:
+    - pass a custom logger when creating the QueryClient
+    - make the logger's error function a no-op in tests
+    extra_facts:
+    - log and warn can stay console.log and console.warn
+
+- name: 'tanstack-query v4.36.1: How do I seed a todo detail query from the cached todos list and still let it refetch based on how old the list is?'
+  inputs:
+    project: tanstack-query
+    version: v4.36.1
+    query: 'How do I seed a todo detail query from the cached todos list and still let it refetch based on how old the list is?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v4.36.1, article: docs/react/guides/initial-query-data.md, heading_path: [Using initialData to prepopulate a query, Initial Data from the cache with initialDataUpdatedAt]}
+    reference: >-
+      Pass `initialData: () => queryClient.getQueryData(['todos'])?.find((d) => d.id === todoId)` and
+      `initialDataUpdatedAt: () => queryClient.getQueryState(['todos'])?.dataUpdatedAt`, so the query
+      knows when the source data was fetched and decides itself whether to refetch.
+    facts:
+    - initialData is a function that picks the todo out of queryClient.getQueryData(['todos'])
+    - initialDataUpdatedAt is given the list query's dataUpdatedAt from getQueryState
+    extra_facts:
+    - this is suggested instead of an artificial staleTime
+
+- name: 'tanstack-query v4.36.1: useQueries needs the user ids that another query loads first, how do I wire that up?'
+  inputs:
+    project: tanstack-query
+    version: v4.36.1
+    query: 'useQueries needs the user ids that another query loads first, how do I wire that up?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v4.36.1, article: docs/react/guides/dependent-queries.md, heading_path: [useQueries dependent Query]}
+    reference: >-
+      Load the ids with `useQuery` (e.g. with `select` mapping users to ids), then call
+      `useQueries({ queries: userIds ? userIds.map((id) => ({ queryKey: ['messages', id], queryFn })) : [] })`;
+      the empty array is used until the ids exist. It returns an array of query results.
+    facts:
+    - build the queries array from the data of the first query
+    - pass an empty array while the ids are not loaded yet
+    extra_facts:
+    - useQueries returns an array of query results
+
+- name: 'tanstack-query v4.36.1: Does data passed as initialData get stored in the query cache or is it only shown temporarily?'
+  inputs:
+    project: tanstack-query
+    version: v4.36.1
+    query: 'Does data passed as initialData get stored in the query cache or is it only shown temporarily?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v4.36.1, article: docs/react/guides/initial-query-data.md, heading_path: [Using initialData to prepopulate a query]}
+    - {version: v4.36.1, article: docs/react/reference/useQuery.md, heading_path: [], alternative: true}
+    reference: >-
+      `initialData` is persisted to the cache. For placeholder, partial or incomplete data use
+      `placeholderData` instead, which is not persisted.
+    facts:
+    - initialData is persisted to the cache
+    extra_facts:
+    - placeholderData should be used for partial or placeholder data
+
+- name: 'tanstack-query v4.36.1: If I move all my API data into TanStack Query, do I still need Redux or another global store?'
+  inputs:
+    project: tanstack-query
+    version: v4.36.1
+    query: 'If I move all my API data into TanStack Query, do I still need Redux or another global store?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v4.36.1, article: docs/react/guides/does-this-replace-client-state.md, heading_path: []}
+    reference: >-
+      TanStack Query is a server-state library: it replaces the wiring for cached server data, but it
+      is not a replacement for local/client state management. What global client state is left is
+      usually tiny; apps with a lot of synchronous client-only state (a visual designer, say) may
+      still want a client state manager, which works alongside TanStack Query.
+    facts:
+    - TanStack Query is a server-state library, not a replacement for client state management
+    - apps with a lot of synchronous client-only state may still want a client state manager
+    extra_facts:
+    - the client state left after the move is usually very small
+    - it can be used alongside most client state managers
+
+- name: 'tanstack-query v4.36.1: invalidateQueries ignores refetchInactive true after upgrading to v4, how do I refetch inactive queries now?'
+  inputs:
+    project: tanstack-query
+    version: v4.36.1
+    query: 'invalidateQueries ignores refetchInactive: true after upgrading to v4, how do I refetch inactive queries now?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v4.36.1, article: docs/react/guides/migrating-to-react-query-4.md, heading_path: [Breaking Changes, Query Filters, refetchActive / refetchInactive]}
+    - {version: v4.36.1, article: docs/react/reference/QueryClient.md, heading_path: [queryClient.invalidateQueries], alternative: true}
+    reference: >-
+      v4 combines `refetchActive` and `refetchInactive` into `refetchType: 'active' | 'inactive' |
+      'all' | 'none'` (default `'active'`); pass `refetchType: 'all'` (or `'inactive'`) to refetch
+      inactive queries too.
+    facts:
+    - pass refetchType 'all' (or 'inactive') to invalidateQueries
+    extra_facts:
+    - refetchType replaces refetchActive and refetchInactive
+    - refetchType defaults to 'active'
+    - refetchType 'none' only marks queries as invalid
+
+- name: 'tanstack-query v4.36.1: Since v4 my useQuery onSuccess no longer fires when I call setQueryData, is that a bug?'
+  inputs:
+    project: tanstack-query
+    version: v4.36.1
+    query: 'Since v4 my useQuery onSuccess no longer fires when I call setQueryData, is that a bug?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v4.36.1, article: docs/react/guides/migrating-to-react-query-4.md, heading_path: [Breaking Changes, onSuccess is no longer called from setQueryData]}
+    reference: >-
+      No, it is intended: in v4 `setQueryData` no longer calls `onSuccess`, which is now tied to a
+      request being made. To react to changes of `data`, use a `useEffect` with `data` in its
+      dependency array.
+    facts:
+    - setQueryData no longer calls onSuccess in v4
+    - onSuccess only runs when a request is made
+    extra_facts:
+    - use a useEffect with data as a dependency to react to data changes
+
+- name: 'tanstack-query v4.36.1: In React Native, how do I persist the query cache to AsyncStorage and drop it automatically when I ship a new build?'
+  inputs:
+    project: tanstack-query
+    version: v4.36.1
+    query: 'In React Native, how do I persist the query cache to AsyncStorage and drop it automatically when I ship a new build?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v4.36.1, article: docs/react/plugins/createAsyncStoragePersister.md, heading_path: [Usage]}
+    - {version: v4.36.1, article: docs/react/plugins/persistQueryClient.md, heading_path: [How It Works, Cache Busting]}
+    - {version: v4.36.1, article: docs/react/plugins/persistQueryClient.md, heading_path: [API, Options], alternative: true}
+    reference: >-
+      Create `createAsyncStoragePersister({ storage: AsyncStorage })` (from
+      `@tanstack/query-async-storage-persister`) and wrap the app in `PersistQueryClientProvider` with
+      `persistOptions={{ persister }}`. Add a `buster` string such as a build hash: a stored cache that
+      does not have the same buster is discarded.
+    facts:
+    - create the persister with createAsyncStoragePersister and storage AsyncStorage
+    - wrap the app in PersistQueryClientProvider with the persister in persistOptions
+    - pass a buster string, such as a build hash
+    - a stored cache without the same buster string is discarded
+    extra_facts:
+    - the example sets cacheTime to 24 hours on the QueryClient
+
+- name: 'tanstack-query v4.36.1: When the connection drops, what happens to a query that is retrying and to a mutation that failed because of it?'
+  inputs:
+    project: tanstack-query
+    version: v4.36.1
+    query: 'When the connection drops, what happens to a query that is retrying and to a mutation that failed because of it?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v4.36.1, article: docs/react/guides/network-mode.md, heading_path: ['Network Mode: online']}
+    - {version: v4.36.1, article: docs/react/guides/mutations.md, heading_path: [Retry]}
+    - {version: v4.36.1, article: docs/react/guides/migrating-to-react-query-3.md, heading_path: [New features, Retry/offline mutations], alternative: true}
+    reference: >-
+      In the default `online` network mode, a query that goes offline mid-fetch pauses its retry
+      mechanism and continues once the connection is back (a continue, not a refetch). Mutations that
+      fail because the device is offline are retried in the same order when it reconnects.
+    facts:
+    - the query's retries are paused while offline
+    - the paused query continues once the connection is back
+    - mutations that failed while offline are retried in the same order on reconnect
+    extra_facts:
+    - continuing is independent of refetchOnReconnect
+    - mutations are not retried on error by default
+
+- name: 'tanstack-query v5.0.0: Which useInfiniteQuery option caps how many pages stay in data?'
+  inputs:
+    project: tanstack-query
+    version: v5.0.0
+    query: 'Which useInfiniteQuery option caps how many pages stay in data?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v5.0.0, article: docs/react/reference/useInfiniteQuery.md, heading_path: []}
+    - {version: v5.0.0, article: docs/react/guides/infinite-queries.md, heading_path: ['What if I want to limit the number of pages?'], alternative: true}
+    - {version: v5.0.0, article: docs/react/guides/migrating-to-v5.md, heading_path: ['New Features 🚀', 'Limited, Infinite Queries with new maxPages option'], alternative: true}
+    - {version: v5.0.0, article: docs/react/guides/migrating-to-v5.md, heading_path: [Breaking Changes, Removed refetchPage in favor of maxPages], alternative: true}
+    reference: >-
+      `maxPages` sets the maximum number of pages stored in the infinite query data (and refetched);
+      it needs both `getNextPageParam` and `getPreviousPageParam`.
+    facts:
+    - the option is maxPages
+    extra_facts:
+    - getNextPageParam and getPreviousPageParam must both be defined
+
+- name: 'tanstack-query v5.0.0: What does dehydrate leave out by default, and which option makes it include failed queries too?'
+  inputs:
+    project: tanstack-query
+    version: v5.0.0
+    query: 'What does dehydrate leave out by default, and which option makes it include failed queries too?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v5.0.0, article: docs/react/reference/hydration.md, heading_path: [dehydrate]}
+    - {version: v5.0.0, article: docs/react/reference/hydration.md, heading_path: [dehydrate, limitations], alternative: true}
+    - {version: v5.0.0, article: docs/react/guides/ssr.md, heading_path: [Error handling], alternative: true}
+    reference: >-
+      By default `dehydrate` only includes successful queries, so failed ones are left out (and of the
+      mutations, only paused ones are included). Pass a `shouldDehydrateQuery` function, e.g.
+      `shouldDehydrateQuery: () => true`, to include others such as failed ones.
+    facts:
+    - by default only successful queries are dehydrated
+    - shouldDehydrateQuery decides which queries are included
+    extra_facts:
+    - by default only paused mutations are dehydrated
+
+- name: 'tanstack-query v5.0.0: How do I prefetch the first three pages of an infinite list, not just page one?'
+  inputs:
+    project: tanstack-query
+    version: v5.0.0
+    query: 'How do I prefetch the first three pages of an infinite list, not just page one?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v5.0.0, article: docs/react/guides/prefetching.md, heading_path: [prefetchQuery & prefetchInfiniteQuery]}
+    reference: >-
+      Call `queryClient.prefetchInfiniteQuery({ queryKey, queryFn, initialPageParam: 0,
+      getNextPageParam, pages: 3 })`; with `pages` you also have to provide `getNextPageParam`. By
+      default only the first page is prefetched.
+    facts:
+    - use queryClient.prefetchInfiniteQuery with the pages option set to 3
+    - a getNextPageParam function must be provided as well
+    extra_facts:
+    - by default only the first page is prefetched
+
+- name: 'tanstack-query v5.0.0: In React Native, how do I make queries refetch when the app returns to the foreground?'
+  inputs:
+    project: tanstack-query
+    version: v5.0.0
+    query: 'In React Native, how do I make queries refetch when the app returns to the foreground?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v5.0.0, article: docs/react/react-native.md, heading_path: [Refetch on App focus]}
+    - {version: v5.0.0, article: docs/react/guides/window-focus-refetching.md, heading_path: [Managing Focus in React Native], alternative: true}
+    reference: >-
+      Listen to React Native's `AppState` "change" event and call
+      `focusManager.setFocused(status === 'active')` (skipping it when `Platform.OS` is `web`).
+    facts:
+    - subscribe to the AppState change event
+    - call focusManager.setFocused(status === 'active')
+    extra_facts:
+    - the example skips this when Platform.OS is web
+
+- name: 'tanstack-query v5.0.0: How do I let users abort a slow todos request from a Cancel button?'
+  inputs:
+    project: tanstack-query
+    version: v5.0.0
+    query: 'How do I let users abort a slow todos request from a Cancel button?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v5.0.0, article: docs/react/guides/query-cancellation.md, heading_path: [Manual Cancellation]}
+    - {version: v5.0.0, article: docs/react/reference/QueryClient.md, heading_path: [queryClient.cancelQueries], alternative: true}
+    reference: >-
+      In the button's click handler call `queryClient.cancelQueries({ queryKey: ['todos'] })`. The
+      query goes back to its previous state, and if the `queryFn` passed the `signal` to `fetch`, the
+      request is cancelled too.
+    facts:
+    - call queryClient.cancelQueries with the todos query key from the button handler
+    extra_facts:
+    - the query is reverted to its previous state
+    - if the queryFn consumes the signal, the promise is cancelled as well
+
+- name: 'tanstack-query v5.0.0: Does the order of properties in an object inside my query key change which cache entry is used?'
+  inputs:
+    project: tanstack-query
+    version: v5.0.0
+    query: 'Does the order of properties in an object inside my query key change which cache entry is used?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v5.0.0, article: docs/react/guides/query-keys.md, heading_path: [Query Keys are hashed deterministically!]}
+    reference: >-
+      No. Query keys are hashed deterministically, so `['todos', { status, page }]` and
+      `['todos', { page, status }]` are the same query (an extra `undefined` property too). The order
+      of array items does matter.
+    facts:
+    - no, the order of keys in an object does not matter
+    - query keys are hashed deterministically
+    extra_facts:
+    - the order of array items in the key does matter
+    - an extra property set to undefined still gives the same key
+
+- name: 'tanstack-query v5.0.0: For server rendering, why must the QueryClient be created inside the app in state instead of at module level?'
+  inputs:
+    project: tanstack-query
+    version: v5.0.0
+    query: 'For server rendering, why must the QueryClient be created inside the app in state instead of at module level?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v5.0.0, article: docs/react/guides/ssr.md, heading_path: [Initial setup]}
+    reference: >-
+      A client created at the file root shares its cache between all requests, so all data goes to all
+      users, which is bad for performance and leaks sensitive data. Creating it in React state (or a
+      ref) gives each request its own cache while still creating it only once per component
+      lifecycle.
+    facts:
+    - a module-level client shares one cache between all requests and users
+    - this leaks data, including sensitive data, to other users
+    - creating it in React state gives each request its own cache
+    extra_facts:
+    - it is still created only once per component lifecycle
+
+- name: 'tanstack-query v5.0.0: query.remove() is gone in v5, how do I throw away a query from the cache now, say on logout?'
+  inputs:
+    project: tanstack-query
+    version: v5.0.0
+    query: 'query.remove() is gone in v5, how do I throw away a query from the cache now, say on logout?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v5.0.0, article: docs/react/guides/migrating-to-v5.md, heading_path: [Breaking Changes, The remove method has been removed from useQuery]}
+    - {version: v5.0.0, article: docs/react/reference/QueryClient.md, heading_path: [queryClient.removeQueries], alternative: true}
+    reference: >-
+      v5 removes the `remove` method from the `useQuery` result; call
+      `queryClient.removeQueries({ queryKey })` instead.
+    facts:
+    - use queryClient.removeQueries with the query key instead
+    extra_facts:
+    - the remove method is removed from useQuery in v5
+
+- name: 'tanstack-query v5.0.0: My v4 code passes isDataEqual to useQuery, how do I get the same custom comparison in v5?'
+  inputs:
+    project: tanstack-query
+    version: v5.0.0
+    query: 'My v4 code passes isDataEqual to useQuery, how do I get the same custom comparison in v5?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v5.0.0, article: docs/react/guides/migrating-to-v5.md, heading_path: [Breaking Changes, The isDataEqual option has been removed from useQuery]}
+    reference: >-
+      `isDataEqual` is removed in v5. Pass a function to `structuralSharing` instead:
+      `(oldData, newData) => customCheck(oldData, newData) ? oldData : replaceEqualDeep(oldData, newData)`.
+    facts:
+    - pass a function to the structuralSharing option instead
+    - it returns oldData when the check passes and replaceEqualDeep(oldData, newData) otherwise
+    extra_facts:
+    - isDataEqual is removed in v5
+
+- name: 'tanstack-query v5.0.0: Which browser event triggers refetch-on-focus in v5, and is focus still one of them?'
+  inputs:
+    project: tanstack-query
+    version: v5.0.0
+    query: 'Which browser event triggers refetch-on-focus in v5, and is focus still one of them?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v5.0.0, article: docs/react/guides/migrating-to-v5.md, heading_path: [Breaking Changes, Window focus refetching no longer listens to the focus event]}
+    reference: >-
+      v5 uses only the `visibilitychange` event; the `focus` event is no longer listened to, since all
+      supported browsers support `visibilitychange`.
+    facts:
+    - only the visibilitychange event is used
+    - the focus event is no longer listened to
+    extra_facts:
+    - every supported browser supports visibilitychange
+
+- name: 'tanstack-query v5.0.0: fetch does not reject on a 500 response, how do I make the query fail and render my nearest error boundary?'
+  inputs:
+    project: tanstack-query
+    version: v5.0.0
+    query: 'fetch does not reject on a 500 response, how do I make the query fail and render my nearest error boundary?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v5.0.0, article: docs/react/guides/query-functions.md, heading_path: [Usage with fetch and other clients that do not throw by default]}
+    - {version: v5.0.0, article: docs/react/reference/useQuery.md, heading_path: []}
+    reference: >-
+      In the `queryFn`, check `response.ok` and throw an error yourself, since `fetch` does not throw.
+      Then set `throwOnError: true` on the query so the error is thrown in render and propagates to
+      the nearest error boundary.
+    facts:
+    - check response.ok in the queryFn and throw an error yourself
+    - set throwOnError to true so the error propagates to the nearest error boundary
+    extra_facts:
+    - clients like axios or graphql-request throw on their own
+
+- name: 'tanstack-query v5.0.0: My query function needs the status and page filters, how should it read them and what has to go in the key?'
+  inputs:
+    project: tanstack-query
+    version: v5.0.0
+    query: 'My query function needs the status and page filters, how should it read them and what has to go in the key?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v5.0.0, article: docs/react/guides/query-keys.md, heading_path: ['If your query function depends on a variable, include it in your query key']}
+    - {version: v5.0.0, article: docs/react/guides/query-functions.md, heading_path: [Query Function Variables]}
+    reference: >-
+      Put the changing variables in the key, e.g. `['todos', { status, page }]`. The key is passed to
+      the query function in its `QueryFunctionContext`, so `fetchTodoList({ queryKey })` can
+      destructure `status` and `page` from it. When they change, the query refetches automatically.
+    facts:
+    - every changing variable the query function uses goes into the query key
+    - the queryKey is passed to the query function in the QueryFunctionContext
+    - the query function can destructure the filters from queryKey
+    extra_facts:
+    - the query refetches automatically when a key variable changes
+
+- name: 'tanstack-query v5.90.3: Is there a lint rule that flags spreading rest out of a useQuery result?'
+  inputs:
+    project: tanstack-query
+    version: v5.90.3
+    query: 'Is there a lint rule that flags spreading ...rest out of a useQuery result?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v5.90.3, article: docs/eslint/no-rest-destructuring.md, heading_path: []}
+    reference: >-
+      Yes, `@tanstack/query/no-rest-destructuring`: rest destructuring subscribes to every field of
+      the query result and can cause unnecessary re-renders.
+    facts:
+    - the rule is @tanstack/query/no-rest-destructuring
+    extra_facts:
+    - rest destructuring subscribes to every field and can cause unnecessary re-renders
+
+- name: 'tanstack-query v5.90.3: Which notifyManager call lets batched updates run on requestAnimationFrame instead of a timeout?'
+  inputs:
+    project: tanstack-query
+    version: v5.90.3
+    query: 'Which notifyManager call lets batched updates run on requestAnimationFrame instead of a timeout?'
+  metadata: {kind: identifier-lookup}
+  expected_output:
+    hits:
+    - {version: v5.90.3, article: docs/reference/notifyManager.md, heading_path: [notifyManager.setScheduler]}
+    reference: >-
+      `notifyManager.setScheduler(requestAnimationFrame)`; by default the next batch runs with
+      `setTimeout(callback, 0)`.
+    facts:
+    - notifyManager.setScheduler(requestAnimationFrame)
+    extra_facts:
+    - the default scheduler is setTimeout(callback, 0)
+
+- name: 'tanstack-query v5.90.3: Devtools vanish in my production build, how can I still open them there on demand?'
+  inputs:
+    project: tanstack-query
+    version: v5.90.3
+    query: 'Devtools vanish in my production build, how can I still open them there on demand?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v5.90.3, article: docs/framework/react/devtools.md, heading_path: [Devtools in production]}
+    reference: >-
+      Devtools are excluded from production builds. Lazy-load them with `React.lazy(() =>
+      import('@tanstack/react-query-devtools/build/modern/production.js'))` and render that component
+      inside `React.Suspense` only when a flag is on, e.g. toggled by a `window.toggleDevtools()`
+      function, which downloads the bundle.
+    facts:
+    - lazy-load the devtools from @tanstack/react-query-devtools/build/modern/production.js with React.lazy
+    - render them inside React.Suspense only when toggled on
+    extra_facts:
+    - devtools are excluded from production builds by default
+    - the example toggles them with window.toggleDevtools()
+
+- name: 'tanstack-query v5.90.3: My edit mutation returns the updated todo, how do I put it in the cache without another request?'
+  inputs:
+    project: tanstack-query
+    version: v5.90.3
+    query: 'My edit mutation returns the updated todo, how do I put it in the cache without another request?'
+  metadata: {kind: how-to}
+  expected_output:
+    hits:
+    - {version: v5.90.3, article: docs/framework/react/guides/updates-from-mutation-responses.md, heading_path: []}
+    reference: >-
+      In `useMutation`'s `onSuccess`, call `queryClient.setQueryData(['todo', { id: variables.id }], data)`
+      with the returned object, so the matching query updates immediately.
+    facts:
+    - use the onSuccess option of useMutation
+    - call queryClient.setQueryData with the todo's query key and the returned data
+    extra_facts:
+    - the mutation variables (second onSuccess argument) can build the query key
+
+- name: 'tanstack-query v5.90.3: Why can a query sit in pending with nothing in flight while the user is offline?'
+  inputs:
+    project: tanstack-query
+    version: v5.90.3
+    query: 'Why can a query sit in pending with nothing in flight while the user is offline?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v5.90.3, article: docs/framework/react/guides/network-mode.md, heading_path: ['Network Mode: online']}
+    reference: >-
+      In the default `online` network mode, queries do not fire without a network connection. The
+      query keeps its `pending` status while `fetchStatus` is `paused`, and it runs once the connection
+      is back; so checking `pending` alone is not enough for a spinner.
+    facts:
+    - the default network mode online does not fire queries without a connection
+    - the status stays pending while fetchStatus is paused
+    extra_facts:
+    - the query runs once the connection is back
+    - checking pending alone may not be enough to show a spinner
+
+- name: 'tanstack-query v5.90.3: Why do three useSuspenseQuery calls in one component run one after another rather than in parallel?'
+  inputs:
+    project: tanstack-query
+    version: v5.90.3
+    query: 'Why do three useSuspenseQuery calls in one component run one after another rather than in parallel?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v5.90.3, article: docs/framework/react/guides/parallel-queries.md, heading_path: [Manual Parallel Queries]}
+    - {version: v5.90.3, article: docs/framework/react/guides/request-waterfalls.md, heading_path: [Request Waterfalls & React Query, Single Component Waterfalls / Serial Queries], alternative: true}
+    reference: >-
+      Each suspense query suspends the component, so the first one suspends it before the next ones
+      run and they fetch in serial. Use `useSuspenseQueries` for several suspense queries in one
+      component (or separate components).
+    facts:
+    - the first query suspends the component before the other queries run
+    - so the queries run in serial
+    extra_facts:
+    - useSuspenseQueries runs them in parallel
+
+- name: 'tanstack-query v5.90.3: Why does going back to a list page land me at my old scroll position without extra code?'
+  inputs:
+    project: tanstack-query
+    version: v5.90.3
+    query: 'Why does going back to a list page land me at my old scroll position without extra code?'
+  metadata: {kind: conceptual}
+  expected_output:
+    hits:
+    - {version: v5.90.3, article: docs/framework/react/guides/scroll-restoration.md, heading_path: []}
+    reference: >-
+      Query results are cached and can be read synchronously when the query renders, so the content
+      is there at once and scroll restoration works, for paginated and infinite queries too, as long as
+      the data is cached and not yet garbage collected (5 minutes by default).
+    facts:
+    - query results are cached and retrieved synchronously when the query renders
+    extra_facts:
+    - it works only while the data has not been garbage collected, 5 minutes by default
+    - it also works for paginated and infinite queries
+
+- name: 'tanstack-query v5.90.3: Why does v5 report the app as online even when navigator.onLine says false?'
+  inputs:
+    project: tanstack-query
+    version: v5.90.3
+    query: 'Why does v5 report the app as online even when navigator.onLine says false?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v5.90.3, article: docs/framework/react/guides/migrating-to-v5.md, heading_path: [Breaking Changes, Network status no longer relies on the navigator.onLine property]}
+    - {version: v5.90.3, article: docs/reference/onlineManager.md, heading_path: [], alternative: true}
+    reference: >-
+      v5 no longer uses `navigator.onLine`, which gives false negatives in Chromium browsers. It
+      starts with `online: true` and only changes on the `online` and `offline` events, which can
+      mean false positives for offline apps loaded via service workers.
+    facts:
+    - navigator.onLine is no longer used
+    - the status starts as online and only changes on online and offline events
+    extra_facts:
+    - navigator.onLine gives false negatives in Chromium-based browsers
+    - offline apps loaded via service workers may get false positives
+
+- name: 'tanstack-query v5.90.3: After upgrading to v5, my code that read QueryClient internals at runtime fails, what changed?'
+  inputs:
+    project: tanstack-query
+    version: v5.90.3
+    query: 'After upgrading to v5, my code that read QueryClient internals at runtime fails, what changed?'
+  metadata: {kind: version-change}
+  expected_output:
+    hits:
+    - {version: v5.90.3, article: docs/framework/react/guides/migrating-to-v5.md, heading_path: [Breaking Changes, Private class fields and methods]}
+    reference: >-
+      v5 uses ECMAScript private class fields and methods, so the private fields are truly private and
+      cannot be accessed from outside at runtime; before, they were only private in TypeScript.
+    facts:
+    - v5 uses ECMAScript private class fields and methods
+    - they cannot be accessed from outside at runtime
+    extra_facts:
+    - before they were only private in TypeScript
+
+- name: 'tanstack-query v5.90.3: How do I turn on the ESLint plugin recommended rules in eslint.config.js, and what does its exhaustive-deps rule enforce?'
+  inputs:
+    project: tanstack-query
+    version: v5.90.3
+    query: 'How do I turn on the ESLint plugin recommended rules in eslint.config.js, and what does its exhaustive-deps rule enforce?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v5.90.3, article: docs/eslint/eslint-plugin-query.md, heading_path: [Flat Config (eslint.config.js), Recommended setup]}
+    - {version: v5.90.3, article: docs/eslint/exhaustive-deps.md, heading_path: []}
+    reference: >-
+      Import `pluginQuery from '@tanstack/eslint-plugin-query'` and spread
+      `...pluginQuery.configs['flat/recommended']` into the exported config array. `exhaustive-deps`
+      requires every variable used inside the `queryFn` to be part of the query key.
+    facts:
+    - spread pluginQuery.configs['flat/recommended'] into the exported config array
+    - exhaustive-deps requires every variable used in the queryFn to be in the query key
+    extra_facts:
+    - this keeps queries cached independently and refetched when the variables change
+
+- name: 'tanstack-query v5.90.3: To demo offline mode, how do I force the app offline, then back online, and run the mutations that were paused?'
+  inputs:
+    project: tanstack-query
+    version: v5.90.3
+    query: 'To demo offline mode, how do I force the app offline, then back online, and run the mutations that were paused?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v5.90.3, article: docs/reference/onlineManager.md, heading_path: [onlineManager.setOnline]}
+    - {version: v5.90.3, article: docs/reference/QueryClient.md, heading_path: [queryClient.resumePausedMutations]}
+    - {version: v5.90.3, article: docs/framework/react/guides/mutations.md, heading_path: [Persist mutations], alternative: true}
+    reference: >-
+      Call `onlineManager.setOnline(false)` to go offline and `onlineManager.setOnline(true)` to go back
+      online, then `queryClient.resumePausedMutations()` to resume the mutations paused for lack of a
+      network connection.
+    facts:
+    - onlineManager.setOnline(false) sets the app offline and setOnline(true) back online
+    - queryClient.resumePausedMutations() resumes the paused mutations
+
+- name: 'tanstack-query v5.90.3: How do I define an infinite query options object once and reuse it to prefetch its first two pages?'
+  inputs:
+    project: tanstack-query
+    version: v5.90.3
+    query: 'How do I define an infinite query options object once and reuse it to prefetch its first two pages?'
+  metadata: {kind: cross-page}
+  expected_output:
+    hits:
+    - {version: v5.90.3, article: docs/framework/react/reference/infiniteQueryOptions.md, heading_path: []}
+    - {version: v5.90.3, article: docs/framework/react/guides/query-options.md, heading_path: [], alternative: true}
+    - {version: v5.90.3, article: docs/framework/react/guides/prefetching.md, heading_path: [prefetchQuery & prefetchInfiniteQuery]}
+    reference: >-
+      Wrap the options in `infiniteQueryOptions({ queryKey, ... })`, which takes what
+      `useInfiniteQuery` takes, and pass them to `queryClient.prefetchInfiniteQuery` with `pages: 2`;
+      with `pages` a `getNextPageParam` function is required. Options without effect for the prefetch
+      are still accepted by TypeScript.
+    facts:
+    - wrap the options in infiniteQueryOptions
+    - pass them to queryClient.prefetchInfiniteQuery with pages set to 2
+    - getNextPageParam must be provided when using pages
+    extra_facts:
+    - by default only the first page is prefetched

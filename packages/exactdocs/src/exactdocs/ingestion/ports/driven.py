@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
-from exactdocs.ingestion.constants import JobKind
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     Access,
     ArticleChunk,
@@ -248,10 +248,10 @@ class JobRepository(Protocol):
         ...
 
     async def list_running(self) -> Sequence[Job]:
-        """Return every job in the ``running`` state.
+        """Return every job in the ``running`` state, a kind this release does not know included.
 
         Returns:
-            The running jobs.
+            The running jobs. Unknown kinds are plain ``str`` despite the ``JobKind`` annotation.
         """
         ...
 

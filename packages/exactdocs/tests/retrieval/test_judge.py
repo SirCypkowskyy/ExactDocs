@@ -41,6 +41,10 @@ from pydantic_ai.usage import RequestUsage
 
 from exactdocs.retrieval.adapters.driven.ai_judge import PydanticAiCandidateJudge
 from exactdocs.retrieval.adapters.driven.ai_judge_sdk import Rating
+from exactdocs.retrieval.adapters.driven.ai_judge_sdk._inputs import (
+    decision_state,
+    judge_max_tokens,
+)
 from exactdocs.retrieval.adapters.driven.memory import (
     InMemoryCallRates,
     InMemoryChunkRepository,
@@ -107,19 +111,24 @@ from exactdocs.retrieval.models import (
     SourceHost,
     SpendWindow,
     ThinkingLevel,
-    decision_state,
     estimated_tokens,
     judge_id,
-    judge_max_tokens,
     judge_prompt,
     judge_window,
     judged_scores,
-    pick_reranker,
-    spend_entries,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+    Spending,
+)
 from exactdocs.retrieval.ports.driven import Reranker, RetrievalPipeline
 from exactdocs.retrieval.use_cases import Bm25Pipeline
+from exactdocs.retrieval.use_cases._modes import pick_reranker
+from exactdocs.retrieval.use_cases._spending import spend_entries
 
 LIB = "/acme/payments"
 QUERY = "retry"
@@ -442,26 +451,24 @@ async def _world(
         version_count=1,
     )
     module = RetrievalModule.build(
-        searchable=versions,
-        libraries=InMemoryLibraries(libraries=[library]),
-        defaults=InMemoryDefaultVersions(),
-        manifests=versions,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=InMemoryLibraryModes(),
-        configured_profiles=(CORP,),
-        instance_roles=roles,
-        models=factory,
-        rerank_limits=limits or RerankLimits(top_n=5),
-        rerank_with=rerank_with,
-        judge=PydanticAiCandidateJudge(ledger=ledger),
-        spend=ledger,
-        budgets=budgets,
-        call_rates=InMemoryCallRates(),
+        catalog=CatalogReads(
+            searchable=versions,
+            libraries=InMemoryLibraries(libraries=[library]),
+            defaults=InMemoryDefaultVersions(),
+            manifests=versions,
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(
+            library_modes=InMemoryLibraryModes(),
+            rerank_limits=limits or RerankLimits(top_n=5),
+            rerank_with=rerank_with,
+            judge=PydanticAiCandidateJudge(ledger=ledger),
+            pipelines=pipelines,
+        ),
+        providers=ModelProviders(configured_profiles=(CORP,), instance_roles=roles, models=factory),
+        spending=Spending(spend=ledger, budgets=budgets, call_rates=InMemoryCallRates()),
         clock=Clock(),
         tracer=tracer,
-        pipelines=pipelines,
     )
     await module.index_manifest(
         IndexManifestCommand(

@@ -3,10 +3,10 @@
 import asyncio
 from datetime import UTC, datetime
 
+import pydantic
 import pytest
 
 from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository
-from exactdocs.ingestion.constants import JobKind
 from exactdocs.ingestion.dtos import EnqueueJobCommand, GetJobQuery, ListLibraryJobsQuery
 from exactdocs.ingestion.errors import (
     CredentialsRequiredError,
@@ -17,13 +17,14 @@ from exactdocs.ingestion.errors import (
     RepositoryUnreachableError,
     UnknownJobKindError,
 )
-from exactdocs.ingestion.models import Job, JobId, JobState, ProblemCode
+from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.models import Job, JobId, JobState, ProblemCode, RefKind
 from exactdocs.ingestion.ports import JobProgress
 from exactdocs.ingestion.use_cases import GetJobUseCase, ListLibraryJobsUseCase
 from exactdocs_kernel import InvalidCursorError, ValidationError
 from library_access import FakeAccess
 
-IMPORT = JobKind("import")
+IMPORT = JobKind.IMPORT
 
 
 def enqueue(kind: str = "import", library: str = "/acme/payments") -> EnqueueJobCommand:
@@ -147,13 +148,13 @@ async def test_an_unexpected_error_fails_the_job_without_leaking_internals(
 
 
 async def test_a_job_whose_kind_lost_its_handler_fails(clock, jobs, build_module) -> None:
-    await jobs.add(queued(clock, "j1", kind=JobKind("gone")))
+    await jobs.add(queued(clock, "j1", kind=JobKind.COLLECT))
 
     await build_module().run_next_job()
 
     failed = await build_module().get_job(GetJobQuery(job_id="j1"))
     assert failed.state is JobState.FAILED
-    assert failed.error == "no handler is registered for job kind 'gone'"
+    assert failed.error == "no handler is registered for job kind 'collect'"
 
 
 async def test_nothing_waiting_means_nothing_runs(build_module) -> None:
@@ -294,7 +295,7 @@ async def test_a_failing_hook_fails_its_job_and_the_others_are_still_recovered(
         message = "disk on fire"
         raise OSError(message)
 
-    fragile = JobKind("fragile")
+    fragile = JobKind.RETAG
     await jobs.add(queued(clock, "a", kind=fragile, library="/a/x").started(clock.now()))
     await jobs.add(queued(clock, "b", library="/b/x").started(clock.now()))
     module = build_module({IMPORT: succeed}, {fragile: broken})
@@ -459,3 +460,11 @@ async def test_hidden_job_id_uses_the_same_not_found_error_as_a_missing_job(jobs
         with pytest.raises(JobNotFoundError) as caught:
             await get_job(GetJobQuery(job_id=identifier))
         assert "/acme/secret" not in str(caught.value)
+
+
+@pytest.mark.parametrize("given", [{"version": "main"}, {"ref_kind": RefKind.BRANCH}])
+def test_a_push_job_must_name_its_ref_and_what_it_is(given: dict[str, object]) -> None:
+    with pytest.raises(pydantic.ValidationError, match="version and ref_kind are required"):
+        EnqueueJobCommand.model_validate({"kind": "push", "library": "/acme/docs", **given})
+    complete = {"version": "main", "ref_kind": RefKind.BRANCH}
+    assert EnqueueJobCommand.model_validate({"kind": "push", "library": "/a/b", **complete})

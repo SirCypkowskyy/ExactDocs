@@ -105,6 +105,10 @@ lifespan (`Container.running()`).
 - Workflows that ended, or of another `STEPS_VERSION`, are deleted at start.
 - A job's workflow is deleted when it ends (its steps hold the whole text of an import).
 - A hook that raises fails its job instead of blocking the start.
+- A newer release sharing the database can store a kind this one does not know. This release
+  never claims, lists or cancels such a job. At start it fails one left `running` with
+  `unknown_job_kind`, unless its workflow is resuming, so the library's queue moves on.
+  After saving the failure, recovery logs a warning with the job ID and unknown kind.
 
 ### Polling
 
@@ -113,6 +117,10 @@ lifespan (`Container.running()`).
 - Every 30 s the worker hands the queued jobs to DBOS again (`SubmitQueuedJobs`; queuing an ID it
   already has is a no-op), so a job DBOS did not take when it was queued still runs without a
   restart.
+- After a rollback, the first queue poll, lookup or list read that skips an unknown job
+  warns with the number of newly seen jobs and up to five IDs and kinds. Each process remembers
+  reported IDs across reads. A smaller queue or a different page does not repeat the warning.
+  A new unknown ID triggers another warning. Restarting clears that history.
 - The test suites lower the interval.
 
 ### DBOS's own environment

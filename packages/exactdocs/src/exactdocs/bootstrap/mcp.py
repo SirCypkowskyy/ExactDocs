@@ -1,3 +1,5 @@
+"""Build the MCP server and expose the domain tools and resources."""
+
 import base64
 import functools
 import json
@@ -15,16 +17,16 @@ from mcp.types import INVALID_PARAMS, ListResourcesResult, PaginatedRequestParam
 from prefab_ui.renderer import get_renderer_html
 
 from exactdocs import __version__
-from exactdocs.bootstrap.caller import (
+from exactdocs.bootstrap.access.caller import (
     current_account_id,
     current_api_identity,
     current_external_identity,
 )
+from exactdocs.bootstrap.access.mcp_oauth import build_mcp_auth
 from exactdocs.bootstrap.constants import APP_RENDERER_URI, RESOURCE_NOT_FOUND, SKILL_PATH
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
-from exactdocs.bootstrap.mcp_arguments import LenientArguments
-from exactdocs.bootstrap.mcp_oauth import build_mcp_auth
-from exactdocs.bootstrap.usage_meter import UsageMeter, counted
+from exactdocs.bootstrap.serving.tool_arguments import LenientArguments
+from exactdocs.bootstrap.serving.usage_meter import UsageMeter, counted
 from exactdocs.catalog import CatalogModule
 from exactdocs.catalog.adapters.driving import mcp as catalog_mcp
 from exactdocs.catalog.constants import MAX_LISTED_RESOURCES, RESOURCE_PAGE_SIZE
@@ -382,19 +384,10 @@ def _build(
         resolve_library_id=retrieval.resolve_library_id,
         query_docs=reads.query_docs,
         list_modes=retrieval.list_modes,
-        caller=_token_account,
+        caller=current_account_id,
         app=app,
     )
     return mcp
-
-
-def _token_account() -> str | None:
-    """Name the account of the current MCP request, from its verified credential.
-
-    Returns:
-        The account ID; ``None`` over stdio and in-process clients, which carry no token.
-    """
-    return current_account_id()
 
 
 def _resource_caller() -> str | None:

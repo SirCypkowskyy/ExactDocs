@@ -9,7 +9,6 @@ from exactdocs.retrieval.models import (
     ModelRef,
     ModelRole,
     ProviderProfile,
-    RoleBinding,
     ThinkingLevel,
 )
 from exactdocs.retrieval.ports.driven import (
@@ -19,7 +18,7 @@ from exactdocs.retrieval.ports.driven import (
     RoleThinkingLevels,
     SecretBox,
 )
-from exactdocs.retrieval.use_cases._providers._bindings import RoleBindings
+from exactdocs.retrieval.use_cases._providers._binding import RoleBinding, RoleBindings
 from exactdocs.retrieval.use_cases._providers._model_check import check_model
 from exactdocs.retrieval.use_cases._providers._no_model_factory import NoModelFactory
 from exactdocs.retrieval.use_cases._providers._no_stored_profiles import NoStoredProfiles

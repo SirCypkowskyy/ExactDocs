@@ -1,0 +1,7 @@
+{
+  "reason": "ruff 0.17.7 renamed hardcoded-sql-expression to suspicious-sql-string-construction, so the suppression comment in this migration names the new rule. Only that comment changes; the migration runs the same SQL.",
+  "fields": [
+    "resources.exactdocs/src/exactdocs/bootstrap/migrations/versions/20261212_9c3e5a7f1d24_retrieval_search_words.py"
+  ],
+  "sha256": "9e7a4b76844b6cf7c1350deb951d76bb44c318681a74259aa6495519bcb15608"
+}

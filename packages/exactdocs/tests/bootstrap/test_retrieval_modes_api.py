@@ -9,6 +9,7 @@ from pydantic import SecretStr
 from pydantic import ValidationError as SettingsError
 
 from app_lifespan import serving
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings, Settings
@@ -71,8 +72,10 @@ async def plain() -> AsyncIterator[httpx.AsyncClient]:
 def embedding_container() -> Container:
     return Container.build(
         Settings(ai=AiSettings(mode=RetrievalMode.BM25)),
-        model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING})),
-        pipelines={RetrievalMode.HYBRID: NothingFound()},
+        retrieval=RetrievalStandIns(
+            model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING})),
+            pipelines={RetrievalMode.HYBRID: NothingFound()},
+        ),
     )
 
 
@@ -80,8 +83,10 @@ def embedding_container() -> Container:
 async def with_embeddings() -> AsyncIterator[httpx.AsyncClient]:
     container = Container.build(
         Settings(ai=AiSettings(mode=RetrievalMode.BM25)),
-        model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING})),
-        pipelines={RetrievalMode.HYBRID: NothingFound()},
+        retrieval=RetrievalStandIns(
+            model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING})),
+            pipelines={RetrievalMode.HYBRID: NothingFound()},
+        ),
     )
     async with _client(container) as client:
         yield client

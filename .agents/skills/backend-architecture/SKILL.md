@@ -11,11 +11,11 @@ Full reasoning: `docs/architecture/` (start at `docs/architecture/domains.md`). 
 
 - A domain never imports another domain or `bootstrap`. Only `exactdocs_kernel` is shared.
 - Ports are `typing.Protocol`. Nothing inherits from a port (no `abc.ABC`, ruff bans it).
-- The core (`errors`, `models`, `dtos`, `ports`, `use_cases`, `module`) imports no framework.
-  `models`/`errors` don't import Pydantic.
+- The core (`kinds`, `errors`, `models`, `dtos`, `ports`, `use_cases`, `module`) imports no
+  framework. `kinds`/`models`/`errors` don't import Pydantic.
 - Driving adapters depend on driving ports; driven adapters implement driven ports. Adapters
   never import `use_cases` or `module`, nor each other.
-- Only these names at a domain's top level: `__init__`, `constants`, `errors`, `models`, `dtos`, `ports/`
+- Only these names at a domain's top level: `__init__`, `constants`, `kinds`, `errors`, `models`, `dtos`, `ports/`
   (`driving`, `driven`), `use_cases`, `module`, `adapters/` (`driving/`, `driven/`). Any of the
   modules may become a package of the same name when it grows.
 
@@ -24,6 +24,12 @@ Full reasoning: `docs/architecture/` (start at `docs/architecture/domains.md`). 
 - Constants only in the package's `constants.py` (or `constants/` topic modules re-exported by
   its `__init__`), as `NAME: Final[T] = value` followed by a `"""docstring"""`. `constants`
   imports only the kernel and the standard library.
+  In bootstrap, a constant goes in the `constants.py` of the subpackage that reads it, with no
+  re-exports; see `docs/decisions/bootstrap-constants.md`.
+- Closed value sets are `StrEnum`s (`docs/decisions/closed-value-sets.md`). One that `errors`
+  needs goes in the optional `kinds.py`, with the `Final` sets made of it, and
+  nothing else. An enum there holds members only (an enum with methods stays in `models`), and
+  a `Final` there names one of its enums in its annotation. Use the members, not aliases.
 - Every `@dataclass(frozen=True, slots=True, kw_only=True)`; otherwise a marker with a reason on
   the decorator line: `# conventions: allow-mutable-dataclass|allow-positional|allow-dict -- why`.
 - Every function and method, private and nested ones too, has a Google docstring with `Args:`
@@ -39,8 +45,9 @@ Full reasoning: `docs/architecture/` (start at `docs/architecture/domains.md`). 
 
 ## Add a use case to an existing domain
 
-1. `models.py`: new entities/value objects (frozen, slotted, keyword-only dataclasses), invariants in `__post_init__`
-   raising errors from `errors.py`.
+1. `models.py`: new entities/value objects that a port, an adapter or another model names (frozen, slotted,
+   keyword-only dataclasses), invariants in `__post_init__` raising errors from `errors.py`. A pure function or
+   record that only use cases read goes in a topic module under `use_cases/` instead.
 2. `dtos.py`: query/command + result as frozen Pydantic models; `from_model` classmethods.
 3. `ports/driving.py`: `class DoThing(Protocol): async def __call__(self, query: DoThingQuery) -> DoThingResult: ...`
 4. `ports/driven.py`: any new needs (`async` methods, domain types in and out).
@@ -66,9 +73,12 @@ Keep public imports stable by re-exporting the names in `__init__.py` and listin
 `__all__`.
 
 Then build it in bootstrap (pick its driven adapters) and expose it in `bootstrap/http.py` and
-`bootstrap/mcp.py`. Put the wiring in the private bootstrap module for that area (`_ingestion.py`,
-`_identity_wiring.py`, `_generation.py`, ...) or a new one, and connect cross-domain bridges through
-`bootstrap/connections/`. Keep `bootstrap/container.py` to composing those pieces: the debt check
+`bootstrap/mcp.py`. Put the wiring in that area's module in `bootstrap/_wire/` (`ingestion.py`,
+`identity.py`, `generation.py`, ...) or a new one there, and connect cross-domain bridges through
+`bootstrap/connections/`. Bootstrap has no flat `_x.py` modules: every other module goes into
+the subpackage whose docstring names its job (`access/`, `ai/`, `cli/`, `indexes/`, `network/`,
+`operations/`, `secrets/`, `serving/`, `storage/`, `telemetry/`), each with at most nine modules.
+A use case that needs two domains goes into `bootstrap/operations/`. Keep `bootstrap/container.py` to composing those pieces: the debt check
 fails a PR that adds imports to it. The architecture tests pick the new folder up
 automatically.
 
@@ -92,8 +102,8 @@ In **bootstrap/bridges/**, implement it with the provider's *driving* port, in a
 own under the consumer's group (`_retrieval/`), and re-export it from the group and from
 `bridges/__init__.py`. Add it to the consumer's connection in **bootstrap/connections/** and
 pass it to the consumer in its builder. Retrieval uses `CatalogForRetrieval` in
-`bootstrap/_read_side.py` (see `CatalogSearchableVersions`). Ingestion uses
-`CatalogAndRetrievalForIngestion` in `bootstrap/_ingestion.py`.
+`bootstrap/_wire/read_side.py` (see `CatalogSearchableVersions`). Ingestion uses
+`CatalogAndRetrievalForIngestion` in `bootstrap/_wire/ingestion.py`.
 
 ## Shared code
 

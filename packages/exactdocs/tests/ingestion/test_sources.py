@@ -14,7 +14,7 @@ from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryJobRepository,
     InMemoryLibrarySources,
 )
-from exactdocs.ingestion.constants import IMPORT_JOB, MAX_SOURCES
+from exactdocs.ingestion.constants import MAX_SOURCES
 from exactdocs.ingestion.dtos import (
     AddedLibrary,
     AddedVersion,
@@ -35,6 +35,7 @@ from exactdocs.ingestion.dtos import (
     sources_json_schema,
 )
 from exactdocs.ingestion.errors import InvalidSourcesError, UnknownRefError
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     AutoSync,
     ChunkingConfig,
@@ -531,7 +532,7 @@ class _World:
         await self.jobs.add(
             Job(
                 id=JobId(job_id),
-                kind=IMPORT_JOB,
+                kind=JobKind.IMPORT,
                 library=library,
                 version=ref,
                 state=JobState.QUEUED,

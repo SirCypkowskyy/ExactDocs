@@ -90,7 +90,6 @@ from exactdocs.ingestion.constants import (
     SIGNATURE_SCHEME,
     SOURCE_MISMATCH,
     TAGS,
-    JobKind,
 )
 from exactdocs.ingestion.constants._chunker import _ADMONITION_MARKER, _CODE_INDENT
 from exactdocs.ingestion.constants._models import (
@@ -131,7 +130,6 @@ from exactdocs.ingestion.constants._models import (
     _README_LOGO_TOKENS,
     _README_NAV_CHARS,
     _SCHEME,
-    _SCHEMES,
     _SCP_LIKE,
     _SHA_PREFIX,
     _SSH_USER,
@@ -166,6 +164,7 @@ from exactdocs.ingestion.errors import (
     UnknownRefError,
     UrlProblem,
 )
+from exactdocs.ingestion.kinds import GitTransport, JobKind, RefKind
 from exactdocs_kernel import MAX_TAGS, normalize_tag
 
 
@@ -212,7 +211,7 @@ _FrontMatterLoader.yaml_implicit_resolvers = {
 
 
 # markdown-it calls every block rule with ``silent`` positional.
-def admonition_block(state: StateBlock, start: int, end: int, silent: bool) -> bool:  # ruff: ignore[boolean-type-hint-positional-argument]
+def admonition_block(state: StateBlock, start: int, end: int, silent: bool) -> bool:  # ruff: ignore[boolean-annotated-positional-parameter]
     """Parse a MkDocs ``!!!`` admonition: its marker line, then the lines indented four more.
 
     The body ends at the first non-blank line indented less; it is parsed as nested blocks, so the
@@ -635,7 +634,7 @@ def is_restructuredtext(path: str) -> bool:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class IncludeRefused:
-    """A file a reStructuredText include names that is not read, and why."""
+    """A file requested by a markup include and the reason it could not be read."""
 
     reason: str
     """Why, in words for users (``not in the imported files``, ``too large``...)."""
@@ -1140,7 +1139,7 @@ class Job:
     id: JobId
     """Time-ordered: a later job has a greater ID."""
     kind: JobKind
-    """What the job does."""
+    """What the job does. A running job of an unknown kind can carry a plain string."""
     library: str
     """The library ID."""
     version: str | None
@@ -1453,9 +1452,10 @@ class RepositoryUrl:
     """The proposed library ID."""
 
     @property
-    def transport(self) -> str:
-        """``https``, ``http``, ``ssh`` (also ``user@host:path``) or ``file``."""
-        return urlsplit(self.url).scheme.lower() if "://" in self.url else "ssh"
+    def transport(self) -> GitTransport | None:
+        """How git reaches the repository; ``None`` for a scheme ``parse`` refuses."""
+        scheme = urlsplit(self.url).scheme.lower() if "://" in self.url else "ssh"
+        return GitTransport(scheme) if scheme in GitTransport else None
 
     @property
     def hostname(self) -> str:
@@ -1475,7 +1475,8 @@ class RepositoryUrl:
     @property
     def credential_scope(self) -> str:
         """``scheme://host[:port]``, lower-case: the only place a credential may be offered."""
-        return f"{self.transport}://{self.authority or self.hostname}"
+        scheme = self.transport or urlsplit(self.url).scheme.lower()  # never ``None://``
+        return f"{scheme}://{self.authority or self.hostname}"
 
     @classmethod
     def parse(cls, text: str) -> Self:
@@ -1540,7 +1541,7 @@ def _split_url(url: str) -> tuple[str, list[str], bool]:
     except ValueError:
         raise InvalidRepositoryUrlError(UrlProblem.MALFORMED) from None
     scheme, host = parts.scheme.lower(), (parts.hostname or "").lower()
-    if scheme not in _SCHEMES:
+    if scheme not in GitTransport:
         raise InvalidRepositoryUrlError(UrlProblem.SCHEME)
     if scheme == "file":
         if host not in {"", "localhost"} or port is not None or "@" in parts.netloc:
@@ -1982,14 +1983,6 @@ class ArticleChunk:
     headings: tuple[ChunkHeading, ...] | None = None
     """Every heading the chunk holds, in order; ``None`` when not recorded (a chunk set stored
     before heading records existed)."""
-
-
-class RefKind(StrEnum):
-    """What a requested ref turned out to be."""
-
-    TAG = "tag"
-    BRANCH = "branch"
-    COMMIT = "commit"
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -51,6 +51,7 @@ from exactdocs.catalog.errors import (
     ManifestNotFoundError,
     ManifestNotPendingError,
     ManifestOutdatedError,
+    ManifestState,
     StoredContentOutdatedError,
     VersionNotFoundError,
 )
@@ -68,7 +69,6 @@ from exactdocs.catalog.models import (
     ManifestId,
     ManifestInstruction,
     ManifestRename,
-    ManifestState,
     ManualTag,
     ManualTags,
     RefKind,
@@ -1260,7 +1260,7 @@ class SqliteManifestRepository:
             if row.state == ManifestState.ACTIVE.value:  # a replay: already done
                 return await _stored_version(connection, row)
             if row.state != ManifestState.PENDING.value:
-                raise ManifestNotPendingError(manifest_id, row.state)
+                raise ManifestNotPendingError(manifest_id, ManifestState(row.state))
             same_version = (
                 manifests.c.library_id == row.library_id,
                 manifests.c.ref == row.ref,

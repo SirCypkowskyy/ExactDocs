@@ -8,7 +8,7 @@ from unittest.mock import patch
 from behave import given, then, when
 from behave.runner import Context
 
-from exactdocs.bootstrap import cli
+from exactdocs.bootstrap.cli import commands
 from exactdocs.identity.constants import SESSION_COOKIE
 
 INITIALIZE = {
@@ -164,4 +164,4 @@ def step_reset(context: Context, username: str, password: str) -> None:
     tokens = ["admin", "reset-password", "--username", username, "--password-stdin"]
     env = {"EXACTDOCS_DATA_DIR": str(context.settings.data_dir)}
     with patch.dict(os.environ, env), patch("sys.stdin", io.StringIO(password + "\n")):
-        cli.app(tokens, exit_on_error=False, result_action="return_value")
+        commands.app(tokens, exit_on_error=False, result_action="return_value")

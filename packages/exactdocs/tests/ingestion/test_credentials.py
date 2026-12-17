@@ -14,7 +14,6 @@ from exactdocs.ingestion.adapters.driven.memory import (
     NoIndex,
     NoRemovals,
 )
-from exactdocs.ingestion.constants import JobKind
 from exactdocs.ingestion.dtos import (
     AccessTokenIn,
     AddLibraryCommand,
@@ -29,6 +28,7 @@ from exactdocs.ingestion.errors import (
     RepositoryAuthRequiredError,
     UnknownLibraryError,
 )
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     AccessToken,
     Credential,
@@ -376,7 +376,7 @@ async def test_a_new_library_stores_the_host_its_credential_is_for() -> None:
     assert vault.scopes == {"/acme/orders": "https://github.com"}
 
 
-def AccessToken_in() -> AccessTokenIn:  # ruff: ignore[invalid-function-name]
+def AccessToken_in() -> AccessTokenIn:  # ruff: ignore[non-lowercase-function-name]
     return AccessTokenIn(kind="token", token=TOKEN)
 
 

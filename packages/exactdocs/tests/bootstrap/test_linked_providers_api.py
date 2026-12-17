@@ -12,11 +12,11 @@ import httpx
 import pytest
 from pydantic import SecretStr
 
+from exactdocs.bootstrap.access.sign_in import SignInStandIns
 from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.database import StartupError
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.sign_in import SignInStandIns
 from exactdocs.identity.constants import SESSION_COOKIE, SIGN_IN_COOKIE
 from exactdocs.identity.dtos import CreateFirstAdminCommand
 from fake_oidc import CLIENT_ID, CLIENT_SECRET, ISSUER, FakeIssuer

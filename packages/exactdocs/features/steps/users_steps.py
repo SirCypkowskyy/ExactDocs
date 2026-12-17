@@ -17,7 +17,7 @@ import httpx
 from behave import given, then, when
 from behave.runner import Context
 
-from exactdocs.bootstrap import cli
+from exactdocs.bootstrap.cli import commands
 from exactdocs.identity.constants import SESSION_COOKIE
 
 OPERATOR = ("ada", "correct horse battery staple")
@@ -84,7 +84,7 @@ def _run_cli(context: Context, tokens: list[str], password: str) -> str:
         patch("sys.stdin", io.StringIO(password + "\n")),
         redirect_stdout(output),
     ):
-        cli.app(tokens, exit_on_error=False, result_action="return_value")
+        commands.app(tokens, exit_on_error=False, result_action="return_value")
     assert password not in output.getvalue()
     return output.getvalue()
 

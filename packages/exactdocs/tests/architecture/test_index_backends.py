@@ -2,7 +2,7 @@
 
 Every entry of ``INDEX_BACKENDS`` names an adapter module in ``retrieval/adapters/driven`` that
 defines its factories, and an extra that ``pyproject.toml`` declares; the extra's packages are
-imported by that module alone (lazily, by ``bootstrap/index_backends.py``), so an install
+imported by that module alone (lazily, by ``bootstrap/indexes/backends.py``), so an install
 without the extra, or with it and the backend not configured, never imports them.
 """
 
@@ -13,8 +13,8 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 from archcheck import Index, parse, read_sources
-from exactdocs.bootstrap.constants import INDEX_BACKENDS
-from exactdocs.bootstrap.index_kinds import IndexBackendKind
+from exactdocs.bootstrap.indexes.constants import INDEX_BACKENDS
+from exactdocs.bootstrap.indexes.kinds import IndexBackendKind
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src"
@@ -60,8 +60,8 @@ def importers(workspace: Index) -> dict[str, set[Path]]:
 
 
 def test_the_scanner_finds_importers(importers: dict[str, set[Path]]) -> None:
-    assert _module_path("exactdocs.bootstrap.database") in importers["sqlalchemy"]
-    assert _module_path("exactdocs.bootstrap.ai_sdk") in importers["azure.identity"]
+    assert _module_path("exactdocs.bootstrap.storage.database") in importers["sqlalchemy"]
+    assert _module_path("exactdocs.bootstrap.ai.models_sdk") in importers["azure.identity"]
 
 
 def defines_factory(workspace: Index, module: str, factory: str) -> bool:

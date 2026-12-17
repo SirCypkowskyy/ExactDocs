@@ -1,7 +1,9 @@
+"""Compose the application's adapters, domain modules and background services."""
+
 import asyncio
 import logging
 import threading
-from collections.abc import AsyncGenerator, Callable, Mapping
+from collections.abc import AsyncGenerator, Callable
 from contextlib import ExitStack, asynccontextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -10,13 +12,15 @@ from typing import Self
 import httpx2
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from exactdocs.bootstrap._ai_startup import LocalRoles, warm_ai
-from exactdocs.bootstrap._identity_wiring import build_identity, build_usage
-from exactdocs.bootstrap._ingestion import build_ingestion, credential_vault
-from exactdocs.bootstrap._network import outbound_network, release_check
-from exactdocs.bootstrap._operations import LibraryOperations
-from exactdocs.bootstrap._read_side import ReadSide
-from exactdocs.bootstrap._worker import build_worker
+from exactdocs.bootstrap._wire.ai_startup import LocalRoles, warm_ai
+from exactdocs.bootstrap._wire.identity import build_identity, build_usage
+from exactdocs.bootstrap._wire.ingestion import build_ingestion, check_shared_key, credential_vault
+from exactdocs.bootstrap._wire.read_side import ReadSide
+from exactdocs.bootstrap._wire.worker import build_worker, release_check
+from exactdocs.bootstrap.access.sign_in import SignInStandIns, revalidating
+from exactdocs.bootstrap.access.unrestricted import UnrestrictedAccess
+from exactdocs.bootstrap.ai.local import LocalModels
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
 from exactdocs.bootstrap.cancellation import being_cancelled
 from exactdocs.bootstrap.constants import (
@@ -26,8 +30,16 @@ from exactdocs.bootstrap.constants import (
     USAGE_FLUSH_SECONDS,
     WORK_DIR,
 )
-from exactdocs.bootstrap.database import (
-    StartupError,
+from exactdocs.bootstrap.indexes.backends import DriftWatch, IndexBackends, build_index_backends
+from exactdocs.bootstrap.indexes.search_engine import PostgresSearchChoice
+from exactdocs.bootstrap.network.clients import outbound_network
+from exactdocs.bootstrap.network.outbound import describe as describe_outbound
+from exactdocs.bootstrap.operations.embedding import requeue_daily
+from exactdocs.bootstrap.operations.library import LibraryOperations
+from exactdocs.bootstrap.serving.release_check import ReleaseCheck, checking
+from exactdocs.bootstrap.serving.usage_meter import flushing
+from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.database import (
     check_schema_is_current,
     is_postgres,
     migrate,
@@ -35,18 +47,8 @@ from exactdocs.bootstrap.database import (
     open_spend_ledger_database,
     warn_unless_session,
 )
-from exactdocs.bootstrap.embedding import requeue_daily
-from exactdocs.bootstrap.index_backends import DriftWatch, IndexBackends, build_index_backends
-from exactdocs.bootstrap.instance_lock import using_instance
-from exactdocs.bootstrap.local_models import LocalModels
-from exactdocs.bootstrap.open_access import OpenAccess
-from exactdocs.bootstrap.outbound import describe as describe_outbound
-from exactdocs.bootstrap.release_check import ReleaseCheck, checking
-from exactdocs.bootstrap.search_engine import PostgresSearchChoice
-from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.sign_in import SignInStandIns, revalidating
-from exactdocs.bootstrap.usage_meter import flushing
-from exactdocs.bootstrap.workdirs import held, new_work_root, sweep_abandoned_work
+from exactdocs.bootstrap.storage.instance_lock import using_instance
+from exactdocs.bootstrap.storage.workdirs import held, new_work_root, sweep_abandoned_work
 from exactdocs.catalog import CatalogModule
 from exactdocs.catalog.ports.driving import ListLibraries, ListVersions
 from exactdocs.identity import IdentityModule
@@ -66,31 +68,12 @@ from exactdocs.ingestion.ports.driven import (
     RepositoryTree,
 )
 from exactdocs.retrieval import RetrievalModule
-from exactdocs.retrieval.models import RetrievalMode
-from exactdocs.retrieval.ports.driven import (
-    AgentReads,
-    EmbeddingModels,
-    ModelFactory,
-    ModelRoles,
-    RetrievalPipeline,
-)
 from exactdocs.retrieval.ports.driving import SaveProvider, SetLibraryRetrieval
 from exactdocs.usage import UsageModule
 from exactdocs.usage.dtos import PruneUsageCommand
 from exactdocs_kernel import Clock
 
 logger = logging.getLogger(__name__)
-
-
-def _log_outbound(settings: Settings) -> None:
-    """Say at start how outbound connections leave, when a proxy or a CA bundle is configured.
-
-    Args:
-        settings: The runtime configuration.
-    """
-    network = outbound_network(settings)
-    if network.proxied or network.ca_bundle is not None:
-        logger.info("Outbound connections (#538): %s", describe_outbound(network))
 
 
 def _log_late_failure(task: asyncio.Task[None]) -> None:
@@ -172,28 +155,6 @@ def _with_system_git(
     )
 
 
-def _require_shared_key(settings: Settings, engine: AsyncEngine) -> None:
-    """Refuse PostgreSQL without ``EXACTDOCS_SECRET_KEY``.
-
-    Each process would otherwise generate its own ``secret.key``, and credentials one sealed
-    could not be opened by the others.
-
-    Args:
-        settings: The instance's settings.
-        engine: The app's database.
-
-    Raises:
-        StartupError: On PostgreSQL without a configured key.
-    """
-    if is_postgres(engine) and settings.secret_key is None:
-        message = (
-            "On PostgreSQL every ExactDocs process must seal private repositories' "
-            "credentials with the same key: set EXACTDOCS_SECRET_KEY (at least 32 random "
-            "characters, e.g. `openssl rand -base64 32`) for all of them."
-        )
-        raise StartupError(message)
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ReadOnlyContainer:
     """Catalog and retrieval over an existing database opened read-only (``serve --stdio``).
@@ -239,7 +200,7 @@ class ReadOnlyContainer:
         read = ReadSide.build(
             engine,
             settings,
-            access=OpenAccess(),
+            access=UnrestrictedAccess(),
             read_only=True,
             spend_engine=spend_engine,
             index_backends=backends,
@@ -363,13 +324,9 @@ class Container:
         tree: RepositoryTree | None = None,
         files: RepositoryFiles | None = None,
         chunker: Chunker | None = None,
-        model_roles: ModelRoles | None = None,
-        pipelines: Mapping[RetrievalMode, RetrievalPipeline] | None = None,
+        retrieval: RetrievalStandIns | None = None,
         vector_extension: Callable[[], str] | None = None,
-        model_factory: ModelFactory | None = None,
-        embedding_models: EmbeddingModels | None = None,
         clock: Clock | None = None,
-        agent_reads: AgentReads | None = None,
         sign_in: SignInStandIns | None = None,
         index_backends: IndexBackends | None = None,
         resolve_host: ResolveHost | None = None,
@@ -393,14 +350,12 @@ class Container:
                 ``git``.
             files: Reads instruction files instead of the system ``git``.
             chunker: Replaces the Markdown chunker.
-            model_roles: Stands in for the role resolution over the configured AI profiles.
-            pipelines: Stand in for the AI retrieval modes.
+            retrieval: Replace retrieval's AI adapters: the role resolution over the configured
+                AI profiles, the AI retrieval modes, pydantic-ai's model construction and
+                embedding models (the eval suite: an in-process one), and the recorder of the
+                agentic explorer's reads (the eval suite's trace check).
             vector_extension: Finds sqlite-vec's extension (tests: one that cannot load).
-            model_factory: Replaces pydantic-ai's model construction.
-            embedding_models: Replace pydantic-ai's embedding models (the eval suite: an
-                in-process one).
             clock: Decides retrieval's spend windows.
-            agent_reads: Records the agentic explorer's reads (the eval suite's trace check).
             sign_in: Replace the identity domain's time and the identity providers' network.
             index_backends: Replace the external backends the settings name (tests: several
                 containers sharing one in-memory backend).
@@ -411,7 +366,7 @@ class Container:
         """
         outbound_network(settings)  # an unusable proxy or CA bundle stops the start here
         engine = open_database(settings)  # creates the data dir first (or says why not)
-        _require_shared_key(settings, engine)
+        check_shared_key(settings, engine)
         work_owner = None
         if remote is None or gateway is None or tree is None:
             # The system `git` stands in for every git adapter a test did not hand in.
@@ -425,13 +380,9 @@ class Container:
             settings,
             access=identity.access,
             searchers=identity.searchers,
-            model_roles=model_roles,
-            pipelines=pipelines,
+            retrieval=retrieval,
             vector_extension=vector_extension,
-            model_factory=model_factory,
-            embedding_models=embedding_models,
             clock=clock,
-            agent_reads=agent_reads,
             index_backends=index_backends,
         )
         ingestion = build_ingestion(
@@ -617,7 +568,9 @@ class Container:
         try:
             # Held while it runs: a move to PostgreSQL refuses meanwhile (#698).
             instance.enter_context(using_instance(self.engine))
-            _log_outbound(self.settings)
+            network = outbound_network(self.settings)
+            if network.proxied or network.ca_bundle is not None:
+                logger.info("Outbound connections (#538): %s", describe_outbound(network))
             await migrate(self.engine)
             await warn_unless_session(self.engine)  # a transaction-mode pooler (#279)
             if self.search_choice is not None:

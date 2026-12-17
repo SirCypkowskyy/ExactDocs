@@ -43,7 +43,7 @@ def _row(rowid: int, heading_path: list[str], content: str) -> dict[str, object]
 
 
 def upgrade() -> None:
-    # Foreign keys are off while revisions run (bootstrap.database.migrate) and nothing
+    # Foreign keys are off while revisions run (bootstrap.storage.database.migrate) and nothing
     # references retrieval_chunks, so the old table can simply be replaced.
     op.rename_table("retrieval_chunks", "retrieval_chunks_old")
     op.create_table(

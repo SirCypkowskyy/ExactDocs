@@ -107,7 +107,7 @@ MAX_HEADING_CHARS: Final[int] = 60
 MAX_HEADINGS: Final[int] = 8
 """Headings of a path quoted in an error message."""
 CHUNK_ID_SHAPE: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{32}")
-"""What a chunk ID looks like (``models.chunk_id``): a miss on anything else says so."""
+"""What a chunk ID looks like (``chunk_id`` makes them): a miss on anything else says so."""
 MAX_NAME_CANDIDATES: Final[int] = 10
 """Library IDs a library name that names none or several of them lists in its error."""
 
@@ -1888,9 +1888,9 @@ JUDGE_INSTRUCTIONS: Final[str] = (
 DECISION_QUESTION: Final[str] = (
     "Does the documentation passage in `candidates.{id}` answer the search query in `query`?"
 )
-"""What a decision model (#735) is asked about each candidate, one yes/no question per candidate
-in one request: it answers the probability of yes. The question names the parts of the state it
-is about (``models.decision_state``), as TypeSafe recommend for Jev, and asks one thing."""
+"""What a decision model (#735) is asked about each candidate, one yes/no question per candidate in
+one request: it gives the probability of yes. The question names the parts of the state it is about
+(``ai_judge_sdk._inputs.decision_state``), as TypeSafe recommend for Jev, and asks one thing."""
 
 # ---------------------------------------------------------------- adapters/driven/http_reranker
 MAX_RERANK_DOCUMENT_CHARS: Final[int] = 8000
@@ -2475,9 +2475,6 @@ DEFAULT_AGENT_CACHE_THRESHOLD: Final[float] = 0.8
 be reused, with an embedding model (``[ai.agentic_cache] threshold``)."""
 DEFAULT_BM25_CACHE_THRESHOLD: Final[float] = 0.9
 """The same without an embedding model: words alone say less, so the bar is higher."""
-AGENT_CACHE_SCOPES: Final[tuple[str, ...]] = ("library", "caller")
-"""Who shares cached agentic answers (``[ai.agentic_cache] scope``): every caller of a library's
-version, or each caller only their own."""
 DEFAULT_AGENT_CACHE_TTL_DAYS: Final[int] = 7
 """Days a cached agentic answer is kept (``[ai.agentic_cache] ttl``); the nightly upkeep deletes
 older ones."""

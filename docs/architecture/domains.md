@@ -84,15 +84,15 @@ sits outside its group. Callers import every bridge from `exactdocs.bootstrap.br
 The composition root composes it instead of adding a bridge against the direction: it wraps the
 catalog's driving port and asks the other domain's driving port once per page.
 
-- `ListLibrariesByAi` (`bootstrap/library_filters.py`) turns retrieval's AI switch into the IDs the
+- `ListLibrariesByAi` (`bootstrap/operations/library_filters.py`) turns retrieval's AI switch into the IDs the
   catalog lists.
-- `ListVersionsWithChunks` (`bootstrap/version_counts.py`) adds retrieval's chunk and embedded-chunk
+- `ListVersionsWithChunks` (`bootstrap/operations/version_counts.py`) adds retrieval's chunk and embedded-chunk
   counts of a whole page of versions (`CountVersionChunks`) to the catalog's list, which counts the
   articles itself (#513).
 
 ### Secrets: one box, one port per domain
 
-The instance's secret box is `bootstrap/secret_box.py:FernetSecretBox`:
+The instance's secret box is `bootstrap/secrets/box.py:FernetSecretBox`:
 
 - Fernet keyed from `EXACTDOCS_SECRET_KEY` with HKDF;
 - rotation through `EXACTDOCS_SECRET_KEY_PREVIOUS`;
@@ -109,10 +109,10 @@ checks it), so none depends on another's adapter to seal a secret.
       is derived for.
     - Bootstrap builds one box per use and passes it to that domain's adapter, so a text sealed
       for one use (a table, a domain) never opens in another. Each builder selects the purpose.
-      `_identity_wiring.py` handles sign-in, `_ingestion.py` handles repository credentials and
-      webhook secrets, and `_ai_startup.py` handles provider keys.
+      `_wire/identity.py` handles sign-in, `_wire/ingestion.py` handles repository credentials
+      and webhook secrets, and `_wire/ai_startup.py` handles provider keys.
     - Ingestion's repository credentials use `CREDENTIALS_KEY_PURPOSE`
-      (`b"exactdocs credentials v1"`, in `bootstrap/constants.py`), the context they were always
+      (`b"exactdocs credentials v1"`, in `bootstrap/secrets/constants.py`), the context they were always
       sealed with.
     - A new use takes a new context (`b"exactdocs <use> v1"`). One example is the push webhook
       secrets' `WEBHOOK_SECRETS_PURPOSE`, `b"exactdocs webhook secrets v1"`, sealed by
@@ -155,10 +155,10 @@ Bootstrap resolves it once and hands it to every client:
 |---|---|
 | the CLI's, the sign-in providers' and the AI profiles' HTTP clients | `outbound.RoutedTransport`[^routed] |
 | git | `GitCli.network`: its environment, with the CA as `GIT_SSL_CAINFO` |
-| `exactdocs models pull` | `hub_client.py` |
+| `exactdocs models pull` | `ai/hub.py` |
 | the index backends' factories | `network=`, for the kinds marked `outbound` |
 | the OpenTelemetry exporter | the same resolution |
-| libraries that read only the environment | `cli.main` writes the resolution into the process's standard variables (`outbound.publish`) |
+| libraries that read only the environment | `cli.commands` writes the resolution into the process's standard variables (`outbound.publish`) |
 
 Proxy credentials are never shown: `redact_url` and `OutboundNetwork.redact` mask them in reprs,
 logs and errors.
@@ -190,25 +190,73 @@ Every domain has exactly these modules. Each may start as a module (`models.py`)
 package (`models/__init__.py` + submodules) with the same name. No other top-level names.
 For example, retrieval groups provider and role operations in `use_cases/_providers/`.
 Its `use_cases/__init__.py` re-exports the public names so callers keep their imports.
+`models` holds what a port, an adapter or another model names. A pure function or a record that
+only use cases read sits in `use_cases/` instead, in the module or package named after its topic:
+`_spend.py` prices model calls, `_results/` builds and reranks hits, `_providers/_binding/`
+resolves a role's model. Name a package after what its code is about, not after its callers or a
+word its contents share.
+One exception is temporary: `SpendHistorySpan` stays in `models` until #916 types its scope.
+Retrieval's `models` is a package whose `__init__.py` re-exports the names callers use. It has
+five parts:
+
+- `models/_access.py`: the library role required to read, import, administer or remove a library.
+- `models/_index/`: what the full-text and vector indexes store, are asked and answer, the
+  manifest chunks, embedding jobs, removals and how an index drifts from its versions.
+- `models/_providers/`: provider profiles, model roles and the instance's roles.
+- `models/_spend/`: the spend ledger, model prices, budgets and the LLM steps they price.
+- `models/_search/`: how a search runs. That covers the version and library it targets, its
+  pipeline request and answer, retrieval mode, reranking and judge prompts, the agent
+  and its answer cache, and what the reading tools return.
+
+The first four import nothing else from `models`. `_search` may import `_access` directly and
+reads the three packages through their `__init__.py`. Its own parts import each other in one
+order (the `LAYERS` in the test). A later part reads an earlier part through its public
+interface. Code outside `models/`, tests and evals included, imports none of the five directly.
+`tests/architecture/test_index_models.py` checks these rules.
 
 | Module | Holds | May import |
 |---|---|---|
 | `constants.py` | every constant of the domain, `Final` and documented<br/>(or a `constants/` package) | kernel |
-| `errors.py` | domain exceptions (subclasses of kernel errors) | kernel |
-| `models.py` | entities, value objects: `@dataclass(frozen=True, slots=True, kw_only=True)`,<br/>`NewType` ids, pure logic | `errors`, kernel |
+| `kinds.py` | closed value sets as `StrEnum`s (members only) and the `Final` sets made of them<br/>(no other class, no function, no method) | `constants`, kernel |
+| `errors.py` | domain exceptions (subclasses of kernel errors) | `kinds`, kernel |
+| `models.py` | entities, value objects: `@dataclass(frozen=True, slots=True, kw_only=True)`,<br/>`NewType` ids, pure logic that a port, an adapter or another model names | `errors`, `kinds`, kernel |
 | `dtos.py` | boundary data: frozen Pydantic models (commands, queries, results)<br/>+ `from_model` mappers | `models`, `errors` |
 | `ports/driving.py` | **driving (primary) ports**: `Protocol`s for use cases the outside world calls | `dtos`, `models`, `errors` |
 | `ports/driven.py` | **driven (secondary) ports**: `Protocol`s for what the domain needs<br/>(repositories, gateways, other domains) | `models`, `errors` |
-| `use_cases.py` or `use_cases/` | one frozen dataclass per use case, `async __call__`, implements a driving port | all of the above |
+| `use_cases.py` or `use_cases/` | one frozen dataclass per use case, `async __call__`, implements a driving port;<br/>pure functions and records only use cases read, in topic modules | all of the above |
 | `module.py` | `<Domain>Module`: `build(**driven_adapters)` returns the wired driving ports | all of the above |
 | `adapters/driving/` | `http.py` (FastAPI router factory), `mcp.py` (FastMCP tool registration), `cli.py` | `ports`, `dtos`<br/>(never `use_cases`/`module`) |
 | `adapters/driven/` | `memory.py`, `sqlite.py`, `postgres.py`, `http_client.py`...<br/>implement driven ports | `ports`, `models`<br/>(never driving adapters) |
 | `__init__.py` | public API for `bootstrap`: the `Module` | |
 
-- The core (`errors`, `models`, `dtos`, `ports`, `use_cases`, `module`) never imports FastAPI,
+- The core (`kinds`, `errors`, `models`, `dtos`, `ports`, `use_cases`, `module`) never imports FastAPI,
   FastMCP, Starlette, uvicorn, httpx, SQLAlchemy or DBOS.
-- `models` and `errors` don't import Pydantic either.
+- `kinds`, `models` and `errors` don't import Pydantic either.
+- `kinds` is optional. A closed set of values is a type (`docs/decisions/closed-value-sets.md`,
+  decision 11), and a set that `errors` needs has to live below it, where `constants` cannot hold
+  a class. `kinds` may import `constants`, not the other way round. The derived
+  sets (`IMPORT_KINDS`, `JOB_KINDS` and the like) stay next to the enum, and readers import them
+  from `kinds`, never through `constants`. A `Final` there names one of the module's enums in its
+  annotation. An enum there holds members only; one that needs a method stays in `models`.
 - Frameworks live in adapters and `bootstrap`.
+
+### Driving or driven?
+
+Ask which side starts the call.
+
+- **Driving** adapters start it. A request, a tool call, a CLI command or a queued job arrives
+  from outside, and the adapter turns it into a call on a driving port. Example:
+  `retrieval/adapters/driving/mcp.py` registers the `search_docs` tool and calls the
+  `SearchDocsText` port.
+- **Driven** adapters are called by the domain. A use case needs to store, fetch or compute
+  something outside itself, so it calls a driven port, and an adapter implements that port on a
+  real technology. Example: `retrieval/adapters/driven/lancedb_index.py` implements the
+  `SearchBackend` and `VectorBackend` ports on LanceDB.
+- A bridge in `bootstrap/bridges/` is both at once: it implements one domain's driven port by
+  calling another domain's driving port.
+
+Every `adapters/driving/__init__.py` and `adapters/driven/__init__.py` repeats this rule for its
+domain, so the answer is next to the code.
 
 !!! note "Naming"
 

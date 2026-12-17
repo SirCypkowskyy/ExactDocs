@@ -25,22 +25,25 @@ from sqlalchemy.engine import make_url
 
 import integration
 from databases import ADMIN_URL, PostgresDatabase, postgres_database
-from exactdocs.bootstrap import cli, instance_lock
-from exactdocs.bootstrap import move_to_postgres as move
-from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE, KEY_FILE, MOVE_TARGET_PREFIXES
-from exactdocs.bootstrap.container import Container, ReadOnlyContainer
-from exactdocs.bootstrap.database import StartupError, schema_head
-from exactdocs.bootstrap.instance_lock import instance_exclusively, instance_lock_path
-from exactdocs.bootstrap.move_to_postgres import (
+from exactdocs.bootstrap.cli import commands
+from exactdocs.bootstrap.cli.move_to_postgres import (
     MoveError,
-    _rowid,
+    _move,
     convert,
     copy_order,
     is_copied,
     move_to_postgres,
 )
-from exactdocs.bootstrap.secret_box import FernetSecretBox
+from exactdocs.bootstrap.cli.move_to_postgres._rows import _rowid
+from exactdocs.bootstrap.container import Container, ReadOnlyContainer
+from exactdocs.bootstrap.errors import StartupError
+from exactdocs.bootstrap.secrets.box import FernetSecretBox
+from exactdocs.bootstrap.secrets.constants import CREDENTIALS_KEY_PURPOSE, KEY_FILE
 from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage import instance_lock
+from exactdocs.bootstrap.storage.constants import MOVE_TARGET_PREFIXES
+from exactdocs.bootstrap.storage.database import schema_head
+from exactdocs.bootstrap.storage.instance_lock import instance_exclusively, instance_lock_path
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteChunkRepository
 from exactdocs.retrieval.adapters.driven.sqlite_vectors import SqliteVectorIndex, _pack, unpack
 from exactdocs.retrieval.models import (
@@ -327,6 +330,18 @@ async def test_a_key_that_does_not_open_the_credentials_is_refused(instance: Ins
         await move_to_postgres(settings, UNREACHABLE)
 
 
+async def test_an_unreachable_target_leaves_the_sqlite_instance_intact(instance: Instance) -> None:
+    await _with_vectors(instance)
+    with _sqlite(instance.database) as db:
+        before = db.serialize()
+
+    with pytest.raises(MoveError, match="Cannot reach"):
+        await move_to_postgres(instance.settings, UNREACHABLE)
+
+    with _sqlite(instance.database) as db:
+        assert db.serialize() == before
+
+
 async def test_the_previous_key_opens_what_it_sealed(instance: Instance) -> None:
     settings = instance.settings.model_copy(
         update={"secret_key": SecretStr(OTHER_KEY), "secret_key_previous": SecretStr(KEY)}
@@ -389,7 +404,7 @@ def test_a_local_command_while_a_move_copies_says_so_without_a_traceback(
     monkeypatch.setenv("EXACTDOCS_DATA_DIR", str(data))
 
     with instance_exclusively(data / "exactdocs.db"), pytest.raises(SystemExit) as stopped:
-        cli.app(["reindex"], exit_on_error=False, result_action="return_value")
+        commands.app(["reindex"], exit_on_error=False, result_action="return_value")
 
     assert isinstance(stopped.value.code, str)
     assert stopped.value.code.startswith("exactdocs: `exactdocs move-to-postgresql` is copying")
@@ -685,7 +700,7 @@ async def test_emptiness_is_checked_again_under_the_migration_lock(
     async def looked_too_early(*_: object) -> None:
         return None
 
-    monkeypatch.setattr(move, "_refuse_unless_empty", looked_too_early)
+    monkeypatch.setattr(_move, "refuse_unless_empty", looked_too_early)
 
     with pytest.raises(MoveError, match="not empty: it already holds catalog_libraries"):
         await move_to_postgres(instance.settings, target.url)

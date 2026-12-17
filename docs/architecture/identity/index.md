@@ -103,7 +103,7 @@ On PostgreSQL:
 
 ## The setup guard
 
-`bootstrap/rest.py:SetupGuard` answers `403 setup_required` for everything under `/api/v1` until an
+`bootstrap/serving/rest.py:SetupGuard` answers `403 setup_required` for everything under `/api/v1` until an
 account exists (default deny), and stops asking the database once one does. The exemptions are
 `POST /setup`, `GET /session` and `openapi.json`.
 
@@ -153,5 +153,5 @@ account exists (default deny), and stops asking the database once one does. The 
 
 !!! tip "New read-path wiring"
 
-    Read-side wiring lives in `ReadSide.build` in `bootstrap/_read_side.py`. Anything new on the
+    Read-side wiring lives in `ReadSide.build` in `bootstrap/_wire/read_side.py`. Anything new on the
     read path goes there so stdio inherits it.
