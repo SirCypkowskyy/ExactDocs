@@ -157,7 +157,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	extra-class
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	extra-class	SqliteCredentialVault	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	extra-class	SqliteWebhookDeliveries	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	extra-class	SqliteWebhookSecrets	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	module-size	lines	862
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	module-size	lines	861
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	class-helper	_ignore_error	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	class-helper	_log_failed	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	class-helper	_request_cancel	1

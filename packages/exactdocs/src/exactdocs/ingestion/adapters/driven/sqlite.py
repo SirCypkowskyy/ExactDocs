@@ -1,6 +1,6 @@
 import json
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -163,6 +163,8 @@ class SqliteJobRepository:
 
     engine: AsyncEngine
     """The database the jobs table lives in."""
+    _unknown: set[tuple[str, str]] = field(default_factory=set, init=False, compare=False)
+    """Unknown queued job IDs and kinds seen on the last poll."""
 
     async def add(self, job: Job) -> None:
         """Store a new job; the unique index refuses a second unfinished import of a ref.
@@ -566,13 +568,10 @@ class SqliteJobRepository:
         Returns:
             The queued jobs.
         """
-        query = (
-            select(jobs)
-            .where(jobs.c.state == JobState.QUEUED)
-            .order_by(jobs.c.created_at, jobs.c.id)
-        )
+        queued = select(jobs).where(jobs.c.state == JobState.QUEUED)
+        query = queued.order_by(jobs.c.created_at, jobs.c.id)
         async with self.engine.connect() as connection:
-            return [_job(row) for row in runnable(await connection.execute(query))]
+            return [_job(row) for row in runnable(await connection.execute(query), self._unknown)]
 
     async def claim_next(self, now: datetime) -> Job | None:
         """Atomically start the oldest queued job whose library has no running job.

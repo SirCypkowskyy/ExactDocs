@@ -41,6 +41,8 @@ class InMemoryJobRepository:
 
     jobs: dict[JobId, Job] = field(default_factory=dict)
     """The stored jobs, by ID."""
+    _unknown: set[tuple[str, str]] = field(default_factory=set, init=False, compare=False)
+    """Unknown queued job IDs and kinds seen on the last poll."""
 
     @classmethod
     def of(cls, jobs: Iterable[Job]) -> Self:
@@ -352,7 +354,7 @@ class InMemoryJobRepository:
             The queued jobs.
         """
         waiting = [job for job in self.jobs.values() if job.state is JobState.QUEUED]
-        return sorted(runnable(waiting), key=lambda job: (job.created_at, job.id))
+        return sorted(runnable(waiting, self._unknown), key=lambda job: (job.created_at, job.id))
 
     async def claim_next(self, now: datetime) -> Job | None:
         """Atomically start the oldest queued job whose library has no running job.
@@ -364,12 +366,10 @@ class InMemoryJobRepository:
             The started job, or ``None`` when no queued job may start.
         """
         busy = {job.library for job in self.jobs.values() if job.state is JobState.RUNNING}
-        waiting = [job for job in runnable(self.jobs.values()) if job.state is JobState.QUEUED]
-        for job in sorted(waiting, key=lambda job: (job.created_at, job.id)):
+        for job in await self.list_queued():
             if job.library not in busy:
-                started = job.started(now)
-                self.jobs[job.id] = started
-                return started
+                self.jobs[job.id] = job.started(now)
+                return self.jobs[job.id]
         return None
 
 

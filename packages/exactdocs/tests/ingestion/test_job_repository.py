@@ -750,8 +750,23 @@ async def test_a_queued_job_of_a_kind_this_release_does_not_know_is_left_to_its_
     assert await stored(repository, "j1") == ("queued", None, False)
 
 
+async def test_queue_warns_once_per_set_of_unknown_jobs(
+    repository: JobRepository, caplog: pytest.LogCaptureFixture
+) -> None:
+    await a_newer_release_s(repository, queued("a1"))
+    for _ in range(120):
+        assert await repository.list_queued() == []
+    await a_newer_release_s(repository, queued("a2", version="1.5"))
+    assert await repository.list_queued() == []
+    assert await repository.list_queued() == []
+    assert [r.message for r in caplog.records if r.levelname == "WARNING"] == [
+        "left out 1 job(s) of a kind this release does not know",
+        "left out 2 job(s) of a kind this release does not know",
+    ]
+
+
 async def test_recovery_fails_a_running_job_of_an_unknown_kind_whose_release_is_gone(
-    repository: JobRepository,
+    repository: JobRepository, caplog: pytest.LogCaptureFixture
 ) -> None:
     await a_newer_release_s(repository, queued("b1").started(T0))
     await repository.add(queued("b2", minute=1, version="1.5"))  # the same library
@@ -763,7 +778,11 @@ async def test_recovery_fails_a_running_job_of_an_unknown_kind_whose_release_is_
     assert await stored(repository, "b1") == ("running", None, False)
     assert await repository.claim_next(T0) is None
 
+    assert "b1" not in caplog.text
     await recover()
+    assert [
+        r.message for r in caplog.records if r.levelname == "WARNING" and "b1" in r.message
+    ] == ["failed job b1: unknown job kind 'future': a newer release started it and is gone"]
     claimed = await repository.claim_next(T0)
 
     assert await stored(repository, "b1") == ("failed", "unknown_job_kind", False)
