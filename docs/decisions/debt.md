@@ -143,11 +143,13 @@ not fail. On GitHub both show as warnings on the file and in the job summary.
 
    To turn `models.py` into a package by renaming it, give every row of the renamed module
    `models.py` as its fifth field in the same change, and make its size row at least one line
-   smaller: a move must shrink a size excess. Its rows then find their source like rows of
-   any other split, and the release check against main finds them through the field. A
+   smaller: a move must shrink a size excess, and builder inputs and origins the same way.
+   Its rows then find their source like rows of any other split, and the release check
+   against main finds them through the field. A
    module renamed without the field (identity's models in #944) keeps its rows where they
-   are: a row in the base cannot gain a fifth field later, so its rows can only shrink in
-   place or go when the module is deleted (#960 did that). #961 tried to let such rows move
+   are: a row in the base cannot gain a fifth field later, so its rows cannot reach the rest
+   of `models/`. They shrink in place, follow a whole rename, move under the module's own
+   package, or go when the module is deleted (#960 did that). #961 tried to let such rows move
    and was dropped: without the field nothing tells a leftover's rows from any other row in
    the directory, so every row there could have moved anywhere under it.
 
