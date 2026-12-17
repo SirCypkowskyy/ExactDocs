@@ -16,9 +16,7 @@ const MAX_USERNAME_LENGTH = 64;
 export type Area = "app" | "sign-in" | "setup";
 
 export type GuardTarget =
-  | { to: "/setup" }
-  | { to: "/sign-in"; search: { next?: string | undefined } }
-  | { to: "/" };
+  { to: "/setup" } | { to: "/sign-in"; search: { next?: string | undefined } } | { to: "/" };
 
 /**
  * Where to send a visitor whose session is `state` and who is asking for `area` at `here`
