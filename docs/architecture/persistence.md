@@ -246,8 +246,9 @@ Then `migrate()` brings an older schema to head.
 
 ## Moving from SQLite to PostgreSQL (#698)
 
-`bootstrap/cli/move_to_postgres.py`, behind the local `exactdocs move-to-postgresql URL`. No domain is
-involved: it copies rows between the two databases the bootstrap owns, with every process stopped.
+The local `exactdocs move-to-postgresql URL` command uses the `bootstrap/cli/move_to_postgres/`
+package. Its entry point, `move_to_postgres()` in `_move.py`, coordinates the copy between the two
+databases that bootstrap owns. All processes must be stopped. No domain is involved.
 
 - **The instance lock.** Every process that runs a container on a SQLite database holds a shared
   `flock` on `exactdocs.db-instance.lock` next to it while it runs (`bootstrap/storage/instance_lock.py`:
