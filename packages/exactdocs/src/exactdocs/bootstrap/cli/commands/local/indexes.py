@@ -2,15 +2,19 @@
 
 import sys
 import time
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from cyclopts import App, Parameter
 
 from exactdocs.bootstrap.cli.commands.registry import app
-from exactdocs.bootstrap.cli.commands.runtime import build_container, run_local, started
+from exactdocs.bootstrap.cli.commands.runtime import build_container, run_local
 from exactdocs.bootstrap.cli.constants import (
     EXIT_FAILED,
 )
+from exactdocs.bootstrap.container import Container
+from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.dtos import (
     ExternalIndexScope,
@@ -116,7 +120,7 @@ async def _index_check(settings: Settings, scope: ExternalIndexScope) -> IndexDr
         What drifted.
     """
     container = build_container(settings)
-    async with started(container):
+    async with _started(container):
         return await container.retrieval.check_external_indexes(scope)
 
 
@@ -164,7 +168,7 @@ async def _index_rebuild(settings: Settings, scope: ExternalIndexScope) -> Rebui
         What was written.
     """
     container = build_container(settings)
-    async with started(container):
+    async with _started(container):
         return await container.retrieval.rebuild_external_indexes(scope)
 
 
@@ -181,3 +185,24 @@ async def _reindex(settings: Settings) -> tuple[SearchIndexStateOut, RebuiltInde
     async with container.running(jobs=False):  # migrates first, as `serve` would
         state = await container.retrieval.get_search_index_state()
         return state, await container.retrieval.rebuild_search_index()
+
+
+@asynccontextmanager
+async def _started(container: Container) -> AsyncGenerator[None]:
+    """Run the container without its job worker; a start that fails ends with its message.
+
+    Args:
+        container: The container.
+
+    Yields:
+        Control while it runs.
+
+    Raises:
+        SystemExit: It cannot start (a backend that does not answer, an old database...).
+    """
+    try:
+        async with container.running(jobs=False):  # migrates first, as `serve` would
+            yield
+    except StartupError as exc:
+        message = f"exactdocs: {exc}"
+        raise SystemExit(message) from exc

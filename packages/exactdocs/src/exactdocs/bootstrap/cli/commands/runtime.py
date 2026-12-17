@@ -1,8 +1,7 @@
 """Container lifecycle and error handling for local commands."""
 
 import asyncio
-from collections.abc import AsyncGenerator, Coroutine
-from contextlib import asynccontextmanager
+from collections.abc import Coroutine
 
 from pydantic import ValidationError
 
@@ -40,27 +39,6 @@ def run_local[T](work: Coroutine[object, object, T]) -> T:
         )
         raise SystemExit(message) from None
     except DomainError as exc:
-        message = f"exactdocs: {exc}"
-        raise SystemExit(message) from exc
-
-
-@asynccontextmanager
-async def started(container: Container) -> AsyncGenerator[None]:
-    """Run the container without its job worker; a start that fails ends with its message.
-
-    Args:
-        container: The container.
-
-    Yields:
-        Control while it runs.
-
-    Raises:
-        SystemExit: It cannot start (a backend that does not answer, an old database...).
-    """
-    try:
-        async with container.running(jobs=False):  # migrates first, as `serve` would
-            yield
-    except StartupError as exc:
         message = f"exactdocs: {exc}"
         raise SystemExit(message) from exc
 
