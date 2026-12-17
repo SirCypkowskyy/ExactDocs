@@ -1,7 +1,7 @@
 """Identity use cases. Each one satisfies a driving port structurally, without inheriting it."""
 
 from exactdocs.identity.use_cases._accounts import (
-    AccountOperations,
+    AccountUseCases,
     ChangePasswordUseCase,
     CreateTokenUseCase,
     CreateUserUseCase,
@@ -17,7 +17,7 @@ from exactdocs.identity.use_cases._accounts import (
     SetUserDisabledUseCase,
 )
 from exactdocs.identity.use_cases._external import (
-    ExternalOperations,
+    ExternalSignInUseCases,
     FinishExternalSignInUseCase,
     GetProviderIconUseCase,
     IdentifyExternalTokenUseCase,
@@ -31,7 +31,7 @@ from exactdocs.identity.use_cases._libraries import (
     ClaimLibraryUseCase,
     DropLibraryGrantsUseCase,
     GrantLibraryRoleUseCase,
-    LibraryOperations,
+    LibraryUseCases,
     ListAccessLogUseCase,
     ListLibraryAccessLogUseCase,
     ListLibraryGrantsUseCase,
@@ -47,8 +47,8 @@ from exactdocs.identity.use_cases._role_rules import (
     ListRoleRulesUseCase,
     RemoveRoleRuleUseCase,
     ResolveLibraryRolesUseCase,
-    RoleRuleOperations,
     RoleRules,
+    RoleRuleUseCases,
     RuleAdmin,
 )
 from exactdocs.identity.use_cases._sign_in import (
@@ -59,13 +59,13 @@ from exactdocs.identity.use_cases._sign_in import (
     IdentifyAccessCallerUseCase,
     IdentifyCallerUseCase,
     IdentifyTokenUseCase,
-    SignInOperations,
     SignInUseCase,
+    SignInUseCases,
     SignOutUseCase,
 )
 
 __all__ = [
-    "AccountOperations",
+    "AccountUseCases",
     "AddRoleRuleUseCase",
     "AuthenticateUseCase",
     "CanCreateLibraryUseCase",
@@ -75,7 +75,7 @@ __all__ = [
     "CreateTokenUseCase",
     "CreateUserUseCase",
     "DropLibraryGrantsUseCase",
-    "ExternalOperations",
+    "ExternalSignInUseCases",
     "FindLeaderboardPeopleUseCase",
     "FinishExternalSignInUseCase",
     "GetMembershipsUseCase",
@@ -88,7 +88,7 @@ __all__ = [
     "IdentifyCallerUseCase",
     "IdentifyExternalTokenUseCase",
     "IdentifyTokenUseCase",
-    "LibraryOperations",
+    "LibraryUseCases",
     "ListAccessLogUseCase",
     "ListAccountProvidersUseCase",
     "ListAllTokensUseCase",
@@ -105,14 +105,14 @@ __all__ = [
     "RevalidateExternalAccountsUseCase",
     "RevokeLibraryRoleUseCase",
     "RevokeTokenUseCase",
-    "RoleRuleOperations",
+    "RoleRuleUseCases",
     "RoleRules",
     "RuleAdmin",
     "SavePreferencesUseCase",
     "SetUserDisabledUseCase",
     "Sharing",
-    "SignInOperations",
     "SignInUseCase",
+    "SignInUseCases",
     "SignOutUseCase",
     "StartAccountLinkUseCase",
     "StartExternalSignInUseCase",

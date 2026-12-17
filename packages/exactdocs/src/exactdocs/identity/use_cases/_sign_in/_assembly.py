@@ -1,4 +1,4 @@
-"""The sign-in ports, built together so ``IdentityModule.build`` names one module for them."""
+"""The sign-in use cases, built together with the adapters and shared parts they need."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -42,7 +42,7 @@ from exactdocs_kernel import Clock
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class SignInOperations:
+class SignInUseCases:
     """Setup, signing in and out, and telling who the caller is."""
 
     get_setup_state: GetSetupState

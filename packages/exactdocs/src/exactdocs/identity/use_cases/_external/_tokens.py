@@ -11,15 +11,14 @@ from exactdocs.identity.errors import (
     NoLinkedAccountError,
     NotAllowedError,
 )
-from exactdocs.identity.models import Memberships, SignInPolicy
+from exactdocs.identity.models import ExternalClaims, Memberships, Role, SignInPolicy
 from exactdocs.identity.ports.driven import (
     AccountRepository,
     ExternalIdentityRepository,
     SignInProvider,
 )
-from exactdocs.identity.use_cases._external._flow import configured
+from exactdocs.identity.use_cases._external._providers import configured
 from exactdocs.identity.use_cases._role_rules._in_force import RoleRules
-from exactdocs.identity.use_cases._role_rules._resolution import policy_role
 from exactdocs.identity.use_cases._sign_in._sessions import record_activity
 from exactdocs.identity.use_cases._usernames import username_candidates
 from exactdocs_kernel import Clock
@@ -84,7 +83,7 @@ class IdentifyExternalTokenUseCase:
         if link is None and not policy.auto_create_users:
             logger.info("MCP OAuth through %s refused: no account is linked", policy.name)
             raise NoLinkedAccountError
-        role = await policy_role(self.rules, policy, claims)
+        role = await _policy_role(self.rules, policy, claims)
         memberships = Memberships(
             provider=policy.name, groups=policy.stored_groups(claims.groups), roles=claims.roles
         )
@@ -112,3 +111,25 @@ class IdentifyExternalTokenUseCase:
             provider=memberships.provider,
             roles=memberships.roles,
         )
+
+
+async def _policy_role(
+    rules: RoleRules | None, policy: SignInPolicy, claims: ExternalClaims
+) -> Role:
+    """Return the account role a provider's claims give: its ``admin_groups`` and the rules.
+
+    Args:
+        rules: The role rules in force; ``None`` for ``admin_groups`` alone.
+        policy: The provider's policy.
+        claims: The validated claims.
+
+    Returns:
+        ``admin`` or ``user``.
+    """
+    if rules is None:
+        return policy.role_for(claims.groups)
+    return await rules.instance_role(
+        Memberships(
+            provider=policy.name, groups=policy.stored_groups(claims.groups), roles=claims.roles
+        )
+    )

@@ -50,7 +50,6 @@ from exactdocs.identity.models._role_rules import (
     RoleRule,
     RuleGrant,
     RuleSource,
-    default_library_role_rule,
     github_rule_targets,
 )
 from exactdocs.identity.models._sign_in_guards import (
@@ -102,7 +101,6 @@ __all__ = [
     "Username",
     "activity_hour",
     "address_key",
-    "default_library_role_rule",
     "github_rule_targets",
     "hash_token",
     "instance_role_by_rules",

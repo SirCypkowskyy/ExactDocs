@@ -1,4 +1,4 @@
-"""The role-rule ports, built together so ``IdentityModule.build`` names one module for them."""
+"""The role-rule use cases, built together with the adapters and shared parts they need."""
 
 from dataclasses import dataclass
 from typing import Self
@@ -34,7 +34,7 @@ from exactdocs_kernel import Clock
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class RoleRuleOperations:
+class RoleRuleUseCases:
     """What the role rules give an account, and the rules an operator edits."""
 
     can_create_library: CanCreateLibrary

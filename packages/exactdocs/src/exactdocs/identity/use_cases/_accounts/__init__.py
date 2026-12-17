@@ -1,6 +1,6 @@
 """Account operations: users, passwords, API tokens and preferences."""
 
-from exactdocs.identity.use_cases._accounts._operations import AccountOperations
+from exactdocs.identity.use_cases._accounts._assembly import AccountUseCases
 from exactdocs.identity.use_cases._accounts._passwords import (
     ChangePasswordUseCase,
     ResetPasswordUseCase,
@@ -24,7 +24,7 @@ from exactdocs.identity.use_cases._accounts._users import (
 )
 
 __all__ = [
-    "AccountOperations",
+    "AccountUseCases",
     "ChangePasswordUseCase",
     "CreateTokenUseCase",
     "CreateUserUseCase",

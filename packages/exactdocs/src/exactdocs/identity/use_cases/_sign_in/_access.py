@@ -5,11 +5,17 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from uuid import uuid7
 
-from exactdocs.identity.constants import ACCESS_LINK_LIFETIME, ACCESS_LINK_REFRESH
+from exactdocs.identity.constants import (
+    ACCESS_LINK_LIFETIME,
+    ACCESS_LINK_REFRESH,
+    ACCESS_PROVIDER,
+    RESERVED_IN_USERNAME,
+)
 from exactdocs.identity.dtos import AccountSummary
 from exactdocs.identity.errors import (
     AccessAssertionRefusedError,
     AccountDisabledError,
+    InvalidUsernameError,
     LastOperatorError,
     NotSignedInError,
     ProviderUnavailableError,
@@ -22,6 +28,7 @@ from exactdocs.identity.models import (
     ExternalIdentity,
     Role,
     SignInRules,
+    Username,
 )
 from exactdocs.identity.ports.driven import (
     AccessAssertionVerifier,
@@ -29,7 +36,6 @@ from exactdocs.identity.ports.driven import (
     ExternalIdentityRepository,
 )
 from exactdocs.identity.use_cases._sign_in._sessions import external_access_ended, record_activity
-from exactdocs.identity.use_cases._usernames import access_username_candidates
 from exactdocs_kernel import Clock
 
 logger = logging.getLogger(__name__)
@@ -197,7 +203,7 @@ class IdentifyAccessCallerUseCase:
             next_check_at=until,
             access_until=until,
         )
-        for username in access_username_candidates(email):
+        for username in self._username_candidates(email):
             account = Account(
                 id=AccountId(uuid7().hex),
                 username=username,
@@ -218,3 +224,27 @@ class IdentifyAccessCallerUseCase:
                 return await self._person(policy, claims)
         logger.warning("Cloudflare Access: no free username for a person's first visit")
         return None
+
+    @staticmethod
+    def _username_candidates(email: str) -> list[Username]:
+        """Return the usernames a person's first Cloudflare Access visit may take, in order.
+
+        The whole email, then its local part, then ``<local part>@cloudflare-access``; a name that
+        is not a valid username or holds ``RESERVED_IN_USERNAME`` is skipped.
+
+        Args:
+            email: The person's email.
+
+        Returns:
+            The candidates, best first.
+        """
+        local = email.partition("@")[0]
+        candidates: list[Username] = []
+        for name in (email, local, f"{local}@{ACCESS_PROVIDER}"):
+            try:
+                username = Username(name)
+            except InvalidUsernameError:
+                continue
+            if RESERVED_IN_USERNAME not in username.value and username not in candidates:
+                candidates.append(username)
+        return candidates

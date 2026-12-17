@@ -6,8 +6,8 @@ from exactdocs.identity.use_cases._role_rules._admin import (
     RemoveRoleRuleUseCase,
     RuleAdmin,
 )
+from exactdocs.identity.use_cases._role_rules._assembly import RoleRuleUseCases
 from exactdocs.identity.use_cases._role_rules._in_force import RoleRules
-from exactdocs.identity.use_cases._role_rules._operations import RoleRuleOperations
 from exactdocs.identity.use_cases._role_rules._permissions import (
     CanCreateLibraryUseCase,
     GetMembershipsUseCase,
@@ -21,7 +21,7 @@ __all__ = [
     "ListRoleRulesUseCase",
     "RemoveRoleRuleUseCase",
     "ResolveLibraryRolesUseCase",
-    "RoleRuleOperations",
+    "RoleRuleUseCases",
     "RoleRules",
     "RuleAdmin",
 ]

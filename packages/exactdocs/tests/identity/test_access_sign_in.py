@@ -42,7 +42,6 @@ from exactdocs.identity.models import (
     Username,
 )
 from exactdocs.identity.module import IdentityModule
-from exactdocs.identity.use_cases._usernames import access_username_candidates
 from exactdocs_kernel import SealedTextUnreadableError
 
 TEAM = "https://team.cloudflareaccess.com"
@@ -196,8 +195,11 @@ async def test_an_existing_account_is_never_taken_over_by_name(world: World) -> 
     assert account.username == "alice"
 
 
-def test_usernames_fall_back_to_the_local_part_then_the_provider() -> None:
-    names = [u.value for u in access_username_candidates("Alice@Example.com")]
+async def test_usernames_fall_back_to_the_local_part_then_the_provider(world: World) -> None:
+    names = []
+    for visit in ("t1", "t2", "t3"):
+        token = world.person(visit, "Alice@Example.com", f"s-{visit}")
+        names.append((await world.identity.identify_access_caller(token)).username)
 
     assert names == ["alice@example.com", "alice", "alice@cloudflare-access"]
 

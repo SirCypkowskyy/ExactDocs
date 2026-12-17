@@ -1,14 +1,17 @@
 """Starting an external sign-in or an account link: the attempt that waits for the callback."""
 
 import secrets
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from pydantic import SecretStr
 
 from exactdocs.identity.constants import (
     ACCOUNT_PAGE,
     CODE_VERIFIER_BYTES,
+    MAX_RETURN_TO_LENGTH,
     SIGN_IN_ATTEMPT_LIFETIME,
     SIGN_IN_SECRET_BYTES,
 )
@@ -30,7 +33,7 @@ from exactdocs.identity.ports.driven import (
     SignInAttemptRepository,
     SignInProvider,
 )
-from exactdocs.identity.use_cases._external._flow import configured, safe_return_to
+from exactdocs.identity.use_cases._external._providers import configured
 from exactdocs_kernel import Clock
 
 
@@ -62,7 +65,7 @@ class StartExternalSignInUseCase:
             policy,
             attempts=self.attempts,
             clock=self.clock,
-            return_to=safe_return_to(command.return_to),
+            return_to=command.return_to,
         )
 
 
@@ -72,7 +75,7 @@ async def _begin(
     *,
     attempts: SignInAttemptRepository,
     clock: Clock,
-    return_to: str,
+    return_to: str | None,
     link_session_hash: str | None = None,
 ) -> ExternalSignInStart:
     """Store a new attempt (a sign-in, or a link) and return where to send the browser.
@@ -81,17 +84,33 @@ async def _begin(
     hash of a random browser binding: the browser gets the binding as a cookie, the provider gets
     only ``state``, ``nonce`` and the verifier's S256 challenge.
 
+    The browser goes back to a same-origin path only. Anything else (an absolute URL, ``//host``,
+    a backslash, a control character, the sign-in page itself) becomes ``/``, so the sign-in can
+    never be used as an open redirect.
+
     Args:
         provider: The provider's adapter.
         policy: Its policy.
         attempts: Where started attempts wait for their callback.
         clock: The current time.
-        return_to: Where the browser goes afterwards (a same-origin path, checked already).
+        return_to: The path the sign-in was started with, if any: where the browser goes
+            afterwards when it is a path on this server, else ``/``.
         link_session_hash: For a link, the hash of the session that starts it.
 
     Returns:
         The provider's authorization URL and the binding for the browser.
     """
+    return_to = return_to or "/"
+    if (
+        not return_to.startswith("/")
+        or return_to.startswith("//")
+        or len(return_to) > MAX_RETURN_TO_LENGTH
+        or any(c == "\\" or unicodedata.category(c).startswith("C") for c in return_to)
+    ):
+        return_to = "/"
+    parts = urlsplit(return_to)
+    if parts.scheme or parts.netloc or parts.path in {"/sign-in", "/setup"}:
+        return_to = "/"
     binding = secrets.token_urlsafe(SIGN_IN_SECRET_BYTES)
     attempt = SignInAttempt(
         binding_hash=hash_token(binding),
@@ -159,6 +178,6 @@ class StartAccountLinkUseCase:
             policy,
             attempts=self.attempts,
             clock=self.clock,
-            return_to=safe_return_to(command.return_to or ACCOUNT_PAGE),
+            return_to=command.return_to or ACCOUNT_PAGE,
             link_session_hash=hash_token(session_token),
         )

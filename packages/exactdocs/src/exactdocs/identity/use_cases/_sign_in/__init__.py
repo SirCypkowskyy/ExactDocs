@@ -1,6 +1,7 @@
 """Signing in with a password or through Cloudflare Access, and who the caller is."""
 
 from exactdocs.identity.use_cases._sign_in._access import IdentifyAccessCallerUseCase
+from exactdocs.identity.use_cases._sign_in._assembly import SignInUseCases
 from exactdocs.identity.use_cases._sign_in._callers import (
     GetSessionStateUseCase,
     IdentifyCallerUseCase,
@@ -13,7 +14,6 @@ from exactdocs.identity.use_cases._sign_in._local import (
     SignInUseCase,
     SignOutUseCase,
 )
-from exactdocs.identity.use_cases._sign_in._operations import SignInOperations
 
 __all__ = [
     "AuthenticateUseCase",
@@ -23,7 +23,7 @@ __all__ = [
     "IdentifyAccessCallerUseCase",
     "IdentifyCallerUseCase",
     "IdentifyTokenUseCase",
-    "SignInOperations",
     "SignInUseCase",
+    "SignInUseCases",
     "SignOutUseCase",
 ]

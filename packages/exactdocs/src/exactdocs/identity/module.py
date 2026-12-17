@@ -13,7 +13,6 @@ from exactdocs.identity.models import (
     LibraryCreationPolicy,
     LibraryRole,
     SignInPolicy,
-    default_library_role_rule,
 )
 from exactdocs.identity.ports.driven import (
     AccessAssertionVerifier,
@@ -80,12 +79,12 @@ from exactdocs.identity.ports.driving import (
     UnlinkProvider,
 )
 from exactdocs.identity.use_cases import (
-    AccountOperations,
-    ExternalOperations,
-    LibraryOperations,
-    RoleRuleOperations,
+    AccountUseCases,
+    ExternalSignInUseCases,
+    LibraryUseCases,
     RoleRules,
-    SignInOperations,
+    RoleRuleUseCases,
+    SignInUseCases,
 )
 from exactdocs_kernel import Clock
 
@@ -255,11 +254,9 @@ class IdentityModule:
             stored=role_rules,
             library_creation=library_creation,
             private=private_libraries,
-            default_role=None
-            if default_library_role is None
-            else default_library_role_rule(default_library_role),
+            default_library_role=default_library_role,
         )
-        sign_in_ops = SignInOperations.build(
+        sign_in_group = SignInUseCases.build(
             repository=repository,
             sessions=sessions,
             tokens=tokens,
@@ -271,7 +268,7 @@ class IdentityModule:
             access_verifier=access_verifier,
             access_policy=access_policy,
         )
-        account_ops = AccountOperations.build(
+        account_group = AccountUseCases.build(
             repository=repository,
             sessions=sessions,
             tokens=tokens,
@@ -280,10 +277,10 @@ class IdentityModule:
             externals=externals,
             preferences=preferences,
             clock=clock,
-            authenticate=sign_in_ops.authenticate,
+            authenticate=sign_in_group.authenticate,
             rules=rules,
         )
-        external_ops = ExternalOperations.build(
+        external_group = ExternalSignInUseCases.build(
             providers=providers,
             policies=policies,
             attempts=attempts,
@@ -292,10 +289,10 @@ class IdentityModule:
             sessions=sessions,
             box=box,
             clock=clock,
-            identify_caller=sign_in_ops.identify_caller,
+            identify_caller=sign_in_group.identify_caller,
             rules=rules,
         )
-        role_rule_ops = RoleRuleOperations.build(
+        role_rule_group = RoleRuleUseCases.build(
             repository=repository,
             externals=externals,
             library_grants=library_grants,
@@ -304,7 +301,7 @@ class IdentityModule:
             rules=rules,
             library_creation=library_creation,
         )
-        library_ops = LibraryOperations.build(
+        library_group = LibraryUseCases.build(
             repository=repository,
             externals=externals,
             library_grants=library_grants,
@@ -314,49 +311,49 @@ class IdentityModule:
             private_libraries=private_libraries,
         )
         return cls(
-            get_setup_state=sign_in_ops.get_setup_state,
-            create_first_admin=sign_in_ops.create_first_admin,
-            authenticate=sign_in_ops.authenticate,
-            sign_in=sign_in_ops.sign_in,
-            sign_out=sign_in_ops.sign_out,
-            identify_caller=sign_in_ops.identify_caller,
-            identify_access_caller=sign_in_ops.identify_access_caller,
-            get_session_state=sign_in_ops.get_session_state,
-            reset_password=account_ops.reset_password,
-            change_password=account_ops.change_password,
-            list_users=account_ops.list_users,
-            create_user=account_ops.create_user,
-            set_user_disabled=account_ops.set_user_disabled,
-            create_token=account_ops.create_token,
-            login_for_token=account_ops.login_for_token,
-            list_tokens=account_ops.list_tokens,
-            list_all_tokens=account_ops.list_all_tokens,
-            revoke_token=account_ops.revoke_token,
-            identify_token=sign_in_ops.identify_token,
-            identify_external_token=external_ops.identify_external_token,
-            start_external_sign_in=external_ops.start_external_sign_in,
-            finish_external_sign_in=external_ops.finish_external_sign_in,
-            get_provider_icon=external_ops.get_provider_icon,
-            list_account_providers=external_ops.list_account_providers,
-            start_account_link=external_ops.start_account_link,
-            unlink_provider=external_ops.unlink_provider,
-            revalidate_external_accounts=external_ops.revalidate_external_accounts,
-            can_create_library=role_rule_ops.can_create_library,
-            get_memberships=role_rule_ops.get_memberships,
-            resolve_library_roles=role_rule_ops.resolve_library_roles,
-            claim_library=library_ops.claim_library,
-            drop_library_grants=library_ops.drop_library_grants,
-            mark_library_private=library_ops.mark_library_private,
-            list_role_rules=role_rule_ops.list_role_rules,
-            add_role_rule=role_rule_ops.add_role_rule,
-            remove_role_rule=role_rule_ops.remove_role_rule,
-            grant_library_role=library_ops.grant_library_role,
-            revoke_library_role=library_ops.revoke_library_role,
-            list_library_grants=library_ops.list_library_grants,
-            list_library_access_log=library_ops.list_library_access_log,
-            list_access_log=library_ops.list_access_log,
-            transfer_library=library_ops.transfer_library,
-            get_preferences=account_ops.get_preferences,
-            save_preferences=account_ops.save_preferences,
-            find_leaderboard_people=account_ops.find_leaderboard_people,
+            get_setup_state=sign_in_group.get_setup_state,
+            create_first_admin=sign_in_group.create_first_admin,
+            authenticate=sign_in_group.authenticate,
+            sign_in=sign_in_group.sign_in,
+            sign_out=sign_in_group.sign_out,
+            identify_caller=sign_in_group.identify_caller,
+            identify_access_caller=sign_in_group.identify_access_caller,
+            get_session_state=sign_in_group.get_session_state,
+            reset_password=account_group.reset_password,
+            change_password=account_group.change_password,
+            list_users=account_group.list_users,
+            create_user=account_group.create_user,
+            set_user_disabled=account_group.set_user_disabled,
+            create_token=account_group.create_token,
+            login_for_token=account_group.login_for_token,
+            list_tokens=account_group.list_tokens,
+            list_all_tokens=account_group.list_all_tokens,
+            revoke_token=account_group.revoke_token,
+            identify_token=sign_in_group.identify_token,
+            identify_external_token=external_group.identify_external_token,
+            start_external_sign_in=external_group.start_external_sign_in,
+            finish_external_sign_in=external_group.finish_external_sign_in,
+            get_provider_icon=external_group.get_provider_icon,
+            list_account_providers=external_group.list_account_providers,
+            start_account_link=external_group.start_account_link,
+            unlink_provider=external_group.unlink_provider,
+            revalidate_external_accounts=external_group.revalidate_external_accounts,
+            can_create_library=role_rule_group.can_create_library,
+            get_memberships=role_rule_group.get_memberships,
+            resolve_library_roles=role_rule_group.resolve_library_roles,
+            claim_library=library_group.claim_library,
+            drop_library_grants=library_group.drop_library_grants,
+            mark_library_private=library_group.mark_library_private,
+            list_role_rules=role_rule_group.list_role_rules,
+            add_role_rule=role_rule_group.add_role_rule,
+            remove_role_rule=role_rule_group.remove_role_rule,
+            grant_library_role=library_group.grant_library_role,
+            revoke_library_role=library_group.revoke_library_role,
+            list_library_grants=library_group.list_library_grants,
+            list_library_access_log=library_group.list_library_access_log,
+            list_access_log=library_group.list_access_log,
+            transfer_library=library_group.transfer_library,
+            get_preferences=account_group.get_preferences,
+            save_preferences=account_group.save_preferences,
+            find_leaderboard_people=account_group.find_leaderboard_people,
         )

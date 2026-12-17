@@ -1,14 +1,17 @@
 """The role rules in force: the configuration file's, then the stored ones."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
+from exactdocs.identity.constants import DEFAULT_LIBRARY_ROLE_RULE
 from exactdocs.identity.models import (
     LibraryCreationPolicy,
     LibraryRole,
     Memberships,
     Role,
     RoleRule,
+    RuleGrant,
+    RuleSource,
     SignInPolicy,
     instance_role_by_rules,
     rule_matches,
@@ -29,8 +32,28 @@ class RoleRules:
     private: PrivateLibraries | None = None
     """Which libraries are private; ``None`` treats every library as private, so a rule for
     every library reaches none (fails closed)."""
-    default_role: RoleRule | None = None
-    """``[auth].default_library_role`` as a rule matching every account; ``None`` when unset."""
+    default_library_role: LibraryRole | None = None
+    """``[auth].default_library_role``; ``None`` when unset. Only ``viewer`` makes a usable rule."""
+    default_role: RoleRule | None = field(init=False, default=None)
+    """``[auth].default_library_role`` as a read-only rule matching every account, for every
+    library that is not private; ``None`` when unset."""
+
+    def __post_init__(self) -> None:
+        """Build ``default_role`` here, so a default role other than ``viewer`` stops the start.
+
+        Building the rule refuses any other role (``InvalidRoleRuleError``).
+        """
+        if self.default_library_role is None:
+            return
+        rule = RoleRule(
+            id=DEFAULT_LIBRARY_ROLE_RULE,
+            provider=None,
+            source=RuleSource.EVERYONE,
+            value="",
+            grant=RuleGrant(self.default_library_role.value),
+            configured=True,
+        )
+        object.__setattr__(self, "default_role", rule)  # frozen: set once, here
 
     def configured(self) -> list[RoleRule]:
         """Return the providers', creation and default role rules.

@@ -1,4 +1,4 @@
-"""The library-role ports, built together so ``IdentityModule.build`` names one module for them."""
+"""The library-role use cases, built together with the adapters and shared parts they need."""
 
 from dataclasses import dataclass
 from typing import Self
@@ -42,7 +42,7 @@ from exactdocs_kernel import Clock
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class LibraryOperations:
+class LibraryUseCases:
     """Who holds a role on a library, from its creation to its removal, and the access log."""
 
     claim_library: ClaimLibrary

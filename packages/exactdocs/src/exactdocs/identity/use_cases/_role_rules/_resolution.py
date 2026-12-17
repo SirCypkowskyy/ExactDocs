@@ -44,28 +44,6 @@ def sign_in_rules(
     return SignInRules(configured=tuple(rules.configured()), policies=rules.policies)
 
 
-async def policy_role(
-    rules: RoleRules | None, policy: SignInPolicy, claims: ExternalClaims
-) -> Role:
-    """Return the account role a provider's claims give: its ``admin_groups`` and the rules.
-
-    Args:
-        rules: The role rules in force; ``None`` for ``admin_groups`` alone.
-        policy: The provider's policy.
-        claims: The validated claims.
-
-    Returns:
-        ``admin`` or ``user``.
-    """
-    if rules is None:
-        return policy.role_for(claims.groups)
-    return await rules.instance_role(
-        Memberships(
-            provider=policy.name, groups=policy.stored_groups(claims.groups), roles=claims.roles
-        )
-    )
-
-
 async def caller_memberships(
     accounts: AccountRepository,
     externals: ExternalIdentityRepository,
@@ -142,7 +120,7 @@ async def library_roles(
         wanted, account_id=AccountId(account_id), groups=memberships.groups
     ):
         held.setdefault(grant.library, []).append(grant)
-    roles = {library: role for library, found in held.items() if (role := effective_role(found))}
+    roles = {library: role for library, found in held.items() if (role := _effective_role(found))}
     if rules is not None:
         for library, role in (await rules.library_roles(memberships, wanted)).items():
             if library not in roles or role.rank > roles[library].rank:
@@ -150,7 +128,7 @@ async def library_roles(
     return roles
 
 
-def effective_role(grants: Iterable[LibraryGrant]) -> LibraryRole | None:
+def _effective_role(grants: Iterable[LibraryGrant]) -> LibraryRole | None:
     """Return the highest role of the grants.
 
     Args:

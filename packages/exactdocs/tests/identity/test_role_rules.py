@@ -58,7 +58,6 @@ from exactdocs.identity.models import (
     RuleGrant,
     RuleSource,
     SignInPolicy,
-    default_library_role_rule,
     rule_matches,
 )
 from exactdocs.identity.module import IdentityModule
@@ -710,7 +709,7 @@ async def local_user(world: World, username: str = "bob") -> str:
 @pytest.mark.parametrize("role", [LibraryRole.CONTRIBUTOR, LibraryRole.ADMIN, LibraryRole.CREATOR])
 def test_the_default_role_is_only_ever_viewer(role: LibraryRole) -> None:
     with pytest.raises((InvalidRoleRuleError, ValueError)):
-        default_library_role_rule(role)
+        RoleRules(policies={}, default_library_role=role)
 
 
 @pytest.mark.parametrize(
@@ -737,7 +736,8 @@ def test_only_the_default_role_matches_every_account(rule: dict[str, Any]) -> No
 
 
 def test_the_default_role_matches_local_and_every_providers_accounts() -> None:
-    rule = default_library_role_rule(LibraryRole.VIEWER)
+    rule = RoleRules(policies={}, default_library_role=LibraryRole.VIEWER).default_role
+    assert rule is not None
     for provider in (None, "corp", "cloudflare-access", "unconfigured"):
         assert rule_matches(rule, Memberships(provider=provider), {"corp": corp()})
 
@@ -860,14 +860,14 @@ class NoStoredRules:
 
 
 async def test_a_local_account_is_matched_without_reading_the_stored_rules() -> None:
-    default = default_library_role_rule(LibraryRole.VIEWER)
-    rules = RoleRules(policies={}, stored=NoStoredRules(), default_role=default)
+    rules = RoleRules(policies={}, stored=NoStoredRules(), default_library_role=LibraryRole.VIEWER)
+    default = rules.default_role
 
     assert await rules.matching(Memberships(provider=None)) == [default]
 
 
 async def test_without_the_private_libraries_port_the_default_role_reaches_nothing() -> None:
-    rules = RoleRules(policies={}, default_role=default_library_role_rule(LibraryRole.VIEWER))
+    rules = RoleRules(policies={}, default_library_role=LibraryRole.VIEWER)
 
     assert await rules.library_roles(Memberships(provider=None), {DOCS}) == {}
     assert await rules.reaching(DOCS) == []

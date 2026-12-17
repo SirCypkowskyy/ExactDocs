@@ -1,4 +1,4 @@
-"""The external sign-in ports, built together so ``IdentityModule.build`` names one module."""
+"""The external sign-in use cases, built together with the adapters and parts they share."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -29,6 +29,7 @@ from exactdocs.identity.use_cases._external._attempts import (
     StartExternalSignInUseCase,
 )
 from exactdocs.identity.use_cases._external._callback import FinishExternalSignInUseCase
+from exactdocs.identity.use_cases._external._identities import IdentityAccounts
 from exactdocs.identity.use_cases._external._links import (
     GetProviderIconUseCase,
     ListAccountProvidersUseCase,
@@ -43,7 +44,7 @@ from exactdocs_kernel import Clock
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ExternalOperations:
+class ExternalSignInUseCases:
     """Sign-in through identity providers, the identities linked to an account, and their checks."""
 
     identify_external_token: IdentifyExternalToken
@@ -115,9 +116,15 @@ class ExternalOperations:
                 externals=externals,
                 sessions=sessions,
                 identify_caller=identify_caller,
-                box=box,
                 clock=clock,
-                rules=rules,
+                identities=IdentityAccounts(
+                    accounts=repository,
+                    externals=externals,
+                    sessions=sessions,
+                    box=box,
+                    clock=clock,
+                    rules=rules,
+                ),
             ),
             get_provider_icon=GetProviderIconUseCase(policies=policies),
             list_account_providers=ListAccountProvidersUseCase(

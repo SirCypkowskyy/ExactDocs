@@ -4,6 +4,7 @@ The provider is a scripted fake that trusts any code (the OIDC adapter's own che
 ``test_oidc_provider.py``), so each check of the flow is proved on its own here.
 """
 
+import sys
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
@@ -87,8 +88,6 @@ from exactdocs.identity.models import (
 from exactdocs.identity.module import IdentityModule
 from exactdocs.identity.ports import AccountRepository, ExternalIdentityRepository
 from exactdocs.identity.ports.driven import LinkOutcome
-from exactdocs.identity.use_cases._external import _tokens as external_tokens
-from exactdocs.identity.use_cases._external._flow import safe_return_to
 from exactdocs.identity.use_cases._usernames import username_candidates
 from exactdocs_kernel import SealedTextUnreadableError
 
@@ -403,8 +402,13 @@ async def test_expired_attempts_are_pruned_when_another_starts(world: World) -> 
         ("/" + "a" * 5000, "/"),
     ],
 )
-def test_return_to_is_a_path_on_this_server_only(raw: str | None, expected: str) -> None:
-    assert safe_return_to(raw) == expected
+async def test_return_to_is_a_path_on_this_server_only(
+    world: World, raw: str | None, expected: str
+) -> None:
+    await start(world, return_to=raw)
+
+    [attempt] = world.attempts.attempts.values()
+    assert attempt.return_to == expected
 
 
 # ---------------------------------------------------------------- accounts
@@ -1092,7 +1096,9 @@ class StrictAccountSummary(AccountSummary):
 async def test_oauth_sign_in_hands_the_role_over_as_an_enum_member(
     monkeypatch: pytest.MonkeyPatch, linked: bool
 ) -> None:
-    monkeypatch.setattr(external_tokens, "AccountSummary", StrictAccountSummary)
+    for name, module in list(sys.modules.items()):
+        if name.startswith("exactdocs.identity.use_cases") and hasattr(module, "AccountSummary"):
+            monkeypatch.setattr(module, "AccountSummary", StrictAccountSummary)
     world = build()
     world.provider.add("u-1", "alice", "exactdocs-admins")
     if linked:

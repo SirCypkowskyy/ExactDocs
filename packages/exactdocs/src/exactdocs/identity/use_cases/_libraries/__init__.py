@@ -4,6 +4,7 @@ from exactdocs.identity.use_cases._libraries._access_log import (
     ListAccessLogUseCase,
     ListLibraryAccessLogUseCase,
 )
+from exactdocs.identity.use_cases._libraries._assembly import LibraryUseCases
 from exactdocs.identity.use_cases._libraries._grants import (
     GrantLibraryRoleUseCase,
     ListLibraryGrantsUseCase,
@@ -15,14 +16,13 @@ from exactdocs.identity.use_cases._libraries._lifecycle import (
     DropLibraryGrantsUseCase,
     MarkLibraryPrivateUseCase,
 )
-from exactdocs.identity.use_cases._libraries._operations import LibraryOperations
 from exactdocs.identity.use_cases._libraries._sharing import Sharing
 
 __all__ = [
     "ClaimLibraryUseCase",
     "DropLibraryGrantsUseCase",
     "GrantLibraryRoleUseCase",
-    "LibraryOperations",
+    "LibraryUseCases",
     "ListAccessLogUseCase",
     "ListLibraryAccessLogUseCase",
     "ListLibraryGrantsUseCase",
