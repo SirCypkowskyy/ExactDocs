@@ -1,4 +1,6 @@
-from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable, Iterable
+"""Build the HTTP application and its REST, MCP and web routes."""
+
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import Annotated, Any
@@ -622,8 +624,9 @@ def _mount_mcp(app: FastAPI, mcp_app: Starlette, served: ASGIApp) -> None:
         mcp_app: FastMCP's Streamable HTTP app, for its routes.
         served: What serves them: the MCP app, maybe wrapped.
     """
-    for path in _route_paths(mcp_app.routes):
-        app.router.routes.append(Route(path, endpoint=served))
+    for route in mcp_app.routes:
+        if isinstance(path := getattr(route, "path", None), str):
+            app.router.routes.append(Route(path, endpoint=served))
     app.router.routes.append(
         Route(f"{MCP_PATH}/", endpoint=_RewritePath(app=served, path=MCP_PATH))
     )
@@ -640,18 +643,6 @@ def _operation_id(route: APIRoute) -> str:
     """
     tag = route.tags[0] if route.tags else "default"
     return f"{tag}-{route.name}"
-
-
-def _route_paths(routes: Iterable[object]) -> list[str]:
-    """List the paths of the routes that have one.
-
-    Args:
-        routes: An app's routes.
-
-    Returns:
-        Their paths, in order.
-    """
-    return [path for route in routes if isinstance(path := getattr(route, "path", None), str)]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

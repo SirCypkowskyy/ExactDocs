@@ -589,13 +589,10 @@ packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	VectorStoreSt
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	duplicate-export	MAX_NAME	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	duplicate-export	MAX_PATH	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	module-size	lines	2437
-packages/exactdocs/src/exactdocs/retrieval/errors.py	class-helper	_data	1
-packages/exactdocs/src/exactdocs/retrieval/errors.py	class-helper	_headings	1
-packages/exactdocs/src/exactdocs/retrieval/errors.py	documented-enum	ConfiguredModeRuleError.__init__.kind	1
-packages/exactdocs/src/exactdocs/retrieval/errors.py	documented-enum	ThinkingUnsupportedError.__init__.role	1
-packages/exactdocs/src/exactdocs/retrieval/errors.py	documented-enum	UnknownModeRuleError.__init__.kind	1
-packages/exactdocs/src/exactdocs/retrieval/errors.py	module-size	lines	666
-packages/exactdocs/src/exactdocs/retrieval/errors.py	wrong-declaration	MovedSection	1
+packages/exactdocs/src/exactdocs/retrieval/errors/_chunks.py	wrong-declaration	MovedSection	1	packages/exactdocs/src/exactdocs/retrieval/errors.py
+packages/exactdocs/src/exactdocs/retrieval/errors/_providers.py	documented-enum	ThinkingUnsupportedError.__init__.role	1	packages/exactdocs/src/exactdocs/retrieval/errors.py
+packages/exactdocs/src/exactdocs/retrieval/errors/_requests.py	documented-enum	ConfiguredModeRuleError.__init__.kind	1	packages/exactdocs/src/exactdocs/retrieval/errors.py
+packages/exactdocs/src/exactdocs/retrieval/errors/_requests.py	documented-enum	UnknownModeRuleError.__init__.kind	1	packages/exactdocs/src/exactdocs/retrieval/errors.py
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_fusion.py	class-helper	_convex_ranks	1	packages/exactdocs/src/exactdocs/retrieval/models.py
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_fusion.py	class-helper	_fused_ranks	1	packages/exactdocs/src/exactdocs/retrieval/models.py
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_fusion.py	class-helper	_scaled	1	packages/exactdocs/src/exactdocs/retrieval/models.py
