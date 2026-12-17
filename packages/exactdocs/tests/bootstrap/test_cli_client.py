@@ -225,7 +225,12 @@ def test_the_client_modules_stay_free_of_the_server() -> None:
 
 
 def test_the_helpers_of_the_remote_commands_stay_free_of_the_server() -> None:
-    for helper in (commands._session, commands._credential, commands._call, commands._api):  # ruff: ignore[private-member-access]
+    for helper in (
+        commands.remote.login._session,  # ruff: ignore[private-member-access]
+        commands.remote.login._credential,  # ruff: ignore[private-member-access]
+        commands.remote.options._call,  # ruff: ignore[private-member-access]
+        commands.remote.options._api,  # ruff: ignore[private-member-access]
+    ):
         source = inspect.getsource(helper)
         for forbidden in ("Container", "Settings", "_build(", "_run(", "sqlalchemy"):
             assert forbidden not in source, helper.__name__

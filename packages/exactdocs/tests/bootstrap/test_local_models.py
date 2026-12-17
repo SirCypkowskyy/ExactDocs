@@ -382,7 +382,9 @@ def test_the_pull_command_reports_each_model_and_fails_when_one_failed(
     monkeypatch.setenv("EXACTDOCS_MODELS_DIR", str(tmp_path))
     hub = FakeHub(models_dir)
     monkeypatch.setattr(
-        commands, "pull_models", lambda models, into, **_: pull(models, into, download=hub)
+        commands.local.models,
+        "pull_models",
+        lambda models, into, **_: pull(models, into, download=hub),
     )
 
     with pytest.raises(SystemExit) as exited:
@@ -404,7 +406,7 @@ def test_the_pull_command_pulls_the_two_defaults_when_none_is_named(
     monkeypatch.setenv("EXACTDOCS_MODELS_DIR", str(tmp_path))
     asked: list[Sequence[str]] = []
     monkeypatch.setattr(
-        commands, "pull_models", lambda models, _into, **_: asked.append(models) or []
+        commands.local.models, "pull_models", lambda models, _into, **_: asked.append(models) or []
     )
 
     commands.app(["models", "pull"], exit_on_error=False, result_action="return_value")
