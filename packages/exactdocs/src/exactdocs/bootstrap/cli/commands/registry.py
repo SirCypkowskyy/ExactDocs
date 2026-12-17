@@ -3,7 +3,24 @@
 from cyclopts import App
 
 from exactdocs import __version__
-from exactdocs.bootstrap.cli.commands import constants
+from exactdocs.bootstrap.cli.commands.constants import (
+    ADD_HELP,
+    AI_CHECK_HELP,
+    AI_ESTIMATE_HELP,
+    AI_MODES_ALLOW_HELP,
+    AI_MODES_LIST_HELP,
+    AI_MODES_RESET_HELP,
+    BACKUP_HELP,
+    INDEX_CHECK_HELP,
+    INDEX_REBUILD_HELP,
+    JOBS_CANCEL_HELP,
+    LOGIN_HELP,
+    MODELS_PULL_HELP,
+    MOVE_TO_POSTGRESQL_HELP,
+    REINDEX_HELP,
+    RESTORE_HELP,
+    SOURCES_EXPORT_HELP,
+)
 
 app = App(name="exactdocs", version=__version__, help="Version-accurate docs for AI agents.")
 
@@ -23,7 +40,7 @@ app.command(
 )
 app.command(
     "exactdocs.bootstrap.cli.commands.remote.auth:login",
-    help=constants.LOGIN_HELP,
+    help=LOGIN_HELP,
 )
 app.command(
     "exactdocs.bootstrap.cli.commands.remote.auth:logout",
@@ -31,7 +48,7 @@ app.command(
 )
 app.command(
     "exactdocs.bootstrap.cli.commands.remote.catalog:add",
-    help=constants.ADD_HELP,
+    help=ADD_HELP,
 )
 app.command(
     "exactdocs.bootstrap.cli.commands.remote.catalog:libraries",
@@ -70,7 +87,7 @@ jobs = App(name="jobs", help="Background jobs: imports, syncs, re-processing, em
 app.command(jobs)
 jobs.command(
     "exactdocs.bootstrap.cli.commands.remote.jobs:jobs_cancel",
-    help=constants.JOBS_CANCEL_HELP,
+    help=JOBS_CANCEL_HELP,
     name="cancel",
 )
 
@@ -92,7 +109,7 @@ sources.command(
 )
 sources.command(
     "exactdocs.bootstrap.cli.commands.remote.sources:sources_export",
-    help=constants.SOURCES_EXPORT_HELP,
+    help=SOURCES_EXPORT_HELP,
     name="export",
 )
 
@@ -153,7 +170,7 @@ user.command(
 )
 app.command(
     "exactdocs.bootstrap.cli.commands.local.indexes:reindex",
-    help=constants.REINDEX_HELP,
+    help=REINDEX_HELP,
 )
 
 index = App(
@@ -164,12 +181,12 @@ index = App(
 app.command(index)
 index.command(
     "exactdocs.bootstrap.cli.commands.local.indexes:index_check",
-    help=constants.INDEX_CHECK_HELP,
+    help=INDEX_CHECK_HELP,
     name="check",
 )
 index.command(
     "exactdocs.bootstrap.cli.commands.local.indexes:index_rebuild",
-    help=constants.INDEX_REBUILD_HELP,
+    help=INDEX_REBUILD_HELP,
     name="rebuild",
 )
 
@@ -178,12 +195,12 @@ ai = App(name="ai", help="AI providers and model roles (local: reads this server
 app.command(ai)
 ai.command(
     "exactdocs.bootstrap.cli.commands.local.ai:ai_check",
-    help=constants.AI_CHECK_HELP,
+    help=AI_CHECK_HELP,
     name="check",
 )
 ai.command(
     "exactdocs.bootstrap.cli.commands.local.ai:ai_estimate",
-    help=constants.AI_ESTIMATE_HELP,
+    help=AI_ESTIMATE_HELP,
     name="estimate",
 )
 
@@ -195,18 +212,18 @@ ai_modes = App(
 ai.command(ai_modes)
 ai_modes.command(
     "exactdocs.bootstrap.cli.commands.local.ai_modes:ai_modes_list",
-    help=constants.AI_MODES_LIST_HELP,
+    help=AI_MODES_LIST_HELP,
     name="list",
 )
 ai_modes.command(
     "exactdocs.bootstrap.cli.commands.local.ai_modes:ai_modes_allow",
-    help=constants.AI_MODES_ALLOW_HELP,
+    help=AI_MODES_ALLOW_HELP,
     name="allow",
     usage="Usage: exactdocs ai modes allow [OPTIONS] MODE...",
 )
 ai_modes.command(
     "exactdocs.bootstrap.cli.commands.local.ai_modes:ai_modes_reset",
-    help=constants.AI_MODES_RESET_HELP,
+    help=AI_MODES_RESET_HELP,
     name="reset",
 )
 
@@ -218,19 +235,19 @@ models = App(
 app.command(models)
 models.command(
     "exactdocs.bootstrap.cli.commands.local.models:models_pull",
-    help=constants.MODELS_PULL_HELP,
+    help=MODELS_PULL_HELP,
     name="pull",
     usage="Usage: exactdocs models pull [MODEL...]",
 )
 app.command(
     "exactdocs.bootstrap.cli.commands.local.storage:backup",
-    help=constants.BACKUP_HELP,
+    help=BACKUP_HELP,
 )
 app.command(
     "exactdocs.bootstrap.cli.commands.local.storage:restore",
-    help=constants.RESTORE_HELP,
+    help=RESTORE_HELP,
 )
 app.command(
     "exactdocs.bootstrap.cli.commands.local.storage:move_to_postgresql",
-    help=constants.MOVE_TO_POSTGRESQL_HELP,
+    help=MOVE_TO_POSTGRESQL_HELP,
 )
