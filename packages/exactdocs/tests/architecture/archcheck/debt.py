@@ -130,7 +130,7 @@ def check_changes(
         before: Trusted base measurements.
         previous: Origins already reviewed in the base.
         after: Current measurements.
-        transfers: Origins declared in the change.
+        transfers: Origins declared in the change, also on a leftover's own rows (``source``).
         existing: Paths present in the base tree.
 
     Raises:
@@ -142,7 +142,9 @@ def check_changes(
             if value > before[key]:
                 message = f"debt grew {key}: {before[key]} -> {value}"
                 raise ValueError(message)
-            if key in transfers and transfers[key] != previous.get(key):
+            if transfers.get(key, previous.get(key)) != previous.get(key) and key != source(
+                key, transfers[key], before, previous, existing
+            ):
                 message = f"unexpected transfer on existing debt {key}"
                 raise ValueError(message)
             continue
@@ -161,7 +163,7 @@ def source(key: Key, origin: str, before: Entries, previous: Transfers, existing
     """Find the base row a transfer consumes: the one at the declared path, if the base has it.
 
     Otherwise, if the declared module is gone from the base tree, it is the row of the same
-    rule and symbol on a leftover: a module directly in its package whose row names it.
+    rule and symbol on a leftover: a module directly in its package whose row names it or none.
 
     Args:
         key: The new finding.
@@ -180,7 +182,7 @@ def source(key: Key, origin: str, before: Entries, previous: Transfers, existing
     if declared in before or origin in existing:
         return declared
     package = PurePosixPath(origin).with_suffix("")
-    found = [k for k in before if k[1:] == key[1:] and previous.get(k) == origin]
+    found = [k for k in before if k[1:] == key[1:] and previous.get(k) in {origin, None}]
     found = [k for k in found if PurePosixPath(k[0]).parent == package]
     if len(found) > 1:
         message = f"invalid transfer {declared} -> {key}: rows on {found} match"

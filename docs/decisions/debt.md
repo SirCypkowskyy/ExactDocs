@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859, #869, #870, #871, #872, #893, #916, #950 |
+| **Issue** | #806, #859, #869, #870, #871, #872, #893, #916, #950, #961 |
 
 ## Context
 
@@ -140,6 +140,18 @@ not fail. On GitHub both show as warnings on the file and in the job summary.
    `models.py`. If two leftovers hold one, the move is refused as ambiguous. The other
    conditions still apply: the destination is new and in the source's owner file, the row
    disappears at the source, one destination claims it and the excess does not grow.
+
+   A leftover can also come from a plain rename: `models.py` moved whole to
+   `models/_unsplit.py` while no row named `models.py`, so its rows have no fifth field
+   (#961, identity's models in #944). A row with no fifth field on a leftover is found the same
+   way as one that names `models.py`. When only some rows move, give the rows that stay on the
+   leftover `models.py` as their fifth field in the same change. The release check against
+   main reads that rename as a split as soon as one row names `models.py`, and it finds the
+   remaining rows only through the field. A row already in the base can gain a fifth field
+   only this way: on a leftover of the module it names. The cost is that once `models.py`
+   is gone, any row with no fifth field directly in `models/` can move anywhere under
+   `models/`, even one that never came from `models.py`, such as an adopted row on a module
+   added later. Its source row still has to disappear and its excess still cannot grow.
 
    Keep `models.py` in the fifth field on every later move. The same row then finds its
    source against develop, where it sits on a leftover, and against main, which may still
