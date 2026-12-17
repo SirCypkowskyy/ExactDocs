@@ -80,7 +80,7 @@ def exposure(modules: list[Module], index: Index) -> Iterator[Violation]:
             users = importers.get(f"{module.name}.{name}", set())
             if len(users) == 1 and f"{module.name}.{name}" not in contracts:
                 user = index.files[next(iter(users))]
-                if not _kept_public(module, user, readers, name):
+                if not _kept_public(module, user):
                     yield from _single_importer(module, name, node, user)
         yield from _second_paths(module, index, readers[module.name], contracts)
 
@@ -139,29 +139,26 @@ def _functions(module: Module) -> Iterator[tuple[str, ast.stmt]]:
                 yield name, node
 
 
-def _kept_public(
-    module: Module, user: Module, readers: dict[str, dict[str, set[str]]], name: str
-) -> bool:
+def _kept_public(module: Module, user: Module) -> bool:
     """Tell whether a function in a private module has to stay public for its only importer.
 
     Args:
         module: Defining module.
         user: The only importer.
-        readers: Modules that read each name from each module.
-        name: Public name of the function.
 
     Returns:
-        Whether the package that holds the outermost private part of the path either
-        contains the importer or hands it the name from its ``__init__``. ``private-symbol``
-        forbids a private name across modules, and a package is used through its interface.
+        Whether the package that holds the outermost private part of the path contains the
+        importer. ``private-symbol`` forbids a private name across modules, so the function
+        needs its public name there. An importer outside that package counts, whether it
+        reads the function through the package ``__init__`` or not: an ``__init__`` that
+        re-exports a module renamed behind it would otherwise hide the importer (#932).
     """
     parts = module.name.split(".")
     hidden = [position for position, part in enumerate(parts) if is_private(part)]
     if not hidden:
         return False
     holder = ".".join(parts[: hidden[0]])
-    inside = user.name == holder or user.name.startswith(holder + ".")
-    return inside or user.name in readers[holder].get(name, ())
+    return user.name == holder or user.name.startswith(holder + ".")
 
 
 def _single_importer(
