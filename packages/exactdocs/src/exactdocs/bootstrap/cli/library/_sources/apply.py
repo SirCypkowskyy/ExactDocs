@@ -11,7 +11,7 @@ from exactdocs.bootstrap.cli.constants import (
     SOURCES_SECONDS_PER_LIBRARY,
     TIMEOUT_SECONDS,
 )
-from exactdocs.bootstrap.cli.library._errors.sources_failed import SourcesFailedError
+from exactdocs.bootstrap.cli.library._errors import SourcesFailedError
 from exactdocs.bootstrap.cli.library._output import dump, say, say_table, to_stderr
 from exactdocs.bootstrap.cli.library._sources.read import read_sources
 

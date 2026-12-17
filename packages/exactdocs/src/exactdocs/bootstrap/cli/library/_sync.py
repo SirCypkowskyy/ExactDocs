@@ -17,7 +17,7 @@ from exactdocs.bootstrap.cli.constants import (
     WAIT_SECONDS,
 )
 from exactdocs.bootstrap.cli.library._catalog import library_path
-from exactdocs.bootstrap.cli.library._errors.import_failed import ImportFailedError
+from exactdocs.bootstrap.cli.library._errors import ImportFailedError
 from exactdocs.bootstrap.cli.library._jobs import finished, wait_for_job
 from exactdocs.bootstrap.cli.library._output import dump, say, say_table, to_stderr
 

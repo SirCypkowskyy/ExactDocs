@@ -15,7 +15,7 @@ from exactdocs.bootstrap.cli.client import (
 )
 from exactdocs.bootstrap.cli.constants import UNFINISHED_IMPORTS
 from exactdocs.bootstrap.cli.library._catalog import all_libraries, library_path
-from exactdocs.bootstrap.cli.library._errors.usage import UsageError
+from exactdocs.bootstrap.cli.library._errors import UsageError
 from exactdocs.bootstrap.cli.library._output import say, to_stderr
 from exactdocs.bootstrap.cli.library._sources.document import sources_document
 from exactdocs.bootstrap.cli.library._sources.entry import count, source_entry

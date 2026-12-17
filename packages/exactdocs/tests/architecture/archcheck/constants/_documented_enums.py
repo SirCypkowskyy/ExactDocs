@@ -67,7 +67,9 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "bootstrap/cli/library/_catalog:removal_prompt.target": (
         "`/owner/repo` and `/owner/repo/ref` are forms of an ID"
     ),
-    "bootstrap/cli/library/_catalog:remove.target": "`/owner/repo` and `/owner/repo/ref` are forms of an ID",
+    "bootstrap/cli/library/_catalog:remove.target": (
+        "`/owner/repo` and `/owner/repo/ref` are forms of an ID"
+    ),
     "bootstrap/storage/database:shown_url.return": (
         "any URL; the quoted values are the keys it drops"
     ),

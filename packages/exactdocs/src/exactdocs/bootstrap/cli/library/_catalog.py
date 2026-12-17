@@ -14,7 +14,7 @@ from exactdocs.bootstrap.cli.constants import (
     MAX_REFS_SHOWN,
     PAGE,
 )
-from exactdocs.bootstrap.cli.library._errors.usage import UsageError
+from exactdocs.bootstrap.cli.library._errors import UsageError
 from exactdocs.bootstrap.cli.library._output import dump, say, say_table, to_stderr
 
 

@@ -27,6 +27,7 @@ from exactdocs.bootstrap.cli.library import (
     unfinished_note,
 )
 from exactdocs.bootstrap.cli.library._sources import export as source_export
+from exactdocs.bootstrap.cli.library._sources.export import _write_stdout
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
@@ -303,7 +304,7 @@ def test_stdout_gets_utf_8_whatever_its_encoding(monkeypatch: pytest.MonkeyPatch
     raw = io.BytesIO()
     monkeypatch.setattr(sys, "stdout", io.TextIOWrapper(raw, encoding="ascii"))
 
-    source_export._write_stdout("title: Zürich ✓\n")
+    _write_stdout("title: Zürich ✓\n")
 
     assert raw.getvalue().decode("utf-8") == "title: Zürich ✓\n"
 

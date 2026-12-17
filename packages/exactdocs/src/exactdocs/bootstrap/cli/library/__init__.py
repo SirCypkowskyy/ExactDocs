@@ -1,6 +1,6 @@
 """What the library, docs and token commands do through ``ApiClient``, and how they print it.
 
-Kept apart from the ``commands`` package so the work can be tested against an in-process server. Everything a
+Kept apart from ``commands`` so the work can be tested against an in-process server. Everything a
 server (or a repository) sends is untrusted: human output goes through ``printable``, and JSON
 output is ``json.dumps`` with its default ASCII escaping, so no control character reaches a
 terminal either way.
@@ -18,10 +18,12 @@ from exactdocs.bootstrap.cli.library._catalog import (
     remove,
     split_target,
 )
-from exactdocs.bootstrap.cli.library._errors.import_failed import ImportFailedError
-from exactdocs.bootstrap.cli.library._errors.sources_failed import SourcesFailedError
-from exactdocs.bootstrap.cli.library._errors.status import exit_code
-from exactdocs.bootstrap.cli.library._errors.usage import UsageError
+from exactdocs.bootstrap.cli.library._errors import (
+    ImportFailedError,
+    SourcesFailedError,
+    UsageError,
+    exit_code,
+)
 from exactdocs.bootstrap.cli.library._files import read_secret
 from exactdocs.bootstrap.cli.library._imports import (
     add_library,
@@ -31,12 +33,16 @@ from exactdocs.bootstrap.cli.library._imports import (
 )
 from exactdocs.bootstrap.cli.library._jobs import cancel_job, wait_for_job
 from exactdocs.bootstrap.cli.library._output import dump, say, say_table, table, to_stderr
-from exactdocs.bootstrap.cli.library._sources.apply import apply_sources, plan_sources
-from exactdocs.bootstrap.cli.library._sources.document import sources_document
-from exactdocs.bootstrap.cli.library._sources.entry import source_entry
-from exactdocs.bootstrap.cli.library._sources.export import export_sources, unfinished_note
-from exactdocs.bootstrap.cli.library._sources.exported import ExportedLibrary
-from exactdocs.bootstrap.cli.library._sources.read import read_sources
+from exactdocs.bootstrap.cli.library._sources import (
+    ExportedLibrary,
+    apply_sources,
+    export_sources,
+    plan_sources,
+    read_sources,
+    source_entry,
+    sources_document,
+    unfinished_note,
+)
 from exactdocs.bootstrap.cli.library._sync import sync_library
 from exactdocs.bootstrap.cli.library._tokens import (
     create_token,

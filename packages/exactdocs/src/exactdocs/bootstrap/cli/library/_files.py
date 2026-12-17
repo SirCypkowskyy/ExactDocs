@@ -5,7 +5,7 @@ import stat
 
 from exactdocs.bootstrap.cli.client import printable
 from exactdocs.bootstrap.cli.constants import MAX_SECRET_BYTES
-from exactdocs.bootstrap.cli.library._errors.usage import UsageError
+from exactdocs.bootstrap.cli.library._errors import UsageError
 from exactdocs.bootstrap.cli.library._output import to_stderr
 
 
