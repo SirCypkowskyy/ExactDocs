@@ -1,4 +1,8 @@
-"""What an index holds: indexed manifests, entries, held versions and the stored format."""
+"""What an index holds: indexed manifests, entries, held versions and the stored format.
+
+Removed counts deletions and RebuiltVersions records what a rebuild wrote. ManifestStatus gives the
+catalog status of a manifest.
+"""
 
 from dataclasses import dataclass
 from datetime import datetime

@@ -1,4 +1,7 @@
-"""Embedding spaces and their vectors: specs, checks, coverage and the chunks still pending."""
+"""Embedding spaces and their vectors: specs, checks, coverage and the chunks still pending.
+
+Embedding jobs use EmbeddingSkip, EmbeddingSource, EmbeddedTexts and ManifestPaths.
+"""
 
 import math
 import struct
