@@ -1,4 +1,8 @@
-"""Local commands run without REST. Remote commands cannot reach the server through helpers."""
+"""Local commands run without REST. Remote commands cannot reach the server through helpers.
+
+This boundary applies between modules, and the console entry point (``entry.main``) still loads
+``Settings`` before dispatch by design (#538).
+"""
 
 import ast
 from collections import deque
@@ -62,6 +66,7 @@ def _dependencies(module: Module) -> Iterator[str]:
         for _, binding, source in imports(module, node):
             yield binding
             yield source
+        # Only literal module names count. Aliases, variables, name= and relative names pass.
         if (
             isinstance(node, ast.Call)
             and dotted(node.func) in {"import_module", "importlib.import_module", "__import__"}
