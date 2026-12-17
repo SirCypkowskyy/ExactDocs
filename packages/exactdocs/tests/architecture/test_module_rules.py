@@ -301,11 +301,26 @@ def test_flat_and_packaged_builders_count_every_input(path: str) -> None:
     )
 
 
+ENTRY_POINTS = {
+    ("builders/_builders.py", "builders"),
+    ("closed_sets/_documented_enums.py", "documented_enums"),
+    ("closed_sets/_text_aliases.py", "text_aliases"),
+    ("dependencies/_bridges.py", "bridges"),
+    ("dependencies/_exposure.py", "exposure"),
+    ("dependencies/_graph.py", "edges"),
+    ("shape/_package_layout.py", "package_layout"),
+    ("shape/_shape.py", "inspect_shape"),
+    ("source/_syntax.py", "attribute_docstrings"),
+    ("source/_syntax.py", "docstring_text"),
+}
+
+
 def test_new_checker_meets_its_own_rules() -> None:
-    """``single-importer`` is left out: ``report._analyze`` is the one caller of each rule.
+    """``single-importer`` reports only the pinned entry points, each called by ``report``.
 
     Every subpackage hands its rule to that orchestrator through its ``__init__``. Moving the
-    rules next to it would undo the subpackages, so the rule has nothing to say here (#932).
+    rules next to it would undo the subpackages, so these stay; any other function with one
+    importer is still reported (#932).
     """
     here = Path(__file__).parent
     files = {
@@ -315,6 +330,12 @@ def test_new_checker_meets_its_own_rules() -> None:
     assert files
     found = scan(files).diagnostics
     assert [d for d in found if d.rule != Rule.SINGLE_IMPORTER] == []
+    single = {
+        (d.path.removeprefix("packages/exactdocs/src/archcheck/"), d.symbol)
+        for d in found
+        if d.rule == Rule.SINGLE_IMPORTER
+    }
+    assert single == ENTRY_POINTS
 
 
 def test_bridge_aliases_resolve_under_the_consumer() -> None:

@@ -92,23 +92,34 @@ reported. A module split into a package behind a re-exporting `__init__` lost it
 Without a rule for this, the fixed checker would report them as new debt.
 
 When a change edits the checker, the check runs two checkers on the base tree: the base's
-own and the change's. The checker is `archcheck/` and `report_modules.py`. An edit to
-`archcheck/debt.py` alone measures nothing, because that module reports no finding. Both
-checkers run on one extract of the base commit: its sources under `packages/*/src`, its
-stored step type lists and its `web/scripts/constants.json`. Nothing comes from the
-change's working tree except the change's checker. What the change's checker finds beyond
-the base's own checker is base debt. Each such row counts on top of the base ledger, follows
-renames like any other base row, and may also be added or raised in a list in `adopted/`
-that the base already has. The ledger and the list are admitted from that one set. The job
-prints these rows before the comparison and adds them to the job summary, because nobody
-opens the log of a green job.
+own and the change's. Both run on one extract of the base commit: every `packages/*/src` and
+`packages/*/tests` directory and its `web/scripts/constants.json`. The base's checker finds
+its stored step type lists where its own settings put them, and the change's checker reads
+the same base copies. Nothing comes from the change's working tree except the change's
+checker. What the change's checker finds beyond the base's own checker is base debt. Each
+such row counts on top of the base ledger, follows renames like any other base row, and may
+also be added or raised in a list in `adopted/` that the base already has. The ledger and the
+list are admitted from that one set. The job prints these rows before the comparison and
+adds them to the job summary, because nobody opens the log of a green job.
+
+The change's checker is `archcheck/` and `report_modules.py`, and that is a rule for changes
+to it: they may import only modules under `archcheck/`, besides the standard library and
+installed packages. A helper added beside `report_modules.py` is not copied onto the base
+tree, so the run fails there. Put it under `archcheck/`. Any edit in those two places runs
+both checkers, `archcheck/debt.py` included.
 
 Nothing else is admitted. A finding that both checkers report is not base debt, even when
 the base ledger lacks it. That happens on develop when two changes that each passed merge
 without being checked together, and it stays new debt until someone pays it. A comment
 edited under `archcheck/` admits nothing, since both checkers then report the same. A
 finding that is new in the change, or larger than in the base tree, still fails. If either
-checker cannot measure the base tree, the check fails and names the base commit.
+checker cannot measure the base tree, the check fails and names the base commit and the
+checker.
+
+That last case covers a change that moves the stored step type lists and points the checker
+at their new place: the change's checker finds no lists in the base tree. Such a move takes
+two changes. The first adds the lists under their new names and leaves the old ones. The
+second switches the checker and deletes the old ones, and its base then has both.
 
 Closing a blind spot admits whatever entered through it, however recently, and the admitted
 rows look like any reviewed row afterwards. The printed list in the job is the review. In
@@ -116,13 +127,18 @@ rows look like any reviewed row afterwards. The printed list in the job is the r
 paths. The other two sat behind a layer's facade before that rule was adopted (#845 and
 #914 merged before #915).
 
-A base whose checker predates a rule finds none of that rule's findings, so against main the
-change's checker admits every finding of a newer rule that main's tree has. The lists in
-`adopted/` still bound the rows main does not have.
+A rule whose list in `adopted/` is in the change but not in the base admits nothing this
+way. A base whose checker predates a rule finds none of that rule's findings, so against
+main the change's checker would otherwise admit every finding of the rule in main's tree,
+listed or not. The list is the reviewed bound for such a rule, for the rows main has and
+the rows it lacks. Against main the two checkers therefore only add rows of rules main
+already records, such as a later fix to `misplaced-constant`, which develop admitted and
+which main would otherwise refuse as new debt at the release.
 
 So the PR that fixes the checker records the findings it brings back in the ledger, and in
-the rule's list while main lacks the rule. #932 added 19 rows to both and moved the list rows
-of six retrieval functions from `retrieval/models.py` to the modules that now hold them.
+the rule's list while main lacks the rule. #932 added 19 rows to both. It also dropped the
+31 list rows still under `retrieval/models.py`, a module split up before; six of them belong
+to functions whose rows it added again at the modules that now hold them.
 
 ## One file per owner
 

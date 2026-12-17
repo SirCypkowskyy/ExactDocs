@@ -11,7 +11,7 @@ from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
 from archcheck import Violation
-from archcheck.constants import CHECKER, PACKAGES, STORED_TYPE_LISTS, STORED_TYPES
+from archcheck.constants import ADOPTED, CHECKER
 from archcheck.debt import Entries, measure, render
 from local_git import git
 
@@ -22,10 +22,18 @@ REPORT = CHECKER.with_name("report_modules.py")
 def admitted(root: Path, sha: str, existing: set[str]) -> Entries:
     """Excess the change's checker finds in the base tree beyond what the base's checker finds.
 
-    Both checkers run on the same extract of the base tree: its sources, the stored step type
-    lists and ``web/scripts/constants.json``, so only the checker differs. A finding both
-    report is not admitted, even when the base ledger lacks it. Nothing is measured unless the
-    change edits ``archcheck/`` or ``report_modules.py``; ``archcheck/debt.py`` reports nothing.
+    Both checkers run on the same extract of the base tree: every ``packages/*/src`` and
+    ``packages/*/tests`` directory and ``web/scripts/constants.json``. The base's checker
+    finds its stored step type lists wherever its own settings put them, and the changed
+    checker reads the same base copies, so only the checker differs. The changed checker is
+    ``archcheck/`` and ``report_modules.py``; nothing else of the change is copied in, so it
+    may import nothing else. A finding both report is not admitted, even when the base ledger
+    lacks it. Nothing is measured unless the change edits ``archcheck/`` or
+    ``report_modules.py``.
+
+    A rule whose ``adopted/`` list is in the change but not in the base admits nothing: that
+    list is the reviewed bound for the rule (``check_debt.adopted``), as when a release goes
+    onto a ``main`` that predates the rule.
 
     Args:
         root: Repository with the change in its working tree.
@@ -39,21 +47,10 @@ def admitted(root: Path, sha: str, existing: set[str]) -> Entries:
         ValueError: Either checker could not measure the base tree.
     """
     checker = ARCHCHECK.as_posix()
-    debt = (ARCHCHECK / "debt.py").as_posix()
-    edited = git(root, "diff", "--name-only", sha, "--", checker, REPORT.as_posix(), f":!{debt}")
-    if not edited.strip():
+    if not git(root, "diff", "--name-only", sha, "--", checker, REPORT.as_posix()).strip():
         return {}
-    lists = STORED_TYPES.relative_to(PACKAGES.parent).as_posix()
-    stored = [
-        n for n in existing for p in STORED_TYPE_LISTS if PurePosixPath(n).match(f"{lists}/{p}")
-    ]
-    sources = {"/".join(name.split("/")[:3]) for name in existing if _source(name)}
-    paths = [
-        *sorted(sources),
-        CHECKER.parent.as_posix(),
-        *sorted(stored),
-        "web/scripts/constants.json",
-    ]
+    trees = {"/".join(PurePosixPath(name).parts[:3]) for name in existing if _package(name)}
+    paths = [*sorted(trees), "web/scripts/constants.json"]
     with TemporaryDirectory() as folder:
         tree = Path(folder)
         try:
@@ -70,8 +67,15 @@ def admitted(root: Path, sha: str, existing: set[str]) -> Entries:
         )
         shutil.copy2(root / REPORT, tree / REPORT)
         head = _measure(tree, sha, "the changed checker")
+    bounded = {
+        file.stem
+        for file in (root / ADOPTED).glob("*.tsv")
+        if file.relative_to(root).as_posix() not in existing
+    }
     return {
-        key: value - base.get(key, 0) for key, value in head.items() if value > base.get(key, 0)
+        key: value - base.get(key, 0)
+        for key, value in head.items()
+        if value > base.get(key, 0) and key[1] not in bounded
     }
 
 
@@ -93,17 +97,17 @@ def announce(rows: Entries) -> None:
             file.write(f"### Base debt a changed checker found\n\n```\n{text}```\n")
 
 
-def _source(name: str) -> bool:
-    """Tell a Python file under ``packages/<package>/src`` from tests, evals and data.
+def _package(name: str) -> bool:
+    """Tell a file under ``packages/<package>/src`` or ``packages/<package>/tests``.
 
     Args:
         name: Repository path.
 
     Returns:
-        Whether a checker reads it as a source.
+        Whether the base extract needs it: sources, the checker and the lists it reads.
     """
-    path = PurePosixPath(name)
-    return path.suffix == ".py" and path.parts[2:3] == ("src",)
+    parts = PurePosixPath(name).parts
+    return parts[:1] == ("packages",) and parts[2:3] in {("src",), ("tests",)}
 
 
 def _measure(tree: Path, sha: str, which: str) -> Entries:

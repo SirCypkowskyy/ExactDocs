@@ -147,3 +147,91 @@ def test_a_row_admitted_on_a_leftover_gets_no_fifth_field_range(repo):
     observed(root, size(), dict(F, path=f"{CATALOG}a/_reader.py"))
     with pytest.raises(ValueError, match="no source"):
         verify(root, sha)
+
+
+def test_release_onto_a_base_without_the_list_is_bounded_by_the_list(repo):
+    """``main`` predates ``single-importer``: no list and a checker blind to it. The list the
+    change brings is the reviewed bound, so ``f``, which it leaves out, is new debt."""
+    root, _ = repo
+    base(root, ledger="")
+    git("rm", "-q", f"{ADOPTED}/single-importer.tsv", cwd=root)
+    main = commit(root, "main: before the rule and its list")
+    (root / EXPOSURE).write_text(REAL, encoding="utf-8")
+    (root / ADOPTED).mkdir(exist_ok=True)
+    (root / ADOPTED / "single-importer.tsv").write_text("", encoding="utf-8")
+    record(root, row() + LONE)
+    observed(root, size(), F)
+    with pytest.raises(ValueError, match="new debt"):
+        verify(root, main)
+
+
+@pytest.mark.parametrize("copy_first", [False, True], ids=["one-change", "copy-first"])
+def test_moving_the_step_type_lists_takes_two_changes(repo, copy_first):
+    """A change that renames the step type list and points its checker at the new name fails
+    closed: the changed checker finds no list in the base tree. Copying the list under its new
+    name first lets the switch land, since the base then has both names."""
+    root, _ = repo
+    contract = "exactdocs.catalog.x.f\n"
+    sha = base(root, contract=contract, ledger="")
+    moved = CONTRACTS.with_name("steps-1.txt")
+    if copy_first:
+        (root / moved).write_text(contract, encoding="utf-8")
+        sha = commit(root, "the list under its new name too")
+    contracts = root / ARCHCHECK / "constants" / "_contracts.py"
+    text = contracts.read_text(encoding="utf-8").replace('"jobs-*-types.txt"', '"steps-*.txt"')
+    contracts.write_text(text, encoding="utf-8")
+    if copy_first:
+        git("rm", "-q", str(CONTRACTS), cwd=root)
+    else:
+        git("mv", str(CONTRACTS), str(moved), cwd=root)
+    record(root, row())
+    observed(root, size())
+    if copy_first:
+        verify(root, sha)
+    else:
+        with pytest.raises(ValueError, match=f"base at {sha} with the changed checker"):
+            verify(root, sha)
+
+
+def test_a_checker_that_imports_a_new_helper_fails_closed(repo):
+    """Only ``archcheck/`` and ``report_modules.py`` of the change run on the base tree."""
+    root, _ = repo
+    sha = base(root, ledger="")
+    helper = root / REPORT.with_name("inventory.py")
+    helper.write_text("from archcheck import read_sources\nREAD = read_sources\n", encoding="utf-8")
+    report = root / REPORT
+    text = report.read_text(encoding="utf-8").replace(
+        "from archcheck import read_sources", "from inventory import READ as read_sources"
+    )
+    assert text != report.read_text(encoding="utf-8")
+    report.write_text(text, encoding="utf-8")
+    record(root, row())
+    observed(root, size())
+    with pytest.raises(ValueError, match=f"base at {sha} with the changed checker"):
+        verify(root, sha)
+
+
+def test_a_changed_checker_that_crashes_on_the_base_fails_closed(repo):
+    root, _ = repo
+    sha = base(root, ledger="")
+    (root / EXPOSURE).write_text(REAL + "\nraise SystemExit(3)\n", encoding="utf-8")
+    record(root, row())
+    observed(root, size())
+    with pytest.raises(ValueError, match=f"base at {sha} with the changed checker"):
+        verify(root, sha)
+
+
+def test_an_admitted_row_does_not_follow_a_delete_and_an_unrelated_add(repo):
+    """``x.py`` is deleted and an unrelated ``z.py`` gets its own ``f``: not a rename."""
+    root, _ = repo
+    sha = base(root, ledger="")
+    (root / EXPOSURE).write_text(REAL, encoding="utf-8")
+    git("rm", "-q", f"{CATALOG}x.py", cwd=root)
+    (root / CATALOG / "z.py").write_text(
+        '"""Unrelated."""\n\nimport os\n\n\ndef f():\n    return os.sep\n', encoding="utf-8"
+    )
+    use = "from exactdocs.catalog.z import f\nf()\n"
+    (root / CATALOG / "y.py").write_text(use, encoding="utf-8")
+    admit_f(root, at="z.py")
+    with pytest.raises(ValueError, match=r"raises|new debt"):
+        verify(root, sha)
