@@ -142,7 +142,7 @@ packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	store	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/accounts.py	builder-tuple	_read_credentials	1	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/ai_modes.py	builder-tuple	_mode_subject	1	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/indexes.py	builder-tuple	_reindex	1	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands/remote/client.py	builder-tuple	read_login	2	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands/remote/auth.py	builder-tuple	_read_login	2	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/commands/remote/configuration.py	builder-tuple	config.work	4	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_checked	2
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_chunking	2
@@ -226,6 +226,7 @@ packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	add_ve
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	apply_sources	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	cancel_job	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	create_token	1
+packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	exit_code	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	export_sources	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	find_library	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	list_libraries	1

@@ -6,13 +6,13 @@ from cyclopts import Parameter
 from cyclopts.validators import Number
 
 from exactdocs.bootstrap.cli import library as lib
+from exactdocs.bootstrap.cli.commands.remote import client
+from exactdocs.bootstrap.cli.commands.remote.auth import password_session
 from exactdocs.bootstrap.cli.commands.remote.client import (
     JsonOption,
     PasswordStdin,
     UrlOption,
     UsernameOption,
-    call_remote,
-    password_session,
 )
 from exactdocs.bootstrap.cli.constants import DEFAULT_TOKEN_DAYS
 
@@ -57,7 +57,7 @@ def token_create(
                 library_ids=library,
             )
 
-    call_remote(work())
+    client.call(work())
 
 
 def token_list(
@@ -81,7 +81,7 @@ def token_list(
         async with password_session(url, username, password_stdin=password_stdin) as api:
             await lib.token_list(api, as_json=json_output)
 
-    call_remote(work())
+    client.call(work())
 
 
 def token_revoke(
@@ -105,4 +105,4 @@ def token_revoke(
         async with password_session(url, username, password_stdin=password_stdin) as api:
             await lib.token_revoke(api, token_id)
 
-    call_remote(work())
+    client.call(work())

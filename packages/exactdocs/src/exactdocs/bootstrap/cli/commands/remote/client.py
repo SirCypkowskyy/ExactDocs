@@ -1,28 +1,25 @@
 """Shared REST options, client construction and exit handling."""
 
 import asyncio
-import getpass
 import sys
-from collections.abc import AsyncGenerator, Coroutine
-from contextlib import asynccontextmanager
+from collections.abc import Coroutine
 from typing import Annotated
 
 from cyclopts import Parameter
 from cyclopts.validators import Number
 
+from exactdocs.bootstrap.cli import client
 from exactdocs.bootstrap.cli import library as lib
 from exactdocs.bootstrap.cli.client import (
-    ApiClient,
     ClientConfig,
     ClientError,
-    resolve_url,
 )
 from exactdocs.bootstrap.cli.constants import EXIT_INTERRUPTED
 from exactdocs.bootstrap.cli.library import exit_code
 
 # Every command is either local (opens the database, listed in the tests' LOCAL_COMMANDS) or a
 # client of the REST API: those take `url` and `token` like the two options below, build their
-# client with `api_client()` and run their work with `call_remote()`. A test pins the split.
+# client with `api()` and run their work with `call()`. A test pins the split.
 type UrlOption = Annotated[
     str | None, Parameter(help="Server URL (default: EXACTDOCS_URL, config).")
 ]
@@ -47,7 +44,7 @@ type WaitTimeout = Annotated[
 ]
 
 
-def call_remote[T](work: Coroutine[object, object, T]) -> T:
+def call[T](work: Coroutine[object, object, T]) -> T:
     """Run a client command's work; a ``ClientError`` ends the process with its message.
 
     Args:
@@ -67,7 +64,7 @@ def call_remote[T](work: Coroutine[object, object, T]) -> T:
         raise SystemExit(EXIT_INTERRUPTED) from None
 
 
-def api_client(url: str | None = None, token: str | None = None) -> ApiClient:
+def api(url: str | None = None, token: str | None = None) -> client.ApiClient:
     """Build the client for the resolved server and token (flags > environment > config file).
 
     Args:
@@ -82,7 +79,7 @@ def api_client(url: str | None = None, token: str | None = None) -> ApiClient:
     """
     try:
         config = ClientConfig.resolve(url=url, token=token)
-        return ApiClient(config.url, config.token)
+        return client.ApiClient(config.url, config.token)
     except ClientError as exc:
         raise SystemExit(client_error(exc)) from None
 
@@ -97,65 +94,7 @@ type PasswordStdin = Annotated[
 type UsernameOption = Annotated[str | None, Parameter(help="Asked for when omitted.")]
 
 
-def read_login(username: str | None, *, password_stdin: bool) -> tuple[str, str]:
-    """Read the username (unless given) and the password, never echoing the password.
-
-    Args:
-        username: The ``--username`` flag; asked for when ``None``.
-        password_stdin: Read the password from one line of stdin instead of prompting.
-
-    Returns:
-        The username and the password.
-
-    Raises:
-        EOFError: Stdin is empty, or is not a terminal to prompt on.
-    """
-    name = username if username is not None else input("Username: ")
-    if password_stdin:
-        line = sys.stdin.readline()
-        if not line:
-            raise EOFError
-        return name, line.rstrip("\r\n")
-    if not sys.stdin.isatty():
-        raise EOFError
-    return name, getpass.getpass("Password: ")
-
-
-@asynccontextmanager
-async def password_session(
-    url: str | None, username: str | None, *, password_stdin: bool
-) -> AsyncGenerator[ApiClient]:
-    """Yield a client signed in with a password (a session), for what a token may not do.
-
-    Setting a repository credential and managing tokens need a session: a leaked token must not
-    be able to mint a successor or replace a stored credential (identity's token routes).
-
-    Args:
-        url: The ``--url`` flag, if given.
-        username: Who signs in; asked for when ``None``.
-        password_stdin: Read the password from one line of stdin instead of prompting.
-
-    Yields:
-        The signed-in client; the session ends when the block does.
-
-    Raises:
-        ClientError: There is no username or password to read.
-    """
-    server = resolve_url(url=url)
-    try:
-        user, password = read_login(username, password_stdin=password_stdin)
-    except EOFError, KeyboardInterrupt:
-        message = "no username or password to read"
-        raise ClientError(message) from None
-    async with ApiClient(server) as api:
-        await api.sign_in(user, password)
-        try:
-            yield api
-        finally:
-            await api.sign_out()
-
-
-def read_credential(
+def credential(
     git_token_file: str | None, ssh_key: str | None, git_user: str | None
 ) -> dict | None:
     """Read a repository credential from files (never from the command line).

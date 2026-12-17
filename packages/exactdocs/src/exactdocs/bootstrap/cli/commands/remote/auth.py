@@ -1,13 +1,17 @@
-"""Sign in and manage credentials stored on this machine."""
+"""Manage stored tokens and temporary password sessions."""
 
+import getpass
 import os
 import sys
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from cyclopts import Parameter
 from cyclopts.validators import Number
 
+from exactdocs.bootstrap.cli import client as transport
 from exactdocs.bootstrap.cli.client import (
     ClientConfig,
     ClientError,
@@ -15,10 +19,10 @@ from exactdocs.bootstrap.cli.client import (
     forget,
     machine_name,
     normalize_url,
+    resolve_url,
     store,
 )
 from exactdocs.bootstrap.cli.commands.remote import client
-from exactdocs.bootstrap.cli.commands.remote.client import call_remote, read_login
 from exactdocs.bootstrap.cli.constants import DEFAULT_TOKEN_DAYS
 
 
@@ -93,10 +97,10 @@ def login(
         Raises:
             ClientError: There is no username or password to read.
         """
-        async with client.ApiClient(server, token) as api:
+        async with transport.ApiClient(server, token) as api:
             if token is None:
                 try:
-                    user, password = read_login(username, password_stdin=password_stdin)
+                    user, password = _read_login(username, password_stdin=password_stdin)
                 except EOFError, KeyboardInterrupt:
                     message = "no username or password to read"
                     raise ClientError(message) from None
@@ -114,7 +118,7 @@ def login(
         store(path, ClientConfig(url=server, token=secret))
         return label
 
-    label = call_remote(work())
+    label = client.call(work())
     sys.stdout.write(f"Logged in to {server} with {label}; credentials stored in {path}.\n")
 
 
@@ -127,3 +131,61 @@ def logout() -> None:
         if removed
         else "Not logged in.\n"
     )
+
+
+def _read_login(username: str | None, *, password_stdin: bool) -> tuple[str, str]:
+    """Read the username (unless given) and the password, never echoing the password.
+
+    Args:
+        username: The ``--username`` flag; asked for when ``None``.
+        password_stdin: Read the password from one line of stdin instead of prompting.
+
+    Returns:
+        The username and the password.
+
+    Raises:
+        EOFError: Stdin is empty, or is not a terminal to prompt on.
+    """
+    name = username if username is not None else input("Username: ")
+    if password_stdin:
+        line = sys.stdin.readline()
+        if not line:
+            raise EOFError
+        return name, line.rstrip("\r\n")
+    if not sys.stdin.isatty():
+        raise EOFError
+    return name, getpass.getpass("Password: ")
+
+
+@asynccontextmanager
+async def password_session(
+    url: str | None, username: str | None, *, password_stdin: bool
+) -> AsyncGenerator[transport.ApiClient]:
+    """Yield a client signed in with a password (a session), for what a token may not do.
+
+    Setting a repository credential and managing tokens need a session: a leaked token must not
+    be able to mint a successor or replace a stored credential (identity's token routes).
+
+    Args:
+        url: The ``--url`` flag, if given.
+        username: Who signs in; asked for when ``None``.
+        password_stdin: Read the password from one line of stdin instead of prompting.
+
+    Yields:
+        The signed-in client; the session ends when the block does.
+
+    Raises:
+        ClientError: There is no username or password to read.
+    """
+    server = resolve_url(url=url)
+    try:
+        user, password = _read_login(username, password_stdin=password_stdin)
+    except EOFError, KeyboardInterrupt:
+        message = "no username or password to read"
+        raise ClientError(message) from None
+    async with transport.ApiClient(server) as api:
+        await api.sign_in(user, password)
+        try:
+            yield api
+        finally:
+            await api.sign_out()

@@ -5,12 +5,11 @@ from typing import Annotated
 from cyclopts import Parameter
 
 from exactdocs.bootstrap.cli import library as lib
+from exactdocs.bootstrap.cli.commands.remote import client
 from exactdocs.bootstrap.cli.commands.remote.client import (
     JsonOption,
     TokenOption,
     UrlOption,
-    api_client,
-    call_remote,
 )
 
 type PruneOption = Annotated[
@@ -39,10 +38,10 @@ def sources_plan(
 
     async def work() -> None:
         """Plan the file."""
-        async with api_client(url, token) as api:
+        async with client.api(url, token) as api:
             await lib.plan_sources(api, file, prune=prune, as_json=json_output)
 
-    call_remote(work())
+    client.call(work())
 
 
 def sources_apply(
@@ -65,10 +64,10 @@ def sources_apply(
 
     async def work() -> None:
         """Apply the file."""
-        async with api_client(url, token) as api:
+        async with client.api(url, token) as api:
             await lib.apply_sources(api, file, prune=prune, as_json=json_output)
 
-    call_remote(work())
+    client.call(work())
 
 
 def sources_export(
@@ -95,7 +94,7 @@ def sources_export(
 
     async def work() -> None:
         """Export the libraries."""
-        async with api_client(url, token) as api:
+        async with client.api(url, token) as api:
             await lib.export_sources(api, output=output, force=force)
 
-    call_remote(work())
+    client.call(work())

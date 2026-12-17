@@ -3,6 +3,7 @@
 from cyclopts import App
 
 from exactdocs import __version__
+from exactdocs.bootstrap.cli.commands.remote.catalog import catalog
 
 app = App(name="exactdocs", version=__version__, help="Version-accurate docs for AI agents.")
 
@@ -17,18 +18,9 @@ user = App(
 
 app.command(user)
 app.command("exactdocs.bootstrap.cli.commands.local.server:serve")
-app.command("exactdocs.bootstrap.cli.commands.remote.login:login")
-app.command("exactdocs.bootstrap.cli.commands.remote.login:logout")
-app.command("exactdocs.bootstrap.cli.commands.remote.catalog:add")
-app.command("exactdocs.bootstrap.cli.commands.remote.catalog:libraries")
-app.command(
-    "exactdocs.bootstrap.cli.commands.remote.catalog:library",
-    usage="Usage: exactdocs library [OPTIONS] NAME [QUERY...]",
-)
-app.command(
-    "exactdocs.bootstrap.cli.commands.remote.catalog:docs",
-    usage="Usage: exactdocs docs [OPTIONS] LIBRARY-ID QUERY...",
-)
+app.command("exactdocs.bootstrap.cli.commands.remote.auth:login")
+app.command("exactdocs.bootstrap.cli.commands.remote.auth:logout")
+app.command(catalog, name="*")
 
 version = App(name="version", help="Versions of a library.")
 

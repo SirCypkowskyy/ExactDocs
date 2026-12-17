@@ -11,11 +11,10 @@ from exactdocs.bootstrap.cli.client import (
     ClientConfig,
     resolve_url,
 )
+from exactdocs.bootstrap.cli.commands.remote.auth import password_session
 from exactdocs.bootstrap.cli.commands.remote.client import (
     TokenOption,
     UrlOption,
-    call_remote,
-    password_session,
 )
 from exactdocs.bootstrap.cli.constants import (
     CLIENTS,
@@ -158,7 +157,7 @@ def config(
             return resolved.url, resolved.token
         return resolve_url(url=url), None
 
-    server, secret = call_remote(work())
+    server, secret = client.call(work())
     if secret:
         sys.stderr.write(
             "exactdocs: this snippet contains your API token; do not commit the file it goes into\n"

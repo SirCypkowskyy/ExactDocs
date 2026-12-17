@@ -7,7 +7,7 @@ from typing import Annotated
 from cyclopts import Parameter
 from pydantic import SecretStr
 
-from exactdocs.bootstrap.cli.commands.local.runtime import build_container, run_local
+from exactdocs.bootstrap.cli.commands.local import runtime
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.dtos import (
     CreateFirstAdminCommand,
@@ -33,7 +33,7 @@ def create(
         password_stdin: Read the password from one line of stdin instead of prompting.
     """
     name, password = _read_credentials(username, password_stdin=password_stdin)
-    created = run_local(_create_first_admin(Settings(), name, password))
+    created = runtime.run(_create_first_admin(Settings(), name, password))
     sys.stdout.write(f"Created admin {created!r}.\n")
 
 
@@ -51,7 +51,7 @@ def reset_password(
         password_stdin: Read the new password from one line of stdin instead of prompting.
     """
     name, password = _read_credentials(username, password_stdin=password_stdin, new=True)
-    _report_reset(run_local(_reset_password(Settings(), name, password)))
+    _report_reset(runtime.run(_reset_password(Settings(), name, password)))
 
 
 def _report_reset(reset: PasswordReset) -> None:
@@ -91,7 +91,7 @@ def user_create(
         operator: Make the account an admin, who also manages accounts.
     """
     name, password = _read_credentials(username, password_stdin=password_stdin)
-    created = run_local(_create_user(Settings(), name, password, operator=operator))
+    created = runtime.run(_create_user(Settings(), name, password, operator=operator))
     sys.stdout.write(f"Created {'admin' if operator else 'user'} {created.username!r}.\n")
 
 
@@ -102,7 +102,7 @@ def user_disable(username: str, /) -> None:
         username: The account's username.
     """
     command = SetUserDisabledCommand(username=username, disabled=True)
-    changed = run_local(_set_user_disabled(Settings(), command))
+    changed = runtime.run(_set_user_disabled(Settings(), command))
     sys.stdout.write(
         f"Disabled {changed.username!r}; its sessions ended and its API tokens were revoked.\n"
     )
@@ -115,7 +115,7 @@ def user_enable(username: str, /) -> None:
         username: The account's username.
     """
     command = SetUserDisabledCommand(username=username, disabled=False)
-    changed = run_local(_set_user_disabled(Settings(), command))
+    changed = runtime.run(_set_user_disabled(Settings(), command))
     sys.stdout.write(f"Enabled {changed.username!r}.\n")
 
 
@@ -134,7 +134,7 @@ def user_reset_password(
         password_stdin: Read the new password from one line of stdin instead of prompting.
     """
     name, password = _read_credentials(username, password_stdin=password_stdin, new=True)
-    _report_reset(run_local(_reset_password(Settings(), name, password)))
+    _report_reset(runtime.run(_reset_password(Settings(), name, password)))
 
 
 def _read_credentials(
@@ -175,7 +175,7 @@ async def _create_first_admin(settings: Settings, username: str, password: str) 
     Returns:
         The username as stored (normalized).
     """
-    container = build_container(settings)
+    container = runtime.build(settings)
     async with container.running(jobs=False):  # the server runs the jobs
         command = CreateFirstAdminCommand(username=username, password=SecretStr(password))
         return (await container.identity.create_first_admin(command)).username
@@ -192,7 +192,7 @@ async def _reset_password(settings: Settings, username: str, password: str) -> P
     Returns:
         The account, and whether its sign-in throttle was cleared.
     """
-    container = build_container(settings)
+    container = runtime.build(settings)
     async with container.running(jobs=False):  # the server runs the jobs
         command = ResetPasswordCommand(username=username, password=SecretStr(password))
         return await container.identity.reset_password(command)
@@ -216,7 +216,7 @@ async def _create_user(
     command = CreateUserCommand(
         username=username, password=SecretStr(password), role="admin" if operator else "user"
     )
-    container = build_container(settings)
+    container = runtime.build(settings)
     async with container.running(jobs=False):  # the server runs the jobs
         return await container.identity.create_user(command)
 
@@ -231,7 +231,7 @@ async def _set_user_disabled(settings: Settings, command: SetUserDisabledCommand
     Returns:
         The account as it is now.
     """
-    container = build_container(settings)
+    container = runtime.build(settings)
     async with container.running(jobs=False):  # the server runs the jobs
         return await container.identity.set_user_disabled(command)
 

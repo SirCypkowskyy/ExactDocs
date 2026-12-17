@@ -15,7 +15,7 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
-from exactdocs.bootstrap.cli import commands
+from exactdocs.bootstrap.cli import client, commands
 from exactdocs.bootstrap.cli.client import ApiClient, ApiError, ClientError
 from exactdocs.bootstrap.cli.commands.remote import client as command_client
 from exactdocs.bootstrap.cli.constants import (
@@ -461,12 +461,12 @@ class Recorder:
 def server(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> object:
     """Point the CLI at a fake server and an empty config; set routes with ``server.use``."""
     recorder = Recorder({})
-    real = command_client.ApiClient
+    real = client.ApiClient
 
     def build(url: str, token: str | None = None) -> ApiClient:
         return real(url, token, transport=httpx2.MockTransport(recorder))
 
-    monkeypatch.setattr(command_client, "ApiClient", build)
+    monkeypatch.setattr(client, "ApiClient", build)
     monkeypatch.setenv("EXACTDOCS_CLIENT_CONFIG", str(tmp_path / "none.json"))
     monkeypatch.setenv("EXACTDOCS_URL", "http://localhost:3000")
     monkeypatch.setenv("EXACTDOCS_TOKEN", "exd_apitoken")

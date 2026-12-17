@@ -1,12 +1,11 @@
 """Cancel a background job through the REST API."""
 
 from exactdocs.bootstrap.cli import library as lib
+from exactdocs.bootstrap.cli.commands.remote import client
 from exactdocs.bootstrap.cli.commands.remote.client import (
     JsonOption,
     TokenOption,
     UrlOption,
-    api_client,
-    call_remote,
 )
 
 
@@ -31,7 +30,7 @@ def jobs_cancel(
 
     async def work() -> None:
         """Cancel the job."""
-        async with api_client(url, token) as api:
+        async with client.api(url, token) as api:
             await lib.cancel_job(api, job_id, as_json=json_output)
 
-    call_remote(work())
+    client.call(work())

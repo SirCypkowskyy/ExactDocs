@@ -6,7 +6,8 @@ from typing import Annotated
 import uvicorn
 from cyclopts import Parameter
 
-from exactdocs.bootstrap.cli.commands.local.runtime import build_container, local_error
+from exactdocs.bootstrap.cli.commands.local import runtime
+from exactdocs.bootstrap.cli.commands.local.runtime import local_error
 from exactdocs.bootstrap.cli.constants import SHUTDOWN_GRACE_SECONDS
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.errors import StartupError
@@ -106,7 +107,7 @@ def _check_startup(settings: Settings) -> None:
             "or https://git-scm.com) and run again. For read-only MCP use: exactdocs serve --stdio"
         )
         raise SystemExit(message) from exc
-    build_container(settings)  # opens no connection, so there is nothing to release
+    runtime.build(settings)  # opens no connection, so there is nothing to release
 
 
 def asgi_app() -> object:

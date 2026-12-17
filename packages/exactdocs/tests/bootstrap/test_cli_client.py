@@ -26,6 +26,7 @@ from exactdocs.bootstrap.cli.client import (
     read_stored,
     store,
 )
+from exactdocs.bootstrap.cli.commands.remote import auth
 from exactdocs.bootstrap.cli.commands.remote import client as command_client
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
@@ -206,8 +207,8 @@ def test_only_the_listed_commands_are_local() -> None:
         for forbidden in (
             "Container",
             "Settings",
-            "build_container(",
-            "run_local(",
+            "build(",
+            "run(",
             "sqlalchemy",
             "_create_first_admin",
             "_reset_password",
@@ -228,13 +229,13 @@ def test_the_client_modules_stay_free_of_the_server() -> None:
 
 def test_the_helpers_of_the_remote_commands_stay_free_of_the_server() -> None:
     for helper in (
-        command_client.password_session,
-        command_client.read_credential,
-        command_client.call_remote,
-        command_client.api_client,
+        auth.password_session,
+        command_client.credential,
+        command_client.call,
+        command_client.api,
     ):
         source = inspect.getsource(helper)
-        for forbidden in ("Container", "Settings", "build_container(", "run_local(", "sqlalchemy"):
+        for forbidden in ("Container", "Settings", "build(", "run(", "sqlalchemy"):
             assert forbidden not in source, helper.__name__
 
 

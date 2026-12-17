@@ -12,7 +12,7 @@ from exactdocs.identity.constants import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGT
 from exactdocs_kernel import DomainError
 
 
-def run_local[T](work: Coroutine[object, object, T]) -> T:
+def run[T](work: Coroutine[object, object, T]) -> T:
     """Run a command's work, turning bad input and domain errors into a one-line exit.
 
     Args:
@@ -41,7 +41,7 @@ def run_local[T](work: Coroutine[object, object, T]) -> T:
         raise SystemExit(local_error(exc)) from exc
 
 
-def build_container(settings: Settings) -> Container:
+def build(settings: Settings) -> Container:
     """Build the container; an unusable data directory ends the process with a clear message.
 
     Args:
