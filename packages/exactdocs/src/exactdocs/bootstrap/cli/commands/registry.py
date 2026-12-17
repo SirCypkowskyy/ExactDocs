@@ -3,6 +3,7 @@
 from cyclopts import App
 
 from exactdocs import __version__
+from exactdocs.bootstrap.cli.commands import constants
 
 app = App(name="exactdocs", version=__version__, help="Version-accurate docs for AI agents.")
 
@@ -22,7 +23,7 @@ app.command(
 )
 app.command(
     "exactdocs.bootstrap.cli.commands.remote.auth:login",
-    help="Sign in to an instance and store the server URL and an API token for the other commands.",
+    help=constants.LOGIN_HELP,
 )
 app.command(
     "exactdocs.bootstrap.cli.commands.remote.auth:logout",
@@ -30,7 +31,7 @@ app.command(
 )
 app.command(
     "exactdocs.bootstrap.cli.commands.remote.catalog:add",
-    help="Add a library from a git repository and queue its import.",
+    help=constants.ADD_HELP,
 )
 app.command(
     "exactdocs.bootstrap.cli.commands.remote.catalog:libraries",
@@ -69,7 +70,7 @@ jobs = App(name="jobs", help="Background jobs: imports, syncs, re-processing, em
 app.command(jobs)
 jobs.command(
     "exactdocs.bootstrap.cli.commands.remote.jobs:jobs_cancel",
-    help="Cancel a queued or running job (needs the contributor role on its library).",
+    help=constants.JOBS_CANCEL_HELP,
     name="cancel",
 )
 
@@ -91,7 +92,7 @@ sources.command(
 )
 sources.command(
     "exactdocs.bootstrap.cli.commands.remote.sources:sources_export",
-    help="Write the instance's libraries as a sources file that plans no change against it.",
+    help=constants.SOURCES_EXPORT_HELP,
     name="export",
 )
 
@@ -152,7 +153,7 @@ user.command(
 )
 app.command(
     "exactdocs.bootstrap.cli.commands.local.indexes:reindex",
-    help="Rebuild the search index from the stored chunks; a running server keeps answering.",
+    help=constants.REINDEX_HELP,
 )
 
 index = App(
@@ -163,13 +164,12 @@ index = App(
 app.command(index)
 index.command(
     "exactdocs.bootstrap.cli.commands.local.indexes:index_check",
-    help="Compare the external search and vector backends with the stored chunks; list the drift.",
+    help=constants.INDEX_CHECK_HELP,
     name="check",
 )
 index.command(
     "exactdocs.bootstrap.cli.commands.local.indexes:index_rebuild",
-    help="Write the stored chunks and vectors to the external backends "
-    "again; a server keeps serving.",
+    help=constants.INDEX_REBUILD_HELP,
     name="rebuild",
 )
 
@@ -178,14 +178,12 @@ ai = App(name="ai", help="AI providers and model roles (local: reads this server
 app.command(ai)
 ai.command(
     "exactdocs.bootstrap.cli.commands.local.ai:ai_check",
-    help="Make one minimal call per configured model role and report "
-    "latency, model and dimensions.",
+    help=constants.AI_CHECK_HELP,
     name="check",
 )
 ai.command(
     "exactdocs.bootstrap.cli.commands.local.ai:ai_estimate",
-    help="Print what embedding every version not embedded yet would "
-    "send and cost, before it starts.",
+    help=constants.AI_ESTIMATE_HELP,
     name="estimate",
 )
 
@@ -197,18 +195,18 @@ ai_modes = App(
 ai.command(ai_modes)
 ai_modes.command(
     "exactdocs.bootstrap.cli.commands.local.ai_modes:ai_modes_list",
-    help="Print each mode's state on this instance and the mode rules in force.",
+    help=constants.AI_MODES_LIST_HELP,
     name="list",
 )
 ai_modes.command(
     "exactdocs.bootstrap.cli.commands.local.ai_modes:ai_modes_allow",
-    help="Set the modes the accounts of a role, or the members of a group, may use.",
+    help=constants.AI_MODES_ALLOW_HELP,
     name="allow",
     usage="Usage: exactdocs ai modes allow [OPTIONS] MODE...",
 )
 ai_modes.command(
     "exactdocs.bootstrap.cli.commands.local.ai_modes:ai_modes_reset",
-    help="Remove the mode rule of a role or a group, so it no longer limits anyone.",
+    help=constants.AI_MODES_RESET_HELP,
     name="reset",
 )
 
@@ -220,19 +218,19 @@ models = App(
 app.command(models)
 models.command(
     "exactdocs.bootstrap.cli.commands.local.models:models_pull",
-    help="Download local models from the Hugging Face Hub into EXACTDOCS_MODELS_DIR.",
+    help=constants.MODELS_PULL_HELP,
     name="pull",
     usage="Usage: exactdocs models pull [MODEL...]",
 )
 app.command(
     "exactdocs.bootstrap.cli.commands.local.storage:backup",
-    help="Write a consistent backup of the instance while the server keeps serving.",
+    help=constants.BACKUP_HELP,
 )
 app.command(
     "exactdocs.bootstrap.cli.commands.local.storage:restore",
-    help="Restore a backup into an empty data directory, migrating it to this version.",
+    help=constants.RESTORE_HELP,
 )
 app.command(
     "exactdocs.bootstrap.cli.commands.local.storage:move_to_postgresql",
-    help="Copy this SQLite instance into an empty PostgreSQL database; nothing is imported again.",
+    help=constants.MOVE_TO_POSTGRESQL_HELP,
 )

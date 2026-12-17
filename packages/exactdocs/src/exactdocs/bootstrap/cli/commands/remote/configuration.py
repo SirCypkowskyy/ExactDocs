@@ -23,7 +23,6 @@ from exactdocs.bootstrap.cli.constants import (
     EXIT_USAGE,
 )
 from exactdocs.bootstrap.cli.mcp_config import Client, render
-from exactdocs.bootstrap.constants import SKILL_PATH
 
 
 def _config_conflict(
@@ -164,8 +163,3 @@ def config(
             "exactdocs: this snippet contains your API token; do not commit the file it goes into\n"
         )
     sys.stdout.write(render(client, mcp_url=f"{server}/mcp", token=secret, stdio=stdio))
-
-
-def skill() -> None:
-    """Print the agent usage skill (SKILL.md) to save as `exactdocs/SKILL.md` in a skills folder."""
-    sys.stdout.write(SKILL_PATH.read_text(encoding="utf-8"))

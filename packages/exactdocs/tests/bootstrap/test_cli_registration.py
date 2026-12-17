@@ -3,6 +3,7 @@
 import asyncio
 import inspect
 import os
+import re
 import sys
 
 import pytest
@@ -74,7 +75,7 @@ def test_unknown_command(capsys: pytest.CaptureFixture[str]) -> None:
     )
 
 
-def test_lazy_help_matches_handler_summaries() -> None:
+def test_lazy_help_matches_handler_descriptions() -> None:
     def check(group: App) -> None:
         for name, spec in group._commands.items():  # ruff: ignore[private-member-access]
             if name.startswith("-"):
@@ -83,7 +84,9 @@ def test_lazy_help_matches_handler_summaries() -> None:
                 handler = group[name].default_command
                 doc = inspect.getdoc(handler)
                 assert doc
-                assert spec.help == doc.splitlines()[0], spec.import_path
+                assert spec.help == re.split(r"\n\n(?:Args|Raises|Returns):", doc)[0], (
+                    spec.import_path
+                )
             else:
                 check(spec)
 
