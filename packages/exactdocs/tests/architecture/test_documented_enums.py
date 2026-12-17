@@ -3,9 +3,7 @@
 import pytest
 
 from archcheck import read_sources
-from archcheck._documented_enums import candidates, exception_key
-from archcheck._text_aliases import text_aliases
-from archcheck._value_lists import listed_values
+from archcheck.closed_sets import candidates, exception_key, listed_values, text_aliases
 from archcheck.constants import DOCUMENTED_ENUM_EXCEPTIONS
 from test_source_policy import findings
 
@@ -123,8 +121,8 @@ def test_an_exception_names_its_module_and_covers_no_namesake() -> None:
         target: ``/owner/repo`` or ``/owner/repo/ref``.
     """
 '''
-    assert "bootstrap/cli/library:remove.target" in DOCUMENTED_ENUM_EXCEPTIONS
-    assert not enums(code, "bootstrap/cli/library.py")
+    assert "bootstrap/cli/library/_catalog:remove.target" in DOCUMENTED_ENUM_EXCEPTIONS
+    assert not enums(code, "bootstrap/cli/library/_catalog.py")
     assert enums(code, "bootstrap/cleanup.py") == ["remove.target"]
 
 

@@ -23,7 +23,7 @@ Docs: [AI retrieval](https://sircypkowskyy.github.io/ExactDocs/architecture/ai-r
 | `constants.py` | Constants of ``exactdocs.retrieval``: every fixed value its modules share. |
 | `dtos.py` | Data crossing the retrieval boundary. Immutable, validated. |
 | `errors/` | Errors raised by search, provider, index and AI retrieval operations. |
-| `models.py` | Retrieval value objects. Pure Python: no frameworks, no I/O. |
-| `module.py` | Build the retrieval domain's use cases from their driven ports. |
+| `models/` | Retrieval value objects. Pure Python: no frameworks, no I/O. |
+| `module/` | Retrieval's composition: ``RetrievalModule`` and the records its build takes. |
 | `ports/` | Ports of the retrieval domain, the ``Protocol`` types its use cases are written against. |
 | `use_cases/` | Retrieval use cases available to the composition root. |

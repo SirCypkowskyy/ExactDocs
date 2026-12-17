@@ -25,7 +25,7 @@ from sqlalchemy.pool import StaticPool
 
 import integration
 import libsql_backends
-from exactdocs.bootstrap.constants import MIGRATIONS
+from exactdocs.bootstrap.storage.constants import MIGRATIONS
 from exactdocs.bootstrap.storage.database import _upgrade
 
 pytestmark = pytest.mark.skipif(

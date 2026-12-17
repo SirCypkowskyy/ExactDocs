@@ -18,9 +18,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from types import ModuleType
 
+from exactdocs.bootstrap.ai.constants import AI_SDK_MODULE, CHECK_TEXT, ENTRA_URL
 from exactdocs.bootstrap.ai.endpoint import Endpoint
 from exactdocs.bootstrap.ai.local import LocalModels
-from exactdocs.bootstrap.constants import AI_SDK_MODULE, CHECK_TEXT, ENTRA_URL
 from exactdocs.bootstrap.network.outbound import proxy_cause
 from exactdocs.bootstrap.settings import AiSettings, BudgetSettings
 from exactdocs.retrieval.adapters.driven.ai_embeddings import PydanticAiEmbeddingModels

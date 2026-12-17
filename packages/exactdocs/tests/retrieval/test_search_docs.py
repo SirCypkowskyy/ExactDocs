@@ -26,7 +26,7 @@ from exactdocs.retrieval.models import (
     SourceHost,
     TagMatch,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import CatalogReads, IndexStores, RetrievalModule, SearchPolicy
 from exactdocs.retrieval.use_cases._results import article_groups
 
 LIB = "/acme/payments"
@@ -112,15 +112,16 @@ async def built(token_budget: int | None = None) -> RetrievalModule:
     )
     index = InMemorySearchIndex(chunks=chunks)
     module = RetrievalModule.build(
-        defaults=InMemoryDefaultVersions(),
-        libraries=InMemoryLibraries(),
-        searchable=versions,
-        manifests=versions,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=InMemoryLibraryModes(),
-        query_docs_token_budget=token_budget,
+        catalog=CatalogReads(
+            defaults=InMemoryDefaultVersions(),
+            libraries=InMemoryLibraries(),
+            searchable=versions,
+            manifests=versions,
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(
+            library_modes=InMemoryLibraryModes(), query_docs_token_budget=token_budget
+        ),
     )
     for manifest, ref, articles in [("m13", "v1.3.0", OLD), ("m14", "v1.4.0", NEW)]:
         await module.index_manifest(
@@ -322,14 +323,14 @@ async def test_a_chunk_that_vanished_is_neither_a_result_nor_a_candidate() -> No
     versions = FakeVersions({"v1.4.0": version("v1.4.0", "m14", "b")}, default="v1.4.0")
     index = InMemorySearchIndex(chunks=chunks)
     module = RetrievalModule.build(
-        defaults=InMemoryDefaultVersions(),
-        libraries=InMemoryLibraries(),
-        searchable=versions,
-        manifests=versions,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=InMemoryLibraryModes(),
+        catalog=CatalogReads(
+            defaults=InMemoryDefaultVersions(),
+            libraries=InMemoryLibraries(),
+            searchable=versions,
+            manifests=versions,
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=InMemoryLibraryModes()),
     )
     done = await module.index_manifest(
         IndexManifestCommand(

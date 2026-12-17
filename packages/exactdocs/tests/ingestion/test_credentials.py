@@ -14,7 +14,6 @@ from exactdocs.ingestion.adapters.driven.memory import (
     NoIndex,
     NoRemovals,
 )
-from exactdocs.ingestion.constants import JobKind
 from exactdocs.ingestion.dtos import (
     AccessTokenIn,
     AddLibraryCommand,
@@ -29,6 +28,7 @@ from exactdocs.ingestion.errors import (
     RepositoryAuthRequiredError,
     UnknownLibraryError,
 )
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     AccessToken,
     Credential,

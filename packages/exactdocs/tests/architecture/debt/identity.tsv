@@ -90,91 +90,46 @@ packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	Ac
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	AccessTokenVerifier	1
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	ExternalTokenVerifier	1
 packages/exactdocs/src/exactdocs/identity/constants/_http.py	declaration-in-interface	CookieAttributes	1	packages/exactdocs/src/exactdocs/identity/constants.py
-packages/exactdocs/src/exactdocs/identity/models.py	documented-enum	ProviderIcon.media_type	1
-packages/exactdocs/src/exactdocs/identity/models.py	module-size	lines	1216
-packages/exactdocs/src/exactdocs/identity/models.py	single-importer	access_username_candidates	1
-packages/exactdocs/src/exactdocs/identity/models.py	single-importer	address_key	1
-packages/exactdocs/src/exactdocs/identity/models.py	single-importer	default_library_role_rule	1
-packages/exactdocs/src/exactdocs/identity/models.py	single-importer	effective_role	1
-packages/exactdocs/src/exactdocs/identity/models.py	single-importer	hash_token	1
-packages/exactdocs/src/exactdocs/identity/models.py	single-importer	instance_role_by_rules	1
-packages/exactdocs/src/exactdocs/identity/models.py	single-importer	instance_roles_after_edit	1
-packages/exactdocs/src/exactdocs/identity/models.py	single-importer	keeps_an_enabled_admin	1
-packages/exactdocs/src/exactdocs/identity/models.py	single-importer	known_sign_in_key	1
-packages/exactdocs/src/exactdocs/identity/models.py	single-importer	safe_return_to	1
-packages/exactdocs/src/exactdocs/identity/models.py	single-importer	username_candidates	1
 packages/exactdocs/src/exactdocs/identity/module.py	builder-inputs	IdentityModule.build	5
-packages/exactdocs/src/exactdocs/identity/module.py	module-size	lines	155
+packages/exactdocs/src/exactdocs/identity/module.py	module-size	lines	59
 packages/exactdocs/src/exactdocs/identity/ports/driven.py	module-size	lines	772
 packages/exactdocs/src/exactdocs/identity/ports/driving.py	module-size	lines	533
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_access_event	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_access_log_after	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_account_provider	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_account_providers	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_begin	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_caller_memberships	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_changes	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_clear_throttle	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_configured	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_contains	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_exchange	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_external_access_ended	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_find_account	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_forget_throttle	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_library_roles	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_may_unlink	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_policy_role	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_record_activity	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_remember	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_sign_in_rules	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_sortable	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	class-helper	_start_session	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	documented-enum	RevalidateExternalAccountsUseCase._check.return	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	AddRoleRuleUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	AuthenticateUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	CanCreateLibraryUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	ChangePasswordUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	ClaimLibraryUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	CreateFirstAdminUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	CreateTokenUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	CreateUserUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	DropLibraryGrantsUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	FindLeaderboardPeopleUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	FinishExternalSignInUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	GetMembershipsUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	GetPreferencesUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	GetProviderIconUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	GetSessionStateUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	GrantLibraryRoleUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	IdentifyAccessCallerUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	IdentifyCallerUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	IdentifyExternalTokenUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	IdentifyTokenUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	ListAccessLogUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	ListAccountProvidersUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	ListAllTokensUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	ListLibraryAccessLogUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	ListLibraryGrantsUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	ListRoleRulesUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	ListTokensUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	ListUsersUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	LoginForTokenUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	MarkLibraryPrivateUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	RemoveRoleRuleUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	ResetPasswordUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	ResolveLibraryRolesUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	RevalidateExternalAccountsUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	RevokeLibraryRoleUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	RevokeTokenUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	RoleRules	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	RuleAdmin	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	SavePreferencesUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	SetUserDisabledUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	Sharing	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	SignInUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	SignOutUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	StartAccountLinkUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	StartExternalSignInUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	TransferLibraryUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	extra-class	UnlinkProviderUseCase	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	module-size	lines	3404
+packages/exactdocs/src/exactdocs/identity/use_cases/_accounts/_passwords.py	class-helper	_remember	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_accounts/_passwords.py	extra-class	ChangePasswordUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_accounts/_preferences.py	extra-class	FindLeaderboardPeopleUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_accounts/_preferences.py	extra-class	SavePreferencesUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_accounts/_tokens.py	extra-class	ListAllTokensUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_accounts/_tokens.py	extra-class	ListTokensUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_accounts/_tokens.py	extra-class	LoginForTokenUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_accounts/_tokens.py	extra-class	RevokeTokenUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_accounts/_users.py	extra-class	CreateUserUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_accounts/_users.py	extra-class	SetUserDisabledUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_external/_attempts.py	class-helper	_begin	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_external/_attempts.py	extra-class	StartAccountLinkUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_external/_callback.py	class-helper	_exchange	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_external/_links.py	class-helper	_account_provider	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_external/_links.py	class-helper	_account_providers	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_external/_links.py	class-helper	_may_unlink	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_external/_links.py	extra-class	ListAccountProvidersUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_external/_links.py	extra-class	UnlinkProviderUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_external/_revalidation.py	documented-enum	RevalidateExternalAccountsUseCase._check.return	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_external/_tokens.py	class-helper	_policy_role	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_libraries/_access_log.py	extra-class	ListAccessLogUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_libraries/_grants.py	extra-class	ListLibraryGrantsUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_libraries/_grants.py	extra-class	RevokeLibraryRoleUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_libraries/_grants.py	extra-class	TransferLibraryUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_libraries/_lifecycle.py	extra-class	DropLibraryGrantsUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_libraries/_lifecycle.py	extra-class	MarkLibraryPrivateUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_libraries/_sharing.py	class-helper	_access_log_after	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_libraries/_sharing.py	class-helper	_changes	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_role_rules/_admin.py	extra-class	AddRoleRuleUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_role_rules/_admin.py	extra-class	ListRoleRulesUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_role_rules/_admin.py	extra-class	RemoveRoleRuleUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_role_rules/_permissions.py	extra-class	CanCreateLibraryUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_role_rules/_permissions.py	extra-class	GetMembershipsUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_sign_in/_callers.py	extra-class	GetSessionStateUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_sign_in/_callers.py	extra-class	IdentifyTokenUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_sign_in/_local.py	extra-class	AuthenticateUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_sign_in/_local.py	extra-class	CreateFirstAdminUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_sign_in/_local.py	extra-class	SignInUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
+packages/exactdocs/src/exactdocs/identity/use_cases/_sign_in/_local.py	extra-class	SignOutUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py

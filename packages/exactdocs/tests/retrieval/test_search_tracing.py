@@ -40,7 +40,7 @@ from exactdocs.retrieval.models import (
     SearchableVersion,
     SourceHost,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import CatalogReads, IndexStores, RetrievalModule, SearchPolicy
 
 LIB = "/acme/payments"
 QUERY = "retry_policy"
@@ -118,26 +118,26 @@ async def build(tracer: RecordingTracer | None) -> RetrievalModule:
     index = InMemorySearchIndex(chunks=chunks)
     versions = OneVersion()
     module = RetrievalModule.build(
-        defaults=InMemoryDefaultVersions(versions=[VERSION]),
-        libraries=InMemoryLibraries(
-            libraries=[
-                CatalogLibrary(
-                    id=LIB,
-                    title="Payments",
-                    description="",
-                    source_url=VERSION.repository_url,
-                    default_version="v1.4.0",
-                    versions=("v1.4.0",),
-                    version_count=1,
-                )
-            ]
+        catalog=CatalogReads(
+            defaults=InMemoryDefaultVersions(versions=[VERSION]),
+            libraries=InMemoryLibraries(
+                libraries=[
+                    CatalogLibrary(
+                        id=LIB,
+                        title="Payments",
+                        description="",
+                        source_url=VERSION.repository_url,
+                        default_version="v1.4.0",
+                        versions=("v1.4.0",),
+                        version_count=1,
+                    )
+                ]
+            ),
+            searchable=versions,
+            manifests=versions,
         ),
-        searchable=versions,
-        manifests=versions,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=InMemoryLibraryModes(),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=InMemoryLibraryModes()),
         tracer=tracer,
     )
     await module.index_manifest(

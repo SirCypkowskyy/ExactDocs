@@ -17,7 +17,7 @@ from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import migrate, open_database
 from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository
-from exactdocs.ingestion.constants import JOB_KINDS, MAX_STATS_DAYS, JobKind
+from exactdocs.ingestion.constants import MAX_STATS_DAYS
 from exactdocs.ingestion.dtos import (
     EnqueueJobCommand,
     JobStatsQuery,
@@ -26,12 +26,14 @@ from exactdocs.ingestion.dtos import (
     SyncStatesQuery,
 )
 from exactdocs.ingestion.errors import InvalidStatsRangeError
+from exactdocs.ingestion.kinds import JOB_KINDS, JobKind
 from exactdocs.ingestion.models import (
     Job,
     JobDayCount,
     JobId,
     JobState,
     Person,
+    RefKind,
     VersionOrigin,
 )
 from exactdocs.ingestion.ports import JobRepository
@@ -286,7 +288,13 @@ async def test_a_job_the_instance_queues_on_its_own_names_nobody() -> None:
     jobs = InMemoryJobRepository()
 
     queued = await enqueue(jobs)(
-        EnqueueJobCommand(kind="push", library="/acme/payments", origin=VersionOrigin.AUTO)
+        EnqueueJobCommand(
+            kind="push",
+            library="/acme/payments",
+            version="main",
+            ref_kind=RefKind.BRANCH,
+            origin=VersionOrigin.AUTO,
+        )
     )
 
     assert (queued.created_by, queued.origin) == (None, VersionOrigin.AUTO)

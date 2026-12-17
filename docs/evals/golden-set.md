@@ -18,6 +18,7 @@ The fixture is synthetic, so the benchmarks use the golden set instead. It lives
 | `corpus.yaml` | the corpus manifest: per project, the repository, the docs paths it is imported with (`include`, `exclude`, as a library takes them), the licence and attribution, and one pinned commit per version |
 | `cases/<project>.yaml` | that project's cases |
 | `split.yaml` | the held-out cases ([The split](#the-split)) |
+| `review.yaml`, `review-added.yaml` | the independent reviews' verdicts ([Reviewing the golden set](#reviewing-the-golden-set)) |
 | `failures.yaml` | why the recorded run did not answer a case first ([The split](#the-split)) |
 
 - One case file per project, so several people can add cases without conflicts.
@@ -196,10 +197,13 @@ It also checks the review's verdicts, `review.yaml` beside the case files
 - a wrong case names its problems and says why;
 - every kind of every project has the sample's number of entries.
 
+`review-added.yaml` is checked the same way against the cases `split.yaml` adds (#746): its
+sample was drawn from them alone, with `--added`.
+
 And the two files that name cases:
 
 - `split.yaml` lists only cases of the set, none twice, and holds out half of every project's
-  cases of every kind, to within one case;
+  cases of every kind, to within one case, the `added` cases aside;
 - `failures.yaml` names only answerable cases, none twice, each with a cause of its own list.
 
 It prints every broken case (`<case>: <problem>`, with the closest existing sections when only
@@ -220,6 +224,8 @@ seed: 732
 drawn_from: sha256:100484c7ccdb1b89   # the golden set's fingerprint when it was drawn
 held_out:
 - 'electron v30.0.0: BrowserView is deprecated. ...'
+added:                                # written after the draw, held out whole (#746)
+- 'electron v38.0.0: Which app API registers my app to start automatically ...'
 ```
 
 - Every case the file does not list is a tuning case, so a case added later is one until the file
@@ -229,7 +235,11 @@ held_out:
   review's sample is, and half of it is held out. The odd case of an odd stratum goes to the
   held-out part and to the tuning part in turn. The same seed and cases give the same split.
 - Drawing again after cases were added or renamed moves cases between the parts. Add a new case's
-  name to `held_out` by hand instead, and keep each stratum's parts within one case of each other.
+  name by hand instead: to `held_out` or leave it a tuning case, keeping each stratum's parts within
+  one case of each other, or to `added`.
+- `added` lists cases written after the draw for the held-out part alone (#746): nobody tuned on
+  them or read their failures. They are held out, and the half-and-half rule holds for the other
+  cases only. `just golden-split` keeps them out of the draw and keeps the list.
 - `just retrieval-bench --part tuning` and `just retrieval-grid --part held-out` ask one part
   (`golden_split.part_of`). The report names the part (`part`) and its `golden` fingerprint is
   that of the cases asked.
@@ -294,6 +304,8 @@ just golden-review sample              # draw the sample, write reports/golden-r
 just golden-review sample --seed 7 --per-stratum 5 --no-text
 just golden-review checks              # whole-set checks: reports/golden-review/checks.md, .json
 just golden-review summary             # the recorded review's verdicts and error rate
+just golden-review sample --added --seed 746   # the same of the cases split.yaml adds (#746)
+just golden-review summary --added
 ```
 
 ### The sample

@@ -2,7 +2,7 @@
 
 import pytest
 
-from archcheck import _exposure
+from archcheck.dependencies import _exposure
 from test_source_policy import findings
 
 BRIDGES = "bootstrap/bridges/_ingestion"
@@ -143,7 +143,7 @@ def test_a_facade_that_only_passes_a_name_on_is_no_importer() -> None:
     assert lone(files) == [("catalog/models/thing.py", "make", 1)]
 
 
-def test_a_package_hands_out_the_functions_of_its_private_modules_through_its_interface() -> None:
+def test_an_importer_counts_whether_it_reads_the_interface_or_the_private_module() -> None:
     files = {
         "moveproof/modules/__init__.py": (
             "from exactdocs.moveproof.modules._exports import export_lists, helper\n"
@@ -159,8 +159,43 @@ def test_a_package_hands_out_the_functions_of_its_private_modules_through_its_in
             "export_lists(), files(), helper()"
         ),
     }
-    assert lone(files) == [("moveproof/modules/_exports.py", "helper", 2)]
+    assert lone(files) == [
+        ("moveproof/modules/_deep/_files.py", "files", 1),
+        ("moveproof/modules/_exports.py", "export_lists", 1),
+        ("moveproof/modules/_exports.py", "helper", 2),
+    ]
     assert second(files) == []
+
+
+JUDGE = "def judge_id(): ...\ndef judge_prompt(): return judge_id()"
+
+
+@pytest.mark.parametrize(
+    ("flat", "package", "importer"),
+    [
+        ("catalog/models.py", "catalog/models", "catalog/judge.py"),
+        ("catalog/models/judging.py", "catalog/models/judging", "catalog/judge.py"),
+        (
+            "catalog/adapters/driven/sdk.py",
+            "catalog/adapters/driven/sdk",
+            "catalog/adapters/driven/judge.py",
+        ),
+    ],
+    ids=["layer", "public-topic-module-inside-a-layer", "adapter-module"],
+)
+def test_a_module_renamed_behind_a_facade_keeps_its_finding(flat, package, importer) -> None:
+    """The issue's steps (#932): move it to ``<name>/_unsplit.py`` behind a re-exporting
+    ``__init__``. The function has the same importer, so the finding stays."""
+    use = f"from exactdocs.{package.replace('/', '.')} import judge_id\njudge_id()"
+    after = {
+        f"{package}/__init__.py": (
+            "from ._unsplit import judge_id, judge_prompt\n__all__ = ['judge_id', 'judge_prompt']"
+        ),
+        f"{package}/_unsplit.py": JUDGE,
+        importer: use,
+    }
+    assert lone({flat: JUDGE, importer: use}) == [(flat, "judge_id", 1)]
+    assert lone(after) == [(f"{package}/_unsplit.py", "judge_id", 1)]
 
 
 def test_turning_the_module_into_a_package_keeps_the_finding() -> None:

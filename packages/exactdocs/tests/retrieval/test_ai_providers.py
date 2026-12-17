@@ -66,7 +66,13 @@ from exactdocs.retrieval.models import (
     SpendWindow,
     ThinkingLevel,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+)
 from exactdocs.retrieval.ports.driven import LibraryModes, ProviderProfiles
 from exactdocs.retrieval.use_cases import AiProviders, ListProvidersUseCase
 from exactdocs.retrieval.use_cases._providers._binding._resolve import bind_role
@@ -600,20 +606,21 @@ def _world(
         version_count=1,
     )
     module = RetrievalModule.build(
-        searchable=_NoVersions(),
-        libraries=InMemoryLibraries(libraries=[library]),
-        defaults=InMemoryDefaultVersions(),
-        manifests=_NoVersions(),
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=modes,
-        configured_profiles=configured,
-        stored_profiles=stored,
-        instance_roles=roles or InstanceRoles(),
-        models=factory,
-        secret_box=box,
-        pipelines={RetrievalMode.HYBRID: hybrid},
+        catalog=CatalogReads(
+            searchable=_NoVersions(),
+            libraries=InMemoryLibraries(libraries=[library]),
+            defaults=InMemoryDefaultVersions(),
+            manifests=_NoVersions(),
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=modes, pipelines={RetrievalMode.HYBRID: hybrid}),
+        providers=ModelProviders(
+            configured_profiles=configured,
+            stored_profiles=stored,
+            instance_roles=roles or InstanceRoles(),
+            models=factory,
+            secret_box=box,
+        ),
     )
     return World(module=module, factory=factory, stored=stored, modes=modes, hybrid=hybrid)
 
@@ -643,7 +650,7 @@ def _save(name: str = "gw", **fields: object) -> SaveProviderCommand:
 async def test_a_key_sent_over_the_api_is_stored_sealed_and_never_returned() -> None:
     world = _world(box=ReversibleBox())
 
-    shown = await world.module.save_provider(_save(api_key=SecretStr("sk-live-123")))
+    shown = await world.module.administration.save_provider(_save(api_key=SecretStr("sk-live-123")))
 
     stored = await world.stored.get("gw")
     assert stored is not None
@@ -656,7 +663,7 @@ async def test_a_key_is_refused_when_nothing_can_seal_it() -> None:
     world = _world(box=None)
 
     with pytest.raises(SecretKeyRequiredError):
-        await world.module.save_provider(_save(api_key=SecretStr("sk")))
+        await world.module.administration.save_provider(_save(api_key=SecretStr("sk")))
 
     assert await world.stored.get("gw") is None
 
@@ -664,16 +671,16 @@ async def test_a_key_is_refused_when_nothing_can_seal_it() -> None:
 async def test_a_profile_without_a_key_needs_no_secret_key() -> None:
     world = _world(box=None)
 
-    shown = await world.module.save_provider(_save())
+    shown = await world.module.administration.save_provider(_save())
 
     assert (shown.key, shown.origin, shown.read_only) == (KeySource.NONE, ProfileOrigin.API, False)
 
 
 async def test_a_replaced_profile_keeps_its_key_while_the_endpoint_stays() -> None:
     world = _world(box=ReversibleBox())
-    await world.module.save_provider(_save(api_key=SecretStr("sk")))
+    await world.module.administration.save_provider(_save(api_key=SecretStr("sk")))
 
-    await world.module.save_provider(_save(request_timeout=10))
+    await world.module.administration.save_provider(_save(request_timeout=10))
 
     stored = await world.stored.get("gw")
     assert stored is not None
@@ -683,12 +690,14 @@ async def test_a_replaced_profile_keeps_its_key_while_the_endpoint_stays() -> No
 
 async def test_the_stored_key_never_follows_a_profile_to_another_endpoint() -> None:
     world = _world(box=ReversibleBox())
-    await world.module.save_provider(_save(api_key=SecretStr("sk")))
+    await world.module.administration.save_provider(_save(api_key=SecretStr("sk")))
 
     with pytest.raises(InvalidProviderError, match="endpoint changed"):
-        await world.module.save_provider(_save(base_url="https://attacker.example.com/v1"))
+        await world.module.administration.save_provider(
+            _save(base_url="https://attacker.example.com/v1")
+        )
 
-    moved = await world.module.save_provider(
+    moved = await world.module.administration.save_provider(
         _save(base_url="https://attacker.example.com/v1", keep_key=False)
     )
     assert moved.key is KeySource.NONE
@@ -698,17 +707,17 @@ async def test_a_configured_profile_is_read_only_over_the_api() -> None:
     world = _world()
 
     with pytest.raises(ProviderReadOnlyError):
-        await world.module.save_provider(_save(name="corp"))
+        await world.module.administration.save_provider(_save(name="corp"))
     with pytest.raises(ProviderReadOnlyError):
-        await world.module.delete_provider(ProviderNameQuery(name="corp"))
+        await world.module.administration.delete_provider(ProviderNameQuery(name="corp"))
 
 
 async def test_creating_an_existing_profile_conflicts() -> None:
     world = _world()
-    await world.module.save_provider(_save())
+    await world.module.administration.save_provider(_save())
 
     with pytest.raises(ProviderExistsError):
-        await world.module.save_provider(_save(create=True))
+        await world.module.administration.save_provider(_save(create=True))
 
 
 async def test_a_profile_this_installation_cannot_call_is_refused() -> None:
@@ -716,14 +725,16 @@ async def test_a_profile_this_installation_cannot_call_is_refused() -> None:
     world.factory.unsupported_kinds.add(ProviderKind.LOCAL)
 
     with pytest.raises(ProviderUnsupportedError):
-        await world.module.save_provider(SaveProviderCommand(name="offline", kind="local"))
+        await world.module.administration.save_provider(
+            SaveProviderCommand(name="offline", kind="local")
+        )
 
 
 async def test_the_list_shows_configured_profiles_first_with_their_roles() -> None:
     world = _world(roles=InstanceRoles(llm=CHAT))
-    await world.module.save_provider(_save(name="aaa"))
+    await world.module.administration.save_provider(_save(name="aaa"))
 
-    listed = (await world.module.list_providers()).providers
+    listed = (await world.module.administration.list_providers()).providers
 
     assert [(p.name, p.read_only, p.roles) for p in listed] == [
         ("corp", True, [ModelRole.LLM, ModelRole.JUDGE]),
@@ -734,30 +745,30 @@ async def test_the_list_shows_configured_profiles_first_with_their_roles() -> No
 async def test_a_profile_an_instance_role_uses_cannot_be_deleted() -> None:
     gateway = ModelRef(profile="gw", model="m")
     world = _world(roles=InstanceRoles(reranker=gateway))
-    await world.module.save_provider(_save())
+    await world.module.administration.save_provider(_save())
 
     with pytest.raises(ProviderInUseError, match="reranker"):
-        await world.module.delete_provider(ProviderNameQuery(name="gw"))
+        await world.module.administration.delete_provider(ProviderNameQuery(name="gw"))
 
 
 async def test_deleting_a_profile_releases_its_client() -> None:
     world = _world()
-    await world.module.save_provider(_save())
+    await world.module.administration.save_provider(_save())
 
-    await world.module.delete_provider(ProviderNameQuery(name="gw"))
+    await world.module.administration.delete_provider(ProviderNameQuery(name="gw"))
 
     assert world.factory.released == ["gw"]
 
 
 async def test_deleting_an_unknown_profile_is_not_found() -> None:
     with pytest.raises(UnknownProviderError):
-        await _world().module.delete_provider(ProviderNameQuery(name="nope"))
+        await _world().module.administration.delete_provider(ProviderNameQuery(name="nope"))
 
 
 async def test_ai_check_calls_every_role_once_and_reports_dimensions() -> None:
     world = _world(roles=InstanceRoles(embedding=EMBED, llm=CHAT))
 
-    checks = (await world.module.check_roles()).checks
+    checks = (await world.module.administration.check_roles()).checks
 
     assert [(c.role, c.status, c.model, c.dimensions) for c in checks] == [
         (ModelRole.EMBEDDING, "ok", "text-embedding-3-small", 3),
@@ -769,7 +780,7 @@ async def test_ai_check_calls_every_role_once_and_reports_dimensions() -> None:
 async def test_a_role_naming_a_missing_profile_fails_its_check_without_calling() -> None:
     world = _world(roles=InstanceRoles(llm=ModelRef(profile="ghost", model="m")))
 
-    (check, _judge) = (await world.module.check_roles()).checks
+    (check, _judge) = (await world.module.administration.check_roles()).checks
 
     assert (check.status, check.error) == ("error", "no AI provider 'ghost'")
     assert world.factory.built == []
@@ -779,8 +790,8 @@ async def test_checking_a_profile_no_role_uses_needs_a_model() -> None:
     world = _world()
 
     with pytest.raises(NothingToCheckError):
-        await world.module.check_provider(CheckProviderCommand(name="corp"))
-    named = await world.module.check_provider(
+        await world.module.administration.check_provider(CheckProviderCommand(name="corp"))
+    named = await world.module.administration.check_provider(
         CheckProviderCommand(name="corp", role=ModelRole.EMBEDDING, model="e5")
     )
     assert [c.dimensions for c in named.checks] == [3]
@@ -790,14 +801,14 @@ async def test_a_profile_edited_over_the_api_counts_at_the_next_call() -> None:
     roles = InstanceRoles(llm=ModelRef(profile="gw", model="m"))
     world = _world(roles=roles)
     providers = _providers(world, roles)
-    await world.module.save_provider(_save(base_url="https://one.example.com/v1"))
+    await world.module.administration.save_provider(_save(base_url="https://one.example.com/v1"))
     assert await providers.model_for(ModelRole.LLM, LIB) == (
         "chat",
         "https://one.example.com/v1",
         "m",
     )
 
-    await world.module.save_provider(_save(base_url="https://two.example.com/v1"))
+    await world.module.administration.save_provider(_save(base_url="https://two.example.com/v1"))
 
     assert await providers.model_for(ModelRole.LLM, LIB) == (
         "chat",
@@ -1017,18 +1028,18 @@ def test_module_uses_the_same_defaults_as_direct_provider_construction() -> None
     chunks = InMemoryChunkRepository()
     index = InMemorySearchIndex(chunks=chunks)
     module = RetrievalModule.build(
-        searchable=_NoVersions(),
-        libraries=InMemoryLibraries(),
-        defaults=InMemoryDefaultVersions(),
-        manifests=_NoVersions(),
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=modes,
+        catalog=CatalogReads(
+            searchable=_NoVersions(),
+            libraries=InMemoryLibraries(),
+            defaults=InMemoryDefaultVersions(),
+            manifests=_NoVersions(),
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=modes),
     )
 
-    assert isinstance(module.list_providers, ListProvidersUseCase)
-    assert module.list_providers.providers == AiProviders(library_modes=modes)
+    assert isinstance(module.administration.list_providers, ListProvidersUseCase)
+    assert module.administration.list_providers.providers == AiProviders(library_modes=modes)
 
 
 async def test_instance_roles_resolve_without_a_library_lookup() -> None:

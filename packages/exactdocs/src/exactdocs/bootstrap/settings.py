@@ -32,25 +32,21 @@ from sqlalchemy.engine import URL, make_url
 from sqlalchemy.exc import ArgumentError
 
 from exactdocs.bootstrap.constants import (
-    DATABASE_BACKEND,
     INDEX_BACKEND_SECRET_SUFFIXES,
-    INDEX_BACKENDS,
-    LIBSQL_DRIVER,
-    LIBSQL_SCHEME,
     LOCAL_HOSTS,
     MICROSOFT_CONSUMERS,
     MICROSOFT_CONSUMERS_TENANT_ID,
     MICROSOFT_LOGIN,
     MICROSOFT_MULTI_TENANTS,
     MODELS_SUBDIR,
-    POSTGRES_DRIVER,
-    POSTGRES_DRIVERS,
     PRESET_FIXED_FIELDS,
     SECRETS_REFUSED_IN_FILE,
     SETTINGS_FILE_VARIABLE,
     SIGN_IN_PRESETS,
 )
+from exactdocs.bootstrap.indexes.constants import DATABASE_BACKEND, INDEX_BACKENDS
 from exactdocs.bootstrap.network.outbound import resolve as resolve_outbound_settings
+from exactdocs.bootstrap.storage import constants as storage_constants
 from exactdocs.identity.adapters.driven.oidc import secure_url
 from exactdocs.identity.constants import (
     LOCAL_SIGN_IN,
@@ -99,6 +95,7 @@ from exactdocs.retrieval.constants import (
     SANDBOX_NOT_BELOW_TIMEOUT,
 )
 from exactdocs.retrieval.models import (
+    AgentCacheAudience,
     AnthropicPlatform,
     AzureAuth,
     ModeRule,
@@ -219,8 +216,7 @@ class ChatRoleSettings(RoleSettings):
             The level in lower case, or ``None``.
         """
         if isinstance(value, str):
-            level = value.strip().lower()
-            return level or None
+            return value.strip().lower() or None
         return value
 
 
@@ -461,7 +457,7 @@ class AgenticCacheSettings(BaseModel):
     matches. With an embedding model the two questions' cosine must also reach it, as a
     confirmation; with words alone a re-ask scores 1. Unset: 0.8 with an embedding model, 0.9
     with words alone."""
-    scope: Literal["library", "caller"] = "library"
+    scope: AgentCacheAudience = "library"
     """`EXACTDOCS_AI__AGENTIC_CACHE__SCOPE`: `library`, every caller of a library's version shares
     the cached answers (one caller's answer, the model's justifications included, can be served to
     another); `caller`, each caller is answered from their own questions only."""
@@ -1641,12 +1637,12 @@ class Settings(BaseSettings):
             url = make_url(self.database_url)
         else:
             url = URL.create("sqlite", database=(self.data_dir / "exactdocs.db").as_posix())
-        if url.drivername in {LIBSQL_SCHEME, LIBSQL_DRIVER}:
-            url = url.set(drivername=LIBSQL_DRIVER)
+        if url.drivername in {storage_constants.LIBSQL_SCHEME, storage_constants.LIBSQL_DRIVER}:
+            url = url.set(drivername=storage_constants.LIBSQL_DRIVER)
         elif url.get_backend_name() == "sqlite":
             url = url.set(drivername="sqlite+aiosqlite")
-        elif url.drivername in POSTGRES_DRIVERS:
-            url = url.set(drivername=POSTGRES_DRIVER)
+        elif url.drivername in storage_constants.POSTGRES_DRIVERS:
+            url = url.set(drivername=storage_constants.POSTGRES_DRIVER)
         return url.render_as_string(hide_password=False)
 
     @property
@@ -1731,12 +1727,12 @@ def read_config_file(path: Path) -> dict[str, Any]:
     return data
 
 
-def _secrets_in(data: dict[str, Any], section: str, secret: str) -> list[str]:
+def _secrets_in(data: dict[str, Any], section: Literal["ai", "auth"], secret: str) -> list[str]:
     """Return where the file's ``[<section>.providers.<name>]`` tables hold ``secret``.
 
     Args:
         data: The parsed file.
-        section: ``ai`` or ``auth``.
+        section: The top-level table whose providers are searched.
         secret: The field that must not be in the file.
 
     Returns:

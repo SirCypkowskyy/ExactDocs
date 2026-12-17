@@ -23,12 +23,12 @@ from sqlalchemy import Connection, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from exactdocs.bootstrap.constants import BUSY_TIMEOUT_MS, MIGRATION_TURN_SUFFIX, MIGRATIONS
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage import database
+from exactdocs.bootstrap.storage.constants import BUSY_TIMEOUT_MS, MIGRATION_TURN_SUFFIX, MIGRATIONS
 from exactdocs.bootstrap.storage.database import (
     current_revision,
     database_file,

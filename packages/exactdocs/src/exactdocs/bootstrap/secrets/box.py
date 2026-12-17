@@ -24,7 +24,7 @@ from cryptography.fernet import Fernet, InvalidToken, MultiFernet
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from exactdocs.bootstrap.constants import _OWNER_ONLY, MIN_SECRET_KEY_LENGTH
+from exactdocs.bootstrap.secrets.constants import _OWNER_ONLY, MIN_SECRET_KEY_LENGTH
 from exactdocs_kernel import SealedTextUnreadableError
 
 log = logging.getLogger(__name__)

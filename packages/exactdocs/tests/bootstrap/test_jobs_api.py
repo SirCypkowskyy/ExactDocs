@@ -12,8 +12,8 @@ from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import migrate
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository
-from exactdocs.ingestion.constants import JobKind
 from exactdocs.ingestion.dtos import GetJobQuery
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import Job, JobId, JobState, ProblemCode
 
 pytestmark = pytest.mark.usefixtures("demo_catalog")  # also ends the setup state
@@ -94,11 +94,11 @@ async def test_the_limit_of_the_job_list_is_validated(client: httpx.AsyncClient)
 
 
 async def test_the_worker_starts_with_the_app_and_recovers_what_the_last_run_left() -> None:
-    # No job kind is registered yet, so a recovered job is picked up and failed for that reason:
+    # A recovered refresh job without a commit is picked up and failed for that reason:
     # proof that the lifespan ran recovery and the worker.
     first = Container.build(Settings())
     await migrate(first.engine)
-    await SqliteJobRepository(engine=first.engine).add(a_job("j1", kind="gone").started(NOW))
+    await SqliteJobRepository(engine=first.engine).add(a_job("j1", kind="refresh").started(NOW))
     await first.engine.dispose()
 
     second = Container.build(Settings())
@@ -110,14 +110,14 @@ async def test_the_worker_starts_with_the_app_and_recovers_what_the_last_run_lef
             await asyncio.sleep(0.01)
 
     assert job.state is JobState.FAILED
-    assert job.error == "no handler is registered for job kind 'gone'"
+    assert job.error == "the import job has no version or commit to import"
 
 
 async def test_a_process_started_without_jobs_neither_recovers_nor_runs_them() -> None:
     """`serve --stdio` leaves the jobs to the HTTP server."""
     first = Container.build(Settings())
     await migrate(first.engine)
-    await SqliteJobRepository(engine=first.engine).add(a_job("j1", kind="gone").started(NOW))
+    await SqliteJobRepository(engine=first.engine).add(a_job("j1", kind="embed").started(NOW))
     await first.engine.dispose()
 
     second = Container.build(Settings())

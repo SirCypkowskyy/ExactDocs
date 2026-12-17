@@ -6,6 +6,7 @@ import hashlib
 import io
 import json
 import os
+import shutil
 import sqlite3
 import stat
 import tarfile
@@ -22,18 +23,14 @@ import pytest
 from alembic import command
 from sqlalchemy import Connection
 
-from exactdocs.bootstrap.cli import backup, commands
+from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli.backup import BackupError, create_backup, restore_backup
-from exactdocs.bootstrap.constants import CREDENTIALS_KEY_PURPOSE as CREDENTIALS
-from exactdocs.bootstrap.constants import (
-    DATABASE_MEMBER,
-    JOBS_FILE,
-    KEY_FILE,
-    KNOWN_HOSTS_FILE,
-    MANIFEST_MEMBER,
-)
+from exactdocs.bootstrap.cli.constants import DATABASE_MEMBER, MANIFEST_MEMBER
+from exactdocs.bootstrap.constants import JOBS_FILE, KNOWN_HOSTS_FILE
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.secrets.box import FernetSecretBox
+from exactdocs.bootstrap.secrets.constants import CREDENTIALS_KEY_PURPOSE as CREDENTIALS
+from exactdocs.bootstrap.secrets.constants import KEY_FILE
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import open_database, schema_head
 from exactdocs.bootstrap.storage.revisions import alembic_config
@@ -540,9 +537,7 @@ async def test_a_restore_that_does_not_fit_is_refused_before_writing(
 ) -> None:
     archive = tmp_path / "backup.tar.gz"
     create_backup(started, archive)
-    monkeypatch.setattr(
-        backup.shutil, "disk_usage", lambda _: SimpleNamespace(total=1, used=1, free=1024)
-    )
+    monkeypatch.setattr(shutil, "disk_usage", lambda _: SimpleNamespace(total=1, used=1, free=1024))
 
     with pytest.raises(BackupError, match="Not enough room under"):
         await restore_backup(target, archive)

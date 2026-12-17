@@ -16,8 +16,8 @@ from fastembed.common.model_description import ModelSource
 from fastembed.rerank.cross_encoder import TextCrossEncoder
 from fastembed.rerank.cross_encoder.onnx_text_cross_encoder import OnnxTextCrossEncoder
 
+from exactdocs.bootstrap.ai.constants import CROSS_ENCODER_MAX_TOKENS, CUSTOM_CROSS_ENCODERS
 from exactdocs.bootstrap.ai.local import LocalModelInfo
-from exactdocs.bootstrap.constants import CROSS_ENCODER_MAX_TOKENS, CUSTOM_CROSS_ENCODERS
 from exactdocs.retrieval.constants import LOCAL_MODEL_ERRORS
 from exactdocs.retrieval.models import ModelRole
 

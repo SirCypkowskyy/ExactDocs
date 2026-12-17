@@ -1,15 +1,15 @@
 """Carry the base ledger over the files Git reports as renamed."""
 
-from collections.abc import Collection, Iterable
+from collections.abc import Iterable, Mapping
 from itertools import pairwise, starmap
 from pathlib import Path, PurePosixPath
 
 from archcheck.constants import CHECKED_BRANCH, DIRECTORY_RULES
-from archcheck.debt import Entries, Transfers
+from archcheck.debt_measure import Entries, Transfers
 from local_git import git
 
 
-def compose(steps: Iterable[dict[str, str]], splits: Collection[str]) -> dict[str, str]:
+def compose(steps: Iterable[dict[str, str]], splits: Mapping[str, str]) -> dict[str, str]:
     """Chain the renames of successive changes into one map from the first paths to the last.
 
     A pair whose new path lies under the old module's package can be a split or the whole
@@ -17,10 +17,13 @@ def compose(steps: Iterable[dict[str, str]], splits: Collection[str]) -> dict[st
     when a row names the old path in its fifth field, the pair is a split and ends the chain
     at the old path. Otherwise it is followed like any rename. Neither reading admits debt:
     a followed module cannot grow and gives nothing to other files, and a split must shrink.
+    A module left by an earlier split, such as ``models/_unsplit.py``, is split the same way
+    when Git pairs it with a path deeper in its directory. Paired with a module beside it,
+    it is followed: that module then holds its rows as a leftover too.
 
     Args:
         steps: New path by old path for each change, oldest first.
-        splits: Paths the checked ledger names as the origin of a split.
+        splits: For each path the checked ledger splits, the directory its pieces may fill.
 
     Returns:
         Current path by the path each file had before the first change.
@@ -29,8 +32,8 @@ def compose(steps: Iterable[dict[str, str]], splits: Collection[str]) -> dict[st
     for step in steps:
         first = {now: origin for origin, now in current.items()}
         for old, new in step.items():
-            leaf = PurePosixPath(new).is_relative_to(PurePosixPath(old).with_suffix(""))
-            if not (leaf and old in splits):
+            deeper = PurePosixPath(new).parent != PurePosixPath(old).parent
+            if not (old in splits and deeper and PurePosixPath(new).is_relative_to(splits[old])):
                 current[first.get(old, old)] = new
     return current
 
@@ -64,7 +67,7 @@ def follow_renames(
     )
 
 
-def renames(root: Path, sha: str, splits: Collection[str]) -> dict[str, str]:
+def renames(root: Path, sha: str, splits: Mapping[str, str]) -> dict[str, str]:
     """New path by base path for each file Git pairs by content as renamed since the base.
 
     Only changes that passed this check on their own are judged one at a time: the first-parent
@@ -78,7 +81,7 @@ def renames(root: Path, sha: str, splits: Collection[str]) -> dict[str, str]:
     Args:
         root: Repository to ask.
         sha: Base commit.
-        splits: Paths the change's ledger names as the origin of a split.
+        splits: For each path the change's ledger splits, the directory its pieces may fill.
     """
 
     def pairs(*revisions: str) -> dict[str, str]:

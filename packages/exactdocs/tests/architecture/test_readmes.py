@@ -20,10 +20,11 @@ def test_the_readme_is_generated_from_the_docstrings(package) -> None:
 
 
 def test_every_module_has_a_docstring() -> None:
+    """Each README row needs one, so subpackages count too: ``errors/`` as much as ``errors.py``."""
     missing = {
-        f"{package.name}/{module.name}"
+        str(module.relative_to(package.parent))
         for package in PACKAGES
-        for module in package.glob("*.py")
+        for module in [*package.glob("*.py"), *package.glob("*/__init__.py")]
         if not docstring(module)
     }
     assert missing == set()

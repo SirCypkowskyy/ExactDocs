@@ -262,7 +262,9 @@ async def searched(shape: shapes.Shape, server: shapes.Call, args: dict[str, Any
     """
     if shape.served:
         detail = "detailed" if args.get("detail") == "detailed" else "concise"
-        return await shapes.served_search(await server(SEARCH, args), server, detail)
+        return await shapes.served_search(
+            await server(SEARCH, args), server, detail, quiet=shape.quiet
+        )
     raw = await server(SEARCH, args)
     if shape.results != shapes.JSON:
         return await shapes.search_text(

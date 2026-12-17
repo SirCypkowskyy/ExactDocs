@@ -6,8 +6,7 @@ from functools import cache
 from pkgutil import resolve_name
 from types import ModuleType
 
-from archcheck._statements import assignments, dotted, statements
-from archcheck._syntax import name_of
+from archcheck.source import assignments, dotted, name_of, statements
 from moveproof._effects import evaluated, origin_of
 from moveproof._origins import Origins
 from moveproof._scan import scan

@@ -1,11 +1,12 @@
-"""Check the layout of the per-owner ledger and its comparison with either base format."""
+"""Check the layout of the per-owner ledger and that the base is read only from its shards."""
 
 import sys
 
 import pytest
 
+from archcheck import debt
 from archcheck.constants import DEBT, DEBT_OWNERS, DEBT_SHARDS
-from archcheck.debt import join, parse_ledger, render, split
+from archcheck.debt import delta, join, parse_ledger, render, split
 from check_debt import main, verify
 from debt_repo import CATALOG, commit, observed, record, row, size
 from fixture_repo import git
@@ -73,39 +74,43 @@ def test_every_field_survives_the_split_and_the_union():
     assert render(*join(shards)) == FLAT
 
 
-@pytest.fixture
-def flat_base(repo):
-    """A base from before the shards, with findings under three owners."""
+@pytest.mark.parametrize("shards", [False, True], ids=["flat file only", "flat file and shards"])
+def test_a_base_with_a_flat_ledger_is_refused(repo, shards):
     root, _ = repo
-    git("rm", "-r", "-q", str(DEBT_SHARDS), cwd=root)
-    (root / DEBT).write_text(FLAT, encoding="utf-8")
-    observed(
-        root,
-        size("a/b.py", 305),
-        size("src/k.py", 307, at=DEBT_OWNERS["kernel"]),
-        web=[size("src/a.ts", 303, at="web/")],
-    )
-    return root, commit(root, "flat")
-
-
-def test_the_split_alone_changes_nothing_against_a_flat_base(flat_base, capsys):
-    root, base = flat_base
-    with pytest.raises(ValueError, match="unexpected flat ledger"):
-        verify(root, base)
+    if not shards:
+        git("rm", "-r", "-q", str(DEBT_SHARDS), cwd=root)
+    (root / DEBT).write_text(row(), encoding="utf-8")
+    base = commit(root, "flat")
     (root / DEBT).unlink()
-    record(root, MOVED, kernel=KERNEL, web=WEB)
-    verify(root, base)
-    assert capsys.readouterr().out == (
-        f"Compared 3 base findings owing 15 at {base} with 3 owing 15 now. 0 rows changed.\n"
-    )
-
-
-def test_a_split_that_drops_a_row_fails_against_a_flat_base(flat_base):
-    root, base = flat_base
-    (root / DEBT).unlink()
-    record(root, MOVED, web=WEB)
-    with pytest.raises(ValueError, match="unrecorded debt"):
+    record(root, row())
+    observed(root, size())
+    with pytest.raises(ValueError, match=rf"unexpected flat ledger .* at {base}$"):
         verify(root, base)
+
+
+def test_each_changed_row_is_printed_from_its_own_finding(monkeypatch):
+    """The diff must not depend on the order in which the ledger is rendered."""
+    before = {(f"{CATALOG}a.py", "module-size", "lines"): 20}
+    key_b = (f"{CATALOG}b.py", "x", "y")
+    after = {(f"{CATALOG}a.py", "module-size", "lines"): 10, key_b: 1}
+    rendered = debt.render
+    monkeypatch.setattr(
+        debt,
+        "render",
+        lambda entries, transfers: "".join(reversed(rendered(entries, transfers).splitlines(True))),
+    )
+    assert delta(before, {}, after, {key_b: f"{CATALOG}a.py"}) == [
+        f"-{CATALOG}a.py\tmodule-size\tlines\t20",
+        f"+{CATALOG}a.py\tmodule-size\tlines\t10",
+        f"+{CATALOG}b.py\tx\ty\t1\t{CATALOG}a.py",
+    ]
+
+
+def test_existing_debt_cannot_gain_a_transfer_source(repo, monkeypatch, capsys):
+    root, base = repo
+    record(root, row(source="b.py"))
+    observed(root, size())
+    assert "unexpected transfer on existing debt" in refused(root, base, monkeypatch, capsys)
 
 
 def test_a_transfer_cannot_claim_debt_from_another_shard(repo):
@@ -114,7 +119,7 @@ def test_a_transfer_cannot_claim_debt_from_another_shard(repo):
     base = commit(root, "identity owes")
     record(root, f"{CATALOG}a/b.py\tmodule-size\tlines\t10\t{IDENTITY}a.py\n")
     observed(root, size("a/b.py", 310))
-    with pytest.raises(ValueError, match="outside the split package"):
+    with pytest.raises(ValueError, match="into another owner's file"):
         verify(root, base)
 
 

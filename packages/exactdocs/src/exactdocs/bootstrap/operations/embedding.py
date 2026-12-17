@@ -17,7 +17,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from exactdocs.bootstrap.cancellation import being_cancelled
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.operations.constants import (
     REQUEUE_JITTER_SECONDS,
     REQUEUE_LOCK_KEY,
     REQUEUE_TRY_LOCK,

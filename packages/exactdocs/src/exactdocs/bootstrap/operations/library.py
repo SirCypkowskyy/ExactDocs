@@ -66,7 +66,8 @@ class LibraryOperations:
                 count_version_chunks=retrieval.count_version_chunks,
             ),
             save_provider=SaveProviderThenEmbed(
-                save_provider=retrieval.save_provider, queue_embedding=ingestion.queue_embedding
+                save_provider=retrieval.administration.save_provider,
+                queue_embedding=ingestion.queue_embedding,
             ),
             set_library_retrieval=SetRetrievalThenReprocess(
                 get_library_retrieval=retrieval.get_library_retrieval,

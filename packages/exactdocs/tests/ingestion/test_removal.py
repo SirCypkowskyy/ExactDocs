@@ -14,7 +14,6 @@ from exactdocs.ingestion.adapters.driven.memory import (
     NoIndex,
     NoRemovals,
 )
-from exactdocs.ingestion.constants import COLLECT_JOB, IMPORT_JOB, REFRESH_JOB, JobKind
 from exactdocs.ingestion.dtos import (
     EnqueueJobCommand,
     GetJobQuery,
@@ -22,6 +21,7 @@ from exactdocs.ingestion.dtos import (
     RemoveVersionCommand,
 )
 from exactdocs.ingestion.errors import ImportInProgressError
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import AccessToken, Collected, Removed
 from exactdocs_kernel import NotFoundError, SystemClock
 from unfinished_jobs import UnfinishedOnly, finished_imports
@@ -85,7 +85,7 @@ class World:
     vault: InMemoryCredentialVault
 
     async def import_job(
-        self, version: str, *, running: bool = False, kind: JobKind = IMPORT_JOB
+        self, version: str, *, running: bool = False, kind: JobKind = JobKind.IMPORT
     ) -> None:
         job = await self.module.enqueue_job(
             EnqueueJobCommand(kind=kind, library=LIBRARY, version=version)
@@ -109,7 +109,7 @@ def build(
             "/b/c": AccessToken(token="other"),
         }
     )
-    handlers: dict[JobKind, object] = {IMPORT_JOB: nothing, REFRESH_JOB: nothing}
+    handlers: dict[JobKind, object] = {JobKind.IMPORT: nothing, JobKind.REFRESH: nothing}
     if with_collect:
         handlers |= collect_job(
             collectors=[Collector("catalog", calls), Collector("retrieval", calls)]
@@ -141,7 +141,7 @@ async def test_removing_a_version_forgets_its_chunks_and_queues_the_collection()
     (queued,) = await world.jobs.list_for_library(LIBRARY)
     assert (queued.id, queued.kind, queued.state.value) == (
         done.collection_job_id,
-        COLLECT_JOB,
+        JobKind.COLLECT,
         "queued",
     )
 
@@ -281,7 +281,7 @@ async def test_a_failing_collector_fails_the_job_after_the_others_ran() -> None:
         index=NoIndex(),
         handlers=handlers,
     )
-    queued = await module.enqueue_job(EnqueueJobCommand(kind=COLLECT_JOB, library=LIBRARY))
+    queued = await module.enqueue_job(EnqueueJobCommand(kind=JobKind.COLLECT, library=LIBRARY))
 
     await module.run_next_job()
 
@@ -302,7 +302,7 @@ async def test_collection_jobs_are_not_a_library_s_sync_state() -> None:
 
 async def test_a_refresh_job_blocks_removal_like_an_import() -> None:
     world = build()
-    await world.import_job("v2", kind=REFRESH_JOB)
+    await world.import_job("v2", kind=JobKind.REFRESH)
 
     with pytest.raises(ImportInProgressError):
         await world.module.remove_version(RemoveVersionCommand(library=LIBRARY, ref="v2"))
@@ -328,7 +328,7 @@ async def test_removing_a_version_deletes_its_job_history_and_hides_it_from_the_
 async def test_removing_a_library_deletes_its_job_history_but_not_another_librarys() -> None:
     world = build()
     await world.import_job("v1")
-    await world.module.enqueue_job(EnqueueJobCommand(kind=IMPORT_JOB, library="/acme/ledger"))
+    await world.module.enqueue_job(EnqueueJobCommand(kind=JobKind.IMPORT, library="/acme/ledger"))
     assert await world.module.run_next_job() is True
     assert await world.module.run_next_job() is True
 

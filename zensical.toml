@@ -9,6 +9,7 @@ site_description = "Self-hosted, version-accurate documentation for AI coding ag
 site_url = "https://sircypkowskyy.github.io/ExactDocs/"
 repo_url = "https://github.com/SirCypkowskyy/ExactDocs"
 repo_name = "SirCypkowskyy/ExactDocs"
+copyright = "Copyright &copy; 2026 Cyprian Gburek. Licensed under Apache-2.0."
 edit_uri = "edit/develop/docs/"
 # bench-history.js: the benchmark history tables' sorting, filters and chart (docs/benchmark/*/history.md).
 # scroll-regions.js: a wide table's scrolling box takes keyboard focus (#619).
@@ -171,6 +172,8 @@ nav = [
       { "Whole sections in the search result" = "decisions/search-text.md" },
       { "PostgreSQL scenarios on changes to packages" = "decisions/postgres-on-prs.md" },
       { "Closed value sets are types" = "decisions/closed-value-sets.md" },
+      { "Bootstrap's constants live with their subpackage" = "decisions/bootstrap-constants.md" },
+      { "Retrieval's build takes records and delegates to sub-builders" = "decisions/retrieval-sub-builders.md" },
     ] },
   ] },
   { "Engineering" = [

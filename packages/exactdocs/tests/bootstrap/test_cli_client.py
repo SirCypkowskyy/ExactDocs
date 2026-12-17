@@ -26,13 +26,14 @@ from exactdocs.bootstrap.cli.client import (
     read_stored,
     store,
 )
-from exactdocs.bootstrap.constants import LOCAL_COMMANDS
+from exactdocs.bootstrap.cli.commands.remote import auth, rest
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.constants import FIRST_WAIT, FREE_FAILURES
 from exactdocs.identity.dtos import CreateFirstAdminCommand
 from forward_proxy import clear_outbound, forward_proxy
+from local_commands import LOCAL_COMMANDS
 from tls_stand_in import CompanyCa, company_ca, https_server
 
 HORSE = "correct horse battery staple"
@@ -184,9 +185,10 @@ def test_the_default_config_path_is_in_the_user_config_dir() -> None:
 def _commands(app: Any = commands.app, prefix: str = "") -> dict[str, Any]:
     """Flatten the cyclopts app into ``{"admin create": function}`` (uses a private attribute)."""
     found: dict[str, Any] = {}
-    for name, sub in app._commands.items():  # ruff: ignore[private-member-access]
+    for name in app:
         if name.startswith("-"):
             continue
+        sub = app[name]
         if sub.default_command is not None:
             found[f"{prefix}{name}"] = sub.default_command
         found.update(_commands(sub, f"{prefix}{name} "))
@@ -204,8 +206,8 @@ def test_only_the_listed_commands_are_local() -> None:
         for forbidden in (
             "Container",
             "Settings",
-            "_build(",
-            "_run(",
+            "runtime.build(",
+            "runtime.run(",
             "sqlalchemy",
             "_create_first_admin",
             "_reset_password",
@@ -218,16 +220,24 @@ def test_only_the_listed_commands_are_local() -> None:
 
 
 def test_the_client_modules_stay_free_of_the_server() -> None:
-    for module in (client, cli_library):
-        source = Path(module.__file__).read_text(encoding="utf-8")
+    for path in (
+        *Path(client.__file__).parent.rglob("*.py"),
+        *Path(cli_library.__file__).parent.rglob("*.py"),
+    ):
+        source = path.read_text(encoding="utf-8")
         for forbidden in ("bootstrap.container", "sqlalchemy", "bootstrap.settings"):
-            assert forbidden not in source, module.__name__
+            assert forbidden not in source, path
 
 
 def test_the_helpers_of_the_remote_commands_stay_free_of_the_server() -> None:
-    for helper in (commands._session, commands._credential, commands._call, commands._api):  # ruff: ignore[private-member-access]
+    for helper in (
+        auth.password_session,
+        rest.credential,
+        rest.call,
+        rest.api,
+    ):
         source = inspect.getsource(helper)
-        for forbidden in ("Container", "Settings", "_build(", "_run(", "sqlalchemy"):
+        for forbidden in ("Container", "Settings", "runtime.build(", "runtime.run(", "sqlalchemy"):
             assert forbidden not in source, helper.__name__
 
 

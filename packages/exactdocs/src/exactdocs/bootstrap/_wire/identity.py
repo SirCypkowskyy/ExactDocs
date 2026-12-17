@@ -19,8 +19,8 @@ from exactdocs.bootstrap.bridges import (
     IdentityLeaderboardPeople,
     IdentitySearchers,
 )
-from exactdocs.bootstrap.constants import SIGN_IN_TOKENS_PURPOSE
 from exactdocs.bootstrap.network.clients import outbound_network
+from exactdocs.bootstrap.secrets.constants import SIGN_IN_TOKENS_PURPOSE
 from exactdocs.bootstrap.secrets.instance import secret_box
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import is_postgres

@@ -9,13 +9,13 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import Connection, text
 
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.errors import StartupError
+from exactdocs.bootstrap.storage.constants import (
     COLLATED_PREFIXES,
     MIGRATION_LOCK,
     MIGRATIONS,
     MIN_POSTGRES,
 )
-from exactdocs.bootstrap.errors import StartupError
 
 
 def alembic_config(location: Path = MIGRATIONS) -> Config:

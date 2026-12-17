@@ -29,7 +29,7 @@ import sqlite3
 from collections.abc import Callable, Generator, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from types import ModuleType
-from typing import Any, cast
+from typing import Any, Literal, cast
 from urllib.error import HTTPError
 
 import aiosqlite
@@ -44,7 +44,7 @@ from sqlalchemy.engine import URL
 from sqlalchemy.engine.interfaces import ConnectArgsType
 from sqlalchemy.util import await_
 
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.storage.constants import (
     LIBSQL_CHUNK_ROWS,
     LIBSQL_CLIENT_FUNCTIONS,
     LIBSQL_DIALECT_DRIVER,
@@ -361,11 +361,11 @@ class _Connection:
         return self._inner.isolation_level
 
     @isolation_level.setter
-    def isolation_level(self, value: str | None) -> None:
+    def isolation_level(self, value: Literal["DEFERRED", "IMMEDIATE", "EXCLUSIVE"] | None) -> None:
         """Set how the driver begins a transaction on its own (``None``: never).
 
         Args:
-            value: ``None``, ``DEFERRED``, ``IMMEDIATE`` or ``EXCLUSIVE``.
+            value: The mode of the ``BEGIN`` the driver issues itself.
         """
         self._inner.isolation_level = value
 

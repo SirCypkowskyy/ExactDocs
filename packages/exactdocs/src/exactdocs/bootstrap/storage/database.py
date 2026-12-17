@@ -23,7 +23,7 @@ import threading
 import time
 from collections.abc import AsyncGenerator
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import unquote, urlparse
 
 import aiosqlite
@@ -40,7 +40,9 @@ from sqlalchemy.pool import ConnectionPoolEntry, QueuePool
 from sqlalchemy.util import await_
 
 from exactdocs.bootstrap.cancellation import being_cancelled
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.errors import StartupError
+from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.constants import (
     BUSY_TIMEOUT_MS,
     LIBSQL_DIALECT_CLASS,
     LIBSQL_DIALECT_DRIVER,
@@ -68,8 +70,6 @@ from exactdocs.bootstrap.constants import (
     WRITE_LOCK,
     WRITE_LOCK_TIMEOUT_MS,
 )
-from exactdocs.bootstrap.errors import StartupError
-from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.revisions import alembic_config, upgrade_postgres
 from exactdocs.bootstrap.storage.write_turns import WriteTurns
 
@@ -354,12 +354,12 @@ def _open_read_only(url: URL) -> AsyncEngine:
     return engine
 
 
-def _existing_file(url: URL, *, mode: str) -> URL:
+def _existing_file(url: URL, *, mode: Literal["ro", "rw"]) -> URL:
     """Name an existing SQLite file as a URI opened in this mode; it is never created.
 
     Args:
         url: The database URL.
-        mode: SQLite's ``mode`` URI parameter (``ro`` or ``rw``).
+        mode: SQLite's ``mode`` URI parameter.
 
     Returns:
         The file's URI; query parameters of ``EXACTDOCS_DATABASE_URL`` do not carry over.

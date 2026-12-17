@@ -24,7 +24,7 @@ from exactdocs.retrieval.adapters.driven.sqlite_fts import SqliteSearchIndex
 from exactdocs.retrieval.constants import FORMAT
 from exactdocs.retrieval.dtos import ArticleChunksIn, ChunkIn, IndexManifestCommand
 from exactdocs.retrieval.models import DocTarget, SearchableVersion, TagFilter
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import CatalogReads, IndexStores, RetrievalModule, SearchPolicy
 
 
 def section(heading: str, content: str) -> ChunkIn:
@@ -105,14 +105,18 @@ async def db() -> AsyncIterator[Db]:
     async with container.running(jobs=False):
         index = SqliteSearchIndex(engine=container.engine, rebuild_batch=1)
         retrieval = RetrievalModule.build(
-            defaults=InMemoryDefaultVersions(),
-            libraries=InMemoryLibraries(),
-            searchable=NoCatalog(),
-            manifests=NoCatalog(),
-            chunks=SqliteChunkRepository(engine=container.engine),
-            search=index,
-            maintenance=index,
-            library_modes=InMemoryLibraryModes(),
+            catalog=CatalogReads(
+                defaults=InMemoryDefaultVersions(),
+                libraries=InMemoryLibraries(),
+                searchable=NoCatalog(),
+                manifests=NoCatalog(),
+            ),
+            stores=IndexStores(
+                chunks=SqliteChunkRepository(engine=container.engine),
+                search=index,
+                maintenance=index,
+            ),
+            policy=SearchPolicy(library_modes=InMemoryLibraryModes()),
         )
         yield Db(container, index, retrieval)
 

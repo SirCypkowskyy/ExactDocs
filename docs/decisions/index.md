@@ -32,6 +32,8 @@
 | [Search text](search-text.md) | Best chunks whole in `search_docs` |
 | [PostgreSQL scenarios on changes to packages](postgres-on-prs.md) | Twelve run in CI |
 | [Closed value sets are types](closed-value-sets.md) | `StrEnum`, not a documented `str` |
+| [Bootstrap's constants live with their subpackage](bootstrap-constants.md) | One `constants.py` per bootstrap subpackage, no re-exports |
+| [Retrieval's build takes records and delegates to sub-builders](retrieval-sub-builders.md) | Why `RetrievalModule.build` takes six records, how to add a sub-builder, and how they count for builder-origins |
 
 ## All decisions
 
@@ -45,7 +47,7 @@
 | Git | The **system `git` binary** (in the Docker image; documented requirement for `uvx`), for `--filter=blob:none`, shallow fetch and sparse checkout |
 | REST API | `/api/v1`, described by OpenAPI; the **only** API the web UI and the CLI use |
 | Data location | Docker: `/data`; `uvx`: the platform user-data directory; stdio MCP uses the same default path |
-| Platforms (see [Supported platforms](../getting-started/index.md#supported-platforms)) | **Linux and macOS** natively; Windows through Docker or WSL2. Native Windows is refused at startup with one line, not ported: file locks use `fcntl` and git runs in its own process group (`killpg`), and a port would need `msvcrt` locks and Job Objects for a platform Docker and WSL2 already cover. CI tests Linux only (#775) |
+| Platforms (see [Supported platforms](../getting-started/index.md#supported-platforms)) | **Linux and macOS** natively; Windows through Docker or WSL2. Native Windows is refused at startup with one line, not ported: file locks use `fcntl` and git runs in its own process group (`killpg`), and a port would need `msvcrt` locks and Job Objects for a platform Docker and WSL2 already cover. CI tests Linux and runs [macOS pytest](../releasing/tests.md#macos) nightly, on demand and on changes to its workflow (#783) |
 | Agent stack (see [AI retrieval decisions](ai-retrieval.md)) | `pydantic-ai-slim` 2.73.0 + [`pydantic-ai-harness`](https://pydantic.dev/docs/ai/harness/) 0.73.0 and `pydantic-monty` (Code Mode without the harness's `[codemode]` extra, which pulls an unused search client), pinned to matching versions, in an optional `exactdocs[ai]` extra;<br/>never imported when no LLM or embedding model is configured |
 | Web UI auth (diagram: [Authentication](../flows/authentication.md)) | Server **session cookie** (HttpOnly); API tokens are for MCP, REST and the CLI |
 | MCP auth | API tokens verified by a FastMCP `TokenVerifier` (the token acts as its user);<br/>with ACL-01, FastMCP OAuth/OIDC (`OIDCProxy`) is combined with API tokens via `MultiAuth`, so web hosts (Claude, ChatGPT) can connect;<br/>OAuth discovery routes (`/.well-known/...`) are served at the root |

@@ -20,7 +20,7 @@ packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	class-helper	cloudf
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	class-helper	revalidating	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	class-helper	sign_in_client	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	class-helper	sign_in_providers	1
-packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	module-size	lines	69
+packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	module-size	lines	66
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	client_secret_reader	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	cloudflare_access	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	revalidating	1
@@ -33,7 +33,6 @@ packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	class-helper	_installed	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	class-helper	model_folder	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	class-helper	onnx_threads	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	class-helper	read_marker	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	documented-enum	LocalModels._pool.kind	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	extra-class	LocalModelInfo	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	extra-class	LocalModels	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	module-size	lines	164
@@ -90,161 +89,46 @@ packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	module
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	package-width	modules	10
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_retrieval/__init__.py	module-family	catalog_*	8
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_retrieval/__init__.py	package-width	modules	2
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	builder-tuple	_stage_and_write	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	builder-tuple	_unpack	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_check_room	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_copy_member	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_declared	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_existing_ancestor	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_extract	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_manifest	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_open_archive	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_refuse_newer	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_revision	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_sha256	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_sidecar	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_snapshot	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_stage	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_stage_and_write	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_unpack	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	_write_archive	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	create_backup	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	database_path	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	restore_backup	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	class-helper	sweep_stale_staging	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	extra-class	BackupSummary	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	extra-class	RestoreSummary	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	module-size	lines	390
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	single-importer	create_backup	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	single-importer	restore_backup	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	single-importer	sweep_stale_staging	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	_is_loopback	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	config_path	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	forget	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	is_loopback_url	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	machine_name	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	normalize_url	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	printable	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	printable_text	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	read_stored	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	resolve_url	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	class-helper	store	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	extra-class	ApiClient	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	extra-class	ApiError	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	extra-class	ClientConfig	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	extra-class	ClientTimeoutError	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	module-size	lines	288
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	config_path	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	forget	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	machine_name	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	normalize_url	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	printable_text	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	resolve_url	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	store	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	_mode_subject	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	_read_credentials	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	_read_login	2
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	_reindex	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	config.work	4
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	module-size	lines	1946
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_checked	2
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_chunking	2
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_follow	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_manual_refs	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	split_target	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_all_libraries	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_checked	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_chunking	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_comments	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_count	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_derived_id	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_exported	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_finished	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_follow	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_library_path	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_load_yaml	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_manual_refs	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_no_refs_note	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_one_line	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_outcome_row	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_paths_change	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_plan_lines	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_poll	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_read_capped	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_reason	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_ref_problem	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_refuse_existing	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_reimport_moved_tags	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_report_added	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_represent_text	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_schedule_text	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_sources_timeout	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_sync	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_sync_failure	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_update_lines	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_watch	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_write_file	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_write_stdout	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	add_library	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	add_version	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	apply_sources	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	cancel_job	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	create_token	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	dump	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	exit_code	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	export_sources	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	find_library	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	list_libraries	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	parse_tag_rules	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	plan_sources	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	preview_import	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	query_docs	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	read_secret	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	read_sources	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	removal_prompt	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	remove	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	say	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	say_table	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	source_entry	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	sources_document	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	split_target	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	sync_library	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	table	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	to_stderr	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	token_create	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	token_list	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	token_revoke	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	unfinished_note	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	wait_for_job	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	duplicate-export	printable	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	extra-class	ExportedLibrary	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	extra-class	SourcesFailedError	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	extra-class	UsageError	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	extra-class	_AnchorRefusedError	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	extra-class	_ExportDumper	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	extra-class	_NoAliasLoader	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	module-size	lines	1477
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	add_library	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	add_version	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	apply_sources	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	cancel_job	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	create_token	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	exit_code	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	export_sources	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	find_library	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	list_libraries	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	parse_tag_rules	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	plan_sources	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	preview_import	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	query_docs	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	read_secret	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	removal_prompt	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	remove	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	split_target	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	sync_library	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	token_create	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	token_list	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	token_revoke	1
+packages/exactdocs/src/exactdocs/bootstrap/cli/backup/_create.py	builder-tuple	_stage_and_write	1	packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/backup/_create.py	single-importer	create_backup	1	packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/backup/_create.py	single-importer	sweep_stale_staging	1	packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/backup/_restore.py	builder-tuple	_unpack	1	packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/backup/_restore.py	single-importer	restore_backup	1	packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/client/_credentials.py	single-importer	forget	1	packages/exactdocs/src/exactdocs/bootstrap/cli/client.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/client/_credentials.py	single-importer	store	1	packages/exactdocs/src/exactdocs/bootstrap/cli/client.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/client/_display.py	single-importer	printable_text	1	packages/exactdocs/src/exactdocs/bootstrap/cli/client.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/client/_settings.py	single-importer	machine_name	1	packages/exactdocs/src/exactdocs/bootstrap/cli/client.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/accounts.py	builder-tuple	_read_credentials	1	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/ai_modes.py	builder-tuple	_mode_subject	1	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/indexes.py	builder-tuple	_reindex	1	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands/remote/auth.py	builder-tuple	_read_login	2	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands/remote/configuration.py	builder-tuple	config.work	4	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_catalog.py	builder-tuple	split_target	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_catalog.py	single-importer	find_library	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_catalog.py	single-importer	list_libraries	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_catalog.py	single-importer	query_docs	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_catalog.py	single-importer	removal_prompt	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_catalog.py	single-importer	remove	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_catalog.py	single-importer	split_target	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_errors/status.py	single-importer	exit_code	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_files.py	single-importer	read_secret	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_imports.py	single-importer	add_library	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_imports.py	single-importer	add_version	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_imports.py	single-importer	parse_tag_rules	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_imports.py	single-importer	preview_import	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_jobs.py	single-importer	cancel_job	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sources/apply.py	single-importer	apply_sources	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sources/apply.py	single-importer	plan_sources	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sources/entry.py	builder-tuple	_checked	2	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sources/entry.py	builder-tuple	_chunking	2	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sources/entry.py	builder-tuple	_manual_refs	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sources/export.py	single-importer	export_sources	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_synchronization.py	builder-tuple	_follow	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_synchronization.py	single-importer	sync_library	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_tokens.py	single-importer	create_token	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_tokens.py	single-importer	token_create	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_tokens.py	single-importer	token_list	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_tokens.py	single-importer	token_revoke	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/mcp_config.py	single-importer	render	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/models_pull.py	builder-tuple	default_models	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/models_pull.py	class-helper	_pull_one	1
@@ -256,53 +140,10 @@ packages/exactdocs/src/exactdocs/bootstrap/cli/models_pull.py	class-helper	pull	
 packages/exactdocs/src/exactdocs/bootstrap/cli/models_pull.py	single-importer	default_models	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/models_pull.py	single-importer	hub_downloader	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/models_pull.py	single-importer	pull	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	builder-tuple	_rebuild_search_index	2
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	builder-tuple	_vector_row	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_analyze	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_batches	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_boolean	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_bytes	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_check_foreign_keys	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_check_sealed	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_check_source	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_column_type	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_compare_schemas	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_converted	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_copy	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_copy_into	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_copy_table	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_copy_vectors	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_exclusively	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_first_line	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_instance_key	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_integer	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_live_spaces	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_opens	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_read	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_rebuild_search_index	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_references	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_refuse_unless_empty	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_refuse_unless_empty_in	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_rowid	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_set_sequences	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_snapshot	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_source_file	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_target_columns	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_target_settings	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_text	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	_vector_row	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	convert	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	copy_order	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	is_copied	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	class-helper	move_to_postgres	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	documented-enum	_rowid.return	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	extra-class	MoveSummary	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	extra-class	_Key	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	extra-class	_Space	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	module-size	lines	848
-packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py	single-importer	move_to_postgres	1
+packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres/_move.py	builder-tuple	_rebuild_search_index	2	packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres/_move.py	single-importer	move_to_postgres	1	packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres/_rows.py	builder-tuple	_vector_row	1	packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py
 packages/exactdocs/src/exactdocs/bootstrap/connections/__init__.py	module-family	catalog_*	1
-packages/exactdocs/src/exactdocs/bootstrap/constants.py	module-size	lines	807
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-inputs	Container.build	2
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.build	5
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-tuple	_system_git	1
@@ -324,12 +165,11 @@ packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_protected_route
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_username_of	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	create_app	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	extra-class	OriginCheck	1
-packages/exactdocs/src/exactdocs/bootstrap/http.py	module-size	lines	414
+packages/exactdocs/src/exactdocs/bootstrap/http.py	module-size	lines	409
 packages/exactdocs/src/exactdocs/bootstrap/http.py	single-importer	create_app	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	builder-tuple	IndexBackends.names	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	class-helper	_build	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	class-helper	build_index_backends	1
-packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	documented-enum	_build.role	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	dynamic-import	_build.importlib.import_module(kind.module)	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	extra-class	DriftWatch	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	builder-origins	build_mcp	2
@@ -402,7 +242,6 @@ packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	class-helper	add_erro
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	class-helper	error_responses	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	class-helper	v1_openapi	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	class-helper	v1_openapi_json	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	documented-enum	ErrorResponse.job_state	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	extra-class	ErrorResponse	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	extra-class	SetupGuard	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	module-size	lines	12
@@ -440,8 +279,7 @@ packages/exactdocs/src/exactdocs/bootstrap/settings.py	class-helper	_preset	1
 packages/exactdocs/src/exactdocs/bootstrap/settings.py	class-helper	_secrets_in	1
 packages/exactdocs/src/exactdocs/bootstrap/settings.py	class-helper	read_config_file	1
 packages/exactdocs/src/exactdocs/bootstrap/settings.py	documented-enum	_preset.kind	1
-packages/exactdocs/src/exactdocs/bootstrap/settings.py	documented-enum	_secrets_in.section	1
-packages/exactdocs/src/exactdocs/bootstrap/settings.py	module-size	lines	1453
+packages/exactdocs/src/exactdocs/bootstrap/settings.py	module-size	lines	1449
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	class-helper	_begin	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	class-helper	_begin_postgres	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	class-helper	_begin_sqlite	1
@@ -485,7 +323,6 @@ packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	class-helper	sche
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	class-helper	shown_url	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	class-helper	spend_ledger_authorizer	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	class-helper	warn_unless_session	1
-packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	documented-enum	_existing_file.mode	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	extra-class	WriteTurnTimeoutError	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	module-size	lines	859
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	single-importer	check_schema_is_current	1
@@ -493,7 +330,6 @@ packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	single-importer	c
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	single-importer	database_file	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	single-importer	database_file_missing	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	single-importer	open_spend_ledger_database	1
-packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	single-importer	shown_url	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	single-importer	warn_unless_session	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/instance_lock.py	class-helper	_open	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/instance_lock.py	class-helper	instance_exclusively	1
@@ -509,7 +345,6 @@ packages/exactdocs/src/exactdocs/bootstrap/storage/libsql.py	class-helper	_value
 packages/exactdocs/src/exactdocs/bootstrap/storage/libsql.py	class-helper	auth_token	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/libsql.py	class-helper	driver	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/libsql.py	class-helper	server_url	1
-packages/exactdocs/src/exactdocs/bootstrap/storage/libsql.py	documented-enum	_Connection.isolation_level.value	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/libsql.py	extra-class	LibsqlDialect	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/libsql.py	extra-class	_Connection	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/libsql.py	extra-class	_LibsqlDbapi	1
@@ -528,8 +363,6 @@ packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	class-helper	is_pro
 packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	class-helper	redact_query	1
 packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	class-helper	scrub	1
 packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	class-helper	without_prompts	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	documented-enum	_reach.signal	1
-packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	documented-enum	exports.signal	1
 packages/exactdocs/src/exactdocs/bootstrap/telemetry/otel.py	module-size	lines	27
 packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	_as_given	1
 packages/exactdocs/src/exactdocs/bootstrap/telemetry/setup.py	class-helper	_observed	1

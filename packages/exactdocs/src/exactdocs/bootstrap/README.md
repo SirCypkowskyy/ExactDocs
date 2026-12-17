@@ -49,7 +49,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `cancellation.py` | Whether the running task is being cancelled, whatever its ``CancelledError`` turned into. |
 | `cli/` | The ``exactdocs`` command line and what its commands do. |
 | `connections/` | The bridges one domain is built with, connected to the modules of the domains it asks. |
-| `constants.py` | Constants of ``exactdocs.bootstrap``: every fixed value its modules share. |
+| `constants.py` | Constants of ``exactdocs.bootstrap`` that its root modules read. |
 | `container.py` | Compose the application's adapters, domain modules and background services. |
 | `errors.py` | Errors any part of the composition root raises. |
 | `http.py` | Build the HTTP application and its REST, MCP and web routes. |
@@ -59,6 +59,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `migrations/` | Alembic migrations of the application database, run on start by ``exactdocs.bootstrap``. |
 | `network/` | Outbound connections: the proxy, NO_PROXY and CA bundle every client built at startup gets. |
 | `operations/` | Use cases that need two domains, built on the driving ports of both. |
+| `_retrieval_inputs.py` | Fill the records ``RetrievalModule.build`` takes, one function per record. |
 | `secrets/` | The instance's secret key and what is sealed or derived with it. |
 | `serving/` | What REST and MCP need around the domains while they answer requests. |
 | `settings.py` | Load and validate ExactDocs configuration from the environment and files. |

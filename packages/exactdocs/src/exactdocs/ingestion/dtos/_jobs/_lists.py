@@ -4,7 +4,7 @@ from collections.abc import Collection
 from datetime import UTC, datetime
 from typing import Annotated, Self
 
-from pydantic import Field, field_validator
+from pydantic import Field, WithJsonSchema, field_validator
 
 from exactdocs.ingestion.constants import (
     ERROR_CODE,
@@ -12,8 +12,10 @@ from exactdocs.ingestion.constants import (
 )
 from exactdocs.ingestion.dtos._base import Dto
 from exactdocs.ingestion.dtos._jobs._summaries import JobSummary, PersonSummary
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     Job,
+    JobFilter,
     JobState,
     VersionOrigin,
 )
@@ -61,10 +63,8 @@ class LatestJob(Dto):
 
     id: str
     """The job ID, for `/jobs/{id}`."""
-    kind: str
-    """What the job does: `import`, `refresh`, `reprocess`, `retag`, `rechunk`, `collect`,
-    `embed` or `push`.
-    """
+    kind: JobKind
+    """What the job does."""
     library: str
     """The library ID, `/owner/repo`."""
     version: str | None
@@ -146,6 +146,20 @@ class LatestJobs(Dto):
     """One job per (library, version); the jobs of a whole library count as one version."""
 
 
+type RequestedJobKind = Annotated[
+    str,
+    WithJsonSchema(
+        {
+            "type": "string",
+            "enum": [kind.value for kind in JobKind],
+            "description": "A job kind (see JobKind); a kind no job has matches nothing.",
+        }
+    ),
+]
+"""A job kind a list filters by. The schema lists every kind, and the value stays the text that
+was sent: a kind no job has matches nothing (decision 4 of docs/decisions/closed-value-sets.md)."""
+
+
 class JobListQuery(Dto):
     """How a list of jobs is filtered, sorted and paged; every filter that is set must match."""
 
@@ -154,9 +168,9 @@ class JobListQuery(Dto):
         description="Only jobs in one of these states; repeat the parameter for several.",
     )
     """Only jobs in one of these states."""
-    kind: list[str] | None = Field(
+    kind: list[RequestedJobKind] | None = Field(
         default=None,
-        description="Only jobs of one of these kinds (`import`, `embed`, ...); repeatable.",
+        description="Only jobs of one of these kinds; repeat the parameter for several.",
     )
     """Only jobs of one of these kinds."""
     origin: list[VersionOrigin] | None = Field(
@@ -198,6 +212,26 @@ class JobListQuery(Dto):
     offset: Annotated[int, Field(ge=0, le=MAX_OFFSET)] | None = None
     """Jump to a page: skip this many matches, in the order and with the filters of the cursor
     walk. Not with `cursor`; the page's `next_cursor` goes on from it."""
+
+    def to_model(self, libraries: frozenset[str] | None) -> JobFilter:
+        """Build the store filter within the caller's readable libraries.
+
+        Args:
+            libraries: The allowed libraries, or None for unrestricted access.
+
+        Returns:
+            The requested filters without pagination or sorting.
+        """
+        return JobFilter(
+            libraries=libraries,
+            states=frozenset(self.state or ()),
+            kinds=frozenset(self.kind or ()),
+            origins=frozenset(self.origin or ()),
+            version=self.version,
+            text=self.q,
+            created_after=self.created_after,
+            created_before=self.created_before,
+        )
 
     @field_validator("created_after", "created_before")
     @classmethod

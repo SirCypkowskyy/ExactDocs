@@ -12,6 +12,7 @@ from collections.abc import AsyncGenerator, AsyncIterator, Collection, Sequence
 from contextlib import AbstractContextManager, asynccontextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
+from typing import Literal
 
 import psycopg
 import pytest
@@ -28,9 +29,9 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from sqlalchemy import event
 
 from databases import SQL_BACKENDS
-from exactdocs.bootstrap.constants import AGENT_CACHE_PURPOSE, HYDE_CACHE_PURPOSE
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.secrets.box import derived_key
+from exactdocs.bootstrap.secrets.constants import AGENT_CACHE_PURPOSE, HYDE_CACHE_PURPOSE
 from exactdocs.bootstrap.secrets.instance import agent_cache_key
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.adapters.driven.ai_explorer import PydanticAiExplorer
@@ -95,7 +96,15 @@ from exactdocs.retrieval.models import (
     ThinkingLevel,
     question_terms,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    Agents,
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+    Spending,
+)
 from exactdocs.retrieval.ports.driven import AgentAnswerCache, Reranker
 from exactdocs.retrieval.use_cases._embedding import EmbeddingTarget
 from integration import POSTGRES
@@ -354,7 +363,7 @@ async def _world(
     *,
     threshold: float | None = None,
     enabled: bool = True,
-    scope: str = "library",
+    scope: Literal["library", "caller"] = "library",
     cache: AgentAnswerCache | None = None,
     budgets: Budgets | None = None,
     embeddings: QuestionModels | None = None,
@@ -374,34 +383,38 @@ async def _world(
     roles = InstanceRoles(llm=EXPLORER, embedding=embedding, judge=JUDGE if judge else None)
     factory = Factory(scripted=models)
     module = RetrievalModule.build(
-        searchable=catalog,
-        libraries=catalog,
-        defaults=InMemoryDefaultVersions(),
-        manifests=catalog,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=modes,
-        configured_profiles=[CORP],
-        instance_roles=roles,
-        models=factory,
-        rerank_with=RerankWith.JUDGE if judge else RerankWith.CROSS_ENCODER,
-        judge=PydanticAiCandidateJudge(ledger=ledger) if judge else None,
-        rerank_limits=RerankLimits(top_n=5),
+        catalog=CatalogReads(
+            searchable=catalog,
+            libraries=catalog,
+            defaults=InMemoryDefaultVersions(),
+            manifests=catalog,
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(
+            library_modes=modes,
+            rerank_with=RerankWith.JUDGE if judge else RerankWith.CROSS_ENCODER,
+            judge=PydanticAiCandidateJudge(ledger=ledger) if judge else None,
+            rerank_limits=RerankLimits(top_n=5),
+        ),
+        providers=ModelProviders(
+            configured_profiles=[CORP],
+            instance_roles=roles,
+            models=factory,
+            embedding_models=embeddings,
+        ),
+        spending=Spending(spend=ledger, budgets=budgets, call_rates=InMemoryCallRates()),
+        agents=Agents(
+            explorer=PydanticAiExplorer(),
+            agent_bounds=bounds,
+            agent_answer_cache=store,
+            agent_cache_key=KEY,
+            agent_cache_enabled=enabled,
+            agent_cache_threshold=threshold,
+            agent_cache_scope=scope,
+            agent_cache_ttl=timedelta(days=7),
+        ),
         clock=clock,
         tracer=tracer,
-        spend=ledger,
-        budgets=budgets,
-        call_rates=InMemoryCallRates(),
-        embedding_models=embeddings,
-        explorer=PydanticAiExplorer(),
-        agent_bounds=bounds,
-        agent_answer_cache=store,
-        agent_cache_key=KEY,
-        agent_cache_enabled=enabled,
-        agent_cache_threshold=threshold,
-        agent_cache_scope=scope,
-        agent_cache_ttl=timedelta(days=7),
     )
     world = World(
         module=module,
