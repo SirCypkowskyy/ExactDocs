@@ -144,104 +144,32 @@ packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/ai_modes.py	builde
 packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/indexes.py	builder-tuple	_reindex	1	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/commands/remote/auth.py	builder-tuple	_read_login	2	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/commands/remote/configuration.py	builder-tuple	config.work	4	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_checked	2
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_chunking	2
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_follow	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_manual_refs	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	split_target	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_all_libraries	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_checked	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_chunking	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_comments	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_count	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_derived_id	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_exported	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_finished	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_follow	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_library_path	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_load_yaml	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_manual_refs	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_no_refs_note	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_one_line	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_outcome_row	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_paths_change	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_plan_lines	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_poll	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_read_capped	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_reason	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_ref_problem	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_refuse_existing	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_reimport_moved_tags	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_report_added	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_represent_text	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_schedule_text	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_sources_timeout	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_sync	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_sync_failure	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_update_lines	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_watch	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_write_file	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	_write_stdout	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	add_library	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	add_version	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	apply_sources	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	cancel_job	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	create_token	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	dump	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	exit_code	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	export_sources	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	find_library	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	list_libraries	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	parse_tag_rules	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	plan_sources	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	preview_import	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	query_docs	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	read_secret	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	read_sources	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	removal_prompt	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	remove	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	say	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	say_table	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	source_entry	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	sources_document	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	split_target	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	sync_library	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	table	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	to_stderr	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	token_create	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	token_list	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	token_revoke	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	unfinished_note	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	class-helper	wait_for_job	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	duplicate-export	printable	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	extra-class	ExportedLibrary	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	extra-class	SourcesFailedError	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	extra-class	UsageError	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	extra-class	_AnchorRefusedError	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	extra-class	_ExportDumper	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	extra-class	_NoAliasLoader	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	module-size	lines	1477
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	add_library	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	add_version	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	apply_sources	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	cancel_job	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	create_token	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	exit_code	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	export_sources	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	find_library	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	list_libraries	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	parse_tag_rules	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	plan_sources	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	preview_import	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	query_docs	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	read_secret	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	removal_prompt	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	remove	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	split_target	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	sync_library	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	token_create	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	token_list	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	token_revoke	1
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_catalog.py	builder-tuple	split_target	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_catalog.py	single-importer	find_library	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_catalog.py	single-importer	list_libraries	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_catalog.py	single-importer	query_docs	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_catalog.py	single-importer	removal_prompt	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_catalog.py	single-importer	remove	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_catalog.py	single-importer	split_target	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_errors/status.py	single-importer	exit_code	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_files.py	single-importer	read_secret	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_imports.py	single-importer	add_library	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_imports.py	single-importer	add_version	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_imports.py	single-importer	parse_tag_rules	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_imports.py	single-importer	preview_import	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_jobs.py	single-importer	cancel_job	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sources/apply.py	single-importer	apply_sources	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sources/apply.py	single-importer	plan_sources	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sources/entry.py	builder-tuple	_checked	2	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sources/entry.py	builder-tuple	_chunking	2	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sources/entry.py	builder-tuple	_manual_refs	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sources/export.py	single-importer	export_sources	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_synchronization.py	builder-tuple	_follow	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_synchronization.py	single-importer	sync_library	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_tokens.py	single-importer	create_token	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_tokens.py	single-importer	token_create	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_tokens.py	single-importer	token_list	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_tokens.py	single-importer	token_revoke	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/mcp_config.py	single-importer	render	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/models_pull.py	builder-tuple	default_models	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/models_pull.py	class-helper	_pull_one	1

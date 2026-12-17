@@ -15,12 +15,10 @@ import yaml
 from pydantic import SecretStr
 
 from exactdocs.bootstrap.cli import commands
-from exactdocs.bootstrap.cli import library as cli_library
 from exactdocs.bootstrap.cli.client import ApiClient
 from exactdocs.bootstrap.cli.constants import EXIT_USAGE
 from exactdocs.bootstrap.cli.library import (
     UsageError,
-    _write_stdout,
     exit_code,
     export_sources,
     plan_sources,
@@ -28,6 +26,8 @@ from exactdocs.bootstrap.cli.library import (
     sources_document,
     unfinished_note,
 )
+from exactdocs.bootstrap.cli.library._sources import export as source_export
+from exactdocs.bootstrap.cli.library._sources.export import _write_stdout
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
@@ -399,7 +399,7 @@ async def test_more_libraries_than_a_file_declares_is_refused_and_nothing_is_wri
 ) -> None:
     await _added(api, {"url": docs_repo.file_url, "library_id": "/fixture/one", "ref": "main"})
     await _added(api, {"url": docs_repo.file_url, "library_id": "/fixture/two", "ref": "main"})
-    monkeypatch.setattr(cli_library, "MAX_SOURCES", 1)
+    monkeypatch.setattr(source_export, "MAX_SOURCES", 1)
     path = tmp_path / "exported.yaml"
 
     with pytest.raises(
