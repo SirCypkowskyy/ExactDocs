@@ -38,8 +38,8 @@ _REF_DESCRIPTION: Final[str] = (
 )
 """Description of the ``ref`` a library is added or previewed at."""
 _INCLUDE_PATHS_DESCRIPTION: Final[str] = (
-    "Folders, files or globs to import; empty: every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc`\n"
-    "file (`.txt` only when a path names it)."
+    "Folders, files or globs to import; empty: every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc`/\n"
+    "`.sgml` file (`.txt` and `.xml` only when a path names them)."
 )
 """Description of a library's ``include_paths`` field. The line break is part of the schema."""
 _EXCLUDE_PATHS_DESCRIPTION: Final[str] = "Folders, files or globs to leave out; they win."

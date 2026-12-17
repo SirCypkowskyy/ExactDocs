@@ -53,7 +53,7 @@ from exactdocs.ingestion.adapters.driven.markup.markdown_writer import (
     table_row,
     wrapped,
 )
-from exactdocs.ingestion.constants._markdown_writer import _PARAGRAPH_START, _TRANSITION
+from exactdocs.ingestion.constants._markup import _PARAGRAPH_START, _TRANSITION
 from exactdocs.ingestion.constants._restructuredtext import (
     _ADMONITION_TITLES,
     _ADMONITIONS,

@@ -7,9 +7,10 @@ MARKDOWN_SUFFIXES: Final[tuple[str, ...]] = (".md", ".mdx")
 """File suffixes of Markdown articles."""
 RESTRUCTUREDTEXT_SUFFIXES: Final[tuple[str, ...]] = (".rst", ".txt")
 """File suffixes of reStructuredText articles (a ``.txt`` file only when a path names it)."""
-EXPLICIT_SUFFIXES: Final[tuple[str, ...]] = (".txt",)
+EXPLICIT_SUFFIXES: Final[tuple[str, ...]] = (".txt", ".xml")
 """Suffixes that make a file an article only when an include pattern names the suffix
-(``doc/**/*.txt``, ``doc/index.txt``): a folder pattern alone does not take them."""
+(``doc/**/*.txt``, ``doc/index.txt``, ``doc/**/*.xml``): a folder pattern alone does not take them.
+``.txt`` is read as reStructuredText, ``.xml`` as DocBook (and skipped when it is none)."""
 MAX_INCLUDES: Final[int] = 64
 """Files one reStructuredText article may include (``include``, ``literalinclude``), its source
 root's ``conf.py`` counted; more are left out with a problem."""

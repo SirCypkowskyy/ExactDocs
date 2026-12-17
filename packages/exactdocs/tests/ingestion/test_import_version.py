@@ -16,6 +16,7 @@ import pytest
 from exactdocs.ingestion import ImportExtras, ImportLimits, TagLocks, import_job
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.markup.asciidoc import AsciiDocConverter
+from exactdocs.ingestion.adapters.driven.markup.docbook import DocBookConverter
 from exactdocs.ingestion.adapters.driven.markup.restructuredtext import RestructuredTextConverter
 from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryCheckpoints,
@@ -2467,6 +2468,56 @@ async def test_without_an_asciidoc_converter_asciidoc_is_skipped_with_a_reason(
     assert [a.path for a in world.catalog.stored[0].articles] == ["docs/b.md"]
     assert [(p, c, r) for p, c, r in world.progress.problems] == [
         ("docs/a.adoc", ProblemCode.UNREADABLE, "AsciiDoc is not converted here")
+    ]
+
+
+async def test_docbook_is_imported_and_a_file_that_is_no_docbook_is_skipped_with_why(
+    tmp_path: Path,
+) -> None:
+    files = {
+        "doc/ddl.sgml": b"<chapter><title>Data Definition</title><sect1><title>Tables</title>"
+        b"<para>Use <command>CREATE TABLE</command>.</para></sect1></chapter>",
+        "doc/filelist.sgml": b'<!ENTITY ddl SYSTEM "ddl.sgml">\n',
+        "doc/pom.xml": b"<project><artifactId>x</artifactId></project>",
+        "doc/b.md": b"# B\n",
+    }
+    world = build_world(
+        tmp_path,
+        files,
+        selection=PathSelection.of(["doc/**", "doc/*.xml"]),
+        converters=(DocBookConverter(),),
+    )
+
+    await world.run(make_job(), world.progress)
+
+    articles = {a.path: a for a in world.catalog.stored[0].articles}
+    assert set(articles) == {"doc/ddl.sgml", "doc/b.md"}
+    assert articles["doc/ddl.sgml"].title == "Data Definition"
+    assert "Use `CREATE TABLE`." in articles["doc/ddl.sgml"].content
+    assert [c.heading_path for c in articles["doc/ddl.sgml"].chunks][-1] == (
+        "Data Definition",
+        "Tables",
+    )
+    assert sorted(world.progress.problems) == [
+        ("doc/filelist.sgml", ProblemCode.UNPARSABLE, "not DocBook: no root element"),
+        ("doc/pom.xml", ProblemCode.UNPARSABLE, "not DocBook: root element <project>"),
+    ]
+
+
+async def test_without_a_docbook_converter_docbook_is_skipped_with_a_reason(
+    tmp_path: Path,
+) -> None:
+    world = build_world(
+        tmp_path,
+        {"docs/a.sgml": b"<chapter><title>A</title></chapter>", "docs/b.md": b"# B\n"},
+        converters=(RestructuredTextConverter(), AsciiDocConverter()),
+    )
+
+    await world.run(make_job(), world.progress)
+
+    assert [a.path for a in world.catalog.stored[0].articles] == ["docs/b.md"]
+    assert [(p, c, r) for p, c, r in world.progress.problems] == [
+        ("docs/a.sgml", ProblemCode.UNREADABLE, "DocBook is not converted here")
     ]
 
 

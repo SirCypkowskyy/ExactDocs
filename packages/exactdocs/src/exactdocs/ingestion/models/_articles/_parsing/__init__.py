@@ -10,11 +10,12 @@ from exactdocs.ingestion.models._articles._parsing._article import (
     strip_invisible,
 )
 from exactdocs.ingestion.models._articles._parsing._conversion import (
+    Conversion,
     ConvertedArticle,
     IncludeRefused,
+    NotThisMarkup,
     converted_article,
     converted_key,
-    is_restructuredtext,
     needs_conversion,
 )
 from exactdocs.ingestion.models._articles._parsing._front_matter import (
@@ -27,14 +28,15 @@ from exactdocs.ingestion.models._articles._parsing._markdown import (
 )
 
 __all__ = [
+    "Conversion",
     "ConvertedArticle",
     "IncludeRefused",
+    "NotThisMarkup",
     "ParsedArticle",
     "admonition_block",
     "converted_article",
     "converted_key",
     "front_matter_tags",
-    "is_restructuredtext",
     "malformed_front_matter_length",
     "markdown_include_problems",
     "needs_conversion",

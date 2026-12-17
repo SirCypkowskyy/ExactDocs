@@ -98,7 +98,6 @@ packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	converted_k
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	dump_credential	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	git_blob_sha	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	instruction_candidates	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	is_restructuredtext	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	is_unordered	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	load_credential	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	logo_candidates	1

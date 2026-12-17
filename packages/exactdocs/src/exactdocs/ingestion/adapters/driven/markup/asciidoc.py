@@ -111,7 +111,7 @@ from exactdocs.ingestion.constants._asciidoc import (
     _XREF_PLACEHOLDER,
     ASCIIDOC_SUFFIXES,
 )
-from exactdocs.ingestion.constants._markdown_writer import _PARAGRAPH_START, _TRANSITION
+from exactdocs.ingestion.constants._markup import _PARAGRAPH_START, _TRANSITION
 from exactdocs.ingestion.models import ConvertedArticle, IncludeRefused
 from exactdocs.ingestion.ports.driven import IncludedFiles
 

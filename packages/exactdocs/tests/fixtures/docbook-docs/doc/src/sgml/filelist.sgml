@@ -1,0 +1,4 @@
+<!-- doc/src/sgml/filelist.sgml -->
+
+<!ENTITY rowsecurity SYSTEM "rowsecurity.sgml">
+<!ENTITY createRule SYSTEM "ref/create_rule.sgml">

@@ -1,0 +1,427 @@
+"""DocBook XML articles (#753): each construct, written as the Markdown the chunker takes."""
+
+import time
+from textwrap import dedent
+
+import pytest
+
+from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
+from exactdocs.ingestion.adapters.driven.markup.docbook import DocBookConverter
+from exactdocs.ingestion.constants import ARTICLE_SUFFIXES, CONVERTED_SUFFIXES, MAX_MARKUP_REASON
+from exactdocs.ingestion.constants._markup import (
+    _DOCBOOK_SUFFIXES,
+    _MARKUP_NAMES,
+    _MAX_ENTITY_DEPTH,
+    _MAX_EXPANDED,
+)
+from exactdocs.ingestion.errors import NoArticlesError
+from exactdocs.ingestion.models import (
+    ConvertedArticle,
+    IncludeRefused,
+    NotThisMarkup,
+    PathSelection,
+    converted_article,
+    needs_conversion,
+)
+
+PAGE = "doc/src/sgml/guards.sgml"
+
+
+class Files:
+    """A fake ``IncludedFiles`` that refuses everything and records what is asked."""
+
+    def __init__(self) -> None:
+        self.asked: list[str] = []
+
+    def read(self, path: str) -> str | IncludeRefused:
+        self.asked.append(path)
+        return IncludeRefused(reason="not in the imported files")
+
+
+def convert(source: str, path: str = PAGE) -> ConvertedArticle:
+    result = DocBookConverter().convert(path, dedent(source).strip() + "\n", Files())
+    assert isinstance(result, ConvertedArticle), result
+    return result
+
+
+def body(source: str) -> str:
+    return convert(source).body
+
+
+def skipped(source: str, path: str = PAGE) -> str:
+    result = DocBookConverter().convert(path, dedent(source).strip() + "\n", Files())
+    assert isinstance(result, NotThisMarkup), result
+    return result.reason
+
+
+def test_the_converter_names_its_suffixes_and_version() -> None:
+    converter = DocBookConverter()
+
+    assert converter.suffixes == _DOCBOOK_SUFFIXES == (".sgml", ".xml")
+    assert converter.version.startswith("docbook ")
+    assert set(_DOCBOOK_SUFFIXES) <= set(ARTICLE_SUFFIXES)
+    assert needs_conversion("doc/src/sgml/ddl.SGML")
+    assert needs_conversion("doc/guide.xml")
+
+
+def test_every_converted_suffix_names_its_markup() -> None:
+    assert {f".{suffix}" for suffix in _MARKUP_NAMES} == set(CONVERTED_SUFFIXES)
+    assert _MARKUP_NAMES["sgml"] == _MARKUP_NAMES["xml"] == "DocBook"
+
+
+def test_sgml_files_are_articles_and_xml_files_only_when_a_path_names_xml() -> None:
+    every = PathSelection.of()
+    folder = PathSelection.of(["doc/src/sgml/**"])
+    named = PathSelection.of(["doc/**/*.xml"])
+
+    assert every.selects("doc/src/sgml/ddl.sgml")
+    assert folder.selects("doc/src/sgml/ref/create_policy.sgml")
+    assert not every.selects("pom.xml")
+    assert not folder.selects("doc/src/sgml/stylesheet.xml")
+    assert named.selects("doc/xml/guide.xml")
+    assert not named.selects("doc/notes.txt")  # naming .xml does not take .txt
+    assert not PathSelection.of(["doc/**/*.txt"]).selects("doc/guide.xml")
+
+
+def test_no_articles_names_sgml_and_not_the_suffixes_a_path_must_name() -> None:
+    message = str(NoArticlesError())
+
+    assert ".sgml" in message
+    assert ".xml" not in message
+    assert ".txt" not in message
+
+
+def test_sections_become_headings_one_level_below_their_section() -> None:
+    written = body("""
+        <chapter id="guards">
+          <title>Row Guards</title>
+          <para>Intro.</para>
+          <sect1 id="guards-on"><title>Turning Guards On</title>
+            <para>One.</para>
+            <sect2><title>Modes</title><para>Two.</para></sect2>
+          </sect1>
+          <section><title>Untitled Neighbour</title>
+          <simplesect><para>Three.</para></simplesect></section>
+        </chapter>
+    """)
+
+    assert written == dedent("""\
+        # Row Guards
+
+        Intro.
+
+        ## Turning Guards On
+
+        One.
+
+        ### Modes
+
+        Two.
+
+        ## Untitled Neighbour
+
+        Three.
+    """)
+
+
+def test_the_article_title_and_outline_come_from_the_headings() -> None:
+    source = """
+        <chapter><title>Row <literal>guards</literal></title>
+          <sect1><title>Enabling</title><para>Turn them on.</para></sect1>
+        </chapter>
+    """
+    article = converted_article(PAGE, convert(source))
+    chunks = MarkdownChunker().chunk(article)
+
+    assert article.title == "Row guards"
+    assert [c.heading_path for c in chunks][-1] == ("Row guards", "Enabling")
+
+
+def test_deep_sections_stop_at_the_sixth_level() -> None:
+    nested = "".join(f"<section><title>L{n}</title>" for n in range(1, 9))
+    written = body(f"<chapter><title>Top</title>{nested}<para>x</para>{'</section>' * 8}</chapter>")
+
+    assert "###### L5" in written
+    assert "###### L8" in written
+    assert "####### " not in written
+
+
+def test_a_reference_page_is_titled_by_its_entry_and_names_its_purpose() -> None:
+    written = body("""
+        <refentry id="sql-createguard">
+          <refmeta><refentrytitle>CREATE GUARD</refentrytitle><manvolnum>7</manvolnum></refmeta>
+          <refnamediv><refname>CREATE GUARD</refname>
+          <refpurpose>define a guard</refpurpose></refnamediv>
+          <refsynopsisdiv>
+          <synopsis>CREATE GUARD <replaceable>name</replaceable></synopsis></refsynopsisdiv>
+          <refsect1><title>Description</title><para>Text.</para></refsect1>
+        </refentry>
+    """)
+
+    assert written.startswith("# CREATE GUARD\n\nCREATE GUARD — define a guard\n\n")
+    assert "```\nCREATE GUARD name\n```" in written
+    assert "## Description" in written
+    assert "manvolnum" not in written
+    assert "\n7\n" not in written
+
+
+def test_program_listings_keep_their_text_exactly() -> None:
+    written = body("""
+        <sect1><title>Code</title>
+        <para>Run:
+        <programlisting language="sql">
+        SELECT 1 &lt; 2 &amp;&amp; <replaceable>x</replaceable>;
+          -- indented <indexterm><primary>no</primary></indexterm>kept
+        </programlisting>
+        </para>
+        <screen><![CDATA[$ psql &copy; <b>]]></screen>
+        </sect1>
+    """)
+
+    assert "Run:\n\n```sql\nSELECT 1 < 2 && x;\n  -- indented kept\n```" in written
+    assert "```\n$ psql &copy; <b>\n```" in written  # CDATA: no entity, no markup
+
+
+def test_names_one_types_are_inline_code_and_emphasis_is_italic() -> None:
+    written = body("""
+        <sect1><title>T</title><para>
+          Use <command>CREATE GUARD</command> on <structname>pg_guard</structname> with
+          <literal>a`b</literal>; <emphasis>never</emphasis> <emphasis role="bold">ever</emphasis>
+          set <replaceable>name</replaceable>. A <firstterm>guard</firstterm> *is* [here].
+        </para></sect1>
+    """)
+
+    assert "Use `CREATE GUARD` on `pg_guard` with ``a`b``;" in written
+    assert "*never* **ever** set *name*." in written
+    assert "A *guard* \\*is\\* \\[here\\]." in written
+
+
+def test_a_para_that_holds_blocks_is_cut_around_them() -> None:
+    written = body("""
+        <sect1><title>T</title>
+          <para>Before
+            <itemizedlist><listitem><para>one</para></listitem><listitem><para>two</para></listitem></itemizedlist>
+          after.</para>
+        </sect1>
+    """)
+
+    assert "Before\n\n- one\n- two\n\nafter." in written
+
+
+def test_lists_procedures_and_lists_of_terms() -> None:
+    written = body("""
+        <sect1><title>T</title>
+          <orderedlist startingnumber="3">
+          <listitem><para>c</para></listitem>
+          <listitem><para>d</para><para>more</para></listitem></orderedlist>
+          <procedure><title>Set up</title>
+          <step><para>Install.</para></step><step><para>Run.</para></step></procedure>
+          <variablelist>
+            <varlistentry><term><varname>guard_mode</varname> (<type>enum</type>)</term>
+              <listitem><para>How guards act.</para>
+              <para>Default <literal>strict</literal>.</para></listitem>
+            </varlistentry>
+          </variablelist>
+          <simplelist><member>x</member><member>y</member></simplelist>
+        </sect1>
+    """)
+
+    assert "3. c\n\n4. d\n\n   more" in written
+    assert "**Set up**\n\n1. Install.\n2. Run." in written
+    expected = "- **`guard_mode` (`enum`)**: How guards act.\n\n  Default `strict`."
+    assert expected in written
+    assert "- x\n- y" in written
+
+
+def test_admonitions_become_alerts_with_their_title() -> None:
+    written = body("""
+        <sect1><title>T</title>
+          <warning><title>Careful</title><para>Owners bypass guards.</para></warning>
+          <tip><para>One.</para><para>Two.</para></tip>
+        </sect1>
+    """)
+
+    assert "> [!WARNING]\n> **Careful**: Owners bypass guards." in written
+    assert "> [!TIP]\n> One.\n>\n> Two." in written
+
+
+def test_tables_become_pipe_tables_with_a_header() -> None:
+    written = body("""
+        <sect1><title>T</title>
+          <table><title>Modes</title><tgroup cols="2">
+            <thead><row><entry>Mode</entry><entry>Effect</entry></row></thead>
+            <tbody>
+              <row><entry><literal>strict</literal></entry>
+              <entry><para>Hide a|b.</para></entry></row>
+              <row><entry>audit</entry></row>
+            </tbody>
+          </tgroup></table>
+          <informaltable><tgroup cols="1">
+          <tbody><row><entry>only</entry></row><row><entry>rows</entry></row></tbody></tgroup></informaltable>
+        </sect1>
+    """)
+
+    assert (
+        "**Modes**\n\n| Mode | Effect |\n| --- | --- |\n| `strict` | Hide a\\|b. |\n| audit |  |"
+        in written
+    )
+    assert "| only |\n| --- |\n| rows |" in written
+
+
+def test_cross_references_link_sections_of_the_file_and_show_other_ids() -> None:
+    written = body("""
+        <chapter id="top"><title>Top</title>
+          <para>See <xref linkend="later"/>, <link linkend="later">the later part</link>,
+          <xref linkend="sql-select"/> and
+          <ulink url="https://example.invalid/x">the site</ulink>.</para>
+          <sect1 id="later"><title>Later Part</title><para>x</para></sect1>
+        </chapter>
+    """)
+
+    assert "See [Later Part](#later-part), [the later part](#later-part), sql-select and" in written
+    assert "[the site](https://example.invalid/x)." in written
+
+
+def test_footnotes_images_quotes_and_dropped_elements() -> None:
+    written = body("""
+        <sect1><title>T</title>
+          <indexterm><primary>hidden term</primary></indexterm>
+          <remark>for authors</remark>
+          <para>Fact<footnote><para>Source.</para></footnote> and <quote>words</quote>.</para>
+          <figure><title>Plan</title>
+            <mediaobject><imageobject><imagedata fileref="images/plan.svg"/></imageobject>
+            <textobject><phrase>the plan</phrase></textobject></mediaobject></figure>
+          <blockquote><para>Quoted.</para></blockquote>
+        </sect1>
+    """)
+
+    assert "Fact[^1] and “words”." in written
+    assert written.endswith("[^1]: Source.\n")
+    assert "**Plan**: ![the plan](images/plan.svg)" in written
+    assert "> Quoted." in written
+    assert "hidden term" not in written
+    assert "for authors" not in written
+
+
+def test_entities_of_the_own_doctype_and_html_characters_are_expanded() -> None:
+    converted = convert("""
+        <?xml version="1.0"?>
+        <!DOCTYPE book PUBLIC "-//OASIS//DTD DocBook XML V4.5//EN" "docbookx.dtd" [
+          <!-- a comment with ] and > inside -->
+          <!ENTITY product "<productname>Acme</productname> DB">
+          <!ENTITY full "&product; &version;">
+          <!ENTITY chapter SYSTEM "chapter.sgml">
+          <!ENTITY % filelist SYSTEM "filelist.sgml">
+          %filelist;
+        ]>
+        <book><title>&full; Docs</title>
+          <para>&product;&mdash;fast&nbsp;and&hellip; &lt;safe&gt; &#x41;</para>
+          &chapter;
+        </book>
+    """)
+
+    assert converted.body.startswith("# Acme DB \\&version; Docs\n\n")
+    assert "Acme DB\u2014fast\u00a0and\u2026 \\<safe> A" in converted.body
+    assert "\\&chapter;" in converted.body  # a SYSTEM entity stays as written
+    assert converted.problems == ("DocBook: undefined entities left as written: version, chapter",)
+
+
+def test_an_external_entity_is_never_read() -> None:
+    files = Files()
+    result = DocBookConverter().convert(
+        PAGE,
+        '<!DOCTYPE chapter [<!ENTITY secret SYSTEM "file:///etc/passwd">]>'
+        "<chapter><title>T</title><para>&secret;</para></chapter>",
+        files,
+    )
+
+    assert isinstance(result, ConvertedArticle)
+    assert "\\&secret;" in result.body
+    assert "root:" not in result.body
+    assert files.asked == []
+
+
+def test_entities_that_multiply_stop_at_the_expansion_cap_quickly() -> None:
+    laughs = ['<!ENTITY l0 "lol">'] + [
+        f'<!ENTITY l{n} "{f"&l{n - 1};" * 10}">' for n in range(1, 12)
+    ]
+    source = f"<!DOCTYPE chapter [{''.join(laughs)}]>"
+    source += "<chapter><title>T</title><para>&l11;</para></chapter>"
+
+    started = time.perf_counter()
+    result = DocBookConverter().convert(PAGE, source, Files())
+
+    assert time.perf_counter() - started < 5
+    assert isinstance(result, ConvertedArticle)
+    assert len(result.body) < 2 * _MAX_EXPANDED  # what stays as written adds a little
+    assert any(f"stopped at {_MAX_EXPANDED} characters" in p for p in result.problems)
+
+
+def test_entities_nested_too_deep_stay_as_written() -> None:
+    chain = "".join(f'<!ENTITY e{n} "&e{n + 1};">' for n in range(_MAX_ENTITY_DEPTH + 2))
+    source = f"<!DOCTYPE chapter [{chain}<!ENTITY e{_MAX_ENTITY_DEPTH + 2} 'end'>]>"
+    source += "<chapter><title>T</title><para>&e0;</para></chapter>"
+
+    converted = convert(source)
+
+    assert f"\\&e{_MAX_ENTITY_DEPTH};" in converted.body
+    assert any("nested more than" in p for p in converted.problems)
+
+
+def test_docbook_5_with_a_namespace_and_a_file_of_several_sections() -> None:
+    namespaced = body("""
+        <article xmlns="http://docbook.org/ns/docbook" xmlns:xlink="http://www.w3.org/1999/xlink">
+          <info><title>Quick Start</title></info>
+          <section><title>Install</title><para>See <link xlink:href="https://example.invalid">it</link>.</para></section>
+        </article>
+    """)
+    several = body("""
+        <sect1 id="a"><title>First</title><para>1</para></sect1>
+        <sect1 id="b"><title>Second</title><para>2 <xref linkend="a"/></para></sect1>
+    """)
+
+    assert namespaced.startswith(
+        "# Quick Start\n\n## Install\n\nSee [it](https://example.invalid)."
+    )
+    assert several == "# First\n\n1\n\n# Second\n\n2 [First](#first)\n"
+
+
+@pytest.mark.parametrize(
+    ("source", "reason"),
+    [
+        (
+            '<project xmlns="http://maven.apache.org/POM/4.0.0"><a/></project>',
+            "root element <project>",
+        ),
+        ('<svg xmlns="http://www.w3.org/2000/svg"/>', "root element <svg>"),
+        ('<!-- list -->\n<!ENTITY a SYSTEM "a.sgml">\n%other;\n', "no root element"),
+        ("<date>2026</date><copyright/>", "root element <date>"),
+    ],
+)
+def test_a_file_that_is_no_docbook_is_not_converted(source: str, reason: str) -> None:
+    assert skipped(source) == f"not DocBook: {reason}"
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "<chapter><title>Old SGML<para>unclosed</chapter>",
+        "<!DOCTYPE a><!DOCTYPE b><chapter><title>T</title></chapter>",
+        "<chapter>" * 50_000 + "</chapter>" * 50_000,
+    ],
+    ids=["sgml", "two-doctypes", "deep"],
+)
+def test_a_file_that_is_not_well_formed_is_kept_verbatim(source: str) -> None:
+    converted = DocBookConverter().convert(PAGE, source, Files())
+
+    assert isinstance(converted, ConvertedArticle)
+    assert converted.body.startswith("```xml\n")
+    assert converted.problems == ("not valid DocBook XML; imported as plain text",)
+
+
+def test_the_problem_line_is_capped() -> None:
+    names = "".join(f"&undefined_entity_{n};" for n in range(100))
+    converted = convert(f"<chapter><title>T</title><para>{names}</para></chapter>")
+
+    (problem,) = converted.problems
+    assert len(problem) <= MAX_MARKUP_REASON

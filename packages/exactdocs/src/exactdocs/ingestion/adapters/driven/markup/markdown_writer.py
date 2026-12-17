@@ -8,7 +8,7 @@ import re
 from collections.abc import Sequence
 from typing import Literal
 
-from exactdocs.ingestion.constants._markdown_writer import (
+from exactdocs.ingestion.constants._markup import (
     _INLINE_SPECIAL,
     _SLUG_DROP,
     _UNDERSCORE_EDGE,

@@ -1,18 +1,21 @@
 """What an import reads other markups and the root README with."""
 
 from exactdocs.ingestion import MarkupReaders
-from exactdocs.ingestion.adapters.driven.markup.asciidoc import AsciiDocConverter
-from exactdocs.ingestion.adapters.driven.markup.restructuredtext import RestructuredTextConverter
+from exactdocs.ingestion.adapters.driven.markup import (
+    AsciiDocConverter,
+    DocBookConverter,
+    RestructuredTextConverter,
+)
 from exactdocs.ingestion.adapters.driven.readme import MarkdownReadmeParser
 
 
 def markup_readers() -> MarkupReaders:
-    """Choose the markup adapters: reStructuredText and AsciiDoc converters, a Markdown README.
+    """Choose the markup adapters: reST, AsciiDoc and DocBook converters, a Markdown README.
 
     Returns:
         The readers every import gets.
     """
     return MarkupReaders(
-        converters=(RestructuredTextConverter(), AsciiDocConverter()),
+        converters=(RestructuredTextConverter(), AsciiDocConverter(), DocBookConverter()),
         readme=MarkdownReadmeParser(),
     )

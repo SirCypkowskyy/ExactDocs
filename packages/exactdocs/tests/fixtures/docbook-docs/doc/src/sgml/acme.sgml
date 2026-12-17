@@ -1,0 +1,25 @@
+<!-- doc/src/sgml/acme.sgml -->
+
+<!DOCTYPE book PUBLIC "-//OASIS//DTD DocBook XML V4.5//EN"
+          "http://www.oasis-open.org/docbook/xml/4.5/docbookx.dtd"
+[
+<!ENTITY % filelist SYSTEM "filelist.sgml">
+%filelist;
+<!ENTITY productname "Acme Database">
+<!ENTITY reference SYSTEM "reference.sgml">
+]>
+
+<book id="acme">
+ <title>&productname; Documentation</title>
+
+ <preface id="preface">
+  <title>Preface</title>
+  <para>
+   This book describes &productname;, a fictional database used to test
+   DocBook imports.
+  </para>
+ </preface>
+
+ &rowsecurity;
+ &reference;
+</book>

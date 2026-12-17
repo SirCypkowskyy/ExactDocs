@@ -58,7 +58,7 @@ library IDs match context7's, so an agent already set up for context7 only needs
   every search runs inside one version. In every configuration of the
   [benchmark](docs/benchmark/index.md), none of the 321 questions got a chunk of another version.
 - Results are the original text. Markdown and MDX come back as written (Sphinx
-  reStructuredText and AsciiDoc are converted to Markdown on import), with the file path, the heading, the
+  reStructuredText, AsciiDoc and DocBook XML are converted to Markdown on import), with the file path, the heading, the
   commit SHA and a link to the file on your git host.
 - It reads your repositories, public or private: GitHub, GitLab, Bitbucket, Gitea or any git
   server. You choose the folders and files, and it imports only those.

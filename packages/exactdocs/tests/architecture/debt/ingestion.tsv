@@ -79,8 +79,6 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/asciidoc.py	ex
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/asciidoc.py	extra-class	_Preprocessor	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/asciidoc.py	extra-class	_Writer	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/asciidoc.py	module-size	lines	1194
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/markdown_writer.py	single-importer	joined	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/markdown_writer.py	single-importer	wrapped	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/restructuredtext.py	class-helper	_clip	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/restructuredtext.py	class-helper	_code_node	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/restructuredtext.py	class-helper	_context	1
@@ -171,7 +169,6 @@ packages/exactdocs/src/exactdocs/ingestion/dtos/_sources/_mappers.py	single-impo
 packages/exactdocs/src/exactdocs/ingestion/errors/_limits.py	class-helper	_size	1	packages/exactdocs/src/exactdocs/ingestion/errors.py
 packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_conversion.py	single-importer	converted_article	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_conversion.py	single-importer	converted_key	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_conversion.py	single-importer	is_restructuredtext	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_front_matter.py	class-helper	_is_json_safe	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_front_matter.py	wrong-declaration	NotJsonSafeError	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_front_matter.py	wrong-declaration	_FrontMatterLoader	1	packages/exactdocs/src/exactdocs/ingestion/models.py
