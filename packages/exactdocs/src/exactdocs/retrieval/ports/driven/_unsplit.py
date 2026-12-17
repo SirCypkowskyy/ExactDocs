@@ -1,4 +1,4 @@
-"""Driven (secondary) ports of retrieval."""
+"""Driven ports used by the retrieval builder."""
 
 from collections.abc import Collection, Mapping, Sequence
 from contextlib import AbstractContextManager
@@ -12,8 +12,6 @@ from exactdocs.retrieval.models import (
     AgentRead,
     AgentRun,
     AnswerDraft,
-    ArticleEntry,
-    ArticleText,
     BackendHit,
     BackendNeighbour,
     BudgetLimit,
@@ -24,7 +22,6 @@ from exactdocs.retrieval.models import (
     ChunkSet,
     ChunkSetKey,
     DocTarget,
-    EmbeddedTexts,
     EmbeddingSource,
     EmbeddingSpace,
     EmbeddingSpaceId,
@@ -49,7 +46,6 @@ from exactdocs.retrieval.models import (
     ModeRule,
     ModeRuleKind,
     NativeRanking,
-    Outline,
     PendingChunks,
     PipelineAnswer,
     PipelineRequest,
@@ -74,6 +70,10 @@ from exactdocs.retrieval.models import (
     VectorHit,
     VersionCounts,
 )
+from exactdocs.retrieval.ports.driven._browsing import DocsBrowser, LibrariesBrowser
+from exactdocs.retrieval.ports.driven._indexes import IndexBackend
+from exactdocs.retrieval.ports.driven._models import Embeddings, Reranker
+from exactdocs.retrieval.ports.driven._progress import AnswerProgress, SearchSpan
 from exactdocs_kernel import Clock
 
 
@@ -536,18 +536,6 @@ class SearchIndexMaintenance(Protocol):
         ...
 
 
-class SearchSpan(Protocol):
-    """An open search span: it can still learn which mode really answered."""
-
-    def answered_by(self, mode: str) -> None:
-        """Record the mode that answered, when a pipeline fell back to a cheaper one.
-
-        Args:
-            mode: The mode in the result (``retrieval.mode``).
-        """
-        ...
-
-
 class SearchTracer(Protocol):
     """Marks a search and its stages for whoever observes them (traces and metrics, OPS-01).
 
@@ -778,33 +766,6 @@ class SecretBox(Protocol):
 
         Returns:
             The key.
-        """
-        ...
-
-
-class Reranker(Protocol):
-    """Scores candidates against a query: a cross-encoder behind an endpoint, or in process.
-
-    ``ModelFactory.reranker`` builds one for a profile and a model: the HTTP adapter in the
-    Cohere-compatible or the TEI dialect (#93), fastembed's cross-encoder (#245). It receives the
-    query text and the candidates' chunk text only, never a library name, a version or a user.
-    The caller bounds every call with a timeout and keeps its own order when the call fails.
-    """
-
-    async def rerank(self, query: str, documents: Sequence[str]) -> Sequence[float]:
-        """Score each document's relevance to the query.
-
-        Args:
-            query: The query text.
-            documents: The candidates' text, best first as the search found them.
-
-        Returns:
-            One score per document, in their order; higher is more relevant. A cross-encoder's
-            is from 0 to 1, its sigmoid, as TEI and sentence-transformers give it: the
-            thresholds of ``WEAK_MATCH_BELOW`` are in that scale.
-
-        Raises:
-            RerankerError: The call failed, or its answer cannot be used.
         """
         ...
 
@@ -1206,34 +1167,6 @@ class StoredVectors(Protocol):
         ...
 
 
-class IndexBackend(Protocol):
-    """What every external index backend has: a name, and a connection opened at start.
-
-    An adapter is one module in ``adapters/driven`` (its client library behind an optional
-    extra), registered in ``bootstrap/indexes/backends.py``, passing the shared contract suites
-    (``tests/retrieval/test_search_index.py``, ``test_vector_index.py``,
-    ``test_index_backends.py``). It holds derived data only: everything in it is rebuilt from
-    the database by ``exactdocs index rebuild``.
-    """
-
-    @property
-    def name(self) -> str:
-        """The backend's registered name (``memory``, ``qdrant``...), for messages."""
-        ...
-
-    async def open(self) -> None:
-        """Connect and check the backend answers; called once when the instance starts.
-
-        Raises:
-            IndexBackendUnavailableError: It cannot be reached (startup then fails, naming it).
-        """
-        ...
-
-    async def close(self) -> None:
-        """Release the connection; called once when the instance stops."""
-        ...
-
-
 class SearchBackend(IndexBackend, Protocol):
     """An external full-text index: every version's chunks, each version apart (#352).
 
@@ -1506,61 +1439,6 @@ class NativeRerank(Protocol):
         ...
 
 
-class Embeddings(Protocol):
-    """One embedding model, ready to call: chunks and queries in, vectors out (RET-01).
-
-    ``EmbeddingModels.bind`` makes one from the handle the ``ModelFactory`` built, so a profile
-    edited over the REST API counts at the next batch. The adapter batches the texts itself and
-    asks for the configured dimensions when there are some. Tokens come from the ``usage`` the
-    provider returns, never from a tokenizer.
-    """
-
-    @property
-    def name(self) -> str:
-        """The model as the role names it, ``<profile>:<model>``."""
-        ...
-
-    async def dimensions(self) -> int:
-        """Say how many numbers each vector holds.
-
-        Returns:
-            The configured dimensions, or what the model answers for a fixed text (one call,
-            no library text, made once per bound model).
-
-        Raises:
-            EmbeddingFailedError: The model did not answer.
-        """
-        ...
-
-    async def embed_documents(self, texts: Sequence[str]) -> EmbeddedTexts:
-        """Embed chunks, as documents, in calls of at most ``batch_size`` texts.
-
-        Args:
-            texts: The texts.
-
-        Returns:
-            One vector per text, in order, and the reported usage.
-
-        Raises:
-            EmbeddingFailedError: A call failed or answered with the wrong number of vectors.
-        """
-        ...
-
-    async def embed_query(self, text: str) -> EmbeddedTexts:
-        """Embed a search query, as a query where the model tells the two apart.
-
-        Args:
-            text: The query.
-
-        Returns:
-            Its one vector and the reported usage.
-
-        Raises:
-            EmbeddingFailedError: The call failed.
-        """
-        ...
-
-
 class EmbeddingModels(Protocol):
     """Turns the embedder handle ``ModelFactory.embedder`` built into ``Embeddings``."""
 
@@ -1721,84 +1599,6 @@ class VersionArticles(Protocol):
         ...
 
 
-class DocsBrowser(Protocol):
-    """The read tools the agentic explorer may call, all bound to what the caller may see.
-
-    Retrieval implements it (``VersionBrowser``) over the pinned manifest and the search's tag
-    filter: the caller's access scope. It reaches the agent as its ``deps``, never as a tool
-    argument: the model never names a library, a version or a tag, so it cannot widen what it
-    reads. Every call is recorded as a step of the explored path, and as a read of the run's
-    trace (``AgentReads``).
-    """
-
-    async def list_articles(self, prefix: str = "") -> Sequence[ArticleEntry]:
-        """List the version's articles under a folder.
-
-        Args:
-            prefix: A folder; empty for every article.
-
-        Returns:
-            At most ``AGENT_LIST_LIMIT`` articles, by path.
-        """
-        ...
-
-    async def article_outline(self, path: str) -> Outline | None:
-        """Read an article's heading tree, with the chunk holding each heading.
-
-        Args:
-            path: The article's path.
-
-        Returns:
-            The outline, or ``None`` when the version has no such article.
-        """
-        ...
-
-    async def read_article(self, path: str) -> ArticleText | None:
-        """Read an article's Markdown.
-
-        Args:
-            path: The article's path.
-
-        Returns:
-            Its text, possibly cut, or ``None`` when the version has no such article.
-        """
-        ...
-
-    async def read_chunk(self, chunk_id: str) -> StoredChunk | None:
-        """Read one chunk of the version.
-
-        Args:
-            chunk_id: Its ID.
-
-        Returns:
-            The chunk, or ``None`` when the version has no such chunk.
-        """
-        ...
-
-    async def search_docs(self, query: str, limit: int) -> Sequence[tuple[SearchHit, StoredChunk]]:
-        """Search the version with BM25, within the search's tag filter.
-
-        Args:
-            query: The words to look for.
-            limit: How many hits at most (capped at ``AGENT_SEARCH_LIMIT``).
-
-        Returns:
-            The best hits with their chunks, best first.
-        """
-        ...
-
-    async def admit(self, chunk_ids: Sequence[str]) -> Sequence[str]:
-        """Keep the chunk IDs the caller may be answered with: the agent's output guardrail.
-
-        Args:
-            chunk_ids: The chunk IDs the agent answers with, as the model wrote them.
-
-        Returns:
-            Those the pinned version holds and the tag filter keeps, in order, once each.
-        """
-        ...
-
-
 class AgentReads(Protocol):
     """The agentic explorer's trace: every read it made, where it was bound and what it served.
 
@@ -1812,100 +1612,6 @@ class AgentReads(Protocol):
 
         Args:
             read: The read; it holds no argument and no text.
-        """
-        ...
-
-
-class LibrariesBrowser(Protocol):
-    """The read tools of the answering agent (#428): several libraries, each at one version.
-
-    Retrieval implements it (``LibrariesScope``) over the default versions of the libraries the
-    caller chose and may read, with AI on, under the call's tag filter. It reaches the agent as its
-    ``deps``: a tool argument may name a library, but only one of this scope, and nothing else
-    (another library, a version, a tag) can be named. A library outside the scope reads as not
-    found.
-    """
-
-    def libraries(self) -> Sequence[tuple[str, str]]:
-        """Name the libraries of the scope.
-
-        Returns:
-            ``(library, version)`` of each, in the order chosen.
-        """
-        ...
-
-    async def search_docs(
-        self, query: str, library: str | None, limit: int
-    ) -> Sequence[tuple[str, SearchHit, StoredChunk]]:
-        """Search the scope (or one library of it) with BM25, within the tag filter.
-
-        Args:
-            query: The words to look for.
-            library: One library of the scope; ``None`` for all of them in one ranking.
-            limit: How many hits at most.
-
-        Returns:
-            ``(library, hit, chunk)`` of the best hits, best first.
-        """
-        ...
-
-    async def list_articles(self, library: str, prefix: str = "") -> Sequence[ArticleEntry]:
-        """List a library's articles under a folder.
-
-        Args:
-            library: A library of the scope.
-            prefix: A folder; empty for every article.
-
-        Returns:
-            The articles; none for a library outside the scope.
-        """
-        ...
-
-    async def article_outline(self, library: str, path: str) -> Outline | None:
-        """Read an article's heading tree.
-
-        Args:
-            library: A library of the scope.
-            path: The article's path.
-
-        Returns:
-            The outline, or ``None`` when the library is outside the scope or has no such article.
-        """
-        ...
-
-    async def read_chunk(self, library: str, chunk_id: str) -> StoredChunk | None:
-        """Read one chunk.
-
-        Args:
-            library: A library of the scope.
-            chunk_id: Its ID.
-
-        Returns:
-            The chunk (cut for the agent), or ``None`` when it is not in the scope.
-        """
-        ...
-
-    async def admit(self, cited: Sequence[tuple[str, str]]) -> Sequence[tuple[str, str]]:
-        """Keep the ``(library, chunk ID)`` pairs the scope holds and the tag filter keeps.
-
-        Args:
-            cited: The agent's citations, as the model wrote them.
-
-        Returns:
-            The admitted pairs, in order, once each, each library as the scope spells it.
-        """
-        ...
-
-
-class AnswerProgress(Protocol):
-    """Hears how far an agentic answer has got (#428), for a progress stream."""
-
-    def tool_call(self, made: int, limit: int) -> None:
-        """Hear that the agent made another tool call.
-
-        Args:
-            made: Tool calls made so far, ``run_code`` and the reads inside it.
-            limit: The most it may make (``max_tool_calls``).
         """
         ...
 
