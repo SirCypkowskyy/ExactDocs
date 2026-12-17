@@ -376,7 +376,7 @@ async def test_a_new_library_stores_the_host_its_credential_is_for() -> None:
     assert vault.scopes == {"/acme/orders": "https://github.com"}
 
 
-def AccessToken_in() -> AccessTokenIn:  # ruff: ignore[invalid-function-name]
+def AccessToken_in() -> AccessTokenIn:  # ruff: ignore[non-lowercase-function-name]
     return AccessTokenIn(kind="token", token=TOKEN)
 
 

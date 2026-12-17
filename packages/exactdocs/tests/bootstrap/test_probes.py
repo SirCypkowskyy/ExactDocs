@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy.pool import QueuePool
 
 from exactdocs import __version__
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.serving.constants import (
@@ -349,8 +350,10 @@ async def _health_of(container: Container) -> dict[str, object]:
 async def test_liveness_names_the_vector_extension_that_cannot_load(tmp_path: Path) -> None:
     container = Container.build(
         Settings(data_dir=tmp_path),
-        model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING})),
         vector_extension=_broken_sqlite_vec,
+        retrieval=RetrievalStandIns(
+            model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING}))
+        ),
     )
 
     assert (await _health_of(container))["vector_store_missing"] == "sqlite-vec"
@@ -365,7 +368,9 @@ async def test_liveness_checks_no_vector_store_without_an_embedding_model(tmp_pa
 async def test_liveness_names_nothing_when_the_vector_store_loads(tmp_path: Path) -> None:
     container = Container.build(
         Settings(data_dir=tmp_path),
-        model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING})),
+        retrieval=RetrievalStandIns(
+            model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING}))
+        ),
     )
 
     assert (await _health_of(container))["vector_store_missing"] is None

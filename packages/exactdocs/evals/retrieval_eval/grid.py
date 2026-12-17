@@ -61,13 +61,13 @@ _FTS_TABLES: Final[tuple[str, ...]] = (
 """ExactDocs' FTS5 table (``FTS5_TABLE``), and the project and version each passage is filtered
 by, kept apart so ``bm25()`` sees the shipped columns only."""
 _FTS_SEARCH: Final[str] = (
-    "SELECT passages.rowid FROM passages JOIN held ON held.rowid = passages.rowid "  # ruff: ignore[hardcoded-sql-expression]
+    "SELECT passages.rowid FROM passages JOIN held ON held.rowid = passages.rowid "  # ruff: ignore[suspicious-sql-string-construction]
     "WHERE passages MATCH ? AND held.project = ? AND held.version = ? "
     f"ORDER BY bm25(passages, {FTS_WEIGHTS}), passages.rowid LIMIT ?"
 )
 """Ranks one version's passages as ExactDocs' SQLite index does (``FTS_COLUMNS``' weights)."""
 _FTS_INSERT: Final[str] = (
-    f"INSERT INTO passages (rowid, {FTS_NAMES}) "  # ruff: ignore[hardcoded-sql-expression]
+    f"INSERT INTO passages (rowid, {FTS_NAMES}) "  # ruff: ignore[suspicious-sql-string-construction]
     f"VALUES (:rowid, {', '.join(f':{name}' for name, _ in FTS_COLUMNS)})"
 )
 """Adds one passage's ``fts_row``."""

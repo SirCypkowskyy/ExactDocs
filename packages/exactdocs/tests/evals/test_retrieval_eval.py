@@ -25,6 +25,7 @@ from pydantic_ai.messages import (
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 from pydantic_ai.models.test import TestModel
 
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.dtos import SearchDocsQuery, SearchDocsResult
@@ -481,9 +482,9 @@ async def test_a_new_mode_plugs_in_and_hosted_ones_stay_off_without_permission(
     def build(data_dir: Path, *, agent_reads: AgentReads | None = None) -> Container:
         return Container.build(
             Settings(data_dir=data_dir),
-            model_roles=AllRoles(),
-            pipelines=pipelines,
-            agent_reads=agent_reads,
+            retrieval=RetrievalStandIns(
+                model_roles=AllRoles(), pipelines=pipelines, agent_reads=agent_reads
+            ),
         )
 
     local = frozenset({ModelRole.EMBEDDING, ModelRole.RERANKER})
@@ -512,9 +513,9 @@ async def test_a_local_tier_mode_on_a_hosted_model_is_skipped_without_permission
     def build(data_dir: Path, *, agent_reads: AgentReads | None = None) -> Container:
         return Container.build(
             Settings(data_dir=data_dir),
-            model_roles=EmbeddingOnly(),
-            pipelines=pipelines,
-            agent_reads=agent_reads,
+            retrieval=RetrievalStandIns(
+                model_roles=EmbeddingOnly(), pipelines=pipelines, agent_reads=agent_reads
+            ),
         )
 
     report = await run_on_fixture(docs_repo, tmp_path / "data", build=build)
@@ -543,7 +544,10 @@ async def test_a_configured_reranker_is_evaluated_only_with_permission(
         )
 
         def build(data_dir: Path, *, agent_reads: AgentReads | None = None) -> Container:
-            return Container.build(Settings(data_dir=data_dir, ai=ai), agent_reads=agent_reads)
+            return Container.build(
+                Settings(data_dir=data_dir, ai=ai),
+                retrieval=RetrievalStandIns(agent_reads=agent_reads),
+            )
 
         modes = [m for m in MODES if m.mode is RetrievalMode.BM25]
         held = await run_on_fixture(docs_repo, tmp_path / "data", build=build, modes=modes)
@@ -667,8 +671,9 @@ async def test_the_app_drops_a_pipeline_hit_of_another_version_before_it_is_answ
     pipeline = OtherVersionPipeline()
     container = Container.build(
         Settings(data_dir=tmp_path / "data"),
-        model_roles=EmbeddingOnly(),
-        pipelines={RetrievalMode.HYBRID: pipeline},
+        retrieval=RetrievalStandIns(
+            model_roles=EmbeddingOnly(), pipelines={RetrievalMode.HYBRID: pipeline}
+        ),
     )
     async with container.running(jobs=False):
         await import_fixture(container, docs_repo)
@@ -1208,8 +1213,9 @@ def scripted_agentic_container(
     ai = AiSettings.model_validate(scripted_ai(mode=None))
     return Container.build(
         Settings(data_dir=data_dir, ai=ai),
-        model_factory=ScriptedModels(model=browsing()),
-        agent_reads=agent_reads,
+        retrieval=RetrievalStandIns(
+            model_factory=ScriptedModels(model=browsing()), agent_reads=agent_reads
+        ),
     )
 
 
@@ -1382,9 +1388,11 @@ async def test_the_suite_reads_the_app_s_trace_of_every_agentic_run(
         assert agent_reads is not None  # the suite always hands the app its recorder
         return Container.build(
             Settings(data_dir=data_dir),
-            model_roles=AllRoles(),
-            pipelines={RetrievalMode.AGENTIC: StrayingPipeline(reads=agent_reads)},
-            agent_reads=agent_reads,
+            retrieval=RetrievalStandIns(
+                model_roles=AllRoles(),
+                pipelines={RetrievalMode.AGENTIC: StrayingPipeline(reads=agent_reads)},
+                agent_reads=agent_reads,
+            ),
         )
 
     report = await run_on_fixture(

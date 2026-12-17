@@ -43,6 +43,7 @@ from psycopg import sql
 from pydantic import BaseModel, ConfigDict, SecretStr
 from sqlalchemy.engine import make_url
 
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.constants import (
@@ -227,7 +228,9 @@ async def child(data_dir: Path, library: str, repository: Path) -> str:
     provider = TracerProvider()
     provider.add_span_processor(SimpleSpanProcessor(exporter))
     trace.set_tracer_provider(provider)  # before the engine: its turns use the global provider
-    container = Container.build(Settings(data_dir=data_dir), model_roles=NoModelRoles())
+    container = Container.build(
+        Settings(data_dir=data_dir), retrieval=RetrievalStandIns(model_roles=NoModelRoles())
+    )
     async with container.running(jobs=False):
         await container.catalog.create_library(
             CreateLibraryCommand(

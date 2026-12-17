@@ -48,7 +48,7 @@ async def forget_throttle(forget: Callable[[], Awaitable[bool]], what: str) -> T
     """
     try:
         cleared = await forget()
-    except Exception as error:  # ruff: ignore[blind-except] - the account changed already
+    except Exception as error:  # ruff: ignore[catch-exception-or-base-exception] - the account changed already
         # No traceback: the change worked, and one would read as if it had not.
         logger.warning("Sign-in throttle failed: %s (%s)", what, type(error).__name__)
         return "failed"

@@ -90,7 +90,7 @@ from exactdocs.retrieval.use_cases import (
     RetrievalModes,
     UntracedSearches,
 )
-from exactdocs.retrieval.use_cases._spend import spend_entries
+from exactdocs.retrieval.use_cases._spending import spend_entries
 
 LIB = "/acme/payments"
 OTHER = "/acme/other"

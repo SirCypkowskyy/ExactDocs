@@ -9,6 +9,7 @@ from typing import Protocol
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.sqlite import ai_spend
@@ -58,7 +59,9 @@ def configured_container(data_dir: Path, *, agent_reads: AgentReads | None = Non
     Returns:
         The container; its model roles come from the environment (``EXACTDOCS_AI__...``).
     """
-    return Container.build(Settings(data_dir=data_dir), agent_reads=agent_reads)
+    return Container.build(
+        Settings(data_dir=data_dir), retrieval=RetrievalStandIns(agent_reads=agent_reads)
+    )
 
 
 def model_free_container(data_dir: Path, *, agent_reads: AgentReads | None = None) -> Container:
@@ -72,7 +75,8 @@ def model_free_container(data_dir: Path, *, agent_reads: AgentReads | None = Non
         The container: only BM25 can run, and nothing can call a model.
     """
     return Container.build(
-        Settings(data_dir=data_dir), model_roles=NoModelRoles(), agent_reads=agent_reads
+        Settings(data_dir=data_dir),
+        retrieval=RetrievalStandIns(model_roles=NoModelRoles(), agent_reads=agent_reads),
     )
 
 

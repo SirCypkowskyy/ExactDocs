@@ -1,3 +1,3 @@
-from exactdocs.bootstrap.cli.commands import main
+from exactdocs.bootstrap.cli.commands.entry import main
 
 main()

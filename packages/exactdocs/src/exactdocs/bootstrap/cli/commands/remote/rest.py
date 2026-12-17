@@ -17,8 +17,8 @@ from exactdocs.bootstrap.cli.client import (
 from exactdocs.bootstrap.cli.constants import EXIT_INTERRUPTED
 from exactdocs.bootstrap.cli.library import exit_code
 
-# Every command is either local (opens the database, listed in the tests' LOCAL_COMMANDS) or a
-# client of the REST API: those take `url` and `token` like the two options below, build their
+# Local commands run without calling an ExactDocs server (see LOCAL_COMMANDS in tests).
+# Remote commands use the REST API. They take `url` and `token`, build their
 # client with `api()` and run their work with `call()`. A test pins the split.
 type UrlOption = Annotated[
     str | None, Parameter(help="Server URL (default: EXACTDOCS_URL, config).")

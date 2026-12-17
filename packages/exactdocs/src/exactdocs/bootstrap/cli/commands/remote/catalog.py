@@ -29,7 +29,7 @@ from exactdocs.bootstrap.cli.constants import EXIT_USAGE
 def add(
     git_url: str,
     *,
-    id: Annotated[str | None, Parameter(name="--id", help="Library ID /owner/repo.")] = None,  # ruff: ignore[builtin-argument-shadowing]
+    id: Annotated[str | None, Parameter(name="--id", help="Library ID /owner/repo.")] = None,  # ruff: ignore[builtin-parameter-shadowing]
     ref: Annotated[
         str | None, Parameter(help="Tag, branch or commit (default: default branch).")
     ] = None,

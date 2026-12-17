@@ -32,7 +32,7 @@ from exactdocs.retrieval.models import DriftKind, IndexKind
 from steps.http_steps import DEMO_COOKIE, SESSION_COOKIE, OfflineGit, store_demo_catalog
 from steps.search_steps import LIBRARY, import_versions
 
-CLI = "from exactdocs.bootstrap.cli.commands import main; main()"
+CLI = "from exactdocs.bootstrap.cli.commands.entry import main; main()"
 SEARCH = f"/api/v1/libraries{LIBRARY}/search"
 QUERY = "how do I retry failed calls"
 VERSIONS = 2  # the fixture versions imported

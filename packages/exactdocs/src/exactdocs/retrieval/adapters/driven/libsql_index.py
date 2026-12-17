@@ -393,7 +393,7 @@ class _FileEngine:
             raise IndexBackendUnavailableError(LIBSQL_BACKEND, "not open")
         try:
             return await asyncio.get_running_loop().run_in_executor(self.executor, work)
-        except Exception as error:  # ruff: ignore[blind-except] -- the driver's own types and ValueError
+        except Exception as error:  # ruff: ignore[catch-exception-or-base-exception] -- the driver's own types and ValueError
             raise _StatementError(str(error) or type(error).__name__) from None
 
     def _connect(self) -> None:

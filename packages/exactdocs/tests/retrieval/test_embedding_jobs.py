@@ -79,7 +79,7 @@ from exactdocs.retrieval.module import (
 from exactdocs.retrieval.ports import VectorIndex
 from exactdocs.retrieval.ports.driven import Reranker
 from exactdocs.retrieval.use_cases._embedding import EmbeddingTarget, embedding_text
-from exactdocs.retrieval.use_cases._spend import embedding_spend
+from exactdocs.retrieval.use_cases._spending import embedding_spend
 from library_access import FakeAccess
 
 LIB = "/acme/payments"

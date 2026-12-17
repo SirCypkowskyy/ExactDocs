@@ -296,7 +296,7 @@ async def test_the_replay_measures_each_shape_with_no_model() -> None:
     server = docs_server()
 
     @server.tool(name="resolve-library-id")
-    def resolve(libraryName: str, query: str) -> str:  # ruff: ignore[invalid-argument-name]
+    def resolve(libraryName: str, query: str) -> str:  # ruff: ignore[non-lowercase-parameter-name]
         """Find the library."""
         return f"{libraryName}: {LIBRARY} ({query})"
 

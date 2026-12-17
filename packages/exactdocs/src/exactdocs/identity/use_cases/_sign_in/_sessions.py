@@ -37,7 +37,7 @@ async def record_activity(accounts: AccountRepository, account: Account, now: da
         return
     try:
         await accounts.record_activity(account.id, activity_hour(now))
-    except Exception:  # ruff: ignore[blind-except] - bookkeeping must not break a valid caller
+    except Exception:  # ruff: ignore[catch-exception-or-base-exception] - bookkeeping must not break a valid caller
         logger.warning("could not record account activity")
 
 

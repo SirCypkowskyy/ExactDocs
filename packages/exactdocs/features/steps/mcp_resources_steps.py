@@ -108,7 +108,7 @@ def step_traversal(context: Context) -> None:
 
     try:
         context.resource = asyncio.run(_with_client(context, action))
-    except Exception as exc:  # ruff: ignore[blind-except]
+    except Exception as exc:  # ruff: ignore[catch-exception-or-base-exception]
         context.resource_error = exc
 
 

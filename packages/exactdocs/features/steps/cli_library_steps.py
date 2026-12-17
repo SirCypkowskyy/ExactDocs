@@ -195,7 +195,7 @@ def step_revoked(context: Context) -> None:
         async with ApiClient(context.server_url, context.new_token) as api:
             try:
                 await api.check_token()
-            except Exception as exc:  # ruff: ignore[blind-except]
+            except Exception as exc:  # ruff: ignore[catch-exception-or-base-exception]
                 return getattr(exc, "status", 0)
             return 200
 

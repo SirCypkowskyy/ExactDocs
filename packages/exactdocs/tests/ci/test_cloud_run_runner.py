@@ -83,7 +83,7 @@ class FakeHandler(dispatcher.Handler):
         self.headers = headers
         self.status = None
 
-    def send_response(self, code: int, message: str | None = None) -> None:  # ruff: ignore[unused-method-argument]
+    def send_response(self, code: int, message: str | None = None) -> None:  # ruff: ignore[unused-method-parameter]
         self.status = code
 
     def send_header(self, keyword: str, value: str) -> None:
@@ -101,7 +101,7 @@ class FakeApis:
         self.run = run() if the_run is None else the_run
         self.errors = errors
 
-    def __call__(self, method: str, url: str, headers: object, payload: object = None) -> object:  # ruff: ignore[unused-method-argument]
+    def __call__(self, method: str, url: str, headers: object, payload: object = None) -> object:  # ruff: ignore[unused-method-parameter]
         self.calls.append((method, url, payload))
         for fragment, status in self.errors.items():
             if fragment in url.replace("-", "_"):
@@ -410,7 +410,7 @@ def test_secrets_are_kept_in_the_env_file_and_never_printed(
 ) -> None:
     calls: list[tuple[tuple[str, ...], str | None]] = []
 
-    def gcloud(*args: str, check: bool = True, stdin: str | None = None) -> tuple[int, str]:  # ruff: ignore[unused-function-argument]
+    def gcloud(*args: str, check: bool = True, stdin: str | None = None) -> tuple[int, str]:  # ruff: ignore[unused-function-parameter]
         calls.append((args, stdin))
         return (1, "") if "describe" in args else (0, "")
 

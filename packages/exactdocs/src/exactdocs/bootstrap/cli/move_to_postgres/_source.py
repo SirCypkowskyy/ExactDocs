@@ -170,7 +170,7 @@ def check_source(db: sqlite3.Connection, source: Path) -> str:
         )
         raise MoveError(message)
     unfinished = db.execute(
-        f"SELECT count(*) FROM ingestion_jobs WHERE {UNFINISHED_JOBS_SQL}"  # ruff: ignore[hardcoded-sql-expression]
+        f"SELECT count(*) FROM ingestion_jobs WHERE {UNFINISHED_JOBS_SQL}"  # ruff: ignore[suspicious-sql-string-construction]
     ).fetchone()[0]
     if unfinished:
         message = (
@@ -200,7 +200,7 @@ def check_sealed(db: sqlite3.Connection, key: Key) -> bool:
     for name, sealed_column, purpose in MOVE_SEALED_COLUMNS:
         current = FernetSecretBox.from_secret(key.secret, purpose=purpose)
         boxes = [FernetSecretBox.from_secret(k, purpose=purpose) for k in key.previous]
-        query = f'SELECT "{sealed_column}" FROM "{name}" WHERE "{sealed_column}" IS NOT NULL'  # ruff: ignore[hardcoded-sql-expression]
+        query = f'SELECT "{sealed_column}" FROM "{name}" WHERE "{sealed_column}" IS NOT NULL'  # ruff: ignore[suspicious-sql-string-construction]
         for (sealed,) in db.execute(query):
             if _opens(current, str(sealed)):
                 continue
@@ -281,7 +281,7 @@ def live_spaces(db: sqlite3.Connection) -> list[Space]:
     ).fetchall():
         name = vector_table(EmbeddingSpaceId(int(space_id)))
         if name in tables:
-            count = db.execute(f'SELECT count(*) FROM "{name}"').fetchone()[0]  # ruff: ignore[hardcoded-sql-expression]
+            count = db.execute(f'SELECT count(*) FROM "{name}"').fetchone()[0]  # ruff: ignore[suspicious-sql-string-construction]
             spaces.append(
                 Space(id=EmbeddingSpaceId(int(space_id)), dimensions=int(dimensions), vectors=count)
             )
