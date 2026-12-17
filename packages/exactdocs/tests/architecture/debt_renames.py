@@ -5,7 +5,7 @@ from itertools import pairwise, starmap
 from pathlib import Path, PurePosixPath
 
 from archcheck.constants import CHECKED_BRANCH, DIRECTORY_RULES
-from archcheck.debt import Entries, Transfers
+from archcheck.debt_measure import Entries, Transfers
 from local_git import git
 
 

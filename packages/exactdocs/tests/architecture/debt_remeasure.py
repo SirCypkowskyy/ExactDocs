@@ -12,7 +12,8 @@ from tempfile import TemporaryDirectory
 
 from archcheck import Violation
 from archcheck.constants import ADOPTED, CHECKER
-from archcheck.debt import Entries, measure, render
+from archcheck.debt import render
+from archcheck.debt_measure import Entries, measure
 from local_git import git
 
 ARCHCHECK = CHECKER.with_name("archcheck")
