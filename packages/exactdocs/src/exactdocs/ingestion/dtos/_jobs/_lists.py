@@ -15,6 +15,7 @@ from exactdocs.ingestion.dtos._jobs._summaries import JobSummary, PersonSummary
 from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     Job,
+    JobFilter,
     JobState,
     VersionOrigin,
 )
@@ -211,6 +212,26 @@ class JobListQuery(Dto):
     offset: Annotated[int, Field(ge=0, le=MAX_OFFSET)] | None = None
     """Jump to a page: skip this many matches, in the order and with the filters of the cursor
     walk. Not with `cursor`; the page's `next_cursor` goes on from it."""
+
+    def to_model(self, libraries: frozenset[str] | None) -> JobFilter:
+        """Build the store filter within the caller's readable libraries.
+
+        Args:
+            libraries: The allowed libraries, or None for unrestricted access.
+
+        Returns:
+            The requested filters without pagination or sorting.
+        """
+        return JobFilter(
+            libraries=libraries,
+            states=frozenset(self.state or ()),
+            kinds=frozenset(self.kind or ()),
+            origins=frozenset(self.origin or ()),
+            version=self.version,
+            text=self.q,
+            created_after=self.created_after,
+            created_before=self.created_before,
+        )
 
     @field_validator("created_after", "created_before")
     @classmethod
