@@ -15,7 +15,9 @@ measured before it ships. A shape is named by its switches joined with ``+`` and
   chunks within the server's budget, and ``read_chunk`` as the notice then the chunk: what a
   client that hands its model the text blocks shows it. pydantic-ai hands its model the
   structured content instead, so the harness renders the text with the server's own function.
-  It takes no budget and goes with ``few``, ``brief`` and ``hints`` only;
+  It takes no budget and goes with ``few``, ``brief``, ``hints`` and ``quiet`` only;
+- ``quiet``: ``served`` without the weak-match signal (#747): the control that tells what the
+  signal changes;
 - ``detail``: ``search_docs`` takes ``detail`` (``concise`` or ``detailed``, ``DETAILED`` times the
   budget) instead of a number of tokens; needs ``passage`` or ``full``;
 - ``nothing``: a search with no result says that this version may not cover the question, and
@@ -271,6 +273,8 @@ class Shape:
     """Tokens of chunk text one search carries (``PASSAGE``, ``FULL``)."""
     served: bool = False
     """``search_docs`` and ``read_chunk`` as the server sends their text (#748)."""
+    quiet: bool = False
+    """``served`` without the weak-match signal (#747)."""
     detail: bool = False
     """The search tools take ``detail``."""
     nothing: bool = False
@@ -314,12 +318,12 @@ def parse(name: str) -> Shape:
         if form := RESULTS.fullmatch(switch):
             default = {TEXT: 0, PASSAGE: PASSAGE_BUDGET, FULL: FULL_BUDGET}[form[1]]
             shape = replace(shape, results=form[1], budget=int(form[2] or default))
-        elif switch in {SERVED, "detail", "nothing", "signal", "few", "brief", "hints"}:
+        elif switch in {SERVED, "quiet", "detail", "nothing", "signal", "few", "brief", "hints"}:
             shape = replace(shape, **{switch: True})
         else:
             message = (
                 f"unknown shape switch {switch!r}; they are text, passage<N>, full<N>, served, "
-                "detail, nothing, signal, few, brief and hints"
+                "quiet, detail, nothing, signal, few, brief and hints"
             )
             raise ValueError(message)
     if shape.detail and shape.results not in {PASSAGE, FULL}:
@@ -327,6 +331,9 @@ def parse(name: str) -> Shape:
         raise ValueError(message)
     if (shape.signal or shape.nothing) and shape.results == JSON:
         message = f"shape {name!r}: nothing and signal need text, passage or full"
+        raise ValueError(message)
+    if shape.quiet and not shape.served:
+        message = f"shape {name!r}: quiet needs served"
         raise ValueError(message)
     if shape.served and shape.results != JSON:
         message = f"shape {name!r}: served is the server's own text, not {shape.results}"
@@ -661,18 +668,24 @@ async def search_text(
     )
 
 
-async def served_search(result: Mapping[str, Any], read: Call, detail: Detail) -> Shaped:
+async def served_search(
+    result: Mapping[str, Any], read: Call, detail: Detail, *, quiet: bool = False
+) -> Shaped:
     """Render a ``search_docs`` result as the server sends its text blocks (``served``).
 
     Args:
         result: Its structured content.
         read: Reads a chunk on the server: the structured content has no chunk text.
         detail: The call's ``detail``.
+        quiet: Hide the weak-match signal (``quiet``).
 
     Returns:
         The notice and the server's text, with what each result showed.
     """
     found = SearchDocsResult.model_validate(result)
+    if quiet:
+        retrieval = found.retrieval.model_copy(update={"weak_match": None})
+        found = found.model_copy(update={"retrieval": retrieval})
     reads = {
         hit.chunk_id: await read(READ_CHUNK, {"chunk_id": hit.chunk_id}) for hit in found.results
     }
@@ -790,7 +803,24 @@ def hook(shape: Shape) -> ProcessToolCallback:
         size and the chunks shown whole.
     """
     if shape.served:
-        return served_hook
+
+        async def served(
+            ctx: RunContext[Recorder], call_tool: CallToolFunc, name: str, args: dict[str, Any]
+        ) -> ToolResult:
+            """``served_hook`` with the shape's ``quiet``.
+
+            Args:
+                ctx: The run.
+                call_tool: Calls the tool on the server.
+                name: The tool.
+                args: The model's arguments.
+
+            Returns:
+                What ``served_hook`` returns.
+            """
+            return await served_hook(ctx, call_tool, name, args, quiet=shape.quiet)
+
+        return served
     if shape.results == JSON:
         return record_tool_call
 
@@ -832,7 +862,12 @@ def hook(shape: Shape) -> ProcessToolCallback:
 
 
 async def served_hook(
-    ctx: RunContext[Recorder], call_tool: CallToolFunc, name: str, args: dict[str, Any]
+    ctx: RunContext[Recorder],
+    call_tool: CallToolFunc,
+    name: str,
+    args: dict[str, Any],
+    *,
+    quiet: bool = False,
 ) -> ToolResult:
     """The ``process_tool_call`` hook of ``served``: the model reads what the server's text says.
 
@@ -845,6 +880,7 @@ async def served_hook(
         call_tool: Calls the tool on the server.
         name: The tool.
         args: The model's arguments.
+        quiet: Hide the weak-match signal (``quiet``).
 
     Returns:
         The text for ``search_docs`` and ``read_chunk``; any other result unchanged.
@@ -855,7 +891,7 @@ async def served_hook(
     if name == READ_CHUNK:
         return _recorded(ctx, "\n\n".join([result["notice"], result["content"]]))
     detail = "detailed" if args.get("detail") == "detailed" else "concise"
-    found = await served_search(result, call_tool, detail)
+    found = await served_search(result, call_tool, detail, quiet=quiet)
     await _take(ctx, found, call_tool)
     return _recorded(ctx, found.text)
 

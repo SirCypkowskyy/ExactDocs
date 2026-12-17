@@ -128,6 +128,9 @@ async def test_the_recorder_keeps_full_reads_and_search_modes_only() -> None:
         call_tool,
     )
     await recorder.take("search_docs", {"retrieval": {"mode": "bm25"}}, call_tool)
+    await recorder.take(
+        "search_docs", {"retrieval": {"mode": "bm25", "weak_match": True}}, call_tool
+    )
     await recorder.take("list_libraries", {"libraries": []}, call_tool)
 
     assert resolved == ["c-9"]
@@ -138,7 +141,7 @@ async def test_the_recorder_keeps_full_reads_and_search_modes_only() -> None:
         ("v1", "docs/a.md", [], "", True),
         ("v2", "docs/start.md", ["Guide", "Setup"], "c-9", False),
     ]
-    assert recorder.modes == ["bm25 (mode_unavailable)", "bm25"]
+    assert recorder.modes == ["bm25 (mode_unavailable)", "bm25", "bm25; weak match"]
 
 
 # ------------------------------------------------------------------------------- grounding
