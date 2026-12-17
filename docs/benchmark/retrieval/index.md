@@ -70,14 +70,18 @@ those of a 2-vCPU VM; the cross-encoder takes about six times as long per questi
       (92.5% to 93.3% recall@5): its vectors of 25 November were computed on Linux x86_64, these
       on aarch64.
 
-!!! note "Every hosted configuration is not measured yet"
+!!! note "No hosted configuration is in the recorded run"
     That is hybrid on a hosted embedding model, HyDE, agentic search and every configuration
     reranked by the LLM judge. They run only from the manual *Retrieval eval (real providers)*
     workflow (`.github/workflows/eval-providers.yml`) with the `benchmark` input ticked, or
     locally with `--allow-providers`
     ([Running the hosted part](../../evals/retrieval-runs.md#running-the-hosted-part)). None of them is in the recorded
-    run. Hosted rerankers over BM25, Jina's and an LLM judge, were measured apart from it on the
-    held-out part ([Rerankers, the query and result size](variants.md#rerankers-735)).
+    run. Hosted rerankers over BM25 at `default`, Jina's `jina-reranker-v3` and an LLM judge
+    (`claude-haiku-5.5`), were measured apart from it on the held-out part: both reach 97.7%
+    recall@5 against BM25's 93.2% (+4.5, p 0.016)
+    ([Rerankers, the query and result size](variants.md#rerankers-735),
+    [Recommended defaults](../defaults.md#hosted-models)). Hosted embedding models, HyDE and
+    agentic search are not measured at all.
 
 <!-- bench:retrieval-run -->
 - Golden set: 321 cases, fingerprint `sha256:100484c7ccdb1b89`, projects starlette, pydantic, tanstack-query, zod, electron.
