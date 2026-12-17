@@ -138,7 +138,7 @@ def context7_server() -> FastMCP:
     server = FastMCP("stand-in context7")
 
     @server.tool(name="resolve-library-id")
-    def resolve(query: str, libraryName: str) -> str:  # ruff: ignore[invalid-argument-name] - its argument names
+    def resolve(query: str, libraryName: str) -> str:  # ruff: ignore[non-lowercase-parameter-name] - its argument names
         """Resolve a library name to Context7's library ID."""
         del query
         if libraryName.casefold() != "demo":
@@ -150,7 +150,7 @@ def context7_server() -> FastMCP:
         )
 
     @server.tool(name="query-docs")
-    def query_docs(libraryId: str, query: str, language: str | None = None) -> str:  # ruff: ignore[invalid-argument-name] - its argument names
+    def query_docs(libraryId: str, query: str, language: str | None = None) -> str:  # ruff: ignore[non-lowercase-parameter-name] - its argument names
         """Query a library's documentation."""
         del language
         library, _, version = libraryId.removeprefix(LIBRARY).partition("/")
@@ -193,7 +193,7 @@ def grounded_docs_server() -> FastMCP:
         return f"Indexed libraries:\n\n- {GROUNDED_LIBRARY}"
 
     @server.tool
-    def find_version(library: str, targetVersion: str | None = None) -> str:  # ruff: ignore[invalid-argument-name] - its argument names
+    def find_version(library: str, targetVersion: str | None = None) -> str:  # ruff: ignore[non-lowercase-parameter-name] - its argument names
         """Find the best matching version."""
         del library
         return f"Best match: {targetVersion or CHUNKS[-1]['version']}."
@@ -210,7 +210,7 @@ def grounded_docs_server() -> FastMCP:
         )
 
     @server.tool
-    def read_page(library: str, pathOrUrl: str, version: str | None = None) -> str:  # ruff: ignore[invalid-argument-name] - its argument names
+    def read_page(library: str, pathOrUrl: str, version: str | None = None) -> str:  # ruff: ignore[non-lowercase-parameter-name] - its argument names
         """Read one page in full."""
         del library, version
         page = next(c for c in CHUNKS if _page_url(c).endswith(pathOrUrl))

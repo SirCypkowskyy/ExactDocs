@@ -310,7 +310,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def log_message(self, format: str, *args: object) -> None:  # ruff: ignore[builtin-argument-shadowing] - the base's
+    def log_message(self, format: str, *args: object) -> None:  # ruff: ignore[builtin-parameter-shadowing] - the base's
         """Keep request logs short and free of headers."""
         print(f"{self.address_string()} {format % args}", flush=True)
 

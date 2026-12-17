@@ -88,7 +88,7 @@ class _Context7Api(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def log_message(self, format: str, *args: object) -> None:  # ruff: ignore[builtin-argument-shadowing] - the base class's name
+    def log_message(self, format: str, *args: object) -> None:  # ruff: ignore[builtin-parameter-shadowing] - the base class's name
         del format, args
 
 

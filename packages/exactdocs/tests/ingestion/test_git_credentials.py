@@ -136,7 +136,7 @@ def fake_git(tmp_path: Path) -> tuple[GitCli, Path]:
     # git runs with a scrubbed environment, so the paths are baked into the script
     script.write_text(
         FAKE_GIT.replace("{python}", sys.executable)
-        .replace("{record}", str(record))  # ruff: ignore[missing-f-string-syntax]
+        .replace("{record}", str(record))  # ruff: ignore[possibly-missing-f-string-prefix]
         .replace("{prompts}", str(tmp_path / "prompts.json"))
     )
     script.chmod(0o755)
@@ -192,7 +192,7 @@ async def test_a_token_reaches_git_only_through_askpass_and_only_for_its_host(
         assert answers[prompt][1] == ("bot\n" if prompt.startswith("Username") else TOKEN + "\n")
     for prompt in refused:
         assert answers[prompt] == [1, ""], prompt
-    assert not Path(seen["askpass_path"]).exists()  # ruff: ignore[blocking-path-method-in-async-function]
+    assert not Path(seen["askpass_path"]).exists()  # ruff: ignore[blocking-path-call-in-async-function]
 
 
 async def test_a_deploy_key_is_a_private_temporary_file_named_in_git_ssh_command(
@@ -208,7 +208,7 @@ async def test_a_deploy_key_is_a_private_temporary_file_named_in_git_ssh_command
 
     seen = json.loads(record.read_text())
     assert (seen["key_mode"], seen["key_text"]) == (0o600, KEY + "\n")
-    assert not Path(seen["key_path"]).exists()  # ruff: ignore[blocking-path-method-in-async-function]
+    assert not Path(seen["key_path"]).exists()  # ruff: ignore[blocking-path-call-in-async-function]
     assert "QmFkZ2VyS2V5" not in json.dumps({"argv": seen["argv"], "env": seen["env"]})
     options = shlex.split(seen["env"]["GIT_SSH_COMMAND"])
     assert seen["env"]["GIT_SSH_COMMAND"].count("known hosts") == 1
