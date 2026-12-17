@@ -1,12 +1,12 @@
-# The default pytest suite on macOS (#783). Every other job runs on Linux, and the macOS-only
-# failures of #771, #773 and #774 reached develop unseen. One run takes about 30 minutes on an
-# Apple Silicon laptop, so only PRs changing this workflow run it. It runs nightly on develop and when
-# someone starts it (Actions -> macOS -> Run workflow, or `gh workflow run macos.yml --ref
-# <branch>`). A schedule runs the workflow file of the default branch, main, so the nightly run
-# starts once this file is released to main, and its checkout names develop explicitly.
+# The default pytest suite on macOS (#783) catches regressions like #771, #773 and #774.
+# The first GitHub-hosted run took 49 minutes 12 seconds on macos-15. Only pull requests
+# changing this workflow run it. It also runs nightly on develop and on demand via
+# Actions -> macOS -> Run workflow or `gh workflow run macos.yml --ref <branch>`.
+# The schedule uses the workflow from main, so it starts after release to main and checks
+# out develop explicitly.
 #
-# The job uses uv's managed Python from .python-version and never one on the runner's PATH: Homebrew's build fails two
-# tests that pass on uv's (#774, CONTRIBUTING.md).
+# uv manages the Python version in .python-version. Homebrew's Python fails two tests
+# that pass with uv's build (#774, CONTRIBUTING.md).
 #
 # A failed nightly run opens an issue titled "macOS pytest fails on develop", or comments on the
 # open one, with a link to the run. A manual run only shows its result in the Actions tab.

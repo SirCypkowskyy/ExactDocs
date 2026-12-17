@@ -53,7 +53,7 @@ to the run that names the failing tests. Timeouts also open or update the issue.
 Scheduling and manual dispatch become available once a release brings the workflow to `main`.
 Each nightly run uses the workflow from `main` to test `develop`, so later workflow changes
 take effect nightly only after the next release. A manual run with `--ref develop` uses that
-branch’s workflow immediately once dispatch is available.
+branch's workflow immediately once dispatch is available.
 
 ### The PostgreSQL scenarios
 

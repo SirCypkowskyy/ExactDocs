@@ -14,6 +14,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[4]
 WORKFLOWS = sorted((ROOT / ".github" / "workflows").glob("*.yml"))
+ACTIONS = sorted((ROOT / ".github" / "actions").glob("*/action.yml"))
 GCP = ["self-hosted", "linux", "ARM64", "exactdocs", "gcp"]
 """The one label set of every self-hosted job: ``gcp`` keeps jobs off any other runner."""
 CLOUD_RUN = ["self-hosted", "linux", "X64", "exactdocs", "cloudrun"]
@@ -254,11 +255,14 @@ def test_every_listed_job_exists(listed: set[str]) -> None:
     assert {job.id for job in JOBS} >= listed
 
 
-@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
+@pytest.mark.parametrize("path", WORKFLOWS + ACTIONS, ids=lambda path: str(path.relative_to(ROOT)))
 def test_external_actions_and_reusable_workflows_are_sha_pinned(path: Path) -> None:
-    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
-    for job in workflow["jobs"].values():
+    document = yaml.safe_load(path.read_text(encoding="utf-8"))
+    jobs = [document["runs"]] if path in ACTIONS else document["jobs"].values()
+    for job in jobs:
         for entry in [job, *job.get("steps", [])]:
             action = entry.get("uses", "")
-            if action and not action.startswith("./"):
+            if action.startswith("docker://"):
+                assert re.fullmatch(r"docker://[^@]+@sha256:[0-9a-f]{64}", action), action
+            elif action and not action.startswith("./"):
                 assert re.fullmatch(r"[^@]+@[0-9a-f]{40}", action), action
