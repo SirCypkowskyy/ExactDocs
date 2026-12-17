@@ -211,7 +211,7 @@ _FrontMatterLoader.yaml_implicit_resolvers = {
 
 
 # markdown-it calls every block rule with ``silent`` positional.
-def admonition_block(state: StateBlock, start: int, end: int, silent: bool) -> bool:  # ruff: ignore[boolean-type-hint-positional-argument]
+def admonition_block(state: StateBlock, start: int, end: int, silent: bool) -> bool:  # ruff: ignore[boolean-annotated-positional-parameter]
     """Parse a MkDocs ``!!!`` admonition: its marker line, then the lines indented four more.
 
     The body ends at the first non-blank line indented less; it is parsed as nested blocks, so the

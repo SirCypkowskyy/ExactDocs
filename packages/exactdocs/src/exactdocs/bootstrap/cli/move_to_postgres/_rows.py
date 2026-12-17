@@ -55,7 +55,7 @@ async def copy_table(
     names = list(types)
     insert = table(name, *(column(c, _column_type(types[c])) for c in names)).insert()
     listed = ", ".join(f'"{c}"' for c in names)
-    query = f'SELECT {_rowid(db, name)}, {listed} FROM "{name}"'  # ruff: ignore[hardcoded-sql-expression]
+    query = f'SELECT {_rowid(db, name)}, {listed} FROM "{name}"'  # ruff: ignore[suspicious-sql-string-construction]
     copied = 0
     for batch in _read(db, name, query):
         values = [_converted(name, types, row) for row in batch]
@@ -79,7 +79,7 @@ def _rowid(db: sqlite3.Connection, name: str) -> Literal["rowid", "NULL"]:
         ``rowid``, or ``NULL`` for a table without one.
     """
     try:
-        db.execute(f'SELECT rowid FROM "{name}" LIMIT 0')  # ruff: ignore[hardcoded-sql-expression]
+        db.execute(f'SELECT rowid FROM "{name}" LIMIT 0')  # ruff: ignore[suspicious-sql-string-construction]
     except sqlite3.OperationalError:  # no such column: a WITHOUT ROWID table
         return "NULL"
     return "rowid"
@@ -193,7 +193,7 @@ async def copy_vectors(
     """
     await vectors.create_table(connection, space.id, space.dimensions)
     name = vector_table(space.id)
-    query = f'SELECT chunk_key, embedding FROM "{name}"'  # ruff: ignore[hardcoded-sql-expression]
+    query = f'SELECT chunk_key, embedding FROM "{name}"'  # ruff: ignore[suspicious-sql-string-construction]
     for batch in _read(db, name, query):
         try:
             rows = list(starmap(_vector_row, batch))

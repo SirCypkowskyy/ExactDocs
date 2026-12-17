@@ -296,7 +296,7 @@ async def _host_key(tmp_path: Path, keygen: str, kind: str) -> tuple[str, str]:
     await _run(keygen, "-q", "-t", kind, "-N", "", "-f", str(key))
     shown = await _run(keygen, "-l", "-E", "sha256", "-f", f"{key}.pub")
     fingerprint = next(p for p in shown.split() if p.startswith("SHA256:"))
-    kind_name, body = Path(f"{key}.pub").read_text(encoding="ascii").split()[:2]  # ruff: ignore[blocking-path-method-in-async-function]
+    kind_name, body = Path(f"{key}.pub").read_text(encoding="ascii").split()[:2]  # ruff: ignore[blocking-path-call-in-async-function]
     return f"{kind_name} {body}", fingerprint
 
 

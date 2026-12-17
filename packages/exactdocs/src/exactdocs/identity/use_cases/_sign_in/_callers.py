@@ -193,7 +193,7 @@ class IdentifyTokenUseCase:
         if found.last_used_at is None or now - found.last_used_at >= TOUCH_INTERVAL:
             try:
                 await self.tokens.touch(token_hash, now)
-            except Exception:  # ruff: ignore[blind-except] - bookkeeping must not break a valid token
+            except Exception:  # ruff: ignore[catch-exception-or-base-exception] - bookkeeping must not break a valid token
                 logger.warning("could not record API token use")
         await record_activity(self.accounts, account, now)
         return ApiTokenIdentity(

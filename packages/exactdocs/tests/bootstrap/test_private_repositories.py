@@ -128,7 +128,7 @@ async def test_secrets_never_reach_logs_responses_or_the_database(
         assert not any(secret in text for text in texts), secret
         assert secret not in caplog.text
         assert secret not in "".join(str(record.__dict__) for record in caplog.records)
-        for file in isolated_data_dir.rglob("*"):  # ruff: ignore[blocking-path-method-in-async-function]
+        for file in isolated_data_dir.rglob("*"):  # ruff: ignore[blocking-path-call-in-async-function]
             if file.is_file():  # the database, its WAL, the key file's neighbours
                 assert secret.encode() not in file.read_bytes(), file
 

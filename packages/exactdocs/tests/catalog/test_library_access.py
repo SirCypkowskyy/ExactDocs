@@ -127,7 +127,7 @@ async def test_an_action_is_refused_below_the_role_it_needs(name: str, role: str
     outcome: BaseException | None = None
     try:
         await action(module(access))
-    except Exception as error:  # ruff: ignore[blind-except] - only whether it was refused for access matters
+    except Exception as error:  # ruff: ignore[catch-exception-or-base-exception] - only whether it was refused for access matters
         outcome = error
 
     allowed = role is not None and ROLES.index(role) >= ROLES.index(needed)
