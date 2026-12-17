@@ -24,7 +24,7 @@ from exactdocs.retrieval.use_cases._external import (
     ExternalVectorIndex,
     RebuildExternalIndexesUseCase,
 )
-from exactdocs.retrieval.use_cases._mode_rules import ModePolicy, NoModeSettings
+from exactdocs.retrieval.use_cases._modes import ModePolicy, NoModeSettings
 from exactdocs.retrieval.use_cases._providers import (
     AiProviders,
     CheckProviderUseCase,

@@ -708,4 +708,4 @@ packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_Con
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_Nearest	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_Ranked	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_SearchSpace	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	module-size	lines	5556	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
+packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	module-size	lines	5552	packages/exactdocs/src/exactdocs/retrieval/use_cases.py

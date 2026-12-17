@@ -16,7 +16,7 @@ from exactdocs.retrieval.models import (
     SpendWindow,
 )
 from exactdocs.retrieval.ports.driven import CallRates, LibraryModes, SpendLedger
-from exactdocs.retrieval.use_cases._spend import spend_entries
+from exactdocs.retrieval.use_cases._spending._entries import spend_entries
 from exactdocs.retrieval.use_cases._spending._prices import PriceBook
 from exactdocs_kernel import Clock, SystemClock
 

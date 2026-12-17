@@ -4,8 +4,8 @@ from dataclasses import dataclass, field
 
 from exactdocs.retrieval.models import ModeRule, RetrievalMode
 from exactdocs.retrieval.ports.driven import ModeSettings, Searchers
-from exactdocs.retrieval.use_cases._mode_rules._no_settings import NoModeSettings
-from exactdocs.retrieval.use_cases._modes import allowed_modes
+from exactdocs.retrieval.use_cases._modes._allowed import allowed_modes
+from exactdocs.retrieval.use_cases._modes._no_settings import NoModeSettings
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

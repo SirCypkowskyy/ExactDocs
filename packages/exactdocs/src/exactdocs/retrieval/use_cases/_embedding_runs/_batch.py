@@ -9,7 +9,7 @@ from exactdocs.retrieval.errors import RetiredEmbeddingSpaceError
 from exactdocs.retrieval.models import ManifestPaths
 from exactdocs.retrieval.use_cases._embedding import embedding_text
 from exactdocs.retrieval.use_cases._search import EmbeddingRuns
-from exactdocs.retrieval.use_cases._spend import embedding_spend
+from exactdocs.retrieval.use_cases._spending import embedding_spend
 
 
 def _done(left: int | None = None) -> EmbeddedBatchOut:

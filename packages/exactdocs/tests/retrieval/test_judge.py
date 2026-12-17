@@ -128,7 +128,7 @@ from exactdocs.retrieval.module import (
 from exactdocs.retrieval.ports.driven import Reranker, RetrievalPipeline
 from exactdocs.retrieval.use_cases import Bm25Pipeline
 from exactdocs.retrieval.use_cases._modes import pick_reranker
-from exactdocs.retrieval.use_cases._spend import spend_entries
+from exactdocs.retrieval.use_cases._spending import spend_entries
 
 LIB = "/acme/payments"
 QUERY = "retry"

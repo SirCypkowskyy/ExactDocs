@@ -275,8 +275,7 @@ from exactdocs.retrieval.use_cases._caches import NoAgentAnswerCache, NoHypothes
 from exactdocs.retrieval.use_cases._embedding import EmbeddingTarget, current_space
 from exactdocs.retrieval.use_cases._index_rows import article_chunk_rows, index_entry
 from exactdocs.retrieval.use_cases._languages import language_first
-from exactdocs.retrieval.use_cases._mode_rules import ModePolicy
-from exactdocs.retrieval.use_cases._modes import pick_reranker
+from exactdocs.retrieval.use_cases._modes import ModePolicy, pick_reranker
 from exactdocs.retrieval.use_cases._outline import outline
 from exactdocs.retrieval.use_cases._providers import AiProviders, without_thinking
 from exactdocs.retrieval.use_cases._response_size import section_cost, text_budget
@@ -5437,9 +5436,6 @@ class CountVersionChunksUseCase:
             return {}
         coverage = await self.runs.store().coverage_many(space.id, manifest_ids)
         return {m: c.embedded for m, c in coverage.items()}
-
-
-# ---------------------------------------------------------------- external indexes (#352)
 
 
 def _key(stored: StoredChunk) -> ChunkKey:
