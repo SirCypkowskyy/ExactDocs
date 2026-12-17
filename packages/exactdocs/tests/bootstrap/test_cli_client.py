@@ -26,8 +26,7 @@ from exactdocs.bootstrap.cli.client import (
     read_stored,
     store,
 )
-from exactdocs.bootstrap.cli.commands.remote import auth
-from exactdocs.bootstrap.cli.commands.remote import client as command_client
+from exactdocs.bootstrap.cli.commands.remote import auth, rest
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
@@ -230,9 +229,9 @@ def test_the_client_modules_stay_free_of_the_server() -> None:
 def test_the_helpers_of_the_remote_commands_stay_free_of_the_server() -> None:
     for helper in (
         auth.password_session,
-        command_client.credential,
-        command_client.call,
-        command_client.api,
+        rest.credential,
+        rest.call,
+        rest.api,
     ):
         source = inspect.getsource(helper)
         for forbidden in ("Container", "Settings", "runtime.build(", "runtime.run(", "sqlalchemy"):

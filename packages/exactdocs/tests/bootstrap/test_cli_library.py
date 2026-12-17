@@ -17,7 +17,7 @@ from pydantic import SecretStr
 
 from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli.client import ApiClient, ApiError, ClientError
-from exactdocs.bootstrap.cli.commands.remote import client as command_client
+from exactdocs.bootstrap.cli.commands.remote import rest
 from exactdocs.bootstrap.cli.constants import (
     EXIT_AUTH,
     EXIT_CONFLICT,
@@ -736,7 +736,7 @@ def test_ctrl_c_exits_130(monkeypatch: pytest.MonkeyPatch) -> None:
         work.close()
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(command_client.asyncio, "run", interrupted)
+    monkeypatch.setattr(rest.asyncio, "run", interrupted)
     monkeypatch.setenv("EXACTDOCS_URL", "http://localhost")
     monkeypatch.setenv("EXACTDOCS_TOKEN", "t")
     assert _exit(["libraries"]) == EXIT_INTERRUPTED

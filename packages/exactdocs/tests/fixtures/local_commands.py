@@ -1,7 +1,7 @@
 """The CLI commands that open the database themselves; every other one is a REST client.
 
 Only the tests read this list: they pin the split that
-``bootstrap/cli/commands/remote/client.py`` describes.
+``bootstrap/cli/commands/remote/rest.py`` describes.
 """
 
 from typing import Final

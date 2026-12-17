@@ -5,8 +5,8 @@ from typing import Annotated
 from cyclopts import Parameter
 
 from exactdocs.bootstrap.cli import library as lib
-from exactdocs.bootstrap.cli.commands.remote import client
-from exactdocs.bootstrap.cli.commands.remote.client import (
+from exactdocs.bootstrap.cli.commands.remote import rest
+from exactdocs.bootstrap.cli.commands.remote.rest import (
     JsonOption,
     TokenOption,
     UrlOption,
@@ -38,10 +38,10 @@ def sources_plan(
 
     async def work() -> None:
         """Plan the file."""
-        async with client.api(url, token) as api:
+        async with rest.api(url, token) as api:
             await lib.plan_sources(api, file, prune=prune, as_json=json_output)
 
-    client.call(work())
+    rest.call(work())
 
 
 def sources_apply(
@@ -64,10 +64,10 @@ def sources_apply(
 
     async def work() -> None:
         """Apply the file."""
-        async with client.api(url, token) as api:
+        async with rest.api(url, token) as api:
             await lib.apply_sources(api, file, prune=prune, as_json=json_output)
 
-    client.call(work())
+    rest.call(work())
 
 
 def sources_export(
@@ -94,7 +94,7 @@ def sources_export(
 
     async def work() -> None:
         """Export the libraries."""
-        async with client.api(url, token) as api:
+        async with rest.api(url, token) as api:
             await lib.export_sources(api, output=output, force=force)
 
-    client.call(work())
+    rest.call(work())

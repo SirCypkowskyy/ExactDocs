@@ -12,7 +12,7 @@ from exactdocs.bootstrap.cli.client import (
     resolve_url,
 )
 from exactdocs.bootstrap.cli.commands.remote.auth import password_session
-from exactdocs.bootstrap.cli.commands.remote.client import (
+from exactdocs.bootstrap.cli.commands.remote.rest import (
     TokenOption,
     UrlOption,
     call,

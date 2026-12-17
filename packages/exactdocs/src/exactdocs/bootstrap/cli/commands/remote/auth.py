@@ -22,7 +22,7 @@ from exactdocs.bootstrap.cli.client import (
     resolve_url,
     store,
 )
-from exactdocs.bootstrap.cli.commands.remote import client
+from exactdocs.bootstrap.cli.commands.remote import rest
 from exactdocs.bootstrap.cli.constants import DEFAULT_TOKEN_DAYS
 
 
@@ -118,7 +118,7 @@ def login(
         store(path, ClientConfig(url=server, token=secret))
         return label
 
-    label = client.call(work())
+    label = rest.call(work())
     sys.stdout.write(f"Logged in to {server} with {label}; credentials stored in {path}.\n")
 
 

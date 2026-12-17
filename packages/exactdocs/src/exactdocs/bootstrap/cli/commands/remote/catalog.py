@@ -3,16 +3,16 @@
 import sys
 from typing import Annotated
 
-from cyclopts import App, Parameter
+from cyclopts import Parameter
 
 from exactdocs.bootstrap.cli import library as lib
 from exactdocs.bootstrap.cli.client import (
     ApiClient,
     ClientError,
 )
-from exactdocs.bootstrap.cli.commands.remote import client
+from exactdocs.bootstrap.cli.commands.remote import rest
 from exactdocs.bootstrap.cli.commands.remote.auth import password_session
-from exactdocs.bootstrap.cli.commands.remote.client import (
+from exactdocs.bootstrap.cli.commands.remote.rest import (
     CredentialTokenOption,
     JsonOption,
     PasswordStdin,
@@ -88,7 +88,7 @@ def add(
     Raises:
         SystemExit: A tag rule is malformed.
     """
-    credential = client.credential(git_token_file, ssh_key, git_user)
+    credential = rest.credential(git_token_file, ssh_key, git_user)
     try:  # before any request or password prompt, so a dry run catches a bad rule too
         lib.parse_tag_rules(tag_rule or ())
     except ClientError as exc:
@@ -128,13 +128,13 @@ def add(
     async def work() -> None:
         """Run it with the token, or with a session when a credential is sent."""
         if credential is None:
-            async with client.api(url, token) as api:
+            async with rest.api(url, token) as api:
                 await go(api)
         else:
             async with password_session(url, username, password_stdin=password_stdin) as api:
                 await go(api)
 
-    client.call(work())
+    rest.call(work())
 
 
 def libraries(
@@ -150,10 +150,10 @@ def libraries(
 
     async def work() -> None:
         """List the libraries."""
-        async with client.api(url, token) as api:
+        async with rest.api(url, token) as api:
             await lib.list_libraries(api, as_json=json_output)
 
-    client.call(work())
+    rest.call(work())
 
 
 def library(
@@ -178,10 +178,10 @@ def library(
 
     async def work() -> None:
         """Look the library up."""
-        async with client.api(url, token) as api:
+        async with rest.api(url, token) as api:
             await lib.find_library(api, name, " ".join(query) or None, as_json=json_output)
 
-    client.call(work())
+    rest.call(work())
 
 
 def docs(
@@ -221,22 +221,9 @@ def docs(
 
     async def work() -> None:
         """Ask the question."""
-        async with client.api(url, token) as api:
+        async with rest.api(url, token) as api:
             await lib.query_docs(
                 api, library_id, " ".join(query), language=language, as_json=json_output
             )
 
-    client.call(work())
-
-
-catalog = App()
-catalog.command(add)
-catalog.command(libraries)
-catalog.command(
-    library,
-    usage="Usage: exactdocs library [OPTIONS] NAME [QUERY...]",
-)
-catalog.command(
-    docs,
-    usage="Usage: exactdocs docs [OPTIONS] LIBRARY-ID QUERY...",
-)
+    rest.call(work())

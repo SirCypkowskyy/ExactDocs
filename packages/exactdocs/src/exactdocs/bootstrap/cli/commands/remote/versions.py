@@ -10,9 +10,9 @@ from exactdocs.bootstrap.cli.client import (
     ApiClient,
     ClientError,
 )
-from exactdocs.bootstrap.cli.commands.remote import client
+from exactdocs.bootstrap.cli.commands.remote import rest
 from exactdocs.bootstrap.cli.commands.remote.auth import password_session
-from exactdocs.bootstrap.cli.commands.remote.client import (
+from exactdocs.bootstrap.cli.commands.remote.rest import (
     CredentialTokenOption,
     JsonOption,
     PasswordStdin,
@@ -63,7 +63,7 @@ def version_add(
         token: ExactDocs API token (default: EXACTDOCS_TOKEN, config); ignored with a git
             credential, which needs your password instead.
     """
-    credential = client.credential(git_token_file, ssh_key, git_user)
+    credential = rest.credential(git_token_file, ssh_key, git_user)
 
     async def go(api: ApiClient) -> None:
         """Add the version.
@@ -84,13 +84,13 @@ def version_add(
     async def work() -> None:
         """Run it with the token, or with a session when a credential is sent."""
         if credential is None:
-            async with client.api(url, token) as api:
+            async with rest.api(url, token) as api:
                 await go(api)
         else:
             async with password_session(url, username, password_stdin=password_stdin) as api:
                 await go(api)
 
-    client.call(work())
+    rest.call(work())
 
 
 def sync(
@@ -134,7 +134,7 @@ def sync(
 
     async def work() -> None:
         """Sync the library."""
-        async with client.api(url, token) as api:
+        async with rest.api(url, token) as api:
             await lib.sync_library(
                 api,
                 library,
@@ -144,7 +144,7 @@ def sync(
                 give_up_after=wait_timeout,
             )
 
-    client.call(work())
+    rest.call(work())
 
 
 def remove(
@@ -187,7 +187,7 @@ def remove(
 
     async def work() -> None:
         """Remove the target."""
-        async with client.api(url, token) as api:
+        async with rest.api(url, token) as api:
             await lib.remove(api, target, as_json=json_output)
 
-    client.call(work())
+    rest.call(work())
