@@ -1,6 +1,6 @@
 """Search and the remaining retrieval use cases.
 
-Embedding, spend, mode rules and external indexes still need separate modules.
+EmbeddingRuns, ExternalIndexes and the mode rule use cases still live with the pipelines.
 """
 
 import asyncio
