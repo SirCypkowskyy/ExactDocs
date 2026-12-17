@@ -42,8 +42,7 @@ export const tagsSetOn = (manual: readonly ManualTag[], path: string): string[] 
 
 /** Why a typed tag cannot be added, or the tags to send for `path` once it is. */
 export type AddResult =
-  | { ok: true; tags: string[] }
-  | { ok: false; reason: "invalid" | "duplicate" | "too-many" };
+  { ok: true; tags: string[] } | { ok: false; reason: "invalid" | "duplicate" | "too-many" };
 
 /**
  * Add what the user typed to the manual tags of the article's path. It is sent as typed: the
