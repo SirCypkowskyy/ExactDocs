@@ -1139,7 +1139,7 @@ class Job:
     id: JobId
     """Time-ordered: a later job has a greater ID."""
     kind: JobKind
-    """What the job does."""
+    """What the job does. A running job of an unknown kind can carry a plain string."""
     library: str
     """The library ID."""
     version: str | None

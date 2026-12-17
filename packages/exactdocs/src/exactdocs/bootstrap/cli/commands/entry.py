@@ -1,0 +1,35 @@
+"""``exactdocs`` command line."""
+
+from importlib import import_module
+
+from exactdocs.bootstrap.cli.commands.registry import app
+from exactdocs.bootstrap.network.outbound import publish as publish_outbound
+from exactdocs.bootstrap.settings import Settings
+
+
+def asgi_app() -> object:
+    """ASGI factory used by uvicorn (also with ``--reload``).
+
+    Returns:
+        The app.
+    """
+    server = import_module("exactdocs.bootstrap.cli.commands.local.server")
+    return server.asgi_app()
+
+
+def _publish_outbound() -> None:
+    """Hand the outbound settings to the libraries that read only the environment (#538).
+
+    Best effort: when the settings are invalid, the command run next says so itself.
+    """
+    try:
+        network = Settings().outbound()
+    except ValueError:  # pydantic's ValidationError too
+        return
+    publish_outbound(network)
+
+
+def main() -> None:
+    """Console-script entry point."""
+    _publish_outbound()
+    app()

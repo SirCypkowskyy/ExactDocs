@@ -17,6 +17,7 @@ from pydantic import SecretStr
 
 from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli.client import ApiClient, ApiError, ClientError
+from exactdocs.bootstrap.cli.commands.remote import rest
 from exactdocs.bootstrap.cli.constants import (
     EXIT_AUTH,
     EXIT_CONFLICT,
@@ -460,12 +461,12 @@ class Recorder:
 def server(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> object:
     """Point the CLI at a fake server and an empty config; set routes with ``server.use``."""
     recorder = Recorder({})
-    real = commands.ApiClient
+    initialize = ApiClient.__init__
 
-    def build(url: str, token: str | None = None) -> ApiClient:
-        return real(url, token, transport=httpx2.MockTransport(recorder))
+    def build(api: ApiClient, url: str, token: str | None = None) -> None:
+        initialize(api, url, token, transport=httpx2.MockTransport(recorder))
 
-    monkeypatch.setattr(commands, "ApiClient", build)
+    monkeypatch.setattr(ApiClient, "__init__", build)
     monkeypatch.setenv("EXACTDOCS_CLIENT_CONFIG", str(tmp_path / "none.json"))
     monkeypatch.setenv("EXACTDOCS_URL", "http://localhost:3000")
     monkeypatch.setenv("EXACTDOCS_TOKEN", "exd_apitoken")
@@ -735,7 +736,7 @@ def test_ctrl_c_exits_130(monkeypatch: pytest.MonkeyPatch) -> None:
         work.close()
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(commands.asyncio, "run", interrupted)
+    monkeypatch.setattr(rest.asyncio, "run", interrupted)
     monkeypatch.setenv("EXACTDOCS_URL", "http://localhost")
     monkeypatch.setenv("EXACTDOCS_TOKEN", "t")
     assert _exit(["libraries"]) == EXIT_INTERRUPTED

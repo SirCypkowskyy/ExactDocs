@@ -4,9 +4,15 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
+
+pytestmark = pytest.mark.skipif(
+    sys.platform != "linux",
+    reason="e2e/install-chromium.sh runs only on Linux CI and requires apt and GNU timeout",
+)
 
 ROOT = Path(__file__).resolve().parents[4]
 SETUP = ROOT / "e2e" / "install-chromium.sh"

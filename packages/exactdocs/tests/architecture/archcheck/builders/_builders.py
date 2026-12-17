@@ -66,6 +66,8 @@ def builders(module: Module, index: Index) -> Iterator[tuple[str, BuilderMetrics
             + int(args.vararg is not None)
             + int(args.kwarg is not None)
         )
+        if width > MAX_OUT and not cli:
+            cli = _lazy_command(index, f"{module.name}:{name}")
         # Moving a constructor into a helper of this module keeps its origin on the builder.
         expanded = owners.union(*(direct[helper] for helper in helpers[name]))
         behind = ", ".join(sorted(expanded - owners)) or "none"
@@ -96,3 +98,25 @@ def builders(module: Module, index: Index) -> Iterator[tuple[str, BuilderMetrics
             BuilderMetrics(inputs=width, origins=sorted(owners), expanded_origins=sorted(expanded)),
             findings,
         )
+
+
+def _lazy_command(index: Index, path: str) -> bool:
+    """Check only wide signatures for a deferred Cyclopts registration.
+
+    Args:
+        index: All modules that may register the handler.
+        path: The exact module and function separated by a colon.
+
+    Returns:
+        Whether a top-level command call registers this import path.
+    """
+    return any(
+        isinstance(item, ast.Expr)
+        and isinstance(item.value, ast.Call)
+        and name_of(item.value.func) == "command"
+        and bool(item.value.args)
+        and isinstance(item.value.args[0], ast.Constant)
+        and item.value.args[0].value == path
+        for source in index.files.values()
+        for item in source.tree.body
+    )

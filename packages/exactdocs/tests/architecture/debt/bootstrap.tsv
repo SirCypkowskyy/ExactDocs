@@ -138,14 +138,12 @@ packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	forget	
 packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	machine_name	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	normalize_url	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	printable_text	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	resolve_url	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/client.py	single-importer	store	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	_mode_subject	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	_read_credentials	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	_read_login	2
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	_reindex	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	config.work	4
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	module-size	lines	1946
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/accounts.py	builder-tuple	_read_credentials	1	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/ai_modes.py	builder-tuple	_mode_subject	1	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/indexes.py	builder-tuple	_reindex	1	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands/remote/auth.py	builder-tuple	_read_login	2	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands/remote/configuration.py	builder-tuple	config.work	4	packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_checked	2
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_chunking	2
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_follow	1
