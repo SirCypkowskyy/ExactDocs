@@ -36,6 +36,11 @@ import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 
+from exactdocs.ingestion.adapters.driven._markup import (
+    include_path,
+    markup_problem,
+    repository_path,
+)
 from exactdocs.ingestion.adapters.driven.markdown_writer import (
     code_span,
     dedented,
@@ -46,11 +51,7 @@ from exactdocs.ingestion.adapters.driven.markdown_writer import (
     slug,
     table_row,
 )
-from exactdocs.ingestion.constants import (
-    ASCIIDOC_SUFFIXES,
-    MAX_INCLUDE_DEPTH,
-    MAX_MARKUP_REASON,
-)
+from exactdocs.ingestion.constants import ASCIIDOC_SUFFIXES
 from exactdocs.ingestion.constants._asciidoc import (
     _ADMONITION_PARAGRAPH,
     _ADMONITIONS,
@@ -178,32 +179,6 @@ class _Context:
                 break
             text = replaced
         return text
-
-
-def _resolve(folder: str, target: str) -> str | None:
-    """Resolve a path an article names from a folder of the repository.
-
-    Args:
-        folder: The folder it is relative to ('' for the repository root).
-        target: The path as written.
-
-    Returns:
-        The repository path, or None when it leaves the repository or is not a plain path.
-    """
-    target = target.strip()
-    if not target or "\\" in target or not target.isprintable() or "://" in target:
-        return None
-    parts = [] if target.startswith("/") else [p for p in folder.split("/") if p]
-    for part in target.split("/"):
-        if part == "..":
-            if not parts:
-                return None
-            parts.pop()
-        elif part not in {"", "."}:
-            parts.append(part)
-    if not parts or any(p.lower() == ".git" for p in parts):
-        return None
-    return "/".join(parts)
 
 
 def _attribute_list(text: str) -> tuple[list[str], dict[str, str]]:
@@ -461,25 +436,12 @@ class _Preprocessor:
         target = self.context.substitute(target.strip())
         _, named = _attribute_list(options)
         optional = "optional" in f"{named.get('opts', '')},{named.get('options', '')}"
-        path = _resolve(posixpath.dirname(source), target)
+        path = repository_path(target, folder=posixpath.dirname(source))
         chain = (*chain, source)
-        refused = (
-            "not a path inside the repository"
-            if path is None
-            else "it includes itself"
-            if path in chain
-            else f"more than {MAX_INCLUDE_DEPTH} levels deep"
-            if len(chain) > MAX_INCLUDE_DEPTH
-            else None
-        )
-        text: str | None = None
-        if refused is None and path is not None:
-            found = self.context.files.read(path)
-            if isinstance(found, IncludeRefused):
-                refused = found.reason
-            else:
-                text = found
-        if text is None:
+        checked = include_path(path, chain)
+        text = checked if isinstance(checked, IncludeRefused) else self.context.files.read(checked)
+        if isinstance(text, IncludeRefused):
+            refused = text.reason
             if optional:
                 return []
             self.context.notes.append(f"include {path or target}: {refused}")
@@ -1290,7 +1252,7 @@ class _Writer:
             return f"[{shown}](#{anchor})" if anchor else shown
         if not name.lower().endswith(ASCIIDOC_SUFFIXES):
             name += ASCIIDOC_SUFFIXES[0]
-        path = _resolve(self._context.folder, name)
+        path = repository_path(name, folder=self._context.folder)
         shown = self._inline(text) if text else escape(fragment or posixpath.basename(name))
         if path is None:
             return shown
@@ -1363,7 +1325,9 @@ class _Writer:
                 uri = f"{base.rstrip('/')}/{target}"
             else:
                 folder = self._context.folder
-                path = _resolve(folder, posixpath.join(base, target) if base else target)
+                path = repository_path(
+                    posixpath.join(base, target) if base else target, folder=folder
+                )
                 uri = posixpath.relpath(path, folder or ".") if path else target
         return f"![{escape(alt)}]({_target(uri)})"
 
@@ -1530,10 +1494,4 @@ def _problems(context: _Context) -> tuple[str, ...]:
     Returns:
         One problem, or none.
     """
-    said = list(dict.fromkeys(context.notes))
-    if not said:
-        return ()
-    text = "AsciiDoc: " + "; ".join(said)
-    if len(text) > MAX_MARKUP_REASON:
-        text = text[: MAX_MARKUP_REASON - 1] + "…"
-    return (text,)
+    return markup_problem("AsciiDoc", context.notes)

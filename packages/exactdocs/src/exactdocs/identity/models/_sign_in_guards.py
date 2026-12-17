@@ -1,17 +1,14 @@
-"""What guards a sign-in: the throttle on failed attempts, and the safe way back."""
+"""What guards a sign-in: the throttle on failed attempts and the keys it counts them under."""
 
 import ipaddress
-import unicodedata
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from urllib.parse import urlsplit
 
 from exactdocs.identity.constants import (
     FIRST_WAIT,
     FORGET_FAILURES_AFTER,
     FREE_FAILURES,
     LONGEST_WAIT,
-    MAX_RETURN_TO_LENGTH,
 )
 from exactdocs.identity.constants._models import _IPV6_NETWORK_BITS, _MAX_DOUBLINGS, _NAT64
 from exactdocs.identity.models._accounts import Username
@@ -153,30 +150,3 @@ def address_key(client: str) -> str:
             return f"address:{ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)}"
         return f"address:{ipaddress.ip_network((ip, _IPV6_NETWORK_BITS), strict=False)}"
     return f"address:{ip}"
-
-
-def safe_return_to(raw: str | None) -> str:
-    """Return where to send the browser after an external sign-in: a same-origin path only.
-
-    Anything else (an absolute URL, ``//host``, a backslash, a control character, the sign-in
-    page itself) becomes ``/``, so the sign-in can never be used as an open redirect.
-
-    Args:
-        raw: The path the sign-in was started with, if any.
-
-    Returns:
-        ``raw`` when it is a path on this server, else ``/``.
-    """
-    if (
-        not raw
-        or not raw.startswith("/")
-        or raw.startswith("//")
-        or len(raw) > MAX_RETURN_TO_LENGTH
-    ):
-        return "/"
-    if any(c == "\\" or unicodedata.category(c).startswith("C") for c in raw):
-        return "/"
-    parts = urlsplit(raw)
-    if parts.scheme or parts.netloc or parts.path in {"/sign-in", "/setup"}:
-        return "/"
-    return raw
