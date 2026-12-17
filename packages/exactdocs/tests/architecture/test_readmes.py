@@ -13,7 +13,6 @@ NO_DOCSTRING_YET = {
     "bootstrap/settings.py",
     "identity/errors.py",
     "retrieval/errors.py",
-    "retrieval/module.py",
 }
 """Modules over 300 lines whose docstring would grow their debt; they get one when split (#910)."""
 DOCS_SITE = re.compile(

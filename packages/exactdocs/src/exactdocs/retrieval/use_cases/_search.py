@@ -190,6 +190,7 @@ from exactdocs.retrieval.errors import (
 from exactdocs.retrieval.models import (
     Access,
     AgentBounds,
+    AgentCacheAudience,
     AgentCacheLookup,
     AgentCacheScope,
     AgentPick,
@@ -5917,7 +5918,7 @@ class AgentAnswerCaching:
     """How similar (0 to 1) a question must be to a cached one to reuse its answer; ``None``:
     ``DEFAULT_AGENT_CACHE_THRESHOLD`` with an embedding model, else
     ``DEFAULT_BM25_CACHE_THRESHOLD``."""
-    audience: str = "library"
+    audience: AgentCacheAudience = "library"
     """Who shares answers: ``library`` (every caller of the version) or ``caller``."""
     timeout: float = QUERY_EMBEDDING_TIMEOUT
     """Seconds to wait for the question's embedding before comparing words only."""
@@ -6027,9 +6028,7 @@ class AgentAnswerCaching:
         """
         if self.threshold is not None:
             return self.threshold
-        if configured is None:
-            return DEFAULT_BM25_CACHE_THRESHOLD
-        return DEFAULT_AGENT_CACHE_THRESHOLD
+        return DEFAULT_BM25_CACHE_THRESHOLD if configured is None else DEFAULT_AGENT_CACHE_THRESHOLD
 
     def _audience(self, caller: str | None) -> str:
         """Name who shares the answers of a search: everyone, or the caller alone.

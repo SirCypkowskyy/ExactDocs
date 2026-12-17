@@ -14,6 +14,7 @@ from exactdocs.retrieval.models._search._agent import (
 )
 from exactdocs.retrieval.models._search._answers import AnswerCitation, AnswerDraft, AnswerUsage
 from exactdocs.retrieval.models._search._cache import (
+    AgentCacheAudience,
     AgentCacheLookup,
     AgentCacheScope,
     CachedAgentAnswer,
@@ -76,6 +77,7 @@ from exactdocs.retrieval.models._search._versions import (
 
 __all__ = [
     "AgentBounds",
+    "AgentCacheAudience",
     "AgentCacheLookup",
     "AgentCacheScope",
     "AgentPick",

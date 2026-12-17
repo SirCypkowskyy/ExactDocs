@@ -91,7 +91,15 @@ from exactdocs.retrieval.models import (
     StoredChunk,
     TagFilter,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    Agents,
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+    Spending,
+)
 from exactdocs.retrieval.ports.driven import DocsBrowser, Explorer, SearchTracer, SpendLedger
 from exactdocs.retrieval.use_cases import VersionBrowser
 from exactdocs_kernel import Clock
@@ -290,25 +298,26 @@ async def _world(
     models = ScriptedModels(model=model or browsing())
     reads = RecordedReads()
     module = RetrievalModule.build(
-        searchable=catalog,
-        libraries=InMemoryLibraries(),
-        defaults=InMemoryDefaultVersions(),
-        manifests=catalog,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=modes or InMemoryLibraryModes(),
-        configured_profiles=[CORP],
-        instance_roles=InstanceRoles(llm=ModelRef(profile="corp", model="explorer")),
-        models=models,
+        catalog=CatalogReads(
+            searchable=catalog,
+            libraries=InMemoryLibraries(),
+            defaults=InMemoryDefaultVersions(),
+            manifests=catalog,
+            version_articles=Articles(catalog=catalog, fail_with=reads_fail_with),
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=modes or InMemoryLibraryModes()),
+        providers=ModelProviders(
+            configured_profiles=[CORP],
+            instance_roles=InstanceRoles(llm=ModelRef(profile="corp", model="explorer")),
+            models=models,
+        ),
+        spending=Spending(spend=ledger, budgets=budgets),
+        agents=Agents(
+            explorer=explorer or PydanticAiExplorer(), agent_bounds=bounds, agent_reads=reads
+        ),
         clock=FixedClock(),
         tracer=search_tracer or tracer,
-        spend=ledger,
-        budgets=budgets,
-        explorer=explorer or PydanticAiExplorer(),
-        version_articles=Articles(catalog=catalog, fail_with=reads_fail_with),
-        agent_bounds=bounds,
-        agent_reads=reads,
     )
     world = World(
         module=module,
