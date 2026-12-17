@@ -16,7 +16,7 @@ from alembic.script import ScriptDirectory
 from exactdocs import __version__
 from exactdocs.bootstrap.cli.backup._database import database_path
 from exactdocs.bootstrap.cli.backup._error import BackupError
-from exactdocs.bootstrap.cli.backup._extract import Declared, extract
+from exactdocs.bootstrap.cli.backup._members import Declared, extract
 from exactdocs.bootstrap.cli.backup._restore_summary import RestoreSummary
 from exactdocs.bootstrap.cli.constants import (
     BACKUP_FORMAT,

@@ -2,9 +2,7 @@
 
 from exactdocs.bootstrap.cli.client._display import printable
 from exactdocs.bootstrap.cli.client._error import ClientError
-from exactdocs.bootstrap.cli.constants import (
-    FRIENDLY,
-)
+from exactdocs.bootstrap.cli.constants import FRIENDLY
 
 
 class ApiError(ClientError):

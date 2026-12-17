@@ -10,9 +10,7 @@ from exactdocs.bootstrap.cli.client._api_error import ApiError
 from exactdocs.bootstrap.cli.client._error import ClientError
 from exactdocs.bootstrap.cli.client._timeout import ClientTimeoutError
 from exactdocs.bootstrap.cli.client._url import normalize_url
-from exactdocs.bootstrap.cli.constants import (
-    TIMEOUT_SECONDS,
-)
+from exactdocs.bootstrap.cli.constants import TIMEOUT_SECONDS
 from exactdocs.bootstrap.network.constants import PROXY_FAILURE_MARKERS
 from exactdocs.bootstrap.network.outbound import from_environment, routed_transport
 

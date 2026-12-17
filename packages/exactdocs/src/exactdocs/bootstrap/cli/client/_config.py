@@ -8,9 +8,7 @@ from typing import Self
 from exactdocs.bootstrap.cli.client._error import ClientError
 from exactdocs.bootstrap.cli.client._settings import config_path, read_stored, resolve_url
 from exactdocs.bootstrap.cli.client._url import normalize_url
-from exactdocs.bootstrap.cli.constants import (
-    TOKEN_VARIABLE,
-)
+from exactdocs.bootstrap.cli.constants import TOKEN_VARIABLE
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
