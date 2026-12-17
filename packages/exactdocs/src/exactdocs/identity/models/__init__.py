@@ -1,59 +1,70 @@
 """Identity entities and value objects. Pure Python: no frameworks, no I/O."""
 
-from exactdocs.identity.models._icons import IconMediaType, ProviderIcon
-from exactdocs.identity.models._unsplit import (
-    AccessChange,
-    AccessClaims,
-    AccessEvent,
-    AccessLogFilter,
-    AccessPolicy,
+from exactdocs.identity.models._accounts import (
     Account,
     AccountId,
     ApiToken,
-    BuiltInIcon,
-    Contrast,
+    Role,
+    Session,
+    Username,
+    activity_hour,
+    hash_token,
+)
+from exactdocs.identity.models._external import (
+    AccessClaims,
+    AccessPolicy,
     ExternalClaims,
     ExternalGrant,
     ExternalIdentity,
-    FailedSignIns,
-    Font,
-    Language,
-    LibraryCreationPolicy,
-    LibraryGrant,
-    LibraryRole,
-    Memberships,
-    Motion,
-    Preferences,
-    Role,
-    RoleRule,
-    RoleSnapshot,
-    RuleGrant,
-    RuleSource,
-    Session,
     SignInAttempt,
-    SignInPolicy,
-    SignInRules,
-    SubjectKind,
-    TextScale,
-    TextSpacing,
-    Theme,
-    Username,
     access_username_candidates,
-    activity_hour,
-    address_key,
-    default_library_role_rule,
-    effective_role,
-    github_rule_targets,
-    hash_token,
+    username_candidates,
+)
+from exactdocs.identity.models._icons import BuiltInIcon, IconMediaType, ProviderIcon
+from exactdocs.identity.models._instance_roles import (
+    RoleSnapshot,
+    SignInRules,
     instance_role_by_rules,
     instance_roles_after_edit,
     keeps_an_enabled_admin,
+    sign_in_role,
+)
+from exactdocs.identity.models._library_access import (
+    AccessChange,
+    AccessEvent,
+    AccessLogFilter,
+    LibraryGrant,
+    SubjectKind,
+    effective_role,
+)
+from exactdocs.identity.models._preferences import (
+    Contrast,
+    Font,
+    Language,
+    Motion,
+    Preferences,
+    TextScale,
+    TextSpacing,
+    Theme,
+)
+from exactdocs.identity.models._role_rules import (
+    LibraryCreationPolicy,
+    LibraryRole,
+    Memberships,
+    RoleRule,
+    RuleGrant,
+    RuleSource,
+    default_library_role_rule,
+    github_rule_targets,
+)
+from exactdocs.identity.models._sign_in_guards import (
+    FailedSignIns,
+    address_key,
     known_sign_in_key,
     known_sign_ins_prefix,
     safe_return_to,
-    sign_in_role,
-    username_candidates,
 )
+from exactdocs.identity.models._sign_in_policy import SignInPolicy, rule_matches
 
 __all__ = [
     "AccessChange",
@@ -106,6 +117,7 @@ __all__ = [
     "keeps_an_enabled_admin",
     "known_sign_in_key",
     "known_sign_ins_prefix",
+    "rule_matches",
     "safe_return_to",
     "sign_in_role",
     "username_candidates",

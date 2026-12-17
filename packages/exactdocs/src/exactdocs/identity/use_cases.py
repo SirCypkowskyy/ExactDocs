@@ -189,6 +189,7 @@ from exactdocs.identity.models import (
     instance_role_by_rules,
     instance_roles_after_edit,
     known_sign_in_key,
+    rule_matches,
     safe_return_to,
     username_candidates,
 )
@@ -1134,11 +1135,10 @@ class ListUsersUseCase:
         if self.rules is None:
             return {}, []
         rules, policies = await self.rules.in_force(), self.rules.policies
-        local = Memberships(provider=None)
         return {
-            account: [rule.id for rule in rules if rule.matches(found, policies)]
+            account: [rule.id for rule in rules if rule_matches(rule, found, policies)]
             for account, found in (await self.externals.memberships_by_account()).items()
-        }, [rule.id for rule in rules if rule.matches(local, policies)]
+        }, [rule.id for rule in rules if rule_matches(rule, Memberships(provider=None), policies)]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -2491,7 +2491,7 @@ class RoleRules:
         if memberships.provider is None and not memberships.groups:
             # A local account matches only the default role: no need to read the stored rules.
             return [] if self.default_role is None else [self.default_role]
-        return [r for r in await self.in_force() if r.matches(memberships, self.policies)]
+        return [r for r in await self.in_force() if rule_matches(r, memberships, self.policies)]
 
     async def instance_role(self, memberships: Memberships) -> Role:
         """Return the account role the rules give (``admin_groups`` among them).
