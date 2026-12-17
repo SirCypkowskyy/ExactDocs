@@ -1,4 +1,4 @@
-"""The policy of one sign-in provider, and whether a role rule applies to its accounts."""
+"""The policy of one sign-in provider, and whether a role rule applies to an account."""
 
 import re
 from collections.abc import Iterable, Mapping
@@ -149,14 +149,16 @@ def rule_matches(
 ) -> bool:
     """Tell whether the rule applies to an account with these memberships.
 
-    A rule applies only to accounts of its provider, while that provider is configured; a
-    stored rule not at all while the provider takes only configured rules. GitHub names
-    compare without case, as GitHub's do.
+    The `everyone` rule applies to every account, local ones too, and a rule with no provider
+    to any account holding its group. A provider's rule applies only to accounts of that
+    provider, while it is configured; a stored rule not at all while the provider takes only
+    configured rules. GitHub names compare without case, as GitHub's do.
 
     Args:
         rule: The role rule.
         memberships: The account's provider, groups and roles.
-        policies: The configured providers, by name (for ``group_prefix``).
+        policies: The configured providers, by name (for ``group_prefix``, ``github`` and
+            ``configured_rules_only``).
 
     Returns:
         Whether it applies.
