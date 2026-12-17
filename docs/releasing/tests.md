@@ -46,11 +46,14 @@ Every pull request also runs `audit.yml` (#784), on GitHub-hosted runners:
 Every job above runs on Linux. `macos.yml` (#783) runs the default pytest suite, as `just test`
 does, on a GitHub-hosted `macos-15` runner with uv's own CPython 3.14 (`UV_PYTHON_PREFERENCE:
 only-managed`, see [CONTRIBUTING.md](https://github.com/SirCypkowskyy/ExactDocs/blob/develop/CONTRIBUTING.md)).
-No pull request runs it. It runs nightly on develop, and on demand:
+Only pull requests changing `.github/workflows/macos.yml` run it. It runs nightly on develop, and on demand:
 *Actions → macOS → Run workflow*, or `gh workflow run macos.yml --ref <branch>`. A failed nightly
 run opens an issue titled *macOS pytest fails on develop*, or comments on the open one, with a link
-to the run that names the failing tests. Both triggers become available once a release brings
-`macos.yml` to the default branch, `main`. The nightly job checks out `develop` explicitly.
+to the run that names the failing tests. Timeouts also open or update the issue.
+Scheduling and manual dispatch become available once a release brings the workflow to `main`.
+Each nightly run uses the workflow from `main` to test `develop`, so later workflow changes
+take effect nightly only after the next release. A manual run with `--ref develop` uses that
+branch’s workflow immediately once dispatch is available.
 
 ### The PostgreSQL scenarios
 

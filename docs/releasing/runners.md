@@ -5,13 +5,13 @@
       `[self-hosted, linux, ARM64, exactdocs, gcp]`. The decision is in
       [CI runs on our GCP self-hosted runners](../decisions/ci-runners.md).
     - The repository variable `RUNNER_MODE` is `self-hosted`, so every job of a trusted run goes
-      to them, except the publishing ones. `hybrid` (any other value, or unset) moves CI, the
+      to them, except publishing jobs and the macOS workflow. `hybrid` (any other value, or unset) moves CI, the
       docs and the release's amd64 scans back to GitHub-hosted `ubuntu-24.04`.
     - Every job that publishes, builds what is published, or holds a token that could (OIDC,
       `packages: write`, `contents: write`, `pages: write`) runs on a fresh GitHub-hosted VM in
       both modes: the release's build and publish jobs, the docs deploy, GHCR retention and the
       Azure contract suites.
-    - A pull request from a fork always runs on GitHub-hosted `ubuntu-24.04`, whatever
+    - A pull request from a fork always runs on GitHub-hosted runners, whatever
       `RUNNER_MODE` says, and only after the maintainer approves the run.
     - `ephemeral` sends CI's jobs and a pull request's docs build to one-shot Cloud Run runners
       (`[self-hosted, linux, X64, exactdocs, cloudrun]`): a container per job, started by a
@@ -23,6 +23,7 @@
 | Runner | Architecture | Cost |
 |---|---|---|
 | GitHub-hosted `ubuntu-24.04` | amd64 | free for a public repository (standard runners do not use the plan's included minutes) |
+| GitHub-hosted `macos-15` | ARM64 | free for a public repository |
 | GitHub-hosted `ubuntu-24.04-arm` | ARM64 | free for a public repository; the release's arm64 image builds |
 | `exactdocs-gcp-runner-1` to `-5`, GCP `t2a-standard-2` VMs | ARM64, 2 vCPU, 8 GiB | the GCP bill; no Actions minutes |
 | `cloudrun-<job id>`, one Cloud Run job execution per job ([below](#cloud-run-runners)) | amd64, 4 vCPU, 16 GiB (memory holds the filesystem) | the GCP bill per second of a running job; nothing while idle |
@@ -49,6 +50,7 @@ release needs no GCP runner in `hybrid` or `ephemeral`. "Cloud Run" means the on
 | Workflow | `hybrid` (current) | `self-hosted` | `ephemeral` |
 |---|---|---|---|
 | CI (`ci.yml`): lint, pytest shards, behave, coding tasks, web | every job on `ubuntu-24.04` (six pytest shards) | every job on the GCP runners (three pytest shards, two behave shards) | every job on Cloud Run (six pytest shards, three behave shards) |
+| macOS (`macos.yml`), pytest and nightly report | `macos-15` and `ubuntu-24.04` | `macos-15` and `ubuntu-24.04` | `macos-15` and `ubuntu-24.04` |
 | CI: **postgres** (twelve PostgreSQL scenarios, a service container, #860) | `ubuntu-24.04` | self-hosted | `ubuntu-24.04` |
 | Integration (`integration.yml`) from its own manual run or a manual CI run | every job on `ubuntu-24.04` | every job on the self-hosted runner | every job on `ubuntu-24.04` |
 | Integration from a release dry run: **python** (pytest, behave) | self-hosted | self-hosted | self-hosted |

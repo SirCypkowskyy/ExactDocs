@@ -47,7 +47,7 @@ PUBLISHING = {
 }
 """Jobs that publish, build what is published, or hold a token that could: always on a fresh
 GitHub-hosted VM, whatever RUNNER_MODE says (docs/decisions/ci-runners.md "Security")."""
-HOSTED_LABELS = {"ubuntu-24.04", "ubuntu-24.04-arm"}
+HOSTED_LABELS = {"ubuntu-24.04", "ubuntu-24.04-arm", "macos-15"}
 WRITE_SCOPES = {"id-token", "packages", "contents", "pages", "attestations", "deployments"}
 PUBLISHING_SECRET = re.compile(
     r"secrets\.\w*(PYPI|NPM|DOCKER|GHCR|REGISTRY|COSIGN|SIGNING|PUBLISH|DEPLOY|RELEASE)",
@@ -252,3 +252,13 @@ def test_a_release_gate_picks_the_gcp_runners_only_in_self_hosted_mode(
 )
 def test_every_listed_job_exists(listed: set[str]) -> None:
     assert {job.id for job in JOBS} >= listed
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda path: path.name)
+def test_external_actions_and_reusable_workflows_are_sha_pinned(path: Path) -> None:
+    workflow = yaml.safe_load(path.read_text(encoding="utf-8"))
+    for job in workflow["jobs"].values():
+        for entry in [job, *job.get("steps", [])]:
+            action = entry.get("uses", "")
+            if action and not action.startswith("./"):
+                assert re.fullmatch(r"[^@]+@[0-9a-f]{40}", action), action
