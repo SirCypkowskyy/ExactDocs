@@ -208,11 +208,11 @@ five parts:
   pipeline request and answer, retrieval mode, reranking and judge prompts, the agent
   and its answer cache, and what the reading tools return.
 
-The first four import nothing else from `models`. `_search` reads packages through their
-`__init__.py`, and its own parts import each other in one order (the `LAYERS` in the test), a
-later part through an earlier part's public interface. Code outside `models/`, tests and evals
-included, imports none of the five directly (`tests/architecture/test_index_models.py` checks
-these rules).
+The first four import nothing else from `models`. `_search` may import `_access` directly and
+reads the three packages through their `__init__.py`. Its own parts import each other in one
+order (the `LAYERS` in the test). A later part reads an earlier part through its public
+interface. Code outside `models/`, tests and evals included, imports none of the five directly.
+`tests/architecture/test_index_models.py` checks these rules.
 
 | Module | Holds | May import |
 |---|---|---|

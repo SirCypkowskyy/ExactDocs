@@ -123,19 +123,23 @@ def test_the_index_models_reach_nothing_else_and_callers_use_the_interface() -> 
     ]
     sources = read_sources()
     assert any(m.name == ACCESS for m in sources)
-    for closed in (INDEX, PROVIDERS, SPEND):
+    for closed in set(CLOSED) - {ACCESS}:
         assert any(below(m.name, closed) and m.name != closed for m in sources)
     assert leaks(sources + others) == {}
 
 
 def test_a_closed_module_may_not_reach_the_rest_of_the_models() -> None:
     assert with_module(f"{ROOT}/_access.py", f"from {INDEX} import ChunkId")
+    leaves = [f"{ROOT}/_access.py"]
     for folder, sibling in (
         ("_index", f"{INDEX}._chunks import ChunkId"),
         ("_providers", f"{PROVIDERS}._roles import ModelRole"),
         ("_spend", f"{SPEND}._ledger import SpendEntry"),
     ):
         leaf = f"{ROOT}/{folder}/_deep/_leaf.py"
+        assert not with_module(leaf, f"from {sibling}")
+        leaves.append(leaf)
+    for leaf in leaves:
         for source in (
             f"from {MODELS} import Budgets",
             "from exactdocs.retrieval import models\nmodels.Budgets",
@@ -143,7 +147,6 @@ def test_a_closed_module_may_not_reach_the_rest_of_the_models() -> None:
             f"from {MODELS} import _search",
         ):
             assert with_module(leaf, source), source
-        assert not with_module(leaf, f"from {sibling}")
     assert with_module(f"{ROOT}/_providers/_x.py", f"from {INDEX}._chunks import ChunkId")
     assert with_module(f"{ROOT}/_index/_x.py", f"from {PROVIDERS}._roles import ModelRole")
     assert with_module(f"{ROOT}/_spend/_x.py", f"from {INDEX}._chunks import ChunkId")

@@ -351,7 +351,7 @@ class RetrievalModule:
     forget_library: ForgetLibrary
     """Drops what retrieval keeps for a removed library."""
     administration: ProviderAdministration
-    """List, get, save, delete and check AI providers. List roles and set their thinking levels."""
+    """List, get, save, delete and check AI providers. List and check roles. Set thinking levels."""
     open_embedding_space: OpenEmbeddingSpace
     """Finds the embedding space of a model, or creates one when the model changed."""
     plan_embedding: PlanEmbedding
