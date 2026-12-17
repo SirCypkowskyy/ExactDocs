@@ -214,8 +214,7 @@ class ChatRoleSettings(RoleSettings):
             The level in lower case, or ``None``.
         """
         if isinstance(value, str):
-            level = value.strip().lower()
-            return level or None
+            return value.strip().lower() or None
         return value
 
 
@@ -458,7 +457,8 @@ class AgenticCacheSettings(BaseModel):
     with words alone."""
     scope: AgentCacheAudience = "library"
     """`EXACTDOCS_AI__AGENTIC_CACHE__SCOPE`: `library`, every caller of a library's version shares
-    the cached answers, justifications included; `caller`, each caller gets only their own."""
+    the cached answers (one caller's answer, the model's justifications included, can be served to
+    another); `caller`, each caller is answered from their own questions only."""
     ttl: timedelta = Field(default=timedelta(days=DEFAULT_AGENT_CACHE_TTL_DAYS), gt=timedelta(0))
     """`EXACTDOCS_AI__AGENTIC_CACHE__TTL`: how long a cached answer is kept (seconds or an ISO 8601
     duration such as `P7D`); the nightly upkeep deletes older ones."""

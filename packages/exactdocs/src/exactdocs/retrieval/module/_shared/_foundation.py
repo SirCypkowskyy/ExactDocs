@@ -64,7 +64,8 @@ class Foundation:
             tracer: Observes every search; nothing is recorded without it.
 
         Returns:
-            The shared objects.
+            The shared objects (``TypeError`` for a ``stores.vector_backend`` without
+            ``stores.vectors`` and ``stores.stored_vectors``).
         """
         backends = Backends.build(stores)
         clock = clock or SystemClock()

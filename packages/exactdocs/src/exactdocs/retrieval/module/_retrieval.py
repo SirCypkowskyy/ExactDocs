@@ -191,7 +191,8 @@ class RetrievalModule:
             tracer: Observes every search and its stages; nothing is recorded without it.
 
         Returns:
-            The module, its driving ports wired.
+            The module, its driving ports wired (``TypeError`` for a ``stores.vector_backend``
+            without ``stores.vectors`` and ``stores.stored_vectors``).
         """
         agents = agents or Agents()
         shared = Foundation.build(

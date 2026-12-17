@@ -5916,7 +5916,8 @@ class AgentAnswerCaching:
     """The instance's embedding model, which embeds the question; ``None``: lexical only."""
     threshold: float | None = None
     """How similar (0 to 1) a question must be to a cached one to reuse its answer; ``None``:
-    ``DEFAULT_AGENT_CACHE_THRESHOLD`` with ``runs``, else ``DEFAULT_BM25_CACHE_THRESHOLD``."""
+    ``DEFAULT_AGENT_CACHE_THRESHOLD`` with an embedding model, else
+    ``DEFAULT_BM25_CACHE_THRESHOLD``."""
     audience: AgentCacheAudience = "library"
     """Who shares answers: ``library`` (every caller of the version) or ``caller``."""
     timeout: float = QUERY_EMBEDDING_TIMEOUT
@@ -6027,9 +6028,7 @@ class AgentAnswerCaching:
         """
         if self.threshold is not None:
             return self.threshold
-        if configured is None:
-            return DEFAULT_BM25_CACHE_THRESHOLD
-        return DEFAULT_AGENT_CACHE_THRESHOLD
+        return DEFAULT_BM25_CACHE_THRESHOLD if configured is None else DEFAULT_AGENT_CACHE_THRESHOLD
 
     def _audience(self, caller: str | None) -> str:
         """Name who shares the answers of a search: everyone, or the caller alone.
