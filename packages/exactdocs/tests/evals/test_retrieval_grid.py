@@ -147,17 +147,17 @@ async def test_a_search_returns_nothing_of_another_version(search: str) -> None:
 
 
 async def test_bm25_ranks_golden_questions_as_the_shipped_search_does() -> None:
-    golden = [
-        c for c in load_golden().cases if c.inputs.version == "v2.14.3" and c.expected_output.hits
-    ]
+    golden = [c for c in load_golden().cases if c.inputs.version == "v2.14.3"]
+    answers = [(c, a) for c in golden if (a := c.expected_output) and a.hits and a.reference]
+    golden = [c for c, _ in answers]
     chunks = [  # one version's expected sections, each holding its reference answer
         Chunk(
-            heading_path=tuple(c.expected_output.hits[0].heading_path),
-            content=c.expected_output.reference,
-            headings=(tuple(c.expected_output.hits[0].heading_path),),
+            heading_path=tuple(a.hits[0].heading_path),
+            content=a.reference or "",
+            headings=(tuple(a.hits[0].heading_path),),
             chunk_id=str(at),
         )
-        for at, c in enumerate(golden)
+        for at, (_, a) in enumerate(answers)
     ]
     passages = [
         Passage(project="pydantic", version="v2.14.3", article=f"{c.chunk_id}.md", title="t",
