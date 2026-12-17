@@ -9,6 +9,7 @@ from behave import given, then, when
 from behave.runner import Context
 from fastapi.testclient import TestClient
 
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings
@@ -41,8 +42,10 @@ def restart(context: Context, instance: str | None, roles: frozenset[ModelRole])
     )
     container = Container.build(
         settings,
-        model_roles=StaticModelRoles(roles=roles),
-        pipelines={RetrievalMode.HYBRID: StandInHybrid()},
+        retrieval=RetrievalStandIns(
+            model_roles=StaticModelRoles(roles=roles),
+            pipelines={RetrievalMode.HYBRID: StandInHybrid()},
+        ),
     )
     context.client = stack.enter_context(
         TestClient(

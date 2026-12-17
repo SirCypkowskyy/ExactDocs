@@ -24,6 +24,7 @@ import integration
 from app_lifespan import serving
 from databases import TERMINATE_WAIT_MS
 from exactdocs.bootstrap.ai.models import budgets
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.http import create_app
@@ -105,9 +106,11 @@ async def app(docs_repo: DocsRepo) -> AsyncIterator[tuple[FastAPI, Container]]:
     ai = AiSettings(budgets=BudgetSettings(per_user_daily_usd=1, llm_searches_per_minute=3))
     container = Container.build(
         Settings(ai=ai),
-        model_roles=StaticModelRoles(roles=frozenset({ModelRole.LLM})),
-        pipelines={RetrievalMode.AGENTIC: StandInAgentic()},
         clock=Clock(),
+        retrieval=RetrievalStandIns(
+            model_roles=StaticModelRoles(roles=frozenset({ModelRole.LLM})),
+            pipelines={RetrievalMode.AGENTIC: StandInAgentic()},
+        ),
     )
     async with serving(create_app(container)) as app:
         await container.identity.create_first_admin(

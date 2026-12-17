@@ -14,6 +14,7 @@ from behave import given, then, when
 from behave.runner import Context
 from fastapi.testclient import TestClient
 
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings
@@ -46,7 +47,10 @@ def _serve_guided(context: Context) -> None:
     settings = context.settings.model_copy(update={"ai": AiSettings.model_validate(ai)})
     context.seen = []
     container = Container.build(
-        settings, model_factory=ScriptedModels(model=guided(OPEN_ROOT, context.seen))
+        settings,
+        retrieval=RetrievalStandIns(
+            model_factory=ScriptedModels(model=guided(OPEN_ROOT, context.seen))
+        ),
     )
     context.container = container
     context.client = stack.enter_context(

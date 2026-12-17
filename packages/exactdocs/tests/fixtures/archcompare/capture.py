@@ -77,6 +77,18 @@ try:  # ruff: ignore[too-many-statements-in-try-clause]
     from exactdocs.retrieval.dtos import QueryDocsQuery, SearchDocsQuery
     from exactdocs.retrieval.models import FallbackReason, RetrievalMode, TagMatch
     from exactdocs.retrieval.use_cases import NoModelRoles
+
+    # shortcut: a base from before #977 takes retrieval's stand-ins as loose arguments of
+    # Container.build, and the comparison runs this probe on it; drop the fallback once no open
+    # pull request forks from before #977.
+    try:
+        from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
+
+        STAND_INS: dict[str, Any] = {"retrieval": RetrievalStandIns(model_roles=NoModelRoles())}
+    except ModuleNotFoundError as error:
+        if error.name != "exactdocs.bootstrap.ai.stand_ins":
+            raise
+        STAND_INS = {"model_roles": NoModelRoles()}
     from exactdocs_kernel import SystemClock
     from fixture_import import LIBRARY, import_fixture
     from fixture_repo import DocsRepo
@@ -200,7 +212,7 @@ async def run(repo: Path) -> dict[str, Any]:
     """
     # Explicit BM25 for ranking and unavailable hybrid for the default packing path.
     settings = Settings(ai=AiSettings(mode=RetrievalMode.HYBRID))
-    container = Container.build(settings, model_roles=NoModelRoles())
+    container = Container.build(settings, **STAND_INS)
     app = create_app(container)
     fixture = DocsRepo(repo, repo.as_uri(), "")
     async with container.running(jobs=False):

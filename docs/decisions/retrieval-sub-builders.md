@@ -17,12 +17,15 @@
     - A test pins the build's parameters to the six records plus `clock` and `tracer`. It caps
       each record at 15 fields and requires one production function to fill each.
       `Agents` is at 15, so the next agent setting needs a new record.
+    - `Container.build` and `ReadSide.build` take retrieval's AI stand-ins for tests and the eval
+      suite as one record, `RetrievalStandIns` (#977), so the #881 split keeps them at or
+      under their limits.
 
 | | |
 |---|---|
 | **Status** | Accepted, 2026-12-17 |
-| **Scope** | `packages/exactdocs/src/exactdocs/retrieval/module/`, `bootstrap/_retrieval_inputs.py`, `bootstrap/_wire/read_side.py` |
-| **Issue** | #972, under #802; unblocks #878 and #881 |
+| **Scope** | `packages/exactdocs/src/exactdocs/retrieval/module/`, `bootstrap/_retrieval_inputs.py`, `bootstrap/_wire/read_side.py`, `bootstrap/container.py`, `bootstrap/ai/stand_ins.py` |
+| **Issue** | #972, under #802; unblocks #878 and #881. Amended by #977 (bootstrap's stand-ins) |
 | **Decided by** | The owner allowed the build's signature to change on 2026-12-17, after the review of #973. The layout below was decided under the owner's standing autonomy |
 
 ## Context
@@ -106,6 +109,29 @@ serve every use case, as before.
 Each function is a builder the rules measure on its own. Without them, the read side would
 have named six record modules on top of what it names now and gone over 15 at once.
 
+### Bootstrap's stand-ins
+
+Added for #977. `Container.build` and `ReadSide.build` took five of retrieval's AI adapters as
+loose parameters, for tests and the eval suite: `model_roles`, `pipelines`, `model_factory`,
+`embedding_models` and `agent_reads`. Each annotation named a driven port, so the #881 split
+would have raised `ReadSide.build` from 13 origins to 17 and `Container.build` from 20 to 23.
+Both now take `retrieval: RetrievalStandIns | None`, a frozen record in
+`bootstrap/ai/stand_ins.py` with those five fields, each `None` by default as the parameters
+were. `ReadSide.build` hands each field to the `_retrieval_inputs.py` function that took the
+parameter before, so every stand-in reaches the same place with the same meaning.
+
+- The record follows `SignInStandIns` (`bootstrap/access/sign_in.py`), which `Container.build`
+  already took for the identity domain's stand-ins: the same shape, named for the domain it
+  stands in for.
+- It lives in `bootstrap/ai/` because its five fields are retrieval's AI adapters. The packages
+  of its two builders, `bootstrap/` and `bootstrap/_wire/`, are at the package width limit.
+- `searchers` stays a parameter of `ReadSide.build`. It is production wiring, the identity
+  domain's searchers that `Container.build` hands over, and no test or eval passes it.
+- `tests/architecture/test_bootstrap_stand_ins.py` reads both signatures. Their parameters are
+  pinned, and their `retrieval` parameter is the record. Neither names a retrieval port except
+  `ReadSide.build`'s `Searchers`. The record holds the five pinned stand-ins, all `None` by
+  default, and nests no group. No production code fills it.
+
 ## Adding a sub-builder
 
 Add one when a topic of driving ports grows, or when a sub-builder nears 15 origins because the
@@ -158,7 +184,8 @@ ports so a builder names fewer modules is the device rule 5 rules out.
     - in retrieval: `RetrievalModule.build` and `Foundation.build` (`SearchTracer`),
       `Backends.build`, `Caches.build`, `built_pipelines` and `retrieval_modes`;
     - in bootstrap: `agents`, `search_policy` and `model_providers` in
-      `_retrieval_inputs.py`, `ReadSide.build` and `Container.build`.
+      `_retrieval_inputs.py`, and `ReadSide.build` (`Searchers`). Since #977,
+      `Container.build` names no retrieval port.
 
   The records' own modules name ports too, but classes are not measured.
 
@@ -181,6 +208,21 @@ change:
 `ReadSide.build` goes over with the #881 split because its own signature names six ports for
 tests and the eval suite. `Container.build` names the same ports and would rise from 20 to 23
 origins. Grouping those stand-ins is #977.
+
+After #977, on develop at 383b8e31, with and without the trial split
+(`local-881-full-split`) on top. Origins are those the ledger counts, helpers of the builder's
+own module included:
+
+| Builder | Before #977 | Before #977, with the split | After #977 | After #977, with the split |
+|---|---|---|---|---|
+| `ReadSide.build` origins | 13 | 17 | 13 | 13 |
+| `ReadSide.build` inputs | 14 | 14 | 10 | 10 |
+| `Container.build` origins | 20 | 23 | 19 | 19 |
+| `Container.build` inputs | 17 | 17 | 13 | 13 |
+
+With the split, no builder row rises. The split's own `ports/driven/__init__.py` re-exports
+names from the subpackages `_ai/` and `_indexes/`, which the `deep-reexport` rule reports; #881
+has to settle that layout.
 
 ## Consequences
 
