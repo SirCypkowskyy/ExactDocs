@@ -4,8 +4,8 @@
 
     - Ports are `Protocol`s, never ABCs; everything is a frozen, slotted, keyword-only dataclass
       unless a marked comment says why not.
-    - Constants live in `constants.py`, typed `Final` and documented. Everything else is private
-      unless re-exported.
+    - Constants live in `constants.py`, typed `Final` and documented; a set made of a closed set
+      of values may live beside it in `kinds.py`. Everything else is private unless re-exported.
     - Every function, field and MCP tool is documented in Google style, and a checker enforces it.
     - The rules are enforced by tests, ruff, ty and fallow ([What enforces it](#what-enforces-it)).
 
@@ -27,7 +27,8 @@
 - **Constants in `constants.py`.** A module-level constant (an `UPPER_CASE` name, or anything
   `Final`) lives only in its package's `constants.py`, or in a `constants/` package whose
   `__init__.py` re-exports the public ones from private topic modules (`constants/_git.py`, see
-  `ingestion`).
+  `ingestion`). Bootstrap's subpackages each keep their own `constants.py`, and nothing
+  re-exports them ([record](../decisions/bootstrap-constants.md)).
     - Each is typed `Final[<type>]` and followed by an attribute docstring:
 
         ```python
@@ -46,6 +47,12 @@
       fixed data as well as uppercase and `Final` declarations. The existing mandatory checks
       retain their scope until the baseline is in place.
     - Enum members and `__all__` are not constants.
+    - The one other home for a `Final` is a domain's `kinds` module, next to the closed value set
+      it is made of: `IMPORT_KINDS: Final[frozenset[JobKind]]` lives in `ingestion/kinds.py` with
+      `JobKind`. `kinds` holds `StrEnum`s and such sets only, no other class and no function, and
+      sits between `constants` and `errors` in the layer order. Its enums hold members only, and
+      a `Final` there whose annotation names none of the module's enums is a
+      `misplaced-constant` (`docs/decisions/closed-value-sets.md`, decision 11).
     - A chained assignment (`A = B = 1`) and an assignment in a module-level `if`/`try`/`with`
       block define constants too.
 - **Narrow, named packages.** A package directory holds at most 9 modules beside its
@@ -53,7 +60,7 @@
   `migrations` do not count.
     - Three or more siblings that share a first word (`ai_endpoint.py`, `ai_models.py`,
       `ai_sdk.py`) belong in a subpackage named after it (`ai/endpoint.py`, `ai/models.py`,
-      `ai/sdk.py`). A leading underscore is ignored. A first word that is a verb or a negation
+      `ai/models_sdk.py`). A leading underscore is ignored. A first word that is a verb or a negation
       names one use case per module and no package, so `no`, `get`, `list`, `check`, `save`,
       `delete`, `set`, `find`, `make` and `build` are skipped.
     - A module name does not repeat its package, in singular or plural: `cli/cli_library.py`
@@ -136,7 +143,7 @@ bridge directions and optional backend factories. Run
   A forwarded `tuple[T, ...]`, a display with a starred item and a display returned under
   `Sequence`, `Iterable` or another abstract collection remain collections. `DICTATED_RESULTS`
   in `archcheck/constants/_results.py` exempts a builder whose result a framework or `except`
-  dictates. The docstring of `archcheck/_builder_tuples.py` lists what the rule misses.
+  dictates. The docstring of `archcheck/builders/_tuples.py` lists what the rule misses.
 - **Closed value sets.** When a value has a closed set of allowed values, its type says so: an
   `enum.StrEnum`, or a `Literal` for a set local to one function or module. The report flags
   text (`str`, `str | None`, a collection of `str`, or an alias or `NewType` of `str`) whose
@@ -144,16 +151,18 @@ bridge directions and optional backend factories. Run
   `|`, or after "one of", "either" or "allowed values". It reads attribute docstrings, `Args:`,
   `Returns:` and `Yields:` entries, property docstrings, `self.x: str` in a method, any call's
   `description=` or `help=` (`Field`, `Query`, `Parameter`), also through a module constant, an
-  f-string or `+`, and the docstring or comments of an alias. A `NewType` over `str` with
-  two or more `Final[X]` constants is reported whatever its documentation says
-  (`archcheck/_text_aliases.py`). Examples ("e.g."), open sets
+  f-string or `+`, and the docstring or comments of an alias. An alias of `str` with two
+  or more constants declared with it (`A: Final[X] = X("a")`, `A = X("a")`, and `A: X = ...` in
+  a module; in a class body only `Final`, `ClassVar` and unannotated constants count, since any
+  other annotated assignment there is a field default) is reported whatever its
+  documentation says (`archcheck/closed_sets/_text_aliases.py`). Examples ("e.g."), open sets
   ("`admin` or `user`, or the group's name") and formats such as `/owner/repo` do not count.
   `DOCUMENTED_ENUM_EXCEPTIONS` in `archcheck/constants/_documented_enums.py` lists the reviewed
   false positives as `domain/module:Owner.field` with a reason each, and a test fails an entry
   that no longer matches a finding. A real closed set never goes there. The rule does not read
   `dict` keys, `*args` and `**kwargs`, lists joined by "and", bare comma lists or values in
-  double quotes; the docstrings of `archcheck/_documented_enums.py` and
-  `archcheck/_value_lists.py` list these limits.
+  double quotes; the docstrings of `archcheck/closed_sets/_documented_enums.py` and
+  `archcheck/closed_sets/_value_lists.py` list these limits.
   [Closed value sets are types](../decisions/closed-value-sets.md) says where an enum goes and
   when a `Literal` is enough.
 - **Docstrings that stay.** A change keeps the docstrings its merge base had. The debt job
@@ -215,7 +224,8 @@ bridge directions and optional backend factories. Run
     - Known limits: a second module that only binds the function (`_KEEP = tag_sources`) is a
       second importer, because uses are counted and calls are not told apart from other
       reads. A finding sits on the definition, so removing one of two callers reports a file
-      the change did not touch. The docstring of `archcheck/_exposure.py` lists the rest.
+      the change did not touch. The docstring of `archcheck/dependencies/_exposure.py` lists
+      the rest.
 - **Rule names.** Every rule name is a member of `Rule` in `archcheck/rules.py`, a `StrEnum`.
   Checker code names a rule through it, and the ledger and reports keep the plain text.
 - **Dependencies.** Compare `direct` imports with `resolved` origins behind re-exports. Both
@@ -236,7 +246,8 @@ bridge directions and optional backend factories. Run
   module is the intended way to bring a builder under the limit, as #853 and #857 did for
   the container. The report gives both lists per builder, `origins` and `expanded_origins`,
   and the finding names the modules reached only through helpers. The docstring of
-  `archcheck/_reach/_follow.py` lists what the rule misses and where it counts too much.
+  `archcheck/builders/_reach/_follow.py` lists what the rule misses and where it counts too
+  much.
 - **Boundaries.** ArchUnit and the report share framework patterns. A capability port without
   a direction, such as `ports/_search.py`, follows the driven restriction on importing DTOs.
   A `ports/__init__.py` may re-export both sides. The checker reads bridge names from
@@ -257,10 +268,10 @@ bridge directions and optional backend factories. Run
 | No domain imports `cryptography` (the secret box is bootstrap's) | `test_architecture.py` |
 | No `abc.ABC`, no relative imports, every ruff rule incl. preview,<br/>Google docstrings that document every returned value and raised exception | ruff[^ruff] |
 | Constants placement, `Final` and docstrings; docstrings on every function<br/>with complete `Args:` / `Returns:`; field docstrings; `use_attribute_docstrings`;<br/>dataclass flags and exception markers | `test_conventions.py`[^conventions] |
-| A `str` whose documentation lists its allowed values is an enumeration (`documented-enum`) | the architecture report (`archcheck/_documented_enums.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
-| At most 9 modules per package directory, no three siblings with one first word,<br/>no module name that repeats its package or ends in a filler word | the architecture report (`archcheck/_package_layout.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
+| A `str` whose documentation lists its allowed values is an enumeration (`documented-enum`) | the architecture report (`archcheck/closed_sets/_documented_enums.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
+| At most 9 modules per package directory, no three siblings with one first word,<br/>no module name that repeats its package or ends in a filler word | the architecture report (`archcheck/shape/_package_layout.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
 | A change removes no docstring; shortened ones are printed for review | `check_debt.py --base` (`archcheck/docstrings.py`),<br/>the *Architecture debt* job, `just arch-debt --base` |
-| A public function has more than one importer, or one that needs the public name;<br/>a name is exported from one module | the architecture report (`archcheck/_exposure.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
+| A public function has more than one importer, or one that needs the public name;<br/>a name is exported from one module | the architecture report (`archcheck/dependencies/_exposure.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
 | Every package's `__init__.py` says what it holds | ruff `D104` for public packages;<br/>`test_every_private_package_says_what_it_holds` for `_` ones |
 | Each domain's `README.md` matches its docstrings; only the modules in `NO_DOCSTRING_YET`<br/>lack one; docs-site links in them point at existing pages. After a merge conflict in a<br/>README, rerun `just readmes` | `test_readmes.py` |
 | Protocol conformance, types | ty |

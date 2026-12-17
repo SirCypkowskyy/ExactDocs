@@ -10,9 +10,12 @@ import httpx2
 import pytest
 from pydantic import SecretStr
 
-from exactdocs.bootstrap import cli, cli_library
-from exactdocs.bootstrap import client as client_module
-from exactdocs.bootstrap.cli_library import (
+from exactdocs.bootstrap.cli import client as client_module
+from exactdocs.bootstrap.cli import commands
+from exactdocs.bootstrap.cli import library as cli_library
+from exactdocs.bootstrap.cli.client import ApiClient, ApiError, ClientError
+from exactdocs.bootstrap.cli.constants import EXIT_AUTH, EXIT_FAILED, EXIT_USAGE, MAX_SOURCES_BYTES
+from exactdocs.bootstrap.cli.library import (
     SourcesFailedError,
     UsageError,
     apply_sources,
@@ -20,19 +23,12 @@ from exactdocs.bootstrap.cli_library import (
     plan_sources,
     read_sources,
 )
-from exactdocs.bootstrap.client import ApiClient, ApiError, ClientError
-from exactdocs.bootstrap.constants import (
-    EXIT_AUTH,
-    EXIT_FAILED,
-    EXIT_USAGE,
-    LOCAL_COMMANDS,
-    MAX_SOURCES_BYTES,
-)
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.dtos import CreateFirstAdminCommand
 from fixture_repo import DocsRepo
+from local_commands import LOCAL_COMMANDS
 
 HORSE = "correct horse battery staple"
 
@@ -196,7 +192,7 @@ def test_a_yaml_date_is_sent_as_text_for_the_server_to_judge(tmp_path: Path) -> 
 def test_the_commands_are_remote_and_parse() -> None:
     assert not {"sources plan", "sources apply"} & LOCAL_COMMANDS
     for line in ("sources plan f.yaml --json", "sources apply f.yaml --prune --json"):
-        cli.app.parse_args(line.split(), exit_on_error=False)
+        commands.app.parse_args(line.split(), exit_on_error=False)
 
 
 def _applied(libraries: list[str]) -> dict[str, object]:

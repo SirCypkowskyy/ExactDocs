@@ -32,12 +32,12 @@ from opentelemetry.trace import StatusCode
 from pydantic import SecretStr
 
 from app_lifespan import serving
-from exactdocs.bootstrap.constants import SDK_MODULE
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
-from exactdocs.bootstrap.otel_sdk import redact_query, scrub, without_prompts
 from exactdocs.bootstrap.settings import AiSettings, Settings
-from exactdocs.bootstrap.telemetry import (
+from exactdocs.bootstrap.telemetry.constants import SDK_MODULE
+from exactdocs.bootstrap.telemetry.otel import redact_query, scrub, without_prompts
+from exactdocs.bootstrap.telemetry.setup import (
     TracedJobHandler,
     build_metrics_router,
     is_untraced,
@@ -54,7 +54,8 @@ from exactdocs.catalog.dtos import (
 from exactdocs.catalog.models import HostKind
 from exactdocs.catalog.models import RefKind as CatalogRefKind
 from exactdocs.identity.dtos import CreateFirstAdminCommand
-from exactdocs.ingestion.models import Job, JobId, JobKind, RefKind
+from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.models import Job, JobId, RefKind
 from exactdocs.retrieval.adapters.driven.opentelemetry import OpenTelemetrySearchTracer
 from exactdocs.retrieval.dtos import ArticleChunksIn, ChunkIn, IndexManifestCommand
 from exactdocs_kernel import SystemClock

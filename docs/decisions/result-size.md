@@ -93,4 +93,9 @@ three of them would lose recall.
 - On the agent benchmark (the second scenario of #734), the reranked default left accuracy
   level for `claude-haiku-5.5` and `gpt-oss-120b` and cut Haiku's tool-result tokens by 17%;
   `gpt-oss-120b`, which names its own `limit`, read no fewer
-  ([The smaller default](../benchmark/agent/result-shapes.md#the-smaller-default-734)).
+  ([The smaller default](../benchmark/agent/result-shapes.md#the-smaller-default-734)). With
+  the search text that shipped later (#798), `claude-sonnet-5.5` read 46% fewer tool-result
+  tokens after a reranker than without one (p 0.0001), with accuracy level. Only 22 of the 60
+  questions were asked before the credit ran out
+  ([The shipped text after a reranker](../benchmark/agent/result-shapes.md#the-shipped-text-after-a-reranker-734)).
+  No agent reached a third of the old tool-result tokens: Sonnet got to 51%.

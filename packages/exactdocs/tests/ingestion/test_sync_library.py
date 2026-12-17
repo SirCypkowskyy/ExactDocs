@@ -12,7 +12,6 @@ from exactdocs.ingestion.adapters.driven.memory import (
     NoIndex,
     NoRemovals,
 )
-from exactdocs.ingestion.constants import IMPORT_JOB, REFRESH_JOB
 from exactdocs.ingestion.dtos import EnqueueJobCommand, ReimportVersionCommand, SyncLibraryCommand
 from exactdocs.ingestion.errors import (
     CredentialsRequiredError,
@@ -26,6 +25,7 @@ from exactdocs.ingestion.errors import (
     TagNotMovedError,
     VersionImportingError,
 )
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     AccessToken,
     Credential,
@@ -129,7 +129,7 @@ def make_module(
         removals=NoRemovals(),
         index=NoIndex(),
         vault=vault,
-        handlers={IMPORT_JOB: _noop, REFRESH_JOB: _noop},
+        handlers={JobKind.IMPORT: _noop, JobKind.REFRESH: _noop},
     )
 
 
@@ -145,7 +145,7 @@ SYNC = SyncLibraryCommand(library=LIBRARY)
 
 def import_of(ref: str, sha: str = OLD) -> EnqueueJobCommand:
     return EnqueueJobCommand(
-        kind=IMPORT_JOB, library=LIBRARY, version=ref, commit_sha=sha, ref_kind=RefKind.BRANCH
+        kind=JobKind.IMPORT, library=LIBRARY, version=ref, commit_sha=sha, ref_kind=RefKind.BRANCH
     )
 
 
@@ -168,7 +168,7 @@ async def test_a_moved_branch_queues_an_import_pinned_to_its_new_tip(
     (job,) = jobs.jobs.values()
     assert job.id == moved.job_id
     assert (job.kind, job.library, job.version, job.commit_sha, job.ref_kind, job.state) == (
-        REFRESH_JOB,
+        JobKind.REFRESH,
         LIBRARY,
         "next",
         NEW,
@@ -586,7 +586,7 @@ async def test_a_confirmed_moved_tag_is_queued_at_its_new_commit_and_its_error_c
     )
     job = jobs.jobs[JobId(result.job_id)]
     assert (job.kind, job.state, job.version, job.commit_sha, job.ref_kind) == (
-        REFRESH_JOB,  # replaces the version in place, never resurrects a removed one
+        JobKind.REFRESH,  # replaces the version in place, never resurrects a removed one
         JobState.QUEUED,
         "v1",
         NEW,
@@ -792,7 +792,7 @@ def module_for_alice(
         sources=InMemoryLibrarySources(sources={LIBRARY: SOURCE}, versions={LIBRARY: versions}),
         removals=NoRemovals(),
         index=NoIndex(),
-        handlers={IMPORT_JOB: _noop, REFRESH_JOB: _noop},
+        handlers={JobKind.IMPORT: _noop, JobKind.REFRESH: _noop},
         requester=_alice,
     )
 
@@ -853,4 +853,4 @@ async def test_a_sync_a_push_asks_for_is_automatic(
     await sync(SyncLibraryCommand(library=LIBRARY, refs=("next",)), origin=VersionOrigin.AUTO)
 
     (job,) = jobs.jobs.values()
-    assert (job.kind, job.created_by, job.origin) == (REFRESH_JOB, None, VersionOrigin.AUTO)
+    assert (job.kind, job.created_by, job.origin) == (JobKind.REFRESH, None, VersionOrigin.AUTO)

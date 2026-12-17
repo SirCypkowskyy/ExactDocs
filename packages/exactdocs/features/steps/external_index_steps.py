@@ -20,7 +20,7 @@ from fastapi.testclient import TestClient
 
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
-from exactdocs.bootstrap.index_backends import IndexBackends
+from exactdocs.bootstrap.indexes.backends import IndexBackends
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli
 from exactdocs.retrieval.adapters.driven.memory_index import (
@@ -32,7 +32,7 @@ from exactdocs.retrieval.models import DriftKind, IndexKind
 from steps.http_steps import DEMO_COOKIE, SESSION_COOKIE, OfflineGit, store_demo_catalog
 from steps.search_steps import LIBRARY, import_versions
 
-CLI = "from exactdocs.bootstrap.cli import main; main()"
+CLI = "from exactdocs.bootstrap.cli.commands import main; main()"
 SEARCH = f"/api/v1/libraries{LIBRARY}/search"
 QUERY = "how do I retry failed calls"
 VERSIONS = 2  # the fixture versions imported

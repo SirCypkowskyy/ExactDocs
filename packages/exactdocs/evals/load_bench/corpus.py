@@ -26,7 +26,7 @@ from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.catalog.dtos import CreateLibraryCommand
 from exactdocs.catalog.models import HostKind
-from exactdocs.ingestion.constants import IMPORT_JOB
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import Job, JobId, RefKind
 from exactdocs.retrieval.adapters.driven.sqlite import chunks, manifest_chunks
 from exactdocs.retrieval.use_cases import NoModelRoles
@@ -352,7 +352,7 @@ async def import_corpus(spec: CorpusSpec, repos: Sequence[Path], settings: Setti
                 sha = git("rev-parse", f"{ref}^{{commit}}", cwd=repo)
                 job = Job.queued(
                     job_id=JobId(f"load-bench-{i}-{v}"),
-                    kind=IMPORT_JOB,
+                    kind=JobKind.IMPORT,
                     library=library,
                     version=ref,
                     commit_sha=sha,

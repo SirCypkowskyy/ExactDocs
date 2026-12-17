@@ -64,18 +64,22 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "exactdocs_kernel/network:_published.return": (
         "any domain; the quoted values are the prefixes it loses"
     ),
-    "bootstrap/cli_library:removal_prompt.target": (
+    "bootstrap/cli/library:removal_prompt.target": (
         "`/owner/repo` and `/owner/repo/ref` are forms of an ID"
     ),
-    "bootstrap/cli_library:remove.target": "`/owner/repo` and `/owner/repo/ref` are forms of an ID",
-    "bootstrap/database:shown_url.return": "any URL; the quoted values are the keys it drops",
-    "bootstrap/index_kinds:IndexBackendKind.name": (
+    "bootstrap/cli/library:remove.target": "`/owner/repo` and `/owner/repo/ref` are forms of an ID",
+    "bootstrap/storage/database:shown_url.return": (
+        "any URL; the quoted values are the keys it drops"
+    ),
+    "bootstrap/indexes/kinds:IndexBackendKind.name": (
         "any backend name; the quoted values are the settings that take it"
     ),
-    "bootstrap/libsql_database:_Cursor.executemany.sql": (
+    "bootstrap/storage/libsql:_Cursor.executemany.sql": (
         "any SQL text; the docstring names the statement kinds"
     ),
-    "bootstrap/rest:FieldError.loc": "a path into the request; only its first item is a location",
+    "bootstrap/serving/rest:FieldError.loc": (
+        "a path into the request; only its first item is a location"
+    ),
     "bootstrap/settings:SignInProviderSettings.username_claim": (
         "any claim name; the two from ADFS are examples"
     ),
@@ -112,7 +116,7 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "retrieval/dtos:ReadChunkQuery.chunk_id": (
         "any chunk ID; the quoted names are the fields that carry one"
     ),
-    "retrieval/models:_guidance_text.return": (
+    "retrieval/models/_search/_agent/_guidance:_guidance_text.return": (
         "any text; the quoted values are the characters it escapes"
     ),
 }

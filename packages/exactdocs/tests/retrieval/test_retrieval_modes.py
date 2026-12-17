@@ -66,11 +66,11 @@ from exactdocs.retrieval.models import (
     SearchableVersion,
     Searcher,
     SourceHost,
-    allowed_modes,
 )
 from exactdocs.retrieval.module import RetrievalModule
 from exactdocs.retrieval.ports.driven import LibraryModes, ModeSettings, RetrievalPipeline
 from exactdocs.retrieval.use_cases import Bm25Pipeline
+from exactdocs.retrieval.use_cases._modes import allowed_modes
 
 LIB = "/acme/payments"
 EMBEDDING, RERANKER, LLM = ModelRole.EMBEDDING, ModelRole.RERANKER, ModelRole.LLM

@@ -26,10 +26,9 @@ from exactdocs.retrieval.models import (
     NameMatch,
     SearchableVersion,
     SourceHost,
-    name_match,
-    rank_matches,
 )
 from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.use_cases._name_match import name_match, rank_matches
 
 
 def lib(

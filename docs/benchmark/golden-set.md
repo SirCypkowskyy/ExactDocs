@@ -1,18 +1,20 @@
 # Golden set
 
 !!! abstract "TL;DR"
-    - 321 questions with known answers about the docs of five open source projects, three pinned
-      versions each, in six question kinds.
+    - 501 questions with known answers about the docs of five open source projects, three pinned
+      versions each, in six question kinds: 321 from #345 and 180 added after the split (#746).
     - `just golden-validate` checks that every section a case names exists as a chunk the importer
       produces.
     - It is split once into a tuning part and a held-out part (160 and 161 cases): settings are
-      chosen on the first and results published from the second. The held-out part can confirm a
-      gain of about 8 points, not one of 3.
+      chosen on the first and results published from the second. The 180 added cases are all
+      held out, so the held-out part has 313 answerable questions and can detect a gain of 5
+      points when 10% of the cases change, not one of 3.
     - No person has reviewed the cases. An independent agent review of a 90-case sample found 23
-      wrong in some way (none wrong at its core, mostly missing sections) and fixed them; the other
-      231 cases were not reviewed.
+      wrong in some way (none wrong at its core, mostly missing sections) and fixed them; a second
+      one, of 75 of the added cases, found 11 and fixed them. The other 336 cases were not
+      reviewed.
 
-The golden set (#345) is 321 questions with known answers about the documentation of five open
+The golden set (#345) is 501 questions with known answers about the documentation of five open
 source projects, three pinned versions each. Every case names:
 
 - the version it asks about;
@@ -30,6 +32,8 @@ It lives in
 |---|---|
 | `corpus.yaml` | the projects and versions, pinned |
 | `cases/<project>.yaml` | each project's cases |
+| `split.yaml` | the held-out cases ([below](#tuning-and-held-out-parts)) |
+| `review.yaml`, `review-added.yaml` | the independent reviews' verdicts ([below](#the-independent-review)) |
 
 !!! note "The projects' docs are not in this repository"
     `just golden-validate` and the benchmarks fetch each pinned commit (`git fetch --depth 1`,
@@ -53,13 +57,13 @@ pages, one long README, a large API reference, framework variants of the same pa
 
 | Kind | starlette | pydantic | tanstack-query | zod | electron | All | Example |
 |---|---|---|---|---|---|---|---|
-| `identifier-lookup` | 10 | 10 | 11 | 11 | 10 | 52 | starlette 0.52.1: What is the default max_age of SessionMiddleware? |
-| `how-to` | 12 | 12 | 11 | 13 | 10 | 58 | pydantic v2.14.3: How do I add a check that runs after Pydantic has validated a field? |
-| `conceptual` | 11 | 11 | 10 | 11 | 10 | 53 | tanstack-query v5.90.3: Why does my query refetch every time the window gets focus? |
-| `version-change` | 11 | 12 | 11 | 10 | 12 | 56 | zod v4.0.17: What should I use instead of .strict() and .passthrough() on objects? |
-| `cross-page` | 10 | 10 | 9 | 8 | 11 | 48 | electron v30.0.0: BrowserView is deprecated. What do I replace it with and how do I place the new view in a window? |
+| `identifier-lookup` | 17 | 17 | 18 | 18 | 17 | 87 | starlette 0.52.1: What is the default max_age of SessionMiddleware? |
+| `how-to` | 20 | 20 | 19 | 21 | 18 | 98 | pydantic v2.14.3: How do I add a check that runs after Pydantic has validated a field? |
+| `conceptual` | 18 | 18 | 17 | 18 | 17 | 88 | tanstack-query v5.90.3: Why does my query refetch every time the window gets focus? |
+| `version-change` | 18 | 19 | 18 | 17 | 19 | 91 | zod v4.0.17: What should I use instead of .strict() and .passthrough() on objects? |
+| `cross-page` | 17 | 17 | 16 | 15 | 18 | 83 | electron v30.0.0: BrowserView is deprecated. What do I replace it with and how do I place the new view in a window? |
 | `unanswerable` | 10 | 11 | 11 | 10 | 12 | 54 | starlette 0.27.0: How do I send a 103 Early Hints response? |
-| all | 64 | 66 | 63 | 63 | 65 | 321 | |
+| all | 100 | 102 | 99 | 99 | 101 | 501 | |
 <!-- /bench -->
 
 ## Question kinds
@@ -230,6 +234,70 @@ version (on 2026-11-23, after the fixes):
 The questions were paraphrased, not copied from their sections, so their wording does not favour
 keyword search (BM25) over embeddings.
 
+## The cases added after the split
+
+Every question of the first 321 was read by someone tuning the search: the failure reading of
+#732 covers both parts. So #746 wrote 180 new answerable questions, which nobody tuned on or read
+the failures of, and held them all out:
+
+- One agent per project wrote 36 from that project's docs at the pinned commits: 7
+  `identifier-lookup`, 8 `how-to`, 7 `conceptual`, 7 `version-change` and 7 `cross-page`
+  questions, 12 per version. Zod v3.23.8 is one README, so its 7 `cross-page` questions are on
+  the two v4 versions and v3.23.8 has one more of each other kind.
+- The writers were not shown the failure reading, the variants or any result, and ran no search
+  on their questions; they followed [Adding a case](../evals/golden-set.md#adding-a-case), and
+  `just golden-validate` checks the new cases as it checks the others.
+- Their words overlap their sections less than the first set's do: the expected section holds on
+  average 51.9% of a question's content words and the best other section 52.3% (60.7% and 59.3%
+  for the 267 older answerable cases), and it is the best match on words for 54.4% of them
+  (58.8%). One question shares a run of five words with its section.
+- They are listed in `split.yaml` under `added`, apart from the drawn split
+  ([The split](../evals/golden-set.md#the-split)).
+
+A sample of them was reviewed as #490 reviewed the first set: `just golden-review sample --added
+--seed 746` drew three cases of each kind in each project (75 of the 180), and an agent per
+project that did not write them checked each against the docs with the same brief. The verdicts
+are in `evals/golden/review-added.yaml`:
+
+<!-- bench:golden-review-added -->
+- Sample: 75 cases, 3 per kind and project, seed 746, drawn from golden set `sha256:c310f0108c69ea3b`.
+- Reviewed by: independent review agent (adversarial brief; not the agent that wrote the cases), 2026-12-16.
+- Verdicts: 64 correct, 11 fixed, 0 removed.
+- Wrong cases: 11 of 75, 14.7% (95% Wilson interval 8.4% to 24.4%).
+
+| Problem | Cases |
+|---|---|
+| `unsupported-fact` | 1 |
+| `wrong-reference` | 1 |
+| `missing-section` | 6 |
+| `wrong-section` | 4 |
+| `ambiguous` | 1 |
+
+| Kind | Wrong / reviewed |
+|---|---|
+| `identifier-lookup` | 3 / 15 |
+| `how-to` | 2 / 15 |
+| `conceptual` | 0 / 15 |
+| `version-change` | 2 / 15 |
+| `cross-page` | 4 / 15 |
+
+| Project | Wrong / reviewed |
+|---|---|
+| electron | 3 / 15 |
+| pydantic | 1 / 15 |
+| starlette | 2 / 15 |
+| tanstack-query | 3 / 15 |
+| zod | 2 / 15 |
+<!-- /bench -->
+
+- **The defects are the same kinds, and fewer.** Missing sections (6) and sections that do not
+  state the fact their part needs (4) again lead: a migration note or an SSR guide that repeats
+  the reference page, an alternative that names the API but not the asked detail. One extra fact
+  contradicted another page of the same version, one reference left out a default. Every one was
+  fixed; no case was removed or renamed.
+- The other 105 added cases were not reviewed. If the sample is representative, about 15 of them
+  (9 to 26 at the interval's ends) have problems of the same kinds.
+
 ## Tuning and held-out parts
 
 A variant whose settings were chosen on the questions it is scored on cannot be told from one that
@@ -239,26 +307,32 @@ and a **held-out** part, from which results are published.
 | | cases | answerable |
 |---|---:|---:|
 | tuning | 160 | 134 |
-| held-out | 161 | 133 |
+| held-out, drawn | 161 | 133 |
+| held-out, added (#746) | 180 | 180 |
+| held-out | 341 | 313 |
 
 - The split is stratified: half of every project's questions of every kind is in each part. It
   was drawn with seed 732 and is recorded in `packages/exactdocs/evals/golden/split.yaml`
   ([how](../evals/golden-set.md#the-split)).
+- The 180 questions of #746 were written after it and are all held out
+  ([above](#the-cases-added-after-the-split)).
 - `just retrieval-bench --part held-out` and `just retrieval-grid --part held-out` ask one part.
 
-**What the held-out part can show.** With 133 answerable cases, McNemar's test finds a difference
-at the 5% level in four runs of five (80% power) only when it is large:
+**What the held-out part can show.** McNemar's test finds a difference at the 5% level in four
+runs of five (80% power) when it is at least (Connor's approximation):
 
-| Cases that change between the two configurations | held-out part (133) | whole set (267) |
-|---|---:|---:|
-| 5% | 5.4 points | 3.8 points |
-| 10% | 7.6 points | 5.4 points |
-| 15% | 9.3 points | 6.6 points |
-| 20% | 10.8 points | 7.6 points |
+| Cases that change between the two configurations | held-out part (313) | held-out part before #746 (133) | whole set (447) |
+|---|---:|---:|---:|
+| 5% | 3.5 points | 5.4 points | 3.0 points |
+| 10% | 5.0 points | 7.6 points | 4.2 points |
+| 15% | 6.1 points | 9.3 points | 5.1 points |
+| 20% | 7.1 points | 10.8 points | 5.9 points |
 
 About 5% to 10% of the cases change at recall@5 between two searches, and 15% to 20% at recall@1
-with a reranker. So the held-out part confirms a gain of some 8 points and cannot tell a gain of 3
-from none. A smaller difference is reported with its interval and called not significant.
+with a reranker. So the held-out part now detects a gain of 5 points with 10% of the cases
+changing; before #746 it confirmed one of about 8. It still cannot tell a gain of 3 from none
+with 10% changing (that needs about 870). A smaller difference is reported with its interval and
+called not significant. The results recorded before #746 are on the 133.
 
 **Why one split, and what would do better.**
 
@@ -268,9 +342,9 @@ from none. A smaller difference is reported with its interval and called not sig
   what a person has read: the [failure reading](retrieval/failures.md) covers every case. It is
   not implemented.
 - *More questions* is the only way to more power and to cases nobody has read. A gain of 5 points
-  with 10% of the cases changing needs about 310 held-out answerable cases, some 180 more than
-  today; a gain of 3 points needs about 870. New cases go to the held-out part by listing them in
-  `split.yaml`.
+  with 10% of the cases changing needs about 310 held-out answerable cases, which #746 reached;
+  a gain of 3 points needs about 870. New cases go to the held-out part by listing them in
+  `split.yaml` under `added`.
 
 ## Adding a case
 

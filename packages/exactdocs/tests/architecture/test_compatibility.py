@@ -148,6 +148,12 @@ def test_openapi_enum_components_keep_their_public_names() -> None:
             assert f"exactdocs__{domain}__models__{name}" in components
 
 
+def test_no_openapi_schema_key_names_a_private_module() -> None:
+    components = json.loads((ROOT / "web/openapi.json").read_text())["components"]["schemas"]
+    # ``___`` is a private module segment: pin the type's module in ENUM_NAMES, as for TagMatch
+    assert [key for key in components if "___" in key] == []
+
+
 def test_resources_cover_source_relative_locations_and_migration_code(observed) -> None:
     result = observed[0]
     assert set(result["paths"]) == {"migrations", "web", "skill"}

@@ -108,9 +108,9 @@ Against BM25's ten chunks: *italic* significantly worse, **bold** significantly 
   than the old JSON when its chunks are large: the five chunks of a BM25 search average about
   1,600 tokens on the held-out part.
 - The agent benchmark runs on pydantic-ai, whose agents get the structured content. Its
-  `served` shape hands them the text as the server sends it, for the run with models that #748
-  still asks for. MCP sends no rank, so the shape orders the results by score: the same unless a
-  reranker scored fewer results than were returned.
+  `served` shape hands them the text as the server sends it ([below](#measured-with-models)).
+  MCP sends no rank, so the shape orders the results by score: the same unless a reranker scored
+  fewer results than were returned.
 
 ## Measured with no model
 
@@ -135,8 +135,22 @@ here, against 3,894 in #733's runs: tools and descriptions added since, `detail`
   of recall@5.
 - **The recorded agents' searches would cost more**: 3,674 tokens a question against 2,931. Many
   asked for 10 or 20 results, and every one of those fills its 3,000 tokens.
-- The run with models that #748 asks for (`shape=served` on the three agents) is still to do.
-
 The report is `evals/results/agent-shapes-served.json`; the run is `just agent-bench replay
 --shape json --shape full1000 --shape served --recorded evals/results/agent.json`.
+
+## Measured with models
+
+On 16 December 2026 the agent benchmark asked its 60 questions with `served` and with the JSON
+(`bm25`), BM25 without a reranker, judge `z-ai/glm-5.3`
+([The shipped search text](../benchmark/agent/result-shapes.md#the-shipped-search-text-748)).
+`claude-sonnet-5.5`'s JSON answers are its 2 December run's.
+
+| Agent | Accuracy, JSON | with the text | McNemar | Tool calls | Input tokens |
+|---|---|---|---|---|---|
+| `gpt-oss-120b` | 75.0% | 78.3% | +3.3, p 0.61 | 4.12 to 3.15 | -39% (p 0.0001) |
+| `claude-haiku-5.5` | 86.7% | 90.0% | +3.3, p 0.55 | 3.78 to 2.38 | -25% (p 0.0001) |
+| `claude-sonnet-5.5` | 93.3% | 91.7% | -1.7, p 0.69 | 2.95 to 2.07 | -25% (p 0.0001) |
+
+Accuracy is not significantly worse for any of the three, and each made about one tool call
+fewer a question: the answering chunk comes with the search, so the agents stopped reading it.
 

@@ -102,6 +102,7 @@ from exactdocs.catalog.errors import (
     LibraryNotFoundError,
     LogoNotFoundError,
     ManifestNotFoundError,
+    ManifestState,
     VersionNotFoundError,
 )
 from exactdocs.catalog.models import (
@@ -120,7 +121,6 @@ from exactdocs.catalog.models import (
     ManifestImage,
     ManifestInstruction,
     ManifestRename,
-    ManifestState,
     ManualTags,
     ParsedId,
     RenameDirection,

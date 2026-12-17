@@ -137,7 +137,7 @@ implicitly includes "`just check` passes" and "architecture tests green".
     | `ingestion` | git access, credentials, jobs and the worker, parsing, chunking, import/sync use cases; applies catalog settings |
     | `retrieval` | chunk sets, version-scoped chunk IDs, the search port and its adapters, `search_docs`, `read_chunk`, `resolve-library-id`, `query-docs` |
 
-    Domains talk only through driven ports implemented by bridges in `bootstrap/bridges.py`.
+    Domains talk only through driven ports implemented by bridges in `bootstrap/bridges/`.
     **Bridges are one-way: retrieval → catalog, ingestion → catalog / retrieval.** Catalog calls
     no other domain, and nothing calls ingestion. There are **no cross-domain foreign keys**:
     a domain holds another domain's IDs (e.g. manifest IDs) by value.

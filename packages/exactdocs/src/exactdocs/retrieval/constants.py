@@ -107,7 +107,7 @@ MAX_HEADING_CHARS: Final[int] = 60
 MAX_HEADINGS: Final[int] = 8
 """Headings of a path quoted in an error message."""
 CHUNK_ID_SHAPE: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{32}")
-"""What a chunk ID looks like (``models.chunk_id``): a miss on anything else says so."""
+"""What a chunk ID looks like (``chunk_id`` makes them): a miss on anything else says so."""
 MAX_NAME_CANDIDATES: Final[int] = 10
 """Library IDs a library name that names none or several of them lists in its error."""
 
@@ -1890,7 +1890,7 @@ DECISION_QUESTION: Final[str] = (
 )
 """What a decision model (#735) is asked about each candidate, one yes/no question per candidate
 in one request: it answers the probability of yes. The question names the parts of the state it
-is about (``models.decision_state``), as TypeSafe recommend for Jev, and asks one thing."""
+is about (``ai_judge_sdk.decision_state``), as TypeSafe recommend for Jev, and asks one thing."""
 
 # ---------------------------------------------------------------- adapters/driven/http_reranker
 MAX_RERANK_DOCUMENT_CHARS: Final[int] = 8000

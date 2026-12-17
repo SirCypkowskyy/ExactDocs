@@ -26,8 +26,8 @@ library or on chosen ones.
   ones too (`RoleRules.matching` skips local accounts only while it is unset), so it goes through
   the same path as the other rules: private libraries left out, disabled accounts and unknown
   callers get nothing (`_caller_memberships`), never creation or instance admin.
-- **Matching.** `RoleRule.matches` compares the account's `Memberships`: its origin's provider,
-  its stored groups and its stored role values. A rule matches only accounts of its provider, while
+- **Matching.** `rule_matches` (in `identity/models/_sign_in_policy.py`) compares the
+  account's `Memberships`: its origin's provider, its stored groups and its stored role values. A rule matches only accounts of its provider, while
   that provider is configured; a stored rule not at all while the provider has
   `configured_rules_only`. Group values get the provider's `group_prefix`; GitHub values compare
   without case, and only for a GitHub provider. OAuth (MCP) callers are matched by their token's

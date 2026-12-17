@@ -1210,7 +1210,7 @@ class IndexBackend(Protocol):
     """What every external index backend has: a name, and a connection opened at start.
 
     An adapter is one module in ``adapters/driven`` (its client library behind an optional
-    extra), registered in ``bootstrap/index_backends.py``, passing the shared contract suites
+    extra), registered in ``bootstrap/indexes/backends.py``, passing the shared contract suites
     (``tests/retrieval/test_search_index.py``, ``test_vector_index.py``,
     ``test_index_backends.py``). It holds derived data only: everything in it is rebuilt from
     the database by ``exactdocs index rebuild``.

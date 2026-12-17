@@ -1008,17 +1008,16 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/TokenSort"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Sort by one of created_at, name, expires_at, last_used_at; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by `expires_at` or `last_used_at`. An unknown field is a 422.",
+              "description": "The sort field; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by its expiry or last use. An unknown field is a 422.",
               "title": "Sort"
             },
-            "description": "Sort by one of created_at, name, expires_at, last_used_at; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by `expires_at` or `last_used_at`. An unknown field is a 422."
+            "description": "The sort field; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by its expiry or last use. An unknown field is a 422."
           }
         ],
         "responses": {
@@ -1917,17 +1916,16 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/AllTokensSort"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Sort by one of created_at, name, expires_at, last_used_at, owner; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by `expires_at` or `last_used_at`; `owner` sorts by username. An unknown field is a 422.",
+              "description": "The sort field; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by its expiry or last use; `owner` sorts by username. An unknown field is a 422.",
               "title": "Sort"
             },
-            "description": "Sort by one of created_at, name, expires_at, last_used_at, owner; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by `expires_at` or `last_used_at`; `owner` sorts by username. An unknown field is a 422."
+            "description": "The sort field; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by its expiry or last use; `owner` sorts by username. An unknown field is a 422."
           },
           {
             "name": "owner_id",
@@ -7996,17 +7994,16 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/RequestedMode"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`, if available (422 `mode_unavailable` otherwise) and allowed for your account (403 `mode_not_allowed` otherwise). Default: your account's own mode, else the library's, else the instance's, else the best one configured.",
+              "description": "The retrieval mode, if available (422 `mode_unavailable` otherwise) and allowed for your account (403 `mode_not_allowed` otherwise). Default: your account's own mode, else the library's, else the instance's, else the best one configured.",
               "title": "Mode"
             },
-            "description": "`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`, if available (422 `mode_unavailable` otherwise) and allowed for your account (403 `mode_not_allowed` otherwise). Default: your account's own mode, else the library's, else the instance's, else the best one configured."
+            "description": "The retrieval mode, if available (422 `mode_unavailable` otherwise) and allowed for your account (403 `mode_not_allowed` otherwise). Default: your account's own mode, else the library's, else the instance's, else the best one configured."
           },
           {
             "name": "group_by",
@@ -12188,17 +12185,17 @@
                 {
                   "type": "array",
                   "items": {
-                    "type": "string"
+                    "$ref": "#/components/schemas/RequestedJobKind"
                   }
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Only jobs of one of these kinds (`import`, `embed`, ...); repeatable.",
+              "description": "Only jobs of one of these kinds; repeat the parameter for several.",
               "title": "Kind"
             },
-            "description": "Only jobs of one of these kinds (`import`, `embed`, ...); repeatable."
+            "description": "Only jobs of one of these kinds; repeat the parameter for several."
           },
           {
             "name": "origin",
@@ -12832,17 +12829,17 @@
                 {
                   "type": "array",
                   "items": {
-                    "type": "string"
+                    "$ref": "#/components/schemas/RequestedJobKind"
                   }
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Only jobs of one of these kinds (`import`, `embed`, ...); repeatable.",
+              "description": "Only jobs of one of these kinds; repeat the parameter for several.",
               "title": "Kind"
             },
-            "description": "Only jobs of one of these kinds (`import`, `embed`, ...); repeatable."
+            "description": "Only jobs of one of these kinds; repeat the parameter for several."
           },
           {
             "name": "origin",
@@ -14341,15 +14338,13 @@
           "mode": {
             "anyOf": [
               {
-                "type": "string",
-                "maxLength": 256
+                "$ref": "#/components/schemas/RequestedMode"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Mode",
-            "description": "`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`: one the account may use and that\ncan run now. Null clears it: the library's mode applies again, else the instance's."
+            "description": "A mode the account may use and that can run now. Null clears it: the library's mode\napplies again, else the instance's."
           }
         },
         "type": "object",
@@ -14905,6 +14900,23 @@
         ],
         "title": "AllTokensList",
         "description": "A page of every account's tokens, newest first unless sorted otherwise."
+      },
+      "AllTokensSort": {
+        "type": "string",
+        "enum": [
+          "created_at",
+          "name",
+          "expires_at",
+          "last_used_at",
+          "owner",
+          "-created_at",
+          "-name",
+          "-expires_at",
+          "-last_used_at",
+          "-owner"
+        ],
+        "maxLength": 256,
+        "description": "A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort."
       },
       "AnswerAvailabilityOut": {
         "properties": {
@@ -17060,14 +17072,19 @@
           "job_state": {
             "anyOf": [
               {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "succeeded",
+                  "failed",
+                  "cancelled"
+                ]
               },
               {
                 "type": "null"
               }
             ],
             "title": "Job State",
-            "description": "On `job_finished`: the state the job ended in (`succeeded`, `failed` or `cancelled`).\nNull otherwise."
+            "description": "On `job_finished`: the state the job ended in.\nNull otherwise."
           },
           "message": {
             "type": "string",
@@ -17358,6 +17375,21 @@
         "title": "JobDayStats",
         "description": "The jobs queued on one UTC day, counted by the state they are in now and by kind."
       },
+      "JobKind": {
+        "type": "string",
+        "enum": [
+          "import",
+          "refresh",
+          "reprocess",
+          "retag",
+          "rechunk",
+          "collect",
+          "embed",
+          "push"
+        ],
+        "title": "JobKind",
+        "description": "What a job does. The job statistics list the kinds in this order."
+      },
       "JobList": {
         "properties": {
           "jobs": {
@@ -17456,9 +17488,8 @@
             "description": "The job ID, for `/jobs/{id}`."
           },
           "kind": {
-            "type": "string",
-            "title": "Kind",
-            "description": "What the job does: `import`, `refresh`, `reprocess`, `retag`, `rechunk`, `collect`,\n`embed` or `push`."
+            "$ref": "#/components/schemas/JobKind",
+            "description": "What the job does."
           },
           "library": {
             "type": "string",
@@ -17679,9 +17710,8 @@
             "description": "The job ID, for `/jobs/{id}`."
           },
           "kind": {
-            "type": "string",
-            "title": "Kind",
-            "description": "What the job does: `import`, `refresh`, `reprocess`, `retag`, `rechunk`, `collect`,\n`embed` or `push`."
+            "$ref": "#/components/schemas/JobKind",
+            "description": "What the job does."
           },
           "library": {
             "type": "string",
@@ -18547,15 +18577,13 @@
           "mode": {
             "anyOf": [
               {
-                "type": "string",
-                "maxLength": 256
+                "$ref": "#/components/schemas/RequestedMode"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Mode",
-            "description": "`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`; it must be available with the\nsettings below (422 `mode_unavailable` names the missing model role otherwise). Null: the\ninstance's mode."
+            "description": "The mode; it must be available with the settings below (422 `mode_unavailable` names the\nmissing model role otherwise). Null: the instance's mode."
           },
           "ai_enabled": {
             "type": "boolean",
@@ -19397,13 +19425,12 @@
           "job_kind": {
             "anyOf": [
               {
-                "type": "string"
+                "$ref": "#/components/schemas/JobKind"
               },
               {
                 "type": "null"
               }
             ],
-            "title": "Job Kind",
             "description": "The job the settings change queues: `reprocess`, `rechunk` or `retag`; null: none."
           },
           "undeclared_versions": {
@@ -21432,6 +21459,32 @@
         "title": "RepositoryRefs",
         "description": "What a repository offers as a ref, for the picker: its branches and its tags, by name."
       },
+      "RequestedJobKind": {
+        "type": "string",
+        "enum": [
+          "import",
+          "refresh",
+          "reprocess",
+          "retag",
+          "rechunk",
+          "collect",
+          "embed",
+          "push"
+        ],
+        "description": "A job kind (see JobKind); a kind no job has matches nothing."
+      },
+      "RequestedMode": {
+        "type": "string",
+        "enum": [
+          "bm25",
+          "vector",
+          "hybrid",
+          "hybrid_hyde",
+          "agentic"
+        ],
+        "maxLength": 256,
+        "description": "A retrieval mode (see RetrievalMode), in any letter case and with or without spaces around it."
+      },
       "RerankWith": {
         "type": "string",
         "enum": [
@@ -23070,7 +23123,7 @@
               }
             ],
             "title": "Error Code",
-            "description": "Why a `failed` version could not be synced: `ref_deleted` (the branch or tag is gone\nupstream), `tag_moved` (the tag names another commit now; it is re-imported only when\nconfirmed, with `versions/reimport`) or `unexpected` (its import could not be queued); null\notherwise."
+            "description": "Why a `failed` version could not be synced: the error code of the job that failed, which\ncan be any error's code, e.g. `ref_deleted` (the branch or tag is gone upstream), `tag_moved`\n(the tag names another commit now; it is re-imported only when confirmed, with\n`versions/reimport`), `unexpected` (its import could not be queued) or `repo_unreachable`;\nnull otherwise."
           },
           "error": {
             "anyOf": [
@@ -23479,6 +23532,21 @@
         ],
         "title": "TokenList",
         "description": "A page of the caller's tokens, newest first unless sorted otherwise."
+      },
+      "TokenSort": {
+        "type": "string",
+        "enum": [
+          "created_at",
+          "name",
+          "expires_at",
+          "last_used_at",
+          "-created_at",
+          "-name",
+          "-expires_at",
+          "-last_used_at"
+        ],
+        "maxLength": 256,
+        "description": "A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort."
       },
       "TokenSummary": {
         "properties": {

@@ -171,6 +171,7 @@ nav = [
       { "Whole sections in the search result" = "decisions/search-text.md" },
       { "PostgreSQL scenarios on changes to packages" = "decisions/postgres-on-prs.md" },
       { "Closed value sets are types" = "decisions/closed-value-sets.md" },
+      { "Bootstrap's constants live with their subpackage" = "decisions/bootstrap-constants.md" },
     ] },
   ] },
   { "Engineering" = [

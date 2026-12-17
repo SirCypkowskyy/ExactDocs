@@ -12,8 +12,8 @@
 Off by default, and then nothing is set up: only the OpenTelemetry *API* is imported (FastAPI,
 FastMCP and DBOS use it too), which records nothing without an SDK.
 
-With `EXACTDOCS_TELEMETRY=otlp` or `EXACTDOCS_METRICS`, `bootstrap/telemetry.py:start_telemetry`
-(called by `create_app` and `serve --stdio`) loads `bootstrap/otel_sdk.py`, which sets up the plain
+With `EXACTDOCS_TELEMETRY=otlp` or `EXACTDOCS_METRICS`, `bootstrap/telemetry/setup.py:start_telemetry`
+(called by `create_app` and `serve --stdio`) loads `bootstrap/telemetry/otel.py`, which sets up the plain
 OpenTelemetry SDK:
 
 - for OTLP, a tracer and a meter provider exporting over OTLP/HTTP to the collector the
@@ -77,7 +77,7 @@ is unchanged. MCP tool calls get FastMCP's own spans.
 
 Every transaction that asks for `begin_immediate` takes the database's one write turn, SQLite's
 `BEGIN IMMEDIATE` or PostgreSQL's `WRITE_LOCK` ([Persistence](persistence.md#turn-taking)).
-`WriteTurns` (`bootstrap/write_turns.py`) is the engine's `begin`, `commit` and `rollback`
+`WriteTurns` (`bootstrap/storage/write_turns.py`) is the engine's `begin`, `commit` and `rollback`
 listener. It takes the turn and times it:
 
 - the wait, from asking for the turn to holding it. A turn that is not given is recorded with its

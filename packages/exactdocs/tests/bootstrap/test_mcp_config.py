@@ -9,12 +9,13 @@ from pathlib import Path
 import pytest
 from fastmcp import Client
 
-from exactdocs.bootstrap import cli
-from exactdocs.bootstrap.client import ClientError, resolve_url
-from exactdocs.bootstrap.constants import CLIENTS, EXIT_USAGE, SKILL_PATH
+from exactdocs.bootstrap.cli import commands
+from exactdocs.bootstrap.cli.client import ClientError, resolve_url
+from exactdocs.bootstrap.cli.constants import CLIENTS, EXIT_USAGE
+from exactdocs.bootstrap.cli.mcp_config import render
+from exactdocs.bootstrap.constants import SKILL_PATH
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.mcp import build_mcp
-from exactdocs.bootstrap.mcp_config import render
 from exactdocs.bootstrap.settings import Settings
 
 SKILL_URI = "skill://exactdocs/SKILL.md"
@@ -25,7 +26,7 @@ CASES = [(c, mode) for c in CLIENTS for mode in ("http", "stdio", "http-with-tok
 
 
 def run(args: list[str]) -> None:
-    cli.app(args, exit_on_error=False, result_action="return_value")
+    commands.app(args, exit_on_error=False, result_action="return_value")
 
 
 def _extension(client: str) -> str:

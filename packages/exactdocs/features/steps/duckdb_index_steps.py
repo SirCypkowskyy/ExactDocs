@@ -33,7 +33,7 @@ SEARCH = f"/api/v1/libraries{LIBRARY}/search"
 EMBEDDING_SECONDS = 60.0
 KEYWORDS = "connection_pool"
 QUESTION = "how do I retry failed calls"
-CLI = "from exactdocs.bootstrap.cli import main; main()"
+CLI = "from exactdocs.bootstrap.cli.commands import main; main()"
 
 
 @given("ExactDocs is configured with a DuckDB database file")

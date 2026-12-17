@@ -91,5 +91,9 @@ logit. The judge's score is its rating over 10, so its threshold is 0.9.
 - A new reranker gets a threshold only from recorded scores on the tuning part: record them with
   `variant_scores.py`, run `weak_match.py`, and add the line to `WEAK_MATCH_BELOW` and to the table
   above.
-- Whether agents answer unanswerable questions wrongly less often with the signal is for the agent
-  benchmark (#733) to measure; it needs paid runs and is still open.
+- On the agent benchmark the signal did not make agents refuse unanswerable questions more often.
+  With `claude-haiku-5.5` as the judge it fired on 91% to 98% of the 54 unanswerable questions,
+  and the agents shown it answered as many wrongly as the agents not shown it: `gpt-oss-120b` 23
+  and 23 (p 1), `claude-haiku-5.5` 4 and 5 (p 0.75). They got the served text's `; weak match`
+  without the server's instructions
+  ([The weak-match signal](../benchmark/agent/result-shapes.md#the-weak-match-signal-747)).

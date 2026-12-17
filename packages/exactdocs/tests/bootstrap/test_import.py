@@ -35,8 +35,9 @@ from exactdocs.ingestion.adapters.driven.git_cli import GitCli
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.memory import InMemoryCredentialVault
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository
-from exactdocs.ingestion.constants import IMPORT_JOB, PARSER_VERSION
+from exactdocs.ingestion.constants import PARSER_VERSION
 from exactdocs.ingestion.dtos import RemoveLibraryCommand, RemoveVersionCommand
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     ArticleChunk,
     ChunkingConfig,
@@ -378,7 +379,7 @@ async def test_a_restart_discards_what_an_interrupted_import_left_and_runs_it_ag
         now = datetime.now(UTC)
         running = Job.queued(
             job_id=JobId("j"),
-            kind=IMPORT_JOB,
+            kind=JobKind.IMPORT,
             library=LIBRARY,
             version="v1.3.0",
             commit_sha=git("rev-parse", "v1.3.0^{commit}", cwd=docs_repo.path),

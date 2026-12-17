@@ -5,9 +5,9 @@ from typing import Final
 DICTATED_RESULTS: Final[frozenset[str]] = frozenset(
     {
         # SQLAlchemy calls it and unpacks the ``(args, kwargs)`` pair.
-        "exactdocs.bootstrap.libsql_database.LibsqlDialect.create_connect_args",
+        "exactdocs.bootstrap.storage.libsql.LibsqlDialect.create_connect_args",
         # ``except`` takes its exception classes as a tuple.
-        "exactdocs.bootstrap.ai_sdk.call_errors",
+        "exactdocs.bootstrap.ai.models_sdk.call_errors",
     }
 )
 """Builders exempt from builder-tuple: a caller they cannot change fixes the result's shape."""

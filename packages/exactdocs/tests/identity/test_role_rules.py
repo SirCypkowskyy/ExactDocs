@@ -59,6 +59,7 @@ from exactdocs.identity.models import (
     RuleSource,
     SignInPolicy,
     default_library_role_rule,
+    rule_matches,
 )
 from exactdocs.identity.module import IdentityModule
 from exactdocs.identity.ports.driven import RecomputeRoles
@@ -93,7 +94,7 @@ class World:
         assert result.session is not None
         return result.session.account.id
 
-    async def roles(self, account: str, *libraries: str) -> dict[str, str]:
+    async def roles(self, account: str, *libraries: str) -> dict[str, LibraryRole]:
         found = await self.identity.resolve_library_roles(
             LibraryRolesQuery(account_id=account, libraries=list(libraries))
         )
@@ -228,10 +229,10 @@ def test_a_group_never_satisfies_a_role_rule_nor_a_role_a_group_rule() -> None:
     as_group = Memberships(provider="corp", groups=frozenset({"x"}))
     as_role = Memberships(provider="corp", roles=frozenset({"x"}))
 
-    assert group.matches(as_group, policies)
-    assert not role.matches(as_group, policies)
-    assert role.matches(as_role, policies)
-    assert not group.matches(as_role, policies)
+    assert rule_matches(group, as_group, policies)
+    assert not rule_matches(role, as_group, policies)
+    assert rule_matches(role, as_role, policies)
+    assert not rule_matches(group, as_role, policies)
 
 
 def test_a_rule_matches_only_its_providers_accounts_with_its_prefix() -> None:
@@ -240,10 +241,12 @@ def test_a_rule_matches_only_its_providers_accounts_with_its_prefix() -> None:
         id="g", provider="corp", source=RuleSource.GROUP, value="w", grant=RuleGrant.VIEWER
     )
 
-    assert rule.matches(Memberships(provider="corp", groups=frozenset({"corp:w"})), policies)
-    assert not rule.matches(Memberships(provider="corp", groups=frozenset({"w"})), policies)
-    assert not rule.matches(Memberships(provider="other", groups=frozenset({"corp:w"})), policies)
-    assert not rule.matches(Memberships(provider="gone", groups=frozenset({"corp:w"})), {})
+    assert rule_matches(rule, Memberships(provider="corp", groups=frozenset({"corp:w"})), policies)
+    assert not rule_matches(rule, Memberships(provider="corp", groups=frozenset({"w"})), policies)
+    assert not rule_matches(
+        rule, Memberships(provider="other", groups=frozenset({"corp:w"})), policies
+    )
+    assert not rule_matches(rule, Memberships(provider="gone", groups=frozenset({"corp:w"})), {})
 
 
 def test_github_names_match_without_case_and_only_on_github() -> None:
@@ -256,8 +259,8 @@ def test_github_names_match_without_case_and_only_on_github() -> None:
     )
     member = Memberships(provider="corp", groups=frozenset({"github:Acme/Writers"}))
 
-    assert rule.matches(member, {"corp": corp(github=True)})
-    assert not rule.matches(member, {"corp": corp()})
+    assert rule_matches(rule, member, {"corp": corp(github=True)})
+    assert not rule_matches(rule, member, {"corp": corp()})
 
 
 def test_a_provider_with_configured_rules_only_ignores_stored_ones() -> None:
@@ -267,15 +270,16 @@ def test_a_provider_with_configured_rules_only_ignores_stored_ones() -> None:
     )
     member = Memberships(provider="corp", groups=frozenset({"w"}))
 
-    assert not stored.matches(member, policies)
-    assert RoleRule(
+    assert not rule_matches(stored, member, policies)
+    configured = RoleRule(
         id="c",
         provider="corp",
         source=RuleSource.GROUP,
         value="w",
         grant=RuleGrant.VIEWER,
         configured=True,
-    ).matches(member, policies)
+    )
+    assert rule_matches(configured, member, policies)
 
 
 def test_admin_groups_and_library_creation_groups_show_as_configured_rules() -> None:
@@ -735,7 +739,7 @@ def test_only_the_default_role_matches_every_account(rule: dict[str, Any]) -> No
 def test_the_default_role_matches_local_and_every_providers_accounts() -> None:
     rule = default_library_role_rule(LibraryRole.VIEWER)
     for provider in (None, "corp", "cloudflare-access", "unconfigured"):
-        assert rule.matches(Memberships(provider=provider), {"corp": corp()})
+        assert rule_matches(rule, Memberships(provider=provider), {"corp": corp()})
 
 
 async def test_the_default_role_lets_every_account_read_every_library_but_private_ones() -> None:

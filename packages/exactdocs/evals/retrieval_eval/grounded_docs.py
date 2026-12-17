@@ -16,7 +16,7 @@ from typing import Any, Final
 
 from pydantic import BaseModel, ConfigDict
 
-from exactdocs.bootstrap.constants import DEFAULT_LOCAL_EMBEDDING
+from exactdocs.bootstrap.cli.constants import DEFAULT_LOCAL_EMBEDDING
 from retrieval_eval.retrieval_bench import (
     CUT_BUDGETS,
     NDCG_AT,

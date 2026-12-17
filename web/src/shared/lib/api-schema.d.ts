@@ -2276,11 +2276,10 @@ export interface components {
          */
         readonly AccountRetrievalIn: {
             /**
-             * Mode
-             * @description `bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`: one the account may use and that
-             *     can run now. Null clears it: the library's mode applies again, else the instance's.
+             * @description A mode the account may use and that can run now. Null clears it: the library's mode
+             *     applies again, else the instance's.
              */
-            readonly mode?: string | null;
+            readonly mode?: components["schemas"]["RequestedMode"] | null;
         };
         /**
          * AccountRetrievalOut
@@ -2578,6 +2577,11 @@ export interface components {
              */
             readonly total: number;
         };
+        /**
+         * @description A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort.
+         * @enum {string}
+         */
+        readonly AllTokensSort: "created_at" | "name" | "expires_at" | "last_used_at" | "owner" | "-created_at" | "-name" | "-expires_at" | "-last_used_at" | "-owner";
         /**
          * AnswerAvailabilityOut
          * @description Whether agentic answers can run on this instance now.
@@ -3945,10 +3949,10 @@ export interface components {
             readonly library_id: string | null;
             /**
              * Job State
-             * @description On `job_finished`: the state the job ended in (`succeeded`, `failed` or `cancelled`).
+             * @description On `job_finished`: the state the job ended in.
              *     Null otherwise.
              */
-            readonly job_state: string | null;
+            readonly job_state: ("succeeded" | "failed" | "cancelled") | null;
             /**
              * Message
              * @description Alias of ``detail`` under the name context7's errors use (``{error, message}``).
@@ -4131,6 +4135,12 @@ export interface components {
             };
         };
         /**
+         * JobKind
+         * @description What a job does. The job statistics list the kinds in this order.
+         * @enum {string}
+         */
+        readonly JobKind: "import" | "refresh" | "reprocess" | "retag" | "rechunk" | "collect" | "embed" | "push";
+        /**
          * JobList
          * @description A page of jobs, newest first unless sorted otherwise.
          */
@@ -4196,12 +4206,8 @@ export interface components {
              * @description The job ID, for `/jobs/{id}`.
              */
             readonly id: string;
-            /**
-             * Kind
-             * @description What the job does: `import`, `refresh`, `reprocess`, `retag`, `rechunk`, `collect`,
-             *     `embed` or `push`.
-             */
-            readonly kind: string;
+            /** @description What the job does. */
+            readonly kind: components["schemas"]["JobKind"];
             /**
              * Library
              * @description The library ID, `/owner/repo`.
@@ -4336,12 +4342,8 @@ export interface components {
              * @description The job ID, for `/jobs/{id}`.
              */
             readonly id: string;
-            /**
-             * Kind
-             * @description What the job does: `import`, `refresh`, `reprocess`, `retag`, `rechunk`, `collect`,
-             *     `embed` or `push`.
-             */
-            readonly kind: string;
+            /** @description What the job does. */
+            readonly kind: components["schemas"]["JobKind"];
             /**
              * Library
              * @description The library ID, `/owner/repo`.
@@ -4838,12 +4840,10 @@ export interface components {
          */
         readonly LibraryRetrievalIn: {
             /**
-             * Mode
-             * @description `bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`; it must be available with the
-             *     settings below (422 `mode_unavailable` names the missing model role otherwise). Null: the
-             *     instance's mode.
+             * @description The mode; it must be available with the settings below (422 `mode_unavailable` names the
+             *     missing model role otherwise). Null: the instance's mode.
              */
-            readonly mode?: string | null;
+            readonly mode?: components["schemas"]["RequestedMode"] | null;
             /**
              * Ai Enabled
              * @description False: nothing of the library is ever sent to an AI provider; its searches are BM25.
@@ -5295,11 +5295,8 @@ export interface components {
             readonly refs_to_add: readonly string[];
             /** @description The scheduled check, when it is turned on, off or changed. */
             readonly auto_sync: components["schemas"]["AutoSyncChange"] | null;
-            /**
-             * Job Kind
-             * @description The job the settings change queues: `reprocess`, `rechunk` or `retag`; null: none.
-             */
-            readonly job_kind: string | null;
+            /** @description The job the settings change queues: `reprocess`, `rechunk` or `retag`; null: none. */
+            readonly job_kind: components["schemas"]["JobKind"] | null;
             /**
              * Undeclared Versions
              * @description `manual` versions the file does not declare (`auto` ones belong to the schedule).
@@ -6404,6 +6401,16 @@ export interface components {
             readonly truncated: boolean;
         };
         /**
+         * @description A job kind (see JobKind); a kind no job has matches nothing.
+         * @enum {string}
+         */
+        readonly RequestedJobKind: "import" | "refresh" | "reprocess" | "retag" | "rechunk" | "collect" | "embed" | "push";
+        /**
+         * @description A retrieval mode (see RetrievalMode), in any letter case and with or without spaces around it.
+         * @enum {string}
+         */
+        readonly RequestedMode: "bm25" | "vector" | "hybrid" | "hybrid_hyde" | "agentic";
+        /**
          * RerankWith
          * @description What reorders a search's best candidates when both are configured (#96).
          * @enum {string}
@@ -7406,10 +7413,11 @@ export interface components {
             readonly job_id: string | null;
             /**
              * Error Code
-             * @description Why a `failed` version could not be synced: `ref_deleted` (the branch or tag is gone
-             *     upstream), `tag_moved` (the tag names another commit now; it is re-imported only when
-             *     confirmed, with `versions/reimport`) or `unexpected` (its import could not be queued); null
-             *     otherwise.
+             * @description Why a `failed` version could not be synced: the error code of the job that failed, which
+             *     can be any error's code, e.g. `ref_deleted` (the branch or tag is gone upstream), `tag_moved`
+             *     (the tag names another commit now; it is re-imported only when confirmed, with
+             *     `versions/reimport`), `unexpected` (its import could not be queued) or `repo_unreachable`;
+             *     null otherwise.
              */
             readonly error_code?: string | null;
             /**
@@ -7666,6 +7674,11 @@ export interface components {
              */
             readonly total: number;
         };
+        /**
+         * @description A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort.
+         * @enum {string}
+         */
+        readonly TokenSort: "created_at" | "name" | "expires_at" | "last_used_at" | "-created_at" | "-name" | "-expires_at" | "-last_used_at";
         /**
          * TokenSummary
          * @description A token as listed: everything but the secret.
@@ -8876,8 +8889,8 @@ export interface operations {
                  *     grant's username or group.
                  */
                 readonly q?: string | null;
-                /** @description Sort by one of created_at, name, expires_at, last_used_at; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by `expires_at` or `last_used_at`. An unknown field is a 422. */
-                readonly sort?: string | null;
+                /** @description The sort field; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by its expiry or last use. An unknown field is a 422. */
+                readonly sort?: components["schemas"]["TokenSort"] | null;
             };
             readonly header?: never;
             readonly path?: never;
@@ -9532,8 +9545,8 @@ export interface operations {
                  *     grant's username or group.
                  */
                 readonly q?: string | null;
-                /** @description Sort by one of created_at, name, expires_at, last_used_at, owner; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by `expires_at` or `last_used_at`; `owner` sorts by username. An unknown field is a 422. */
-                readonly sort?: string | null;
+                /** @description The sort field; prefix `-` for descending. Default: `-created_at`. A token that never expires or was never used sorts first by its expiry or last use; `owner` sorts by username. An unknown field is a 422. */
+                readonly sort?: components["schemas"]["AllTokensSort"] | null;
                 /** @description Only the tokens of the account with this id. */
                 readonly owner_id?: string | null;
                 /**
@@ -13109,8 +13122,8 @@ export interface operations {
                 readonly tags?: readonly string[] | null;
                 readonly tags_match?: components["schemas"]["exactdocs__retrieval__models__TagMatch"];
                 readonly limit?: number | null;
-                /** @description `bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`, if available (422 `mode_unavailable` otherwise) and allowed for your account (403 `mode_not_allowed` otherwise). Default: your account's own mode, else the library's, else the instance's, else the best one configured. */
-                readonly mode?: string | null;
+                /** @description The retrieval mode, if available (422 `mode_unavailable` otherwise) and allowed for your account (403 `mode_not_allowed` otherwise). Default: your account's own mode, else the library's, else the instance's, else the best one configured. */
+                readonly mode?: components["schemas"]["RequestedMode"] | null;
                 /** @description `chunk` (default here): the results best first. `article`: the same results grouped by article, as MCP's `search_docs` returns them (each result's `group`). */
                 readonly group_by?: components["schemas"]["ResultGrouping"];
             };
@@ -16036,8 +16049,8 @@ export interface operations {
             readonly query?: {
                 /** @description Only jobs in one of these states; repeat the parameter for several. */
                 readonly state?: readonly components["schemas"]["JobState"][] | null;
-                /** @description Only jobs of one of these kinds (`import`, `embed`, ...); repeatable. */
-                readonly kind?: readonly string[] | null;
+                /** @description Only jobs of one of these kinds; repeat the parameter for several. */
+                readonly kind?: readonly components["schemas"]["RequestedJobKind"][] | null;
                 /** @description Only jobs with one of these origins: `auto` (the instance queued it on its own) or `manual`; repeat the parameter for both. */
                 readonly origin?: readonly components["schemas"]["exactdocs__ingestion__models__VersionOrigin"][] | null;
                 /** @description Only jobs for this exact ref. */
@@ -16368,8 +16381,8 @@ export interface operations {
             readonly query?: {
                 /** @description Only jobs in one of these states; repeat the parameter for several. */
                 readonly state?: readonly components["schemas"]["JobState"][] | null;
-                /** @description Only jobs of one of these kinds (`import`, `embed`, ...); repeatable. */
-                readonly kind?: readonly string[] | null;
+                /** @description Only jobs of one of these kinds; repeat the parameter for several. */
+                readonly kind?: readonly components["schemas"]["RequestedJobKind"][] | null;
                 /** @description Only jobs with one of these origins: `auto` (the instance queued it on its own) or `manual`; repeat the parameter for both. */
                 readonly origin?: readonly components["schemas"]["exactdocs__ingestion__models__VersionOrigin"][] | null;
                 /** @description Only jobs for this exact ref. */

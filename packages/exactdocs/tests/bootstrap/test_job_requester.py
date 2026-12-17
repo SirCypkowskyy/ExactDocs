@@ -5,7 +5,7 @@ import asyncio
 import pytest
 from fastmcp.server.auth import AccessToken
 
-from exactdocs.bootstrap import caller
+from exactdocs.bootstrap.access import caller
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.ingestion.dtos import EnqueueJobCommand, PersonSummary

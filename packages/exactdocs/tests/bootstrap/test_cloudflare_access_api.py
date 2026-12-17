@@ -11,10 +11,10 @@ import pytest
 from pydantic import SecretStr, ValidationError
 
 from app_lifespan import serving
+from exactdocs.bootstrap.access.sign_in import SignInStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.sign_in import SignInStandIns
 from exactdocs.catalog.dtos import CreateLibraryCommand
 from exactdocs.identity.constants import ACCESS_ASSERTION_HEADER, ACCESS_COOKIE, SESSION_COOKIE
 from exactdocs.identity.dtos import CreateFirstAdminCommand, CreateUserCommand

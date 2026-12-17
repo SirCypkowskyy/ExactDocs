@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 import pytest
 from fastapi import APIRouter
 
-from exactdocs.bootstrap.probes import Probes, _OneCheckAtATime
+from exactdocs.bootstrap.serving.probes import Probes, _OneCheckAtATime
 
 BUDGET_SECONDS = 0.05
 """How long a call waits for the fake check."""
@@ -123,7 +123,7 @@ async def test_a_check_failing_after_the_budget_is_logged_and_not_left_unretriev
     with pytest.raises(TimeoutError):
         await runner()
 
-    with caplog.at_level(logging.ERROR, logger="exactdocs.bootstrap.probes"):
+    with caplog.at_level(logging.ERROR, logger="exactdocs.bootstrap.serving.probes"):
         check.gate.set()
         await runner.settle(SETTLE_SECONDS)
     gc.collect()
@@ -155,7 +155,7 @@ async def test_settle_cancels_a_check_that_outlasts_it_and_waits_for_it(
     with pytest.raises(TimeoutError):
         await runner()
 
-    with caplog.at_level(logging.WARNING, logger="exactdocs.bootstrap.probes"):
+    with caplog.at_level(logging.WARNING, logger="exactdocs.bootstrap.serving.probes"):
         await runner.settle(SETTLE_SECONDS)
 
     assert (check.cancelled, runner.pending) == (1, None)
@@ -194,7 +194,7 @@ async def test_settle_abandons_a_check_that_ignores_its_cancellation_within_twic
     assert task is not None
 
     started = time.monotonic()
-    with caplog.at_level(logging.WARNING, logger="exactdocs.bootstrap.probes"):
+    with caplog.at_level(logging.WARNING, logger="exactdocs.bootstrap.serving.probes"):
         # The timeout only turns a hang into a failure; ``took`` is the assertion.
         async with asyncio.timeout(2 * SETTLE_SECONDS + BOUND_SLACK_SECONDS):
             await runner.settle(SETTLE_SECONDS)
