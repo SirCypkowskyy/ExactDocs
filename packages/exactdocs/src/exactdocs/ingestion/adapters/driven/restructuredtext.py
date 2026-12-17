@@ -39,6 +39,11 @@ from docutils.core import publish_doctree
 from docutils.parsers.rst import Directive, directives, roles
 from docutils.parsers.rst.states import Inliner
 
+from exactdocs.ingestion.adapters.driven._markup import (
+    include_path,
+    markup_problem,
+    repository_path,
+)
 from exactdocs.ingestion.adapters.driven.markdown_writer import (
     code_span,
     dedented,
@@ -51,11 +56,7 @@ from exactdocs.ingestion.adapters.driven.markdown_writer import (
     table_row,
     wrapped,
 )
-from exactdocs.ingestion.constants import (
-    MAX_INCLUDE_DEPTH,
-    MAX_MARKUP_REASON,
-    RESTRUCTUREDTEXT_SUFFIXES,
-)
+from exactdocs.ingestion.constants import RESTRUCTUREDTEXT_SUFFIXES
 from exactdocs.ingestion.constants._markdown_writer import _PARAGRAPH_START, _TRANSITION
 from exactdocs.ingestion.constants._restructuredtext import (
     _ADMONITION_TITLES,
@@ -165,21 +166,7 @@ class _Context:
         Returns:
             The repository path, or None when it leaves the repository or is not a plain path.
         """
-        target = target.strip()
-        if not target or "\\" in target or not target.isprintable() or "://" in target:
-            return None
-        base = self.root if target.startswith("/") else self.folder
-        parts = [p for p in base.split("/") if p]
-        for part in target.split("/"):
-            if part == "..":
-                if not parts:
-                    return None
-                parts.pop()
-            elif part not in {"", "."}:
-                parts.append(part)
-        if not parts or any(p.lower() == ".git" for p in parts):
-            return None
-        return "/".join(parts)
+        return repository_path(target, folder=self.folder, root=self.root)
 
     def link(self, target: str) -> str:
         """Write a repository path as a link from the article (relative to its folder).
@@ -428,19 +415,10 @@ class _Include(Directive):
         name = self.arguments[0].strip()
         offset = self.lineno - self.state_machine.input_offset - 1
         current = self.state_machine.input_lines.source(offset) or context.path
-        target = None if name.startswith("<") else context.resolve(name)
-        chain = context.chain(current)
-        refused = (
-            "not a path inside the repository"
-            if target is None
-            else "it includes itself"
-            if target in chain
-            else f"more than {MAX_INCLUDE_DEPTH} levels deep"
-            if len(chain) > MAX_INCLUDE_DEPTH
-            else None
-        )
-        if refused is not None or target is None:
-            context.notes.append(f"include {target or name}: {refused}")
+        path = None if name.startswith("<") else context.resolve(name)
+        target = include_path(path, context.chain(current))
+        if isinstance(target, IncludeRefused):
+            context.notes.append(f"include {path or name}: {target.reason}")
             return []
         text = context.read(target, "include")
         if text is None:
@@ -901,13 +879,8 @@ def _problems(context: _Context) -> tuple[str, ...]:
         said.append(f"unknown directives kept as text: {', '.join(context.unknown_directives)}")
     if context.unknown_roles:
         said.append(f"unknown roles shown as code: {', '.join(context.unknown_roles)}")
-    said.extend(dict.fromkeys(context.notes))
-    if not said:
-        return ()
-    text = "reStructuredText: " + "; ".join(said)
-    if len(text) > MAX_MARKUP_REASON:
-        text = text[: MAX_MARKUP_REASON - 1] + "…"
-    return (text,)
+    said.extend(context.notes)
+    return markup_problem("reStructuredText", said)
 
 
 def _role_shown(node: nodes.problematic) -> str | None:
