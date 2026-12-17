@@ -157,8 +157,9 @@ the module that source replaced, and a move into another owner's file is refused
 that Git reports as renamed into another owner's directory takes its rows to that owner's
 file, where they are held at the same numbers.
 
-A base from before #859 still has the flat file. The check reads it as the trusted inventory
-when that base has no shard directory. The split moved 2,244 rows owing 102,689 and changed none.
+The split moved 2,244 rows owing 102,689 and changed none. Since main has the shards (v0.14.1),
+the base is read from its shards too: a flat `debt.tsv` is refused at head and at the base
+(#865).
 On a passing comparison the job prints every changed row once, `-` for the base row and `+`
 for the current one, then both totals.
 

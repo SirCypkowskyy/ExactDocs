@@ -8,7 +8,7 @@ from archcheck.constants._limits import MAX_LINES, MAX_OUT
 from archcheck.rules import Rule
 
 DEBT: Final[Path] = Path("packages/exactdocs/tests/architecture/debt.tsv")
-"""Flat ledger of every finding. Read only from a base that predates the shards."""
+"""Former flat ledger, replaced by the shards. Refused at head and at the base."""
 DEBT_SHARDS: Final[Path] = DEBT.with_suffix("")
 """Directory of committed findings, one sorted file per owner and one row per offending symbol."""
 DEBT_OWNERS: Final[dict[str, str]] = {
