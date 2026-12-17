@@ -37,7 +37,7 @@ from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 
 from exactdocs.ingestion.adapters.driven._markup import (
-    include_refusal,
+    include_path,
     markup_problem,
     repository_path,
 )
@@ -179,20 +179,6 @@ class _Context:
                 break
             text = replaced
         return text
-
-
-def _resolve(folder: str, target: str) -> str | None:
-    """Resolve a path an article names from a folder of the repository.
-
-    Args:
-        folder: The folder it is relative to ('' for the repository root).
-        target: The path as written.
-
-    Returns:
-        The repository path, or None when it leaves the repository or is not a plain path.
-    """
-    target = target.strip()
-    return repository_path("" if target.startswith("/") else folder, target)
 
 
 def _attribute_list(text: str) -> tuple[list[str], dict[str, str]]:
@@ -450,17 +436,12 @@ class _Preprocessor:
         target = self.context.substitute(target.strip())
         _, named = _attribute_list(options)
         optional = "optional" in f"{named.get('opts', '')},{named.get('options', '')}"
-        path = _resolve(posixpath.dirname(source), target)
+        path = repository_path(target, folder=posixpath.dirname(source))
         chain = (*chain, source)
-        refused = include_refusal(path, chain)
-        text: str | None = None
-        if refused is None and path is not None:
-            found = self.context.files.read(path)
-            if isinstance(found, IncludeRefused):
-                refused = found.reason
-            else:
-                text = found
-        if text is None:
+        checked = include_path(path, chain)
+        text = checked if isinstance(checked, IncludeRefused) else self.context.files.read(checked)
+        if isinstance(text, IncludeRefused):
+            refused = text.reason
             if optional:
                 return []
             self.context.notes.append(f"include {path or target}: {refused}")
@@ -1271,7 +1252,7 @@ class _Writer:
             return f"[{shown}](#{anchor})" if anchor else shown
         if not name.lower().endswith(ASCIIDOC_SUFFIXES):
             name += ASCIIDOC_SUFFIXES[0]
-        path = _resolve(self._context.folder, name)
+        path = repository_path(name, folder=self._context.folder)
         shown = self._inline(text) if text else escape(fragment or posixpath.basename(name))
         if path is None:
             return shown
@@ -1344,7 +1325,9 @@ class _Writer:
                 uri = f"{base.rstrip('/')}/{target}"
             else:
                 folder = self._context.folder
-                path = _resolve(folder, posixpath.join(base, target) if base else target)
+                path = repository_path(
+                    posixpath.join(base, target) if base else target, folder=folder
+                )
                 uri = posixpath.relpath(path, folder or ".") if path else target
         return f"![{escape(alt)}]({_target(uri)})"
 
@@ -1511,4 +1494,4 @@ def _problems(context: _Context) -> tuple[str, ...]:
     Returns:
         One problem, or none.
     """
-    return markup_problem("AsciiDoc", list(dict.fromkeys(context.notes)))
+    return markup_problem("AsciiDoc", context.notes)

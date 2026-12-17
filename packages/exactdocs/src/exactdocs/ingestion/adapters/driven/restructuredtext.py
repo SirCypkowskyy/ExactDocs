@@ -40,7 +40,7 @@ from docutils.parsers.rst import Directive, directives, roles
 from docutils.parsers.rst.states import Inliner
 
 from exactdocs.ingestion.adapters.driven._markup import (
-    include_refusal,
+    include_path,
     markup_problem,
     repository_path,
 )
@@ -166,8 +166,7 @@ class _Context:
         Returns:
             The repository path, or None when it leaves the repository or is not a plain path.
         """
-        target = target.strip()
-        return repository_path(self.root if target.startswith("/") else self.folder, target)
+        return repository_path(target, folder=self.folder, root=self.root)
 
     def link(self, target: str) -> str:
         """Write a repository path as a link from the article (relative to its folder).
@@ -416,10 +415,10 @@ class _Include(Directive):
         name = self.arguments[0].strip()
         offset = self.lineno - self.state_machine.input_offset - 1
         current = self.state_machine.input_lines.source(offset) or context.path
-        target = None if name.startswith("<") else context.resolve(name)
-        refused = include_refusal(target, context.chain(current))
-        if refused is not None or target is None:
-            context.notes.append(f"include {target or name}: {refused}")
+        path = None if name.startswith("<") else context.resolve(name)
+        target = include_path(path, context.chain(current))
+        if isinstance(target, IncludeRefused):
+            context.notes.append(f"include {path or name}: {target.reason}")
             return []
         text = context.read(target, "include")
         if text is None:
@@ -880,7 +879,7 @@ def _problems(context: _Context) -> tuple[str, ...]:
         said.append(f"unknown directives kept as text: {', '.join(context.unknown_directives)}")
     if context.unknown_roles:
         said.append(f"unknown roles shown as code: {', '.join(context.unknown_roles)}")
-    said.extend(dict.fromkeys(context.notes))
+    said.extend(context.notes)
     return markup_problem("reStructuredText", said)
 
 

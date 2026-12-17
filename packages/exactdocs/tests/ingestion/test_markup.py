@@ -3,11 +3,17 @@
 import pytest
 
 from exactdocs.ingestion.adapters.driven._markup import (
-    include_refusal,
+    include_path,
     markup_problem,
     repository_path,
 )
 from exactdocs.ingestion.constants import MAX_INCLUDE_DEPTH, MAX_MARKUP_REASON
+from exactdocs.ingestion.models import IncludeRefused
+
+
+def test_paths_are_trimmed_before_choosing_the_root() -> None:
+    assert repository_path(" /x ", folder="local", root="docs") == "docs/x"
+    assert repository_path(" x ", folder="local") == "local/x"
 
 
 @pytest.mark.parametrize(
@@ -33,7 +39,7 @@ from exactdocs.ingestion.constants import MAX_INCLUDE_DEPTH, MAX_MARKUP_REASON
 def test_repository_path_stays_inside_the_repository(
     base: str, target: str, expected: str | None
 ) -> None:
-    assert repository_path(base, target) == expected
+    assert repository_path(target, folder=base, root=base) == expected
 
 
 @pytest.mark.parametrize(
@@ -50,16 +56,16 @@ def test_repository_path_stays_inside_the_repository(
         ("x.rst", [f"{n}.rst" for n in range(MAX_INCLUDE_DEPTH)], None),
     ],
 )
-def test_include_refusal_says_why_before_reading(
+def test_include_path_says_why_before_reading(
     path: str | None, chain: list[str], expected: str | None
 ) -> None:
-    assert include_refusal(path, chain) == expected
+    assert include_path(path, chain) == (IncludeRefused(reason=expected) if expected else path)
 
 
 def test_markup_problem_is_one_line_with_the_markup_named() -> None:
-    assert markup_problem("AsciiDoc", ["include a.adoc: too large", "x"]) == (
-        "AsciiDoc: include a.adoc: too large; x",
-    )
+    assert markup_problem(
+        "AsciiDoc", ["include a.adoc: too large", "x", "include a.adoc: too large"]
+    ) == ("AsciiDoc: include a.adoc: too large; x",)
     assert markup_problem("AsciiDoc", []) == ()
 
 
