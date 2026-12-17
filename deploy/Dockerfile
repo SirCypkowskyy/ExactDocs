@@ -204,11 +204,13 @@ FROM python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc63287082
 # ssh refuses to run for a uid without a passwd entry, hence the exactdocs user (10001).
 # zlib1g and libzstd1 come with the base image, so the install above would leave them at the
 # base's versions, which have HIGH CVE-2026-76844 and CVE-2026-85091 (zlib1g, #275) and
-# CVE-2026-124851 (libzstd1). No python:3.14-slim-trixie build ships the fixed +deb13u1
-# (trixie-security) yet: upgrade them here, and drop this once a new base digest has them.
+# CVE-2026-124851 (libzstd1); login.defs and passwd (shadow-utils) have HIGH CVE-2026-150246
+# (#994). No python:3.14-slim-trixie build ships the fixed +deb13u1 (trixie-security) yet:
+# upgrade them here, and drop each once a new base digest has it.
 RUN --mount=type=bind,from=apt-lists,source=/var/lib/apt/lists,target=/var/lib/apt/lists,rw \
     apt-get install -y --no-install-recommends ca-certificates git openssh-client tini \
-    && apt-get install -y --no-install-recommends --only-upgrade zlib1g libzstd1 \
+    && apt-get install -y --no-install-recommends --only-upgrade \
+      zlib1g libzstd1 login.defs passwd \
     && dpkg --purge --force-depends perl perl-modules-5.40 libperl5.40 liberror-perl \
     && rm -rf /usr/local/lib/python3.14/ensurepip /usr/local/lib/python3.14/site-packages/pip* \
       /usr/local/lib/python3.14/site-packages/setuptools* /usr/local/bin/pip* \
