@@ -1,11 +1,11 @@
-"""A reviewed list stays what was reviewed once a base holds it, unless the base had the row."""
+"""A reviewed list stays what was reviewed once a base holds it."""
 
 import pytest
 
 import check_debt
-from archcheck.constants import ADOPTABLE_RULES, ADOPTED, CHECKER
+from archcheck.constants import ADOPTABLE_RULES, ADOPTED
 from check_debt import verify
-from debt_repo import CATALOG, commit, lines, observed, record, row, size
+from debt_repo import CATALOG, commit, observed, record, row, size
 
 WIRE = f"{CATALOG}a.py\tbuilder-origins\twire\t1\n"
 FRESH = f"{CATALOG}a.py\tbuilder-origins\tfresh\t9\n"
@@ -54,51 +54,4 @@ def test_a_list_in_the_base_can_only_shrink(listed, rows: str, error: str):
         verify(root, base)
         return
     with pytest.raises(ValueError, match=error):
-        verify(root, base)
-
-
-RULE = CHECKER.with_name("archcheck") / "rule.py"
-LONE = f"{CATALOG}x.py\tsingle-importer\tf\t1\n"
-
-
-@pytest.fixture
-def hidden(repo):
-    """The base tree has a 330-line ``b.py`` and a function with one importer, neither recorded."""
-    root, _ = repo
-    (root / RULE).parent.mkdir(parents=True)
-    (root / RULE).write_text("BLIND = True\n", encoding="utf-8")
-    (root / CATALOG / "b.py").write_text(lines(330), encoding="utf-8")
-    (root / CATALOG / "x.py").write_text("def f(): ...\n", encoding="utf-8")
-    (root / CATALOG / "y.py").write_text(
-        "from exactdocs.catalog.x import f\nf()\n", encoding="utf-8"
-    )
-    (root / ADOPTED).mkdir()
-    (root / ADOPTED / "single-importer.tsv").write_text("", encoding="utf-8")
-    record(root, row() + f"{CATALOG}y.py\tsingle-importer\tg\t1\n")
-    return root, commit(root, "the base checker misses b.py and f")
-
-
-def test_a_changed_checker_counts_what_it_finds_in_the_base_tree_as_base_debt(hidden, capsys):
-    root, base = hidden
-    lone = dict(size("x.py", 301), rule="single-importer", symbol="f", value=1)
-    record(root, row() + row("b.py", 30) + LONE)
-    (root / ADOPTED / "single-importer.tsv").write_text(LONE, encoding="utf-8")
-    observed(root, size(), size("b.py", 330), lone)
-    with pytest.raises(ValueError, match="raises"):
-        verify(root, base)
-    (root / RULE).write_text("BLIND = False\n", encoding="utf-8")
-    verify(root, base)
-    assert "finds 2 rows in the base tree" in capsys.readouterr().out
-    (root / CATALOG / "b.py").write_text(lines(340), encoding="utf-8")
-    record(root, row() + row("b.py", 40) + LONE)
-    observed(root, size(), size("b.py", 340), lone)
-    with pytest.raises(ValueError, match="debt grew"):
-        verify(root, base)
-
-
-def test_an_unchanged_checker_measures_nothing_in_the_base_tree(hidden):
-    root, base = hidden
-    record(root, row() + row("b.py", 30))
-    observed(root, size(), size("b.py", 330))
-    with pytest.raises(ValueError, match="new debt"):
         verify(root, base)

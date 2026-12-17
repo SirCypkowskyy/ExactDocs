@@ -1,17 +1,14 @@
 """Compare freshly generated architecture reports with the ledger and an immutable base."""
 
 import argparse
-import io
 import json
 import os
 import sys
-import tarfile
 from collections.abc import Callable, Collection
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from tempfile import TemporaryDirectory
 
-from archcheck import Module, Violation, constants, parse, read_sources
+from archcheck import Module, Violation, constants, parse
 from archcheck.constants import (
     ADOPTABLE_RULES,
     ADOPTED,
@@ -19,7 +16,6 @@ from archcheck.constants import (
     CHECKER,
     DEBT,
     DEBT_SHARDS,
-    PACKAGES,
     PINNED_DEBT_LIMITS,
 )
 from archcheck.debt import (
@@ -31,13 +27,12 @@ from archcheck.debt import (
     join,
     measure,
     parse_ledger,
-    render,
     source,
     split,
 )
 from archcheck.docstrings import lost_docstrings
-from archcheck.report import analyze
 from archcheck.rules import Rule
+from debt_remeasure import admitted, announce
 from debt_renames import follow_renames, renames, unpaired
 from local_git import git
 
@@ -76,8 +71,9 @@ def adopted(
     it or raised, because a later base without the file takes it as reviewed. The base's list
     is read at the paths in ``moved``, so a row that follows its renamed module is the same
     row. A list can be deleted only together with its rule's name, so bringing it back takes
-    a visible change. A row the change's own checker finds in the base tree (``found``, see
-    ``remeasured``) may be added too: it is debt the base already had, at its current path.
+    a visible change. A list row may also grow by what the change's checker finds in the base
+    tree beyond the base's own checker (``found``, already at the current paths, see
+    ``debt_remeasure.admitted``): that is debt the base had, which its checker missed.
     """
     recorded = {rule for _, rule, _ in before}
     reviewed: Entries = {}
@@ -99,42 +95,16 @@ def adopted(
             reviewed |= rows
             continue
         listed, _ = follow_renames(parse_ledger(show(name))[0], {}, moved)
-        seen, _ = follow_renames(found, {}, moved)
         for key, value in rows.items():
-            if value > max(listed.get(key, 0), seen.get(key, 0)):
+            if value > listed.get(key, 0) + found.get(key, 0):
                 message = f"{name} raises {key} above the list in the base"
                 raise ValueError(message)
     return reviewed
 
 
-def remeasured(root: Path, sha: str, before: Entries) -> Entries:
-    """Measure the base tree with the change's own checker when the change edits that checker.
-
-    A checker that reports more than the base's checker did (#932) finds debt the base tree
-    already had. Those findings are not new. Each one of a rule the base ledger records is
-    added to ``before`` and printed, so it counts like a row that ledger has. The others are
-    returned for ``adopted``. Only the Python checker in ``archcheck/`` is compared. Without
-    an edit to it the base ledger already equals what it would find, so nothing is measured.
-    """
-    checker = CHECKER.with_name("archcheck").as_posix()
-    if not git(root, "diff", "--name-only", sha, "--", checker).strip():
-        return {}
-    with TemporaryDirectory() as tmp:
-        with tarfile.open(
-            fileobj=io.BytesIO(git(root, "archive", sha, "--", PACKAGES.name))
-        ) as tree:
-            tree.extractall(tmp, filter="data")
-        modules = read_sources(Path(tmp) / PACKAGES.name, exclude=frozenset())
-    found = measure(analyze(modules).diagnostics)
-    recorded = {rule for _, rule, _ in before}
-    hidden = {k: v for k, v in found.items() if k[1] in recorded and v > before.get(k, 0)}
-    before |= hidden
-    if hidden:
-        sys.stdout.write(
-            f"The changed checker finds {len(hidden)} rows in the base tree that its ledger "
-            f"lacks. They count as base debt:\n{render(hidden, {})}"
-        )
-    return found
+def plus(before: Entries, found: Entries) -> Entries:
+    """Add what a changed checker finds in the base tree to the base ledger's excess."""
+    return {key: before.get(key, 0) + found.get(key, 0) for key in before.keys() | found.keys()}
 
 
 def split_packages(
@@ -237,6 +207,30 @@ def commit_of(root: Path, base: str) -> str:
     return sha.decode().strip()
 
 
+def trusted(
+    root: Path, sha: str, existing: set[str], transfers: Transfers
+) -> tuple[Entries, Entries, Transfers]:
+    """Read the base inventory at the checked tree's paths, with every allowance it grants.
+
+    Returns:
+        What the change may hold (lists of rules the base predates included), the base's
+        excess with what a changed checker finds in the base tree added, and its origins.
+    """
+
+    def show(name: str) -> str:
+        return git(root, "show", f"{sha}:{name}").decode()
+
+    before, previous = ledger(existing, show, flat=True)
+    found = admitted(root, sha, existing)
+    moved = renames(root, sha, split_packages(plus(before, found), previous, transfers, existing))
+    before, previous = follow_renames(before, previous, moved)
+    found, _ = follow_renames(found, {}, moved)
+    announce(found)
+    listed = adopted(root, existing, before, show, moved, found)
+    before = plus(before, found)
+    return listed | before, before, previous
+
+
 def check_ledger(root: Path, base: str | None) -> None:
     if (
         PINNED_DEBT_LIMITS["module-size"] != constants.MAX_LINES
@@ -250,11 +244,8 @@ def check_ledger(root: Path, base: str | None) -> None:
         data = json.loads(report.read_text(encoding="utf-8"))
         findings.extend(Violation(**row) for row in data["diagnostics"])
     actual = measure(findings)
-    present = {
-        file.relative_to(root).as_posix()
-        for file in (root / DEBT, *(root / DEBT_SHARDS).rglob("*"))
-        if file.is_file()
-    }
+    files = [root / DEBT, *(root / DEBT_SHARDS).rglob("*")]
+    present = {file.relative_to(root).as_posix() for file in files if file.is_file()}
     recorded, transfers = ledger(
         present, lambda name: (root / name).read_bytes().decode(), flat=False
     )
@@ -273,16 +264,10 @@ def check_ledger(root: Path, base: str | None) -> None:
         sys.stdout.write(f"No checker at {sha}. Verified the initial {len(actual)} findings.\n")
         return
 
-    def show(name: str) -> str:
-        return git(root, "show", f"{sha}:{name}").decode()
-
-    before, previous = ledger(existing, show, flat=True)
-    found = remeasured(root, sha, before)
-    moved = renames(root, sha, split_packages(before, previous, transfers, existing))
-    before, previous = follow_renames(before, previous, moved)
+    allowed, before, previous = trusted(root, sha, existing, transfers)
     try:
         check_changes(
-            adopted(root, existing, before, show, moved, found) | before,
+            allowed,
             previous,
             actual,
             transfers,

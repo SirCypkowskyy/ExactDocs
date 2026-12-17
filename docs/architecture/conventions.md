@@ -197,12 +197,12 @@ bridge directions and optional backend factories. Run
       another domain. The other concerns a function in a private module (`_x.py`, or
       anything under a `_pkg/`). Take the package that holds the outermost private part of
       its path. An importer inside that package needs the public name, because
-      `private-symbol` forbids a private name across modules. An importer that reads the
-      function from that package's `__init__.py` uses the package through its interface. An
-      importer outside the package that reaches into the private module is reported.
-      When that package is a domain layer split into a package, such as `models/` or
-      `use_cases/`, its `__init__.py` stands in for the old `models.py` and hides no importer
-      (#932). Renaming `models.py` to `models/_unsplit.py` behind it keeps every finding.
+      `private-symbol` forbids a private name across modules. An importer outside that
+      package is reported, whether it reads the function from the package's `__init__.py` or
+      from the private module (#932). Otherwise moving `models.py` to `models/_unsplit.py`
+      behind a re-exporting `__init__.py` would clear its findings with no function moving.
+      The checker's own tools (`archcheck`, `moveproof`) leave this rule out of their
+      self-checks: one orchestrator calls each check through its subpackage's `__init__.py`.
     - A function in a package `__init__.py` or in a constants module is checked like any
       other. A public alias of a private function (`run = _run`, `run = partial(_run, 1)`)
       and a public lambda count as functions. Another call that takes a function, such as
