@@ -3,8 +3,6 @@
 from dataclasses import dataclass
 from typing import Any
 
-# --- sources export ------------------------------------------------------------------------
-
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ExportedLibrary:
