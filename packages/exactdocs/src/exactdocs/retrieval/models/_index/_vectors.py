@@ -1,4 +1,9 @@
-"""Embedding spaces and their vectors: specs, checks, coverage and the chunks still pending."""
+"""Embedding spaces, vector coverage, pending chunks and embedding job inputs and results.
+
+Space specifications and vector checks describe valid vectors. ``EmbeddingSkip`` explains why
+a job sends nothing. ``EmbeddingSource`` and ``ManifestPaths`` describe chunk sources and article
+paths. ``EmbeddedTexts`` records the returned vectors and their cost.
+"""
 
 import math
 import struct
