@@ -1,28 +1,7 @@
 {
-  "reason": "Job kinds are a closed set now (#916): JobSummary.kind, LatestJob.kind and LibraryUpdateOut.job_kind name the new JobKind enum, and the jobs lists' kind filter lists every kind as RequestedJobKind while it stays text, so an unknown kind still matches nothing. The kind docstrings no longer repeat the values the enum lists. No value changes.",
+  "reason": "ruff 0.17.7 renamed hardcoded-sql-expression to suspicious-sql-string-construction, so the suppression comment in this migration names the new rule. Only that comment changes; the migration runs the same SQL.",
   "fields": [
-    "openapi.components.schemas.JobKind",
-    "openapi.components.schemas.JobSummary.properties.kind.$ref",
-    "openapi.components.schemas.JobSummary.properties.kind.description",
-    "openapi.components.schemas.JobSummary.properties.kind.title",
-    "openapi.components.schemas.JobSummary.properties.kind.type",
-    "openapi.components.schemas.LatestJob.properties.kind.$ref",
-    "openapi.components.schemas.LatestJob.properties.kind.description",
-    "openapi.components.schemas.LatestJob.properties.kind.title",
-    "openapi.components.schemas.LatestJob.properties.kind.type",
-    "openapi.components.schemas.LibraryUpdateOut.properties.job_kind.anyOf[0].$ref",
-    "openapi.components.schemas.LibraryUpdateOut.properties.job_kind.anyOf[0].type",
-    "openapi.components.schemas.LibraryUpdateOut.properties.job_kind.title",
-    "openapi.components.schemas.RequestedJobKind",
-    "openapi.paths./api/v1/jobs.get.parameters[1].description",
-    "openapi.paths./api/v1/jobs.get.parameters[1].schema.anyOf[0].items.$ref",
-    "openapi.paths./api/v1/jobs.get.parameters[1].schema.anyOf[0].items.type",
-    "openapi.paths./api/v1/jobs.get.parameters[1].schema.description",
-    "openapi.paths./api/v1/libraries/{owner}/{repo}/jobs.get.parameters[3].description",
-    "openapi.paths./api/v1/libraries/{owner}/{repo}/jobs.get.parameters[3].schema.anyOf[0].items.$ref",
-    "openapi.paths./api/v1/libraries/{owner}/{repo}/jobs.get.parameters[3].schema.anyOf[0].items.type",
-    "openapi.paths./api/v1/libraries/{owner}/{repo}/jobs.get.parameters[3].schema.description",
-    "openapi_bytes"
+    "resources.exactdocs/src/exactdocs/bootstrap/migrations/versions/20261212_9c3e5a7f1d24_retrieval_search_words.py"
   ],
-  "sha256": "1050a167e5a8acd8dfe8b993aa5d44dae218b75ba9ce5062ab4876da62b66356"
+  "sha256": "9e7a4b76844b6cf7c1350deb951d76bb44c318681a74259aa6495519bcb15608"
 }
