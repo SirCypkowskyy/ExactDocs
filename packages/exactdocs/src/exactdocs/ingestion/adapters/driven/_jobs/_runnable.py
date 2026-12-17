@@ -18,7 +18,9 @@ class RunnableJobs:
     """IDs already reported, including jobs absent from a later page or queue poll."""
 
     def keep[T: Kinded](self, items: Iterable[T]) -> list[T]:
-        """Keep known jobs in order and warn about newly encountered unknown jobs.
+        """Keep jobs of the kinds this release knows. The release that stored the others runs them.
+
+        One warning counts newly encountered unknown IDs, with at most five examples.
 
         Args:
             items: Jobs, or rows of the jobs table.
@@ -38,3 +40,14 @@ class RunnableJobs:
             examples = ", ".join(f"{key!r} ({kind!r})" for kind, key in sorted(unseen)[:5])
             log.warning("left out %d job(s) of unknown kind: %s", len(unseen), examples)
         return kept
+
+    def known[T: Kinded](self, item: T | None) -> T | None:
+        """Apply the same warning policy to a single lookup.
+
+        Args:
+            item: A stored job or row, if found.
+
+        Returns:
+            The item if its kind is known, otherwise None.
+        """
+        return item if item is not None and self.keep((item,)) else None

@@ -117,7 +117,7 @@ class InMemoryJobRepository(RunnableJobs):
         Returns:
             The job, or ``None``.
         """
-        return job if (job := self.jobs.get(job_id)) and job.kind in JobKind else None
+        return self.known(self.jobs.get(job_id))
 
     async def list_for_library(self, library: str) -> Sequence[Job]:
         """Return the library's jobs, newest first (job IDs are time-ordered).

@@ -812,3 +812,17 @@ async def test_recovery_fails_a_running_job_of_an_unknown_kind_whose_release_is_
     assert runner.submitted == ["b2", "b2"]
     assert claimed is not None
     assert claimed.id == "b2"
+
+
+async def test_lookup_and_repeated_lists_share_the_failed_job_warning(
+    repository: JobRepository, caplog: pytest.LogCaptureFixture
+) -> None:
+    await a_newer_release_s(repository, queued("b1").started(T0))
+    await RecoverJobsUseCase(jobs=repository, clock=SystemClock(), hooks={}, runner=Runner())()
+    caplog.clear()
+    assert await repository.get(JobId("b1")) is None
+    assert caplog.messages == ["left out 1 job(s) of unknown kind: 'b1' ('future')"]
+    for _ in range(5):
+        assert await repository.list_latest() == []
+        assert await repository.list_for_library("/acme/payments") == []
+    assert len(caplog.messages) == 1

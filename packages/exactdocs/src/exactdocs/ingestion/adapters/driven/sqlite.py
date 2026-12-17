@@ -238,7 +238,7 @@ class SqliteJobRepository(RunnableJobs):
         async with self.engine.begin() as connection:
             await connection.execute(asked)
             row = (await connection.execute(select(jobs).where(jobs.c.id == job_id))).first()
-        return _job(row) if row and row.kind in JobKind else None
+        return _job(found) if (found := self.known(row)) is not None else None
 
     async def get(self, job_id: JobId) -> Job | None:
         """Return the job, or ``None``.
@@ -251,7 +251,7 @@ class SqliteJobRepository(RunnableJobs):
         """
         async with self.engine.connect() as connection:
             row = (await connection.execute(select(jobs).where(jobs.c.id == job_id))).first()
-        return _job(row) if row and row.kind in JobKind else None
+        return _job(found) if (found := self.known(row)) is not None else None
 
     async def list_for_library(self, library: str) -> Sequence[Job]:
         """Return the library's jobs, newest first (job IDs are time-ordered).
@@ -607,7 +607,7 @@ class SqliteJobRepository(RunnableJobs):
         )
         async with self.engine.begin() as connection:
             row = (await connection.execute(claim)).first()
-        return _job(row) if row and row.kind in JobKind else None
+        return _job(found) if (found := self.known(row)) is not None else None
 
 
 def _text(moment: datetime | None) -> str | None:
