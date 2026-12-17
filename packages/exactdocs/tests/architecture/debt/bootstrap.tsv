@@ -164,8 +164,8 @@ packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sources/entry.py	builder
 packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sources/entry.py	builder-tuple	_chunking	2	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sources/entry.py	builder-tuple	_manual_refs	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sources/export.py	single-importer	export_sources	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
-packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sync.py	builder-tuple	_follow	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
-packages/exactdocs/src/exactdocs/bootstrap/cli/library/_sync.py	single-importer	sync_library	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_synchronization.py	builder-tuple	_follow	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
+packages/exactdocs/src/exactdocs/bootstrap/cli/library/_synchronization.py	single-importer	sync_library	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/library/_tokens.py	single-importer	create_token	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/library/_tokens.py	single-importer	token_create	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/library/_tokens.py	single-importer	token_list	1	packages/exactdocs/src/exactdocs/bootstrap/cli/library.py

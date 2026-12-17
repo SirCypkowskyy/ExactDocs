@@ -43,7 +43,7 @@ from exactdocs.bootstrap.cli.library._sources import (
     sources_document,
     unfinished_note,
 )
-from exactdocs.bootstrap.cli.library._sync import sync_library
+from exactdocs.bootstrap.cli.library._synchronization import sync_library
 from exactdocs.bootstrap.cli.library._tokens import (
     create_token,
     token_create,
