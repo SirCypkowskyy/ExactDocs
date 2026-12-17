@@ -251,7 +251,7 @@ class JobRepository(Protocol):
         """Return every job in the ``running`` state, a kind this release does not know included.
 
         Returns:
-            The running jobs.
+            The running jobs. Unknown kinds are plain ``str`` despite the ``JobKind`` annotation.
         """
         ...
 

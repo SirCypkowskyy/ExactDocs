@@ -3,8 +3,7 @@
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 
-from exactdocs.identity.constants import ROLE_RULES_ACTION
-from exactdocs.identity.errors import AccountDisabledError, LastOperatorError, NotAnOperatorError
+from exactdocs.identity.errors import AccountDisabledError, LastOperatorError
 from exactdocs.identity.models._accounts import Account, AccountId, Role
 from exactdocs.identity.models._role_rules import Memberships, RoleRule, RuleGrant
 from exactdocs.identity.models._sign_in_policy import SignInPolicy, rule_matches
@@ -65,42 +64,6 @@ def keeps_an_enabled_admin(accounts: Iterable[Account], roles: Mapping[AccountId
         Whether an enabled operator remains.
     """
     return any(not a.is_disabled and roles.get(a.id, a.role) is Role.ADMIN for a in accounts)
-
-
-def instance_roles_after_edit(
-    snapshot: RoleSnapshot,
-    *,
-    policy: SignInRules,
-    provider: str | None,
-    actor: AccountId,
-) -> dict[AccountId, Role]:
-    """Authorize the editor and compute one indivisible set of role changes.
-
-    Args:
-        snapshot: Proposed stored rules and current accounts and memberships.
-        policy: Configured rules and provider policies.
-        provider: Provider whose rule changed.
-        actor: Account requesting the edit.
-
-    Returns:
-        New roles for origin accounts at this provider.
-
-    Raises:
-        NotAnOperatorError: The editor lost access before acquiring the write turn.
-        LastOperatorError: The edit would leave no enabled operator.
-    """
-    if not any(a.id == actor and not a.is_disabled and a.is_operator for a in snapshot.accounts):
-        raise NotAnOperatorError(ROLE_RULES_ACTION)
-    rules = (*policy.configured, *snapshot.stored)
-    roles = {
-        account: instance_role_by_rules(rules, found, policy.policies)
-        for account, found in snapshot.memberships.items()
-        if found.provider == provider and provider in policy.policies
-    }
-    if not keeps_an_enabled_admin(snapshot.accounts, roles):
-        msg = "changing this rule would leave no enabled admin"
-        raise LastOperatorError(msg)
-    return roles
 
 
 def sign_in_role(snapshot: RoleSnapshot, account_id: AccountId, policy: SignInRules) -> Role:
