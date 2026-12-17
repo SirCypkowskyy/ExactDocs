@@ -7,11 +7,11 @@ packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	builder-tuple	PydanticAi
 packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	builder-tuple	check_embedding	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	builder-tuple	_stage_and_write	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	builder-tuple	_unpack	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/accounts.py	builder-tuple	_read_credentials	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/indexes.py	builder-tuple	_reindex	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands/local/modes.py	builder-tuple	_mode_subject	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands/remote/configuration.py	builder-tuple	config.work	4
-packages/exactdocs/src/exactdocs/bootstrap/cli/commands/remote/login.py	builder-tuple	_read_login	2
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	_mode_subject	1
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	_read_credentials	1
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	_read_login	2
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	_reindex	1
+packages/exactdocs/src/exactdocs/bootstrap/cli/commands.py	builder-tuple	config.work	4
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_checked	2
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_chunking	2
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	builder-tuple	_follow	1
