@@ -76,11 +76,35 @@ A list stays what was reviewed. Once the base has it, CI still reads it on every
 row added to it or raised fails, because the release to a base without the file would take
 the larger list as reviewed. Deleting the file while its rule is still named in
 `ADOPTABLE_RULES` fails too. Bringing a deleted list back therefore needs the name added
-again in `archcheck/constants/_debt.py`, where a reviewer sees it.
+again in `archcheck/constants/_debt.py`, where a reviewer sees it. The one exception is a row
+that a changed checker finds in the base tree, below.
 
 `package-width` and `module-family` rows sit on `<dir>/__init__.py` and cannot be transferred.
 Splitting a crowded directory shrinks its row in place. The new subpackage gets no allowance:
 it must hold at most 9 modules and no family from its first commit.
+
+## A checker that finds more
+
+A fix to the checker can find debt the base tree already had. #932 is the case: a function
+in a private module whose only importer read it through the package `__init__.py` was not
+reported, even when that package was a domain layer such as `models/`. A layer split into a
+package behind a re-exporting `__init__` lost its `single-importer` findings that way: 19 of
+them in identity, retrieval and ingestion. Without a rule for this, the fixed checker would
+report them as new debt.
+
+When a change edits a file under `archcheck/`, the check also measures the base tree with
+the change's checker. A finding of a rule the base ledger records that the base tree has, at
+the same path, is base debt: it counts as if the base ledger had it, at the larger of the two
+values, and it follows renames like any other base row. The job prints these rows before the
+comparison, so a reviewer sees what the new checker found. A row of an existing list in
+`adopted/` may be added or raised up to what the base tree has too. Without an edit under
+`archcheck/` nothing is measured, because the base ledger already equals what its own checker
+found.
+
+So the PR that fixes the checker records the findings it brings back in the ledger, and in
+the rule's list while main lacks the rule. #932 added 19 rows to both and moved the list rows
+of six retrieval functions from `retrieval/models.py` to the modules that now hold them. A
+finding that is new in the change, or larger than in the base tree, still fails.
 
 ## One file per owner
 

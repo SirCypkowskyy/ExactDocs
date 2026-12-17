@@ -154,14 +154,19 @@ def _kept_public(
         Whether the package that holds the outermost private part of the path either
         contains the importer or hands it the name from its ``__init__``. ``private-symbol``
         forbids a private name across modules, and a package is used through its interface.
+        A domain layer split into a package, such as ``models/``, is still that layer: its
+        ``__init__`` stands in for ``models.py`` and hides no importer (#932).
     """
     parts = module.name.split(".")
     hidden = [position for position, part in enumerate(parts) if is_private(part)]
     if not hidden:
         return False
     holder = ".".join(parts[: hidden[0]])
-    inside = user.name == holder or user.name.startswith(holder + ".")
-    return inside or user.name in readers[holder].get(name, ())
+    if user.name == holder or user.name.startswith(holder + "."):
+        return True
+    layer = Layout.parse(holder).layer
+    split = layer in LAYERS and holder.endswith(f".{layer}")
+    return not split and user.name in readers[holder].get(name, ())
 
 
 def _single_importer(

@@ -200,6 +200,9 @@ bridge directions and optional backend factories. Run
       `private-symbol` forbids a private name across modules. An importer that reads the
       function from that package's `__init__.py` uses the package through its interface. An
       importer outside the package that reaches into the private module is reported.
+      When that package is a domain layer split into a package, such as `models/` or
+      `use_cases/`, its `__init__.py` stands in for the old `models.py` and hides no importer
+      (#932). Renaming `models.py` to `models/_unsplit.py` behind it keeps every finding.
     - A function in a package `__init__.py` or in a constants module is checked like any
       other. A public alias of a private function (`run = _run`, `run = partial(_run, 1)`)
       and a public lambda count as functions. Another call that takes a function, such as
