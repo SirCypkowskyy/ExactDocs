@@ -30,7 +30,7 @@ from exactdocs.identity.ports.driven import (
     SignInAttemptRepository,
     SignInProvider,
 )
-from exactdocs.identity.use_cases._external._providers import configured, safe_return_to
+from exactdocs.identity.use_cases._external._flow import configured, safe_return_to
 from exactdocs_kernel import Clock
 
 

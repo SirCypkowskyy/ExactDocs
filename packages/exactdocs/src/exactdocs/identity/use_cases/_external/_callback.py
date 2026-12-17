@@ -1,6 +1,5 @@
 """The provider's callback: finishing an external sign-in or an account link."""
 
-import hmac
 import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -15,13 +14,10 @@ from exactdocs.identity.dtos import (
 from exactdocs.identity.errors import (
     AccountDisabledError,
     ExternalSignInFailedError,
-    IdentityLinkedElsewhereError,
     LastOperatorError,
     LinkRefusedError,
     NoLinkedAccountError,
     NotAllowedError,
-    ProviderAccessRevokedError,
-    ProviderAlreadyLinkedError,
     UsernameUnavailableError,
 )
 from exactdocs.identity.models import (
@@ -30,10 +26,8 @@ from exactdocs.identity.models import (
     ExternalGrant,
     ExternalIdentity,
     Role,
-    SignInAttempt,
     SignInPolicy,
     SignInRules,
-    hash_token,
 )
 from exactdocs.identity.ports.driven import (
     AccountRepository,
@@ -44,11 +38,16 @@ from exactdocs.identity.ports.driven import (
     SignInProvider,
 )
 from exactdocs.identity.ports.driving import IdentifyCaller
-from exactdocs.identity.use_cases._external._providers import configured, exchange
+from exactdocs.identity.use_cases._external._flow import (
+    configured,
+    exchange,
+    link_identity,
+    linked_sign_in,
+    take_attempt,
+)
 from exactdocs.identity.use_cases._role_rules._in_force import RoleRules
 from exactdocs.identity.use_cases._role_rules._resolution import sign_in_rules
 from exactdocs.identity.use_cases._sign_in._sessions import (
-    external_access_ended,
     record_activity,
     start_session,
 )
@@ -112,10 +111,19 @@ class FinishExternalSignInUseCase:
             LinkRefusedError: A link was refused, after its attempt was found.
         """
         provider, policy = configured(self.providers, self.policies, command.provider)
-        attempt = await self._take_attempt(command)
+        attempt = await take_attempt(self.attempts, self.clock, command)
         if attempt.link_session_hash is not None:
             try:
-                await self._link(provider, policy, attempt, command, previous_token)
+                await link_identity(
+                    provider,
+                    policy,
+                    attempt,
+                    command,
+                    previous_token,
+                    identify_caller=self.identify_caller,
+                    externals=self.externals,
+                    clock=self.clock,
+                )
             except DomainError as refusal:
                 raise LinkRefusedError(refusal, attempt.return_to) from refusal
             return ExternalSignInResult(
@@ -128,96 +136,6 @@ class FinishExternalSignInUseCase:
             self.sessions, self.clock, AccountSummary.from_model(account), previous_token
         )
         return ExternalSignInResult(session=session, return_to=attempt.return_to)
-
-    async def _link(
-        self,
-        provider: SignInProvider,
-        policy: SignInPolicy,
-        attempt: SignInAttempt,
-        command: FinishExternalSignInCommand,
-        session_token: str | None,
-    ) -> None:
-        """Link the identity the provider vouches for to the account of the attempt's session.
-
-        Linking an identity that is this account's already changes nothing.
-
-        Args:
-            provider: The provider's adapter.
-            policy: Its policy.
-            attempt: The link's attempt, taken.
-            command: The callback.
-            session_token: The caller's session token.
-
-        Raises:
-            ExternalSignInFailedError: The callback comes from another session (or none).
-            NotAllowedError: The provider puts the person in no allowed group.
-            IdentityLinkedElsewhereError: The identity is linked to another account.
-            ProviderAlreadyLinkedError: The account has another identity of the provider.
-        """
-        expected = (attempt.link_session_hash or "").encode()
-        if not session_token or not hmac.compare_digest(
-            hash_token(session_token).encode(), expected
-        ):
-            logger.info("link through %s refused: the callback is another session's", policy.name)
-            raise ExternalSignInFailedError
-        account = await self.identify_caller(session_token)
-        grant = await exchange(provider, policy, attempt, command)
-        claims = grant.claims
-        if not policy.admits(claims.groups):
-            logger.info("link through %s refused: not in an allowed group", policy.name)
-            raise NotAllowedError
-        now = self.clock.now()
-        identity = ExternalIdentity(
-            issuer=claims.issuer,
-            subject=claims.subject,
-            account_id=AccountId(account.id),
-            provider=policy.name,
-            signed_in_at=now,
-            checked_at=now,
-            next_check_at=now,
-            access_until=now,
-            linked_at=now,
-        )
-        outcome = await self.externals.link(identity)
-        if outcome == "provider_taken":
-            raise ProviderAlreadyLinkedError
-        if outcome == "identity_taken":
-            existing = await self.externals.get(claims.issuer, claims.subject)
-            if existing is None or existing.account_id != account.id:
-                raise IdentityLinkedElsewhereError
-            logger.info("link through %s: the identity is this account's already", policy.name)
-            return
-        logger.info("an identity of %s was linked to an account", policy.name)
-
-    async def _take_attempt(self, command: FinishExternalSignInCommand) -> SignInAttempt:
-        """Take the browser's attempt and check that this callback belongs to it.
-
-        Args:
-            command: The callback and the browser's binding.
-
-        Returns:
-            The attempt, now deleted.
-
-        Raises:
-            ExternalSignInFailedError: No binding, no attempt for it (never started, or used
-                already), another provider, a ``state`` that does not match, or too late.
-        """
-        if command.binding is None:
-            logger.info("external sign-in refused: the browser sent no binding cookie")
-            raise ExternalSignInFailedError
-        attempt = await self.attempts.take(hash_token(command.binding.get_secret_value()))
-        if attempt is None:
-            logger.info("external sign-in refused: no attempt for this browser (or used already)")
-            raise ExternalSignInFailedError
-        state = (command.state or "").encode()
-        if (
-            attempt.provider != command.provider
-            or not hmac.compare_digest(attempt.state.encode(), state)
-            or attempt.is_expired(self.clock.now())
-        ):
-            logger.info("external sign-in refused: provider, state or age does not match")
-            raise ExternalSignInFailedError
-        return attempt
 
     async def _account_for(self, policy: SignInPolicy, grant: ExternalGrant) -> Account:
         """Return the account of the identity, after recording this sign-in.
@@ -246,7 +164,7 @@ class FinishExternalSignInUseCase:
         if account is not None and account.is_disabled:
             raise AccountDisabledError
         if link is not None and account is not None and not link.is_origin:
-            return await self._linked_sign_in(policy, link, account, grant, now)
+            return await linked_sign_in(policy, link, account, grant, now, externals=self.externals)
         if link is None and not policy.auto_create_users:
             logger.info("external sign-in through %s refused: no account is linked", policy.name)
             raise NoLinkedAccountError
@@ -284,44 +202,6 @@ class FinishExternalSignInUseCase:
         return await self._create_account(
             policy, grant, identity, role_policy=role_policy, groups=groups
         )
-
-    async def _linked_sign_in(
-        self,
-        policy: SignInPolicy,
-        link: ExternalIdentity,
-        account: Account,
-        grant: ExternalGrant,
-        now: datetime,
-    ) -> Account:
-        """Sign in through an identity linked from Account settings: it only opens the door.
-
-        The account keeps its role and groups; an account created through another provider must
-        still have access through that one (its origin).
-
-        Args:
-            policy: The provider's policy.
-            link: The linked identity.
-            account: Its account (enabled).
-            grant: The validated claims (the refresh token is not kept).
-            now: The current time.
-
-        Returns:
-            The account, as it is.
-
-        Raises:
-            NotAllowedError: The provider puts the person in no allowed group.
-            ProviderAccessRevokedError: The account follows another provider, whose access ended.
-        """
-        if not policy.admits(grant.claims.groups):
-            logger.info("external sign-in through %s refused: not in an allowed group", policy.name)
-            raise NotAllowedError
-        if await external_access_ended(self.externals, account, now):
-            logger.info(
-                "sign-in through linked %s refused: the account's access ended", policy.name
-            )
-            raise ProviderAccessRevokedError
-        await self.externals.record_linked_sign_in(link, now)
-        return account
 
     async def _create_account(
         self,

@@ -17,7 +17,7 @@ from exactdocs.identity.ports.driven import (
     ExternalIdentityRepository,
     SignInProvider,
 )
-from exactdocs.identity.use_cases._external._providers import configured
+from exactdocs.identity.use_cases._external._flow import configured
 from exactdocs.identity.use_cases._role_rules._in_force import RoleRules
 from exactdocs.identity.use_cases._role_rules._resolution import policy_role
 from exactdocs.identity.use_cases._sign_in._sessions import record_activity
