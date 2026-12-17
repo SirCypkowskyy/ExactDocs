@@ -7,6 +7,7 @@ import pytest
 from pydantic import SecretStr
 
 from app_lifespan import serving
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings, Settings
@@ -24,7 +25,9 @@ MISSING = "/acme/absent"
 async def scoped() -> AsyncIterator[httpx.AsyncClient]:
     """A client whose token is limited to ``ALLOWED``, on an instance with an ``llm`` role."""
     settings = Settings(ai=AiSettings.model_validate(scripted_ai(None)))
-    container = Container.build(settings, model_factory=ScriptedModels(model=answering()))
+    container = Container.build(
+        settings, retrieval=RetrievalStandIns(model_factory=ScriptedModels(model=answering()))
+    )
     async with serving(create_app(container)) as app:
         admin = await container.identity.create_first_admin(
             CreateFirstAdminCommand(username="ada", password=SecretStr("correct horse battery"))

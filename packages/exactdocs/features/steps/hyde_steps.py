@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 from exactdocs.bootstrap.ai.constants import MODEL_MARKER
 from exactdocs.bootstrap.ai.local import model_folder
 from exactdocs.bootstrap.ai.models import PydanticAiModels
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings
@@ -136,8 +137,10 @@ def serve_with_llm(
     (folder / MODEL_MARKER).write_text(json.dumps(marker), encoding="utf-8")
     container = Container.build(
         settings,
-        model_factory=GatewayChatLocalEmbeddings(),
-        embedding_models=HashEmbeddingModels(size=DIMENSIONS, by_terms=True),
+        retrieval=RetrievalStandIns(
+            model_factory=GatewayChatLocalEmbeddings(),
+            embedding_models=HashEmbeddingModels(size=DIMENSIONS, by_terms=True),
+        ),
     )
     context.container = container
     context.hyde = True

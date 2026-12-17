@@ -7,4 +7,5 @@
 - ``local``: models of ``local`` profiles, run by fastembed in this process.
 - ``local_sdk``: the fastembed side of local models (the ``[local]`` extra).
 - ``hub``: the Hugging Face Hub client behind the instance's proxy, for ``models pull``.
+- ``stand_ins``: what tests and the eval suite put in place of retrieval's AI adapters.
 """

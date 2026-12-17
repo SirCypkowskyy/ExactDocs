@@ -22,6 +22,7 @@ from typing import Final
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import func, select
 
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.catalog.dtos import CreateLibraryCommand
@@ -332,7 +333,10 @@ async def import_corpus(spec: CorpusSpec, repos: Sequence[Path], settings: Setti
     Returns:
         What was stored.
     """
-    container = Container.build(settings, model_roles=NoModelRoles())
+    container = Container.build(
+        settings,
+        retrieval=RetrievalStandIns(model_roles=NoModelRoles()),
+    )
     async with container.running(jobs=False):
         run = importer(container)
         for i, repo in enumerate(repos):

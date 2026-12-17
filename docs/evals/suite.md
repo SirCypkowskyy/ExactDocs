@@ -165,7 +165,8 @@ The version of a result is the version **of its chunk**, not the version the ans
 Agentic runs are also checked from their traces (#99), and only here.
 
 - The suite hands the app a recorder of the agentic explorer's reads
-  (`Container.build(agent_reads=...)`; every `run_on_fixture` builder takes it).
+  (`Container.build(retrieval=RetrievalStandIns(agent_reads=...))`; every `run_on_fixture` builder
+  takes it).
 - Each answer carries its run's trace: for every read the agent made, the version and manifest it
   was bound to and those of what it returned to the agent (never its arguments or the text).
 - `StayedInVersion` asserts `stayed_in_version` for each case. These fail it:
