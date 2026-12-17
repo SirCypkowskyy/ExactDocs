@@ -1,6 +1,5 @@
-"""Console and ASGI entry points for ExactDocs."""
+"""The lazy CLI registry, shared by local and remote commands."""
 
-from exactdocs.bootstrap.cli.commands.entry import asgi_app, main
 from exactdocs.bootstrap.cli.commands.registry import app
 
-__all__ = ["app", "asgi_app", "main"]
+__all__ = ["app"]

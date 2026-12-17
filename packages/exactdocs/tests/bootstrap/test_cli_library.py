@@ -1003,7 +1003,7 @@ async def test_a_table_piped_to_another_program_keeps_one_line_per_row(tmp_path:
     server = await asyncio.start_server(serve, "127.0.0.1", 0)
     port = server.sockets[0].getsockname()[1]
     env = os.environ | {"EXACTDOCS_CLIENT_CONFIG": str(tmp_path / "config.json")}
-    script = "from exactdocs.bootstrap.cli.commands import main; main()"
+    script = "from exactdocs.bootstrap.cli.commands.entry import main; main()"
     try:
         process = await asyncio.create_subprocess_exec(
             sys.executable, "-c", script, "libraries",

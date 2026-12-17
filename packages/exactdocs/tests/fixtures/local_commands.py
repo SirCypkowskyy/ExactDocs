@@ -24,6 +24,7 @@ LOCAL_COMMANDS: Final[frozenset[str]] = frozenset(
         "user reset-password",
         "ai check",
         "ai estimate",
+        # Managing mode rules over REST requires an operator session, like accounts (#731).
         "ai modes list",
         "ai modes allow",
         "ai modes reset",
