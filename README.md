@@ -49,9 +49,8 @@ It runs on your laptop or your own server, so private docs stay on your network.
 library IDs match context7's, so an agent already set up for context7 only needs a new URL.
 
 > [!NOTE]
-> The newest release is **v0.11.0** ([PyPI](https://pypi.org/project/exactdocs/), ghcr.io,
-> [release notes](https://github.com/SirCypkowskyy/ExactDocs/releases/tag/v0.11.0)). This README
-> describes the `develop` branch, which can be ahead of the release.
+> This README describes the `develop` branch, which can be ahead of the
+> [latest release](https://github.com/SirCypkowskyy/ExactDocs/releases).
 
 ## Why ExactDocs
 
@@ -143,7 +142,7 @@ uvx exactdocs serve
 Then ask your agent something. It finds the library with `resolve-library-id` and reads it with
 `query-docs`, the same way it would with context7.
 
-On `develop`, `exactdocs config --client claude --new-token` prints this snippet for Claude Code,
+`exactdocs config --client claude --new-token` prints this snippet for Claude Code,
 Claude Desktop, Cursor, VS Code or Codex, with a token made for that client. A local agent that
 only reads can run `uvx exactdocs serve --stdio` instead, with no token and no port.
 [Getting started](docs/getting-started/index.md) covers the rest: the CLI, private repositories, the
@@ -157,8 +156,10 @@ The context7-compatible `resolve-library-id` and `query-docs`, plus tools to lis
 browse, read and search one version: `list_libraries`, `list_articles`, `read_article`,
 `article_outline`, `search_docs`, `search_all_docs` and `read_chunk`. In hosts with MCP Apps
 (Claude, ChatGPT), `view_article` and `view_search` show an article or search results as UI.
-Agents connect over Streamable HTTP with an API token or OAuth, or over stdio. Every tool is
-read-only and marks what it returns as untrusted content. See [MCP](docs/mcp/index.md).
+Callers who may create libraries also get `add_docs` and `import_status` to add libraries and
+versions; nothing over MCP removes anything. Agents connect over Streamable HTTP with an API token
+or OAuth, or over stdio. Every tool marks what it returns as untrusted content. See
+[MCP](docs/mcp/index.md).
 
 ### Search
 
@@ -187,16 +188,19 @@ of failing. Articles are cut at their headings, never inside a code block or a t
 
 ## Benchmark
 
-ExactDocs is measured on a [golden set](docs/benchmark/golden-set.md) of 321 questions about the
-docs of Starlette, Pydantic, TanStack Query, Zod and Electron, at three pinned versions each. With
-no model at all, BM25 puts a section that answers first for 70.8% of the 267 answerable
-questions and in the top 5 for 91.4%, at 120 ms p95 on 2 vCPUs. Hybrid search on a small
-local embedding model (bge-small) reaches 76.4% and 93.3%. Hosted retrieval models have not run
-yet. In the
+ExactDocs is measured on a [golden set](docs/benchmark/golden-set.md) of questions about the
+docs of Starlette, Pydantic, TanStack Query, Zod and Electron, at three pinned versions each: 321
+when the runs below were recorded, 501 now. With no model at all, BM25 puts a section that
+answers first for 70.8% of the 267 answerable questions and in the top 5 for 91.4%, at 120 ms
+p95 on 2 vCPUs. Hybrid search on a small local embedding model (bge-small) reaches 76.4% and
+93.3%. Of the hosted models only two rerankers have run: on the golden set's held-out part,
+Jina's `jina-reranker-v3` and an LLM judge both put a section that answers in the top 5 for
+97.7%. Hosted embedding models, HyDE and agentic search are not measured yet. In the
 [agent benchmark](docs/benchmark/agent/index.md) (60 questions, two open-weight models on Ollama Cloud,
-an LLM judge not yet checked against people), an agent with the ExactDocs MCP tools answered 40%
-(`gpt-oss:120b`) and 83% (`kimi-k3`) of the questions right, against 13% and 33% from memory, and
-2 of its 120 answers held only for another version, against 20 from memory. Against Grounded Docs
+an LLM judge not yet checked against people), an agent with the ExactDocs MCP tools answered 76.7%
+(`gpt-oss:120b`) and 95.0% (`kimi-k3`) of the questions right, judged on the facts each question
+asks for, against 23.3% and 53.3% from memory, and 3 of its 120 answers held only for another
+version, against 22 from memory. Against Grounded Docs
 3.4.1 on the same questions, BM25 is ahead of its full-text search (recall@5 91.4% against 83.5%)
 and shows no significant difference from its `bge-small` search (87.3%, p 0.073), and in the
 agent benchmark the two are level;
@@ -224,10 +228,10 @@ checks, upgrades, backups, PostgreSQL, Supabase and observability, and
 
 ## Roadmap
 
-v0.6.0, the first public release, has everything this README describes: version-pinned import and
-search, hybrid, vector and agentic retrieval, PostgreSQL, user accounts with sign-in and library
-roles, webhooks, the sources file and the CLI. Later: `llms.txt` and website crawling, docs resolved
-from package registries and lockfiles, prebuilt index snapshots, and notebooks. The
+The releases already have version-pinned import and search, hybrid, vector and agentic
+retrieval, PostgreSQL, user accounts with sign-in and library roles, webhooks, the sources file
+and the CLI. Later: `llms.txt` and website crawling, docs resolved from package registries and
+lockfiles, prebuilt index snapshots, and notebooks. The
 [user stories](docs/user-stories.md) and the [delivery plan](docs/plan/index.md) have the details.
 
 ## Development
