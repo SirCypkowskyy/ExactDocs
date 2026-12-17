@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859, #869, #870, #871, #872, #893, #916, #950 |
+| **Issue** | #806, #859, #869, #870, #871, #872, #893, #916, #950, #961 |
 
 ## Context
 
@@ -140,6 +140,18 @@ not fail. On GitHub both show as warnings on the file and in the job summary.
    `models.py`. If two leftovers hold one, the move is refused as ambiguous. The other
    conditions still apply: the destination is new and in the source's owner file, the row
    disappears at the source, one destination claims it and the excess does not grow.
+
+   To turn `models.py` into a package by renaming it, give every row of the renamed module
+   `models.py` as its fifth field in the same change, and make its size row at least one line
+   smaller: a move must shrink a size excess, and builder inputs and origins the same way.
+   Its rows then find their source like rows of any other split, and the release check
+   against main finds them through the field. A
+   module renamed without the field (identity's models in #944) keeps its rows where they
+   are: a row in the base cannot gain a fifth field later, so its rows cannot reach the rest
+   of `models/`. They shrink in place, follow a whole rename, move under the module's own
+   package, or go when the module is deleted (#960 did that). #961 tried to let such rows move
+   and was dropped: without the field nothing tells a leftover's rows from any other row in
+   the directory, so every row there could have moved anywhere under it.
 
    Keep `models.py` in the fifth field on every later move. The same row then finds its
    source against develop, where it sits on a leftover, and against main, which may still
