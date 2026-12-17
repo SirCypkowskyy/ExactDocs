@@ -53,7 +53,7 @@ local = [
 # Qdrant as the vector backend (#355, EXACTDOCS_VECTOR_BACKEND=qdrant): imported only by
 # `retrieval/adapters/driven/qdrant_index.py`, and only once an operator names the backend. Not in
 # the image. Exact pin, tested against the `qdrant/qdrant` server of the same minor (CI service).
-qdrant = ["qdrant-client==1.20.0"]
+qdrant = ["qdrant-client==1.20.1"]
 # External index backends (#354): imported only by their adapter module, and only when
 # EXACTDOCS_SEARCH_BACKEND / EXACTDOCS_VECTOR_BACKEND names the backend. The 8.x client talks to
 # Elasticsearch 8 and 9 (9 accepts its `compatible-with=8` requests; the 9.x client refuses 8)
