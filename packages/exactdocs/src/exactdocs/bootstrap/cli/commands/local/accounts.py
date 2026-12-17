@@ -1,4 +1,4 @@
-"""Local account management."""
+"""Create accounts, reset passwords and manage local access."""
 
 import getpass
 import sys
@@ -7,8 +7,7 @@ from typing import Annotated
 from cyclopts import Parameter
 from pydantic import SecretStr
 
-from exactdocs.bootstrap.cli.commands.registry import admin, user
-from exactdocs.bootstrap.cli.commands.runtime import build_container, run_local
+from exactdocs.bootstrap.cli.commands.local.runtime import build_container, run_local
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.dtos import (
     CreateFirstAdminCommand,
@@ -20,7 +19,6 @@ from exactdocs.identity.dtos import (
 )
 
 
-@admin.command
 def create(
     *,
     username: Annotated[str | None, Parameter(help="Asked for when omitted.")] = None,
@@ -39,7 +37,6 @@ def create(
     sys.stdout.write(f"Created admin {created!r}.\n")
 
 
-@admin.command
 def reset_password(
     *,
     username: Annotated[str | None, Parameter(help="Asked for when omitted.")] = None,
@@ -75,7 +72,6 @@ def _report_reset(reset: PasswordReset) -> None:
         )
 
 
-@user.command(name="create")
 def user_create(
     username: Annotated[str | None, Parameter(help="Asked for when omitted.")] = None,
     /,
@@ -99,7 +95,6 @@ def user_create(
     sys.stdout.write(f"Created {'admin' if operator else 'user'} {created.username!r}.\n")
 
 
-@user.command(name="disable")
 def user_disable(username: str, /) -> None:
     """Disable an account: it cannot sign in, its sessions end and its API tokens are revoked.
 
@@ -113,7 +108,6 @@ def user_disable(username: str, /) -> None:
     )
 
 
-@user.command(name="enable")
 def user_enable(username: str, /) -> None:
     """Let a disabled account sign in again, with its password unchanged.
 
@@ -125,7 +119,6 @@ def user_enable(username: str, /) -> None:
     sys.stdout.write(f"Enabled {changed.username!r}.\n")
 
 
-@user.command(name="reset-password")
 def user_reset_password(
     username: Annotated[str | None, Parameter(help="Asked for when omitted.")] = None,
     /,

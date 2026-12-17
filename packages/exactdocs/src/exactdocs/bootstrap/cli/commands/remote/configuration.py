@@ -1,4 +1,4 @@
-"""Configuration commands."""
+"""Render MCP client configuration for a server."""
 
 import sys
 from typing import Annotated
@@ -11,9 +11,12 @@ from exactdocs.bootstrap.cli.client import (
     ClientConfig,
     resolve_url,
 )
-from exactdocs.bootstrap.cli.commands.registry import app
-from exactdocs.bootstrap.cli.commands.remote.login import session
-from exactdocs.bootstrap.cli.commands.remote.options import TokenOption, UrlOption, call_remote
+from exactdocs.bootstrap.cli.commands.remote.client import (
+    TokenOption,
+    UrlOption,
+    call_remote,
+    password_session,
+)
 from exactdocs.bootstrap.cli.constants import (
     CLIENTS,
     DEFAULT_TOKEN_DAYS,
@@ -56,7 +59,6 @@ def _config_conflict(
     return None
 
 
-@app.command
 def config(
     *,
     client: Annotated[Client, Parameter(help=f"MCP client: {', '.join(CLIENTS)}.")],
@@ -139,7 +141,7 @@ def config(
         if stdio:
             return "", None  # no URL involved
         if new_token:
-            async with session(url, username, password_stdin=password_stdin) as api:
+            async with password_session(url, username, password_stdin=password_stdin) as api:
                 grant = await lib.create_token(
                     api, name or f"mcp-{client}", expires_in or DEFAULT_TOKEN_DAYS
                 )
@@ -164,7 +166,6 @@ def config(
     sys.stdout.write(render(client, mcp_url=f"{server}/mcp", token=secret, stdio=stdio))
 
 
-@app.command
 def skill() -> None:
     """Print the agent usage skill (SKILL.md) to save as `exactdocs/SKILL.md` in a skills folder."""
     sys.stdout.write(SKILL_PATH.read_text(encoding="utf-8"))

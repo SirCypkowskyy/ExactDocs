@@ -1,4 +1,4 @@
-"""Storage commands."""
+"""Back up, restore or move an instance to PostgreSQL."""
 
 import asyncio
 import shutil
@@ -16,7 +16,7 @@ from exactdocs.bootstrap.cli.backup import (
     restore_backup,
     sweep_stale_staging,
 )
-from exactdocs.bootstrap.cli.commands.registry import app
+from exactdocs.bootstrap.cli.commands.local.runtime import local_error
 from exactdocs.bootstrap.cli.constants import (
     EXIT_FAILED,
     STAGING_PREFIX,
@@ -26,7 +26,6 @@ from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.settings import Settings
 
 
-@app.command
 def backup(
     path: Annotated[
         str,
@@ -72,8 +71,7 @@ def backup(
             else create_backup(settings, Path(path), include_secret_key=include_secret_key)
         )
     except BackupError as exc:
-        message = f"exactdocs: {exc}"
-        raise SystemExit(message) from exc
+        raise SystemExit(local_error(exc)) from exc
     where = "stdout" if to_stdout else str(summary.path)
     report.write(
         f"Backed up {', '.join(summary.members)} (schema {summary.schema_revision}, "
@@ -108,7 +106,6 @@ def _backup_to_stdout(settings: Settings, *, include_secret_key: bool) -> Backup
     return summary
 
 
-@app.command
 def restore(
     path: Annotated[str, Parameter(help="Archive written by `exactdocs backup`.")],
 ) -> None:
@@ -128,8 +125,7 @@ def restore(
     try:
         summary = asyncio.run(restore_backup(settings, Path(path)))
     except (BackupError, StartupError, OSError) as exc:
-        message = f"exactdocs: {exc}"
-        raise SystemExit(message) from exc
+        raise SystemExit(local_error(exc)) from exc
     migrated = (
         f", migrated {summary.schema_from} -> {summary.schema_to}"
         if summary.schema_to != summary.schema_from
@@ -150,7 +146,6 @@ def restore(
         sys.stdout.write("The search index is in an older format: run `exactdocs reindex`.\n")
 
 
-@app.command
 def move_to_postgresql(
     url: Annotated[
         str,
@@ -182,8 +177,7 @@ def move_to_postgresql(
     try:
         summary = asyncio.run(move_to_postgres(settings, url))
     except MoveError as exc:
-        message = f"exactdocs: {exc}"
-        raise SystemExit(message) from exc
+        raise SystemExit(local_error(exc)) from exc
     _report_move(summary)
     if summary.search_error is not None:
         raise SystemExit(EXIT_FAILED)

@@ -1,12 +1,11 @@
-"""Sources commands."""
+"""Plan, apply and export a declarative library list."""
 
 from typing import Annotated
 
-from cyclopts import App, Parameter
+from cyclopts import Parameter
 
 from exactdocs.bootstrap.cli import library as lib
-from exactdocs.bootstrap.cli.commands.registry import app
-from exactdocs.bootstrap.cli.commands.remote.options import (
+from exactdocs.bootstrap.cli.commands.remote.client import (
     JsonOption,
     TokenOption,
     UrlOption,
@@ -14,19 +13,12 @@ from exactdocs.bootstrap.cli.commands.remote.options import (
     call_remote,
 )
 
-sources = App(
-    name="sources",
-    help="Declare libraries in exactdocs.sources.yaml, review the diff, apply it.",
-)
-app.command(sources)
-
 type PruneOption = Annotated[
     bool,
     Parameter(help="Also remove the libraries and manual versions the file does not declare."),
 ]
 
 
-@sources.command(name="plan")
 def sources_plan(
     file: Annotated[str, Parameter(help="The sources file, e.g. exactdocs.sources.yaml.")],
     *,
@@ -53,7 +45,6 @@ def sources_plan(
     call_remote(work())
 
 
-@sources.command(name="apply")
 def sources_apply(
     file: Annotated[str, Parameter(help="The sources file, e.g. exactdocs.sources.yaml.")],
     *,
@@ -80,7 +71,6 @@ def sources_apply(
     call_remote(work())
 
 
-@sources.command(name="export")
 def sources_export(
     *,
     output: Annotated[

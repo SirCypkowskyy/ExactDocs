@@ -28,8 +28,7 @@ def run_local[T](work: Coroutine[object, object, T]) -> T:
     try:
         return asyncio.run(work)
     except StartupError as exc:
-        message = f"exactdocs: {exc}"
-        raise SystemExit(message) from exc
+        raise SystemExit(local_error(exc)) from exc
     except ValidationError as exc:
         # Pydantic's message would echo the rejected password; say only what is wrong.
         fields = ", ".join(str(error["loc"][0]) for error in exc.errors())
@@ -39,8 +38,7 @@ def run_local[T](work: Coroutine[object, object, T]) -> T:
         )
         raise SystemExit(message) from None
     except DomainError as exc:
-        message = f"exactdocs: {exc}"
-        raise SystemExit(message) from exc
+        raise SystemExit(local_error(exc)) from exc
 
 
 def build_container(settings: Settings) -> Container:
@@ -58,5 +56,16 @@ def build_container(settings: Settings) -> Container:
     try:
         return Container.build(settings)
     except StartupError as exc:
-        message = f"exactdocs: {exc}"
-        raise SystemExit(message) from exc
+        raise SystemExit(local_error(exc)) from exc
+
+
+def local_error(exc: Exception) -> str:
+    """Format the diagnostic for a local command failure.
+
+    Args:
+        exc: The startup or domain failure.
+
+    Returns:
+        The failure message.
+    """
+    return f"exactdocs: {exc}"

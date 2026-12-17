@@ -1,4 +1,4 @@
-"""Server commands."""
+"""Serve HTTP or stdio after checking the instance can start."""
 
 import asyncio
 from typing import Annotated
@@ -6,13 +6,11 @@ from typing import Annotated
 import uvicorn
 from cyclopts import Parameter
 
-from exactdocs.bootstrap.cli.commands.registry import app
-from exactdocs.bootstrap.cli.commands.runtime import build_container
-from exactdocs.bootstrap.cli.constants import (
-    SHUTDOWN_GRACE_SECONDS,
-)
-from exactdocs.bootstrap.container import ReadOnlyContainer
+from exactdocs.bootstrap.cli.commands.local.runtime import build_container, local_error
+from exactdocs.bootstrap.cli.constants import SHUTDOWN_GRACE_SECONDS
+from exactdocs.bootstrap.container import Container, ReadOnlyContainer
 from exactdocs.bootstrap.errors import StartupError
+from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.mcp import build_stdio_mcp
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.telemetry.setup import start_telemetry
@@ -20,7 +18,6 @@ from exactdocs.ingestion.adapters.driven.git_cli import GitCli
 from exactdocs.ingestion.errors import GitNotInstalledError
 
 
-@app.command
 def serve(
     *,
     stdio: Annotated[
@@ -89,8 +86,7 @@ async def _serve_stdio(settings: Settings) -> None:
         async with container.running():  # no worker, no migration: the HTTP server owns both
             await build_stdio_mcp(container).run_stdio_async(show_banner=False)
     except StartupError as exc:
-        message = f"exactdocs: {exc}"
-        raise SystemExit(message) from exc
+        raise SystemExit(local_error(exc)) from exc
 
 
 def _check_startup(settings: Settings) -> None:
@@ -111,3 +107,12 @@ def _check_startup(settings: Settings) -> None:
         )
         raise SystemExit(message) from exc
     build_container(settings)  # opens no connection, so there is nothing to release
+
+
+def asgi_app() -> object:
+    """Build the HTTP app in the serving process.
+
+    Returns:
+        The configured server application.
+    """
+    return create_app(Container.build(Settings()))

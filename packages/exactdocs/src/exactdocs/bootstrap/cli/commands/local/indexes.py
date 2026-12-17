@@ -1,4 +1,4 @@
-"""Indexes commands."""
+"""Reindex stored chunks and check or rebuild external indexes."""
 
 import sys
 import time
@@ -6,13 +6,14 @@ from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Annotated
 
-from cyclopts import App, Parameter
+from cyclopts import Parameter
 
-from exactdocs.bootstrap.cli.commands.registry import app
-from exactdocs.bootstrap.cli.commands.runtime import build_container, run_local
-from exactdocs.bootstrap.cli.constants import (
-    EXIT_FAILED,
+from exactdocs.bootstrap.cli.commands.local.runtime import (
+    build_container,
+    local_error,
+    run_local,
 )
+from exactdocs.bootstrap.cli.constants import EXIT_FAILED
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.settings import Settings
@@ -25,7 +26,6 @@ from exactdocs.retrieval.dtos import (
 )
 
 
-@app.command
 def reindex() -> None:
     """Rebuild the search index from the stored chunks; a running server keeps answering.
 
@@ -51,12 +51,6 @@ def reindex() -> None:
     )
 
 
-index = App(
-    name="index",
-    help="External search and vector indexes (local: reads this server's settings and database).",
-)
-app.command(index)
-
 type LibraryScope = Annotated[
     str | None, Parameter(help="Only this library (/owner/repo); every library by default.")
 ]
@@ -65,7 +59,6 @@ type VersionScope = Annotated[
 ]
 
 
-@index.command(name="check")
 def index_check(*, library: LibraryScope = None, version: VersionScope = None) -> None:
     """Compare the external search and vector backends with the stored chunks; list the drift.
 
@@ -124,7 +117,6 @@ async def _index_check(settings: Settings, scope: ExternalIndexScope) -> IndexDr
         return await container.retrieval.check_external_indexes(scope)
 
 
-@index.command(name="rebuild")
 def index_rebuild(*, library: LibraryScope = None, version: VersionScope = None) -> None:
     """Write the stored chunks and vectors to the external backends again; a server keeps serving.
 
@@ -204,5 +196,4 @@ async def _started(container: Container) -> AsyncGenerator[None]:
         async with container.running(jobs=False):  # migrates first, as `serve` would
             yield
     except StartupError as exc:
-        message = f"exactdocs: {exc}"
-        raise SystemExit(message) from exc
+        raise SystemExit(local_error(exc)) from exc

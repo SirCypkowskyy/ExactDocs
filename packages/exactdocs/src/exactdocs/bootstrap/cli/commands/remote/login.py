@@ -1,37 +1,27 @@
-"""Login commands."""
+"""Sign in and manage credentials stored on this machine."""
 
-import getpass
 import os
 import sys
-from collections.abc import AsyncGenerator
-from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from cyclopts import Parameter
 from cyclopts.validators import Number
 
-from exactdocs.bootstrap.cli import library as lib
 from exactdocs.bootstrap.cli.client import (
-    ApiClient,
     ClientConfig,
     ClientError,
     config_path,
     forget,
     machine_name,
     normalize_url,
-    resolve_url,
     store,
 )
-from exactdocs.bootstrap.cli.commands.registry import app
-from exactdocs.bootstrap.cli.commands.remote.options import call_remote
-from exactdocs.bootstrap.cli.constants import (
-    DEFAULT_TOKEN_DAYS,
-)
-from exactdocs.bootstrap.cli.library import exit_code
+from exactdocs.bootstrap.cli.commands.remote import client
+from exactdocs.bootstrap.cli.commands.remote.client import call_remote, read_login
+from exactdocs.bootstrap.cli.constants import DEFAULT_TOKEN_DAYS
 
 
-@app.command
 def login(
     url: str | None = None,
     *,
@@ -103,10 +93,10 @@ def login(
         Raises:
             ClientError: There is no username or password to read.
         """
-        async with ApiClient(server, token) as api:
+        async with client.ApiClient(server, token) as api:
             if token is None:
                 try:
-                    user, password = _read_login(username, password_stdin=password_stdin)
+                    user, password = read_login(username, password_stdin=password_stdin)
                 except EOFError, KeyboardInterrupt:
                     message = "no username or password to read"
                     raise ClientError(message) from None
@@ -128,31 +118,6 @@ def login(
     sys.stdout.write(f"Logged in to {server} with {label}; credentials stored in {path}.\n")
 
 
-def _read_login(username: str | None, *, password_stdin: bool) -> tuple[str, str]:
-    """Read the username (unless given) and the password, never echoing the password.
-
-    Args:
-        username: The ``--username`` flag; asked for when ``None``.
-        password_stdin: Read the password from one line of stdin instead of prompting.
-
-    Returns:
-        The username and the password.
-
-    Raises:
-        EOFError: Stdin is empty, or is not a terminal to prompt on.
-    """
-    name = username if username is not None else input("Username: ")
-    if password_stdin:
-        line = sys.stdin.readline()
-        if not line:
-            raise EOFError
-        return name, line.rstrip("\r\n")
-    if not sys.stdin.isatty():
-        raise EOFError
-    return name, getpass.getpass("Password: ")
-
-
-@app.command
 def logout() -> None:
     """Forget the stored credentials (the token stays valid until revoked in the web UI)."""
     removed = forget(config_path())
@@ -162,72 +127,3 @@ def logout() -> None:
         if removed
         else "Not logged in.\n"
     )
-
-
-@asynccontextmanager
-async def session(
-    url: str | None, username: str | None, *, password_stdin: bool
-) -> AsyncGenerator[ApiClient]:
-    """Yield a client signed in with a password (a session), for what a token may not do.
-
-    Setting a repository credential and managing tokens need a session: a leaked token must not
-    be able to mint a successor or replace a stored credential (identity's token routes).
-
-    Args:
-        url: The ``--url`` flag, if given.
-        username: Who signs in; asked for when ``None``.
-        password_stdin: Read the password from one line of stdin instead of prompting.
-
-    Yields:
-        The signed-in client; the session ends when the block does.
-
-    Raises:
-        ClientError: There is no username or password to read.
-    """
-    server = resolve_url(url=url)
-    try:
-        user, password = _read_login(username, password_stdin=password_stdin)
-    except EOFError, KeyboardInterrupt:
-        message = "no username or password to read"
-        raise ClientError(message) from None
-    async with ApiClient(server) as api:
-        await api.sign_in(user, password)
-        try:
-            yield api
-        finally:
-            await api.sign_out()
-
-
-def read_credential(
-    git_token_file: str | None, ssh_key: str | None, git_user: str | None
-) -> dict | None:
-    """Read a repository credential from files (never from the command line).
-
-    Args:
-        git_token_file: File holding an access token for a private https repository.
-        ssh_key: File holding an SSH deploy key.
-        git_user: User name that goes with the token.
-
-    Returns:
-        The API's ``credential`` object, or ``None`` when no file is given.
-
-    Raises:
-        UsageError: Both a token file and a key are given (caught: the process ends).
-        SystemExit: The credential cannot be used, or both files are given.
-    """
-    path = git_token_file or ssh_key
-    try:
-        if git_token_file and ssh_key:
-            message = "give --git-token-file or --ssh-key, not both"
-            raise lib.UsageError(message)
-        secret = lib.read_secret(path) if path else None
-    except ClientError as exc:
-        sys.stderr.write(f"exactdocs: {exc}\n")
-        raise SystemExit(exit_code(exc)) from None
-    if secret is None:
-        return None
-    if git_token_file:
-        return {"kind": "token", "token": secret.strip()} | (
-            {"username": git_user} if git_user else {}
-        )
-    return {"kind": "ssh_key", "private_key": secret}

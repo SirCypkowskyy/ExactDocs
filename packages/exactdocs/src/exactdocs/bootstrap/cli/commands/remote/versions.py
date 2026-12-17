@@ -1,18 +1,16 @@
-"""Versions commands."""
+"""Add, sync and remove library versions."""
 
 import sys
 from typing import Annotated
 
-from cyclopts import App, Parameter
+from cyclopts import Parameter
 
 from exactdocs.bootstrap.cli import library as lib
 from exactdocs.bootstrap.cli.client import (
     ApiClient,
     ClientError,
 )
-from exactdocs.bootstrap.cli.commands.registry import app
-from exactdocs.bootstrap.cli.commands.remote.login import read_credential, session
-from exactdocs.bootstrap.cli.commands.remote.options import (
+from exactdocs.bootstrap.cli.commands.remote.client import (
     CredentialTokenOption,
     JsonOption,
     PasswordStdin,
@@ -23,18 +21,16 @@ from exactdocs.bootstrap.cli.commands.remote.options import (
     WaitTimeout,
     api_client,
     call_remote,
+    client_error,
+    password_session,
+    read_credential,
 )
 from exactdocs.bootstrap.cli.constants import (
     EXIT_FAILED,
     EXIT_USAGE,
 )
-from exactdocs.bootstrap.cli.library import exit_code
-
-version = App(name="version", help="Versions of a library.")
-app.command(version)
 
 
-@version.command(name="add")
 def version_add(
     library: str,
     ref: str,
@@ -93,13 +89,12 @@ def version_add(
             async with api_client(url, token) as api:
                 await go(api)
         else:
-            async with session(url, username, password_stdin=password_stdin) as api:
+            async with password_session(url, username, password_stdin=password_stdin) as api:
                 await go(api)
 
     call_remote(work())
 
 
-@app.command
 def sync(
     library: str,
     *,
@@ -154,7 +149,6 @@ def sync(
     call_remote(work())
 
 
-@app.command
 def remove(
     target: str,
     *,
@@ -186,8 +180,7 @@ def remove(
             sys.stderr.flush()
             answer = sys.stdin.readline()
         except ClientError as exc:
-            sys.stderr.write(f"exactdocs: {exc}\n")
-            raise SystemExit(exit_code(exc)) from None
+            raise SystemExit(client_error(exc)) from None
         except KeyboardInterrupt:
             answer = ""
         if answer.strip().lower() not in {"y", "yes"}:
@@ -198,37 +191,5 @@ def remove(
         """Remove the target."""
         async with api_client(url, token) as api:
             await lib.remove(api, target, as_json=json_output)
-
-    call_remote(work())
-
-
-jobs = App(name="jobs", help="Background jobs: imports, syncs, re-processing, embedding.")
-app.command(jobs)
-
-
-@jobs.command(name="cancel")
-def jobs_cancel(
-    job_id: str,
-    *,
-    json_output: JsonOption = False,
-    url: UrlOption = None,
-    token: TokenOption = None,
-) -> None:
-    """Cancel a queued or running job (needs the contributor role on its library).
-
-    A queued job never starts; a running one stops after the step it is running (an embedding
-    after the batch in flight), keeping what it finished.
-
-    Args:
-        job_id: The job's ID (the web UI and `--json` output show it).
-        json_output: Print JSON for scripts.
-        url: Server URL (default: EXACTDOCS_URL, config).
-        token: ExactDocs API token (default: EXACTDOCS_TOKEN, config); not a git token.
-    """
-
-    async def work() -> None:
-        """Cancel the job."""
-        async with api_client(url, token) as api:
-            await lib.cancel_job(api, job_id, as_json=json_output)
 
     call_remote(work())

@@ -5,6 +5,7 @@ import io
 import pytest
 
 from exactdocs.bootstrap.cli import commands
+from exactdocs.bootstrap.cli.commands.local import server as command_server
 from exactdocs.identity.adapters.driven.memory import InMemoryFailedSignInLog
 
 GOOD = "correct horse battery staple"
@@ -142,9 +143,9 @@ def test_serve_runs_one_process_even_when_web_concurrency_asks_for_more(
     """Jobs, their recovery and the tag lock assume one process (docs/architecture/jobs/)."""
     started: dict[str, object] = {}
     monkeypatch.setenv("WEB_CONCURRENCY", "4")
-    monkeypatch.setattr(commands.local.server, "_check_startup", lambda _settings: None)
+    monkeypatch.setattr(command_server, "_check_startup", lambda _settings: None)
     monkeypatch.setattr(
-        commands.local.server.uvicorn, "run", lambda *_args, **kwargs: started.update(kwargs)
+        command_server.uvicorn, "run", lambda *_args, **kwargs: started.update(kwargs)
     )
 
     commands.app(["serve"], exit_on_error=False, result_action="return_value")
@@ -159,9 +160,9 @@ def test_serve_on_postgresql_lets_web_concurrency_decide_and_bounds_shutdown(
     """On PostgreSQL each worker is a process of its own (#103); a stop must not hang."""
     started: dict[str, object] = {}
     monkeypatch.setenv("EXACTDOCS_DATABASE_URL", "postgresql://u:p@db/x")
-    monkeypatch.setattr(commands.local.server, "_check_startup", lambda _settings: None)
+    monkeypatch.setattr(command_server, "_check_startup", lambda _settings: None)
     monkeypatch.setattr(
-        commands.local.server.uvicorn, "run", lambda *_args, **kwargs: started.update(kwargs)
+        command_server.uvicorn, "run", lambda *_args, **kwargs: started.update(kwargs)
     )
 
     commands.app(["serve"], exit_on_error=False, result_action="return_value")

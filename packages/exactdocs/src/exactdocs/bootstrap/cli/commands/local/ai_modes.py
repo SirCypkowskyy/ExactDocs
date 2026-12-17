@@ -1,13 +1,12 @@
-"""Modes commands."""
+"""List and change retrieval mode permissions."""
 
 import sys
 from typing import Annotated
 
-from cyclopts import App, Parameter
+from cyclopts import Parameter
 from pydantic import ValidationError
 
-from exactdocs.bootstrap.cli.commands.local.models import ai
-from exactdocs.bootstrap.cli.commands.runtime import build_container, run_local
+from exactdocs.bootstrap.cli.commands.local.runtime import build_container, run_local
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.dtos import (
     ListModeRulesQuery,
@@ -17,12 +16,6 @@ from exactdocs.retrieval.dtos import (
     SaveModeRuleCommand,
 )
 from exactdocs.retrieval.models import ModeRuleKind, RetrievalMode
-
-ai_modes = App(
-    name="modes",
-    help="Which retrieval modes each account role and group may use (local: opens the database).",
-)
-ai.command(ai_modes)
 
 ModeRole = Annotated[
     str | None, Parameter(name="--role", help="The account role the rule is for: admin or user.")
@@ -56,7 +49,6 @@ def _mode_subject(role: str | None, group: str | None) -> tuple[ModeRuleKind, st
     return (ModeRuleKind.ROLE, role) if role is not None else (ModeRuleKind.GROUP, group or "")
 
 
-@ai_modes.command(name="list")
 def ai_modes_list() -> None:
     """Print each mode's state on this instance and the mode rules in force.
 
@@ -80,7 +72,6 @@ def ai_modes_list() -> None:
         )
 
 
-@ai_modes.command(name="allow", usage="Usage: exactdocs ai modes allow [OPTIONS] MODE...")
 def ai_modes_allow(
     *mode: Annotated[
         str,
@@ -114,7 +105,6 @@ def ai_modes_allow(
     sys.stdout.write(f"The {kind.value} {subject!r} may use: {modes}.\n")
 
 
-@ai_modes.command(name="reset")
 def ai_modes_reset(*, role: ModeRole = None, group: ModeGroup = None) -> None:
     """Remove the mode rule of a role or a group, so it no longer limits anyone.
 

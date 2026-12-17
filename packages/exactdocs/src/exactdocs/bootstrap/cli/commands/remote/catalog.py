@@ -1,4 +1,4 @@
-"""Catalog commands."""
+"""Add libraries and search the catalog and its documentation."""
 
 import sys
 from typing import Annotated
@@ -10,9 +10,7 @@ from exactdocs.bootstrap.cli.client import (
     ApiClient,
     ClientError,
 )
-from exactdocs.bootstrap.cli.commands.registry import app
-from exactdocs.bootstrap.cli.commands.remote.login import read_credential, session
-from exactdocs.bootstrap.cli.commands.remote.options import (
+from exactdocs.bootstrap.cli.commands.remote.client import (
     CredentialTokenOption,
     JsonOption,
     PasswordStdin,
@@ -23,14 +21,13 @@ from exactdocs.bootstrap.cli.commands.remote.options import (
     WaitTimeout,
     api_client,
     call_remote,
+    client_error,
+    password_session,
+    read_credential,
 )
-from exactdocs.bootstrap.cli.constants import (
-    EXIT_USAGE,
-)
-from exactdocs.bootstrap.cli.library import exit_code
+from exactdocs.bootstrap.cli.constants import EXIT_USAGE
 
 
-@app.command
 def add(
     git_url: str,
     *,
@@ -97,8 +94,7 @@ def add(
     try:  # before any request or password prompt, so a dry run catches a bad rule too
         lib.parse_tag_rules(tag_rule or ())
     except ClientError as exc:
-        sys.stderr.write(f"exactdocs: {exc}\n")
-        raise SystemExit(exit_code(exc)) from None
+        raise SystemExit(client_error(exc)) from None
 
     async def go(api: ApiClient) -> None:
         """Preview the import, or add the library.
@@ -137,13 +133,12 @@ def add(
             async with api_client(url, token) as api:
                 await go(api)
         else:
-            async with session(url, username, password_stdin=password_stdin) as api:
+            async with password_session(url, username, password_stdin=password_stdin) as api:
                 await go(api)
 
     call_remote(work())
 
 
-@app.command
 def libraries(
     *, json_output: JsonOption = False, url: UrlOption = None, token: TokenOption = None
 ) -> None:
@@ -163,7 +158,6 @@ def libraries(
     call_remote(work())
 
 
-@app.command(usage="Usage: exactdocs library [OPTIONS] NAME [QUERY...]")
 def library(
     name: Annotated[str, Parameter(help="Library name to look for, e.g. react.")],
     /,
@@ -192,7 +186,6 @@ def library(
     call_remote(work())
 
 
-@app.command(usage="Usage: exactdocs docs [OPTIONS] LIBRARY-ID QUERY...")
 def docs(
     library_id: Annotated[
         str,

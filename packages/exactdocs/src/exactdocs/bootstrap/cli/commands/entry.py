@@ -1,8 +1,8 @@
 """``exactdocs`` command line."""
 
+from importlib import import_module
+
 from exactdocs.bootstrap.cli.commands.registry import app
-from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.network.outbound import publish as publish_outbound
 from exactdocs.bootstrap.settings import Settings
 
@@ -13,7 +13,8 @@ def asgi_app() -> object:
     Returns:
         The app.
     """
-    return create_app(Container.build(Settings()))
+    server = import_module("exactdocs.bootstrap.cli.commands.local.server")
+    return server.asgi_app()
 
 
 def _publish_outbound() -> None:
