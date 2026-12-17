@@ -33,6 +33,7 @@
 | [PostgreSQL scenarios on changes to packages](postgres-on-prs.md) | Twelve run in CI |
 | [Closed value sets are types](closed-value-sets.md) | `StrEnum`, not a documented `str` |
 | [Bootstrap's constants live with their subpackage](bootstrap-constants.md) | One `constants.py` per bootstrap subpackage, no re-exports |
+| [Retrieval's build takes records and delegates to sub-builders](retrieval-sub-builders.md) | Why `RetrievalModule.build` takes six records, how to add a sub-builder, and how they count for builder-origins |
 
 ## All decisions
 

@@ -51,7 +51,13 @@ from exactdocs.retrieval.models import (
     RoleSource,
     ThinkingLevel,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+)
 from exactdocs.retrieval.ports.driven import LibraryModes, Reranker, RoleThinkingLevels
 from exactdocs.retrieval.use_cases import AiProviders
 from exactdocs.retrieval.use_cases._providers._binding._resolve import bind_role
@@ -151,18 +157,20 @@ def _world(roles: InstanceRoles) -> World:
         version_count=1,
     )
     module = RetrievalModule.build(
-        searchable=_NoVersions(),
-        libraries=InMemoryLibraries(libraries=[library]),
-        defaults=InMemoryDefaultVersions(),
-        manifests=_NoVersions(),
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=modes,
-        configured_profiles=(CORP,),
-        instance_roles=roles,
-        models=factory,
-        thinking_levels=levels,
+        catalog=CatalogReads(
+            searchable=_NoVersions(),
+            libraries=InMemoryLibraries(libraries=[library]),
+            defaults=InMemoryDefaultVersions(),
+            manifests=_NoVersions(),
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=modes),
+        providers=ModelProviders(
+            configured_profiles=(CORP,),
+            instance_roles=roles,
+            models=factory,
+            thinking_levels=levels,
+        ),
     )
     return World(module=module, factory=factory, modes=modes, levels=levels)
 

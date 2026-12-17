@@ -12,6 +12,22 @@ Docs: [AI retrieval](https://sircypkowskyy.github.io/ExactDocs/architecture/ai-r
 [Embeddings](https://sircypkowskyy.github.io/ExactDocs/architecture/embeddings/).
 """
 
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    Agents,
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+    Spending,
+)
 
-__all__ = ["RetrievalModule"]
+__all__ = [
+    "Agents",
+    "CatalogReads",
+    "IndexStores",
+    "ModelProviders",
+    "RetrievalModule",
+    "SearchPolicy",
+    "Spending",
+]

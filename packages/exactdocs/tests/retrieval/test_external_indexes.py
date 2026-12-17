@@ -50,7 +50,7 @@ from exactdocs.retrieval.models import (
     TagFilter,
     TextQuery,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import CatalogReads, IndexStores, RetrievalModule, SearchPolicy
 from exactdocs.retrieval.use_cases import ExternalIndexes, ExternalVectorIndex
 
 T0 = datetime(2026, 11, 22, 12, 0, tzinfo=UTC)
@@ -202,20 +202,24 @@ def _world(*, vectors: bool = False) -> World:
     search, vector_backend = Flaky(), InMemoryVectorBackend()
     store = InMemoryVectorIndex(chunks=chunks)
     module = RetrievalModule.build(
-        searchable=catalog,
-        libraries=InMemoryLibraries(),
-        defaults=InMemoryDefaultVersions(),
-        manifests=catalog,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=InMemoryLibraryModes(),
+        catalog=CatalogReads(
+            searchable=catalog,
+            libraries=InMemoryLibraries(),
+            defaults=InMemoryDefaultVersions(),
+            manifests=catalog,
+        ),
+        stores=IndexStores(
+            chunks=chunks,
+            search=index,
+            maintenance=index,
+            vectors=store,
+            search_backend=search,
+            vector_backend=vector_backend if vectors else None,
+            stored_vectors=store if vectors else None,
+            external_retry_seconds=0,
+        ),
+        policy=SearchPolicy(library_modes=InMemoryLibraryModes()),
         clock=clock,
-        vectors=store,
-        search_backend=search,
-        vector_backend=vector_backend if vectors else None,
-        stored_vectors=store if vectors else None,
-        external_retry_seconds=0,
     )
     return World(module, chunks, catalog, clock, search, vector_backend, store)
 
@@ -362,14 +366,14 @@ async def test_without_backends_there_is_nothing_to_check_or_rebuild() -> None:
     chunks = InMemoryChunkRepository()
     index = InMemorySearchIndex(chunks=chunks)
     module = RetrievalModule.build(
-        searchable=Catalog(),
-        libraries=InMemoryLibraries(),
-        defaults=InMemoryDefaultVersions(),
-        manifests=Catalog(),
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=InMemoryLibraryModes(),
+        catalog=CatalogReads(
+            searchable=Catalog(),
+            libraries=InMemoryLibraries(),
+            defaults=InMemoryDefaultVersions(),
+            manifests=Catalog(),
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=InMemoryLibraryModes()),
     )
 
     drift = await module.check_external_indexes(ExternalIndexScope())

@@ -93,7 +93,7 @@ Each mode is a `RetrievalPipeline` driven port: `run(PipelineRequest) -> Pipelin
 version goes in; hits and the mode that really answered come out, with a `fallback_reason` when a
 cheaper one did.
 
-- `RetrievalModule.build` registers `Bm25Pipeline` and any further pipelines it is given.
+- `RetrievalModule.build` registers `Bm25Pipeline` and any further pipelines its `SearchPolicy` gives.
 - `RetrievalModes` (in `use_cases`):
     1. asks the `ModelRoles` port which roles the searched library may use (per library: one with AI
        off has none);

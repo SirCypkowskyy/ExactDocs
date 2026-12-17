@@ -27,7 +27,7 @@ from exactdocs.retrieval.models import (
     SearchableVersion,
     SourceHost,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import CatalogReads, IndexStores, RetrievalModule, SearchPolicy
 from exactdocs.retrieval.use_cases._name_match import name_match, rank_matches
 
 
@@ -163,14 +163,14 @@ async def world(
     versions = OneVersionEach(docs)
     index = InMemorySearchIndex(chunks=chunks)
     module = RetrievalModule.build(
-        searchable=versions,
-        defaults=InMemoryDefaultVersions(),
-        libraries=InMemoryLibraries(libraries=libraries),
-        manifests=versions,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=InMemoryLibraryModes(),
+        catalog=CatalogReads(
+            searchable=versions,
+            defaults=InMemoryDefaultVersions(),
+            libraries=InMemoryLibraries(libraries=libraries),
+            manifests=versions,
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=InMemoryLibraryModes()),
     )
     for library, articles in docs.items():
         await module.index_manifest(

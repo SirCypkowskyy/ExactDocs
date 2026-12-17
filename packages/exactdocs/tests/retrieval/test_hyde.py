@@ -81,7 +81,15 @@ from exactdocs.retrieval.models import (
     ThinkingLevel,
     identifier_tokens,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    Agents,
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+    Spending,
+)
 from exactdocs.retrieval.ports.driven import (
     HypotheticalAnswerCache,
     HypotheticalAnswers,
@@ -394,34 +402,43 @@ def _world(
     tracer = RecordingTracer()
     modes = InMemoryLibraryModes()
     module = RetrievalModule.build(
-        searchable=catalog,
-        libraries=InMemoryLibraries(),
-        defaults=InMemoryDefaultVersions(),
-        manifests=catalog,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=modes,
-        configured_profiles=[CORP, BOX],
-        instance_roles=InstanceRoles(
-            embedding=ModelRef(profile=embedding_profile, model="e"), llm=WRITER
+        catalog=CatalogReads(
+            searchable=catalog,
+            libraries=InMemoryLibraries(),
+            defaults=InMemoryDefaultVersions(),
+            manifests=catalog,
+            article_titles=catalog,
         ),
-        models=Factory(llm=llm),
-        instance_mode=instance,
+        stores=IndexStores(
+            chunks=chunks,
+            search=index,
+            maintenance=index,
+            vectors=InMemoryVectorIndex(chunks=chunks),
+        ),
+        policy=SearchPolicy(library_modes=modes, instance_mode=instance),
+        providers=ModelProviders(
+            configured_profiles=[CORP, BOX],
+            instance_roles=InstanceRoles(
+                embedding=ModelRef(profile=embedding_profile, model="e"), llm=WRITER
+            ),
+            models=Factory(llm=llm),
+            embedding_models=models,
+        ),
+        spending=Spending(
+            spend=ledger,
+            price_overrides={str(WRITER): ModelPrice(input_usd_per_million=1.0)},
+            budgets=budgets,
+            call_rates=InMemoryCallRates(),
+        ),
+        agents=Agents(
+            hypotheses=writer or PydanticAiHypotheticalAnswers(ledger=ledger),
+            hypothesis_cache=store,
+            hyde_timeout=hyde_timeout,
+            hyde_cache_key=KEY,
+            hyde_cache_ttl=timedelta(days=30),
+        ),
         clock=clock,
         tracer=tracer,
-        vectors=InMemoryVectorIndex(chunks=chunks),
-        embedding_models=models,
-        article_titles=catalog,
-        spend=ledger,
-        price_overrides={str(WRITER): ModelPrice(input_usd_per_million=1.0)},
-        budgets=budgets,
-        call_rates=InMemoryCallRates(),
-        hypotheses=writer or PydanticAiHypotheticalAnswers(ledger=ledger),
-        hypothesis_cache=store,
-        hyde_timeout=hyde_timeout,
-        hyde_cache_key=KEY,
-        hyde_cache_ttl=timedelta(days=30),
     )
     return World(
         module=module,

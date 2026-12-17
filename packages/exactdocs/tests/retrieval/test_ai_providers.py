@@ -66,7 +66,13 @@ from exactdocs.retrieval.models import (
     SpendWindow,
     ThinkingLevel,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+)
 from exactdocs.retrieval.ports.driven import LibraryModes, ProviderProfiles
 from exactdocs.retrieval.use_cases import AiProviders, ListProvidersUseCase
 from exactdocs.retrieval.use_cases._providers._binding._resolve import bind_role
@@ -600,20 +606,21 @@ def _world(
         version_count=1,
     )
     module = RetrievalModule.build(
-        searchable=_NoVersions(),
-        libraries=InMemoryLibraries(libraries=[library]),
-        defaults=InMemoryDefaultVersions(),
-        manifests=_NoVersions(),
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=modes,
-        configured_profiles=configured,
-        stored_profiles=stored,
-        instance_roles=roles or InstanceRoles(),
-        models=factory,
-        secret_box=box,
-        pipelines={RetrievalMode.HYBRID: hybrid},
+        catalog=CatalogReads(
+            searchable=_NoVersions(),
+            libraries=InMemoryLibraries(libraries=[library]),
+            defaults=InMemoryDefaultVersions(),
+            manifests=_NoVersions(),
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=modes, pipelines={RetrievalMode.HYBRID: hybrid}),
+        providers=ModelProviders(
+            configured_profiles=configured,
+            stored_profiles=stored,
+            instance_roles=roles or InstanceRoles(),
+            models=factory,
+            secret_box=box,
+        ),
     )
     return World(module=module, factory=factory, stored=stored, modes=modes, hybrid=hybrid)
 
@@ -1021,14 +1028,14 @@ def test_module_uses_the_same_defaults_as_direct_provider_construction() -> None
     chunks = InMemoryChunkRepository()
     index = InMemorySearchIndex(chunks=chunks)
     module = RetrievalModule.build(
-        searchable=_NoVersions(),
-        libraries=InMemoryLibraries(),
-        defaults=InMemoryDefaultVersions(),
-        manifests=_NoVersions(),
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=modes,
+        catalog=CatalogReads(
+            searchable=_NoVersions(),
+            libraries=InMemoryLibraries(),
+            defaults=InMemoryDefaultVersions(),
+            manifests=_NoVersions(),
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=modes),
     )
 
     assert isinstance(module.administration.list_providers, ListProvidersUseCase)
