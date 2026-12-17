@@ -634,7 +634,7 @@ def is_restructuredtext(path: str) -> bool:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class IncludeRefused:
-    """A file a reStructuredText include names that is not read, and why."""
+    """A file requested by a markup include and the reason it could not be read."""
 
     reason: str
     """Why, in words for users (``not in the imported files``, ``too large``...)."""
