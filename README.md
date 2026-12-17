@@ -193,14 +193,15 @@ docs of Starlette, Pydantic, TanStack Query, Zod and Electron, at three pinned v
 when the runs below were recorded, 501 now. With no model at all, BM25 puts a section that
 answers first for 70.8% of the 267 answerable questions and in the top 5 for 91.4%, at 120 ms
 p95 on 2 vCPUs. Hybrid search on a small local embedding model (bge-small) reaches 76.4% and
-93.3%. Of the hosted models only two rerankers have run: on the golden set's held-out part,
-Jina's `jina-reranker-v3` and an LLM judge both put a section that answers in the top 5 for
-97.7%. Hosted embedding models, HyDE and agentic search are not measured yet. In the
+93.3%. Of the hosted models only two rerankers have run, on the 133 answerable questions of the
+golden set's held-out part: over BM25, Jina's `jina-reranker-v3` and an LLM judge both put a
+section that answers in the top 5 for 97.7%, 4.5 points above BM25's 93.2% on the same
+questions. Hosted embedding models, HyDE and agentic search are not measured yet. In the
 [agent benchmark](docs/benchmark/agent/index.md) (60 questions, two open-weight models on Ollama Cloud,
-an LLM judge not yet checked against people), an agent with the ExactDocs MCP tools answered 76.7%
-(`gpt-oss:120b`) and 95.0% (`kimi-k3`) of the questions right, judged on the facts each question
-asks for, against 23.3% and 53.3% from memory, and 3 of its 120 answers held only for another
-version, against 22 from memory. Against Grounded Docs
+an LLM judge not yet checked against people), the judge checks each answer for the facts its
+question asks for. An agent with the ExactDocs MCP tools answered 76.7% (`gpt-oss:120b`) and
+95.0% (`kimi-k3`) of the questions right, against 23.3% and 53.3% from memory, and 3 of its 120
+answers held only for another version, against 22 from memory. Against Grounded Docs
 3.4.1 on the same questions, BM25 is ahead of its full-text search (recall@5 91.4% against 83.5%)
 and shows no significant difference from its `bge-small` search (87.3%, p 0.073), and in the
 agent benchmark the two are level;
