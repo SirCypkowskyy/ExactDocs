@@ -7,8 +7,15 @@
       result. Every one stays at or under 15 inputs and 15 origins.
     - A sub-builder is a real seam: one topic, an honest name, its own measured origins. A
       helper that only moves constructors out of sight is not one.
-    - Neither the build nor `Foundation.build` names a use case or a driven port, so moving
-      use cases (#878) or splitting the ports (#881) changes only the sub-builders.
+    - The two composers name little besides records and sub-builders. `RetrievalModule.build`
+      names the six records, the six sub-builders, `Clock` and the `SearchTracer` port.
+      `Foundation.build` names the six records, its five shared sub-builders, `Clock` and
+      `SearchTracer`, and builds `UntracedSearches` and `SystemClock`. Moving the use cases
+      (#878) changes the topic sub-builders and, for `UntracedSearches`, `Foundation.build`.
+      Splitting the ports (#881) changes the builders listed under [How sub-builders interact
+      with builder-origins](#how-sub-builders-interact-with-builder-origins).
+    - The records are pinned by a test: six of them, 15 fields at most, each filled by one
+      function. `Agents` is at 15, so the next agent setting needs a new record.
 
 | | |
 |---|---|
@@ -56,8 +63,9 @@ exported from `exactdocs.retrieval`:
 | `Agents` | The explorer, the answering agent, HyDE's writer, their limits and their answer caches |
 
 Every old argument is a field of exactly one record, under the same name, with the same
-default. `agent_cache_scope` became `Literal["library", "caller"]`, the type the settings
-already used. `clock` and `tracer` stay loose: most tests pass one of them and nothing else.
+default, except `agent_cache_scope`. It became `AgentCacheAudience`, a `Literal["library",
+"caller"]` alias in `retrieval.models` that the settings (`[ai.agentic_cache] scope`) and
+`AgentAnswerCaching.audience` now share, and its description was reworded to fit the field. `clock` and `tracer` stay loose: most tests pass one of them and nothing else.
 
 A record groups the adapters one caller supplies together. Grouping them was the only way to
 keep the build's signature from naming every port: the origins rule counts annotations. The
@@ -128,12 +136,19 @@ ports so a builder names fewer modules is the device rule 5 rules out.
   a class only inside the builder's own module, so the ports a record's fields name count for
   no builder. This is the one place the change lowers a count without moving the dependency
   into a measured builder, and the reason records are limited to one group of adapters, 15
-  fields at most, named for what they hold.
-- The composers name records and sub-builders only. Moving a use case changes the origins of
-  the one sub-builder that builds it. Splitting a port module changes the origins of the
-  sub-builders that name a port in their own code (`Backends.build`, `Caches.build`,
-  `built_pipelines`), and of `ReadSide.build` and `Container.build`, which name ports in their
-  signatures.
+  fields at most, named for what they hold. `tests/architecture/test_retrieval_records.py`
+  holds those limits until the metric counts the ports a builder reads through a record's
+  fields (#980). `Searches.build` shows the size of the gap: it reads eleven driven ports
+  through record fields and measures 4 origins.
+- Moving a use case changes the origins of the sub-builder that builds it, and of
+  `Foundation.build` for `UntracedSearches`. Splitting a port module changes the origins of
+  every builder that names a port, in its code or its signature:
+    - in retrieval: `RetrievalModule.build` and `Foundation.build` (`SearchTracer`),
+      `Backends.build`, `Caches.build`, `built_pipelines` and `retrieval_modes`;
+    - in bootstrap: `agents`, `search_policy` and `model_providers` in
+      `_retrieval_inputs.py`, `ReadSide.build` and `Container.build`.
+
+  The records' own modules name ports too, but classes are not measured.
 
 ## Measured
 
@@ -153,7 +168,7 @@ change:
 
 `ReadSide.build` goes over with the #881 split because its own signature names six ports for
 tests and the eval suite. `Container.build` names the same ports and would rise from 20 to 23
-origins. Grouping those stand-ins is a separate change.
+origins. Grouping those stand-ins is #977.
 
 ## Consequences
 
@@ -161,8 +176,11 @@ origins. Grouping those stand-ins is a separate change.
   policy=SearchPolicy(library_modes=...))`. Every test that built the module was rewritten
   mechanically, one argument to one field.
 - Five ledger rows on `retrieval/module.py` retired: the 47 extra inputs, the 545 extra lines,
-  two extra classes and the documented `agent_cache_scope`. `module.py` had one more row,
+  two extra classes and the documented `agent_cache_scope`. The documented
+  `AgentAnswerCaching.audience` in `use_cases/_search.py` retired with the shared alias. `module.py` had one more row,
   `class-helper` for `_searches`, which retired when the helper was inlined into `Searches`. No
   row moved, so none needed `module.py` in its fifth field.
 - The docstring of `RetrievalModule.build` lost its `Args:` entries. Each moved to the field of
-  its record, word for word.
+  its record unchanged, except `agent_cache_scope`, whose description was reworded.
+- `bootstrap/` has nine modules at its root, the package width limit. The next bootstrap module
+  goes in a subpackage.

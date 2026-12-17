@@ -190,6 +190,7 @@ from exactdocs.retrieval.errors import (
 from exactdocs.retrieval.models import (
     Access,
     AgentBounds,
+    AgentCacheAudience,
     AgentCacheLookup,
     AgentCacheScope,
     AgentPick,
@@ -5915,9 +5916,8 @@ class AgentAnswerCaching:
     """The instance's embedding model, which embeds the question; ``None``: lexical only."""
     threshold: float | None = None
     """How similar (0 to 1) a question must be to a cached one to reuse its answer; ``None``:
-    ``DEFAULT_AGENT_CACHE_THRESHOLD`` with an embedding model, else
-    ``DEFAULT_BM25_CACHE_THRESHOLD``."""
-    audience: str = "library"
+    ``DEFAULT_AGENT_CACHE_THRESHOLD`` with ``runs``, else ``DEFAULT_BM25_CACHE_THRESHOLD``."""
+    audience: AgentCacheAudience = "library"
     """Who shares answers: ``library`` (every caller of the version) or ``caller``."""
     timeout: float = QUERY_EMBEDDING_TIMEOUT
     """Seconds to wait for the question's embedding before comparing words only."""

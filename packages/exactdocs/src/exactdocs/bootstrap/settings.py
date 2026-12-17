@@ -93,6 +93,7 @@ from exactdocs.retrieval.constants import (
     SANDBOX_NOT_BELOW_TIMEOUT,
 )
 from exactdocs.retrieval.models import (
+    AgentCacheAudience,
     AnthropicPlatform,
     AzureAuth,
     ModeRule,
@@ -455,10 +456,9 @@ class AgenticCacheSettings(BaseModel):
     matches. With an embedding model the two questions' cosine must also reach it, as a
     confirmation; with words alone a re-ask scores 1. Unset: 0.8 with an embedding model, 0.9
     with words alone."""
-    scope: Literal["library", "caller"] = "library"
+    scope: AgentCacheAudience = "library"
     """`EXACTDOCS_AI__AGENTIC_CACHE__SCOPE`: `library`, every caller of a library's version shares
-    the cached answers (one caller's answer, the model's justifications included, can be served to
-    another); `caller`, each caller is answered from their own questions only."""
+    the cached answers, justifications included; `caller`, each caller gets only their own."""
     ttl: timedelta = Field(default=timedelta(days=DEFAULT_AGENT_CACHE_TTL_DAYS), gt=timedelta(0))
     """`EXACTDOCS_AI__AGENTIC_CACHE__TTL`: how long a cached answer is kept (seconds or an ISO 8601
     duration such as `P7D`); the nightly upkeep deletes older ones."""

@@ -2,14 +2,13 @@
 
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Literal
 
 from exactdocs.retrieval.constants import (
     DEFAULT_AGENT_CACHE_TTL_DAYS,
     HYDE_CACHE_TTL_DAYS,
     HYDE_TIMEOUT,
 )
-from exactdocs.retrieval.models import AgentBounds
+from exactdocs.retrieval.models import AgentBounds, AgentCacheAudience
 from exactdocs.retrieval.ports.driven import (
     AgentAnswerCache,
     AgentReads,
@@ -54,7 +53,7 @@ class Agents:
     """Whether the agentic answer cache answers (it is opt-in)."""
     agent_cache_threshold: float | None = None
     """How similar a question must be to one answered before."""
-    agent_cache_scope: Literal["library", "caller"] = "library"
+    agent_cache_scope: AgentCacheAudience = "library"
     """Whether callers share answers (``library``) or each keeps their own (``caller``)."""
     agent_cache_ttl: timedelta = timedelta(days=DEFAULT_AGENT_CACHE_TTL_DAYS)
     """How long a cached agentic answer lives; the nightly prune deletes older ones, and every
