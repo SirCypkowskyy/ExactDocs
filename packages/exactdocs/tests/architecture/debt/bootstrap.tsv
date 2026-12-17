@@ -376,7 +376,6 @@ packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	single-importer	c
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	single-importer	database_file	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	single-importer	database_file_missing	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	single-importer	open_spend_ledger_database	1
-packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	single-importer	shown_url	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	single-importer	warn_unless_session	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/instance_lock.py	class-helper	_open	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/instance_lock.py	class-helper	instance_exclusively	1
