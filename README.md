@@ -261,6 +261,8 @@ and see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-Apache-2.0. Imported documentation stays under the license of its original repository. The web
-UI bundles third-party code and fonts under their own licences, listed in `THIRD_PARTY_NOTICES.txt`
-next to it (`exactdocs/_web/` in the wheel and the image; see [web/README.md](web/README.md)).
+Copyright 2026 Cyprian Gburek. Licensed under Apache-2.0: see [LICENSE](LICENSE) and
+[NOTICE](NOTICE). Imported documentation stays under the license of its original repository. The
+web UI bundles third-party code and fonts under their own licences, listed in
+`THIRD_PARTY_NOTICES.txt` next to it (`exactdocs/_web/` in the wheel and the image; see
+[web/README.md](web/README.md)).
