@@ -11,7 +11,7 @@ from exactdocs.retrieval.models._providers import ModelRef
 from exactdocs.retrieval.models._search._agent import AgentBounds
 from exactdocs.retrieval.models._search._versions import SearchableVersion
 
-type AgentCacheAudience = Literal["library", "caller"]
+AgentCacheAudience = Literal["library", "caller"]
 """Who shares cached agentic answers (``[ai.agentic_cache] scope``): ``library``, every caller of
 a library's version, or ``caller``, each caller only their own."""
 
