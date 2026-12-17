@@ -43,17 +43,17 @@ from psycopg import sql
 from pydantic import BaseModel, ConfigDict, SecretStr
 from sqlalchemy.engine import make_url
 
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.container import Container
+from exactdocs.bootstrap.settings import Settings
+from exactdocs.bootstrap.storage.constants import (
     WRITE_TURN_HOLD_METRIC,
     WRITE_TURN_SPAN,
     WRITE_TURN_WAIT_METRIC,
 )
-from exactdocs.bootstrap.container import Container
-from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import migrate, open_database
 from exactdocs.catalog.dtos import CreateLibraryCommand
 from exactdocs.catalog.models import HostKind
-from exactdocs.ingestion.constants import IMPORT_JOB
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import Job, JobId
 from exactdocs.retrieval.use_cases import NoModelRoles
 from exactdocs_kernel import SystemClock
@@ -250,7 +250,7 @@ async def child(data_dir: Path, library: str, repository: Path) -> str:
             for ref, kind in VERSIONS.items():
                 job = Job.queued(
                     job_id=JobId(f"bench-{library.rsplit('/', 1)[-1]}-{ref}"),
-                    kind=IMPORT_JOB,
+                    kind=JobKind.IMPORT,
                     library=library,
                     version=ref,
                     commit_sha=shas[ref],

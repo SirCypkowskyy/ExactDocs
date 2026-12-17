@@ -3,7 +3,7 @@
 import ast
 from collections.abc import Iterator
 
-from archcheck._statements import dotted
+from archcheck.source import dotted
 from moveproof._origins import Origins
 from moveproof._scan import scan, spelled
 from moveproof.constants import CAST, FUTURE

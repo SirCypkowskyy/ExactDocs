@@ -17,6 +17,13 @@ import pytest
 import tiny_models
 from exactdocs.bootstrap._wire.ai_startup import _warn_undeclared_local, rerank_limits
 from exactdocs.bootstrap.ai import local as local_models
+from exactdocs.bootstrap.ai.constants import (
+    CROSS_ENCODER_MAX_TOKENS,
+    LOCAL_EXTRA,
+    LOCAL_SDK_MODULE,
+    MODEL_MARKER,
+    PINNED_MODEL_REVISIONS,
+)
 from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.bootstrap.ai.models import (
     AiEmbeddingModels,
@@ -26,13 +33,6 @@ from exactdocs.bootstrap.ai.models import (
 )
 from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli.models_pull import pull
-from exactdocs.bootstrap.constants import (
-    CROSS_ENCODER_MAX_TOKENS,
-    LOCAL_EXTRA,
-    LOCAL_SDK_MODULE,
-    MODEL_MARKER,
-    PINNED_MODEL_REVISIONS,
-)
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.adapters.driven.local_models import LocalEmbedder
@@ -244,7 +244,7 @@ async def main():
     })
     container = Container.build(Settings(ai=ai))
     async with container.running(jobs=False):
-        modes = await container.retrieval.check_roles()
+        modes = await container.retrieval.administration.check_roles()
         return [c.role for c in modes.checks]
 
 roles = asyncio.run(main())

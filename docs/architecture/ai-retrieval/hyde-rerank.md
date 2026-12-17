@@ -198,7 +198,7 @@ spend, which is then lost, as for HyDE: the in-flight overshoot the decision rec
 
 ### The adapter
 
-`adapters/driven/ai_judge.py`, with the SDK side in `ai_judge_sdk.py`, loaded on first use. It runs
+`adapters/driven/ai_judge.py`, with the SDK side in the `ai_judge_sdk/` package, loaded on first use. It runs
 one `Agent(output_type=list[Rating])`:
 
 - **Each rating** is a positional ID (`c1` ... `cN`, `models.judge_id`) and an `int` from 0 to
@@ -212,7 +212,7 @@ one `Agent(output_type=list[Rating])`:
 - **An output validator** over `models.judged_scores`: exactly one rating per candidate given, each
   ID mapped back exactly, no unknown ID. It runs with `retries=0`, so a refused answer is never asked
   for again.
-- **`max_tokens`** from `models.judge_max_tokens`: 512, plus 48 per candidate, so a pretty-printed
+- **`max_tokens`** from `judge_max_tokens` (`ai_judge_sdk/_inputs.py`): 512, plus 48 per candidate, so a pretty-printed
   answer fits with room for a model's reasoning.
 - **`agent_limits`**: `SpendLimits` over the ledger, `UsageLimits`.
 
@@ -236,7 +236,7 @@ writes no text, so `list[Rating]` with its `str` IDs cannot be asked of it. `ai_
 tells it apart behind the instrumentation wrapper (`decides`) and asks another way, still in one
 request and with the same `agent_limits`:
 
-- **The state** is `models.decision_state`: the query and the candidates by positional ID, cut
+- **The state** is `decision_state` (`ai_judge_sdk/_inputs.py`): the query and the candidates by positional ID, cut
   to `MAX_JUDGE_*_CHARS`, sent as JSON (a `StructuredContent` prompt), so nothing is escaped.
 - **The output type** is built per call: one `float` field from 0 to 1 per candidate, named by
   its ID, whose description is `DECISION_QUESTION`. pydantic-ai sends each as a `noul` question

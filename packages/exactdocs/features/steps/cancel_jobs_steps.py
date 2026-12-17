@@ -19,8 +19,8 @@ from behave.runner import Context
 
 from exactdocs.bootstrap.settings import AiSettings
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository
-from exactdocs.ingestion.constants import JobKind
 from exactdocs.ingestion.dtos import QueueEmbeddingCommand
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import Job, JobId, RefKind
 from steps.embedding_steps import EMBEDDING_SECONDS, embedding_ai, serve_embedding, start_gateway
 from steps.http_steps import step_running

@@ -26,16 +26,15 @@ from urllib.parse import urlsplit
 import httpx2
 from platformdirs import user_config_path
 
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.cli.constants import (
     CONFIG_FILE_VARIABLE,
-    DEFAULT_PORTS,
     FRIENDLY,
     MAX_TOKEN_NAME_LENGTH,
-    PROXY_FAILURE_MARKERS,
     TIMEOUT_SECONDS,
     TOKEN_VARIABLE,
     URL_VARIABLE,
 )
+from exactdocs.bootstrap.network.constants import DEFAULT_PORTS, PROXY_FAILURE_MARKERS
 from exactdocs.bootstrap.network.outbound import from_environment, routed_transport
 
 

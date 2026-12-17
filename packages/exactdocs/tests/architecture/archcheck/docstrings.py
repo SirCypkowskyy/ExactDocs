@@ -40,11 +40,16 @@ from collections.abc import Iterator
 from dataclasses import replace
 
 from archcheck._place import Place
-from archcheck._statements import assignments, bodies
-from archcheck._syntax import attribute_docstrings, definitions, docstring_text
-from archcheck.diagnostic import Violation
-from archcheck.module import Module
 from archcheck.rules import Rule
+from archcheck.source import (
+    Module,
+    Violation,
+    assignments,
+    attribute_docstrings,
+    bodies,
+    definitions,
+    docstring_text,
+)
 
 
 def places(module: Module, path: str) -> Iterator[Place]:

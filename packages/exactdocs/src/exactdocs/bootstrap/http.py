@@ -13,15 +13,10 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from exactdocs import __version__
 from exactdocs.bootstrap.access.caller import bind_caller, reset_caller
-from exactdocs.bootstrap.constants import (
-    _UNSAFE_METHODS,
-    MCP_PATH,
-    OPENAPI_PATH,
-    WEB_DIST,
-)
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.mcp import build_mcp
 from exactdocs.bootstrap.serving import rest
+from exactdocs.bootstrap.serving.constants import _UNSAFE_METHODS, MCP_PATH, OPENAPI_PATH, WEB_DIST
 from exactdocs.bootstrap.serving.probes import ProbeAwareHostCheck, build_probes
 from exactdocs.bootstrap.serving.release_check import build_release_router
 from exactdocs.bootstrap.serving.usage_meter import UsageMeter, counted
@@ -486,13 +481,13 @@ def create_app(container: Container) -> FastAPI:
     # signed-in operator only, as ``/users`` is. A library role is no reason to reach them.
     protected.include_router(
         retrieval_http.build_ai_router(
-            list_providers=container.retrieval.list_providers,
-            get_provider=container.retrieval.get_provider,
+            list_providers=container.retrieval.administration.list_providers,
+            get_provider=container.retrieval.administration.get_provider,
             save_provider=container.save_provider,
-            delete_provider=container.retrieval.delete_provider,
-            check_provider=container.retrieval.check_provider,
-            list_roles=container.retrieval.list_roles,
-            set_role_thinking=container.retrieval.set_role_thinking,
+            delete_provider=container.retrieval.administration.delete_provider,
+            check_provider=container.retrieval.administration.check_provider,
+            list_roles=container.retrieval.administration.list_roles,
+            set_role_thinking=container.retrieval.administration.set_role_thinking,
             estimate_embedding=container.retrieval.estimate_embedding,
             get_embedding_progress=container.retrieval.get_embedding_progress,
             get_ai_usage=container.retrieval.get_ai_usage,

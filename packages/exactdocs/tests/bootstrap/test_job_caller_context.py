@@ -9,7 +9,8 @@ import pytest
 from exactdocs.bootstrap.access.caller import bind_caller, current_account_id
 from exactdocs.ingestion.adapters.driven import dbos as dbos_queue
 from exactdocs.ingestion.adapters.driven.dbos import DbosJobQueue
-from exactdocs.ingestion.models import Job, JobId, JobKind
+from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.models import Job, JobId
 
 
 async def test_a_job_queued_from_a_request_does_not_inherit_its_caller(
@@ -23,7 +24,7 @@ async def test_a_job_queued_from_a_request_does_not_inherit_its_caller(
     monkeypatch.setattr(dbos_queue.DBOS, "enqueue_workflow_with_options_async", enqueue)
     job = Job.queued(
         job_id=JobId("job-1"),
-        kind=JobKind("sync"),
+        kind=JobKind.COLLECT,
         library="/acme/payments",
         version=None,
         now=datetime(2026, 11, 4, tzinfo=UTC),

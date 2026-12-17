@@ -2,12 +2,10 @@
 
 from typing import Self
 
-from exactdocs.ingestion.constants import (
-    CHANGE_JOBS,
-)
 from exactdocs.ingestion.dtos._base import Dto
 from exactdocs.ingestion.dtos._settings import AutoSyncIn, ChunkingIn, TagRuleIn
 from exactdocs.ingestion.dtos._sources._mappers import rules_out, schedule_out
+from exactdocs.ingestion.kinds import CHANGE_JOBS, JobKind
 from exactdocs.ingestion.models import (
     LibraryUpdate,
     SourcesField,
@@ -80,7 +78,7 @@ class LibraryUpdateOut(Dto):
     """Declared refs that are neither versions nor being imported: each queues an import."""
     auto_sync: AutoSyncChange | None
     """The scheduled check, when it is turned on, off or changed."""
-    job_kind: str | None
+    job_kind: JobKind | None
     """The job the settings change queues: `reprocess`, `rechunk` or `retag`; null: none."""
     undeclared_versions: list[str]
     """`manual` versions the file does not declare (`auto` ones belong to the schedule)."""

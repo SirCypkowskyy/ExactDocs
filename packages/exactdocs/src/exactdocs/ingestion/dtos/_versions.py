@@ -37,10 +37,11 @@ class SyncedVersion(Dto):
     failure.
     """
     error_code: str | None = Field(default=None)
-    """Why a `failed` version could not be synced: `ref_deleted` (the branch or tag is gone
-    upstream), `tag_moved` (the tag names another commit now; it is re-imported only when
-    confirmed, with `versions/reimport`) or `unexpected` (its import could not be queued); null
-    otherwise.
+    """Why a `failed` version could not be synced: the error code of the job that failed, which
+    can be any error's code, e.g. `ref_deleted` (the branch or tag is gone upstream), `tag_moved`
+    (the tag names another commit now; it is re-imported only when confirmed, with
+    `versions/reimport`), `unexpected` (its import could not be queued) or `repo_unreachable`;
+    null otherwise.
     """
     error: str | None = Field(default=None)
     """The reason of a `failed` version, for people; null otherwise."""

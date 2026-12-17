@@ -11,8 +11,9 @@ from fastmcp import Client
 
 from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli.client import ClientError, resolve_url
+from exactdocs.bootstrap.cli.constants import CLIENTS, EXIT_USAGE
 from exactdocs.bootstrap.cli.mcp_config import render
-from exactdocs.bootstrap.constants import CLIENTS, EXIT_USAGE, SKILL_PATH
+from exactdocs.bootstrap.constants import SKILL_PATH
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.mcp import build_mcp
 from exactdocs.bootstrap.settings import Settings

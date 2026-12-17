@@ -105,13 +105,20 @@ def test_each_changed_row_is_printed_from_its_own_finding(monkeypatch):
     ]
 
 
+def test_existing_debt_cannot_gain_a_transfer_source(repo, monkeypatch, capsys):
+    root, base = repo
+    record(root, row(source="b.py"))
+    observed(root, size())
+    assert "unexpected transfer on existing debt" in refused(root, base, monkeypatch, capsys)
+
+
 def test_a_transfer_cannot_claim_debt_from_another_shard(repo):
     root, _ = repo
     record(root, identity=row(at=IDENTITY))
     base = commit(root, "identity owes")
     record(root, f"{CATALOG}a/b.py\tmodule-size\tlines\t10\t{IDENTITY}a.py\n")
     observed(root, size("a/b.py", 310))
-    with pytest.raises(ValueError, match="outside the split package"):
+    with pytest.raises(ValueError, match="into another owner's file"):
         verify(root, base)
 
 

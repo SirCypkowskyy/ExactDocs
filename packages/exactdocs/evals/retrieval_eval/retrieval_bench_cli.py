@@ -23,12 +23,9 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 from typing import Final, Protocol
 
+from exactdocs.bootstrap.ai.constants import LOCAL_PROFILE
 from exactdocs.bootstrap.ai.local import model_folder, read_marker
-from exactdocs.bootstrap.constants import (
-    DEFAULT_LOCAL_EMBEDDING,
-    DEFAULT_LOCAL_RERANKER,
-    LOCAL_PROFILE,
-)
+from exactdocs.bootstrap.cli.constants import DEFAULT_LOCAL_EMBEDDING, DEFAULT_LOCAL_RERANKER
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import (
     AiSettings,

@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 from exactdocs.bootstrap.access.caller import current_account_id, current_api_identity
 from exactdocs.bootstrap.cancellation import being_cancelled
-from exactdocs.bootstrap.constants import USAGE_STOP_SECONDS
+from exactdocs.bootstrap.serving.constants import USAGE_STOP_SECONDS
 from exactdocs.catalog import CatalogModule
 from exactdocs.catalog.dtos import Article, GetArticleQuery
 from exactdocs.catalog.ports.driving import GetArticle

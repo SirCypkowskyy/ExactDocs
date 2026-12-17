@@ -30,7 +30,7 @@ from pathlib import Path
 
 import httpx2
 
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.network.constants import (
     DEFAULT_PORTS,
     OUTBOUND_OVERRIDES,
     PROXY_FAILURE_MARKERS,

@@ -14,12 +14,13 @@ from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryJobRepository,
     InMemoryLibrarySources,
 )
-from exactdocs.ingestion.constants import PARSER_VERSION, RECHUNK_JOB, REFRESH_JOB
+from exactdocs.ingestion.constants import PARSER_VERSION
 from exactdocs.ingestion.errors import (
     RepositoryUnreachableError,
     ReprocessFailedError,
     StoredTextOutdatedError,
 )
+from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     ArticleChunk,
     ChunkingConfig,
@@ -289,7 +290,7 @@ class World:
     async def run(self, checkpoints: InMemoryCheckpoints | None = None) -> None:
         job = Job.queued(
             job_id=JobId("job"),
-            kind=RECHUNK_JOB,
+            kind=JobKind.RECHUNK,
             library=LIBRARY,
             version=None,
             now=datetime.now(UTC),
@@ -377,7 +378,7 @@ async def test_a_version_stored_by_an_older_parser_is_re_imported_instead(world)
     await world.run()
 
     assert [(j.kind, j.version, j.commit_sha) for j in world.importer.seen] == [
-        (REFRESH_JOB, "main", "b" * 40)
+        (JobKind.REFRESH, "main", "b" * 40)
     ]
     assert world.publisher.active["v1.0.0"] == "v1.0.0-copy1"
     assert world.progress.counters[-1] == (8, 0)  # 3 cut here, 5 by the re-import
@@ -431,7 +432,7 @@ async def test_an_article_only_its_file_can_rebuild_has_its_version_re_imported(
     await world.run()
 
     assert [(j.kind, j.version, j.commit_sha) for j in world.importer.seen] == [
-        (REFRESH_JOB, "main", "b" * 40)
+        (JobKind.REFRESH, "main", "b" * 40)
     ]
     assert "main-copy2" not in world.index.indexed  # nothing cut from a guess
     assert "discard manifest main-copy2" in world.log
@@ -447,7 +448,7 @@ async def test_an_article_the_chunker_cannot_cut_has_its_version_re_imported(wor
     await world.run()
 
     assert [(j.kind, j.version, j.commit_sha) for j in world.importer.seen] == [
-        (REFRESH_JOB, "v1.0.0", "a" * 40)
+        (JobKind.REFRESH, "v1.0.0", "a" * 40)
     ]
     assert "v1.0.0-copy1" not in world.index.indexed  # nothing half-cut is served
     assert "discard manifest v1.0.0-copy1" in world.log
@@ -496,7 +497,11 @@ async def test_a_cancelled_rechunk_stops_between_versions_and_keeps_the_ones_it_
     world.copier.on_copy = Canceller(jobs, job_id="job")  # in the first version's step
     handler = replace(world.handler(), checkpoints=StopOnCancel(inner=InMemoryCheckpoints()))
     queued = Job.queued(
-        job_id=JobId("job"), kind=RECHUNK_JOB, library=LIBRARY, version=None, now=datetime.now(UTC)
+        job_id=JobId("job"),
+        kind=JobKind.RECHUNK,
+        library=LIBRARY,
+        version=None,
+        now=datetime.now(UTC),
     )
 
     ended = await run_job(jobs, queued, handler)

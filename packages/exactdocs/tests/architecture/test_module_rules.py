@@ -5,7 +5,9 @@ from pathlib import Path, PurePosixPath
 import pytest
 
 from archcheck import parse
+from archcheck.constants import FIXTURES
 from archcheck.report import analyze
+from archcheck.rules import Rule
 
 
 def scan(files: dict[str, str]):
@@ -193,6 +195,31 @@ kind = NewType('Kind', str)
     assert not rules("VALUE = 3", "exactdocs/catalog/constants/_limits.py")
 
 
+@pytest.mark.parametrize(
+    ("fixture", "expected"),
+    [
+        ("good_kinds.py", set()),
+        (
+            "bad_kinds.py",
+            {
+                ("wrong-declaration", "Shape"),
+                ("wrong-declaration", "Level"),
+                ("wrong-declaration", "Box"),
+                ("wrong-declaration", "smallest"),
+                ("misplaced-constant", "SMALL_SIZES"),
+                ("misplaced-constant", "LIMIT"),
+            },
+        ),
+    ],
+)
+def test_kinds_hold_only_str_enums_and_final_sets_of_them(
+    fixture: str, expected: set[tuple[str, str]]
+) -> None:
+    body = (FIXTURES / fixture).read_text(encoding="utf-8")
+    found = scan({"exactdocs/catalog/kinds.py": body}).diagnostics
+    assert {(v.rule, v.symbol) for v in found} == expected
+
+
 def test_import_chains_distinguish_direct_and_resolved_owners() -> None:
     files = {
         "exactdocs/catalog/models/__init__.py": (
@@ -274,22 +301,41 @@ def test_flat_and_packaged_builders_count_every_input(path: str) -> None:
     )
 
 
+ENTRY_POINTS = {
+    ("builders/_builders.py", "builders"),
+    ("closed_sets/_documented_enums.py", "documented_enums"),
+    ("closed_sets/_text_aliases.py", "text_aliases"),
+    ("dependencies/_bridges.py", "bridges"),
+    ("dependencies/_exposure.py", "exposure"),
+    ("dependencies/_graph.py", "edges"),
+    ("shape/_package_layout.py", "package_layout"),
+    ("shape/_shape.py", "inspect_shape"),
+    ("source/_syntax.py", "attribute_docstrings"),
+    ("source/_syntax.py", "docstring_text"),
+}
+
+
 def test_new_checker_meets_its_own_rules() -> None:
+    """``single-importer`` reports only the pinned entry points, each called by ``report``.
+
+    Every subpackage hands its rule to that orchestrator through its ``__init__``. Moving the
+    rules next to it would undo the subpackages, so these stay; any other function with one
+    importer is still reported (#932).
+    """
     here = Path(__file__).parent
     files = {
         str(f.relative_to(here)): f.read_text(encoding="utf-8")
         for f in (here / "archcheck").rglob("*.py")
     }
     assert files
-    # shortcut: archcheck has 37 modules at one level; split it into subpackages (#900) once
-    # #867, #870 and #890, which all edit it, have merged.
-    # Until then its width is pinned here and it has no family, so neither can grow.
     found = scan(files).diagnostics
-    layout = [item for item in found if item.rule in {"package-width", "module-family"}]
-    assert [item for item in found if item not in layout] == []
-    assert sorted((item.rule, item.symbol, item.value) for item in layout) == [
-        ("package-width", "modules", 37)
-    ]
+    assert [d for d in found if d.rule != Rule.SINGLE_IMPORTER] == []
+    single = {
+        (d.path.removeprefix("packages/exactdocs/src/archcheck/"), d.symbol)
+        for d in found
+        if d.rule == Rule.SINGLE_IMPORTER
+    }
+    assert single == ENTRY_POINTS
 
 
 def test_bridge_aliases_resolve_under_the_consumer() -> None:

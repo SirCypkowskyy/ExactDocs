@@ -116,7 +116,7 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "retrieval/dtos:ReadChunkQuery.chunk_id": (
         "any chunk ID; the quoted names are the fields that carry one"
     ),
-    "retrieval/models:_guidance_text.return": (
+    "retrieval/models/_search/_agent/_guidance:_guidance_text.return": (
         "any text; the quoted values are the characters it escapes"
     ),
 }

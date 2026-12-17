@@ -88,8 +88,7 @@ from pydantic_ai.providers.vercel import VercelProvider
 from pydantic_ai.providers.vllm import VLLMProvider
 from pydantic_ai.settings import ModelSettings
 
-from exactdocs.bootstrap.ai.endpoint import Endpoint
-from exactdocs.bootstrap.constants import (
+from exactdocs.bootstrap.ai.constants import (
     AMBIENT_HEADERS,
     AZURE_OPENAI_HOST,
     AZURE_SCOPE,
@@ -107,6 +106,7 @@ from exactdocs.bootstrap.constants import (
     SDK_HEADER_VARIABLES,
     VERTEX_HOST,
 )
+from exactdocs.bootstrap.ai.endpoint import Endpoint
 from exactdocs.bootstrap.network.outbound import RoutedTransport, tls_verify
 from exactdocs.retrieval.adapters.driven.ai_judge_sdk import decides
 from exactdocs.retrieval.adapters.driven.http_reranker import HttpReranker, RerankDialect

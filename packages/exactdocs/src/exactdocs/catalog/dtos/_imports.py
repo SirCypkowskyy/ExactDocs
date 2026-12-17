@@ -15,9 +15,9 @@ from exactdocs.catalog.dtos._base import Dto
 from exactdocs.catalog.dtos._renames import RenameIn
 from exactdocs.catalog.dtos._tags import TagSourcesIn
 from exactdocs.catalog.dtos._versions import ResolvedVersion
+from exactdocs.catalog.errors import ManifestState
 from exactdocs.catalog.models import (
     Manifest,
-    ManifestState,
     RefKind,
     VersionOrigin,
 )

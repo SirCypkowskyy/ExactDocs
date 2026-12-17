@@ -4,11 +4,13 @@ import asyncio
 import json
 from collections.abc import AsyncIterator, Generator, Iterable, Mapping
 from contextlib import contextmanager
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
 from sqlalchemy import event, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 import integration
@@ -17,10 +19,13 @@ from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import is_libsql, migrate, open_database
 from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository, jobs
-from exactdocs.ingestion.constants import ABOVE_EVERY_JOB_ID, JobKind
+from exactdocs.ingestion.constants import ABOVE_EVERY_JOB_ID
 from exactdocs.ingestion.errors import PushQueuedError, VersionImportingError
-from exactdocs.ingestion.models import Job, JobId, JobState, ProblemCode, RefKind
+from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.models import Job, JobFilter, JobId, JobState, ProblemCode, RefKind
 from exactdocs.ingestion.ports import JobRepository
+from exactdocs.ingestion.use_cases import RecoverJobsUseCase
+from exactdocs_kernel import Sort, SystemClock
 
 T0 = datetime(2026, 1, 1, 12, 0, tzinfo=UTC)
 
@@ -79,7 +84,7 @@ async def test_every_field_survives_a_round_trip(repository: JobRepository) -> N
 
 
 async def test_a_version_less_job_stays_version_less(repository: JobRepository) -> None:
-    job = Job.queued(job_id=JobId("j1"), kind=JobKind("sync"), library="/a/b", version=None, now=T0)
+    job = Job.queued(job_id=JobId("j1"), kind=JobKind.COLLECT, library="/a/b", version=None, now=T0)
 
     await repository.add(job)
 
@@ -566,6 +571,29 @@ async def test_a_second_queued_push_of_a_ref_is_refused_but_a_running_one_lets_i
         await repository.add(push("p5"))
 
 
+@pytest.mark.parametrize("missing", ["version", "ref_kind"])
+async def test_queued_pushes_without_a_ref_or_its_kind_never_meet(
+    repository: JobRepository, missing: str
+) -> None:
+    # EnqueueJobCommand refuses such a push; a repository given one keeps each, as SQL's NULLs do.
+    await repository.add(replace(push("p1"), **{missing: None}))
+    await repository.add(replace(push("p2"), **{missing: None}))
+
+    assert {job.id for job in await repository.list_queued()} == {"p1", "p2"}
+
+
+async def test_another_constraint_is_not_reported_as_a_queued_push() -> None:
+    engine = open_database(Settings())
+    await migrate(engine)
+    repository = SqliteJobRepository(engine=engine)
+    try:
+        await repository.add(replace(push("p1"), version=None))
+        with pytest.raises(IntegrityError):  # the job ID exists: no push is queued for a ref
+            await repository.add(replace(push("p1"), version=None))
+    finally:
+        await engine.dispose()
+
+
 # ---------------------------------------------------------------- cancellation (#432)
 
 
@@ -654,3 +682,91 @@ async def test_the_newest_job_of_a_kind_of_each_version_is_listed(
     newest = await repository.list_newest_of_kind("/a/b", embed)
 
     assert sorted(job.id for job in newest) == ["a2", "b1"]
+
+
+async def a_newer_release_s(repository: JobRepository, job: Job) -> None:
+    """Store ``job`` as a newer release would: with a kind this one does not know."""
+    if isinstance(repository, InMemoryJobRepository):
+        repository.jobs[job.id] = replace(job, kind="future")
+        return
+    assert isinstance(repository, SqliteJobRepository)
+    await repository.add(job)
+    async with repository.engine.begin() as connection:
+        await connection.execute(jobs.update().values(kind="future").where(jobs.c.id == job.id))
+
+
+async def stored(repository: JobRepository, job_id: str) -> tuple[str, str | None, bool]:
+    """The state, error code and whether a cancel was recorded, read past the kind filter."""
+    if isinstance(repository, InMemoryJobRepository):
+        job = repository.jobs[JobId(job_id)]
+        return job.state, job.error_code, job.cancelled_at is not None
+    assert isinstance(repository, SqliteJobRepository)
+    async with repository.engine.connect() as connection:
+        row = (await connection.execute(jobs.select().where(jobs.c.id == job_id))).one()
+    return row.state, row.error_code, row.cancelled_at is not None
+
+
+class Runner:
+    """Records what recovery submits."""
+
+    def __init__(self) -> None:
+        self.submitted: list[str] = []
+
+    async def submit(self, job: Job) -> None:
+        self.submitted.append(job.id)
+
+
+async def test_a_queued_job_of_a_kind_this_release_does_not_know_is_left_to_its_release(
+    repository: JobRepository, caplog: pytest.LogCaptureFixture
+) -> None:
+    await a_newer_release_s(repository, queued("j1", minute=0))  # older than j2, never claimed
+    await repository.add(queued("j2", minute=1, version="1.5"))
+
+    with caplog.at_level("WARNING"):
+        listed = await repository.list_for_library("/acme/payments")
+    warnings = [record.message for record in caplog.records]
+    everything = JobFilter()
+    found = await repository.search(everything, sort=Sort(field="id"), after=None, limit=10)
+
+    assert [job.id for job in listed] == ["j2"]
+    assert warnings == ["left out 1 job(s) of a kind this release does not know"]
+    assert await repository.get(JobId("j1")) is None
+    assert await repository.cancel(JobId("j1"), by="admin", now=T0) is None
+    assert await stored(repository, "j1") == ("queued", None, False)  # not cancelled either
+    assert [job.id for job in found] == ["j2"]
+    assert await repository.count(everything) == 1
+    assert [job.id for job in await repository.list_latest()] == ["j2"]
+    assert [job.id for job in await repository.list_queued()] == ["j2"]
+    assert await repository.list_running() == []
+
+    runner = Runner()
+    await RecoverJobsUseCase(jobs=repository, clock=SystemClock(), hooks={}, runner=runner)()
+    claimed = await repository.claim_next(T0)
+
+    assert runner.submitted == ["j2"]  # what the worker does at startup
+    assert claimed is not None
+    assert claimed.id == "j2"  # the library's other job still runs
+    assert await repository.claim_next(T0) is None
+    assert await stored(repository, "j1") == ("queued", None, False)
+
+
+async def test_recovery_fails_a_running_job_of_an_unknown_kind_whose_release_is_gone(
+    repository: JobRepository,
+) -> None:
+    await a_newer_release_s(repository, queued("b1").started(T0))
+    await repository.add(queued("b2", minute=1, version="1.5"))  # the same library
+    runner = Runner()
+    recover = RecoverJobsUseCase(jobs=repository, clock=SystemClock(), hooks={}, runner=runner)
+
+    assert await repository.claim_next(T0) is None  # b1 holds the library
+    await recover(resuming={"b1"})  # a newer release still runs it: left alone
+    assert await stored(repository, "b1") == ("running", None, False)
+    assert await repository.claim_next(T0) is None
+
+    await recover()
+    claimed = await repository.claim_next(T0)
+
+    assert await stored(repository, "b1") == ("failed", "unknown_job_kind", False)
+    assert runner.submitted == ["b2", "b2"]
+    assert claimed is not None
+    assert claimed.id == "b2"

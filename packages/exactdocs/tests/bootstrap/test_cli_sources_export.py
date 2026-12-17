@@ -17,6 +17,7 @@ from pydantic import SecretStr
 from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.cli import library as cli_library
 from exactdocs.bootstrap.cli.client import ApiClient
+from exactdocs.bootstrap.cli.constants import EXIT_USAGE
 from exactdocs.bootstrap.cli.library import (
     UsageError,
     _write_stdout,
@@ -27,12 +28,12 @@ from exactdocs.bootstrap.cli.library import (
     sources_document,
     unfinished_note,
 )
-from exactdocs.bootstrap.constants import EXIT_USAGE, LOCAL_COMMANDS
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.dtos import CreateFirstAdminCommand
 from fixture_repo import DocsRepo
+from local_commands import LOCAL_COMMANDS
 
 HORSE = "correct horse battery staple"
 SCHEMA = json.loads(

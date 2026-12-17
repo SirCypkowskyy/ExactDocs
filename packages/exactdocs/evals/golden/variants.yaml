@@ -34,6 +34,13 @@ variants:
   # FTS_COLUMNS order: heading, path, text, identifiers, then the split heading, path and text)
   - {name: prefix-all+split-beside+identifiers-0, prefix: all, tokens: beside, weights: [0, 0, 0, 0, 20, 4, 1]}
   - {name: prefix-all+identifiers-1, prefix: all, weights: [20, 4, 1, 1]}
+  # #743's cheap changes on top of the search shipped since #732, asked of the held-out part grown
+  # by #746 with `--against prefix-all+split-beside`. Their settings are #743's, none chosen anew.
+  - {name: prefix-all+split-beside+content-words, prefix: all, tokens: beside, query: content}
+  - {name: prefix-all+split-beside+stemmed, prefix: all, tokens: beside, stem: true}
+  - {name: prefix-all+split-beside+identifiers-0.5, prefix: all, tokens: beside, weights: [0, 0, 0, 0.5, 20, 4, 1]}
+  - {name: prefix-all+split-beside+news-0.8, prefix: all, tokens: beside, news_weight: 0.8}
+  - {name: prefix-all+split-beside+content-words+news-0.8, prefix: all, tokens: beside, query: content, news_weight: 0.8}
 
   # Blog posts, changelogs and release notes ranked lower unless the question asks what changed
   - {name: news-0.8, news_weight: 0.8}

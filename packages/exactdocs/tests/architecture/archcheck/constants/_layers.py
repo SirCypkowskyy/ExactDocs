@@ -6,6 +6,7 @@ KERNEL_VALUE_LAYERS: Final[set[str]] = {"listing", "network", "pagination"}
 """Kernel modules holding shared business values."""
 LAYERS: Final[tuple[str, ...]] = (
     "constants",
+    "kinds",
     "errors",
     "models",
     "dtos",
@@ -54,7 +55,7 @@ FRAMEWORKS: Final[list[str]] = [
     "pgvector*",
 ]
 """Framework patterns shared by ArchUnit and the resolved dependency report."""
-PYDANTIC_LAYERS: Final[tuple[str, ...]] = ("models", "errors")
+PYDANTIC_LAYERS: Final[tuple[str, ...]] = ("kinds", "models", "errors")
 """Layers that cannot depend on Pydantic."""
 BOUNDARY_LAYERS: Final[frozenset[str]] = frozenset({"dtos", "ports"})
 """Layers that driving adapters and other domains take a domain's types from (domains.md)."""

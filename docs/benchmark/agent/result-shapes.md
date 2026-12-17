@@ -24,6 +24,17 @@
       agents: accuracy not worse for either, tool-result tokens 17% lower for
       `claude-haiku-5.5` (p = 0.044) and not lower for `gpt-oss-120b`, which reads whole
       articles: [below](#the-smaller-default-734).
+    - The shipped search text (#748) asked with all three agents: accuracy +3.3, +3.3 and -1.7
+      points (p 0.61, 0.55, 0.69), about one tool call fewer and 25% to 39% fewer input tokens a
+      question (p 0.0001): [below](#the-shipped-search-text-748).
+    - The weak-match signal (#747) on the 54 unanswerable questions: it fired on 91% to 98% of
+      them and changed no agent's refusals (`gpt-oss-120b` 23 wrong both ways, p 1; Haiku 4
+      against 5, p 0.75): [below](#the-weak-match-signal-747).
+    - The shipped text after a reranker (3 results, at most 1,000 tokens), asked of
+      `claude-sonnet-5.5`: it read 46% fewer tool-result tokens than with the unreranked text
+      (p 0.0001), and accuracy was level, 20 of 22 both ways. The run stopped at 22 of 60
+      questions when the credit ran out:
+      [below](#the-shipped-text-after-a-reranker-734).
 
 ## The shapes
 
@@ -37,7 +48,8 @@ on the same questions ([Running the agent benchmark](../../evals/agent-bench-run
 | `text` | search results and chunks as compact text: no null fields, highlight offsets, repeated commit SHAs or URLs; the server's snippets |
 | `passage<N>` | text; each result carries the paragraphs of its chunk around the match, N tokens shared between the results |
 | `full<N>` | text; the results carry whole chunks, best chunk first whatever its article, until N tokens are filled; the rest are listed with their chunk IDs |
-| `served` | `search_docs` and `read_chunk` as the server sends their text (#748), as a client that reads the text blocks shows them; the harness renders it with the server's own function. No budget; only with `few`, `brief`, `hints` |
+| `served` | `search_docs` and `read_chunk` as the server sends their text (#748), as a client that reads the text blocks shows them; the harness renders it with the server's own function. No budget; only with `few`, `brief`, `hints`, `quiet` |
+| `quiet` | `served` without the weak-match signal (#747): the control for it |
 | `detail` | `search_docs` takes `detail`: `concise`, or `detailed` for three times the budget |
 | `nothing` | a search with no result says the version may not cover it, and what to do |
 | `signal` | `nothing`, and a line naming the query words no result contains |
@@ -254,8 +266,158 @@ What it says:
   results; as compact text it would be smaller still ([One search](#one-search), #748).
 
 So the scenario holds for an agent that leaves the size to the server, and not for one that
-picks its own. The criterion of a smallest size on the agent benchmark is open: only 3 results
-ran here, and `claude-sonnet-5.5` did not.
+picks its own. Only 3 results ran here. `claude-sonnet-5.5` was asked later, with the shipped
+text after a reranker ([below](#the-shipped-text-after-a-reranker-734)).
+
+## The shipped search text (#748)
+
+#798 made the text of `search_docs` the best chunks whole, in rank order, within 3,000 tokens
+without a reranker ([Whole sections in the search result](../../decisions/search-text.md)).
+pydantic-ai hands its agents the structured content, so `served` gives them the text as the
+server sends it, rendered by the server's own function. `bm25` is the structured content as
+JSON, which is what every agent saw before #798.
+
+The same 60 questions, asked on 16 December 2026 through OpenRouter, ExactDocs at `c3138fcf15d0`,
+judge `z-ai/glm-5.3`, thinking `medium`, BM25 with no reranker:
+
+- `gpt-oss-120b` and `claude-haiku-5.5` ran both configurations in one run.
+- `claude-sonnet-5.5` ran `served` only. Its `bm25` answers are the 2 December run's above
+  (`agent-shapes-run-b.json`, judged again on 11 December by the same judge and rubric), paired
+  on the same questions with `--resume-from`. With `bm25`'s result unchanged since then for a
+  search without a reranker, this saves about $4.6. It also adds two weeks of provider drift to
+  the comparison.
+
+The reports are `evals/results/agent-served.json` and `agent-served-sonnet.json`. Against `bm25`
+on the same questions, accuracy by McNemar's test, the rest by a paired permutation test;
+**bold** significant at 5%:
+
+| Agent | Configuration | Accuracy | Against `bm25` | Gained / lost | Tool calls | Tool-result tokens | Input tokens |
+|---|---|---|---|---|---|---|---|
+| `gpt-oss-120b` | `bm25` | 75.0% [63.3, 85.0] | | | 4.12 | 9,458 | 39,539 |
+| | `served` | 78.3% [68.3, 88.3] | +3.3 [-8.3, +15.0], p 0.61 | 8 / 6 | **-0.97** [-1.32, -0.62], p 0.0001 | **-5,124** [-7,149, -3,327], p 0.0001 | **-15,429** [-22,222, -9,557], p 0.0001 |
+| `claude-haiku-5.5` | `bm25` | 86.7% [78.3, 95.0] | | | 3.78 | 2,902 | 38,680 |
+| | `served` | 90.0% [81.7, 96.7] | +3.3 [-6.7, +13.3], p 0.55 | 6 / 4 | **-1.40** [-1.63, -1.15], p 0.0001 | -108 [-594, +337], p 0.68 | **-9,828** [-11,937, -7,664], p 0.0001 |
+| `claude-sonnet-5.5` | `bm25` (2 December) | 93.3% [86.7, 98.3] | | | 2.95 | 2,618 | 33,731 |
+| | `served` | 91.7% [83.3, 98.3] | -1.7 [-8.3, +5.0], p 0.69 | 2 / 3 | **-0.88** [-1.10, -0.67], p 0.0001 | **-345** [-594, -95], p 0.0097 | **-8,404** [-10,244, -6,494], p 0.0001 |
+
+What it says:
+
+- **Accuracy is not worse** with the shipped text for any of the three agents: +3.3, +3.3 and
+  -1.7 points, none significant. On 60 questions that is "not shown worse", as for `full1000`.
+- **Every agent made about one tool call fewer** a question, and read 25% to 39% fewer input
+  tokens. The answering chunk is in the search result, so the reads stop: `read_chunk` calls
+  fell from 66 to 0 for Haiku and from 48 to 1 for Sonnet, and `gpt-oss-120b`'s `read_article`
+  calls from 57 to 13.
+- **Tool-result tokens fell where an agent used to read whole articles.** For `gpt-oss-120b`
+  they more than halved (9,458 to 4,334 a question). For Haiku they did not change: a search
+  without a reranker carries up to 3,000 tokens, about what it used to read after a smaller
+  search. The saving for the Claude models is the tool calls, each of which resends the
+  conversation.
+- Right refusals on the 10 unanswerable questions: 6 and 6 for `gpt-oss-120b`, 8 and 10 for
+  Haiku, 9 and 10 for Sonnet.
+
+## The weak-match signal (#747)
+
+A reranked search says `weak match` when its best candidate scored under the threshold measured
+for its reranker ([A weak best match after reranking](../../decisions/weak-match.md)). Do agents
+answer unanswerable questions wrongly less often with it?
+
+All 54 unanswerable golden cases, asked on 16 December 2026 through OpenRouter, ExactDocs at
+`c3138fcf15d0` with this branch's `quiet` switch, judge `z-ai/glm-5.3`, thinking `medium`. Both
+configurations rerank BM25's candidates with `claude-haiku-5.5` as the LLM judge
+(`rerank_with=judge`, threshold 0.9) and hand the agent the served text:
+
+- `weak`: as shipped, so the text's first line ends in `; weak match` when the signal fires;
+- `quiet` (`served+quiet`): the same search with the signal taken out, the control.
+
+The judge was not the first choice. `jina-reranker-v3` ran first, but Jina's account ran out of
+credit after a few questions (HTTP 402 on every rerank), and the local
+`gte-reranker-modernbert-base` took 100 to 350 s a question on this Mac's CPU and timed out
+under load. Every answer with a search that was not reranked (a reranker failure, or the
+server's own spend cap) was dropped and asked again, so every search of the report was
+reranked. The report is `evals/results/agent-weak-match.json`.
+
+| Agent | Configuration | Wrong or no answer | Right refusals | Questions the signal fired on | With `weak` against `quiet` |
+|---|---|---|---|---|---|
+| `gpt-oss-120b` | `weak` | 23 of 54 (42.6%) | 57.4% [44.4, 70.4] | 49 (91%) | +0.0 [-13.0, +13.0], 6 / 6, p 1 |
+| | `quiet` | 23 of 54 (42.6%) | 57.4% [44.4, 70.4] | 47 (87%), not shown | |
+| `claude-haiku-5.5` | `weak` | 4 of 54 (7.4%) | 92.6% [85.2, 98.1] | 53 (98%) | +1.9 [-9.3, +13.0], 5 / 4, p 0.75 |
+| | `quiet` | 5 of 54 (9.3%) | 90.7% [81.5, 98.1] | 53 (98%), not shown | |
+
+Right refusals by McNemar's test, gained / lost with the signal. "Fired on" counts a question
+when any of its searches was weak; the agents' first search was weak for 40 or 41 of the 54.
+
+What it says:
+
+- **The signal did not make either agent refuse more often.** `gpt-oss-120b` answered 23 of the
+  54 wrongly with it and without it; 6 questions went each way. Haiku went from 5 wrong answers
+  to 4, not significant.
+- **It fired on almost every question**, so it was there to read: 65% to 74% of all searches
+  were weak. `gpt-oss-120b` searched 5.1 times a question with it and 5.3 without, and the
+  signal did not end its searches sooner.
+- **Haiku already refuses** 91% of these questions without the signal, which leaves it little
+  to gain. `gpt-oss-120b` answered 23 wrongly in each configuration, though the signal fired on
+  most of those questions too.
+- The agents got the signal as the served text shows it, with no explanation. The server's
+  instructions say what `weak_match` means, but this harness does not pass a server's
+  instructions to the agent (Claude Code does). The signal with them is not measured.
+- The answerable questions were not asked: the threshold flags about 5% of them for the judge
+  ([held-out part](../../decisions/weak-match.md#decision)), and whether an agent then refuses
+  a question it could answer is not measured here.
+
+## The shipped text after a reranker (#734)
+
+With a reranker, a search that names no size returns 3 results (#768), and the served text
+holds at most 1,000 tokens of whole chunks (#798). Without one it holds up to 3,000. #785 asked
+the smaller default of two agents as JSON, before the text shipped. This run asks
+`claude-sonnet-5.5` the same questions with the text as shipped after a reranker.
+
+It ran on 17 December 2026 through OpenRouter, with ExactDocs at `eb483fb43ad7`, judge
+`z-ai/glm-5.3` and thinking `medium`:
+
+- `rerank`: the served text, with `claude-haiku-5.5` reranking BM25's candidates as the LLM judge
+  (`rerank_with=judge`, a 30 s timeout). Jina's account has no credit, and the local
+  `gte-reranker-modernbert-base` is too slow on this Mac's CPU. The default size is the same
+  whichever reranker runs. Every search in the answers below was reranked; none fell back.
+- `served` and `bm25` are Sonnet's answers from [the runs above](#the-shipped-search-text-748)
+  (16 and 2 December), paired with `--resume-from`.
+- The questions are the same 60. #954 added cases to the golden set after those runs, and that
+  moves the seed-495 sample, so the run read the cases as of `c3138fcf15d0` (`--cases`).
+
+**The run is incomplete.** The OpenRouter account ran out of credit after 22 of the 60
+questions (zod 12, electron 10). The other 38 failed with HTTP 402 and are recorded as provider
+errors, so they are left out of every rate and test. Running the same command with
+`--resume-from evals/results/agent-result-size-sonnet.json` asks only those 38. The report is
+`evals/results/agent-result-size-sonnet.json`; its per-configuration tables mix the 60 earlier
+answers with the 22 new ones. The table below pairs the 22 only:
+
+| Configuration | Accuracy | Gained / lost | Tool calls | Tool-result tokens | Input tokens |
+|---|---|---|---|---|---|
+| `bm25` (2 December, JSON) | 20 of 22 | | 2.91 | 2,406 | 31,641 |
+| `served` (16 December) | 20 of 22 | | 2.18 | 2,264 | 26,126 |
+| `rerank`, against `served` | 20 of 22, +0.0 [-13.6, +13.6], p 1 | 1 / 1 | -0.14, p 0.50 | **-1,036** [-1,465, -652], p 0.0001 | **-2,948** [-5,492, -1,213], p 0.0004 |
+| `rerank`, against `bm25` | | 1 / 1, p 1 | **-0.86**, p 0.0037 | **-1,178** [-1,638, -750], p 0.0001 | **-8,462**, p 0.0001 |
+
+Accuracy is tested with McNemar's test, the rest with a paired permutation test. **Bold** is
+significant at 5%.
+
+What it says:
+
+- **Sonnet read less than half the tool-result tokens** with the reranked text: 1,228 tokens a
+  question against 2,264 with the text unreranked and 2,406 with the old JSON. Its 26 searches
+  averaged 770 tokens, and one named a `limit`. It made no more calls to make up for that.
+- **No loss in accuracy was seen**, but 22 questions settle little. One answer went each way,
+  and the interval still allows a 13.6-point loss.
+- **A third is not reached on the agent benchmark.** Against the old JSON, Sonnet's tool-result
+  tokens are 51% of what they were (Haiku's were 83% in #785, as JSON). The smallest size asked
+  of an agent with no significant loss is the shipped reranked default: 3 results, or 1,000
+  tokens of text. Nothing smaller was asked. The scripted replay suggests a 500-token budget
+  holds the whole answer less often (44% of answerable questions against 62%,
+  [Reaching the answer](#reaching-the-answer)).
+- `gpt-oss-120b` with the reranked text was not asked, because the credit ran out first. Its
+  tool-result tokens did not fall with the reranked JSON (#785), and they halved with the text
+  unreranked (9,458 to 4,334, p 0.0001, [above](#the-shipped-search-text-748)). Whether the
+  reranked text lowers them further is open.
 
 ## Not measured
 
@@ -266,3 +428,6 @@ ran here, and `claude-sonnet-5.5` did not.
   rank them; the budget went to the arms above.
 - More than one sample per answer. The recorded run's re-runs moved four to six answers each
   way with nothing changed ([What each run found](findings.md)).
+- `claude-sonnet-5.5` with the shipped text and the JSON on the same day, and the weak-match
+  signal with the server's instructions, on answerable questions, or with Sonnet. The budget
+  went to the runs above.
