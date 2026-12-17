@@ -84,24 +84,25 @@ def test_a_base_with_a_flat_ledger_is_refused(repo, shards):
     (root / DEBT).unlink()
     record(root, row())
     observed(root, size())
-    with pytest.raises(ValueError, match="unexpected flat ledger"):
+    with pytest.raises(ValueError, match=rf"unexpected flat ledger .* at {base}$"):
         verify(root, base)
 
 
 def test_each_changed_row_is_printed_from_its_own_finding(monkeypatch):
     """The diff must not depend on the order in which the ledger is rendered."""
     before = {(f"{CATALOG}a.py", "module-size", "lines"): 20}
-    after = {(f"{CATALOG}a.py", "module-size", "lines"): 10, (f"{CATALOG}b.py", "x", "y"): 1}
+    key_b = (f"{CATALOG}b.py", "x", "y")
+    after = {(f"{CATALOG}a.py", "module-size", "lines"): 10, key_b: 1}
     rendered = debt.render
     monkeypatch.setattr(
         debt,
         "render",
         lambda entries, transfers: "".join(reversed(rendered(entries, transfers).splitlines(True))),
     )
-    assert delta(before, {}, after, {}) == [
+    assert delta(before, {}, after, {key_b: f"{CATALOG}a.py"}) == [
         f"-{CATALOG}a.py\tmodule-size\tlines\t20",
         f"+{CATALOG}a.py\tmodule-size\tlines\t10",
-        f"+{CATALOG}b.py\tx\ty\t1",
+        f"+{CATALOG}b.py\tx\ty\t1\t{CATALOG}a.py",
     ]
 
 

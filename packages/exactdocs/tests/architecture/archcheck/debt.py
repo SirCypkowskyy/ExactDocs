@@ -1,4 +1,4 @@
-"""Measure excess per named finding and check it against the previous inventory's shards."""
+"""Render, parse, split and join the per-owner ledger and compare it with the base."""
 
 from collections.abc import Mapping
 from pathlib import PurePosixPath

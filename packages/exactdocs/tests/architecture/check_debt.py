@@ -19,8 +19,6 @@ from archcheck.constants import (
     PINNED_DEBT_LIMITS,
 )
 from archcheck.debt import (
-    Entries,
-    Transfers,
     check_changes,
     check_snapshot,
     delta,
@@ -29,7 +27,7 @@ from archcheck.debt import (
     source,
     split,
 )
-from archcheck.debt_measure import measure
+from archcheck.debt_measure import Entries, Transfers, measure
 from archcheck.docstrings import lost_docstrings
 from archcheck.rules import Rule
 from debt_remeasure import admitted, announce
@@ -37,13 +35,16 @@ from debt_renames import follow_renames, renames, unpaired
 from local_git import git
 
 
-def ledger(names: Collection[str], read: Callable[[str], str]) -> tuple[Entries, Transfers]:
+def ledger(
+    names: Collection[str], read: Callable[[str], str], *, sha: str | None = None
+) -> tuple[Entries, Transfers]:
     """Read the shards among the given repository paths, at head or at the base.
 
     Main and develop hold only the shards, so a flat ``debt.tsv`` on either side is refused.
     """
     if DEBT.as_posix() in names:
-        message = f"unexpected flat ledger {DEBT}"
+        location = f" at {sha}" if sha else ""
+        message = f"unexpected flat ledger {DEBT}{location}"
         raise ValueError(message)
     folder = f"{DEBT_SHARDS.as_posix()}/"
     return join({n.removeprefix(folder): read(n) for n in names if n.startswith(folder)})
@@ -218,7 +219,7 @@ def trusted(
     def show(name: str) -> str:
         return git(root, "show", f"{sha}:{name}").decode()
 
-    before, previous = ledger(existing, show)
+    before, previous = ledger(existing, show, sha=sha)
     found = admitted(root, sha, existing)
     moved = renames(root, sha, split_packages(plus(before, found), previous, transfers, existing))
     before, previous = follow_renames(before, previous, moved)

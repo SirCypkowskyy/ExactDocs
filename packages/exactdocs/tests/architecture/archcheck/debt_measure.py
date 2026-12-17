@@ -1,4 +1,4 @@
-"""Measure debt by finding for the current inventory and the trusted base."""
+"""Define the ledger key, entry and transfer types and measure debt at head and at the base."""
 
 from collections import Counter
 from collections.abc import Iterable
