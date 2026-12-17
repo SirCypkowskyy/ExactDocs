@@ -11,8 +11,8 @@ from typing import Annotated
 from cyclopts import Parameter
 from cyclopts.validators import Number
 
-from exactdocs.bootstrap.cli import client as transport
 from exactdocs.bootstrap.cli.client import (
+    ApiClient,
     ClientConfig,
     ClientError,
     config_path,
@@ -97,7 +97,7 @@ def login(
         Raises:
             ClientError: There is no username or password to read.
         """
-        async with transport.ApiClient(server, token) as api:
+        async with ApiClient(server, token) as api:
             if token is None:
                 try:
                     user, password = _read_login(username, password_stdin=password_stdin)
@@ -160,7 +160,7 @@ def _read_login(username: str | None, *, password_stdin: bool) -> tuple[str, str
 @asynccontextmanager
 async def password_session(
     url: str | None, username: str | None, *, password_stdin: bool
-) -> AsyncGenerator[transport.ApiClient]:
+) -> AsyncGenerator[ApiClient]:
     """Yield a client signed in with a password (a session), for what a token may not do.
 
     Setting a repository credential and managing tokens need a session: a leaked token must not
@@ -183,7 +183,7 @@ async def password_session(
     except EOFError, KeyboardInterrupt:
         message = "no username or password to read"
         raise ClientError(message) from None
-    async with transport.ApiClient(server) as api:
+    async with ApiClient(server) as api:
         await api.sign_in(user, password)
         try:
             yield api

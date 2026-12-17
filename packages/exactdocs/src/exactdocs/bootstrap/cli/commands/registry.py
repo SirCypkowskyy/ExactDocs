@@ -20,7 +20,10 @@ app.command(user)
 app.command("exactdocs.bootstrap.cli.commands.local.server:serve")
 app.command("exactdocs.bootstrap.cli.commands.remote.auth:login")
 app.command("exactdocs.bootstrap.cli.commands.remote.auth:logout")
-app.command(catalog, name="*")
+app.command(catalog["add"])
+app.command(catalog["libraries"])
+app.command(catalog["library"])
+app.command(catalog["docs"])
 
 version = App(name="version", help="Versions of a library.")
 

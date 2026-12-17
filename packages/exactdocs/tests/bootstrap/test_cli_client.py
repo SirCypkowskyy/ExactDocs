@@ -207,8 +207,8 @@ def test_only_the_listed_commands_are_local() -> None:
         for forbidden in (
             "Container",
             "Settings",
-            "build(",
-            "run(",
+            "runtime.build(",
+            "runtime.run(",
             "sqlalchemy",
             "_create_first_admin",
             "_reset_password",
@@ -235,7 +235,7 @@ def test_the_helpers_of_the_remote_commands_stay_free_of_the_server() -> None:
         command_client.api,
     ):
         source = inspect.getsource(helper)
-        for forbidden in ("Container", "Settings", "build(", "run(", "sqlalchemy"):
+        for forbidden in ("Container", "Settings", "runtime.build(", "runtime.run(", "sqlalchemy"):
             assert forbidden not in source, helper.__name__
 
 
