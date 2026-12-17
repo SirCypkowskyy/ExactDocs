@@ -220,7 +220,10 @@ def test_only_the_listed_commands_are_local() -> None:
 
 
 def test_the_client_modules_stay_free_of_the_server() -> None:
-    for path in (Path(client.__file__), *Path(cli_library.__file__).parent.rglob("*.py")):
+    for path in (
+        *Path(client.__file__).parent.rglob("*.py"),
+        *Path(cli_library.__file__).parent.rglob("*.py"),
+    ):
         source = path.read_text(encoding="utf-8")
         for forbidden in ("bootstrap.container", "sqlalchemy", "bootstrap.settings"):
             assert forbidden not in source, path

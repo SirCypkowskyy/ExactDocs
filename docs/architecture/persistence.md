@@ -222,7 +222,7 @@ The catalog's tables for versions, logos, manual tags and renames are described 
 
 ## Backup and restore (E10-06), SQLite only
 
-`bootstrap/cli/backup.py`, behind the local `exactdocs backup` / `restore` commands. No domain is
+`bootstrap/cli/backup/`, behind the local `exactdocs backup` / `restore` commands. No domain is
 involved: it works on the files the bootstrap owns.
 
 A backup is a gzipped tar of:
