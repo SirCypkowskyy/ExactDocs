@@ -30,6 +30,11 @@
     - The weak-match signal (#747) on the 54 unanswerable questions: it fired on 91% to 98% of
       them and changed no agent's refusals (`gpt-oss-120b` 23 wrong both ways, p 1; Haiku 4
       against 5, p 0.75): [below](#the-weak-match-signal-747).
+    - The shipped text after a reranker (3 results, at most 1,000 tokens), asked of
+      `claude-sonnet-5.5`: it read 46% fewer tool-result tokens than with the unreranked text
+      (p 0.0001), and accuracy was level, 20 of 22 both ways. The run stopped at 22 of 60
+      questions when the credit ran out:
+      [below](#the-shipped-text-after-a-reranker-734).
 
 ## The shapes
 
@@ -261,8 +266,8 @@ What it says:
   results; as compact text it would be smaller still ([One search](#one-search), #748).
 
 So the scenario holds for an agent that leaves the size to the server, and not for one that
-picks its own. The criterion of a smallest size on the agent benchmark is open: only 3 results
-ran here, and `claude-sonnet-5.5` did not.
+picks its own. Only 3 results ran here. `claude-sonnet-5.5` was asked later, with the shipped
+text after a reranker ([below](#the-shipped-text-after-a-reranker-734)).
 
 ## The shipped search text (#748)
 
@@ -359,6 +364,60 @@ What it says:
 - The answerable questions were not asked: the threshold flags about 5% of them for the judge
   ([held-out part](../../decisions/weak-match.md#decision)), and whether an agent then refuses
   a question it could answer is not measured here.
+
+## The shipped text after a reranker (#734)
+
+With a reranker, a search that names no size returns 3 results (#768), and the served text
+holds at most 1,000 tokens of whole chunks (#798). Without one it holds up to 3,000. #785 asked
+the smaller default of two agents as JSON, before the text shipped. This run asks
+`claude-sonnet-5.5` the same questions with the text as shipped after a reranker.
+
+It ran on 17 December 2026 through OpenRouter, with ExactDocs at `eb483fb43ad7`, judge
+`z-ai/glm-5.3` and thinking `medium`:
+
+- `rerank`: the served text, with `claude-haiku-5.5` reranking BM25's candidates as the LLM judge
+  (`rerank_with=judge`, a 30 s timeout). Jina's account has no credit, and the local
+  `gte-reranker-modernbert-base` is too slow on this Mac's CPU. The default size is the same
+  whichever reranker runs. Every search in the answers below was reranked; none fell back.
+- `served` and `bm25` are Sonnet's answers from [the runs above](#the-shipped-search-text-748)
+  (16 and 2 December), paired with `--resume-from`.
+- The questions are the same 60. #954 added cases to the golden set after those runs, and that
+  moves the seed-495 sample, so the run read the cases as of `c3138fcf15d0` (`--cases`).
+
+**The run is incomplete.** The OpenRouter account ran out of credit after 22 of the 60
+questions (zod 12, electron 10). The other 38 failed with HTTP 402 and are recorded as provider
+errors, so they are left out of every rate and test. Running the same command with
+`--resume-from evals/results/agent-result-size-sonnet.json` asks only those 38. The report is
+`evals/results/agent-result-size-sonnet.json`; its per-configuration tables mix the 60 earlier
+answers with the 22 new ones. The table below pairs the 22 only:
+
+| Configuration | Accuracy | Gained / lost | Tool calls | Tool-result tokens | Input tokens |
+|---|---|---|---|---|---|
+| `bm25` (2 December, JSON) | 20 of 22 | | 2.91 | 2,406 | 31,641 |
+| `served` (16 December) | 20 of 22 | | 2.18 | 2,264 | 26,126 |
+| `rerank`, against `served` | 20 of 22, +0.0 [-13.6, +13.6], p 1 | 1 / 1 | -0.14, p 0.50 | **-1,036** [-1,465, -652], p 0.0001 | **-2,948** [-5,492, -1,213], p 0.0004 |
+| `rerank`, against `bm25` | | 1 / 1, p 1 | **-0.86**, p 0.0037 | **-1,178** [-1,638, -750], p 0.0001 | **-8,462**, p 0.0001 |
+
+Accuracy is tested with McNemar's test, the rest with a paired permutation test. **Bold** is
+significant at 5%.
+
+What it says:
+
+- **Sonnet read less than half the tool-result tokens** with the reranked text: 1,228 tokens a
+  question against 2,264 with the text unreranked and 2,406 with the old JSON. Its 26 searches
+  averaged 770 tokens, and one named a `limit`. It made no more calls to make up for that.
+- **No loss in accuracy was seen**, but 22 questions settle little. One answer went each way,
+  and the interval still allows a 13.6-point loss.
+- **A third is not reached on the agent benchmark.** Against the old JSON, Sonnet's tool-result
+  tokens are 51% of what they were (Haiku's were 83% in #785, as JSON). The smallest size asked
+  of an agent with no significant loss is the shipped reranked default: 3 results, or 1,000
+  tokens of text. Nothing smaller was asked. The scripted replay suggests a 500-token budget
+  holds the whole answer less often (44% of answerable questions against 62%,
+  [Reaching the answer](#reaching-the-answer)).
+- `gpt-oss-120b` with the reranked text was not asked, because the credit ran out first. Its
+  tool-result tokens did not fall with the reranked JSON (#785), and they halved with the text
+  unreranked (9,458 to 4,334, p 0.0001, [above](#the-shipped-search-text-748)). Whether the
+  reranked text lowers them further is open.
 
 ## Not measured
 
