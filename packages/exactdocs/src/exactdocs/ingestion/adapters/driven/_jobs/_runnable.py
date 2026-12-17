@@ -2,6 +2,7 @@
 
 import logging
 from collections.abc import Iterable
+from dataclasses import dataclass, field
 
 from exactdocs.ingestion.adapters.driven._jobs._kinded import Kinded
 from exactdocs.ingestion.kinds import JobKind
@@ -9,17 +10,44 @@ from exactdocs.ingestion.kinds import JobKind
 log = logging.getLogger(__name__)
 
 
-def runnable[T: Kinded](items: Iterable[T]) -> list[T]:
-    """Keep the jobs of the kinds this release knows; the release that stored the others runs them.
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RunnableJobs:
+    """Filter stored jobs and report each unknown ID once across all reads of this store."""
 
-    Args:
-        items: Jobs, or rows of the jobs table.
+    _reported: set[str] = field(default_factory=set, init=False, compare=False, repr=False)
+    """IDs already reported, including jobs absent from a later page or queue poll."""
 
-    Returns:
-        Those of a known kind, in their order. One warning counts the others.
-    """
-    items = list(items)
-    kept = [item for item in items if item.kind in JobKind]
-    if skipped := len(items) - len(kept):
-        log.warning("left out %d job(s) of a kind this release does not know", skipped)
-    return kept
+    def keep[T: Kinded](self, items: Iterable[T]) -> list[T]:
+        """Keep jobs of the kinds this release knows. The release that stored the others runs them.
+
+        One warning counts newly encountered unknown IDs, with at most five examples.
+
+        Args:
+            items: Jobs, or rows of the jobs table.
+
+        Returns:
+            Jobs of a known kind, in their original order.
+        """
+        kept: list[T] = []
+        unseen: list[tuple[str, str]] = []
+        for item in items:
+            if item.kind in JobKind:
+                kept.append(item)
+            elif item.id not in self._reported:
+                self._reported.add(item.id)
+                unseen.append((item.kind, item.id))
+        if unseen:
+            examples = ", ".join(f"{key!r} ({kind!r})" for kind, key in sorted(unseen)[:5])
+            log.warning("left out %d job(s) of unknown kind: %s", len(unseen), examples)
+        return kept
+
+    def known[T: Kinded](self, item: T | None) -> T | None:
+        """Apply the same warning policy to a single lookup.
+
+        Args:
+            item: A stored job or row, if found.
+
+        Returns:
+            The item if its kind is known, otherwise None.
+        """
+        return item if item is not None and self.keep((item,)) else None

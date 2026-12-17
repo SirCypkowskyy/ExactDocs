@@ -92,7 +92,7 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "identity/adapters/driven/oidc:OidcClaimNames.username": (
         "any claim name; the two from ADFS are examples"
     ),
-    "identity/use_cases:Sharing.log_page.sort": (
+    "identity/use_cases/_libraries/_sharing:Sharing.log_page.sort": (
         "`field` and `-field` are the two spellings of any column"
     ),
     "ingestion/adapters/driven/git_cli:_anchored.return": (

@@ -1,6 +1,5 @@
 """Who holds which role on a library, and the log of every change to it."""
 
-from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -145,15 +144,3 @@ class AccessLogFilter:
     """Only events that happened at or after this time."""
     at_before: datetime | None = None
     """Only events that happened before this time."""
-
-
-def effective_role(grants: Iterable[LibraryGrant]) -> LibraryRole | None:
-    """Return the highest role of the grants.
-
-    Args:
-        grants: The grants that apply to one account on one library.
-
-    Returns:
-        The highest role, or ``None`` without a grant.
-    """
-    return max((grant.role for grant in grants), key=lambda role: role.rank, default=None)

@@ -13,7 +13,6 @@ from exactdocs.identity.models import (
     LibraryCreationPolicy,
     LibraryRole,
     SignInPolicy,
-    default_library_role_rule,
 )
 from exactdocs.identity.ports.driven import (
     AccessAssertionVerifier,
@@ -80,54 +79,12 @@ from exactdocs.identity.ports.driving import (
     UnlinkProvider,
 )
 from exactdocs.identity.use_cases import (
-    AddRoleRuleUseCase,
-    AuthenticateUseCase,
-    CanCreateLibraryUseCase,
-    ChangePasswordUseCase,
-    ClaimLibraryUseCase,
-    CreateFirstAdminUseCase,
-    CreateTokenUseCase,
-    CreateUserUseCase,
-    DropLibraryGrantsUseCase,
-    FindLeaderboardPeopleUseCase,
-    FinishExternalSignInUseCase,
-    GetMembershipsUseCase,
-    GetPreferencesUseCase,
-    GetProviderIconUseCase,
-    GetSessionStateUseCase,
-    GetSetupStateUseCase,
-    GrantLibraryRoleUseCase,
-    IdentifyAccessCallerUseCase,
-    IdentifyCallerUseCase,
-    IdentifyExternalTokenUseCase,
-    IdentifyTokenUseCase,
-    ListAccessLogUseCase,
-    ListAccountProvidersUseCase,
-    ListAllTokensUseCase,
-    ListLibraryAccessLogUseCase,
-    ListLibraryGrantsUseCase,
-    ListRoleRulesUseCase,
-    ListTokensUseCase,
-    ListUsersUseCase,
-    LoginForTokenUseCase,
-    MarkLibraryPrivateUseCase,
-    RemoveRoleRuleUseCase,
-    ResetPasswordUseCase,
-    ResolveLibraryRolesUseCase,
-    RevalidateExternalAccountsUseCase,
-    RevokeLibraryRoleUseCase,
-    RevokeTokenUseCase,
+    AccountUseCases,
+    ExternalSignInUseCases,
+    LibraryUseCases,
     RoleRules,
-    RuleAdmin,
-    SavePreferencesUseCase,
-    SetUserDisabledUseCase,
-    Sharing,
-    SignInUseCase,
-    SignOutUseCase,
-    StartAccountLinkUseCase,
-    StartExternalSignInUseCase,
-    TransferLibraryUseCase,
-    UnlinkProviderUseCase,
+    RoleRuleUseCases,
+    SignInUseCases,
 )
 from exactdocs_kernel import Clock
 
@@ -292,164 +249,111 @@ class IdentityModule:
         if (access_verifier is None) != (access_policy is None):
             message = "Cloudflare Access needs both its verifier and its policy"
             raise ValueError(message)
-        authenticate = AuthenticateUseCase(
-            repository=repository, hasher=hasher, failures=failures, clock=clock
-        )
-        identify_caller = IdentifyCallerUseCase(
-            sessions=sessions, accounts=repository, externals=externals, clock=clock
-        )
-        identify_access_caller = IdentifyAccessCallerUseCase(
-            verifier=access_verifier,
-            policy=access_policy,
-            accounts=repository,
-            externals=externals,
-            clock=clock,
-        )
-        create_token = CreateTokenUseCase(tokens=tokens, clock=clock)
         rules = RoleRules(
             policies=policies,
             stored=role_rules,
             library_creation=library_creation,
             private=private_libraries,
-            default_role=None
-            if default_library_role is None
-            else default_library_role_rule(default_library_role),
+            default_library_role=default_library_role,
         )
-        rule_admin = RuleAdmin(accounts=repository, rules=rules, log=access_log, clock=clock)
-        sharing = Sharing(
-            accounts=repository,
+        sign_in_group = SignInUseCases.build(
+            repository=repository,
+            sessions=sessions,
+            tokens=tokens,
+            hasher=hasher,
+            failures=failures,
             externals=externals,
-            grants=library_grants,
-            log=access_log,
             clock=clock,
+            policies=policies,
+            access_verifier=access_verifier,
+            access_policy=access_policy,
+        )
+        account_group = AccountUseCases.build(
+            repository=repository,
+            sessions=sessions,
+            tokens=tokens,
+            hasher=hasher,
+            failures=failures,
+            externals=externals,
+            preferences=preferences,
+            clock=clock,
+            authenticate=sign_in_group.authenticate,
             rules=rules,
         )
+        external_group = ExternalSignInUseCases.build(
+            providers=providers,
+            policies=policies,
+            attempts=attempts,
+            repository=repository,
+            externals=externals,
+            sessions=sessions,
+            box=box,
+            clock=clock,
+            identify_caller=sign_in_group.identify_caller,
+            rules=rules,
+        )
+        role_rule_group = RoleRuleUseCases.build(
+            repository=repository,
+            externals=externals,
+            library_grants=library_grants,
+            access_log=access_log,
+            clock=clock,
+            rules=rules,
+            library_creation=library_creation,
+        )
+        library_group = LibraryUseCases.build(
+            repository=repository,
+            externals=externals,
+            library_grants=library_grants,
+            access_log=access_log,
+            clock=clock,
+            rules=rules,
+            private_libraries=private_libraries,
+        )
         return cls(
-            get_setup_state=GetSetupStateUseCase(repository=repository),
-            create_first_admin=CreateFirstAdminUseCase(
-                repository=repository, hasher=hasher, clock=clock
-            ),
-            authenticate=authenticate,
-            sign_in=SignInUseCase(authenticate=authenticate, sessions=sessions, clock=clock),
-            sign_out=SignOutUseCase(sessions=sessions),
-            identify_caller=identify_caller,
-            identify_access_caller=identify_access_caller,
-            get_session_state=GetSessionStateUseCase(
-                accounts=repository,
-                identify_caller=identify_caller,
-                policies=policies,
-                identify_access=None if access_policy is None else identify_access_caller,
-                access_sign_out_url=None if access_policy is None else access_policy.sign_out_url,
-            ),
-            reset_password=ResetPasswordUseCase(
-                accounts=repository,
-                sessions=sessions,
-                tokens=tokens,
-                hasher=hasher,
-                failures=failures,
-            ),
-            change_password=ChangePasswordUseCase(
-                accounts=repository,
-                sessions=sessions,
-                hasher=hasher,
-                authenticate=authenticate,
-                failures=failures,
-                clock=clock,
-            ),
-            list_users=ListUsersUseCase(
-                accounts=repository, externals=externals, tokens=tokens, clock=clock, rules=rules
-            ),
-            create_user=CreateUserUseCase(
-                accounts=repository, hasher=hasher, failures=failures, clock=clock
-            ),
-            set_user_disabled=SetUserDisabledUseCase(
-                accounts=repository,
-                sessions=sessions,
-                tokens=tokens,
-                externals=externals,
-                clock=clock,
-            ),
-            create_token=create_token,
-            login_for_token=LoginForTokenUseCase(
-                authenticate=authenticate, create_token=create_token
-            ),
-            list_tokens=ListTokensUseCase(tokens=tokens),
-            list_all_tokens=ListAllTokensUseCase(tokens=tokens, accounts=repository, clock=clock),
-            revoke_token=RevokeTokenUseCase(tokens=tokens),
-            identify_token=IdentifyTokenUseCase(
-                tokens=tokens, accounts=repository, externals=externals, clock=clock
-            ),
-            identify_external_token=IdentifyExternalTokenUseCase(
-                providers=providers,
-                policies=policies,
-                accounts=repository,
-                externals=externals,
-                clock=clock,
-                rules=rules,
-            ),
-            start_external_sign_in=StartExternalSignInUseCase(
-                providers=providers, policies=policies, attempts=attempts, clock=clock
-            ),
-            finish_external_sign_in=FinishExternalSignInUseCase(
-                providers=providers,
-                policies=policies,
-                attempts=attempts,
-                accounts=repository,
-                externals=externals,
-                sessions=sessions,
-                identify_caller=identify_caller,
-                box=box,
-                clock=clock,
-                rules=rules,
-            ),
-            get_provider_icon=GetProviderIconUseCase(policies=policies),
-            list_account_providers=ListAccountProvidersUseCase(
-                policies=policies, accounts=repository, externals=externals
-            ),
-            start_account_link=StartAccountLinkUseCase(
-                providers=providers,
-                policies=policies,
-                attempts=attempts,
-                externals=externals,
-                clock=clock,
-            ),
-            unlink_provider=UnlinkProviderUseCase(
-                policies=policies, accounts=repository, externals=externals
-            ),
-            revalidate_external_accounts=RevalidateExternalAccountsUseCase(
-                providers=providers,
-                policies=policies,
-                accounts=repository,
-                externals=externals,
-                sessions=sessions,
-                box=box,
-                clock=clock,
-                rules=rules,
-            ),
-            can_create_library=CanCreateLibraryUseCase(
-                accounts=repository, externals=externals, policy=library_creation, rules=rules
-            ),
-            get_memberships=GetMembershipsUseCase(accounts=repository, externals=externals),
-            resolve_library_roles=ResolveLibraryRolesUseCase(
-                accounts=repository, externals=externals, grants=library_grants, rules=rules
-            ),
-            claim_library=ClaimLibraryUseCase(grants=library_grants, log=access_log, clock=clock),
-            drop_library_grants=DropLibraryGrantsUseCase(
-                grants=library_grants, log=access_log, clock=clock
-            ),
-            mark_library_private=MarkLibraryPrivateUseCase(private=private_libraries),
-            list_role_rules=ListRoleRulesUseCase(admin=rule_admin),
-            add_role_rule=AddRoleRuleUseCase(admin=rule_admin),
-            remove_role_rule=RemoveRoleRuleUseCase(admin=rule_admin),
-            grant_library_role=GrantLibraryRoleUseCase(sharing=sharing),
-            revoke_library_role=RevokeLibraryRoleUseCase(sharing=sharing),
-            list_library_grants=ListLibraryGrantsUseCase(sharing=sharing),
-            list_library_access_log=ListLibraryAccessLogUseCase(sharing=sharing),
-            list_access_log=ListAccessLogUseCase(sharing=sharing),
-            transfer_library=TransferLibraryUseCase(sharing=sharing),
-            get_preferences=GetPreferencesUseCase(preferences=preferences),
-            save_preferences=SavePreferencesUseCase(preferences=preferences),
-            find_leaderboard_people=FindLeaderboardPeopleUseCase(
-                preferences=preferences, accounts=repository
-            ),
+            get_setup_state=sign_in_group.get_setup_state,
+            create_first_admin=sign_in_group.create_first_admin,
+            authenticate=sign_in_group.authenticate,
+            sign_in=sign_in_group.sign_in,
+            sign_out=sign_in_group.sign_out,
+            identify_caller=sign_in_group.identify_caller,
+            identify_access_caller=sign_in_group.identify_access_caller,
+            get_session_state=sign_in_group.get_session_state,
+            reset_password=account_group.reset_password,
+            change_password=account_group.change_password,
+            list_users=account_group.list_users,
+            create_user=account_group.create_user,
+            set_user_disabled=account_group.set_user_disabled,
+            create_token=account_group.create_token,
+            login_for_token=account_group.login_for_token,
+            list_tokens=account_group.list_tokens,
+            list_all_tokens=account_group.list_all_tokens,
+            revoke_token=account_group.revoke_token,
+            identify_token=sign_in_group.identify_token,
+            identify_external_token=external_group.identify_external_token,
+            start_external_sign_in=external_group.start_external_sign_in,
+            finish_external_sign_in=external_group.finish_external_sign_in,
+            get_provider_icon=external_group.get_provider_icon,
+            list_account_providers=external_group.list_account_providers,
+            start_account_link=external_group.start_account_link,
+            unlink_provider=external_group.unlink_provider,
+            revalidate_external_accounts=external_group.revalidate_external_accounts,
+            can_create_library=role_rule_group.can_create_library,
+            get_memberships=role_rule_group.get_memberships,
+            resolve_library_roles=role_rule_group.resolve_library_roles,
+            claim_library=library_group.claim_library,
+            drop_library_grants=library_group.drop_library_grants,
+            mark_library_private=library_group.mark_library_private,
+            list_role_rules=role_rule_group.list_role_rules,
+            add_role_rule=role_rule_group.add_role_rule,
+            remove_role_rule=role_rule_group.remove_role_rule,
+            grant_library_role=library_group.grant_library_role,
+            revoke_library_role=library_group.revoke_library_role,
+            list_library_grants=library_group.list_library_grants,
+            list_library_access_log=library_group.list_library_access_log,
+            list_access_log=library_group.list_access_log,
+            transfer_library=library_group.transfer_library,
+            get_preferences=account_group.get_preferences,
+            save_preferences=account_group.save_preferences,
+            find_leaderboard_people=account_group.find_leaderboard_people,
         )
