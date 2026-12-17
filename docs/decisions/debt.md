@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859, #869, #870, #871, #872, #893, #916, #950 |
+| **Issue** | #806, #859, #869, #870, #871, #872, #893, #916, #932, #950, #961 |
 
 ## Context
 
@@ -76,11 +76,69 @@ A list stays what was reviewed. Once the base has it, CI still reads it on every
 row added to it or raised fails, because the release to a base without the file would take
 the larger list as reviewed. Deleting the file while its rule is still named in
 `ADOPTABLE_RULES` fails too. Bringing a deleted list back therefore needs the name added
-again in `archcheck/constants/_debt.py`, where a reviewer sees it.
+again in `archcheck/constants/_debt.py`, where a reviewer sees it. The one exception is a row
+that a changed checker finds in the base tree, below.
 
 `package-width` and `module-family` rows sit on `<dir>/__init__.py` and cannot be transferred.
 Splitting a crowded directory shrinks its row in place. The new subpackage gets no allowance:
 it must hold at most 9 modules and no family from its first commit.
+
+## A checker that finds more
+
+A fix to the checker can find debt the base tree already had. #932 is the case: a function
+in a private module whose only importer read it through the package `__init__.py` was not
+reported. A module split into a package behind a re-exporting `__init__` lost its
+`single-importer` findings that way: 19 of them in identity, retrieval and ingestion.
+Without a rule for this, the fixed checker would report them as new debt.
+
+When a change edits the checker, the check runs two checkers on the base tree: the base's
+own and the change's. Both run on one extract of the base commit: every `packages/*/src` and
+`packages/*/tests` directory and its `web/scripts/constants.json`. The base's checker finds
+its stored step type lists where its own settings put them, and the change's checker reads
+the same base copies. Nothing comes from the change's working tree except the change's
+checker. What the change's checker finds beyond the base's own checker is base debt. Each
+such row counts on top of the base ledger, follows renames like any other base row, and may
+also be added or raised in a list in `adopted/` that the base already has. The ledger and the
+list are admitted from that one set. The job prints these rows before the comparison and
+adds them to the job summary, because nobody opens the log of a green job.
+
+The change's checker is `archcheck/` and `report_modules.py`, and that is a rule for changes
+to it: they may import only modules under `archcheck/`, besides the standard library and
+installed packages. A helper added beside `report_modules.py` is not copied onto the base
+tree, so the run fails there. Put it under `archcheck/`. Any edit in those two places runs
+both checkers, `archcheck/debt.py` included.
+
+Nothing else is admitted. A finding that both checkers report is not base debt, even when
+the base ledger lacks it. That happens on develop when two changes that each passed merge
+without being checked together, and it stays new debt until someone pays it. A comment
+edited under `archcheck/` admits nothing, since both checkers then report the same. A
+finding that is new in the change, or larger than in the base tree, still fails. If either
+checker cannot measure the base tree, the check fails and names the base commit and the
+checker.
+
+That last case covers a change that moves the stored step type lists and points the checker
+at their new place: the change's checker finds no lists in the base tree. Such a move takes
+two changes. The first adds the lists under their new names and leaves the old ones. The
+second switches the checker and deletes the old ones, and its base then has both.
+
+Closing a blind spot admits whatever entered through it, however recently, and the admitted
+rows look like any reviewed row afterwards. The printed list in the job is the review. In
+#932, 17 of the 19 rows had been reviewed in `adopted/single-importer.tsv` at their old
+paths. The other two sat behind a layer's facade before that rule was adopted (#845 and
+#914 merged before #915).
+
+A rule whose list in `adopted/` is in the change but not in the base admits nothing this
+way. A base whose checker predates a rule finds none of that rule's findings, so against
+main the change's checker would otherwise admit every finding of the rule in main's tree,
+listed or not. The list is the reviewed bound for such a rule, for the rows main has and
+the rows it lacks. Against main the two checkers therefore only add rows of rules main
+already records, such as a later fix to `misplaced-constant`, which develop admitted and
+which main would otherwise refuse as new debt at the release.
+
+So the PR that fixes the checker records the findings it brings back in the ledger, and in
+the rule's list while main lacks the rule. #932 added 19 rows to both. It also dropped the
+31 list rows still under `retrieval/models.py`, a module split up before; six of them belong
+to functions whose rows it added again at the modules that now hold them.
 
 ## One file per owner
 
@@ -140,6 +198,18 @@ not fail. On GitHub both show as warnings on the file and in the job summary.
    `models.py`. If two leftovers hold one, the move is refused as ambiguous. The other
    conditions still apply: the destination is new and in the source's owner file, the row
    disappears at the source, one destination claims it and the excess does not grow.
+
+   To turn `models.py` into a package by renaming it, give every row of the renamed module
+   `models.py` as its fifth field in the same change, and make its size row at least one line
+   smaller: a move must shrink a size excess, and builder inputs and origins the same way.
+   Its rows then find their source like rows of any other split, and the release check
+   against main finds them through the field. A
+   module renamed without the field (identity's models in #944) keeps its rows where they
+   are: a row in the base cannot gain a fifth field later, so its rows cannot reach the rest
+   of `models/`. They shrink in place, follow a whole rename, move under the module's own
+   package, or go when the module is deleted (#960 did that). #961 tried to let such rows move
+   and was dropped: without the field nothing tells a leftover's rows from any other row in
+   the directory, so every row there could have moved anywhere under it.
 
    Keep `models.py` in the fifth field on every later move. The same row then finds its
    source against develop, where it sits on a leftover, and against main, which may still

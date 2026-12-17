@@ -215,4 +215,8 @@ Each names the issue whose benchmark found it; none has an issue of its own yet.
   margin, and loses within every token budget
   ([Windows and baselines](retrieval/grid-variants.md)). Most of its lead comes from returning
   each hit's neighbouring chunks ([The local default decided](retrieval/local-default.md)). It does not
-  change a default.
+  change a default. Since #824 the grid's BM25 ranks with the index ExactDocs ships. No row
+  this page cites moved: the grid's eval-only BM25 cells that ran again (+1.5 to +4.5 points of
+  recall@5) are on [Rank 1](retrieval/rank-one.md) and [Windows and
+  baselines](retrieval/grid-variants.md), and the hybrid cells above still fuse the old BM25
+  ranking until they are embedded again.
