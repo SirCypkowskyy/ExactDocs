@@ -24,6 +24,6 @@ Docs: [AI retrieval](https://sircypkowskyy.github.io/ExactDocs/architecture/ai-r
 | `dtos.py` | Data crossing the retrieval boundary. Immutable, validated. |
 | `errors.py` |  |
 | `models/` | Retrieval value objects. Pure Python: no frameworks, no I/O. |
-| `module.py` |  |
+| `module/` | Retrieval's composition: ``RetrievalModule`` and the records its build takes. |
 | `ports/` | Ports of the retrieval domain, the ``Protocol`` types its use cases are written against. |
 | `use_cases/` | Retrieval use cases available to the composition root. |

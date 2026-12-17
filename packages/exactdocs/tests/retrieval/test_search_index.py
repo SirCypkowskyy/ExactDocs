@@ -50,7 +50,7 @@ from exactdocs.retrieval.models import (
     TagFilter,
     TagMatch,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import CatalogReads, IndexStores, RetrievalModule, SearchPolicy
 from exactdocs.retrieval.ports import ChunkRepository, SearchBackend, SearchIndex
 from exactdocs.retrieval.use_cases import ExternalIndexes, ExternalSearchIndex
 from index_backends import SEARCH_BACKEND_CASES, params
@@ -186,16 +186,17 @@ def _module(
     backend: SearchBackend | None = None,
 ) -> RetrievalModule:
     return RetrievalModule.build(
-        defaults=InMemoryDefaultVersions(),
-        libraries=InMemoryLibraries(),
-        searchable=Gone(),
-        manifests=Gone(),
-        chunks=chunks,
-        search=search,
-        maintenance=search,
-        library_modes=InMemoryLibraryModes(),
+        catalog=CatalogReads(
+            defaults=InMemoryDefaultVersions(),
+            libraries=InMemoryLibraries(),
+            searchable=Gone(),
+            manifests=Gone(),
+        ),
+        stores=IndexStores(
+            chunks=chunks, search=search, maintenance=search, search_backend=backend
+        ),
+        policy=SearchPolicy(library_modes=InMemoryLibraryModes()),
         clock=clock,
-        search_backend=backend,
     )
 
 

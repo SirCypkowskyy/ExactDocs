@@ -93,6 +93,7 @@ from exactdocs.retrieval.constants import (
     SANDBOX_NOT_BELOW_TIMEOUT,
 )
 from exactdocs.retrieval.models import (
+    AgentCacheAudience,
     AnthropicPlatform,
     AzureAuth,
     ModeRule,
@@ -213,8 +214,7 @@ class ChatRoleSettings(RoleSettings):
             The level in lower case, or ``None``.
         """
         if isinstance(value, str):
-            level = value.strip().lower()
-            return level or None
+            return value.strip().lower() or None
         return value
 
 
@@ -455,7 +455,7 @@ class AgenticCacheSettings(BaseModel):
     matches. With an embedding model the two questions' cosine must also reach it, as a
     confirmation; with words alone a re-ask scores 1. Unset: 0.8 with an embedding model, 0.9
     with words alone."""
-    scope: Literal["library", "caller"] = "library"
+    scope: AgentCacheAudience = "library"
     """`EXACTDOCS_AI__AGENTIC_CACHE__SCOPE`: `library`, every caller of a library's version shares
     the cached answers (one caller's answer, the model's justifications included, can be served to
     another); `caller`, each caller is answered from their own questions only."""

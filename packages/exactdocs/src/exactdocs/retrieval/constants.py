@@ -2475,9 +2475,6 @@ DEFAULT_AGENT_CACHE_THRESHOLD: Final[float] = 0.8
 be reused, with an embedding model (``[ai.agentic_cache] threshold``)."""
 DEFAULT_BM25_CACHE_THRESHOLD: Final[float] = 0.9
 """The same without an embedding model: words alone say less, so the bar is higher."""
-AGENT_CACHE_SCOPES: Final[tuple[str, ...]] = ("library", "caller")
-"""Who shares cached agentic answers (``[ai.agentic_cache] scope``): every caller of a library's
-version, or each caller only their own."""
 DEFAULT_AGENT_CACHE_TTL_DAYS: Final[int] = 7
 """Days a cached agentic answer is kept (``[ai.agentic_cache] ttl``); the nightly upkeep deletes
 older ones."""

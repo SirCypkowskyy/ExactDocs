@@ -21,7 +21,7 @@ from exactdocs.retrieval.models import (
     SearchableVersion,
     SourceHost,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import CatalogReads, IndexStores, RetrievalModule, SearchPolicy
 
 
 @dataclass(slots=True)
@@ -105,14 +105,14 @@ def world() -> Fixture:
     versions = Versions()
     index = InMemorySearchIndex(chunks=chunks)
     module = RetrievalModule.build(
-        defaults=versions,
-        libraries=InMemoryLibraries(),
-        searchable=versions,
-        manifests=_Manifests(),
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=InMemoryLibraryModes(),
+        catalog=CatalogReads(
+            defaults=versions,
+            libraries=InMemoryLibraries(),
+            searchable=versions,
+            manifests=_Manifests(),
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=InMemoryLibraryModes()),
     )
     return Fixture(module, versions)
 

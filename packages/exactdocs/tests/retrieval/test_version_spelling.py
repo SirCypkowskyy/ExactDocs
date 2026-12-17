@@ -31,7 +31,7 @@ from exactdocs.retrieval.models import (
     SearchableVersion,
     SourceHost,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import CatalogReads, IndexStores, RetrievalModule, SearchPolicy
 from exactdocs_kernel import respelled_note
 
 LIB = "/encode/starlette"
@@ -106,15 +106,15 @@ async def build(
     versions = FakeVersions(by_ref, default=indexed[0])
     index = InMemorySearchIndex(chunks=chunks)
     module = RetrievalModule.build(
-        defaults=InMemoryDefaultVersions(),
-        libraries=InMemoryLibraries(),
-        searchable=versions,
-        manifests=versions,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=InMemoryLibraryModes(),
-        known_versions=FakeKnown(imported, default=imported[0]) if known else None,
+        catalog=CatalogReads(
+            defaults=InMemoryDefaultVersions(),
+            libraries=InMemoryLibraries(),
+            searchable=versions,
+            manifests=versions,
+            known_versions=FakeKnown(imported, default=imported[0]) if known else None,
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=InMemoryLibraryModes()),
     )
     for ref in indexed:
         await module.index_manifest(

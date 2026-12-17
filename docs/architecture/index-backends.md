@@ -56,8 +56,8 @@ Retrieval declares the backend ports in `ports/driven.py`:
 
 [^textquery]: The query comes as its text and its terms (`TextQuery`), never as syntax.
 
-[^hybrid]: A vector backend that ranks words and vectors together itself. `RetrievalModule.build`
-    checks for it (a `runtime_checkable` Protocol), and `HybridPipeline` then asks the backend once
+[^hybrid]: A vector backend that ranks words and vectors together itself. `Backends.build`, which
+    `RetrievalModule.build` calls, checks for it (a `runtime_checkable` Protocol), and `HybridPipeline` then asks the backend once
     instead of fusing BM25 and the vectors with reciprocal rank fusion.
 
 [^rerank]: `NativeRanking` holds the hits, and how many of the first ones the backend's own ranker
@@ -66,7 +66,7 @@ Retrieval declares the backend ports in `ports/driven.py`:
 
 ### Native rerank (#473)
 
-- `RetrievalModule.build` checks for `NativeRerank` like `NativeHybrid`.
+- `Backends.build` checks for `NativeRerank` like `NativeHybrid`.
 - `HybridPipeline` asks it instead of `hybrid` when the search asks for reranking (the rerank flag,
   `PipelineRequest.rerank`: a reranker is configured for the library).
 - An answer it reranked (`reranked` > 0) says so (a `rerank` step), and `RetrievalModes.rerank`
