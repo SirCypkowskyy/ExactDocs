@@ -15,7 +15,6 @@ from pydantic import SecretStr, Strict
 from databases import SQL_BACKENDS
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.identity import use_cases
 from exactdocs.identity.adapters.driven.memory import (
     InMemoryAccessLog,
     InMemoryAccountRepository,
@@ -90,6 +89,7 @@ from exactdocs.identity.models import (
 from exactdocs.identity.module import IdentityModule
 from exactdocs.identity.ports import AccountRepository, ExternalIdentityRepository
 from exactdocs.identity.ports.driven import LinkOutcome
+from exactdocs.identity.use_cases._external import _tokens as external_tokens
 from exactdocs_kernel import SealedTextUnreadableError
 
 ISSUER = "https://idp.example.com"
@@ -1092,7 +1092,7 @@ class StrictAccountSummary(AccountSummary):
 async def test_oauth_sign_in_hands_the_role_over_as_an_enum_member(
     monkeypatch: pytest.MonkeyPatch, linked: bool
 ) -> None:
-    monkeypatch.setattr(use_cases, "AccountSummary", StrictAccountSummary)
+    monkeypatch.setattr(external_tokens, "AccountSummary", StrictAccountSummary)
     world = build()
     world.provider.add("u-1", "alice", "exactdocs-admins")
     if linked:
