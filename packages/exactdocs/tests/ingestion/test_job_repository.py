@@ -729,7 +729,7 @@ async def test_a_queued_job_of_a_kind_this_release_does_not_know_is_left_to_its_
     found = await repository.search(everything, sort=Sort(field="id"), after=None, limit=10)
 
     assert [job.id for job in listed] == ["j2"]
-    assert warnings == ["left out 1 job(s) of a kind this release does not know"]
+    assert warnings == ["left out 1 job(s) of unknown kind: 'j1' ('future')"]
     assert await repository.get(JobId("j1")) is None
     assert await repository.cancel(JobId("j1"), by="admin", now=T0) is None
     assert await stored(repository, "j1") == ("queued", None, False)  # not cancelled either
@@ -750,19 +750,42 @@ async def test_a_queued_job_of_a_kind_this_release_does_not_know_is_left_to_its_
     assert await stored(repository, "j1") == ("queued", None, False)
 
 
-async def test_queue_warns_once_per_set_of_unknown_jobs(
+async def test_reads_report_only_new_unknown_job_ids(
     repository: JobRepository, caplog: pytest.LogCaptureFixture
 ) -> None:
     await a_newer_release_s(repository, queued("a1"))
+    await a_newer_release_s(repository, queued("a2", version="1.5"))
     for _ in range(120):
         assert await repository.list_queued() == []
-    await a_newer_release_s(repository, queued("a2", version="1.5"))
+    await repository.save(replace(queued("a1").started(T0), kind="future"))
     assert await repository.list_queued() == []
-    assert await repository.list_queued() == []
+    await a_newer_release_s(repository, queued("a3", version="1.6"))
+    for _ in range(2):
+        assert await repository.claim_next(T0) is None
+        assert await repository.list_latest() == []
+        assert await repository.list_for_library("/acme/payments") == []
+        assert await repository.list_unfinished_for_library("/acme/payments") == []
+        assert await repository.list_page_for_library("/acme/payments", before=None, limit=1) == []
+        assert await repository.count(JobFilter()) == 0
+        assert await repository.list_queued() == []
     assert [r.message for r in caplog.records if r.levelname == "WARNING"] == [
-        "left out 1 job(s) of a kind this release does not know",
-        "left out 2 job(s) of a kind this release does not know",
+        "left out 2 job(s) of unknown kind: 'a1' ('future'), 'a2' ('future')",
+        "left out 1 job(s) of unknown kind: 'a3' ('future')",
     ]
+
+
+async def test_claim_reports_unknown_jobs_once_and_limits_the_examples(
+    repository: JobRepository, caplog: pytest.LogCaptureFixture
+) -> None:
+    for n in range(6):
+        await a_newer_release_s(repository, queued(f"a{n}", version=str(n)))
+    assert await repository.claim_next(T0) is None
+    assert len(caplog.messages) == 1
+    assert "left out 6" in caplog.messages[0]
+    assert "'a4' ('future')" in caplog.messages[0]
+    assert "'a5'" not in caplog.messages[0]
+    assert await repository.list_queued() == []
+    assert len(caplog.messages) == 1
 
 
 async def test_recovery_fails_a_running_job_of_an_unknown_kind_whose_release_is_gone(

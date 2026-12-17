@@ -65,7 +65,6 @@ from exactdocs.ingestion.constants import (
     SAVE_EVERY_SECONDS,
     UNEXPECTED_BACKOFF_CAP,
     UNEXPECTED_ERROR,
-    UNKNOWN_KIND_ERROR,
     WEBHOOK_DELIVERY_TTL,
     WEBHOOK_SECRET_BYTES,
 )
@@ -847,13 +846,14 @@ class RecoverJobsUseCase:
             resuming: IDs of the jobs the runner resumes on its own.
         """
         # Safe with several processes on one database: a job runs inside its workflow, and the
-        # runner includes live workflows from every executor in ``resuming`` to prevent re-queueing.
+        # runner lists every executor's live workflows in ``resuming``, so another process's
+        # running job is never re-queued here.
         for job in await self.jobs.list_running():
             if job.id in resuming:
                 continue
             if job.kind not in JobKind:  # its release is gone; failing it frees its library's queue
-                error = f"{UnknownJobKindError(job.kind)}: a newer release started it and is gone"
-                await self.jobs.save(job.failed(error, self.clock.now(), code=UNKNOWN_KIND_ERROR))
+                error, code = UnknownJobKindError(job.kind).recovery_failure()
+                await self.jobs.save(job.failed(error, self.clock.now(), code=code))
                 log.warning("failed job %s: %s", job.id, error)
                 continue
             hook = self.hooks.get(job.kind)

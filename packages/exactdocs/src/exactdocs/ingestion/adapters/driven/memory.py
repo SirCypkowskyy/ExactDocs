@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Self, cast
 
-from exactdocs.ingestion.adapters.driven._jobs import runnable
+from exactdocs.ingestion.adapters.driven._jobs import RunnableJobs
 from exactdocs.ingestion.errors import (
     CredentialsRequiredError,
     PushQueuedError,
@@ -36,13 +36,11 @@ from exactdocs_kernel import NotFoundError, Sort, SortValue, is_after
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class InMemoryJobRepository:
+class InMemoryJobRepository(RunnableJobs):
     """Implements ``ports.driven.JobRepository``. For tests."""
 
     jobs: dict[JobId, Job] = field(default_factory=dict)
     """The stored jobs, by ID."""
-    _unknown: set[tuple[str, str]] = field(default_factory=set, init=False, compare=False)
-    """Unknown queued job IDs and kinds seen on the last poll."""
 
     @classmethod
     def of(cls, jobs: Iterable[Job]) -> Self:
@@ -131,7 +129,7 @@ class InMemoryJobRepository:
             Every job of the library.
         """
         mine = [job for job in self.jobs.values() if job.library == library]
-        return sorted(runnable(mine), key=lambda job: job.id, reverse=True)
+        return sorted(self.keep(mine), key=lambda job: job.id, reverse=True)
 
     async def list_newest_of_kind(self, library: str, kind: JobKind) -> Sequence[Job]:
         """Return the newest job of ``kind`` of each version of the library.
@@ -161,7 +159,7 @@ class InMemoryJobRepository:
             The library's unfinished jobs, highest ID first.
         """
         mine = [job for job in self.jobs.values() if job.library == library and not job.finished]
-        return sorted(runnable(mine), key=lambda job: job.id, reverse=True)
+        return sorted(self.keep(mine), key=lambda job: job.id, reverse=True)
 
     async def list_page_for_library(
         self, library: str, *, before: str | None, limit: int
@@ -181,7 +179,7 @@ class InMemoryJobRepository:
             for job in self.jobs.values()
             if job.library == library and (before is None or job.id < before)
         ]
-        return runnable(sorted(mine, key=lambda job: job.id, reverse=True)[:limit])
+        return self.keep(sorted(mine, key=lambda job: job.id, reverse=True)[:limit])
 
     def _matching(self, job_filter: JobFilter) -> list[Job]:
         """Return the jobs that pass the filter, in no particular order.
@@ -197,7 +195,7 @@ class InMemoryJobRepository:
         ceiling = job_filter.created_before
         return [
             job
-            for job in runnable(self.jobs.values())
+            for job in self.keep(self.jobs.values())
             if (job_filter.libraries is None or job.library in job_filter.libraries)
             and (not job_filter.states or job.state in job_filter.states)
             and (not job_filter.kinds or job.kind in job_filter.kinds)
@@ -290,7 +288,7 @@ class InMemoryJobRepository:
         for job in sorted(self.jobs.values(), key=lambda job: job.id):
             if job.kind != JobKind.PUSH:  # names a ref, says nothing about how the version fared
                 newest[job.library, job.version] = job
-        return sorted(runnable(newest.values()), key=lambda job: (job.library, job.version or ""))
+        return sorted(self.keep(newest.values()), key=lambda job: (job.library, job.version or ""))
 
     async def sync_states(self) -> Mapping[str, JobState]:
         """Return the state of every library's newest ``import`` or ``refresh`` job.
@@ -354,7 +352,7 @@ class InMemoryJobRepository:
             The queued jobs.
         """
         waiting = [job for job in self.jobs.values() if job.state is JobState.QUEUED]
-        return sorted(runnable(waiting, self._unknown), key=lambda job: (job.created_at, job.id))
+        return sorted(self.keep(waiting), key=lambda job: (job.created_at, job.id))
 
     async def claim_next(self, now: datetime) -> Job | None:
         """Atomically start the oldest queued job whose library has no running job.
@@ -368,8 +366,9 @@ class InMemoryJobRepository:
         busy = {job.library for job in self.jobs.values() if job.state is JobState.RUNNING}
         for job in await self.list_queued():
             if job.library not in busy:
-                self.jobs[job.id] = job.started(now)
-                return self.jobs[job.id]
+                started = job.started(now)
+                self.jobs[job.id] = started
+                return started
         return None
 
 
