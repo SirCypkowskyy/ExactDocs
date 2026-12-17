@@ -27,8 +27,8 @@ BLIND = REAL.replace("if len(users) == 1 and", "if len(users) == -1 and")
 assert BLIND != REAL
 
 
-def base(root, *, blind=True, ledger=OTHER, contract=""):
-    """Commit a base with the checker, ``f`` and its importer, and a ledger without ``f``."""
+def base(root, *, blind=True, ledger=OTHER, contract="", holder="x.py"):
+    """Commit a base: the checker, ``f`` in ``holder``, its importer and no row for ``f``."""
     shutil.copytree(
         HERE / "archcheck", root / ARCHCHECK, ignore=shutil.ignore_patterns("__pycache__")
     )
@@ -41,10 +41,10 @@ def base(root, *, blind=True, ledger=OTHER, contract=""):
     kernel = root / "packages/exactdocs-kernel/src/exactdocs_kernel/__init__.py"
     kernel.parent.mkdir(parents=True)
     kernel.write_text('"""Kernel."""\n', encoding="utf-8")
-    (root / CATALOG / "x.py").write_text("def f(): ...\n", encoding="utf-8")
-    (root / CATALOG / "y.py").write_text(
-        "from exactdocs.catalog.x import f\nf()\n", encoding="utf-8"
-    )
+    (root / CATALOG / holder).write_text("def f(): ...\n", encoding="utf-8")
+    module = holder.removesuffix(".py").replace("/", ".")
+    use = f"from exactdocs.catalog.{module} import f\nf()\n"
+    (root / CATALOG / "y.py").write_text(use, encoding="utf-8")
     (root / ADOPTED).mkdir()
     (root / ADOPTED / "single-importer.tsv").write_text("", encoding="utf-8")
     record(root, row() + ledger)
@@ -129,4 +129,21 @@ def test_a_base_that_cannot_be_measured_fails_naming_it(repo):
     (root / EXPOSURE).write_text(REAL, encoding="utf-8")
     admit_f(root)
     with pytest.raises(ValueError, match=f"base at {sha}"):
+        verify(root, sha)
+
+
+def test_a_row_admitted_on_a_leftover_gets_no_fifth_field_range(repo):
+    """``a.py`` is gone and ``a/_unsplit.py`` holds ``f``. An admitted row names no origin, so
+    like any row without the field it cannot move to a sibling (#961)."""
+    root, _ = repo
+    (root / CATALOG / "a.py").unlink()
+    sha = base(root, holder="a/_unsplit.py")
+    git("rm", "-q", f"{CATALOG}a/_unsplit.py", cwd=root)
+    (root / CATALOG / "a/_reader.py").write_text("def f(): ...\n", encoding="utf-8")
+    use = "from exactdocs.catalog.a._reader import f\nf()\n"
+    (root / CATALOG / "y.py").write_text(use, encoding="utf-8")
+    (root / EXPOSURE).write_text(REAL, encoding="utf-8")
+    record(root, row() + f"{CATALOG}a/_reader.py\tsingle-importer\tf\t1\t{CATALOG}a.py\n")
+    observed(root, size(), dict(F, path=f"{CATALOG}a/_reader.py"))
+    with pytest.raises(ValueError, match="no source"):
         verify(root, sha)

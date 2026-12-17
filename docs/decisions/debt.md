@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859, #869, #870, #871, #872, #893, #916, #950, #961 |
+| **Issue** | #806, #859, #869, #870, #871, #872, #893, #916, #932, #950, #961 |
 
 ## Context
 
