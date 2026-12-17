@@ -1,4 +1,4 @@
-"""Account mode rules, their storage defaults and the reranker a search may run."""
+"""Which modes an account may use, where the rules are stored, and the reranker a search may run."""
 
 from exactdocs.retrieval.use_cases._modes._allowed import allowed_modes
 from exactdocs.retrieval.use_cases._modes._no_settings import NoModeSettings
