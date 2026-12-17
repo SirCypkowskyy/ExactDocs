@@ -141,17 +141,15 @@ not fail. On GitHub both show as warnings on the file and in the job summary.
    conditions still apply: the destination is new and in the source's owner file, the row
    disappears at the source, one destination claims it and the excess does not grow.
 
-   A leftover can also come from a plain rename: `models.py` moved whole to
-   `models/_unsplit.py` while no row named `models.py`, so its rows have no fifth field
-   (#961, identity's models in #944). A row with no fifth field on a leftover is found the same
-   way as one that names `models.py`. When only some rows move, give the rows that stay on the
-   leftover `models.py` as their fifth field in the same change. The release check against
-   main reads that rename as a split as soon as one row names `models.py`, and it finds the
-   remaining rows only through the field. A row already in the base can gain a fifth field
-   only this way: on a leftover of the module it names. The cost is that once `models.py`
-   is gone, any row with no fifth field directly in `models/` can move anywhere under
-   `models/`, even one that never came from `models.py`, such as an adopted row on a module
-   added later. Its source row still has to disappear and its excess still cannot grow.
+   To turn `models.py` into a package by renaming it, give every row of the renamed module
+   `models.py` as its fifth field in the same change, and make its size row at least one line
+   smaller: a move must shrink a size excess. Its rows then find their source like rows of
+   any other split, and the release check against main finds them through the field. A
+   module renamed without the field (identity's models in #944) keeps its rows where they
+   are: a row in the base cannot gain a fifth field later, so its rows can only shrink in
+   place or go when the module is deleted (#960 did that). #961 tried to let such rows move
+   and was dropped: without the field nothing tells a leftover's rows from any other row in
+   the directory, so every row there could have moved anywhere under it.
 
    Keep `models.py` in the fifth field on every later move. The same row then finds its
    source against develop, where it sits on a leftover, and against main, which may still
