@@ -7,13 +7,13 @@ from cyclopts.validators import Number
 
 from exactdocs.bootstrap.cli import library as lib
 from exactdocs.bootstrap.cli.commands.registry import app
-from exactdocs.bootstrap.cli.commands.remote.login import _session
+from exactdocs.bootstrap.cli.commands.remote.login import session
 from exactdocs.bootstrap.cli.commands.remote.options import (
     JsonOption,
     PasswordStdin,
     UrlOption,
     UsernameOption,
-    _call,
+    call_remote,
 )
 from exactdocs.bootstrap.cli.constants import (
     DEFAULT_TOKEN_DAYS,
@@ -55,7 +55,7 @@ def token_create(
 
     async def work() -> None:
         """Sign in and create the token."""
-        async with _session(url, username, password_stdin=password_stdin) as api:
+        async with session(url, username, password_stdin=password_stdin) as api:
             await lib.token_create(
                 api,
                 name,
@@ -64,7 +64,7 @@ def token_create(
                 library_ids=library,
             )
 
-    _call(work())
+    call_remote(work())
 
 
 @tokens.command(name="list")
@@ -86,10 +86,10 @@ def token_list(
 
     async def work() -> None:
         """Sign in and list the tokens."""
-        async with _session(url, username, password_stdin=password_stdin) as api:
+        async with session(url, username, password_stdin=password_stdin) as api:
             await lib.token_list(api, as_json=json_output)
 
-    _call(work())
+    call_remote(work())
 
 
 @tokens.command(name="revoke")
@@ -111,7 +111,7 @@ def token_revoke(
 
     async def work() -> None:
         """Sign in and revoke the token."""
-        async with _session(url, username, password_stdin=password_stdin) as api:
+        async with session(url, username, password_stdin=password_stdin) as api:
             await lib.token_revoke(api, token_id)
 
-    _call(work())
+    call_remote(work())

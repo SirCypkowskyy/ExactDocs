@@ -6,7 +6,7 @@ from typing import Annotated
 from cyclopts import App, Parameter
 
 from exactdocs.bootstrap.cli.commands.registry import app
-from exactdocs.bootstrap.cli.commands.runtime import _build, _run
+from exactdocs.bootstrap.cli.commands.runtime import build_container, run_local
 from exactdocs.bootstrap.cli.constants import (
     EXIT_FAILED,
     EXIT_USAGE,
@@ -34,7 +34,7 @@ def ai_check() -> None:
     Raises:
         SystemExit: No role is configured, or a role failed.
     """
-    checks = _run(_ai_check(Settings()))
+    checks = run_local(_ai_check(Settings()))
     if not checks.checks:
         sys.stdout.write(
             "No model role is configured: searches use BM25. Set EXACTDOCS_AI__<ROLE>__MODEL "
@@ -64,7 +64,7 @@ async def _ai_check(settings: Settings) -> ModelChecksOut:
     Returns:
         One check per role that is set.
     """
-    container = _build(settings)
+    container = build_container(settings)
     async with container.running(jobs=False):  # migrates first, as `serve` would
         return await container.retrieval.administration.check_roles()
 
@@ -82,7 +82,7 @@ def ai_estimate() -> None:
     Raises:
         SystemExit: No embedding model is configured.
     """
-    estimate = _run(_ai_estimate(Settings()))
+    estimate = run_local(_ai_estimate(Settings()))
     if estimate.model is None:
         sys.stdout.write(
             "No embedding model is configured: nothing would be embedded. Set "
@@ -112,7 +112,7 @@ async def _ai_estimate(settings: Settings) -> EmbeddingEstimateOut:
     Returns:
         The estimate.
     """
-    container = _build(settings)
+    container = build_container(settings)
     async with container.running(jobs=False):  # migrates first, as `serve` would
         return await container.retrieval.estimate_embedding()
 

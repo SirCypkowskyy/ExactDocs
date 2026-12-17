@@ -7,7 +7,7 @@ from typing import Annotated
 from cyclopts import App, Parameter
 
 from exactdocs.bootstrap.cli.commands.registry import app
-from exactdocs.bootstrap.cli.commands.runtime import _build, _run, _started
+from exactdocs.bootstrap.cli.commands.runtime import build_container, run_local, started
 from exactdocs.bootstrap.cli.constants import (
     EXIT_FAILED,
 )
@@ -33,7 +33,7 @@ def reindex() -> None:
     """
     settings = Settings()
     started = time.monotonic()
-    state, rebuilt = _run(_reindex(settings))
+    state, rebuilt = run_local(_reindex(settings))
     seconds = time.monotonic() - started
     if state.stored_format is None:
         was = "no format was recorded"
@@ -79,7 +79,7 @@ def index_check(*, library: LibraryScope = None, version: VersionScope = None) -
         SystemExit: Something drifted.
     """
     settings = Settings()
-    drift = _run(_index_check(settings, ExternalIndexScope(library=library, version=version)))
+    drift = run_local(_index_check(settings, ExternalIndexScope(library=library, version=version)))
     search, vectors = settings.search_backend, settings.vector_backend
     if not drift.indexes:
         sys.stdout.write(
@@ -115,8 +115,8 @@ async def _index_check(settings: Settings, scope: ExternalIndexScope) -> IndexDr
     Returns:
         What drifted.
     """
-    container = _build(settings)
-    async with _started(container):
+    container = build_container(settings)
+    async with started(container):
         return await container.retrieval.check_external_indexes(scope)
 
 
@@ -135,7 +135,9 @@ def index_rebuild(*, library: LibraryScope = None, version: VersionScope = None)
     """
     settings = Settings()
     started = time.monotonic()
-    rebuilt = _run(_index_rebuild(settings, ExternalIndexScope(library=library, version=version)))
+    rebuilt = run_local(
+        _index_rebuild(settings, ExternalIndexScope(library=library, version=version))
+    )
     seconds = time.monotonic() - started
     if not rebuilt.indexes:
         sys.stdout.write(
@@ -161,8 +163,8 @@ async def _index_rebuild(settings: Settings, scope: ExternalIndexScope) -> Rebui
     Returns:
         What was written.
     """
-    container = _build(settings)
-    async with _started(container):
+    container = build_container(settings)
+    async with started(container):
         return await container.retrieval.rebuild_external_indexes(scope)
 
 
@@ -175,7 +177,7 @@ async def _reindex(settings: Settings) -> tuple[SearchIndexStateOut, RebuiltInde
     Returns:
         The index's state before the rebuild, and the rebuilt index.
     """
-    container = _build(settings)
+    container = build_container(settings)
     async with container.running(jobs=False):  # migrates first, as `serve` would
         state = await container.retrieval.get_search_index_state()
         return state, await container.retrieval.rebuild_search_index()

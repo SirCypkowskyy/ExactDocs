@@ -24,7 +24,7 @@ from exactdocs.bootstrap.cli.client import (
     store,
 )
 from exactdocs.bootstrap.cli.commands.registry import app
-from exactdocs.bootstrap.cli.commands.remote.options import _call
+from exactdocs.bootstrap.cli.commands.remote.options import call_remote
 from exactdocs.bootstrap.cli.constants import (
     DEFAULT_TOKEN_DAYS,
 )
@@ -124,7 +124,7 @@ def login(
         store(path, ClientConfig(url=server, token=secret))
         return label
 
-    label = _call(work())
+    label = call_remote(work())
     sys.stdout.write(f"Logged in to {server} with {label}; credentials stored in {path}.\n")
 
 
@@ -165,7 +165,7 @@ def logout() -> None:
 
 
 @asynccontextmanager
-async def _session(
+async def session(
     url: str | None, username: str | None, *, password_stdin: bool
 ) -> AsyncGenerator[ApiClient]:
     """Yield a client signed in with a password (a session), for what a token may not do.
@@ -198,7 +198,7 @@ async def _session(
             await api.sign_out()
 
 
-def _credential(
+def read_credential(
     git_token_file: str | None, ssh_key: str | None, git_user: str | None
 ) -> dict | None:
     """Read a repository credential from files (never from the command line).

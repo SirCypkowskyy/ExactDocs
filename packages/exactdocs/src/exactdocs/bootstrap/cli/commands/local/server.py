@@ -7,7 +7,7 @@ import uvicorn
 from cyclopts import Parameter
 
 from exactdocs.bootstrap.cli.commands.registry import app
-from exactdocs.bootstrap.cli.commands.runtime import _build
+from exactdocs.bootstrap.cli.commands.runtime import build_container
 from exactdocs.bootstrap.cli.constants import (
     SHUTDOWN_GRACE_SECONDS,
 )
@@ -110,4 +110,4 @@ def _check_startup(settings: Settings) -> None:
             "or https://git-scm.com) and run again. For read-only MCP use: exactdocs serve --stdio"
         )
         raise SystemExit(message) from exc
-    _build(settings)  # opens no connection, so there is nothing to release
+    build_container(settings)  # opens no connection, so there is nothing to release

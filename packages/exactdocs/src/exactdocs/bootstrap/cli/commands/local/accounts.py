@@ -1,5 +1,6 @@
-"""Accounts commands."""
+"""Local account management."""
 
+import getpass
 import sys
 from typing import Annotated
 
@@ -7,7 +8,7 @@ from cyclopts import Parameter
 from pydantic import SecretStr
 
 from exactdocs.bootstrap.cli.commands.registry import admin, user
-from exactdocs.bootstrap.cli.commands.runtime import _build, _read_password, _run
+from exactdocs.bootstrap.cli.commands.runtime import build_container, run_local
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.dtos import (
     CreateFirstAdminCommand,
@@ -34,7 +35,7 @@ def create(
         password_stdin: Read the password from one line of stdin instead of prompting.
     """
     name, password = _read_credentials(username, password_stdin=password_stdin)
-    created = _run(_create_first_admin(Settings(), name, password))
+    created = run_local(_create_first_admin(Settings(), name, password))
     sys.stdout.write(f"Created admin {created!r}.\n")
 
 
@@ -53,7 +54,7 @@ def reset_password(
         password_stdin: Read the new password from one line of stdin instead of prompting.
     """
     name, password = _read_credentials(username, password_stdin=password_stdin, new=True)
-    _report_reset(_run(_reset_password(Settings(), name, password)))
+    _report_reset(run_local(_reset_password(Settings(), name, password)))
 
 
 def _report_reset(reset: PasswordReset) -> None:
@@ -94,7 +95,7 @@ def user_create(
         operator: Make the account an admin, who also manages accounts.
     """
     name, password = _read_credentials(username, password_stdin=password_stdin)
-    created = _run(_create_user(Settings(), name, password, operator=operator))
+    created = run_local(_create_user(Settings(), name, password, operator=operator))
     sys.stdout.write(f"Created {'admin' if operator else 'user'} {created.username!r}.\n")
 
 
@@ -106,7 +107,7 @@ def user_disable(username: str, /) -> None:
         username: The account's username.
     """
     command = SetUserDisabledCommand(username=username, disabled=True)
-    changed = _run(_set_user_disabled(Settings(), command))
+    changed = run_local(_set_user_disabled(Settings(), command))
     sys.stdout.write(
         f"Disabled {changed.username!r}; its sessions ended and its API tokens were revoked.\n"
     )
@@ -120,7 +121,7 @@ def user_enable(username: str, /) -> None:
         username: The account's username.
     """
     command = SetUserDisabledCommand(username=username, disabled=False)
-    changed = _run(_set_user_disabled(Settings(), command))
+    changed = run_local(_set_user_disabled(Settings(), command))
     sys.stdout.write(f"Enabled {changed.username!r}.\n")
 
 
@@ -140,7 +141,7 @@ def user_reset_password(
         password_stdin: Read the new password from one line of stdin instead of prompting.
     """
     name, password = _read_credentials(username, password_stdin=password_stdin, new=True)
-    _report_reset(_run(_reset_password(Settings(), name, password)))
+    _report_reset(run_local(_reset_password(Settings(), name, password)))
 
 
 def _read_credentials(
@@ -181,7 +182,7 @@ async def _create_first_admin(settings: Settings, username: str, password: str) 
     Returns:
         The username as stored (normalized).
     """
-    container = _build(settings)
+    container = build_container(settings)
     async with container.running(jobs=False):  # the server runs the jobs
         command = CreateFirstAdminCommand(username=username, password=SecretStr(password))
         return (await container.identity.create_first_admin(command)).username
@@ -198,7 +199,7 @@ async def _reset_password(settings: Settings, username: str, password: str) -> P
     Returns:
         The account, and whether its sign-in throttle was cleared.
     """
-    container = _build(settings)
+    container = build_container(settings)
     async with container.running(jobs=False):  # the server runs the jobs
         command = ResetPasswordCommand(username=username, password=SecretStr(password))
         return await container.identity.reset_password(command)
@@ -218,11 +219,11 @@ async def _create_user(
     Returns:
         The new account, its username as stored (normalized).
     """
-    # Built in here, so `_run` turns a refused password into a message that does not echo it.
+    # Built in here, so `run_local` turns a refused password into a message that does not echo it.
     command = CreateUserCommand(
         username=username, password=SecretStr(password), role="admin" if operator else "user"
     )
-    container = _build(settings)
+    container = build_container(settings)
     async with container.running(jobs=False):  # the server runs the jobs
         return await container.identity.create_user(command)
 
@@ -237,6 +238,34 @@ async def _set_user_disabled(settings: Settings, command: SetUserDisabledCommand
     Returns:
         The account as it is now.
     """
-    container = _build(settings)
+    container = build_container(settings)
     async with container.running(jobs=False):  # the server runs the jobs
         return await container.identity.set_user_disabled(command)
+
+
+def _read_password(*, from_stdin: bool, new: bool = False) -> str:
+    """Read a password from stdin or the terminal; a prompted one is asked for twice.
+
+    Args:
+        from_stdin: Read one line of stdin instead of prompting.
+        new: Prompt for a new password.
+
+    Returns:
+        The password.
+
+    Raises:
+        EOFError: Stdin is empty, or is not a terminal to prompt on.
+        SystemExit: The two prompted passwords differ.
+    """
+    if from_stdin:
+        line = sys.stdin.readline()
+        if not line:
+            raise EOFError
+        return line.rstrip("\r\n")
+    if not sys.stdin.isatty():
+        raise EOFError  # getpass would echo the password it reads from a pipe
+    password = getpass.getpass("New password: " if new else "Password: ")
+    if getpass.getpass("Repeat password: ") != password:
+        message = "exactdocs: the passwords differ"
+        raise SystemExit(message)
+    return password

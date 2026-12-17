@@ -1,4 +1,4 @@
-"""Registry commands."""
+"""The root app and its local account groups."""
 
 from cyclopts import App
 

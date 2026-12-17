@@ -1,4 +1,4 @@
-"""Options commands."""
+"""Shared REST options, client construction and exit handling."""
 
 import asyncio
 import sys
@@ -20,7 +20,7 @@ from exactdocs.bootstrap.cli.library import exit_code
 
 # Every command is either local (opens the database, listed in the tests' LOCAL_COMMANDS) or a
 # client of the REST API: those take `url` and `token` like the two options below, build their
-# client with `_api()` and run their work with `_call()`. A test pins the split.
+# client with `api_client()` and run their work with `call_remote()`. A test pins the split.
 type UrlOption = Annotated[
     str | None, Parameter(help="Server URL (default: EXACTDOCS_URL, config).")
 ]
@@ -45,7 +45,7 @@ type WaitTimeout = Annotated[
 ]
 
 
-def _call[T](work: Coroutine[object, object, T]) -> T:
+def call_remote[T](work: Coroutine[object, object, T]) -> T:
     """Run a client command's work; a ``ClientError`` ends the process with its message.
 
     Args:
@@ -66,7 +66,7 @@ def _call[T](work: Coroutine[object, object, T]) -> T:
         raise SystemExit(EXIT_INTERRUPTED) from None
 
 
-def _api(url: str | None = None, token: str | None = None) -> ApiClient:
+def api_client(url: str | None = None, token: str | None = None) -> ApiClient:
     """Build the client for the resolved server and token (flags > environment > config file).
 
     Args:

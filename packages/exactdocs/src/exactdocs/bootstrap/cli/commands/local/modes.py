@@ -7,7 +7,7 @@ from cyclopts import App, Parameter
 from pydantic import ValidationError
 
 from exactdocs.bootstrap.cli.commands.local.models import ai
-from exactdocs.bootstrap.cli.commands.runtime import _build, _run
+from exactdocs.bootstrap.cli.commands.runtime import build_container, run_local
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.dtos import (
     ListModeRulesQuery,
@@ -64,7 +64,7 @@ def ai_modes_list() -> None:
     account that no rule matches may use every mode; one that rules match may use what its
     role's and its groups' rules list, together, and always bm25.
     """
-    found = _run(_mode_rules(Settings()))
+    found = run_local(_mode_rules(Settings()))
     for status in found.modes:
         needs = f" (needs the {' and '.join(status.missing_roles)} role)"
         note = "" if status.available else needs if status.missing_roles else " (cannot run now)"
@@ -109,7 +109,7 @@ def ai_modes_allow(
     except ValidationError:
         message = f"exactdocs: name at least one mode of: {', '.join(RetrievalMode)}"
         raise SystemExit(message) from None
-    saved = _run(_save_mode_rule(Settings(), command))
+    saved = run_local(_save_mode_rule(Settings(), command))
     modes = ", ".join(m.value for m in saved.modes)
     sys.stdout.write(f"The {kind.value} {subject!r} may use: {modes}.\n")
 
@@ -125,7 +125,7 @@ def ai_modes_reset(*, role: ModeRole = None, group: ModeGroup = None) -> None:
         group: The group whose rule goes.
     """
     kind, subject = _mode_subject(role, group)
-    _run(_remove_mode_rule(Settings(), RemoveModeRuleCommand(kind=kind, subject=subject)))
+    run_local(_remove_mode_rule(Settings(), RemoveModeRuleCommand(kind=kind, subject=subject)))
     sys.stdout.write(f"Removed the mode rule of the {kind.value} {subject!r}.\n")
 
 
@@ -138,7 +138,7 @@ async def _mode_rules(settings: Settings) -> ModeRulesOut:
     Returns:
         The rules and each mode's state.
     """
-    container = _build(settings)
+    container = build_container(settings)
     async with container.running(jobs=False):  # migrates first, as `serve` would
         return await container.retrieval.list_mode_rules(ListModeRulesQuery())
 
@@ -153,7 +153,7 @@ async def _save_mode_rule(settings: Settings, command: SaveModeRuleCommand) -> M
     Returns:
         The rule stored.
     """
-    container = _build(settings)
+    container = build_container(settings)
     async with container.running(jobs=False):  # the server runs the jobs
         return await container.retrieval.save_mode_rule(command)
 
@@ -165,6 +165,6 @@ async def _remove_mode_rule(settings: Settings, command: RemoveModeRuleCommand) 
         settings: The server's settings.
         command: The role or the group.
     """
-    container = _build(settings)
+    container = build_container(settings)
     async with container.running(jobs=False):  # the server runs the jobs
         await container.retrieval.remove_mode_rule(command)

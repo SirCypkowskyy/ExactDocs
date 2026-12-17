@@ -11,7 +11,7 @@ from exactdocs.bootstrap.cli.client import (
     ClientError,
 )
 from exactdocs.bootstrap.cli.commands.registry import app
-from exactdocs.bootstrap.cli.commands.remote.login import _credential, _session
+from exactdocs.bootstrap.cli.commands.remote.login import read_credential, session
 from exactdocs.bootstrap.cli.commands.remote.options import (
     CredentialTokenOption,
     JsonOption,
@@ -21,8 +21,8 @@ from exactdocs.bootstrap.cli.commands.remote.options import (
     UsernameOption,
     WaitOption,
     WaitTimeout,
-    _api,
-    _call,
+    api_client,
+    call_remote,
 )
 from exactdocs.bootstrap.cli.constants import (
     EXIT_FAILED,
@@ -69,7 +69,7 @@ def version_add(
         token: ExactDocs API token (default: EXACTDOCS_TOKEN, config); ignored with a git
             credential, which needs your password instead.
     """
-    credential = _credential(git_token_file, ssh_key, git_user)
+    credential = read_credential(git_token_file, ssh_key, git_user)
 
     async def go(api: ApiClient) -> None:
         """Add the version.
@@ -90,13 +90,13 @@ def version_add(
     async def work() -> None:
         """Run it with the token, or with a session when a credential is sent."""
         if credential is None:
-            async with _api(url, token) as api:
+            async with api_client(url, token) as api:
                 await go(api)
         else:
-            async with _session(url, username, password_stdin=password_stdin) as api:
+            async with session(url, username, password_stdin=password_stdin) as api:
                 await go(api)
 
-    _call(work())
+    call_remote(work())
 
 
 @app.command
@@ -141,7 +141,7 @@ def sync(
 
     async def work() -> None:
         """Sync the library."""
-        async with _api(url, token) as api:
+        async with api_client(url, token) as api:
             await lib.sync_library(
                 api,
                 library,
@@ -151,7 +151,7 @@ def sync(
                 give_up_after=wait_timeout,
             )
 
-    _call(work())
+    call_remote(work())
 
 
 @app.command
@@ -196,10 +196,10 @@ def remove(
 
     async def work() -> None:
         """Remove the target."""
-        async with _api(url, token) as api:
+        async with api_client(url, token) as api:
             await lib.remove(api, target, as_json=json_output)
 
-    _call(work())
+    call_remote(work())
 
 
 jobs = App(name="jobs", help="Background jobs: imports, syncs, re-processing, embedding.")
@@ -228,7 +228,7 @@ def jobs_cancel(
 
     async def work() -> None:
         """Cancel the job."""
-        async with _api(url, token) as api:
+        async with api_client(url, token) as api:
             await lib.cancel_job(api, job_id, as_json=json_output)
 
-    _call(work())
+    call_remote(work())

@@ -1,8 +1,6 @@
-"""Runtime commands."""
+"""Container lifecycle and error handling for local commands."""
 
 import asyncio
-import getpass
-import sys
 from collections.abc import AsyncGenerator, Coroutine
 from contextlib import asynccontextmanager
 
@@ -15,7 +13,7 @@ from exactdocs.identity.constants import MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGT
 from exactdocs_kernel import DomainError
 
 
-def _run[T](work: Coroutine[object, object, T]) -> T:
+def run_local[T](work: Coroutine[object, object, T]) -> T:
     """Run a command's work, turning bad input and domain errors into a one-line exit.
 
     Args:
@@ -46,36 +44,8 @@ def _run[T](work: Coroutine[object, object, T]) -> T:
         raise SystemExit(message) from exc
 
 
-def _read_password(*, from_stdin: bool, new: bool = False) -> str:
-    """Read a password from stdin or the terminal; a prompted one is asked for twice.
-
-    Args:
-        from_stdin: Read one line of stdin instead of prompting.
-        new: Prompt for a new password.
-
-    Returns:
-        The password.
-
-    Raises:
-        EOFError: Stdin is empty, or is not a terminal to prompt on.
-        SystemExit: The two prompted passwords differ.
-    """
-    if from_stdin:
-        line = sys.stdin.readline()
-        if not line:
-            raise EOFError
-        return line.rstrip("\r\n")
-    if not sys.stdin.isatty():
-        raise EOFError  # getpass would echo the password it reads from a pipe
-    password = getpass.getpass("New password: " if new else "Password: ")
-    if getpass.getpass("Repeat password: ") != password:
-        message = "exactdocs: the passwords differ"
-        raise SystemExit(message)
-    return password
-
-
 @asynccontextmanager
-async def _started(container: Container) -> AsyncGenerator[None]:
+async def started(container: Container) -> AsyncGenerator[None]:
     """Run the container without its job worker; a start that fails ends with its message.
 
     Args:
@@ -95,7 +65,7 @@ async def _started(container: Container) -> AsyncGenerator[None]:
         raise SystemExit(message) from exc
 
 
-def _build(settings: Settings) -> Container:
+def build_container(settings: Settings) -> Container:
     """Build the container; an unusable data directory ends the process with a clear message.
 
     Args:

@@ -10,8 +10,8 @@ from exactdocs.bootstrap.cli.commands.remote.options import (
     JsonOption,
     TokenOption,
     UrlOption,
-    _api,
-    _call,
+    api_client,
+    call_remote,
 )
 
 sources = App(
@@ -47,10 +47,10 @@ def sources_plan(
 
     async def work() -> None:
         """Plan the file."""
-        async with _api(url, token) as api:
+        async with api_client(url, token) as api:
             await lib.plan_sources(api, file, prune=prune, as_json=json_output)
 
-    _call(work())
+    call_remote(work())
 
 
 @sources.command(name="apply")
@@ -74,10 +74,10 @@ def sources_apply(
 
     async def work() -> None:
         """Apply the file."""
-        async with _api(url, token) as api:
+        async with api_client(url, token) as api:
             await lib.apply_sources(api, file, prune=prune, as_json=json_output)
 
-    _call(work())
+    call_remote(work())
 
 
 @sources.command(name="export")
@@ -105,7 +105,7 @@ def sources_export(
 
     async def work() -> None:
         """Export the libraries."""
-        async with _api(url, token) as api:
+        async with api_client(url, token) as api:
             await lib.export_sources(api, output=output, force=force)
 
-    _call(work())
+    call_remote(work())

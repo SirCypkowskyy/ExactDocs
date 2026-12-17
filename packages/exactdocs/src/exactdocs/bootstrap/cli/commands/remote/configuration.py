@@ -12,8 +12,8 @@ from exactdocs.bootstrap.cli.client import (
     resolve_url,
 )
 from exactdocs.bootstrap.cli.commands.registry import app
-from exactdocs.bootstrap.cli.commands.remote.login import _session
-from exactdocs.bootstrap.cli.commands.remote.options import TokenOption, UrlOption, _call
+from exactdocs.bootstrap.cli.commands.remote.login import session
+from exactdocs.bootstrap.cli.commands.remote.options import TokenOption, UrlOption, call_remote
 from exactdocs.bootstrap.cli.constants import (
     CLIENTS,
     DEFAULT_TOKEN_DAYS,
@@ -139,7 +139,7 @@ def config(
         if stdio:
             return "", None  # no URL involved
         if new_token:
-            async with _session(url, username, password_stdin=password_stdin) as api:
+            async with session(url, username, password_stdin=password_stdin) as api:
                 grant = await lib.create_token(
                     api, name or f"mcp-{client}", expires_in or DEFAULT_TOKEN_DAYS
                 )
@@ -156,7 +156,7 @@ def config(
             return resolved.url, resolved.token
         return resolve_url(url=url), None
 
-    server, secret = _call(work())
+    server, secret = call_remote(work())
     if secret:
         sys.stderr.write(
             "exactdocs: this snippet contains your API token; do not commit the file it goes into\n"

@@ -204,8 +204,8 @@ def test_only_the_listed_commands_are_local() -> None:
         for forbidden in (
             "Container",
             "Settings",
-            "_build(",
-            "_run(",
+            "build_container(",
+            "run_local(",
             "sqlalchemy",
             "_create_first_admin",
             "_reset_password",
@@ -226,13 +226,13 @@ def test_the_client_modules_stay_free_of_the_server() -> None:
 
 def test_the_helpers_of_the_remote_commands_stay_free_of_the_server() -> None:
     for helper in (
-        commands.remote.login._session,  # ruff: ignore[private-member-access]
-        commands.remote.login._credential,  # ruff: ignore[private-member-access]
-        commands.remote.options._call,  # ruff: ignore[private-member-access]
-        commands.remote.options._api,  # ruff: ignore[private-member-access]
+        commands.remote.login.session,
+        commands.remote.login.read_credential,
+        commands.remote.options.call_remote,
+        commands.remote.options.api_client,
     ):
         source = inspect.getsource(helper)
-        for forbidden in ("Container", "Settings", "_build(", "_run(", "sqlalchemy"):
+        for forbidden in ("Container", "Settings", "build_container(", "run_local(", "sqlalchemy"):
             assert forbidden not in source, helper.__name__
 
 

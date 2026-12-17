@@ -226,7 +226,6 @@ packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	add_ve
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	apply_sources	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	cancel_job	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	create_token	1
-packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	exit_code	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	export_sources	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	find_library	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/library.py	single-importer	list_libraries	1
