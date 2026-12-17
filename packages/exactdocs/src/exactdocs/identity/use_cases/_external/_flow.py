@@ -1,4 +1,10 @@
-"""Steps of the external sign-in flow its use cases share: the provider, the code, the way back."""
+"""Steps of the external sign-in flow.
+
+``configured`` looks up the provider for the use cases that start, finish or check an external
+sign-in, and ``safe_return_to`` checks the way back for the ones that start one. ``exchange``,
+``take_attempt``, ``link_identity`` and ``linked_sign_in`` are the callback's own steps: trading
+the code, taking the attempt, linking an identity and signing in through a linked one.
+"""
 
 import hmac
 import logging

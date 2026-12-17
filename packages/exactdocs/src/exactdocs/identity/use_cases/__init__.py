@@ -1,81 +1,71 @@
 """Identity use cases. Each one satisfies a driving port structurally, without inheriting it."""
 
-from exactdocs.identity.use_cases._accounts._passwords import (
+from exactdocs.identity.use_cases._accounts import (
+    AccountOperations,
     ChangePasswordUseCase,
-    ResetPasswordUseCase,
-)
-from exactdocs.identity.use_cases._accounts._preferences import (
+    CreateTokenUseCase,
+    CreateUserUseCase,
     FindLeaderboardPeopleUseCase,
     GetPreferencesUseCase,
-    SavePreferencesUseCase,
-)
-from exactdocs.identity.use_cases._accounts._tokens import (
-    CreateTokenUseCase,
     ListAllTokensUseCase,
     ListTokensUseCase,
-    LoginForTokenUseCase,
-    RevokeTokenUseCase,
-)
-from exactdocs.identity.use_cases._accounts._users import (
-    CreateUserUseCase,
     ListUsersUseCase,
+    LoginForTokenUseCase,
+    ResetPasswordUseCase,
+    RevokeTokenUseCase,
+    SavePreferencesUseCase,
     SetUserDisabledUseCase,
 )
-from exactdocs.identity.use_cases._external._attempts import (
+from exactdocs.identity.use_cases._external import (
+    ExternalOperations,
+    FinishExternalSignInUseCase,
+    GetProviderIconUseCase,
+    IdentifyExternalTokenUseCase,
+    ListAccountProvidersUseCase,
+    RevalidateExternalAccountsUseCase,
     StartAccountLinkUseCase,
     StartExternalSignInUseCase,
-)
-from exactdocs.identity.use_cases._external._callback import FinishExternalSignInUseCase
-from exactdocs.identity.use_cases._external._links import (
-    GetProviderIconUseCase,
-    ListAccountProvidersUseCase,
     UnlinkProviderUseCase,
 )
-from exactdocs.identity.use_cases._external._revalidation import RevalidateExternalAccountsUseCase
-from exactdocs.identity.use_cases._external._tokens import IdentifyExternalTokenUseCase
-from exactdocs.identity.use_cases._libraries._access_log import (
-    ListAccessLogUseCase,
-    ListLibraryAccessLogUseCase,
-)
-from exactdocs.identity.use_cases._libraries._grants import (
-    GrantLibraryRoleUseCase,
-    ListLibraryGrantsUseCase,
-    RevokeLibraryRoleUseCase,
-    TransferLibraryUseCase,
-)
-from exactdocs.identity.use_cases._libraries._lifecycle import (
+from exactdocs.identity.use_cases._libraries import (
     ClaimLibraryUseCase,
     DropLibraryGrantsUseCase,
+    GrantLibraryRoleUseCase,
+    LibraryOperations,
+    ListAccessLogUseCase,
+    ListLibraryAccessLogUseCase,
+    ListLibraryGrantsUseCase,
     MarkLibraryPrivateUseCase,
+    RevokeLibraryRoleUseCase,
+    Sharing,
+    TransferLibraryUseCase,
 )
-from exactdocs.identity.use_cases._libraries._sharing import Sharing
-from exactdocs.identity.use_cases._role_rules._admin import (
+from exactdocs.identity.use_cases._role_rules import (
     AddRoleRuleUseCase,
-    ListRoleRulesUseCase,
-    RemoveRoleRuleUseCase,
-    RuleAdmin,
-)
-from exactdocs.identity.use_cases._role_rules._in_force import RoleRules
-from exactdocs.identity.use_cases._role_rules._permissions import (
     CanCreateLibraryUseCase,
     GetMembershipsUseCase,
+    ListRoleRulesUseCase,
+    RemoveRoleRuleUseCase,
     ResolveLibraryRolesUseCase,
+    RoleRuleOperations,
+    RoleRules,
+    RuleAdmin,
 )
-from exactdocs.identity.use_cases._sign_in._access import IdentifyAccessCallerUseCase
-from exactdocs.identity.use_cases._sign_in._callers import (
-    GetSessionStateUseCase,
-    IdentifyCallerUseCase,
-    IdentifyTokenUseCase,
-)
-from exactdocs.identity.use_cases._sign_in._local import (
+from exactdocs.identity.use_cases._sign_in import (
     AuthenticateUseCase,
     CreateFirstAdminUseCase,
+    GetSessionStateUseCase,
     GetSetupStateUseCase,
+    IdentifyAccessCallerUseCase,
+    IdentifyCallerUseCase,
+    IdentifyTokenUseCase,
+    SignInOperations,
     SignInUseCase,
     SignOutUseCase,
 )
 
 __all__ = [
+    "AccountOperations",
     "AddRoleRuleUseCase",
     "AuthenticateUseCase",
     "CanCreateLibraryUseCase",
@@ -85,6 +75,7 @@ __all__ = [
     "CreateTokenUseCase",
     "CreateUserUseCase",
     "DropLibraryGrantsUseCase",
+    "ExternalOperations",
     "FindLeaderboardPeopleUseCase",
     "FinishExternalSignInUseCase",
     "GetMembershipsUseCase",
@@ -97,6 +88,7 @@ __all__ = [
     "IdentifyCallerUseCase",
     "IdentifyExternalTokenUseCase",
     "IdentifyTokenUseCase",
+    "LibraryOperations",
     "ListAccessLogUseCase",
     "ListAccountProvidersUseCase",
     "ListAllTokensUseCase",
@@ -113,11 +105,13 @@ __all__ = [
     "RevalidateExternalAccountsUseCase",
     "RevokeLibraryRoleUseCase",
     "RevokeTokenUseCase",
+    "RoleRuleOperations",
     "RoleRules",
     "RuleAdmin",
     "SavePreferencesUseCase",
     "SetUserDisabledUseCase",
     "Sharing",
+    "SignInOperations",
     "SignInUseCase",
     "SignOutUseCase",
     "StartAccountLinkUseCase",
