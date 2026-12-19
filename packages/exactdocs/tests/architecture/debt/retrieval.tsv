@@ -614,9 +614,6 @@ packages/exactdocs/src/exactdocs/retrieval/models/_spend/_ledger.py	documented-e
 packages/exactdocs/src/exactdocs/retrieval/models/_spend/_ledger.py	documented-enum	SpendKey.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
 packages/exactdocs/src/exactdocs/retrieval/models/_spend/_limits.py	documented-enum	BudgetLimit.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
 packages/exactdocs/src/exactdocs/retrieval/ports/driving.py	module-size	lines	642
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_embedding_runs/_batch.py	class-helper	_done	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_embedding_runs/_finish.py	class-helper	_finished	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_embedding_runs/_plan.py	class-helper	_skipped	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/__init__.py	package-width	modules	8
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_ai_providers.py	module-name	_ai_providers	1
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_check_provider.py	module-name	_check_provider	1
@@ -625,7 +622,6 @@ packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_delete_provider
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_get_provider.py	module-name	_get_provider	1
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_list_providers.py	module-name	_list_providers	1
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_save_provider.py	module-name	_save_provider	1
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_resolution/_library_id.py	class-helper	_no_hits	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_account_retrieval	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_asked_version	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_bm25_answer	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py

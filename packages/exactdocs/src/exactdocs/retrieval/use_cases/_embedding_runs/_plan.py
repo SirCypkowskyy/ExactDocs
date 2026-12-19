@@ -28,16 +28,16 @@ class PlanEmbeddingUseCase:
         """
         configured = await self.runs.configured()
         if configured is None:
-            return _skipped(EmbeddingSkip.NO_MODEL)
+            return self._skipped(EmbeddingSkip.NO_MODEL)
         if not (await self.runs.providers.library_modes.ai_of(command.library)).enabled:
-            return _skipped(EmbeddingSkip.AI_OFF)
+            return self._skipped(EmbeddingSkip.AI_OFF)
         if self.runs.vectors is None or not await self.runs.vectors.available():
             # No store, or its extension cannot be loaded (pgvector's `vector` not in the
             # PostgreSQL database): nothing could be stored, so nothing is sent.
-            return _skipped(EmbeddingSkip.VECTOR_STORE_UNAVAILABLE)
+            return self._skipped(EmbeddingSkip.VECTOR_STORE_UNAVAILABLE)
         version = await self.versions.find(command.library, command.ref)
         if version is None:
-            return _skipped(EmbeddingSkip.NO_VERSION)
+            return self._skipped(EmbeddingSkip.NO_VERSION)
         async with self.runs.lock:
             space = await self.runs.space(configured.target)
             created = space is None
@@ -57,16 +57,16 @@ class PlanEmbeddingUseCase:
             skipped=None,
         )
 
+    @staticmethod
+    def _skipped(reason: EmbeddingSkip) -> EmbeddingPlanOut:
+        """Plan to send nothing.
 
-def _skipped(reason: EmbeddingSkip) -> EmbeddingPlanOut:
-    """Plan to send nothing.
+        Args:
+            reason: Why.
 
-    Args:
-        reason: Why.
-
-    Returns:
-        The plan.
-    """
-    return EmbeddingPlanOut(
-        space_id=None, manifest_id=None, missing=0, created=False, skipped=reason
-    )
+        Returns:
+            The plan.
+        """
+        return EmbeddingPlanOut(
+            space_id=None, manifest_id=None, missing=0, created=False, skipped=reason
+        )
