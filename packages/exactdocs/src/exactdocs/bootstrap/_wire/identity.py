@@ -8,6 +8,7 @@ from exactdocs.bootstrap.access.caller import (
     current_api_identity,
     current_external_identity,
 )
+from exactdocs.bootstrap.access.identity_stores import IdentityStores
 from exactdocs.bootstrap.access.sign_in import (
     SignInStandIns,
     cloudflare_access,
@@ -23,23 +24,8 @@ from exactdocs.bootstrap.network.clients import outbound_network
 from exactdocs.bootstrap.secrets.constants import SIGN_IN_TOKENS_PURPOSE
 from exactdocs.bootstrap.secrets.instance import secret_box
 from exactdocs.bootstrap.settings import Settings
-from exactdocs.bootstrap.storage.database import is_postgres
 from exactdocs.identity import IdentityModule
 from exactdocs.identity.adapters.driven.argon2id import Argon2idPasswordHasher
-from exactdocs.identity.adapters.driven.memory import InMemoryFailedSignInLog
-from exactdocs.identity.adapters.driven.sqlite import (
-    SqliteAccessLog,
-    SqliteAccountRepository,
-    SqliteExternalIdentityRepository,
-    SqliteFailedSignInLog,
-    SqliteLibraryGrantRepository,
-    SqlitePreferencesRepository,
-    SqlitePrivateLibraries,
-    SqliteRoleRuleRepository,
-    SqliteSessionRepository,
-    SqliteSignInAttemptRepository,
-    SqliteTokenRepository,
-)
 from exactdocs.identity.models import LibraryCreationPolicy, LibraryRole
 from exactdocs.usage import UsageModule
 from exactdocs.usage.adapters.driven.sqlite import SqliteUsageCounts
@@ -63,7 +49,8 @@ def build_identity(
     clock = stand_ins.clock or SystemClock()
     wanted = settings.auth.providers or settings.auth.cloudflare_access is not None
     client = sign_in_client(stand_ins.transport, outbound_network(settings)) if wanted else None
-    rules = SqliteRoleRuleRepository(engine=engine)
+    stores = IdentityStores.on(engine)
+    rules = stores.role_rules
     providers, policies = sign_in_providers(settings, client, clock, rules) if client else ({}, {})
     access = cloudflare_access(settings, client, clock) if client else None
     creation = settings.auth.library_creation
@@ -71,27 +58,24 @@ def build_identity(
         library_creation=None
         if creation is None
         else LibraryCreationPolicy(users=creation.users, groups=creation.groups),
-        repository=SqliteAccountRepository(engine=engine),
-        sessions=SqliteSessionRepository(engine=engine),
-        tokens=SqliteTokenRepository(engine=engine),
+        repository=stores.repository,
+        sessions=stores.sessions,
+        tokens=stores.tokens,
         hasher=Argon2idPasswordHasher(),
-        # Shared by every process on PostgreSQL; one process serves on SQLite.
-        failures=SqliteFailedSignInLog(engine=engine)
-        if is_postgres(engine)
-        else InMemoryFailedSignInLog(),
-        externals=SqliteExternalIdentityRepository(engine=engine),
-        library_grants=SqliteLibraryGrantRepository(engine=engine),
-        access_log=SqliteAccessLog(engine=engine),
-        attempts=SqliteSignInAttemptRepository(engine=engine),
+        failures=stores.failures,
+        externals=stores.externals,
+        library_grants=stores.library_grants,
+        access_log=stores.access_log,
+        attempts=stores.attempts,
         box=secret_box(settings, SIGN_IN_TOKENS_PURPOSE),
         clock=clock,
-        preferences=SqlitePreferencesRepository(engine=engine),
+        preferences=stores.preferences,
         providers=providers,
         policies=policies,
         access_verifier=None if access is None else access[0],
         access_policy=None if access is None else access[1],
         role_rules=rules,
-        private_libraries=SqlitePrivateLibraries(engine=engine),
+        private_libraries=stores.private_libraries,
         default_library_role=None
         if settings.auth.default_library_role is None
         else LibraryRole(settings.auth.default_library_role),
