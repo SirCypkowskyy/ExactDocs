@@ -21,6 +21,7 @@ from exactdocs.retrieval.use_cases._embedding import (
 )
 from exactdocs.retrieval.use_cases._external import (
     CheckExternalIndexesUseCase,
+    ExternalIndexes,
     ExternalSearchIndex,
     ExternalVectorIndex,
     RebuildExternalIndexesUseCase,
@@ -57,7 +58,6 @@ from exactdocs.retrieval.use_cases._search import (
     CollectChunksUseCase,
     CountVersionChunksUseCase,
     DiscardPendingChunksUseCase,
-    ExternalIndexes,
     ForgetLibraryUseCase,
     GetAccountRetrievalUseCase,
     GetAnswerAvailabilityUseCase,

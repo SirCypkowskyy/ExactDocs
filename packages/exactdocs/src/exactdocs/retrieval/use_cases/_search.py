@@ -1,6 +1,7 @@
 """Search and the remaining retrieval use cases.
 
-EmbeddingRuns, ExternalIndexes and the mode rule use cases still live with the pipelines.
+The chunk upkeep and mode rule use cases, and their shared helpers, still live with the
+pipelines.
 """
 
 import asyncio
@@ -10,7 +11,6 @@ from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
-from functools import partial
 
 from exactdocs.retrieval.constants import (
     AGENT_STAGE,
@@ -22,9 +22,6 @@ from exactdocs.retrieval.constants import (
     DEFAULT_AGENT_CACHE_TTL_DAYS,
     DEFAULT_BM25_CACHE_THRESHOLD,
     DEFAULT_SEARCH_LIMIT,
-    EXTERNAL_PAGE,
-    EXTERNAL_WRITE_ATTEMPTS,
-    EXTERNAL_WRITE_RETRY_SECONDS,
     FOOTER_CHARS,
     FREE_PROFILE_KINDS,
     HYDE_ANSWER_CACHE,
@@ -138,7 +135,6 @@ from exactdocs.retrieval.errors import (
     StaleChunkError,
     UnavailableModeError,
     UnknownEmbeddingSpaceError,
-    UnknownIndexVersionError,
     UnknownLibraryError,
     UnknownModeRuleError,
     UnknownProviderError,
@@ -166,22 +162,17 @@ from exactdocs.retrieval.models import (
     Chunk,
     ChunkHeading,
     ChunkId,
-    ChunkKey,
     ChunkSet,
     ChunkSetKey,
     Detail,
     DocTarget,
-    DriftKind,
     EmbeddedTexts,
     EmbeddingSpace,
     EmbeddingSpaceId,
     FallbackReason,
     GuidanceFiles,
-    HeldVersion,
     HydeKey,
-    IndexDrift,
     IndexedManifest,
-    IndexKind,
     JudgedCandidate,
     LibraryAi,
     LlmStep,
@@ -201,7 +192,6 @@ from exactdocs.retrieval.models import (
     PipelineRequest,
     ProviderProfile,
     QuotedPhrases,
-    RebuiltVersions,
     RepoGuidance,
     RerankLimits,
     RerankWith,
@@ -210,7 +200,6 @@ from exactdocs.retrieval.models import (
     SearchableVersion,
     SearchHit,
     SectionRef,
-    SpaceState,
     SpendWindow,
     StoredChunk,
     TagFilter,
@@ -218,7 +207,6 @@ from exactdocs.retrieval.models import (
     TextQuery,
     ThinkingLevel,
     VectorHit,
-    VersionDrift,
     convex_fusion,
     convex_fusion_across_manifests,
     default_token_budget,
@@ -242,7 +230,6 @@ from exactdocs.retrieval.ports.driven import (
     Explorer,
     HypotheticalAnswerCache,
     HypotheticalAnswers,
-    IndexBackend,
     InstructionFiles,
     Libraries,
     LibraryModes,
@@ -254,13 +241,10 @@ from exactdocs.retrieval.ports.driven import (
     Reranker,
     RetrievalPipeline,
     SearchableVersions,
-    SearchBackend,
     SearchIndex,
     SearchIndexMaintenance,
     SearchSpan,
     SearchTracer,
-    StoredVectors,
-    VectorBackend,
     VectorIndex,
     VersionArticles,
 )
@@ -271,7 +255,8 @@ from exactdocs.retrieval.use_cases._embedding import (
     ConfiguredEmbedding,
     EmbeddingRuns,
 )
-from exactdocs.retrieval.use_cases._index_rows import article_chunk_rows, index_entry
+from exactdocs.retrieval.use_cases._external import ExternalIndexes
+from exactdocs.retrieval.use_cases._index_rows import article_chunk_rows
 from exactdocs.retrieval.use_cases._languages import language_first
 from exactdocs.retrieval.use_cases._modes import ModePolicy, pick_reranker
 from exactdocs.retrieval.use_cases._outline import outline
@@ -5224,417 +5209,3 @@ class CountVersionChunksUseCase:
             return {}
         coverage = await self.runs.store().coverage_many(space.id, manifest_ids)
         return {m: c.embedded for m, c in coverage.items()}
-
-
-def _key(stored: StoredChunk) -> ChunkKey:
-    """Name the stored chunk a manifest row points at (what a vector is keyed by).
-
-    Args:
-        stored: The chunk with its row.
-
-    Returns:
-        (blob SHA, config hash, position).
-    """
-    return (stored.row.chunk_set[0], stored.row.chunk_set[1], stored.row.position)
-
-
-def _drifted(
-    kind: IndexKind,
-    manifests: Sequence[IndexedManifest],
-    expected: Mapping[str, int],
-    held: Sequence[HeldVersion],
-    *,
-    orphans: bool,
-    space_id: EmbeddingSpaceId | None = None,
-) -> list[VersionDrift]:
-    """Compare what a backend holds with what the stored chunks give.
-
-    Args:
-        kind: The index compared.
-        manifests: The versions in scope, as the database has them.
-        expected: Entries each version should have (a version without any is left out).
-        held: What the backend holds, in the same scope.
-        orphans: Also report versions only the backend holds (the scope is not one version).
-        space_id: The embedding space, for the vector index.
-
-    Returns:
-        Every version that drifted.
-    """
-    by_id = {h.manifest_id: h for h in held}
-    found: list[VersionDrift] = []
-    for manifest in manifests:
-        want = expected.get(manifest.manifest_id, 0)
-        have = by_id[manifest.manifest_id].entries if manifest.manifest_id in by_id else 0
-        if have >= want:
-            continue
-        found.append(
-            VersionDrift(
-                kind=kind,
-                drift=DriftKind.INCOMPLETE if have else DriftKind.MISSING,
-                manifest_id=manifest.manifest_id,
-                library=manifest.library,
-                version_id=manifest.version_id,
-                expected=want,
-                held=have,
-                space_id=space_id,
-            )
-        )
-    if orphans:
-        known = {m.manifest_id for m in manifests}
-        found += [
-            VersionDrift(
-                kind=kind,
-                drift=DriftKind.ORPHANED,
-                manifest_id=h.manifest_id,
-                library=h.library,
-                version_id=None,
-                expected=0,
-                held=h.entries,
-                space_id=space_id,
-            )
-            for h in held
-            if h.manifest_id not in known
-        ]
-    return found
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ExternalIndexes:
-    """Keeps the external search and vector backends in step with the stored chunks (#352).
-
-    The database is the source of truth: a backend holds a derived copy, one entry per chunk row
-    of each version (version isolation), written from the database and rebuilt from it. A write
-    the backend does not take is tried ``attempts`` times with doubling waits, inside the job
-    step that made it; then ``IndexBackendUnavailableError`` fails that job (an import, an
-    embedding batch, a removal or collection, a re-tag), whose retry writes it again, and the
-    drift check names whatever is still missing. Writes come before the database's own change
-    where losing them would go unnoticed: a removal deletes from the backends first, a vector
-    reaches the backend before the store takes it (else the embed job would find it done).
-    """
-
-    chunks: ChunkRepository
-    """The stored chunks: what every entry is made from."""
-    search: SearchBackend | None = None
-    """The external search backend; ``None``: search lives in the database."""
-    vectors: VectorBackend | None = None
-    """The external vector backend; ``None``: vectors live in the database alone."""
-    store: VectorIndex | None = None
-    """The database's vector store: its spaces and coverage (needed with ``vectors``)."""
-    stored: StoredVectors | None = None
-    """Reads the store's vectors back, for a version's copy (needed with ``vectors``)."""
-    attempts: int = EXTERNAL_WRITE_ATTEMPTS
-    """Tries of one write while the backend does not answer."""
-    retry_seconds: float = EXTERNAL_WRITE_RETRY_SECONDS
-    """The first wait between tries; it doubles each time."""
-    page_size: int = EXTERNAL_PAGE
-    """Chunks read and written per call."""
-    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
-    """Waits between tries (tests: no wait)."""
-
-    @property
-    def kinds(self) -> tuple[IndexKind, ...]:
-        """The external indexes configured, search first."""
-        configured = ((IndexKind.SEARCH, self.search), (IndexKind.VECTORS, self.vectors))
-        return tuple(kind for kind, backend in configured if backend is not None)
-
-    async def write(self, backend: IndexBackend, call: Callable[[], Awaitable[None]]) -> None:
-        """Make one write, trying again with a growing wait while the backend does not answer.
-
-        The last try's ``IndexBackendUnavailableError`` is the caller's: it fails the job.
-
-        Args:
-            backend: The backend written to (named in the log).
-            call: Makes the write.
-        """
-        for attempt in range(self.attempts - 1):
-            try:
-                await call()
-            except IndexBackendUnavailableError as error:
-                logger.warning(
-                    "the index backend %r did not take a write (try %d of %d): %s",
-                    backend.name,
-                    attempt + 1,
-                    self.attempts,
-                    error.reason,
-                )
-                await self.sleep(self.retry_seconds * 2**attempt)
-            else:
-                return
-        await call()
-
-    async def live_spaces(self) -> list[EmbeddingSpace]:
-        """List the embedding spaces whose vectors the vector backend holds a copy of.
-
-        Returns:
-            Every space that is not retired; none without an external vector backend.
-        """
-        if self.vectors is None or self.store is None:
-            return []
-        return [s for s in await self.store.spaces() if s.state is not SpaceState.RETIRED]
-
-    async def put_version(
-        self, manifest: IndexedManifest, paths: Collection[str] | None = None
-    ) -> tuple[int, int]:
-        """Write a version's chunks, and their stored vectors in every space in use, page by page.
-
-        Adds or replaces entries, so it is safe to repeat (a replayed import, a rebuild).
-
-        Args:
-            manifest: The version.
-            paths: Only the chunks of these articles; every chunk when ``None``.
-
-        Returns:
-            The entries written to the search backend and to the vector backend.
-        """
-        if not self.kinds:
-            return (0, 0)
-        spaces = await self.live_spaces()
-        search, vectors = 0, 0
-        after: ChunkId | None = None
-        while read := await self.chunks.page(manifest.manifest_id, after, self.page_size):
-            after = read[-1].row.chunk_id
-            page = read if paths is None else [c for c in read if c.row.article_path in paths]
-            if page and self.search is not None:
-                backend = self.search
-                entries = [index_entry(manifest, c) for c in page]
-                await self.write(backend, partial(backend.put, manifest, entries))
-                search += len(entries)
-            for space in spaces if page else ():
-                vectors += await self._put_vectors(space, manifest, page)
-            if len(read) < self.page_size:
-                break
-        return (search, vectors)
-
-    async def _put_vectors(
-        self,
-        space: EmbeddingSpace,
-        manifest: IndexedManifest,
-        page: Sequence[StoredChunk],
-        vectors: Mapping[ChunkKey, tuple[float, ...]] | None = None,
-    ) -> int:
-        """Write the entries of these chunks that have a vector in the space.
-
-        Args:
-            space: The space.
-            manifest: The version.
-            page: Some of its chunks.
-            vectors: Their vectors; read from the store when not given.
-
-        Returns:
-            The entries written.
-        """
-        backend, store = self.vectors, self.stored
-        if backend is None or store is None:
-            return 0
-        if vectors is None:
-            try:
-                vectors = await store.stored(space.id, {_key(c) for c in page})
-            except UnknownEmbeddingSpaceError, RetiredEmbeddingSpaceError:
-                return 0  # retired meanwhile: its copy is dropped with it
-        entries = [index_entry(manifest, c, vectors[_key(c)]) for c in page if _key(c) in vectors]
-        if entries:
-            await self.write(backend, partial(backend.put, space, manifest, entries))
-        return len(entries)
-
-    async def copy_vectors(
-        self, space: EmbeddingSpace, vectors: Mapping[ChunkKey, tuple[float, ...]]
-    ) -> None:
-        """Copy vectors of stored chunks to every version that holds those chunks.
-
-        Args:
-            space: The space they belong to.
-            vectors: The checked, float32 vectors, by chunk.
-        """
-        if self.vectors is None or not vectors:
-            return
-        for manifest, rows in await self._by_manifest(await self.chunks.holding(list(vectors))):
-            await self._put_vectors(space, manifest, rows, vectors)
-
-    async def remove_vectors(self, space_id: EmbeddingSpaceId, keys: Collection[ChunkKey]) -> None:
-        """Delete the copies of these chunks' vectors from every version that holds them.
-
-        Args:
-            space_id: The space.
-            keys: The chunks.
-        """
-        backend = self.vectors
-        if backend is None or not keys:
-            return
-        grouped: dict[str, list[ChunkId]] = {}
-        for stored in await self.chunks.holding(list(keys)):
-            grouped.setdefault(stored.manifest_id, []).append(stored.row.chunk_id)
-        for manifest_id, chunk_ids in grouped.items():
-            await self.write(backend, partial(backend.remove, space_id, manifest_id, chunk_ids))
-
-    async def _by_manifest(
-        self, rows: Sequence[StoredChunk]
-    ) -> list[tuple[IndexedManifest, list[StoredChunk]]]:
-        """Group chunk rows by their manifest.
-
-        Args:
-            rows: Rows of any manifests.
-
-        Returns:
-            Each manifest still indexed, with its rows.
-        """
-        grouped: dict[str, list[StoredChunk]] = {}
-        for stored in rows:
-            grouped.setdefault(stored.manifest_id, []).append(stored)
-        found: list[tuple[IndexedManifest, list[StoredChunk]]] = []
-        for manifest_id, held in grouped.items():
-            manifests = await self.chunks.find_manifests(
-                manifest_id=manifest_id, library=None, indexed_before=None
-            )
-            found += [(m, held) for m in manifests]
-        return found
-
-    async def forget(self, manifest_ids: Collection[str]) -> None:
-        """Delete these versions from every backend (before the database deletes their chunks).
-
-        Args:
-            manifest_ids: The versions.
-        """
-        doomed = list(dict.fromkeys(manifest_ids))
-        if not doomed:
-            return
-        if (search := self.search) is not None:
-            await self.write(search, partial(search.delete, doomed))
-        if (vectors := self.vectors) is not None:
-            await self.write(vectors, partial(vectors.delete, doomed))
-
-    async def drop_space(self, space_id: EmbeddingSpaceId) -> None:
-        """Drop a retired space's copy.
-
-        Args:
-            space_id: The space.
-        """
-        if (vectors := self.vectors) is not None:
-            await self.write(vectors, partial(vectors.drop_space, space_id))
-
-    async def refresh(self, manifest_id: str, paths: Collection[str]) -> None:
-        """Write some articles of a version again, whose tags changed.
-
-        Args:
-            manifest_id: The version.
-            paths: The articles.
-        """
-        if not self.kinds:
-            return
-        for manifest in await self.chunks.find_manifests(
-            manifest_id=manifest_id, library=None, indexed_before=None
-        ):
-            await self.put_version(manifest, paths)
-
-    async def scoped(self, library: str | None, ref: str | None) -> list[IndexedManifest]:
-        """List the indexed versions in scope, in a stable order.
-
-        Args:
-            library: Only this library's (any letter case).
-            ref: Only this version.
-
-        Returns:
-            The versions, by version ID then manifest ID.
-        """
-        manifests = await self.chunks.find_manifests(
-            manifest_id=None,
-            library=None if library is None else library.lower(),
-            indexed_before=None,
-        )
-        if ref is not None:
-            manifests = [m for m in manifests if m.version_id == f"{m.library}/{ref}"]
-        return sorted(manifests, key=lambda m: (m.version_id, m.manifest_id))
-
-    async def drift(self, library: str | None, ref: str | None) -> IndexDrift:
-        """Compare every backend with the stored chunks of the versions in scope.
-
-        Args:
-            library: Only this library's (any letter case).
-            ref: Only this version (no orphans are reported then).
-
-        Returns:
-            Every version that drifted.
-        """
-        found: list[VersionDrift] = []
-        checked = 0
-        lib = None if library is None else library.lower()
-        if self.search is not None:
-            held = await self.search.held(lib)  # first: a version imported meanwhile is known
-            manifests = await self.scoped(library, ref)
-            counts = {
-                m.manifest_id: (await self.chunks.counts(m.manifest_id)).chunks for m in manifests
-            }
-            found += _drifted(IndexKind.SEARCH, manifests, counts, held, orphans=ref is None)
-            checked += len(manifests)
-        vectors, store = self.vectors, self.store
-        if vectors is not None and store is not None:
-            for space in await self.live_spaces():
-                held = await vectors.held(space.id, lib)
-                manifests = await self.scoped(library, ref)
-                coverage = await store.coverage_many(space.id, [m.manifest_id for m in manifests])
-                embedded = {m: c.embedded for m, c in coverage.items()}
-                found += _drifted(
-                    IndexKind.VECTORS,
-                    manifests,
-                    embedded,
-                    held,
-                    orphans=ref is None,
-                    space_id=space.id,
-                )
-                checked += len(manifests)
-        return IndexDrift(versions=tuple(found), checked=checked, kinds=self.kinds)
-
-    async def rebuild(self, library: str | None, ref: str | None) -> RebuiltVersions:
-        """Write the versions in scope again, then delete what only the backends still hold.
-
-        Args:
-            library: Only this library's (any letter case).
-            ref: Only this version (nothing is deleted then).
-
-        Returns:
-            What was written and deleted.
-
-        Raises:
-            UnknownIndexVersionError: ``ref`` names no indexed version in scope.
-        """
-        manifests = await self.scoped(library, ref)
-        if ref is not None and not manifests:
-            raise UnknownIndexVersionError(library, ref)
-        if not self.kinds:
-            return RebuiltVersions(versions=0, search_entries=0, vector_entries=0, orphans=0)
-        search, vectors = 0, 0
-        for manifest in manifests:
-            written = await self.put_version(manifest)
-            search, vectors = search + written[0], vectors + written[1]
-        orphans = 0 if ref is not None else await self._delete_orphans(library)
-        return RebuiltVersions(
-            versions=len(manifests), search_entries=search, vector_entries=vectors, orphans=orphans
-        )
-
-    async def _delete_orphans(self, library: str | None) -> int:
-        """Delete the versions only the backends hold, and the spaces the store retired.
-
-        What the backends hold is read before the database's versions, so a version imported
-        meanwhile (database first, then the backends) is never taken for an orphan.
-
-        Args:
-            library: Only this library's (any letter case).
-
-        Returns:
-            How many versions were deleted.
-        """
-        lib = None if library is None else library.lower()
-        held: set[str] = set()
-        if self.search is not None:
-            held |= {h.manifest_id for h in await self.search.held(lib)}
-        vectors, store = self.vectors, self.store
-        if vectors is not None:
-            for space in await self.live_spaces():
-                held |= {h.manifest_id for h in await vectors.held(space.id, lib)}
-        known = {m.manifest_id for m in await self.scoped(library, None)}
-        orphans = held - known
-        await self.forget(sorted(orphans))
-        if vectors is not None and store is not None and library is None:
-            for space in await store.spaces():
-                if space.state is SpaceState.RETIRED:
-                    await self.drop_space(space.id)
-        return len(orphans)
