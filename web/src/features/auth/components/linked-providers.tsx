@@ -14,6 +14,7 @@ import { Section } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Tooltip } from "@/shared/ui/tooltip";
 import { accountProvidersQueryOptions, browser, startLink, unlink } from "../api/providers-query";
+import { DATES, PROVIDERS_ALERT_ID, STALE_CODES } from "../constants";
 import { useSession } from "../hooks/use-session";
 import { messages } from "../messages";
 import {
@@ -33,17 +34,8 @@ import {
  * unlinked (409 `last_sign_in_method`): its button stays visible but inert, and the row says why.
  */
 
-const ALERT_ID = "providers-alert";
 const actionId = (name: string) => `provider-${name}-action`;
 const providersKey = accountProvidersQueryOptions().queryKey;
-
-/** Codes after which the list on screen is out of date. */
-const STALE_CODES = new Set([
-  "provider_linked",
-  "unknown_provider",
-  "provider_not_linked",
-  "last_sign_in_method",
-]);
 
 type Problem = { kind: "result"; code: string } | { kind: "request"; error: unknown; name: string };
 
@@ -128,7 +120,7 @@ export function LinkedProviders({
   const explained = explainProblem(problem, language);
   return (
     <Section id="providers" title={t.title} icon={<Link2 />} description={t.description}>
-      <FormAlert id={ALERT_ID} message={explained?.message} link={explained?.link} />
+      <FormAlert id={PROVIDERS_ALERT_ID} message={explained?.message} link={explained?.link} />
       {query.isPending ? (
         <ProvidersSkeleton label={t.loading} rows={session?.providers?.length || 2} />
       ) : query.isError ? (
@@ -315,16 +307,6 @@ function RowAction({
     </Button>
   );
 }
-
-const DATE_OPTIONS: Intl.DateTimeFormatOptions = {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-};
-const DATES: Record<Language, Intl.DateTimeFormat> = {
-  en: new Intl.DateTimeFormat("en", DATE_OPTIONS),
-  pl: new Intl.DateTimeFormat("pl", DATE_OPTIONS),
-};
 
 function Status({ provider }: { provider: AccountProvider }) {
   const t = useMessages(messages).providers;

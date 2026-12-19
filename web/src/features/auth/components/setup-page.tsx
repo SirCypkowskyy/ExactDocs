@@ -5,12 +5,13 @@ import { useMessages } from "@/shared/lib/i18n";
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { setUp } from "../api/session-query";
+import { FORM_ALERT_ID, MIN_PASSWORD_LENGTH } from "../constants";
 import { messages } from "../messages";
 import { explainError, type FormProblem } from "../model/errors";
-import { MIN_PASSWORD_LENGTH, validateSetup } from "../model/session";
+import { validateSetup } from "../model/session";
 import { AuthLayout } from "./auth-layout";
 import { focusField } from "./focus-field";
-import { FORM_ALERT_ID, SubmitButton } from "./form-parts";
+import { SubmitButton } from "./form-parts";
 
 export function SetupPage({ onDone }: { onDone: () => void }) {
   const queryClient = useQueryClient();

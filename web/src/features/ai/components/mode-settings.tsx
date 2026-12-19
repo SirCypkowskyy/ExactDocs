@@ -26,6 +26,7 @@ import {
   saveModeRule,
   setAccountMode,
 } from "../api/modes";
+import { NEW_RULE } from "../constants";
 import { messages } from "../messages";
 import { explainAiError } from "../model/ai";
 
@@ -108,8 +109,7 @@ export function AccountModeSettings() {
   );
 }
 
-type Draft = { kind: ModeRuleKind; subject: string; modes: RetrievalMode[] };
-const NEW_RULE: Draft = { kind: "group", subject: "", modes: ["bm25"] };
+export type Draft = { kind: ModeRuleKind; subject: string; modes: RetrievalMode[] };
 
 type Words = (typeof messages)["en"]["modes"];
 

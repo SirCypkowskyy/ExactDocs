@@ -1,29 +1,18 @@
 import {
   parseFacet,
   parseTableSearch,
-  type TableConfig,
   type TableSearch,
 } from "@/shared/ui/data-table/table-search";
-import { BUDGET_NEAR, budgetUsed, type ScopeUsage } from "./ai";
+import { BUDGET_NEAR, BUDGET_STATES, SCOPE_KINDS, USAGE_TABLE } from "../constants";
+import { budgetUsed, type ScopeUsage } from "./ai";
 
 /*
  * The usage table's view (blocks-map §2.3, "AI usage"): one request brings every scope, so the
  * browser sorts, filters and pages it; the view still lives in the URL.
  */
 
-/** What a scope is: the instance, embedding runs, a library or an account. */
-export const SCOPE_KINDS = ["instance", "embedding", "library", "user"] as const;
-/** Where a scope stands against its budgets: the tightest one decides. */
-export const BUDGET_STATES = ["reached", "near", "within", "none"] as const;
-
 export type ScopeKind = (typeof SCOPE_KINDS)[number];
 type BudgetState = (typeof BUDGET_STATES)[number];
-
-/** Sorted by name, by what was spent today or this month, or by the share of a budget used. */
-export const USAGE_TABLE: TableConfig = {
-  id: "ai-usage",
-  sortFields: ["name", "day", "month", "used"],
-};
 
 interface UsageView extends TableSearch {
   scope?: ScopeKind[] | undefined;

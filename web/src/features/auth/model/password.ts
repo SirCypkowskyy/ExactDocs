@@ -1,14 +1,13 @@
 import type { components } from "@/shared/lib/api-schema";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, type PASSWORD_FIELDS } from "../constants";
 import { messages } from "../messages";
-import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, type SessionState } from "./session";
+import type { SessionState } from "./session";
 
 /** The body of `PUT /v1/account/password`. */
 export type PasswordChange = components["schemas"]["ChangePasswordCommand"];
 
-/** The three boxes of the form, in the order a person fills (and is sent back to) them. */
-export const PASSWORD_FIELDS = ["current", "next", "confirm"] as const;
 export type PasswordField = (typeof PASSWORD_FIELDS)[number];
 export type PasswordErrors = Partial<Record<PasswordField, string>>;
 

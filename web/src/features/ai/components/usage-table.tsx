@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
-import { Gauge, Layers, LibraryBig, type LucideIcon, Server, UserRound } from "lucide-react";
+import { Gauge } from "lucide-react";
 import { useMemo } from "react";
 import { common, type Language, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { absoluteTimeWithZone } from "@/shared/lib/time";
@@ -13,9 +13,16 @@ import { type TableFilter, useDataTable } from "@/shared/ui/data-table/use-data-
 import { Meter } from "@/shared/ui/meter";
 import { Section } from "@/shared/ui/page";
 import { aiUsageQueryOptions } from "../api/ai";
-import { messages } from "../messages";
 import {
   BUDGET_NEAR,
+  BUDGET_STATES,
+  HIDDEN_USAGE_COLUMNS,
+  SCOPE_ICONS,
+  SCOPE_KINDS,
+  USAGE_TABLE,
+} from "../constants";
+import { messages } from "../messages";
+import {
   type Budget,
   budgetUsed,
   budgetWords,
@@ -24,15 +31,7 @@ import {
   type ScopeUsage,
   scopeName,
 } from "../model/ai";
-import {
-  BUDGET_STATES,
-  budgetState,
-  mostUsed,
-  parseUsageView,
-  SCOPE_KINDS,
-  type ScopeKind,
-  USAGE_TABLE,
-} from "../model/usage-view";
+import { budgetState, mostUsed, parseUsageView, type ScopeKind } from "../model/usage-view";
 
 /*
  * What AI calls spent per scope, and the budgets left (blocks-map §2.3, "AI usage"): DataTable v2
@@ -41,13 +40,6 @@ import {
  */
 
 type Messages = (typeof messages)["en"];
-
-const SCOPE_ICONS: Record<ScopeKind, LucideIcon> = {
-  instance: Server,
-  embedding: Layers,
-  library: LibraryBig,
-  user: UserRound,
-};
 
 const kindOf = (s: ScopeUsage): ScopeKind =>
   (SCOPE_KINDS as readonly string[]).includes(s.scope) ? (s.scope as ScopeKind) : "user";
@@ -191,8 +183,6 @@ const filtersOf = (t: Messages): TableFilter[] => [
   },
 ];
 
-const HIDDEN = { scope: false, budget: false };
-
 export function UsageSection() {
   const t = useMessages(messages);
   const language = useLanguage();
@@ -209,7 +199,7 @@ export function UsageSection() {
     getRowId: (s) => `${s.scope}:${s.id}`,
     filters,
     query: scopes,
-    initialColumnVisibility: HIDDEN,
+    initialColumnVisibility: HIDDEN_USAGE_COLUMNS,
   });
   return (
     <Section id="usage" icon={<Gauge />} title={t.usage.title} description={t.usage.description}>

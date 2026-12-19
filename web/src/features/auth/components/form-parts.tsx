@@ -1,8 +1,6 @@
 import type { ReactNode } from "react";
 import { Button } from "@/shared/ui/button";
 
-export const FORM_ALERT_ID = "form-alert";
-
 /** `aria-disabled` while busy keeps focus on the button; the form handler ignores repeat submits. */
 export function SubmitButton({
   pending,

@@ -7,13 +7,14 @@ import { buttonVariants } from "@/shared/ui/button";
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { externalSignInHref, signIn } from "../api/session-query";
+import { FORM_ALERT_ID } from "../constants";
 import { messages } from "../messages";
 import { explainError, explainSignInRefusal, type FormProblem } from "../model/errors";
 import { brandsFirst } from "../model/providers";
 import { type SignInProvider, safeNext, validateSignIn } from "../model/session";
 import { AuthLayout } from "./auth-layout";
 import { focusField } from "./focus-field";
-import { FORM_ALERT_ID, SubmitButton } from "./form-parts";
+import { SubmitButton } from "./form-parts";
 
 export function SignInPage({
   next,

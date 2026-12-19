@@ -31,6 +31,7 @@ import { EmptyState, Page, PageHeader, Section } from "@/shared/ui/page";
 import { SelectField } from "@/shared/ui/select-field";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { checkProvider, embeddingProgressQueryOptions, setRoleThinking } from "../api/ai";
+import { SKELETON_ROWS } from "../constants";
 import { messages } from "../messages";
 import {
   checkWords,
@@ -42,8 +43,6 @@ import {
 } from "../model/ai";
 import { ModesSection } from "./mode-settings";
 import { UsageSection } from "./usage-table";
-
-const SKELETON_ROWS = [0, 1, 2, 3] as const;
 
 /** The instance's AI: providers and roles, embedding progress and spend (admins). */
 export function AiPage() {
