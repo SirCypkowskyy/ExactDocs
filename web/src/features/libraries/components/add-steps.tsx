@@ -1,22 +1,18 @@
 import { Check } from "lucide-react";
 import { useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
+import { ADD_STEPS, CURRENT_STEP } from "../constants";
 import { addMessages } from "../messages/add";
 
 /** Where the person is in adding a library; each phase is one step further along. */
 export type AddPhase = "check" | "choose" | "import" | "done" | "failed";
 
-const STEPS = ["check", "choose", "files", "import"] as const;
-
-/** The step the phase is on (0-based); past the last one means everything is done. */
-const CURRENT: Record<AddPhase, number> = { check: 0, choose: 1, import: 3, done: 4, failed: 3 };
-
 type State = "done" | "current" | "upcoming" | "failed";
 
 function stateOf(index: number, phase: AddPhase): State {
   if (phase === "failed" && index === 3) return "failed";
-  if (index < CURRENT[phase]) return "done";
-  return index === CURRENT[phase] ? "current" : "upcoming";
+  if (index < CURRENT_STEP[phase]) return "done";
+  return index === CURRENT_STEP[phase] ? "current" : "upcoming";
 }
 
 /**
@@ -25,19 +21,19 @@ function stateOf(index: number, phase: AddPhase): State {
  */
 export function AddSteps({ phase }: { phase: AddPhase }) {
   const t = useMessages(addMessages).steps;
-  const current = Math.min(CURRENT[phase], STEPS.length - 1);
-  const currentStep = STEPS[current];
+  const current = Math.min(CURRENT_STEP[phase], ADD_STEPS.length - 1);
+  const currentStep = ADD_STEPS[current];
   return (
     <>
       <div className="mb-6 lg:hidden">
         <p className="text-body">
           <span className="text-muted-foreground tabular-nums">
-            {t.stepOf(current + 1, STEPS.length)}
+            {t.stepOf(current + 1, ADD_STEPS.length)}
           </span>
           <span className="font-medium">{currentStep && t[currentStep].label}</span>
         </p>
         <div aria-hidden="true" className="mt-2 flex gap-1">
-          {STEPS.map((step, i) => (
+          {ADD_STEPS.map((step, i) => (
             <span
               key={step}
               className={cn(
@@ -51,7 +47,7 @@ export function AddSteps({ phase }: { phase: AddPhase }) {
       </div>
       <nav aria-label={t.label} className="hidden lg:block">
         <ol className="sticky top-17">
-          {STEPS.map((step, i) => {
+          {ADD_STEPS.map((step, i) => {
             const state = stateOf(i, phase);
             return (
               <li

@@ -2,29 +2,20 @@ import {
   parseChoice,
   parseFacet,
   parseTableSearch,
-  type TableConfig,
   type TableSearch,
 } from "@/shared/ui/data-table/table-search";
+import {
+  AI_CHOICES,
+  IMPORTED_WITHIN,
+  IMPORTED_WITHIN_MS,
+  LIBRARIES_TABLE,
+  SYNC_STATES,
+  VERSION_CHOICES,
+} from "../constants";
 
 /** The libraries list's view state: what the URL holds and what `GET /v1/libraries` is asked for. */
 
-/** AI allowed or turned off (`ai_enabled`). */
-export const AI_CHOICES = ["on", "off"] as const;
-/** With an imported version or without one (`has_versions`). */
-export const VERSION_CHOICES = ["some", "none"] as const;
-/** Last imported within a period (`updated_after`), or longer ago than 30 days (`updated_before`). */
-export const IMPORTED_WITHIN = ["24h", "7d", "30d", "older"] as const;
-
-/** The state of a library's latest sync (its newest import or refresh job), `sync_state`. */
-export const SYNC_STATES = ["queued", "running", "succeeded", "failed", "cancelled"] as const;
-
-type ImportedWithin = (typeof IMPORTED_WITHIN)[number];
-
-/** The libraries table (DataTable v2): sortable by the API's fields; the API sorts by ID unless told. */
-export const LIBRARIES_TABLE: TableConfig = {
-  id: "libraries",
-  sortFields: ["id", "title", "last_imported_at", "version_count", "article_count"],
-};
+export type ImportedWithin = (typeof IMPORTED_WITHIN)[number];
 
 export interface ListView extends TableSearch {
   ai?: (typeof AI_CHOICES)[number] | undefined;
@@ -44,14 +35,6 @@ export function parseListView(search: Record<string, unknown>): ListView {
   };
 }
 
-const DAY = 86_400_000;
-const WITHIN_MS: Record<ImportedWithin, number> = {
-  "24h": DAY,
-  "7d": 7 * DAY,
-  "30d": 30 * DAY,
-  older: 30 * DAY,
-};
-
 /** What `GET /v1/libraries` filters and sorts by: the view without its page and size. */
 interface ListFilters {
   q?: string;
@@ -69,7 +52,7 @@ interface ListFilters {
  */
 export function listFilters(view: ListView, now: number): ListFilters {
   const minute = Math.floor(now / 60_000) * 60_000;
-  const since = view.imported && new Date(minute - WITHIN_MS[view.imported]).toISOString();
+  const since = view.imported && new Date(minute - IMPORTED_WITHIN_MS[view.imported]).toISOString();
   return {
     ...(view.q && { q: view.q }),
     ...(view.sort && { sort: view.sort }),

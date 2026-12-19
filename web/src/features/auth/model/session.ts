@@ -1,6 +1,10 @@
+import {
+  MAX_PASSWORD_LENGTH,
+  MAX_USERNAME_LENGTH,
+  MIN_PASSWORD_LENGTH,
+} from "@/shared/config/identity";
 import type { components } from "@/shared/lib/api-schema";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
-import { MAX_PASSWORD_LENGTH, MAX_USERNAME_LENGTH, MIN_PASSWORD_LENGTH } from "../constants";
 import { messages } from "../messages";
 
 export type SessionState = components["schemas"]["SessionState"];

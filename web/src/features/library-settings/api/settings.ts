@@ -3,6 +3,7 @@ import { BROWSE_KEY, LIBRARIES_KEY } from "@/shared/config/query-keys";
 import type { Credential } from "@/shared/lib/credentials";
 import { getJson, sendJson } from "@/shared/lib/http";
 import type { ServerSource } from "@/shared/ui/data-table/server-pages";
+import { LIBRARY_JOBS, RECENT_JOBS } from "../constants";
 import type {
   AddedVersion,
   JobList,
@@ -20,8 +21,6 @@ import { settingsOf } from "../model/settings";
 import { type VersionsView, versionsFilters, versionsParams } from "../model/versions-view";
 
 const seg = encodeURIComponent;
-/** Jobs that re-process every version of a library after its settings were edited. */
-const LIBRARY_JOBS = new Set(["reprocess", "rechunk", "retag"]);
 const lib = (owner: string, repo: string) => `/v1/libraries/${seg(owner)}/${seg(repo)}` as const;
 /** A ref may hold slashes (`release/2`): the route takes the rest of the path, so keep them. */
 const refPath = (ref: string) => ref.split("/").map(seg).join("/");
@@ -31,9 +30,6 @@ export const saveDetails = (
   repo: string,
   patch: { title?: string; description?: string },
 ) => sendJson<SettingsLibrary>("PATCH", lib(owner, repo), patch);
-
-/** How many of the library's newest jobs are read to find its re-processings. */
-const RECENT_JOBS = 50;
 
 /**
  * The library's newest `reprocess`, `rechunk` and `retag` jobs, newest first: one that failed and

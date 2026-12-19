@@ -1,11 +1,12 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { UserPlus } from "lucide-react";
 import { type FormEvent, useState } from "react";
+import { MIN_PASSWORD_LENGTH } from "@/shared/config/identity";
 import { useMessages } from "@/shared/lib/i18n";
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { setUp } from "../api/session-query";
-import { FORM_ALERT_ID, MIN_PASSWORD_LENGTH } from "../constants";
+import { FORM_ALERT_ID } from "../constants";
 import { messages } from "../messages";
 import { explainError, type FormProblem } from "../model/errors";
 import { validateSetup } from "../model/session";

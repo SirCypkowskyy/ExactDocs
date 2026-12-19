@@ -55,10 +55,3 @@ export const LINK_ERRORS = [
   "unauthenticated",
   "provider_unavailable",
 ] as const;
-
-// Mirrors the backend's rules (identity/dtos/, identity/models.py); the server stays the authority.
-export const MIN_PASSWORD_LENGTH = 12;
-
-export const MAX_PASSWORD_LENGTH = 1024;
-
-export const MAX_USERNAME_LENGTH = 64;

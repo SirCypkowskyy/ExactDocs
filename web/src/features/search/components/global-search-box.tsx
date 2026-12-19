@@ -7,12 +7,9 @@ import { common, useMessages } from "@/shared/lib/i18n";
 import { normalizeQuery } from "@/shared/lib/search-query";
 import { cn } from "@/shared/lib/utils";
 import { IconButton } from "@/shared/ui/button";
+import { DEBOUNCE_MS, GLOBAL_INPUT_ID, GLOBAL_RESULTS_ID } from "../constants";
 import { messages } from "../messages";
 import { hasVersionBox } from "./keyboard";
-
-const GLOBAL_INPUT_ID = "global-search-input";
-export const GLOBAL_RESULTS_ID = "global-search-results";
-const DEBOUNCE_MS = 300;
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&

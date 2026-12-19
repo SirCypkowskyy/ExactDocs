@@ -8,7 +8,7 @@ import {
   MDX_BLOCK,
   MKDOCS,
   VARIANTS,
-} from "../constants";
+} from "./constants/markdown";
 
 /**
  * The parser. It is the one the backend chunker uses (markdown-it, CommonMark plus tables), so a

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { BUDGET_NEAR } from "@/shared/config/ai-queries";
 import { card } from "@/shared/config/recipes";
 import { formatMoney } from "@/shared/lib/format";
 import { formatNumber, useLanguage, useMessages } from "@/shared/lib/i18n";
@@ -13,8 +14,9 @@ import {
   libraryCountsQueryOptions,
   weekUsageQueryOptions,
 } from "../api/overview";
+import { tilesGrid } from "../constants";
 import { overviewMessages } from "../messages";
-import { BUDGET_NEAR, monthSpendOf, todayOf } from "../model/overview";
+import { monthSpendOf, todayOf } from "../model/overview";
 
 type Status = "pending" | "error" | "success";
 
@@ -57,8 +59,6 @@ function Tile({
     </li>
   );
 }
-
-const tilesGrid = "grid gap-3 sm:grid-cols-2 xl:grid-cols-4";
 
 /** The tiles' frame before anything is known: the same grid, bars where the values go. */
 export function StatTilesSkeleton() {

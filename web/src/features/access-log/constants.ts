@@ -10,12 +10,9 @@ import {
 } from "lucide-react";
 import type { TableConfig } from "@/shared/ui/data-table/table-search";
 import type { ChangeLook } from "./components/access-log-list";
-import type { Change, WhenPreset } from "./model/access-log";
+import type { Change } from "./model/access-log";
 
 export const accessLogKey = ["access-log"] as const;
-
-/** Libraries offered by the operators' library filter per request: the API's largest page. */
-export const PICKER_LIMIT = 200;
 
 export const CHANGE_LOOKS: Record<Change | "changed", ChangeLook> = {
   granted: { icon: UserCheck, tone: "neutral" },
@@ -59,9 +56,3 @@ export const WHEN_PRESETS = ["24h", "7d", "30d"] as const;
 
 /** A day as the URL writes it: `YYYY-MM-DD`. */
 export const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-export const WITHIN_MS: Record<WhenPreset, number> = {
-  "24h": 86_400_000,
-  "7d": 7 * 86_400_000,
-  "30d": 30 * 86_400_000,
-};

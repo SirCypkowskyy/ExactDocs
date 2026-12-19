@@ -30,16 +30,10 @@ import { LibraryCombobox } from "@/shared/ui/library-combobox";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { Tooltip } from "@/shared/ui/tooltip";
 import { jobsSource, pickerLibrariesQueryOptions } from "../api/libraries-query";
+import { JOB_KINDS, JOB_ORIGINS, JOB_STATES, JOBS_TABLE, QUEUED_WITHIN } from "../constants";
 import { jobsHelp } from "../help";
 import { jobsMessages } from "../messages/jobs";
-import {
-  JOB_KINDS,
-  JOB_ORIGINS,
-  JOB_STATES,
-  JOBS_TABLE,
-  parseJobsView,
-  QUEUED_WITHIN,
-} from "../model/jobs-view";
+import { parseJobsView } from "../model/jobs-view";
 import type { Job } from "../model/library";
 import { CancelJobDialog } from "./cancel-job-dialog";
 

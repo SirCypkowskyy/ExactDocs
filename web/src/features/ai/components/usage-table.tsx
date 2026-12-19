@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearch } from "@tanstack/react-router";
 import { Gauge } from "lucide-react";
 import { useMemo } from "react";
+import { BUDGET_NEAR } from "@/shared/config/ai-queries";
 import { common, type Language, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { absoluteTimeWithZone } from "@/shared/lib/time";
 import { LibraryCell } from "@/shared/ui/data-table/cells";
@@ -14,7 +15,6 @@ import { Meter } from "@/shared/ui/meter";
 import { Section } from "@/shared/ui/page";
 import { aiUsageQueryOptions } from "../api/ai";
 import {
-  BUDGET_NEAR,
   BUDGET_STATES,
   HIDDEN_USAGE_COLUMNS,
   SCOPE_ICONS,

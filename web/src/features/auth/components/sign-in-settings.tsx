@@ -2,18 +2,13 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, Info, KeyRound } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/shared/config/identity";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { Section } from "@/shared/ui/page";
 import { changePassword, sessionQueryOptions } from "../api/session-query";
-import {
-  HIDDEN_PASSWORDS,
-  MAX_PASSWORD_LENGTH,
-  MIN_PASSWORD_LENGTH,
-  PASSWORD_ALERT_ID,
-  PASSWORD_FIELDS,
-} from "../constants";
+import { HIDDEN_PASSWORDS, PASSWORD_ALERT_ID, PASSWORD_FIELDS } from "../constants";
 import { useSession } from "../hooks/use-session";
 import { messages } from "../messages";
 import {

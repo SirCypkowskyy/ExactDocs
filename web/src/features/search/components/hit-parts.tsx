@@ -1,10 +1,9 @@
 import { codeWell } from "@/shared/config/recipes";
 import { cn } from "@/shared/lib/utils";
 import { Skeleton as Bar } from "@/shared/ui/skeleton";
+import { inlineCode } from "../constants";
 import type { SearchHit } from "../model/search";
 import { isCut, type Span, snippetBlocks } from "../model/snippet";
-
-const inlineCode = "rounded-[3px] bg-code px-0.5 font-mono text-mono";
 
 function Spans({ spans }: { spans: readonly Span[] }) {
   // No horizontal padding on a match: one inside a word ("RetryPolicy") must not open a gap in it.

@@ -1,21 +1,17 @@
+import {
+  MAX_PASSWORD_LENGTH,
+  MAX_USERNAME_LENGTH,
+  MIN_PASSWORD_LENGTH,
+} from "@/shared/config/identity";
 import type { components } from "@/shared/lib/api-schema";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
+import { RESERVED_IN_USERNAME } from "../constants";
 import { messages } from "../messages";
 
 export type User = components["schemas"]["UserSummary"];
 export type NewUser = components["schemas"]["CreateUserCommand"];
 export type Role = NonNullable<NewUser["role"]>;
-
-// Mirrors the backend's rules (identity/constants/); the server stays the authority.
-export const MIN_PASSWORD_LENGTH = 12;
-const MAX_PASSWORD_LENGTH = 1024;
-const MAX_USERNAME_LENGTH = 64;
-/** The sign-in throttle keeps its own keys under `<username>@address:`, so no account may. */
-const RESERVED_IN_USERNAME = "@address:";
-
-/** The roles the create form offers, in its order; their names are in the catalogue. */
-export const ROLES: readonly Role[] = ["user", "admin"];
 
 export type FieldErrors = Partial<Record<"username" | "password" | "confirm", string>>;
 

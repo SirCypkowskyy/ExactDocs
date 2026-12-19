@@ -1,9 +1,10 @@
+import { BUDGET_NEAR } from "@/shared/config/ai-queries";
 import {
   parseFacet,
   parseTableSearch,
   type TableSearch,
 } from "@/shared/ui/data-table/table-search";
-import { BUDGET_NEAR, BUDGET_STATES, SCOPE_KINDS, USAGE_TABLE } from "../constants";
+import { BUDGET_STATES, SCOPE_KINDS, USAGE_TABLE } from "../constants";
 import { budgetUsed, type ScopeUsage } from "./ai";
 
 /*

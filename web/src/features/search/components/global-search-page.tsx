@@ -14,6 +14,7 @@ import { EmptyState, Page, PageHeader } from "@/shared/ui/page";
 import { RetrievalLine } from "@/shared/ui/retrieval-line";
 import { Commit } from "@/shared/ui/route";
 import { globalSearchQueryOptions } from "../api/global-search-queries";
+import { facetChip, GLOBAL_RESULTS_ID, VISIBLE_FACETS } from "../constants";
 import { searchHelp } from "../help";
 import { messages } from "../messages";
 import {
@@ -24,15 +25,9 @@ import {
   statusLine,
   totalMatches,
 } from "../model/global";
-import { GLOBAL_RESULTS_ID, GlobalSearchBox } from "./global-search-box";
+import { GlobalSearchBox } from "./global-search-box";
 import { Crumbs, Skeleton, Snippet } from "./hit-parts";
 import { focusGlobalInput, onArrows } from "./keyboard";
-
-/** Chips shown before "+N more"; the selected library always stays visible. */
-const VISIBLE_FACETS = 8;
-
-const chip =
-  "inline-flex h-11 max-w-full min-w-0 cursor-pointer items-center gap-2 rounded-md px-3 text-body outline-none transition-[background-color,scale] duration-(--dur-fast) focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.97] lg:h-9 lg:w-full lg:justify-between";
 
 const chipTone = (selected: boolean) =>
   selected
@@ -70,7 +65,7 @@ function FacetLink({
         title={f.library}
         aria-label={t.facets.library(f.library, f.matches)}
         aria-current={selected ? "page" : undefined}
-        className={cn(chip, chipTone(selected))}
+        className={cn(facetChip, chipTone(selected))}
       >
         <span className="flex min-w-0 items-center gap-2">
           <LibraryMark id={f.library} size="sm" />
@@ -102,7 +97,7 @@ function Facets({ data, q, library }: { data: GlobalResults; q: string; library?
             search={{ q }}
             aria-label={t.facets.allLabel(total)}
             aria-current={library ? undefined : "page"}
-            className={cn(chip, chipTone(!library))}
+            className={cn(facetChip, chipTone(!library))}
           >
             <span>{t.facets.all}</span>
             <span aria-hidden="true" className="tabular-nums opacity-80">

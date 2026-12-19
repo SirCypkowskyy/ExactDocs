@@ -8,3 +8,6 @@ export const THINKING_LEVELS: readonly ThinkingLevel[] = [
   "high",
   "xhigh",
 ];
+
+/** A budget counts as near its ceiling from this share of it on (the AI page and the overview). */
+export const BUDGET_NEAR = 80;

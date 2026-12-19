@@ -1,4 +1,4 @@
-import { MAX_BLOCK, MAX_TOTAL } from "../constants";
+import { MAX_BLOCK, MAX_TOTAL } from "./constants/markdown";
 
 /** What an article may still spend on highlighting. */
 export function createBudget(total = MAX_TOTAL) {

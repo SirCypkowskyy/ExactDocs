@@ -40,6 +40,9 @@ export const pageBlockedLook =
 
 export const pageNumberLook = "num w-auto min-w-11 px-2 fine:min-w-8";
 
+/** The API's largest page (`exactdocs_kernel.MAX_LIMIT`): a picker asks for one such page. */
+export const MAX_LIMIT = 200;
+
 /** The API's largest `offset` (`exactdocs_kernel.MAX_OFFSET`): farther pages walk by cursor. */
 export const MAX_OFFSET = 10_000;
 

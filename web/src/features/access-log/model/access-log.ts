@@ -1,3 +1,4 @@
+import { WITHIN_MS } from "@/shared/config/time";
 import type { components } from "@/shared/lib/api-schema";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
@@ -16,7 +17,6 @@ import {
   LIBRARY_ACCESS_LOG_TABLE,
   LIBRARY_ID,
   WHEN_PRESETS,
-  WITHIN_MS,
 } from "../constants";
 import { messages } from "../messages";
 
@@ -24,7 +24,7 @@ export type AccessEvent = components["schemas"]["AccessEventSummary"];
 export type AccessLogPage = components["schemas"]["AccessLogPage"];
 export type Change = AccessEvent["change"];
 
-export type WhenPreset = (typeof WHEN_PRESETS)[number];
+type WhenPreset = (typeof WHEN_PRESETS)[number];
 /** A custom range of days, either end open: `2026-11-01..2026-11-20`, `2026-11-01..`, `..2026-11-20`. */
 type DayRange = { from?: string | undefined; to?: string | undefined };
 

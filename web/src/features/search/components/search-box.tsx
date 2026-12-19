@@ -5,14 +5,11 @@ import { common, useMessages } from "@/shared/lib/i18n";
 import { normalizeQuery } from "@/shared/lib/search-query";
 import { parseTags } from "@/shared/lib/tags";
 import { IconButton } from "@/shared/ui/button";
+import { DEBOUNCE_MS, INPUT_ID, RESULTS_ID } from "../constants";
 import { useSearchNav } from "../hooks/use-search-nav";
 import { messages } from "../messages";
 import type { SearchContext } from "../model/context";
 import { SearchTags } from "./search-tags";
-
-export const INPUT_ID = "search-input";
-export const RESULTS_ID = "search-results";
-const DEBOUNCE_MS = 300;
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&

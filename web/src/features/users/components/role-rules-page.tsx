@@ -20,7 +20,8 @@ import {
   TableRow,
   TableRowHeader,
 } from "@/shared/ui/table";
-import { RULE_CHANGE_KEYS, removeRoleRule, roleRulesQueryOptions } from "../api/role-rules-query";
+import { removeRoleRule, roleRulesQueryOptions } from "../api/role-rules-query";
+import { RULE_CHANGE_KEYS } from "../constants";
 import { roleRulesHelp } from "../help";
 import { messages } from "../messages";
 import { editableProviders, explainRuleError, type RoleRule } from "../model/role-rule";

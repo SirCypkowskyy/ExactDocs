@@ -10,6 +10,7 @@ import { Button, buttonVariants } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/page";
 import { RetrievalLine } from "@/shared/ui/retrieval-line";
 import { searchQueryOptions } from "../api/search-queries";
+import { INPUT_ID, RESULTS_ID } from "../constants";
 import { useSearchNav } from "../hooks/use-search-nav";
 import { messages } from "../messages";
 import type { SearchContext } from "../model/context";
@@ -24,7 +25,6 @@ import { Crumbs, Skeleton, Snippet } from "./hit-parts";
 const retry = buttonVariants({ variant: "outline", size: "sm" });
 
 import { onArrows } from "./keyboard";
-import { INPUT_ID, RESULTS_ID } from "./search-box";
 
 function Hit({ hit, ctx }: { hit: SearchHit; ctx: SearchContext }) {
   const t = useMessages(messages);

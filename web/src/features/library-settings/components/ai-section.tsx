@@ -22,6 +22,7 @@ import { ModePicker } from "@/shared/ui/mode-picker";
 import { SelectField } from "@/shared/ui/select-field";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { libraryRetrievalQueryOptions, saveLibraryRetrieval } from "../api/retrieval";
+import { MAX_TOP_N, OVERRIDABLE, REPO_GUIDANCE, RERANK_WITH, THINKING_ROLES } from "../constants";
 import { pageMessages } from "../messages/page";
 import { retrievalMessages } from "../messages/retrieval";
 import { sharedMessages } from "../messages/shared";
@@ -31,21 +32,16 @@ import {
   type DraftErrors,
   instanceThinking,
   type LibraryRetrieval,
-  MAX_RERANK_TOP_N,
   modeSource,
-  OVERRIDABLE,
   type OverridableRole,
   pipelineSteps,
   profileOptions,
-  REPO_GUIDANCE,
-  RERANK_WITH,
   type RepoGuidance,
   type RerankWith,
   type RetrievalDraft,
   retrievalDraftOf,
   rolesInUse,
   sameDraft,
-  THINKING_ROLES,
   validateRetrieval,
 } from "../model/retrieval";
 import {
@@ -383,7 +379,7 @@ function AiForm({
                   value={draft.rerankTopN}
                   placeholder={String(r.effective_rerank_top_n)}
                   error={errors.rerankTopN}
-                  hint={t.rerankTopNHint(MAX_RERANK_TOP_N)}
+                  hint={t.rerankTopNHint(MAX_TOP_N)}
                   onChange={(e) => edit({ rerankTopN: e.target.value })}
                 />
                 <SelectField

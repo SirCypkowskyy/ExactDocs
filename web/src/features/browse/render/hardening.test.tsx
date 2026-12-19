@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MAX_BLOCK, MAX_TOTAL } from "../constants";
+import { MAX_BLOCK, MAX_TOTAL } from "./constants/markdown";
 import { grammarOf, highlight } from "./highlight";
 import { createBudget } from "./limits";
 import { Markdown, type Where } from "./markdown";

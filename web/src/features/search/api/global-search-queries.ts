@@ -2,9 +2,8 @@ import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { SEARCH_ALL_KEY } from "@/shared/config/query-keys";
 import { getJson, type QueryOf } from "@/shared/lib/http";
 import { normalizeQuery } from "@/shared/lib/search-query";
+import { SEARCH_LIMIT } from "../constants";
 import type { GlobalResults } from "../model/global";
-
-const SEARCH_LIMIT = 20;
 
 interface GlobalArgs {
   q: string;

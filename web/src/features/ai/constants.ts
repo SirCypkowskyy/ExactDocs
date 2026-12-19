@@ -23,9 +23,6 @@ export const money = {
   maximumFractionDigits: 4,
 } as const;
 
-/** A budget is near its ceiling from this share of it on. */
-export const BUDGET_NEAR = 80;
-
 /** What a scope is: the instance, embedding runs, a library or an account. */
 export const SCOPE_KINDS = ["instance", "embedding", "library", "user"] as const;
 

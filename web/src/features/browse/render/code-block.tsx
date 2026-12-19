@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useMessages } from "@/shared/lib/i18n";
-import { LANGUAGE_LABELS } from "../constants";
 import { messages } from "../messages";
+import { LANGUAGE_LABELS } from "./constants/markdown";
 import { CopyButton } from "./copy-button";
 import { type Budget, inTurn } from "./limits";
 import { tokensOf } from "./tokens";

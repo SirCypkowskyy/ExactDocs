@@ -1,5 +1,6 @@
 import hljs from "highlight.js/lib/core";
-import { ALIASES, GRAMMARS, MAX_BLOCK } from "../constants";
+import { ALIASES, GRAMMARS } from "./constants/highlight";
+import { MAX_BLOCK } from "./constants/markdown";
 
 /** The grammar that highlights a fence's language, or undefined when there is none (plain text). */
 export function grammarOf(language: string): string | undefined {

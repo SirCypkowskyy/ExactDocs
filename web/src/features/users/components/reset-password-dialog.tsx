@@ -1,4 +1,5 @@
 import { type FormEvent, useState } from "react";
+import { MIN_PASSWORD_LENGTH } from "@/shared/config/identity";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
 import { restoreRowFocus } from "@/shared/ui/data-table/row-actions";
@@ -7,13 +8,7 @@ import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { resetUserPassword } from "../api/users-query";
 import { messages } from "../messages";
-import {
-  explainUserError,
-  type FieldErrors,
-  MIN_PASSWORD_LENGTH,
-  type User,
-  validatePassword,
-} from "../model/user";
+import { explainUserError, type FieldErrors, type User, validatePassword } from "../model/user";
 
 interface Props {
   user: User | undefined;

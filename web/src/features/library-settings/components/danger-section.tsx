@@ -7,12 +7,11 @@ import { useLanguage } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
 import { TypedConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { forgetLibrary, refreshLibraries, removeLibrary } from "../api/settings";
+import { DANGER_LISTED } from "../constants";
 import { errorMessages } from "../messages/errors";
 import { pageMessages } from "../messages/page";
 import { explainRemove, isAlreadyGone, listed, type SettingsLibrary } from "../model/settings";
 import { SettingsSection } from "./settings-section";
-
-const LISTED = 5;
 
 /** Removing the whole library: kept apart at the bottom, and behind its ID typed in full. */
 export function DangerSection({
@@ -90,7 +89,7 @@ export function DangerSection({
         description={
           <span className="text-foreground">
             {count > 0
-              ? t.danger.lossVersions(count, listed(refs, language, LISTED))
+              ? t.danger.lossVersions(count, listed(refs, language, DANGER_LISTED))
               : t.danger.lossLibrary}
           </span>
         }

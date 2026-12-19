@@ -12,16 +12,10 @@ import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { LibraryCombobox } from "@/shared/ui/library-combobox";
 import { SelectField } from "@/shared/ui/select-field";
-import { createToken, scopeLibrariesQueryOptions, tokensKey } from "../api/tokens-query";
+import { createToken, scopeLibrariesQueryOptions } from "../api/tokens-query";
+import { EXPIRY_CHOICES, MAX_NAME_LENGTH, tokensKey } from "../constants";
 import { messages } from "../messages";
-import {
-  EXPIRY_CHOICES,
-  type ExpiryChoice,
-  expiresAt,
-  explainTokenError,
-  isSessionEnded,
-  MAX_NAME_LENGTH,
-} from "../model/token";
+import { type ExpiryChoice, expiresAt, explainTokenError, isSessionEnded } from "../model/token";
 
 interface Props {
   open: boolean;

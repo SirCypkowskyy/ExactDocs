@@ -1,40 +1,19 @@
+import { WITHIN_MS } from "@/shared/config/time";
 import { textParam } from "@/shared/lib/list-sort";
 import {
   parseChoice,
   parseFacet,
   parseTableSearch,
-  type TableConfig,
   type TableSearch,
 } from "@/shared/ui/data-table/table-search";
+import { JOB_KINDS, JOB_ORIGINS, JOB_STATES, JOBS_TABLE, QUEUED_WITHIN } from "../constants";
 
-/** The jobs list's view state: what the URL holds and what `GET /v1/jobs` is asked for. */
-export const JOB_STATES = ["queued", "running", "succeeded", "failed", "cancelled"] as const;
-export const JOB_KINDS = [
-  "import",
-  "refresh",
-  "reprocess",
-  "retag",
-  "rechunk",
-  "collect",
-  "embed",
-  "push",
-] as const;
-/** Who queued a job: the instance on its own (`auto`) or a request (`manual`). */
-export const JOB_ORIGINS = ["manual", "auto"] as const;
-/** "Queued within" presets of the date filter. */
-export const QUEUED_WITHIN = ["24h", "7d", "30d"] as const;
+/* The jobs list's view state: what the URL holds and what `GET /v1/jobs` is asked for. */
 
 type JobState = (typeof JOB_STATES)[number];
 type JobKind = (typeof JOB_KINDS)[number];
 type JobOrigin = (typeof JOB_ORIGINS)[number];
 type QueuedWithin = (typeof QUEUED_WITHIN)[number];
-
-/** The jobs table (DataTable v2): sortable by the API's fields, newest first by default. */
-export const JOBS_TABLE: TableConfig = {
-  id: "jobs",
-  sortFields: ["id", "created_at", "state", "kind", "library"],
-  defaultSort: "-id",
-};
 
 export interface JobsView extends TableSearch {
   state?: JobState[] | undefined;
@@ -60,12 +39,6 @@ export function parseJobsView(search: Record<string, unknown>): JobsView {
     version: textParam(search.version),
   };
 }
-
-const WITHIN_MS: Record<QueuedWithin, number> = {
-  "24h": 24 * 3_600_000,
-  "7d": 7 * 86_400_000,
-  "30d": 30 * 86_400_000,
-};
 
 /** What `GET /v1/jobs` filters and sorts by: the view without its page and size. */
 interface JobsFilters {

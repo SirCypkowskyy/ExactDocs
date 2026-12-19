@@ -1,12 +1,14 @@
 import { queryOptions } from "@tanstack/react-query";
+import { MAX_LIMIT } from "@/shared/config/data-table";
 import { LIBRARIES_KEY } from "@/shared/config/query-keys";
 import { getJson, type QueryOf } from "@/shared/lib/http";
 import { pageQueryOptions, type ServerSource } from "@/shared/ui/data-table/server-pages";
 import { pageOf } from "@/shared/ui/data-table/table-search";
 import type { LibraryChoices } from "@/shared/ui/library-combobox";
-import { JOBS_TABLE, type JobsView, jobsFilters, jobsParams } from "../model/jobs-view";
+import { JOBS_TABLE, LIBRARIES_TABLE } from "../constants";
+import { type JobsView, jobsFilters, jobsParams } from "../model/jobs-view";
 import type { Job, JobList, LatestJobs, LibrariesResponse, Library } from "../model/library";
-import { LIBRARIES_TABLE, type ListView, listFilters, listParams } from "../model/list-view";
+import { type ListView, listFilters, listParams } from "../model/list-view";
 
 export const librariesKeys = {
   all: LIBRARIES_KEY,
@@ -36,9 +38,6 @@ export function librariesSource(view: ListView, now: number = Date.now()): Serve
   };
 }
 
-/** Libraries offered by the jobs table's library filter per request: the API's largest page. */
-const PICKER_LIMIT = 200;
-
 /**
  * The libraries whose ID, title or description holds `q`, by ID, for the jobs table's library
  * filter (the library combobox asks again as the text changes). Under `list()`, so whatever
@@ -49,7 +48,7 @@ export const pickerLibrariesQueryOptions = (q: string) =>
     queryKey: [...librariesKeys.list(), "picker", q] as const,
     queryFn: ({ signal }): Promise<LibraryChoices> => {
       const query = {
-        limit: PICKER_LIMIT,
+        limit: MAX_LIMIT,
         sort: "id",
         ...(q && { q }),
       } satisfies QueryOf<"/api/v1/libraries">;

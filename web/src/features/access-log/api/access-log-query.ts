@@ -1,9 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
+import { MAX_LIMIT } from "@/shared/config/data-table";
 import type { components } from "@/shared/lib/api-schema";
 import { getJson, type QueryOf } from "@/shared/lib/http";
 import type { ServerSource } from "@/shared/ui/data-table/server-pages";
 import type { LibraryChoices } from "@/shared/ui/library-combobox";
-import { accessLogKey, PICKER_LIMIT } from "../constants";
+import { accessLogKey } from "../constants";
 import {
   type AccessEvent,
   type AccessLogPage,
@@ -70,7 +71,7 @@ export const filterLibrariesQueryOptions = (q: string) =>
     queryKey: [...accessLogKey, "libraries", q] as const,
     queryFn: ({ signal }): Promise<LibraryChoices> => {
       const query = {
-        limit: PICKER_LIMIT,
+        limit: MAX_LIMIT,
         sort: "id",
         ...(q && { q }),
       } satisfies QueryOf<"/api/v1/libraries">;

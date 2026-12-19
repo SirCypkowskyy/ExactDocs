@@ -1,7 +1,8 @@
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/shared/config/identity";
 import type { components } from "@/shared/lib/api-schema";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
-import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, type PASSWORD_FIELDS } from "../constants";
+import type { PASSWORD_FIELDS } from "../constants";
 import { messages } from "../messages";
 import type { SessionState } from "./session";
 
