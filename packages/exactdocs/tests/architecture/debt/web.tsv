@@ -1,4 +1,3 @@
-web/src/app/query-client.ts	misplaced-constant	MAX_RETRIES	1
 web/src/features/access-log/api/access-log-query.ts	misplaced-constant	PICKER_LIMIT	1
 web/src/features/access-log/api/access-log-query.ts	misplaced-constant	accessLogKey	1
 web/src/features/access-log/components/access-log-list.tsx	misplaced-constant	CHANGE_LOOKS	1
@@ -263,7 +262,6 @@ web/src/features/users/model/user.ts	misplaced-constant	MAX_USERNAME_LENGTH	1
 web/src/features/users/model/user.ts	misplaced-constant	MIN_PASSWORD_LENGTH	1
 web/src/features/users/model/user.ts	misplaced-constant	RESERVED_IN_USERNAME	1
 web/src/features/users/model/user.ts	misplaced-constant	ROLES	1
-web/src/routes/_app.account.tsx	misplaced-constant	TABS	1
 web/src/shared/lib/http.ts	class-helper	getJson	1
 web/src/shared/lib/http.ts	class-helper	queryString	1
 web/src/shared/lib/http.ts	class-helper	request	1
