@@ -1,12 +1,10 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { BROWSE_KEY } from "@/shared/config/query-keys";
 import { getJson, type QueryOf } from "@/shared/lib/http";
-import { BROWSE_KEY } from "@/shared/lib/query-keys";
 import { normalizeQuery } from "@/shared/lib/search-query";
 import { parseTags } from "@/shared/lib/tags";
+import { SEARCH_LIMIT } from "../constants";
 import type { SearchResults, TagMatch } from "../model/search";
-
-/** One screen of hits; the API allows 50. */
-const SEARCH_LIMIT = 20;
 
 interface SearchArgs {
   owner: string;

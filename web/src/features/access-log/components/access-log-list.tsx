@@ -1,18 +1,10 @@
 import { useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
-  ArrowRightLeft,
   CalendarRange,
   ListFilter,
-  ListMinus,
-  ListPlus,
   type LucideIcon,
-  Plus,
   ScrollText,
-  Trash2,
-  UserCheck,
-  UserMinus,
-  UserPen,
   UserRound,
   Users,
 } from "lucide-react";
@@ -36,18 +28,16 @@ import {
 } from "@/shared/ui/data-table/use-data-table";
 import { LibraryCombobox } from "@/shared/ui/library-combobox";
 import { filterLibrariesQueryOptions } from "../api/access-log-query";
+import { CHANGE_LOOKS, CHANGES, WHEN_PRESETS } from "../constants";
 import { messages } from "../messages";
 import {
   type AccessEvent,
   type AccessLogView,
-  CHANGES,
-  type Change,
   describeEvent,
   explainAccessLogError,
   isLibraryId,
   parseRange,
   rangeLabel,
-  WHEN_PRESETS,
 } from "../model/access-log";
 import { CustomDates } from "./when-filter";
 
@@ -60,18 +50,7 @@ import { CustomDates } from "./when-filter";
  */
 
 type Messages = (typeof messages)["en"];
-type ChangeLook = { icon: LucideIcon; tone: BadgeTone };
-
-const CHANGE_LOOKS: Record<Change | "changed", ChangeLook> = {
-  granted: { icon: UserCheck, tone: "neutral" },
-  changed: { icon: UserPen, tone: "neutral" },
-  revoked: { icon: UserMinus, tone: "neutral" },
-  ownership_transferred: { icon: ArrowRightLeft, tone: "neutral" },
-  library_created: { icon: Plus, tone: "neutral" },
-  library_deleted: { icon: Trash2, tone: "destructive" },
-  rule_added: { icon: ListPlus, tone: "neutral" },
-  rule_removed: { icon: ListMinus, tone: "neutral" },
-};
+export type ChangeLook = { icon: LucideIcon; tone: BadgeTone };
 
 /** A grant that replaced a role reads as a change, not as a new role. */
 const lookOf = (event: AccessEvent) =>

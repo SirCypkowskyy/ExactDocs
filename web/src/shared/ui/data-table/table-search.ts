@@ -1,5 +1,6 @@
 import { stringifySearchWith } from "@tanstack/react-router";
 import type { SortingState } from "@tanstack/react-table";
+import { DEFAULT_PAGE_SIZE, PAGE_SIZES, PAGE_SIZES_STORAGE_KEY } from "@/shared/config/data-table";
 import { pickSort, textParam } from "@/shared/lib/list-sort";
 
 /*
@@ -9,9 +10,7 @@ import { pickSort, textParam } from "@/shared/lib/list-sort";
  * value (`/jobs?state=failed`) is the same view the table writes.
  */
 
-export const PAGE_SIZES = [5, 20, 50, 100] as const;
 export type PageSize = (typeof PAGE_SIZES)[number];
-export const DEFAULT_PAGE_SIZE: PageSize = 20;
 
 /** What every table keeps in the URL; a page's view adds its filters to it. */
 export interface TableSearch {
@@ -91,11 +90,9 @@ export function parseTableSearch(
   };
 }
 
-const STORAGE_KEY = "exactdocs-table-sizes";
-
 function readSizes(): Record<string, unknown> {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(PAGE_SIZES_STORAGE_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : {};
     return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
   } catch {
@@ -110,7 +107,10 @@ export function rememberedSize(config: TableConfig): PageSize | undefined {
 
 export function rememberSize(config: TableConfig, size: PageSize): void {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...readSizes(), [config.id]: size }));
+    localStorage.setItem(
+      PAGE_SIZES_STORAGE_KEY,
+      JSON.stringify({ ...readSizes(), [config.id]: size }),
+    );
   } catch {
     // Storage is off or full: the URL still holds the size.
   }

@@ -1,16 +1,6 @@
 import { type UseQueryResult, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  ArrowRightLeft,
-  Eye,
-  Lock,
-  type LucideIcon,
-  Pencil,
-  ScrollText,
-  ShieldCheck,
-  Trash2,
-  UserPlus,
-} from "lucide-react";
+import { ArrowRightLeft, Lock, ScrollText, Trash2, UserPlus } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
 import { HttpError } from "@/shared/lib/http";
@@ -26,7 +16,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/shared/ui/breadcrumb";
-import { Button, buttonVariants, type IconMotion } from "@/shared/ui/button";
+import { Button, buttonVariants } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { type RowAction, restoreRowFocus } from "@/shared/ui/data-table/row-actions";
 import { TableError, TableMessage } from "@/shared/ui/data-table/states";
@@ -34,6 +24,7 @@ import { LibraryMark } from "@/shared/ui/library-mark";
 import { Page, PageHeader, Section } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { putGrant, revokeGrant, sharingKey, sharingSummaryQueryOptions } from "../api/grants";
+import { ROLE_ICONS, SKELETON_ROWS } from "../constants";
 import { messages } from "../messages";
 import {
   explainSharingError,
@@ -46,13 +37,6 @@ import {
 import { GrantsTable } from "./grants-table";
 import { ShareDialog } from "./share-dialog";
 import { TransferDialog } from "./transfer-dialog";
-
-/** A role offered in a row's menu, by its icon and reaction. */
-const ROLE_ICONS: Record<GrantedRole, { icon: LucideIcon; motion: IconMotion }> = {
-  viewer: { icon: Eye, motion: "pop" },
-  contributor: { icon: Pencil, motion: "tilt" },
-  admin: { icon: ShieldCheck, motion: "pop" },
-};
 
 interface Props {
   owner: string;
@@ -362,13 +346,6 @@ function Owner({ creator }: { creator: string | null }) {
   if (creator === null) return <>{t.page.noCreator}</>;
   return <>{t.page.createdBy(<span className="font-medium text-foreground">{creator}</span>)}</>;
 }
-
-const SKELETON_ROWS = [
-  ["w-24", "w-14", "w-40"],
-  ["w-20", "w-14", "w-40"],
-  ["w-28", "w-14", "w-40"],
-  ["w-32", "w-16", "w-20"],
-] as const;
 
 /** The grants table as it will stand: the toolbar, then rows of who, kind and role. */
 function GrantsSkeleton() {

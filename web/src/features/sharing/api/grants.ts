@@ -2,8 +2,9 @@ import { queryOptions } from "@tanstack/react-query";
 import { getJson, sendJson } from "@/shared/lib/http";
 import { pageQueryOptions, type ServerSource } from "@/shared/ui/data-table/server-pages";
 import { pageOf } from "@/shared/ui/data-table/table-search";
+import { GRANTS_TABLE } from "../constants";
 import type { Grant, GrantList, GrantRequest, GrantsNow, SubjectKind } from "../model/grant";
-import { GRANTS_TABLE, grantsFilters, grantsParams, type SharingView } from "../model/grants-view";
+import { grantsFilters, grantsParams, type SharingView } from "../model/grants-view";
 
 const seg = encodeURIComponent;
 const lib = (owner: string, repo: string) => `/v1/libraries/${seg(owner)}/${seg(repo)}` as const;

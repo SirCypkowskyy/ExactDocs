@@ -4,7 +4,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PREFERENCES, resetPreferences } from "@/shared/lib/preferences";
+import { DEFAULT_PREFERENCES } from "@/shared/config/preferences";
+import { resetPreferences } from "@/shared/lib/preferences";
 import { createAppRouter } from "./router";
 
 /* Coming back from a provider link (#506) and the leaderboard opt-in (#510), through the router. */

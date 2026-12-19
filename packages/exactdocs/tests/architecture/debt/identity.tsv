@@ -44,47 +44,20 @@ packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	class-helper	s
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	extra-class	OidcProvider	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	extra-class	_Discovery	1
 packages/exactdocs/src/exactdocs/identity/adapters/driven/oidc.py	module-size	lines	484
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_access_conditions	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_access_event	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_account	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_account_values	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_choice	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_conflict_insert	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_delete_grant	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_flag	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_grant	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_grant_values	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_identity	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_identity_values	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_insert_origin	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_memberships	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_moment	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_optional_stamp	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_preference_values	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_preferences	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_prune	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_replace_groups	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_role_rule	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_rule_from_json	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_rule_json	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_set_roles	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_sign_in_role	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_stamp	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_stored	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	class-helper	_token	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	SqliteAccessLog	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	SqliteExternalIdentityRepository	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	SqliteFailedSignInLog	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	SqliteLibraryGrantRepository	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	SqlitePreferencesRepository	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	SqlitePrivateLibraries	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	SqliteRoleRuleRepository	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	SqliteSessionRepository	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	SqliteSignInAttemptRepository	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	SqliteTokenRepository	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	_TurnQueue	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	extra-class	_TurnTimeoutError	1
-packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py	module-size	lines	2223
+packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_accounts/_preferences.py	class-helper	_choice	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_accounts/_preferences.py	class-helper	_conflict_insert	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_accounts/_preferences.py	class-helper	_flag	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_accounts/_preferences.py	class-helper	_preference_values	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_accounts/_preferences.py	class-helper	_preferences	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_accounts/_tokens.py	class-helper	_token	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_libraries/_access_log.py	class-helper	_access_conditions	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_libraries/_access_log.py	class-helper	_access_event	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_libraries/_access_log.py	class-helper	_rule_from_json	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_libraries/_access_log.py	class-helper	_rule_json	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_libraries/_grants.py	class-helper	_delete_grant	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_libraries/_grants.py	class-helper	_grant	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_libraries/_grants.py	class-helper	_grant_values	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite/_role_rules.py	class-helper	_set_roles	1	packages/exactdocs/src/exactdocs/identity/adapters/driven/sqlite.py
 packages/exactdocs/src/exactdocs/identity/adapters/driving/http.py	module-size	lines	1110
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	AccessAssertionAsBearer	1
 packages/exactdocs/src/exactdocs/identity/adapters/driving/mcp.py	extra-class	AccessTokenVerifier	1

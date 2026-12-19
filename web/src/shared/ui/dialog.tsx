@@ -1,7 +1,7 @@
 import { AlertDialog, Dialog } from "radix-ui";
 import type * as React from "react";
+import { dialogOverlay, dialogPanel } from "@/shared/config/recipes";
 import { cn } from "@/shared/lib/utils";
-import { dialogOverlay, dialogPanel } from "./recipes";
 
 export const DialogRoot = Dialog.Root;
 export const DialogTrigger = Dialog.Trigger;

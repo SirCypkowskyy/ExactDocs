@@ -1,13 +1,10 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_PREFERENCES, setPreferences } from "@/shared/lib/preferences";
-import {
-  type ModeStatus,
-  modeHelp,
-  RETRIEVAL_MODES,
-  type RetrievalMode,
-} from "@/shared/lib/retrieval-modes";
+import { DEFAULT_PREFERENCES } from "@/shared/config/preferences";
+import { RETRIEVAL_MODES } from "@/shared/config/retrieval-modes";
+import { setPreferences } from "@/shared/lib/preferences";
+import { type ModeStatus, modeHelp, type RetrievalMode } from "@/shared/lib/retrieval-modes";
 import { ModePicker } from "./mode-picker";
 
 type Role = ModeStatus["missing_roles"][number];

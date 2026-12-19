@@ -8,10 +8,10 @@ import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { LibraryCombobox } from "@/shared/ui/library-combobox";
 import { SelectField } from "@/shared/ui/select-field";
-import { addRoleRule, RULE_CHANGE_KEYS, ruleLibrariesQueryOptions } from "../api/role-rules-query";
+import { addRoleRule, ruleLibrariesQueryOptions } from "../api/role-rules-query";
+import { RULE_CHANGE_KEYS, RULE_GRANTS } from "../constants";
 import {
   explainRuleError,
-  GRANTS,
   isLibraryGrant,
   type RuleGrant,
   type RuleProvider,
@@ -148,7 +148,7 @@ function Body({
           value={grant}
           onChange={(e) => setGrant(e.target.value as RuleGrant)}
         >
-          {GRANTS.map((g) => (
+          {RULE_GRANTS.map((g) => (
             <option key={g} value={g}>
               {t.grants[g]}
             </option>

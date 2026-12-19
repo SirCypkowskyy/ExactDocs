@@ -2,7 +2,8 @@ import { Sparkles } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { HttpError } from "@/shared/lib/http";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
-import { STREAM_ENDED, streamAnswer } from "../api/answer-stream";
+import { streamAnswer } from "../api/answer-stream";
+import { resultCard, resultList, STREAM_ENDED } from "../constants";
 import { messages, type PlaygroundMessages } from "../messages";
 import {
   type AnswerProgress,
@@ -10,14 +11,7 @@ import {
   type AnswerSource,
   noAnswerSentence,
 } from "../model/playground";
-import {
-  Notice,
-  ResultHead,
-  ResultsHeading,
-  ResultsSkeleton,
-  resultCard,
-  resultList,
-} from "./parts";
+import { Notice, ResultHead, ResultsHeading, ResultsSkeleton } from "./parts";
 
 type State =
   | { status: "running"; progress: AnswerProgress | null }

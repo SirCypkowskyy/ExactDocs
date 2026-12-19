@@ -1,7 +1,6 @@
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
 import { ContextMenu as C } from "radix-ui";
 import type * as React from "react";
-import { cn } from "@/shared/lib/utils";
 import {
   menuContent,
   menuIndicator,
@@ -9,7 +8,8 @@ import {
   menuItemTone,
   menuLabel,
   menuSeparator,
-} from "./dropdown-menu";
+} from "@/shared/config/recipes";
+import { cn } from "@/shared/lib/utils";
 
 /*
  * Context menu (shadcn/ui on Radix, MIT), on the same recipes as DropdownMenu so both menus look

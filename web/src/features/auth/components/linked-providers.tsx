@@ -14,6 +14,7 @@ import { Section } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { Tooltip } from "@/shared/ui/tooltip";
 import { accountProvidersQueryOptions, browser, startLink, unlink } from "../api/providers-query";
+import { DATES, PROVIDERS_ALERT_ID, STALE_CODES } from "../constants";
 import { useSession } from "../hooks/use-session";
 import { messages } from "../messages";
 import {
@@ -33,17 +34,8 @@ import {
  * unlinked (409 `last_sign_in_method`): its button stays visible but inert, and the row says why.
  */
 
-const ALERT_ID = "providers-alert";
 const actionId = (name: string) => `provider-${name}-action`;
-const PROVIDERS_KEY = accountProvidersQueryOptions().queryKey;
-
-/** Codes after which the list on screen is out of date. */
-const STALE_CODES = new Set([
-  "provider_linked",
-  "unknown_provider",
-  "provider_not_linked",
-  "last_sign_in_method",
-]);
+const providersKey = accountProvidersQueryOptions().queryKey;
 
 type Problem = { kind: "result"; code: string } | { kind: "request"; error: unknown; name: string };
 
@@ -80,7 +72,7 @@ function useLinkResult(
         ...(provider && { description: t.linkedToastHint(provider.display_name) }),
         icon: doneIcon,
       });
-      void queryClient.invalidateQueries({ queryKey: PROVIDERS_KEY });
+      void queryClient.invalidateQueries({ queryKey: providersKey });
     }
     onSeen?.();
   }, [linked, linkError, known, t, queryClient, onRefused, onSeen]);
@@ -115,7 +107,7 @@ export function LinkedProviders({
     onSuccess: ({ redirect_url }) => browser.leaveFor(redirect_url),
     onError: (error, provider) => {
       setProblem({ kind: "request", error, name: provider.display_name });
-      if (isStale(error)) void queryClient.invalidateQueries({ queryKey: PROVIDERS_KEY });
+      if (isStale(error)) void queryClient.invalidateQueries({ queryKey: providersKey });
     },
   });
   // After a successful start the browser is leaving: the button stays busy until it has.
@@ -128,7 +120,7 @@ export function LinkedProviders({
   const explained = explainProblem(problem, language);
   return (
     <Section id="providers" title={t.title} icon={<Link2 />} description={t.description}>
-      <FormAlert id={ALERT_ID} message={explained?.message} link={explained?.link} />
+      <FormAlert id={PROVIDERS_ALERT_ID} message={explained?.message} link={explained?.link} />
       {query.isPending ? (
         <ProvidersSkeleton label={t.loading} rows={session?.providers?.length || 2} />
       ) : query.isError ? (
@@ -181,13 +173,13 @@ function UnlinkDialog({
   const remove = useMutation({
     mutationFn: (provider: AccountProvider) => unlink(provider.name),
     onSuccess: (next: AccountProviders, provider) => {
-      queryClient.setQueryData(PROVIDERS_KEY, next);
+      queryClient.setQueryData(providersKey, next);
       focusAfter.current = provider.name;
       onClose();
       toast.success(t.unlinkedToast(provider.display_name), { icon: doneIcon });
     },
     onError: (error) => {
-      if (isStale(error)) void queryClient.invalidateQueries({ queryKey: PROVIDERS_KEY });
+      if (isStale(error)) void queryClient.invalidateQueries({ queryKey: providersKey });
     },
   });
   const name = target?.display_name ?? "";
@@ -315,16 +307,6 @@ function RowAction({
     </Button>
   );
 }
-
-const DATE_OPTIONS: Intl.DateTimeFormatOptions = {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-};
-const DATES: Record<Language, Intl.DateTimeFormat> = {
-  en: new Intl.DateTimeFormat("en", DATE_OPTIONS),
-  pl: new Intl.DateTimeFormat("pl", DATE_OPTIONS),
-};
 
 function Status({ provider }: { provider: AccountProvider }) {
   const t = useMessages(messages).providers;

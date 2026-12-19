@@ -1,10 +1,10 @@
 import { Check, Copy, Plug } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { codeWell } from "@/shared/config/recipes";
 import { common, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
-import { codeWell } from "@/shared/ui/recipes";
 import { messages } from "../messages";
 
 /** The MCP client config for this server, with a placeholder where the token goes. */

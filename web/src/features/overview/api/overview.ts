@@ -1,6 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
+import { MAX_LIMIT } from "@/shared/config/data-table";
+import { AI_KEY, LIBRARIES_KEY } from "@/shared/config/query-keys";
 import { getJson } from "@/shared/lib/http";
-import { AI_KEY, LIBRARIES_KEY } from "@/shared/lib/query-keys";
+import { FAILING_SHOWN, MAX_LIBRARY_PAGES, OVERVIEW_KEY } from "../constants";
 import {
   type AiUsage,
   countsOf,
@@ -15,13 +17,6 @@ import {
  * One queryOptions per endpoint the overview reads. Everything here is for operators: the API
  * answers anyone else 403, and the route shows them nothing.
  */
-
-const OVERVIEW_KEY = ["overview"] as const;
-
-/** The API's page size ceiling for `GET /libraries`. */
-const LIBRARY_PAGE = 200;
-/** Stop walking after this many pages (40,000 libraries): the tile then counts what it read. */
-const MAX_LIBRARY_PAGES = 200;
 
 /** Jobs queued per UTC day from `from` to today, by state and kind (#512). */
 export const jobStatsQueryOptions = (from: string) =>
@@ -85,7 +80,7 @@ export const libraryCountsQueryOptions = () =>
       for (let page = 0; page < MAX_LIBRARY_PAGES; page++) {
         const list: LibraryList = await getJson<LibraryList>("/v1/libraries", {
           signal,
-          query: { limit: LIBRARY_PAGE, cursor },
+          query: { limit: MAX_LIMIT, cursor },
         });
         libraries.push(...list.libraries);
         total = list.total;
@@ -95,9 +90,6 @@ export const libraryCountsQueryOptions = () =>
       return countsOf(libraries, total);
     },
   });
-
-/** How many libraries are listed under "needs attention" before "and N more". */
-export const FAILING_SHOWN = 5;
 
 /** Libraries whose latest sync (their newest import or refresh) failed (#512). */
 export const failingLibrariesQueryOptions = () =>

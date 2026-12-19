@@ -10,12 +10,13 @@ import {
   Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
+import { THINKING_LEVELS } from "@/shared/config/ai-queries";
+import { card } from "@/shared/config/recipes";
 import {
   type AiProvider,
   type AiRole,
   aiProvidersQueryOptions,
   aiRolesQueryOptions,
-  THINKING_LEVELS,
   type ThinkingLevel,
 } from "@/shared/lib/ai-queries";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
@@ -30,6 +31,7 @@ import { EmptyState, Page, PageHeader, Section } from "@/shared/ui/page";
 import { SelectField } from "@/shared/ui/select-field";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { checkProvider, embeddingProgressQueryOptions, setRoleThinking } from "../api/ai";
+import { SKELETON_ROWS } from "../constants";
 import { messages } from "../messages";
 import {
   checkWords,
@@ -41,9 +43,6 @@ import {
 } from "../model/ai";
 import { ModesSection } from "./mode-settings";
 import { UsageSection } from "./usage-table";
-
-const SKELETON_ROWS = [0, 1, 2, 3] as const;
-const card = "rounded-lg border border-border bg-raised";
 
 /** The instance's AI: providers and roles, embedding progress and spend (admins). */
 export function AiPage() {

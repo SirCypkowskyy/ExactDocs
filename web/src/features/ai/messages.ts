@@ -1,17 +1,11 @@
 import { aiLabels } from "@/shared/lib/ai-queries";
 import { defineMessages, formatNumber, plural } from "@/shared/lib/i18n";
+import { money } from "./constants";
 
 /*
  * The instance AI page's strings: providers and roles, embedding progress, usage and budgets.
  * Profile names, models, URLs and the server's reasons stay as they came.
  */
-
-const money = {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 4,
-} as const;
 
 export const messages = defineMessages(
   {

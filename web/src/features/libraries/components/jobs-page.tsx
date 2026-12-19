@@ -2,6 +2,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Activity, ArrowRight, Ban, Copy, ListFilter } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { STATE_LOOKS } from "@/shared/config/data-table";
 import { formatDuration } from "@/shared/lib/format";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { useNow } from "@/shared/lib/use-now";
@@ -12,7 +13,6 @@ import {
   Person,
   Progress,
   RelativeTime,
-  STATE_LOOKS,
   StateBadge,
   VersionCell,
 } from "@/shared/ui/data-table/cells";
@@ -30,16 +30,10 @@ import { LibraryCombobox } from "@/shared/ui/library-combobox";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { Tooltip } from "@/shared/ui/tooltip";
 import { jobsSource, pickerLibrariesQueryOptions } from "../api/libraries-query";
+import { JOB_KINDS, JOB_ORIGINS, JOB_STATES, JOBS_TABLE, QUEUED_WITHIN } from "../constants";
 import { jobsHelp } from "../help";
 import { jobsMessages } from "../messages/jobs";
-import {
-  JOB_KINDS,
-  JOB_ORIGINS,
-  JOB_STATES,
-  JOBS_TABLE,
-  parseJobsView,
-  QUEUED_WITHIN,
-} from "../model/jobs-view";
+import { parseJobsView } from "../model/jobs-view";
 import type { Job } from "../model/library";
 import { CancelJobDialog } from "./cancel-job-dialog";
 

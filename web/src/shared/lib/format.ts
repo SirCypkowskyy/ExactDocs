@@ -1,11 +1,10 @@
+import { BYTE_UNITS } from "@/shared/config/format";
 import { currentLanguage, formatNumber, type Language } from "./i18n";
 
 /*
  * Numbers with units, in the language the UI speaks. Intl does the words and the separators
  * ("12.4 kB", "12,4 kB"; "$3.10", "3,10 USD"), so nothing here is translated by hand.
  */
-
-const BYTE_UNITS = ["byte", "kilobyte", "megabyte", "gigabyte", "terabyte"] as const;
 
 /** 980 B, 12.4 kB, 3.1 MB: decimal units (1 kB = 1000 B), one decimal above a kilobyte. */
 export function formatBytes(bytes: number, language: Language = currentLanguage()): string {

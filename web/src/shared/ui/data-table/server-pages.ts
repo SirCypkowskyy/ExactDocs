@@ -1,4 +1,5 @@
 import { keepPreviousData, type QueryClient, queryOptions } from "@tanstack/react-query";
+import { MAX_LIMIT, MAX_OFFSET } from "@/shared/config/data-table";
 
 /*
  * Numbered pages over the list API (blocks-map §2.2, docs/rest-api/pagination.md "Jumping to a page"). The
@@ -24,9 +25,6 @@ export interface ServerPage<T> {
   /** Pass back to continue after this page; null on the last one. */
   nextCursor: string | null;
 }
-
-/** The API's largest `offset` (`exactdocs_kernel.MAX_OFFSET`): farther pages walk by cursor. */
-export const MAX_OFFSET = 10_000;
 
 /**
  * How a source is asked for rows: from `offset` (then `cursor` is null and never sent), or after
@@ -117,7 +115,7 @@ async function loadPage<T>(
   signal: AbortSignal,
 ): Promise<LoadedPage<T>> {
   const offset = (page - 1) * size;
-  const max = source.maxLimit ?? 200;
+  const max = source.maxLimit ?? MAX_LIMIT;
   let { at, cursor, byOffset } = startOf(client, source as ServerSource<unknown>, offset);
   // The first request starts at `at` by offset or by cursor; later ones go on by cursor.
   const ask = (limit: number) =>

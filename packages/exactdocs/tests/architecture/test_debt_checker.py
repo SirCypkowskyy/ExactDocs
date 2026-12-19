@@ -165,6 +165,58 @@ def test_release_onto_a_base_without_the_list_is_bounded_by_the_list(repo):
         verify(root, main)
 
 
+def test_a_list_deleted_before_the_release_does_not_widen_the_release(repo):
+    """Develop deleted the list before ``main`` had the rule (#975). ``main`` has no list and
+    its checker reports no ``single-importer`` finding, so the release admits none of them."""
+    root, _ = repo
+    base(root, ledger="")
+    git("rm", "-q", f"{ADOPTED}/single-importer.tsv", cwd=root)
+    main = commit(root, "main: before the rule and its list")
+    (root / EXPOSURE).write_text(REAL, encoding="utf-8")
+    (root / ADOPTED).mkdir()
+    admit_f(root)
+    commit(root, "develop: the rule and its list")
+    git("rm", "-q", f"{ADOPTED}/single-importer.tsv", cwd=root)
+    with pytest.raises(ValueError, match="new debt"):
+        verify(root, main)
+
+
+def test_a_new_rule_without_a_list_admits_nothing(repo):
+    """The base's checker predates ``single-importer`` and the base has no list for it. A
+    change that adds the rule without a list gets none of its findings in the base tree."""
+    root, _ = repo
+    base(root, ledger="")
+    git("rm", "-q", f"{ADOPTED}/single-importer.tsv", cwd=root)
+    sha = commit(root, "a base before the rule")
+    (root / EXPOSURE).write_text(REAL, encoding="utf-8")
+    record(root, row() + LONE)
+    observed(root, size(), F)
+    with pytest.raises(ValueError, match="new debt"):
+        verify(root, sha)
+
+
+def test_a_fix_to_a_rule_the_base_reports_admits_without_a_list(repo):
+    """The base has no list but its checker reports ``g``, so it has the rule. A fix that also
+    finds ``f`` admits it, as a later fix to a rule ``main`` records does at the release."""
+    root, _ = repo
+    lone_g = LONE.replace("x.py", "w.py").replace("\tf\t", "\tg\t")
+    base(root, ledger=lone_g)
+    (root / EXPOSURE).write_text(
+        REAL.replace("if len(users) == 1 and", 'if len(users) == 1 and name != "f" and'),
+        encoding="utf-8",
+    )
+    (root / CATALOG / "w.py").write_text("def g(): ...\n", encoding="utf-8")
+    (root / CATALOG / "v.py").write_text(
+        "from exactdocs.catalog.w import g\ng()\n", encoding="utf-8"
+    )
+    git("rm", "-q", f"{ADOPTED}/single-importer.tsv", cwd=root)
+    sha = commit(root, "a base that reports g but not f")
+    (root / EXPOSURE).write_text(REAL, encoding="utf-8")
+    record(root, row() + lone_g + LONE)
+    observed(root, size(), dict(F, path=f"{CATALOG}w.py", symbol="g"), F)
+    verify(root, sha)
+
+
 @pytest.mark.parametrize("copy_first", [False, True], ids=["one-change", "copy-first"])
 def test_moving_the_step_type_lists_takes_two_changes(repo, copy_first):
     """A change that renames the step type list and points its checker at the new name fails

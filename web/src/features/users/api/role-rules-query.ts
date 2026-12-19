@@ -2,15 +2,8 @@ import { queryOptions } from "@tanstack/react-query";
 import type { components } from "@/shared/lib/api-schema";
 import { getJson, type QueryOf, sendJson } from "@/shared/lib/http";
 import type { LibraryChoices } from "@/shared/ui/library-combobox";
+import { roleRulesKey } from "../constants";
 import type { NewRoleRule, RoleRule, RoleRuleList } from "../model/role-rule";
-
-const roleRulesKey = ["role-rules"] as const;
-
-/**
- * What a rule change makes stale: the rules, the accounts' rules, every library's sharing page
- * ("From role rules") and the access log. The other slices' keys are named by prefix only.
- */
-export const RULE_CHANGE_KEYS = [roleRulesKey, ["users"], ["sharing"], ["access-log"]] as const;
 
 /** Every role rule, the configuration file's first, and the providers rules can name. */
 export const roleRulesQueryOptions = () =>

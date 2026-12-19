@@ -1,11 +1,12 @@
 import type { RowData } from "@tanstack/react-table";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
+import { pageBlockedLook, pageNumberLook } from "@/shared/config/data-table";
+import { select } from "@/shared/config/recipes";
 import { formatNumber, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Button, IconButton } from "../button";
 import { messages } from "../messages";
-import { select } from "../recipes";
 import { Tooltip } from "../tooltip";
 import type { PageSize } from "./table-search";
 import type { DataTableModel } from "./use-data-table";
@@ -32,10 +33,6 @@ function pageWindow(page: number, count: number): (number | null)[] {
   return [1, null, page - 1, page, page + 1, null, count];
 }
 
-const blockedLook =
-  "aria-disabled:cursor-not-allowed aria-disabled:bg-transparent aria-disabled:opacity-40";
-const numberLook = "num w-auto min-w-11 px-2 fine:min-w-8";
-
 export function DataTablePagination<T extends RowData>({ model }: { model: DataTableModel<T> }) {
   const t = useMessages(messages).dataTable;
   const language = useLanguage();
@@ -57,7 +54,7 @@ export function DataTablePagination<T extends RowData>({ model }: { model: DataT
       label={label}
       size="icon-sm"
       aria-disabled={blocked || undefined}
-      className={blockedLook}
+      className={pageBlockedLook}
       onClick={() => {
         if (!blocked) go(target);
       }}
@@ -74,7 +71,7 @@ export function DataTablePagination<T extends RowData>({ model }: { model: DataT
           size="icon-sm"
           aria-label={t.page(n)}
           aria-current="page"
-          className={numberLook}
+          className={pageNumberLook}
         >
           {formatNumber(n, language)}
         </Button>
@@ -89,7 +86,7 @@ export function DataTablePagination<T extends RowData>({ model }: { model: DataT
         size="icon-sm"
         aria-label={label}
         aria-disabled={blocked || undefined}
-        className={cn(numberLook, "font-normal", blockedLook)}
+        className={cn(pageNumberLook, "font-normal", pageBlockedLook)}
         onClick={() => {
           if (!blocked) go(n);
         }}

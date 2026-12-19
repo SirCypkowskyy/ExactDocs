@@ -1,8 +1,8 @@
 import { AlertDialog as A } from "radix-ui";
 import type * as React from "react";
+import { dialogOverlay, dialogPanel } from "@/shared/config/recipes";
 import { cn } from "@/shared/lib/utils";
 import { buttonVariants } from "./button";
-import { dialogOverlay, dialogPanel } from "./recipes";
 
 /*
  * AlertDialog (shadcn/ui on Radix, MIT), restyled to the tokens: the one way to confirm

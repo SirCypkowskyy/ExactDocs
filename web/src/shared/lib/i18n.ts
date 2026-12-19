@@ -18,14 +18,6 @@ import { type Language, readPreferences, resolveLanguage, usePreferences } from 
 
 export type { Language };
 
-/** Each language's name in itself: the switcher never translates them. */
-export const LANGUAGE_NAMES: Readonly<Record<Language, string>> = {
-  en: "English",
-  pl: "Polski",
-};
-
-export const LANGUAGES: readonly Language[] = ["en", "pl"];
-
 type Message = string | ((...args: never[]) => ReactNode);
 /** A catalogue: messages, or groups of them. */
 type Messages = { readonly [key: string]: Message | Messages };

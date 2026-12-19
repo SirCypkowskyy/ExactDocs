@@ -32,9 +32,11 @@ def admitted(root: Path, sha: str, existing: set[str]) -> Entries:
     lacks it. Nothing is measured unless the change edits ``archcheck/`` or
     ``report_modules.py``.
 
-    A rule whose ``adopted/`` list is in the change but not in the base admits nothing: that
-    list is the reviewed bound for the rule (``check_debt.adopted``), as when a release goes
-    onto a ``main`` that predates the rule.
+    A rule the base has no ``adopted/`` list for and none of whose findings the base's own
+    checker reports admits nothing (#975). Such a base predates the rule, as ``main`` does
+    until the release that brings it, so the bound is the change's list for the rule
+    (``check_debt.adopted``), or nothing when the change has none: develop may have deleted
+    it before the release.
 
     Args:
         root: Repository with the change in its working tree.
@@ -68,15 +70,16 @@ def admitted(root: Path, sha: str, existing: set[str]) -> Entries:
         )
         shutil.copy2(root / REPORT, tree / REPORT)
         head = _measure(tree, sha, "the changed checker")
-    bounded = {
-        file.stem
-        for file in (root / ADOPTED).glob("*.tsv")
-        if file.relative_to(root).as_posix() not in existing
+    listed = {
+        path.stem
+        for path in map(PurePosixPath, existing)
+        if path.parent == PurePosixPath(ADOPTED.as_posix()) and path.suffix == ".tsv"
     }
+    known = listed | {rule for _, rule, _ in base}
     return {
         key: value - base.get(key, 0)
         for key, value in head.items()
-        if value > base.get(key, 0) and key[1] not in bounded
+        if value > base.get(key, 0) and key[1] in known
     }
 
 

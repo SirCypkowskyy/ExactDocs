@@ -1,7 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 import { HttpError } from "@/shared/lib/http";
-
-const MAX_RETRIES = 2;
+import { MAX_RETRIES } from "./constants";
 
 export function createQueryClient() {
   return new QueryClient({

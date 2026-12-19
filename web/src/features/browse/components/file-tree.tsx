@@ -4,6 +4,7 @@ import { type KeyboardEvent, memo, useCallback, useEffect, useRef, useState } fr
 import { useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Spinner } from "@/shared/ui/spinner";
+import { INDENT, MAX_INDENT_LEVELS, treeRowBase, treeRowHover } from "../constants";
 import { messages } from "../messages";
 import { type Row, showFileName } from "../model/browse";
 
@@ -27,12 +28,6 @@ interface FileTreeProps {
   onMore: (scope: string) => void;
   onOpen: () => void;
 }
-
-const INDENT = 12;
-const MAX_INDENT_LEVELS = 6;
-const rowBase =
-  "flex min-h-11 w-full cursor-pointer items-center gap-1.5 rounded-md pr-2 text-left text-body outline-none transition-[color,background-color,scale] duration-(--dur-fast) ease-(--ease-out) motion-safe:active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:min-h-8 lg:text-body";
-const hoverable = "can-hover:hover:bg-accent";
 
 const indent = (depth: number) => ({
   paddingLeft: `${Math.min(depth, MAX_INDENT_LEVELS) * INDENT + 8}px`,
@@ -94,7 +89,7 @@ function Folder({
       aria-expanded={row.open}
       aria-selected="false"
       onClick={() => onToggle(row.path)}
-      className={cn(rowBase, hoverable)}
+      className={cn(treeRowBase, treeRowHover)}
       title={row.path}
     >
       <ChevronRight
@@ -135,8 +130,8 @@ function Pager({
       aria-busy={state === "paging"}
       onClick={() => onMore(row.scope)}
       className={cn(
-        rowBase,
-        hoverable,
+        treeRowBase,
+        treeRowHover,
         "underline-offset-4 hover:underline focus-visible:underline",
         bad ? "text-destructive" : "text-foreground",
       )}
@@ -179,7 +174,7 @@ function File({
       aria-current={selected ? "page" : undefined}
       onClick={onOpen}
       title={`${row.title}\n${row.path}`}
-      className={cn(rowBase, "py-1", selected ? "bg-route-soft font-medium" : hoverable)}
+      className={cn(treeRowBase, "py-1", selected ? "bg-route-soft font-medium" : treeRowHover)}
     >
       <span aria-hidden="true" className="size-4 shrink-0" />
       <span className="min-w-0">

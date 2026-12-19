@@ -32,16 +32,11 @@ import { type TableFilter, useDataTable } from "@/shared/ui/data-table/use-data-
 import { FormAlert } from "@/shared/ui/form-alert";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { roleRulesQueryOptions } from "../api/role-rules-query";
-import { setUserDisabled, usersKey, usersSource } from "../api/users-query";
+import { setUserDisabled, usersSource } from "../api/users-query";
+import { PASSWORD_PROVIDER, USER_ROLES, USER_STATUSES, USERS_TABLE, usersKey } from "../constants";
 import { usersHelp } from "../help";
 import { messages } from "../messages";
-import {
-  PASSWORD,
-  parseUsersView,
-  USER_ROLES,
-  USER_STATUSES,
-  USERS_TABLE,
-} from "../model/list-view";
+import { parseUsersView } from "../model/list-view";
 import { type RoleRuleList, rulesOf } from "../model/role-rule";
 import { explainUserError, type User } from "../model/user";
 import { rulesMessages } from "../rules-messages";
@@ -209,9 +204,9 @@ const columnsOf = (
  * (an account can come from a provider that is no longer configured).
  */
 function providerOptions(m: UsersMessages, names: ProviderNames, picked: readonly string[]) {
-  const others = picked.filter((p) => p !== PASSWORD && !names.has(p));
+  const others = picked.filter((p) => p !== PASSWORD_PROVIDER && !names.has(p));
   return [
-    { value: PASSWORD, label: m.row.password, icon: KeyRound },
+    { value: PASSWORD_PROVIDER, label: m.row.password, icon: KeyRound },
     ...[...names].map(([name, label]) => ({ value: name, label, icon: LogIn })),
     ...others.map((name) => ({ value: name, label: name, icon: LogIn })),
   ];

@@ -8,9 +8,9 @@ import { TooltipProvider } from "@/shared/ui/tooltip";
 import {
   aiUsageQueryOptions,
   healthQueryOptions,
-  POLL_MS,
   releaseCheckQueryOptions,
 } from "./api/instance-status";
+import { POLL_MS } from "./constants";
 import { InstanceBanner, ReleaseCheckSetting } from "./index";
 import { type AiUsage, noticesOf } from "./model/notices";
 

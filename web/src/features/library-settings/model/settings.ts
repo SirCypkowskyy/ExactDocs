@@ -16,6 +16,7 @@ import {
   validatePatterns,
   validateRule,
 } from "@/shared/lib/path-selection";
+import { CHANGE_JOBS, MAX_DESCRIPTION, MAX_TITLE } from "../constants";
 import { errorMessages } from "../messages/errors";
 import { pageMessages } from "../messages/page";
 import { pathsMessages } from "../messages/paths";
@@ -37,9 +38,6 @@ type SettingsIn = components["schemas"]["LibrarySettingsIn"];
 export type JobList = components["schemas"]["JobList"];
 export type ReprocessJob = components["schemas"]["JobSummary"];
 export type LibraryAccess = components["schemas"]["LibraryAccess"];
-
-const MAX_TITLE = 200;
-export const MAX_DESCRIPTION = 1000;
 
 /** What went wrong, and where it belongs: next to a field, or in the section's alert. */
 export interface Problem {
@@ -434,14 +432,8 @@ export function reprocessWarning(
   return { title: m.title[change], what, safe: m.safe, confirm: m.confirm[change] };
 }
 
-/** The job each change queues, by how much it redoes: a wider one does all a narrower one does. */
-const JOBS: Partial<Record<string, { change: SettingsChange; reach: number }>> = {
-  retag: { change: "tags", reach: 1 },
-  rechunk: { change: "chunking", reach: 2 },
-  reprocess: { change: "paths", reach: 3 },
-};
 const reachOf = (job: Pick<ReprocessJob, "kind"> | undefined) =>
-  (job && JOBS[job.kind]?.reach) ?? 0;
+  (job && CHANGE_JOBS[job.kind]?.reach) ?? 0;
 
 type JobState = Pick<ReprocessJob, "kind" | "state">;
 
@@ -474,7 +466,7 @@ export function effectiveChange(
   jobs: readonly JobState[] | null | undefined,
 ): { change: SettingsChange; afterFailure: boolean } {
   const failed = unhealedJob(jobs);
-  const pending = failed && JOBS[failed.kind];
+  const pending = failed && CHANGE_JOBS[failed.kind];
   const own = reachOf({ kind: change === "paths" ? "reprocess" : "retag" });
   const runs = pending && pending.reach > own ? pending.change : change;
   return {

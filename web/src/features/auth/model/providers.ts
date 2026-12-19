@@ -2,6 +2,7 @@ import type { components } from "@/shared/lib/api-schema";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
 import { isBrandIcon } from "@/shared/ui/brand-marks";
+import { LINK_ERRORS } from "../constants";
 import { messages } from "../messages";
 import type { SignInProvider } from "./session";
 
@@ -16,17 +17,6 @@ export function brandsFirst(providers: readonly SignInProvider[]): SignInProvide
   return [...brands, ...providers.filter((p) => !isBrandIcon(p.icon))];
 }
 
-/** The codes a link can come back refused with (`?link_error=`), each with its own wording. */
-const LINK_ERRORS = [
-  "identity_linked_elsewhere",
-  "provider_linked",
-  "not_allowed",
-  "not_linked",
-  "sign_in_failed",
-  "sign_in_cancelled",
-  "unauthenticated",
-  "provider_unavailable",
-] as const;
 type LinkErrorCode = (typeof LINK_ERRORS)[number];
 
 interface LinkProblem {

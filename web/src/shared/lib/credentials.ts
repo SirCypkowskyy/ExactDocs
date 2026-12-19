@@ -1,3 +1,12 @@
+import {
+  CREDENTIAL_USERNAME,
+  LOOPBACK,
+  MAX_PRIVATE_KEY,
+  MAX_TOKEN,
+  OPENSSH_MAGIC,
+  PRIVATE_KEY_BLOCK,
+  SERVER_PREFIX,
+} from "@/shared/config/credentials";
 import type { components } from "./api-schema";
 import { currentLanguage, defineMessages, type Language } from "./i18n";
 
@@ -57,13 +66,6 @@ export interface CredentialDraft {
   username: string;
 }
 
-export const EMPTY_CREDENTIAL: CredentialDraft = { secret: "", username: "" };
-
-const MAX_TOKEN = 4096;
-const MAX_KEY = 16 * 1024;
-const USERNAME = /^[A-Za-z0-9._-]{1,100}$/;
-const LOOPBACK = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//i;
-
 /**
  * Which credential the address can carry: a token over https, a key over ssh, else none. Plain
  * http to localhost takes a token too: it mirrors the server's `check_credential_fits`, which
@@ -76,15 +78,13 @@ export function credentialKindFor(rawUrl: string): CredentialKind | undefined {
   return undefined;
 }
 
-const KEY = /^-----BEGIN ([A-Z0-9 ]*PRIVATE KEY)-----([\s\S]*?)-----END \1-----$/;
-
 /**
  * A private key as ssh reads it. A password input drops line breaks from a pasted key, so a key
  * on one line is wrapped again: 70 columns for OpenSSH, 64 for PEM, as the tools write them.
  */
 export function normalizeKey(raw: string): string {
   const text = raw.replace(/\r\n?/g, "\n").trim();
-  const match = KEY.exec(text);
+  const match = PRIVATE_KEY_BLOCK.exec(text);
   if (!match) return text;
   const [, label = "", body = ""] = match;
   // Already wrapped, or PEM headers (an encrypted key): leave it as it is.
@@ -106,25 +106,16 @@ export function validateCredential(
     if (!token) return t.pasteToken;
     if (token.length > MAX_TOKEN || /\s/.test(token)) return t.tokenShape;
     const user = draft.username.trim();
-    if (user && !USERNAME.test(user)) return t.usernameShape;
+    if (user && !CREDENTIAL_USERNAME.test(user)) return t.usernameShape;
     return undefined;
   }
   const key = normalizeKey(draft.secret);
   if (!key) return t.pasteKey;
-  if (key.length > MAX_KEY) return t.keyTooLong;
-  if (!KEY.test(key)) return t.notPrivate;
+  if (key.length > MAX_PRIVATE_KEY) return t.keyTooLong;
+  if (!PRIVATE_KEY_BLOCK.test(key)) return t.notPrivate;
   if (hasPassphrase(draft.secret)) return t.passphrase;
   return undefined;
 }
-
-/**
- * The English sentence for a key with a passphrase.
- * @deprecated The words depend on the language: compare with `validateCredential`'s result in
- * the language under test instead.
- */
-export const PASSPHRASE = messages.en.passphrase;
-
-const MAGIC = "openssh-key-v1\0";
 
 /**
  * Whether a key is encrypted, read from what was typed (before any re-wrapping): the PEM armour
@@ -135,7 +126,7 @@ export function hasPassphrase(raw: string): boolean {
   if (/-----BEGIN [A-Z ]*ENCRYPTED/.test(raw) || /Proc-Type:\s*4,\s*ENCRYPTED/.test(raw)) {
     return true;
   }
-  const match = KEY.exec(raw.replace(/\r\n?/g, "\n").trim());
+  const match = PRIVATE_KEY_BLOCK.exec(raw.replace(/\r\n?/g, "\n").trim());
   if (match?.[1] !== "OPENSSH PRIVATE KEY") return false;
   let blob: string;
   try {
@@ -144,8 +135,8 @@ export function hasPassphrase(raw: string): boolean {
   } catch {
     return false;
   }
-  if (!blob.startsWith(MAGIC)) return false;
-  const at = MAGIC.length;
+  if (!blob.startsWith(OPENSSH_MAGIC)) return false;
+  const at = OPENSSH_MAGIC.length;
   const size =
     ((blob.charCodeAt(at) << 24) |
       (blob.charCodeAt(at + 1) << 16) |
@@ -163,8 +154,6 @@ export function credentialOf(kind: CredentialKind, draft: CredentialDraft): Cred
   const username = draft.username.trim();
   return { kind, token: draft.secret.trim(), ...(username && { username }) };
 }
-
-const SERVER_PREFIX = /^not a usable credential:\s*/i;
 
 /**
  * `invalid_credential`: the server's sentence is fixed text (it never repeats the secret). Its
