@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from exactdocs.retrieval.dtos import EmbeddingEstimateOut
 from exactdocs.retrieval.models import ManifestPaths, PendingChunks
-from exactdocs.retrieval.use_cases._search import EmbeddingRuns
+from exactdocs.retrieval.use_cases._embedding._runs import EmbeddingRuns
 from exactdocs.retrieval.use_cases._spending import estimated_usd
 
 

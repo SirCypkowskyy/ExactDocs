@@ -7,21 +7,9 @@ from exactdocs.retrieval.constants import FREE_PROFILE_KINDS
 from exactdocs.retrieval.dtos import EmbedBatchCommand, EmbeddedBatchOut
 from exactdocs.retrieval.errors import RetiredEmbeddingSpaceError
 from exactdocs.retrieval.models import ManifestPaths
-from exactdocs.retrieval.use_cases._embedding import embedding_text
-from exactdocs.retrieval.use_cases._search import EmbeddingRuns
+from exactdocs.retrieval.use_cases._embedding._input import embedding_text
+from exactdocs.retrieval.use_cases._embedding._runs import EmbeddingRuns
 from exactdocs.retrieval.use_cases._spending import embedding_spend
-
-
-def _done(left: int | None = None) -> EmbeddedBatchOut:
-    """Say a batch embedded nothing and the job is done.
-
-    Args:
-        left: The chunks still without a vector; ``None`` when the job stops without counting.
-
-    Returns:
-        The batch.
-    """
-    return EmbeddedBatchOut(embedded=0, input_tokens=0, left=left, finished=True)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -43,12 +31,12 @@ class EmbedBatchUseCase:
         runs = self.runs
         configured = await runs.configured()
         if configured is None or runs.vectors is None:
-            return _done()
+            return self._done()
         if not (await runs.providers.library_modes.ai_of(command.library)).enabled:
-            return _done()  # switched off meanwhile: nothing more of it is sent
+            return self._done()  # switched off meanwhile: nothing more of it is sent
         space = await runs.space(configured.target)
         if space is None or space.id != command.space_id:
-            return _done()  # the model changed: its own jobs embed the version
+            return self._done()  # the model changed: its own jobs embed the version
         local = configured.target.profile_kind in FREE_PROFILE_KINDS
         if runs.spend is not None and not local:  # before the batch: a used-up budget stops it
             await runs.spend.embedding_batch(command.library)  # a local model costs nothing (#284)
@@ -56,7 +44,7 @@ class EmbedBatchUseCase:
         keys = await vectors.missing(space.id, command.manifest_id, runs.batch_size)
         sources = await runs.chunks.embedding_sources(command.manifest_id, keys)
         if not sources:  # nothing left, or found embedded by a job sharing chunks with this one
-            return _done(await vectors.count_missing(space.id, command.manifest_id))
+            return self._done(await vectors.count_missing(space.id, command.manifest_id))
         ordered = sorted(sources)
         titles: Mapping[str, str] = {}
         if runs.titles is not None:  # the plan's manifest: the job's library runs one job at a time
@@ -86,10 +74,22 @@ class EmbedBatchUseCase:
             # Counted again rather than worked out: other jobs embed chunks shared with this one.
             left = await vectors.count_missing(space.id, command.manifest_id)
         except RetiredEmbeddingSpaceError:
-            return _done()
+            return self._done()
         return EmbeddedBatchOut(
             embedded=stored,
             input_tokens=embedded.input_tokens,
             left=left,
             finished=len(keys) < runs.batch_size or stored == 0,
         )
+
+    @staticmethod
+    def _done(left: int | None = None) -> EmbeddedBatchOut:
+        """Say a batch embedded nothing and the job is done.
+
+        Args:
+            left: The chunks still without a vector; ``None`` when the job stops without counting.
+
+        Returns:
+            The batch.
+        """
+        return EmbeddedBatchOut(embedded=0, input_tokens=0, left=left, finished=True)

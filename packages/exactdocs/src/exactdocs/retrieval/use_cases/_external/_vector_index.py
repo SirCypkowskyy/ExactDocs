@@ -25,7 +25,7 @@ from exactdocs.retrieval.models import (
     checked_vector,
 )
 from exactdocs.retrieval.ports.driven import ChunkRepository, VectorBackend, VectorIndex
-from exactdocs.retrieval.use_cases._search import ExternalIndexes
+from exactdocs.retrieval.use_cases._external._indexes import ExternalIndexes
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

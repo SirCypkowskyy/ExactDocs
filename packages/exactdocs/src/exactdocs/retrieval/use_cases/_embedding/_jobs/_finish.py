@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from exactdocs.retrieval.dtos import FinishedEmbeddingOut, FinishEmbeddingCommand
 from exactdocs.retrieval.errors import UnknownEmbeddingSpaceError
 from exactdocs.retrieval.models import EmbeddingSpace, EmbeddingSpaceId, SpaceState
-from exactdocs.retrieval.use_cases._embedding import current_space
-from exactdocs.retrieval.use_cases._search import EmbeddingRuns
+from exactdocs.retrieval.use_cases._embedding._runs import EmbeddingRuns
+from exactdocs.retrieval.use_cases._embedding._spaces import current_space
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -42,11 +42,11 @@ class FinishEmbeddingUseCase:
             configured = await runs.configured()
             current = None if configured is None else current_space(configured.target, spaces)
             if current is None or current.id != space.id:
-                return _finished(space, [])  # another model is configured now: not this one's
+                return self._finished(space, [])  # another model is configured now: not this one's
             if space.state is SpaceState.BUILDING:
                 for version in await runs.active_versions():
                     if not await runs.covers(space, version.manifest_id):
-                        return _finished(space, [])
+                        return self._finished(space, [])
                 space = await vectors.activate_space(space.id, runs.clock.now())
             # Every other space, newer ones too: a model switched to and then away from (A, B,
             # back to A) leaves a half-filled space that no configured model will finish.
@@ -55,17 +55,19 @@ class FinishEmbeddingUseCase:
             ]
             for space_id in retired:
                 await vectors.retire_space(space_id)
-        return _finished(space, retired)
+        return self._finished(space, retired)
 
+    @staticmethod
+    def _finished(
+        space: EmbeddingSpace, retired: Sequence[EmbeddingSpaceId]
+    ) -> FinishedEmbeddingOut:
+        """Describe a space after ``FinishEmbedding``.
 
-def _finished(space: EmbeddingSpace, retired: Sequence[EmbeddingSpaceId]) -> FinishedEmbeddingOut:
-    """Describe a space after ``FinishEmbedding``.
+        Args:
+            space: The space.
+            retired: The spaces retired now.
 
-    Args:
-        space: The space.
-        retired: The spaces retired now.
-
-    Returns:
-        The DTO.
-    """
-    return FinishedEmbeddingOut(space_id=space.id, state=space.state, retired=list(retired))
+        Returns:
+            The DTO.
+        """
+        return FinishedEmbeddingOut(space_id=space.id, state=space.state, retired=list(retired))

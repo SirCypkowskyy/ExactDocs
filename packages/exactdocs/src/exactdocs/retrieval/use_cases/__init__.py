@@ -8,18 +8,20 @@ private module.
 from exactdocs.retrieval.use_cases._administration import ProviderAdministration
 from exactdocs.retrieval.use_cases._answering import LibrariesScope, VersionBrowser
 from exactdocs.retrieval.use_cases._caches import NoAgentAnswerCache, NoHypothesisCache
-from exactdocs.retrieval.use_cases._embedding import embedding_text
-from exactdocs.retrieval.use_cases._embedding_runs import (
+from exactdocs.retrieval.use_cases._embedding import (
     EmbedBatchUseCase,
+    EmbeddingRuns,
     EstimateEmbeddingUseCase,
     FinishEmbeddingUseCase,
     GetEmbeddingProgressUseCase,
     ListUnembeddedVersionsUseCase,
     OpenEmbeddingSpaceUseCase,
     PlanEmbeddingUseCase,
+    embedding_text,
 )
 from exactdocs.retrieval.use_cases._external import (
     CheckExternalIndexesUseCase,
+    ExternalIndexes,
     ExternalSearchIndex,
     ExternalVectorIndex,
     RebuildExternalIndexesUseCase,
@@ -56,8 +58,6 @@ from exactdocs.retrieval.use_cases._search import (
     CollectChunksUseCase,
     CountVersionChunksUseCase,
     DiscardPendingChunksUseCase,
-    EmbeddingRuns,
-    ExternalIndexes,
     ForgetLibraryUseCase,
     GetAccountRetrievalUseCase,
     GetAnswerAvailabilityUseCase,
