@@ -7,8 +7,8 @@ from exactdocs.retrieval.constants import FREE_PROFILE_KINDS
 from exactdocs.retrieval.dtos import EmbedBatchCommand, EmbeddedBatchOut
 from exactdocs.retrieval.errors import RetiredEmbeddingSpaceError
 from exactdocs.retrieval.models import ManifestPaths
-from exactdocs.retrieval.use_cases._embedding import embedding_text
-from exactdocs.retrieval.use_cases._search import EmbeddingRuns
+from exactdocs.retrieval.use_cases._embedding._input import embedding_text
+from exactdocs.retrieval.use_cases._embedding._runs import EmbeddingRuns
 from exactdocs.retrieval.use_cases._spending import embedding_spend
 
 

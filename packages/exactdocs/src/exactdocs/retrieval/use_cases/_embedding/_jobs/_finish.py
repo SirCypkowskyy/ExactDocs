@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from exactdocs.retrieval.dtos import FinishedEmbeddingOut, FinishEmbeddingCommand
 from exactdocs.retrieval.errors import UnknownEmbeddingSpaceError
 from exactdocs.retrieval.models import EmbeddingSpace, EmbeddingSpaceId, SpaceState
-from exactdocs.retrieval.use_cases._embedding import current_space
-from exactdocs.retrieval.use_cases._search import EmbeddingRuns
+from exactdocs.retrieval.use_cases._embedding._runs import EmbeddingRuns
+from exactdocs.retrieval.use_cases._embedding._spaces import current_space
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from exactdocs.retrieval.dtos import EmbeddingProgressOut, EmbeddingSpaceProgressOut
 from exactdocs.retrieval.models import SpaceState, VectorCoverage
-from exactdocs.retrieval.use_cases._search import EmbeddingRuns
+from exactdocs.retrieval.use_cases._embedding._runs import EmbeddingRuns
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

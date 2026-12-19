@@ -21,7 +21,6 @@ from exactdocs.retrieval.constants import (
     DEFAULT_AGENT_CACHE_THRESHOLD,
     DEFAULT_AGENT_CACHE_TTL_DAYS,
     DEFAULT_BM25_CACHE_THRESHOLD,
-    DEFAULT_EMBEDDING_BATCH,
     DEFAULT_SEARCH_LIMIT,
     EXTERNAL_PAGE,
     EXTERNAL_WRITE_ATTEMPTS,
@@ -36,7 +35,6 @@ from exactdocs.retrieval.constants import (
     MAX_JUSTIFICATION_CHARS,
     MAX_QUOTE_CHARS,
     MAX_SEARCHED_LIBRARIES,
-    NO_VECTOR_STORE,
     PATH_PREFIX_POOL,
     PHRASE_POOL,
     QUERY_DOCS,
@@ -238,12 +236,9 @@ from exactdocs.retrieval.ports.driven import (
     Answerer,
     AnswerProgress,
     ArticleSuggestions,
-    ArticleTitles,
     CandidateJudge,
     ChunkRepository,
     DefaultVersions,
-    EmbeddingModels,
-    Embeddings,
     Explorer,
     HypotheticalAnswerCache,
     HypotheticalAnswers,
@@ -272,7 +267,10 @@ from exactdocs.retrieval.ports.driven import (
 from exactdocs.retrieval.use_cases._agentic import caller_audience, model_markdown, model_text
 from exactdocs.retrieval.use_cases._answering import LibrariesScope, VersionBrowser
 from exactdocs.retrieval.use_cases._caches import NoAgentAnswerCache, NoHypothesisCache
-from exactdocs.retrieval.use_cases._embedding import EmbeddingTarget, current_space
+from exactdocs.retrieval.use_cases._embedding import (
+    ConfiguredEmbedding,
+    EmbeddingRuns,
+)
 from exactdocs.retrieval.use_cases._index_rows import article_chunk_rows, index_entry
 from exactdocs.retrieval.use_cases._languages import language_first
 from exactdocs.retrieval.use_cases._modes import ModePolicy, pick_reranker
@@ -281,7 +279,7 @@ from exactdocs.retrieval.use_cases._providers import AiProviders, without_thinki
 from exactdocs.retrieval.use_cases._response_size import section_cost, text_budget
 from exactdocs.retrieval.use_cases._results import article_groups, leading_hit, reorder, weak_match
 from exactdocs.retrieval.use_cases._search_text import SearchText
-from exactdocs.retrieval.use_cases._spending import AiSpend, PriceBook
+from exactdocs.retrieval.use_cases._spending import AiSpend
 from exactdocs.retrieval.use_cases._tracing import UnrecordedAgentReads, UntracedSearches
 from exactdocs_kernel import NOTICE, Clock, SystemClock, inside, respelled, respelled_note
 
@@ -3396,216 +3394,6 @@ def _parse_ref(text: str | None) -> ModelRef | None:
     return None if text is None else ModelRef.parse(text)
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _ActiveVersion:
-    """A version with an active manifest, of a library with AI on."""
-
-    library: str
-    """The library ID."""
-    ref: str
-    """The version."""
-    manifest_id: str
-    """Its active manifest."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _SearchSpace:
-    """Whether a version can be searched with vectors now, and in which space."""
-
-    searchable: bool
-    """False while the configured model has not embedded the whole version."""
-    space: EmbeddingSpace | None
-    """The configured model's space, which covers the version; ``None`` without a model."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _Configured:
-    """The embedding role as it resolves now."""
-
-    target: EmbeddingTarget
-    """The model and the format its vectors are made with."""
-    ref: ModelRef
-    """The role's ``<profile>:<model>``."""
-    profile: ProviderProfile
-    """Its profile, as it is now."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class EmbeddingRuns:
-    """The instance's embedding model, its spaces and which versions they cover (RET-01).
-
-    The embedding role is instance-wide: a library can only opt out (AI off), and then nothing
-    of it is ever sent. Everything is read at each call, so a changed role or profile counts at
-    once: the space of the configured model is the newest one it made that is not retired.
-    """
-
-    providers: AiProviders
-    """The profiles, the roles and each library's overrides."""
-    vectors: VectorIndex | None
-    """The vector store; without one nothing is embedded."""
-    chunks: ChunkRepository
-    """The indexed manifests and their chunks."""
-    manifests: ActiveManifests
-    """Which manifests are active (the catalog answers)."""
-    models: EmbeddingModels | None = None
-    """Wraps the embedder the factory builds; without it nothing can be embedded."""
-    titles: ArticleTitles | None = None
-    """Article titles, part of what is embedded; without it they are left out."""
-    spend: AiSpend | None = None
-    """Where usage is recorded and the embedding budget checked; without it neither is."""
-    prices: PriceBook = field(default_factory=PriceBook)
-    """Prices the embedding model; without a list only overrides and free kinds are priced."""
-    clock: Clock = field(default_factory=SystemClock)
-    """Stamps spaces and usage."""
-    dimensions: int | None = None
-    """The configured dimensions of the embedding role, if any."""
-    batch_size: int = DEFAULT_EMBEDDING_BATCH
-    """Chunks per call and per batch of a job."""
-    lock: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False, compare=False)
-    """One plan or finish at a time: two jobs never create two spaces for one model."""
-
-    async def configured(self) -> _Configured | None:
-        """Resolve the embedding role to its profile, as they are now.
-
-        Returns:
-            The role, or ``None`` when no model is configured or its profile is missing.
-        """
-        ref = self.providers.roles.embedding
-        if ref is None:
-            return None
-        profile = await self.providers.profile(ref.profile)
-        if profile is None:
-            return None
-        target = EmbeddingTarget(
-            profile_kind=profile.kind.value, model=ref.model, dimensions=self.dimensions
-        )
-        return _Configured(target=target, ref=ref, profile=profile)
-
-    async def space(self, target: EmbeddingTarget) -> EmbeddingSpace | None:
-        """Find the configured model's space.
-
-        Args:
-            target: The configured model.
-
-        Returns:
-            Its newest space that is not retired, or ``None``.
-        """
-        vectors = self.store()
-        return current_space(target, await vectors.spaces())
-
-    async def model(self, configured: _Configured) -> Embeddings:
-        """Build the configured model, from its profile as it is now.
-
-        Args:
-            configured: The role.
-
-        Returns:
-            The model, ready to call.
-
-        Raises:
-            ProviderUnsupportedError: This process cannot call it.
-        """
-        if self.models is None:
-            raise ProviderUnsupportedError(configured.ref.profile, "this process embeds nothing")
-        handle = await self.providers.factory.embedder(configured.profile, configured.ref.model)
-        return self.models.bind(
-            handle,
-            name=str(configured.ref),
-            dimensions=self.dimensions,
-            batch_size=self.batch_size,
-        )
-
-    async def active_versions(self, library: str | None = None) -> list[_ActiveVersion]:
-        """List the versions with an active manifest, of libraries with AI on.
-
-        Args:
-            library: Only this library's (any letter case); every library's when ``None``.
-
-        Returns:
-            The versions, by library and version.
-        """
-        indexed = await self.chunks.find_manifests(
-            manifest_id=None, library=None, indexed_before=None
-        )
-        if library is not None:
-            indexed = [m for m in indexed if m.library.lower() == library.lower()]
-        statuses = await self.manifests.statuses([m.manifest_id for m in indexed])
-        enabled: dict[str, bool] = {}
-        found: list[_ActiveVersion] = []
-        for manifest in indexed:
-            if statuses.get(manifest.manifest_id) is not ManifestStatus.ACTIVE:
-                continue
-            if manifest.library not in enabled:
-                ai = await self.providers.library_modes.ai_of(manifest.library)
-                enabled[manifest.library] = ai.enabled
-            if enabled[manifest.library]:
-                found.append(
-                    _ActiveVersion(
-                        library=manifest.library,
-                        ref=manifest.version_id.removeprefix(f"{manifest.library}/"),
-                        manifest_id=manifest.manifest_id,
-                    )
-                )
-        return sorted(found, key=lambda v: (v.library, v.ref))
-
-    async def covers(self, space: EmbeddingSpace, manifest_id: str) -> bool:
-        """Say whether every chunk of a manifest has a vector in the space.
-
-        Args:
-            space: The space.
-            manifest_id: The manifest.
-
-        Returns:
-            True when nothing of it is left to embed.
-        """
-        return (await self.store().coverage(space.id, manifest_id)).complete
-
-    async def search_space(self, manifest_id: str) -> _SearchSpace:
-        """Find the space a version's vector search must use, if it covers the version.
-
-        Args:
-            manifest_id: The version's active manifest.
-
-        Returns:
-            Not searchable while the configured model's space does not cover the version yet
-            (or does not exist); searchable in that space when it does; searchable with no
-            space when no embedding model or no vector store is configured (the pipeline
-            decides).
-        """
-        configured = await self.configured()
-        if configured is None or self.vectors is None:
-            return _SearchSpace(searchable=True, space=None)
-        space = await self.space(configured.target)
-        if space is None or not await self.covers(space, manifest_id):
-            return _SearchSpace(searchable=False, space=None)
-        return _SearchSpace(searchable=True, space=space)
-
-    def price(self, configured: _Configured) -> float | None:
-        """Look up the configured model's input price.
-
-        Args:
-            configured: The role.
-
-        Returns:
-            US dollars per million input tokens, or ``None`` when unknown.
-        """
-        price = self.prices.price(configured.ref, configured.target.profile_kind)
-        return None if price is None else price.input_usd_per_million
-
-    def store(self) -> VectorIndex:
-        """Return the vector store.
-
-        Returns:
-            It.
-
-        Raises:
-            VectorStoreUnavailableError: The instance has none.
-        """
-        if self.vectors is None:
-            raise VectorStoreUnavailableError(NO_VECTOR_STORE)
-        return self.vectors
-
-
 def _query_embedding_scopes(request: PipelineRequest) -> tuple[tuple[str, str], ...]:
     """Name the ledger scopes a search's query embedding counts to.
 
@@ -3951,7 +3739,7 @@ class HybridPipeline:
         )
 
     async def _embedded(
-        self, search: str, configured: _Configured, embed: str, mode: RetrievalMode
+        self, search: str, configured: ConfiguredEmbedding, embed: str, mode: RetrievalMode
     ) -> EmbeddedTexts:
         """Embed the query, in its span; ``TimeoutError`` after ``timeout`` seconds.
 
@@ -4567,7 +4355,7 @@ class AgentAnswerCaching:
         configured = await self._configured()
         return BM25_SIMILARITY if configured is None else configured.target.identity
 
-    async def _configured(self) -> _Configured | None:
+    async def _configured(self) -> ConfiguredEmbedding | None:
         """Resolve the embedding role, if questions are compared with it.
 
         Returns:
@@ -4652,7 +4440,7 @@ class AgentAnswerCaching:
             return miss
         return replace(miss, hit=found[1], similarity=found[0])
 
-    def _threshold(self, configured: _Configured | None) -> float:
+    def _threshold(self, configured: ConfiguredEmbedding | None) -> float:
         """Say how similar a question must be in this space.
 
         Args:
@@ -4710,7 +4498,7 @@ class AgentAnswerCaching:
         self,
         version: SearchableVersion,
         query: str,
-        configured: _Configured,
+        configured: ConfiguredEmbedding,
         caller: str | None,
         own: Sequence[BudgetLimit] = (),
     ) -> tuple[float, ...] | None:
@@ -4819,7 +4607,7 @@ class AgentAnswerCaching:
             logger.warning("the agentic answer cache failed: %s", type(error).__name__)
             raise AgentCacheError(type(error).__name__) from error
 
-    async def _embed(self, query: str, configured: _Configured) -> EmbeddedTexts:
+    async def _embed(self, query: str, configured: ConfiguredEmbedding) -> EmbeddedTexts:
         """Build the embedding model and embed the question.
 
         Args:
