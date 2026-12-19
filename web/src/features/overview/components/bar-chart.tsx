@@ -1,6 +1,7 @@
 // This module is the lazy chunk itself (chart-card.tsx imports it with `lazy()`).
 // react-doctor-disable-next-line react-doctor/prefer-dynamic-import
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from "recharts";
+import { AXIS } from "../constants";
 import type { ChartRow } from "../model/overview";
 
 /*
@@ -32,8 +33,6 @@ export interface BarChartProps {
   /** The value axis' labels, short (compact money); `formatValue` when left out. */
   formatTick?: ((value: number) => string) | undefined;
 }
-
-const AXIS = { fill: "var(--muted-foreground)", fontSize: 12 } as const;
 
 function Tip({
   active,

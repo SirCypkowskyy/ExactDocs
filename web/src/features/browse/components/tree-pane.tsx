@@ -4,6 +4,7 @@ import { common, useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
 import { Skeleton as Bar } from "@/shared/ui/skeleton";
 import type { VersionArgs } from "../api/browse-queries";
+import { treeSkeletonBars } from "../constants";
 import { useTree } from "../hooks/use-tree";
 import { messages } from "../messages";
 import { FileTree } from "./file-tree";
@@ -16,23 +17,13 @@ interface TreePaneProps {
   onOpen: () => void;
 }
 
-const bars = [
-  ["a", "w-28"],
-  ["b", "w-40"],
-  ["c", "w-32"],
-  ["d", "w-36"],
-  ["e", "w-24"],
-  ["f", "w-44"],
-  ["g", "w-32"],
-] as const;
-
 function TreeSkeleton() {
   const t = useMessages(messages).tree;
   return (
     <div role="status" aria-busy="true" className="py-2">
       <span className="sr-only">{t.loadingFiles}</span>
       <ul aria-hidden="true" className="space-y-1">
-        {bars.map(([id, w], i) => (
+        {treeSkeletonBars.map(([id, w], i) => (
           <li
             key={id}
             className="flex h-8 items-center gap-2"

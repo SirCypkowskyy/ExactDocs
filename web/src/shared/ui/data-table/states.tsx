@@ -1,5 +1,6 @@
 import { CircleAlert, Inbox, type LucideIcon, RefreshCw, SearchX, X } from "lucide-react";
 import type { ReactNode } from "react";
+import { SKELETON_SHAPES } from "@/shared/config/data-table";
 import { common, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "../button";
@@ -14,25 +15,6 @@ import type { SkeletonShape } from "./columns";
  * the table's frame with a dashed border and says what to do next; an error is one sentence and
  * Retry inside the frame.
  */
-
-const SHAPES: Record<SkeletonShape, ReactNode> = {
-  text: <Skeleton className="h-4 w-4/5 max-w-48" />,
-  mono: <Skeleton className="h-4 w-28" />,
-  pill: <Skeleton className="h-5 w-16 rounded-full" />,
-  avatar: (
-    <span className="flex items-center gap-2">
-      <Skeleton className="size-6 flex-none rounded-full" />
-      <Skeleton className="h-4 w-24" />
-    </span>
-  ),
-  number: <Skeleton className="ml-auto h-4 w-10" />,
-  meter: (
-    <span className="flex flex-col gap-1.5">
-      <Skeleton className="h-1.5 w-28 rounded-full" />
-      <Skeleton className="h-3 w-20" />
-    </span>
-  ),
-};
 
 /** A column as a skeleton draws it: the shape of its values and its own classes. */
 export interface SkeletonCell {
@@ -57,7 +39,7 @@ export function SkeletonRows({
     <TableRow key={i} aria-hidden="true" className="can-hover:hover:bg-transparent">
       {columns.map((column) => (
         <TableCell key={column.id} className={column.className}>
-          {SHAPES[column.shape ?? "text"]}
+          {SKELETON_SHAPES[column.shape ?? "text"]}
         </TableCell>
       ))}
       {actions && (

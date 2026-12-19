@@ -6,6 +6,7 @@ import { cn } from "@/shared/lib/utils";
 import { LibraryMark } from "@/shared/ui/library-mark";
 import { VersionStation } from "@/shared/ui/route";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { resultCard, resultList, SKELETON_HITS } from "../constants";
 import { messages } from "../messages";
 import { splitLibrary } from "../model/playground";
 import { LibraryLogos } from "./library-logos";
@@ -52,10 +53,6 @@ export function ResultsHeading({
   );
 }
 
-/** A result in a ruled list (the rules come from the list, as in search): no card around each. */
-export const resultCard = "py-4";
-export const resultList = "divide-y divide-rule";
-
 /** The route of a result: library, version, then the article (a link) and its path in mono. */
 export function ResultHead({
   library,
@@ -96,12 +93,6 @@ export function ResultHead({
     </>
   );
 }
-
-const SKELETON_HITS = [
-  ["w-32", "w-56", "w-64"],
-  ["w-40", "w-48", "w-52"],
-  ["w-28", "w-60", "w-44"],
-] as const;
 
 /**
  * Results as they will stand, while a mode or the agent is working: the route (bullet, library,

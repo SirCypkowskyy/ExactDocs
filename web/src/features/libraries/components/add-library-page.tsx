@@ -17,6 +17,7 @@ import { Page, PageHeader } from "@/shared/ui/page";
 import { RefPicker } from "@/shared/ui/ref-picker";
 import { addLibrary, checkRepository, importJobQueryOptions } from "../api/add-library";
 import { librariesKeys } from "../api/libraries-query";
+import { ADD_ALERT_ID, FIELD_FOCUS } from "../constants";
 import { useOlderVersions, usePreview } from "../hooks/use-preview";
 import { type Checked, usePrivateAccess } from "../hooks/use-private-access";
 import { addMessages } from "../messages/add";
@@ -33,16 +34,6 @@ import { type AddPhase, AddSteps } from "./add-steps";
 import { ExtraVersions, PreviewPanel } from "./file-preview";
 import { AdvancedOptions } from "./file-selection";
 import { ImportProgress } from "./import-progress";
-
-const ALERT_ID = "add-alert";
-const FOCUS: Record<AddField, string> = {
-  url: "url",
-  credential: "credential",
-  id: "library-id",
-  ref: "ref",
-  paths: "include",
-  tags: "add-rule",
-};
 
 function RepoFound({ checked }: { checked: Checked | undefined }) {
   const t = useMessages(addMessages).address;
@@ -486,7 +477,7 @@ export function AddLibraryPage() {
       focusAfterRender(
         () =>
           (field === "ref" && document.getElementById("ref-typed")) ||
-          document.getElementById(FOCUS[field]),
+          document.getElementById(FIELD_FOCUS[field]),
       );
     } else {
       setErrors({});
@@ -663,12 +654,12 @@ export function AddLibraryPage() {
         </ImportProgress>
       ) : (
         <form onSubmit={submit} noValidate className="flex flex-col gap-6">
-          <FormAlert id={ALERT_ID} message={problem?.message} link={problem?.link} />
+          <FormAlert id={ADD_ALERT_ID} message={problem?.message} link={problem?.link} />
           <AddressStep
             url={url}
             error={errors.url}
             taken={errors.url ? taken : undefined}
-            alertId={problem?.message ? ALERT_ID : undefined}
+            alertId={problem?.message ? ADD_ALERT_ID : undefined}
             access={access}
             accessError={errors.credential}
             checked={checked}

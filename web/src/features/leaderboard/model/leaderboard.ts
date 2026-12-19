@@ -2,9 +2,9 @@ import type { components } from "@/shared/lib/api-schema";
 import {
   parseChoice,
   parseTableSearch,
-  type TableConfig,
   type TableSearch,
 } from "@/shared/ui/data-table/table-search";
+import { DEFAULTS, LEADERBOARD_TABLE, METRICS, PERIODS, SUBJECTS } from "../constants";
 
 /*
  * The leaderboard (blocks-map §5.3, #510): libraries or people ranked by reads, searches or agent
@@ -16,28 +16,9 @@ export type Leaderboard = components["schemas"]["Leaderboard"];
 export type Entry = components["schemas"]["LeaderboardEntryOut"];
 export type UsageSettings = components["schemas"]["UsageSettingsOut"];
 
-export const SUBJECTS = ["libraries", "people"] as const;
-export const METRICS = ["reads", "searches", "answers"] as const;
-export const PERIODS = ["day", "week", "month", "year"] as const;
 export type Subject = (typeof SUBJECTS)[number];
 export type Metric = (typeof METRICS)[number];
 export type Period = (typeof PERIODS)[number];
-
-/** What the page shows when the URL names nothing (never written to the URL). */
-export const DEFAULTS = { subject: "libraries", metric: "reads", period: "week" } as const;
-
-/** The columns show the first ten; the table the rest of what the API lists. */
-export const TOP = 10;
-/** How many entries the page asks for (the API's default; it allows up to 200). */
-export const LIMIT = 100;
-
-/** Ranks 11 to 100 in the browser: sorted by rank (the default), name or value. */
-export const LEADERBOARD_TABLE: TableConfig = {
-  id: "leaderboard",
-  sortFields: ["rank", "name", "value"],
-  defaultSort: "rank",
-  maxRows: LIMIT - TOP,
-};
 
 export interface LeaderboardView extends TableSearch {
   subject?: Subject | undefined;

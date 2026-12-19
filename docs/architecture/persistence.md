@@ -39,7 +39,8 @@ What changes:
 
 ### The same adapters
 
-- The SQLAlchemy Core adapters in `adapters/driven/sqlite.py` run on both dialects.
+- The SQLAlchemy Core adapters in `adapters/driven/sqlite.py` (identity's `sqlite/` package) run on
+  both dialects.
 - The little that differs is chosen from the engine's dialect: `ON CONFLICT` inserts through the
   dialect's `insert`, JSON tag lists through `json_each` or `json_array_elements_text`.
 - Only search has adapters of its own (`postgres_fts.py` and `pg_search.py`, below).
@@ -314,8 +315,10 @@ See *Upgrades* in [Releasing](../releasing/upgrades.md).
 - **Adding a table:** `just migration "add jobs table"`, fill in `upgrade()`/`downgrade()`, set
   `down_revision` to the current head if you rebased over another revision (a test fails if the
   history ever has two heads), then write the adapter.
-- **Adapters** live in `adapters/driven/sqlite.py`, take the `AsyncEngine` and describe their tables
-  with Core `Table` objects (`catalog.adapters.driven.sqlite` is the reference).
+- **Adapters** live in `adapters/driven/sqlite.py`, or a `sqlite/` package of one module per
+  repository once that file outgrows the size limit (identity's), take the `AsyncEngine` and
+  describe their tables with Core `Table` objects (`catalog.adapters.driven.sqlite` is the
+  reference).
     - They run in the same adapter contract test as the in-memory adapter.
     - SQLAlchemy, Alembic and aiosqlite are imported only by driven adapters and `bootstrap`
       (architecture test).

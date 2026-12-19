@@ -7,6 +7,7 @@ import { common, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Spinner } from "@/shared/ui/spinner";
 import { pinDefault, refreshDefault, unpinDefault } from "../api/default-pin";
+import { PIN_ACTION } from "../constants";
 import { messages } from "../messages";
 import { pinChoices, type Version } from "../model/browse";
 
@@ -17,9 +18,6 @@ interface DefaultPinProps {
   /** The library's default is pinned by an owner (`default_pinned`). */
   pinned: boolean;
 }
-
-const ACTION =
-  "flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-md px-2.5 py-1 text-left text-body outline-none transition-[color,background-color,scale] duration-(--dur-fast) ease-(--ease-out) motion-safe:active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring aria-disabled:cursor-progress aria-disabled:opacity-60 lg:min-h-9 can-hover:hover:bg-accent";
 
 type Texts = (typeof messages)["en"]["versions"];
 
@@ -45,7 +43,7 @@ function PinAction({ busy, working, icon: Icon, label, hint, onRun }: PinActionP
       aria-disabled={busy || undefined}
       aria-busy={working || undefined}
       onClick={() => !busy && onRun()}
-      className={ACTION}
+      className={PIN_ACTION}
     >
       {working ? (
         <Spinner className="text-muted-foreground" />

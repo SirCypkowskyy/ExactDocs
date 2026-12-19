@@ -14,13 +14,9 @@ import {
 import { LibraryMark } from "@/shared/ui/library-mark";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { accessLogSource, libraryAccessLogSource } from "../api/access-log-query";
+import { ACCESS_LOG_TABLE, LIBRARY_ACCESS_LOG_TABLE } from "../constants";
 import { messages } from "../messages";
-import {
-  ACCESS_LOG_TABLE,
-  LIBRARY_ACCESS_LOG_TABLE,
-  parseAccessLogView,
-  parseLibraryAccessLogView,
-} from "../model/access-log";
+import { parseAccessLogView, parseLibraryAccessLogView } from "../model/access-log";
 import { AccessLogTable } from "./access-log-list";
 
 /** The URL's search, as the route validated it (or as typed, in a test). */

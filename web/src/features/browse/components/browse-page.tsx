@@ -1,6 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, GitBranch, Info, Settings, Share2 } from "lucide-react";
+import { kbd } from "@/shared/config/recipes";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { absoluteTimeWithZone, relativeTime } from "@/shared/lib/time";
 import { usePageTitle } from "@/shared/lib/use-page-title";
@@ -15,7 +16,6 @@ import {
 import { buttonVariants } from "@/shared/ui/button";
 import { LibraryMark } from "@/shared/ui/library-mark";
 import { EmptyState, Page, PageHeader } from "@/shared/ui/page";
-import { kbd } from "@/shared/ui/recipes";
 import { libraryQueryOptions } from "../api/browse-queries";
 import { libraryHelp } from "../help";
 import { messages } from "../messages";

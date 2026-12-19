@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import { KeyRound, ListChecks, type LucideIcon, Users } from "lucide-react";
 import { useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
+import { USERS_VIEWS } from "../constants";
 import { messages } from "../messages";
 
 /*
@@ -11,24 +11,14 @@ import { messages } from "../messages";
  * tabs when the text size leaves no room for them on one row (#576).
  */
 
-type UsersViewName = "accounts" | "tokens" | "rules";
-
-const VIEWS: readonly {
-  name: UsersViewName;
-  to: "/users" | "/users/tokens" | "/users/rules";
-  icon: LucideIcon;
-}[] = [
-  { name: "accounts", to: "/users", icon: Users },
-  { name: "tokens", to: "/users/tokens", icon: KeyRound },
-  { name: "rules", to: "/users/rules", icon: ListChecks },
-];
+export type UsersViewName = "accounts" | "tokens" | "rules";
 
 export function UsersViews({ current }: { current: UsersViewName }) {
   const t = useMessages(messages).views;
   return (
     <nav aria-label={t.label} data-tour="users-views" className="mb-6">
       <ul className="flex flex-wrap gap-1 border-b border-border">
-        {VIEWS.map(({ name, to, icon: Icon }) => {
+        {USERS_VIEWS.map(({ name, to, icon: Icon }) => {
           const here = name === current;
           return (
             <li key={name}>

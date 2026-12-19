@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode } from "react";
+import { LINE_BG, ROUTE_LINE_COUNT } from "@/shared/config/ui";
 import { cn } from "@/shared/lib/utils";
 
 /*
@@ -7,18 +8,6 @@ import { cn } from "@/shared/lib/utils";
  * them say exactly where a piece of text comes from: library, version, commit.
  */
 
-const LINES = 8;
-const LINE_BG = [
-  "bg-line-1",
-  "bg-line-2",
-  "bg-line-3",
-  "bg-line-4",
-  "bg-line-5",
-  "bg-line-6",
-  "bg-line-7",
-  "bg-line-8",
-] as const;
-
 /** The same library always gets the same line colour (a stable hash of its ID). */
 export function lineIndex(libraryId: string): number {
   let h = 2166136261;
@@ -26,7 +15,7 @@ export function lineIndex(libraryId: string): number {
     h ^= libraryId.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
-  return (h >>> 0) % LINES;
+  return (h >>> 0) % ROUTE_LINE_COUNT;
 }
 
 /** Two letters for a bullet: the repository's initials ("docs-repo" → "DR", "payments" → "PA"). */

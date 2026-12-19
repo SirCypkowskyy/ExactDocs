@@ -1,36 +1,22 @@
 import { CheckIcon, ChevronRightIcon, CircleIcon } from "lucide-react";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import type * as React from "react";
+import {
+  menuContent,
+  menuIndicator,
+  menuItem,
+  menuItemTone,
+  menuLabel,
+  menuSeparator,
+} from "@/shared/config/recipes";
 import { cn } from "@/shared/lib/utils";
 
 /*
  * Menus (shadcn/ui on Radix). One feel for every floating list: it scales in from the trigger's
  * corner (never from the centre, never sliding), 150 ms in and 100 ms out, and rows are 44 px on
- * touch and 32 px with a mouse. The recipes are exported so a menu built on the primitives
- * directly (interface-controls.tsx) looks the same.
+ * touch and 32 px with a mouse. The recipes live in shared/config/recipes.ts, so a menu built on
+ * the primitives directly (interface-controls.tsx) looks the same.
  */
-
-export const menuContent =
-  "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-float outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-(--dur-menu) data-[state=open]:ease-(--ease-out) motion-safe:data-[state=open]:zoom-in-[0.97] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-(--dur-exit) motion-safe:data-[state=closed]:zoom-out-[0.98]";
-
-/** A menu row without its disabled look: cmdk marks every row `data-disabled="false"`. */
-export const menuRow =
-  "relative flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-body outline-none select-none transition-colors duration-(--dur-fast) data-highlighted:bg-accent data-highlighted:text-accent-foreground fine:min-h-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
-
-/** A Radix menu row: a disabled one (`data-disabled` present) is dimmed and inert. */
-export const menuItem = `${menuRow} data-disabled:pointer-events-none data-disabled:opacity-50`;
-
-export const menuLabel = "px-2 pt-1.5 pb-1 text-small font-medium text-muted-foreground";
-
-export const menuSeparator = "-mx-1 my-1 h-px bg-rule";
-
-/** A menu row's icon in muted ink, and the destructive row (`data-variant="destructive"`). */
-export const menuItemTone =
-  "data-inset:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:data-highlighted:bg-destructive-soft data-[variant=destructive]:data-highlighted:text-destructive-ink [&_svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:*:[svg]:text-destructive!";
-
-/** The check of a checkbox row and the dot of a radio row, in `selection`. */
-export const menuIndicator =
-  "pointer-events-none absolute left-2 flex size-3.5 items-center justify-center";
 
 /**
  * Not modal by default: a modal menu hides the rest of the page from assistive technology with

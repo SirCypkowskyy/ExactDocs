@@ -51,3 +51,29 @@ export const dialogOverlay =
  */
 export const dialogPanel =
   "fixed top-1/2 left-1/2 z-50 max-sm:top-4 max-sm:translate-y-0 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-card p-6 text-card-foreground shadow-float outline-none transition-none data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 motion-safe:data-[state=closed]:zoom-out-95 data-[state=open]:duration-(--dur) data-[state=open]:ease-(--ease-out) data-[state=closed]:duration-(--dur-fast)";
+
+/** A dropdown, context or command menu's panel; the rows below go inside it. */
+export const menuContent =
+  "z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-float outline-none data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-(--dur-menu) data-[state=open]:ease-(--ease-out) motion-safe:data-[state=open]:zoom-in-[0.97] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-(--dur-exit) motion-safe:data-[state=closed]:zoom-out-[0.98]";
+
+/** A menu row without its disabled look: cmdk marks every row `data-disabled="false"`. */
+export const menuRow =
+  "relative flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-2 text-body outline-none select-none transition-colors duration-(--dur-fast) data-highlighted:bg-accent data-highlighted:text-accent-foreground fine:min-h-8 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4";
+
+export const menuLabel = "px-2 pt-1.5 pb-1 text-small font-medium text-muted-foreground";
+
+export const menuSeparator = "-mx-1 my-1 h-px bg-rule";
+
+/** A Radix menu row: a disabled one (`data-disabled` present) is dimmed and inert. */
+export const menuItem = `${menuRow} data-disabled:pointer-events-none data-disabled:opacity-50`;
+
+/** A menu row's icon in muted ink, and the destructive row (`data-variant="destructive"`). */
+export const menuItemTone =
+  "data-inset:pl-8 data-[variant=destructive]:text-destructive data-[variant=destructive]:data-highlighted:bg-destructive-soft data-[variant=destructive]:data-highlighted:text-destructive-ink [&_svg:not([class*='text-'])]:text-muted-foreground data-[variant=destructive]:*:[svg]:text-destructive!";
+
+/** The check of a checkbox row and the dot of a radio row, in `selection`. */
+export const menuIndicator =
+  "pointer-events-none absolute left-2 flex size-3.5 items-center justify-center";
+
+/** A raised card on the sheet: the AI page's sections and the overview's charts. */
+export const card = "rounded-lg border border-border bg-raised";

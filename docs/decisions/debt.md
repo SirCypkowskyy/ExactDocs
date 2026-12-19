@@ -66,7 +66,9 @@ paydown on develop cannot block the release. When a split moves a listed `builde
 field until that release. When a module is renamed, move its rows in the list to the new path;
 the check reads the base's list at the renamed paths, so that is no added row. After that
 release, delete the list and its rule's name in `ADOPTABLE_RULES` in one change; the test then
-has nothing to check for that rule.
+has nothing to check for that rule. A list deleted before that release leaves the release
+nothing to bound the rule's rows by, so it fails with new debt (see "A checker that finds
+more").
 
 Only the rules named in `ADOPTABLE_RULES` can have a list, and only while the base ledger has
 no row of that rule. A list for any other rule fails the check, so it cannot admit new debt
@@ -127,13 +129,24 @@ rows look like any reviewed row afterwards. The printed list in the job is the r
 paths. The other two sat behind a layer's facade before that rule was adopted (#845 and
 #914 merged before #915).
 
-A rule whose list in `adopted/` is in the change but not in the base admits nothing this
-way. A base whose checker predates a rule finds none of that rule's findings, so against
-main the change's checker would otherwise admit every finding of the rule in main's tree,
-listed or not. The list is the reviewed bound for such a rule, for the rows main has and
-the rows it lacks. Against main the two checkers therefore only add rows of rules main
-already records, such as a later fix to `misplaced-constant`, which develop admitted and
-which main would otherwise refuse as new debt at the release.
+A rule that has no list in the base's `adopted/` and none of whose findings the base's own
+checker reports admits nothing this way (#975). A base whose checker predates a rule finds
+none of that rule's findings, so against main the change's checker would otherwise admit
+every finding of the rule in main's tree. The rule's list in the change is then the
+reviewed bound, for the rows main has and the rows it lacks. Against main the two checkers
+therefore only add rows of rules main already has, by a list or by a finding of its own
+checker, such as a later fix to `misplaced-constant`, which develop admitted and which main
+would otherwise refuse as new debt at the release. Develop keeps its lists, so on develop a
+checker fix admits rows of every rule that has one.
+
+The bound is read from the base, not from the change, so deleting a list too early cannot
+leave the release open. If develop deletes a list and its name in `ADOPTABLE_RULES` before
+main has the rule, develop's own check allows it, but the release then has no list for the
+rule and admits none of its findings in main's tree: every row of the rule is new debt, and
+the release fails until the list and the rule's name are back. A rule renamed in the
+checker, or a fix that finds the first rows of a rule the base's checker reports none of, is
+the same case as a new rule, on develop too: its rows go into a list under `ADOPTABLE_RULES`
+(see "Adding a rule").
 
 So the PR that fixes the checker records the findings it brings back in the ledger, and in
 the rule's list while main lacks the rule. #932 added 19 rows to both. It also dropped the

@@ -1,4 +1,16 @@
 import { useSyncExternalStore } from "react";
+import {
+  DARK_QUERY,
+  DEFAULT_PREFERENCES,
+  FONTS,
+  LEGACY_THEME_KEY,
+  MOTIONS,
+  PREFERENCES_STORAGE_KEY,
+  REDUCED_MOTION_QUERY,
+  SERVER_SNAPSHOT,
+  TEXT_SCALES,
+  THEMES,
+} from "@/shared/config/preferences";
 
 /*
  * Interface preferences (#486, #487): what a person chose about how the UI looks and moves.
@@ -50,33 +62,7 @@ export type Preferences = {
   leaderboard_opt_in: boolean;
 };
 
-const THEMES: readonly Theme[] = ["light", "dark", "system"];
-export const TEXT_SCALES = [90, 100, 110, 125, 150] as const;
 export type TextScale = (typeof TEXT_SCALES)[number];
-const MOTIONS: readonly Motion[] = ["system", "reduced", "full"];
-const FONTS: readonly Font[] = ["default", "hyperlegible", "dyslexic", "system"];
-
-export const DEFAULT_PREFERENCES: Preferences = {
-  theme: "system",
-  contrast: "standard",
-  text_scale: 100,
-  text_spacing: "standard",
-  motion: "system",
-  font: "default",
-  underline_links: false,
-  large_targets: false,
-  language: "system",
-  library_logos: true,
-  leaderboard_opt_in: false,
-};
-
-/** localStorage key; index.html reads the same key before first paint. Kept across sign-outs. */
-export const PREFERENCES_STORAGE_KEY = "exactdocs-preferences";
-/** The key the theme lived under before #486; read once so nobody loses their choice. */
-const LEGACY_THEME_KEY = "exactdocs-theme";
-
-const DARK_QUERY = "(prefers-color-scheme: dark)";
-const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 
 const oneOf = <T>(values: readonly T[], value: unknown, fallback: T): T =>
   values.includes(value as T) ? (value as T) : fallback;
@@ -267,13 +253,8 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-type Snapshot = { prefs: Preferences; resolved: ResolvedTheme; language: Language };
+export type Snapshot = { prefs: Preferences; resolved: ResolvedTheme; language: Language };
 let cached: Snapshot | null = null;
-const SERVER_SNAPSHOT: Snapshot = {
-  prefs: DEFAULT_PREFERENCES,
-  resolved: "light",
-  language: "en",
-};
 
 function snapshot(): Snapshot {
   const prefs = readPreferences();

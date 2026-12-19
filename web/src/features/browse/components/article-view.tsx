@@ -10,11 +10,11 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { Component, Fragment, lazy, type ReactNode, Suspense, useRef, useState } from "react";
+import { trigger } from "@/shared/config/recipes";
 import { HttpError } from "@/shared/lib/http";
 import { common, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Button, buttonVariants } from "@/shared/ui/button";
-import { trigger } from "@/shared/ui/recipes";
 import { VersionStation } from "@/shared/ui/route";
 import { Skeleton as Bar } from "@/shared/ui/skeleton";
 import {
@@ -22,6 +22,7 @@ import {
   articleQueryOptions,
   renamedInVersionQueryOptions,
 } from "../api/browse-queries";
+import { LARGE_ARTICLE, proofLink, proofUnderline, viewToggle } from "../constants";
 import { messages } from "../messages";
 import {
   type Article,
@@ -41,9 +42,6 @@ import { TagEditor } from "./tag-editor";
 const loadMarkdown = () =>
   lazy(() => import("../render/markdown").then((m) => ({ default: m.Markdown })));
 
-/** Past this many characters an article opens as source: parsing it would stall the tab. */
-const LARGE = 400_000;
-
 interface ArticleViewProps {
   owner: string;
   repo: string;
@@ -53,11 +51,6 @@ interface ArticleViewProps {
   tags: string | undefined;
 }
 
-/** A proof link: one underline under the whole label, so "Commit" and the SHA read as one. */
-const external =
-  "group inline-flex min-h-11 items-center gap-1 rounded-md px-1 text-body font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-7";
-const underline =
-  "underline decoration-route/40 underline-offset-4 transition-[text-decoration-color] duration-(--dur-fast) group-hover:decoration-route group-focus-visible:decoration-route";
 const secondary = buttonVariants({ variant: "outline" });
 
 /** A repository path, allowed to break after each slash instead of in the middle of a word. */
@@ -92,15 +85,15 @@ export function CommitLinks({
   return (
     <div className="-ml-1 flex flex-wrap items-center gap-x-4 gap-y-0">
       {file && (
-        <a href={file} target="_blank" rel="noopener noreferrer" className={external}>
-          <span className={underline}>{t.viewFileOn(host)}</span>
+        <a href={file} target="_blank" rel="noopener noreferrer" className={proofLink}>
+          <span className={proofUnderline}>{t.viewFileOn(host)}</span>
           <ArrowUpRight aria-hidden="true" data-icon-motion="out" className="size-3.5" />
           <span className="sr-only">{t.atCommit(shortSha(version.commit_sha))}</span>
         </a>
       )}
       {commit ? (
-        <a href={commit} target="_blank" rel="noopener noreferrer" className={external}>
-          <span className={underline}>
+        <a href={commit} target="_blank" rel="noopener noreferrer" className={proofLink}>
+          <span className={proofUnderline}>
             {t.commit} <code className="font-mono">{shortSha(version.commit_sha)}</code>
           </span>
           <ArrowUpRight aria-hidden="true" data-icon-motion="out" className="size-3.5" />
@@ -220,9 +213,6 @@ function NotInVersion({
   );
 }
 
-const toggle =
-  "inline-flex h-11 min-w-20 items-center justify-center gap-1.5 rounded-[5px] px-3 text-body font-medium outline-none transition-[background-color,color,scale] duration-(--dur-fast) ease-(--ease-out) motion-safe:active:scale-[0.97] focus-visible:ring-2 focus-visible:ring-ring lg:h-7";
-
 type View = "rendered" | "source";
 
 /** Rendered text or the file as stored: the source is always one click away. */
@@ -237,7 +227,7 @@ function ViewToggle({ view, onChange }: { view: View; onChange: (view: View) => 
           type="button"
           aria-pressed={view === v}
           onClick={() => onChange(v)}
-          className={`${toggle} cursor-pointer ${
+          className={`${viewToggle} cursor-pointer ${
             view === v
               ? "bg-background text-foreground shadow-xs ring-1 ring-border"
               : "text-muted-foreground can-hover:hover:text-foreground"
@@ -426,7 +416,7 @@ function Body({
   movedFrom: string | undefined;
 }) {
   const t = useMessages(messages).article;
-  const large = article.content.length > LARGE;
+  const large = article.content.length > LARGE_ARTICLE;
   const [view, setView] = useState<View>(large ? "source" : "rendered");
   const text = useRef<HTMLElement>(null);
   const contents = {

@@ -12,6 +12,10 @@
     {
       "file": "src/shared/ui/**",
       "exports": ["*"]
+    },
+    {
+      "file": "src/shared/config/recipes.ts",
+      "exports": ["*"]
     }
   ],
   "ignoreDependencies": ["@tanstack/react-query-devtools"],

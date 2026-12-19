@@ -292,7 +292,7 @@ components:
 
 The web UI's visual language: the tokens and components every screen is built from, and when to
 use each one. Tokens live in `src/app/styles.css`. Components live in `src/shared/ui/` (shadcn/ui
-on Radix, restyled to these tokens). The class recipes live in `src/shared/ui/recipes.ts`. A screen
+on Radix, restyled to these tokens). The class recipes live in `src/shared/config/recipes.ts`. A screen
 uses these names only: no raw colours, no one-off sizes or durations. If something is missing, add
 it here and to the tokens first. The frontmatter above is normative for values (light theme; the
 dark theme's counterparts are in `.impeccable/design.json` under `darkTheme` and in `styles.css`);

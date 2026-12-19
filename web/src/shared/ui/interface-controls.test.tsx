@@ -1,13 +1,8 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  applyPreferences,
-  DEFAULT_PREFERENCES,
-  PREFERENCES_STORAGE_KEY,
-  readPreferences,
-  setPreferences,
-} from "@/shared/lib/preferences";
+import { DEFAULT_PREFERENCES, PREFERENCES_STORAGE_KEY } from "@/shared/config/preferences";
+import { applyPreferences, readPreferences, setPreferences } from "@/shared/lib/preferences";
 import { TestRouter } from "@/shared/lib/test-router";
 import indexHtml from "../../../index.html?raw";
 import { InterfaceMenu, LanguageMenu, TextSizeControl, ThemeButton } from "./interface-controls";

@@ -2,12 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, Plus, X } from "lucide-react";
 import { type FormEvent, type ReactNode, useCallback, useRef, useState } from "react";
 import { toast } from "sonner";
+import { EMPTY_CREDENTIAL } from "@/shared/config/credentials";
 import {
   type Credential,
   type CredentialDraft,
   credentialKindFor,
   credentialOf,
-  EMPTY_CREDENTIAL,
   validateCredential,
 } from "@/shared/lib/credentials";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";

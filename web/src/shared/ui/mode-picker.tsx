@@ -1,9 +1,10 @@
 import { ExternalLink, Info } from "lucide-react";
 import { useId } from "react";
+import { MODE_GUIDES } from "@/shared/config/retrieval-modes";
+import { modeBox, modeRow } from "@/shared/config/ui";
 import { useMessages } from "@/shared/lib/i18n";
 import {
   disabledReason,
-  MODE_GUIDES,
   type ModeStatus,
   modeHelp,
   modeWords,
@@ -59,9 +60,6 @@ type Multiple = Shared & {
   locked?: Partial<Record<RetrievalMode, string>> | undefined;
 };
 
-const row = "flex items-start gap-3 py-2.5";
-const box = "mt-0.5 size-4 flex-none accent-primary";
-
 export function ModePicker(props: Single | Multiple) {
   const { legend, hint, error, modes, readOnly, offReason, className } = props;
   const firstId = props.id;
@@ -94,7 +92,7 @@ export function ModePicker(props: Single | Multiple) {
       )}
       <ul className="mt-2 divide-y divide-rule rounded-lg border border-border px-4">
         {!props.multiple && (
-          <li className={row}>
+          <li className={modeRow}>
             <label
               className={cn("flex min-w-0 flex-1 items-start gap-3", !readOnly && "cursor-pointer")}
             >
@@ -107,7 +105,7 @@ export function ModePicker(props: Single | Multiple) {
                 aria-labelledby={`${id}-inherit-name`}
                 aria-describedby={props.inherit.hint ? `${id}-inherit-hint` : undefined}
                 onChange={() => !readOnly && props.onChange("")}
-                className={cn(box, readOnly ? "cursor-not-allowed" : "cursor-pointer")}
+                className={cn(modeBox, readOnly ? "cursor-not-allowed" : "cursor-pointer")}
               />
               <span className="min-w-0">
                 <span id={`${id}-inherit-name`} className="block text-body font-medium">
@@ -135,7 +133,7 @@ export function ModePicker(props: Single | Multiple) {
           const fixed = readOnly || lock !== undefined || (reason !== undefined && !isChosen);
           const note = reason ?? lock;
           return (
-            <li key={mode} className={row}>
+            <li key={mode} className={modeRow}>
               <label
                 className={cn(
                   "flex min-w-0 flex-1 items-start gap-3",
@@ -153,7 +151,7 @@ export function ModePicker(props: Single | Multiple) {
                   aria-labelledby={`${id}-${mode}-name`}
                   aria-describedby={`${id}-${mode}-does${note ? ` ${id}-${mode}-note` : ""}`}
                   onChange={() => !fixed && pick(mode)}
-                  className={cn(box, fixed ? "cursor-not-allowed" : "cursor-pointer")}
+                  className={cn(modeBox, fixed ? "cursor-not-allowed" : "cursor-pointer")}
                 />
                 <span className={cn("min-w-0", reason && "text-muted-foreground")}>
                   <span className="flex flex-wrap items-baseline gap-x-2">

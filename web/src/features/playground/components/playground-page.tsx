@@ -12,11 +12,10 @@ import {
   answerAvailabilityQueryOptions,
   playgroundLibrariesQueryOptions,
 } from "../api/playground-queries";
+import { AGENT, PLAYGROUND_MODES } from "../constants";
 import { playgroundHelp } from "../help";
 import { messages } from "../messages";
 import {
-  AGENT,
-  PLAYGROUND_MODES,
   type PlaygroundChoice,
   type PlaygroundMode,
   type PlaygroundRun,

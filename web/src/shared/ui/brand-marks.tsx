@@ -1,5 +1,6 @@
 import { KeyRound } from "lucide-react";
 import { type ComponentProps, useState } from "react";
+import { BRAND_MARK_SIZES } from "@/shared/config/ui";
 import { cn } from "@/shared/lib/utils";
 
 /*
@@ -67,7 +68,7 @@ function GitHubMark(props: SvgProps) {
   );
 }
 
-const BRAND_MARKS: Record<BrandIcon, (props: SvgProps) => React.ReactNode> = {
+const brandMarks: Record<BrandIcon, (props: SvgProps) => React.ReactNode> = {
   google: GoogleMark,
   microsoft: MicrosoftMark,
   discord: DiscordMark,
@@ -76,13 +77,11 @@ const BRAND_MARKS: Record<BrandIcon, (props: SvgProps) => React.ReactNode> = {
 
 /** True for a provider whose mark the UI ships (the sign-in page lists these first). */
 export const isBrandIcon = (icon: unknown): icon is BrandIcon =>
-  typeof icon === "string" && Object.hasOwn(BRAND_MARKS, icon);
+  typeof icon === "string" && Object.hasOwn(brandMarks, icon);
 
 /** Only a path on this server is loaded: the page never asks another origin for an image. */
 const sameOrigin = (url: string | null | undefined): url is string =>
   typeof url === "string" && url.startsWith("/") && !url.startsWith("//") && !url.includes("\\");
-
-const SIZES = { sm: "size-4", md: "size-5" } as const;
 
 /**
  * A provider's mark: its built-in brand (`icon`), else the operator's icon from this server
@@ -97,13 +96,13 @@ export function ProviderMark({
 }: {
   icon?: string | null | undefined;
   iconUrl?: string | null | undefined;
-  size?: keyof typeof SIZES;
+  size?: keyof typeof BRAND_MARK_SIZES;
   className?: string;
 }) {
   const [broken, setBroken] = useState<string>();
-  const box = cn(SIZES[size], "shrink-0", className);
+  const box = cn(BRAND_MARK_SIZES[size], "shrink-0", className);
   if (isBrandIcon(icon)) {
-    const Mark = BRAND_MARKS[icon];
+    const Mark = brandMarks[icon];
     return <Mark data-brand={icon} className={box} />;
   }
   if (sameOrigin(iconUrl) && broken !== iconUrl) {
