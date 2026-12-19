@@ -1,16 +1,6 @@
 import { parseTags } from "@/shared/lib/tags";
-import type { TableConfig, TableSearch } from "@/shared/ui/data-table/table-search";
+import type { TableSearch } from "@/shared/ui/data-table/table-search";
 import type { BrowseSearch } from "./browse";
-
-/** The fields `GET .../articles` sorts by. */
-export const ARTICLE_SORTS = ["path", "title", "size"] as const;
-
-/** The articles table (DataTable v2): sorted by path unless the URL says otherwise. */
-export const ARTICLES_TABLE: TableConfig = {
-  id: "articles",
-  sortFields: ARTICLE_SORTS,
-  defaultSort: "path",
-};
 
 /**
  * The table's view, read from the library page's URL. The page's `q` is the version's search

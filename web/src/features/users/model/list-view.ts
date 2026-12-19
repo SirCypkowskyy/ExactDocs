@@ -1,24 +1,11 @@
 import {
   parseFacet,
   parseTableSearch,
-  type TableConfig,
   type TableSearch,
 } from "@/shared/ui/data-table/table-search";
+import { PROVIDER_NAME, USER_ROLES, USER_STATUSES, USERS_TABLE } from "../constants";
 
-/** The users table's view state: what the URL holds and what `GET /v1/users` is asked for. */
-export const USER_ROLES = ["admin", "user"] as const;
-export const USER_STATUSES = ["active", "disabled"] as const;
-/** The `provider` filter's value for an account that signs in with a password. */
-export const PASSWORD = "password";
-/** A sign-in provider's name, as the server allows it (`password` is never one). */
-const PROVIDER_NAME = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
-
-/** The users table (DataTable v2): sorted by the API's fields, oldest first as the API does. */
-export const USERS_TABLE: TableConfig = {
-  id: "users",
-  sortFields: ["username", "role", "created_at", "last_active_at", "token_count"],
-  defaultSort: "created_at",
-};
+/* The users table's view state: what the URL holds and what `GET /v1/users` is asked for. */
 
 export interface UsersView extends TableSearch {
   role?: (typeof USER_ROLES)[number][] | undefined;

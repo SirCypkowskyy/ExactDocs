@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Route, Trash2 } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { card } from "@/shared/config/recipes";
 import { HttpError } from "@/shared/lib/http";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { modeHelp, modeWords, type RetrievalMode } from "@/shared/lib/retrieval-modes";
@@ -25,10 +26,9 @@ import {
   saveModeRule,
   setAccountMode,
 } from "../api/modes";
+import { NEW_RULE } from "../constants";
 import { messages } from "../messages";
 import { explainAiError } from "../model/ai";
-
-const card = "rounded-lg border border-border bg-raised";
 
 /** A refusal with words of its own (a mode not allowed, a configured rule): the server's. */
 function explainModeError(error: unknown, language: "en" | "pl"): string {
@@ -109,8 +109,7 @@ export function AccountModeSettings() {
   );
 }
 
-type Draft = { kind: ModeRuleKind; subject: string; modes: RetrievalMode[] };
-const NEW_RULE: Draft = { kind: "group", subject: "", modes: ["bm25"] };
+export type Draft = { kind: ModeRuleKind; subject: string; modes: RetrievalMode[] };
 
 type Words = (typeof messages)["en"]["modes"];
 

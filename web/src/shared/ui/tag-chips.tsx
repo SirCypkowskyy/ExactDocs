@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { TAG_SKELETON_WIDTHS } from "@/shared/config/ui";
 import { useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -20,8 +21,6 @@ interface TagChipsProps {
   /** Keep the label row one fixed height, so `trailing` appearing never moves the chips. */
   fixedRow?: boolean;
 }
-
-const SKELETON = ["w-14", "w-10", "w-16"];
 
 /**
  * The tag filter: one toggle `Tag` per tag, selected ones first so a filter can always be undone.
@@ -61,7 +60,7 @@ export function TagChips({
       {/* Padding inside the scroller keeps the focus and pressed rings from being clipped. */}
       <div className="-mx-4 -my-0.5 flex gap-1.5 overflow-x-auto px-4 py-0.5 sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0">
         {loading
-          ? SKELETON.map((w) => (
+          ? TAG_SKELETON_WIDTHS.map((w) => (
               <Skeleton key={w} className={`h-11 shrink-0 rounded-full fine:h-8 ${w}`} />
             ))
           : shown.map((tag) => {

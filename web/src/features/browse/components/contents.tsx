@@ -3,6 +3,7 @@ import { ChevronRight } from "lucide-react";
 import { type RefObject, useEffect, useState } from "react";
 import { useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
+import { HEADING_SELECTOR } from "../constants";
 import { messages } from "../messages";
 
 /*
@@ -17,10 +18,8 @@ interface Heading {
   level: 2 | 3;
 }
 
-const SELECTOR = ".doc > .doc-h2[id]:not([hidden]), .doc > .doc-h3[id]:not([hidden])";
-
 function read(root: HTMLElement): Heading[] {
-  return [...root.querySelectorAll<HTMLElement>(SELECTOR)].map((el) => ({
+  return [...root.querySelectorAll<HTMLElement>(HEADING_SELECTOR)].map((el) => ({
     anchor: el.id.replace(/^doc-/, ""),
     // The heading's own "#" link is not part of its name.
     text: [...el.childNodes]

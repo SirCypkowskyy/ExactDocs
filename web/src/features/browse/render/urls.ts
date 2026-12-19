@@ -1,4 +1,5 @@
 import { API_BASE_URL } from "@/shared/config/env";
+import { BLOB, RAW } from "../constants";
 import { repoWebUrl } from "../model/browse";
 
 /** Resolve `href` against the article's folder; a repository path, or undefined when it leaves the repository. */
@@ -34,20 +35,6 @@ const clean = (path: string) =>
   !/[\0\\]/.test(path) && path.split("/").every((p) => p !== "" && p !== "." && p !== "..");
 
 const encode = (path: string) => path.split("/").map(encodeURIComponent).join("/");
-
-// Where the host serves a file's bytes, and its page, at a commit.
-const RAW = {
-  github: "raw",
-  gitlab: "-/raw",
-  bitbucket: "raw",
-  gitea: "raw/commit",
-} as const;
-const BLOB = {
-  github: "blob",
-  gitlab: "-/blob",
-  bitbucket: "src",
-  gitea: "src/commit",
-} as const;
 
 type Kind = keyof typeof RAW;
 const known = (host: string): host is Kind => Object.hasOwn(RAW, host);

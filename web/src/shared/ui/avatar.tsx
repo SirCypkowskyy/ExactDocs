@@ -1,4 +1,5 @@
 import { Avatar as A } from "radix-ui";
+import { AVATAR_SIZES } from "@/shared/config/ui";
 import { cn } from "@/shared/lib/utils";
 
 /*
@@ -18,18 +19,13 @@ export function initials(name: string): string {
   return (letters || "?").toUpperCase();
 }
 
-const SIZES = {
-  md: "size-6 text-small",
-  lg: "size-8 text-small",
-} as const;
-
 export function Avatar({
   name,
   size = "md",
   className,
 }: {
   name: string;
-  size?: keyof typeof SIZES;
+  size?: keyof typeof AVATAR_SIZES;
   className?: string;
 }) {
   return (
@@ -38,7 +34,7 @@ export function Avatar({
       aria-hidden="true"
       className={cn(
         "relative inline-flex flex-none overflow-hidden rounded-full select-none",
-        SIZES[size],
+        AVATAR_SIZES[size],
         className,
       )}
     >

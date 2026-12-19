@@ -1,18 +1,13 @@
 import { Pin } from "lucide-react";
+import { STATE_LOOKS } from "@/shared/config/data-table";
 import { usePhoneLayout } from "@/shared/lib/use-media-query";
-import {
-  Count,
-  LibraryCell,
-  RelativeTime,
-  STATE_LOOKS,
-  VersionCell,
-} from "@/shared/ui/data-table/cells";
+import { Count, LibraryCell, RelativeTime, VersionCell } from "@/shared/ui/data-table/cells";
 import type { ColumnDef } from "@/shared/ui/data-table/features";
 import type { TableFilter } from "@/shared/ui/data-table/use-data-table";
 import { Tooltip } from "@/shared/ui/tooltip";
+import { AI_CHOICES, IMPORTED_WITHIN, SYNC_STATES, VERSION_CHOICES } from "../constants";
 import type { listMessages } from "../messages/list";
 import type { Library } from "../model/library";
-import { AI_CHOICES, IMPORTED_WITHIN, SYNC_STATES, VERSION_CHOICES } from "../model/list-view";
 import { SyncCell } from "./sync-status";
 
 /** The libraries table's columns and filters (blocks-map §2.3, "Libraries"). */

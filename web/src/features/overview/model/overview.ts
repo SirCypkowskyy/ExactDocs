@@ -1,4 +1,7 @@
+import { BUDGET_NEAR } from "@/shared/config/ai-queries";
+import { DAY_MS } from "@/shared/config/time";
 import type { components } from "@/shared/lib/api-schema";
+import { DEFAULT_DAYS, JOB_STATES, OVERVIEW_DAYS } from "../constants";
 
 /*
  * The instance overview for operators (blocks-map §5.2): what the API answers, and the pure
@@ -14,11 +17,7 @@ type Budget = components["schemas"]["BudgetOut"];
 export type LibrarySummary = components["schemas"]["LibrarySummary"];
 export type LibraryList = components["schemas"]["LibraryList"];
 
-/** The chart ranges the page offers, in days. */
-export const OVERVIEW_DAYS = [7, 30, 90] as const;
 export type OverviewDays = (typeof OVERVIEW_DAYS)[number];
-/** The range shown when the URL names none (it is never written to the URL). */
-const DEFAULT_DAYS: OverviewDays = 30;
 
 /** The page's view in the URL: `days=7|90` (30 is the default and left out). */
 interface OverviewView {
@@ -37,8 +36,6 @@ export function parseOverviewView(search: Record<string, unknown>): OverviewView
 
 export const daysOf = (view: OverviewView): OverviewDays => view.days ?? DEFAULT_DAYS;
 
-const DAY_MS = 86_400_000;
-
 /** The UTC day of a moment, as the API writes it. */
 const utcDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
@@ -48,7 +45,6 @@ export const firstDayOf = (days: number, now: number): string => utcDay(now - (d
 /** One bar group of a chart: the day and a count per series. */
 export type ChartRow = { day: string } & Record<string, number | string>;
 
-export const JOB_STATES = ["succeeded", "failed", "running", "queued", "cancelled"] as const;
 export type JobState = (typeof JOB_STATES)[number];
 
 /** Jobs queued per day, by the state they are in now. */
@@ -115,9 +111,6 @@ function budgetUsed(b: Budget): number {
   if (b.tokens_limit) shares.push(1 - (b.tokens_left ?? 0) / b.tokens_limit);
   return Math.min(100, Math.round(Math.max(0, ...shares) * 100));
 }
-
-/** A budget counts as near its ceiling from this share of it on (as on the AI page). */
-export const BUDGET_NEAR = 80;
 
 export interface BudgetAlert {
   scope: ScopeUsage["scope"];

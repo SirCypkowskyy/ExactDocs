@@ -1,9 +1,7 @@
 import { API_BASE_URL } from "@/shared/config/env";
 import { HttpError } from "@/shared/lib/http";
+import { STREAM_ENDED } from "../constants";
 import type { AnswerProgress, AnswerResult } from "../model/playground";
-
-/** The code of the error thrown when the stream closes before its `answer` event. */
-export const STREAM_ENDED = "stream_ended";
 
 interface ProgressEvent {
   tool_calls: number;

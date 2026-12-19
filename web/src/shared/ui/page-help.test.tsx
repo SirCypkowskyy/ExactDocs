@@ -2,9 +2,10 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { LibraryBig, Plus, Search } from "lucide-react";
 import { afterEach, describe, expect, it } from "vitest";
+import { DOCS_URL } from "@/shared/config/ui";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { Page, PageHeader } from "./page";
-import { DOCS_URL, guideUrl, type HelpTopic } from "./page-help";
+import { guideUrl, type HelpTopic } from "./page-help";
 
 afterEach(() => resetPreferences());
 

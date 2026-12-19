@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { DISMISSED_KEY } from "../constants";
 
 /*
  * Dismissals last for the browser session (blocks-map §1: "Dismiss, for the session"): kept in
@@ -8,7 +9,6 @@ import { useState } from "react";
  * again at once. Storage may be missing or refuse (private modes, a full quota): the notice then
  * stays away until a reload.
  */
-const STORAGE_KEY = "exactdocs-dismissed-notices";
 
 const lasting = (key: string) => key.startsWith("release:");
 const session = () => sessionStorage;
@@ -16,7 +16,7 @@ const local = () => localStorage;
 
 function read(store: () => Storage): readonly string[] {
   try {
-    const parsed: unknown = JSON.parse(store().getItem(STORAGE_KEY) ?? "[]");
+    const parsed: unknown = JSON.parse(store().getItem(DISMISSED_KEY) ?? "[]");
     return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === "string") : [];
   } catch {
     return [];
@@ -25,7 +25,7 @@ function read(store: () => Storage): readonly string[] {
 
 function write(store: () => Storage, keys: readonly string[]) {
   try {
-    store().setItem(STORAGE_KEY, JSON.stringify(keys));
+    store().setItem(DISMISSED_KEY, JSON.stringify(keys));
   } catch {
     // Kept in memory for this page only.
   }

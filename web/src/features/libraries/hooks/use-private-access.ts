@@ -1,10 +1,10 @@
 import { useState } from "react";
+import { EMPTY_CREDENTIAL } from "@/shared/config/credentials";
 import {
   type Credential,
   type CredentialDraft,
   credentialKindFor,
   credentialOf,
-  EMPTY_CREDENTIAL,
   validateCredential,
 } from "@/shared/lib/credentials";
 import { type Language, useLanguage, useMessages } from "@/shared/lib/i18n";

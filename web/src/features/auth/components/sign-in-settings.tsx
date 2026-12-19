@@ -2,23 +2,23 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, Info, KeyRound } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/shared/config/identity";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { Section } from "@/shared/ui/page";
 import { changePassword, sessionQueryOptions } from "../api/session-query";
+import { HIDDEN_PASSWORDS, PASSWORD_ALERT_ID, PASSWORD_FIELDS } from "../constants";
 import { useSession } from "../hooks/use-session";
 import { messages } from "../messages";
 import {
   explainPasswordError,
-  PASSWORD_FIELDS,
   type PasswordErrors,
   type PasswordField,
   signInMethodNote,
   validatePasswordChange,
   withoutPassword,
 } from "../model/password";
-import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "../model/session";
 import { focusField } from "./focus-field";
 import { LinkedProviders } from "./linked-providers";
 import { PasswordInput } from "./password-input";
@@ -28,9 +28,7 @@ import { PasswordInput } from "./password-input";
  * subject: the password, then the linked sign-in providers.
  */
 
-const ALERT_ID = "password-alert";
 const inputId = (field: PasswordField) => `password-${field}`;
-const HIDDEN: Record<PasswordField, boolean> = { current: false, next: false, confirm: false };
 
 export function SignInSettings({
   linked,
@@ -100,7 +98,7 @@ function PasswordForm({ onExternal }: { onExternal: () => void }) {
   const [invalid, setInvalid] = useState<PasswordErrors>({});
   // The failure itself, so its words follow the language if it changes meanwhile.
   const [failure, setFailure] = useState<{ error: unknown }>();
-  const [shown, setShown] = useState(HIDDEN);
+  const [shown, setShown] = useState(HIDDEN_PASSWORDS);
   const [changed, setChanged] = useState(false);
   const change = useMutation({
     mutationFn: changePassword,
@@ -137,7 +135,7 @@ function PasswordForm({ onExternal }: { onExternal: () => void }) {
       {
         onSuccess: () => {
           form.current?.reset();
-          setShown(HIDDEN);
+          setShown(HIDDEN_PASSWORDS);
           setChanged(true);
           toast.success(t.toast, {
             description: t.toastHint,
@@ -167,7 +165,7 @@ function PasswordForm({ onExternal }: { onExternal: () => void }) {
 
   return (
     <form ref={form} onSubmit={submit} noValidate className="max-w-md">
-      <FormAlert id={ALERT_ID} message={problem.message} link={problem.link} />
+      <FormAlert id={PASSWORD_ALERT_ID} message={problem.message} link={problem.link} />
       <div className="flex flex-col gap-5">
         <PasswordInput {...box("current")} autoComplete="current-password" />
         <PasswordInput

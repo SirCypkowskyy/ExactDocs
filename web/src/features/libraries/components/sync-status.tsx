@@ -15,6 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { jobQueryOptions, librariesKeys } from "../api/libraries-query";
 import { reimportVersion } from "../api/reimport";
+import { mutedInk, SKIPPED_SHOWN } from "../constants";
 import { SyncContext } from "../hooks/sync-context";
 import type { SyncState } from "../hooks/use-libraries";
 import { listMessages } from "../messages/list";
@@ -26,8 +27,6 @@ import { CancelJob } from "./cancel-job";
  * badge. A failed sync opens its details (the reason, the skipped files, the way to fix it) in a
  * popover from the badge, so the row keeps its height.
  */
-
-const SKIPPED_SHOWN = 5;
 
 function SkippedFiles({ job }: { job: LatestJob }) {
   const t = useMessages(listMessages).failure;
@@ -206,8 +205,6 @@ function Running({ job }: { job: LatestJob }) {
   );
 }
 
-const muted = "text-muted-foreground";
-
 /** A library's sync state in its row (the Sync column). */
 export function SyncCell({ library }: { library: string }) {
   const t = useMessages(listMessages).sync;
@@ -220,7 +217,7 @@ export function SyncCell({ library }: { library: string }) {
         <span className="sr-only">{t.checking}</span>
       </>
     ) : (
-      <span className={muted}>
+      <span className={mutedInk}>
         <span aria-hidden="true">–</span>
         <span className="sr-only">{t.unavailable}</span>
       </span>
@@ -228,7 +225,7 @@ export function SyncCell({ library }: { library: string }) {
   }
   switch (sync.kind) {
     case "none":
-      return <span className={muted}>{t.none}</span>;
+      return <span className={mutedInk}>{t.none}</span>;
     case "running":
       return <Running job={sync.job} />;
     case "failed":

@@ -1,17 +1,8 @@
 import { useMessages } from "@/shared/lib/i18n";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { Skeleton as Bar } from "@/shared/ui/skeleton";
+import { skeletonRows, skeletonTree } from "../constants";
 import { messages } from "../messages";
-
-const tree = [
-  ["a", "w-28", 0],
-  ["b", "w-40", 1],
-  ["c", "w-32", 1],
-  ["d", "w-36", 2],
-  ["e", "w-24", 0],
-  ["f", "w-44", 1],
-] as const;
-const rows = ["a", "b", "c", "d", "e"];
 
 /**
  * The library page's final layout with grey bars where the values will be (route
@@ -60,7 +51,7 @@ export function BrowseSkeleton() {
             ))}
           </div>
           <ul className="space-y-1 max-lg:hidden">
-            {tree.map(([id, w, depth]) => (
+            {skeletonTree.map(([id, w, depth]) => (
               <li
                 key={id}
                 className="flex h-8 items-center gap-2"
@@ -85,7 +76,7 @@ export function BrowseSkeleton() {
             <Bar className="mb-4 h-6 w-32" />
             <Bar className="mb-4 h-11 w-full max-w-md fine:h-9" />
             <div className="rounded-lg border border-border">
-              {rows.map((id) => (
+              {skeletonRows.map((id) => (
                 <div
                   key={id}
                   className="flex items-center gap-6 border-b border-rule px-3 py-3 last:border-b-0"

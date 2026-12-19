@@ -1,6 +1,6 @@
 import type * as React from "react";
+import { pill, pillTone } from "@/shared/config/recipes";
 import { cn } from "@/shared/lib/utils";
-import { pill, pillTone } from "./recipes";
 
 /*
  * Badge (shadcn/ui's badge, MIT, rebuilt on the `pill` recipe): a status or a kind beside a value

@@ -6,10 +6,13 @@ import {
   hasPassphrase,
   hostKeyChanged,
   normalizeKey,
-  PASSPHRASE,
   refusedCredential,
   validateCredential,
 } from "./credentials";
+
+/** The English sentence for a key with a passphrase. */
+const PASSPHRASE =
+  "This key has a passphrase, and ExactDocs can't type it. Use a deploy key without one.";
 
 // Not a real key: the shape is all that matters here.
 const BODY = "QUJDREVGR0hJSktMTU5PUFFS".repeat(8);
