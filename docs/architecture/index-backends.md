@@ -89,7 +89,8 @@ The domain wraps the ports so that the use cases see the ports they always did:
 
 ### Keeping backends in step
 
-`ExternalIndexes` keeps the backends in step:
+`ExternalIndexes` keeps the backends in step, and `ExternalUpkeep` checks and rebuilds them
+from the database (*Drift* and *Rebuild* below):
 
 | Event | What the backends get |
 |---|---|
