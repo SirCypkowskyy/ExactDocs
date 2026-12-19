@@ -224,6 +224,22 @@ With the split, no builder row rises. The split's own `ports/driven/__init__.py`
 names from the subpackages `_ai/` and `_indexes/`, which the `deep-reexport` rule reports; #881
 has to settle that layout.
 
+#881 settled it: `ports/driven/__init__.py` imports only from its direct children, and each of
+`_ai/` and `_indexes/` re-exports its own modules. Measured on develop at 04e0c461, before and
+with the split, every builder that names a port stays at or under 15 origins. Five rise, because
+the ports they name now come from more than one module:
+
+| Builder | Origins before | Origins with the split |
+|---|---|---|
+| `built_pipelines` | 12 | 13 |
+| `model_providers` in `_retrieval_inputs.py` | 6 | 8 |
+| `Generation.build` in `bootstrap/_wire/generation.py` | 8 | 9 |
+| `AiModels`' methods in `bootstrap/ai/models.py` | 11 to 12 | 12 to 13 |
+| `AiRuntime.model_factory` in `bootstrap/ai/runtime.py` | 4 | 5 |
+
+`RetrievalModule.build` and `Foundation.build` stay at 14, `ReadSide.build` at 13 and
+`Container.build` at 19, and no other builder that names a port changes.
+
 ## Consequences
 
 - Callers name records: `RetrievalModule.build(catalog=CatalogReads(...), stores=IndexStores(...),
