@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 import type { components } from "@/shared/lib/api-schema";
 import { defineMessages } from "@/shared/lib/i18n";
+import { ROLE_GENITIVE, ROLE_INSTRUMENTAL, ROLE_LOWER, ROLE_NOMINATIVE } from "./constants";
 
 /*
  * The sharing slice's strings: the grants table, the share, transfer and remove dialogs, and the
  * sentences that explain a refusal. Usernames, group names and server details stay as they are.
  */
 
-type Role = components["schemas"]["LibraryRole"];
+export type Role = components["schemas"]["LibraryRole"];
 type Kind = "user" | "group";
 /** Whom a sentence names: a user by name, a group as "the group …". */
 interface Who {
@@ -15,12 +16,6 @@ interface Who {
   subject: string;
 }
 
-const ROLE_LOWER: Record<Role, string> = {
-  viewer: "viewer",
-  contributor: "contributor",
-  admin: "admin",
-  creator: "creator",
-};
 const roleLowerEn = (role: Role) => ROLE_LOWER[role];
 /** "a viewer", "an admin". */
 const articleEn = (role: Role) => {
@@ -31,26 +26,6 @@ const whoEn = (w: Who) => (w.kind === "group" ? `the group ${w.subject}` : w.sub
 /** `who` at the start of a sentence: a username keeps its letter case. */
 const whoFirstEn = (w: Who) => (w.kind === "group" ? `The group ${w.subject}` : w.subject);
 
-/** Polish: "zmień rolę na: czytelnik" (nominative). */
-const ROLE_NOMINATIVE: Record<Role, string> = {
-  viewer: "czytelnik",
-  contributor: "współtwórca",
-  admin: "administrator",
-  creator: "twórca",
-};
-/** Polish: "jest teraz czytelnikiem" (instrumental), "traci rolę czytelnika" (genitive). */
-const ROLE_INSTRUMENTAL: Record<Role, string> = {
-  viewer: "czytelnikiem",
-  contributor: "współtwórcą",
-  admin: "administratorem",
-  creator: "twórcą",
-};
-const ROLE_GENITIVE: Record<Role, string> = {
-  viewer: "czytelnika",
-  contributor: "współtwórcy",
-  admin: "administratora",
-  creator: "twórcy",
-};
 const rolePl = (forms: Record<Role, string>, role: Role) => forms[role];
 /** "Grupa corp:docs" / "bob" at the start of a sentence. */
 const whoFirstPl = (w: Who) => (w.kind === "group" ? `Grupa ${w.subject}` : w.subject);

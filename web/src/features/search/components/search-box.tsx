@@ -1,17 +1,15 @@
 import { Search, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useEffectEvent, useRef, useState } from "react";
+import { MAX_QUERY } from "@/shared/config/search-query";
 import { common, useMessages } from "@/shared/lib/i18n";
-import { MAX_QUERY, normalizeQuery } from "@/shared/lib/search-query";
+import { normalizeQuery } from "@/shared/lib/search-query";
 import { parseTags } from "@/shared/lib/tags";
 import { IconButton } from "@/shared/ui/button";
+import { DEBOUNCE_MS, INPUT_ID, RESULTS_ID } from "../constants";
 import { useSearchNav } from "../hooks/use-search-nav";
 import { messages } from "../messages";
 import type { SearchContext } from "../model/context";
 import { SearchTags } from "./search-tags";
-
-export const INPUT_ID = "search-input";
-export const RESULTS_ID = "search-results";
-const DEBOUNCE_MS = 300;
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement &&

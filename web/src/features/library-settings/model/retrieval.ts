@@ -1,62 +1,35 @@
 import type { AiProvider, AiRole, ThinkingLevel } from "@/shared/lib/ai-queries";
 import type { components } from "@/shared/lib/api-schema";
 import { currentLanguage, type Language, messagesFor } from "@/shared/lib/i18n";
+import {
+  BUDGET_FIELDS,
+  FALLBACKS,
+  MAX_TOP_N,
+  MODE_ROLES,
+  MODE_STEPS,
+  OVERRIDABLE,
+  RERANK_ROLE,
+} from "../constants";
 import { retrievalMessages } from "../messages/retrieval";
 
 export type LibraryRetrieval = components["schemas"]["LibraryRetrievalOut"];
 export type LibraryRetrievalBody = components["schemas"]["LibraryRetrievalIn"];
 type Budgets = components["schemas"]["LibraryBudgets"];
 type RetrievalMode = components["schemas"]["RetrievalMode"];
-type ModelRole = components["schemas"]["ModelRole"];
-type FallbackReason = components["schemas"]["FallbackReason"];
+export type ModelRole = components["schemas"]["ModelRole"];
+export type FallbackReason = components["schemas"]["FallbackReason"];
 export type RerankWith = components["schemas"]["RerankWith"];
-
-/** The ways a library's searches may be reranked; their labels are in `messages/retrieval`. */
-export const RERANK_WITH: readonly RerankWith[] = ["cross_encoder", "judge"];
 
 export type RepoGuidance = components["schemas"]["RepoGuidance"];
 
-/** What the repository's AGENTS.md / CLAUDE.md do for the agent, in the order of trust. */
-export const REPO_GUIDANCE: readonly RepoGuidance[] = ["off", "notes", "trusted"];
-
-/** The roles a library may override. Never the embedding model: one per instance. */
-export const OVERRIDABLE = ["llm", "judge", "reranker"] as const;
 export type OverridableRole = (typeof OVERRIDABLE)[number];
 
 type Words = (typeof retrievalMessages)[Language];
-type Step = Exclude<keyof Words["steps"], "reranker" | "judge">;
+export type Step = Exclude<keyof Words["steps"], "reranker" | "judge">;
 
-/** What each mode does, in the order a search runs it; the words are in `messages/retrieval`. */
-const MODE_STEPS: Record<RetrievalMode, readonly Step[]> = {
-  bm25: ["keyword"],
-  vector: ["vector"],
-  hybrid: ["keyword", "vector", "merged"],
-  hybrid_hyde: ["hyde", "keyword", "vector", "merged"],
-  agentic: ["agentBrowses", "agentChecked"],
-};
-
-/** The model roles each mode's pipeline calls; the reranker is a stage of its own. */
-const MODE_ROLES: Record<RetrievalMode, readonly ModelRole[]> = {
-  bm25: [],
-  vector: ["embedding"],
-  hybrid: ["embedding"],
-  hybrid_hyde: ["embedding", "llm"],
-  agentic: ["llm"],
-};
-
-/** The fallbacks said in words of their own; any other is named by its code. */
-const FALLBACKS: readonly FallbackReason[] = [
-  "agent_limit_reached",
-  "agent_failed",
-  "agent_loop_detected",
-  "mode_unavailable",
-  "vector_store_unavailable",
-];
 type WordedFallback = Exclude<keyof Words["fallback"], "other">;
 const worded = (reason: FallbackReason): reason is WordedFallback & FallbackReason =>
   FALLBACKS.includes(reason);
-
-export const MAX_RERANK_TOP_N = 200;
 
 /** Where the effective mode comes from, in words. */
 export function modeSource(r: LibraryRetrieval, language: Language = currentLanguage()): string {
@@ -90,9 +63,6 @@ export function pipelineSteps(
   }
   return steps;
 }
-
-/** The role that reranks the library's searches now, if one does. */
-const RERANK_ROLE: Record<RerankWith, ModelRole> = { cross_encoder: "reranker", judge: "judge" };
 
 interface RoleInUse {
   role: ModelRole;
@@ -151,12 +121,6 @@ export type DraftErrors = Partial<
     string
   >
 >;
-
-/** The roles whose model takes a thinking level, and their draft field (#421). */
-export const THINKING_ROLES = [
-  ["llm", "llmThinking"],
-  ["judge", "judgeThinking"],
-] as const;
 
 /** What a library's empty thinking level means: the instance's level for the role, in words. */
 export function instanceThinking(
@@ -271,13 +235,6 @@ export function ceilingHint(
   return most ? m.ceilingAtMost(most) : m.noCeiling;
 }
 
-const BUDGET_FIELDS = [
-  ["dailyUsd", "daily_usd", "USD", false],
-  ["monthlyUsd", "monthly_usd", "USD", false],
-  ["dailyTokens", "daily_tokens", "tokens", true],
-  ["monthlyTokens", "monthly_tokens", "tokens", true],
-] as const;
-
 /** The checks that need no server; the server stays the authority. */
 export function validateRetrieval(
   d: RetrievalDraft,
@@ -291,8 +248,8 @@ export function validateRetrieval(
     if (d[role].profile && !d[role].model.trim()) errors[role] = m.nameModel;
   }
   const top = d.rerankTopN.trim();
-  if (top && !(/^\d+$/.test(top) && Number(top) >= 1 && Number(top) <= MAX_RERANK_TOP_N)) {
-    errors.rerankTopN = m.wholeTopN(MAX_RERANK_TOP_N);
+  if (top && !(/^\d+$/.test(top) && Number(top) >= 1 && Number(top) <= MAX_TOP_N)) {
+    errors.rerankTopN = m.wholeTopN(MAX_TOP_N);
   }
   for (const [field, key, unit, whole] of BUDGET_FIELDS) {
     const raw = d[field].trim();

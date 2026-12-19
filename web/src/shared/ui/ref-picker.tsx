@@ -1,5 +1,7 @@
 import { ChevronDown, CircleAlert } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { select } from "@/shared/config/recipes";
+import { FILTER_REFS_FROM } from "@/shared/config/ui";
 import type { Credential } from "@/shared/lib/credentials";
 import { common, useMessages } from "@/shared/lib/i18n";
 import {
@@ -12,10 +14,8 @@ import {
 import { useRepositoryRefs } from "@/shared/lib/use-repository-refs";
 import { Input } from "./input";
 import { messages } from "./messages";
-import { select } from "./recipes";
 import { Skeleton } from "./skeleton";
 
-const FILTER_FROM = 15;
 const selectClass = select;
 
 interface Props {
@@ -65,7 +65,7 @@ function Select({
     branches: all.branches.filter((b) => !left.has(b.name)),
     tags: all.tags.filter((t) => !left.has(t.name)),
   };
-  const many = refs.branches.length + refs.tags.length > FILTER_FROM;
+  const many = refs.branches.length + refs.tags.length > FILTER_REFS_FROM;
   const branches = filterRefs(refs.branches, query);
   const tags = filterRefs(refs.tags, query);
   const none = many && query.trim() !== "" && branches.length + tags.length === 0;

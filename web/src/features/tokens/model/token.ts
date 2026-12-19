@@ -1,23 +1,18 @@
+import { DAY_MS } from "@/shared/config/time";
 import type { components } from "@/shared/lib/api-schema";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
+import { type EXPIRY_CHOICES, MAX_TOKENS } from "../constants";
 import { messages } from "../messages";
 
 export type Token = components["schemas"]["TokenSummary"];
 export type TokenGrant = components["schemas"]["TokenGrant"];
 
-/** An account holds at most this many tokens (backend: 409 `too_many_tokens`). */
-export const MAX_TOKENS = 50;
-/** `CreateTokenCommand.name` maxLength in openapi.json. */
-export const MAX_NAME_LENGTH = 256;
-
-/** The expiry choices, in the order the form offers them; their words are in the catalogue. */
-export const EXPIRY_CHOICES = ["never", "7", "30", "90", "365"] as const;
 export type ExpiryChoice = (typeof EXPIRY_CHOICES)[number];
 
 /** The `expires_at` to send (UTC, in the future), or nothing for a token that never expires. */
 export function expiresAt(choice: ExpiryChoice, now = Date.now()): string | undefined {
-  return choice === "never" ? undefined : new Date(now + Number(choice) * 86_400_000).toISOString();
+  return choice === "never" ? undefined : new Date(now + Number(choice) * DAY_MS).toISOString();
 }
 
 export function explainTokenError(error: unknown, language: Language = currentLanguage()): string {

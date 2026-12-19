@@ -1,11 +1,5 @@
-/** Most tags the API accepts in one filter, and on one article path by hand (docs/rest-api/articles.md). */
-export const MAX_TAGS = 20;
-/** Longest value the API reads in a tag filter; anything longer matches nothing. */
-const MAX_TAG_INPUT = 100;
-/** Longest tag the API stores (the kernel's `MAX_TAG_LENGTH`). */
-export const MAX_TAG_LENGTH = 40;
+import { MAX_TAG_INPUT, MAX_TAG_LENGTH, MAX_TAGS, TAG_SHAPE } from "@/shared/config/tags";
 
-const TAG_SHAPE = /^[\p{L}\p{N}][\p{L}\p{N}\p{M}._+-]*$/u;
 /**
  * Whitespace as Python's `str.split()` sees it (what the server splits on). JavaScript's `\s`
  * differs: it misses U+001C-U+001F and U+0085, and counts U+FEFF, which Python does not.

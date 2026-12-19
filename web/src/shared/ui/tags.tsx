@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import type * as React from "react";
 import type { ReactNode } from "react";
+import { tagBase, tagToggle } from "@/shared/config/ui";
 import { cn } from "@/shared/lib/utils";
 import { IconButton } from "./button";
 
@@ -19,13 +20,6 @@ import { IconButton } from "./button";
  * Put chips in a `TagList` (a `<ul>` named by `label`), each in its own `<li>`, unless they are
  * toggles in a `fieldset`.
  */
-
-const base =
-  "inline-flex h-11 max-w-full min-w-0 shrink-0 items-center gap-1.5 rounded-full fine:h-8";
-
-/** A toggle reads like a choice (body text); a removable chip like a note about the list (small). */
-const toggle =
-  "cursor-pointer px-3 text-body outline-none transition-[background-color,scale] duration-(--dur-fast) ease-(--ease-out) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-safe:active:scale-[0.97] fine:px-2.5";
 
 type TagProps = {
   children: ReactNode;
@@ -71,8 +65,8 @@ export function Tag({
         aria-pressed={pressed}
         onClick={onClick}
         className={cn(
-          base,
-          toggle,
+          tagBase,
+          tagToggle,
           pressed
             ? "bg-route text-route-foreground"
             : "bg-secondary text-secondary-foreground can-hover:hover:bg-accent",
@@ -89,7 +83,7 @@ export function Tag({
     <span
       data-slot="tag"
       className={cn(
-        base,
+        tagBase,
         "bg-secondary pl-3 text-small font-medium text-muted-foreground",
         onRemove ? "pr-0.5 fine:pr-0" : "pr-3",
         className,

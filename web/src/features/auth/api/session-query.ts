@@ -1,11 +1,10 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { API_BASE_URL } from "@/shared/config/env";
 import { getJson, sendJson } from "@/shared/lib/http";
+import { sessionKey } from "../constants";
 import { AdminCreated } from "../model/errors";
 import type { PasswordChange } from "../model/password";
 import type { Account, Credentials, SessionState } from "../model/session";
-
-const sessionKey = ["session"] as const;
 
 export const sessionQueryOptions = () =>
   queryOptions({

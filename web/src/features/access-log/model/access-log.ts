@@ -1,3 +1,4 @@
+import { WITHIN_MS } from "@/shared/config/time";
 import type { components } from "@/shared/lib/api-schema";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
@@ -9,47 +10,27 @@ import {
   type TableConfig,
   type TableSearch,
 } from "@/shared/ui/data-table/table-search";
+import {
+  ACCESS_LOG_TABLE,
+  CHANGES,
+  DAY_PATTERN,
+  LIBRARY_ACCESS_LOG_TABLE,
+  LIBRARY_ID,
+  WHEN_PRESETS,
+} from "../constants";
 import { messages } from "../messages";
 
 export type AccessEvent = components["schemas"]["AccessEventSummary"];
 export type AccessLogPage = components["schemas"]["AccessLogPage"];
 export type Change = AccessEvent["change"];
 
-/** Every change the log records, in the order the filter offers them. */
-export const CHANGES = [
-  "granted",
-  "revoked",
-  "ownership_transferred",
-  "library_created",
-  "library_deleted",
-  "rule_added",
-  "rule_removed",
-] as const satisfies readonly Change[];
-const LIBRARY_ID = /^\/[^/\s]+\/[^/\s]+$/;
-
-/** Every library's log (operators) and one library's (its admins): newest first unless sorted. */
-export const ACCESS_LOG_TABLE: TableConfig = {
-  id: "access-log",
-  sortFields: ["at", "library", "change"],
-  defaultSort: "-at",
-};
-export const LIBRARY_ACCESS_LOG_TABLE: TableConfig = {
-  id: "library-access-log",
-  sortFields: ["at", "change"],
-  defaultSort: "-at",
-};
-
-/** "Within" presets of the date filter; a custom range is written `from..to` (days, both kept). */
-export const WHEN_PRESETS = ["24h", "7d", "30d"] as const;
 type WhenPreset = (typeof WHEN_PRESETS)[number];
 /** A custom range of days, either end open: `2026-11-01..2026-11-20`, `2026-11-01..`, `..2026-11-20`. */
 type DayRange = { from?: string | undefined; to?: string | undefined };
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-
 /** A calendar day `YYYY-MM-DD` that exists (no 31 November). */
 function isDay(text: string): boolean {
-  if (!DAY.test(text)) return false;
+  if (!DAY_PATTERN.test(text)) return false;
   const [y = 0, m = 0, d = 0] = text.split("-").map(Number);
   const date = new Date(y, m - 1, d);
   return date.getFullYear() === y && date.getMonth() === m - 1 && date.getDate() === d;
@@ -158,12 +139,6 @@ interface AccessLogFilters {
   at_after?: string;
   at_before?: string;
 }
-
-const WITHIN_MS: Record<WhenPreset, number> = {
-  "24h": 86_400_000,
-  "7d": 7 * 86_400_000,
-  "30d": 30 * 86_400_000,
-};
 
 /** The start of a day in this browser's time zone, as the API reads it (UTC). */
 const startOf = (day: string, plusDays = 0) => {

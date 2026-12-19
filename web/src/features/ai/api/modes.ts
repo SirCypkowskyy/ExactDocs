@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
+import { AI_KEY } from "@/shared/config/query-keys";
 import type { components } from "@/shared/lib/api-schema";
 import { getJson, sendJson } from "@/shared/lib/http";
-import { AI_KEY } from "@/shared/lib/query-keys";
 import type { RetrievalMode } from "@/shared/lib/retrieval-modes";
 
 export type AccountRetrieval = components["schemas"]["AccountRetrievalOut"];

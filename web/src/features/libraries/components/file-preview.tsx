@@ -4,6 +4,7 @@ import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { lines } from "@/shared/lib/path-selection";
 import { Button } from "@/shared/ui/button";
 import { FormAlert } from "@/shared/ui/form-alert";
+import { fileCount } from "../constants";
 import { type Extra, type PreviewForm, usePreview } from "../hooks/use-preview";
 import { addMessages } from "../messages/add";
 import {
@@ -17,15 +18,13 @@ import {
 import { shortSha } from "../model/library";
 import { JobLine } from "./import-progress";
 
-const count = "font-normal text-muted-foreground tabular-nums";
-
 function FolderRow({ folder }: { folder: PreviewFolder }) {
   return (
     <li>
       <span className="inline-flex items-start gap-1.5">
         <Folder aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         <span className="[overflow-wrap:anywhere]">
-          {folder.name}/ <span className={count}>({folder.count})</span>
+          {folder.name}/ <span className={fileCount}>({folder.count})</span>
         </span>
       </span>
       <Entries folder={folder} />

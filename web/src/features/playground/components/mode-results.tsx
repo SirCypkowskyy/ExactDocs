@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Combine, type LucideIcon, SearchX, Waypoints, WholeWord } from "lucide-react";
+import { SearchX } from "lucide-react";
 import { useId } from "react";
 import { HttpError } from "@/shared/lib/http";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
@@ -8,6 +8,7 @@ import { Badge } from "@/shared/ui/badge";
 import { EmptyState } from "@/shared/ui/page";
 import { RetrievalLine } from "@/shared/ui/retrieval-line";
 import { playgroundSearchQueryOptions } from "../api/playground-queries";
+import { MODE_ICONS, resultCard, resultList } from "../constants";
 import { messages } from "../messages";
 import {
   fallbackSentence,
@@ -16,21 +17,7 @@ import {
   type PlaygroundMode,
   rankLabels,
 } from "../model/playground";
-import {
-  Notice,
-  ResultHead,
-  ResultsHeading,
-  ResultsSkeleton,
-  resultCard,
-  resultList,
-} from "./parts";
-
-/** Each mode by its icon: keywords, vectors, both. */
-const MODE_ICONS: Record<PlaygroundMode, LucideIcon> = {
-  bm25: WholeWord,
-  vector: Waypoints,
-  hybrid: Combine,
-};
+import { Notice, ResultHead, ResultsHeading, ResultsSkeleton } from "./parts";
 
 function Hit({ hit, place }: { hit: PlaygroundHit; place: number }) {
   const t = useMessages(messages);

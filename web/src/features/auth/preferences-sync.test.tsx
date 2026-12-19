@@ -1,7 +1,7 @@
 import { render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_PREFERENCES } from "@/shared/config/preferences";
 import {
-  DEFAULT_PREFERENCES,
   type Preferences,
   readPreferences,
   resetPreferences,

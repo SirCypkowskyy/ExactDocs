@@ -1,5 +1,6 @@
 import { Trash2 } from "lucide-react";
 import { type FormEvent, type ReactNode, type Ref, useId, useRef, useState } from "react";
+import { control, controlHeight } from "@/shared/config/recipes";
 import { common, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import {
@@ -13,7 +14,6 @@ import {
 import { Button } from "./button";
 import { FormAlert } from "./form-alert";
 import { messages } from "./messages";
-import { control, controlHeight } from "./recipes";
 
 /*
  * Confirmations (DESIGN.md, "Confirm with AlertDialog"). The typed confirmation follows the

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { DEFAULT_PREFERENCES } from "@/shared/config/preferences";
 import {
-  DEFAULT_PREFERENCES,
   normalizePreferences,
   readPreferences,
   resetPreferences,

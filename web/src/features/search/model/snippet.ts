@@ -1,3 +1,4 @@
+import { CALLOUT, TABLE_RULE } from "../constants";
 import { highlightPieces } from "./search";
 
 /*
@@ -25,9 +26,6 @@ export type Block =
   | { kind: "text"; key: number; spans: Span[] }
   | { kind: "quote"; key: number; label: string | undefined; spans: Span[] }
   | { kind: "code"; key: number; lines: Line[] };
-
-const CALLOUT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION|DANGER)\]\s*/i;
-const TABLE_RULE = /^\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
 
 /** Splits the highlighted pieces into lines, each a list of spans keyed by their offsets. */
 function splitLines(snippet: string, highlights: readonly { start: number; end: number }[]) {

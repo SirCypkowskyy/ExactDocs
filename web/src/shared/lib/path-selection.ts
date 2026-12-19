@@ -26,9 +26,6 @@ const messages = defineMessages(
   },
 );
 
-/** Most tag rules a library may have (the API's limit). */
-export const MAX_TAG_RULES = 64;
-
 /** The non-blank lines of a text box, trimmed: one pattern each. */
 export const lines = (text: string) =>
   text

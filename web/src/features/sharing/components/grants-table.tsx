@@ -1,6 +1,7 @@
 import { useSearch } from "@tanstack/react-router";
-import { ChevronDown, UserPlus, UserRound, Users } from "lucide-react";
+import { ChevronDown, UserPlus, Users } from "lucide-react";
 import { createContext, type ReactNode, use, useMemo } from "react";
+import { select } from "@/shared/config/recipes";
 import { useMessages } from "@/shared/lib/i18n";
 import { Badge } from "@/shared/ui/badge";
 import { Person } from "@/shared/ui/data-table/cells";
@@ -10,8 +11,8 @@ import { DataTablePagination } from "@/shared/ui/data-table/pagination";
 import type { RowActions } from "@/shared/ui/data-table/row-actions";
 import { DataTableToolbar } from "@/shared/ui/data-table/toolbar";
 import { type TableFilter, useDataTable } from "@/shared/ui/data-table/use-data-table";
-import { select } from "@/shared/ui/recipes";
 import { grantsSource } from "../api/grants";
+import { GRANT_KINDS, GRANT_ROLES, GRANTS_TABLE, KIND_ICONS } from "../constants";
 import { messages, roleLabel, type SharingMessages } from "../messages";
 import {
   type CallerRole,
@@ -21,7 +22,7 @@ import {
   givableRoles,
   grantKey,
 } from "../model/grant";
-import { GRANT_KINDS, GRANT_ROLES, GRANTS_TABLE, parseSharingView } from "../model/grants-view";
+import { parseSharingView } from "../model/grants-view";
 
 /*
  * Who holds a role on the library (blocks-map §2.3, "Grants"): DataTable v2 over the grants API,
@@ -42,8 +43,6 @@ const RoleContext = createContext<RoleControl>({
   busy: undefined,
   onRole: () => {},
 });
-
-const KIND_ICONS = { user: UserRound, group: Users } as const;
 
 /** A user as a person (initials and username); a group by its icon and exact name, in mono. */
 function Subject({ grant }: { grant: Grant }) {

@@ -1,23 +1,14 @@
 import {
   parseFacet,
   parseTableSearch,
-  type TableConfig,
   type TableSearch,
 } from "@/shared/ui/data-table/table-search";
+import { GRANT_KINDS, GRANT_ROLES, GRANTS_TABLE } from "../constants";
 
-/** The grants table's view: what the sharing URL holds and what `GET .../grants` is asked for. */
-export const GRANT_KINDS = ["user", "group"] as const;
-export const GRANT_ROLES = ["viewer", "contributor", "admin", "creator"] as const;
+/* The grants table's view: what the sharing URL holds and what `GET .../grants` is asked for. */
 
 type GrantKind = (typeof GRANT_KINDS)[number];
 type GrantRole = (typeof GRANT_ROLES)[number];
-
-/** The grants table (DataTable v2): the API sorts by these, users then groups by default. */
-export const GRANTS_TABLE: TableConfig = {
-  id: "grants",
-  sortFields: ["kind", "subject", "role"],
-  defaultSort: "kind",
-};
 
 export interface SharingView extends TableSearch {
   kind?: GrantKind[] | undefined;

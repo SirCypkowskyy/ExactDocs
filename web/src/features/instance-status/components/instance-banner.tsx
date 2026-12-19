@@ -14,6 +14,7 @@ import {
   healthQueryOptions,
   releaseCheckQueryOptions,
 } from "../api/instance-status";
+import { bannerAction, REINDEX } from "../constants";
 import { useDismissed } from "../hooks/use-dismissed";
 import { messages } from "../messages";
 import { dismissKey, type Notice, noticesOf } from "../model/notices";
@@ -24,17 +25,11 @@ import { dismissKey, type Notice, noticesOf } from "../model/notices";
  * operators only; it reserves no space, so a healthy instance shows nothing at all.
  */
 
-const action =
-  "inline-flex items-center gap-1 font-medium whitespace-nowrap underline underline-offset-2 outline-none focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring [&_svg]:size-3.5";
-
-/** What the banner tells operators to run where the server runs. */
-const REINDEX = "exactdocs reindex";
-
 /** A link out of the app, in a new tab, said so to screen readers. */
 function Away({ href, children }: { href: string; children: ReactNode }) {
   const t = useMessages(messages);
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={action}>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={bannerAction}>
       {children}
       <ExternalLink aria-hidden="true" data-icon-motion="out" />
       <span className="sr-only">{t.footer.newTab}</span>
@@ -61,7 +56,7 @@ function NoticeAction({ notice }: { notice: Notice }) {
       navigator.clipboard?.writeText(REINDEX).then(flash, () => {});
     };
     return (
-      <button type="button" onClick={copy} className={cn(action, "cursor-pointer")}>
+      <button type="button" onClick={copy} className={cn(bannerAction, "cursor-pointer")}>
         {copied ? c.copied : t.reindex.action}
         {copied ? (
           <Check aria-hidden="true" data-icon-motion="draw" />
@@ -74,7 +69,7 @@ function NoticeAction({ notice }: { notice: Notice }) {
   const [hash, label] =
     notice.kind === "budget" ? ["usage", t.budget.action] : ["embedding", t.vectorStore.action];
   return (
-    <Link to="/ai" hash={hash} className={action}>
+    <Link to="/ai" hash={hash} className={bannerAction}>
       {label}
       <ArrowRight aria-hidden="true" data-icon-motion="forward" />
     </Link>
