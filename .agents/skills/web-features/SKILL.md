@@ -12,9 +12,14 @@ Read `web/README.md` first. Reference slice: `web/src/features/libraries/`.
 ```
 src/app/              composition: providers, router, QueryClient
 src/routes/           TanStack file routes: thin; loaders call feature queryOptions; render feature components
-src/features/<name>/  api/ (queryOptions + fetchers), components/, hooks/, model/ (types, schemas), index.ts
-src/shared/           ui/ (shadcn), lib/ (http client, utils), config/
+src/features/<name>/  api/ (queryOptions + fetchers), components/, hooks/, model/ (types, schemas), constants.ts, index.ts
+src/shared/           ui/ (shadcn), lib/ (http client, utils), config/ (shared constants, class recipes)
 ```
+
+- Fixed data (lists of values, limits, storage and query keys, class strings, icon maps) goes in
+  the feature's `constants.ts` (`constants.tsx` for JSX, a `constants/` directory to keep a lazy
+  chunk's data in that chunk); a value several areas share goes once in `shared/config/<topic>.ts`.
+  The architecture report flags any other module-level constant (`misplaced-constant`).
 
 - A feature never imports another feature. `shared` never imports `features`, `routes` or `app`.
 - Everything outside a feature imports it only through `@/features/<name>` (its `index.ts`).
