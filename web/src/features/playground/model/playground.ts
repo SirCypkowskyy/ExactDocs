@@ -1,5 +1,6 @@
 import type { components } from "@/shared/lib/api-schema";
 import { currentLanguage, type Language, messagesFor } from "@/shared/lib/i18n";
+import type { AGENT, PLAYGROUND_MODES } from "../constants";
 import { messages } from "../messages";
 
 export type PlaygroundResults = components["schemas"]["SearchAllResult"];
@@ -10,12 +11,8 @@ export type AnswerResult = components["schemas"]["AnswerResult"];
 export type AnswerSource = components["schemas"]["AnswerSourceOut"];
 export type AnswerAvailability = components["schemas"]["AnswerAvailabilityOut"];
 
-/** The retrieval modes a search across libraries can run in. */
-export const PLAYGROUND_MODES = ["bm25", "vector", "hybrid"] as const;
 export type PlaygroundMode = (typeof PLAYGROUND_MODES)[number];
 
-/** The agent writes an answer instead of ranking chunks; it is not a retrieval mode. */
-export const AGENT = "agent" as const;
 export type PlaygroundChoice = PlaygroundMode | typeof AGENT;
 
 /** What the playground runs: one query, the chosen libraries (none: all) and one or two modes. */

@@ -2,6 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import { BookOpen, CircleHelp, ExternalLink, X } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { DOCS_URL } from "@/shared/config/ui";
 import type { Language } from "@/shared/lib/i18n";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
@@ -35,9 +36,6 @@ export interface HelpTopic {
   title: Localized;
   steps: readonly [HelpStep, ...HelpStep[]];
 }
-
-/** The published documentation (zensical.toml `site_url`); guide paths resolve under it. */
-export const DOCS_URL = "https://sircypkowskyy.github.io/ExactDocs/";
 
 export const guideUrl = (path: string) => new URL(path, DOCS_URL).href;
 

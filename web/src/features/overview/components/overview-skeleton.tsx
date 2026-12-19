@@ -1,10 +1,11 @@
 import { LayoutDashboard, ShieldAlert } from "lucide-react";
+import { card } from "@/shared/config/recipes";
 import { useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Page, PageHeader, Section } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { overviewMessages } from "../messages";
-import { ChartSkeleton, card } from "./chart-card";
+import { ChartSkeleton } from "./chart-card";
 import { NeedsAttentionSkeleton } from "./needs-attention";
 import { StatTilesSkeleton } from "./stat-tiles";
 

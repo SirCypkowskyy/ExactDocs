@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { BROWSE_KEY, LIBRARIES_KEY } from "@/shared/config/query-keys";
 import { sendJson } from "@/shared/lib/http";
-import { BROWSE_KEY, LIBRARIES_KEY } from "@/shared/lib/query-keys";
 import type { LibraryDetail } from "../model/browse";
 
 const seg = encodeURIComponent;

@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { useMemo } from "react";
+import { DAY_MS } from "@/shared/config/time";
 import { useMessages } from "@/shared/lib/i18n";
 import { useNow } from "@/shared/lib/use-now";
 import { usePageTitle } from "@/shared/lib/use-page-title";
@@ -28,14 +29,9 @@ import {
 } from "@/shared/ui/data-table/use-data-table";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { allTokensSource } from "../api/users-query";
+import { ALL_TOKENS_TABLE, TOKEN_EXPIRIES, TOKEN_USES } from "../constants";
 import { messages } from "../messages";
-import {
-  type AccountToken,
-  ALL_TOKENS_TABLE,
-  parseAllTokensView,
-  TOKEN_EXPIRIES,
-  TOKEN_USES,
-} from "../model/all-tokens-view";
+import { type AccountToken, parseAllTokensView } from "../model/all-tokens-view";
 import { explainUserError } from "../model/user";
 import { UsersViews } from "./users-views";
 
@@ -47,8 +43,6 @@ import { UsersViews } from "./users-views";
  */
 
 type Messages = (typeof messages)["en"];
-
-const DAY = 86_400_000;
 
 /** When it stops working: "in 12 days", a warning pill within a week, "Expired", or never. */
 function ExpiresCell({ token }: { token: AccountToken }) {
@@ -70,7 +64,7 @@ function ExpiresCell({ token }: { token: AccountToken }) {
       </span>
     );
   }
-  if (left < 7 * DAY) {
+  if (left < 7 * DAY_MS) {
     return (
       <Badge tone="warning">
         <Clock aria-hidden="true" className="size-3" />

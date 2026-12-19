@@ -2,14 +2,15 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CircleAlert, FunnelX, RotateCcw, Search, SearchX } from "lucide-react";
 import { type ReactNode, useId } from "react";
+import { kbd, pill, pillTone } from "@/shared/config/recipes";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { parseTags } from "@/shared/lib/tags";
 import { cn } from "@/shared/lib/utils";
 import { Button, buttonVariants } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/page";
-import { kbd, pill, pillTone } from "@/shared/ui/recipes";
 import { RetrievalLine } from "@/shared/ui/retrieval-line";
 import { searchQueryOptions } from "../api/search-queries";
+import { INPUT_ID, RESULTS_ID } from "../constants";
 import { useSearchNav } from "../hooks/use-search-nav";
 import { messages } from "../messages";
 import type { SearchContext } from "../model/context";
@@ -24,7 +25,6 @@ import { Crumbs, Skeleton, Snippet } from "./hit-parts";
 const retry = buttonVariants({ variant: "outline", size: "sm" });
 
 import { onArrows } from "./keyboard";
-import { INPUT_ID, RESULTS_ID } from "./search-box";
 
 function Hit({ hit, ctx }: { hit: SearchHit; ctx: SearchContext }) {
   const t = useMessages(messages);

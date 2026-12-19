@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { BROWSE_KEY, SEARCH_ALL_KEY } from "@/shared/config/query-keys";
 import type { components } from "@/shared/lib/api-schema";
 import { sendJson } from "@/shared/lib/http";
-import { BROWSE_KEY, SEARCH_ALL_KEY } from "@/shared/lib/query-keys";
 
 type TaggedArticle = components["schemas"]["TaggedArticle"];
 type ManualTagsIn = components["schemas"]["ManualTagsIn"];

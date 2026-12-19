@@ -1,8 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
+import { MAX_LIMIT } from "@/shared/config/data-table";
 import type { components } from "@/shared/lib/api-schema";
 import { getJson, type QueryOf } from "@/shared/lib/http";
 import type { ServerSource } from "@/shared/ui/data-table/server-pages";
 import type { LibraryChoices } from "@/shared/ui/library-combobox";
+import { accessLogKey } from "../constants";
 import {
   type AccessEvent,
   type AccessLogPage,
@@ -10,8 +12,6 @@ import {
   accessLogFilters,
   accessLogParams,
 } from "../model/access-log";
-
-const accessLogKey = ["access-log"] as const;
 
 const rowsOf = (page: AccessLogPage) => ({
   rows: page.events,
@@ -62,9 +62,6 @@ export function accessLogSource(
   };
 }
 
-/** Libraries offered by the operators' library filter per request: the API's largest page. */
-const PICKER_LIMIT = 200;
-
 /**
  * The libraries whose ID, title or description holds `q`, by ID, for the operators' library
  * filter. A removed library is not listed; its full ID can still be typed.
@@ -74,7 +71,7 @@ export const filterLibrariesQueryOptions = (q: string) =>
     queryKey: [...accessLogKey, "libraries", q] as const,
     queryFn: ({ signal }): Promise<LibraryChoices> => {
       const query = {
-        limit: PICKER_LIMIT,
+        limit: MAX_LIMIT,
         sort: "id",
         ...(q && { q }),
       } satisfies QueryOf<"/api/v1/libraries">;

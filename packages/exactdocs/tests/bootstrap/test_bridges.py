@@ -65,6 +65,7 @@ from exactdocs.ingestion.models import (
 )
 from exactdocs.ingestion.models import RefKind as IngestionRefKind
 from exactdocs.ingestion.models import VersionOrigin as IngestionOrigin
+from exactdocs.retrieval.kinds import AccountRole
 from exactdocs.retrieval.models import Access as RetrievalAccess
 from exactdocs.retrieval.models import DocTarget, KnownVersions, ManifestStatus, SourceHost
 from exactdocs_kernel import MAX_LIMIT
@@ -618,15 +619,35 @@ async def test_stored_articles_are_found_through_the_catalog_by_parser_version()
     assert await bridge.find("/acme/unknown", "v1.4.0", PARSER_VERSION, files) == []
 
 
-async def test_the_searcher_gets_identitys_role_as_a_plain_string() -> None:
+async def test_the_searcher_gets_identitys_role_as_retrievals_account_role() -> None:
     async def memberships(query: MembershipsQuery) -> AccountMemberships | None:
         return AccountMemberships(role=Role.ADMIN, groups=[query.account_id])
 
     searcher = await IdentitySearchers(get_memberships=memberships, caller=lambda: "a1").current()
 
     assert searcher is not None
-    assert type(searcher.role) is str
-    assert (searcher.role, searcher.groups) == ("admin", frozenset({"a1"}))
+    assert searcher.role is AccountRole.ADMIN
+    assert searcher.groups == frozenset({"a1"})
+
+
+async def test_an_account_identity_does_not_know_searches_as_a_user() -> None:
+    asked: list[str] = []
+
+    async def memberships(query: MembershipsQuery) -> AccountMemberships | None:
+        asked.append(query.account_id)
+        return None
+
+    searcher = await IdentitySearchers(get_memberships=memberships, caller=lambda: "a1").current()
+
+    assert searcher is not None
+    assert asked == ["a1"]
+    assert searcher.role is AccountRole.USER
+    assert searcher.groups == frozenset()
+
+
+def test_every_identity_role_is_an_account_role() -> None:
+    # The searchers bridge converts with AccountRole(role.value) inside a request.
+    assert {AccountRole(role.value) for role in Role} == set(AccountRole)
 
 
 @pytest.mark.parametrize("access", [CatalogAccess, IngestionAccess, RetrievalAccess])

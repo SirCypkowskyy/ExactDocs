@@ -1,8 +1,8 @@
 import { Tooltip as T } from "radix-ui";
 import type * as React from "react";
 import { createContext, useContext } from "react";
+import { kbd } from "@/shared/config/recipes";
 import { cn } from "@/shared/lib/utils";
-import { kbd } from "./recipes";
 
 /*
  * Tooltips (shadcn/ui on Radix): a short name for a control that shows only an icon, or the key

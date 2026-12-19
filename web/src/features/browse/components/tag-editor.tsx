@@ -2,15 +2,16 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import { type FormEvent, type ReactNode, type RefObject, useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { pill, pillTone } from "@/shared/config/recipes";
+import { MAX_TAG_LENGTH, MAX_TAGS } from "@/shared/config/tags";
 import { HttpError } from "@/shared/lib/http";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
-import { MAX_TAG_LENGTH, MAX_TAGS } from "@/shared/lib/tags";
 import { useFocusAfterRender } from "@/shared/lib/use-focus-after-render";
 import { cn } from "@/shared/lib/utils";
 import { Button, IconButton } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
-import { pill, pillTone } from "@/shared/ui/recipes";
 import { refreshTags, setManualTags } from "../api/manual-tags";
+import { tagButton } from "../constants";
 import { messages } from "../messages";
 import {
   type AddResult,
@@ -30,11 +31,9 @@ interface TagEditorProps {
   article: Pick<Article, "path" | "tags" | "manual_tags" | "tag_origins">;
 }
 
-const small =
-  "inline-flex h-11 cursor-pointer items-center gap-1 rounded-full px-3 text-small font-medium outline-none transition-[background-color,color,scale] duration-(--dur-fast) focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.97] disabled:cursor-progress disabled:opacity-60 lg:h-6 lg:px-2.5";
 /** One manual tag's identity: the same tag can be set on this path and on an older one. */
 const keyOf = (m: ManualTag) => `${m.path}\u0000${m.tag}`;
-const quiet = `${small} border border-dashed border-input text-muted-foreground can-hover:hover:bg-accent can-hover:hover:text-foreground`;
+const quiet = `${tagButton} border border-dashed border-input text-muted-foreground can-hover:hover:bg-accent can-hover:hover:text-foreground`;
 
 type Texts = (typeof messages)["en"]["tags"];
 type Reason = Extract<AddResult, { ok: false }>["reason"];

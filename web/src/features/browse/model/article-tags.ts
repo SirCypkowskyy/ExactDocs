@@ -1,5 +1,6 @@
+import { MAX_TAGS } from "@/shared/config/tags";
 import { currentLanguage, type Language, messagesFor } from "@/shared/lib/i18n";
-import { isTagShaped, MAX_TAGS, sameTag } from "@/shared/lib/tags";
+import { isTagShaped, sameTag } from "@/shared/lib/tags";
 import { messages } from "../messages";
 import type { Article } from "./browse";
 

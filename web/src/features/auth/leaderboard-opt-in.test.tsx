@@ -2,12 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  DEFAULT_PREFERENCES,
-  readPreferences,
-  resetPreferences,
-  setPreferences,
-} from "@/shared/lib/preferences";
+import { DEFAULT_PREFERENCES } from "@/shared/config/preferences";
+import { readPreferences, resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { InterfaceSettings } from "@/shared/ui/interface-settings";
 import { usePreferencesSync } from "./hooks/use-preferences-sync";
 import { LeaderboardOptIn } from "./index";

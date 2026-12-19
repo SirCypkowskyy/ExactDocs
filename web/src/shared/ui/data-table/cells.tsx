@@ -1,16 +1,7 @@
 import { Link } from "@tanstack/react-router";
-import {
-  Ban,
-  CircleCheck,
-  CircleSlash,
-  CircleX,
-  Clock,
-  Copy,
-  LoaderCircle,
-  type LucideIcon,
-  TriangleAlert,
-} from "lucide-react";
+import { Clock, Copy, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { CHIP_LOOKS, libraryLink, STATE_LOOKS } from "@/shared/config/data-table";
 import { formatBytes, formatMoney } from "@/shared/lib/format";
 import { formatNumber, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { absoluteTimeWithZone, relativeTime } from "@/shared/lib/time";
@@ -24,7 +15,6 @@ import { LibraryMark } from "../library-mark";
 import { messages } from "../messages";
 import { Meter } from "../meter";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
-import { pill, pillTone } from "../recipes";
 import { Commit, VersionStation } from "../route";
 import { Tooltip } from "../tooltip";
 
@@ -86,9 +76,6 @@ export function VersionCell({
     </span>
   );
 }
-
-const libraryLink =
-  "rounded underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring";
 
 /**
  * A library: its mark, then its mono ID linking to its page. With a title, the title is the link
@@ -173,18 +160,7 @@ export function Person({ name, children }: { name: string; children?: ReactNode 
   );
 }
 
-type StateLook = { tone: BadgeTone; icon: LucideIcon; spin?: boolean };
-
-/** Job and sync states as pill tones and icons (the icon spins while running). */
-export const STATE_LOOKS: Readonly<Record<string, StateLook>> = {
-  queued: { tone: "neutral", icon: Clock },
-  running: { tone: "route", icon: LoaderCircle, spin: true },
-  succeeded: { tone: "positive", icon: CircleCheck },
-  failed: { tone: "destructive", icon: CircleX },
-  cancelled: { tone: "neutral", icon: Ban },
-  skipped: { tone: "neutral", icon: CircleSlash },
-  warning: { tone: "warning", icon: TriangleAlert },
-};
+export type StateLook = { tone: BadgeTone; icon: LucideIcon; spin?: boolean };
 
 /** A state as a pill: its tone and icon from `STATE_LOOKS`, its name from the caller. */
 export function StateBadge({ state, label }: { state: string; label: ReactNode }) {
@@ -295,11 +271,6 @@ export function MonoCopy({
     </span>
   );
 }
-
-const CHIP_LOOKS = {
-  mono: "rounded-sm bg-accent px-1.5 py-0.5 font-mono text-small text-foreground",
-  pill: cn(pill, pillTone.neutral),
-} as const;
 
 /**
  * A short list of literals (groups, libraries, tags): the first `shown` as chips, the rest behind

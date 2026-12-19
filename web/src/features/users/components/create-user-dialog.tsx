@@ -1,21 +1,16 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
+import { MIN_PASSWORD_LENGTH } from "@/shared/config/identity";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
 import { DialogContent, DialogDescription, DialogRoot, DialogTitle } from "@/shared/ui/dialog";
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { SelectField } from "@/shared/ui/select-field";
-import { createUser, usersKey } from "../api/users-query";
+import { createUser } from "../api/users-query";
+import { ROLES, usersKey } from "../constants";
 import { messages } from "../messages";
-import {
-  explainUserError,
-  type FieldErrors,
-  MIN_PASSWORD_LENGTH,
-  ROLES,
-  type Role,
-  validateNewUser,
-} from "../model/user";
+import { explainUserError, type FieldErrors, type Role, validateNewUser } from "../model/user";
 
 interface Props {
   open: boolean;

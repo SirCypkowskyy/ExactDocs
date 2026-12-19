@@ -1,26 +1,6 @@
-import {
-  Cpu,
-  FolderTree,
-  GitBranch,
-  type LucideIcon,
-  RefreshCw,
-  Settings2,
-  Share2,
-  ShieldAlert,
-} from "lucide-react";
 import type { ReactNode, Ref } from "react";
+import { SECTION_ICONS } from "../constants";
 import type { SectionId } from "../model/sections";
-
-/** Each section's icon (icons-motion.md): small and muted before its heading; it only labels. */
-const ICONS = {
-  details: Settings2,
-  paths: FolderTree,
-  versions: GitBranch,
-  ai: Cpu,
-  sync: RefreshCw,
-  sharing: Share2,
-  danger: ShieldAlert,
-} as const satisfies Record<SectionId, LucideIcon>;
 
 /** A section's heading: its icon and title. The id is `<id>-heading`, which the nav points at. */
 function SectionHeading({
@@ -32,7 +12,7 @@ function SectionHeading({
   headingRef?: Ref<HTMLHeadingElement> | undefined;
   children: ReactNode;
 }) {
-  const Icon = ICONS[id];
+  const Icon = SECTION_ICONS[id];
   return (
     <h2
       id={`${id}-heading`}

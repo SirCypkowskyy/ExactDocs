@@ -10,6 +10,7 @@ import {
 } from "@tanstack/react-table";
 import type { LucideIcon } from "lucide-react";
 import { type RefObject, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { NO_SOURCE, READY_QUERY } from "@/shared/config/data-table";
 import { type ColumnDef, features, type Row, type Table } from "./features";
 import { lastJumpPage, pageQueryOptions, type ServerSource } from "./server-pages";
 import {
@@ -200,12 +201,6 @@ const statusOf = (data: unknown, isError: boolean | undefined): Status =>
 /** The size as the URL writes it: left out at the default, so most links stay short. */
 const sizeParam = (size: PageSize) => (size === 20 ? undefined : size);
 
-/** Stands in for the source in client mode (the query is disabled). */
-const NO_SOURCE: ServerSource<never> = {
-  key: ["data-table", "no-source"],
-  fetchPage: () => Promise.reject(new Error("no source")),
-};
-
 /** Client mode: a facet column filters by "any of these values" unless it says otherwise. */
 function useTableColumns<T extends RowData>(
   mode: "server" | "client",
@@ -375,8 +370,6 @@ export function useDataTable<T extends RowData>(options: DataTableOptions<T>): D
   return useTableModel(options, useWriteSearch());
 }
 
-const READY = { isPending: false, isError: false, refetch: () => {} } as const;
-
 /**
  * A client-mode table shown inside another page (a job's problems on the add page or in a
  * library's settings), where the URL already belongs to that page and its own table: the view
@@ -389,8 +382,9 @@ export function useLocalDataTable<T extends RowData>({
 }: LocalDataTableOptions<T>): DataTableModel<T> {
   const [raw, setRaw] = useState<Record<string, unknown>>({});
   const search = { ...raw, ...parseTableSearch(raw, options.config) };
-  return useTableModel({ ...options, search, query: { data: rows, ...READY } }, (patch, keep) =>
-    setRaw((prev) => patched(prev, patch, keep)),
+  return useTableModel(
+    { ...options, search, query: { data: rows, ...READY_QUERY } },
+    (patch, keep) => setRaw((prev) => patched(prev, patch, keep)),
   );
 }
 

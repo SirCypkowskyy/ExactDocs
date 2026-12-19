@@ -1,7 +1,7 @@
 import type * as React from "react";
+import { control } from "@/shared/config/recipes";
 import { cn } from "@/shared/lib/utils";
 import { Input } from "@/shared/ui/input";
-import { control } from "@/shared/ui/recipes";
 
 interface FieldProps extends Omit<React.ComponentProps<"input">, "id"> {
   id: string;

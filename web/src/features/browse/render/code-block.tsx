@@ -1,43 +1,16 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useMessages } from "@/shared/lib/i18n";
 import { messages } from "../messages";
+import { LANGUAGE_LABELS } from "./constants/markdown";
 import { CopyButton } from "./copy-button";
 import { type Budget, inTurn } from "./limits";
 import { tokensOf } from "./tokens";
 
-const LABELS: Record<string, string> = {
-  ts: "TypeScript",
-  typescript: "TypeScript",
-  tsx: "TSX",
-  js: "JavaScript",
-  javascript: "JavaScript",
-  jsx: "JSX",
-  py: "Python",
-  python: "Python",
-  sh: "Shell",
-  bash: "Shell",
-  shell: "Shell",
-  zsh: "Shell",
-  json: "JSON",
-  yaml: "YAML",
-  yml: "YAML",
-  toml: "TOML",
-  html: "HTML",
-  css: "CSS",
-  sql: "SQL",
-  diff: "Diff",
-  go: "Go",
-  rust: "Rust",
-  rs: "Rust",
-  md: "Markdown",
-  mdx: "MDX",
-};
-
 /** The name shown above a block: a known language in full, anything else as written, `plain` for none. */
 const languageLabel = (language: string | undefined, plain: string) =>
   language
-    ? Object.hasOwn(LABELS, language.toLowerCase())
-      ? LABELS[language.toLowerCase()]
+    ? Object.hasOwn(LANGUAGE_LABELS, language.toLowerCase())
+      ? LANGUAGE_LABELS[language.toLowerCase()]
       : language
     : plain;
 

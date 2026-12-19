@@ -8,9 +8,9 @@ import { DataTable } from "@/shared/ui/data-table/data-table";
 import type { ColumnDef } from "@/shared/ui/data-table/features";
 import { DataTablePagination } from "@/shared/ui/data-table/pagination";
 import type { RowAction } from "@/shared/ui/data-table/row-actions";
-import type { TableConfig } from "@/shared/ui/data-table/table-search";
 import { DataTableToolbar } from "@/shared/ui/data-table/toolbar";
 import { type TableFilter, useLocalDataTable } from "@/shared/ui/data-table/use-data-table";
+import { PROBLEMS_TABLE, type SKIPPED_RESULTS } from "../constants";
 
 import { progressMessages } from "../messages/progress";
 import { type ProblemSummary, skippedLabel } from "../model/add-library";
@@ -23,20 +23,12 @@ import { type ProblemSummary, skippedLabel } from "../model/add-library";
 
 type Messages = (typeof progressMessages)["en"]["skipped"];
 
-const RESULTS = ["skipped", "noted"] as const;
-
 interface ProblemRow {
   path: string;
   code: string;
   reason: string;
-  result: (typeof RESULTS)[number];
+  result: (typeof SKIPPED_RESULTS)[number];
 }
-
-const PROBLEMS_TABLE: TableConfig = {
-  id: "job-problems",
-  sortFields: ["path", "code"],
-  maxRows: 1200,
-};
 
 const rowsOf = (summary: ProblemSummary): ProblemRow[] => [
   ...summary.skipGroups.flatMap((g) =>

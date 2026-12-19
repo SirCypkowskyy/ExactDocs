@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
+import { AI_KEY } from "@/shared/config/query-keys";
 import { getJson, sendJson } from "@/shared/lib/http";
-import { AI_KEY } from "@/shared/lib/query-keys";
 import type { LibraryRetrieval, LibraryRetrievalBody } from "../model/retrieval";
 
 const path = (owner: string, repo: string) =>

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { components } from "@/shared/lib/api-schema";
 import type { PageSize } from "@/shared/ui/data-table/table-search";
+import { COMMIT_PATH, HOST_NAMES } from "../constants";
 
 export type LibraryDetail = components["schemas"]["LibraryDetail"];
 export type Version = components["schemas"]["VersionOut"];
@@ -236,19 +237,6 @@ export async function pathInVersion(
     return path;
   }
 }
-
-const COMMIT_PATH: Record<string, string> = {
-  github: "commit",
-  gitlab: "-/commit",
-  bitbucket: "commits",
-  gitea: "commit",
-};
-const HOST_NAMES: Record<string, string> = {
-  github: "GitHub",
-  gitlab: "GitLab",
-  bitbucket: "Bitbucket",
-  gitea: "Gitea",
-};
 
 /** The host's display name, for labels; undefined for a host ExactDocs has no name for. */
 export const hostName = (host: string): string | undefined => HOST_NAMES[host];

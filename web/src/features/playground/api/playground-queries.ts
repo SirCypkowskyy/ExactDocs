@@ -1,14 +1,13 @@
 import { queryOptions } from "@tanstack/react-query";
+import { SEARCH_ALL_KEY } from "@/shared/config/query-keys";
 import { getJson, type QueryOf } from "@/shared/lib/http";
-import { SEARCH_ALL_KEY } from "@/shared/lib/query-keys";
+import { RESULT_LIMIT } from "../constants";
 import type {
   AnswerAvailability,
   LibrarySummary,
   PlaygroundMode,
   PlaygroundResults,
 } from "../model/playground";
-
-const RESULT_LIMIT = 20;
 
 /** The libraries the caller may read, for the multi-select. */
 export const playgroundLibrariesQueryOptions = () =>

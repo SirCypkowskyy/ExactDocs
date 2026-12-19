@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from exactdocs.retrieval.constants import ACCOUNT_ROLES
 from exactdocs.retrieval.errors import InvalidModeRuleError
+from exactdocs.retrieval.kinds import AccountRole
 from exactdocs.retrieval.models._search._modes._kinds import RetrievalMode
 
 
@@ -21,8 +21,8 @@ class ModeRuleKind(StrEnum):
 class Searcher:
     """The account a search runs for, as mode rules see it: its role and its groups."""
 
-    role: str
-    """Its account role: ``admin`` or ``user``."""
+    role: AccountRole
+    """Its account role."""
     groups: frozenset[str] = frozenset()
     """Its groups, as ExactDocs stores them; none for a local account."""
 
@@ -54,8 +54,8 @@ class ModeRule:
         if not self.subject or self.subject != self.subject.strip():
             msg = "a mode rule names a role or a group, not blank or padded"
             raise InvalidModeRuleError(msg)
-        if self.kind is ModeRuleKind.ROLE and self.subject not in ACCOUNT_ROLES:
-            msg = f"a mode rule's role is one of: {', '.join(ACCOUNT_ROLES)}"
+        if self.kind is ModeRuleKind.ROLE and self.subject not in AccountRole:
+            msg = f"a mode rule's role is one of: {', '.join(AccountRole)}"
             raise InvalidModeRuleError(msg)
         if not self.modes:
             msg = "a mode rule lists at least one mode; bm25 alone is the least"

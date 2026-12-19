@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
+import { AI_KEY } from "@/shared/config/query-keys";
 import type { AiRole, ThinkingLevel } from "@/shared/lib/ai-queries";
 import { getJson, sendJson } from "@/shared/lib/http";
-import { AI_KEY } from "@/shared/lib/query-keys";
 import type { AiUsage, EmbeddingProgress, ModelChecks } from "../model/ai";
 
 /** How far each embedding space has got. */

@@ -1,10 +1,5 @@
+import { meterFill } from "@/shared/config/ui";
 import { cn } from "@/shared/lib/utils";
-
-const fill = {
-  route: "bg-route",
-  warning: "bg-warning",
-  destructive: "bg-destructive",
-} as const;
 
 /**
  * A thin determinate bar: the fill grows with `transform: scaleX` (DESIGN.md, Motion). `value` is a
@@ -22,7 +17,7 @@ export function Meter({
 }: {
   value: number | null;
   label: string;
-  tone?: keyof typeof fill;
+  tone?: keyof typeof meterFill;
   role?: "progressbar" | "meter";
   className?: string;
 }) {
@@ -30,7 +25,7 @@ export function Meter({
   if (value === null) {
     return (
       <div role="progressbar" aria-label={label} className={track}>
-        <div className={cn("sweep h-full w-1/3 rounded-full", fill[tone])} />
+        <div className={cn("sweep h-full w-1/3 rounded-full", meterFill[tone])} />
       </div>
     );
   }
@@ -48,7 +43,7 @@ export function Meter({
       <div
         className={cn(
           "h-full origin-left rounded-full transition-transform duration-(--dur-slow) ease-(--ease-out) motion-reduce:transition-none",
-          fill[tone],
+          meterFill[tone],
         )}
         style={{ transform: `scaleX(${clamped / 100})` }}
       />

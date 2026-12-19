@@ -1,15 +1,13 @@
 import { queryOptions } from "@tanstack/react-query";
+import { AI_KEY } from "@/shared/config/query-keys";
 import { type ApiPath, getJson, sendJson } from "@/shared/lib/http";
-import { AI_KEY } from "@/shared/lib/query-keys";
+import { POLL_MS } from "../constants";
 import type { AiUsage, Health, ReleaseCheck } from "../model/notices";
 
 /*
  * What the banner polls. Once a minute while the tab is visible: TanStack Query stops the interval
  * in a hidden tab (`refetchIntervalInBackground: false`) and catches up when it is shown again.
  */
-
-/** How often the banner asks again. */
-export const POLL_MS = 60_000;
 
 const polling = {
   refetchInterval: POLL_MS,

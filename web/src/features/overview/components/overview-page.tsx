@@ -2,6 +2,7 @@ import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { LayoutDashboard } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
+import { card } from "@/shared/config/recipes";
 import { formatMoney } from "@/shared/lib/format";
 import { formatNumber, type Language, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { usePageTitle } from "@/shared/lib/use-page-title";
@@ -12,15 +13,13 @@ import { Page, PageHeader } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
 import { jobStatsQueryOptions, spendHistoryQueryOptions, usageQueryOptions } from "../api/overview";
+import { JOB_STATES, OVERVIEW_DAYS, STATE_COLOURS } from "../constants";
 import { overviewMessages } from "../messages";
 import {
   type ChartRow,
   daysOf,
   firstDayOf,
-  JOB_STATES,
-  type JobState,
   jobRows,
-  OVERVIEW_DAYS,
   type OverviewDays,
   parseOverviewView,
   peakOf,
@@ -31,18 +30,9 @@ import {
 } from "../model/overview";
 import type { ChartSeries } from "./bar-chart";
 import { BlockProblem } from "./block-problem";
-import { ChartCard, card } from "./chart-card";
+import { ChartCard } from "./chart-card";
 import { NeedsAttention } from "./needs-attention";
 import { StatTiles } from "./stat-tiles";
-
-/** Job states in their own colours (DESIGN.md, Charts: state series use the state tokens). */
-const STATE_COLOURS: Record<JobState, string> = {
-  succeeded: "var(--positive)",
-  failed: "var(--destructive)",
-  running: "var(--route)",
-  queued: "var(--chart-series)",
-  cancelled: "var(--border)",
-};
 
 const dayFormats = new Map<Language, Intl.DateTimeFormat>();
 /** "Nov 24" / "24 lis": a UTC day, short. */

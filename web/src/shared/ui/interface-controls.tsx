@@ -9,7 +9,9 @@ import {
   Sun,
 } from "lucide-react";
 import { DropdownMenu as M } from "radix-ui";
-import { LANGUAGE_NAMES, LANGUAGES, useMessages } from "@/shared/lib/i18n";
+import { LANGUAGE_NAMES, LANGUAGES, TEXT_SCALES } from "@/shared/config/preferences";
+import { menuContent, menuItem, menuLabel, menuSeparator } from "@/shared/config/recipes";
+import { useMessages } from "@/shared/lib/i18n";
 import {
   type Contrast,
   type Font,
@@ -17,13 +19,11 @@ import {
   type Motion,
   resolveLanguage,
   setPreferences,
-  TEXT_SCALES,
   type TextScale,
   usePreferences,
 } from "@/shared/lib/preferences";
 import { cn } from "@/shared/lib/utils";
 import { buttonVariants, IconButton } from "./button";
-import { menuContent, menuItem, menuLabel, menuSeparator } from "./dropdown-menu";
 import { interfaceMessages } from "./interface-messages";
 
 /*

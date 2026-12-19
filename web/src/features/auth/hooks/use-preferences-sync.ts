@@ -8,6 +8,7 @@ import {
   type Preferences,
   readPreferences,
 } from "@/shared/lib/preferences";
+import { PREFERENCES_PATH, SAVE_DELAY_MS } from "../constants";
 import { messages } from "../messages";
 
 /*
@@ -19,9 +20,6 @@ import { messages } from "../messages";
  * copy may be someone else's (the person before on a shared computer), so at sign-in the account's
  * answer replaces it even when the account saved nothing else, and only then is it sent back.
  */
-
-const PATH = "/v1/account/preferences";
-const SAVE_DELAY_MS = 500;
 
 type AccountPreferences = { saved: boolean; preferences: Preferences };
 type PreferencesSyncStatus = "browser" | "saving" | "saved" | "unavailable" | "error";
@@ -46,12 +44,12 @@ export function usePreferencesSync(signedIn: boolean) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stop = () => {};
     const save = (prefs: Preferences) =>
-      sendJson<AccountPreferences>("PUT", PATH, prefs)
+      sendJson<AccountPreferences>("PUT", PREFERENCES_PATH, prefs)
         .then(() => !cancelled && setStatus("saved"))
         .catch(() => !cancelled && setStatus("error"));
     (async () => {
       try {
-        const remote = await getJson<AccountPreferences>(PATH);
+        const remote = await getJson<AccountPreferences>(PREFERENCES_PATH);
         if (cancelled) return;
         if (remote.saved) adoptAccountPreferences(normalizePreferences(remote.preferences));
         else {
@@ -60,7 +58,7 @@ export function usePreferencesSync(signedIn: boolean) {
           if (local.leaderboard_opt_in !== consent) {
             adoptAccountPreferences({ ...local, leaderboard_opt_in: consent });
           }
-          await sendJson<AccountPreferences>("PUT", PATH, readPreferences());
+          await sendJson<AccountPreferences>("PUT", PREFERENCES_PATH, readPreferences());
         }
         if (cancelled) return;
         setStatus("saved");
