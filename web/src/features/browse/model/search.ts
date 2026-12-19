@@ -2,7 +2,7 @@ import { pickSort, textParam } from "@/shared/lib/list-sort";
 import { normalizeQuery } from "@/shared/lib/search-query";
 import { parseTags } from "@/shared/lib/tags";
 import { parsePage, parseSize } from "@/shared/ui/data-table/table-search";
-import { ARTICLE_SORTS } from "./articles-view";
+import { ARTICLE_SORTS } from "../constants";
 import type { BrowseSearch } from "./browse";
 
 const text = (value: unknown): string | undefined => {

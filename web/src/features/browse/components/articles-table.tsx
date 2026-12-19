@@ -18,8 +18,9 @@ import {
 } from "@/shared/ui/data-table/use-data-table";
 import { Section } from "@/shared/ui/page";
 import { articlesSource, type VersionArgs } from "../api/browse-queries";
+import { ARTICLES_TABLE, SHOWN_TAGS } from "../constants";
 import { messages } from "../messages";
-import { ARTICLES_TABLE, articleFilters, articlesView, folderOf } from "../model/articles-view";
+import { articleFilters, articlesView, folderOf } from "../model/articles-view";
 import {
   type ArticleSummary,
   type BrowseSearch,
@@ -43,9 +44,6 @@ interface Props {
   version: Version;
   search: BrowseSearch;
 }
-
-/** Tags shown in a row before "+N". */
-const SHOWN_TAGS = 3;
 
 /** The folder muted, the file name in ink; the link's name is the whole path. */
 function PathText({ path }: { path: string }) {

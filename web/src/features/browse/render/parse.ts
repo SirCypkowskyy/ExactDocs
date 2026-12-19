@@ -1,4 +1,14 @@
 import MarkdownIt, { type Token } from "markdown-it";
+import {
+  ALERT,
+  ATTRIBUTE_ID,
+  ATTRIBUTE_LIST,
+  DROP,
+  FENCE,
+  MDX_BLOCK,
+  MKDOCS,
+  VARIANTS,
+} from "../constants";
 
 /**
  * The parser. It is the one the backend chunker uses (markdown-it, CommonMark plus tables), so a
@@ -19,9 +29,6 @@ function plainText(inline: Token): string {
   return out.trim();
 }
 
-// Python's `\w` is every letter and number plus `_`; the chunker drops the rest but `-` and space.
-const DROP = /[^\p{L}\p{N}_\- ]/gu;
-
 /**
  * GitHub's slug (github-slugger), as `_anchor` in the chunker: lower-case, no punctuation, dashes
  * for spaces; a taken slug gets `-1`, `-2`... and every issued slug is remembered.
@@ -33,13 +40,6 @@ function slug(text: string, used: Set<string>): string {
   used.add(anchor);
   return anchor;
 }
-
-// A heading's trailing attribute list, `{ #id }` / `{#id}` / `{: #id .class key=value }`: the
-// same patterns as `_ATTRIBUTE_LIST` and `_ATTRIBUTE_ID` in the chunker's constants. Each item
-// ends at a blank or the `}`, so the items split one way only (no exponential backtracking).
-const ATTRIBUTE_LIST =
-  /\s*\{:?[ \t]*(?:(?:#[\p{L}\p{N}_.:-]+|\.[\p{L}\p{N}_:-]+|[\p{L}\p{N}_-]+=(?:"[^"]*"|'[^']*'|[^\s{}"']+))(?=[ \t}])[ \t]*)+\}\s*$/u;
-const ATTRIBUTE_ID = /(?<![^\s{:])#([\p{L}\p{N}_.:-]+)/gu;
 
 // The list is markup: it leaves the heading's last text (not a code span) and its id goes in `meta`.
 md.core.ruler.push("heading_attributes", (state) => {
@@ -83,9 +83,6 @@ export const headingAnchors = (markdown: string): HeadingAnchor[] => [
 
 type StateBlock = Parameters<Parameters<typeof md.block.ruler.before>[2]>[0];
 
-// `!!! note "Title"` (MkDocs, Material) and `??? tip` / `???+ tip` (collapsible) with an indented body.
-const MKDOCS = /^(!!!|\?\?\?\+?)[ \t]+([\w-]+)(?:[ \t]+"([^"]*)")?[ \t]*$/;
-
 md.block.ruler.before(
   "paragraph",
   "mkdocs_admonition",
@@ -119,9 +116,6 @@ md.block.ruler.before(
   },
 );
 
-// GitHub alerts: a block quote that starts with `[!NOTE]` (TIP, IMPORTANT, WARNING, CAUTION).
-const ALERT = /^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\][ \t]*(?:\n|$)/i;
-
 md.core.ruler.after("block", "github_alerts", (state) => {
   const tokens = state.tokens;
   for (let i = 0; i + 2 < tokens.length; i++) {
@@ -136,33 +130,8 @@ md.core.ruler.after("block", "github_alerts", (state) => {
 
 export type Variant = "note" | "tip" | "warning" | "danger";
 
-const VARIANTS: Record<string, Variant> = {
-  tip: "tip",
-  hint: "tip",
-  success: "tip",
-  check: "tip",
-  done: "tip",
-  warning: "warning",
-  important: "warning",
-  caution: "danger",
-  attention: "warning",
-  danger: "danger",
-  error: "danger",
-  failure: "danger",
-  fail: "danger",
-  missing: "danger",
-  bug: "danger",
-};
-
 /** The four looks every admonition kind of either syntax maps to; unknown kinds are notes. */
 export const variantOf = (kind: string): Variant => VARIANTS[kind.toLowerCase()] ?? "note";
-
-/**
- * MDX is never run: a line that starts an `import`, an `export` or a component (`<Tabs>`,
- * `</Tab>`) is moved into a code block, so it shows as code. The Markdown around it still renders.
- */
-const MDX_BLOCK = /^ {0,3}(?:(?:import|export)\s|<\/?(?:[A-Z][\w.]*|)(?:\s|\/|>|$))/;
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
 
 export function inertMdx(source: string): string {
   const out: string[] = [];

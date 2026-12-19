@@ -8,6 +8,7 @@ import { useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Spinner } from "@/shared/ui/spinner";
 import { pathInVersionQueryOptions } from "../api/browse-queries";
+import { FILTER_VERSIONS_FROM } from "../constants";
 import { messages } from "../messages";
 import { type BrowseSearch, orderVersions, shortSha, type Version } from "../model/browse";
 import { DefaultPin } from "./default-pin";
@@ -22,8 +23,6 @@ interface VersionPickerProps {
   /** What stays when the version changes: the open article, the tag filter and the search. */
   keep: Pick<BrowseSearch, "path" | "tags" | "q" | "match">;
 }
-
-const FILTER_FROM = 8;
 
 /** A version as a station on the library's line: filled where you are, a double ring for the default. */
 function Station({ current, isDefault }: { current: boolean; isDefault: boolean }) {
@@ -170,7 +169,7 @@ export function VersionPicker({
           onKeyDown={onKeyDown}
           className="z-50 w-[min(22rem,calc(100vw-1.5rem))] origin-(--radix-popover-content-transform-origin) rounded-lg border border-border bg-popover text-popover-foreground shadow-float outline-none transition-none data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-[0.97] data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:duration-(--dur-menu) data-[state=open]:ease-(--ease-out) data-[state=closed]:duration-(--dur-exit)"
         >
-          {versions.length >= FILTER_FROM && (
+          {versions.length >= FILTER_VERSIONS_FROM && (
             <div className="border-b border-rule p-2">
               <input
                 type="search"

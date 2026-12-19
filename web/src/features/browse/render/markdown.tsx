@@ -1,15 +1,8 @@
-import {
-  ImageOff,
-  Info,
-  Lightbulb,
-  OctagonAlert,
-  Square,
-  SquareCheck,
-  TriangleAlert,
-} from "lucide-react";
+import { ImageOff, Square, SquareCheck } from "lucide-react";
 import type { Token } from "markdown-it";
 import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react";
 import { useMessages } from "@/shared/lib/i18n";
+import { CALLOUT_ICONS } from "../constants";
 import { messages } from "../messages";
 import { CodeBlock } from "./code-block";
 import { type Budget, createBudget } from "./limits";
@@ -66,7 +59,6 @@ function tree(tokens: readonly Token[], count = { next: 0 }): Node[] {
 /** The renderer's own words (labels around the text, never the text itself). */
 type Texts = (typeof messages)["en"]["render"];
 
-const ICONS = { note: Info, tip: Lightbulb, warning: TriangleAlert, danger: OctagonAlert };
 /** A callout without a title shows its kind as the file wrote it: that is the document's word. */
 const titled = (kind: string) => kind.charAt(0).toUpperCase() + kind.slice(1);
 
@@ -85,7 +77,7 @@ function Callout({
 }) {
   const t = useMessages(messages).render;
   const variant: Variant = variantOf(kind);
-  const Icon = ICONS[variant];
+  const Icon = CALLOUT_ICONS[variant];
   const head = (
     <>
       <Icon aria-hidden="true" className="size-4 shrink-0" />
