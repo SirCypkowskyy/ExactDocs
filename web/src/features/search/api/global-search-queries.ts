@@ -1,6 +1,6 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { SEARCH_ALL_KEY } from "@/shared/config/query-keys";
 import { getJson, type QueryOf } from "@/shared/lib/http";
-import { SEARCH_ALL_KEY } from "@/shared/lib/query-keys";
 import { normalizeQuery } from "@/shared/lib/search-query";
 import type { GlobalResults } from "../model/global";
 

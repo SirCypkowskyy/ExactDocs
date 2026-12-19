@@ -1,11 +1,12 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Search, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useEffectEvent, useRef, useState } from "react";
+import { control, controlHeight, kbd } from "@/shared/config/recipes";
+import { MAX_QUERY } from "@/shared/config/search-query";
 import { common, useMessages } from "@/shared/lib/i18n";
-import { MAX_QUERY, normalizeQuery } from "@/shared/lib/search-query";
+import { normalizeQuery } from "@/shared/lib/search-query";
 import { cn } from "@/shared/lib/utils";
 import { IconButton } from "@/shared/ui/button";
-import { control, controlHeight, kbd } from "@/shared/ui/recipes";
 import { messages } from "../messages";
 import { hasVersionBox } from "./keyboard";
 

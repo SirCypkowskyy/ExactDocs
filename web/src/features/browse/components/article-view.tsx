@@ -10,11 +10,11 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { Component, Fragment, lazy, type ReactNode, Suspense, useRef, useState } from "react";
+import { trigger } from "@/shared/config/recipes";
 import { HttpError } from "@/shared/lib/http";
 import { common, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Button, buttonVariants } from "@/shared/ui/button";
-import { trigger } from "@/shared/ui/recipes";
 import { VersionStation } from "@/shared/ui/route";
 import { Skeleton as Bar } from "@/shared/ui/skeleton";
 import {

@@ -2,14 +2,14 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus, X } from "lucide-react";
 import { type FormEvent, type ReactNode, type RefObject, useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { pill, pillTone } from "@/shared/config/recipes";
+import { MAX_TAG_LENGTH, MAX_TAGS } from "@/shared/config/tags";
 import { HttpError } from "@/shared/lib/http";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
-import { MAX_TAG_LENGTH, MAX_TAGS } from "@/shared/lib/tags";
 import { useFocusAfterRender } from "@/shared/lib/use-focus-after-render";
 import { cn } from "@/shared/lib/utils";
 import { Button, IconButton } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
-import { pill, pillTone } from "@/shared/ui/recipes";
 import { refreshTags, setManualTags } from "../api/manual-tags";
 import { messages } from "../messages";
 import {

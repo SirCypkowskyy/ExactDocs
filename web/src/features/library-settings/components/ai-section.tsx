@@ -2,13 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, RefreshCw, ShieldOff } from "lucide-react";
 import { type FormEvent, Fragment, useState } from "react";
 import { toast } from "sonner";
+import { THINKING_LEVELS } from "@/shared/config/ai-queries";
+import { pill, pillTone } from "@/shared/config/recipes";
 import {
   type AiProvider,
   type AiRole,
   aiLabels,
   aiProvidersQueryOptions,
   aiRolesQueryOptions,
-  THINKING_LEVELS,
   type ThinkingLevel,
 } from "@/shared/lib/ai-queries";
 import { useLanguage } from "@/shared/lib/i18n";
@@ -18,7 +19,6 @@ import { Button } from "@/shared/ui/button";
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { ModePicker } from "@/shared/ui/mode-picker";
-import { pill, pillTone } from "@/shared/ui/recipes";
 import { SelectField } from "@/shared/ui/select-field";
 import { Skeleton } from "@/shared/ui/skeleton";
 import { libraryRetrievalQueryOptions, saveLibraryRetrieval } from "../api/retrieval";

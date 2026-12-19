@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { GlobalSearchPage } from "@/features/search";
+import { MAX_LIBRARY_ID } from "@/shared/config/search-query";
 import { useMessages } from "@/shared/lib/i18n";
-import { MAX_LIBRARY_ID, normalizeQuery } from "@/shared/lib/search-query";
+import { normalizeQuery } from "@/shared/lib/search-query";
 import { usePageTitle } from "@/shared/lib/use-page-title";
 import { messages } from "./-messages";
 

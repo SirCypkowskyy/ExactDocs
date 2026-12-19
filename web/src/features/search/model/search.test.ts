@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BROWSE_KEY } from "@/shared/lib/query-keys";
+import { BROWSE_KEY } from "@/shared/config/query-keys";
 import { normalizeQuery } from "@/shared/lib/search-query";
 import { searchQueryOptions } from "../api/search-queries";
 import { countLabel, highlightPieces } from "./search";

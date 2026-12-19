@@ -1,8 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
+import { AI_KEY } from "@/shared/config/query-keys";
 import type { components } from "./api-schema";
 import { getJson } from "./http";
 import { defineMessages } from "./i18n";
-import { AI_KEY } from "./query-keys";
 
 export type AiProvider = components["schemas"]["ProviderOut"];
 type ProviderList = components["schemas"]["ProviderListOut"];
@@ -64,15 +64,6 @@ export const aiProvidersQueryOptions = () =>
     queryFn: async ({ signal }) =>
       (await getJson<ProviderList>("/v1/ai/providers", { signal })).providers,
   });
-
-/** The thinking levels of the `llm` and `judge` roles, least first (#421). */
-export const THINKING_LEVELS: readonly ThinkingLevel[] = [
-  "minimal",
-  "low",
-  "medium",
-  "high",
-  "xhigh",
-];
 
 /** The instance's model roles (`embedding`, `reranker`, `llm`, `judge`), as configured. */
 export const aiRolesQueryOptions = () =>

@@ -2,6 +2,7 @@ import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { LayoutDashboard } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
+import { card } from "@/shared/config/recipes";
 import { formatMoney } from "@/shared/lib/format";
 import { formatNumber, type Language, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { usePageTitle } from "@/shared/lib/use-page-title";
@@ -31,7 +32,7 @@ import {
 } from "../model/overview";
 import type { ChartSeries } from "./bar-chart";
 import { BlockProblem } from "./block-problem";
-import { ChartCard, card } from "./chart-card";
+import { ChartCard } from "./chart-card";
 import { NeedsAttention } from "./needs-attention";
 import { StatTiles } from "./stat-tiles";
 

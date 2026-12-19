@@ -1,13 +1,11 @@
 import { KeyRound } from "lucide-react";
 import { type ChangeEvent, useEffect, useRef, useState } from "react";
+import { MAX_KEY_FILE } from "@/shared/config/ui";
 import type { CredentialDraft, CredentialKind } from "@/shared/lib/credentials";
 import { useMessages } from "@/shared/lib/i18n";
 import { Button } from "./button";
 import { Field } from "./field";
 import { messages } from "./messages";
-
-/** A deploy key file is a few kilobytes; anything far bigger is not one. */
-const MAX_KEY_FILE = 32 * 1024;
 
 interface Props {
   /** The secret's input id; the user name box and the file picker derive theirs from it. */

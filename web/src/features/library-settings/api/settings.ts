@@ -1,7 +1,7 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
+import { BROWSE_KEY, LIBRARIES_KEY } from "@/shared/config/query-keys";
 import type { Credential } from "@/shared/lib/credentials";
 import { getJson, sendJson } from "@/shared/lib/http";
-import { BROWSE_KEY, LIBRARIES_KEY } from "@/shared/lib/query-keys";
 import type { ServerSource } from "@/shared/ui/data-table/server-pages";
 import type {
   AddedVersion,

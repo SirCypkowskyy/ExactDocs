@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
+import { BROWSE_KEY } from "@/shared/config/query-keys";
 import { getJson, HttpError, type QueryOf } from "@/shared/lib/http";
-import { BROWSE_KEY } from "@/shared/lib/query-keys";
 import type { ServerSource } from "@/shared/ui/data-table/server-pages";
 import type { ArticleFilters } from "../model/articles-view";
 import {

@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
+import { AI_KEY, LIBRARIES_KEY } from "@/shared/config/query-keys";
 import { getJson } from "@/shared/lib/http";
-import { AI_KEY, LIBRARIES_KEY } from "@/shared/lib/query-keys";
 import {
   type AiUsage,
   countsOf,

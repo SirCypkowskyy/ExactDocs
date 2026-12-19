@@ -7,6 +7,14 @@ import {
 import { Check, ChevronsUpDown, CircleAlert, ListFilter, Plus, RefreshCw } from "lucide-react";
 import type * as React from "react";
 import { type ReactNode, useCallback, useEffect, useId, useState } from "react";
+import { trigger as triggerRecipe } from "@/shared/config/recipes";
+import {
+  GROUP_LIBRARIES_FROM,
+  IDLE_LIBRARY_CHOICES,
+  LIBRARY_SEARCH_DEBOUNCE_MS,
+  RECENT_LIBRARIES_KEY,
+  RECENT_LIBRARIES_MAX,
+} from "@/shared/config/ui";
 import { common, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "./button";
@@ -21,7 +29,6 @@ import {
 import { LibraryMark } from "./library-mark";
 import { messages } from "./messages";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
-import { trigger as triggerRecipe } from "./recipes";
 import { Skeleton } from "./skeleton";
 import { Tag, TagList } from "./tags";
 
@@ -112,26 +119,18 @@ interface MultipleProps<K extends QueryKey> extends BaseProps<K> {
 
 export type LibraryComboboxProps<K extends QueryKey = QueryKey> = SingleProps<K> | MultipleProps<K>;
 
-/** Above this many libraries the list is grouped by owner. */
-const GROUP_FROM = 20;
-/** Libraries kept in "Recent". */
-const RECENT_MAX = 5;
-const RECENT_KEY = "exactdocs-recent-libraries";
-/** How long typing rests before a `query` asks again. */
-const DEBOUNCE_MS = 200;
-
 type Recent = { id: string; title?: string; logo?: string | null };
 
 function readRecent(): Recent[] {
   try {
-    const parsed: unknown = JSON.parse(localStorage.getItem(RECENT_KEY) ?? "[]");
+    const parsed: unknown = JSON.parse(localStorage.getItem(RECENT_LIBRARIES_KEY) ?? "[]");
     if (!Array.isArray(parsed)) return [];
     return parsed
       .filter(
         (r): r is Recent =>
           typeof r === "object" && r !== null && typeof (r as Recent).id === "string",
       )
-      .slice(0, RECENT_MAX);
+      .slice(0, RECENT_LIBRARIES_MAX);
   } catch {
     return [];
   }
@@ -148,9 +147,12 @@ function rememberLibrary(option: LibraryOption): void {
     ...(option.title && { title: option.title }),
     ...(option.logo !== undefined && { logo: option.logo }),
   };
-  const next = [entry, ...readRecent().filter((r) => r.id !== option.id)].slice(0, RECENT_MAX);
+  const next = [entry, ...readRecent().filter((r) => r.id !== option.id)].slice(
+    0,
+    RECENT_LIBRARIES_MAX,
+  );
   try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    localStorage.setItem(RECENT_LIBRARIES_KEY, JSON.stringify(next));
   } catch {
     // Storage is off or full: the picker works without its Recent group.
   }
@@ -182,13 +184,6 @@ function useDebounced(text: string, ms: number): string {
   }, [text, ms]);
   return rested;
 }
-
-/** Asks nothing: a stand-in while there is no `query` or the list has never opened. */
-const IDLE: LibraryChoicesQuery = {
-  queryKey: ["library-combobox", "idle"],
-  queryFn: () => ({ options: [] }),
-  enabled: false,
-};
 
 /**
  * cmdk names the highlighted row in `aria-activedescendant` only once the highlight moves; until
@@ -242,13 +237,13 @@ function useSource<K extends QueryKey>(
   opened: boolean,
   typed: string,
 ): Source {
-  const rested = useDebounced(typed, DEBOUNCE_MS);
+  const rested = useDebounced(typed, LIBRARY_SEARCH_DEBOUNCE_MS);
   // The feature's key type only matters to the feature: here any key will do.
   const asked = (props.query && opened ? props.query(rested) : undefined) as
     | LibraryChoicesQuery
     | undefined;
   const fetched = useQuery(
-    asked ? { ...asked, placeholderData: keepPreviousData, retry: false } : IDLE,
+    asked ? { ...asked, placeholderData: keepPreviousData, retry: false } : IDLE_LIBRARY_CHOICES,
   );
   if (!props.query) return fromOptions(props, typed);
   // While the answer is for older text, it is filtered here so the list follows the keys.
@@ -305,7 +300,7 @@ interface Arranged {
 
 function byOwner(all: readonly LibraryOption[]): Arranged["groups"] {
   if (all.length === 0) return [];
-  if (all.length <= GROUP_FROM) return [[undefined, [...all]]];
+  if (all.length <= GROUP_LIBRARIES_FROM) return [[undefined, [...all]]];
   const owners = new Map<string, LibraryOption[]>();
   for (const option of all) {
     const owner = ownerOf(option.id);

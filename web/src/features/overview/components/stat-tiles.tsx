@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { card } from "@/shared/config/recipes";
 import { formatMoney } from "@/shared/lib/format";
 import { formatNumber, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
@@ -14,7 +15,6 @@ import {
 } from "../api/overview";
 import { overviewMessages } from "../messages";
 import { BUDGET_NEAR, monthSpendOf, todayOf } from "../model/overview";
-import { card } from "./chart-card";
 
 type Status = "pending" | "error" | "success";
 

@@ -1,7 +1,8 @@
 import { Search, X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useEffectEvent, useRef, useState } from "react";
+import { MAX_QUERY } from "@/shared/config/search-query";
 import { common, useMessages } from "@/shared/lib/i18n";
-import { MAX_QUERY, normalizeQuery } from "@/shared/lib/search-query";
+import { normalizeQuery } from "@/shared/lib/search-query";
 import { parseTags } from "@/shared/lib/tags";
 import { IconButton } from "@/shared/ui/button";
 import { useSearchNav } from "../hooks/use-search-nav";

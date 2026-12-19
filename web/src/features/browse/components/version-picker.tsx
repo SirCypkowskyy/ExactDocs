@@ -3,9 +3,9 @@ import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-ro
 import { ChevronsUpDown } from "lucide-react";
 import { Popover } from "radix-ui";
 import { type KeyboardEvent, type MouseEvent, useRef, useState } from "react";
+import { control, controlHeight, trigger } from "@/shared/config/recipes";
 import { useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
-import { control, controlHeight, trigger } from "@/shared/ui/recipes";
 import { Spinner } from "@/shared/ui/spinner";
 import { pathInVersionQueryOptions } from "../api/browse-queries";
 import { messages } from "../messages";

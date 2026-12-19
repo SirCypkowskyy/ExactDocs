@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
+import { SEARCH_ALL_KEY } from "@/shared/config/query-keys";
 import { getJson, type QueryOf } from "@/shared/lib/http";
-import { SEARCH_ALL_KEY } from "@/shared/lib/query-keys";
 import type {
   AnswerAvailability,
   LibrarySummary,

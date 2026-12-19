@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
+import { AI_KEY } from "@/shared/config/query-keys";
 import { type ApiPath, getJson, sendJson } from "@/shared/lib/http";
-import { AI_KEY } from "@/shared/lib/query-keys";
 import type { AiUsage, Health, ReleaseCheck } from "../model/notices";
 
 /*

@@ -1,6 +1,7 @@
 import { useSearch } from "@tanstack/react-router";
 import { ChevronDown, UserPlus, UserRound, Users } from "lucide-react";
 import { createContext, type ReactNode, use, useMemo } from "react";
+import { select } from "@/shared/config/recipes";
 import { useMessages } from "@/shared/lib/i18n";
 import { Badge } from "@/shared/ui/badge";
 import { Person } from "@/shared/ui/data-table/cells";
@@ -10,7 +11,6 @@ import { DataTablePagination } from "@/shared/ui/data-table/pagination";
 import type { RowActions } from "@/shared/ui/data-table/row-actions";
 import { DataTableToolbar } from "@/shared/ui/data-table/toolbar";
 import { type TableFilter, useDataTable } from "@/shared/ui/data-table/use-data-table";
-import { select } from "@/shared/ui/recipes";
 import { grantsSource } from "../api/grants";
 import { messages, roleLabel, type SharingMessages } from "../messages";
 import {

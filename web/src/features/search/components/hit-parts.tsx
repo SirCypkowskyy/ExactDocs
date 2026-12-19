@@ -1,5 +1,5 @@
+import { codeWell } from "@/shared/config/recipes";
 import { cn } from "@/shared/lib/utils";
-import { codeWell } from "@/shared/ui/recipes";
 import { Skeleton as Bar } from "@/shared/ui/skeleton";
 import type { SearchHit } from "../model/search";
 import { isCut, type Span, snippetBlocks } from "../model/snippet";

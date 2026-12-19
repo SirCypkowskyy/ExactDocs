@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { ArrowRight, MoreHorizontal, Plus } from "lucide-react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { EMPTY_CREDENTIAL } from "@/shared/lib/credentials";
+import { EMPTY_CREDENTIAL } from "@/shared/config/credentials";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import {
   AlertDialog,

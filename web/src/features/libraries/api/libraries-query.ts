@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
+import { LIBRARIES_KEY } from "@/shared/config/query-keys";
 import { getJson, type QueryOf } from "@/shared/lib/http";
-import { LIBRARIES_KEY } from "@/shared/lib/query-keys";
 import { pageQueryOptions, type ServerSource } from "@/shared/ui/data-table/server-pages";
 import { pageOf } from "@/shared/ui/data-table/table-search";
 import type { LibraryChoices } from "@/shared/ui/library-combobox";

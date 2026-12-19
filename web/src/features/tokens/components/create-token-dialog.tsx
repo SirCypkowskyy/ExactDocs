@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Check, Copy, Plus, TriangleAlert } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { codeWell } from "@/shared/config/recipes";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { reducedMotion } from "@/shared/lib/preferences";
 import { cn } from "@/shared/lib/utils";
@@ -10,7 +11,6 @@ import { DialogContent, DialogDescription, DialogRoot, DialogTitle } from "@/sha
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { LibraryCombobox } from "@/shared/ui/library-combobox";
-import { codeWell } from "@/shared/ui/recipes";
 import { SelectField } from "@/shared/ui/select-field";
 import { createToken, scopeLibrariesQueryOptions, tokensKey } from "../api/tokens-query";
 import { messages } from "../messages";

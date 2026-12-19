@@ -35,7 +35,7 @@ import {
 
 const ALERT_ID = "providers-alert";
 const actionId = (name: string) => `provider-${name}-action`;
-const PROVIDERS_KEY = accountProvidersQueryOptions().queryKey;
+const providersKey = accountProvidersQueryOptions().queryKey;
 
 /** Codes after which the list on screen is out of date. */
 const STALE_CODES = new Set([
@@ -80,7 +80,7 @@ function useLinkResult(
         ...(provider && { description: t.linkedToastHint(provider.display_name) }),
         icon: doneIcon,
       });
-      void queryClient.invalidateQueries({ queryKey: PROVIDERS_KEY });
+      void queryClient.invalidateQueries({ queryKey: providersKey });
     }
     onSeen?.();
   }, [linked, linkError, known, t, queryClient, onRefused, onSeen]);
@@ -115,7 +115,7 @@ export function LinkedProviders({
     onSuccess: ({ redirect_url }) => browser.leaveFor(redirect_url),
     onError: (error, provider) => {
       setProblem({ kind: "request", error, name: provider.display_name });
-      if (isStale(error)) void queryClient.invalidateQueries({ queryKey: PROVIDERS_KEY });
+      if (isStale(error)) void queryClient.invalidateQueries({ queryKey: providersKey });
     },
   });
   // After a successful start the browser is leaving: the button stays busy until it has.
@@ -181,13 +181,13 @@ function UnlinkDialog({
   const remove = useMutation({
     mutationFn: (provider: AccountProvider) => unlink(provider.name),
     onSuccess: (next: AccountProviders, provider) => {
-      queryClient.setQueryData(PROVIDERS_KEY, next);
+      queryClient.setQueryData(providersKey, next);
       focusAfter.current = provider.name;
       onClose();
       toast.success(t.unlinkedToast(provider.display_name), { icon: doneIcon });
     },
     onError: (error) => {
-      if (isStale(error)) void queryClient.invalidateQueries({ queryKey: PROVIDERS_KEY });
+      if (isStale(error)) void queryClient.invalidateQueries({ queryKey: providersKey });
     },
   });
   const name = target?.display_name ?? "";

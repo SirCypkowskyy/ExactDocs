@@ -3,7 +3,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { BROWSE_KEY, LIBRARIES_KEY } from "@/shared/lib/query-keys";
+import { BROWSE_KEY, LIBRARIES_KEY } from "@/shared/config/query-keys";
 import { TestRouter } from "@/shared/lib/test-router";
 import { pathInVersionQueryOptions, RENAME_LOOKUP_TIMEOUT_MS } from "../api/browse-queries";
 import type { RenamedPath, Version } from "../model/browse";
