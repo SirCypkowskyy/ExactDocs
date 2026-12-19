@@ -1,38 +1,9 @@
-"""Reranking and embedding model interfaces."""
+"""Embedding models: one ready to call, and the binder that makes it from the factory's handle."""
 
 from collections.abc import Sequence
 from typing import Protocol
 
-from exactdocs.retrieval.models import (
-    EmbeddedTexts,
-)
-
-
-class Reranker(Protocol):
-    """Scores candidates against a query: a cross-encoder behind an endpoint, or in process.
-
-    ``ModelFactory.reranker`` builds one for a profile and a model: the HTTP adapter in the
-    Cohere-compatible or the TEI dialect (#93), fastembed's cross-encoder (#245). It receives the
-    query text and the candidates' chunk text only, never a library name, a version or a user.
-    The caller bounds every call with a timeout and keeps its own order when the call fails.
-    """
-
-    async def rerank(self, query: str, documents: Sequence[str]) -> Sequence[float]:
-        """Score each document's relevance to the query.
-
-        Args:
-            query: The query text.
-            documents: The candidates' text, best first as the search found them.
-
-        Returns:
-            One score per document, in their order; higher is more relevant. A cross-encoder's
-            is from 0 to 1, its sigmoid, as TEI and sentence-transformers give it: the
-            thresholds of ``WEAK_MATCH_BELOW`` are in that scale.
-
-        Raises:
-            RerankerError: The call failed, or its answer cannot be used.
-        """
-        ...
+from exactdocs.retrieval.models import EmbeddedTexts
 
 
 class Embeddings(Protocol):
@@ -86,5 +57,25 @@ class Embeddings(Protocol):
 
         Raises:
             EmbeddingFailedError: The call failed.
+        """
+        ...
+
+
+class EmbeddingModels(Protocol):
+    """Turns the embedder handle ``ModelFactory.embedder`` built into ``Embeddings``."""
+
+    def bind(
+        self, handle: object, *, name: str, dimensions: int | None, batch_size: int
+    ) -> Embeddings:
+        """Wrap the handle.
+
+        Args:
+            handle: What ``ModelFactory.embedder`` returned (a pydantic-ai ``Embedder``).
+            name: The role's model, ``<profile>:<model>``, for messages.
+            dimensions: The configured dimensions, sent with every call; ``None``: the model's.
+            batch_size: The most texts per call.
+
+        Returns:
+            The model.
         """
         ...

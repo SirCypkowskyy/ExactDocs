@@ -1,52 +1,68 @@
-"""Driven (secondary) ports of retrieval."""
+"""Driven (secondary) ports of retrieval.
 
-from exactdocs.retrieval.ports.driven._browsing import DocsBrowser, LibrariesBrowser
-from exactdocs.retrieval.ports.driven._indexes import IndexBackend
-from exactdocs.retrieval.ports.driven._models import Embeddings, Reranker
-from exactdocs.retrieval.ports.driven._progress import AnswerProgress, SearchSpan
-from exactdocs.retrieval.ports.driven._unsplit import (
-    AccessPolicy,
-    ActiveManifests,
-    AgentAnswerCache,
-    AgentReads,
-    Answerer,
-    ArticleSuggestions,
-    ArticleTitles,
-    CallRates,
+Each module holds the ports of one capability; import them from this package.
+
+- ``_catalog``: what retrieval reads from the catalog.
+- ``_indexes``: the stored chunks, the database's indexes and the external index backends.
+- ``_ai``: provider profiles and roles, the model factory, embedding, reranking and single
+  LLM steps.
+- ``_agents``: the agentic explorer and the answering agent.
+- ``_browsing``: the read tools those agents call.
+- ``_caches``: the HyDE and agentic answer caches.
+- ``_modes``: library modes, mode rules, searchers and the pipeline of a mode.
+- ``_access``: library roles.
+- ``_spending``: spend, prices and call rates.
+- ``_tracing``: search tracing.
+"""
+
+from exactdocs.retrieval.ports.driven._access import AccessPolicy
+from exactdocs.retrieval.ports.driven._agents import AgentReads, Answerer, AnswerProgress, Explorer
+from exactdocs.retrieval.ports.driven._ai import (
     CandidateJudge,
-    ChunkRepository,
-    DefaultVersions,
     EmbeddingModels,
-    Explorer,
-    HypotheticalAnswerCache,
+    Embeddings,
     HypotheticalAnswers,
-    InstructionFiles,
-    Libraries,
-    LibraryModes,
-    LibraryVersions,
     ModelFactory,
     ModelRoles,
-    ModeSettings,
+    ProviderProfiles,
+    Reranker,
+    RoleThinkingLevels,
+    SecretBox,
+)
+from exactdocs.retrieval.ports.driven._browsing import DocsBrowser, LibrariesBrowser
+from exactdocs.retrieval.ports.driven._caches import AgentAnswerCache, HypotheticalAnswerCache
+from exactdocs.retrieval.ports.driven._catalog import (
+    ActiveManifests,
+    ArticleSuggestions,
+    ArticleTitles,
+    DefaultVersions,
+    InstructionFiles,
+    Libraries,
+    LibraryVersions,
+    RenamedPaths,
+    SearchableVersions,
+    VersionArticles,
+)
+from exactdocs.retrieval.ports.driven._indexes import (
+    ChunkRepository,
+    IndexBackend,
     NativeHybrid,
     NativeRerank,
-    Prices,
-    ProviderProfiles,
-    RenamedPaths,
-    RetrievalPipeline,
-    RoleThinkingLevels,
-    SearchableVersions,
     SearchBackend,
-    Searchers,
     SearchIndex,
     SearchIndexMaintenance,
-    SearchTracer,
-    SecretBox,
-    SpendLedger,
     StoredVectors,
     VectorBackend,
     VectorIndex,
-    VersionArticles,
 )
+from exactdocs.retrieval.ports.driven._modes import (
+    LibraryModes,
+    ModeSettings,
+    RetrievalPipeline,
+    Searchers,
+)
+from exactdocs.retrieval.ports.driven._spending import CallRates, Prices, SpendLedger
+from exactdocs.retrieval.ports.driven._tracing import SearchSpan, SearchTracer
 
 __all__ = [
     "AccessPolicy",

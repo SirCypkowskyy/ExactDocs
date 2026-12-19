@@ -1,15 +1,9 @@
-"""Browsing ports for retrieval."""
+"""The read tools the agents call: one version for the explorer, several libraries to answer."""
 
 from collections.abc import Sequence
 from typing import Protocol
 
-from exactdocs.retrieval.models import (
-    ArticleEntry,
-    ArticleText,
-    Outline,
-    SearchHit,
-    StoredChunk,
-)
+from exactdocs.retrieval.models import ArticleEntry, ArticleText, Outline, SearchHit, StoredChunk
 
 
 class DocsBrowser(Protocol):
