@@ -33,6 +33,7 @@ from exactdocs.ingestion.constants import (
     MAX_JOB_NOTES,
     MAX_JOB_PROBLEMS,
     MAX_LOGO_BYTES,
+    MAX_README_LOGOS,
     MAX_WANTED_IMAGES,
     PARSER_VERSION,
 )
@@ -2695,3 +2696,87 @@ async def test_a_logo_never_fails_the_import(tmp_path: Path, failure: str) -> No
 
     assert world.log[-2:] == ["catalog activate m1", "catalog describe"]
     assert logos.offered == []
+
+
+# ---------------------------------------------------------------- the README parser (#887)
+# What an import does with the README's summary, pinned before the parser moves behind a port;
+# the parser alone: test_readme_parser.py.
+
+
+def _no_summary(source: str) -> object:
+    raise RecursionError(source)
+
+
+@pytest.mark.parametrize("failure", ["the parser raises", "not UTF-8", "a link", "too big"])
+async def test_an_unusable_readme_keeps_the_articles_and_the_conventional_logo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    files = {"docs/install.md": INSTALL.encode(), "secret.md": README_WITH_LOGO}
+    links: dict[str, str] = {}
+    match failure:
+        case "the parser raises":
+            files["README.md"] = README_WITH_LOGO
+            monkeypatch.setattr(use_cases, "readme_summary", _no_summary)
+        case "not UTF-8":
+            files["README.md"] = b"\xff" + README_WITH_LOGO
+        case "a link":
+            links["README.md"] = "secret.md"
+        case _:
+            files["README.md"] = README_WITH_LOGO + b"x" * 2048
+    logos, reader = Logos(), Files(held={"logo.png": FetchedFile(data=png_of(64, 64))})
+    world = build_world(tmp_path, files, links=links, max_bytes=2048, reader=reader, logos=logos)
+
+    await world.run(make_job(), world.progress)
+
+    (version,) = world.catalog.stored
+    assert [(a.path, a.title) for a in version.articles] == [("docs/install.md", "Install")]
+    assert all(article.chunks for article in version.articles)
+    assert world.log[-2:] == ["catalog activate m1", "catalog describe"]
+    assert world.catalog.described == [("/a/b", "v1", None, None)]
+    assert world.progress.problems == []  # an unusable README is not listed as a problem
+    # No README logo: only the conventional files are tried, and the first usable one is kept.
+    assert reader.asked == [(list(LOGO_FILES), MAX_LOGO_BYTES)]
+    ((_, _, logo),) = logos.offered
+    assert logo is not None
+    assert logo.path == "logo.png"
+
+
+async def test_the_readmes_first_logos_are_tried_in_order_before_the_conventional_files(
+    tmp_path: Path,
+) -> None:
+    sources = [f"brand/{n}-logo.png" for n in range(MAX_README_LOGOS + 2)]
+    images = "\n".join(f'<img src="{source}">' for source in sources)
+    readme = f"{images}\n\n# Acme\n\nPayments.\n".encode()
+    usable = FetchedFile(data=png_of(64, 64))
+    logos = Logos()
+    held = {sources[MAX_README_LOGOS - 1]: usable, sources[-1]: usable, "logo.png": usable}
+    world, files = _logo_world(tmp_path, held, logos, readme=readme)
+
+    await world.run(make_job(), world.progress)
+
+    assert files.asked == [([*sources[:MAX_README_LOGOS], *LOGO_FILES], MAX_LOGO_BYTES)]
+    ((_, _, logo),) = logos.offered
+    assert logo is not None
+    assert logo.path == sources[MAX_README_LOGOS - 1]  # the last one the README may offer
+    assert world.catalog.described == [("/a/b", "v1", "Acme", "Payments.")]
+
+
+async def test_a_resumed_import_offers_the_readme_summary_its_first_run_read(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    world = build_world(tmp_path, {"docs/a.md": INSTALL.encode(), "README.md": README})
+    checkpoints = InMemoryCheckpoints()
+    world.run = replace(world.run, checkpoints=checkpoints)
+    world.chunks.fail_at = "index m1"
+    with pytest.raises(RuntimeError):
+        await world.run(make_job(), world.progress)
+    assert world.catalog.described == []
+
+    world.chunks.fail_at = None
+    monkeypatch.setattr(use_cases, "readme_summary", _no_summary)  # the README is not read again
+    resumed = checkpoints.resumed()
+    world.run = replace(world.run, checkpoints=resumed)
+    await world.run(make_job(), world.progress)
+
+    assert "read the README, context7.json and the images" not in resumed.ran
+    assert world.catalog.described == [("/a/b", "v1", "Acme", "A payments SDK.")]
