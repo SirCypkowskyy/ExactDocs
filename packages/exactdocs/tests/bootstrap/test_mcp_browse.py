@@ -14,6 +14,7 @@ from fastmcp.server.auth import AccessToken
 from mcp.shared.exceptions import MCPError as McpError
 
 from exactdocs.bootstrap.access import caller
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.constants import APP_RENDERER_URI, RESOURCE_NOT_FOUND
 from exactdocs.bootstrap.container import Container, ReadOnlyContainer
@@ -279,8 +280,10 @@ async def test_the_mode_argument_names_only_bm25_without_a_model(container: Cont
 async def test_the_mode_argument_lists_each_mode_the_instance_can_run_on_a_line() -> None:
     container = Container.build(
         Settings(),
-        model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING})),
-        pipelines={RetrievalMode.HYBRID: NeverRuns()},
+        retrieval=RetrievalStandIns(
+            model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING})),
+            pipelines={RetrievalMode.HYBRID: NeverRuns()},
+        ),
     )
 
     lines = (await _mode_argument(container)).splitlines()

@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import TextClause, text
 
 from databases import SECRET_KEY, postgres_database
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings, Settings
@@ -79,8 +80,10 @@ def step_embedding(context: Context, mode: str) -> None:
     ai = AiSettings(mode=RetrievalMode(mode))
     container = Container.build(
         context.settings.model_copy(update={"ai": ai}),
-        model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING})),
-        pipelines={RetrievalMode.HYBRID: StandInHybrid()},
+        retrieval=RetrievalStandIns(
+            model_roles=StaticModelRoles(roles=frozenset({ModelRole.EMBEDDING})),
+            pipelines={RetrievalMode.HYBRID: StandInHybrid()},
+        ),
     )
     context.client = stack.enter_context(
         TestClient(

@@ -57,7 +57,13 @@ from exactdocs.retrieval.models import (
     SourceHost,
     ThinkingLevel,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+)
 from exactdocs.retrieval.ports.driven import Reranker, RetrievalPipeline
 from exactdocs.retrieval.use_cases import AiProviders, Bm25Pipeline
 from exactdocs.retrieval.use_cases._results import reorder
@@ -281,19 +287,21 @@ async def _world(
         version_count=1,
     )
     module = RetrievalModule.build(
-        searchable=versions,
-        libraries=InMemoryLibraries(libraries=[library]),
-        defaults=InMemoryDefaultVersions(),
-        manifests=versions,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=modes,
-        configured_profiles=(RR, OWN, ON_CPU),
-        instance_roles=roles if roles is not None else InstanceRoles(reranker=RERANKER),
-        models=factory,
-        rerank_limits=limits,
-        pipelines={RetrievalMode.HYBRID: hybrid},
+        catalog=CatalogReads(
+            searchable=versions,
+            libraries=InMemoryLibraries(libraries=[library]),
+            defaults=InMemoryDefaultVersions(),
+            manifests=versions,
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(
+            library_modes=modes, rerank_limits=limits, pipelines={RetrievalMode.HYBRID: hybrid}
+        ),
+        providers=ModelProviders(
+            configured_profiles=(RR, OWN, ON_CPU),
+            instance_roles=roles if roles is not None else InstanceRoles(reranker=RERANKER),
+            models=factory,
+        ),
         tracer=tracer,
     )
     await module.index_manifest(

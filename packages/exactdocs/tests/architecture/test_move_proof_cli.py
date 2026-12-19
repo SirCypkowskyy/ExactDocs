@@ -8,6 +8,7 @@ import pytest
 import prove_move
 from archcheck import check, parse
 from archcheck.report import analyze
+from archcheck.rules import Rule
 from fixture_repo import git
 from move_cases import SRC, commit, tree
 from moveproof.constants import VERDICT
@@ -135,7 +136,23 @@ def test_a_covered_source_the_proof_did_not_read_stops_it(repo, monkeypatch, cap
     assert not (root / VERDICT).exists()
 
 
+ENTRY_POINTS = {
+    ("modules/_exports.py", "export_lists"),
+    ("modules/_files.py", "files"),
+    ("modules/_imports.py", "dropped_imports"),
+    ("modules/_names.py", "namespaces"),
+    ("modules/_strings.py", "stale_strings"),
+    ("order/_turns.py", "disorder"),
+}
+
+
 def test_the_move_proof_follows_the_repository_rules() -> None:
+    """``single-importer`` reports only the pinned entry points, each called by ``_prove``.
+
+    Every subpackage hands its check to that orchestrator through its ``__init__``. Moving the
+    checks next to it would undo the subpackages, so these stay; any other function with one
+    importer is still reported (#932).
+    """
     here = Path(__file__).parent
     files = [
         *sorted((here / "moveproof").rglob("*.py")),
@@ -150,4 +167,11 @@ def test_the_move_proof_follows_the_repository_rules() -> None:
         for file in files
     ]
     assert [str(violation) for violation in check(modules)] == []
-    assert analyze(modules).diagnostics == []
+    found = analyze(modules).diagnostics
+    assert [d for d in found if d.rule != Rule.SINGLE_IMPORTER] == []
+    single = {
+        (d.path.removeprefix("packages/exactdocs/src/moveproof/"), d.symbol)
+        for d in found
+        if d.rule == Rule.SINGLE_IMPORTER
+    }
+    assert single == ENTRY_POINTS

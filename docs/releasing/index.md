@@ -12,6 +12,8 @@
       the release runs the model-free eval gates, the size budgets and the image scans before it
       publishes. The full eval runs by hand (`eval.yml`).
 
+Before releasing, check for an open [macOS pytest fails on develop](https://github.com/SirCypkowskyy/ExactDocs/issues?q=is%3Aissue+is%3Aopen+in%3Atitle+%22macOS+pytest+fails+on+develop%22) issue.
+
 ## Pages
 
 | Page | What it covers |

@@ -35,7 +35,7 @@ from steps.search_steps import LIBRARY, import_versions
 # on a data directory and starts this build on it (deploy/upgrade_check.py); this scenario is the
 # in-process half: the data is written now, then the schema is taken back to that revision.
 PREVIOUS_RELEASE, PREVIOUS_REVISION = "v0.11.0", "38424919f102"
-CLI = "from exactdocs.bootstrap.cli.commands import main; main()"
+CLI = "from exactdocs.bootstrap.cli.commands.entry import main; main()"
 QUERY = "retry_policy"
 
 

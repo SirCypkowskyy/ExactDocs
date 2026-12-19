@@ -1,5 +1,6 @@
 """Retrieval value objects. Pure Python: no frameworks, no I/O."""
 
+from exactdocs.retrieval.models._access import Access
 from exactdocs.retrieval.models._index import (
     BackendHit,
     BackendNeighbour,
@@ -72,8 +73,8 @@ from exactdocs.retrieval.models._providers import (
     ThinkingLevel,
 )
 from exactdocs.retrieval.models._search import (
-    Access,
     AgentBounds,
+    AgentCacheAudience,
     AgentCacheLookup,
     AgentCacheScope,
     AgentPick,
@@ -154,6 +155,7 @@ from exactdocs.retrieval.models._spend import (
 __all__ = [
     "Access",
     "AgentBounds",
+    "AgentCacheAudience",
     "AgentCacheLookup",
     "AgentCacheScope",
     "AgentPick",

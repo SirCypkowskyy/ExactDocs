@@ -3,12 +3,17 @@
 import hashlib
 import json
 from dataclasses import dataclass, fields
+from typing import Literal
 
 from exactdocs.retrieval.constants import AGENT_CACHE_FORMAT
 from exactdocs.retrieval.models._index import TagFilter, TagMatch
 from exactdocs.retrieval.models._providers import ModelRef
 from exactdocs.retrieval.models._search._agent import AgentBounds
 from exactdocs.retrieval.models._search._versions import SearchableVersion
+
+AgentCacheAudience = Literal["library", "caller"]
+"""Who shares cached agentic answers (``[ai.agentic_cache] scope``): ``library``, every caller of
+a library's version, or ``caller``, each caller only their own."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

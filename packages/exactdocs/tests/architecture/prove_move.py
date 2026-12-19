@@ -122,7 +122,7 @@ def main(argv: list[str] | None = None) -> int:
     target.unlink(missing_ok=True)
     try:
         report = compare(Path.cwd(), args.base, args.head)
-    except Exception as exc:  # ruff: ignore[blind-except] - a failed proof is never a pass
+    except Exception as exc:  # ruff: ignore[catch-exception-or-base-exception] - a failed proof is never a pass
         reason = f"{type(exc).__name__}: {exc}"
         sys.stderr.write(f"Could not compare {args.base} with {args.head}: {reason}\n")
         return 2

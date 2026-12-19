@@ -197,9 +197,12 @@ bridge directions and optional backend factories. Run
       another domain. The other concerns a function in a private module (`_x.py`, or
       anything under a `_pkg/`). Take the package that holds the outermost private part of
       its path. An importer inside that package needs the public name, because
-      `private-symbol` forbids a private name across modules. An importer that reads the
-      function from that package's `__init__.py` uses the package through its interface. An
-      importer outside the package that reaches into the private module is reported.
+      `private-symbol` forbids a private name across modules. An importer outside that
+      package is reported, whether it reads the function from the package's `__init__.py` or
+      from the private module (#932). Otherwise moving `models.py` to `models/_unsplit.py`
+      behind a re-exporting `__init__.py` would clear its findings with no function moving.
+      The checker's own tools (`archcheck`, `moveproof`) leave this rule out of their
+      self-checks: one orchestrator calls each check through its subpackage's `__init__.py`.
     - A function in a package `__init__.py` or in a constants module is checked like any
       other. A public alias of a private function (`run = _run`, `run = partial(_run, 1)`)
       and a public lambda count as functions. Another call that takes a function, such as
@@ -273,7 +276,7 @@ bridge directions and optional backend factories. Run
 | A change removes no docstring; shortened ones are printed for review | `check_debt.py --base` (`archcheck/docstrings.py`),<br/>the *Architecture debt* job, `just arch-debt --base` |
 | A public function has more than one importer, or one that needs the public name;<br/>a name is exported from one module | the architecture report (`archcheck/dependencies/_exposure.py`) and the<br/>[debt ratchet](../decisions/debt.md), `just arch-debt` |
 | Every package's `__init__.py` says what it holds | ruff `D104` for public packages;<br/>`test_every_private_package_says_what_it_holds` for `_` ones |
-| Each domain's `README.md` matches its docstrings; only the modules in `NO_DOCSTRING_YET`<br/>lack one; docs-site links in them point at existing pages. After a merge conflict in a<br/>README, rerun `just readmes` | `test_readmes.py` |
+| Each domain's `README.md` matches its docstrings; every module and top-level subpackage<br/>of a domain, bootstrap and the kernel has a docstring (`test_every_module_has_a_docstring`);<br/>docs-site links in them point at existing pages. After a merge conflict in a README, rerun<br/>`just readmes` | `test_readmes.py` |
 | Protocol conformance, types | ty |
 | Web: features don't import each other; `shared` imports no feature;<br/>routes use feature public APIs | fallow (`web/.fallowrc.json`) + Biome `noRestrictedImports` |
 

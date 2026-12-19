@@ -48,8 +48,7 @@ const messages = defineMessages(
  * a URL, storage or a log.
  */
 export type Credential =
-  | components["schemas"]["AccessTokenIn"]
-  | components["schemas"]["DeployKeyIn"];
+  components["schemas"]["AccessTokenIn"] | components["schemas"]["DeployKeyIn"];
 export type CredentialKind = Credential["kind"];
 
 /** What the person typed. `username` only counts for a token. */

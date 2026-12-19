@@ -33,7 +33,13 @@ from exactdocs.retrieval.models import (
     SpendHistorySpan,
     SpendWindow,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    CatalogReads,
+    IndexStores,
+    RetrievalModule,
+    SearchPolicy,
+    Spending,
+)
 
 DAY, MONTH = SpendWindow.DAY, SpendWindow.MONTH
 NOW = datetime(2026, 11, 23, 22, 30, tzinfo=UTC)
@@ -103,15 +109,15 @@ def world() -> World:
     ledger = InMemorySpendLedger()
     clock = Clock()
     module = RetrievalModule.build(
-        defaults=versions,
-        libraries=InMemoryLibraries(),
-        searchable=versions,
-        manifests=versions,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=InMemoryLibraryModes(),
-        spend=ledger,
+        catalog=CatalogReads(
+            defaults=versions,
+            libraries=InMemoryLibraries(),
+            searchable=versions,
+            manifests=versions,
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=InMemoryLibraryModes()),
+        spending=Spending(spend=ledger),
         clock=clock,
     )
     return World(module=module, ledger=ledger, clock=clock)

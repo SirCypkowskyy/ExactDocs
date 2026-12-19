@@ -1,6 +1,5 @@
 """How a search runs: its version, its mode, its reranking, the agent and what it returns."""
 
-from exactdocs.retrieval.models._search._access import Access
 from exactdocs.retrieval.models._search._agent import (
     AgentBounds,
     AgentPick,
@@ -15,6 +14,7 @@ from exactdocs.retrieval.models._search._agent import (
 )
 from exactdocs.retrieval.models._search._answers import AnswerCitation, AnswerDraft, AnswerUsage
 from exactdocs.retrieval.models._search._cache import (
+    AgentCacheAudience,
     AgentCacheLookup,
     AgentCacheScope,
     CachedAgentAnswer,
@@ -36,8 +36,6 @@ from exactdocs.retrieval.models._search._modes import (
     ModeRule,
     ModeRuleKind,
     ModeSource,
-    PipelineAnswer,
-    PipelineRequest,
     RetrievalMode,
     RetrievalStep,
     Searcher,
@@ -56,6 +54,7 @@ from exactdocs.retrieval.models._search._packing import (
     default_token_budget,
     pack,
 )
+from exactdocs.retrieval.models._search._pipeline import PipelineAnswer, PipelineRequest
 from exactdocs.retrieval.models._search._rerank import (
     JudgedCandidate,
     JudgeRating,
@@ -77,8 +76,8 @@ from exactdocs.retrieval.models._search._versions import (
 )
 
 __all__ = [
-    "Access",
     "AgentBounds",
+    "AgentCacheAudience",
     "AgentCacheLookup",
     "AgentCacheScope",
     "AgentPick",

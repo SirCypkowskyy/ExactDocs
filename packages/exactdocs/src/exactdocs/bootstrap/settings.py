@@ -1,3 +1,5 @@
+"""Load and validate ExactDocs configuration from the environment and files."""
+
 import os
 import re
 import tomllib
@@ -93,6 +95,7 @@ from exactdocs.retrieval.constants import (
     SANDBOX_NOT_BELOW_TIMEOUT,
 )
 from exactdocs.retrieval.models import (
+    AgentCacheAudience,
     AnthropicPlatform,
     AzureAuth,
     ModeRule,
@@ -213,8 +216,7 @@ class ChatRoleSettings(RoleSettings):
             The level in lower case, or ``None``.
         """
         if isinstance(value, str):
-            level = value.strip().lower()
-            return level or None
+            return value.strip().lower() or None
         return value
 
 
@@ -455,7 +457,7 @@ class AgenticCacheSettings(BaseModel):
     matches. With an embedding model the two questions' cosine must also reach it, as a
     confirmation; with words alone a re-ask scores 1. Unset: 0.8 with an embedding model, 0.9
     with words alone."""
-    scope: Literal["library", "caller"] = "library"
+    scope: AgentCacheAudience = "library"
     """`EXACTDOCS_AI__AGENTIC_CACHE__SCOPE`: `library`, every caller of a library's version shares
     the cached answers (one caller's answer, the model's justifications included, can be served to
     another); `caller`, each caller is answered from their own questions only."""
@@ -1703,7 +1705,17 @@ def read_config_file(path: Path) -> dict[str, Any]:
     found = sorted(SECRETS_REFUSED_IN_FILE & data.keys())
     found += _secrets_in(data, "ai", "api_key")
     found += _secrets_in(data, "auth", "client_secret")
-    found += _backend_secrets_in(data)
+    # [index_backends.<name>] options that look like keys, tokens or passwords; *_file names a file
+    tables = data.get("index_backends", {})
+    if isinstance(tables, dict):
+        found += [
+            f"index_backends.{name}.{option}"
+            for name, options in tables.items()
+            if isinstance(options, dict)
+            for option in options
+            if not option.lower().endswith("_file")
+            and option.lower().endswith(INDEX_BACKEND_SECRET_SUFFIXES)
+        ]
     if found:
         message = (
             f"{path} holds secrets ({', '.join(found)}): keep keys out of the configuration file; "
@@ -1714,28 +1726,6 @@ def read_config_file(path: Path) -> dict[str, Any]:
         )
         raise SettingsError(message)
     return data
-
-
-def _backend_secrets_in(data: dict[str, Any]) -> list[str]:
-    """Return where the file's ``[index_backends.<name>]`` tables hold a secret.
-
-    Args:
-        data: The parsed file.
-
-    Returns:
-        The dotted paths of the options that look like keys, tokens or passwords.
-    """
-    tables = data.get("index_backends", {})
-    if not isinstance(tables, dict):
-        return []
-    return [
-        f"index_backends.{name}.{option}"
-        for name, options in tables.items()
-        if isinstance(options, dict)
-        for option in options
-        if not option.lower().endswith("_file")
-        and option.lower().endswith(INDEX_BACKEND_SECRET_SUFFIXES)
-    ]
 
 
 def _secrets_in(data: dict[str, Any], section: Literal["ai", "auth"], secret: str) -> list[str]:

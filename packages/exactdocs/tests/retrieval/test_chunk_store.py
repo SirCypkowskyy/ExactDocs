@@ -53,7 +53,7 @@ from exactdocs.retrieval.models import (
     SourceHost,
     VersionCounts,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import CatalogReads, IndexStores, RetrievalModule, SearchPolicy
 from exactdocs.retrieval.ports import ChunkRepository
 from exactdocs.retrieval.use_cases import ReadChunkUseCase
 from exactdocs_kernel import NOTICE
@@ -247,15 +247,15 @@ async def world(request: pytest.FixtureRequest) -> AsyncIterator[World]:
         search: InMemorySearchIndex | SqliteSearchIndex | PostgresSearchIndex,
     ) -> RetrievalModule:
         return RetrievalModule.build(
-            defaults=InMemoryDefaultVersions(),
-            libraries=InMemoryLibraries(),
-            searchable=catalog,
-            manifests=catalog,
-            chunks=chunks,
-            search=search,
-            maintenance=search,
-            library_modes=InMemoryLibraryModes(),
-            renames=catalog,
+            catalog=CatalogReads(
+                defaults=InMemoryDefaultVersions(),
+                libraries=InMemoryLibraries(),
+                searchable=catalog,
+                manifests=catalog,
+                renames=catalog,
+            ),
+            stores=IndexStores(chunks=chunks, search=search, maintenance=search),
+            policy=SearchPolicy(library_modes=InMemoryLibraryModes()),
             clock=clock,
         )
 

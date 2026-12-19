@@ -19,6 +19,7 @@ from behave import given, then, when
 from behave.runner import Context
 from fastapi.testclient import TestClient
 
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings
@@ -88,9 +89,11 @@ def serve_budgets(
     settings = context.settings.model_copy(update={"ai": AiSettings.model_validate(ai)})
     container = Container.build(
         settings,
-        model_roles=None if roles is None else StaticModelRoles(roles=roles),
-        pipelines=pipelines,
         clock=context.clock,
+        retrieval=RetrievalStandIns(
+            model_roles=None if roles is None else StaticModelRoles(roles=roles),
+            pipelines=pipelines,
+        ),
     )
     context.container = container
     context.client = stack.enter_context(

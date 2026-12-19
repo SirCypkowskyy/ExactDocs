@@ -52,7 +52,15 @@ from exactdocs.retrieval.models import (
     SpendWindow,
     ThinkingLevel,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    Agents,
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+    Spending,
+)
 from exactdocs.retrieval.ports.driven import (
     Answerer,
     AnswerProgress,
@@ -207,24 +215,19 @@ async def _world(
     ledger = InMemorySpendLedger()
     access = Readable()
     module = RetrievalModule.build(
-        searchable=catalog,
-        libraries=InMemoryLibraries(),
-        defaults=catalog,
-        manifests=catalog,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=modes,
-        configured_profiles=[CORP],
-        instance_roles=InstanceRoles(llm=ModelRef(profile="corp", model="m") if llm else None),
-        models=Models(model=model or answering()),
+        catalog=CatalogReads(
+            searchable=catalog, libraries=InMemoryLibraries(), defaults=catalog, manifests=catalog
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=modes, access=access),
+        providers=ModelProviders(
+            configured_profiles=[CORP],
+            instance_roles=InstanceRoles(llm=ModelRef(profile="corp", model="m") if llm else None),
+            models=Models(model=model or answering()),
+        ),
+        spending=Spending(spend=ledger, budgets=budgets, call_rates=InMemoryCallRates()),
+        agents=Agents(answerer=answerer or PydanticAiAnswerer(), agent_bounds=bounds),
         clock=FixedClock(),
-        spend=ledger,
-        budgets=budgets,
-        call_rates=InMemoryCallRates(),
-        answerer=answerer or PydanticAiAnswerer(),
-        agent_bounds=bounds,
-        access=access,
     )
     for n, (library, docs) in enumerate(DOCS.items(), start=1):
         manifest = f"m{n}"

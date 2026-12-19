@@ -32,7 +32,7 @@
 # readable in the image history. Git credentials are stored by the app in /data at run time.
 
 # --- web UI: platform-independent static files, so build once on the native platform
-FROM --platform=$BUILDPLATFORM node:26-trixie-slim@sha256:e4db4c914bf8ad241bd24804fc25d272d89bad97e68cdc8a1414862790a02c39 AS web
+FROM --platform=$BUILDPLATFORM node:26-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS web
 # Keep equal to "packageManager" in web/package.json (checked below).
 ARG PNPM_VERSION=12.16.1
 RUN npm install --global "pnpm@${PNPM_VERSION}"
@@ -58,7 +58,7 @@ RUN pnpm build
 # Built natively on the build platform and cross-installed for the target one (wheels for
 # TARGETARCH): Python 3.14 crashes under QEMU user-mode emulation, and native is much faster.
 # The venv's interpreter symlink points at /usr/local/bin/python3, present in the runtime image.
-FROM --platform=$BUILDPLATFORM ghcr.io/astral-sh/uv:0.13.14@sha256:c27ad011934a5ce853963fef628d402706dac38f6621bf9ccdae416e8fb225e8 AS uv
+FROM --platform=$BUILDPLATFORM ghcr.io/astral-sh/uv:0.13.15@sha256:9e1afff0fa28872489c48436636abdb8b81f1a7cb4ad2052e73cb28b834f0027 AS uv
 FROM --platform=$BUILDPLATFORM python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58 AS builder
 COPY --from=uv /uv /uvx /usr/local/bin/
 ARG TARGETARCH
@@ -204,11 +204,13 @@ FROM python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc63287082
 # ssh refuses to run for a uid without a passwd entry, hence the exactdocs user (10001).
 # zlib1g and libzstd1 come with the base image, so the install above would leave them at the
 # base's versions, which have HIGH CVE-2026-76844 and CVE-2026-85091 (zlib1g, #275) and
-# CVE-2026-124851 (libzstd1). No python:3.14-slim-trixie build ships the fixed +deb13u1
-# (trixie-security) yet: upgrade them here, and drop this once a new base digest has them.
+# CVE-2026-124851 (libzstd1); login.defs and passwd (shadow-utils) have HIGH CVE-2026-150246
+# (#994). No python:3.14-slim-trixie build ships the fixed +deb13u1 (trixie-security) yet:
+# upgrade them here, and drop each once a new base digest has it.
 RUN --mount=type=bind,from=apt-lists,source=/var/lib/apt/lists,target=/var/lib/apt/lists,rw \
     apt-get install -y --no-install-recommends ca-certificates git openssh-client tini \
-    && apt-get install -y --no-install-recommends --only-upgrade zlib1g libzstd1 \
+    && apt-get install -y --no-install-recommends --only-upgrade \
+      zlib1g libzstd1 login.defs passwd \
     && dpkg --purge --force-depends perl perl-modules-5.40 libperl5.40 liberror-perl \
     && rm -rf /usr/local/lib/python3.14/ensurepip /usr/local/lib/python3.14/site-packages/pip* \
       /usr/local/lib/python3.14/site-packages/setuptools* /usr/local/bin/pip* \

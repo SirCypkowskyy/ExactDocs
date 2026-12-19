@@ -17,6 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.adapters.driven.memory import HashEmbeddingModels
@@ -183,9 +184,11 @@ def offline_container(settings: Settings, *, agent_reads: AgentReads | None = No
     """
     return Container.build(
         settings.model_copy(update={"ai": offline_ai()}),
-        model_factory=MarkerFactory(),
-        embedding_models=HashEmbeddingModels(size=DIMENSIONS, by_terms=True),
-        agent_reads=agent_reads,
+        retrieval=RetrievalStandIns(
+            model_factory=MarkerFactory(),
+            embedding_models=HashEmbeddingModels(size=DIMENSIONS, by_terms=True),
+            agent_reads=agent_reads,
+        ),
     )
 
 
@@ -234,9 +237,11 @@ def offline_hyde_container(chat: Callable[[], object]) -> ContainerBuilder:
         )
         return Container.build(
             Settings(data_dir=data_dir, ai=ai),
-            model_factory=MarkerFactory(chat=chat),
-            embedding_models=HashEmbeddingModels(size=DIMENSIONS, by_terms=True),
-            agent_reads=agent_reads,
+            retrieval=RetrievalStandIns(
+                model_factory=MarkerFactory(chat=chat),
+                embedding_models=HashEmbeddingModels(size=DIMENSIONS, by_terms=True),
+                agent_reads=agent_reads,
+            ),
         )
 
     return build
@@ -275,8 +280,9 @@ def offline_judge_container(chat: Callable[[], object]) -> ContainerBuilder:
         )
         return Container.build(
             Settings(data_dir=data_dir, ai=ai),
-            model_factory=MarkerFactory(chat=chat),
-            agent_reads=agent_reads,
+            retrieval=RetrievalStandIns(
+                model_factory=MarkerFactory(chat=chat), agent_reads=agent_reads
+            ),
         )
 
     return build

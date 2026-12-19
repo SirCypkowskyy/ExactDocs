@@ -1,30 +1,25 @@
-"""Measure excess per named finding and check it against the previous inventory's shards."""
+"""Render, parse, split and join the per-owner ledger and compare it with the base."""
 
-from collections import Counter
-from collections.abc import Iterable, Mapping
+from collections.abc import Mapping
 from pathlib import PurePosixPath
 
 from archcheck.constants import DEBT_LIMITS, DEBT_OWNERS
-from archcheck.source import Violation
-
-type Key = tuple[str, str, str]
-type Entries = dict[Key, int]
-type Transfers = dict[Key, str]
+from archcheck.debt_measure import Entries, Key, Transfers
 
 
-def measure(findings: Iterable[Violation]) -> Entries:
-    """Ignore diagnostic locations and count repeated offenders.
+def _row(key: Key, value: int, transfers: Transfers) -> str:
+    """Write one ledger line, with its transfer source when it has one.
 
     Args:
-        findings: Both source inventories, excluding advisory signals.
+        key: Source path, rule and offending symbol.
+        value: Measured excess.
+        transfers: Optional original paths.
 
     Returns:
-        Excess by source path, rule and offending symbol.
+        The tab-separated row, ending in LF.
     """
-    totals: Counter[Key] = Counter()
-    for item in findings:
-        totals[item.path, item.rule, item.symbol] += item.value - DEBT_LIMITS.get(item.rule, 0)
-    return dict(totals)
+    origin = (transfers[key],) if key in transfers else ()
+    return "\t".join((*key, str(value), *origin)) + "\n"
 
 
 def render(entries: Entries, transfers: Transfers) -> str:
@@ -37,13 +32,7 @@ def render(entries: Entries, transfers: Transfers) -> str:
     Returns:
         Sorted tab-separated ledger.
     """
-    rows = []
-    for key, value in sorted(entries.items()):
-        fields = [*key, str(value)]
-        if key in transfers:
-            fields.append(transfers[key])
-        rows.append("\t".join(fields) + "\n")
-    return "".join(rows)
+    return "".join(_row(key, value, transfers) for key, value in sorted(entries.items()))
 
 
 def parse_ledger(text: str) -> tuple[Entries, Transfers]:
@@ -90,8 +79,8 @@ def delta(before: Entries, previous: Transfers, after: Entries, transfers: Trans
     Returns:
         Each changed finding in ledger order, its base row marked ``-`` and its current row ``+``.
     """
-    old = dict(zip(sorted(before), render(before, previous).splitlines(), strict=True))
-    new = dict(zip(sorted(after), render(after, transfers).splitlines(), strict=True))
+    old = {key: _row(key, value, previous).rstrip("\n") for key, value in before.items()}
+    new = {key: _row(key, value, transfers).rstrip("\n") for key, value in after.items()}
     return [
         sign + rows[key]
         for key in sorted(old.keys() | new.keys())

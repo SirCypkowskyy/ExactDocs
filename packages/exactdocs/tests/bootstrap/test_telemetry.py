@@ -32,6 +32,7 @@ from opentelemetry.trace import StatusCode
 from pydantic import SecretStr
 
 from app_lifespan import serving
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings, Settings
@@ -780,7 +781,9 @@ def agentic_container() -> Container:
         The container; the rest of its settings come from the environment.
     """
     ai = AiSettings.model_validate(scripted_ai(mode=None))
-    return Container.build(Settings(ai=ai), model_factory=ScriptedModels(model=browsing()))
+    return Container.build(
+        Settings(ai=ai), retrieval=RetrievalStandIns(model_factory=ScriptedModels(model=browsing()))
+    )
 
 
 async def agentic_search(app: FastAPI) -> None:

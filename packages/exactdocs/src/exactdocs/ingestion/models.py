@@ -211,7 +211,7 @@ _FrontMatterLoader.yaml_implicit_resolvers = {
 
 
 # markdown-it calls every block rule with ``silent`` positional.
-def admonition_block(state: StateBlock, start: int, end: int, silent: bool) -> bool:  # ruff: ignore[boolean-type-hint-positional-argument]
+def admonition_block(state: StateBlock, start: int, end: int, silent: bool) -> bool:  # ruff: ignore[boolean-annotated-positional-parameter]
     """Parse a MkDocs ``!!!`` admonition: its marker line, then the lines indented four more.
 
     The body ends at the first non-blank line indented less; it is parsed as nested blocks, so the
@@ -634,7 +634,7 @@ def is_restructuredtext(path: str) -> bool:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class IncludeRefused:
-    """A file a reStructuredText include names that is not read, and why."""
+    """A file requested by a markup include and the reason it could not be read."""
 
     reason: str
     """Why, in words for users (``not in the imported files``, ``too large``...)."""
@@ -1139,7 +1139,7 @@ class Job:
     id: JobId
     """Time-ordered: a later job has a greater ID."""
     kind: JobKind
-    """What the job does."""
+    """What the job does. A running job of an unknown kind can carry a plain string."""
     library: str
     """The library ID."""
     version: str | None

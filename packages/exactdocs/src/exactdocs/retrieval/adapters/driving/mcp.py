@@ -762,7 +762,7 @@ def register_tools(
                 ),
             ),
         ],
-        libraryName: Annotated[  # ruff: ignore[invalid-argument-name] - context7's argument name
+        libraryName: Annotated[  # ruff: ignore[non-lowercase-parameter-name] - context7's argument name
             str,
             Field(
                 min_length=1,
@@ -800,7 +800,7 @@ def register_tools(
         output_schema=None,
     )
     async def query_docs_tool(
-        libraryId: Annotated[  # ruff: ignore[invalid-argument-name] - context7's argument name
+        libraryId: Annotated[  # ruff: ignore[non-lowercase-parameter-name] - context7's argument name
             str,
             Field(
                 min_length=1,

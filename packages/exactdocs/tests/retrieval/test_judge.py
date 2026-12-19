@@ -117,11 +117,18 @@ from exactdocs.retrieval.models import (
     judge_window,
     judged_scores,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+    Spending,
+)
 from exactdocs.retrieval.ports.driven import Reranker, RetrievalPipeline
 from exactdocs.retrieval.use_cases import Bm25Pipeline
 from exactdocs.retrieval.use_cases._modes import pick_reranker
-from exactdocs.retrieval.use_cases._spend import spend_entries
+from exactdocs.retrieval.use_cases._spending import spend_entries
 
 LIB = "/acme/payments"
 QUERY = "retry"
@@ -444,26 +451,24 @@ async def _world(
         version_count=1,
     )
     module = RetrievalModule.build(
-        searchable=versions,
-        libraries=InMemoryLibraries(libraries=[library]),
-        defaults=InMemoryDefaultVersions(),
-        manifests=versions,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=InMemoryLibraryModes(),
-        configured_profiles=(CORP,),
-        instance_roles=roles,
-        models=factory,
-        rerank_limits=limits or RerankLimits(top_n=5),
-        rerank_with=rerank_with,
-        judge=PydanticAiCandidateJudge(ledger=ledger),
-        spend=ledger,
-        budgets=budgets,
-        call_rates=InMemoryCallRates(),
+        catalog=CatalogReads(
+            searchable=versions,
+            libraries=InMemoryLibraries(libraries=[library]),
+            defaults=InMemoryDefaultVersions(),
+            manifests=versions,
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(
+            library_modes=InMemoryLibraryModes(),
+            rerank_limits=limits or RerankLimits(top_n=5),
+            rerank_with=rerank_with,
+            judge=PydanticAiCandidateJudge(ledger=ledger),
+            pipelines=pipelines,
+        ),
+        providers=ModelProviders(configured_profiles=(CORP,), instance_roles=roles, models=factory),
+        spending=Spending(spend=ledger, budgets=budgets, call_rates=InMemoryCallRates()),
         clock=Clock(),
         tracer=tracer,
-        pipelines=pipelines,
     )
     await module.index_manifest(
         IndexManifestCommand(

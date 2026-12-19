@@ -319,7 +319,7 @@ class Index:
             rows[entry] = row  # `beside`: the shipped row, as `fts_row` writes it
         values = ", ".join(f":{c}" for c in names)
         database.executemany(
-            f"INSERT INTO entries (rowid, {columns}) VALUES (:rowid, {values})",  # ruff: ignore[hardcoded-sql-expression]
+            f"INSERT INTO entries (rowid, {columns}) VALUES (:rowid, {values})",  # ruff: ignore[suspicious-sql-string-construction]
             list(rows.values()),
         )
         database.execute("CREATE INDEX held_version ON held (version, entry)")

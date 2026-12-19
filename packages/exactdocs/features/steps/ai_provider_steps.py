@@ -21,6 +21,7 @@ from behave import given, then, when
 from behave.runner import Context
 from fastapi.testclient import TestClient
 
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.cli import commands
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
@@ -68,7 +69,7 @@ def _serve(context: Context, ai: dict | AiSettings, pipelines: dict | None = Non
     context.add_cleanup(stack.close)
     ai_settings = ai if isinstance(ai, AiSettings) else AiSettings.model_validate(ai)
     settings = context.settings.model_copy(update={"ai": ai_settings})
-    container = Container.build(settings, pipelines=pipelines)
+    container = Container.build(settings, retrieval=RetrievalStandIns(pipelines=pipelines))
     context.client = stack.enter_context(
         TestClient(
             create_app(container),

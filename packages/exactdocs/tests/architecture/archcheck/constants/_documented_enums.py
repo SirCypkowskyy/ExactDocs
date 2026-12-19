@@ -64,10 +64,12 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "exactdocs_kernel/network:_published.return": (
         "any domain; the quoted values are the prefixes it loses"
     ),
-    "bootstrap/cli/library:removal_prompt.target": (
+    "bootstrap/cli/library/_catalog:removal_prompt.target": (
         "`/owner/repo` and `/owner/repo/ref` are forms of an ID"
     ),
-    "bootstrap/cli/library:remove.target": "`/owner/repo` and `/owner/repo/ref` are forms of an ID",
+    "bootstrap/cli/library/_catalog:remove.target": (
+        "`/owner/repo` and `/owner/repo/ref` are forms of an ID"
+    ),
     "bootstrap/storage/database:shown_url.return": (
         "any URL; the quoted values are the keys it drops"
     ),
@@ -92,7 +94,7 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "identity/adapters/driven/oidc:OidcClaimNames.username": (
         "any claim name; the two from ADFS are examples"
     ),
-    "identity/use_cases:Sharing.log_page.sort": (
+    "identity/use_cases/_libraries/_sharing:Sharing.log_page.sort": (
         "`field` and `-field` are the two spellings of any column"
     ),
     "ingestion/adapters/driven/git_cli:_anchored.return": (

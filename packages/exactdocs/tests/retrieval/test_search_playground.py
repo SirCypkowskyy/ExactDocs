@@ -61,7 +61,14 @@ from exactdocs.retrieval.models import (
     fuse_across_manifests,
     identifier_tokens,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+    Spending,
+)
 from exactdocs.retrieval.ports.driven import Reranker, SearchBackend
 
 PAYMENTS = "/acme/payments"
@@ -312,26 +319,31 @@ async def _world(
     ledger = InMemorySpendLedger()
     access = Readable()
     module = RetrievalModule.build(
-        searchable=catalog,
-        libraries=InMemoryLibraries(),
-        defaults=Defaults(catalog=catalog),
-        manifests=catalog,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=modes,
-        configured_profiles=[CORP],
-        instance_roles=InstanceRoles(
-            embedding=ModelRef(profile="corp", model="concepts") if embedding else None
+        catalog=CatalogReads(
+            searchable=catalog,
+            libraries=InMemoryLibraries(),
+            defaults=Defaults(catalog=catalog),
+            manifests=catalog,
+            article_titles=catalog,
         ),
-        models=Factory(),
+        stores=IndexStores(
+            chunks=chunks,
+            search=index,
+            maintenance=index,
+            vectors=InMemoryVectorIndex(chunks=chunks),
+            search_backend=search_backend,
+        ),
+        policy=SearchPolicy(library_modes=modes, access=access),
+        providers=ModelProviders(
+            configured_profiles=[CORP],
+            instance_roles=InstanceRoles(
+                embedding=ModelRef(profile="corp", model="concepts") if embedding else None
+            ),
+            models=Factory(),
+            embedding_models=models,
+        ),
+        spending=Spending(spend=ledger),
         clock=Clock(),
-        vectors=InMemoryVectorIndex(chunks=chunks),
-        embedding_models=models,
-        article_titles=catalog,
-        spend=ledger,
-        access=access,
-        search_backend=search_backend,
     )
     world = World(module=module, models=models, modes=modes, ledger=ledger, access=access)
     await _import(world, catalog, PAYMENTS, "v1", "m1", OLD_DOCS, default=False)

@@ -50,18 +50,19 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `cli/` | The ``exactdocs`` command line and what its commands do. |
 | `connections/` | The bridges one domain is built with, connected to the modules of the domains it asks. |
 | `constants.py` | Constants of ``exactdocs.bootstrap`` that its root modules read. |
-| `container.py` |  |
+| `container.py` | Compose the application's adapters, domain modules and background services. |
 | `errors.py` | Errors any part of the composition root raises. |
-| `http.py` |  |
+| `http.py` | Build the HTTP application and its REST, MCP and web routes. |
 | `_indexes.py` | Choose the database search and vector adapters. |
 | `indexes/` | Search and vector indexes: which engine and backend answer, chosen at start. |
-| `mcp.py` |  |
+| `mcp.py` | Build the MCP server and expose the domain tools and resources. |
 | `migrations/` | Alembic migrations of the application database, run on start by ``exactdocs.bootstrap``. |
 | `network/` | Outbound connections: the proxy, NO_PROXY and CA bundle every client built at startup gets. |
 | `operations/` | Use cases that need two domains, built on the driving ports of both. |
+| `_retrieval_inputs.py` | Fill the records ``RetrievalModule.build`` takes, one function per record. |
 | `secrets/` | The instance's secret key and what is sealed or derived with it. |
 | `serving/` | What REST and MCP need around the domains while they answer requests. |
-| `settings.py` |  |
+| `settings.py` | Load and validate ExactDocs configuration from the environment and files. |
 | `storage/` | The application database and the files beside it. |
 | `telemetry/` | Telemetry (OPS-01): traces to a collector and metrics for Prometheus. |
 | `_wire/` | How the container builds each domain module and what runs beside them. |

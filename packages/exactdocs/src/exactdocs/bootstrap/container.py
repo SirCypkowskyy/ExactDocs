@@ -1,7 +1,9 @@
+"""Compose the application's adapters, domain modules and background services."""
+
 import asyncio
 import logging
 import threading
-from collections.abc import AsyncGenerator, Callable, Mapping
+from collections.abc import AsyncGenerator, Callable
 from contextlib import ExitStack, asynccontextmanager, nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -18,6 +20,7 @@ from exactdocs.bootstrap._wire.worker import build_worker, release_check
 from exactdocs.bootstrap.access.sign_in import SignInStandIns, revalidating
 from exactdocs.bootstrap.access.unrestricted import UnrestrictedAccess
 from exactdocs.bootstrap.ai.local import LocalModels
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
 from exactdocs.bootstrap.cancellation import being_cancelled
 from exactdocs.bootstrap.constants import (
@@ -65,31 +68,12 @@ from exactdocs.ingestion.ports.driven import (
     RepositoryTree,
 )
 from exactdocs.retrieval import RetrievalModule
-from exactdocs.retrieval.models import RetrievalMode
-from exactdocs.retrieval.ports.driven import (
-    AgentReads,
-    EmbeddingModels,
-    ModelFactory,
-    ModelRoles,
-    RetrievalPipeline,
-)
 from exactdocs.retrieval.ports.driving import SaveProvider, SetLibraryRetrieval
 from exactdocs.usage import UsageModule
 from exactdocs.usage.dtos import PruneUsageCommand
 from exactdocs_kernel import Clock
 
 logger = logging.getLogger(__name__)
-
-
-def _log_outbound(settings: Settings) -> None:
-    """Say at start how outbound connections leave, when a proxy or a CA bundle is configured.
-
-    Args:
-        settings: The runtime configuration.
-    """
-    network = outbound_network(settings)
-    if network.proxied or network.ca_bundle is not None:
-        logger.info("Outbound connections (#538): %s", describe_outbound(network))
 
 
 def _log_late_failure(task: asyncio.Task[None]) -> None:
@@ -340,13 +324,9 @@ class Container:
         tree: RepositoryTree | None = None,
         files: RepositoryFiles | None = None,
         chunker: Chunker | None = None,
-        model_roles: ModelRoles | None = None,
-        pipelines: Mapping[RetrievalMode, RetrievalPipeline] | None = None,
+        retrieval: RetrievalStandIns | None = None,
         vector_extension: Callable[[], str] | None = None,
-        model_factory: ModelFactory | None = None,
-        embedding_models: EmbeddingModels | None = None,
         clock: Clock | None = None,
-        agent_reads: AgentReads | None = None,
         sign_in: SignInStandIns | None = None,
         index_backends: IndexBackends | None = None,
         resolve_host: ResolveHost | None = None,
@@ -370,14 +350,12 @@ class Container:
                 ``git``.
             files: Reads instruction files instead of the system ``git``.
             chunker: Replaces the Markdown chunker.
-            model_roles: Stands in for the role resolution over the configured AI profiles.
-            pipelines: Stand in for the AI retrieval modes.
+            retrieval: Replace retrieval's AI adapters: the role resolution over the configured
+                AI profiles, the AI retrieval modes, pydantic-ai's model construction and
+                embedding models (the eval suite: an in-process one), and the recorder of the
+                agentic explorer's reads (the eval suite's trace check).
             vector_extension: Finds sqlite-vec's extension (tests: one that cannot load).
-            model_factory: Replaces pydantic-ai's model construction.
-            embedding_models: Replace pydantic-ai's embedding models (the eval suite: an
-                in-process one).
             clock: Decides retrieval's spend windows.
-            agent_reads: Records the agentic explorer's reads (the eval suite's trace check).
             sign_in: Replace the identity domain's time and the identity providers' network.
             index_backends: Replace the external backends the settings name (tests: several
                 containers sharing one in-memory backend).
@@ -402,13 +380,9 @@ class Container:
             settings,
             access=identity.access,
             searchers=identity.searchers,
-            model_roles=model_roles,
-            pipelines=pipelines,
+            retrieval=retrieval,
             vector_extension=vector_extension,
-            model_factory=model_factory,
-            embedding_models=embedding_models,
             clock=clock,
-            agent_reads=agent_reads,
             index_backends=index_backends,
         )
         ingestion = build_ingestion(
@@ -594,7 +568,9 @@ class Container:
         try:
             # Held while it runs: a move to PostgreSQL refuses meanwhile (#698).
             instance.enter_context(using_instance(self.engine))
-            _log_outbound(self.settings)
+            network = outbound_network(self.settings)
+            if network.proxied or network.ca_bundle is not None:
+                logger.info("Outbound connections (#538): %s", describe_outbound(network))
             await migrate(self.engine)
             await warn_unless_session(self.engine)  # a transaction-mode pooler (#279)
             if self.search_choice is not None:

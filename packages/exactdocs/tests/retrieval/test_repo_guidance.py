@@ -76,7 +76,15 @@ from exactdocs.retrieval.models import (
     TagFilter,
     estimated_tokens,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    Agents,
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+    Spending,
+)
 from exactdocs.retrieval.use_cases import VersionBrowser
 from scripted_explorer import Request, ScriptedModels, guided
 
@@ -200,23 +208,24 @@ async def _world(
     ledger = InMemorySpendLedger()
     modes = InMemoryLibraryModes(overrides={LIB: LibraryAi(repo_guidance=guidance)})
     module = RetrievalModule.build(
-        searchable=catalog,
-        libraries=InMemoryLibraries(),
-        defaults=InMemoryDefaultVersions(),
-        manifests=catalog,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=modes,
-        configured_profiles=[CORP],
-        instance_roles=InstanceRoles(llm=ModelRef(profile="corp", model="explorer")),
-        models=ScriptedModels(model=model),  # ty: ignore[invalid-argument-type]
+        catalog=CatalogReads(
+            searchable=catalog,
+            libraries=InMemoryLibraries(),
+            defaults=InMemoryDefaultVersions(),
+            manifests=catalog,
+            version_articles=catalog,
+            instruction_files=files,
+        ),
+        stores=IndexStores(chunks=chunks, search=index, maintenance=index),
+        policy=SearchPolicy(library_modes=modes),
+        providers=ModelProviders(
+            configured_profiles=[CORP],
+            instance_roles=InstanceRoles(llm=ModelRef(profile="corp", model="explorer")),
+            models=ScriptedModels(model=model),  # ty: ignore[invalid-argument-type]
+        ),
+        spending=Spending(spend=ledger),
+        agents=Agents(explorer=PydanticAiExplorer(), agent_bounds=bounds),
         clock=FixedClock(),
-        spend=ledger,
-        explorer=PydanticAiExplorer(),
-        version_articles=catalog,
-        agent_bounds=bounds,
-        instruction_files=files,
     )
     for ref, manifest in (("v1", "m1"), ("v2", "m2")):
         await module.index_manifest(

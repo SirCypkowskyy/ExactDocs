@@ -68,11 +68,18 @@ from exactdocs.retrieval.models import (
     SpendWindow,
     ThinkingLevel,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+    Spending,
+)
 from exactdocs.retrieval.ports import VectorIndex
 from exactdocs.retrieval.ports.driven import Reranker
 from exactdocs.retrieval.use_cases._embedding import EmbeddingTarget, embedding_text
-from exactdocs.retrieval.use_cases._spend import embedding_spend
+from exactdocs.retrieval.use_cases._spending import embedding_spend
 from library_access import FakeAccess
 
 LIB = "/acme/payments"
@@ -222,30 +229,37 @@ def _module(
 ) -> RetrievalModule:
     index = InMemorySearchIndex(chunks=stores.chunks)
     return RetrievalModule.build(
-        searchable=stores.catalog,
-        libraries=InMemoryLibraries(),
-        defaults=InMemoryDefaultVersions(),
-        manifests=stores.catalog,
-        chunks=stores.chunks,
-        search=index,
-        maintenance=index,
-        library_modes=stores.modes,
-        configured_profiles=[CORP],
-        instance_roles=InstanceRoles(
-            embedding=None if model is None else ModelRef(profile="corp", model=model)
+        catalog=CatalogReads(
+            searchable=stores.catalog,
+            libraries=InMemoryLibraries(),
+            defaults=InMemoryDefaultVersions(),
+            manifests=stores.catalog,
+            article_titles=stores.catalog,
         ),
-        models=Factory(),
-        instance_mode=RetrievalMode.HYBRID,
-        pipelines={RetrievalMode.HYBRID: stores.hybrid},
+        stores=IndexStores(
+            chunks=stores.chunks,
+            search=index,
+            maintenance=index,
+            vectors=stores.vectors if vectors == "stores" else vectors,
+        ),
+        policy=SearchPolicy(
+            library_modes=stores.modes,
+            instance_mode=RetrievalMode.HYBRID,
+            pipelines={RetrievalMode.HYBRID: stores.hybrid},
+            access=access or FakeAccess(role="creator"),
+        ),
+        providers=ModelProviders(
+            configured_profiles=[CORP],
+            instance_roles=InstanceRoles(
+                embedding=None if model is None else ModelRef(profile="corp", model=model)
+            ),
+            models=Factory(),
+            embedding_models=stores.models,
+            embedding_dimensions=dimensions,
+            embedding_batch_size=batch,
+        ),
+        spending=Spending(spend=stores.ledger, prices=PRICES),
         clock=Clock(),
-        vectors=stores.vectors if vectors == "stores" else vectors,
-        embedding_models=stores.models,
-        article_titles=stores.catalog,
-        spend=stores.ledger,
-        prices=PRICES,
-        embedding_dimensions=dimensions,
-        embedding_batch_size=batch,
-        access=access or FakeAccess(role="creator"),
     )
 
 

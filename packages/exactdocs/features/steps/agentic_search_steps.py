@@ -15,6 +15,7 @@ from behave.runner import Context
 from fastapi.testclient import TestClient
 from pydantic_ai.models.function import FunctionModel
 
+from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings
@@ -39,7 +40,7 @@ def serve_scripted(context: Context, model: FunctionModel, ai: dict[str, Any]) -
     context.add_cleanup(stack.close)
     settings = context.settings.model_copy(update={"ai": AiSettings.model_validate(ai)})
     context.models = ScriptedModels(model=model)
-    container = Container.build(settings, model_factory=context.models)
+    container = Container.build(settings, retrieval=RetrievalStandIns(model_factory=context.models))
     context.container = container
     context.client = stack.enter_context(
         TestClient(

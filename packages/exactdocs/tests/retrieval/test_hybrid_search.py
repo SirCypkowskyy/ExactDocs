@@ -69,7 +69,14 @@ from exactdocs.retrieval.models import (
     identifier_tokens,
     reciprocal_rank_fusion,
 )
-from exactdocs.retrieval.module import RetrievalModule
+from exactdocs.retrieval.module import (
+    CatalogReads,
+    IndexStores,
+    ModelProviders,
+    RetrievalModule,
+    SearchPolicy,
+    Spending,
+)
 from exactdocs.retrieval.ports.driven import (
     NativeHybrid,
     NativeRerank,
@@ -354,31 +361,35 @@ def _world(
     tracer = RecordingTracer()
     factory = Factory()
     module = RetrievalModule.build(
-        searchable=catalog,
-        libraries=InMemoryLibraries(),
-        defaults=InMemoryDefaultVersions(),
-        manifests=catalog,
-        chunks=chunks,
-        search=index,
-        maintenance=index,
-        library_modes=modes,
-        configured_profiles=[LOCAL_CORP if local else CORP],
-        instance_roles=InstanceRoles(
-            embedding=None if embedding is None else ModelRef(profile="corp", model=embedding),
-            reranker=ModelRef(profile="corp", model="cross") if reranker else None,
+        catalog=CatalogReads(
+            searchable=catalog,
+            libraries=InMemoryLibraries(),
+            defaults=InMemoryDefaultVersions(),
+            manifests=catalog,
+            article_titles=catalog,
         ),
-        models=factory,
-        instance_mode=instance,
+        stores=IndexStores(
+            chunks=chunks,
+            search=index,
+            maintenance=index,
+            vectors=vectors,
+            vector_backend=vector_backend,
+            stored_vectors=vectors if vector_backend is not None else None,
+        ),
+        policy=SearchPolicy(library_modes=modes, instance_mode=instance),
+        providers=ModelProviders(
+            configured_profiles=[LOCAL_CORP if local else CORP],
+            instance_roles=InstanceRoles(
+                embedding=None if embedding is None else ModelRef(profile="corp", model=embedding),
+                reranker=ModelRef(profile="corp", model="cross") if reranker else None,
+            ),
+            models=factory,
+            embedding_models=models,
+            query_embedding_timeout=wait,
+        ),
+        spending=Spending(spend=ledger, budgets=budgets),
         clock=Clock(),
         tracer=tracer,
-        vectors=vectors,
-        embedding_models=models,
-        article_titles=catalog,
-        spend=ledger,
-        budgets=budgets,
-        query_embedding_timeout=wait,
-        vector_backend=vector_backend,
-        stored_vectors=vectors if vector_backend is not None else None,
     )
     return World(
         module=module,

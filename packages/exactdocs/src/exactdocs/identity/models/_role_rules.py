@@ -7,7 +7,6 @@ from datetime import datetime
 from enum import StrEnum
 
 from exactdocs.identity.constants import (
-    DEFAULT_LIBRARY_ROLE_RULE,
     GITHUB_ORG_PATTERN,
     GITHUB_TEAM_PATTERN,
 )
@@ -228,26 +227,6 @@ class RoleRule:
         ):
             return "only [auth.library_creation].groups apply to every provider"
         return None
-
-
-def default_library_role_rule(role: LibraryRole) -> RoleRule:
-    """Return ``[auth].default_library_role`` as a read-only rule matching every account.
-
-    Args:
-        role: The default role; only ``viewer`` makes a usable rule.
-
-    Returns:
-        The rule, for every library that is not private; building it refuses any other role
-        (``InvalidRoleRuleError``).
-    """
-    return RoleRule(
-        id=DEFAULT_LIBRARY_ROLE_RULE,
-        provider=None,
-        source=RuleSource.EVERYONE,
-        value="",
-        grant=RuleGrant(role.value),
-        configured=True,
-    )
 
 
 def github_rule_targets(
