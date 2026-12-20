@@ -3,6 +3,7 @@
 from exactdocs.retrieval.use_cases._embedding._configured import ConfiguredEmbedding
 from exactdocs.retrieval.use_cases._embedding._input import embedding_text
 from exactdocs.retrieval.use_cases._embedding._jobs import (
+    CountVersionChunksUseCase,
     EmbedBatchUseCase,
     EstimateEmbeddingUseCase,
     FinishEmbeddingUseCase,
@@ -17,6 +18,7 @@ from exactdocs.retrieval.use_cases._embedding._target import EmbeddingTarget
 
 __all__ = [
     "ConfiguredEmbedding",
+    "CountVersionChunksUseCase",
     "EmbedBatchUseCase",
     "EmbeddingRuns",
     "EmbeddingTarget",
