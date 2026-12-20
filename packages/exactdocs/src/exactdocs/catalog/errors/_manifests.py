@@ -1,19 +1,7 @@
-"""Errors about manifests: finding one, activating it, and the states it goes through."""
+"""Errors about manifests: finding one and activating it."""
 
-from enum import StrEnum
-
+from exactdocs.catalog.kinds import ManifestState
 from exactdocs_kernel import ConflictError, NotFoundError
-
-
-class ManifestState(StrEnum):
-    """Where a manifest is in its life: stored, serving readers, or replaced by a newer one."""
-
-    PENDING = "pending"
-    """Stored by an import and not yet activated: no reader sees it."""
-    ACTIVE = "active"
-    """The version's current manifest: readers are served from it."""
-    SUPERSEDED = "superseded"
-    """Replaced by a newer manifest of the same version; kept until it is collected."""
 
 
 class ManifestNotPendingError(ConflictError):

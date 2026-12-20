@@ -55,6 +55,9 @@ when the module it belongs in is over the size limit, and what happens to inputs
    moved this way into `ingestion/kinds.py` (#916): its path is in `jobs-12-types.txt`, and its
    OpenAPI key is `exactdocs__ingestion__models__RefKind`. The same check applies to `JobState`. Its
    path is in no stored list and its OpenAPI key is `JobState`, so today it would get no re-export.
+   `ManifestState`, which #945 had moved down into `catalog/errors`, moved on into
+   `catalog/kinds.py` (#916) with neither a pin nor a re-export: no stored list names it and no
+   schema has its key.
    Errors that move into an `errors` package go straight into their topic modules, never into
    `_unsplit.py`: a pickled step error records its module, so `jobs-12-errors.txt` lists the new
    paths, and a path listed there must stay importable until `STEPS_VERSION` changes.
