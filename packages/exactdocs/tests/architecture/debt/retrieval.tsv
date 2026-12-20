@@ -561,7 +561,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	RoleThinkingIn	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	_Camel	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	_QueuedProgress	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	module-size	lines	1110
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	module-size	lines	1108
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_not_shown	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_offering	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_result_card	1
@@ -575,20 +575,14 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	register_tools	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	search_packing	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	extra-class	_UntrustedText	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	module-size	lines	566
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	module-size	lines	564
 packages/exactdocs/src/exactdocs/retrieval/constants.py	module-size	lines	2516
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_model_of	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_normalize_tags	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_usd	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	ScopeUsageOut.scope	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	SearchAllQuery.mode	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	SearchDocsQuery.mode	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	SetAccountRetrievalCommand.mode	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	SetLibraryRetrievalCommand.mode	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	VectorStoreStateOut.requirement	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	duplicate-export	MAX_NAME	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	duplicate-export	MAX_PATH	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	module-size	lines	2437
+packages/exactdocs/src/exactdocs/retrieval/dtos/_indexes.py	documented-enum	VectorStoreStateOut.requirement	1	packages/exactdocs/src/exactdocs/retrieval/dtos.py
+packages/exactdocs/src/exactdocs/retrieval/dtos/_search/_queries.py	documented-enum	SearchAllQuery.mode	1	packages/exactdocs/src/exactdocs/retrieval/dtos.py
+packages/exactdocs/src/exactdocs/retrieval/dtos/_search/_queries.py	documented-enum	SearchDocsQuery.mode	1	packages/exactdocs/src/exactdocs/retrieval/dtos.py
+packages/exactdocs/src/exactdocs/retrieval/dtos/_settings/_accounts.py	documented-enum	SetAccountRetrievalCommand.mode	1	packages/exactdocs/src/exactdocs/retrieval/dtos.py
+packages/exactdocs/src/exactdocs/retrieval/dtos/_settings/_libraries.py	documented-enum	SetLibraryRetrievalCommand.mode	1	packages/exactdocs/src/exactdocs/retrieval/dtos.py
+packages/exactdocs/src/exactdocs/retrieval/dtos/_spending.py	documented-enum	ScopeUsageOut.scope	1	packages/exactdocs/src/exactdocs/retrieval/dtos.py
 packages/exactdocs/src/exactdocs/retrieval/errors/_chunks.py	wrong-declaration	MovedSection	1	packages/exactdocs/src/exactdocs/retrieval/errors.py
 packages/exactdocs/src/exactdocs/retrieval/errors/_providers.py	documented-enum	ThinkingUnsupportedError.__init__.role	1	packages/exactdocs/src/exactdocs/retrieval/errors.py
 packages/exactdocs/src/exactdocs/retrieval/errors/_requests.py	documented-enum	ConfiguredModeRuleError.__init__.kind	1	packages/exactdocs/src/exactdocs/retrieval/errors.py
