@@ -176,7 +176,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/duckdb_index.py	class
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/duckdb_index.py	class-helper	vector_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/duckdb_index.py	extra-class	DuckDBSearchBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/duckdb_index.py	extra-class	DuckDBVectorBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/duckdb_index.py	module-size	lines	544
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/duckdb_index.py	module-size	lines	542
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	_already_exists	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	_count	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	_distance	1
@@ -576,7 +576,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	search_packing	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	extra-class	_UntrustedText	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	module-size	lines	566
-packages/exactdocs/src/exactdocs/retrieval/constants.py	module-size	lines	2516
+packages/exactdocs/src/exactdocs/retrieval/constants/__init__.py	module-size	lines	887	packages/exactdocs/src/exactdocs/retrieval/constants.py
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_model_of	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_normalize_tags	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_usd	1

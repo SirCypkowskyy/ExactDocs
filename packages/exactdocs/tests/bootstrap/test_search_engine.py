@@ -22,7 +22,7 @@ from exactdocs.bootstrap.storage.database import migrate, open_database
 from exactdocs.retrieval.adapters.driven import pg_search
 from exactdocs.retrieval.adapters.driven.pg_search import PgSearchIndex
 from exactdocs.retrieval.adapters.driven.postgres_fts import PostgresSearchIndex
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._indexes._postgres import (
     _PG_BM25_INDEX_NEXT,
     _PG_BM25_LOCK,
     PG_SEARCH_QUIET_SCANS,

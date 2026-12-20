@@ -18,7 +18,7 @@ from sqlalchemy import bindparam, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._indexes._postgres import (
     _PG_BM25_INDEX,
     _PG_BM25_INDEX_NEXT,
     _PG_BM25_INDEXES,

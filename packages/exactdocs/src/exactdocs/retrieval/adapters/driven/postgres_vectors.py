@@ -33,7 +33,8 @@ from exactdocs.retrieval.adapters.driven.vector_tables import (
     spaces_table,
     vector_table,
 )
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._indexes._postgres import POSTGRES_TAG_CONDITIONS
+from exactdocs.retrieval.constants._indexes._vectors import (
     _PG_EXTENSION_CREATE,
     _PG_EXTENSION_SCHEMA,
     _PG_EXTENSIONS_SCHEMA_WRITABLE,
@@ -56,7 +57,6 @@ from exactdocs.retrieval.constants import (
     EXTENSIONS_SCHEMA,
     PGVECTOR_EXTENSION,
     PGVECTOR_MODULE,
-    POSTGRES_TAG_CONDITIONS,
     TRANSIENT_SQLSTATES,
     VECTOR_BATCH,
 )

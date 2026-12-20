@@ -5,7 +5,7 @@ import unicodedata
 from collections.abc import Collection
 from itertools import groupby
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._queries import (
     _WORD,
     DOTTED_I_FOLDED,
     PHRASE_OTHER_CHARACTER,

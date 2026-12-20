@@ -34,7 +34,7 @@ from exactdocs.retrieval.adapters.driven.pg_search import PgSearchIndex
 from exactdocs.retrieval.adapters.driven.postgres_fts import PostgresSearchIndex
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteChunkRepository
 from exactdocs.retrieval.adapters.driven.sqlite_fts import SqliteSearchIndex, _statements
-from exactdocs.retrieval.constants import _SEARCH
+from exactdocs.retrieval.constants._indexes._sqlite import _SEARCH
 from exactdocs.retrieval.dtos import (
     ArticleChunksIn,
     ChunkIn,

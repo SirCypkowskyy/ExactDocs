@@ -5,7 +5,7 @@ import re
 from collections.abc import Sequence
 from typing import Literal
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._cache import (
     _PLURALS,
     _SHORTEST_PLURAL,
     _UNFOLDED_S_ENDINGS,
