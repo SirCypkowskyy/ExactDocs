@@ -21853,15 +21853,7 @@
             "description": "The organization (`acme`), team (`acme/docs-writers`), group or role value, as the provider\nnames it (a group without `group_prefix`)."
           },
           "grant": {
-            "type": "string",
-            "enum": [
-              "instance_admin",
-              "create_libraries",
-              "viewer",
-              "contributor",
-              "admin"
-            ],
-            "title": "Grant",
+            "$ref": "#/components/schemas/RuleGrant",
             "description": "`instance_admin`, `create_libraries`, or a library role: `viewer`, `contributor`,\n`admin`."
           },
           "libraries": {
@@ -21931,15 +21923,7 @@
             "description": "The organization, `org/team`, group or role value, as the provider names it."
           },
           "grant": {
-            "type": "string",
-            "enum": [
-              "instance_admin",
-              "create_libraries",
-              "viewer",
-              "contributor",
-              "admin"
-            ],
-            "title": "Grant",
+            "$ref": "#/components/schemas/RuleGrant",
             "description": "`instance_admin`, `create_libraries`, or the library role it gives."
           },
           "libraries": {
@@ -22030,6 +22014,18 @@
         "type": "object",
         "title": "RoleThinkingIn",
         "description": "An instance role's thinking level, as the admin sets it."
+      },
+      "RuleGrant": {
+        "type": "string",
+        "enum": [
+          "instance_admin",
+          "create_libraries",
+          "viewer",
+          "contributor",
+          "admin"
+        ],
+        "title": "RuleGrant",
+        "description": "What a role rule gives: an instance role, or a role on libraries."
       },
       "RuleProviderSummary": {
         "properties": {

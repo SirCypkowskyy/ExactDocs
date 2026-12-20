@@ -21,6 +21,7 @@ from exactdocs.catalog.errors import (
     InvalidSimilarityError,
     InvalidVersionRefError,
 )
+from exactdocs.catalog.kinds import ManifestState
 from exactdocs.catalog.models import (
     ChunkingConfig,
     HostKind,
@@ -430,8 +431,14 @@ def test_without_a_usable_pin_the_default_follows_the_rule(pinned: str | None) -
 
 
 def test_a_manifest_state_is_one_of_three_and_its_error_names_it() -> None:
-    assert [s.value for s in errors.ManifestState] == ["pending", "active", "superseded"]
+    assert [s.value for s in ManifestState] == ["pending", "active", "superseded"]
     with pytest.raises(ValueError, match="'archived' is not a valid ManifestState"):
-        errors.ManifestState("archived")
-    error = errors.ManifestNotPendingError("m1", errors.ManifestState.ACTIVE)
+        ManifestState("archived")
+    error = errors.ManifestNotPendingError("m1", ManifestState.ACTIVE)
     assert str(error) == "manifest 'm1' is active, only a pending one can be activated"
+
+
+def test_a_manifest_state_has_one_home_in_kinds() -> None:
+    # No stored pickle list and no API schema names its path, so nothing pins or re-exports it.
+    assert ManifestState.__module__ == "exactdocs.catalog.kinds"
+    assert not hasattr(errors, "ManifestState")

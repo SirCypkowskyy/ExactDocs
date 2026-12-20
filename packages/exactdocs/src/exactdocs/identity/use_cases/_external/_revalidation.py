@@ -27,6 +27,8 @@ from exactdocs_kernel import Clock, SealedTextUnreadableError
 
 logger = logging.getLogger(__name__)
 
+type _Outcome = Literal["extended", "revoked", "unreachable", "superseded"]
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class RevalidateExternalAccountsUseCase:
@@ -69,7 +71,12 @@ class RevalidateExternalAccountsUseCase:
         Returns:
             How many were extended, revoked and left as they were.
         """
-        counts = {"extended": 0, "revoked": 0, "unreachable": 0, "superseded": 0}
+        counts: dict[_Outcome, int] = {
+            "extended": 0,
+            "revoked": 0,
+            "unreachable": 0,
+            "superseded": 0,
+        }
         while True:
             now = self.clock.now()
             due = await self.externals.claim_due(
@@ -83,7 +90,7 @@ class RevalidateExternalAccountsUseCase:
             if len(due) < REVALIDATION_BATCH:
                 return RevalidationReport(**counts)
 
-    async def _check(self, link: ExternalIdentity) -> str:
+    async def _check(self, link: ExternalIdentity) -> _Outcome:
         """Check one link with its provider and record the outcome.
 
         Args:
@@ -108,7 +115,7 @@ class RevalidateExternalAccountsUseCase:
 
     async def _extend(
         self, link: ExternalIdentity, policy: SignInPolicy, grant: ExternalGrant, refresh_token: str
-    ) -> str:
+    ) -> _Outcome:
         """Store fresh claims unless the link changed or the last admin would be lost.
 
         Args:
@@ -184,7 +191,7 @@ class RevalidateExternalAccountsUseCase:
             return None
         return policy, grant, refresh_token
 
-    async def _revoke(self, link: ExternalIdentity) -> str:
+    async def _revoke(self, link: ExternalIdentity) -> Literal["revoked"]:
         """End the link's access now and the account's sessions.
 
         Args:

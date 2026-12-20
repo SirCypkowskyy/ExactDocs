@@ -102,9 +102,9 @@ from exactdocs.catalog.errors import (
     LibraryNotFoundError,
     LogoNotFoundError,
     ManifestNotFoundError,
-    ManifestState,
     VersionNotFoundError,
 )
+from exactdocs.catalog.kinds import ManifestState
 from exactdocs.catalog.models import (
     Access,
     ChunkingConfig,
