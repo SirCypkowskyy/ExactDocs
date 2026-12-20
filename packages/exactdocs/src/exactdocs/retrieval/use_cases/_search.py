@@ -1,7 +1,7 @@
 """Search and the remaining retrieval use cases.
 
-The chunk upkeep and mode rule use cases, and their shared helpers, still live with the
-pipelines.
+The pipelines, reranking and the modes still live here, with the search across libraries, the
+answers and the answer caches that build on them.
 """
 
 import asyncio
@@ -10,7 +10,7 @@ import math
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from exactdocs.retrieval.constants import (
     AGENT_STAGE,
@@ -21,8 +21,6 @@ from exactdocs.retrieval.constants import (
     DEFAULT_AGENT_CACHE_THRESHOLD,
     DEFAULT_AGENT_CACHE_TTL_DAYS,
     DEFAULT_BM25_CACHE_THRESHOLD,
-    DEFAULT_SEARCH_LIMIT,
-    FOOTER_CHARS,
     FREE_PROFILE_KINDS,
     HYDE_ANSWER_CACHE,
     HYDE_CACHE_TTL_DAYS,
@@ -34,15 +32,9 @@ from exactdocs.retrieval.constants import (
     MAX_SEARCHED_LIBRARIES,
     PATH_PREFIX_POOL,
     PHRASE_POOL,
-    QUERY_DOCS,
-    QUERY_DOCS_CANDIDATES,
     QUERY_EMBEDDING_TIMEOUT,
     READ_BEFORE_STOP,
-    RERANKED_SEARCH_LIMIT,
     RRF_DEPTH,
-    RULE_FRAMING_CHARS,
-    RULES_FRAMING_CHARS,
-    RULES_SHARE,
     SEARCH_ALL,
     SEARCH_DOCS,
     SPEND_INSTANCE_ID,
@@ -51,99 +43,43 @@ from exactdocs.retrieval.constants import (
     SPEND_SCOPE_LIBRARY,
     SPEND_SCOPE_USER,
     TOKENS_PER_MILLION,
-    UNKNOWN_MANIFEST_GRACE,
 )
 from exactdocs.retrieval.dtos import (
-    AccountRetrievalOut,
     AnswerAvailabilityOut,
     AnswerLibraryOut,
     AnswerQuery,
     AnswerResult,
     AnswerSourceOut,
     AnswerUsageOut,
-    ArticleOutlineOut,
-    ArticleOutlineQuery,
-    ChunkHeadingOut,
-    ChunkOut,
-    ChunkSetsOut,
-    CollectChunksCommand,
-    CountVersionChunksQuery,
     CoverageOut,
-    DiscardPendingChunksCommand,
-    DocSectionOut,
-    ForgetLibraryCommand,
-    GetAccountRetrievalQuery,
-    GetChunkSetsQuery,
-    GetLibraryRetrievalQuery,
-    IndexedManifestOut,
-    IndexManifestCommand,
-    LibraryBudgets,
     LibraryFacetOut,
-    LibraryRetrievalOut,
     LibrarySearchResultOut,
-    ListModeRulesQuery,
-    ModeRuleOut,
-    ModeRulesOut,
-    ModesOut,
-    ModeStatusOut,
     PrunedHypothesesOut,
-    QueryDocsQuery,
-    QueryDocsResult,
-    RankedChunkOut,
-    ReadChunkQuery,
-    RebuiltIndexOut,
-    RemoveChunksCommand,
-    RemovedChunks,
-    RemoveModeRuleCommand,
-    RetagArticlesCommand,
-    RetaggedChunks,
     RetrievalOut,
-    SaveModeRuleCommand,
     SearchAllQuery,
     SearchAllResult,
-    SearchDocsQuery,
-    SearchDocsResult,
-    SearchDocsTextResult,
-    SearchIndexStateOut,
-    SearchResultOut,
-    SetAccountRetrievalCommand,
-    SetChunkOut,
-    SetLibraryRetrievalCommand,
-    VectorStoreStateOut,
-    VersionChunkCounts,
-    VersionChunksOut,
 )
 from exactdocs.retrieval.errors import (
     AgentCacheError,
     AgentStoppedError,
-    ArticleNotFoundError,
-    ChunkNotFoundError,
-    ConfiguredModeRuleError,
     EmbeddingFailedError,
     HypothesisCacheError,
     IndexBackendUnavailableError,
     InvalidJudgmentError,
     InvalidVectorError,
-    LibraryAccessDeniedError,
     LlmBudgetReachedError,
     LlmFailedError,
     ModeNotAllowedError,
-    MovedSection,
     ProviderUnsupportedError,
     RerankerError,
     RetiredEmbeddingSpaceError,
-    StaleChunkError,
     UnavailableModeError,
     UnknownEmbeddingSpaceError,
-    UnknownLibraryError,
-    UnknownModeRuleError,
-    UnknownProviderError,
     VectorDimensionError,
     VectorStoreUnavailableError,
     VersionNotIndexedError,
 )
 from exactdocs.retrieval.models import (
-    Access,
     AgentBounds,
     AgentCacheAudience,
     AgentCacheLookup,
@@ -159,35 +95,23 @@ from exactdocs.retrieval.models import (
     CachedAgentAnswer,
     CachedPick,
     CachedQuestion,
-    Chunk,
-    ChunkHeading,
     ChunkId,
-    ChunkSet,
-    ChunkSetKey,
-    Detail,
-    DocTarget,
     EmbeddedTexts,
     EmbeddingSpace,
     EmbeddingSpaceId,
     FallbackReason,
     GuidanceFiles,
     HydeKey,
-    IndexedManifest,
     JudgedCandidate,
     LibraryAi,
     LlmStep,
-    ManifestChunk,
     ManifestHit,
-    ManifestStatus,
     ModeChoice,
     ModelRef,
     ModelRole,
     ModeRegistry,
-    ModeRule,
-    ModeRuleKind,
     ModeSource,
     NativeRanking,
-    Packed,
     PipelineAnswer,
     PipelineRequest,
     ProviderProfile,
@@ -199,31 +123,25 @@ from exactdocs.retrieval.models import (
     RetrievalMode,
     SearchableVersion,
     SearchHit,
-    SectionRef,
     SpendWindow,
     StoredChunk,
     TagFilter,
-    TagMatch,
     TextQuery,
     ThinkingLevel,
     VectorHit,
     convex_fusion,
     convex_fusion_across_manifests,
-    default_token_budget,
     judge_window,
     judged_scores,
-    pack,
     search_terms,
     source_link,
 )
 from exactdocs.retrieval.ports.driven import (
     AccessPolicy,
-    ActiveManifests,
     AgentAnswerCache,
     AgentReads,
     Answerer,
     AnswerProgress,
-    ArticleSuggestions,
     CandidateJudge,
     ChunkRepository,
     DefaultVersions,
@@ -231,139 +149,40 @@ from exactdocs.retrieval.ports.driven import (
     HypotheticalAnswerCache,
     HypotheticalAnswers,
     InstructionFiles,
-    Libraries,
     LibraryModes,
-    LibraryVersions,
     ModelRoles,
     NativeHybrid,
     NativeRerank,
-    RenamedPaths,
     Reranker,
     RetrievalPipeline,
     SearchableVersions,
     SearchIndex,
-    SearchIndexMaintenance,
-    SearchSpan,
     SearchTracer,
     VectorIndex,
     VersionArticles,
 )
 from exactdocs.retrieval.use_cases._agentic import caller_audience, model_markdown, model_text
 from exactdocs.retrieval.use_cases._answering import LibrariesScope, VersionBrowser
-from exactdocs.retrieval.use_cases._caches import NoAgentAnswerCache, NoHypothesisCache
+from exactdocs.retrieval.use_cases._caches import NoAgentAnswerCache
 from exactdocs.retrieval.use_cases._embedding import (
     ConfiguredEmbedding,
     EmbeddingRuns,
 )
-from exactdocs.retrieval.use_cases._external import ExternalIndexes
-from exactdocs.retrieval.use_cases._index_rows import article_chunk_rows
-from exactdocs.retrieval.use_cases._languages import language_first
 from exactdocs.retrieval.use_cases._modes import ModePolicy, pick_reranker
-from exactdocs.retrieval.use_cases._outline import outline
-from exactdocs.retrieval.use_cases._providers import AiProviders, without_thinking
-from exactdocs.retrieval.use_cases._response_size import section_cost, text_budget
-from exactdocs.retrieval.use_cases._results import article_groups, leading_hit, reorder, weak_match
+from exactdocs.retrieval.use_cases._providers import AiProviders
+from exactdocs.retrieval.use_cases._results import (
+    chunks_of,
+    grouped,
+    leading_hit,
+    reorder,
+    weak_match,
+)
 from exactdocs.retrieval.use_cases._search_text import SearchText
 from exactdocs.retrieval.use_cases._spending import AiSpend
 from exactdocs.retrieval.use_cases._tracing import UnrecordedAgentReads, UntracedSearches
-from exactdocs_kernel import NOTICE, Clock, SystemClock, inside, respelled, respelled_note
+from exactdocs_kernel import Clock, SystemClock, inside
 
 logger = logging.getLogger(__package__)
-
-
-async def _confirmed_removals(
-    manifests: ActiveManifests,
-    candidates: Sequence[IndexedManifest],
-    *,
-    now: datetime,
-    pending_too: bool,
-) -> list[str]:
-    """Pick the manifests safe to remove, asking the catalog twice.
-
-    Removable: pending in the catalog (when ``pending_too``), or unknown to it and older than
-    the grace period. Everything else stays, including a status we cannot name. The second
-    question comes right before the delete and narrows the window in which a manifest could
-    be activated; it cannot close it, as that would take a transaction across both domains.
-
-    Args:
-        manifests: What the catalog says about manifests.
-        candidates: The indexed manifests that matched the caller's filters.
-        now: The current time, for the grace period.
-        pending_too: Whether manifests the catalog holds as pending may go too.
-
-    Returns:
-        The IDs of the manifests to remove.
-    """
-    unknown_before = now - UNKNOWN_MANIFEST_GRACE
-    survivors = list(candidates)
-    for _ in range(2):
-        statuses = await manifests.statuses([m.manifest_id for m in survivors])
-        survivors = [
-            m
-            for m in survivors
-            if ((status := statuses.get(m.manifest_id)) is None and m.indexed_at < unknown_before)
-            or (pending_too and status is ManifestStatus.PENDING)
-        ]
-        if not survivors:
-            break
-    return [m.manifest_id for m in survivors]
-
-
-async def _require(access: AccessPolicy, library: str, needed: Access) -> None:
-    """Refuse unless the caller holds the role ``needed`` on the library.
-
-    Args:
-        access: Library roles.
-        library: The library ID, any case.
-        needed: The role the action needs.
-
-    Raises:
-        UnknownLibraryError: The library is hidden from this caller.
-        LibraryAccessDeniedError: The caller's role on the library is lower.
-    """
-    if not await access.allows(library, Access.READ):
-        raise UnknownLibraryError(library)
-    if needed is not Access.READ and not await access.allows(library, needed):
-        raise LibraryAccessDeniedError(library, needed.value)
-
-
-async def _asked_version(
-    versions: SearchableVersions,
-    known: LibraryVersions | None,
-    library: str,
-    ref: str | None,
-) -> tuple[SearchableVersion, list[str]]:
-    """Find the version a reader's ref names, forgiving only a leading ``v`` (#605).
-
-    Exactly ``ref`` (the default version without one) when it has an index; else the one
-    imported version ``ref`` names but for a leading ``v`` or ``V``, with a note saying so. Never
-    another version: a ref that names none is an error naming the library's versions.
-
-    Args:
-        versions: Resolves an exact ref to the manifest a search reads.
-        known: The library's imported versions; without it only the exact ref is found and the
-            error names no versions.
-        library: The library ID, any letter case.
-        ref: The ref as asked; ``None`` for the default version.
-
-    Returns:
-        The version and the notes on how the ref was read (none when as given).
-
-    Raises:
-        VersionNotIndexedError: No version has the ref or its other spelling, or it has no index.
-    """
-    version = await versions.find(library, ref)
-    if version is not None:
-        return version, []
-    if ref is None:
-        raise VersionNotIndexedError(library, "(default version)")
-    imported = None if known is None else await known.of(library)
-    if imported is None:
-        raise VersionNotIndexedError(library, ref)
-    other = respelled(ref, imported.versions)
-    if other is not None and (version := await versions.find(library, other)) is not None:
-        return version, [respelled_note(ref, other)]
-    raise VersionNotIndexedError(library, ref, versions=imported.versions, default=imported.default)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -643,7 +462,7 @@ class RetrievalModes:
         """
         if answer.mode is RetrievalMode.BM25 or self.chunks is None or not answer.hits:
             return answer.cut(depth)
-        stored = await _chunks_of(self.chunks, version, answer, {})
+        stored = await chunks_of(self.chunks, version, answer, {})
         held = [
             (position, hit)
             for position, hit in enumerate(answer.hits)
@@ -1310,53 +1129,6 @@ def _kind(error: Exception) -> str:
     return type(error).__name__
 
 
-async def _chunks_of(
-    chunks: ChunkRepository,
-    version: SearchableVersion,
-    answer: PipelineAnswer,
-    read: Mapping[ChunkId, StoredChunk],
-) -> Mapping[ChunkId, StoredChunk]:
-    """Load the answer's chunks from the version, reusing those the reranker read already.
-
-    Args:
-        chunks: The chunk store.
-        version: The version searched: chunks come from its manifest only.
-        answer: The hits to show.
-        read: Chunks of the same manifest read earlier in this search, by ID.
-
-    Returns:
-        The chunks that exist, by ID.
-    """
-    missing = [h.chunk_id for h in answer.hits if h.chunk_id not in read]
-    loaded = await chunks.get_many(version.manifest_id, missing) if missing else {}
-    wanted = {h.chunk_id for h in answer.hits}
-    return {**{k: v for k, v in read.items() if k in wanted}, **loaded}
-
-
-async def _inside_prefix(
-    chunks: ChunkRepository, version: SearchableVersion, answer: PipelineAnswer, prefix: str
-) -> tuple[PipelineAnswer, Mapping[ChunkId, StoredChunk]]:
-    """Keep the hits of articles inside ``prefix`` (``path_prefix``, as ``list_articles`` reads it).
-
-    Args:
-        chunks: The chunk store.
-        version: The version searched: chunks come from its manifest only.
-        answer: The ranking, deeper than shown.
-        prefix: The directory, cleaned (``clean_path_prefix``).
-
-    Returns:
-        The hits inside the directory, best first, still complete only when the ranking was (no
-        match was left out of it); and the chunks read, by ID, for the later stages.
-    """
-    stored = await _chunks_of(chunks, version, answer, {})
-    kept = tuple(
-        hit
-        for hit in answer.hits
-        if hit.chunk_id in stored and inside(stored[hit.chunk_id].row.article_path, prefix)
-    )
-    return replace(answer, hits=kept, candidates=len(kept)), stored
-
-
 def _fallen_back(answer: PipelineAnswer, reason: FallbackReason) -> PipelineAnswer:
     """Keep the answer's order and say why it was not reranked, unless a reason is given already.
 
@@ -1368,212 +1140,6 @@ def _fallen_back(answer: PipelineAnswer, reason: FallbackReason) -> PipelineAnsw
         The answer, not reranked, with the first fallback reason.
     """
     return replace(answer, reranked=0, fallback_reason=answer.fallback_reason or reason)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SearchDocsUseCase:
-    """Implements ``ports.driving.SearchDocs``."""
-
-    versions: SearchableVersions
-    """Resolves the asked version to the manifest the search reads."""
-    modes: RetrievalModes
-    """Picks the mode and runs its pipeline."""
-    chunks: ChunkRepository
-    """Reads the hits' chunks."""
-    known: LibraryVersions | None = None
-    """The library's imported versions: a ref with or without a leading ``v`` finds its version,
-    and a ref that names none is told them (#605); only the exact ref without it."""
-    tracer: SearchTracer = field(default_factory=UntracedSearches)
-    """Observes the search and its stages (traces); records nothing by default."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(
-        self, query: SearchDocsQuery, *, caller: str | None = None
-    ) -> SearchDocsResult:
-        """Search the active manifest of one exact version; never fall back to another version.
-
-        Args:
-            query: The search.
-            caller: The account searching; ``None`` for a stdio MCP process.
-
-        Returns:
-            The results of the one version searched.
-        """
-        found, _ = await self.with_chunks(query, caller=caller)
-        return found
-
-    async def with_chunks(
-        self, query: SearchDocsQuery, *, caller: str | None = None
-    ) -> tuple[SearchDocsResult, list[RankedChunkOut]]:
-        """Search as ``__call__`` does, and keep the results' chunks in the search's rank (#748).
-
-        Args:
-            query: The search.
-            caller: The account searching; ``None`` for a stdio MCP process.
-
-        Returns:
-            The results, and the same results with their chunks' text, best first before any
-            grouping.
-        """
-        await _require(self.access, query.library, Access.READ)
-        # Built only to refuse a whitespace-only query (EmptySearchTextError).
-        text = SearchText(value=query.query)
-        choice = await self.modes.choose(asked=query.mode, library=query.library, caller=caller)
-        with self.tracer.span(
-            SEARCH_DOCS,
-            mode=choice.mode.value,
-            query=text.value,
-            library=query.library,
-            ref=query.ref,
-        ) as whole:
-            return await self._search(query, text, choice, whole, caller)
-
-    async def _search(
-        self,
-        query: SearchDocsQuery,
-        text: SearchText,
-        choice: ModeChoice,
-        whole: SearchSpan,
-        caller: str | None,
-    ) -> tuple[SearchDocsResult, list[RankedChunkOut]]:
-        """Resolve the version, rank its chunks and load the shown ones, one span per stage.
-
-        Args:
-            query: The search as asked.
-            text: Its validated query text.
-            choice: The retrieval mode it runs in.
-            whole: The search's span, told which mode answered.
-            caller: The account searching.
-
-        Returns:
-            The results of the one version searched, and the same with their chunks in the
-            search's rank; a ref that names no version raises ``_asked_version``'s error.
-        """
-        mode = choice.mode.value
-        with self.tracer.span(f"{SEARCH_DOCS}.version", mode=mode):
-            version, notes = await _asked_version(
-                self.versions, self.known, query.library, query.ref
-            )
-        # Only a search that will run counts against the caller's limits; every stage after this
-        # one sees the same choice.
-        tag_filter = TagFilter(tags=tuple(query.tags), match=query.tags_match)
-        choice = await self.modes.within_budget(
-            choice,
-            library=version.library,
-            caller=caller,
-            version=version,
-            query=text.value,
-            tag_filter=tag_filter,
-            limit=query.limit or DEFAULT_SEARCH_LIMIT,
-        )
-        mode = choice.mode.value
-        prefix = query.path_prefix
-        # A prefix narrows a deeper ranking (the backends filter tags, not paths); the agentic
-        # explorer is not asked for more picks than shown, only its picks are filtered.
-        pool = query.limit or DEFAULT_SEARCH_LIMIT
-        if prefix and choice.mode is not RetrievalMode.AGENTIC:
-            pool = max(pool, PATH_PREFIX_POOL)
-        with self.tracer.span(f"{SEARCH_DOCS}.rank", mode=mode) as rank:
-            answer = await self.modes.run(choice, version, text.value, tag_filter, pool)
-            rank.answered_by(answer.mode.value)
-        whole.answered_by(answer.mode.value)
-        read: Mapping[ChunkId, StoredChunk] = {}
-        if prefix:
-            with self.tracer.span(f"{SEARCH_DOCS}.path_prefix", mode=answer.mode.value):
-                answer, read = await _inside_prefix(self.chunks, version, answer, prefix)
-        if choice.rerank:  # a stage of its own; it records neither the query nor any text
-            stage = "judge" if choice.reranker is RerankWith.JUDGE else "rerank"
-            with self.tracer.span(f"{SEARCH_DOCS}.{stage}", mode=answer.mode.value):
-                answer, reread = await self.modes.rerank(choice, version, text.value, answer)
-            read = {**read, **reread}
-        # Unasked, a reranked answer is cut to its best three: as good as ten unreranked (#734).
-        default = RERANKED_SEARCH_LIMIT if answer.reranked > 0 else DEFAULT_SEARCH_LIMIT
-        answer = answer.cut(query.limit or default)
-        if answer.fallback_reason is not None:
-            self.tracer.fallback(mode=answer.mode.value, reason=answer.fallback_reason.value)
-        with self.tracer.span(f"{SEARCH_DOCS}.chunks", mode=answer.mode.value):
-            stored = await _chunks_of(self.chunks, version, answer, read)
-        # A chunk gone since the search (the manifest was collected) leaves no result, and is not
-        # counted as a candidate either, so results and coverage stay consistent.
-        ranked = [
-            RankedChunkOut(
-                result=SearchResultOut.from_models(version, stored[hit.chunk_id], hit),
-                content=stored[hit.chunk_id].chunk.content,
-            )
-            for hit in answer.hits
-            if hit.chunk_id in stored
-        ]
-        results = [r.result for r in ranked]
-        if query.group_by is ResultGrouping.ARTICLE:
-            results = _grouped(results, lambda r: r.article_path)
-        return SearchDocsResult(
-            library=version.library,
-            version=version.version,
-            commit_sha=version.commit_sha,
-            retrieval=RetrievalOut.of(
-                choice,
-                answer.mode,
-                reason=answer.fallback_reason,
-                cache_hit=answer.cache_hit,
-                reranked=answer.reranked > 0,
-                weak_match=answer.weak_match,
-            ),
-            coverage=CoverageOut(
-                candidates=answer.candidates - (len(answer.hits) - len(ranked)),
-                reranked=answer.reranked,
-                complete=answer.complete,
-            ),
-            results=results,
-            notes=notes,
-        ), ranked
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SearchDocsTextUseCase:
-    """Implements ``ports.driving.SearchDocsText``."""
-
-    search: SearchDocsUseCase
-    """Runs the search."""
-    token_budget: int | None = None
-    """Size of the text, in estimated tokens, as for ``query-docs`` (a hard cap); ``None``:
-    ``text_budget``'s, the best chunk whole up to ``WHOLE_FIRST_CHUNK_TOKEN_CAP``."""
-
-    async def __call__(
-        self, query: SearchDocsQuery, *, detail: Detail = "concise", caller: str | None = None
-    ) -> SearchDocsTextResult:
-        """Search, and say how much of the chunks the text may carry.
-
-        Args:
-            query: The search.
-            detail: How much text the call asked for; an operator's budget overrides it.
-            caller: The account searching; ``None`` for a stdio MCP process.
-
-        Returns:
-            The results, their chunks in the search's rank, and the text's budget.
-        """
-        found, ranked = await self.search.with_chunks(query, caller=caller)
-        return SearchDocsTextResult(
-            found=found,
-            ranked=ranked,
-            token_budget=self.token_budget
-            or text_budget(detail, reranked=found.coverage.reranked > 0),
-            whole_first=not self.token_budget,
-        )
-
-
-def _grouped[R: SearchResultOut](results: Sequence[R], article: Callable[[R], str]) -> list[R]:
-    """Order results by article group (``ResultGrouping.ARTICLE``), each told its group.
-
-    Args:
-        results: The results, best first.
-        article: The article of a result (with its library when several are searched).
-
-    Returns:
-        The same results, each article's together, best first, with ``group`` set.
-    """
-    order = article_groups([article(r) for r in results])
-    return [results[i].model_copy(update={"group": group}) for i, group in order]
 
 
 def _shown_across(
@@ -1590,7 +1156,7 @@ def _shown_across(
     """
     shown = [r for r in results if inside(r.article_path, query.path_prefix)][: query.limit]
     if query.group_by is ResultGrouping.ARTICLE:
-        return _grouped(shown, lambda r: f"{r.library}\n{r.article_path}")
+        return grouped(shown, lambda r: f"{r.library}\n{r.article_path}")
     return shown
 
 
@@ -2183,488 +1749,6 @@ def _ranked_across(
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class IndexManifestUseCase:
-    """Implements ``ports.driving.IndexManifest``."""
-
-    chunks: ChunkRepository
-    """Stores the rows and chunk sets."""
-    search: SearchIndex
-    """Indexes the new chunk sets."""
-    clock: Clock
-    """Stamps the manifest's indexing time."""
-    external: ExternalIndexes | None = None
-    """Writes the version to the external backends; ``None``: every index is the database's."""
-
-    async def __call__(self, command: IndexManifestCommand) -> IndexedManifestOut:
-        """Compute the chunk IDs, store the rows plus the new chunk sets, and make them searchable.
-
-        Call it between the catalog's store (pending) and its activate, never after. With
-        external backends the version is written to them too (also when it was already indexed:
-        a replay fills what a crash left out); a backend that does not take it fails the import,
-        so the version is never published without its external copy.
-
-        Args:
-            command: The manifest and its articles' chunks.
-
-        Returns:
-            The chunk IDs by article and how many chunk sets were new.
-        """
-        library = command.library.lower()
-        manifest = IndexedManifest(
-            manifest_id=command.manifest_id,
-            version_id=f"{library}/{command.ref}",
-            library=library,
-            indexed_at=self.clock.now(),
-        )
-        chunk_sets, rows = await asyncio.to_thread(self._build, command, manifest)
-        stored = await self.chunks.add(manifest, chunk_sets, rows)
-        # Also when the manifest was already indexed: a crash between the two calls above and
-        # below leaves sets without index entries, and indexing only fills gaps.
-        for chunk_set in chunk_sets.values():
-            await self.search.index(chunk_set)
-        if self.external is not None:
-            await self.external.put_version(manifest)
-        ids: dict[str, list[str]] = {a.path: [] for a in command.articles}
-        for row in rows:
-            ids[row.article_path].append(row.chunk_id)
-        return IndexedManifestOut(
-            manifest_id=command.manifest_id,
-            chunk_ids=ids,
-            chunk_sets_stored=stored or 0,
-            already_indexed=stored is None,
-        )
-
-    @staticmethod
-    def _build(
-        command: IndexManifestCommand, manifest: IndexedManifest
-    ) -> tuple[dict[ChunkSetKey, ChunkSet], list[ManifestChunk]]:
-        """Make the chunk sets and rows: CPU-bound (chunk IDs are hashed), so run in a thread.
-
-        Args:
-            command: The manifest and its articles' chunks.
-            manifest: The manifest being indexed.
-
-        Returns:
-            The chunk sets by key, and the manifest's rows.
-        """
-        chunk_sets: dict[ChunkSetKey, ChunkSet] = {}
-        rows: list[ManifestChunk] = []
-        for article in command.articles:
-            chunk_set = chunk_sets.setdefault(
-                (article.blob_sha, command.config_hash),
-                ChunkSet(
-                    blob_sha=article.blob_sha,
-                    config_hash=command.config_hash,
-                    chunks=tuple(
-                        Chunk(
-                            heading_path=tuple(c.heading_path),
-                            occurrence_index=c.occurrence_index,
-                            part=c.part,
-                            content=c.content,
-                            content_hash=c.content_hash,
-                            anchor=c.anchor,
-                            code_languages=tuple(c.code_languages),
-                            headings=None
-                            if c.headings is None
-                            else tuple(
-                                ChunkHeading(
-                                    heading_path=tuple(h.heading_path),
-                                    anchor=h.anchor,
-                                    starts_chunk=h.starts_chunk,
-                                )
-                                for h in c.headings
-                            ),
-                        )
-                        for c in article.chunks
-                    ),
-                ),
-            )
-            rows += article_chunk_rows(
-                manifest.version_id, article.path, chunk_set, tuple(article.tags)
-            )
-        return chunk_sets, rows
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ReadChunkUseCase:
-    """Implements ``ports.driving.ReadChunk``."""
-
-    versions: SearchableVersions
-    """Resolves the chunk's version to its active manifest."""
-    manifests: ActiveManifests
-    """What the catalog says about the manifests that hold the chunk."""
-    chunks: ChunkRepository
-    """Reads the chunk and the manifests that hold it."""
-    renames: RenamedPaths | None = None
-    """Where a stale chunk's article went; without it only the old path is tried."""
-    suggestions: ArticleSuggestions | None = None
-    """The version's paths closest to a stale chunk's article when that is gone; none without it."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(self, query: ReadChunkQuery) -> ChunkOut:
-        """Serve the chunk from its version's active manifest, or say why it cannot be served.
-
-        Args:
-            query: The chunk ID.
-
-        Returns:
-            The chunk.
-
-        Raises:
-            StaleChunkError: The ID is of a superseded manifest of a version that still exists.
-            ChunkNotFoundError: No version serves the ID (unknown, still pending, or collected).
-        """
-        chunk_id = ChunkId(query.chunk_id)
-        holders = await self.chunks.manifests_with_chunk(chunk_id)
-        # The ID is a hash of the version it was issued for, so all holders share one version_id.
-        # Anything else is not a state we understand: refuse rather than guess from the first row.
-        if len({m.version_id for m in holders}) != 1:
-            raise ChunkNotFoundError(query.chunk_id)
-        first = holders[0]
-        if not await self.access.allows(first.library, Access.READ):
-            raise ChunkNotFoundError(query.chunk_id)
-        ref = first.version_id.removeprefix(f"{first.library}/")
-        version = await self.versions.find(first.library, ref)
-        ids = {m.manifest_id for m in holders}
-        if version is not None and version.manifest_id in ids:
-            stored = await self.chunks.get(version.manifest_id, chunk_id)
-            if (
-                stored is not None
-                and stored.version_id == f"{version.library.lower()}/{version.version}"
-            ):
-                return ChunkOut.from_stored(version, stored)
-        # Note: manifests the catalog already collected (E9-03) are unknown to it, so after
-        # collection an old ID reports not_found, not stale, until tombstones keep them (E9-03).
-        # Those must keep the old path, headings, occurrence and content hash too, or the new
-        # location (E7-09) is lost with the manifest.
-        statuses = await self.manifests.statuses(ids)
-        superseded = [i for i, s in statuses.items() if s is ManifestStatus.SUPERSEDED]
-        if superseded:
-            # Any superseded holder gives the same old chunk (the ID hashes its content); the
-            # smallest ID keeps the choice deterministic.
-            moved = await self._moved(version, ChunkId(query.chunk_id), min(superseded))
-            close = (
-                await self._closest(version, ChunkId(query.chunk_id), min(superseded))
-                if moved is None
-                else ()
-            )
-            raise StaleChunkError(query.chunk_id, first.library, ref, moved, close)
-        raise ChunkNotFoundError(query.chunk_id)  # only pending manifests hold it: not served yet
-
-    async def _closest(
-        self, version: SearchableVersion | None, chunk_id: ChunkId, old_manifest: str
-    ) -> Sequence[str]:
-        """Name the version's paths closest to a stale chunk's article, which it no longer has.
-
-        Args:
-            version: The version now, with its active manifest; ``None`` when it has none.
-            chunk_id: The stale chunk ID.
-            old_manifest: The manifest that held the chunk.
-
-        Returns:
-            The closest paths, best first; none when nothing is known.
-        """
-        if version is None or self.suggestions is None:
-            return ()
-        old = await self.chunks.get(old_manifest, chunk_id)
-        if old is None:
-            return ()
-        target = DocTarget(library=version.library, version=version.version)
-        return await self.suggestions.close_to(target, old.row.article_path)
-
-    async def _moved(
-        self, version: SearchableVersion | None, chunk_id: ChunkId, old_manifest: str
-    ) -> MovedSection | None:
-        """Find the stale chunk's section in the active manifest: two reads, one rename lookup.
-
-        The article is the old path, or where the rename map put it. The rename map covers one hop
-        (the active manifest against the version before it), so an ID several re-syncs old whose
-        article moved earlier gets no location. The section is then picked by ``_pick``.
-
-        Args:
-            version: The version now, with its active manifest; ``None`` when it has none.
-            chunk_id: The stale chunk ID.
-            old_manifest: The manifest that held the chunk.
-
-        Returns:
-            Where the section is now, or ``None`` when not even the article is found.
-        """
-        old = await self.chunks.get(old_manifest, chunk_id)
-        if version is None or old is None:
-            return None
-        path = old.row.article_path
-        current = await self.chunks.article(version.manifest_id, path)
-        if not current and self.renames is not None:
-            target = DocTarget(library=version.library, version=version.version)
-            # No rename known: keep the old path. Its article is empty, so the result is no
-            # location rather than a guess.
-            path = await self.renames.new_path(target, path) or path
-            current = await self.chunks.article(version.manifest_id, path)
-        if not current:
-            return None  # the article is gone
-        match = _pick(current, old.chunk, old.row.position)
-        if match is None:
-            return MovedSection(article_path=path)
-        return MovedSection(
-            article_path=path,
-            chunk_id=match.chunk_id,
-            heading_path=match.heading_path,
-            anchor=match.anchor,
-            text_changed=match.content_hash != old.chunk.content_hash,
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ArticleOutlineUseCase:
-    """Implements ``ports.driving.ArticleOutline``."""
-
-    versions: SearchableVersions
-    """Which version answers: the exact ref, or the default one."""
-    chunks: ChunkRepository
-    """The article's chunk rows in that version's active manifest."""
-    suggestions: ArticleSuggestions | None = None
-    """Close paths for a miss, as ``read_article`` lists them; none without it."""
-    known: LibraryVersions | None = None
-    """The library's imported versions: a ref with or without a leading ``v`` finds its version,
-    and a ref that names none is told them (#605); only the exact ref without it."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(self, query: ArticleOutlineQuery) -> ArticleOutlineOut:
-        """Build the outline from the article's chunk rows in the version's active manifest.
-
-        Args:
-            query: The library, the exact ref (or none for the default version) and the path.
-
-        Returns:
-            The heading tree with a chunk ID per heading and the version that answered; a ref
-            that names no version raises ``_asked_version``'s error.
-
-        Raises:
-            ArticleNotFoundError: The version has no article at this path.
-        """
-        await _require(self.access, query.library, Access.READ)
-        version, notes = await _asked_version(self.versions, self.known, query.library, query.ref)
-        sections = await self.chunks.article(version.manifest_id, query.path)
-        if not sections:
-            target = DocTarget(library=version.library, version=version.version)
-            close = await self.suggestions.close_to(target, query.path) if self.suggestions else ()
-            raise ArticleNotFoundError(version.library, version.version, query.path, close)
-        return ArticleOutlineOut.from_model(
-            version, query.path, outline(sections), chunks=len(sections), notes=notes
-        )
-
-
-def _nearest(sections: Sequence[SectionRef], position: int) -> SectionRef | None:
-    """Return the section nearest to ``position``; ``None`` when two are equally near.
-
-    Args:
-        sections: The candidate sections.
-        position: The old chunk's position.
-
-    Returns:
-        The nearest section, or ``None``.
-    """
-    ranked = sorted(sections, key=lambda s: abs(s.position - position))
-    if len(ranked) > 1 and abs(ranked[0].position - position) == abs(ranked[1].position - position):
-        return None
-    return ranked[0] if ranked else None
-
-
-def _pick(current: Sequence[SectionRef], was: Chunk, position: int) -> SectionRef | None:
-    """Pick the section of ``current`` that ``was`` became, or ``None`` if unsure.
-
-    In order: same headings and same text; same section (headings and occurrence: text edited);
-    same text anywhere. Several equal candidates go to the nearest position, and a tie names no
-    section: an ambiguous answer is better than a wrong ID. The occurrence alone is not trusted
-    with the text unchecked, since an inserted duplicate heading shifts it onto another section.
-    A section is ``(heading_path, occurrence_index)`` whether or not it is split into parts
-    (#141): of the same section, the same part is picked, else its first part, which holds the
-    heading. So a section that grows past the size bound and is split moves no other section.
-
-    Known limit: if a duplicate heading is inserted above *and* the old section's text is
-    edited too, the occurrence step lands on the inserted section. The match is then marked
-    ``text_changed``, so the agent is told to re-check it.
-
-    Args:
-        current: The sections of the article in the active manifest.
-        was: The stale chunk.
-        position: Its position in the old article.
-
-    Returns:
-        The section, or ``None``.
-    """
-    same_headings = [s for s in current if s.heading_path == was.heading_path]
-    same_text = [s for s in current if s.content_hash == was.content_hash]
-    if both := [s for s in same_headings if s in same_text]:
-        return _nearest(both, position)
-    if section := [s for s in same_headings if s.occurrence_index == was.occurrence_index]:
-        return next((s for s in section if s.part == was.part), section[0])
-    return _nearest(same_text, position)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class GetChunkSetsUseCase:
-    """Implements ``ports.driving.GetChunkSets``."""
-
-    chunks: ChunkRepository
-    """Reads the stored chunk sets."""
-
-    async def __call__(self, query: GetChunkSetsQuery) -> ChunkSetsOut:
-        """Look the sets up by (blob, config); sets that were never stored are left out.
-
-        Args:
-            query: The chunking config and the blobs.
-
-        Returns:
-            The stored chunks of each blob that has them.
-        """
-        found = await self.chunks.get_sets(
-            [(sha, query.config_hash) for sha in dict.fromkeys(query.blob_shas)]
-        )
-        return ChunkSetsOut(
-            chunks={
-                sha: [
-                    SetChunkOut(
-                        heading_path=list(c.heading_path),
-                        occurrence_index=c.occurrence_index,
-                        part=c.part,
-                        content=c.content,
-                        content_hash=c.content_hash,
-                        anchor=c.anchor,
-                        code_languages=list(c.code_languages),
-                        headings=None
-                        if c.headings is None
-                        else [
-                            ChunkHeadingOut(
-                                heading_path=list(h.heading_path),
-                                anchor=h.anchor,
-                                starts_chunk=h.starts_chunk,
-                            )
-                            for h in c.headings
-                        ],
-                    )
-                    for c in chunk_set.chunks
-                ]
-                for (sha, _), chunk_set in found.items()
-            }
-        )
-
-
-async def _removed(
-    chunks: ChunkRepository,
-    hypotheses: HypotheticalAnswerCache,
-    doomed: Sequence[str],
-    answers: AgentAnswerCache | None = None,
-    external: ExternalIndexes | None = None,
-) -> RemovedChunks:
-    """Remove manifests' chunks, then the cached answers for them (a changed version invalidates).
-
-    The external backends go first: if one does not answer, nothing is deleted and the job
-    fails, so the next collection finds the manifests again and retries.
-
-    Args:
-        chunks: The chunk store.
-        hypotheses: HyDE's cached answers.
-        doomed: The manifests to remove.
-        answers: The agentic answer cache, if any.
-        external: The external backends, if any.
-
-    Returns:
-        What was removed.
-    """
-    if external is not None:
-        await external.forget(doomed)
-    removed = await chunks.remove(doomed)
-    if doomed:
-        await hypotheses.forget(doomed)
-        if answers is not None:
-            await answers.forget(doomed)
-    return RemovedChunks.from_model(removed)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class DiscardPendingChunksUseCase:
-    """Implements ``ports.driving.DiscardPendingChunks``."""
-
-    manifests: ActiveManifests
-    """What the catalog says about the manifests."""
-    chunks: ChunkRepository
-    """Finds and deletes the chunk rows."""
-    clock: Clock
-    """The time, for the grace period and ``older_than_seconds``."""
-    hypotheses: HypotheticalAnswerCache = field(default_factory=NoHypothesisCache)
-    """HyDE's cached answers: those of a removed manifest go with its chunks."""
-    answers: AgentAnswerCache = field(default_factory=NoAgentAnswerCache)
-    """The agentic answer cache: the answers of a removed manifest go with its chunks."""
-    external: ExternalIndexes | None = None
-    """The external backends: a removed manifest is deleted from them first."""
-
-    async def __call__(self, command: DiscardPendingChunksCommand) -> RemovedChunks:
-        """Delete rows of matching manifests the catalog holds as pending, or dropped long ago.
-
-        Args:
-            command: Which manifests: by ID, by library or by age.
-
-        Returns:
-            What was deleted.
-        """
-        now = self.clock.now()
-        older = command.older_than_seconds
-        candidates = await self.chunks.find_manifests(
-            manifest_id=command.manifest_id,
-            library=None if command.library is None else command.library.lower(),
-            indexed_before=None if older is None else now - timedelta(seconds=older),
-        )
-        doomed = await _confirmed_removals(self.manifests, candidates, now=now, pending_too=True)
-        return await _removed(self.chunks, self.hypotheses, doomed, self.answers, self.external)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CollectChunksUseCase:
-    """Implements ``ports.driving.CollectChunks``.
-
-    Also prunes HyDE's cache (``PruneHypothesesUseCase``), as the server does once a day.
-    """
-
-    manifests: ActiveManifests
-    """What the catalog says about the manifests."""
-    chunks: ChunkRepository
-    """Finds and deletes the chunk rows and unused sets."""
-    clock: Clock
-    """The time, for the grace period."""
-    hypotheses: HypotheticalAnswerCache = field(default_factory=NoHypothesisCache)
-    """HyDE's cached answers: those of a removed manifest go with its chunks."""
-    answers: AgentAnswerCache = field(default_factory=NoAgentAnswerCache)
-    """The agentic answer cache: the answers of a removed manifest go with its chunks."""
-    external: ExternalIndexes | None = None
-    """The external backends: a removed manifest is deleted from them first."""
-    prune: PruneHypothesesUseCase | None = None
-    """Prunes HyDE's cache by age and model; without it the cache is not pruned here."""
-
-    async def __call__(self, command: CollectChunksCommand) -> RemovedChunks:
-        """Run after the catalog's collection: its superseded manifests are gone, so are ours.
-
-        Args:
-            command: The grace period.
-
-        Returns:
-            What was deleted.
-        """
-        now = self.clock.now()
-        cutoff = now - timedelta(seconds=command.grace_seconds)
-        candidates = await self.chunks.find_manifests(
-            manifest_id=None, library=None, indexed_before=cutoff
-        )
-        doomed = await _confirmed_removals(self.manifests, candidates, now=now, pending_too=False)
-        removed = await _removed(self.chunks, self.hypotheses, doomed, self.answers, self.external)
-        if self.prune is not None:
-            await self.prune()
-        return removed
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class PruneHypothesesUseCase:
     """Implements ``ports.driving.PruneHypotheses``.
 
@@ -2725,658 +1809,6 @@ async def _llm_models(providers: AiProviders) -> set[str]:
     if (instance := providers.roles.explicit(ModelRole.LLM)) is not None:
         refs.add(str(instance))
     return {r for r in refs if await providers.profile(ModelRef.parse(r).profile) is not None}
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RemoveChunksUseCase:
-    """Implements ``ports.driving.RemoveChunks``."""
-
-    manifests: ActiveManifests
-    """What the catalog still knows: those manifests are kept."""
-    chunks: ChunkRepository
-    """Deletes the chunk rows and unused sets."""
-    hypotheses: HypotheticalAnswerCache = field(default_factory=NoHypothesisCache)
-    """HyDE's cached answers: those of a removed manifest go with its chunks."""
-    answers: AgentAnswerCache = field(default_factory=NoAgentAnswerCache)
-    """The agentic answer cache: the answers of a removed manifest go with its chunks."""
-    external: ExternalIndexes | None = None
-    """The external backends: a removed manifest is deleted from them first."""
-
-    async def __call__(self, command: RemoveChunksCommand) -> RemovedChunks:
-        """Remove what the catalog has forgotten; keep every manifest it still knows.
-
-        Args:
-            command: The manifests the catalog deleted.
-
-        Returns:
-            What was deleted.
-        """
-        asked = list(dict.fromkeys(command.manifest_ids))
-        known = await self.manifests.statuses(asked)
-        gone = [i for i in asked if i not in known]
-        return await _removed(self.chunks, self.hypotheses, gone, self.answers, self.external)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RetagArticlesUseCase:
-    """Implements ``ports.driving.RetagArticles``."""
-
-    chunks: ChunkRepository
-    """Holds the chunk rows' tag copies."""
-    external: ExternalIndexes | None = None
-    """The external backends, whose entries carry the tags too."""
-
-    async def __call__(self, command: RetagArticlesCommand) -> RetaggedChunks:
-        """Overwrite the tag copies of the named articles' chunk rows (and their external entries).
-
-        The external entries are written whether or not a row changed: a re-tag retried after a
-        backend failed finds the rows already changed, and must still write the entries.
-
-        Args:
-            command: The manifest and each article's current tags.
-
-        Returns:
-            How many chunk rows got other tags.
-        """
-        tags = {a.path: tuple(dict.fromkeys(a.tags)) for a in command.articles}
-        changed = await self.chunks.set_tags(command.manifest_id, tags)
-        if self.external is not None and tags:
-            await self.external.refresh(command.manifest_id, frozenset(tags))
-        return RetaggedChunks(chunks=changed)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class GetSearchIndexStateUseCase:
-    """Implements ``ports.driving.GetSearchIndexState``."""
-
-    maintenance: SearchIndexMaintenance
-    """Reads the index's format."""
-
-    async def __call__(self) -> SearchIndexStateOut:
-        """Report the stored format against the current one.
-
-        Returns:
-            The stored and current formats, and the engine.
-        """
-        return SearchIndexStateOut.from_model(await self.maintenance.state())
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class GetVectorStoreStateUseCase:
-    """Implements ``ports.driving.GetVectorStoreState``."""
-
-    modes: RetrievalModes
-    """The roles configured and the vector store the hybrid modes search."""
-
-    async def __call__(self) -> VectorStoreStateOut:
-        """Check the store only when the instance embeds (the embedding model is instance-wide).
-
-        Returns:
-            What the store needs, and whether it can search (``None``: not checked).
-        """
-        vectors = self.modes.vectors
-        if vectors is None:
-            return VectorStoreStateOut(requirement=None, available=None)
-        # A library without overrides: the instance's roles (no library overrides the embedder).
-        roles = await self.modes.roles.configured(None)
-        if ModelRole.EMBEDDING not in roles:
-            return VectorStoreStateOut(requirement=vectors.requirement(), available=None)
-        return VectorStoreStateOut(
-            requirement=vectors.requirement(), available=await vectors.available()
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RebuildSearchIndexUseCase:
-    """Implements ``ports.driving.RebuildSearchIndex``."""
-
-    maintenance: SearchIndexMaintenance
-    """Rebuilds the index."""
-
-    async def __call__(self) -> RebuiltIndexOut:
-        """Build the new index beside the old one, then swap it in.
-
-        Returns:
-            The format the index is now in and how many chunks it holds.
-        """
-        return RebuiltIndexOut.from_model(await self.maintenance.rebuild())
-
-
-def _fit_rules(rules: Sequence[str], room: int) -> list[str]:
-    """Take the library's rules in order until one does not fit ``room``; they precede any chunk.
-
-    The agent sees a prefix of what the authors wrote, never a later rule without an earlier one.
-
-    Args:
-        rules: The library's rules, in order.
-        room: The characters the rules may take.
-
-    Returns:
-        The leading rules that fit.
-    """
-    used, kept = RULES_FRAMING_CHARS, []
-    for rule in rules:
-        if used + RULE_FRAMING_CHARS + len(rule) > room:
-            break
-        kept.append(rule)
-        used += RULE_FRAMING_CHARS + len(rule)
-    return kept
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class QueryDocsUseCase:
-    """Implements ``ports.driving.QueryDocs``."""
-
-    versions: SearchableVersions
-    """Resolves the library ID to the version's active manifest."""
-    modes: RetrievalModes
-    """Picks the mode (the library's, else the instance's) and runs its pipeline."""
-    chunks: ChunkRepository
-    """Reads the hits' chunks."""
-    known: LibraryVersions | None = None
-    """The library's imported versions: a ref with or without a leading ``v`` finds its version,
-    and a ref that names none is told them (#605); only the exact ref without it."""
-    token_budget: int | None = None
-    """Size budget of an answer, in estimated tokens; ``None``: ``RERANKED_QUERY_DOCS_TOKEN_BUDGET``
-    when a reranker reordered the chunks, else ``DEFAULT_QUERY_DOCS_TOKEN_BUDGET`` (#734)."""
-    tracer: SearchTracer = field(default_factory=UntracedSearches)
-    """Observes the search and its stages (traces); records nothing by default."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(
-        self, query: QueryDocsQuery, *, caller: str | None = None
-    ) -> QueryDocsResult:
-        """Answer from exactly one version, with whole chunks that fit the budget, best first.
-
-        The budget covers the whole payload: the notice, the sections and the closing line. A
-        chunk that could never fit is listed as a pointer (no text, ``too_large``) so the agent
-        can fetch it; one that merely found no room left is counted in ``omitted``. The
-        library's rules (from its ``context7.json``) come first and are counted too; they take
-        at most a ``RULES_SHARE``-th of the room: whole rules, a prefix of the list.
-
-        Args:
-            query: The library ID and the question.
-            caller: The account asking; ``None`` for a stdio MCP process.
-
-        Returns:
-            The packed sections of the one version.
-        """
-        text = SearchText(value=query.query)
-        # `/owner/repo` or `/owner/repo/<ref>`; a ref may itself contain slashes.
-        _, owner, repo, *rest = query.library_id.split("/", 3)
-        ref = rest[0] if rest else None
-        library = f"/{owner}/{repo}"
-        await _require(self.access, library, Access.READ)
-        # context7's tool has no mode argument: the account's own mode, else the library's,
-        # else the instance's (C7-02).
-        choice = await self.modes.choose(asked=None, library=library, caller=caller)
-        with self.tracer.span(
-            QUERY_DOCS, mode=choice.mode.value, query=text.value, library=library, ref=ref
-        ) as whole:
-            return await self._answer(query, text, library, ref, choice, whole, caller)
-
-    async def _answer(
-        self,
-        query: QueryDocsQuery,
-        text: SearchText,
-        library: str,
-        ref: str | None,
-        choice: ModeChoice,
-        whole: SearchSpan,
-        caller: str | None,
-    ) -> QueryDocsResult:
-        """Resolve the version, rank, load the chunks and pack them, one span per stage.
-
-        Args:
-            query: The request as asked.
-            text: Its validated query text.
-            library: The library ID it names.
-            ref: The version it names; ``None`` for the default version.
-            choice: The retrieval mode it runs in.
-            whole: The search's span, told which mode answered.
-            caller: The account asking.
-
-        Returns:
-            The packed sections of the one version searched; a ref that names no version raises
-            ``_asked_version``'s error.
-        """
-        mode = choice.mode.value
-        with self.tracer.span(f"{QUERY_DOCS}.version", mode=mode):
-            version, notes = await _asked_version(self.versions, self.known, library, ref)
-        # Only a request that will run counts against the caller's limits.
-        everything = TagFilter(tags=(), match=TagMatch.ANY)
-        choice = await self.modes.within_budget(
-            choice,
-            library=version.library,
-            caller=caller,
-            version=version,
-            query=text.value,
-            tag_filter=everything,
-            limit=QUERY_DOCS_CANDIDATES,
-        )
-        mode = choice.mode.value
-        with self.tracer.span(f"{QUERY_DOCS}.rank", mode=mode) as rank:
-            answer = await self.modes.run(
-                choice, version, text.value, everything, QUERY_DOCS_CANDIDATES, search=QUERY_DOCS
-            )
-            rank.answered_by(answer.mode.value)
-        whole.answered_by(answer.mode.value)
-        read: Mapping[ChunkId, StoredChunk] = {}
-        if choice.rerank:  # a stage of its own; it records neither the query nor any text
-            stage = "judge" if choice.reranker is RerankWith.JUDGE else "rerank"
-            with self.tracer.span(f"{QUERY_DOCS}.{stage}", mode=answer.mode.value):
-                answer, read = await self.modes.rerank(choice, version, text.value, answer)
-        answer = answer.cut(QUERY_DOCS_CANDIDATES)
-        if answer.fallback_reason is not None:
-            self.tracer.fallback(mode=answer.mode.value, reason=answer.fallback_reason.value)
-        with self.tracer.span(f"{QUERY_DOCS}.chunks", mode=answer.mode.value):
-            stored = await _chunks_of(self.chunks, version, answer, read)
-        sections = [
-            DocSectionOut.from_stored(version, stored[hit.chunk_id])
-            for hit in answer.hits
-            if hit.chunk_id in stored
-        ]
-        if query.language:
-            sections = language_first(sections, lambda s: s.code_languages, query.language)
-        budget = CHARS_PER_TOKEN * (
-            self.token_budget or default_token_budget(reranked=answer.reranked > 0)
-        )
-        room = budget - len(NOTICE) - FOOTER_CHARS - sum(len(n) + 1 for n in notes)
-        rules = _fit_rules(version.rules, room // RULES_SHARE)
-        if rules:
-            room -= RULES_FRAMING_CHARS + sum(RULE_FRAMING_CHARS + len(r) for r in rules)
-        # A default budget is the measured one (#734), up to the answer size before it; an
-        # operator's budget stays a hard cap.
-        packed = pack(
-            [(section_cost(s), section_cost(s.as_pointer())) for s in sections],
-            budget,
-            overhead=budget - room,
-            whole_first=not self.token_budget,
-        )
-        kept = [
-            section if what is Packed.WHOLE else section.as_pointer()
-            for section, what in zip(sections, packed, strict=True)
-            if what is not Packed.LEFT_OUT
-        ]
-        return QueryDocsResult(
-            library=version.library,
-            version=version.version,
-            commit_sha=version.commit_sha,
-            retrieval_mode=answer.mode,
-            reranked=answer.reranked > 0,
-            fallback_reason=answer.fallback_reason,
-            cache_hit=answer.cache_hit,
-            sections=kept,
-            omitted=len(sections) - len(kept),
-            budget_chars=budget,
-            rules=rules,
-            notes=notes,
-        )
-
-
-async def _library_retrieval(
-    modes: RetrievalModes, library: str, mode: RetrievalMode | None, ai: LibraryAi
-) -> LibraryRetrievalOut:
-    """Describe a library's setting and what a search without ``mode`` would run in now.
-
-    Args:
-        modes: The instance's modes.
-        library: The library's ID as the catalog spells it.
-        mode: The library's setting.
-        ai: The library's AI overrides.
-
-    Returns:
-        The setting, the effective mode and the modes on offer.
-    """
-    registry = await modes.registry(library, ai)
-    choice = registry.choose(asked=None, library=mode, instance=modes.instance_mode)
-    budgets = modes.spend.budgets if modes.spend is not None else Budgets()
-    return LibraryRetrievalOut(
-        library=library,
-        mode=mode,
-        instance_mode=modes.instance_mode,
-        effective_mode=choice.mode,
-        fallback_reason=choice.fallback_reason,
-        available_modes=list(registry.available()),
-        modes=ModeStatusOut.all_of(replace(registry, allowed=await modes.policy.allowed())),
-        configured_roles=[r for r in ModelRole if r in registry.roles],
-        ai_enabled=ai.enabled,
-        llm=_ref_text(ai.llm),
-        judge=_ref_text(ai.judge),
-        reranker=_ref_text(ai.reranker),
-        llm_thinking=ai.llm_thinking,
-        judge_thinking=ai.judge_thinking,
-        rerank_top_n=ai.rerank_top_n,
-        effective_rerank_top_n=modes.rerank_top_n(ai),
-        rerank_with=ai.rerank_with,
-        instance_rerank_with=modes.rerank_with,
-        effective_reranker=modes.reranker_of(registry.roles, ai),
-        budgets=LibraryBudgets.from_limits(ai.budgets),
-        budget_ceilings=LibraryBudgets.from_ceilings(
-            budgets.ceiling(SpendWindow.DAY), budgets.ceiling(SpendWindow.MONTH)
-        ),
-        repo_guidance=ai.repo_guidance,
-    )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class GetLibraryRetrievalUseCase:
-    """Implements ``ports.driving.GetLibraryRetrieval``."""
-
-    libraries: Libraries
-    """Spells the library ID as the catalog does."""
-    modes: RetrievalModes
-    """The instance's modes and the libraries' settings."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(self, query: GetLibraryRetrievalQuery) -> LibraryRetrievalOut:
-        """Read the library's mode and the one its searches use now.
-
-        Args:
-            query: The library.
-
-        Returns:
-            Its setting, the effective mode and the modes available.
-
-        Raises:
-            UnknownLibraryError: There is no such library.
-        """
-        await _require(self.access, query.library, Access.READ)
-        library = await self.libraries.canonical_id(query.library)
-        if library is None:
-            raise UnknownLibraryError(query.library)
-        mode = await self.modes.library_modes.mode_of(library)
-        ai = await self.modes.library_modes.ai_of(library)
-        return await _library_retrieval(self.modes, library, mode, ai)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ListModesUseCase:
-    """Implements ``ports.driving.ListModes``."""
-
-    modes: RetrievalModes
-    """The instance's pipelines, roles and vector store."""
-
-    async def __call__(self) -> ModesOut:
-        """Read the instance's own roles and say which modes they run; no library is read.
-
-        Returns:
-            The modes available with the instance's roles that the account of the current
-            request may use (its mode rules, #731).
-        """
-        return ModesOut(modes=list((await self.modes.for_caller(None)).usable()))
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SetLibraryRetrievalUseCase:
-    """Implements ``ports.driving.SetLibraryRetrieval``."""
-
-    libraries: Libraries
-    """Spells the library ID as the catalog does."""
-    modes: RetrievalModes
-    """The instance's modes and the libraries' settings."""
-    providers: AiProviders
-    """The profiles an override may name."""
-    answers: AgentAnswerCache = field(default_factory=NoAgentAnswerCache)
-    """The agentic answer cache: a library's answers go when its settings are saved."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(self, command: SetLibraryRetrievalCommand) -> LibraryRetrievalOut:
-        """Validate the settings against what can run with them, then store them.
-
-        A thinking level of the library's own that its model cannot take is refused too
-        (``ThinkingUnsupportedError``, from ``AiProviders.refuse_unsupported_thinking``), and so
-        is a mode new to the library that the caller's own account may not use
-        (``ModeNotAllowedError``, from ``ModeRegistry.check``).
-
-        Args:
-            command: The library, its mode and its AI overrides.
-
-        Returns:
-            The stored settings, the effective mode and the modes available.
-
-        Raises:
-            UnknownLibraryError: There is no such library.
-            UnknownProviderError: An override names a profile that does not exist.
-            ProviderUnsupportedError: An override names a profile this installation cannot call.
-        """
-        await _require(self.access, command.library, Access.ADMINISTER)
-        library = await self.libraries.canonical_id(command.library)
-        if library is None:
-            raise UnknownLibraryError(command.library)
-        ai = LibraryAi(
-            enabled=command.ai_enabled,
-            llm=_parse_ref(command.llm),
-            judge=_parse_ref(command.judge),
-            reranker=_parse_ref(command.reranker),
-            llm_thinking=command.llm_thinking,
-            judge_thinking=command.judge_thinking,
-            rerank_top_n=command.rerank_top_n,
-            rerank_with=command.rerank_with,
-            budgets=command.budgets.limits(),
-            repo_guidance=command.repo_guidance,
-        )
-        if self.modes.spend is not None:
-            stored = await self.modes.library_modes.ai_of(library)
-            self.modes.spend.budgets.check_library(ai.budgets, stored.budgets)
-        for name in sorted(ai.profiles()):
-            profile = await self.providers.profile(name)
-            if profile is None:
-                raise UnknownProviderError(name)
-            if (reason := self.providers.factory.unsupported(profile)) is not None:
-                raise ProviderUnsupportedError(name, reason)
-        # Only the library's own levels are refused here: the instance's were checked when set.
-        await self.providers.refuse_unsupported_thinking(without_thinking(self.providers.roles), ai)
-        mode = None
-        if command.mode is not None:
-            mode = (await self.modes.registry(library, ai)).check(command.mode)
-            # A mode the caller may not use can stay as it is stored, never be newly set (#731).
-            if mode is not await self.modes.library_modes.mode_of(library):
-                (await self.modes.for_caller(library, ai)).check(command.mode)
-        await self.modes.library_modes.save(library, mode, ai)
-        await self.answers.forget_library(library)  # its settings may change what the agent finds
-        return await _library_retrieval(self.modes, library, mode, ai)
-
-
-async def _account_retrieval(modes: RetrievalModes, account: str) -> AccountRetrievalOut:
-    """Describe an account's own mode and what its searches may use now.
-
-    Args:
-        modes: The instance's modes and the mode policy.
-        account: The account: the caller's.
-
-    Returns:
-        Its own mode, the mode a search without one runs in on a library with no mode of its
-        own, and each mode's state for the instance's own roles.
-    """
-    registry = await modes.for_caller(None)
-    own = await modes.policy.own(account)
-    choice = registry.choose(asked=None, account=own, library=None, instance=modes.instance_mode)
-    return AccountRetrievalOut(
-        mode=own,
-        instance_mode=modes.instance_mode,
-        effective_mode=choice.mode,
-        fallback_reason=choice.fallback_reason,
-        limited=registry.allowed is not None,
-        modes=ModeStatusOut.all_of(registry),
-    )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class GetAccountRetrievalUseCase:
-    """Implements ``ports.driving.GetAccountRetrieval``."""
-
-    modes: RetrievalModes
-    """The instance's modes and the mode policy."""
-
-    async def __call__(self, query: GetAccountRetrievalQuery) -> AccountRetrievalOut:
-        """Read the account's own mode and the modes it may use.
-
-        Args:
-            query: The account.
-
-        Returns:
-            Its own mode, the effective mode and each mode's state.
-        """
-        return await _account_retrieval(self.modes, query.account)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SetAccountRetrievalUseCase:
-    """Implements ``ports.driving.SetAccountRetrieval``."""
-
-    modes: RetrievalModes
-    """The instance's modes and the mode policy."""
-
-    async def __call__(self, command: SetAccountRetrievalCommand) -> AccountRetrievalOut:
-        """Store the account's own default mode, or clear it.
-
-        The mode must be one the account may use and that the instance's own roles can run
-        now (``ModeRegistry.check`` refuses it otherwise). One that stops being either later is
-        skipped at search time, with a fallback reason.
-
-        Args:
-            command: The account and its mode.
-
-        Returns:
-            Its own mode, the effective mode and each mode's state.
-        """
-        mode = None
-        if command.mode is not None:
-            mode = (await self.modes.for_caller(None)).check(command.mode)
-        await self.modes.policy.settings.set_account_mode(command.account, mode)
-        return await _account_retrieval(self.modes, command.account)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ListModeRulesUseCase:
-    """Implements ``ports.driving.ListModeRules``."""
-
-    modes: RetrievalModes
-    """The instance's modes and the mode policy."""
-
-    async def __call__(self, query: ListModeRulesQuery) -> ModeRulesOut:
-        """List the rules in force and each mode's state for the instance's own roles.
-
-        Args:
-            query: Nothing to choose.
-
-        Returns:
-            The rules, configured ones first, and the modes.
-        """
-        del query
-        return ModeRulesOut(
-            rules=[ModeRuleOut.from_model(rule) for rule in await self.modes.policy.rules()],
-            instance_mode=self.modes.instance_mode,
-            # Not limited to the operator's own account: a rule is written for other accounts.
-            modes=ModeStatusOut.all_of(await self.modes.registry(None)),
-        )
-
-
-def _refuse_configured(policy: ModePolicy, kind: ModeRuleKind, subject: str) -> None:
-    """Refuse to change a rule the configuration file sets.
-
-    Args:
-        policy: The mode policy.
-        kind: ``role`` or ``group``.
-        subject: The role or the group.
-
-    Raises:
-        ConfiguredModeRuleError: The configuration file sets that rule.
-    """
-    if any(rule.kind is kind and rule.subject == subject for rule in policy.configured):
-        raise ConfiguredModeRuleError(kind.value, subject)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SaveModeRuleUseCase:
-    """Implements ``ports.driving.SaveModeRule``."""
-
-    policy: ModePolicy
-    """The mode rules."""
-
-    async def __call__(self, command: SaveModeRuleCommand) -> ModeRuleOut:
-        """Store the rule of a role or a group, replacing the one it had.
-
-        Args:
-            command: The role or group, and its modes.
-
-        Returns:
-            The rule stored (``InvalidModeRuleError`` from ``ModeRule`` for a role that is not
-            an account role, ``ConfiguredModeRuleError`` for a rule of the configuration file).
-        """
-        rule = ModeRule(kind=command.kind, subject=command.subject, modes=frozenset(command.modes))
-        _refuse_configured(self.policy, rule.kind, rule.subject)
-        await self.policy.settings.save_rule(rule)
-        return ModeRuleOut.from_model(rule)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RemoveModeRuleUseCase:
-    """Implements ``ports.driving.RemoveModeRule``."""
-
-    policy: ModePolicy
-    """The mode rules."""
-
-    async def __call__(self, command: RemoveModeRuleCommand) -> None:
-        """Remove the stored rule of a role or a group.
-
-        Args:
-            command: The role or the group.
-
-        Raises:
-            UnknownModeRuleError: No rule is stored for it (``ConfiguredModeRuleError`` when the
-                configuration file sets it).
-        """
-        _refuse_configured(self.policy, command.kind, command.subject)
-        if not await self.policy.settings.remove_rule(command.kind, command.subject):
-            raise UnknownModeRuleError(command.kind.value, command.subject)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ForgetLibraryUseCase:
-    """Implements ``ports.driving.ForgetLibrary``."""
-
-    library_modes: LibraryModes
-    """Each library's own mode, dropped with the library."""
-    answers: AgentAnswerCache = field(default_factory=NoAgentAnswerCache)
-    """The agentic answer cache: the library's answers are dropped too."""
-
-    async def __call__(self, command: ForgetLibraryCommand) -> None:
-        """Drop what retrieval keeps per library, so a library re-added later starts clean.
-
-        Args:
-            command: The removed library.
-        """
-        await self.library_modes.forget(command.library)
-        await self.answers.forget_library(command.library)
-
-
-def _ref_text(ref: ModelRef | None) -> str | None:
-    """Write a model reference back as text.
-
-    Args:
-        ref: The reference.
-
-    Returns:
-        ``<profile>:<model>``, or ``None``.
-    """
-    return None if ref is None else str(ref)
-
-
-def _parse_ref(text: str | None) -> ModelRef | None:
-    """Read an optional ``<profile>:<model>``.
-
-    Args:
-        text: The text, or ``None``.
-
-    Returns:
-        The reference, or ``None``.
-    """
-    return None if text is None else ModelRef.parse(text)
 
 
 def _query_embedding_scopes(request: PipelineRequest) -> tuple[tuple[str, str], ...]:
@@ -5140,72 +3572,3 @@ class HydePipeline:
         if not text:
             raise LlmFailedError(str(ref), "an empty answer")
         return text
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CountVersionChunksUseCase:
-    """Implements ``ports.driving.CountVersionChunks`` (#513).
-
-    A fixed number of queries, whatever the number of versions: no query per version.
-    """
-
-    runs: EmbeddingRuns
-    """The indexed manifests, which are active, and the configured model's space."""
-    access: AccessPolicy
-    """Library roles: what the caller may do with the library."""
-
-    async def __call__(self, query: CountVersionChunksQuery) -> VersionChunkCounts:
-        """Count the chunks of the versions' active manifests and those embedded.
-
-        Args:
-            query: The library and the refs.
-
-        Returns:
-            The counts by ref; 0 and 0 for a ref with no indexed active manifest. A library
-            hidden from the caller raises ``UnknownLibraryError``.
-        """
-        await _require(self.access, query.library, Access.READ)
-        library = query.library.lower()
-        wanted = {f"{library}/{ref}": ref for ref in query.refs}
-        indexed = [
-            m
-            for m in await self.runs.chunks.find_manifests(
-                manifest_id=None, library=library, indexed_before=None
-            )
-            if m.version_id in wanted
-        ]
-        statuses = (
-            await self.runs.manifests.statuses([m.manifest_id for m in indexed]) if indexed else {}
-        )
-        active = {
-            m.manifest_id: wanted[m.version_id]
-            for m in indexed
-            if statuses.get(m.manifest_id) is ManifestStatus.ACTIVE
-        }
-        counts = await self.runs.chunks.counts_many(active) if active else {}
-        embedded = await self._embedded(list(active)) if active else {}
-        found = {ref: VersionChunksOut(chunks=0, embedded_chunks=0) for ref in query.refs}
-        for manifest_id, ref in active.items():
-            chunks = counts[manifest_id].chunks if manifest_id in counts else 0
-            found[ref] = VersionChunksOut(
-                chunks=chunks, embedded_chunks=min(embedded.get(manifest_id, 0), chunks)
-            )
-        return VersionChunkCounts(versions=found)
-
-    async def _embedded(self, manifest_ids: list[str]) -> dict[str, int]:
-        """Count the chunks of these manifests with a vector in the configured model's space.
-
-        Args:
-            manifest_ids: The active manifests.
-
-        Returns:
-            The embedded chunks per manifest; none without a model, a vector store or a space.
-        """
-        configured = await self.runs.configured()
-        if configured is None or self.runs.vectors is None:
-            return {}
-        space = await self.runs.space(configured.target)
-        if space is None:
-            return {}
-        coverage = await self.runs.store().coverage_many(space.id, manifest_ids)
-        return {m: c.embedded for m, c in coverage.items()}
