@@ -20,7 +20,8 @@ from exactdocs.retrieval.adapters.driven.vector_tables import (
     spaces_table,
     vector_table,
 )
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._indexes._sqlite import TAG_CONDITIONS
+from exactdocs.retrieval.constants._indexes._vectors import (
     _DIMENSIONS,
     _LIBSQL_VECTOR_NEAREST,
     _LIBSQL_VECTOR_PROBE,
@@ -41,7 +42,6 @@ from exactdocs.retrieval.constants import (
     LIBSQL_VECTORS,
     SQLITE_VEC_EXTENSION,
     SQLITE_VEC_MODULE,
-    TAG_CONDITIONS,
     VECTOR_BATCH,
     VECTOR_MMAP_BYTES,
 )

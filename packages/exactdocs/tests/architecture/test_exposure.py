@@ -414,3 +414,17 @@ def test_a_constants_module_renames_a_constant_but_passes_nothing_on() -> None:
 
 def test_an_import_cycle_names_no_second_path() -> None:
     assert second({"catalog/a.py": "from .b import x", "catalog/b.py": "from .a import x"}) == []
+
+
+def test_a_constants_package_passes_on_a_constant_its_topic_module_renames() -> None:
+    files = {
+        "ingestion/constants/__init__.py": (
+            "from exactdocs.ingestion.constants._limits import MAX_LISTED\n__all__ = ['MAX_LISTED']"
+        ),
+        "ingestion/constants/_limits.py": (
+            "from exactdocs.catalog.constants import MAX_LIMIT\nMAX_LISTED = MAX_LIMIT"
+        ),
+        "catalog/constants.py": "MAX_LIMIT = 1",
+        "ingestion/use.py": "from .constants import MAX_LISTED\nMAX_LISTED",
+    }
+    assert second(files) == []

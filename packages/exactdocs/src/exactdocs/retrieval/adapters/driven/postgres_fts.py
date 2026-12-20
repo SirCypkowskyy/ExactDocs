@@ -18,7 +18,7 @@ from typing import Any
 from sqlalchemy import bindparam, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._indexes._postgres import (
     _PG_COUNT,
     _PG_CREATE_NEXT,
     _PG_INDEX_NEXT,
@@ -31,8 +31,8 @@ from exactdocs.retrieval.constants import (
     POSTGRES_SNIPPET_WORDS,
     POSTGRES_TAG_CONDITIONS,
     POSTGRES_WEIGHTS,
-    REBUILD_BATCH,
 )
+from exactdocs.retrieval.constants._indexes._sqlite import REBUILD_BATCH
 from exactdocs.retrieval.models import (
     ChunkId,
     ChunkSet,

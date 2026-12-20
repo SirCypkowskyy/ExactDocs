@@ -214,7 +214,8 @@ bridge directions and optional backend factories. Run
       module imports the name from, is a second path: `duplicate-export`, reported on the
       module that passes the name on. A transport that re-exports text helpers from a sibling
       is the example. A package `__init__.py` may export what is defined below it, at any
-      depth. A constants module may bind another constant under a new name, and nothing else.
+      depth. A constants module may bind another constant under a new name, and nothing else;
+      the renamed constant is its own, so a `constants/` package passes it on from below.
     - A `dtos` or `ports` module (`BOUNDARY_LAYERS`) may pass on a name from an inner layer
       of its own domain while only driving adapters and other domains read it there. Those
       readers may not import the inner layer, so `catalog/dtos/__init__.py` re-exporting a

@@ -20,7 +20,7 @@ Docs: [AI retrieval](https://sircypkowskyy.github.io/ExactDocs/architecture/ai-r
 | Part | What it holds |
 |---|---|
 | `adapters/` | Adapters of the retrieval domain, split by the direction of the call. |
-| `constants.py` | Constants of ``exactdocs.retrieval``: every fixed value its modules share. |
+| `constants/` | Constants of ``exactdocs.retrieval``: every fixed value its modules share. |
 | `dtos/` | Data crossing the retrieval boundary. Immutable, validated. |
 | `errors/` | Errors raised by search, provider, index and AI retrieval operations. |
 | `kinds.py` | The retrieval domain's closed value sets: the account roles that mode rules know. |

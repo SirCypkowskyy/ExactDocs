@@ -16,7 +16,6 @@ from pydantic.alias_generators import to_camel
 from exactdocs.retrieval.adapters.driving._docs_text import format_docs
 from exactdocs.retrieval.adapters.driving._modes import RequestedMode
 from exactdocs.retrieval.constants import (
-    _AT_VERSION,
     C7_VERSIONS_DESCRIPTION,
     CHARS_PER_TOKEN,
     DEFAULT_REQUEST_TIMEOUT,
@@ -36,6 +35,7 @@ from exactdocs.retrieval.constants import (
     PROFILE_NAME_PATTERN,
     RERANK_TOP_N_DESCRIPTION,
 )
+from exactdocs.retrieval.constants._queries import _AT_VERSION
 from exactdocs.retrieval.dtos import (
     AccountRetrievalOut,
     AiUsageOut,

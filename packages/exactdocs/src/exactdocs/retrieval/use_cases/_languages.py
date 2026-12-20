@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Sequence
 
-from exactdocs.retrieval.constants import _LANGUAGE_ALIASES
+from exactdocs.retrieval.constants._queries import _LANGUAGE_ALIASES
 
 
 def canonical_language(name: str) -> str:
