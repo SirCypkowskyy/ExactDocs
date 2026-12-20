@@ -1,7 +1,16 @@
 {
-  "reason": "ruff 0.17.7 renamed hardcoded-sql-expression to suspicious-sql-string-construction, so the suppression comment in this migration names the new rule. Only that comment changes; the migration runs the same SQL.",
+  "reason": "A role rule's grant is the RuleGrant enum now (#916), in place of a string Literal that listed the same five values: RoleRuleRequest.grant and RoleRuleSummary.grant refer to a new RuleGrant component instead of an inline enum. The accepted values do not change.",
   "fields": [
-    "resources.exactdocs/src/exactdocs/bootstrap/migrations/versions/20261212_9c3e5a7f1d24_retrieval_search_words.py"
+    "openapi.components.schemas.RoleRuleRequest.properties.grant.$ref",
+    "openapi.components.schemas.RoleRuleRequest.properties.grant.enum",
+    "openapi.components.schemas.RoleRuleRequest.properties.grant.title",
+    "openapi.components.schemas.RoleRuleRequest.properties.grant.type",
+    "openapi.components.schemas.RoleRuleSummary.properties.grant.$ref",
+    "openapi.components.schemas.RoleRuleSummary.properties.grant.enum",
+    "openapi.components.schemas.RoleRuleSummary.properties.grant.title",
+    "openapi.components.schemas.RoleRuleSummary.properties.grant.type",
+    "openapi.components.schemas.RuleGrant",
+    "openapi_bytes"
   ],
-  "sha256": "9e7a4b76844b6cf7c1350deb951d76bb44c318681a74259aa6495519bcb15608"
+  "sha256": "950f432cd727b626b9b9fd96d62506cc512b02512f78a9ddf2d7c59b3cf74852"
 }

@@ -6639,12 +6639,10 @@ export interface components {
              */
             readonly value: string;
             /**
-             * Grant
              * @description `instance_admin`, `create_libraries`, or a library role: `viewer`, `contributor`,
              *     `admin`.
-             * @enum {string}
              */
-            readonly grant: "instance_admin" | "create_libraries" | "viewer" | "contributor" | "admin";
+            readonly grant: components["schemas"]["RuleGrant"];
             /**
              * Libraries
              * @description For a library role: the libraries it is given on (`/owner/repo`); null for every library
@@ -6680,12 +6678,8 @@ export interface components {
              * @description The organization, `org/team`, group or role value, as the provider names it.
              */
             readonly value: string;
-            /**
-             * Grant
-             * @description `instance_admin`, `create_libraries`, or the library role it gives.
-             * @enum {string}
-             */
-            readonly grant: "instance_admin" | "create_libraries" | "viewer" | "contributor" | "admin";
+            /** @description `instance_admin`, `create_libraries`, or the library role it gives. */
+            readonly grant: components["schemas"]["RuleGrant"];
             /**
              * Libraries
              * @description The libraries a library role is given on; null for every library that is not private.
@@ -6724,6 +6718,12 @@ export interface components {
              */
             readonly thinking?: components["schemas"]["ThinkingLevel"] | null;
         };
+        /**
+         * RuleGrant
+         * @description What a role rule gives: an instance role, or a role on libraries.
+         * @enum {string}
+         */
+        readonly RuleGrant: "instance_admin" | "create_libraries" | "viewer" | "contributor" | "admin";
         /**
          * RuleProviderSummary
          * @description A sign-in provider as role rules see it.

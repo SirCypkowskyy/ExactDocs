@@ -29,7 +29,6 @@ from exactdocs.catalog.errors._manifests import (
     ManifestNotFoundError,
     ManifestNotPendingError,
     ManifestOutdatedError,
-    ManifestState,
 )
 from exactdocs.catalog.errors._renames import (
     DuplicateRenameError,
@@ -78,7 +77,6 @@ __all__ = [
     "ManifestNotFoundError",
     "ManifestNotPendingError",
     "ManifestOutdatedError",
-    "ManifestState",
     "RenameLinkMismatchError",
     "SelfRenameError",
     "StoredContentOutdatedError",
