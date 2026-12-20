@@ -10,6 +10,7 @@ from pydantic import (
 from exactdocs.identity.dtos._base import Dto, SortedLibraryIds
 from exactdocs.identity.models import (
     RoleRule,
+    RuleGrant,
 )
 from exactdocs_kernel import (
     MAX_NAME,
@@ -17,7 +18,6 @@ from exactdocs_kernel import (
 
 _RuleSource = Literal["github_org", "github_team", "group", "role"]
 _ShownRuleSource = Literal["github_org", "github_team", "group", "role", "everyone"]
-_RuleGrant = Literal["instance_admin", "create_libraries", "viewer", "contributor", "admin"]
 
 
 class RoleRuleSummary(Dto):
@@ -33,7 +33,7 @@ class RoleRuleSummary(Dto):
     `everyone` (`[auth].default_library_role`: every account, with an empty `value`)."""
     value: str
     """The organization, `org/team`, group or role value, as the provider names it."""
-    grant: _RuleGrant
+    grant: RuleGrant
     """`instance_admin`, `create_libraries`, or the library role it gives."""
     libraries: list[str] | None
     """The libraries a library role is given on; null for every library that is not private."""
@@ -60,7 +60,7 @@ class RoleRuleSummary(Dto):
             provider=rule.provider,
             source=rule.source.value,
             value=rule.value,
-            grant=rule.grant.value,
+            grant=rule.grant,
             libraries=None if rule.libraries is None else sorted(rule.libraries),
             configured=rule.configured,
             created_by=created_by,
@@ -110,7 +110,7 @@ class RoleRuleRequest(Dto):
     value: str = Field(min_length=1, max_length=MAX_NAME)
     """The organization (`acme`), team (`acme/docs-writers`), group or role value, as the provider
     names it (a group without `group_prefix`)."""
-    grant: _RuleGrant
+    grant: RuleGrant
     """`instance_admin`, `create_libraries`, or a library role: `viewer`, `contributor`,
     `admin`."""
     libraries: SortedLibraryIds | None = None

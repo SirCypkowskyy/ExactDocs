@@ -3,7 +3,6 @@ packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	documented-
 packages/exactdocs/src/exactdocs/bootstrap/settings.py	documented-enum	_preset.kind	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	documented-enum	_tag_condition.dialect	1
 packages/exactdocs/src/exactdocs/catalog/use_cases.py	documented-enum	_entry_value.field	1
-packages/exactdocs/src/exactdocs/identity/use_cases.py	documented-enum	RevalidateExternalAccountsUseCase._check.return	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Preprocessor._evaluate.kind	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Writer._alert.kind	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Writer._cells.separator	1

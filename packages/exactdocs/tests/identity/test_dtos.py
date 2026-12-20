@@ -23,10 +23,13 @@ from exactdocs.identity.dtos import (
     CreateFirstAdminCommand,
     CreateTokenCommand,
     GrantListQuery,
+    LibraryGrantList,
     LibraryGrantSummary,
     LibraryRoles,
     LoginForTokenCommand,
     ResetPasswordCommand,
+    RoleRuleRequest,
+    RoleRuleSummary,
     TokenListQuery,
     UserListQuery,
 )
@@ -36,6 +39,9 @@ from exactdocs.identity.models import (
     LibraryGrant,
     LibraryRole,
     Role,
+    RoleRule,
+    RuleGrant,
+    RuleSource,
     SubjectKind,
 )
 
@@ -78,6 +84,20 @@ def test_a_token_names_description_agrees_with_its_schema_limit(model: type[Base
         (GrantListQuery, {"role": ["owner"]}),
         (GrantListQuery, {"kind": ["team"]}),
         (LibraryRoles, {"roles": {"/acme/docs": "owner"}}),
+        (
+            RoleRuleRequest,
+            {"provider": "corp", "source": "group", "value": "docs", "grant": "creator"},
+        ),
+        (
+            LibraryGrantList,
+            {
+                "grants": [],
+                "next_cursor": None,
+                "total": 0,
+                "creator": None,
+                "caller_role": "viewer",
+            },
+        ),
     ],
 )
 def test_a_value_outside_the_closed_set_is_refused(
@@ -140,6 +160,32 @@ def test_library_roles_hold_members_and_keep_the_plain_value_in_json() -> None:
     assert roles.allows("/ACME/docs", LibraryRole.VIEWER)
     assert not roles.allows("/acme/docs", LibraryRole.ADMIN)
     assert not roles.allows("/acme/other", LibraryRole.VIEWER)
+
+
+def test_a_rule_grant_is_a_member_with_its_own_schema_and_the_plain_value_in_json() -> None:
+    asked = RoleRuleRequest.model_validate(
+        {"provider": "corp", "source": "group", "value": "docs", "grant": "instance_admin"}
+    )
+    rule = RoleRule(
+        id="r1", provider="corp", source=RuleSource.GROUP, value="docs", grant=RuleGrant.VIEWER
+    )
+    shown = RoleRuleSummary.from_model(rule)
+
+    assert (asked.grant, shown.grant) == (RuleGrant.INSTANCE_ADMIN, RuleGrant.VIEWER)
+    assert shown.model_dump(mode="json")["grant"] == "viewer"
+    for model in (RoleRuleRequest, RoleRuleSummary):
+        schema = model.model_json_schema()
+        assert schema["properties"]["grant"]["$ref"] == "#/$defs/RuleGrant"
+        assert schema["$defs"]["RuleGrant"]["enum"] == [grant.value for grant in RuleGrant]
+
+
+def test_the_callers_role_on_a_grant_list_is_a_library_role_member() -> None:
+    listed = LibraryGrantList.model_validate(
+        {"grants": [], "next_cursor": None, "total": 0, "creator": None, "caller_role": "creator"}
+    )
+
+    assert listed.caller_role is LibraryRole.CREATOR
+    assert field_schema(LibraryGrantList, "caller_role")["enum"] == ["admin", "creator"]
 
 
 @pytest.mark.parametrize(

@@ -51,10 +51,10 @@ from exactdocs.catalog.errors import (
     ManifestNotFoundError,
     ManifestNotPendingError,
     ManifestOutdatedError,
-    ManifestState,
     StoredContentOutdatedError,
     VersionNotFoundError,
 )
+from exactdocs.catalog.kinds import ManifestState
 from exactdocs.catalog.models import (
     ContentKey,
     GarbageCollected,

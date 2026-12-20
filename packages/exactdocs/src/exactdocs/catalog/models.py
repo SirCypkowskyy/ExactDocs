@@ -47,10 +47,10 @@ from exactdocs.catalog.errors import (
     InvalidSimilarityError,
     InvalidTagFilterError,
     InvalidVersionRefError,
-    ManifestState,
     RenameLinkMismatchError,
     SelfRenameError,
 )
+from exactdocs.catalog.kinds import ManifestState
 from exactdocs_kernel import MAX_TAG_LENGTH, MAX_TAGS, normalize_tag, respelled
 
 

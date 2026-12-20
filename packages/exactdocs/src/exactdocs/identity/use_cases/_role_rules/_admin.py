@@ -210,7 +210,7 @@ class AddRoleRuleUseCase:
             provider=policy.name,
             source=source,
             value=command.value.casefold() if github else command.value,
-            grant=RuleGrant(command.grant),
+            grant=command.grant,
             libraries=None
             if command.libraries is None
             else frozenset(library.casefold() for library in command.libraries),
