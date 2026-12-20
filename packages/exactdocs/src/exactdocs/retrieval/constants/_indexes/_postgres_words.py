@@ -26,8 +26,6 @@ index cuts them (`retrieval_search_words`), each identifier one word. PostgreSQL
 phrase "policy first" match `retry_policy first`: joining the identifier's parts first
 (`retrypolicy`) keeps it one word. The parser also drops an underscore at a word's edge
 (`foo_`, `__init__`), which ``phrase_words`` keeps: it is spelled out (``u5f``) first."""
-_PG_PHRASE_QUERY: Final[str] = _PG_PHRASE_WORDS.replace("to_tsvector", "phraseto_tsquery")
-"""A quoted phrase (``{}``) as a `tsquery`: its words next to each other, in order."""
 _PG_PHRASE_HELD: Final[str] = "{words} @@ ({phrase} || {folded})"
 """One column's words (``{words}``: `_PG_PHRASE_WORDS` of it) hold one phrase as typed
 (``{phrase}``) or casefolded (``{folded}``): PostgreSQL only lowercases, so `Straße groß` also asks

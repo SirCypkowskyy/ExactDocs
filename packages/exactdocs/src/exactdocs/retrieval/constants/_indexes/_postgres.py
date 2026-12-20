@@ -7,7 +7,6 @@ from exactdocs.retrieval.constants._indexes._postgres_words import (
     _PG_BM25_COLUMNS,
     _PG_DOCUMENT,
     _PG_PHRASE_HELD,
-    _PG_PHRASE_QUERY,
     _PG_PHRASE_WORDS,
     _PG_PHRASES_TEMPLATE,
 )
@@ -106,6 +105,8 @@ the whole text). Rank normalisation 1 divides by the log of a chunk's length, so
 the term beats a long one, as BM25's does. A text of ``:words`` words or fewer is its own snippet,
 as FTS5 returns it, punctuation included. ``{query}``: `_PG_QUERY`; ``{tags}``: the tag
 condition; ``{phrases}``: `_PG_PHRASES` or nothing."""
+_PG_PHRASE_QUERY: Final[str] = _PG_PHRASE_WORDS.replace("to_tsvector", "phraseto_tsquery")
+"""A quoted phrase (``{}``) as a `tsquery`: its words next to each other, in order."""
 _PG_PHRASES: Final[str] = _PG_PHRASES_TEMPLATE.format(
     **{
         column: _PG_PHRASE_HELD.format(
