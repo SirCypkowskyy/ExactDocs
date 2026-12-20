@@ -37,8 +37,6 @@ from exactdocs.retrieval.constants import (
     RERANK_TOP_N_DESCRIPTION,
 )
 from exactdocs.retrieval.dtos import (
-    MAX_NAME,
-    MAX_PATH,
     AccountRetrievalOut,
     AiUsageOut,
     AnswerAvailabilityOut,
@@ -123,7 +121,7 @@ from exactdocs.retrieval.ports.driving import (
     SetLibraryRetrieval,
     SetRoleThinking,
 )
-from exactdocs_kernel import NOTICE, DomainError
+from exactdocs_kernel import MAX_NAME, MAX_PATH, NOTICE, DomainError
 
 
 class LibraryRetrievalIn(BaseModel):
