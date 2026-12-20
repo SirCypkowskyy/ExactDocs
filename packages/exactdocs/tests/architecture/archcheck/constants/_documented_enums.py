@@ -115,7 +115,7 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "retrieval/adapters/driving/mcp:register_tools.read_chunk_tool.chunk_id": (
         "any chunk ID; the quoted names are the fields that carry one"
     ),
-    "retrieval/dtos:ReadChunkQuery.chunk_id": (
+    "retrieval/dtos/_reads:ReadChunkQuery.chunk_id": (
         "any chunk ID; the quoted names are the fields that carry one"
     ),
     "retrieval/models/_search/_agent/_guidance:_guidance_text.return": (

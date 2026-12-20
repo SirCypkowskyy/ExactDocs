@@ -49,8 +49,6 @@ from exactdocs.retrieval.constants import (
     WHOLE_FIRST_CHUNK_TOKEN_CAP,
 )
 from exactdocs.retrieval.dtos import (
-    MAX_NAME,
-    MAX_PATH,
     ArticleOutlineOut,
     ArticleOutlineQuery,
     ChunkOut,
@@ -83,7 +81,7 @@ from exactdocs.retrieval.ports.driving import (
     SearchAllLibraries,
     SearchDocsText,
 )
-from exactdocs_kernel import CLAMPED, LIBRARY_ARGUMENT, NOTICE, TOOL_HINTS
+from exactdocs_kernel import CLAMPED, LIBRARY_ARGUMENT, MAX_NAME, MAX_PATH, NOTICE, TOOL_HINTS
 
 LibraryArgument = Annotated[
     str, Field(min_length=1, max_length=MAX_NAME, description=LIBRARY_ARGUMENT)
