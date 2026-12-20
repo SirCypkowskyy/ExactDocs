@@ -203,7 +203,7 @@ class LibraryGrantList(Dto):
     """Pass as `cursor` to get the next page; null on the last page."""
     total: int
     """How many of the library's grants match the filters, across every page."""
-    caller_role: Literal["admin", "creator"]
+    caller_role: Literal[LibraryRole.ADMIN, LibraryRole.CREATOR]
     """The caller's own role on the library. Only a `creator` (or an operator) gives, changes
     or removes an `admin` and transfers the library."""
     creator: str | None
@@ -218,7 +218,7 @@ class LibraryGrantList(Dto):
         cls,
         page: Page[LibraryGrantSummary],
         *,
-        caller_role: Literal["admin", "creator"],
+        caller_role: Literal[LibraryRole.ADMIN, LibraryRole.CREATOR],
         creator: str | None,
         rules: list[RoleRuleSummary] | None = None,
     ) -> Self:

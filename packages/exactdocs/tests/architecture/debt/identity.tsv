@@ -85,7 +85,6 @@ packages/exactdocs/src/exactdocs/identity/use_cases/_external/_links.py	class-he
 packages/exactdocs/src/exactdocs/identity/use_cases/_external/_links.py	class-helper	_may_unlink	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
 packages/exactdocs/src/exactdocs/identity/use_cases/_external/_links.py	extra-class	ListAccountProvidersUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
 packages/exactdocs/src/exactdocs/identity/use_cases/_external/_links.py	extra-class	UnlinkProviderUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
-packages/exactdocs/src/exactdocs/identity/use_cases/_external/_revalidation.py	documented-enum	RevalidateExternalAccountsUseCase._check.return	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
 packages/exactdocs/src/exactdocs/identity/use_cases/_external/_tokens.py	class-helper	_policy_role	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
 packages/exactdocs/src/exactdocs/identity/use_cases/_libraries/_access_log.py	extra-class	ListAccessLogUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
 packages/exactdocs/src/exactdocs/identity/use_cases/_libraries/_grants.py	extra-class	ListLibraryGrantsUseCase	1	packages/exactdocs/src/exactdocs/identity/use_cases.py
