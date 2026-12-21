@@ -191,6 +191,11 @@ packages/exactdocs/src/exactdocs/ingestion/constants/_models.py	module-size	line
 packages/exactdocs/src/exactdocs/ingestion/dtos/_sources/_mappers.py	single-importer	sources_json_schema	1
 packages/exactdocs/src/exactdocs/ingestion/errors/_jobs.py	documented-enum	JobFinishedError.__init__.state	1	packages/exactdocs/src/exactdocs/ingestion/errors.py
 packages/exactdocs/src/exactdocs/ingestion/errors/_limits.py	class-helper	_size	1	packages/exactdocs/src/exactdocs/ingestion/errors.py
+packages/exactdocs/src/exactdocs/ingestion/models/_libraries/_logos/_candidates.py	single-importer	logo_candidates	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_libraries/_logos/_candidates.py	single-importer	pick_logo	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_libraries/_logos/_svg_reading.py	wrong-declaration	_RefusedSvgError	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_libraries/_logos/_svg_reading.py	wrong-declaration	_SvgReader	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_libraries/_sources_plan.py	single-importer	plan_sources	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_sources/_chunk_sets.py	single-importer	chunking_config_hash	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_sources/_context7_file.py	single-importer	parse_context7	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_sources/_git/_credentials.py	class-helper	_has_passphrase	1	packages/exactdocs/src/exactdocs/ingestion/models.py
@@ -216,10 +221,8 @@ packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_pushes.py	sing
 packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_pushes.py	single-importer	route_push	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_pushes.py	single-importer	verify_webhook	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_pushes.py	single-importer	webhook_provider	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_changed_fields	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_declared	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_description	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_github_file	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_head_events	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_html_events	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_html_images	1	packages/exactdocs/src/exactdocs/ingestion/models.py
@@ -229,26 +232,12 @@ packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_inli
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_inline_text	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_is_badge	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_is_json_safe	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_jpeg_size	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_kept_element	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_load_front_matter	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_logo_name	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_logo_path	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_readme_title	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_reason	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_repository_key	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_reprocess_of	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_safe_attributes	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_same_repository	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_schedule	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_split_name	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_svg_elements	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_title	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_update_of	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_uses_bounded	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_webp_size	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_write_svg	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	module-size	lines	1849	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	module-size	lines	895	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	admonition_block	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	compose_renames	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	converted_article	1	packages/exactdocs/src/exactdocs/ingestion/models.py
@@ -256,20 +245,15 @@ packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	co
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	git_blob_sha	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	instruction_candidates	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	is_restructuredtext	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	logo_candidates	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	malformed_front_matter_length	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	markdown_include_problems	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	needs_conversion	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	parse_article	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	pick_logo	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	plan_sources	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	readme_summary	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	wrong-declaration	NotJsonSafeError	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	wrong-declaration	_FrontMatterLoader	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	wrong-declaration	_HtmlHead	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	wrong-declaration	_HtmlImages	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	wrong-declaration	_RefusedSvgError	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	wrong-declaration	_SvgReader	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/module.py	builder-inputs	IngestionModule.build	14
 packages/exactdocs/src/exactdocs/ingestion/module.py	builder-inputs	import_job	6
 packages/exactdocs/src/exactdocs/ingestion/module.py	builder-tuple	IngestionModule.build.settings_writers	1
