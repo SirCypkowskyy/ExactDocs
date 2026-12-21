@@ -1,30 +1,23 @@
+"""The catalog's adapters on SQLAlchemy Core, for SQLite and PostgreSQL alike.
+
+The adapters not cut into one module each yet, behind the package's re-exports (#1038 cuts them).
+"""
+
 import json
 from collections import defaultdict
 from collections.abc import Callable, Collection, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import datetime
 from itertools import batched
 from typing import Any
 
-from pydantic import TypeAdapter
 from sqlalchemy import (
-    Boolean,
-    Column,
     ColumnElement,
-    ForeignKey,
-    ForeignKeyConstraint,
-    Index,
-    Integer,
-    LargeBinary,
-    MetaData,
     Row,
     Select,
-    Table,
-    Text,
     and_,
     case,
-    column,
     delete,
     exists,
     func,
@@ -35,15 +28,42 @@ from sqlalchemy import (
     text,
     tuple_,
     update,
-    values,
 )
-from sqlalchemy.dialects import postgresql, sqlite
-from sqlalchemy.dialects.postgresql import insert as postgres_insert
-from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
-from sqlalchemy.sql.elements import TextClause
 
+from exactdocs.catalog.adapters.driven.sqlite._article_lookups import (
+    in_library,
+    in_manifest,
+    stored_texts,
+)
+from exactdocs.catalog.adapters.driven.sqlite._rows import (
+    as_entry,
+    as_manifest,
+    as_rename,
+    conflict_insert,
+    insert_versions,
+    iso,
+    library_values,
+    origin,
+    settings_document,
+    stored_version,
+    tag_columns,
+)
+from exactdocs.catalog.adapters.driven.sqlite._tables import (
+    article_contents,
+    image_blobs,
+    libraries,
+    library_logos,
+    library_versions,
+    manifest_entries,
+    manifest_images,
+    manifest_instructions,
+    manifest_renames,
+    manifests,
+    manual_tags,
+)
+from exactdocs.catalog.adapters.driven.sqlite._tags import tag_condition, tag_dialect
 from exactdocs.catalog.constants import _FILES_PER_QUERY, _PATHS_PER_QUERY
 from exactdocs.catalog.errors import (
     LibraryAlreadyExistsError,
@@ -75,170 +95,12 @@ from exactdocs.catalog.models import (
     RenameDirection,
     StoredArticle,
     StoredImage,
-    TagMatch,
     TagSelection,
-    TagSources,
     Version,
-    VersionOrigin,
     VersionRef,
 )
 from exactdocs_kernel import Sort, SortValue, like_pattern
 
-# The catalog's tables, prefixed `catalog_`. The schema itself is created by an Alembic revision
-# in `exactdocs.bootstrap`; this is only the adapter's query-side description of it.
-metadata = MetaData()
-libraries = Table(
-    "catalog_libraries",
-    metadata,
-    Column("id", Text, primary_key=True),
-    Column("title", Text, nullable=False),
-    Column("description", Text, nullable=False),
-    Column("source_url", Text, nullable=False),
-    Column("host", Text, nullable=False),
-    Column("default_branch", Text),
-    Column("pinned_version", Text),  # LIB-10: written only by `pin_default`, never by `save`
-    Column("settings", Text, nullable=False),
-    Column("title_edited", Boolean, nullable=False, server_default="0"),
-    Column("description_edited", Boolean, nullable=False, server_default="0"),
-    # LIB-06: a JSON list, written only by `follow_readme`, never by `save`
-    Column("rules", Text, nullable=False, server_default="[]"),
-)
-library_versions = Table(
-    "catalog_library_versions",
-    metadata,
-    Column(
-        "library_id", Text, ForeignKey("catalog_libraries.id", ondelete="CASCADE"), primary_key=True
-    ),
-    Column("ref", Text, primary_key=True),
-    Column("kind", Text, nullable=False),
-    Column("commit_sha", Text, nullable=False),
-    Column("imported_at", Text, nullable=False),
-    Column("origin", Text, nullable=False, server_default="manual"),  # set once, at creation
-)
-
-manifests = Table(
-    "catalog_manifests",
-    metadata,
-    Column("id", Text, primary_key=True),
-    Column(
-        "library_id", Text, ForeignKey("catalog_libraries.id", ondelete="CASCADE"), nullable=False
-    ),
-    Column("ref", Text, nullable=False),
-    Column("kind", Text, nullable=False),
-    Column("commit_sha", Text, nullable=False),
-    Column("state", Text, nullable=False),
-    Column("created_at", Text, nullable=False),
-    Column("superseded_at", Text),
-    Column("origin", Text, nullable=False, server_default="manual"),  # for a new version
-    Column("renamed_from", Text),  # the version its rename map was detected against (#201)
-)
-article_contents = Table(
-    "catalog_article_contents",
-    metadata,
-    Column("blob_sha", Text, primary_key=True),
-    Column("content_version", Integer, primary_key=True),
-    Column("content", Text, nullable=False),
-)
-manifest_entries = Table(
-    "catalog_manifest_entries",
-    metadata,
-    Column(
-        "manifest_id",
-        Text,
-        ForeignKey("catalog_manifests.id", ondelete="CASCADE"),
-        primary_key=True,
-    ),
-    Column("path", Text, primary_key=True),
-    Column("blob_sha", Text, nullable=False),
-    Column("content_version", Integer, nullable=False),
-    Column("title", Text, nullable=False),
-    Column("tags", Text, nullable=False),  # JSON list: every tag (`ManifestEntry.all_tags`)
-    Column("front_matter", Text, nullable=False),  # JSON object
-    Column("size", Integer, nullable=False),
-    # JSON list of {"tag", "path"}: path is where the tag was set (this one or an older name)
-    Column("manual_tags", Text, nullable=False, server_default="[]"),
-    Column("imported_tags", Text),  # JSON list; NULL without manual tags (then it is `tags`)
-    # JSON lists: the imported tags by source; both NULL when not recorded (stored before #215)
-    Column("front_matter_tags", Text),
-    Column("rule_tags", Text),
-    ForeignKeyConstraint(
-        ["blob_sha", "content_version"],
-        ["catalog_article_contents.blob_sha", "catalog_article_contents.content_version"],
-    ),
-    # Created by migration 5f87041a0ed2; named here so the metadata says what the queries use:
-    # garbage collection, and ``SqliteStoredArticles`` finding a file by its content.
-    Index("ix_catalog_manifest_entries_content", "blob_sha", "content_version"),
-)
-
-manifest_renames = Table(
-    "catalog_manifest_renames",
-    metadata,
-    Column(
-        "manifest_id",
-        Text,
-        ForeignKey("catalog_manifests.id", ondelete="CASCADE"),
-        primary_key=True,
-    ),
-    Column("old_path", Text, primary_key=True),
-    Column("from_ref", Text, nullable=False),
-    Column("new_path", Text, nullable=False),
-    Column("similarity", Integer, nullable=False),
-)
-manifest_instructions = Table(
-    "catalog_manifest_instructions",
-    metadata,
-    Column(
-        "manifest_id",
-        Text,
-        ForeignKey("catalog_manifests.id", ondelete="CASCADE"),
-        primary_key=True,
-    ),
-    Column("path", Text, primary_key=True),
-    Column("content", Text, nullable=False),
-)
-manual_tags = Table(
-    "catalog_manual_tags",
-    metadata,
-    Column(
-        "library_id", Text, ForeignKey("catalog_libraries.id", ondelete="CASCADE"), primary_key=True
-    ),
-    Column("path", Text, primary_key=True),
-    Column("tags", Text, nullable=False),  # JSON list, never empty
-)
-image_blobs = Table(
-    "catalog_image_blobs",
-    metadata,
-    Column("blob_sha", Text, primary_key=True),
-    Column("content_type", Text, nullable=False),
-    Column("data", LargeBinary, nullable=False),
-)
-manifest_images = Table(
-    "catalog_manifest_images",
-    metadata,
-    Column(
-        "manifest_id",
-        Text,
-        ForeignKey("catalog_manifests.id", ondelete="CASCADE"),
-        primary_key=True,
-    ),
-    Column("path", Text, primary_key=True),
-    Column("blob_sha", Text, ForeignKey("catalog_image_blobs.blob_sha"), nullable=False),
-)
-
-library_logos = Table(
-    "catalog_library_logos",
-    metadata,
-    Column(
-        "library_id", Text, ForeignKey("catalog_libraries.id", ondelete="CASCADE"), primary_key=True
-    ),
-    Column("digest", Text, nullable=False),  # `LibraryLogo.digest`, read into `Library.logo`
-    Column("content_type", Text, nullable=False),
-    Column("data", LargeBinary, nullable=False),
-    Column("path", Text, nullable=False),
-    Column("ref", Text, nullable=False),
-)
-
-_settings = TypeAdapter(LibrarySettings)  # settings are stored as one JSON document
 _library_columns = (
     libraries.c.id,
     libraries.c.title,
@@ -293,9 +155,9 @@ class SqliteLibraryRepository:
         try:
             async with self.engine.begin() as connection:
                 await connection.execute(
-                    insert(libraries).values(id=library.id.value, **_library_values(library))
+                    insert(libraries).values(id=library.id.value, **library_values(library))
                 )
-                await _insert_versions(connection, library)
+                await insert_versions(connection, library)
         except IntegrityError:
             raise LibraryAlreadyExistsError(library.id.value) from None
 
@@ -318,13 +180,13 @@ class SqliteLibraryRepository:
             library: The library, with its versions.
         """
         async with self.engine.begin() as connection:
-            values = _library_values(library)
+            values = library_values(library)
             await connection.execute(
-                _conflict_insert(connection, libraries)
+                conflict_insert(connection, libraries)
                 .values(id=library.id.value, **values)
                 .on_conflict_do_update(index_elements=[libraries.c.id], set_=values)
             )
-            await _insert_versions(connection, library)
+            await insert_versions(connection, library)
 
     async def set_settings(self, library_id: LibraryId, settings: LibrarySettings) -> None:
         """Update only the settings column.
@@ -337,7 +199,7 @@ class SqliteLibraryRepository:
             await connection.execute(
                 update(libraries)
                 .where(libraries.c.id == library_id.value)
-                .values(settings=_settings.dump_json(settings).decode())
+                .values(settings=settings_document.dump_json(settings).decode())
             )
 
     async def set_text(
@@ -446,7 +308,7 @@ class SqliteLibraryRepository:
                 return
             values = {"tags": json.dumps(tags.tags)}
             await connection.execute(
-                _conflict_insert(connection, manual_tags)
+                conflict_insert(connection, manual_tags)
                 .values(library_id=library_id.value, path=tags.path, **values)
                 .on_conflict_do_update(
                     index_elements=[manual_tags.c.library_id, manual_tags.c.path], set_=values
@@ -483,7 +345,7 @@ class SqliteLibraryRepository:
                     kind=RefKind(row.kind),
                     commit_sha=row.commit_sha,
                     imported_at=datetime.fromisoformat(row.imported_at),
-                    origin=_origin(row.origin),
+                    origin=origin(row.origin),
                 )
             )
         return tuple(
@@ -494,7 +356,7 @@ class SqliteLibraryRepository:
                 source_url=row.source_url,
                 host=HostKind(row.host),
                 default_branch=VersionRef(row.default_branch) if row.default_branch else None,
-                settings=_settings.validate_json(row.settings),
+                settings=settings_document.validate_json(row.settings),
                 versions=frozenset(versions[row.id]),
                 title_edited=row.title_edited,
                 description_edited=row.description_edited,
@@ -555,7 +417,7 @@ class SqliteLibraryLogos:
                 if (await connection.execute(known)).first() is None:
                     return
                 await connection.execute(
-                    _conflict_insert(connection, library_logos)
+                    conflict_insert(connection, library_logos)
                     .values(library_id=library_id.value, **values)
                     .on_conflict_do_update(index_elements=[library_logos.c.library_id], set_=values)
                 )
@@ -574,120 +436,6 @@ class SqliteLibraryLogos:
             )
 
 
-def _iso(moment: datetime) -> str:
-    """UTC ISO 8601, so stored timestamps compare as text.
-
-    Args:
-        moment: A timezone-aware time.
-
-    Returns:
-        The time in UTC, as ISO 8601 text.
-    """
-    return moment.astimezone(UTC).isoformat()
-
-
-def _entry(row: Row) -> ManifestEntry:
-    """Read an entry row; the imported tags are ``tags`` unless manual tags were added.
-
-    Args:
-        row: A row of the entries table.
-
-    Returns:
-        The entry.
-    """
-    imported = row.tags if row.imported_tags is None else row.imported_tags
-    return ManifestEntry(
-        path=row.path,
-        blob_sha=row.blob_sha,
-        content_version=row.content_version,
-        title=row.title,
-        tags=tuple(json.loads(imported)),
-        front_matter=json.loads(row.front_matter),
-        size=row.size,
-        manual_tags=tuple(
-            ManualTag(tag=t["tag"], path=t["path"]) for t in json.loads(row.manual_tags)
-        ),
-        sources=_sources(row),
-    )
-
-
-def _sources(row: Row) -> TagSources | None:
-    """Read where an entry's imported tags come from; ``None`` when that was not recorded.
-
-    Args:
-        row: A row of the entries table.
-
-    Returns:
-        The sources, or ``None`` for a row stored before they were (both columns NULL).
-    """
-    if row.front_matter_tags is None and row.rule_tags is None:
-        return None
-    return TagSources(
-        front_matter=tuple(json.loads(row.front_matter_tags or "[]")),
-        rules=tuple(json.loads(row.rule_tags or "[]")),
-    )
-
-
-def _tag_columns(entry: ManifestEntry) -> dict[str, str | None]:
-    """Return the tag columns of an entry row (see the table).
-
-    Args:
-        entry: The entry.
-
-    Returns:
-        ``tags`` (every tag), ``manual_tags`` (JSON), ``imported_tags`` (only with manual tags),
-        and ``front_matter_tags`` and ``rule_tags`` (NULL when the sources are not known).
-    """
-    sources = entry.sources
-    return {
-        "tags": json.dumps(entry.all_tags),
-        "manual_tags": json.dumps([{"tag": t.tag, "path": t.path} for t in entry.manual_tags]),
-        "imported_tags": json.dumps(entry.tags) if entry.manual_tags else None,
-        "front_matter_tags": None if sources is None else json.dumps(sources.front_matter),
-        "rule_tags": None if sources is None else json.dumps(sources.rules),
-    }
-
-
-def _conflict_insert(
-    bind: AsyncConnection | AsyncEngine, table: Table
-) -> sqlite.Insert | postgresql.Insert:
-    """Return an ``INSERT`` that takes ``ON CONFLICT`` clauses, in the database's dialect.
-
-    Args:
-        bind: Where the statement runs (SQLite or PostgreSQL).
-        table: The table to insert into.
-
-    Returns:
-        The statement; both dialects spell ``on_conflict_do_update``/``_nothing`` alike.
-    """
-    if bind.dialect.name == "postgresql":
-        return postgres_insert(table)
-    return sqlite_insert(table)
-
-
-# ponytail: a correlated json_each per row of the manifest, so a sparse tag on a huge manifest
-# scans it all; upgrade to a catalog_manifest_entry_tags(manifest_id, tag, path) side table.
-_has_any_tag = {
-    "sqlite": text(
-        "EXISTS (SELECT 1 FROM json_each(catalog_manifest_entries.tags)"
-        " WHERE value IN (SELECT value FROM json_each(:tags)))"
-    ),
-    "postgresql": text(
-        "EXISTS (SELECT 1 FROM json_array_elements_text(catalog_manifest_entries.tags::json) t"
-        " WHERE t IN (SELECT json_array_elements_text(CAST(:tags AS json))))"
-    ),
-}
-_has_all_tags = {
-    "sqlite": text(
-        "NOT EXISTS (SELECT 1 FROM json_each(:tags)"
-        " WHERE value NOT IN (SELECT value FROM json_each(catalog_manifest_entries.tags)))"
-    ),
-    "postgresql": text(
-        "NOT EXISTS (SELECT 1 FROM json_array_elements_text(CAST(:tags AS json)) wanted"
-        " WHERE wanted NOT IN"
-        " (SELECT json_array_elements_text(catalog_manifest_entries.tags::json)))"
-    ),
-}
 _count_tags = {
     "sqlite": text(
         "SELECT tag.value AS name, COUNT(DISTINCT e.path) AS n"
@@ -702,20 +450,6 @@ _count_tags = {
         ' GROUP BY tag COLLATE "C" ORDER BY n DESC, name LIMIT :limit'
     ),
 }
-
-
-def _tag_condition(selection: TagSelection, dialect: str) -> TextClause:
-    """Match the tags JSON list of the entry against the filter's, inside the database.
-
-    Args:
-        selection: The tags wanted and how they must match.
-        dialect: ``sqlite`` or ``postgresql``.
-
-    Returns:
-        The condition, with the wanted tags bound.
-    """
-    condition = (_has_all_tags if selection.match is TagMatch.ALL else _has_any_tag)[dialect]
-    return condition.bindparams(tags=json.dumps(sorted(selection.tags)))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -766,7 +500,7 @@ class SqliteManifestRepository:
                     raise VersionNotFoundError(str(manifest.library), str(manifest.ref))
             if contents:
                 await connection.execute(
-                    _conflict_insert(connection, article_contents).on_conflict_do_nothing(),
+                    conflict_insert(connection, article_contents).on_conflict_do_nothing(),
                     [
                         {"blob_sha": sha, "content_version": version, "content": text}
                         for (sha, version), text in contents.items()
@@ -774,7 +508,7 @@ class SqliteManifestRepository:
                 )
             if images:
                 await connection.execute(
-                    _conflict_insert(connection, image_blobs).on_conflict_do_nothing(),
+                    conflict_insert(connection, image_blobs).on_conflict_do_nothing(),
                     [
                         {"blob_sha": sha, "content_type": i.content_type, "data": i.data}
                         for sha, i in images.items()
@@ -788,7 +522,7 @@ class SqliteManifestRepository:
                     kind=manifest.kind.value,
                     commit_sha=manifest.commit_sha,
                     state=manifest.state.value,
-                    created_at=_iso(manifest.created_at),
+                    created_at=iso(manifest.created_at),
                     origin=manifest.origin.value,
                     renamed_from=None
                     if manifest.renamed_from is None
@@ -808,7 +542,7 @@ class SqliteManifestRepository:
                             "front_matter": json.dumps(e.front_matter),
                             "size": e.size,
                         }
-                        | _tag_columns(e)
+                        | tag_columns(e)
                         for e in manifest.entries
                     ],
                 )
@@ -883,7 +617,7 @@ class SqliteManifestRepository:
                 .order_by(manifest_renames.c.old_path)
                 .limit(limit)
             )
-            return tuple(_rename(row) for row in rows)
+            return tuple(as_rename(row) for row in rows)
 
     async def replace_renames(
         self,
@@ -958,7 +692,7 @@ class SqliteManifestRepository:
                     .limit(1)
                 )
             ).first()
-        return None if row is None else _rename(row)
+        return None if row is None else as_rename(row)
 
     async def get(self, manifest_id: ManifestId) -> Manifest | None:
         """Return the manifest without its entries, or ``None``.
@@ -986,7 +720,7 @@ class SqliteManifestRepository:
             for start in range(0, len(ids), 500):  # stay under SQLite's bound-variable limit
                 query = select(manifests).where(manifests.c.id.in_(ids[start : start + 500]))
                 for row in await connection.execute(query):
-                    found[ManifestId(row.id)] = _manifest(row)
+                    found[ManifestId(row.id)] = as_manifest(row)
         return found
 
     async def get_active(self, library_id: LibraryId, ref: VersionRef) -> Manifest | None:
@@ -1019,7 +753,7 @@ class SqliteManifestRepository:
             manifests.c.state.in_([ManifestState.PENDING.value, ManifestState.ACTIVE.value]),
         )
         async with self.engine.connect() as connection:
-            return tuple(_manifest(row) for row in await connection.execute(query))
+            return tuple(as_manifest(row) for row in await connection.execute(query))
 
     async def set_manual_tags(
         self, manifest_id: ManifestId, tags: Mapping[str, tuple[ManualTag, ...]]
@@ -1044,14 +778,14 @@ class SqliteManifestRepository:
         touched: dict[str, tuple[str, ...]] = {}
         async with self._write() as connection:
             for row in (await connection.execute(query)).all():
-                before = _entry(row)
+                before = as_entry(row)
                 after = replace(before, manual_tags=tags.get(before.path, ()))
                 touched[after.path] = after.all_tags
                 if after != before:
                     await connection.execute(
                         update(manifest_entries)
                         .where(entries.manifest_id == manifest_id, entries.path == after.path)
-                        .values(**_tag_columns(after))
+                        .values(**tag_columns(after))
                     )
         return touched
 
@@ -1077,7 +811,7 @@ class SqliteManifestRepository:
                     )
                 )
                 for row in rows:
-                    manifest = _manifest(row)
+                    manifest = as_manifest(row)
                     found[manifest.library, manifest.ref] = manifest
         return found
 
@@ -1110,12 +844,12 @@ class SqliteManifestRepository:
                 or_(path == prefix, and_(path >= f"{prefix}/", path < f"{prefix}0"))
             )
         if tags.tags:
-            query = query.where(_tag_condition(tags, self.engine.dialect.name))
+            query = query.where(tag_condition(tags, tag_dialect(self.engine.dialect.name)))
         if after is not None:
             query = query.where(path > after)
         async with self.engine.connect() as connection:
             rows = (await connection.execute(query.order_by(path).limit(limit))).all()
-        return tuple(_entry(row) for row in rows)
+        return tuple(as_entry(row) for row in rows)
 
     async def list_paths(self, manifest_id: ManifestId, *, limit: int) -> Sequence[str]:
         """Return up to ``limit`` article paths of the manifest, sorted.
@@ -1147,7 +881,7 @@ class SqliteManifestRepository:
             The tags with their article counts.
         """
         # ponytail: scans the manifest's entries; add a tag side table with the one planned for
-        # the tag filter (see `_tag_condition`) when versions are large enough to notice.
+        # the tag filter (see `tag_condition`) when versions are large enough to notice.
         query = _count_tags[self.engine.dialect.name]
         async with self.engine.connect() as connection:
             rows = await connection.execute(query, {"manifest_id": manifest_id, "limit": limit})
@@ -1195,7 +929,7 @@ class SqliteManifestRepository:
         return StoredArticle(
             manifest_id=ManifestId(row.id),
             commit_sha=row.commit_sha,
-            entry=_entry(row),
+            entry=as_entry(row),
             content=row.content,
         )
 
@@ -1258,7 +992,7 @@ class SqliteManifestRepository:
             if row is None:
                 raise ManifestNotFoundError(manifest_id)
             if row.state == ManifestState.ACTIVE.value:  # a replay: already done
-                return await _stored_version(connection, row)
+                return await stored_version(connection, row)
             if row.state != ManifestState.PENDING.value:
                 raise ManifestNotPendingError(manifest_id, ManifestState(row.state))
             same_version = (
@@ -1275,7 +1009,7 @@ class SqliteManifestRepository:
             await connection.execute(
                 update(manifests)
                 .where(*same_version)
-                .values(state=ManifestState.SUPERSEDED.value, superseded_at=_iso(at))
+                .values(state=ManifestState.SUPERSEDED.value, superseded_at=iso(at))
             )
             await connection.execute(
                 update(manifests)
@@ -1284,14 +1018,14 @@ class SqliteManifestRepository:
             )
             moved = {"kind": row.kind, "commit_sha": row.commit_sha, "imported_at": at.isoformat()}
             await connection.execute(
-                _conflict_insert(connection, library_versions)
+                conflict_insert(connection, library_versions)
                 .values(library_id=row.library_id, ref=row.ref, origin=row.origin, **moved)
                 .on_conflict_do_update(  # the origin stays the one the version was created with
                     index_elements=[library_versions.c.library_id, library_versions.c.ref],
                     set_=moved,
                 )
             )
-            return await _stored_version(connection, row)
+            return await stored_version(connection, row)
 
     async def discard_pending(
         self,
@@ -1316,7 +1050,7 @@ class SqliteManifestRepository:
         if library_id is not None:
             doomed = doomed.where(manifests.c.library_id == library_id.value)
         if created_before is not None:
-            doomed = doomed.where(manifests.c.created_at < _iso(created_before))
+            doomed = doomed.where(manifests.c.created_at < iso(created_before))
         async with self._write() as connection:
             return (await connection.execute(doomed)).rowcount
 
@@ -1333,7 +1067,7 @@ class SqliteManifestRepository:
             old = await connection.execute(
                 delete(manifests).where(
                     manifests.c.state == ManifestState.SUPERSEDED.value,
-                    manifests.c.superseded_at < _iso(superseded_before),
+                    manifests.c.superseded_at < iso(superseded_before),
                 )
             )
             unused = await connection.execute(
@@ -1425,134 +1159,7 @@ class SqliteManifestRepository:
             row = (await connection.execute(select(manifests).where(*where))).first()
         if row is None:
             return None
-        return _manifest(row)
-
-
-def _rename(row: Row) -> ManifestRename:
-    """Read a rename row.
-
-    Args:
-        row: A row of the renames table.
-
-    Returns:
-        The rename.
-    """
-    return ManifestRename(
-        from_ref=VersionRef(row.from_ref),
-        old_path=row.old_path,
-        new_path=row.new_path,
-        similarity=row.similarity,
-    )
-
-
-def _manifest(row: Row) -> Manifest:
-    """Read a manifest row, without its entries.
-
-    Args:
-        row: A row of the manifests table.
-
-    Returns:
-        The manifest.
-    """
-    return Manifest(
-        id=ManifestId(row.id),
-        library=LibraryId(row.library_id),
-        ref=VersionRef(row.ref),
-        kind=RefKind(row.kind),
-        commit_sha=row.commit_sha,
-        created_at=datetime.fromisoformat(row.created_at),
-        state=ManifestState(row.state),
-        superseded_at=(datetime.fromisoformat(row.superseded_at) if row.superseded_at else None),
-        origin=_origin(row.origin),
-        renamed_from=None if row.renamed_from is None else VersionRef(row.renamed_from),
-    )
-
-
-async def _stored_version(connection: AsyncConnection, manifest: Row) -> Version:
-    """Read the version a manifest row belongs to.
-
-    Args:
-        connection: The open connection.
-        manifest: A row of the manifests table.
-
-    Returns:
-        The version as stored.
-    """
-    row = (
-        await connection.execute(
-            select(library_versions).where(
-                library_versions.c.library_id == manifest.library_id,
-                library_versions.c.ref == manifest.ref,
-            )
-        )
-    ).one()
-    return Version(
-        ref=VersionRef(row.ref),
-        kind=RefKind(row.kind),
-        commit_sha=row.commit_sha,
-        imported_at=datetime.fromisoformat(row.imported_at),
-        origin=_origin(row.origin),
-    )
-
-
-def _origin(stored: str) -> VersionOrigin:
-    """Read a stored origin; an unknown one (a newer release) counts as ``manual``: kept.
-
-    Args:
-        stored: The stored value.
-
-    Returns:
-        The origin.
-    """
-    try:
-        return VersionOrigin(stored)
-    except ValueError:
-        return VersionOrigin.MANUAL
-
-
-def _library_values(library: Library) -> dict[str, str | bool | None]:
-    """Return the columns of a library row that ``add`` and ``save`` write.
-
-    Args:
-        library: The library.
-
-    Returns:
-        The values by column; the pin and the rules are not among them.
-    """
-    return {
-        "title": library.title,
-        "description": library.description,
-        "source_url": library.source_url,
-        "host": library.host.value,
-        "default_branch": None if library.default_branch is None else library.default_branch.value,
-        "settings": _settings.dump_json(library.settings).decode(),
-        "title_edited": library.title_edited,
-        "description_edited": library.description_edited,
-    }
-
-
-async def _insert_versions(connection: AsyncConnection, library: Library) -> None:
-    """Add the library's versions; rows that exist are left alone (insert or ignore).
-
-    Args:
-        connection: The open transaction.
-        library: The library with its versions.
-    """
-    if library.versions:
-        await connection.execute(
-            _conflict_insert(connection, library_versions).on_conflict_do_nothing(),
-            [
-                {
-                    "library_id": library.id.value,
-                    "ref": v.ref.value,
-                    "kind": v.kind.value,
-                    "commit_sha": v.commit_sha,
-                    "imported_at": v.imported_at.isoformat(),
-                    "origin": v.origin.value,
-                }
-                for v in library.versions
-            ],
-        )
+        return as_manifest(row)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1583,7 +1190,7 @@ class SqliteEntrySearch:
                 or_(path == prefix, and_(path >= f"{prefix}/", path < f"{prefix}0"))
             )
         if tags.tags:
-            query = query.where(_tag_condition(tags, self.engine.dialect.name))
+            query = query.where(tag_condition(tags, tag_dialect(self.engine.dialect.name)))
         if text:
             pattern = like_pattern(text)
             query = query.where(
@@ -1644,7 +1251,7 @@ class SqliteEntrySearch:
             query = query.offset(offset)
         async with self.engine.connect() as connection:
             rows = (await connection.execute(query)).all()
-        return tuple(_entry(row) for row in rows)
+        return tuple(as_entry(row) for row in rows)
 
     async def count(
         self, manifest_id: ManifestId, *, prefix: str, tags: TagSelection, text: str | None
@@ -1702,7 +1309,7 @@ class SqliteImportedTags:
                     )
                 )
                 for row in rows.all():
-                    before = _entry(row)
+                    before = as_entry(row)
                     wanted = tags[before.path]
                     after = replace(before, tags=wanted.tags, sources=wanted.sources)
                     touched[after.path] = after.all_tags
@@ -1710,7 +1317,7 @@ class SqliteImportedTags:
                         await connection.execute(
                             update(manifest_entries)
                             .where(entries.manifest_id == manifest_id, entries.path == after.path)
-                            .values(**_tag_columns(after))
+                            .values(**tag_columns(after))
                         )
         return touched
 
@@ -1854,19 +1461,19 @@ class SqliteStoredArticles:
                 )
                 if active is not None:
                     await self._collect(
-                        connection, found, list(asked), _in_manifest(active, content_version)
+                        connection, found, list(asked), in_manifest(active, content_version)
                     )
             rest = [key for key in asked if key not in found]
             if rest:
                 await self._collect(
-                    connection, found, rest, _in_library(library_id, content_version)
+                    connection, found, rest, in_library(library_id, content_version)
                 )
-            texts = await _texts(connection, {sha for _, sha in found}, content_version)
+            texts = await stored_texts(connection, {sha for _, sha in found}, content_version)
         return [
             StoredArticle(
                 manifest_id=ManifestId(row.id),
                 commit_sha=row.commit_sha,
-                entry=_entry(row),
+                entry=as_entry(row),
                 content=texts[row.blob_sha],
             )
             for row in found.values()
@@ -1891,127 +1498,6 @@ class SqliteStoredArticles:
             rows = await connection.execute(query(files[start : start + _FILES_PER_QUERY]))
             for row in rows.all():
                 found.setdefault((row.path, row.blob_sha), row)
-
-
-def _in_manifest(
-    manifest_id: str, content_version: int
-) -> Callable[[Sequence[tuple[str, str]]], Select]:
-    """Entries of one manifest, by primary key: ``(manifest_id, path)``.
-
-    Args:
-        manifest_id: The manifest.
-        content_version: The parser version the texts must be stored by.
-
-    Returns:
-        Builds the statement for one batch of files.
-    """
-    entries = manifest_entries.c
-
-    def query(files: Sequence[tuple[str, str]]) -> Select:
-        """Select the batch's entries of the manifest, with the manifest's ID and commit.
-
-        Args:
-            files: The batch, as ``(path, blob SHA)``.
-
-        Returns:
-            The statement.
-        """
-        return (
-            select(manifests.c.id, manifests.c.commit_sha, manifest_entries)
-            .select_from(manifests.join(manifest_entries, entries.manifest_id == manifests.c.id))
-            .where(
-                manifests.c.id == manifest_id,
-                entries.content_version == content_version,
-                entries.path.in_({path for path, _ in files}),
-                tuple_(entries.path, entries.blob_sha).in_(files),
-            )
-        )
-
-    return query
-
-
-def _in_library(
-    library_id: LibraryId, content_version: int
-) -> Callable[[Sequence[tuple[str, str]]], Select]:
-    """One entry per file among the library's manifests: the first one found by blob SHA.
-
-    Each file picks one manifest with a correlated ``LIMIT 1`` over
-    ``ix_catalog_manifest_entries_content``, so a file the library holds in hundreds of
-    manifests costs one index probe, not one row per manifest.
-
-    Args:
-        library_id: The library.
-        content_version: The parser version the texts must be stored by.
-
-    Returns:
-        Builds the statement for one batch of files.
-    """
-    entries = manifest_entries.c
-
-    def query(files: Sequence[tuple[str, str]]) -> Select:
-        """Select one entry per file of the batch, with its manifest's ID and commit.
-
-        Args:
-            files: The batch, as ``(path, blob SHA)``.
-
-        Returns:
-            The statement.
-        """
-        # A CTE: SQLite cannot name the columns of a VALUES subquery (``AS wanted (path, ...)``).
-        wanted = (
-            values(column("path", Text), column("blob_sha", Text), name="wanted")
-            .data(list(files))
-            .cte("wanted")
-        )
-        pick = (
-            select(entries.manifest_id)
-            .select_from(manifest_entries.join(manifests, manifests.c.id == entries.manifest_id))
-            .where(
-                entries.blob_sha == wanted.c.blob_sha,
-                entries.content_version == content_version,
-                entries.path == wanted.c.path,
-                manifests.c.library_id == library_id.value,
-            )
-            .limit(1)
-            .scalar_subquery()
-        )
-        first = select(wanted.c.path, wanted.c.blob_sha, pick.label("manifest_id")).subquery()
-        return select(manifests.c.id, manifests.c.commit_sha, manifest_entries).select_from(
-            first.join(
-                manifest_entries,
-                and_(
-                    entries.manifest_id == first.c.manifest_id,
-                    entries.path == first.c.path,
-                ),
-            ).join(manifests, manifests.c.id == entries.manifest_id)
-        )
-
-    return query
-
-
-async def _texts(
-    connection: AsyncConnection, shas: Collection[str], content_version: int
-) -> dict[str, str]:
-    """Read the texts of these blobs, in batches.
-
-    Args:
-        connection: The open connection.
-        shas: The blob SHAs.
-        content_version: The parser version the texts must be stored by.
-
-    Returns:
-        The text of each blob found, by blob SHA.
-    """
-    asked, texts = list(shas), {}
-    for start in range(0, len(asked), _PATHS_PER_QUERY):
-        rows = await connection.execute(
-            select(article_contents.c.blob_sha, article_contents.c.content).where(
-                article_contents.c.content_version == content_version,
-                article_contents.c.blob_sha.in_(asked[start : start + _PATHS_PER_QUERY]),
-            )
-        )
-        texts |= {row.blob_sha: row.content for row in rows.all()}
-    return texts
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -2074,7 +1560,7 @@ class SqliteManifestCopier:
                     kind=row.kind,
                     commit_sha=row.commit_sha,
                     state=ManifestState.PENDING.value,
-                    created_at=_iso(at),
+                    created_at=iso(at),
                     origin=row.origin,
                     renamed_from=row.renamed_from,
                 )
@@ -2111,13 +1597,13 @@ class SqliteManifestCopier:
                 StoredArticle(
                     manifest_id=new_id,
                     commit_sha=row.commit_sha,
-                    entry=_entry(r),
+                    entry=as_entry(r),
                     content=r.content,
                 )
                 for r in rows
             )
         copy = replace(
-            _manifest(row),
+            as_manifest(row),
             id=new_id,
             created_at=at,
             state=ManifestState.PENDING,

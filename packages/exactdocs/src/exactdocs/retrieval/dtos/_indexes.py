@@ -6,6 +6,7 @@ from typing import Self
 from pydantic import Field
 
 from exactdocs.retrieval.dtos._base import Dto
+from exactdocs.retrieval.kinds import VectorStoreRequirement
 from exactdocs.retrieval.models import (
     DriftKind,
     IndexDrift,
@@ -53,14 +54,14 @@ class SearchIndexStateOut(Dto):
 class VectorStoreStateOut(Dto):
     """Whether the vector store can search here, checked only once an embedding model is set."""
 
-    requirement: str | None
-    """What the store needs from the database: `sqlite-vec` or `vector` (pgvector); null when
-    the instance has no vector store."""
+    requirement: VectorStoreRequirement | None
+    """What the store needs to search: `sqlite-vec`, `libSQL vectors`, `vector` (pgvector) or
+    `memory`; null when the instance has no vector store."""
     available: bool | None
     """It can search; null when no embedding model is configured (nothing is loaded then)."""
 
     @property
-    def missing(self) -> str | None:
+    def missing(self) -> VectorStoreRequirement | None:
         """Name what the store needs and cannot load, or ``None`` when nothing is missing.
 
         Returns:

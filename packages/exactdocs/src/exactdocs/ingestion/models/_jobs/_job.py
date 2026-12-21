@@ -7,9 +7,10 @@ from typing import Self
 from exactdocs.ingestion.constants import MAX_JOB_NOTES
 from exactdocs.ingestion.errors import InvalidProgressError, JobFinishedError
 from exactdocs.ingestion.kinds import JobKind, RefKind, VersionOrigin
-from exactdocs.ingestion.models._jobs._fields import JobId, JobState, Person
+from exactdocs.ingestion.models._jobs._fields import JobId, JobState
 from exactdocs.ingestion.models._jobs._problems import FileProblem, ProblemCode
 from exactdocs.ingestion.models._jobs._truncation import capped, skipped
+from exactdocs.ingestion.models._libraries._records import Person
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
