@@ -4,8 +4,11 @@ from pathlib import Path
 
 import pytest
 
+from exactdocs.ingestion.adapters.driven.readme import MarkdownReadmeParser
 from exactdocs.ingestion.constants import README_DESCRIPTION_MAX, README_TITLE_MAX
-from exactdocs.ingestion.models import readme_summary
+
+PARSER = MarkdownReadmeParser()
+"""Summarizes a README as every import does (#887)."""
 
 
 @pytest.mark.parametrize(
@@ -52,13 +55,13 @@ from exactdocs.ingestion.models import readme_summary
     ],
 )
 def test_extraction(source: str, title: str | None, description: str | None) -> None:
-    summary = readme_summary(source)  # its logo candidates: tests/ingestion/test_logos.py
+    summary = PARSER.summarize(source)  # its logo candidates: tests/ingestion/test_logos.py
 
     assert (summary.title, summary.description) == (title, description)
 
 
 def test_long_values_are_cut() -> None:
-    summary = readme_summary(f"# {'t' * 999}\n\n{'d ' * 999}\n")
+    summary = PARSER.summarize(f"# {'t' * 999}\n\n{'d ' * 999}\n")
 
     assert summary.title is not None
     assert summary.description is not None
@@ -93,6 +96,6 @@ READMES = Path(__file__).parents[1] / "fixtures" / "readmes"
 def test_a_logo_names_the_project_never_a_section_heading(
     name: str, title: str, description: str
 ) -> None:
-    summary = readme_summary((READMES / name).read_text(encoding="utf-8"))
+    summary = PARSER.summarize((READMES / name).read_text(encoding="utf-8"))
 
     assert (summary.title, summary.description) == (title, description)

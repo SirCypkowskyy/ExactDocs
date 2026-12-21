@@ -221,21 +221,11 @@ packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_pushes.py	sing
 packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_pushes.py	single-importer	webhook_provider	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_declared	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_description	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_head_events	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_html_events	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_html_images	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_image_alt	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_inline_events	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_inline_images	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_inline_text	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_is_badge	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_is_json_safe	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_load_front_matter	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_logo_name	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_readme_title	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_reason	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_title	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	module-size	lines	895	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	module-size	lines	530	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	admonition_block	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	compose_renames	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	converted_article	1	packages/exactdocs/src/exactdocs/ingestion/models.py
@@ -246,12 +236,8 @@ packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	is
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	malformed_front_matter_length	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	markdown_include_problems	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	needs_conversion	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	parse_article	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	single-importer	readme_summary	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	wrong-declaration	NotJsonSafeError	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	wrong-declaration	_FrontMatterLoader	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	wrong-declaration	_HtmlHead	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	wrong-declaration	_HtmlImages	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/module.py	builder-inputs	IngestionModule.build	14
 packages/exactdocs/src/exactdocs/ingestion/module.py	builder-inputs	import_job	6
 packages/exactdocs/src/exactdocs/ingestion/module.py	builder-tuple	IngestionModule.build.settings_writers	1
@@ -276,7 +262,7 @@ packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoTexts	1
 packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoTree	1
 packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoWebhooks	1
 packages/exactdocs/src/exactdocs/ingestion/module.py	module-size	lines	846
-packages/exactdocs/src/exactdocs/ingestion/ports/driven.py	module-size	lines	1263
+packages/exactdocs/src/exactdocs/ingestion/ports/driven/_unsplit.py	module-size	lines	1214	packages/exactdocs/src/exactdocs/ingestion/ports/driven.py
 packages/exactdocs/src/exactdocs/ingestion/ports/driving.py	module-size	lines	420
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_activate	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_anonymous	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
@@ -324,7 +310,6 @@ packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_r
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_refuse_while_importing	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_reimport	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_require	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
-packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_root_files	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_run	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_same	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_saving	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
@@ -400,4 +385,4 @@ packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	extra-class	_On
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	extra-class	_Progress	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	extra-class	_Tally	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	extra-class	_Unparsable	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
-packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	module-size	lines	5742	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
+packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	module-size	lines	5734	packages/exactdocs/src/exactdocs/ingestion/use_cases.py

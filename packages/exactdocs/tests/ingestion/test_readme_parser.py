@@ -1,10 +1,11 @@
-"""The README parser as it is today, pinned from the checkout's files to its ``ReadmeSummary``.
+"""The README parser, pinned from the checkout's files to its ``ReadmeSummary``.
 
-These are characterization tests (#887): they pin what the importer takes from a checkout's
-root README now, odd results included, so that the parser can move behind an ingestion port and
-be compared with this one. The port's adapter joins ``PARSERS``; every case must then give the
-same summary through both. A case that pins a result nobody wants says so in a comment and is
-tracked on #887: change it in the PR that changes the behaviour, not in the move.
+These are characterization tests (#887): they pinned what the importer took from a checkout's
+root README before the parser moved behind the ``ReadmeParser`` port, odd results included. The
+parser they pinned is gone (moved, not copied, into ``MarkdownReadmeParser``), so the expected
+values here are the record of it: every case gives the same summary through the port's adapter,
+called as the import calls it. A case that pins a result nobody wants says so in a comment:
+change it in the PR that changes the behaviour, not in a move.
 
 The text rules alone (which paragraph is the description, which heading is the title) are listed
 in ``test_readme.py`` and the logo rules in ``test_logos.py``; here every case goes through the
@@ -15,10 +16,12 @@ import os
 import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 
 import pytest
 
+from exactdocs.ingestion.adapters.driven.readme import MarkdownReadmeParser
 from exactdocs.ingestion.constants import (
     LOGO_FILES,
     MAX_README_LOGOS,
@@ -40,8 +43,11 @@ type Parser = Callable[[Path, int], ReadmeSummary]
 # The module that holds the import's README reading, wherever #885 cuts it to.
 import_code = sys.modules[ImportVersionUseCase.__module__]
 
-PARSERS = [pytest.param(vars(import_code)["_readme"], id="previous")]
-"""The parsers compared: today's, and the port's adapter once #887 adds it."""
+read_readme = vars(import_code)["_readme"]
+"""How an import reads the README: the file it picks, the limits, then the parser it is given."""
+
+PARSERS = [pytest.param(partial(read_readme, parser=MarkdownReadmeParser()), id="port")]
+"""The parsers compared with the recorded results: the port's adapter (#887)."""
 
 LIMIT = 2048
 """The most bytes of the README read here (``EXACTDOCS_MAX_ARTICLE_BYTES`` in an import)."""
@@ -366,15 +372,17 @@ def test_script_and_style_text_inside_a_title_or_paragraph_is_kept(
     assert (summary.title, summary.description) == expected
 
 
-def test_a_parser_that_raises_gives_an_empty_summary(
-    parse: Callable[..., ReadmeSummary], monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def explode(source: str) -> ReadmeSummary:
+class Exploding:
+    """A README parser that raises on every README."""
+
+    def summarize(self, source: str) -> ReadmeSummary:
         raise RecursionError(source)
 
-    monkeypatch.setattr(import_code, "readme_summary", explode)
 
-    assert parse(readme("# Acme\n\nText.\n")) == NONE
+def test_a_parser_that_raises_gives_an_empty_summary(tmp_path: Path) -> None:
+    folder = write(tmp_path, readme("# Acme\n\nText.\n"))
+
+    assert read_readme(folder, LIMIT, Exploding()) == NONE
 
 
 # ---------------------------------------------------------------- logos
