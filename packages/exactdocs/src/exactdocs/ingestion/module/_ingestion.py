@@ -1,7 +1,8 @@
 """Wiring of the ingestion domain: driven adapters in, driving ports out.
 
 It does not pick adapters itself; the composition root (``exactdocs.bootstrap``) passes them in,
-together with the job kinds it supports. ``import_job`` builds the import's handler and hook.
+together with the job kinds it supports. ``IngestionModule.build`` returns the driving ports of
+``IngestionPorts``; ``import_job`` (in ``_jobs``) builds the import's handler and hook.
 """
 
 from collections.abc import Callable, Mapping
@@ -16,6 +17,7 @@ from exactdocs.ingestion.module._inputs import WebhookStores
 from exactdocs.ingestion.module._jobs import Jobs
 from exactdocs.ingestion.module._library_contents import LibraryContents
 from exactdocs.ingestion.module._library_edits import LibraryEdits
+from exactdocs.ingestion.module._ports import IngestionPorts
 from exactdocs.ingestion.module._repositories import Repositories
 from exactdocs.ingestion.module._scheduling import Scheduling
 from exactdocs.ingestion.module._sources import Sources
@@ -45,123 +47,15 @@ from exactdocs.ingestion.ports.driven import (
     ScheduleSwitch,
     VersionEmbedder,
 )
-from exactdocs.ingestion.ports.driving import (
-    AddLibrary,
-    AddVersion,
-    ApplySources,
-    CancelJob,
-    CheckRepository,
-    DisableAutoSync,
-    DisableWebhook,
-    EnqueueJob,
-    GetAutoSync,
-    GetJob,
-    GetJobStats,
-    GetLibraryAccess,
-    GetWebhook,
-    ListJobs,
-    ListLatestJobs,
-    ListLibrariesInSyncStates,
-    ListLibraryJobs,
-    ListRepositoryRefs,
-    PlanSources,
-    PreviewRepository,
-    QueueEmbedding,
-    ReceiveWebhook,
-    RecoverJobs,
-    ReimportVersion,
-    RemoveLibrary,
-    RemoveVersion,
-    RunJob,
-    RunNextJob,
-    RunScheduledChecks,
-    SetAutoSync,
-    SetWebhook,
-    SubmitQueuedJobs,
-    SwitchSchedule,
-    SyncLibrary,
-    TagArticle,
-    UpdateLibrarySettings,
-)
 from exactdocs_kernel import Clock
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class IngestionModule:
-    """The ingestion's driving ports, ready to be exposed by driving adapters."""
+class IngestionModule(IngestionPorts):
+    """The ingestion's driving ports (``IngestionPorts``) and ``build``, which wires them.
 
-    add_library: AddLibrary
-    """Creates a library from a git URL and queues its first import."""
-    add_version: AddVersion
-    """Pins another ref of a library and queues its import."""
-    apply_sources: ApplySources
-    """Applies a sources file library by library."""
-    cancel_job: CancelJob
-    """Cancels a queued or running job."""
-    check_repository: CheckRepository
-    """Validates a git URL and proposes a library ID, saving nothing."""
-    disable_auto_sync: DisableAutoSync
-    """Turns a library's scheduled check off."""
-    disable_webhook: DisableWebhook
-    """Forgets a library's webhook secret."""
-    enqueue_job: EnqueueJob
-    """Queues a job of a registered kind."""
-    get_auto_sync: GetAutoSync
-    """Reads a library's scheduled check."""
-    get_job: GetJob
-    """Reads one job."""
-    get_library_access: GetLibraryAccess
-    """Says whether a library has a stored credential."""
-    get_webhook: GetWebhook
-    """Says whether a library's webhook is on."""
-    list_latest_jobs: ListLatestJobs
-    """Lists the newest job of every (library, version)."""
-    get_job_stats: GetJobStats
-    """Counts the jobs queued per UTC day, by state and by kind."""
-    list_jobs: ListJobs
-    """Lists a page of the jobs of every readable library."""
-    list_libraries_in_sync_states: ListLibrariesInSyncStates
-    """Names the readable libraries whose latest sync is in given states."""
-    list_library_jobs: ListLibraryJobs
-    """Lists a page of a library's jobs."""
-    list_repository_refs: ListRepositoryRefs
-    """Lists a repository's branches and tags."""
-    plan_sources: PlanSources
-    """Compares a sources file with the instance, writing nothing."""
-    preview_repository: PreviewRepository
-    """Lists the files an import would take, importing nothing."""
-    queue_embedding: QueueEmbedding
-    """Queues the ``embed`` jobs of the versions not fully embedded."""
-    receive_webhook: ReceiveWebhook
-    """Verifies a forge's push delivery and queues its ``push`` jobs."""
-    recover_jobs: RecoverJobs
-    """On start: cleans up after interrupted jobs and hands the queued ones to the runner."""
-    reimport_version: ReimportVersion
-    """Re-imports a tag version that moved upstream."""
-    remove_library: RemoveLibrary
-    """Removes a library and its versions, and queues the job that frees their content."""
-    remove_version: RemoveVersion
-    """Removes a version, and queues the job that frees its content."""
-    run_job: RunJob
-    """Runs one job to its end."""
-    run_next_job: RunNextJob
-    """Runs the next job that may run, if any."""
-    run_scheduled_checks: RunScheduledChecks
-    """Runs one tick of the scheduled checks."""
-    set_auto_sync: SetAutoSync
-    """Turns a library's scheduled check on, or changes it."""
-    set_webhook: SetWebhook
-    """Creates or rotates a library's webhook secret."""
-    submit_queued_jobs: SubmitQueuedJobs
-    """Hands every queued job to the runner again."""
-    switch_schedule: SwitchSchedule
-    """Turns the tick on while any library has a schedule, off otherwise."""
-    sync_library: SyncLibrary
-    """Re-syncs a library's branch versions."""
-    tag_article: TagArticle
-    """Sets the manual tags of an article path for every version of its library."""
-    update_library_settings: UpdateLibrarySettings
-    """Replaces a library's paths, tag rules and chunking and re-processes its versions."""
+    Driving adapters take the ports; ``build`` assembles them around the driven adapters.
+    """
 
     @classmethod
     def build(
