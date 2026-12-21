@@ -34,7 +34,6 @@ from pathlib import Path
 
 import duckdb
 
-from exactdocs.retrieval.constants import IDENTIFIERS_WEIGHT
 from exactdocs.retrieval.constants._embedded._duckdb import (
     _DUCKDB_COUNT,
     _DUCKDB_FTS_BUILD,
@@ -65,6 +64,7 @@ from exactdocs.retrieval.constants._embedded._duckdb import (
     DUCKDB_OPTIONS,
     DUCKDB_VECTOR_TABLE_PREFIX,
 )
+from exactdocs.retrieval.constants._indexes import IDENTIFIERS_WEIGHT
 from exactdocs.retrieval.constants._indexes._sqlite import HEADING_WEIGHT, PATH_WEIGHT, TEXT_WEIGHT
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (

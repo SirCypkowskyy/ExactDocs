@@ -12,7 +12,7 @@
 | | |
 |---|---|
 | **Status** | Accepted, 2026-12-12 |
-| **Scope** | `retrieval.weak_match` of `search_docs`, `view_search` and `GET .../search`; `WEAK_MATCH_BELOW` in `exactdocs.retrieval.constants` |
+| **Scope** | `retrieval.weak_match` of `search_docs`, `view_search` and `GET .../search`; `WEAK_MATCH_BELOW` in `exactdocs.retrieval.constants._queries` |
 | **Issue** | #747 (part of #729) |
 | **Decided by** | The owner approved #747; the thresholds come from #743's recorded scores |
 

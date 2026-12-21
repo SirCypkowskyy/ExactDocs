@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, replace
 
-from exactdocs.retrieval.constants import SEARCH_DOCS
+from exactdocs.retrieval.constants._modes import SEARCH_DOCS
 from exactdocs.retrieval.models._index import EmbeddingSpace, SearchHit, TagFilter
 from exactdocs.retrieval.models._search._cache import AgentCacheLookup
 from exactdocs.retrieval.models._search._modes import FallbackReason, RetrievalMode

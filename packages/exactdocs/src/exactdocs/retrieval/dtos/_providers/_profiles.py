@@ -4,7 +4,7 @@ from typing import Literal, Self
 
 from pydantic import ConfigDict, Field, SecretStr, field_validator
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._ai import (
     DEFAULT_REQUEST_TIMEOUT,
     DEFAULT_RETRIES,
     MAX_KEY,

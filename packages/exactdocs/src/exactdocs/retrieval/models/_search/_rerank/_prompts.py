@@ -3,9 +3,8 @@
 import math
 from collections.abc import Sequence
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._modes import (
     BMP_MAX,
-    CHARS_PER_TOKEN,
     DENSE_CHARS_PER_TOKEN,
     DENSE_RUN,
     JUDGE_CANDIDATE_OVERHEAD_TOKENS,
@@ -23,6 +22,7 @@ from exactdocs.retrieval.constants import (
     MAX_JUDGE_QUERY_CHARS,
     SUPPLEMENTARY_TOKENS,
 )
+from exactdocs.retrieval.constants._queries import CHARS_PER_TOKEN
 from exactdocs.retrieval.errors import InvalidJudgmentError
 from exactdocs.retrieval.models._search._rerank._ratings import JudgedCandidate, JudgeRating
 

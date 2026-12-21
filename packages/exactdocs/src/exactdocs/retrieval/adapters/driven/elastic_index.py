@@ -44,7 +44,8 @@ from http import HTTPStatus
 from pathlib import Path
 from typing import Any, Protocol
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._modes import RRF_DEPTH, RRF_K
+from exactdocs.retrieval.constants._search_servers import (
     ELASTIC_DISTANCE_DECIMALS,
     ELASTIC_ERROR_CHARS,
     ELASTIC_FIELD_BOOSTS,
@@ -63,8 +64,6 @@ from exactdocs.retrieval.constants import (
     OPENSEARCH_COMBINATION,
     OPENSEARCH_HYBRID_WEIGHTS,
     OPENSEARCH_NORMALIZATION,
-    RRF_DEPTH,
-    RRF_K,
     ElasticFlavour,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError

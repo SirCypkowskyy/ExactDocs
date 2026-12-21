@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 
-from exactdocs.retrieval.constants import RRF_DEPTH
+from exactdocs.retrieval.constants._modes import RRF_DEPTH
 from exactdocs.retrieval.dtos import (
     CoverageOut,
     LibraryFacetOut,

@@ -3,7 +3,8 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from exactdocs.retrieval.constants import EXTERNAL_HIT_MARGIN, PHRASE_POOL
+from exactdocs.retrieval.constants._external import EXTERNAL_HIT_MARGIN
+from exactdocs.retrieval.constants._queries import PHRASE_POOL
 from exactdocs.retrieval.models import (
     ChunkId,
     ChunkSet,

@@ -5,7 +5,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import StringConstraints
 
-from exactdocs.retrieval.constants import MICROS_PER_USD
+from exactdocs.retrieval.constants._spending import MICROS_PER_USD
 from exactdocs.retrieval.dtos._base import Dto
 from exactdocs.retrieval.models import BudgetLimit, SpendEntry, SpendWindow
 from exactdocs_kernel import MAX_NAME

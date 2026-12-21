@@ -3,7 +3,8 @@
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
 
-from exactdocs.retrieval.constants import PHRASE_POOL, SEARCH_DOCS
+from exactdocs.retrieval.constants._modes import SEARCH_DOCS
+from exactdocs.retrieval.constants._queries import PHRASE_POOL
 from exactdocs.retrieval.errors import AgentStoppedError
 from exactdocs.retrieval.models import (
     FallbackReason,

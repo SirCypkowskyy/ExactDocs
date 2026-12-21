@@ -4,7 +4,7 @@ import re
 import unicodedata
 from collections.abc import Sequence
 
-from exactdocs.retrieval.constants import MAX_NAME_CANDIDATES, STOP_WORDS
+from exactdocs.retrieval.constants._queries import MAX_NAME_CANDIDATES, STOP_WORDS
 from exactdocs.retrieval.errors import AmbiguousLibraryNameError, UnknownLibraryNameError
 from exactdocs.retrieval.models import Candidate, CatalogLibrary, NameMatch
 

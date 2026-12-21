@@ -13,12 +13,12 @@ from datetime import datetime
 from enum import StrEnum
 from typing import NewType
 
-from exactdocs.retrieval.constants import (
-    CHARS_PER_TOKEN,
+from exactdocs.retrieval.constants._indexes import (
     EMBEDDING_INPUT_FORMAT,
     MAX_EMBEDDING_DIMENSIONS,
     MAX_FLOAT32,
 )
+from exactdocs.retrieval.constants._queries import CHARS_PER_TOKEN
 from exactdocs.retrieval.errors import (
     InvalidEmbeddingSpaceError,
     InvalidVectorError,

@@ -6,7 +6,8 @@ from collections.abc import Awaitable
 from contextlib import suppress
 from dataclasses import dataclass, field, replace
 
-from exactdocs.retrieval.constants import HYDE_ANSWER_CACHE, HYDE_TIMEOUT
+from exactdocs.retrieval.constants._cache import HYDE_ANSWER_CACHE
+from exactdocs.retrieval.constants._modes import HYDE_TIMEOUT
 from exactdocs.retrieval.errors import (
     HypothesisCacheError,
     LlmBudgetReachedError,
