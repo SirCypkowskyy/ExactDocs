@@ -32,6 +32,7 @@ from exactdocs.ingestion.use_cases._libraries import (
     AddVersionUseCase,
     GetLibraryAccessUseCase,
     ReimportVersionUseCase,
+    SyncLibraryUseCase,
     TagLocks,
     UpdateLibrarySettingsUseCase,
 )
@@ -61,7 +62,6 @@ from exactdocs.ingestion.use_cases._unsplit import (
     ImportVersionUseCase,
     ListRepositoryRefsUseCase,
     PreviewRepositoryUseCase,
-    SyncLibraryUseCase,
 )
 from exactdocs.ingestion.use_cases._webhooks import (
     DisableWebhookUseCase,
