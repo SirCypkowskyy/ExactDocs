@@ -4,7 +4,7 @@ import argparse
 import json
 import os
 import sys
-from collections.abc import Callable, Collection
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
@@ -22,7 +22,6 @@ from archcheck.debt import (
     check_changes,
     check_snapshot,
     delta,
-    join,
     parse_ledger,
     source,
     split,
@@ -30,24 +29,10 @@ from archcheck.debt import (
 from archcheck.debt_measure import Entries, Transfers, measure
 from archcheck.docstrings import lost_docstrings
 from archcheck.rules import Rule
+from debt_release import kept_fields, ledger
 from debt_remeasure import admitted, announce
 from debt_renames import follow_renames, renames, unpaired
 from local_git import git
-
-
-def ledger(
-    names: Collection[str], read: Callable[[str], str], *, sha: str | None = None
-) -> tuple[Entries, Transfers]:
-    """Read the shards among the given repository paths, at head or at the base.
-
-    Main and develop hold only the shards, so a flat ``debt.tsv`` on either side is refused.
-    """
-    if DEBT.as_posix() in names:
-        location = f" at {sha}" if sha else ""
-        message = f"unexpected flat ledger {DEBT}{location}"
-        raise ValueError(message)
-    folder = f"{DEBT_SHARDS.as_posix()}/"
-    return join({n.removeprefix(folder): read(n) for n in names if n.startswith(folder)})
 
 
 def adopted(
@@ -263,16 +248,11 @@ def check_ledger(root: Path, base: str | None) -> None:
 
     allowed, before, previous = trusted(root, sha, existing, transfers)
     try:
-        check_changes(
-            allowed,
-            previous,
-            actual,
-            transfers,
-            existing,
-        )
+        check_changes(allowed, previous, actual, transfers, existing)
     except ValueError as error:
         message = f"{error}{unpaired(root, before, actual, str(error))}"
         raise ValueError(message) from None
+    kept_fields(root, sha, previous, actual, transfers)
     changed = delta(before, previous, actual, transfers)
     sys.stdout.write(
         "".join(f"{line}\n" for line in changed)

@@ -58,6 +58,8 @@ ADOPTABLE_RULES: Final[frozenset[str]] = frozenset(
 """Rules added after the ratchet. Only these may have a list in ``adopted/``."""
 CHECKED_BRANCH: Final[str] = "origin/develop"
 """Every first-parent commit of this branch passed the debt check as a pull request."""
+RELEASE_BRANCH: Final[str] = "origin/main"
+"""The branch a release compares the checked branch with. It can still need a fifth field."""
 DIRECTORY_RULES: Final[frozenset[str]] = frozenset({Rule.PACKAGE_WIDTH, Rule.MODULE_FAMILY})
 """Rules whose row sits on ``<dir>/__init__.py`` and counts the directory's other files. Such a
 row stays with its directory: moving the ``__init__.py`` moves no allowance."""
