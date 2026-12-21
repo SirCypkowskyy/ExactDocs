@@ -100,5 +100,5 @@ def release_check(settings: Settings, engine: AsyncEngine) -> ReleaseCheck:
     return ReleaseCheck(
         engine=engine,
         configured=settings.update_check,
-        transport=partial(routed_transport, outbound_network(settings)),
+        transport=partial(routed_transport, outbound_network(settings.outbound)),
     )
