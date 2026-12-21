@@ -34,7 +34,6 @@ packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	extra-class	S
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	extra-class	SqliteManifestRepository	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	extra-class	SqliteStoredArticles	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	module-size	lines	1826
-packages/exactdocs/src/exactdocs/catalog/adapters/driving/http.py	documented-enum	build_router.list_version_articles.sort	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driving/http.py	module-size	lines	280
 packages/exactdocs/src/exactdocs/catalog/adapters/driving/mcp.py	class-helper	_article_app	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driving/mcp.py	class-helper	_article_header	1
@@ -47,9 +46,6 @@ packages/exactdocs/src/exactdocs/catalog/adapters/driving/mcp.py	class-helper	re
 packages/exactdocs/src/exactdocs/catalog/adapters/driving/mcp.py	extra-class	ArticleResources	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driving/mcp.py	extra-class	_Snapshot	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driving/mcp.py	module-size	lines	385
-packages/exactdocs/src/exactdocs/catalog/dtos/_articles/_lists.py	documented-enum	ListArticlesQuery.sort	1
-packages/exactdocs/src/exactdocs/catalog/dtos/_libraries/_reads.py	documented-enum	ListLibrariesQuery.sort	1
-packages/exactdocs/src/exactdocs/catalog/dtos/_versions.py	documented-enum	VersionListQuery.sort	1
 packages/exactdocs/src/exactdocs/catalog/models.py	class-helper	_check_path	1
 packages/exactdocs/src/exactdocs/catalog/models.py	class-helper	_path_words	1
 packages/exactdocs/src/exactdocs/catalog/models.py	class-helper	_sharing_words	1

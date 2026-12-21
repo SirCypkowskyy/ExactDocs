@@ -2139,6 +2139,11 @@ export interface components {
             readonly total: number;
         };
         /**
+         * @description A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort.
+         * @enum {string}
+         */
+        readonly AccessLogSort: "at" | "library" | "change" | "-at" | "-library" | "-change";
+        /**
          * AccessTokenIn
          * @description An HTTPS access token for a private repository. Write-only: no response repeats it.
          */
@@ -3033,6 +3038,11 @@ export interface components {
              */
             readonly notes?: readonly string[];
         };
+        /**
+         * @description A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort.
+         * @enum {string}
+         */
+        readonly ArticleSort: "path" | "title" | "size" | "-path" | "-title" | "-size";
         /**
          * ArticleSummary
          * @description An article as listed in a tree: no content.
@@ -4011,6 +4021,11 @@ export interface components {
             readonly is_skip: boolean;
         };
         /**
+         * @description A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort.
+         * @enum {string}
+         */
+        readonly GrantSort: "kind" | "subject" | "role" | "-kind" | "-subject" | "-role";
+        /**
          * Grouping
          * @description What a usage report breaks its counts down by.
          * @enum {string}
@@ -4161,6 +4176,11 @@ export interface components {
              */
             readonly total: number;
         };
+        /**
+         * @description A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort.
+         * @enum {string}
+         */
+        readonly JobSort: "id" | "created_at" | "state" | "kind" | "library" | "-id" | "-created_at" | "-state" | "-kind" | "-library";
         /**
          * JobState
          * @description Where a job is in its life. Only ``queued`` and ``running`` jobs are unfinished.
@@ -5185,6 +5205,11 @@ export interface components {
             /** @description How the articles are cut into chunks. */
             readonly chunking: components["schemas"]["ChunkingOut"];
         };
+        /**
+         * @description A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort.
+         * @enum {string}
+         */
+        readonly LibrarySort: "id" | "title" | "last_imported_at" | "version_count" | "article_count" | "-id" | "-title" | "-last_imported_at" | "-version_count" | "-article_count";
         /**
          * LibrarySummary
          * @description A library and its imported versions.
@@ -7972,6 +7997,11 @@ export interface components {
             readonly total: number;
         };
         /**
+         * @description A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort.
+         * @enum {string}
+         */
+        readonly UserSort: "created_at" | "username" | "role" | "last_active_at" | "token_count" | "-created_at" | "-username" | "-role" | "-last_active_at" | "-token_count";
+        /**
          * UserSummary
          * @description An account as an operator sees it on the users page.
          */
@@ -8101,6 +8131,11 @@ export interface components {
              */
             readonly origin: components["schemas"]["exactdocs__catalog__models__VersionOrigin"];
         };
+        /**
+         * @description A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort.
+         * @enum {string}
+         */
+        readonly VersionSort: "ref" | "kind" | "imported_at" | "origin" | "-ref" | "-kind" | "-imported_at" | "-origin";
         /**
          * WebhookCreated
          * @description A new or rotated webhook, with the secret: shown in this answer only, never again.
@@ -9135,8 +9170,8 @@ export interface operations {
                  *     grant's username or group.
                  */
                 readonly q?: string | null;
-                /** @description Sort by one of created_at, username, role, last_active_at, token_count; prefix `-` for descending. Default: `created_at`. An unknown field is a 422. */
-                readonly sort?: string | null;
+                /** @description The sort field; prefix `-` for descending. Default: `created_at`. An unknown field is a 422. */
+                readonly sort?: components["schemas"]["UserSort"] | null;
                 /** @description Only accounts with one of these roles; repeat for several. */
                 readonly role?: readonly components["schemas"]["Role"][] | null;
                 /** @description `true`: only disabled accounts; `false`: only enabled ones. */
@@ -9870,8 +9905,8 @@ export interface operations {
                  *     walk. Not with `cursor`; the page's `next_cursor` goes on from it.
                  */
                 readonly offset?: number | null;
-                /** @description Sort by one of at, library, change; prefix `-` for descending. Default: `-at` (newest first). Ties go by the event's ID (the order it was recorded in), in the same direction. An unknown field is a 422. */
-                readonly sort?: string | null;
+                /** @description The sort field; prefix `-` for descending. Default: `-at` (newest first). Ties go by the event's ID (the order it was recorded in), in the same direction. An unknown field is a 422. */
+                readonly sort?: components["schemas"]["AccessLogSort"] | null;
                 /** @description Only events of these changes; repeat for several. */
                 readonly change?: readonly ("library_created" | "granted" | "revoked" | "ownership_transferred" | "library_deleted" | "rule_added" | "rule_removed")[] | null;
                 /** @description Only changes made by this person: a username (any case), or the account ID the log shows as `actor` for an account that no longer exists. Changes the instance made (`actor` null) never match. */
@@ -10539,8 +10574,8 @@ export interface operations {
                  *     grant's username or group.
                  */
                 readonly q?: string | null;
-                /** @description Sort by one of kind, subject, role; prefix `-` for descending. Default: `kind` (users, then groups, by name). `role` sorts from `viewer` up to `creator`. An unknown field is a 422. */
-                readonly sort?: string | null;
+                /** @description The sort field; prefix `-` for descending. Default: `kind` (users, then groups, by name). `role` sorts from `viewer` up to `creator`. An unknown field is a 422. */
+                readonly sort?: components["schemas"]["GrantSort"] | null;
                 /** @description Only grants to users or to groups; repeat for both. */
                 readonly kind?: readonly components["schemas"]["SubjectKind"][] | null;
                 /** @description Only grants of one of these roles; repeat for several. */
@@ -10877,8 +10912,8 @@ export interface operations {
                  *     walk. Not with `cursor`; the page's `next_cursor` goes on from it.
                  */
                 readonly offset?: number | null;
-                /** @description Sort by one of at, library, change; prefix `-` for descending. Default: `-at` (newest first). Ties go by the event's ID (the order it was recorded in), in the same direction. An unknown field is a 422. */
-                readonly sort?: string | null;
+                /** @description The sort field; prefix `-` for descending. Default: `-at` (newest first). Ties go by the event's ID (the order it was recorded in), in the same direction. An unknown field is a 422. */
+                readonly sort?: components["schemas"]["AccessLogSort"] | null;
                 /** @description Only events of these changes; repeat for several. */
                 readonly change?: readonly ("library_created" | "granted" | "revoked" | "ownership_transferred" | "library_deleted" | "rule_added" | "rule_removed")[] | null;
                 /** @description Only changes made by this person: a username (any case), or the account ID the log shows as `actor` for an account that no longer exists. Changes the instance made (`actor` null) never match. */
@@ -11550,8 +11585,8 @@ export interface operations {
                 readonly imported_after?: string | null;
                 /** @description Only versions last imported before this time (ISO 8601; no offset means UTC). */
                 readonly imported_before?: string | null;
-                /** @description Sort by one of ref, kind, imported_at, origin; prefix `-` for descending. Default: `ref`. An unknown field is a 422. */
-                readonly sort?: string | null;
+                /** @description The sort field; prefix `-` for descending. Default: `ref`. An unknown field is a 422. */
+                readonly sort?: components["schemas"]["VersionSort"] | null;
                 /** @description How many versions per page. */
                 readonly limit?: number;
                 /**
@@ -11737,8 +11772,8 @@ export interface operations {
                  *     walk. Not with `cursor`; the page's `next_cursor` goes on from it.
                  */
                 readonly offset?: number | null;
-                /** @description Sort by one of id, title, last_imported_at, version_count, article_count; prefix `-` for descending. Default: `id`. An unknown field is a 422. */
-                readonly sort?: string | null;
+                /** @description The sort field; prefix `-` for descending. Default: `id`. An unknown field is a 422. */
+                readonly sort?: components["schemas"]["LibrarySort"] | null;
                 /** @description Only libraries whose ID, title or description contains this text (any case). */
                 readonly q?: string | null;
                 /** @description `true`: only libraries with an imported version; `false`: only those without one. */
@@ -12315,8 +12350,8 @@ export interface operations {
                 readonly tags_match?: components["schemas"]["exactdocs__catalog__models__TagMatch"];
                 /** @description Only articles whose path or title contains this text (any case). */
                 readonly q?: string | null;
-                /** @description Sort by one of path, title, size; prefix `-` for descending. Default: `path`. An unknown field is a 422. */
-                readonly sort?: string | null;
+                /** @description The sort field; prefix `-` for descending. Default: `path`. An unknown field is a 422. */
+                readonly sort?: components["schemas"]["ArticleSort"] | null;
                 readonly limit?: number;
                 readonly cursor?: string | null;
                 /** @description Jump to a page: skip this many matches, in the order and with the filters of the cursor walk. Not with `cursor`; the page's `next_cursor` goes on from it. */
@@ -16061,8 +16096,8 @@ export interface operations {
                 readonly created_after?: string | null;
                 /** @description Only jobs queued before this time (ISO 8601; no offset means UTC). */
                 readonly created_before?: string | null;
-                /** @description Sort by one of id, created_at, state, kind, library; prefix `-` for descending. Default: `-id` (newest first). An unknown field is a 422. */
-                readonly sort?: string | null;
+                /** @description The sort field; prefix `-` for descending. Default: `-id` (newest first). An unknown field is a 422. */
+                readonly sort?: components["schemas"]["JobSort"] | null;
                 /** @description How many jobs the page holds at most. */
                 readonly limit?: number;
                 /**
@@ -16393,8 +16428,8 @@ export interface operations {
                 readonly created_after?: string | null;
                 /** @description Only jobs queued before this time (ISO 8601; no offset means UTC). */
                 readonly created_before?: string | null;
-                /** @description Sort by one of id, created_at, state, kind, library; prefix `-` for descending. Default: `-id` (newest first). An unknown field is a 422. */
-                readonly sort?: string | null;
+                /** @description The sort field; prefix `-` for descending. Default: `-id` (newest first). An unknown field is a 422. */
+                readonly sort?: components["schemas"]["JobSort"] | null;
                 /** @description How many jobs the page holds at most. */
                 readonly limit?: number;
                 /**

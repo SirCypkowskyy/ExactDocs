@@ -8,6 +8,7 @@ export type Version = components["schemas"]["VersionOut"];
 export type Article = components["schemas"]["Article"];
 export type ArticleSummary = components["schemas"]["ArticleSummary"];
 export type ArticleList = components["schemas"]["ArticleList"];
+export type ArticleSort = components["schemas"]["ArticleSort"];
 export type LibraryAccess = components["schemas"]["LibraryAccess"];
 export type RenameAnswer = components["schemas"]["RenameAnswer"];
 export type RenamedPath = components["schemas"]["RenamedPath"];

@@ -6,6 +6,8 @@ from typing import Annotated, Literal, Self
 from pydantic import (
     Field,
     SecretStr,
+    StringConstraints,
+    WithJsonSchema,
     model_validator,
 )
 
@@ -28,7 +30,14 @@ from exactdocs.identity.models import (
 from exactdocs_kernel import (
     MAX_NAME,
     Page,
+    sort_schema,
 )
+
+type UserSort = Annotated[
+    str, StringConstraints(max_length=MAX_NAME), WithJsonSchema(sort_schema(USER_SORT_FIELDS))
+]
+"""A sort of accounts as a request names it, by a field of ``USER_SORT_FIELDS``. The value stays
+the text that was sent, and the use case answers an unknown field with a 422."""
 
 
 class _OneAccount(Dto):
@@ -164,15 +173,14 @@ class UserSummary(AccountSummary):
 class UserListQuery(PageQuery):
     """How the users list is filtered, sorted and paged."""
 
-    sort: str | None = Field(
+    sort: UserSort | None = Field(
         default=None,
-        max_length=MAX_NAME,
         description=(
-            f"Sort by one of {', '.join(USER_SORT_FIELDS)}; prefix `-` for descending. "
+            "The sort field; prefix `-` for descending. "
             "Default: `created_at`. An unknown field is a 422."
         ),
     )
-    """The sort field; its schema description names ``USER_SORT_FIELDS``."""
+    """The sort field; its schema lists each field of ``USER_SORT_FIELDS``."""
     role: list[Role] | None = Field(
         default=None, description="Only accounts with one of these roles; repeat for several."
     )

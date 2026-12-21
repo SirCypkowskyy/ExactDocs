@@ -188,7 +188,6 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	module-size	l
 packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	module-size	lines	29
 packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	package-width	modules	5
 packages/exactdocs/src/exactdocs/ingestion/constants/_models.py	module-size	lines	128
-packages/exactdocs/src/exactdocs/ingestion/dtos/_jobs/_lists.py	documented-enum	JobListQuery.sort	1
 packages/exactdocs/src/exactdocs/ingestion/dtos/_sources/_mappers.py	single-importer	sources_json_schema	1
 packages/exactdocs/src/exactdocs/ingestion/errors/_jobs.py	documented-enum	JobFinishedError.__init__.state	1	packages/exactdocs/src/exactdocs/ingestion/errors.py
 packages/exactdocs/src/exactdocs/ingestion/errors/_limits.py	class-helper	_size	1	packages/exactdocs/src/exactdocs/ingestion/errors.py
