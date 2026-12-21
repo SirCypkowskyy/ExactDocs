@@ -89,11 +89,12 @@ uses no secret.
   two and a half minutes in the runs on #866: about 20 seconds to start ParadeDB, 5 to install
   from the cache and 90 to 110 for the scenarios. The self-hosted VMs were not measured, since
   `RUNNER_MODE` was `hybrid`.
-- The pytest tests (#986) made the job about 11 minutes long on a GitHub-hosted runner, from two
-  and a half: on #1009 the pytest step took 9 min 10 s (977 passed, 6 skipped by their own
-  `skipif`, 1 xfail, of 984 selected). That is about a minute longer than the slowest other job of
-  that run (behave, 9 min 50 s), so it now sets the end of a pull request's CI. The job's timeout
-  went from 20 to 40 minutes, the pytest shards' timeout, since the 2-vCPU VMs were not measured.
+- The pytest tests (#986) made the job 11 to 17 minutes long on a GitHub-hosted runner, up from
+  two to two and a half. In three runs on #1009 the pytest step took 9 min 10 s, 9 min 9 s and
+  14 min 34 s (977 passed, 6 skipped by their own `skipif`, 1 xfail, of 984 selected). The
+  slowest other job (behave) took about 9 to 10 minutes, so this job now sets the end of a pull
+  request's CI. Its timeout went from 20 to 40 minutes, the pytest shards' timeout, since the
+  2-vCPU VMs were not measured.
 - A pull request that changes nothing under `packages/` still starts the job and its ParadeDB
   container. It reads the diff and ends without installing anything, which by the step times of
   those runs is about half a minute.

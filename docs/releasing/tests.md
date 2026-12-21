@@ -83,8 +83,8 @@ The job *PostgreSQL (behave scenarios, pytest)* runs, on the ParadeDB image `int
   and the job sets `EXACTDOCS_REQUIRE_POSTGRES=1`, so none of its tests can skip for want of the
   server. A new test marked `integration.POSTGRES` (or taking `on_postgres`) joins the run with
   nothing to update.
-- The job takes about 11 minutes on a GitHub-hosted runner, 9 of them for pytest (#986), and
-  has a 40-minute timeout.
+- The job takes 11 to 17 minutes on a GitHub-hosted runner, 9 to 15 of them for pytest (#986),
+  and has a 40-minute timeout.
 - In `ephemeral` mode the job runs on `ubuntu-24.04`, since Cloud Run has no Docker.
 
 The same run on your machine, with a server from that image:
