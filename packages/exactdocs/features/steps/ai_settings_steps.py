@@ -11,6 +11,7 @@ from behave import given, then, when
 from behave.runner import Context
 
 from exactdocs.bootstrap.settings import AiSettings
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import ModelRole, RetrievalMode, SpendWindow
 from steps.ai_budget_steps import ONE_USD, StandInAgentic, record_spend, serve_budgets
 from steps.embedding_steps import (
@@ -132,7 +133,7 @@ def step_own_budget(context: Context, usd: int, own: int) -> None:
 
 @given("the library spent {usd:d} USD today")
 def step_library_spent(context: Context, usd: int) -> None:
-    record_spend(context, "library", LIBRARY, SpendWindow.DAY, usd * ONE_USD)
+    record_spend(context, SpendScope.LIBRARY, LIBRARY, SpendWindow.DAY, usd * ONE_USD)
 
 
 @then("the AI usage shows the library's daily budget of {usd:d} USD as reached")

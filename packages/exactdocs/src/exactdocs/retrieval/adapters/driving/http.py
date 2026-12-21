@@ -79,9 +79,8 @@ from exactdocs.retrieval.dtos import (
     SetRoleThinkingCommand,
     SpendHistoryOut,
     SpendHistoryQuery,
-    SpendScope,
 )
-from exactdocs.retrieval.kinds import ModeRuleKind
+from exactdocs.retrieval.kinds import ModeRuleKind, SpendScope
 from exactdocs.retrieval.models import (
     AnthropicPlatform,
     AzureAuth,
@@ -1206,7 +1205,7 @@ def _usage_routes(
 
     @router.get("/usage/history", name="get_ai_spend_history")
     async def usage_history(
-        scope: SpendScope = "instance",
+        scope: SpendScope = SpendScope.INSTANCE,
         scope_id: Annotated[
             str,
             Query(alias="id", max_length=MAX_NAME, description="Library or account ID."),

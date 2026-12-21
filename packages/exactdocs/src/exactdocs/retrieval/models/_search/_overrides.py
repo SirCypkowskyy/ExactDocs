@@ -6,9 +6,9 @@ from enum import StrEnum
 from exactdocs.retrieval.constants._spending import (
     LIBRARY_BUDGET_NOT_LIBRARY,
     LIBRARY_BUDGET_TWICE,
-    SPEND_SCOPE_LIBRARY,
 )
 from exactdocs.retrieval.errors import InvalidBudgetError
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models._providers import ModelRef, ModelRole, ThinkingLevel
 from exactdocs.retrieval.models._search._rerank import RerankWith
 from exactdocs.retrieval.models._spend import BudgetLimit, SpendWindow
@@ -64,7 +64,7 @@ class LibraryAi:
         Raises:
             InvalidBudgetError: A budget limits another scope kind, or a window has two.
         """
-        if any(limit.scope_kind != SPEND_SCOPE_LIBRARY for limit in self.budgets):
+        if any(limit.scope_kind != SpendScope.LIBRARY for limit in self.budgets):
             raise InvalidBudgetError(LIBRARY_BUDGET_NOT_LIBRARY)
         if len({limit.window for limit in self.budgets}) != len(self.budgets):
             raise InvalidBudgetError(LIBRARY_BUDGET_TWICE)

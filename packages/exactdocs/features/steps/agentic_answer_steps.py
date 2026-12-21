@@ -13,6 +13,7 @@ from behave import given, then, when
 from behave.runner import Context
 
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import SpendEntry, SpendWindow
 from scripted_explorer import answering, greedy, scripted_ai
 from steps.agentic_search_steps import serve_scripted
@@ -62,7 +63,7 @@ def step_answering_over_budget(context: Context) -> None:
     serve_scripted(context, answering(), ai)
     now = datetime.now(UTC)
     entry = SpendEntry(
-        scope_kind="instance",
+        scope_kind=SpendScope.INSTANCE,
         scope_id="",
         window=SpendWindow.DAY,
         window_start=SpendWindow.DAY.start(now),

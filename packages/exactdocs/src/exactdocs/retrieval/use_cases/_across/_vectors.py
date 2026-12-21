@@ -4,9 +4,6 @@ from collections.abc import Mapping, Sequence
 
 from exactdocs.retrieval.constants._spending import (
     SPEND_INSTANCE_ID,
-    SPEND_SCOPE_EMBEDDING,
-    SPEND_SCOPE_INSTANCE,
-    SPEND_SCOPE_USER,
 )
 from exactdocs.retrieval.errors import (
     InvalidVectorError,
@@ -15,6 +12,7 @@ from exactdocs.retrieval.errors import (
     VectorDimensionError,
     VectorStoreUnavailableError,
 )
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import (
     EmbeddingSpace,
     EmbeddingSpaceId,
@@ -87,7 +85,7 @@ async def nearest_in(
         return FallbackReason.EMBEDDING_UNAVAILABLE
 
 
-def cross_library_embedding_scopes(caller: str | None) -> tuple[tuple[str, str], ...]:
+def cross_library_embedding_scopes(caller: str | None) -> tuple[tuple[SpendScope, str], ...]:
     """Name the ledger scopes the query embedding of a search across libraries counts to.
 
     It is made once for every library searched, so it counts to no one library: to the embedding
@@ -99,7 +97,7 @@ def cross_library_embedding_scopes(caller: str | None) -> tuple[tuple[str, str],
     Returns:
         (kind, ID) of each scope.
     """
-    scopes = [(SPEND_SCOPE_EMBEDDING, SPEND_INSTANCE_ID), (SPEND_SCOPE_INSTANCE, SPEND_INSTANCE_ID)]
+    scopes = [(SpendScope.EMBEDDING, SPEND_INSTANCE_ID), (SpendScope.INSTANCE, SPEND_INSTANCE_ID)]
     if caller is not None:
-        scopes.append((SPEND_SCOPE_USER, caller))
+        scopes.append((SpendScope.USER, caller))
     return tuple(scopes)

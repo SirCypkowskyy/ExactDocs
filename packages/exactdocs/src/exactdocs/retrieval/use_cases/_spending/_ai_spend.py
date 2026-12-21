@@ -3,8 +3,9 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from exactdocs.retrieval.constants._spending import FREE_PROFILE_KINDS, SPEND_SCOPE_LIBRARY
+from exactdocs.retrieval.constants._spending import FREE_PROFILE_KINDS
 from exactdocs.retrieval.errors import AiBudgetReachedError
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import (
     AiCaller,
     BudgetLimit,
@@ -68,7 +69,7 @@ class AiSpend:
         return {} if self.library_modes is None else await self.library_modes.budgets()
 
     async def limits_for(
-        self, scopes: Sequence[tuple[str, str]], own: Sequence[BudgetLimit] | None = None
+        self, scopes: Sequence[tuple[SpendScope, str]], own: Sequence[BudgetLimit] | None = None
     ) -> Budgets:
         """Find the limits a call that counts to these scopes is checked against.
 
@@ -80,12 +81,12 @@ class AiSpend:
             The instance's limits, with the library's own applied where they are tighter.
         """
         if own is None:
-            library = next((i for kind, i in scopes if kind == SPEND_SCOPE_LIBRARY), None)
+            library = next((i for kind, i in scopes if kind == SpendScope.LIBRARY), None)
             own = () if library is None else await self.own_budgets(library)
         return self.budgets.for_library(own)
 
     async def reached(
-        self, scopes: Sequence[tuple[str, str]], own: Sequence[BudgetLimit] | None = None
+        self, scopes: Sequence[tuple[SpendScope, str]], own: Sequence[BudgetLimit] | None = None
     ) -> ReachedBudget | None:
         """Find a limit one of these scopes has used up now.
 
@@ -177,7 +178,7 @@ class AiSpend:
 
     async def record(
         self,
-        scopes: Sequence[tuple[str, str]],
+        scopes: Sequence[tuple[SpendScope, str]],
         *,
         ref: ModelRef,
         profile_kind: str,
