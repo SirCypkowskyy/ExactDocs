@@ -9,8 +9,6 @@ packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	clo
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	revalidating	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	sign_in_client	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	sign_in_providers	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	single-importer	model_folder	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	single-importer	read_marker	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	single-importer	configured_ai	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	single-importer	create_backup	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	single-importer	restore_backup	1

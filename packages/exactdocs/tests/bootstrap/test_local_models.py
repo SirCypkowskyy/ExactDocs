@@ -16,7 +16,6 @@ import pytest
 
 import tiny_models
 from exactdocs.bootstrap._wire.ai_startup import _warn_undeclared_local, rerank_limits
-from exactdocs.bootstrap.ai import local as local_models
 from exactdocs.bootstrap.ai.constants import (
     CROSS_ENCODER_MAX_TOKENS,
     LOCAL_EXTRA,
@@ -25,6 +24,8 @@ from exactdocs.bootstrap.ai.constants import (
     PINNED_MODEL_REVISIONS,
 )
 from exactdocs.bootstrap.ai.local import LocalModels
+from exactdocs.bootstrap.ai.local import _loader as local_loader
+from exactdocs.bootstrap.ai.local import _threads as local_threads
 from exactdocs.bootstrap.ai.models import (
     AiEmbeddingModels,
     AiModels,
@@ -96,7 +97,7 @@ def test_a_name_that_could_leave_the_models_directory_is_refused(tmp_path: Path,
 def test_without_the_local_extra_a_local_profile_says_what_to_install(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(local_models, "_installed", lambda module: module != "fastembed")
+    monkeypatch.setattr(local_loader, "_installed", lambda module: module != "fastembed")
 
     assert LocalModels(models_dir=tmp_path).unsupported(OFFLINE) == LOCAL_EXTRA
     assert AiModels(local=LocalModels(models_dir=tmp_path)).unsupported(OFFLINE) == LOCAL_EXTRA
@@ -496,9 +497,9 @@ def test_a_cross_encoder_reads_no_more_than_its_capped_window(
 def test_onnx_runtime_gets_half_the_cores(
     monkeypatch: pytest.MonkeyPatch, cores: int | None, threads: int
 ) -> None:
-    monkeypatch.setattr(local_models.os, "cpu_count", lambda: cores)
+    monkeypatch.setattr(local_threads.os, "cpu_count", lambda: cores)
 
-    assert local_models.onnx_threads() == threads
+    assert local_threads.onnx_threads() == threads
 
 
 async def test_close_shuts_the_pools_down_and_a_later_call_makes_new_ones(
