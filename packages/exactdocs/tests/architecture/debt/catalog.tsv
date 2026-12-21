@@ -8,32 +8,17 @@ packages/exactdocs/src/exactdocs/catalog/adapters/driven/memory.py	extra-class	I
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/memory.py	extra-class	InMemoryManifestRepository	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/memory.py	extra-class	InMemoryStoredArticles	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/memory.py	module-size	lines	657
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_conflict_insert	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_entry	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_in_library	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_in_manifest	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_insert_versions	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_iso	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_library_values	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_manifest	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_origin	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_rename	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_sources	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_stored_version	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_tag_columns	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_tag_condition	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	class-helper	_texts	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	documented-enum	_tag_condition.dialect	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	extra-class	SqliteArticleCounts	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	extra-class	SqliteArticleTitles	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	extra-class	SqliteEntrySearch	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	extra-class	SqliteImportedTags	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	extra-class	SqliteInstructionFiles	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	extra-class	SqliteLibraryLogos	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	extra-class	SqliteManifestCopier	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	extra-class	SqliteManifestRepository	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	extra-class	SqliteStoredArticles	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	module-size	lines	1826
+packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite/_tags.py	documented-enum	tag_condition.dialect	1
+packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite/_unsplit.py	extra-class	SqliteArticleCounts	1	packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite/_unsplit.py	extra-class	SqliteArticleTitles	1	packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite/_unsplit.py	extra-class	SqliteEntrySearch	1	packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite/_unsplit.py	extra-class	SqliteImportedTags	1	packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite/_unsplit.py	extra-class	SqliteInstructionFiles	1	packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite/_unsplit.py	extra-class	SqliteLibraryLogos	1	packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite/_unsplit.py	extra-class	SqliteManifestCopier	1	packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite/_unsplit.py	extra-class	SqliteManifestRepository	1	packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite/_unsplit.py	extra-class	SqliteStoredArticles	1	packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py
+packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite/_unsplit.py	module-size	lines	1312	packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py
 packages/exactdocs/src/exactdocs/catalog/adapters/driving/http.py	module-size	lines	280
 packages/exactdocs/src/exactdocs/catalog/adapters/driving/mcp.py	class-helper	_article_app	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driving/mcp.py	class-helper	_article_header	1
