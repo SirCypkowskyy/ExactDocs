@@ -3,7 +3,7 @@
 Each is ``Final`` and documented; see docs/architecture/conventions.md. The topic modules hold
 them. This package re-exports the names read outside the domain, and the request limits only
 ``adapters/driving/http.py`` reads. Modules inside the domain import the others from their
-topic module (docs/decisions/retrieval-constants.md).
+topic module (docs/decisions/domain-constants.md).
 """
 
 from exactdocs.retrieval.constants._agents import (

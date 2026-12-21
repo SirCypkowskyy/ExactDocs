@@ -10,14 +10,14 @@ from datetime import datetime
 from types import MappingProxyType
 from typing import Never, Self
 
-from exactdocs.ingestion.constants import (
-    DEFAULT_GRACE_SECONDS,
+from exactdocs.ingestion.constants._jobs import (
     DEFAULT_IMPORT_BATCH_FILES,
     DEFAULT_MAX_ARTICLE_BYTES,
     DEFAULT_MAX_IMAGE_BYTES,
     DEFAULT_MAX_IMAGES_BYTES,
     DEFAULT_MAX_IMPORT_BYTES,
 )
+from exactdocs.ingestion.constants._models import DEFAULT_GRACE_SECONDS
 from exactdocs.ingestion.errors import GitNotInstalledError
 from exactdocs.ingestion.kinds import EMBED_AFTER_KINDS, LIBRARY_KINDS, JobKind
 from exactdocs.ingestion.models import (

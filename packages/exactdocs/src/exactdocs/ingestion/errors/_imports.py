@@ -2,7 +2,8 @@
 
 from collections.abc import Sequence
 
-from exactdocs.ingestion.constants import ARTICLE_SUFFIXES, EXPLICIT_SUFFIXES
+from exactdocs.ingestion.constants._models import ARTICLE_SUFFIXES
+from exactdocs.ingestion.constants._restructuredtext import EXPLICIT_SUFFIXES
 from exactdocs_kernel import ConflictError, DomainError, NotFoundError, ValidationError
 
 
