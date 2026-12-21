@@ -177,7 +177,6 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/duckdb_index.py	class
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/duckdb_index.py	extra-class	DuckDBSearchBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/duckdb_index.py	extra-class	DuckDBVectorBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/duckdb_index.py	module-size	lines	542
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index/_engine.py	documented-enum	Engine.request.method	1	packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elasticsearch_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.elastic_index.Answer	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elasticsearch_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.elastic_index.ElasticOptions	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elasticsearch_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.elastic_index.ElasticSearchBackend	1

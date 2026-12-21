@@ -1,6 +1,7 @@
 """One cluster's client, as both engines' modules wrap it."""
 
 from collections.abc import Collection, Mapping
+from http import HTTPMethod
 from typing import Protocol
 
 from exactdocs.retrieval.adapters.driven.elastic_index._answer import Answer
@@ -11,7 +12,7 @@ class Engine(Protocol):
 
     async def request(
         self,
-        method: str,
+        method: HTTPMethod,
         path: str,
         *,
         body: object = None,
@@ -22,7 +23,7 @@ class Engine(Protocol):
         """Send one request.
 
         Args:
-            method: ``GET``, ``PUT``, ``POST``, ``DELETE`` or ``HEAD``.
+            method: The HTTP method.
             path: The path, from ``/``.
             body: A JSON body, or newline-delimited JSON text when ``ndjson``.
             params: The query string.

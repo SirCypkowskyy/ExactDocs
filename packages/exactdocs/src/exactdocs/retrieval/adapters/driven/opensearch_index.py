@@ -15,6 +15,7 @@ Python 3.14 deprecates, and the extra stays free of aiohttp.
 import asyncio
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
+from http import HTTPMethod
 from typing import Any
 
 from opensearchpy import OpenSearch, RequestsHttpConnection, TransportError
@@ -47,7 +48,7 @@ class _Client:
 
     async def request(
         self,
-        method: str,
+        method: HTTPMethod,
         path: str,
         *,
         body: object = None,
