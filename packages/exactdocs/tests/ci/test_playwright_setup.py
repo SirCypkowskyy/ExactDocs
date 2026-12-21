@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from fake_commands import WriteFakeCommands
+
 pytestmark = pytest.mark.skipif(
     sys.platform != "linux",
     reason="e2e/install-chromium.sh runs only on Linux CI and requires apt and GNU timeout",
@@ -56,6 +58,14 @@ else:
     sys.exit(0 if scenario == "warm" or
         (state.exists() and scenario != "still-broken") else 1)
 """
+TIMEOUT = """#!/usr/bin/env python3
+import os
+import sys
+args = sys.argv[1:]
+if "install-deps" in args:
+    args[0:2] = ["--kill-after=0.2s", "0.2s"]
+os.execv(os.environ["TEST_TIMEOUT_BINARY"], ["timeout", *args])
+"""
 
 
 def _executable(name: str) -> str:
@@ -64,31 +74,20 @@ def _executable(name: str) -> str:
     return executable
 
 
-def _run(tmp_path: Path, scenario: str) -> tuple[subprocess.CompletedProcess[str], list[dict]]:
-    commands = tmp_path / "bin"
-    commands.mkdir()
-    for name in ("pnpm", "node", "sudo"):
-        executable = commands / name
-        executable.write_text(FAKE_COMMAND)
-        executable.chmod(0o755)
+def _run(
+    tmp_path: Path, fake_commands: WriteFakeCommands, scenario: str
+) -> tuple[subprocess.CompletedProcess[str], list[dict]]:
+    stand_ins = dict.fromkeys(("pnpm", "node", "sudo"), FAKE_COMMAND)
     if scenario == "installer-timeout":
-        wrapper = commands / "timeout"
-        wrapper.write_text("""#!/usr/bin/env python3
-import os
-import sys
-args = sys.argv[1:]
-if "install-deps" in args:
-    args[0:2] = ["--kill-after=0.2s", "0.2s"]
-os.execv(os.environ["TEST_TIMEOUT_BINARY"], ["timeout", *args])
-""")
-        wrapper.chmod(0o755)
+        stand_ins["timeout"] = TIMEOUT
+    commands = fake_commands(stand_ins)
     calls = tmp_path / "calls.jsonl"
     result = subprocess.run(
         [_executable("bash"), str(SETUP)],
         cwd=ROOT,
         env={
             **os.environ,
-            "PATH": f"{commands}:{os.environ['PATH']}",
+            "PATH": commands.path,
             "TEST_STATE": str(tmp_path / "ready"),
             "TEST_CALLS": str(calls),
             "TEST_SCENARIO": scenario,
@@ -104,15 +103,19 @@ os.execv(os.environ["TEST_TIMEOUT_BINARY"], ["timeout", *args])
     ] if calls.exists() else []
 
 
-def test_working_browser_never_invokes_sudo_or_apt(tmp_path: Path) -> None:
-    result, calls = _run(tmp_path, "warm")
+def test_working_browser_never_invokes_sudo_or_apt(
+    tmp_path: Path, fake_commands: WriteFakeCommands
+) -> None:
+    result, calls = _run(tmp_path, fake_commands, "warm")
     assert result.returncode == 0, result.stderr
     assert not any(call["name"] == "sudo" or "install-deps" in call["args"] for call in calls)
     assert "already works" in result.stdout
 
 
-def test_cold_runner_installs_with_bounded_apt_then_probes_again(tmp_path: Path) -> None:
-    result, calls = _run(tmp_path, "cold")
+def test_cold_runner_installs_with_bounded_apt_then_probes_again(
+    tmp_path: Path, fake_commands: WriteFakeCommands
+) -> None:
+    result, calls = _run(tmp_path, fake_commands, "cold")
     assert result.returncode == 0, result.stderr
     installer = next(
         call for call in calls if "install-deps" in call["args"] and call["name"] == "node"
@@ -143,16 +146,20 @@ def test_cold_runner_installs_with_bounded_apt_then_probes_again(tmp_path: Path)
 
 
 @pytest.mark.parametrize("scenario", ["install-fails", "still-broken", "no-sudo", "download-fails"])
-def test_failed_setup_cannot_continue_to_e2e(tmp_path: Path, scenario: str) -> None:
-    result, calls = _run(tmp_path, scenario)
+def test_failed_setup_cannot_continue_to_e2e(
+    tmp_path: Path, fake_commands: WriteFakeCommands, scenario: str
+) -> None:
+    result, calls = _run(tmp_path, fake_commands, scenario)
     assert result.returncode != 0
     assert "::error::" in result.stderr
     if scenario == "download-fails":
         assert not any(call["name"] == "sudo" for call in calls)
 
 
-def test_installer_deadline_kills_descendants_and_removes_apt_config(tmp_path: Path) -> None:
-    result, calls = _run(tmp_path, "installer-timeout")
+def test_installer_deadline_kills_descendants_and_removes_apt_config(
+    tmp_path: Path, fake_commands: WriteFakeCommands
+) -> None:
+    result, calls = _run(tmp_path, fake_commands, "installer-timeout")
     assert result.returncode != 0
     assert "exceeded 180 seconds" in result.stderr
     for pid in (tmp_path / "ready").read_text().split():

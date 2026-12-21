@@ -8,13 +8,14 @@ logs its arguments, fake ``curl`` and ``openssl`` (the libSQL one needs OpenSSL 
 lacks), and a ``sleep`` that fails: a readiness check the fakes don't answer fails at once.
 """
 
-import os
 import re
 import shutil
 import subprocess
 from pathlib import Path
 
 import pytest
+
+from fake_commands import WriteFakeCommands
 
 ROOT = Path(__file__).resolve().parents[4]
 DOCKER = """echo "docker $*" >>"$STATE/log"
@@ -30,24 +31,17 @@ DOCKER = """echo "docker $*" >>"$STATE/log"
     ],
 )
 def test_each_port_is_published_on_a_port_the_script_chose(
-    tmp_path: Path, script: str, ports: list[int]
+    tmp_path: Path, fake_commands: WriteFakeCommands, script: str, ports: list[int]
 ) -> None:
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    for name, body in {
-        "docker": DOCKER,
-        "curl": "exit 0",
-        "openssl": "exit 0",
-        "sleep": "exit 1",
-    }.items():
-        (bin_dir / name).write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
-        (bin_dir / name).chmod(0o755)
+    commands = fake_commands(
+        {"docker": DOCKER, "curl": "exit 0", "openssl": "exit 0", "sleep": "exit 1"}
+    )
     (tmp_path / "log").touch()
     bash = shutil.which("bash")
     assert bash is not None
     result = subprocess.run(
         [bash, str(ROOT / "deploy" / script), "test-server"],
-        env={"PATH": f"{bin_dir}:{os.environ['PATH']}", "STATE": str(tmp_path)},
+        env={"PATH": commands.path, "STATE": str(tmp_path)},
         capture_output=True,
         text=True,
         timeout=30,
