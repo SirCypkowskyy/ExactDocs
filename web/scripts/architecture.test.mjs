@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { analyze, isSource } from "./architecture.mjs";
+import policy from "./constants.json" with { type: "json" };
 
 function rules(body, path = "src/features/search/example.tsx") {
   return analyze({ [path]: body }).diagnostics.map((d) => d.rule);
@@ -127,4 +128,32 @@ it("checks authored helpers in test directories and excludes only test files and
       .map((path) => `web/${path}`)
       .sort(),
   );
+});
+
+it("reports a directory over the width limit once, counting only its own source files", () => {
+  const limit = policy.limits.MAX_MODULES;
+  const folder = (count, dir = "src/shared/wide") =>
+    Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [`${dir}/m${i}.ts`, `export const m${i} = 1;\n`]),
+    );
+  const widths = (files) =>
+    analyze(files)
+      .diagnostics.filter((d) => d.rule === "package-width")
+      .map(({ path, line, symbol, value }) => ({ path, line, symbol, value }));
+
+  expect(limit).toBe(9);
+  // At the limit, beside a subdirectory, a test, a spec and a generated file, none of which count.
+  const atLimit = {
+    ...folder(limit, "src/routes"),
+    ...folder(limit, "src/routes/nested"),
+    "src/routes/view.test.tsx": "",
+    "src/routes/view.spec.ts": "",
+    "src/routeTree.gen.ts": "",
+  };
+  expect(widths(atLimit)).toEqual([]);
+  expect(widths({ ...folder(limit + 1), ...folder(limit, "src/shared/wide/inner") })).toEqual([
+    { path: "web/src/shared/wide", line: 1, symbol: "modules", value: limit + 1 },
+  ]);
+  // Only the web client's sources: a script directory is not measured.
+  expect(widths(folder(limit + 1, "scripts"))).toEqual([]);
 });
