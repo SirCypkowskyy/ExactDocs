@@ -123,7 +123,6 @@ from exactdocs.ingestion.models._sources import (
     verify_webhook,
     webhook_provider,
 )
-from exactdocs.ingestion.models._unsplit import readme_summary
 
 __all__ = [
     "Access",
@@ -227,7 +226,6 @@ __all__ = [
     "plan_auto_imports",
     "plan_sources",
     "previous_version",
-    "readme_summary",
     "ref_tips",
     "resolve_ref",
     "route_push",
