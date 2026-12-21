@@ -3,13 +3,19 @@
 import pytest
 
 from archcheck import read_sources
-from archcheck.closed_sets import candidates, exception_key, listed_values, text_aliases
+from archcheck.closed_sets import (
+    candidates,
+    exception_key,
+    listed_values,
+    text_aliases,
+    text_tuples,
+)
 from archcheck.constants import DOCUMENTED_ENUM_EXCEPTIONS
 from test_source_policy import findings
 
 
-def enums(code: str, path: str = "ingestion/dtos.py") -> list[str]:
-    return [r.symbol for r in findings(code, path) if r.rule == "documented-enum"]
+def enums(code: str, path: str = "ingestion/dtos.py", **others: str) -> list[str]:
+    return [r.symbol for r in findings(code, path, **others) if r.rule == "documented-enum"]
 
 
 @pytest.mark.parametrize(
@@ -128,11 +134,11 @@ def test_an_exception_names_its_module_and_covers_no_namesake() -> None:
 
 def test_every_exception_still_matches_one_finding_in_the_source() -> None:
     modules = read_sources(exclude=frozenset())
-    aliases = text_aliases(modules)
+    aliases, tuples = text_aliases(modules), text_tuples(modules)
     found = [
         exception_key(module, symbol)
         for module in modules
-        for _, symbol, text in candidates(module, aliases)
+        for _, symbol, text in candidates(module, aliases, tuples)
         if listed_values(text)
     ]
     assert {key: found.count(key) for key in DOCUMENTED_ENUM_EXCEPTIONS} == dict.fromkeys(
@@ -295,3 +301,39 @@ def test_a_closed_set_documented_elsewhere_is_reported(code: str) -> None:
 @pytest.mark.parametrize("code", LIMITS.values(), ids=LIMITS.keys())
 def test_the_places_the_rule_documents_as_not_read(code: str) -> None:
     assert not enums(code)
+
+
+SORTS = (
+    'from typing import Final\nBASE: Final = ("ref", "kind")\nSORTS: Final = (*BASE, "origin")\n'
+)
+QUERY = (
+    "from pydantic import BaseModel, Field\n"
+    "from exactdocs.catalog.constants import SORTS\n"
+    "class Versions(BaseModel):\n"
+    "    sort: str | None = Field(\n"
+    "        default=None, description=f\"Sort by one of {', '.join(SORTS)}; prefix `-`.\"\n"
+    "    )\n"
+)
+
+
+def test_a_description_that_joins_a_constant_of_another_module_lists_its_values() -> None:
+    found = [
+        r
+        for r in findings(QUERY, "catalog/dtos.py", **{"catalog/constants.py": SORTS})
+        if r.rule == "documented-enum"
+    ]
+    assert [r.symbol for r in found] == ["Versions.sort"]
+    assert "documented as ref, kind, origin:" in found[0].message
+
+
+@pytest.mark.parametrize(
+    "constants",
+    [
+        pytest.param(SORTS + 'SORTS = ("a", "b")\n', id="a name bound two ways"),
+        pytest.param('SORTS = sorted(("ref", "kind"))\n', id="a constant built by a call"),
+        pytest.param('SORTS = {"ref", "kind"}\n', id="a set"),
+        pytest.param('SORTS = ("ref",)\n', id="a single value"),
+    ],
+)
+def test_the_joins_the_rule_documents_as_not_read(constants: str) -> None:
+    assert not enums(QUERY, "catalog/dtos.py", **{"catalog/constants.py": constants})

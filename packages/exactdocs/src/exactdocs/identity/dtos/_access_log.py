@@ -5,6 +5,8 @@ from typing import Annotated, Literal, Self
 
 from pydantic import (
     Field,
+    StringConstraints,
+    WithJsonSchema,
     field_validator,
 )
 
@@ -24,6 +26,7 @@ from exactdocs_kernel import (
     MAX_LIMIT,
     MAX_NAME,
     MAX_OFFSET,
+    sort_schema,
 )
 
 _Change = Literal[
@@ -35,6 +38,14 @@ _Change = Literal[
     "rule_added",
     "rule_removed",
 ]
+
+
+type AccessLogSort = Annotated[
+    str, StringConstraints(max_length=MAX_NAME), WithJsonSchema(sort_schema(ACCESS_LOG_SORT_FIELDS))
+]
+"""A sort of a library's access log as a request names it, by a field of
+``ACCESS_LOG_SORT_FIELDS``. The value stays the text that was sent, and the use case answers an
+unknown field with a 422."""
 
 
 class LibraryAccessLogQuery(Dto):
@@ -49,16 +60,15 @@ class LibraryAccessLogQuery(Dto):
     offset: Annotated[int, Field(ge=0, le=MAX_OFFSET)] | None = None
     """Jump to a page: skip this many matches, in the order and with the filters of the cursor
     walk. Not with `cursor`; the page's `next_cursor` goes on from it."""
-    sort: str | None = Field(
+    sort: AccessLogSort | None = Field(
         default=None,
-        max_length=MAX_NAME,
         description=(
-            f"Sort by one of {', '.join(ACCESS_LOG_SORT_FIELDS)}; prefix `-` for descending. "
+            "The sort field; prefix `-` for descending. "
             f"Default: `{ACCESS_LOG_DEFAULT_SORT}` (newest first). Ties go by the event's ID "
             "(the order it was recorded in), in the same direction. An unknown field is a 422."
         ),
     )
-    """The sort field; its schema description names ``ACCESS_LOG_SORT_FIELDS``."""
+    """The sort field; its schema lists each field of ``ACCESS_LOG_SORT_FIELDS``."""
     change: list[_Change] | None = Field(
         default=None, description="Only events of these changes; repeat for several."
     )
