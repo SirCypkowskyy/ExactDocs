@@ -621,6 +621,42 @@ describe("add library flow, review fixes", () => {
     expect(screen.getByLabelText("Library ID")).toHaveValue("/acme/other");
   });
 
+  it("confirms an add that finishes after the address was edited, and keeps the form", async () => {
+    let release: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    const { fetchMock } = serve();
+    const answer = fetchMock.getMockImplementation();
+    if (!answer) throw new Error("serve() installs a fetch implementation");
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/v1/libraries") && init?.method === "POST") await gate;
+      return answer(url, init);
+    });
+    renderAdd();
+    await addDefault();
+    expect(screen.getByRole("button", { name: "Adding" })).toBeInTheDocument();
+
+    const address = screen.getByLabelText("Repository address");
+    await userEvent.type(address, "x");
+    await userEvent.type(address, "{Backspace}");
+    await userEvent.click(screen.getByRole("button", { name: "Check repository" }));
+    await screen.findByLabelText("Library ID");
+    release();
+
+    const notice = await screen.findByRole("status", { name: "Added /acme/payments" });
+    expect(notice).toHaveTextContent("Importing main now.");
+    expect(within(notice).getByRole("link", { name: "Show its jobs" })).toHaveAttribute(
+      "href",
+      "/jobs?library=%2Facme%2Fpayments&version=main",
+    );
+    // The edited form stays: no import screen, the address and the new check are kept.
+    expect(screen.queryByRole("heading", { name: /^Imported \// })).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Repository address")).toHaveValue(URL_);
+    expect(screen.getByLabelText("Library ID")).toHaveValue("/acme/payments");
+    expect(screen.getByRole("button", { name: "Add library" })).toBeInTheDocument();
+  });
+
   it("forgets an old refusal when the address changes", async () => {
     serve({ create: () => err(409, "library_id_taken") });
     renderAdd();

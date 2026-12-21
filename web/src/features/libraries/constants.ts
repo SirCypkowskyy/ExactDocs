@@ -26,6 +26,10 @@ export const CURRENT_STEP: Record<AddPhase, number> = {
   failed: 3,
 };
 
+/** A link inside a sentence: underlined, with the focus ring on its own text. */
+export const inlineLink =
+  "rounded-sm underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
 export const fileCount = "font-normal text-muted-foreground tabular-nums";
 
 export const LIBRARY_SORTS = [

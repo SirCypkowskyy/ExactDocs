@@ -30,6 +30,7 @@ import {
   validateForm,
   validateUrl,
 } from "../model/add-library";
+import { AddedNotice, LibraryLink } from "./add-library-link";
 import { type AddPhase, AddSteps } from "./add-steps";
 import { ExtraVersions, PreviewPanel } from "./file-preview";
 import { AdvancedOptions } from "./file-selection";
@@ -224,21 +225,6 @@ function AddressStep({
       />
       <RepoFound checked={checked} />
     </div>
-  );
-}
-
-/** `/owner/repo` as a link to that library's page, named so it reads well out of context too. */
-function LibraryLink({ id }: { id: string }) {
-  const t = useMessages(addMessages).address;
-  const [owner = "", repo = ""] = id.slice(1).split("/");
-  return (
-    <Link
-      to="/libraries/$owner/$repo"
-      params={{ owner, repo }}
-      className="rounded-sm underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {t.openLibrary(id)}
-    </Link>
   );
 }
 
@@ -460,6 +446,8 @@ export function AddLibraryPage() {
   const [taken, setTaken] = useState<string>();
   const [pending, setPending] = useState(false);
   const [added, setAdded] = useState<AddedLibrary>();
+  /** An add that succeeded after the form was edited: confirmed without taking the form away. */
+  const [addedEarlier, setAddedEarlier] = useState<AddedLibrary>();
   const current = useRef(url);
   // Only the latest request may advance the form or release the lock.
   const run = useRef(0);
@@ -609,7 +597,7 @@ export function AddLibraryPage() {
         });
         const tags = preview.chosen([ref, result.ref]);
         if (tags.length) void older.queue(result.library_id, tags);
-      }
+      } else setAddedEarlier(result);
     } catch (error) {
       if (run.current === mine) {
         fail(explainAddError(error, ref, checked.credential?.kind, language));
@@ -637,6 +625,7 @@ export function AddLibraryPage() {
     setErrors({});
     setShowRuleErrors(false);
     setAdded(undefined);
+    setAddedEarlier(undefined);
     older.clear();
     preview.forget();
     focusAfterRender(() => document.getElementById("url"));
@@ -654,7 +643,11 @@ export function AddLibraryPage() {
         </ImportProgress>
       ) : (
         <form onSubmit={submit} noValidate className="flex flex-col gap-6">
-          <FormAlert id={ADD_ALERT_ID} message={problem?.message} link={problem?.link} />
+          {/* One child of the form's gap: each message brings its own space below. */}
+          <div>
+            <AddedNotice added={addedEarlier} />
+            <FormAlert id={ADD_ALERT_ID} message={problem?.message} link={problem?.link} />
+          </div>
           <AddressStep
             url={url}
             error={errors.url}
