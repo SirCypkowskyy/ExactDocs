@@ -1231,31 +1231,13 @@ class Job:
                 return self
             problem = FileProblem(path=path, code=code, reason=reason)
             return replace(self, problems=(*self.problems, problem), notes=self.notes + 1)
-        if len(self.problems) - self.notes < MAX_JOB_PROBLEMS:
-            return replace(
-                self, problems=(*self.problems, FileProblem(path=path, code=code, reason=reason))
-            )
-        # The marker is the last skip-sized entry; notes may have been appended after it.
-        marker = next(
-            (i for i, p in enumerate(self.problems) if p.code is ProblemCode.TRUNCATED), None
-        )
-        if marker is None:
-            problem = FileProblem(path="", code=ProblemCode.TRUNCATED, reason=_dropped_reason(1))
-            return replace(self, problems=(*self.problems, problem))
-        dropped = _dropped(self.problems[marker]) + 1
-        problems = list(self.problems)
-        problems[marker] = FileProblem(
-            path="", code=ProblemCode.TRUNCATED, reason=_dropped_reason(dropped)
-        )
-        return replace(self, problems=tuple(problems))
+        skip = FileProblem(path=path, code=code, reason=reason)
+        return replace(self, problems=capped(self.problems, skip, notes=self.notes))
 
     @property
     def skipped_count(self) -> int:
         """Files left out of the version, including the ones past the cap."""
-        return sum(
-            _dropped(p) if p.code is ProblemCode.TRUNCATED else p.code.is_skip
-            for p in self.problems
-        )
+        return skipped(self.problems)
 
     def succeeded(self, now: datetime) -> Self:
         """Mark the job as finished.
@@ -2208,6 +2190,48 @@ def _dropped(marker: FileProblem) -> int:
         The count its reason starts with.
     """
     return int(marker.reason.split()[0])
+
+
+def capped(
+    problems: tuple[FileProblem, ...], skip: FileProblem, *, notes: int
+) -> tuple[FileProblem, ...]:
+    """Add a skipped file to a job's problems, or count it once ``MAX_JOB_PROBLEMS`` are listed.
+
+    Past the cap, one ``truncated`` marker counts the skipped files that are not listed.
+
+    Args:
+        problems: The job's problems so far.
+        skip: The skipped file.
+        notes: How many of ``problems`` are notes on imported files, which do not count.
+
+    Returns:
+        The problems with the file listed or counted.
+    """
+    if len(problems) - notes < MAX_JOB_PROBLEMS:
+        return (*problems, skip)
+    # The marker is the last skip-sized entry; notes may have been appended after it.
+    marker = next((i for i, p in enumerate(problems) if p.code is ProblemCode.TRUNCATED), None)
+    if marker is None:
+        problem = FileProblem(path="", code=ProblemCode.TRUNCATED, reason=_dropped_reason(1))
+        return (*problems, problem)
+    dropped = _dropped(problems[marker]) + 1
+    listed = list(problems)
+    listed[marker] = FileProblem(
+        path="", code=ProblemCode.TRUNCATED, reason=_dropped_reason(dropped)
+    )
+    return tuple(listed)
+
+
+def skipped(problems: tuple[FileProblem, ...]) -> int:
+    """Count the files a job left out of the version, including the ones past the cap.
+
+    Args:
+        problems: The job's problems.
+
+    Returns:
+        How many files were skipped.
+    """
+    return sum(_dropped(p) if p.code is ProblemCode.TRUNCATED else p.code.is_skip for p in problems)
 
 
 """Skipped files a job lists; the rest are only counted in a last entry."""
