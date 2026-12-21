@@ -183,7 +183,7 @@ Each adapter is a module in `retrieval/adapters/driven/`.
     - One process per file; a second is refused at open
       ([Configuration](../configuration/index-backends/duckdb.md)).
 
-??? info "`elasticsearch` and `opensearch`: `elasticsearch_index.py`, `opensearch_index.py` over `elastic_index.py`"
+??? info "`elasticsearch` and `opensearch`: `elasticsearch_index.py`, `opensearch_index.py` over the `elastic_index` package"
 
     See [Elasticsearch and OpenSearch](#elasticsearch-and-opensearch) below and
     [Configuration](../configuration/index-backends/elasticsearch.md).
@@ -272,8 +272,10 @@ come from the environment or `*_file` options.
 
 Elasticsearch and OpenSearch (#354) answer the same REST API for everything ExactDocs asks, so:
 
-- `elastic_index.py` builds the requests and reads the answers once, behind an `Engine` (one request
-  in, its JSON out) that each engine's module implements with its client;
+- the `elastic_index` package builds the requests and reads the answers once, behind an `Engine`
+  (one request in, its JSON out) that each engine's module implements with its client: the options
+  (`_options`, `_parsing`), the request bodies (`_requests`), the connection (`_cluster`), and the
+  search and vector backends (`_search`, `_vectors`);
 - where the engines differ (the vector field, the kNN query, the hybrid query), the engine's name
   decides;
 - it imports neither client.
