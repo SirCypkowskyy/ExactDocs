@@ -14,8 +14,7 @@ What goes where:
   one caller.
 - ``bridges/``: adapters that connect one domain's driven port to another domain's driving port.
 - ``connections/``: the set of bridges one domain is built with, made from the modules of the
-  domains it asks. It also holds ``_library_texts``, a bridge that cannot be filed under
-  ``bridges/`` yet (its docstring says why).
+  domains it asks.
 - ``operations/``: use cases that need two domains, built on the driving ports of both.
 - ``access/``: who may do what: callers, library roles, sign-in and MCP OAuth.
 - ``secrets/``: the instance's secret key and what is sealed or derived with it.

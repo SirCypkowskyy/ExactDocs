@@ -8,6 +8,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from fake_commands import WriteFakeCommands
+
 ROOT = Path(__file__).resolve().parents[4]
 HOOK = ROOT / "deploy" / "runners" / "job-started.sh"
 DF = """if [ "$*" = "--output=pcent /" ]; then printf 'Use%%\\n %s%%\\n' "$(cat "$STATE/pcent")"
@@ -24,18 +26,17 @@ UV_PRUNE = [
 ALL = ["docker builder prune -af", "docker image prune -af"]
 
 
-def _write(path: Path, body: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(f"#!/bin/sh\n{body}\n", encoding="utf-8")
-    path.chmod(0o755)
-
-
-def _run(tmp_path: Path, pcent: int, drop_after: str = "", uv: bool = True) -> list[str]:
-    bin_dir, home, tools = tmp_path / "bin", tmp_path / "home", tmp_path / "tool"
-    for name, body in {"df": DF, "docker": DOCKER, "runuser": RUNUSER}.items():
-        _write(bin_dir / name, body)
+def _run(
+    tmp_path: Path,
+    fake_commands: WriteFakeCommands,
+    pcent: int,
+    drop_after: str = "",
+    uv: bool = True,
+) -> list[str]:
+    home, tools = tmp_path / "home", tmp_path / "tool"
+    commands = fake_commands({"df": DF, "docker": DOCKER, "runuser": RUNUSER}, rest="/usr/bin:/bin")
     if uv:  # where setup-uv puts it, off PATH
-        _write(tools / "uv" / "0.1.0" / "aarch64" / "uv", UV)
+        fake_commands({"uv": UV}, directory=tools / "uv" / "0.1.0" / "aarch64")
     (home / ".cache" / "uv").mkdir(parents=True)
     (home / ".cache" / "trivy").mkdir(parents=True)
     (tmp_path / "pcent").write_text(str(pcent), encoding="utf-8")
@@ -45,7 +46,7 @@ def _run(tmp_path: Path, pcent: int, drop_after: str = "", uv: bool = True) -> l
     result = subprocess.run(
         [bash, str(HOOK)],
         env={
-            "PATH": f"{bin_dir}:/usr/bin:/bin",
+            "PATH": commands.path,
             "STATE": str(tmp_path),
             "DROP_AFTER": drop_after,
             "RUNNER_HOME": str(home),
@@ -61,21 +62,29 @@ def _run(tmp_path: Path, pcent: int, drop_after: str = "", uv: bool = True) -> l
     return [line for line in log.splitlines() if not line.startswith(("docker ps", "docker vol"))]
 
 
-def test_below_the_threshold_nothing_is_pruned(tmp_path: Path) -> None:
-    assert _run(tmp_path, 79) == []
+def test_below_the_threshold_nothing_is_pruned(
+    tmp_path: Path, fake_commands: WriteFakeCommands
+) -> None:
+    assert _run(tmp_path, fake_commands, 79) == []
     assert (tmp_path / "home" / ".cache" / "trivy").exists()
 
 
-def test_the_age_based_pass_and_uv_prune_can_be_enough(tmp_path: Path) -> None:
-    assert _run(tmp_path, 85, drop_after=AGED[0]) == [*AGED, *UV_PRUNE]
+def test_the_age_based_pass_and_uv_prune_can_be_enough(
+    tmp_path: Path, fake_commands: WriteFakeCommands
+) -> None:
+    assert _run(tmp_path, fake_commands, 85, drop_after=AGED[0]) == [*AGED, *UV_PRUNE]
     assert (tmp_path / "home" / ".cache" / "trivy").exists()
 
 
-def test_a_disk_still_full_loses_all_unused_images_and_the_trivy_cache(tmp_path: Path) -> None:
-    assert _run(tmp_path, 85) == [*AGED, *UV_PRUNE, *ALL]
+def test_a_disk_still_full_loses_all_unused_images_and_the_trivy_cache(
+    tmp_path: Path, fake_commands: WriteFakeCommands
+) -> None:
+    assert _run(tmp_path, fake_commands, 85) == [*AGED, *UV_PRUNE, *ALL]
     assert not (tmp_path / "home" / ".cache" / "trivy").exists()
 
 
-def test_without_uv_the_uv_cache_is_removed(tmp_path: Path) -> None:
-    assert _run(tmp_path, 85, drop_after=AGED[0], uv=False) == AGED
+def test_without_uv_the_uv_cache_is_removed(
+    tmp_path: Path, fake_commands: WriteFakeCommands
+) -> None:
+    assert _run(tmp_path, fake_commands, 85, drop_after=AGED[0], uv=False) == AGED
     assert not (tmp_path / "home" / ".cache" / "uv").exists()

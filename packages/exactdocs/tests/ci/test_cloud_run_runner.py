@@ -19,6 +19,8 @@ from typing import Any
 import pytest
 import yaml
 
+from fake_commands import WriteFakeCommands
+
 ROOT = Path(__file__).resolve().parents[4]
 SOURCES = ROOT / "deploy" / "runners" / "cloudrun"
 
@@ -305,9 +307,10 @@ def test_a_run_that_already_finished_is_not_an_error(monkeypatch: pytest.MonkeyP
 ENTRYPOINT = SOURCES / "runner" / "entrypoint.sh"
 
 
-def _entrypoint(tmp_path: Path, run_sh: str, **env: str) -> subprocess.CompletedProcess[str]:
-    (tmp_path / "run.sh").write_text("#!/bin/sh\n" + run_sh, encoding="utf-8")
-    (tmp_path / "run.sh").chmod(0o755)
+def _entrypoint(
+    tmp_path: Path, fake_commands: WriteFakeCommands, run_sh: str, **env: str
+) -> subprocess.CompletedProcess[str]:
+    fake_commands({"run.sh": run_sh}, directory=tmp_path)  # the runner's own, not on PATH
     return subprocess.run(
         ["/bin/sh", str(ENTRYPOINT)],
         env={
@@ -323,25 +326,35 @@ def _entrypoint(tmp_path: Path, run_sh: str, **env: str) -> subprocess.Completed
     )
 
 
-def test_the_runner_needs_its_configuration(tmp_path: Path) -> None:
-    result = _entrypoint(tmp_path, "exit 0\n")
+def test_the_runner_needs_its_configuration(
+    tmp_path: Path, fake_commands: WriteFakeCommands
+) -> None:
+    result = _entrypoint(tmp_path, fake_commands, "exit 0\n")
     assert result.returncode == 2
     assert "JIT_CONFIG is not set" in result.stderr
 
 
-def test_the_runner_runs_one_job_and_exits_with_its_status(tmp_path: Path) -> None:
+def test_the_runner_runs_one_job_and_exits_with_its_status(
+    tmp_path: Path, fake_commands: WriteFakeCommands
+) -> None:
     run_sh = (
         'echo "args: $*"; echo "env: ${JIT_CONFIG:-unset}"\n'
         "mkdir -p _diag && touch _diag/Worker_1.log && sleep 2 && exit 3\n"
     )
-    result = _entrypoint(tmp_path, run_sh, JIT_CONFIG="the-config", RUNNER_IDLE_TIMEOUT="1")
+    result = _entrypoint(
+        tmp_path, fake_commands, run_sh, JIT_CONFIG="the-config", RUNNER_IDLE_TIMEOUT="1"
+    )
     assert result.returncode == 3
     assert "args: --jitconfig the-config" in result.stdout
     assert "env: unset" in result.stdout  # the job's steps do not inherit it
 
 
-def test_a_runner_that_gets_no_job_stops_after_the_idle_timeout(tmp_path: Path) -> None:
-    result = _entrypoint(tmp_path, "exec sleep 50\n", JIT_CONFIG="c", RUNNER_IDLE_TIMEOUT="2")
+def test_a_runner_that_gets_no_job_stops_after_the_idle_timeout(
+    tmp_path: Path, fake_commands: WriteFakeCommands
+) -> None:
+    result = _entrypoint(
+        tmp_path, fake_commands, "exec sleep 50\n", JIT_CONFIG="c", RUNNER_IDLE_TIMEOUT="2"
+    )
     assert result.returncode == 0
     assert "No job reached this runner within 2s" in result.stderr
 
