@@ -269,11 +269,11 @@ class PreviewRepositoryUseCase:
         paths = await self.tree.list_files(
             repository,
             resolved.commit_sha,
-            refs=_full_refs(resolved.kind, resolved.name),
+            refs=full_refs(resolved.kind, resolved.name),
             credential=credential,
         )
-        context7 = await _fetch_context7(self.tree, repository, resolved, credential)
-        selection = _prefilled(selection, context7)
+        context7 = await fetch_context7(self.tree, repository, resolved, credential)
+        selection = prefilled(selection, context7)
         matching = sorted(path for path in paths if selection.selects(path))
         return RepositoryPreview(
             ref=resolved.name,
@@ -284,12 +284,12 @@ class PreviewRepositoryUseCase:
             truncated=len(matching) > MAX_PREVIEW_FILES,
             include_paths=list(selection.include),
             exclude_paths=list(selection.exclude),
-            context7=_context7_out(context7),
+            context7=context7_out(context7),
             context7_warning=context7.warning,
         )
 
 
-def _prefilled(selection: PathSelection, context7: Context7Read) -> PathSelection:
+def prefilled(selection: PathSelection, context7: Context7Read) -> PathSelection:
     """Keep the paths a user sent; without any, take those of ``context7.json`` (LIB-06).
 
     Args:
@@ -304,7 +304,7 @@ def _prefilled(selection: PathSelection, context7: Context7Read) -> PathSelectio
     return context7.config.selection or selection
 
 
-def _context7_out(context7: Context7Read) -> Context7Out | None:
+def context7_out(context7: Context7Read) -> Context7Out | None:
     """Map a usable ``context7.json`` to the boundary.
 
     Args:
@@ -376,11 +376,11 @@ class AddLibraryUseCase:
         prefill = command.context7_paths is not False and not (
             selection.include or selection.exclude
         )
-        context7 = await _fetch_context7(
+        context7 = await fetch_context7(
             self.tree, repository, resolved, credential, busy_raises=prefill
         )
         if prefill:
-            selection = _prefilled(selection, context7)
+            selection = prefilled(selection, context7)
         created = await self.libraries.add(
             NewLibrary(
                 library_id=library_id,
@@ -394,7 +394,7 @@ class AddLibraryUseCase:
             )
         )
         try:
-            await _store_credential(
+            await store_credential(
                 self.vault, self.access, created, repository.credential_scope, credential
             )
             job = await enqueue_import(self.enqueue_job, created, resolved)
@@ -411,13 +411,13 @@ class AddLibraryUseCase:
             update={
                 "include_paths": list(selection.include),
                 "exclude_paths": list(selection.exclude),
-                "context7": _context7_out(context7),
+                "context7": context7_out(context7),
                 "context7_warning": context7.warning,
             }
         )
 
 
-async def _store_credential(
+async def store_credential(
     vault: CredentialVault,
     access: AccessPolicy,
     library: str,
@@ -541,7 +541,7 @@ class ImportVersionUseCase:
         # Unreadable or for another host: CredentialsRequiredError fails the job.
         credential = await self.vault.load(job.library, source.url.credential_scope)
         # A job queued without a kind is imported as a bare commit: the SHA is what is fetched.
-        refs = _full_refs(job.ref_kind or RefKind.COMMIT, job.version)
+        refs = full_refs(job.ref_kind or RefKind.COMMIT, job.version)
         step = self.checkpoints.step
         # A step of its own: a resumed import cuts and labels its chunks with the config its
         # first run read, even if the library's chunking was edited in between.
@@ -670,7 +670,7 @@ class ImportVersionUseCase:
                 job.commit_sha,
                 candidates,
                 max_bytes=MAX_LOGO_BYTES,
-                refs=_full_refs(job.ref_kind or RefKind.COMMIT, job.version),
+                refs=full_refs(job.ref_kind or RefKind.COMMIT, job.version),
                 credential=credential,
             )
             logo = await asyncio.to_thread(pick_logo, candidates, found)
@@ -766,7 +766,7 @@ class ImportVersionUseCase:
                     source.url,
                     before.commit_sha,
                     job.commit_sha,
-                    refs=[*refs, *_full_refs(before.kind, before.ref)],
+                    refs=[*refs, *full_refs(before.kind, before.ref)],
                     credential=credential,
                 ),
                 None,
@@ -828,7 +828,7 @@ class ImportVersionUseCase:
                     source.url,
                     job.commit_sha,
                     version.commit_sha,
-                    refs=[*_full_refs(version.kind, version.ref), *refs],
+                    refs=[*full_refs(version.kind, version.ref), *refs],
                     credential=credential,
                 ),
                 None,
@@ -993,7 +993,7 @@ class ImportVersionUseCase:
                 job.commit_sha,
                 wanted,
                 max_bytes=MAX_INSTRUCTION_FILE_BYTES,
-                refs=_full_refs(job.ref_kind or RefKind.COMMIT, job.version),
+                refs=full_refs(job.ref_kind or RefKind.COMMIT, job.version),
                 credential=credential,
             )
         except DomainError as error:  # expected: unreachable, auth, ...
@@ -1032,7 +1032,7 @@ class ImportVersionUseCase:
         if not (taken.absent and job.commit_sha and job.version):
             outside.absent = list(taken.absent)
             return outside
-        refs = _full_refs(job.ref_kind or RefKind.COMMIT, job.version)
+        refs = full_refs(job.ref_kind or RefKind.COMMIT, job.version)
         size = OUTSIDE_IMAGES_BATCH
         pending = [taken.absent[i : i + size] for i in range(0, len(taken.absent), size)]
         fits = False  # a fetch of no file passed the fetch limits
@@ -1365,7 +1365,7 @@ async def _same[T](value: T) -> T:
     return value
 
 
-def _full_refs(kind: RefKind, name: str) -> list[str]:
+def full_refs(kind: RefKind, name: str) -> list[str]:
     """Name the full ref a server may be asked for instead of a bare SHA.
 
     Args:
@@ -1504,7 +1504,7 @@ def _context7(folder: Path) -> Context7Read:
         return Context7Read(warning=str(InvalidContext7Error("it could not be read")))
 
 
-async def _fetch_context7(
+async def fetch_context7(
     tree: RepositoryTree | None,
     repository: RepositoryUrl,
     resolved: ResolvedRef,
@@ -1540,7 +1540,7 @@ async def _fetch_context7(
             resolved.commit_sha,
             CONTEXT7_FILE,
             max_bytes=CONTEXT7_MAX_BYTES,
-            refs=_full_refs(resolved.kind, resolved.name),
+            refs=full_refs(resolved.kind, resolved.name),
             credential=credential,
         )
     except PreviewBusyError:
