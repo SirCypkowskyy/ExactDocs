@@ -246,18 +246,9 @@ packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	module-size	lines	12
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	single-importer	add_error_handlers	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	single-importer	error_responses	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	single-importer	v1_openapi	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	builder-tuple	LenientArguments.normalized	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	builder-tuple	_range	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	builder-tuple	clamped	5
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	class-helper	_blank	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	class-helper	_range	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	class-helper	_type_of	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	class-helper	clamped	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	class-helper	noted	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	class-helper	unknown_arguments	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	class-helper	with_notes	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	documented-enum	LenientArguments._library.name	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	module-size	lines	8
+packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments/_middleware.py	builder-tuple	LenientArguments.normalized	1	packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py
+packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments/_values.py	builder-tuple	_range	1	packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py
+packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments/_values.py	builder-tuple	clamped	5	packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py
 packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	class-helper	counted	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	class-helper	flushing	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	extra-class	CountedPorts	1
