@@ -71,26 +71,6 @@ from pathlib import Path
 from typing import Never, Self
 from urllib.parse import urlsplit
 
-from exactdocs.ingestion.constants import (
-    ALLOWED_PROTOCOLS,
-    FETCH_TIMEOUT_SECONDS,
-    MAX_FETCH_BYTES,
-    MAX_FETCH_FILES,
-    MAX_FETCHES,
-    MAX_PREVIEWS,
-    MAX_PROCESSES,
-    MAX_RENAMES,
-    MAX_SIMILARITY,
-    MAX_STDERR,
-    MAX_STDOUT,
-    MAX_TREE_LISTING_BYTES,
-    PREVIEW_WAIT_SECONDS,
-    RENAME_LIMIT,
-    RENAME_TIMEOUT_SECONDS,
-    STALE_MARGIN_SECONDS,
-    TIMEOUT_SECONDS,
-    WATCH_SECONDS,
-)
 from exactdocs.ingestion.constants._git import (
     _ARTICLE_PATHSPEC,
     _ASKPASS,
@@ -129,7 +109,24 @@ from exactdocs.ingestion.constants._git import (
     _SYMREF,
     _TOO_BIG,
     _UNABLE_TO_ACCESS,
+    ALLOWED_PROTOCOLS,
+    FETCH_TIMEOUT_SECONDS,
+    MAX_FETCH_BYTES,
+    MAX_FETCH_FILES,
+    MAX_FETCHES,
+    MAX_PREVIEWS,
+    MAX_PROCESSES,
+    MAX_STDERR,
+    MAX_STDOUT,
+    MAX_TREE_LISTING_BYTES,
+    PREVIEW_WAIT_SECONDS,
+    RENAME_LIMIT,
+    RENAME_TIMEOUT_SECONDS,
+    STALE_MARGIN_SECONDS,
+    TIMEOUT_SECONDS,
+    WATCH_SECONDS,
 )
+from exactdocs.ingestion.constants._models import MAX_RENAMES, MAX_SIMILARITY
 from exactdocs.ingestion.errors import (
     CommitUnavailableError,
     FilesOverBudgetError,

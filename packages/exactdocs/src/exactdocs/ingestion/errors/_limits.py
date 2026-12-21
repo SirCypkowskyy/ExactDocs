@@ -1,6 +1,6 @@
 """Errors about size: what a fetch, a preview or an import may bring in, and a busy preview."""
 
-from exactdocs.ingestion.constants import (
+from exactdocs.ingestion.constants._git import (
     FETCH_BYTES_SETTING,
     FETCH_FILES_SETTING,
     TREE_LISTING_SETTING,
