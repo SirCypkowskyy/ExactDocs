@@ -34,6 +34,15 @@ The fast checks are the parallel jobs of `ci.yml`:
 *Python (ruff, ty, pytest, behave)* is the check branch protection requires. The coverage total is
 in the job summary, and the data in the `python-reports` artifact.
 
+No fast check builds the image, and ty reads only `packages/`. So the pytest suite reads every
+file under `deploy/`, the workflows and the `justfile` for the ExactDocs modules they import by
+name (a `python -c` one-liner, a script, `python -m`). It imports each one and checks that it has
+the names taken from it. It also checks that the commands the Dockerfile runs (`exactdocs models
+pull`, the default `serve`) are registered
+(`packages/exactdocs/tests/ci/test_deploy_references.py`, #929). A move that misses one of these
+names fails the pull request instead of the release's image build. Anything else a `RUN` step
+does still shows up only when the image is built.
+
 Every pull request also runs `audit.yml` (#784), on GitHub-hosted runners:
 
 | Job | What it runs |
