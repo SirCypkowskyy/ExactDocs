@@ -329,7 +329,7 @@ from exactdocs_kernel import (
 log = logging.getLogger(__name__)
 
 
-async def _nobody() -> Person | None:
+async def nobody() -> Person | None:
     """The default ``Requester``: no person asks (the command line, a test).
 
     Returns:
@@ -380,7 +380,7 @@ class EnqueueJobUseCase:
     """What runs each job kind; a kind not in it is refused."""
     runner: JobRunner
     """What runs queued jobs."""
-    requester: Requester = field(default_factory=lambda: _nobody)
+    requester: Requester = field(default_factory=lambda: nobody)
     """Names the person whose request queues the job; an ``auto`` job names nobody."""
 
     async def __call__(self, command: EnqueueJobCommand) -> JobSummary:
@@ -398,7 +398,7 @@ class EnqueueJobUseCase:
         if command.kind not in JobKind or (kind := JobKind(command.kind)) not in self.handlers:
             raise UnknownJobKindError(command.kind)
         job = Job.queued(
-            job_id=_new_job_id(),
+            job_id=new_job_id(),
             kind=kind,
             library=command.library,
             version=command.version,
@@ -413,7 +413,7 @@ class EnqueueJobUseCase:
         return JobSummary.from_model(job)
 
 
-def _new_job_id() -> JobId:
+def new_job_id() -> JobId:
     """Make a job ID.
 
     Returns:
@@ -447,7 +447,7 @@ class GetJobUseCase:
         if job is None or not await self.access.allows(job.library, Access.READ):
             raise JobNotFoundError(query.job_id)
         return JobSummary.from_model(
-            job, cancellable=job.id in await _cancellable(self.access, [job])
+            job, cancellable=job.id in await cancellable_ids(self.access, [job])
         )
 
 
@@ -493,7 +493,7 @@ class CancelJobUseCase:
         return JobSummary.from_model(after)
 
 
-async def _cancellable(access: AccessPolicy, jobs: Sequence[Job]) -> set[str]:
+async def cancellable_ids(access: AccessPolicy, jobs: Sequence[Job]) -> set[str]:
     """Return the IDs of the jobs the caller may cancel now.
 
     Only unfinished jobs nobody cancelled yet count, and the library roles are asked once per
@@ -548,7 +548,7 @@ class GetLibraryAccessUseCase:
         return LibraryAccess(private=await self.vault.has(library))
 
 
-async def _job_page(
+async def job_page(
     jobs: JobRepository,
     access: AccessPolicy,
     query: JobListQuery,
@@ -594,7 +594,7 @@ async def _job_page(
             ),
             total=await jobs.count(job_filter),
         ),
-        cancellable=await _cancellable(access, page),
+        cancellable=await cancellable_ids(access, page),
     )
 
 
@@ -636,7 +636,7 @@ class ListLibraryJobsUseCase:
             The page, the cursor of the next one when there is one, and the count of every match.
         """
         await require_role(self.access, query.library, Access.READ)
-        return await _job_page(self.jobs, self.access, query, frozenset({query.library}))
+        return await job_page(self.jobs, self.access, query, frozenset({query.library}))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -665,7 +665,7 @@ class ListJobsUseCase:
             if query.library is None or library.casefold() == query.library.casefold()
         ]
         readable = await self.access.readable(stored)
-        return await _job_page(
+        return await job_page(
             self.jobs,
             self.access,
             query,
@@ -693,7 +693,7 @@ class ListLatestJobsUseCase:
         latest = [job for job in await self.jobs.list_latest() if job.kind in IMPORT_KINDS]
         readable = await self.access.readable([job.library for job in latest])
         shown = [job for job in latest if job.library.casefold() in readable]
-        cancellable = await _cancellable(self.access, shown)
+        cancellable = await cancellable_ids(self.access, shown)
         return LatestJobs(
             jobs=[LatestJob.from_model(job, cancellable=job.id in cancellable) for job in shown]
         )
@@ -826,7 +826,7 @@ class RecoverJobsUseCase:
                     await self.jobs.save(job.cancelled(self.clock.now()))
                 else:
                     await self.jobs.save(job.requeued())
-        await _submit_queued(self.jobs, self.runner, resuming)
+        await submit_queued(self.jobs, self.runner, resuming)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -840,10 +840,10 @@ class SubmitQueuedJobsUseCase:
 
     async def __call__(self) -> None:
         """Submit every queued job, oldest first: one the runner did not take when queued runs."""
-        await _submit_queued(self.jobs, self.runner, ())
+        await submit_queued(self.jobs, self.runner, ())
 
 
-async def _submit_queued(jobs: JobRepository, runner: JobRunner, skip: Collection[str]) -> None:
+async def submit_queued(jobs: JobRepository, runner: JobRunner, skip: Collection[str]) -> None:
     """Hand every queued job to the runner, oldest first.
 
     Args:
@@ -1386,7 +1386,7 @@ class SyncLibraryUseCase:
     """Where the library's credential is kept."""
     access: AccessPolicy
     """Decides what the caller may do with the library."""
-    requester: Requester = field(default_factory=lambda: _nobody)
+    requester: Requester = field(default_factory=lambda: nobody)
     """Names the person whose request the sync serves; the jobs it records name them."""
 
     async def __call__(
@@ -4360,7 +4360,7 @@ class EmbeddingQueue:
             if version.ref in waiting[version.library]:
                 continue
             job = Job.queued(
-                job_id=_new_job_id(),
+                job_id=new_job_id(),
                 kind=JobKind.EMBED,
                 library=version.library,
                 version=version.ref,
@@ -4974,7 +4974,7 @@ class DisableWebhookUseCase:
         return WebhookOut.disabled(library)
 
 
-def _dummy_secret() -> str:
+def dummy_secret() -> str:
     """Make the key an unknown library's delivery is checked against, so it costs one HMAC.
 
     Returns:
@@ -5007,7 +5007,7 @@ class ReceiveWebhookUseCase:
     """Queues the ``push`` jobs."""
     clock: Clock
     """Tells the time a delivery is received."""
-    _dummy: str = field(default_factory=_dummy_secret, repr=False)
+    _dummy: str = field(default_factory=dummy_secret, repr=False)
     """Checked against when the library has no secret, so every refusal takes one HMAC."""
 
     async def __call__(self, command: ReceiveWebhookCommand) -> WebhookReceipt:
