@@ -1,11 +1,15 @@
 """The tag filter of the entries list, written for each database dialect."""
 
 import json
+from typing import Literal
 
 from sqlalchemy import text
 from sqlalchemy.sql.elements import TextClause
 
 from exactdocs.catalog.models import TagMatch, TagSelection
+
+type TagDialect = Literal["sqlite", "postgresql"]
+"""A database the tag filter is written for, by SQLAlchemy's name for its dialect."""
 
 # ponytail: a correlated json_each per row of the manifest, so a sparse tag on a huge manifest
 # scans it all; upgrade to a catalog_manifest_entry_tags(manifest_id, tag, path) side table.
@@ -32,12 +36,30 @@ _has_all_tags = {
 }
 
 
-def tag_condition(selection: TagSelection, dialect: str) -> TextClause:
+def tag_dialect(name: str) -> TagDialect:
+    """Name the dialect to write the tag filter in, for an engine's dialect name.
+
+    Args:
+        name: The engine's dialect name.
+
+    Returns:
+        The same name, as a dialect the filter is written for.
+
+    Raises:
+        ValueError: The catalog has no tag filter for this database.
+    """
+    match name:
+        case "sqlite" | "postgresql":
+            return name
+    raise ValueError(name)
+
+
+def tag_condition(selection: TagSelection, dialect: TagDialect) -> TextClause:
     """Match the tags JSON list of the entry against the filter's, inside the database.
 
     Args:
         selection: The tags wanted and how they must match.
-        dialect: ``sqlite`` or ``postgresql``.
+        dialect: The database the condition runs in.
 
     Returns:
         The condition, with the wanted tags bound.

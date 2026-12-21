@@ -8,7 +8,6 @@ packages/exactdocs/src/exactdocs/catalog/adapters/driven/memory.py	extra-class	I
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/memory.py	extra-class	InMemoryManifestRepository	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/memory.py	extra-class	InMemoryStoredArticles	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/memory.py	module-size	lines	657
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite/_tags.py	documented-enum	tag_condition.dialect	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite/_unsplit.py	extra-class	SqliteArticleCounts	1	packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite/_unsplit.py	extra-class	SqliteArticleTitles	1	packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite/_unsplit.py	extra-class	SqliteEntrySearch	1	packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py

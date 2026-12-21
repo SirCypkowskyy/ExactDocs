@@ -63,7 +63,7 @@ from exactdocs.catalog.adapters.driven.sqlite._tables import (
     manifests,
     manual_tags,
 )
-from exactdocs.catalog.adapters.driven.sqlite._tags import tag_condition
+from exactdocs.catalog.adapters.driven.sqlite._tags import tag_condition, tag_dialect
 from exactdocs.catalog.constants import _FILES_PER_QUERY, _PATHS_PER_QUERY
 from exactdocs.catalog.errors import (
     LibraryAlreadyExistsError,
@@ -844,7 +844,7 @@ class SqliteManifestRepository:
                 or_(path == prefix, and_(path >= f"{prefix}/", path < f"{prefix}0"))
             )
         if tags.tags:
-            query = query.where(tag_condition(tags, self.engine.dialect.name))
+            query = query.where(tag_condition(tags, tag_dialect(self.engine.dialect.name)))
         if after is not None:
             query = query.where(path > after)
         async with self.engine.connect() as connection:
@@ -1190,7 +1190,7 @@ class SqliteEntrySearch:
                 or_(path == prefix, and_(path >= f"{prefix}/", path < f"{prefix}0"))
             )
         if tags.tags:
-            query = query.where(tag_condition(tags, self.engine.dialect.name))
+            query = query.where(tag_condition(tags, tag_dialect(self.engine.dialect.name)))
         if text:
             pattern = like_pattern(text)
             query = query.where(
