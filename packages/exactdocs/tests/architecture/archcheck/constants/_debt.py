@@ -46,7 +46,6 @@ ADOPTED: Final[Path] = DEBT.with_name("adopted")
 """One file per rule added after the ratchet, named after the rule, with the rows it found first."""
 ADOPTABLE_RULES: Final[frozenset[str]] = frozenset(
     {
-        Rule.BUILDER_TUPLE,
         Rule.BUILDER_ORIGINS,
         Rule.PACKAGE_WIDTH,
         Rule.MODULE_FAMILY,
@@ -64,5 +63,3 @@ RELEASE_BRANCH: Final[str] = "origin/main"
 DIRECTORY_RULES: Final[frozenset[str]] = frozenset({Rule.PACKAGE_WIDTH, Rule.MODULE_FAMILY})
 """Rules whose row sits on ``<dir>/__init__.py`` and counts the directory's other files. Such a
 row stays with its directory: moving the ``__init__.py`` moves no allowance."""
-ADOPTED_TUPLES: Final[Path] = ADOPTED / "builder-tuple.tsv"
-"""Rows reviewed when the rule in the file name was added (#869). A base without it predates it."""
