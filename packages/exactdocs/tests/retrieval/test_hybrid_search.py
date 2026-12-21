@@ -37,6 +37,7 @@ from exactdocs.retrieval.dtos import (
     SearchDocsResult,
 )
 from exactdocs.retrieval.errors import EmbeddingFailedError, ProviderUnsupportedError
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import (
     BackendHit,
     BudgetLimit,
@@ -766,8 +767,12 @@ async def test_a_key_that_cannot_be_opened_answers_bm25_and_logs_only_the_class(
     assert "RetryPolicy" not in message  # nor the query
 
 
-@pytest.mark.parametrize("scope_kind", ["embedding", "instance", "library"])
-async def test_a_used_up_budget_answers_bm25_without_embedding_the_query(scope_kind: str) -> None:
+@pytest.mark.parametrize(
+    "scope_kind", [SpendScope.EMBEDDING, SpendScope.INSTANCE, SpendScope.LIBRARY]
+)
+async def test_a_used_up_budget_answers_bm25_without_embedding_the_query(
+    scope_kind: SpendScope,
+) -> None:
     limit = BudgetLimit(scope_kind=scope_kind, window=SpendWindow.DAY, tokens=10_000)
     world = await _embedded_world(budgets=Budgets(limits=(limit,)))
     scope_id = LIB if scope_kind == "library" else ""
@@ -793,10 +798,10 @@ async def test_a_used_up_budget_answers_bm25_without_embedding_the_query(scope_k
 async def test_a_local_query_embedding_runs_under_a_used_up_token_budget() -> None:
     # #284: local models cost nothing, so their tokens are recorded but count toward no token
     # budget, and a budget paid calls used up never refuses a local query embedding (or job).
-    limit = BudgetLimit(scope_kind="instance", window=SpendWindow.DAY, tokens=10_000)
+    limit = BudgetLimit(scope_kind=SpendScope.INSTANCE, window=SpendWindow.DAY, tokens=10_000)
     world = _world(budgets=Budgets(limits=(limit,)), local=True)
     used = SpendEntry(
-        scope_kind="instance",
+        scope_kind=SpendScope.INSTANCE,
         scope_id="",
         window=SpendWindow.DAY,
         window_start=T0.date(),
@@ -821,7 +826,7 @@ async def test_a_local_query_embedding_runs_under_a_used_up_token_budget() -> No
 
 
 async def test_a_budget_not_reached_lets_the_query_be_embedded() -> None:
-    limit = BudgetLimit(scope_kind="instance", window=SpendWindow.DAY, tokens=1_000_000)
+    limit = BudgetLimit(scope_kind=SpendScope.INSTANCE, window=SpendWindow.DAY, tokens=1_000_000)
     world = await _embedded_world(budgets=Budgets(limits=(limit,)))
 
     result = await _search(world, "RetryPolicy")

@@ -6,11 +6,9 @@ from datetime import date, datetime
 
 from exactdocs.retrieval.constants._spending import (
     SPEND_INSTANCE_ID,
-    SPEND_SCOPE_EMBEDDING,
-    SPEND_SCOPE_INSTANCE,
-    SPEND_SCOPE_LIBRARY,
 )
 from exactdocs.retrieval.dtos import AiUsageOut, BudgetOut, ScopeUsageOut, SpentOut
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import BudgetLimit, SpendEntry, SpendKey, SpendWindow
 from exactdocs.retrieval.use_cases._spending._ai_spend import AiSpend
 
@@ -34,12 +32,12 @@ class GetAiUsageUseCase:
         rows = {row.key: row for row in await self.spend.ledger.since(month)}
         own = await self.spend.all_own_budgets()  # every library's, in one read
         spenders = {(k.scope_kind, k.scope_id) for k in rows}
-        spent_libraries = {i.casefold() for kind, i in spenders if kind == SPEND_SCOPE_LIBRARY}
+        spent_libraries = {i.casefold() for kind, i in spenders if kind == SpendScope.LIBRARY}
         # A library with budgets of its own is listed even before it spends anything.
-        spenders |= {(SPEND_SCOPE_LIBRARY, i) for i in own if i not in spent_libraries}
-        scopes: dict[tuple[str, str], None] = {
-            (SPEND_SCOPE_INSTANCE, SPEND_INSTANCE_ID): None,
-            (SPEND_SCOPE_EMBEDDING, SPEND_INSTANCE_ID): None,
+        spenders |= {(SpendScope.LIBRARY, i) for i in own if i not in spent_libraries}
+        scopes: dict[tuple[SpendScope, str], None] = {
+            (SpendScope.INSTANCE, SPEND_INSTANCE_ID): None,
+            (SpendScope.EMBEDDING, SPEND_INSTANCE_ID): None,
         }
         for scope in sorted(spenders):
             scopes.setdefault(scope, None)
@@ -54,7 +52,7 @@ class GetAiUsageUseCase:
 
     def _scope(
         self,
-        kind: str,
+        kind: SpendScope,
         scope_id: str,
         rows: Mapping[SpendKey, SpendEntry],
         today: date,
@@ -97,7 +95,7 @@ class GetAiUsageUseCase:
         }
         budgets = self.spend.budgets
         mine: tuple[BudgetLimit, ...] = ()
-        if kind == SPEND_SCOPE_LIBRARY:
+        if kind == SpendScope.LIBRARY:
             mine = own.get(scope_id.casefold(), ())
             budgets = budgets.for_library(mine)
         return ScopeUsageOut(

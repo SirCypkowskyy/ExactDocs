@@ -27,6 +27,7 @@ from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import SpendEntry, SpendWindow
 from steps.http_steps import DEMO_COOKIE, SESSION_COOKIE
 from steps.hybrid_search_steps import step_embedded
@@ -112,7 +113,7 @@ def step_paid_used_up(context: Context) -> None:
             requests=1,
             usd_micros=1,
         )
-        for kind in ("instance", "embedding")
+        for kind in (SpendScope.INSTANCE, SpendScope.EMBEDDING)
     ]
     asyncio.run(_record(context, entries))
 

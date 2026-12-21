@@ -43,6 +43,7 @@ from exactdocs.ingestion.adapters.driving import dbos_worker
 from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker, SlotState
 from exactdocs.retrieval.adapters.driven.memory import ReadOnlySpendLedger
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import SpendEntry, SpendWindow
 from import_child import big_repository, page, run
 
@@ -284,7 +285,7 @@ async def test_the_stdio_server_s_spend_reaches_the_shared_ledger_once_per_repla
     await migrate(server)
     container = ReadOnlyContainer.build(Settings())
     spent = SpendEntry(
-        scope_kind="instance",
+        scope_kind=SpendScope.INSTANCE,
         scope_id="",
         window=SpendWindow.DAY,
         window_start=date(2026, 11, 12),

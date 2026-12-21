@@ -60,6 +60,7 @@ from exactdocs.retrieval.errors import (
     InvalidAgentBoundsError,
     UnavailableModeError,
 )
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import (
     AgentBounds,
     AgentPick,
@@ -596,7 +597,7 @@ def _bad_output(info: AgentInfo) -> ToolCallPart:
 
 
 async def test_a_budget_used_up_during_the_run_ends_it_with_llm_budget_reached() -> None:
-    limit = BudgetLimit(scope_kind="instance", window=SpendWindow.DAY, tokens=10)
+    limit = BudgetLimit(scope_kind=SpendScope.INSTANCE, window=SpendWindow.DAY, tokens=10)
     world = await _world(budgets=Budgets(limits=(limit,)))
 
     result = await _search(world)
@@ -945,9 +946,9 @@ async def test_the_agent_uses_the_library_s_own_llm_read_once_for_the_search() -
 
 async def test_a_library_s_own_tighter_budget_ends_the_agent_s_run() -> None:
     modes = InMemoryLibraryModes()
-    own = BudgetLimit(scope_kind="library", window=SpendWindow.DAY, tokens=10)
+    own = BudgetLimit(scope_kind=SpendScope.LIBRARY, window=SpendWindow.DAY, tokens=10)
     await modes.save(LIB, None, LibraryAi(budgets=(own,)))
-    roomy = BudgetLimit(scope_kind="library", window=SpendWindow.DAY, tokens=1_000_000)
+    roomy = BudgetLimit(scope_kind=SpendScope.LIBRARY, window=SpendWindow.DAY, tokens=1_000_000)
     world = await _world(budgets=Budgets(limits=(roomy,)), modes=modes)
 
     result = await _search(world)
@@ -962,7 +963,7 @@ async def test_a_library_s_own_tighter_budget_ends_the_agent_s_run() -> None:
 
 
 async def test_without_a_library_budget_the_instance_s_roomy_one_lets_the_agent_answer() -> None:
-    roomy = BudgetLimit(scope_kind="library", window=SpendWindow.DAY, tokens=1_000_000)
+    roomy = BudgetLimit(scope_kind=SpendScope.LIBRARY, window=SpendWindow.DAY, tokens=1_000_000)
     world = await _world(budgets=Budgets(limits=(roomy,)))
 
     result = await _search(world)

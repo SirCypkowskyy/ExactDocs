@@ -46,7 +46,7 @@ packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	class-helper	configured_
 packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	extra-class	AiEmbeddingModels	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	extra-class	AiModels	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	extra-class	ConfiguredAi	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	module-size	lines	429
+packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	module-size	lines	426
 packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	single-importer	configured_ai	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	builder-tuple	check_embedding	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	_anthropic_base_url	1

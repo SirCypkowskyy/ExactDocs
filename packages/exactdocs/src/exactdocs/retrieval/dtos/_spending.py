@@ -1,12 +1,13 @@
 """AI spend: per scope and window, the budgets left, and the history per day or month."""
 
 from datetime import date, datetime
-from typing import Annotated, Literal, Self
+from typing import Annotated, Self
 
 from pydantic import StringConstraints
 
 from exactdocs.retrieval.constants._spending import MICROS_PER_USD
 from exactdocs.retrieval.dtos._base import Dto
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import BudgetLimit, SpendEntry, SpendWindow
 from exactdocs_kernel import MAX_NAME
 
@@ -123,7 +124,7 @@ class BudgetOut(Dto):
 class ScopeUsageOut(Dto):
     """What one scope spent today and this month, and its budgets."""
 
-    scope: str
+    scope: SpendScope
     """`instance`, `embedding` (embedding runs, instance-wide), `library` or `user`."""
     id: str
     """The library ID or the account ID; empty for `instance` and `embedding`."""
@@ -147,14 +148,10 @@ class AiUsageOut(Dto):
     something this month."""
 
 
-SpendScope = Literal["instance", "embedding", "library", "user"]
-"""A spend ledger scope kind (``SPEND_SCOPE_KINDS``), as the usage and its history name it."""
-
-
 class SpendHistoryQuery(Dto):
     """Which scope's spend to show per UTC day or month, over which range."""
 
-    scope: SpendScope = "instance"
+    scope: SpendScope = SpendScope.INSTANCE
     """`instance`, `embedding` (embedding runs, instance-wide), `library` or `user`."""
     id: Annotated[str, StringConstraints(max_length=MAX_NAME)] = ""
     """The library ID (any letter case) or the account ID; empty for `instance` and

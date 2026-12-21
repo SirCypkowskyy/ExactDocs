@@ -26,6 +26,7 @@ from exactdocs.bootstrap.storage.database import (
 from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
 from exactdocs.catalog.models import HostKind, Library, LibraryId, VersionRef
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import SpendEntry, SpendKey, SpendWindow
 
 CLI = "from exactdocs.bootstrap.cli.commands.entry import main; main()"
@@ -109,7 +110,10 @@ async def test_the_engine_refuses_every_write() -> None:
 
 
 TODAY = SpendKey(
-    scope_kind="instance", scope_id="", window=SpendWindow.DAY, window_start=date(2026, 11, 12)
+    scope_kind=SpendScope.INSTANCE,
+    scope_id="",
+    window=SpendWindow.DAY,
+    window_start=date(2026, 11, 12),
 )
 
 
@@ -118,7 +122,7 @@ async def test_the_spend_ledger_engine_adds_spend_the_server_reads_once_per_repl
     server = Container.build(Settings())
     ledger = open_spend_ledger_database(Settings())
     spent = SpendEntry(
-        scope_kind="instance",
+        scope_kind=SpendScope.INSTANCE,
         scope_id="",
         window=SpendWindow.DAY,
         window_start=TODAY.window_start,
