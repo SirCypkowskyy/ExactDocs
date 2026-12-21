@@ -1,0 +1,1878 @@
+{
+  "$defs": {
+    "AgenticCacheSettings": {
+      "additionalProperties": false,
+      "description": "The agentic answer cache (``EXACTDOCS_AI__AGENTIC_CACHE__<FIELD>``, ``[ai.agentic_cache]``).\n\nA question similar enough to one answered agentically before, for the same version (manifest),\ntag filter, `llm` model and agentic limits, is answered from the earlier answer (`cache_hit`),\nre-checked against the version and the filter. Questions are compared with the embedding\nmodel when one is configured (hybrid: embeddings and words), else by their words (#100).",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "description": "`EXACTDOCS_AI__AGENTIC_CACHE__ENABLED`: `true` turns the cache on. It is opt-in, with an\nembedding model too: it trades exactness for cost, and serves only near-verbatim re-asks.\nWhile it is off, the nightly upkeep deletes every cached answer.",
+          "title": "Enabled",
+          "type": "boolean"
+        },
+        "threshold": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "`EXACTDOCS_AI__AGENTIC_CACHE__THRESHOLD`: how similar (0 to 1) a question must be to a cached\none asked again: the same content words in the same order and the same guards, or it never\nmatches. With an embedding model the two questions' cosine must also reach it, as a\nconfirmation; with words alone a re-ask scores 1. Unset: 0.8 with an embedding model, 0.9\nwith words alone.",
+          "title": "Threshold"
+        },
+        "scope": {
+          "default": "library",
+          "description": "`EXACTDOCS_AI__AGENTIC_CACHE__SCOPE`: `library`, every caller of a library's version shares\nthe cached answers (one caller's answer, the model's justifications included, can be served to\nanother); `caller`, each caller is answered from their own questions only.",
+          "enum": [
+            "library",
+            "caller"
+          ],
+          "title": "Scope",
+          "type": "string"
+        },
+        "ttl": {
+          "default": "P7D",
+          "description": "`EXACTDOCS_AI__AGENTIC_CACHE__TTL`: how long a cached answer is kept (seconds or an ISO 8601\nduration such as `P7D`); the nightly upkeep deletes older ones.",
+          "format": "duration",
+          "title": "Ttl",
+          "type": "string"
+        }
+      },
+      "title": "AgenticCacheSettings",
+      "type": "object"
+    },
+    "AgenticSettings": {
+      "additionalProperties": false,
+      "description": "The agentic mode's limits per search (``EXACTDOCS_AI__AGENTIC__*``, ``[ai.agentic]``).\n\nPassing any of them ends the agent's run, and the search answers with the best mode without an\nLLM step (`fallback_reason` `agent_limit_reached`; `agent_loop_detected` for a repeated\ncall). Spend budgets apply on top of them.",
+      "properties": {
+        "max_tool_calls": {
+          "default": 20,
+          "description": "Read-tool calls per search, `run_code` itself included.",
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Max Tool Calls",
+          "type": "integer"
+        },
+        "max_requests": {
+          "default": 8,
+          "description": "Model requests per search.",
+          "maximum": 50,
+          "minimum": 1,
+          "title": "Max Requests",
+          "type": "integer"
+        },
+        "max_tokens": {
+          "default": 60000,
+          "description": "Input and output tokens per search.",
+          "maximum": 2000000,
+          "minimum": 1,
+          "title": "Max Tokens",
+          "type": "integer"
+        },
+        "sandbox_seconds": {
+          "default": 5.0,
+          "description": "Execution time of each `run_code` snippet in the Monty sandbox (waiting for a tool does not\ncount); less than `timeout`.",
+          "exclusiveMinimum": 0,
+          "maximum": 60.0,
+          "title": "Sandbox Seconds",
+          "type": "number"
+        },
+        "sandbox_memory": {
+          "default": 67108864,
+          "description": "Heap of each snippet, in bytes.",
+          "maximum": 1073741824,
+          "minimum": 1,
+          "title": "Sandbox Memory",
+          "type": "integer"
+        },
+        "sandbox_suspensions": {
+          "default": 500,
+          "description": "Host interactions (tool calls, name lookups) of the sandbox per search.",
+          "maximum": 100000,
+          "minimum": 1,
+          "title": "Sandbox Suspensions",
+          "type": "integer"
+        },
+        "timeout": {
+          "default": 120.0,
+          "description": "Seconds one agentic search may take, model calls included, before it falls back. A snippet\nrunning then stops at its own `sandbox_seconds`, so a search can last up to `timeout` plus\n`sandbox_seconds`.",
+          "exclusiveMinimum": 0,
+          "maximum": 900.0,
+          "title": "Timeout",
+          "type": "number"
+        },
+        "max_repeated_calls": {
+          "default": 3,
+          "description": "The agent making the same call (tool and arguments) this many times in one search is\nlooping: the run ends and the search falls back with `agent_loop_detected`.",
+          "maximum": 50,
+          "minimum": 2,
+          "title": "Max Repeated Calls",
+          "type": "integer"
+        }
+      },
+      "title": "AgenticSettings",
+      "type": "object"
+    },
+    "AiSettings": {
+      "description": "The ``ai`` section: AI retrieval, read from ``EXACTDOCS_AI__<FIELD>`` variables.",
+      "properties": {
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RetrievalMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "`EXACTDOCS_AI__MODE`: the retrieval mode of every search that names none, for libraries\nwithout their own and accounts without their own: `bm25`, `vector`, `hybrid`, `hybrid_hyde`\nor `agentic`. Unset (or\n`auto`): the best default mode the configured models allow: BM25 until the eval suite makes\nanother mode a\ndefault (docs/evals/gates.md). A mode whose model is not configured falls back to\nthe best one, and the results say so (`fallback_reason` `mode_unavailable`)."
+        },
+        "mode_rules": {
+          "$ref": "#/$defs/ModeRuleSettings",
+          "description": "Which modes each account role and group may use (`[ai.mode_rules]`); none by default, so\nevery account may use every mode."
+        },
+        "providers": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ProviderSettings"
+          },
+          "description": "Named provider profiles (`EXACTDOCS_AI__PROVIDERS__<NAME>__...`); read-only over REST.",
+          "title": "Providers",
+          "type": "object"
+        },
+        "embedding": {
+          "$ref": "#/$defs/EmbeddingRoleSettings",
+          "description": "The embedding role, instance-wide only (`EXACTDOCS_AI__EMBEDDING__MODEL`)."
+        },
+        "reranker": {
+          "$ref": "#/$defs/RerankerSettings",
+          "description": "The reranker role (`EXACTDOCS_AI__RERANKER__MODEL`, `__TOP_N`, `__TIMEOUT`)."
+        },
+        "llm": {
+          "$ref": "#/$defs/ChatRoleSettings",
+          "description": "The LLM role (`EXACTDOCS_AI__LLM__MODEL`, `__THINKING`)."
+        },
+        "judge": {
+          "$ref": "#/$defs/JudgeSettings",
+          "description": "The judge role (`EXACTDOCS_AI__JUDGE__MODEL`, `__TIMEOUT`, `__THINKING`); the LLM role\nwhen unset."
+        },
+        "rerank_with": {
+          "$ref": "#/$defs/RerankWith",
+          "default": "cross_encoder",
+          "description": "`EXACTDOCS_AI__RERANK_WITH`: what reranks the searches of libraries without their own\nchoice: `cross_encoder` (the `reranker` role, the default: cheaper) or `judge` (the `judge`\nrole, else the `llm` role: an LLM rates every candidate in one call, or a decision model on\na `system-one` profile gives each a probability in one call; both counted against the\nbudgets). The judge reranks only when chosen; chosen without a judge, the cross-encoder\nreranks when there is one."
+        },
+        "hyde": {
+          "$ref": "#/$defs/HydeSettings",
+          "description": "HyDE's cache (`EXACTDOCS_AI__HYDE__CACHE_TTL`)."
+        },
+        "budgets": {
+          "$ref": "#/$defs/BudgetSettings",
+          "description": "Spend limits and the LLM search rate limit (`EXACTDOCS_AI__BUDGETS__...`)."
+        },
+        "agentic": {
+          "$ref": "#/$defs/AgenticSettings",
+          "description": "The agentic mode's limits per search (`EXACTDOCS_AI__AGENTIC__MAX_TOOL_CALLS`, ...)."
+        },
+        "agentic_cache": {
+          "$ref": "#/$defs/AgenticCacheSettings",
+          "description": "The agentic answer cache (`EXACTDOCS_AI__AGENTIC_CACHE__THRESHOLD`, `__TTL`, `__ENABLED`)."
+        },
+        "prices": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PriceSettings"
+          },
+          "description": "Prices by `<profile>:<model>`, overriding the bundled list (`[ai.prices.\"corp:m\"]`).",
+          "title": "Prices",
+          "type": "object"
+        },
+        "use_instance_proxy": {
+          "default": false,
+          "description": "`EXACTDOCS_AI__USE_INSTANCE_PROXY`: a profile without a `proxy` of its own calls its\nprovider (and Entra ID) through the instance's outbound proxy (`HTTPS_PROXY`, `NO_PROXY` or\n`EXACTDOCS_HTTPS_PROXY`...) instead of directly. Off by default: a profile's traffic goes\nwhere its own settings say, and a proxy set in the environment for git does not reroute it.\nA profile's own `proxy` always wins; the CA bundle applies either way.",
+          "title": "Use Instance Proxy",
+          "type": "boolean"
+        }
+      },
+      "title": "AiSettings",
+      "type": "object"
+    },
+    "AnthropicPlatform": {
+      "description": "Where an ``anthropic`` profile reaches Claude.",
+      "enum": [
+        "api",
+        "vertex",
+        "foundry",
+        "bedrock"
+      ],
+      "title": "AnthropicPlatform",
+      "type": "string"
+    },
+    "AuthSettings": {
+      "description": "The ``auth`` section: sign-in through identity providers (``EXACTDOCS_AUTH__...``).",
+      "properties": {
+        "library_creation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/LibraryCreationSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "None preserves existing creation access; an empty section permits operators only."
+        },
+        "providers": {
+          "additionalProperties": {
+            "$ref": "#/$defs/SignInProviderSettings"
+          },
+          "description": "Named identity providers (`[auth.providers.<name>]`); names are lower-case `[a-z0-9-]`.\nConfigured or not decides whether external sign-in is offered; password sign-in stays.",
+          "title": "Providers",
+          "type": "object"
+        },
+        "revalidate_poll_seconds": {
+          "default": 300,
+          "description": "How often the server looks for external identities whose memberships are due a check.",
+          "exclusiveMinimum": 0,
+          "title": "Revalidate Poll Seconds",
+          "type": "number"
+        },
+        "cloudflare_access": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CloudflareAccessSettings"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Sign in by the Cloudflare Access identity of each request (`[auth.cloudflare_access]`);\noff when unset."
+        },
+        "default_library_role": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The library role every enabled account holds on every library that is not private (local\naccounts and those of any provider, Cloudflare Access included); only `viewer`. Unset, an\naccount holds only the roles it was given and its rules give.",
+          "title": "Default Library Role"
+        }
+      },
+      "title": "AuthSettings",
+      "type": "object"
+    },
+    "AzureAuth": {
+      "description": "How an Azure profile (Azure OpenAI, Claude on Foundry) signs its calls.",
+      "enum": [
+        "key",
+        "entra"
+      ],
+      "title": "AzureAuth",
+      "type": "string"
+    },
+    "BudgetSettings": {
+      "additionalProperties": false,
+      "description": "Spend limits and the LLM search rate limit (``EXACTDOCS_AI__BUDGETS__*``, ``[ai.budgets]``).\n\nUnset: no limit. Windows are UTC days and months.\nThe instance's limits count every AI call (embedding runs too); per-library and per-user\nlimits apply to each library and each account (the API token's or the session's) on its own;\nthe embedding limits only to embedding runs. Reaching one skips the LLM step or the rerank\n(the search answers in a cheaper mode and says why) and pauses embedding until the window\nresets. A US dollar limit needs a price for every configured model.",
+      "properties": {
+        "daily_usd": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The instance's US dollars per day.",
+          "title": "Daily Usd"
+        },
+        "monthly_usd": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The instance's US dollars per month.",
+          "title": "Monthly Usd"
+        },
+        "daily_tokens": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The instance's tokens per day.",
+          "title": "Daily Tokens"
+        },
+        "monthly_tokens": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The instance's tokens per month.",
+          "title": "Monthly Tokens"
+        },
+        "per_library_daily_usd": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Each library's US dollars per day.",
+          "title": "Per Library Daily Usd"
+        },
+        "per_library_monthly_usd": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Each library's US dollars per month.",
+          "title": "Per Library Monthly Usd"
+        },
+        "per_library_daily_tokens": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Each library's tokens per day.",
+          "title": "Per Library Daily Tokens"
+        },
+        "per_library_monthly_tokens": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Each library's tokens per month.",
+          "title": "Per Library Monthly Tokens"
+        },
+        "per_user_daily_usd": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Each account's US dollars per day (a stdio MCP process has none).",
+          "title": "Per User Daily Usd"
+        },
+        "per_user_monthly_usd": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Each account's US dollars per month.",
+          "title": "Per User Monthly Usd"
+        },
+        "per_user_daily_tokens": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Each account's tokens per day.",
+          "title": "Per User Daily Tokens"
+        },
+        "per_user_monthly_tokens": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Each account's tokens per month.",
+          "title": "Per User Monthly Tokens"
+        },
+        "daily_embedding_usd": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Embedding runs' US dollars per day, instance-wide.",
+          "title": "Daily Embedding Usd"
+        },
+        "monthly_embedding_usd": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Embedding runs' US dollars per month, instance-wide.",
+          "title": "Monthly Embedding Usd"
+        },
+        "daily_embedding_tokens": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Embedding runs' tokens per day, instance-wide.",
+          "title": "Daily Embedding Tokens"
+        },
+        "monthly_embedding_tokens": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Embedding runs' tokens per month, instance-wide.",
+          "title": "Monthly Embedding Tokens"
+        },
+        "llm_searches_per_minute": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "LLM searches each caller may make per minute (REST, HTTP MCP and stdio alike); more\nanswer without the LLM step (`fallback_reason` `llm_rate_limited`). Per server process.",
+          "title": "Llm Searches Per Minute"
+        }
+      },
+      "title": "BudgetSettings",
+      "type": "object"
+    },
+    "ChatRoleSettings": {
+      "additionalProperties": true,
+      "description": "A chat role, ``llm`` or ``judge``: its model and its thinking level (#421).",
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "`<profile>:<model>`, e.g. `corp:gpt-4.1-mini`.",
+          "title": "Model"
+        },
+        "thinking": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ThinkingLevel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "`EXACTDOCS_AI__LLM__THINKING`, `EXACTDOCS_AI__JUDGE__THINKING`: how much the model thinks\nbefore it answers: `minimal`, `low`, `medium`, `high` or `xhigh`, sent as the provider's own\nsetting (Google's thinking level or budget, Claude's effort or budget, OpenAI's\n`reasoning_effort`). Thinking tokens are billed as output and several providers default to\na high level; HyDE, the judge and the agentic mode rarely need more than `low`. Unset: the\nprovider's default (a judge that is the LLM thinks as the LLM does). A model that cannot take\na level gets none, with a warning at start. Set here, it cannot be changed over the REST\nAPI."
+        }
+      },
+      "title": "ChatRoleSettings",
+      "type": "object"
+    },
+    "CloudflareAccessSettings": {
+      "additionalProperties": false,
+      "description": "Sign people and MCP clients in by their Cloudflare Access identity.\n\n``[auth.cloudflare_access]`` in the TOML file, or ``EXACTDOCS_AUTH__CLOUDFLARE_ACCESS__<FIELD>``\nin the environment, where lists and tables are JSON (``..._AUDIENCE='[\"<aud tag>\"]'``,\n``..._SERVICE_TOKENS='{\"<client id>\": \"ci-bot\"}'``). Off unless the section exists. The\norigin must then be reachable only through Access (a Cloudflare Tunnel), never directly.",
+      "properties": {
+        "team_domain": {
+          "description": "`https://<team>.cloudflareaccess.com`: the tokens' issuer; its keys are read from\n`<team_domain>/cdn-cgi/access/certs`.",
+          "title": "Team Domain",
+          "type": "string"
+        },
+        "audience": {
+          "description": "The Access application's Application Audience (AUD) tag(s); a token must name one.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Audience",
+          "type": "array"
+        },
+        "admin_emails": {
+          "description": "Emails whose accounts are `admin` (compared case-insensitively), at every visit; everyone\nelse Access signs in is `user`.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Admin Emails",
+          "type": "array"
+        },
+        "auto_create_users": {
+          "default": true,
+          "description": "Create an account at a person's first visit; when false, only people already linked get in.\n    ",
+          "title": "Auto Create Users",
+          "type": "boolean"
+        },
+        "service_tokens": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Service token client ID (`<id>.access`) to the username of an existing account it acts\nas. A service token not listed here signs nobody in.",
+          "title": "Service Tokens",
+          "type": "object"
+        }
+      },
+      "required": [
+        "team_domain",
+        "audience"
+      ],
+      "title": "CloudflareAccessSettings",
+      "type": "object"
+    },
+    "EmbeddingRoleSettings": {
+      "additionalProperties": true,
+      "description": "The embedding role (``EXACTDOCS_AI__EMBEDDING__...`` or ``[ai.embedding]``).",
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "`<profile>:<model>`, e.g. `corp:gpt-4.1-mini`.",
+          "title": "Model"
+        },
+        "dimensions": {
+          "anyOf": [
+            {
+              "maximum": 16000,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "`EXACTDOCS_AI__EMBEDDING__DIMENSIONS`: ask the model for vectors of this size (models that\ncan shorten theirs, such as OpenAI's `text-embedding-3-*`). Unset: the model's own size, asked\nonce with a fixed text. A change makes a new embedding space: every version is embedded again.",
+          "title": "Dimensions"
+        },
+        "batch_size": {
+          "default": 64,
+          "description": "`EXACTDOCS_AI__EMBEDDING__BATCH_SIZE`: chunks per embedding call, and per durable step of a\nversion's background `embed` job.",
+          "maximum": 2048,
+          "minimum": 1,
+          "title": "Batch Size",
+          "type": "integer"
+        }
+      },
+      "title": "EmbeddingRoleSettings",
+      "type": "object"
+    },
+    "HydeSettings": {
+      "description": "HyDE (``EXACTDOCS_AI__HYDE__<FIELD>`` or ``[ai.hyde]``, #94).",
+      "properties": {
+        "cache_ttl": {
+          "default": "P30D",
+          "description": "`EXACTDOCS_AI__HYDE__CACHE_TTL`: how long a cached hypothetical answer is kept (seconds or\nan ISO 8601 duration such as `P30D`); the collection job deletes older ones, and those of an\n`llm` model no longer configured.",
+          "format": "duration",
+          "title": "Cache Ttl",
+          "type": "string"
+        }
+      },
+      "title": "HydeSettings",
+      "type": "object"
+    },
+    "JudgeSettings": {
+      "additionalProperties": true,
+      "description": "The judge role: ``EXACTDOCS_AI__JUDGE__<FIELD>`` or ``[ai.judge]`` (#96).",
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "`<profile>:<model>`, e.g. `corp:gpt-4.1-mini`.",
+          "title": "Model"
+        },
+        "thinking": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ThinkingLevel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "`EXACTDOCS_AI__LLM__THINKING`, `EXACTDOCS_AI__JUDGE__THINKING`: how much the model thinks\nbefore it answers: `minimal`, `low`, `medium`, `high` or `xhigh`, sent as the provider's own\nsetting (Google's thinking level or budget, Claude's effort or budget, OpenAI's\n`reasoning_effort`). Thinking tokens are billed as output and several providers default to\na high level; HyDE, the judge and the agentic mode rarely need more than `low`. Unset: the\nprovider's default (a judge that is the LLM thinks as the LLM does). A model that cannot take\na level gets none, with a warning at start. Set here, it cannot be changed over the REST\nAPI."
+        },
+        "timeout": {
+          "default": 10.0,
+          "description": "`EXACTDOCS_AI__JUDGE__TIMEOUT`: seconds a search gives the judge, to be built and to rate\nevery candidate in its one call (10 s by default); after that, or on any error or refused\nratings, results keep their order (no `judge` step, `fallback_reason` `reranker_timeout` or\n`reranker_failed`).",
+          "exclusiveMinimum": 0,
+          "maximum": 120.0,
+          "title": "Timeout",
+          "type": "number"
+        }
+      },
+      "title": "JudgeSettings",
+      "type": "object"
+    },
+    "LibraryCreationSettings": {
+      "additionalProperties": false,
+      "description": "Operator-managed library creation permission; supplying an empty table restricts users.",
+      "properties": {
+        "users": {
+          "default": [],
+          "description": "Exact stable account IDs, never usernames.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Users",
+          "type": "array",
+          "uniqueItems": true
+        },
+        "groups": {
+          "default": [],
+          "description": "Exact mapped provider groups, including their configured prefixes.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Groups",
+          "type": "array",
+          "uniqueItems": true
+        }
+      },
+      "title": "LibraryCreationSettings",
+      "type": "object"
+    },
+    "ModeRuleSettings": {
+      "additionalProperties": false,
+      "description": "Which retrieval modes accounts may use (``[ai.mode_rules]``, #731).\n\nAn account that no rule matches may use every mode. One that rules match may use what its\nrole's rule and its groups' rules list, together, and always `bm25`. Rules set here show\nread-only in the UI and over REST, and win over a stored rule for the same role or group.",
+      "properties": {
+        "roles": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/RetrievalMode"
+            },
+            "type": "array"
+          },
+          "description": "`[ai.mode_rules.roles]` (or `EXACTDOCS_AI__MODE_RULES__ROLES` as JSON): the modes each\naccount role may use, e.g. `user = [\"bm25\", \"hybrid\"]`. An operator (`admin`) is limited only\nby a rule for `admin` or for one of its groups.",
+          "propertyNames": {
+            "enum": [
+              "admin",
+              "user"
+            ]
+          },
+          "title": "Roles",
+          "type": "object"
+        },
+        "groups": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/$defs/RetrievalMode"
+            },
+            "type": "array"
+          },
+          "description": "`[ai.mode_rules.groups]` (or `EXACTDOCS_AI__MODE_RULES__GROUPS` as JSON): the modes the\nmembers of each group may use, e.g. `contractors = [\"bm25\"]`. A group is named as ExactDocs\nstores it, with the provider's `group_prefix`, as on a library's sharing page.",
+          "title": "Groups",
+          "type": "object"
+        }
+      },
+      "title": "ModeRuleSettings",
+      "type": "object"
+    },
+    "PriceSettings": {
+      "additionalProperties": false,
+      "description": "A model's price, for one the bundled price list does not know: ``[ai.prices.\"p:m\"]``.",
+      "properties": {
+        "input_usd_per_mtok": {
+          "description": "US dollars per million input tokens.",
+          "minimum": 0,
+          "title": "Input Usd Per Mtok",
+          "type": "number"
+        },
+        "output_usd_per_mtok": {
+          "default": 0.0,
+          "description": "US dollars per million output tokens.",
+          "minimum": 0,
+          "title": "Output Usd Per Mtok",
+          "type": "number"
+        }
+      },
+      "required": [
+        "input_usd_per_mtok"
+      ],
+      "title": "PriceSettings",
+      "type": "object"
+    },
+    "ProviderSettings": {
+      "additionalProperties": false,
+      "description": "A provider profile: ``EXACTDOCS_AI__PROVIDERS__<NAME>__<FIELD>``, ``[ai.providers.<name>]``.\n\nSee docs/decisions/ai-retrieval/providers.md (*Provider abstraction*) for what each kind needs.\nThe TOML file may not hold ``api_key``: use ``api_key_file`` or the environment.",
+      "properties": {
+        "kind": {
+          "description": "`openai-compatible`, `openai`, `openrouter`, `anthropic`, `azure`, `google-vertex`,\n`google`, `ollama`, `vllm`, `litellm`, `local`, or one of pydantic-ai's OpenAI-API providers.",
+          "title": "Kind",
+          "type": "string"
+        },
+        "base_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The endpoint; required for `openai-compatible`, `ollama`, `vllm`, `litellm` and `azure`.",
+          "title": "Base Url"
+        },
+        "api_key": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The key (environment only, never the TOML file).",
+          "title": "Api Key"
+        },
+        "api_key_file": {
+          "anyOf": [
+            {
+              "format": "path",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A file holding the key (Docker and Kubernetes secrets), read at every call.",
+          "title": "Api Key File"
+        },
+        "headers": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Extra headers of every call (masked in logs, never shown). No credentials: `Authorization`,\n`Cookie`, `*-key`, `*-token` and the like are refused; use `api_key` or `api_key_file`.",
+          "title": "Headers",
+          "type": "object"
+        },
+        "proxy": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An HTTP(S) proxy for this profile only; the environment's proxy variables are not read.",
+          "title": "Proxy"
+        },
+        "request_timeout": {
+          "default": 60.0,
+          "description": "Overall timeout of one call, in seconds.",
+          "title": "Request Timeout",
+          "type": "number"
+        },
+        "max_retries": {
+          "default": 2,
+          "description": "Retries of one call (the SDK's: the one retry layer).",
+          "title": "Max Retries",
+          "type": "integer"
+        },
+        "api_version": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Azure OpenAI's API version.",
+          "title": "Api Version"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Google Cloud project (`google-vertex`, `anthropic` with `platform = \"vertex\"`).",
+          "title": "Project"
+        },
+        "location": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Google Cloud location, or the AWS region of Claude on Bedrock.",
+          "title": "Location"
+        },
+        "credentials_file": {
+          "anyOf": [
+            {
+              "format": "path",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A Google service-account file (configuration only; the endpoint is then Google's own).",
+          "title": "Credentials File"
+        },
+        "credentials": {
+          "anyOf": [
+            {
+              "const": "adc",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "`adc`: Google Application Default Credentials, used only when set here.",
+          "title": "Credentials"
+        },
+        "platform": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AnthropicPlatform"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "`anthropic` only: `api` (default), `vertex`, `foundry` or `bedrock` (needs boto3)."
+        },
+        "auth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AzureAuth"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "`azure`, and `anthropic` on `foundry`: `key` (default) or `entra` (Entra ID)."
+        },
+        "resource": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Azure OpenAI or Claude on Azure AI Foundry: the resource name, instead of `base_url`.",
+          "title": "Resource"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "title": "ProviderSettings",
+      "type": "object"
+    },
+    "RerankWith": {
+      "description": "What reorders a search's best candidates when both are configured (#96).",
+      "enum": [
+        "cross_encoder",
+        "judge"
+      ],
+      "title": "RerankWith",
+      "type": "string"
+    },
+    "RerankerSettings": {
+      "additionalProperties": true,
+      "description": "The reranker role: ``EXACTDOCS_AI__RERANKER__<FIELD>`` or ``[ai.reranker]`` (RET-02).",
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "`<profile>:<model>`, e.g. `corp:gpt-4.1-mini`.",
+          "title": "Model"
+        },
+        "top_n": {
+          "default": 32,
+          "description": "`EXACTDOCS_AI__RERANKER__TOP_N`: how many of a search's best candidates are reranked (a\nlibrary may set its own).",
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Top N",
+          "type": "integer"
+        },
+        "timeout": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 60.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "`EXACTDOCS_AI__RERANKER__TIMEOUT`: seconds a search gives the reranker, to be built and to\nanswer (reading the candidates' text is not counted). Unset: 2 s, or 5 s when the search's\nreranker runs on a `local` profile, the instance's or a library's own (a CPU is slower); after\nthat, or on any reranker error, results keep their order (no `rerank` step,\n`fallback_reason` `reranker_timeout` or `reranker_failed`).",
+          "title": "Timeout"
+        }
+      },
+      "title": "RerankerSettings",
+      "type": "object"
+    },
+    "RetrievalMode": {
+      "description": "How a search found its results. One result shape serves every mode.",
+      "enum": [
+        "bm25",
+        "vector",
+        "hybrid",
+        "hybrid_hyde",
+        "agentic"
+      ],
+      "title": "RetrievalMode",
+      "type": "string"
+    },
+    "RoleRuleSettings": {
+      "additionalProperties": false,
+      "description": "A role rule of the configuration file (`[[auth.providers.<name>.rules]]`), read-only.\n\nExactly one source: `group`, `role` (with `role_claim`), `github_org` or `github_team`\n(GitHub only). `grant` is `instance_admin`, `create_libraries`, or a library role\n(`viewer`, `contributor`, `admin`) on every library that is not private, or on `libraries`.",
+      "properties": {
+        "group": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A group, as the provider names it (without `group_prefix`).",
+          "title": "Group"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A value of the provider's `role_claim` (an Entra ID app role, a Keycloak client role).",
+          "title": "Role"
+        },
+        "github_org": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A GitHub organization: its active members.",
+          "title": "Github Org"
+        },
+        "github_team": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A GitHub team, `org/team-slug`: its active members.",
+          "title": "Github Team"
+        },
+        "grant": {
+          "description": "What the rule gives.",
+          "enum": [
+            "instance_admin",
+            "create_libraries",
+            "viewer",
+            "contributor",
+            "admin"
+          ],
+          "title": "Grant",
+          "type": "string"
+        },
+        "libraries": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "For a library role: the libraries (`/owner/repo`) it is given on; unset for every\nlibrary that is not private.",
+          "title": "Libraries"
+        }
+      },
+      "required": [
+        "grant"
+      ],
+      "title": "RoleRuleSettings",
+      "type": "object"
+    },
+    "SignInProviderSettings": {
+      "additionalProperties": false,
+      "description": "An identity provider to sign in with (``[auth.providers.<name>]`` in the TOML file).\n\nOr ``EXACTDOCS_AUTH__PROVIDERS__<NAME>__<FIELD>`` in the environment, where lists are JSON\n(``EXACTDOCS_AUTH__PROVIDERS__CORP__ALLOWED_GROUPS='[\"payments\"]'``). The TOML file may\nnot hold ``client_secret``: use ``client_secret_file`` or the environment. ADFS 2016+ is\nan ``oidc`` provider (issuer ``https://<host>/adfs``).",
+      "properties": {
+        "kind": {
+          "description": "`oidc`: OpenID Connect with discovery, authorization code + PKCE S256 (Keycloak, Entra ID,\nOkta, Google, ADFS). `oauth2`: explicit endpoints/userinfo. `github`: OAuth App/membership.\n`discord`, `google`, `microsoft`: presets that need only the client ID and secret (and\nMicrosoft's `tenant`).",
+          "enum": [
+            "oidc",
+            "oauth2",
+            "github",
+            "discord",
+            "google",
+            "microsoft"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What the sign-in button says (`Sign in with <display_name>`); default: the preset's name\n(`Discord`, `Google`, `Microsoft`), else the provider's name.",
+          "title": "Display Name"
+        },
+        "tenant": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Microsoft only (required): the directory (tenant) ID, a GUID, for one organization;\n`organizations` for any work or school account, `common` for those and personal accounts,\n`consumers` for personal accounts only.",
+          "title": "Tenant"
+        },
+        "auto_create_users": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Create an account at an identity's first sign-in. When false, only identities people\nlinked to their account (Account settings) sign in. Default: true, except for the presets\n(`discord`, `google`, `microsoft`), where anyone could otherwise get an account.",
+          "title": "Auto Create Users"
+        },
+        "icon": {
+          "anyOf": [
+            {
+              "enum": [
+                "discord",
+                "github",
+                "google",
+                "microsoft"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A built-in icon for the buttons; default: the preset's (and GitHub's for `github`).",
+          "title": "Icon"
+        },
+        "icon_file": {
+          "anyOf": [
+            {
+              "format": "path",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "An icon of the operator's own, served from ExactDocs: a PNG, WebP or SVG of at most\n64 KiB and 512x512 pixels (an SVG is sanitised). Read at start; not together with `icon`.",
+          "title": "Icon File"
+        },
+        "issuer": {
+          "default": "",
+          "description": "The issuer URL, exactly as its discovery document's `issuer` says (HTTPS; plain HTTP only\nto a loopback host, for development).",
+          "title": "Issuer",
+          "type": "string"
+        },
+        "authorization_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "OAuth2 authorization endpoint (required for oauth2).",
+          "title": "Authorization Url"
+        },
+        "token_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "OAuth2 token endpoint (required for oauth2).",
+          "title": "Token Url"
+        },
+        "userinfo_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "OAuth2 authenticated userinfo endpoint (required for oauth2).",
+          "title": "Userinfo Url"
+        },
+        "subject_claim": {
+          "default": "sub",
+          "description": "Stable OAuth2 subject claim, optionally a dotted path.",
+          "title": "Subject Claim",
+          "type": "string"
+        },
+        "client_auth_method": {
+          "default": "client_secret_basic",
+          "description": "OAuth2 token endpoint client authentication method.",
+          "enum": [
+            "client_secret_basic",
+            "client_secret_post"
+          ],
+          "title": "Client Auth Method",
+          "type": "string"
+        },
+        "base_url": {
+          "default": "https://github.com",
+          "description": "GitHub web origin; GitHub Enterprise Server and *.ghe.com are supported.",
+          "title": "Base Url",
+          "type": "string"
+        },
+        "api_url": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional GitHub API URL override.",
+          "title": "Api Url"
+        },
+        "allowed_orgs": {
+          "description": "GitHub organizations; memberships must be active.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Orgs",
+          "type": "array"
+        },
+        "allowed_teams": {
+          "description": "GitHub teams in org/slug form; at least one is required when configured.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Teams",
+          "type": "array"
+        },
+        "client_id": {
+          "description": "The client ID registered at the issuer.",
+          "minLength": 1,
+          "title": "Client Id",
+          "type": "string"
+        },
+        "client_secret": {
+          "anyOf": [
+            {
+              "format": "password",
+              "type": "string",
+              "writeOnly": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The client secret (environment only, never the TOML file); unset for a public client.",
+          "title": "Client Secret"
+        },
+        "client_secret_file": {
+          "anyOf": [
+            {
+              "format": "path",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A file holding the client secret (Docker and Kubernetes secrets), read at every use.",
+          "title": "Client Secret File"
+        },
+        "scopes": {
+          "description": "Requested scopes: OIDC requires `openid`; OAuth2 adds `offline_access` for refresh tokens.\nGitHub always uses `read:user read:org`.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Scopes",
+          "type": "array"
+        },
+        "username_claim": {
+          "default": "preferred_username",
+          "description": "The claim naming a new account (ADFS: `upn` or `unique_name`); when absent, the local part\nof the email. Only read when the account is created.",
+          "title": "Username Claim",
+          "type": "string"
+        },
+        "email_claim": {
+          "default": "email",
+          "description": "The email claim.",
+          "title": "Email Claim",
+          "type": "string"
+        },
+        "groups_claim": {
+          "default": "groups",
+          "description": "The groups claim, a dotted path (Keycloak: `realm_access.roles`; ADFS: `group`); read from\nuserinfo when the ID token lacks it.",
+          "title": "Groups Claim",
+          "type": "string"
+        },
+        "group_prefix": {
+          "default": "",
+          "description": "Put before each group name ExactDocs stores for the account (e.g. `corp:`).",
+          "title": "Group Prefix",
+          "type": "string"
+        },
+        "allowed_groups": {
+          "description": "Groups (as the provider names them) whose members may sign in.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Allowed Groups",
+          "type": "array"
+        },
+        "allow_any_user": {
+          "default": false,
+          "description": "Admit everyone the provider vouches for; required when `allowed_groups` is empty.",
+          "title": "Allow Any User",
+          "type": "boolean"
+        },
+        "admin_groups": {
+          "description": "Groups whose members are `admin` (else `user`), recomputed at every sign-in and\nrevalidation.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Admin Groups",
+          "type": "array"
+        },
+        "role_claim": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "OIDC and OAuth2: a claim, a dotted path, whose values role rules can name (Entra ID app\nroles: `roles`; Keycloak client roles: `resource_access.<client>.roles`). Read beside the\ngroups claim, from userinfo when the ID token lacks it.",
+          "title": "Role Claim"
+        },
+        "rules": {
+          "description": "Role rules for this provider's accounts (`[[auth.providers.<name>.rules]]`); shown\nread-only beside the ones admins add in the UI.",
+          "items": {
+            "$ref": "#/$defs/RoleRuleSettings"
+          },
+          "title": "Rules",
+          "type": "array"
+        },
+        "configured_rules_only": {
+          "default": false,
+          "description": "Only `admin_groups` and `rules` apply to this provider: rules added in the UI or over REST\nare refused for it, and any stored earlier are ignored.",
+          "title": "Configured Rules Only",
+          "type": "boolean"
+        },
+        "revalidate_minutes": {
+          "default": 60,
+          "description": "How often memberships are checked again with the stored refresh token.",
+          "minimum": 1,
+          "title": "Revalidate Minutes",
+          "type": "integer"
+        },
+        "revalidate_grace_minutes": {
+          "default": 1440,
+          "description": "How long access lasts without a successful check (the provider unreachable, or no refresh\ntoken at all); then it fails closed until the next sign-in.",
+          "minimum": 1,
+          "title": "Revalidate Grace Minutes",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "kind",
+        "client_id"
+      ],
+      "title": "SignInProviderSettings",
+      "type": "object"
+    },
+    "ThinkingLevel": {
+      "description": "How much a chat model thinks before it answers (#421); unset: the provider's default.\n\nEach provider gets its own control for the level: Google's thinking level (Gemini 3 and\nlater) or budget (Gemini 2.5), Claude's effort or budget, OpenAI's ``reasoning_effort``.\nThinking tokens are billed as output, and several providers default to a high level.",
+      "enum": [
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "title": "ThinkingLevel",
+      "type": "string"
+    },
+    "UsageSettings": {
+      "additionalProperties": false,
+      "description": "The ``usage`` section: daily usage counts and leaderboards (``EXACTDOCS_USAGE__...``).",
+      "properties": {
+        "people_leaderboard": {
+          "default": false,
+          "description": "Turn the people leaderboard on: people who opted in (`leaderboard_opt_in`) are ranked by\nname, and operators' usage reports name them. Off, nobody is named to anyone else. The\nlibraries leaderboard is always on.",
+          "title": "People Leaderboard",
+          "type": "boolean"
+        },
+        "retention_months": {
+          "default": 13,
+          "description": "How many months of daily counts are kept; older days are deleted every night.",
+          "maximum": 120,
+          "minimum": 1,
+          "title": "Retention Months",
+          "type": "integer"
+        }
+      },
+      "title": "UsageSettings",
+      "type": "object"
+    }
+  },
+  "description": "Runtime configuration, read from ``EXACTDOCS_*`` environment variables (and a ``.env``).",
+  "properties": {
+    "host": {
+      "default": "127.0.0.1",
+      "description": "The address `serve` listens on.",
+      "title": "Host",
+      "type": "string"
+    },
+    "port": {
+      "default": 3000,
+      "description": "The port `serve` listens on.",
+      "title": "Port",
+      "type": "integer"
+    },
+    "data_dir": {
+      "description": "Where the instance keeps its data: the SQLite database, the secret key file, local models.\nDocker sets `/data`; `uvx` uses the platform user-data directory.",
+      "format": "path",
+      "title": "Data Dir",
+      "type": "string"
+    },
+    "database_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Overrides the SQLite file in the data directory: another SQLite file\n(`sqlite:////srv/exactdocs.db`) or a PostgreSQL database\n(`postgresql+psycopg://user:password@host:5432/exactdocs`, `postgresql://` means the same),\nor a libSQL server (`libsql://host?authToken=...`, the `libsql-database` extra).\nSeveral server processes can share a PostgreSQL database or a libSQL server; a SQLite file\nhas one server.",
+      "title": "Database Url"
+    },
+    "models_dir": {
+      "anyOf": [
+        {
+          "format": "path",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Where local models live (`exactdocs models pull` writes them, `local` profiles read them;\ndefault `<data dir>/models`). Nothing is ever downloaded at run time: a model that is not here\nturns its role off at start. The `-local` image sets it to its read-only\n`/opt/exactdocs/models`.",
+      "title": "Models Dir"
+    },
+    "dbos_system_schema": {
+      "default": "dbos",
+      "description": "PostgreSQL only: the schema of the same database where DBOS keeps its workflows and their\nsteps (SQLite keeps them in `<data dir>/jobs.sqlite`). ExactDocs never needs a second database.",
+      "pattern": "^[a-z_][a-z0-9_]{0,62}$",
+      "title": "Dbos System Schema",
+      "type": "string"
+    },
+    "max_article_bytes": {
+      "default": 2097152,
+      "description": "Article files above this many bytes are skipped by an import, unread.",
+      "minimum": 1,
+      "title": "Max Article Bytes",
+      "type": "integer"
+    },
+    "max_import_bytes": {
+      "default": 268435456,
+      "description": "An import fails when its selected articles add up to more bytes than this (they are held\nin memory, several times over, until stored).",
+      "minimum": 1,
+      "title": "Max Import Bytes",
+      "type": "integer"
+    },
+    "max_tree_listing_bytes": {
+      "default": 67108864,
+      "description": "A preview fails with `repository_too_large` when the repository's file list\n(`git ls-tree -r`) is longer than this many bytes. A preview holds the list and the paths\nparsed from it, up to about twice this much memory, and two previews run at once: up to\nabout four times this per server process.",
+      "minimum": 1,
+      "title": "Max Tree Listing Bytes",
+      "type": "integer"
+    },
+    "max_fetch_files": {
+      "default": 250000,
+      "description": "A fetch fails with `repository_too_large` when its folder (`.git` and the checked-out\nfiles) holds more files than this.",
+      "minimum": 1,
+      "title": "Max Fetch Files",
+      "type": "integer"
+    },
+    "max_fetch_bytes": {
+      "default": 2147483648,
+      "description": "A fetch fails with `repository_too_large` when its folder (`.git` and the checked-out\nfiles) holds more bytes than this. Two import fetches and two preview fetches may run at\nonce, each watched at this limit: up to four times this much disk per server process\n(previews fetch no file contents, so theirs stay small in practice).",
+      "minimum": 1,
+      "title": "Max Fetch Bytes",
+      "type": "integer"
+    },
+    "import_batch_files": {
+      "default": 100,
+      "description": "An import parses and chunks this many files per durable step: an import interrupted by a\ncrash or a restart resumes after the last step it completed.",
+      "minimum": 1,
+      "title": "Import Batch Files",
+      "type": "integer"
+    },
+    "job_poll_seconds": {
+      "default": 1.0,
+      "description": "How often the job worker looks for a queued job to start; an idle server polls no more\noften than this. Tests lower it.",
+      "exclusiveMinimum": 0,
+      "maximum": 60,
+      "title": "Job Poll Seconds",
+      "type": "number"
+    },
+    "auto_sync_schedule": {
+      "default": "0 * * * * *",
+      "description": "When the scheduled check ticks (a DBOS cron expression, seconds first): each tick checks\nthe libraries whose own interval is up (new tags imported, branches re-synced). Tests tick\nevery second.",
+      "title": "Auto Sync Schedule",
+      "type": "string"
+    },
+    "max_image_bytes": {
+      "default": 2097152,
+      "description": "An image an article references above this many bytes is skipped unread.",
+      "minimum": 1,
+      "title": "Max Image Bytes",
+      "type": "integer"
+    },
+    "max_images_bytes": {
+      "default": 33554432,
+      "description": "A version keeps images until they add up to this many bytes (they are held in memory and\nin the database, about 8 times over at the peak); later ones are skipped and listed as\nproblems.",
+      "minimum": 1,
+      "title": "Max Images Bytes",
+      "type": "integer"
+    },
+    "secret_key": {
+      "anyOf": [
+        {
+          "format": "password",
+          "type": "string",
+          "writeOnly": true
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Encrypts the stored tokens and deploy keys of private repositories. It must be random and\nat least `MIN_SECRET_KEY_LENGTH` characters long (`openssl rand -base64 32` is). Unset: a\nrandom key is generated into `<data dir>/secret.key` (mode 0600) on first run. Without the\nkey the credentials cannot be read: libraries keep serving their docs and ask for the token\nagain (`credentials_required`).",
+      "title": "Secret Key"
+    },
+    "secret_key_previous": {
+      "anyOf": [
+        {
+          "format": "password",
+          "type": "string",
+          "writeOnly": true
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The key that was `secret_key` before a rotation: credentials sealed with it still open,\nand are sealed with the new key when they are next saved. Remove it once they were all\nre-sent.",
+      "title": "Secret Key Previous"
+    },
+    "query_docs_token_budget": {
+      "anyOf": [
+        {
+          "minimum": 500,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "One whole `query-docs` payload, notice included, in tokens counted as characters / 4. That\nundercounts for CJK text and dense code. At least 500: the notice alone is ~100 tokens. Unset:\n1,000 when a reranker reordered the chunks, else 3,000 (#734; 10,000 before), and the best\nchunk is whole even past it, up to an answer of 10,000 tokens.",
+      "title": "Query Docs Token Budget"
+    },
+    "ai": {
+      "$ref": "#/$defs/AiSettings",
+      "description": "AI retrieval (`EXACTDOCS_AI__...`, or `[ai]` in the `EXACTDOCS_CONFIG_FILE` TOML file;\ndocs/decisions/ai-retrieval/configuration.md): the instance mode, provider profiles and model\nroles."
+    },
+    "search_backend": {
+      "default": "database",
+      "description": "Where full-text search runs: `database` (the default: SQLite FTS5, or PostgreSQL's\nfull-text search or pg_search) or a registered external backend (`memory` is for tests).\nThe database keeps every chunk; the backend holds a copy that `exactdocs index rebuild`\nwrites again. A configured backend that cannot be reached stops the start, naming it.",
+      "title": "Search Backend",
+      "type": "string"
+    },
+    "vector_backend": {
+      "default": "database",
+      "description": "Where vector searches run: `database` (the default: sqlite-vec, or pgvector) or a\nregistered external backend. The database's store still keeps every vector (an embedding is\npaid once); the backend holds a copy per version.",
+      "title": "Vector Backend",
+      "type": "string"
+    },
+    "index_backends": {
+      "additionalProperties": {
+        "additionalProperties": true,
+        "type": "object"
+      },
+      "description": "Each external backend's options (`[index_backends.<name>]` in the TOML file, or\n`EXACTDOCS_INDEX_BACKENDS__<NAME>__<OPTION>`): its URL, index names... Keys, tokens and\npasswords come from the environment or an option ending in `_file`, never the file.",
+      "title": "Index Backends",
+      "type": "object"
+    },
+    "telemetry": {
+      "default": "off",
+      "description": "`otlp`: traces and metrics over OTLP/HTTP to the collector the standard\n`OTEL_EXPORTER_OTLP_ENDPOINT` names. Off: no telemetry SDK is set up, nothing is exported.",
+      "enum": [
+        "off",
+        "otlp"
+      ],
+      "title": "Telemetry",
+      "type": "string"
+    },
+    "telemetry_query_text": {
+      "default": false,
+      "description": "Keep the text of search queries in the traces (span attributes and request URLs). Off by\ndefault: queries can hold code, names or secrets, and traces are read by more people.",
+      "title": "Telemetry Query Text",
+      "type": "boolean"
+    },
+    "metrics": {
+      "default": false,
+      "description": "Serve Prometheus metrics at `/metrics` (request, search and job metrics, LLM usage once the\nAI modes exist; no query text, library or caller), behind the Host allowlist. `serve` only;\nwith `EXACTDOCS_TELEMETRY=otlp` too, the same metrics also go to the collector.",
+      "title": "Metrics",
+      "type": "boolean"
+    },
+    "update_check": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Ask PyPI once a day for the latest stable ExactDocs release (through the outbound proxy)\nand tell operators in the web UI when it is newer. Unset: off until an operator switches it on\nin the web UI (*Overview*); set here, the web UI cannot change it. Off, nothing is asked.",
+      "title": "Update Check"
+    },
+    "metrics_token": {
+      "anyOf": [
+        {
+          "format": "password",
+          "type": "string",
+          "writeOnly": true
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "When set, `/metrics` answers only `Authorization: Bearer <this token>` (401 otherwise).\nUnset, it needs no credentials. Surrounding whitespace and newlines are trimmed, as Prometheus\ntrims its `credentials_file`; blank counts as unset.",
+      "title": "Metrics Token"
+    },
+    "allowed_hosts": {
+      "description": "DNS-rebinding guard for the whole app: Host names it answers besides localhost (e.g.\n`docs.example.com`, `*.example.com`), comma-separated.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Hosts",
+      "type": "array"
+    },
+    "allowed_origins": {
+      "description": "DNS-rebinding guard for the whole app: further browser origins allowed to make unsafe\nrequests (e.g. `https://docs.example.com`), comma-separated.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Allowed Origins",
+      "type": "array"
+    },
+    "secure_cookies": {
+      "default": false,
+      "description": "Always mark the session cookie `Secure`. It already is whenever a request arrives over\nHTTPS (uvicorn reads X-Forwarded-Proto from `forwarded_allow_ips`), and whenever\n`public_url` is `https://`; set this when TLS ends at a proxy that does not forward the\nscheme and no public URL is set.",
+      "title": "Secure Cookies",
+      "type": "boolean"
+    },
+    "forwarded_allow_ips": {
+      "default": "127.0.0.1,::1",
+      "description": "Proxies whose X-Forwarded-* headers uvicorn trusts (comma-separated IPs or `*`).",
+      "title": "Forwarded Allow Ips",
+      "type": "string"
+    },
+    "http_proxy": {
+      "anyOf": [
+        {
+          "format": "password",
+          "type": "string",
+          "writeOnly": true
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The forward proxy of ExactDocs' outbound `http://` connections, in place of `HTTP_PROXY`\n(`http://user:password@host:port` when it needs credentials). Unset: `http_proxy`, then\n`HTTP_PROXY`, then `ALL_PROXY`.",
+      "title": "Http Proxy"
+    },
+    "https_proxy": {
+      "anyOf": [
+        {
+          "format": "password",
+          "type": "string",
+          "writeOnly": true
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The forward proxy of ExactDocs' outbound `https://` connections (git, model downloads,\nindex backends, sign-in providers; AI providers with `ai.use_instance_proxy`), in place of\n`HTTPS_PROXY`. Unset: `https_proxy`, then `HTTPS_PROXY`, then `ALL_PROXY`.",
+      "title": "Https Proxy"
+    },
+    "no_proxy": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The hosts reached without the proxy, in place of `NO_PROXY`: host names (and every name\nunder them), IP addresses, CIDR ranges, `*` for all; `host:port` for one port. Loopback and\nlink-local addresses never go through a proxy.",
+      "title": "No Proxy"
+    },
+    "ca_bundle": {
+      "anyOf": [
+        {
+          "format": "path",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "A PEM file of the CA certificates every outbound TLS connection trusts instead of the\nsystem's, git included: the company CA of a proxy that re-signs TLS. Unset: `SSL_CERT_FILE`,\nthen `REQUESTS_CA_BUNDLE`, then `CURL_CA_BUNDLE`.",
+      "title": "Ca Bundle"
+    },
+    "public_url": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The URL people reach the server at (`https://docs.example.com`), without a path. Required\nonce a sign-in provider is configured: the redirect URI registered at the provider is\n`<public_url>/api/v1/auth/<name>/callback`, never built from a request's Host.",
+      "title": "Public Url"
+    },
+    "auth": {
+      "$ref": "#/$defs/AuthSettings",
+      "description": "Sign-in through identity providers (`[auth.providers.<name>]` in the\n`EXACTDOCS_CONFIG_FILE` TOML file, or `EXACTDOCS_AUTH__PROVIDERS__<NAME>__<FIELD>`)."
+    },
+    "usage": {
+      "$ref": "#/$defs/UsageSettings",
+      "description": "Usage counts and leaderboards (`[usage]` in the TOML file, or\n`EXACTDOCS_USAGE__PEOPLE_LEADERBOARD` and `EXACTDOCS_USAGE__RETENTION_MONTHS`)."
+    },
+    "mcp_oauth_provider": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "The sign-in provider (a name under `[auth.providers]`) MCP hosts that cannot paste an API\ntoken (Claude, ChatGPT) sign in through with OAuth (`EXACTDOCS_MCP_OAUTH_PROVIDER`). One only:\nan MCP client discovers a single authorization server. API tokens keep working. Its\n`client_id` also needs `<public_url>/auth/callback` among the redirect URIs registered at\nthe provider; the groups must be in the ID token.",
+      "title": "Mcp Oauth Provider"
+    },
+    "mcp_import_hosts": {
+      "description": "The hosts an MCP client's `add_docs` may import from (`EXACTDOCS_MCP_IMPORT_HOSTS`),\ncomma-separated, exact names: `https://` only, and only when the name resolves to public\naddresses. Empty: `add_docs` imports from no URL, only re-syncs and adds versions of\nlibraries that exist.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Mcp Import Hosts",
+      "type": "array"
+    }
+  },
+  "title": "Settings",
+  "type": "object"
+}
