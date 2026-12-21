@@ -15,6 +15,7 @@ from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryCredentialVault,
     InMemoryJobRepository,
 )
+from exactdocs.ingestion.adapters.driven.readme import MarkdownReadmeParser
 from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (
     ArticleChunk,
@@ -36,7 +37,7 @@ from exactdocs.ingestion.models import (
     RepositoryUrl,
 )
 from exactdocs.ingestion.ports.driven import JobProgress
-from exactdocs.ingestion.use_cases import ImportVersionUseCase, StopOnCancel
+from exactdocs.ingestion.use_cases import ImportVersionUseCase, MarkupReaders, StopOnCancel
 from exactdocs.ingestion.use_cases._jobs._execution._progress import Progress
 
 SHA = "c" * 40
@@ -184,6 +185,7 @@ def importer(
     return ImportVersionUseCase(
         gateway=repository,
         chunker=chunker,
+        markup=MarkupReaders(readme=MarkdownReadmeParser()),
         sources=sources or Sources(),
         versions=catalog,
         index=catalog,

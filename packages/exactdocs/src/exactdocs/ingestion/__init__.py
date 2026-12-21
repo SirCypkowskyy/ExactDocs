@@ -12,6 +12,6 @@ Docs: [Import](https://sircypkowskyy.github.io/ExactDocs/architecture/import/), 
 """
 
 from exactdocs.ingestion.module import IngestionModule, collect_job, import_job
-from exactdocs.ingestion.use_cases import TagLocks
+from exactdocs.ingestion.use_cases import MarkupReaders, TagLocks
 
-__all__ = ["IngestionModule", "TagLocks", "collect_job", "import_job"]
+__all__ = ["IngestionModule", "MarkupReaders", "TagLocks", "collect_job", "import_job"]

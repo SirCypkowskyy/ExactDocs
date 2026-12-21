@@ -12,7 +12,7 @@ from exactdocs.ingestion.use_cases._embedding import (
     EmbedVersionUseCase,
     QueueEmbeddingUseCase,
 )
-from exactdocs.ingestion.use_cases._imports import Skip
+from exactdocs.ingestion.use_cases._imports import MarkupReaders, Skip
 from exactdocs.ingestion.use_cases._jobs import (
     CancelJobUseCase,
     EnqueueJobUseCase,
@@ -98,6 +98,7 @@ __all__ = [
     "ListLibrariesInSyncStatesUseCase",
     "ListLibraryJobsUseCase",
     "ListRepositoryRefsUseCase",
+    "MarkupReaders",
     "PlanSourcesUseCase",
     "PreviewRepositoryUseCase",
     "PushJobUseCase",
