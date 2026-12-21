@@ -48,7 +48,7 @@ class HydePipeline:
     embedding, closer to the docs' wording than the question's, searches the vector half, while
     BM25 keeps the query itself (``HybridPipeline.fuse``). The answer is cached per normalized
     query (an HMAC under ``cache_key``), manifest and model, so a repeated query of the same
-    version calls no LLM; a cache hit is no LLM call, so ``RetrievalModes.within_budget`` lets it
+    version calls no LLM; a cache hit is no LLM call, so ``ModeBudgets.within_budget`` lets it
     through even with a budget used up or the rate limit reached, and does not count it. A cache
     that cannot be read is a miss, one that cannot be written costs a call next time only.
 

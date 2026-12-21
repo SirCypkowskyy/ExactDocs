@@ -1,7 +1,7 @@
 """Describe an account's own mode and what its searches may use now."""
 
 from exactdocs.retrieval.dtos import AccountRetrievalOut, ModeStatusOut
-from exactdocs.retrieval.use_cases._search import RetrievalModes
+from exactdocs.retrieval.use_cases._modes._retrieval import RetrievalModes
 
 
 async def account_retrieval(modes: RetrievalModes, account: str) -> AccountRetrievalOut:
