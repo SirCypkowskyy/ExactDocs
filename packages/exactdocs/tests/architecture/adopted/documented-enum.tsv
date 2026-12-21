@@ -1,4 +1,3 @@
-packages/exactdocs/src/exactdocs/bootstrap/settings.py	documented-enum	_preset.kind	1
 packages/exactdocs/src/exactdocs/catalog/use_cases.py	documented-enum	_entry_value.field	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Preprocessor._evaluate.kind	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Writer._alert.kind	1
