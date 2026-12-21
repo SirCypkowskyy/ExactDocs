@@ -12,7 +12,7 @@ from exactdocs.catalog.ports.driven import (
     LibraryRepository,
     ManifestRepository,
 )
-from exactdocs.catalog.use_cases._articles._sort_values import entry_value
+from exactdocs.catalog.use_cases._articles._sort_values import article_sort_field, entry_value
 from exactdocs.catalog.use_cases._lookups import read_version, require
 from exactdocs_kernel import decode_sort_cursor, encode_sort_cursor, page_offset, parse_sort
 
@@ -82,7 +82,7 @@ class ListArticlesUseCase:
                 encode_sort_cursor(
                     sort,
                     key_field="path",
-                    value=entry_value(page[-1], sort.field),
+                    value=entry_value(page[-1], article_sort_field(sort)),
                     key=page[-1].path,
                 )
                 if more

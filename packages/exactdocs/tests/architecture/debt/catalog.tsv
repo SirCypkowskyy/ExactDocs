@@ -61,4 +61,3 @@ packages/exactdocs/src/exactdocs/catalog/module.py	extra-class	_ScannedEntries	1
 packages/exactdocs/src/exactdocs/catalog/module.py	module-size	lines	273
 packages/exactdocs/src/exactdocs/catalog/ports/driven.py	module-size	lines	490
 packages/exactdocs/src/exactdocs/catalog/ports/driving.py	module-size	lines	449
-packages/exactdocs/src/exactdocs/catalog/use_cases/_articles/_sort_values.py	documented-enum	entry_value.field	1

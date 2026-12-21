@@ -4,7 +4,7 @@ Each is ``Final`` and documented; see docs/architecture/conventions.md.
 """
 
 import re
-from typing import Final
+from typing import Final, Literal
 
 from exactdocs_kernel import MAX_LIMIT
 
@@ -164,5 +164,7 @@ VERSION_SORT_FIELDS: Final[tuple[str, ...]] = ("ref", "kind", "imported_at", "or
 """What a library's versions can be sorted by; `ref` is the default."""
 SCAN_PAGE: Final[int] = 1000
 """Entries the in-memory fallback of the articles list reads at a time."""
-ARTICLE_SORT_FIELDS: Final[tuple[str, ...]] = ("path", "title", "size")
+type ArticleSortField = Literal["path", "title", "size"]
+"""A field a version's articles can be sorted by: the values of ``ARTICLE_SORT_FIELDS``."""
+ARTICLE_SORT_FIELDS: Final[tuple[ArticleSortField, ...]] = ("path", "title", "size")
 """What a version's articles can be sorted by; `path` is the default."""
