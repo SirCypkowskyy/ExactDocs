@@ -20,6 +20,7 @@ from archcheck.constants._debt import (
     DEBT_SHARDS,
     DIRECTORY_RULES,
     PINNED_DEBT_LIMITS,
+    RELEASE_BRANCH,
 )
 from archcheck.constants._documented_enums import (
     ALTERNATIVE,
@@ -150,6 +151,7 @@ __all__ = [
     "PROPERTY_DECORATORS",
     "PYDANTIC_LAYERS",
     "QUOTED_VALUE",
+    "RELEASE_BRANCH",
     "RESULT_WRAPPERS",
     "RETURNS_SECTIONS",
     "SCOPES",
