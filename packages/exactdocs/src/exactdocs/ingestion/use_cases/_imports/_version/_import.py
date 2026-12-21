@@ -1,26 +1,15 @@
-"""Ingestion use cases. Each one satisfies a driving port structurally, without inheriting it.
-
-The use cases not cut into topic modules yet, behind the package's re-exports (#885 cuts them).
-"""
+"""``ImportVersionUseCase``: a whole version or nothing."""
 
 import asyncio
 import logging
-from collections.abc import (
-    Awaitable,
-    Mapping,
-    Sequence,
-)
-from contextlib import (
-    AsyncExitStack,
-)
+from collections.abc import Awaitable, Sequence
+from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
 from functools import partial
 from pathlib import Path
-from typing import Literal
 
 from exactdocs.ingestion.constants import (
     CONTEXT7_FILE,
-    CONTEXT7_MAX_BYTES,
     DEFAULT_IMPORT_BATCH_FILES,
     DEFAULT_MAX_ARTICLE_BYTES,
     DEFAULT_MAX_IMAGE_BYTES,
@@ -40,7 +29,6 @@ from exactdocs.ingestion.errors import (
     FilesOverBudgetError,
     ImportNotPinnedError,
     ImportTooLargeError,
-    InvalidContext7Error,
     NoArticlesError,
     RepositoryAuthRequiredError,
     RepositoryTooLargeError,
@@ -67,11 +55,9 @@ from exactdocs.ingestion.models import (
     converted_key,
     imported_tags,
     instruction_candidates,
-    is_restructuredtext,
     is_unordered,
     logo_candidates,
     needs_conversion,
-    parse_context7,
     pick_logo,
     previous_version,
 )
@@ -86,7 +72,6 @@ from exactdocs.ingestion.ports.driven import (
     LibraryLocks,
     LibraryLogos,
     LibrarySources,
-    ReadmeParser,
     RenameSource,
     RepositoryFiles,
     StoredArticleSource,
@@ -106,31 +91,26 @@ from exactdocs.ingestion.use_cases._imports._parsing._articles import (
     parse_batch,
     shown_path,
 )
+from exactdocs.ingestion.use_cases._imports._parsing._batch_input import BatchInput
 from exactdocs.ingestion.use_cases._imports._reading._checkout import Checkout
-from exactdocs.ingestion.use_cases._imports._reading._files import (
-    instructions_of,
-    load_file,
-    read_plain,
-)
+from exactdocs.ingestion.use_cases._imports._reading._files import instructions_of, load_file
 from exactdocs.ingestion.use_cases._imports._reading._images import read_images
 from exactdocs.ingestion.use_cases._imports._reading._included import CheckoutFiles
+from exactdocs.ingestion.use_cases._imports._reading._root_files import (
+    read_context7,
+    summarize_readme,
+)
 from exactdocs.ingestion.use_cases._imports._reading._selection import list_selected
 from exactdocs.ingestion.use_cases._imports._skips import Skip
+from exactdocs.ingestion.use_cases._imports._version._fixed import same
+from exactdocs.ingestion.use_cases._imports._version._reasons import markup_name, too_large
 from exactdocs.ingestion.use_cases._jobs._execution._no_checkpoints import NoCheckpoints
 from exactdocs.ingestion.use_cases._libraries._locks import TagLocks
 from exactdocs.ingestion.use_cases._repositories._refs import full_refs
-from exactdocs.ingestion.use_cases._shielded import (
-    discard_pending,
-    discard_shielded,
-)
-from exactdocs_kernel import (
-    DomainError,
-)
+from exactdocs.ingestion.use_cases._shielded import discard_shielded
+from exactdocs_kernel import DomainError
 
 log = logging.getLogger(__name__)
-
-
-"""Branches and tags listed each; a repository with more is cut and flagged ``truncated``."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1043,147 +1023,3 @@ class ImportVersionUseCase:
                 if (parsed := article.parsed()) is not None:
                     found[article.path, article.blob_sha] = parsed
         return found
-
-
-async def same[T](value: T) -> T:
-    """Return ``value``: a step whose result is fixed when the job first runs it.
-
-    Args:
-        value: The value.
-
-    Returns:
-        ``value``.
-    """
-    return value
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class BatchInput:
-    """What one parse-and-chunk step needs, all of it fixed by the steps before it."""
-
-    paths: Sequence[str]
-    """The files of this step, in order."""
-    first: int
-    """How many files the steps before this one took."""
-    total: int
-    """How many files the import takes in all."""
-    used: int
-    """Bytes of text taken by the steps before this one."""
-    known: Mapping[str, tuple[ArticleChunk, ...]]
-    """Chunks of the blobs the steps before this one took."""
-    source: ImportSource
-    """The library's settings."""
-    config_hash: str
-    """The chunker's ``config_hash``."""
-    chunker: Chunker
-    """Cuts with the chunking the import read first."""
-    library: str
-    """The library ID."""
-    ref: str
-    """The version's ref."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class DiscardInterruptedImportUseCase:
-    """Implements ``ports.driven.RecoveryHook`` for ``JobKind.IMPORT``."""
-
-    versions: VersionPublisher
-    """Discards the pending manifests."""
-    index: ChunkIndex
-    """Discards the pending chunks."""
-
-    async def __call__(self, job: Job, /) -> None:
-        """Drop what the interrupted run stored; a library has one running import at a time.
-
-        Args:
-            job: The interrupted import.
-        """
-        await discard_pending(self.versions, self.index, job.library, None)
-
-
-def too_large(error: FilesOverBudgetError | RepositoryTooLargeError) -> str:
-    """Why an image outside the selection was not fetched: its budget, or the limit that tripped.
-
-    Args:
-        error: What ``fetch_files`` raised for that one image.
-
-    Returns:
-        The skip's reason, naming the setting when a setting's limit tripped (#703). It makes no
-        promise: raising that setting may still leave an image over ``EXACTDOCS_MAX_IMAGE_BYTES``.
-    """
-    if isinstance(error, FilesOverBudgetError):
-        return "larger than what is left of the version's image budget"
-    return f"over the fetch limit {error.setting}"
-
-
-def summarize_readme(folder: Path, limit: int, parser: ReadmeParser) -> ReadmeSummary:
-    """Summarize the root README (``README.md``, else ``README.mdx``); nothing if there is none.
-
-    It is read whatever the path selection says (the git gateway always fetches it) and is as
-    untrusted as any article. A README that is a symlink, not a plain file, too big or not
-    UTF-8 counts as absent (the first of the two names that exists decides). This never raises,
-    whatever ``parser`` does: the summary is a nicety and must not fail an import whose articles
-    are fine.
-
-    Args:
-        folder: The checkout's folder.
-        limit: The most bytes the README may have.
-        parser: Reads the README's text.
-
-    Returns:
-        Its title, description and logos; empty when there is none.
-    """
-    for name in ("README.md", "README.mdx"):
-        try:
-            data = read_plain(folder / name, limit)
-            return ReadmeSummary() if isinstance(data, Skip) else parser.summarize(data.decode())
-        except FileNotFoundError:
-            continue
-        except Exception:
-            log.exception("could not summarize the README of a checkout")
-            return ReadmeSummary()
-    return ReadmeSummary()
-
-
-def read_context7(folder: Path) -> Context7Read:
-    """Read and parse the root ``context7.json``; nothing if there is none. Never raises.
-
-    Like the README it is read whatever the selection says and is untrusted. A file that is
-    not a plain file, too big or not a valid ``context7.json`` gives a warning and is ignored.
-
-    Args:
-        folder: The checkout's folder.
-
-    Returns:
-        The parsed file, or why it is ignored.
-    """
-    try:
-        data = read_plain(folder / CONTEXT7_FILE, CONTEXT7_MAX_BYTES)
-        if isinstance(data, Skip):
-            return Context7Read(warning=str(InvalidContext7Error(data.reason)))
-        return Context7Read(config=parse_context7(data))
-    except FileNotFoundError:
-        return Context7Read()
-    except InvalidContext7Error as error:
-        return Context7Read(warning=str(error))
-    except Exception:
-        log.exception("could not read the context7.json of a checkout")
-        return Context7Read(warning=str(InvalidContext7Error("it could not be read")))
-
-
-def markup_name(path: str) -> Literal["reStructuredText", "AsciiDoc"]:
-    """Name an article's markup in words for users.
-
-    Args:
-        path: The article's repository path.
-
-    Returns:
-        ``reStructuredText`` or ``AsciiDoc``.
-    """
-    return "reStructuredText" if is_restructuredtext(path) else "AsciiDoc"
-
-
-# ---------------------------------------------------------------- the sources file (TEAM-02)
-
-
-# ---------------------------------------------------------------- push webhooks (TEAM-03)
