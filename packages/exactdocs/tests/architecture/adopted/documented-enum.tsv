@@ -1,5 +1,4 @@
 packages/exactdocs/src/exactdocs/bootstrap/settings.py	documented-enum	_preset.kind	1
-packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	documented-enum	_tag_condition.dialect	1
 packages/exactdocs/src/exactdocs/catalog/use_cases.py	documented-enum	_entry_value.field	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Preprocessor._evaluate.kind	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Writer._alert.kind	1
@@ -9,7 +8,6 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documente
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_strong.marker	1
 packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	JobFinishedError.__init__.state	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	Engine.request.method	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	VectorStoreStateOut.requirement	1
 packages/exactdocs/src/exactdocs/retrieval/errors.py	documented-enum	ConfiguredModeRuleError.__init__.kind	1
 packages/exactdocs/src/exactdocs/retrieval/errors.py	documented-enum	ThinkingUnsupportedError.__init__.role	1
 packages/exactdocs/src/exactdocs/retrieval/errors.py	documented-enum	UnknownModeRuleError.__init__.kind	1

@@ -1,7 +1,7 @@
 """The retrieval domain's closed value sets: the account roles that mode rules know.
 
-Also the algorithms the Redis backend can index a space's vectors with, and the kinds of scope
-the spend ledger counts to.
+Also the algorithms the Redis backend can index a space's vectors with, the kinds of scope the
+spend ledger counts to, and what each vector store needs to search.
 """
 
 from enum import StrEnum
@@ -54,3 +54,17 @@ SPEND_INSTANCE_WIDE_KINDS: Final[frozenset[SpendScope]] = frozenset(
 """The scope kinds with one row per window, whose scope ID is ``SPEND_INSTANCE_ID``, and which
 the harness keys leave unscoped; the others (``library``, ``user``) have one per library or
 account."""
+
+
+class VectorStoreRequirement(StrEnum):
+    """What a vector store needs to search, as `/api/health` and the vector store state name it."""
+
+    SQLITE_VEC = "sqlite-vec"
+    """The sqlite-vec extension, on SQLite."""
+    LIBSQL = "libSQL vectors"
+    """libSQL's own vector functions, on a libSQL database (it loads no extension)."""
+    PGVECTOR = "vector"
+    """pgvector's PostgreSQL extension. The store creates it (``CREATE EXTENSION IF NOT
+    EXISTS``) the first time it is needed, when it is not in the database yet."""
+    MEMORY = "memory"
+    """Nothing outside this process: the in-memory reference store."""

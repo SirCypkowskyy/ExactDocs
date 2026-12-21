@@ -11,6 +11,7 @@ from exactdocs.retrieval.errors import (
     UnknownEmbeddingSpaceError,
     VectorStoreUnavailableError,
 )
+from exactdocs.retrieval.kinds import VectorStoreRequirement
 from exactdocs.retrieval.models import (
     ChunkKey,
     EmbeddingSpace,
@@ -47,7 +48,7 @@ class ExternalVectorIndex:
     mirror: ExternalIndexes
     """Copies the vectors to the backend."""
 
-    def requirement(self) -> str:
+    def requirement(self) -> VectorStoreRequirement:
         """Name what the database's store needs to keep vectors.
 
         Returns:
