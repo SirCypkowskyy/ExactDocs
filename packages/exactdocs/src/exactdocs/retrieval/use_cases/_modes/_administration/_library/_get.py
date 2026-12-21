@@ -7,8 +7,10 @@ from exactdocs.retrieval.errors import UnknownLibraryError
 from exactdocs.retrieval.models import Access
 from exactdocs.retrieval.ports.driven import AccessPolicy, Libraries
 from exactdocs.retrieval.use_cases._access import require
-from exactdocs.retrieval.use_cases._mode_administration._library._retrieval import library_retrieval
-from exactdocs.retrieval.use_cases._search import RetrievalModes
+from exactdocs.retrieval.use_cases._modes._administration._library._retrieval import (
+    library_retrieval,
+)
+from exactdocs.retrieval.use_cases._modes._retrieval import RetrievalModes
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

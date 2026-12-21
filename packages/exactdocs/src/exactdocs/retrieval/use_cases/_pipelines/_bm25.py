@@ -17,7 +17,7 @@ class Bm25Pipeline:
         """Rank the version's chunks with BM25.
 
         Args:
-            request: What to search; reranking happens after it (``RetrievalModes.rerank``).
+            request: What to search; reranking happens after it (``ModeReranking.rerank``).
 
         Returns:
             The best hits, and whether more matched than the limit allowed.

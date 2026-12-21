@@ -66,7 +66,7 @@ The budgets it gets come from `AiSpend.budgets_for(library_ai)`, the seam where 
   (`ReadOnlyHypothesisCache`, `HYDE_MEMORY_CACHE_SIZE`).
 - A cache that cannot be read is a miss, and one that cannot be written costs a call next time. Only
   the error's class is logged.
-- A cached answer is no LLM call. `RetrievalModes.within_budget` reads it first
+- A cached answer is no LLM call. `ModeBudgets.within_budget` reads it first
   (`HydePipeline.cached_answer`) and passes it on in `ModeChoice.hypothesis` (one cache read per
   search), so a hit answers `hybrid_hyde` even with a budget used up, and is not counted against the
   LLM search rate limit.
@@ -101,7 +101,7 @@ the instance's `[ai.reranker] top_n`).
 
 1. `RetrievalModes.run` asks the pipeline for the top N when that is more than the call's limit.
 2. The search use cases open a `rerank` stage span (no query, no text) and call
-   `RetrievalModes.rerank`, which hands the answer to `Reranking` (in `use_cases`).
+   `ModeReranking.rerank` (`RetrievalModes.reranks`), which hands the answer to `Reranking` (in `use_cases`).
 3. `Reranking` reads the candidates' chunk text. It is handed back to the use case, which reads only
    the chunks it lacks; a candidate whose chunk is gone is dropped and no longer counted in
    `coverage.candidates`.
@@ -116,7 +116,7 @@ the instance's `[ai.reranker] top_n`).
 - The reranker's model and profile are read once per search (`Reranking.profile`, carried on
   `ModeChoice.reranker_profile`):
     - by `within_budget` when a budget needs the profile's kind;
-    - else by `RetrievalModes.rerank`, from the library settings `RetrievalModes.choose` read once
+    - else by `ModeReranking.rerank`, from the library settings `RetrievalModes.choose` read once
       for the search.
 - The kind, the timeout, the build and the recorded spend all use that read.
 - The read is bounded by `RerankLimits.longest` and guarded like the call. A stored profile that
@@ -225,7 +225,7 @@ only reorder what it was given.
 | a timeout | `reranker_timeout` |
 | anything else (refused ratings, an error, a profile that cannot chat) | `reranker_failed`, logged with the fault's fixed text only |
 
-Its spend is recorded by the harness, not by `RetrievalModes._record_rerank`.
+Its spend is recorded by the harness, not by `ModeReranking._record_rerank`.
 
 ### A decision model as the judge (#735)
 

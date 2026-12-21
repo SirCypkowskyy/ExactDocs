@@ -2,7 +2,7 @@
 
 from exactdocs.retrieval.errors import ConfiguredModeRuleError
 from exactdocs.retrieval.models import ModeRuleKind
-from exactdocs.retrieval.use_cases._modes import ModePolicy
+from exactdocs.retrieval.use_cases._modes._policy import ModePolicy
 
 
 def refuse_configured(policy: ModePolicy, kind: ModeRuleKind, subject: str) -> None:
