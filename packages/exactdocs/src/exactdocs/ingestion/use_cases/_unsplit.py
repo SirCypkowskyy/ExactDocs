@@ -233,7 +233,7 @@ class _Stamp:
     """The person whose request it is; ``None`` for the instance."""
 
 
-def _credential(sent: CredentialIn | None, repository: RepositoryUrl) -> Credential | None:
+def checked_credential(sent: CredentialIn | None, repository: RepositoryUrl) -> Credential | None:
     """Convert what a client sent and refuse one the repository's transport cannot carry.
 
     Args:
@@ -310,7 +310,7 @@ class CheckRepositoryUseCase:
         repository = RepositoryUrl.parse(command.url)
         if await self.library_ids.is_taken(repository.library_id):
             raise LibraryIdTakenError(repository.library_id)
-        credential = _credential(command.credential, repository)
+        credential = checked_credential(command.credential, repository)
         refs = await self.remote.list_refs(repository, "HEAD", credential=credential)
         return CheckedRepository(
             host=repository.host_kind,
@@ -339,7 +339,7 @@ class ListRepositoryRefsUseCase:
             The default branch, the branches and the tags.
         """
         repository = RepositoryUrl.parse(query.url)
-        credential = _credential(query.credential, repository)
+        credential = checked_credential(query.credential, repository)
         refs = await self.remote.list_refs(repository, credential=credential)
         tips = ref_tips(refs)
         branches = [
@@ -379,7 +379,7 @@ class PreviewRepositoryUseCase:
             The matching files, the paths applied and the ``context7.json`` found.
         """
         repository = RepositoryUrl.parse(command.url)
-        credential = _credential(command.credential, repository)
+        credential = checked_credential(command.credential, repository)
         selection = PathSelection.of(command.include_paths, command.exclude_paths)
         refs = await self.remote.list_refs(repository, credential=credential)
         resolved = resolve_ref(refs, command.ref)
@@ -480,7 +480,7 @@ class AddLibraryUseCase:
         repository = RepositoryUrl.parse(command.url)
         if not await self.access.can_create(command.library_id or repository.library_id):
             raise LibraryCreationDeniedError
-        credential = _credential(command.credential, repository)
+        credential = checked_credential(command.credential, repository)
         selection = PathSelection.of(command.include_paths, command.exclude_paths)
         tag_rules = TagRule.many([(r.pattern, r.tag) for r in command.tag_rules])
         chunking = chunking_of(command.chunking)
@@ -607,7 +607,7 @@ class AddVersionUseCase:
             await require_role(self.access, library, Access.ADMINISTER)
             PathSelection.of(command.include_paths, source.selection.exclude)
         existing = {v.ref: v for v in await self.sources.imported_versions(library)}
-        sent = _credential(command.credential, source.url)
+        sent = checked_credential(command.credential, source.url)
         scope = source.url.credential_scope
         credential = sent or await self.vault.load(library, scope)
         refs = await self.remote.list_refs(source.url, credential=credential)
@@ -632,7 +632,9 @@ class AddVersionUseCase:
                 current = await self.sources.get(library)
                 selection = PathSelection.of(command.include_paths, current.selection.exclude)
                 await edits.enter_async_context(
-                    _saving(self.settings, library, current, replace(current, selection=selection))
+                    saving_settings(
+                        self.settings, library, current, replace(current, selection=selection)
+                    )
                 )
             job = await enqueue_import(self.enqueue_job, library, resolved)
         return AddedVersion.of(library, resolved, job)
@@ -1133,7 +1135,7 @@ class TagLocks:
 
 
 @asynccontextmanager
-async def _saving(
+async def saving_settings(
     store: LibrarySettingsStore, library: str, old: ImportSource, new: ImportSource
 ) -> AsyncGenerator[SettingsChange | None]:
     """Save under the caller's lock and restore on failed or cancelled enqueue.
@@ -1167,7 +1169,7 @@ async def _saving(
         raise
 
 
-def _job_changes() -> dict[JobKind, SettingsChange]:
+def job_changes() -> dict[JobKind, SettingsChange]:
     """The settings change each re-processing job applies.
 
     Returns:
@@ -1176,7 +1178,7 @@ def _job_changes() -> dict[JobKind, SettingsChange]:
     return {kind: SettingsChange(change) for change, kind in CHANGE_JOBS.items()}
 
 
-def _unhealed(jobs: Sequence[Job]) -> SettingsChange | None:
+def unhealed(jobs: Sequence[Job]) -> SettingsChange | None:
     """Return the widest re-processing that failed and was not redone since (newest first).
 
     A cancelled one counts as failed: it stopped with some versions not re-processed.
@@ -1194,7 +1196,7 @@ def _unhealed(jobs: Sequence[Job]) -> SettingsChange | None:
     covered = 0
     worst: SettingsChange | None = None
     for job in jobs:
-        change = _job_changes().get(job.kind)
+        change = job_changes().get(job.kind)
         if change is None:
             continue
         if job.state in {JobState.FAILED, JobState.CANCELLED}:
@@ -1231,7 +1233,7 @@ class UpdateLibrarySettingsUseCase:
         least what is needed (``reprocess`` > ``rechunk`` > ``retag``) is reused. If the job
         cannot be queued the old settings are put back, so a retry is not "unchanged".
         Settings equal to the stored ones queue the library's last failed re-processing again
-        (``_unhealed``), so a retry with the same body re-runs it; else nothing. A smaller edit
+        (``unhealed``), so a retry with the same body re-runs it; else nothing. A smaller edit
         while a wider re-processing is unhealed queues the wider one: a ``retag`` would not
         re-import the version that failed, and would hide the failure.
         Edits of one library take turns (``locks``): read, compare, store, queue and roll back
@@ -1254,13 +1256,13 @@ class UpdateLibrarySettingsUseCase:
             updated = replace(
                 current, selection=selection, tag_rules=tuple(tag_rules), chunking=chunking
             )
-            async with _saving(self.settings, library, current, updated) as edit:
+            async with saving_settings(self.settings, library, current, updated) as edit:
                 if edit is None:
                     change, refs, job_id = await self._retry(library)
                 else:
                     refs = [v.ref for v in await self.sources.imported_versions(library)]
                     jobs = await self.jobs.list_for_library(library)
-                    failed = _unhealed(jobs)
+                    failed = unhealed(jobs)
                     change = failed if failed and failed.reach > edit.reach else edit
                     job_id = await self._queue(library, change) if refs or busy_refs(jobs) else None
         return UpdatedLibrarySettings(
@@ -1284,7 +1286,7 @@ class UpdateLibrarySettingsUseCase:
             The change, the versions' refs and the job's ID; ``None``, ``[]``, ``None`` when
             nothing failed.
         """
-        change = _unhealed(await self.jobs.list_for_library(library))  # newest first
+        change = unhealed(await self.jobs.list_for_library(library))  # newest first
         if change is None:
             return None, [], None
         refs = [v.ref for v in await self.sources.imported_versions(library)]
@@ -1302,7 +1304,7 @@ class UpdateLibrarySettingsUseCase:
         Returns:
             The job's ID.
         """
-        reusable = {kind for kind, done in _job_changes().items() if done.reach >= change.reach}
+        reusable = {kind for kind, done in job_changes().items() if done.reach >= change.reach}
         for job in await self.jobs.list_unfinished_for_library(library):  # newest first
             if job.kind in reusable and job.state is JobState.QUEUED:
                 return job.id
@@ -1313,7 +1315,7 @@ class UpdateLibrarySettingsUseCase:
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- step counters
-class _OneVersion:
+class OneVersion:
     """Implements ``ports.driven.JobProgress`` for one version's re-import, inside its step.
 
     The job counts versions, not files (as ``retag`` does), so a file report is not passed on.
@@ -1400,7 +1402,7 @@ class _OneVersion:
         )
 
 
-async def _versions(sources: LibrarySources, library: str) -> tuple[ImportedRef, ...]:
+async def library_versions(sources: LibrarySources, library: str) -> tuple[ImportedRef, ...]:
     """Read a library's versions, as plain data a durable step can store.
 
     Args:
@@ -1451,12 +1453,14 @@ class ReprocessLibraryUseCase:
             ReprocessFailedError: Some versions could not be re-imported.
         """
         step = self.checkpoints.step
-        versions = await step("list the versions", partial(_versions, self.sources, job.library))
+        versions = await step(
+            "list the versions", partial(library_versions, self.sources, job.library)
+        )
         await progress.report(done=0, total=len(versions))
         total = VersionOutcome()
         failures: list[tuple[str, str, str]] = []
         for done, current in enumerate(versions, 1):
-            tracker = _OneVersion(progress=progress, ref=current.ref, before=total)
+            tracker = OneVersion(progress=progress, ref=current.ref, before=total)
             outcome = await step(
                 f"re-import {current.ref}", partial(self._one, job, current, tracker)
             )
@@ -1471,7 +1475,7 @@ class ReprocessLibraryUseCase:
         if failures:
             raise ReprocessFailedError(failures)
 
-    async def _one(self, job: Job, current: ImportedRef, tracker: _OneVersion) -> VersionOutcome:
+    async def _one(self, job: Job, current: ImportedRef, tracker: OneVersion) -> VersionOutcome:
         """Re-import one version, inside its durable step.
 
         Args:
@@ -1482,11 +1486,11 @@ class ReprocessLibraryUseCase:
         Returns:
             The version's outcome.
         """
-        return await _reimport(self.importer, job, current, tracker)
+        return await reimport(self.importer, job, current, tracker)
 
 
-async def _reimport(
-    importer: JobHandler, job: Job, current: ImportedRef, tracker: _OneVersion
+async def reimport(
+    importer: JobHandler, job: Job, current: ImportedRef, tracker: OneVersion
 ) -> VersionOutcome:
     """Re-import one version at the commit it serves; a failure is the outcome, not raised.
 
@@ -1553,7 +1557,9 @@ class RetagLibraryUseCase:
             ReprocessFailedError: Some versions could not be re-tagged.
         """
         step = self.checkpoints.step
-        versions = await step("list the versions", partial(_versions, self.sources, job.library))
+        versions = await step(
+            "list the versions", partial(library_versions, self.sources, job.library)
+        )
         await progress.report(done=0, total=len(versions))
         reused = 0
         failures: list[tuple[str, str, str]] = []
@@ -1659,12 +1665,14 @@ class RechunkLibraryUseCase:
             ReprocessFailedError: Some versions could not be re-chunked.
         """
         step = self.checkpoints.step
-        versions = await step("list the versions", partial(_versions, self.sources, job.library))
+        versions = await step(
+            "list the versions", partial(library_versions, self.sources, job.library)
+        )
         await progress.report(done=0, total=len(versions))
         total = VersionOutcome()
         failures: list[tuple[str, str, str]] = []
         for done, current in enumerate(versions, 1):
-            tracker = _OneVersion(progress=progress, ref=current.ref, before=total)
+            tracker = OneVersion(progress=progress, ref=current.ref, before=total)
             outcome = await step(
                 f"re-chunk {current.ref}", partial(self._one, job, current, tracker)
             )
@@ -1679,7 +1687,7 @@ class RechunkLibraryUseCase:
         if failures:
             raise ReprocessFailedError(failures)
 
-    async def _one(self, job: Job, current: ImportedRef, tracker: _OneVersion) -> VersionOutcome:
+    async def _one(self, job: Job, current: ImportedRef, tracker: OneVersion) -> VersionOutcome:
         """Re-chunk one version from its stored text, inside its durable step.
 
         A version whose stored text is outdated, or only a parse can rebuild, is re-imported.
@@ -1699,7 +1707,7 @@ class RechunkLibraryUseCase:
                 job.library, current.ref, content_version=PARSER_VERSION
             )
         except StoredTextOutdatedError:
-            return await _reimport(self.importer, job, current, tracker)
+            return await reimport(self.importer, job, current, tracker)
         except Exception as error:
             log.warning("re-chunking %s %s failed", job.library, current.ref, exc_info=True)
             return tracker.outcome((failure_code(error), describe_failure(error)))
@@ -1718,7 +1726,7 @@ class RechunkLibraryUseCase:
             raise
         if not published:
             await discard_shielded(self.versions, self.index, job.library, copied.manifest_id)
-            return await _reimport(self.importer, job, current, tracker)
+            return await reimport(self.importer, job, current, tracker)
         return tracker.outcome()
 
     async def _publish(
@@ -1728,7 +1736,7 @@ class RechunkLibraryUseCase:
         copied: CopiedVersion,
         source: ImportSource,
         chunker: Chunker,
-        tracker: _OneVersion,
+        tracker: OneVersion,
     ) -> bool:
         """Re-tag and re-chunk the copy, index it, then activate it.
 
@@ -1794,7 +1802,7 @@ class RechunkLibraryUseCase:
         )
         await tracker.parsing(parsed=0, taken=len(copied.articles))  # nothing parsed: all stored
         await self.index.index(copied.manifest_id, version)
-        await _activate(self.versions, self.index, self.tag_locks, library, copied.manifest_id)
+        await activate(self.versions, self.index, self.tag_locks, library, copied.manifest_id)
         return True
 
 
@@ -2047,7 +2055,7 @@ class ImportVersionUseCase:
         try:
             manifest_id = await self.versions.store(version)
             await self.index.index(manifest_id, version)
-            await _activate(self.versions, self.index, self.tag_locks, version.library, manifest_id)
+            await activate(self.versions, self.index, self.tag_locks, version.library, manifest_id)
         except BaseException:
             await discard_shielded(self.versions, self.index, version.library, manifest_id)
             raise
@@ -2719,7 +2727,7 @@ async def _same[T](value: T) -> T:
     return value
 
 
-async def _activate(
+async def activate(
     versions: VersionPublisher,
     index: ChunkIndex,
     tag_locks: LibraryLocks,
