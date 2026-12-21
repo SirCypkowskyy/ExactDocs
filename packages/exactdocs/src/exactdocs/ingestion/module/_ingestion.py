@@ -167,7 +167,7 @@ from exactdocs.ingestion.use_cases import (
 from exactdocs_kernel import Clock, NotFoundError
 
 
-class _EveryoneMayDoAnything:
+class EveryoneMayDoAnything:
     """The default ``access`` of ``build``: no roles, as in a local process the owner runs."""
 
     async def can_create(self, library: str | None = None) -> bool:
@@ -216,10 +216,10 @@ class _EveryoneMayDoAnything:
         del library, private
 
 
-_open_access = _EveryoneMayDoAnything()
+open_access = EveryoneMayDoAnything()
 
 
-class _NoLibrarySources:
+class NoLibrarySources:
     """The default ``sources`` of ``build``: no library is known, so no version can be added."""
 
     async def get(self, library: str) -> Never:
@@ -260,7 +260,7 @@ class _NoLibrarySources:
         return []
 
 
-class _InlineSteps:
+class InlineSteps:
     """``Checkpoints`` that only run each step: for work done inside another durable step."""
 
     async def step[T](self, name: str, run: Callable[[], Awaitable[T]], /) -> T:
@@ -277,7 +277,7 @@ class _InlineSteps:
         return await run()
 
 
-class _NoSettings:
+class NoSettings:
     """The default ``settings`` of ``build``: no library is known, so none can be edited."""
 
     async def save(
@@ -303,7 +303,7 @@ class _NoSettings:
         raise NotFoundError(message)
 
 
-class _NoTexts:
+class NoTexts:
     """The default ``texts`` of ``build``: no library is known, so none can be edited."""
 
     async def save(self, library: str, *, title: str | None, description: str | None) -> None:
@@ -322,7 +322,7 @@ class _NoTexts:
         raise NotFoundError(message)
 
 
-class _NoManualTags:
+class NoManualTags:
     """The default ``manual_tags`` of ``build``: no library is known, so none can be tagged."""
 
     async def set_tags(self, library: str, path: str, tags: Sequence[str]) -> Never:
@@ -341,7 +341,7 @@ class _NoManualTags:
         raise NotFoundError(message)
 
 
-class _NoTree:
+class NoTree:
     """The default ``tree`` of ``build``: no git to list a commit with.
 
     (Not ``MissingGit``: the core does not import adapters.)
@@ -377,7 +377,7 @@ class _NoTree:
         raise GitNotInstalledError
 
 
-class _NoCredentials:
+class NoCredentials:
     """The default ``vault`` of ``build``: nothing is kept, so only public repositories work."""
 
     async def save(self, library: str, scope: str, credential: Credential) -> None:
@@ -424,7 +424,7 @@ class _NoCredentials:
         return False
 
 
-class _NoAutoSyncs:
+class NoAutoSyncs:
     """The default ``auto_syncs`` of ``build``: nothing is kept, so no library is checked."""
 
     async def get(self, library: str) -> AutoSync | None:
@@ -477,7 +477,7 @@ class _NoAutoSyncs:
         return False
 
 
-class _NoKnownLibraries:
+class NoKnownLibraries:
     """The default ``known_libraries`` of ``build``: no library is known."""
 
     async def all(self) -> list[KnownLibrary]:
@@ -489,7 +489,7 @@ class _NoKnownLibraries:
         return []
 
 
-class _NoWebhooks:
+class NoWebhooks:
     """The default ``webhooks`` of ``build``: no library has a secret, so every delivery fails."""
 
     async def save(self, webhook: Webhook) -> None:
@@ -538,7 +538,7 @@ class _NoWebhooks:
         del library
 
 
-class _NoDeliveries:
+class NoDeliveries:
     """The default ``webhook_deliveries`` of ``build``: nothing is remembered."""
 
     async def record(self, delivery: WebhookDelivery, *, prune_before: datetime) -> bool:
@@ -571,7 +571,7 @@ class _NoDeliveries:
         del library
 
 
-def _wrapped(
+def wrapped(
     kind: JobKind,
     handler: JobHandler,
     wrap_handler: Callable[[JobKind, JobHandler], JobHandler] | None,
@@ -589,7 +589,7 @@ def _wrapped(
     return handler if wrap_handler is None else wrap_handler(kind, handler)
 
 
-class _NoSwitch:
+class NoSwitch:
     """The default ``schedule_switch`` of ``build``: no tick to turn on or off."""
 
     async def turn(self, *, on: bool) -> None:
@@ -601,7 +601,7 @@ class _NoSwitch:
         del on
 
 
-async def _no_person() -> Person | None:
+async def no_person() -> Person | None:
     """The default ``requester`` of ``build``: no person asks (a local process, a test).
 
     Returns:
@@ -610,7 +610,7 @@ async def _no_person() -> Person | None:
     return None
 
 
-class _NoRunner:
+class NoRunner:
     """The default ``runner`` of ``build``: jobs wait in the repository for ``RunNextJob``."""
 
     async def submit(self, job: Job) -> None:
@@ -730,8 +730,8 @@ class IngestionModule:
         webhooks: WebhookSecrets | None = None,
         webhook_deliveries: WebhookDeliveries | None = None,
         wrap_handler: Callable[[JobKind, JobHandler], JobHandler] | None = None,
-        access: AccessPolicy = _open_access,
-        requester: Requester = _no_person,
+        access: AccessPolicy = open_access,
+        requester: Requester = no_person,
     ) -> Self:
         """Assemble the use cases around the given driven adapters.
 
@@ -786,7 +786,7 @@ class IngestionModule:
         if settings is not None and not handlers.keys() >= LIBRARY_KINDS:
             message = "settings needs the reprocess, rechunk and retag handlers of import_job"
             raise TypeError(message)
-        runner = runner or _NoRunner()
+        runner = runner or NoRunner()
         # The `push` handler needs the use cases built over `enqueue_job`: added below, to this
         # same mapping, which `enqueue_job` and the runners read when a job comes.
         kinds: dict[JobKind, JobHandler] = dict(handlers)
@@ -804,16 +804,16 @@ class IngestionModule:
                     embedder=embedder,
                     queue=embedding,
                     # A cancelled job stops before its next batch; the batches done are kept.
-                    checkpoints=StopOnCancel(inner=checkpoints or _InlineSteps()),
+                    checkpoints=StopOnCancel(inner=checkpoints or InlineSteps()),
                 ),
             }
         enqueue_job = EnqueueJobUseCase(
             jobs=jobs, clock=clock, handlers=kinds, runner=runner, requester=requester
         )
-        sources = sources or _NoLibrarySources()
-        vault = vault or _NoCredentials()
-        schedules = auto_syncs or _NoAutoSyncs()
-        switch = schedule_switch or _NoSwitch()
+        sources = sources or NoLibrarySources()
+        vault = vault or NoCredentials()
+        schedules = auto_syncs or NoAutoSyncs()
+        switch = schedule_switch or NoSwitch()
         remove_version = RemoveVersionUseCase(
             jobs=jobs, removals=removals, index=index, enqueue_job=enqueue_job, access=access
         )
@@ -844,8 +844,8 @@ class IngestionModule:
             vault=vault,
             schedules=schedules,
             switch=switch,
-            webhooks=webhooks or _NoWebhooks(),
-            deliveries=webhook_deliveries or _NoDeliveries(),
+            webhooks=webhooks or NoWebhooks(),
+            deliveries=webhook_deliveries or NoDeliveries(),
             access=access,
         )
 
@@ -855,7 +855,7 @@ class IngestionModule:
             Returns:
                 The two writers sharing the same settings store and per-library locks.
             """
-            store = settings or _NoSettings()
+            store = settings or NoSettings()
             locks = settings_locks or TagLocks()
             return (
                 UpdateLibrarySettingsUseCase(
@@ -879,7 +879,7 @@ class IngestionModule:
             )
 
         update_library_settings, add_version = settings_writers()
-        kinds[JobKind.PUSH] = _wrapped(
+        kinds[JobKind.PUSH] = wrapped(
             JobKind.PUSH,
             PushJobUseCase(
                 sync_library=sync_library,
@@ -902,7 +902,7 @@ class IngestionModule:
             add_version=add_version,
             apply_sources=ApplySourcesUseCase(
                 reader=SourcesReader(
-                    known=known_libraries or _NoKnownLibraries(),
+                    known=known_libraries or NoKnownLibraries(),
                     sources=sources,
                     jobs=jobs,
                     schedules=schedules,
@@ -918,7 +918,7 @@ class IngestionModule:
                 ),
                 remove_version=remove_version,
                 remove_library=remove_library,
-                texts=texts or _NoTexts(),
+                texts=texts or NoTexts(),
             ),
             cancel_job=CancelJobUseCase(jobs=jobs, clock=clock, access=access),
             check_repository=CheckRepositoryUseCase(remote=remote, library_ids=library_ids),
@@ -926,7 +926,7 @@ class IngestionModule:
                 sources=sources, schedules=schedules, switch=switch, access=access
             ),
             disable_webhook=DisableWebhookUseCase(
-                sources=sources, webhooks=webhooks or _NoWebhooks()
+                sources=sources, webhooks=webhooks or NoWebhooks()
             ),
             enqueue_job=enqueue_job,
             get_auto_sync=GetAutoSyncUseCase(sources=sources, schedules=schedules, access=access),
@@ -935,7 +935,7 @@ class IngestionModule:
             get_library_access=GetLibraryAccessUseCase(
                 vault=vault, library_ids=library_ids, access=access
             ),
-            get_webhook=GetWebhookUseCase(sources=sources, webhooks=webhooks or _NoWebhooks()),
+            get_webhook=GetWebhookUseCase(sources=sources, webhooks=webhooks or NoWebhooks()),
             list_latest_jobs=ListLatestJobsUseCase(jobs=jobs, access=access),
             list_jobs=ListJobsUseCase(jobs=jobs, access=access),
             list_libraries_in_sync_states=ListLibrariesInSyncStatesUseCase(
@@ -945,17 +945,17 @@ class IngestionModule:
             list_repository_refs=ListRepositoryRefsUseCase(remote=remote),
             plan_sources=PlanSourcesUseCase(
                 reader=SourcesReader(
-                    known=known_libraries or _NoKnownLibraries(),
+                    known=known_libraries or NoKnownLibraries(),
                     sources=sources,
                     jobs=jobs,
                     schedules=schedules,
                 )
             ),
-            preview_repository=PreviewRepositoryUseCase(remote=remote, tree=tree or _NoTree()),
+            preview_repository=PreviewRepositoryUseCase(remote=remote, tree=tree or NoTree()),
             queue_embedding=QueueEmbeddingUseCase(queue=embedding),
             receive_webhook=ReceiveWebhookUseCase(
-                webhooks=webhooks or _NoWebhooks(),
-                deliveries=webhook_deliveries or _NoDeliveries(),
+                webhooks=webhooks or NoWebhooks(),
+                deliveries=webhook_deliveries or NoDeliveries(),
                 sources=sources,
                 schedules=schedules,
                 enqueue_job=enqueue_job,
@@ -992,13 +992,13 @@ class IngestionModule:
                 sources=sources, schedules=schedules, switch=switch, access=access
             ),
             set_webhook=SetWebhookUseCase(
-                sources=sources, webhooks=webhooks or _NoWebhooks(), clock=clock
+                sources=sources, webhooks=webhooks or NoWebhooks(), clock=clock
             ),
             submit_queued_jobs=SubmitQueuedJobsUseCase(jobs=jobs, runner=runner),
             switch_schedule=SwitchScheduleUseCase(schedules=schedules, switch=switch),
             sync_library=sync_library,
             tag_article=TagArticleUseCase(
-                tags=manual_tags or _NoManualTags(),
+                tags=manual_tags or NoManualTags(),
                 index=index,
                 locks=tag_locks or TagLocks(),
                 access=access,
@@ -1077,7 +1077,7 @@ def import_job(
         sources=sources,
         versions=versions,
         index=index,
-        vault=vault or _NoCredentials(),
+        vault=vault or NoCredentials(),
         max_article_bytes=max_article_bytes,
         max_import_bytes=max_import_bytes,
         renames=renames,
@@ -1092,12 +1092,12 @@ def import_job(
         logos=logos,
     )
     # A cancelled job stops before its next step; each step leaves nothing half done.
-    importer = replace(importer, checkpoints=StopOnCancel(inner=checkpoints or _InlineSteps()))
+    importer = replace(importer, checkpoints=StopOnCancel(inner=checkpoints or InlineSteps()))
     refresher = replace(importer, refresh=True)
     hook = DiscardInterruptedImportUseCase(versions=versions, index=index)
     steps = importer.checkpoints
     # One durable step per version: the re-import inside it records none of its own.
-    inline = replace(refresher, checkpoints=_InlineSteps())
+    inline = replace(refresher, checkpoints=InlineSteps())
     handlers: dict[JobKind, JobHandler] = {
         JobKind.IMPORT: importer,
         JobKind.REFRESH: refresher,
