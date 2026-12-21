@@ -1,7 +1,7 @@
 """Implements retrieval's ``ModelFactory`` port with pydantic-ai, imported only when called.
 
 This module is light: it imports no SDK. ``unsupported`` says, from the installed packages alone,
-whether a profile can be called here; the first call loads ``models_sdk.py`` (pydantic-ai, the
+whether a profile can be called here; the first call loads ``models_sdk`` (pydantic-ai, the
 OpenAI, Anthropic and Google SDKs, azure-identity). Keys are produced at each call: a sealed
 one is opened with the secret box (its own HKDF purpose), an ``api_key_file`` is read again (so a
 rotated secret counts), an environment key is held here and nowhere else. Each profile has one

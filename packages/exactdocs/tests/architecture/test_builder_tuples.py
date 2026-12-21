@@ -181,14 +181,14 @@ def test_a_result_its_caller_dictates_is_exempt_by_name() -> None:
     assert tuples(code, "bootstrap/storage/libsql.py") == [("LibsqlDialect.other", 5)]
     assert len(tuples(code, "bootstrap/_wire.py")) == 2
     errors = "def call_errors() -> tuple[type[Exception], ...]:\n    return KeyError, OSError"
-    assert not tuples(errors, "bootstrap/ai/models_sdk.py")
+    assert not tuples(errors, "bootstrap/ai/models_sdk/_checks.py")
     assert tuples(errors, "bootstrap/_wire.py") == [("call_errors", 2)]
 
 
 PINNED_DICTATED = frozenset(
     {
         "exactdocs.bootstrap.storage.libsql.LibsqlDialect.create_connect_args",
-        "exactdocs.bootstrap.ai.models_sdk.call_errors",
+        "exactdocs.bootstrap.ai.models_sdk._checks.call_errors",
     }
 )
 """The reviewed exemptions; a new one is a decision a reviewer has to see here."""
