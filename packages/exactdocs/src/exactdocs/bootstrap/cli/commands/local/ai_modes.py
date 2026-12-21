@@ -15,7 +15,8 @@ from exactdocs.retrieval.dtos import (
     RemoveModeRuleCommand,
     SaveModeRuleCommand,
 )
-from exactdocs.retrieval.models import ModeRuleKind, RetrievalMode
+from exactdocs.retrieval.kinds import ModeRuleKind
+from exactdocs.retrieval.models import RetrievalMode
 
 ModeRole = Annotated[
     str | None, Parameter(name="--role", help="The account role the rule is for: admin or user.")

@@ -24,6 +24,7 @@ from exactdocs.retrieval.errors import (
     UnknownEmbeddingSpaceError,
     VectorStoreUnavailableError,
 )
+from exactdocs.retrieval.kinds import ModeRuleKind
 from exactdocs.retrieval.models import (
     AgentCacheScope,
     BudgetLimit,
@@ -46,7 +47,6 @@ from exactdocs.retrieval.models import (
     ManifestHit,
     ModelRole,
     ModeRule,
-    ModeRuleKind,
     PendingArticle,
     PendingChunks,
     ProviderProfile,

@@ -94,12 +94,12 @@ from exactdocs.retrieval.constants import (
     MIN_AGENT_REPEATED_CALLS,
     SANDBOX_NOT_BELOW_TIMEOUT,
 )
+from exactdocs.retrieval.kinds import ModeRuleKind
 from exactdocs.retrieval.models import (
     AgentCacheAudience,
     AnthropicPlatform,
     AzureAuth,
     ModeRule,
-    ModeRuleKind,
     RerankWith,
     RetrievalMode,
     ThinkingLevel,

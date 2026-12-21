@@ -13,9 +13,7 @@ packages/exactdocs/src/exactdocs/ingestion/errors.py	documented-enum	JobFinished
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	Engine.request.method	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	ScopeUsageOut.scope	1
 packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	VectorStoreStateOut.requirement	1
-packages/exactdocs/src/exactdocs/retrieval/errors.py	documented-enum	ConfiguredModeRuleError.__init__.kind	1
 packages/exactdocs/src/exactdocs/retrieval/errors.py	documented-enum	ThinkingUnsupportedError.__init__.role	1
-packages/exactdocs/src/exactdocs/retrieval/errors.py	documented-enum	UnknownModeRuleError.__init__.kind	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	documented-enum	BudgetLimit.scope_kind	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	documented-enum	SpendEntry.scope_kind	1
 packages/exactdocs/src/exactdocs/retrieval/models.py	documented-enum	SpendHistorySpan.scope_kind	1
