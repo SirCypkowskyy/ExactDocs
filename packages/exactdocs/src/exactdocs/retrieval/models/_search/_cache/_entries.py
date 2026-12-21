@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from exactdocs.retrieval.constants import AGENT_CACHE_TERM_HASH_CHARS
+from exactdocs.retrieval.constants._cache import AGENT_CACHE_TERM_HASH_CHARS
 from exactdocs.retrieval.models._index import ChunkId
 from exactdocs.retrieval.models._search._cache._questions import (
     dense_similarity,

@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import replace
 
-from exactdocs.retrieval.constants import MAX_JUSTIFICATION_CHARS
+from exactdocs.retrieval.constants._agents import MAX_JUSTIFICATION_CHARS
 from exactdocs.retrieval.models import (
     AgentPick,
     CachedPick,

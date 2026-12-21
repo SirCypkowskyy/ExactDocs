@@ -5,7 +5,10 @@ from typing import Self
 
 from pydantic import ConfigDict, Field
 
-from exactdocs.retrieval.constants import EXPLORED_PATH_DESCRIPTION, JUSTIFICATION_DESCRIPTION
+from exactdocs.retrieval.constants._queries import (
+    EXPLORED_PATH_DESCRIPTION,
+    JUSTIFICATION_DESCRIPTION,
+)
 from exactdocs.retrieval.dtos._base import Dto
 from exactdocs.retrieval.dtos._search._runs import CoverageOut, RetrievalOut
 from exactdocs.retrieval.models import SearchableVersion, SearchHit, StoredChunk, source_link

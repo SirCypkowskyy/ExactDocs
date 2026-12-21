@@ -44,7 +44,8 @@ from pymilvus import (
 )
 from pymilvus.milvus_client.index import IndexParams
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._modes import RRF_K
+from exactdocs.retrieval.constants._vector_databases import (
     MILVUS_BACKEND,
     MILVUS_COLLECTION_NAME,
     MILVUS_CONSISTENCY_LEVELS,
@@ -69,7 +70,6 @@ from exactdocs.retrieval.constants import (
     MILVUS_TOP_K,
     MILVUS_UPSERT_BATCH,
     MILVUS_VECTOR_FIELD,
-    RRF_K,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
