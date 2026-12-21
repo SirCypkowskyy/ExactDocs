@@ -1,7 +1,7 @@
 """Carry the base ledger over the files Git reports as renamed."""
 
 from collections.abc import Iterable, Mapping
-from itertools import pairwise, starmap
+from itertools import pairwise, starmap, takewhile
 from pathlib import Path, PurePosixPath
 
 from archcheck.constants import CHECKED_BRANCH, DIRECTORY_RULES
@@ -71,12 +71,14 @@ def renames(root: Path, sha: str, splits: Mapping[str, str]) -> dict[str, str]:
     """New path by base path for each file Git pairs by content as renamed since the base.
 
     Only changes that passed this check on their own are judged one at a time: the first-parent
-    history of ``CHECKED_BRANCH`` from the base up to where ``HEAD`` left it. A module moved in
-    one of them and cut by more than half in a later one is still the same module when a
-    release compares that branch with an older base. Everything after that point is one diff,
-    which reads the index and the working tree, so a move counts once it is staged. Commits
-    of the change under test are never steps: nobody checked them, and a move followed by a
-    rewrite would walk an allowance to unrelated code.
+    commits of ``CHECKED_BRANCH`` after the base, up to the last of them that ``HEAD``
+    contains. A module moved in one of them and cut by more than half in a later one is still
+    the same module when a release compares that branch with an older base. Everything after
+    that point is one diff, which reads the index and the working tree, so a move counts once
+    it is staged. Commits of the change under test are never steps: nobody checked them, and
+    a move followed by a rewrite would walk an allowance to unrelated code. Neither are the
+    commits of a side branch that a merge brought into ``CHECKED_BRANCH`` (#924): the merge
+    base of ``HEAD`` with that branch can be one of them, and none was checked on its own.
 
     Args:
         root: Repository to ask.
@@ -94,9 +96,9 @@ def renames(root: Path, sha: str, splits: Mapping[str, str]) -> dict[str, str]:
 
     checked: list[str] = []
     if git(root, "for-each-ref", f"refs/remotes/{CHECKED_BRANCH}"):
-        tip = git(root, "merge-base", "HEAD", CHECKED_BRANCH).decode().strip()
-        log = git(root, "rev-list", "--first-parent", "--reverse", f"{sha}..{tip}")
-        checked = log.decode().split()
+        log = git(root, "rev-list", "--first-parent", "--reverse", f"{sha}..{CHECKED_BRANCH}")
+        ahead = set(git(root, "rev-list", f"{sha}..HEAD").decode().split())
+        checked = list(takewhile(ahead.__contains__, log.decode().split()))
     marks = [sha, *checked]
     return compose([*starmap(pairs, pairwise(marks)), pairs(marks[-1])], splits)
 
