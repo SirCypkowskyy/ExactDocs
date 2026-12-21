@@ -20,6 +20,7 @@ from archcheck.constants._debt import (
     DEBT_SHARDS,
     DIRECTORY_RULES,
     PINNED_DEBT_LIMITS,
+    RELEASE_BRANCH,
     WEB_ADOPTABLE_RULES,
     WEB_ADOPTED,
 )
@@ -152,6 +153,7 @@ __all__ = [
     "PROPERTY_DECORATORS",
     "PYDANTIC_LAYERS",
     "QUOTED_VALUE",
+    "RELEASE_BRANCH",
     "RESULT_WRAPPERS",
     "RETURNS_SECTIONS",
     "SCOPES",

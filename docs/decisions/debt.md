@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859, #869, #870, #871, #872, #893, #916, #932, #950, #961 |
+| **Issue** | #806, #859, #869, #870, #871, #872, #893, #916, #924, #932, #950, #956, #961 |
 
 ## Context
 
@@ -208,6 +208,16 @@ not fail. On GitHub both show as warnings on the file and in the job summary.
    in the fifth field until main has the row at its new path: the release check against main
    still finds the row there. The field grants no further allowance.
 
+   The check enforces this (#956). A row that keeps its key needs no field against develop,
+   and a field added back to an existing row is refused there, so a dropped field could not be
+   repaired before the release. When a change drops the fifth field of a row that stays, the
+   check reads the ledger of `origin/main`. If main lacks the row at its current path and
+   still holds the row the field names, at that path or on a leftover of it, the change fails
+   and names the field to keep. Once main has the row at its new path, the field can go. Main
+   is read at its own paths, so a row whose module was renamed whole since main keeps its
+   field until the release too. A clone without `origin/main` skips this, and so does the
+   check against main itself, which is the release check. CI fetches every branch.
+
    A split that turns `models.py` into a package leaves modules directly in `models/`, such
    as `models/_unsplit.py`, whose rows name `models.py` (#950). Such a module is a leftover
    while `models.py` is gone from the base tree. A row on a leftover moves to any new path
@@ -252,12 +262,15 @@ not fail. On GitHub both show as warnings on the file and in the job summary.
    the old one gets no allowance, whatever its row says.
 
    Changes that already passed this check are judged one at a time: the first-parent
-   commits of `origin/develop` between the base and the point where the checked tree left
-   that branch. Their answers are chained, so a module moved in one pull request and cut by
+   commits of `origin/develop` after the base, up to the last of them that the checked tree
+   contains. Their answers are chained, so a module moved in one pull request and cut by
    more than half in a later one is still the same module when a release compares develop
    with main. Everything after that point is one diff. The commits of the branch under
    test are never chained, because nobody checked them one by one: a move in one commit and
-   a rewrite in the next would otherwise carry an allowance to unrelated code. Inside one
+   a rewrite in the next would otherwise carry an allowance to unrelated code. Neither are
+   the commits of a side branch that a true merge brought into develop (#924): a branch
+   forked from one of them has its merge base with develop there, off develop's first-parent
+   line, and none of them was checked on its own. Inside one
    pull request a moved module therefore has to keep at least half of its content. Stage
    the move (`git mv`) before a local run, because the last diff reads the index. A refused
    "new debt" for a finding that a deleted base file also had says so.
