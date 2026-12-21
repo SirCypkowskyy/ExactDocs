@@ -1126,7 +1126,7 @@ class CountingJobs:
 
 async def test_progress_is_stored_now_and_then_not_for_every_file() -> None:
     jobs = CountingJobs()
-    progress = vars(import_code)["_Progress"](jobs=jobs, job=make_job())
+    progress = vars(import_code)["Progress"](jobs=jobs, job=make_job())
 
     await progress.report(done=0, total=1000)
     for done in range(1, 1001):
@@ -1198,7 +1198,7 @@ async def test_front_matter_problems_are_listed_per_file_and_the_article_is_impo
     ],
 )
 def test_decode(data: bytes, expected: str | ProblemCode) -> None:
-    result = vars(import_code)["_decode"](data)
+    result = vars(import_code)["decode_text"](data)
     if isinstance(expected, ProblemCode):
         assert isinstance(result, Skip)
         assert result.code == expected

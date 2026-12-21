@@ -148,7 +148,7 @@ async def test_every_step_after_the_cancellation_is_skipped() -> None:
     async def handler(job: Job, progress: JobProgress, /) -> None:
         del job, progress
         # The private no-op checkpoints beside StopOnCancel, wherever #885 cuts them to.
-        no_checkpoints = vars(sys.modules[StopOnCancel.__module__])["_NoCheckpoints"]
+        no_checkpoints = vars(sys.modules[StopOnCancel.__module__])["NoCheckpoints"]
         for steps in (StopOnCancel(inner=no_checkpoints()), no_checkpoints()):
             for name in ("one", "two"):
 

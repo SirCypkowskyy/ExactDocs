@@ -205,7 +205,7 @@ async def run(use_case: ImportVersionUseCase, jobs: InMemoryJobRepository) -> Jo
     ).started(datetime(2026, 1, 1, tzinfo=UTC))
     await jobs.add(job)
     # The private progress of the module that holds the import, wherever #885 cuts it to.
-    progress = vars(sys.modules[ImportVersionUseCase.__module__])["_Progress"](jobs=jobs, job=job)
+    progress = vars(sys.modules[ImportVersionUseCase.__module__])["Progress"](jobs=jobs, job=job)
     await use_case(job, progress)
     return progress.job
 
