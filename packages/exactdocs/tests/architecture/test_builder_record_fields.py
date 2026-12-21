@@ -183,6 +183,56 @@ SEARCH_PORTS = {
 """The eleven driven ports ``Searches.build`` reads through record fields, as #980 lists them."""
 
 
+SEARCHING = """from exactdocs.retrieval.module._catalog import CatalogReads
+from exactdocs.retrieval.module._foundation import Foundation
+from exactdocs.retrieval.module._policy import SearchPolicy
+class Searches:
+    @classmethod
+    def build(cls, *, catalog: CatalogReads, policy: SearchPolicy, shared: Foundation):
+        versions, access, tracer = catalog.searchable, policy.access, shared.tracer
+        chunks, search = shared.backends.chunks, shared.backends.search
+        return cls(versions, access, tracer, chunks, search, catalog.libraries,
+            catalog.defaults, catalog.manifests, catalog.renames, catalog.suggestions,
+            catalog.known_versions)
+"""
+"""`Searches.build` as it reads its three records."""
+
+
+def test_a_searches_shaped_builder_counts_each_port_it_reads_through_three_records() -> None:
+    """``Searches.build`` in small: seven catalog ports, the policy's access, and two indexes and
+    the tracer through ``Foundation`` and its nested ``Backends``, each port in its own module."""
+    ports = {
+        f"retrieval/ports/{name}.py": f"class {kind}: ..." for name, kind in SEARCH_PORTS.items()
+    }
+
+    def record(name: str, fields: dict[str, str]) -> str:
+        imports = "".join(
+            f"from exactdocs.retrieval.ports.{f} import {kind}\n" for f, kind in fields.items()
+        )
+        body = "".join(f"    {f}: {kind} | None = None\n" for f, kind in fields.items())
+        return f"{imports}class {name}:\n{body}"
+
+    catalog = {f: SEARCH_PORTS[f] for f in list(SEARCH_PORTS)[:7]}
+    sources = {
+        **ports,
+        "retrieval/module/_catalog.py": record("CatalogReads", catalog),
+        "retrieval/module/_policy.py": record("SearchPolicy", {"access": "AccessPolicy"}),
+        "retrieval/module/_backends.py": record(
+            "Backends", {"chunks": "ChunkRepository", "search": "SearchIndex"}
+        ),
+        "retrieval/module/_foundation.py": "from exactdocs.retrieval.module._backends import"
+        " Backends\nfrom exactdocs.retrieval.ports.tracer import SearchTracer\n"
+        "class Foundation:\n    backends: Backends\n    tracer: SearchTracer\n",
+        "retrieval/module/_searching.py": SEARCHING,
+    }
+    report = analyze([parse(PurePosixPath("exactdocs") / p, b) for p, b in sources.items()])
+    builder = report.builders["exactdocs.retrieval.module._searching.Searches.build"]
+    read = {f"exactdocs.retrieval.ports.{name}" for name in SEARCH_PORTS}
+    assert read <= set(builder.origins)
+    assert set(builder.field_origins) == read | {"exactdocs.retrieval.module._backends"}
+    assert len(builder.origins) == 15
+
+
 def test_searches_build_counts_the_modules_of_the_eleven_ports_it_reads() -> None:
     modules = read_sources()
     index = Index(modules)
