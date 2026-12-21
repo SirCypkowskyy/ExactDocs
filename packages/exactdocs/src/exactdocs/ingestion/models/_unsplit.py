@@ -146,7 +146,7 @@ def admonition_block(state: StateBlock, start: int, end: int, silent: bool) -> b
     return True
 
 
-_markdown = MarkdownIt("commonmark")
+commonmark = MarkdownIt("commonmark")
 _readme_markdown = MarkdownIt("commonmark").enable("table")  # a table is not a description
 _include_markdown = MarkdownIt("commonmark")  # an admonition body is prose, so includes count
 _include_markdown.block.ruler.before("paragraph", "admonition", admonition_block)
@@ -251,21 +251,21 @@ def parse_article(path: str, source: str) -> ParsedArticle:
     body = text
     if match := _FRONT_MATTER.match(text):
         try:
-            loaded = _load_front_matter(match["yaml"] or "")
+            loaded = load_front_matter(match["yaml"] or "")
         except (yaml.YAMLError, RecursionError, ValueError) as error:
-            problems.append(f"malformed front matter: {_reason(error)}")
+            problems.append(f"malformed front matter: {front_matter_reason(error)}")
         else:
             if loaded is None or isinstance(loaded, dict):
                 front_matter = loaded or {}
                 body = text[match.end() :]
 
-    declared_tags, declared_problems = _declared(front_matter)
+    declared_tags, declared_problems = checked_tags(front_matter)
     return ParsedArticle(
         path=path,
-        title=_title(front_matter.get("title"), body, path),
+        title=article_title(front_matter.get("title"), body, path),
         body=body,
         tags=declared_tags,
-        description=_description(front_matter),
+        description=front_matter_description(front_matter),
         front_matter=front_matter,
         problems=(*problems, *declared_problems),
         images=image_paths(path, body),
@@ -304,7 +304,7 @@ def markdown_include_problems(body: str) -> tuple[str, ...]:
     return tuple(problems)
 
 
-def _declared(front_matter: Mapping[str, Any]) -> tuple[tuple[str, ...], list[str]]:
+def checked_tags(front_matter: Mapping[str, Any]) -> tuple[tuple[str, ...], list[str]]:
     """Return the tags a parsed front matter declares, and the notes on its title and tags.
 
     Args:
@@ -321,7 +321,7 @@ def _declared(front_matter: Mapping[str, Any]) -> tuple[tuple[str, ...], list[st
     return tags, [*problems, *tag_problems]
 
 
-def _description(front_matter: Mapping[str, Any]) -> str | None:
+def front_matter_description(front_matter: Mapping[str, Any]) -> str | None:
     """Take the front-matter ``description`` if it is text.
 
     Args:
@@ -383,7 +383,7 @@ def image_paths(article_path: str, body: str) -> tuple[str, ...]:
     found: dict[str, None] = {}
     if "![" not in body:  # every image, inline or by reference, starts so: skip the parse
         return ()
-    for token in _markdown.parse(body):
+    for token in commonmark.parse(body):
         for child in token.children or ():
             if child.type != "image" or len(found) >= MAX_IMAGES_PER_ARTICLE:
                 continue
@@ -392,7 +392,7 @@ def image_paths(article_path: str, body: str) -> tuple[str, ...]:
     return tuple(found)
 
 
-def _load_front_matter(text: str) -> object:
+def load_front_matter(text: str) -> object:
     """Load YAML front matter with ``_FrontMatterLoader``.
 
     Args:
@@ -436,7 +436,7 @@ def _is_json_safe(value: object) -> bool:
             return False
 
 
-def _reason(error: Exception) -> str:
+def front_matter_reason(error: Exception) -> str:
     """Say what is wrong and where, without echoing the file's content.
 
     Args:
@@ -452,7 +452,7 @@ def _reason(error: Exception) -> str:
     return str(error) if isinstance(error, ValueError) else "invalid YAML"
 
 
-def _title(declared: object, body: str, path: str) -> str:
+def article_title(declared: object, body: str, path: str) -> str:
     """Pick an article's title.
 
     Args:
@@ -465,7 +465,7 @@ def _title(declared: object, body: str, path: str) -> str:
     """
     if isinstance(declared, str) and declared.strip():
         return declared.strip()
-    tokens = _markdown.parse(body)
+    tokens = commonmark.parse(body)
     for opening, inline in pairwise(tokens):
         if opening.type == "heading_open" and opening.tag == "h1":
             heading = "".join(
@@ -535,7 +535,7 @@ def converted_article(path: str, converted: ConvertedArticle) -> ParsedArticle:
     body = strip_invisible(converted.body)
     return ParsedArticle(
         path=path,
-        title=_title(None, body, path),
+        title=article_title(None, body, path),
         body=body,
         problems=converted.problems,
         images=image_paths(path, body),
@@ -1077,13 +1077,13 @@ class StoredArticle:
         if kept is None:
             return None
         front_matter = dict(self.front_matter)
-        tags, problems = _declared(front_matter)
+        tags, problems = checked_tags(front_matter)
         return ParsedArticle(
             path=self.path,
             title=self.title,
             body=self.content,
             tags=tags,
-            description=_description(front_matter),
+            description=front_matter_description(front_matter),
             front_matter=front_matter,
             problems=(*kept, *problems),
             images=image_paths(self.path, self.content),
