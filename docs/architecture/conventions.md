@@ -28,7 +28,9 @@
   `Final`) lives only in its package's `constants.py`, or in a `constants/` package whose
   `__init__.py` re-exports the public ones from private topic modules (`constants/_git.py`, see
   `ingestion`). Bootstrap's subpackages each keep their own `constants.py`, and nothing
-  re-exports them ([record](../decisions/bootstrap-constants.md)).
+  re-exports them ([record](../decisions/bootstrap-constants.md)). Retrieval's facade
+  re-exports only the names read outside the domain; its own modules import the rest from the
+  topic module ([record](../decisions/retrieval-constants.md)).
     - Each is typed `Final[<type>]` and followed by an attribute docstring:
 
         ```python
