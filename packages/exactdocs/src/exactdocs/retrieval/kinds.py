@@ -1,7 +1,7 @@
 """The retrieval domain's closed value sets: the account roles that mode rules know.
 
-Also the algorithms the Redis backend can index a space's vectors with, the kinds of scope the
-spend ledger counts to, and what each vector store needs to search.
+Also whom a mode rule is for, the algorithms the Redis backend can index a space's vectors
+with, the kinds of scope the spend ledger counts to, and what each vector store needs to search.
 """
 
 from enum import StrEnum
@@ -27,6 +27,15 @@ class RedisVectorAlgorithm(StrEnum):
     """Approximate nearest neighbours over an HNSW graph, the default."""
     FLAT = "flat"
     """Exact search: every vector is compared with the query."""
+
+
+class ModeRuleKind(StrEnum):
+    """Whom a mode rule is for (#731)."""
+
+    ROLE = "role"
+    """Every account with one account role: ``admin`` or ``user``."""
+    GROUP = "group"
+    """Every member of one group, named as ExactDocs stores it (``group_prefix`` included)."""
 
 
 class SpendScope(StrEnum):

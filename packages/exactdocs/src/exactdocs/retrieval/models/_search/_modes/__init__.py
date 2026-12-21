@@ -8,14 +8,13 @@ from exactdocs.retrieval.models._search._modes._kinds import (
     RetrievalStep,
 )
 from exactdocs.retrieval.models._search._modes._registry import ModeRegistry
-from exactdocs.retrieval.models._search._modes._rules import ModeRule, ModeRuleKind, Searcher
+from exactdocs.retrieval.models._search._modes._rules import ModeRule, Searcher
 
 __all__ = [
     "FallbackReason",
     "ModeChoice",
     "ModeRegistry",
     "ModeRule",
-    "ModeRuleKind",
     "ModeSource",
     "RetrievalMode",
     "RetrievalStep",

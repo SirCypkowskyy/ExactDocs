@@ -80,12 +80,11 @@ from exactdocs.retrieval.dtos import (
     SpendHistoryOut,
     SpendHistoryQuery,
 )
-from exactdocs.retrieval.kinds import SpendScope
+from exactdocs.retrieval.kinds import ModeRuleKind, SpendScope
 from exactdocs.retrieval.models import (
     AnthropicPlatform,
     AzureAuth,
     ModelRole,
-    ModeRuleKind,
     RepoGuidance,
     RerankWith,
     ResultGrouping,
