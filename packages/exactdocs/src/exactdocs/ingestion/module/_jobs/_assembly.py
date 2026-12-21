@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Self
 
 from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.module._fallbacks import Fallbacks
+from exactdocs.ingestion.module._absent._fallbacks import Fallbacks
 from exactdocs.ingestion.module._jobs._embedding import Embedding
 from exactdocs.ingestion.module._jobs._reads import JobReads
 from exactdocs.ingestion.module._jobs._running import JobRunning
