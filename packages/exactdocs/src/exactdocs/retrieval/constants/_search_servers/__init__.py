@@ -63,6 +63,7 @@ from exactdocs.retrieval.constants._search_servers._elastic import (
     OPENSEARCH_HYBRID_WEIGHTS,
     OPENSEARCH_NORMALIZATION,
     OPENSEARCH_SECRETS,
+    ElasticFlavour,
 )
 from exactdocs.retrieval.constants._search_servers._mongodb import (
     MONGODB_ANALYZER,
@@ -110,7 +111,6 @@ from exactdocs.retrieval.constants._search_servers._redis import (
     REDIS_TAG_SEPARATOR,
     REDIS_TLS_FILES,
     REDIS_TRUE,
-    REDIS_VECTOR_ALGORITHMS,
     REDIS_WRITE_BATCH,
 )
 from exactdocs.retrieval.constants._search_servers._weaviate import (
@@ -237,7 +237,6 @@ __all__ = [
     "REDIS_TAG_SEPARATOR",
     "REDIS_TLS_FILES",
     "REDIS_TRUE",
-    "REDIS_VECTOR_ALGORITHMS",
     "REDIS_WRITE_BATCH",
     "WEAVIATE_BACKEND",
     "WEAVIATE_COLLECTION_NAME",
@@ -259,4 +258,5 @@ __all__ = [
     "WEAVIATE_TEXT_FIELDS",
     "WEAVIATE_TIE_MARGIN",
     "WEAVIATE_VECTOR_NAME",
+    "ElasticFlavour",
 ]
