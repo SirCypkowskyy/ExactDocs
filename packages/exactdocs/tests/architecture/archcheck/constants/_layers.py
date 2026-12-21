@@ -27,6 +27,8 @@ BRIDGE_DIRECTIONS: Final[set[tuple[str, str]]] = {
     ("usage", "identity"),
 }
 """Runtime domain edges, from consumer to provider."""
+BRIDGE_GROUPS: Final[frozenset[str]] = frozenset(consumer for consumer, _ in BRIDGE_DIRECTIONS)
+"""Consumers a bridge group may be named after: ``bridges/_ingestion/`` serves ingestion."""
 DATABASE_LIBRARIES: Final[list[str]] = [
     "sqlalchemy*",
     "alembic*",
