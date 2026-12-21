@@ -5,14 +5,12 @@ The use cases not cut into topic modules yet, behind the package's re-exports (#
 
 import asyncio
 import logging
-import secrets
 import uuid
 import weakref
 from collections.abc import (
     AsyncGenerator,
     Awaitable,
     Callable,
-    Collection,
     Mapping,
     Sequence,
 )
@@ -21,7 +19,7 @@ from contextlib import (
     asynccontextmanager,
 )
 from dataclasses import dataclass, field, replace
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from functools import partial
 from itertools import starmap
 from pathlib import Path
@@ -38,27 +36,19 @@ from exactdocs.ingestion.constants import (
     DEFAULT_MAX_IMAGE_BYTES,
     DEFAULT_MAX_IMAGES_BYTES,
     DEFAULT_MAX_IMPORT_BYTES,
-    DEFAULT_STATS_DAYS,
-    EMBED_ATTEMPTS,
-    EMBED_RETRY_SECONDS,
     INSTRUCTIONS_NOT_READ,
-    JOB_SORT_FIELDS,
     KNOWN_BATCH,
     MAX_IMAGES,
     MAX_INSTRUCTION_FILE_BYTES,
     MAX_LISTED_REFS,
     MAX_LOGO_BYTES,
     MAX_PREVIEW_FILES,
-    MAX_STATS_DAYS,
     MAX_WANTED_IMAGES,
     OUTSIDE_IMAGES_BATCH,
     PARSER_VERSION,
     PERMANENT_IMPORT_FAILURES,
     UNEXPECTED_BACKOFF_CAP,
     UNEXPECTED_ERROR,
-    UNKNOWN_KIND_ERROR,
-    WEBHOOK_DELIVERY_TTL,
-    WEBHOOK_SECRET_BYTES,
 )
 from exactdocs.ingestion.constants._use_cases import _CASE_CLASH, _MAX_DOUBLINGS
 from exactdocs.ingestion.dtos import (
@@ -69,7 +59,6 @@ from exactdocs.ingestion.dtos import (
     AppliedSources,
     ApplySourcesCommand,
     AutoSyncOut,
-    CancelJobCommand,
     CheckedRepository,
     CheckRepositoryCommand,
     ChunkingIn,
@@ -78,26 +67,13 @@ from exactdocs.ingestion.dtos import (
     DisableAutoSyncCommand,
     EnqueueJobCommand,
     GetAutoSyncQuery,
-    GetJobQuery,
     GetLibraryAccessQuery,
-    JobList,
-    JobListQuery,
-    JobStats,
-    JobStatsQuery,
     JobSummary,
-    LatestJob,
-    LatestJobs,
-    LibrariesInSyncStates,
     LibraryAccess,
     LibraryOutcome,
-    ListJobsQuery,
-    ListLibraryJobsQuery,
     ListRepositoryRefsQuery,
     PlanSourcesCommand,
     PreviewRepositoryCommand,
-    QueuedEmbedding,
-    QueueEmbeddingCommand,
-    ReceiveWebhookCommand,
     RefOut,
     ReimportedVersion,
     ReimportVersionCommand,
@@ -113,37 +89,26 @@ from exactdocs.ingestion.dtos import (
     SyncedLibrary,
     SyncedVersion,
     SyncLibraryCommand,
-    SyncStatesQuery,
     TagArticleCommand,
     TaggedArticle,
     TagRuleIn,
     UpdatedLibrarySettings,
     UpdateLibrarySettingsCommand,
-    WebhookCreated,
-    WebhookOut,
-    WebhookQuery,
-    WebhookReceipt,
 )
 from exactdocs.ingestion.errors import (
     AutoImportFailedError,
     CommitImportedError,
-    EmbeddingUnavailableError,
     FilesOverBudgetError,
     ImportInProgressError,
     ImportNotPinnedError,
     ImportTooLargeError,
     InvalidContext7Error,
     InvalidSourcesError,
-    InvalidStatsRangeError,
-    InvalidWebhookSignatureError,
-    JobFinishedError,
-    JobNotFoundError,
     LibraryCreationDeniedError,
     LibraryIdTakenError,
     NoArticlesError,
     NotATagError,
     PreviewBusyError,
-    PushQueuedError,
     RefDeletedError,
     RepositoryAuthRequiredError,
     RepositoryTooLargeError,
@@ -151,12 +116,10 @@ from exactdocs.ingestion.errors import (
     StoredTextOutdatedError,
     SyncFailedError,
     TagNotMovedError,
-    UnknownJobKindError,
     UnknownLibraryError,
     UnknownVersionError,
     VersionExistsError,
     VersionImportingError,
-    WebhookSecretUnreadableError,
 )
 from exactdocs.ingestion.kinds import CHANGE_JOBS, IMPORT_KINDS, LIBRARY_KINDS, JobKind
 from exactdocs.ingestion.models import (
@@ -169,8 +132,6 @@ from exactdocs.ingestion.models import (
     Credential,
     CurrentLibrary,
     DeclaredLibrary,
-    EmbeddedBatch,
-    EmbedPlan,
     FetchedFile,
     FileProblem,
     GitRename,
@@ -191,7 +152,6 @@ from exactdocs.ingestion.models import (
     Person,
     ProblemCode,
     ProposedId,
-    PushEvent,
     ReadmeSummary,
     RefKind,
     RemoteRefs,
@@ -206,9 +166,6 @@ from exactdocs.ingestion.models import (
     SyncStatus,
     TagRule,
     VersionOrigin,
-    Webhook,
-    WebhookDelivery,
-    WebhookProvider,
     check_credential_fits,
     compose_renames,
     converted_article,
@@ -220,7 +177,6 @@ from exactdocs.ingestion.models import (
     logo_candidates,
     needs_conversion,
     parse_context7,
-    parse_push,
     pick_logo,
     plan_auto_imports,
     plan_sources,
@@ -228,9 +184,6 @@ from exactdocs.ingestion.models import (
     readme_summary,
     ref_tips,
     resolve_ref,
-    route_push,
-    verify_webhook,
-    webhook_provider,
 )
 from exactdocs.ingestion.ports.driven import (
     AccessPolicy,
@@ -247,7 +200,6 @@ from exactdocs.ingestion.ports.driven import (
     JobHandler,
     JobProgress,
     JobRepository,
-    JobRunner,
     KnownLibraries,
     LibraryIds,
     LibraryLocks,
@@ -258,7 +210,6 @@ from exactdocs.ingestion.ports.driven import (
     ManualTagStore,
     MarkupConverter,
     NewLibraries,
-    RecoveryHook,
     Removals,
     RenameSource,
     RepositoryFiles,
@@ -267,7 +218,6 @@ from exactdocs.ingestion.ports.driven import (
     ScheduleSwitch,
     StoredArticleSource,
     VersionCopier,
-    VersionEmbedder,
     VersionPublisher,
     WebhookDeliveries,
     WebhookSecrets,
@@ -307,35 +257,20 @@ from exactdocs.ingestion.use_cases._imports._reading._included import CheckoutFi
 from exactdocs.ingestion.use_cases._imports._reading._selection import list_selected
 from exactdocs.ingestion.use_cases._imports._skips import Skip
 from exactdocs.ingestion.use_cases._jobs._execution._no_checkpoints import NoCheckpoints
-from exactdocs.ingestion.use_cases._jobs._execution._steps import run_started
+from exactdocs.ingestion.use_cases._nobody import nobody
 from exactdocs.ingestion.use_cases._reprocessing._outcome import VersionOutcome
 from exactdocs.ingestion.use_cases._shielded import (
     discard_pending,
     discard_shielded,
-    forget_shielded,
 )
 from exactdocs_kernel import (
     Clock,
     DomainError,
     NotFoundError,
-    Page,
     ValidationError,
-    decode_sort_cursor,
-    encode_sort_cursor,
-    page_offset,
-    parse_sort,
 )
 
 log = logging.getLogger(__name__)
-
-
-async def nobody() -> Person | None:
-    """The default ``Requester``: no person asks (the command line, a test).
-
-    Returns:
-        ``None``.
-    """
-    return None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -369,153 +304,6 @@ def _credential(sent: CredentialIn | None, repository: RepositoryUrl) -> Credent
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class EnqueueJobUseCase:
-    """Implements ``ports.driving.EnqueueJob``."""
-
-    jobs: JobRepository
-    """Where jobs are stored."""
-    clock: Clock
-    """Tells the time."""
-    handlers: Mapping[JobKind, JobHandler]
-    """What runs each job kind; a kind not in it is refused."""
-    runner: JobRunner
-    """What runs queued jobs."""
-    requester: Requester = field(default_factory=lambda: nobody)
-    """Names the person whose request queues the job; an ``auto`` job names nobody."""
-
-    async def __call__(self, command: EnqueueJobCommand) -> JobSummary:
-        """Queue the job, recording who asked for it, and hand it to the runner.
-
-        Args:
-            command: The job's kind, library and version.
-
-        Returns:
-            The queued job.
-
-        Raises:
-            UnknownJobKindError: No handler runs jobs of that kind.
-        """
-        if command.kind not in JobKind or (kind := JobKind(command.kind)) not in self.handlers:
-            raise UnknownJobKindError(command.kind)
-        job = Job.queued(
-            job_id=new_job_id(),
-            kind=kind,
-            library=command.library,
-            version=command.version,
-            commit_sha=command.commit_sha,
-            ref_kind=command.ref_kind,
-            origin=command.origin,
-            created_by=None if command.origin is VersionOrigin.AUTO else await self.requester(),
-            now=self.clock.now(),
-        )
-        await self.jobs.add(job)
-        await self.runner.submit(job)
-        return JobSummary.from_model(job)
-
-
-def new_job_id() -> JobId:
-    """Make a job ID.
-
-    Returns:
-        A UUIDv7: time-ordered, so IDs sort like creation time.
-    """
-    return JobId(str(uuid.uuid7()))
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class GetJobUseCase:
-    """Implements ``ports.driving.GetJob``."""
-
-    jobs: JobRepository
-    """Where jobs are stored."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(self, query: GetJobQuery) -> JobSummary:
-        """Fetch one job by its ID.
-
-        Args:
-            query: The job's ID.
-
-        Returns:
-            The job.
-
-        Raises:
-            JobNotFoundError: No job has that ID.
-        """
-        job = await self.jobs.get(JobId(query.job_id))
-        if job is None or not await self.access.allows(job.library, Access.READ):
-            raise JobNotFoundError(query.job_id)
-        return JobSummary.from_model(
-            job, cancellable=job.id in await cancellable_ids(self.access, [job])
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CancelJobUseCase:
-    """Implements ``ports.driving.CancelJob``."""
-
-    jobs: JobRepository
-    """Where jobs are stored."""
-    clock: Clock
-    """Tells the time."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(self, command: CancelJobCommand) -> JobSummary:
-        """Cancel a queued job at once, or ask a running one to stop at its next step.
-
-        The request is one atomic write (``JobRepository.cancel``): a job that ends meanwhile
-        is reported as it ended. Nothing else is stopped: the embedding an import would have
-        queued, say, is a job of its own.
-
-        Args:
-            command: The job's ID and who cancels it.
-
-        Returns:
-            The job: ``cancelled``, or ``running`` with ``cancelled_at`` while it stops.
-
-        Raises:
-            JobNotFoundError: No job has that ID, or its library is hidden from the caller.
-            JobFinishedError: The job has ended already (also when it was cancelled before).
-        """
-        job = await self.jobs.get(JobId(command.job_id))
-        if job is None or not await self.access.allows(job.library, Access.READ):
-            raise JobNotFoundError(command.job_id)
-        await require_role(self.access, job.library, Access.CONTRIBUTE)
-        now = self.clock.now()
-        job.cancelling(command.by, now)  # refuses a job that has ended
-        after = await self.jobs.cancel(job.id, by=command.by, now=now)
-        if after is None:
-            raise JobNotFoundError(command.job_id)
-        if after.finished and after.state is not JobState.CANCELLED:  # it ended meanwhile
-            raise JobFinishedError(after.id, after.state)
-        return JobSummary.from_model(after)
-
-
-async def cancellable_ids(access: AccessPolicy, jobs: Sequence[Job]) -> set[str]:
-    """Return the IDs of the jobs the caller may cancel now.
-
-    Only unfinished jobs nobody cancelled yet count, and the library roles are asked once per
-    library among them.
-
-    Args:
-        access: Library roles.
-        jobs: The jobs.
-
-    Returns:
-        The IDs of those the caller may cancel.
-    """
-    waiting = [job for job in jobs if not job.finished and not job.cancel_requested]
-    allowed = {
-        library
-        for library in {job.library for job in waiting}
-        if await access.allows(library, Access.CONTRIBUTE)
-    }
-    return {job.id for job in waiting if job.library in allowed}
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
 class GetLibraryAccessUseCase:
     """Implements ``ports.driving.GetLibraryAccess``."""
 
@@ -546,386 +334,6 @@ class GetLibraryAccessUseCase:
         if not await self.library_ids.is_taken(ProposedId(library)):
             raise UnknownLibraryError(query.library)
         return LibraryAccess(private=await self.vault.has(library))
-
-
-async def job_page(
-    jobs: JobRepository,
-    access: AccessPolicy,
-    query: JobListQuery,
-    libraries: frozenset[str] | None,
-) -> JobList:
-    """Read the page of jobs a query asks for, inside ``libraries``.
-
-    Args:
-        jobs: Where jobs are stored.
-        access: Decides which of the jobs the caller may cancel.
-        query: The filters, the sort, the page size and the cursor.
-        libraries: The libraries as spelled in their jobs that the caller may read; ``None`` when
-            the caller's reach was not narrowed.
-
-    Returns:
-        The page, its next cursor and the count of every match.
-    """
-    sort = parse_sort(query.sort, allowed=JOB_SORT_FIELDS, default="-id")
-    skip = page_offset(cursor=query.cursor, offset=query.offset)
-    after = (
-        decode_sort_cursor(query.cursor, sort, key_field="id") if query.cursor is not None else None
-    )
-    job_filter = query.to_model(libraries)
-    found = await jobs.search(
-        job_filter,
-        sort=sort,
-        after=after,
-        offset=skip,
-        limit=query.limit + 1,  # one more than asked tells whether another page follows
-    )
-    page = list(found[: query.limit])
-    more = len(found) > query.limit
-    last = page[-1] if more else None
-    return JobList.from_page(
-        Page(
-            items=page,
-            next_cursor=(
-                None
-                if last is None
-                else encode_sort_cursor(
-                    sort, key_field="id", value=_job_value(last, sort.field), key=last.id
-                )
-            ),
-            total=await jobs.count(job_filter),
-        ),
-        cancellable=await cancellable_ids(access, page),
-    )
-
-
-def _job_value(job: Job, field: str) -> str:
-    """Return a job's value of a sort field, as the store compares it.
-
-    Args:
-        job: The job.
-        field: One of ``JOB_SORT_FIELDS``.
-
-    Returns:
-        The ID, the creation time as stored (UTC, microseconds), the state, the kind or the library.
-    """
-    return {
-        "id": job.id,
-        "created_at": job.created_at.isoformat(timespec="microseconds"),
-        "state": job.state.value,
-        "kind": job.kind,
-        "library": job.library,
-    }[field]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ListLibraryJobsUseCase:
-    """Implements ``ports.driving.ListLibraryJobs``."""
-
-    jobs: JobRepository
-    """Where jobs are stored."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(self, query: ListLibraryJobsQuery) -> JobList:
-        """List a page of the library's jobs, filtered and sorted (newest first by default).
-
-        Args:
-            query: The library, the filters, the sort, the page size and the cursor.
-
-        Returns:
-            The page, the cursor of the next one when there is one, and the count of every match.
-        """
-        await require_role(self.access, query.library, Access.READ)
-        return await job_page(self.jobs, self.access, query, frozenset({query.library}))
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ListJobsUseCase:
-    """Implements ``ports.driving.ListJobs``."""
-
-    jobs: JobRepository
-    """Where jobs are stored."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(self, query: ListJobsQuery) -> JobList:
-        """List a page of the jobs of the libraries the caller may read.
-
-        Permissions apply first: the jobs of a hidden library are in no page and in no count.
-
-        Args:
-            query: The filters, the sort, the page size and the cursor.
-
-        Returns:
-            The page, the cursor of the next one when there is one, and the count of every match.
-        """
-        stored = [
-            library
-            for library in await self.jobs.libraries()
-            if query.library is None or library.casefold() == query.library.casefold()
-        ]
-        readable = await self.access.readable(stored)
-        return await job_page(
-            self.jobs,
-            self.access,
-            query,
-            frozenset(library for library in stored if library.casefold() in readable),
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ListLatestJobsUseCase:
-    """Implements ``ports.driving.ListLatestJobs``."""
-
-    jobs: JobRepository
-    """Where jobs are stored."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(self) -> LatestJobs:
-        """List the newest job of every (library, version), without their skipped files.
-
-        Returns:
-            The newest import or refresh of each (library, version).
-        """
-        # ponytail: not paged; one row per imported version, fine until thousands exist.
-        # Only imports are syncs; a collection job has no version and is no state of a library.
-        latest = [job for job in await self.jobs.list_latest() if job.kind in IMPORT_KINDS]
-        readable = await self.access.readable([job.library for job in latest])
-        shown = [job for job in latest if job.library.casefold() in readable]
-        cancellable = await cancellable_ids(self.access, shown)
-        return LatestJobs(
-            jobs=[LatestJob.from_model(job, cancellable=job.id in cancellable) for job in shown]
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class GetJobStatsUseCase:
-    """Implements ``ports.driving.GetJobStats``."""
-
-    jobs: JobRepository
-    """Where jobs are stored."""
-    clock: Clock
-    """Tells today's date, the default last day."""
-
-    async def __call__(self, query: JobStatsQuery) -> JobStats:
-        """Count the jobs queued on each UTC day from ``start`` to ``end``, both included.
-
-        One grouped query; the days without jobs are filled in with zeros here.
-
-        Args:
-            query: The days; without ``end`` the range ends today, without ``start`` it covers
-                ``DEFAULT_STATS_DAYS`` days.
-
-        Returns:
-            One entry per day, oldest first.
-
-        Raises:
-            InvalidStatsRangeError: The range ends before it starts, or is longer than
-                ``MAX_STATS_DAYS`` days.
-        """
-        end = query.end or self.clock.now().astimezone(UTC).date()
-        start = query.start or end - timedelta(days=DEFAULT_STATS_DAYS - 1)
-        if start > end:
-            message = f"`from` ({start}) is after `to` ({end})"
-            raise InvalidStatsRangeError(message)
-        if (end - start).days + 1 > MAX_STATS_DAYS:
-            message = f"at most {MAX_STATS_DAYS} days at once, from `from` to `to`"
-            raise InvalidStatsRangeError(message)
-        counts = await self.jobs.daily_counts(
-            start=datetime.combine(start, datetime.min.time(), tzinfo=UTC),
-            end=datetime.combine(end + timedelta(days=1), datetime.min.time(), tzinfo=UTC),
-        )
-        return JobStats.of(counts, start=start, end=end)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ListLibrariesInSyncStatesUseCase:
-    """Implements ``ports.driving.ListLibrariesInSyncStates``."""
-
-    jobs: JobRepository
-    """Where jobs are stored."""
-    access: AccessPolicy
-    """Decides which libraries the caller may read."""
-
-    async def __call__(self, query: SyncStatesQuery) -> LibrariesInSyncStates:
-        """Name the libraries whose newest ``import`` or ``refresh`` job is in one of the states.
-
-        One grouped query for every library's latest sync, then one question to the library
-        roles for all of them.
-
-        Args:
-            query: The states.
-
-        Returns:
-            The readable libraries among them, case-folded and sorted.
-        """
-        wanted = set(query.states)
-        matching = [
-            library for library, state in (await self.jobs.sync_states()).items() if state in wanted
-        ]
-        readable = await self.access.readable(matching)
-        return LibrariesInSyncStates(
-            libraries=sorted({lib.casefold() for lib in matching} & set(readable))
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RecoverJobsUseCase:
-    """Implements ``ports.driving.RecoverJobs``."""
-
-    jobs: JobRepository
-    """Where jobs are stored."""
-    clock: Clock
-    """Tells the time."""
-    hooks: Mapping[JobKind, RecoveryHook]
-    """What cleans up after an interrupted job, by kind."""
-    runner: JobRunner
-    """What runs queued jobs."""
-
-    async def __call__(self, *, resuming: Collection[str] = ()) -> None:
-        """Run the hook of every job left ``running``, then queue it again to run from scratch.
-
-        A job someone had asked to cancel ends ``cancelled`` after its hook instead. A kind
-        without a hook has nothing to clean up. A hook that raises fails its job instead
-        of keeping the app from starting, because re-running over unclean state would be worse.
-        A job in ``resuming`` is the runner's to resume (from its last durable step) and is
-        left alone. A job of a kind this release does not know, which a newer release left
-        ``running``, fails with ``unknown_job_kind``. Every other queued job is then submitted to
-        the runner, oldest first: also the ones queued while it was not running.
-
-        Args:
-            resuming: IDs of the jobs the runner resumes on its own.
-        """
-        # Safe with several processes on one database: a job runs inside its workflow, and the
-        # runner lists every executor's live workflows in ``resuming``, so another process's
-        # running job is never re-queued here.
-        for job in await self.jobs.list_running():
-            if job.id in resuming:
-                continue
-            if job.kind not in JobKind:  # its release is gone; failing it frees its library's queue
-                error = f"{UnknownJobKindError(job.kind)}: a newer release started it and is gone"
-                await self.jobs.save(job.failed(error, self.clock.now(), code=UNKNOWN_KIND_ERROR))
-                log.warning("failed job %s: %s", job.id, error)
-                continue
-            hook = self.hooks.get(job.kind)
-            try:
-                if hook is not None:
-                    await hook(job)
-            except Exception as error:
-                log.exception("recovery of job %s (%s) failed", job.id, job.kind)
-                await self.jobs.save(
-                    job.failed(
-                        f"recovery failed: {describe_failure(error)}",
-                        self.clock.now(),
-                        code=failure_code(error),
-                    )
-                )
-            else:
-                if job.cancel_requested:  # it was stopping when the process ended
-                    await self.jobs.save(job.cancelled(self.clock.now()))
-                else:
-                    await self.jobs.save(job.requeued())
-        await submit_queued(self.jobs, self.runner, resuming)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SubmitQueuedJobsUseCase:
-    """Implements ``ports.driving.SubmitQueuedJobs``."""
-
-    jobs: JobRepository
-    """Where jobs are stored."""
-    runner: JobRunner
-    """What runs queued jobs."""
-
-    async def __call__(self) -> None:
-        """Submit every queued job, oldest first: one the runner did not take when queued runs."""
-        await submit_queued(self.jobs, self.runner, ())
-
-
-async def submit_queued(jobs: JobRepository, runner: JobRunner, skip: Collection[str]) -> None:
-    """Hand every queued job to the runner, oldest first.
-
-    Args:
-        jobs: Where jobs are stored.
-        runner: What runs queued jobs.
-        skip: IDs of jobs not to hand over.
-    """
-    for job in await jobs.list_queued():
-        if job.id not in skip:
-            await runner.submit(job)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RunJobUseCase:
-    """Implements ``ports.driving.RunJob``."""
-
-    jobs: JobRepository
-    """Where jobs are stored."""
-    clock: Clock
-    """Tells the time."""
-    handlers: Mapping[JobKind, JobHandler]
-    """What runs each job kind."""
-    hooks: Mapping[JobKind, RecoveryHook]
-    """What cleans up after an interrupted job, by kind."""
-
-    async def __call__(self, job_id: str, /) -> None:
-        """Start (or resume) the job, run its handler and record how it ended.
-
-        A job found ``running`` was interrupted: its kind's recovery hook undoes what the
-        interrupted step left half done (a hook that raises fails the job), then the job starts
-        over, its handler replaying the durable steps it had completed; one that someone had
-        asked to cancel ends ``cancelled`` there instead. A ``cancelled`` job never starts.
-
-        Args:
-            job_id: The job's ID.
-        """
-        job = await self.jobs.get(JobId(job_id))
-        if job is None or job.state not in ACTIVE_JOB_STATES:
-            return
-        if job.state is JobState.RUNNING:
-            hook = self.hooks.get(job.kind)
-            try:
-                if hook is not None:
-                    await hook(job)
-            except Exception as error:
-                log.exception("recovery of job %s (%s) failed", job.id, job.kind)
-                failure = f"recovery failed: {describe_failure(error)}"
-                await self.jobs.save(
-                    job.failed(failure, self.clock.now(), code=failure_code(error))
-                )
-                return
-            if job.cancel_requested:  # cancelled, then interrupted: it does not start again
-                await self.jobs.save(job.cancelled(self.clock.now()))
-                return
-            job = job.requeued()  # its progress is rebuilt as the steps are replayed
-        started = job.started(self.clock.now())
-        await self.jobs.save(started)
-        await run_started(self.jobs, self.clock, self.handlers, started)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RunNextJobUseCase:
-    """Implements ``ports.driving.RunNextJob``."""
-
-    jobs: JobRepository
-    """Where jobs are stored."""
-    clock: Clock
-    """Tells the time."""
-    handlers: Mapping[JobKind, JobHandler]
-    """What runs each job kind."""
-
-    async def __call__(self) -> bool:
-        """Claim the next job that may run, run it, and record how it ended.
-
-        Returns:
-            True when a job ran, whether it succeeded or failed.
-        """
-        job = await self.jobs.claim_next(self.clock.now())
-        if job is None:
-            return False
-        await run_started(self.jobs, self.clock, self.handlers, job)
-        return True
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -4311,226 +3719,6 @@ def _backoff(tried: Sequence[Job], interval: timedelta) -> timedelta:
     return min(interval * (2**doublings - 1), UNEXPECTED_BACKOFF_CAP)
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class EmbeddingQueue:
-    """Queues ``embed`` jobs for the versions the embedding model has not fully embedded.
-
-    Only a *queued* job counts as one already: a running one may be embedding with a model
-    that changed meanwhile, and stops without covering the version for the new one. A version
-    whose newest ``embed`` job a person cancelled is left alone unless ``retry_cancelled``: the
-    start and the nightly upkeep must not undo the cancellation, an import or a changed model
-    (new chunks to embed, or a new space) queue it again.
-    """
-
-    jobs: JobRepository
-    """Where jobs are stored."""
-    runner: JobRunner
-    """Told about each new job."""
-    clock: Clock
-    """Stamps new jobs."""
-    embedder: VersionEmbedder
-    """Names the versions not fully embedded."""
-
-    async def __call__(
-        self,
-        library: str | None,
-        *,
-        besides: tuple[str, str] | None = None,
-        retry_cancelled: bool = False,
-    ) -> int:
-        """Queue one ``embed`` job per version not fully embedded, unless one is queued already.
-
-        Args:
-            library: Only this library's versions; ``None``: every library's.
-            besides: A (library, version) to leave out: the job that is embedding it.
-            retry_cancelled: Also the versions whose newest ``embed`` job was cancelled.
-
-        Returns:
-            How many jobs were queued.
-        """
-        queued = 0
-        waiting: dict[str, set[str | None]] = {}
-        for version in await self.embedder.unembedded(library):
-            if (version.library, version.ref) == besides:
-                continue
-            if version.library not in waiting:
-                waiting[version.library] = await self._skipped(
-                    version.library, retry_cancelled=retry_cancelled
-                )
-            if version.ref in waiting[version.library]:
-                continue
-            job = Job.queued(
-                job_id=new_job_id(),
-                kind=JobKind.EMBED,
-                library=version.library,
-                version=version.ref,
-                now=self.clock.now(),
-                origin=VersionOrigin.AUTO,  # the instance embeds on its own, nobody asks
-            )
-            await self.jobs.add(job)
-            await self.runner.submit(job)
-            waiting[version.library].add(version.ref)
-            queued += 1
-        return queued
-
-    async def _skipped(self, library: str, *, retry_cancelled: bool) -> set[str | None]:
-        """Return the library's versions not to queue: one waits, or a person cancelled it.
-
-        Args:
-            library: The library ID.
-            retry_cancelled: Queue the cancelled ones again.
-
-        Returns:
-            Their refs.
-        """
-        skipped = {
-            job.version
-            for job in await self.jobs.list_unfinished_for_library(library)
-            if job.kind == JobKind.EMBED and job.state is JobState.QUEUED
-        }
-        if not retry_cancelled:
-            skipped |= {
-                job.version
-                for job in await self.jobs.list_newest_of_kind(library, JobKind.EMBED)
-                if job.state is JobState.CANCELLED
-            }
-        return skipped
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class QueueEmbeddingUseCase:
-    """Implements ``ports.driving.QueueEmbedding``."""
-
-    queue: EmbeddingQueue | None = None
-    """Queues the jobs; ``None`` when this process embeds nothing."""
-
-    async def __call__(self, command: QueueEmbeddingCommand) -> QueuedEmbedding:
-        """Queue the ``embed`` jobs the library (or every library) needs.
-
-        Args:
-            command: Which library.
-
-        Returns:
-            How many jobs were queued.
-        """
-        if self.queue is None:
-            return QueuedEmbedding(queued=0)
-        queued = await self.queue(command.library, retry_cancelled=command.retry_cancelled)
-        return QueuedEmbedding(queued=queued)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class EmbedAfterJob:
-    """Implements ``ports.driven.JobHandler`` around a job that stores chunks: embeds them next.
-
-    When the job succeeds, the library's versions that are not fully embedded get ``embed``
-    jobs; they run after it (one job per library at a time). Failing to queue them never fails
-    the job: the next start queues what is still missing.
-    """
-
-    inner: JobHandler
-    """The job that stores chunks (an import, a re-processing)."""
-    queue: EmbeddingQueue
-    """Queues the ``embed`` jobs."""
-
-    async def __call__(self, job: Job, progress: JobProgress, /) -> None:
-        """Run the job, then queue the embedding of what it stored.
-
-        Args:
-            job: The job.
-            progress: Where it reports.
-        """
-        await self.inner(job, progress)
-        try:
-            # What it stored is new: a version whose embedding was cancelled is queued again.
-            await self.queue(job.library, retry_cancelled=True)
-        except Exception:
-            log.exception("could not queue the embedding of %s after job %s", job.library, job.id)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class EmbedVersionUseCase:
-    """Implements ``ports.driven.JobHandler`` for ``JobKind.EMBED``: embeds one version (RET-01).
-
-    Durable steps: the plan, then one per batch of chunks, then the switch of spaces. A job that
-    resumes after a crash continues at its first unfinished batch; a batch done twice stores the
-    same vectors again (keyed by chunk). A plan that created the space of a new model queues the
-    other versions' jobs too, so every version is embedded again and no search mixes models.
-    """
-
-    embedder: VersionEmbedder
-    """Retrieval: plans, embeds a batch, switches spaces."""
-    queue: EmbeddingQueue
-    """Queues the other versions when the model changed."""
-    checkpoints: Checkpoints = field(default_factory=NoCheckpoints)
-    """Makes each step durable; without it an interrupted job starts over."""
-    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
-    """Waits between tries of a batch the model did not answer for now (tests: no wait)."""
-
-    async def __call__(self, job: Job, progress: JobProgress, /) -> None:
-        """Embed the job's version, batch by batch.
-
-        Args:
-            job: The ``embed`` job (its library and version).
-            progress: Where it reports: ``done`` of ``total`` chunks.
-        """
-        if job.version is None:
-            return
-        steps, library, ref = self.checkpoints, job.library, job.version
-        plan: EmbedPlan = await steps.step(
-            "plan the embedding", partial(self.embedder.plan, library, ref)
-        )
-        if plan.space_id is None:
-            return
-        if plan.created:
-            await steps.step(
-                "queue the other versions",
-                partial(self.queue, None, besides=(library, ref), retry_cancelled=True),
-            )
-        await progress.report(done=0, total=plan.missing)
-        embedded, reused, number = 0, 0, 0
-        while True:
-            number += 1
-            batch: EmbeddedBatch = await steps.step(
-                f"embed batch {number}", partial(self._batch, library, ref, plan)
-            )
-            embedded += batch.embedded
-            done = embedded + reused
-            if batch.left is not None:
-                # What the job did not embed and is not left was embedded by a job sharing
-                # chunks with it: done all the same, and counted as reused (#431).
-                done = max(embedded, plan.missing - batch.left)
-                if done - embedded > reused:
-                    reused = done - embedded
-                    await progress.chunking(chunked=0, reused=reused)
-            await progress.report(done=done, total=max(done, plan.missing))
-            if batch.finished:
-                break
-        await steps.step("switch embedding spaces", partial(self.embedder.finish, plan))
-
-    async def _batch(self, library: str, ref: str, plan: EmbedPlan) -> EmbeddedBatch:
-        """Embed one batch, trying again with a growing wait while the model is unavailable.
-
-        Inside the batch's step, so a try that succeeds is what the step records.
-
-        Args:
-            library: The library ID.
-            ref: The version.
-            plan: The job's plan.
-
-        Returns:
-            What the batch embedded. After ``EMBED_ATTEMPTS`` tries the last
-            ``EmbeddingUnavailableError`` fails the job; the next start or import queues the
-            version again.
-        """
-        for attempt in range(EMBED_ATTEMPTS - 1):
-            try:
-                return await self.embedder.embed_batch(library, ref, plan)
-            except EmbeddingUnavailableError:
-                await self.sleep(EMBED_RETRY_SECONDS * 2**attempt)
-        return await self.embedder.embed_batch(library, ref, plan)
-
-
 # ---------------------------------------------------------------- the sources file (TEAM-02)
 
 
@@ -4888,204 +4076,6 @@ class ApplySourcesUseCase:
 
 
 # ---------------------------------------------------------------- push webhooks (TEAM-03)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class GetWebhookUseCase:
-    """Implements ``ports.driving.GetWebhook``."""
-
-    sources: LibrarySources
-    """Tells which libraries exist."""
-    webhooks: WebhookSecrets
-    """Where webhook secrets are kept."""
-
-    async def __call__(self, query: WebhookQuery) -> WebhookOut:
-        """Say whether the library's webhook is on and since when; the secret is not opened.
-
-        Args:
-            query: The library.
-
-        Returns:
-            The webhook, without its secret.
-        """
-        library = query.library.lower()
-        await self.sources.get(library)  # an unknown library is not found
-        created_at = await self.webhooks.created_at(library)
-        if created_at is None:
-            return WebhookOut.disabled(library)
-        return WebhookOut(library=library, enabled=True, created_at=created_at)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SetWebhookUseCase:
-    """Implements ``ports.driving.SetWebhook``."""
-
-    sources: LibrarySources
-    """Tells which libraries exist."""
-    webhooks: WebhookSecrets
-    """Where webhook secrets are kept."""
-    clock: Clock
-    """Tells the time the secret was created."""
-
-    async def __call__(self, query: WebhookQuery) -> WebhookCreated:
-        """Make a new secret (``WEBHOOK_SECRET_BYTES`` random bytes, URL-safe) and store it.
-
-        It replaces the library's previous secret at once: a delivery signed with that one is
-        refused from now on.
-
-        Args:
-            query: The library.
-
-        Returns:
-            The webhook with its secret, shown this once.
-        """
-        library = query.library.lower()
-        await self.sources.get(library)
-        webhook = Webhook(
-            library=library,
-            secret=secrets.token_urlsafe(WEBHOOK_SECRET_BYTES),
-            created_at=self.clock.now(),
-        )
-        await self.webhooks.save(webhook)
-        return WebhookCreated.created(webhook)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class DisableWebhookUseCase:
-    """Implements ``ports.driving.DisableWebhook``."""
-
-    sources: LibrarySources
-    """Tells which libraries exist."""
-    webhooks: WebhookSecrets
-    """Where webhook secrets are kept."""
-
-    async def __call__(self, query: WebhookQuery) -> WebhookOut:
-        """Forget the secret: every delivery for the library is refused from now on.
-
-        Args:
-            query: The library.
-
-        Returns:
-            The webhook, now off.
-        """
-        library = query.library.lower()
-        await self.sources.get(library)
-        await self.webhooks.delete(library)
-        return WebhookOut.disabled(library)
-
-
-def dummy_secret() -> str:
-    """Make the key an unknown library's delivery is checked against, so it costs one HMAC.
-
-    Returns:
-        A random secret no library has.
-    """
-    return secrets.token_urlsafe(WEBHOOK_SECRET_BYTES)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ReceiveWebhookUseCase:
-    """Implements ``ports.driving.ReceiveWebhook``.
-
-    A refused delivery costs one indexed read and one HMAC and writes nothing: the secret is read
-    by library (an unknown one has none, and is checked against a random key all the same), the
-    signature is checked over the raw body, and only then is anything in it read. An accepted
-    one costs a few reads and writes: its delivery ID is recorded (a redelivery is answered
-    ``duplicate``), the pushed refs routed (``route_push``), and a ``push`` job queued for each,
-    a second one of a ref that already waits joining it. No git work is done here.
-    """
-
-    webhooks: WebhookSecrets
-    """Where the webhook secrets are kept."""
-    deliveries: WebhookDeliveries
-    """The deliveries accepted lately."""
-    sources: LibrarySources
-    """Where a library's versions are read."""
-    schedules: AutoSyncStore
-    """Where a library's tag pattern is read."""
-    enqueue_job: EnqueueJob
-    """Queues the ``push`` jobs."""
-    clock: Clock
-    """Tells the time a delivery is received."""
-    _dummy: str = field(default_factory=dummy_secret, repr=False)
-    """Checked against when the library has no secret, so every refusal takes one HMAC."""
-
-    async def __call__(self, command: ReceiveWebhookCommand) -> WebhookReceipt:
-        """Verify the delivery, then remember it and queue what it asks for.
-
-        Args:
-            command: The library and the delivery as received.
-
-        Returns:
-            ``queued``, ``duplicate`` or ``ignored``.
-
-        Raises:
-            InvalidWebhookSignatureError: The delivery is not proven by the library's secret
-                (or there is no such secret, forge or library).
-        """
-        library = command.library.lower()
-        provider = webhook_provider(command.headers)
-        try:
-            webhook = await self.webhooks.get(library)
-        except WebhookSecretUnreadableError:
-            log.warning(
-                "the webhook secret of %s cannot be read (the instance's secret key changed?): "
-                "every delivery is refused until a new one is set",
-                library,
-            )
-            webhook = None
-        secret = self._dummy if webhook is None else webhook.secret
-        signed = verify_webhook(
-            provider or WebhookProvider.GITHUB, command.headers, command.body, secret
-        )
-        if webhook is None or provider is None or not signed:
-            raise InvalidWebhookSignatureError
-        event = parse_push(provider, command.headers, command.body)
-        now = self.clock.now()
-        delivery = WebhookDelivery(
-            library=library, provider=provider, delivery_id=event.delivery_id, received_at=now
-        )
-        if not await self.deliveries.record(delivery, prune_before=now - WEBHOOK_DELIVERY_TTL):
-            return WebhookReceipt(status="duplicate")
-        try:
-            return await self._queue(library, event)
-        except BaseException:  # a cancellation too: the forge's retry is acted on
-            await forget_shielded(self.deliveries, delivery)
-            raise
-
-    async def _queue(self, library: str, event: PushEvent) -> WebhookReceipt:
-        """Queue a ``push`` job for each pushed ref the library follows.
-
-        Args:
-            library: The library ID.
-            event: The verified delivery.
-
-        Returns:
-            ``queued`` (a ref whose push already waits counts), or ``ignored``.
-        """
-        wanted = route_push(
-            event,
-            await self.sources.imported_versions(library),
-            await self.schedules.get(library),
-        )
-        if not wanted:
-            return WebhookReceipt(status="ignored")
-        job_ids: list[str] = []
-        for ref in wanted:
-            try:
-                job = await self.enqueue_job(
-                    EnqueueJobCommand(
-                        kind=JobKind.PUSH,
-                        library=library,
-                        version=ref.name,
-                        ref_kind=ref.kind,
-                        origin=VersionOrigin.AUTO,
-                    )
-                )
-            except PushQueuedError:
-                continue  # a push of this ref already waits: it lists the remote when it runs
-            job_ids.append(job.id)
-        return WebhookReceipt(status="queued", job_ids=job_ids)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
