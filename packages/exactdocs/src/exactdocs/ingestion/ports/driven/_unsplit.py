@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Protocol
 
-from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.kinds import JobKind, JobState
 from exactdocs.ingestion.models import (
     Access,
     ArticleChunk,
@@ -29,7 +29,6 @@ from exactdocs.ingestion.models import (
     JobDayCount,
     JobFilter,
     JobId,
-    JobState,
     KnownLibrary,
     NewLibrary,
     ParsedArticle,

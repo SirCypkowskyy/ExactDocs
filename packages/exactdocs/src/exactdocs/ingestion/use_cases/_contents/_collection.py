@@ -3,8 +3,8 @@
 import logging
 
 from exactdocs.ingestion.dtos import EnqueueJobCommand
-from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.models import JobState, Removed
+from exactdocs.ingestion.kinds import JobKind, JobState
+from exactdocs.ingestion.models import Removed
 from exactdocs.ingestion.ports.driven import JobRepository
 from exactdocs.ingestion.ports.driving import EnqueueJob
 

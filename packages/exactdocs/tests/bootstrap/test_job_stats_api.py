@@ -27,8 +27,8 @@ from exactdocs.identity.constants import SESSION_COOKIE
 from exactdocs.identity.models import Account, AccountId, Role, Session, Username, hash_token
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository
 from exactdocs.ingestion.constants import MAX_STATS_DAYS
-from exactdocs.ingestion.kinds import JOB_KINDS, JobKind
-from exactdocs.ingestion.models import Job, JobId, JobState, VersionOrigin
+from exactdocs.ingestion.kinds import JOB_KINDS, JobKind, JobState
+from exactdocs.ingestion.models import Job, JobId, VersionOrigin
 
 DAY = datetime(2026, 11, 2, 9, 0, tzinfo=UTC)
 ADMIN_COOKIE = "job-stats-admin"

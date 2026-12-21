@@ -6,13 +6,12 @@ from dataclasses import dataclass, field
 from exactdocs.ingestion.constants import CHECKED_KINDS
 from exactdocs.ingestion.dtos import SyncedLibrary, SyncedVersion, SyncLibraryCommand
 from exactdocs.ingestion.errors import SyncFailedError, VersionImportingError
-from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.kinds import JobKind, JobState
 from exactdocs.ingestion.models import (
     Access,
     Credential,
     ImportedRef,
     Job,
-    JobState,
     RefKind,
     RemoteRefs,
     SyncErrorCode,

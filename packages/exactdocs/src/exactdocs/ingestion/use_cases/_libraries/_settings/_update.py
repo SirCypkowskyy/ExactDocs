@@ -9,8 +9,8 @@ from exactdocs.ingestion.dtos import (
     UpdatedLibrarySettings,
     UpdateLibrarySettingsCommand,
 )
-from exactdocs.ingestion.kinds import CHANGE_JOBS
-from exactdocs.ingestion.models import Access, JobState, PathSelection, SettingsChange, TagRule
+from exactdocs.ingestion.kinds import CHANGE_JOBS, JobState
+from exactdocs.ingestion.models import Access, PathSelection, SettingsChange, TagRule
 from exactdocs.ingestion.ports.driven import (
     AccessPolicy,
     JobRepository,

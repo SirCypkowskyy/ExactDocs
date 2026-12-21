@@ -13,8 +13,8 @@ from exactdocs.ingestion.errors import (
     JobNotFoundError,
     LibraryAccessDeniedError,
 )
-from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.models import Job, JobId, JobState, RefKind
+from exactdocs.ingestion.kinds import JobKind, JobState
+from exactdocs.ingestion.models import Job, JobId, RefKind
 from exactdocs.ingestion.ports.driven import JobProgress
 from exactdocs.ingestion.use_cases import (
     CancelJobUseCase,
