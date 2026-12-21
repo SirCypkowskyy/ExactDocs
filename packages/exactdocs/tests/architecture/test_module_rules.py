@@ -305,6 +305,7 @@ ENTRY_POINTS = {
     ("builders/_builders.py", "builders"),
     ("closed_sets/_documented_enums.py", "documented_enums"),
     ("closed_sets/_text_aliases.py", "text_aliases"),
+    ("closed_sets/_text_tuples.py", "text_tuples"),
     ("dependencies/_bridges.py", "bridges"),
     ("dependencies/_exposure.py", "exposure"),
     ("dependencies/_graph.py", "edges"),
