@@ -234,12 +234,10 @@ packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_kept
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_load_front_matter	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_logo_name	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_logo_path	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_parse_svg	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_readme_title	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_reason	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_repository_key	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_reprocess_of	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_resolve	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_safe_attributes	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_same_repository	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	class-helper	_schedule	1	packages/exactdocs/src/exactdocs/ingestion/models.py

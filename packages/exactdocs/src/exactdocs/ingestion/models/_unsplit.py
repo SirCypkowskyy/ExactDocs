@@ -426,12 +426,12 @@ def image_paths(article_path: str, body: str) -> tuple[str, ...]:
         for child in token.children or ():
             if child.type != "image" or len(found) >= MAX_IMAGES_PER_ARTICLE:
                 continue
-            if path := _resolve(article_path, str(child.attrGet("src") or "").strip()):
+            if path := resolve_src(article_path, str(child.attrGet("src") or "").strip()):
                 found[path] = None
     return tuple(found)
 
 
-def _resolve(article_path: str, src: str) -> str | None:
+def resolve_src(article_path: str, src: str) -> str | None:
     """Resolve an image's ``src`` against its article's folder.
 
     Args:
@@ -1046,7 +1046,7 @@ def _logo_path(source: str, repository: RepositoryUrl) -> str | None:
         The path, or ``None`` when the image is not a file of the repository.
     """
     if not _SCHEME.match(source) and not source.startswith("//"):
-        return _resolve("README.md", source)
+        return resolve_src("README.md", source)
     if repository.host_kind is not RepositoryHost.GITHUB:
         return None
     try:
@@ -1079,7 +1079,7 @@ def _github_file(segments: Sequence[str], *, raw_host: bool) -> str | None:
         rest = rest[1:]
     # The ref: `refs/heads/<name>` or `refs/tags/<name>` take three segments, a bare name one.
     rest = rest[3:] if rest[:1] == ["refs"] else rest[1:]
-    return _resolve("README.md", "/" + "/".join(rest)) if rest else None
+    return resolve_src("README.md", "/" + "/".join(rest)) if rest else None
 
 
 def pick_logo(candidates: Sequence[str], found: Mapping[str, FetchedFile]) -> ProjectLogo | None:
@@ -1217,24 +1217,24 @@ class _RefusedSvgError(Exception):
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- built while parsed
-class _SvgElement:
+class SvgElement:
     """One element of an SVG being cleaned: its name, attributes and content."""
 
     name: str
     """``<namespace URI> <local name>``, or the bare local name of an element in no namespace."""
     attributes: dict[str, str]
     """Its attributes, their names written the same way."""
-    content: list[_SvgElement | str] = field(default_factory=list)
+    content: list[SvgElement | str] = field(default_factory=list)
     """Its child elements and text, in document order."""
 
 
 class _SvgReader:
-    """Builds ``_SvgElement``s from expat's events; refuses DTD subsets, entities and bulk."""
+    """Builds ``SvgElement``s from expat's events; refuses DTD subsets, entities and bulk."""
 
     def __init__(self) -> None:
         """Start with no element read."""
-        self.roots: list[_SvgElement] = []
-        self.open: list[_SvgElement] = []
+        self.roots: list[SvgElement] = []
+        self.open: list[SvgElement] = []
         self.count = 0
 
     def start(self, name: str, attributes: dict[str, str]) -> None:
@@ -1250,7 +1250,7 @@ class _SvgReader:
         self.count += 1
         if self.count > MAX_LOGO_SVG_ELEMENTS:
             raise _RefusedSvgError
-        element = _SvgElement(name=name, attributes=dict(attributes))
+        element = SvgElement(name=name, attributes=dict(attributes))
         (self.open[-1].content if self.open else self.roots).append(element)
         self.open.append(element)
 
@@ -1303,7 +1303,7 @@ class _SvgReader:
         raise _RefusedSvgError
 
 
-def _parse_svg(data: bytes) -> _SvgElement | None:
+def parse_svg(data: bytes) -> SvgElement | None:
     """Parse an SVG's bytes, refusing every entity and any DTD subset before they are expanded.
 
     Expat reads the encoding the file declares (UTF-8 without one) and never reads an external
@@ -1351,10 +1351,10 @@ def clean_svg(data: bytes) -> bytes | None:
         data: The file's bytes.
 
     Returns:
-        The cleaned document; ``None`` when the file is refused (see ``_parse_svg``), its root is
+        The cleaned document; ``None`` when the file is refused (see ``parse_svg``), its root is
         not an SVG ``<svg>``, or the result is larger than ``MAX_LOGO_BYTES``.
     """
-    root = _parse_svg(data)
+    root = parse_svg(data)
     if root is None or root.name != f"{_SVG_NAMESPACE} svg":
         return None
     for element in _svg_elements(root):  # visits the kept children as they are filtered
@@ -1366,7 +1366,7 @@ def clean_svg(data: bytes) -> bytes | None:
     return cleaned if len(cleaned) <= MAX_LOGO_BYTES else None
 
 
-def _svg_elements(root: _SvgElement) -> Iterator[_SvgElement]:
+def _svg_elements(root: SvgElement) -> Iterator[SvgElement]:
     """Walk an element and everything inside it, without recursion (any depth).
 
     An element's children are read after it was yielded, so the caller may filter them first.
@@ -1381,7 +1381,7 @@ def _svg_elements(root: _SvgElement) -> Iterator[_SvgElement]:
     while pending:
         element = pending.pop()
         yield element
-        pending.extend(c for c in reversed(element.content) if isinstance(c, _SvgElement))
+        pending.extend(c for c in reversed(element.content) if isinstance(c, SvgElement))
 
 
 def _split_name(name: str) -> tuple[str, str]:
@@ -1397,7 +1397,7 @@ def _split_name(name: str) -> tuple[str, str]:
     return namespace, local
 
 
-def _kept_element(element: _SvgElement) -> bool:
+def _kept_element(element: SvgElement) -> bool:
     """Tell whether an SVG logo keeps an element (its content is looked at later).
 
     Args:
@@ -1439,7 +1439,7 @@ def _safe_attributes(attributes: Mapping[str, str]) -> dict[str, str]:
     return kept
 
 
-def _uses_bounded(root: _SvgElement) -> bool:
+def _uses_bounded(root: SvgElement) -> bool:
     """Tell whether the ``<use>`` elements of a cleaned SVG copy a bounded part of it.
 
     The work stops as soon as the bound is passed, so it is at most about twice the bound.
@@ -1452,8 +1452,8 @@ def _uses_bounded(root: _SvgElement) -> bool:
         than ``MAX_LOGO_SVG_ELEMENTS`` elements.
     """
     use = f"{_SVG_NAMESPACE} use"
-    by_id: dict[str, _SvgElement] = {}
-    uses: list[_SvgElement] = []
+    by_id: dict[str, SvgElement] = {}
+    uses: list[SvgElement] = []
     for element in _svg_elements(root):
         if key := element.attributes.get("id"):
             by_id.setdefault(key, element)
@@ -1469,7 +1469,7 @@ def _uses_bounded(root: _SvgElement) -> bool:
     return True
 
 
-def _write_svg(root: _SvgElement) -> str:
+def _write_svg(root: SvgElement) -> str:
     """Write a cleaned SVG back as text, without recursion; the SVG namespace is the default.
 
     Args:
@@ -1479,7 +1479,7 @@ def _write_svg(root: _SvgElement) -> str:
         The document.
     """
     parts: list[str] = []
-    pending: list[_SvgElement | str] = [root]
+    pending: list[SvgElement | str] = [root]
     while pending:
         item = pending.pop()
         if isinstance(item, str):  # escaped text or a closing tag
