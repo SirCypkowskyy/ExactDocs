@@ -110,7 +110,7 @@ loads `ai_explorer_sdk.py` at the first agentic search. That module runs a pydan
 
 ### The scope
 
-Like HyDE's cache it is read once, by `RetrievalModes.within_budget`, **before** the budget and the
+Like HyDE's cache it is read once, by `ModeBudgets.within_budget`, **before** the budget and the
 rate limit. `AgenticPipeline.cached_answer` resolves the library's `llm` model (nothing for a library
 with AI off) and builds the search's `AgentCacheScope`:
 
