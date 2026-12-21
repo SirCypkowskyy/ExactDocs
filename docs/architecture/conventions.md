@@ -124,6 +124,14 @@ bridge directions and optional backend factories. Run
   The two generated web files still appear in the report. Only `src/routeTree.gen.ts` and
   `src/shared/lib/api-schema.d.ts` are exempt from size debt. The two analyzers read shared
   thresholds from `web/scripts/constants.json`, which also lists the exact paths and reasons.
+- **Web directory width.** A directory under `web/src` holds at most 9 source files
+  (`MAX_MODULES` in `web/scripts/constants.json`, pinned to the Python package limit). The
+  files directly in it count; test files, `web/src/test/setup.ts`, the two generated files
+  and subdirectories do not. `web/src/routes` counts like any other directory: each route
+  module directly in it is one file, so a new route goes into a route directory
+  (`routes/_app/…`, which TanStack Router reads the same way) once `routes` is over the limit.
+  The report calls it `package-width` with the file count as its value; the directories
+  over the limit when the rule came are in the debt ledger and can only shrink.
 - **Responsibilities.** Keep one class per file and keep free functions separate from classes.
   A Python declaration module may group related models, DTOs, Protocols or errors by capability.
   Models may expose public pure business functions alongside classes. Private helpers can
