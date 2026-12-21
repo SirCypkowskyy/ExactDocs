@@ -4,10 +4,6 @@ from exactdocs.bootstrap.bridges._ingestion._catalog_collector import CatalogCol
 from exactdocs.bootstrap.bridges._ingestion._catalog_creation_ids import CatalogCreationIds
 from exactdocs.bootstrap.bridges._ingestion._catalog_imported_tags import CatalogImportedTags
 from exactdocs.bootstrap.bridges._ingestion._catalog_known_libraries import CatalogKnownLibraries
-from exactdocs.bootstrap.bridges._ingestion._catalog_library_ids import CatalogLibraryIds
-from exactdocs.bootstrap.bridges._ingestion._catalog_library_logos import CatalogLibraryLogos
-from exactdocs.bootstrap.bridges._ingestion._catalog_library_settings import CatalogLibrarySettings
-from exactdocs.bootstrap.bridges._ingestion._catalog_library_sources import CatalogLibrarySources
 from exactdocs.bootstrap.bridges._ingestion._catalog_manual_tags import CatalogManualTags
 from exactdocs.bootstrap.bridges._ingestion._catalog_new_libraries import CatalogNewLibraries
 from exactdocs.bootstrap.bridges._ingestion._catalog_removals import CatalogRemovals
@@ -15,6 +11,13 @@ from exactdocs.bootstrap.bridges._ingestion._catalog_stored_articles import Cata
 from exactdocs.bootstrap.bridges._ingestion._catalog_version_copier import CatalogVersionCopier
 from exactdocs.bootstrap.bridges._ingestion._catalog_version_publisher import (
     CatalogVersionPublisher,
+)
+from exactdocs.bootstrap.bridges._ingestion._library import (
+    CatalogLibraryIds,
+    CatalogLibraryLogos,
+    CatalogLibrarySettings,
+    CatalogLibrarySources,
+    CatalogLibraryTexts,
 )
 from exactdocs.bootstrap.bridges._ingestion._retrieval_chunk_index import RetrievalChunkIndex
 from exactdocs.bootstrap.bridges._ingestion._retrieval_collector import RetrievalCollector
@@ -34,6 +37,7 @@ __all__ = [
     "CatalogLibraryLogos",
     "CatalogLibrarySettings",
     "CatalogLibrarySources",
+    "CatalogLibraryTexts",
     "CatalogManualTags",
     "CatalogNewLibraries",
     "CatalogRemovals",

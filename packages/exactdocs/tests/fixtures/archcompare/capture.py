@@ -41,33 +41,10 @@ try:  # ruff: ignore[too-many-statements-in-try-clause]
     from exactdocs.bootstrap.container import Container
     from exactdocs.bootstrap.http import create_app
     from exactdocs.bootstrap.mcp import build_mcp
-
-    # shortcut: a base from before #946 has these in bootstrap's constants (a base from before #905
-    # has no serving package at all), and the comparison runs this probe on it; drop the fallback
-    # once no open pull request forks from before #946 (#955).
-    try:
-        from exactdocs.bootstrap.serving.constants import WEB_DIST
-        from exactdocs.bootstrap.storage.constants import MIGRATIONS
-    except ModuleNotFoundError as error:
-        if error.name not in {
-            "exactdocs.bootstrap.serving",
-            "exactdocs.bootstrap.serving.constants",
-        }:
-            raise
-        from exactdocs.bootstrap.constants import (
-            MIGRATIONS,  # ty: ignore[missing-module-member]
-            WEB_DIST,  # ty: ignore[missing-module-member]
-        )
-
-    # shortcut: a base from before #905 has rest at the top of bootstrap, and the comparison runs
-    # this probe on it; drop the fallback once no open pull request forks from before #905 (#921).
-    try:
-        from exactdocs.bootstrap.serving.rest import v1_openapi_json
-    except ModuleNotFoundError as error:
-        if error.name != "exactdocs.bootstrap.serving":
-            raise
-        from exactdocs.bootstrap.rest import v1_openapi_json  # ty: ignore[import-not-found]
+    from exactdocs.bootstrap.serving.constants import WEB_DIST
+    from exactdocs.bootstrap.serving.rest import v1_openapi_json
     from exactdocs.bootstrap.settings import AiSettings, Settings
+    from exactdocs.bootstrap.storage.constants import MIGRATIONS
     from exactdocs.catalog.dtos import (
         ActivateManifestCommand,
         RefKind,

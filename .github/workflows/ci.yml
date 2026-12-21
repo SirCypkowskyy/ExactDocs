@@ -3,8 +3,8 @@ name: CI
 # Pull requests and pushes run the fast checks (#507), as parallel jobs with no image build: lint
 # and types, the pytest suite in shards, the behave scenarios that need no service, the coding
 # tasks' reference check, and the web client. One job has a service container: a pull request
-# that changes packages/, and every push, also runs the twelve PostgreSQL scenarios on ParadeDB
-# (#860, job `postgres`).
+# that changes packages/, and every push, also runs the twelve PostgreSQL scenarios (#860) and the
+# pytest integration tests that need only PostgreSQL (#986) on ParadeDB (job `postgres`).
 # "Python (ruff, ty, pytest, behave)" waits for the Python jobs and fails if one did, so branch
 # protection keeps its required check.
 #
@@ -272,15 +272,17 @@ jobs:
           path: reports/evals/coding-tasks-check.*
           retention-days: 14
 
-  # #860 (docs/decisions/postgres-on-prs.md): the twelve PostgreSQL scenarios that need only
-  # ParadeDB, on a pull request that touches packages/ and on every push and manual run. A wiring
-  # change anywhere there can change what every process sharing the database sees, so there is
-  # no finer selector. PgBouncer and the rest of integration.yml stay on demand (#554). Never on
-  # Cloud Run: it has no Docker.
+  # #860 (docs/decisions/postgres-on-prs.md): the twelve PostgreSQL scenarios and (#986) the
+  # pytest integration tests that need only ParadeDB, on a pull request that touches packages/ and
+  # on every push and manual run. A wiring change anywhere there can change what every process
+  # sharing the database sees, so there is no finer selector. PgBouncer and the rest of
+  # integration.yml stay on demand (#554). Never on Cloud Run: it has no Docker.
   postgres:
-    name: PostgreSQL scenarios (behave)
+    name: PostgreSQL (behave scenarios, pytest)
     runs-on: ${{ (vars.RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 20
+    # 11 to 17 minutes on a GitHub-hosted runner (the pytest step 9 to 15 of them, #986); the 2-vCPU
+    # GCP runners were not measured, so the pytest shards' 40 minutes.
+    timeout-minutes: 40
     # The image, account and health check of integration.yml's `postgres` service
     # (tests/ci/test_postgres_scenarios.py keeps the two the same), on a free host port.
     services:
@@ -337,10 +339,24 @@ jobs:
           uv run behave --tags='@postgres and not @pgbouncer' --format=progress \
             --junit --junit-directory=reports/behave "${features[@]}"
           python3 deploy/postgres_scenarios.py --check reports/behave
+      # #986: the pytest integration tests whose `integration` marker names only this server
+      # (PostgreSQL, and pg_search): the plugin deploy/postgres_tests.py deselects every other test
+      # and refuses to start unless both variables are set, so none of them can skip for want of
+      # the server. Also after a failed scenario, so one run reports both.
+      - name: pytest (PostgreSQL integration tests)
+        if: ${{ !cancelled() && steps.scope.outputs.run == 'true' }}
+        env:
+          EXACTDOCS_TEST_POSTGRES_URL: postgresql://exactdocs:exactdocs-ci@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/exactdocs
+          EXACTDOCS_REQUIRE_POSTGRES: "1"
+          EXACTDOCS_TEST_PG_SEARCH: "1"
+          PYTHONPATH: deploy # for `-p postgres_tests`
+        run: >-
+          uv run pytest --integration -m "integration and not eval" -p postgres_tests
+          --junitxml=reports/pytest-postgres.xml
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && steps.scope.outputs.run == 'true' }}
         with:
-          name: behave-postgres
+          name: postgres-reports
           path: reports/
           retention-days: 3
 

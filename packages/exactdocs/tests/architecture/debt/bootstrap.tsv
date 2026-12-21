@@ -83,9 +83,9 @@ packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	documented-enum	_off
 packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	extra-class	ThinkingRoom	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	extra-class	_Guard	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	module-size	lines	745
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	module-family	catalog_*	13
+packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	module-family	catalog_*	9
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	module-family	retrieval_*	2
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	package-width	modules	10
+packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	package-width	modules	6
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_retrieval/__init__.py	module-family	catalog_*	8
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_retrieval/__init__.py	package-width	modules	2
 packages/exactdocs/src/exactdocs/bootstrap/cli/backup/_create.py	builder-tuple	_stage_and_write	1	packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py
