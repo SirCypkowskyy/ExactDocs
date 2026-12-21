@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._spending import (
     MICROS_PER_USD,
     SPEND_INSTANCE_ID,
     SPEND_SCOPE_EMBEDDING,

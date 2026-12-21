@@ -36,12 +36,12 @@ from prefab_ui.rx import Rx
 from pydantic import Field
 
 from exactdocs.retrieval.adapters.driving._docs_text import format_docs, format_libraries, one_line
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._modes import MODE_SUMMARIES
+from exactdocs.retrieval.constants._queries import (
     ARTICLE_OUTLINE_DESCRIPTION,
     CHARS_PER_TOKEN,
     MAX_QUERY,
     MAX_TAGS,
-    MODE_SUMMARIES,
     MORE_MATCHES,
     NOT_SHOWN,
     VIEW_SEARCH_DESCRIPTION,

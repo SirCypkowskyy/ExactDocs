@@ -3,13 +3,12 @@
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._agents import (
     ANSWER_STAGE,
     MAX_ANSWER_CHARS,
     MAX_ANSWER_LIBRARIES,
-    SPEND_SCOPE_LIBRARY,
-    TOKENS_PER_MILLION,
 )
+from exactdocs.retrieval.constants._spending import SPEND_SCOPE_LIBRARY, TOKENS_PER_MILLION
 from exactdocs.retrieval.dtos import AnswerLibraryOut, AnswerQuery, AnswerResult, AnswerUsageOut
 from exactdocs.retrieval.errors import ModeNotAllowedError, UnavailableModeError
 from exactdocs.retrieval.models import (

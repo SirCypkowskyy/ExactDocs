@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._modes import (
     JUDGE_BASE_TOKENS,
     JUDGE_TOKENS_PER_CANDIDATE,
     MAX_JUDGE_DOCUMENT_CHARS,

@@ -4,7 +4,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from exactdocs.retrieval.constants import EXTERNAL_HIT_MARGIN
+from exactdocs.retrieval.constants._external import EXTERNAL_HIT_MARGIN
 from exactdocs.retrieval.errors import (
     IndexBackendUnavailableError,
     RetiredEmbeddingSpaceError,

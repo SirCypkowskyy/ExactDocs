@@ -8,7 +8,7 @@ pydantic-ai. ``write`` loads ``ai_hyde_sdk`` (pydantic-ai's ``Agent`` and the ha
 import importlib
 from dataclasses import dataclass
 
-from exactdocs.retrieval.constants import HYDE_SDK_MODULE
+from exactdocs.retrieval.constants._ai import HYDE_SDK_MODULE
 from exactdocs.retrieval.models import HypotheticalAnswer, LlmStep
 from exactdocs.retrieval.ports.driven import SpendLedger
 

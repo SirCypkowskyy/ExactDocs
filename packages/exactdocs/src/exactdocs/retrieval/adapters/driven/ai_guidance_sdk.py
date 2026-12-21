@@ -46,7 +46,7 @@ from pydantic_ai.workspaces import (
 from pydantic_ai_harness.file_system import DirectoryListedEvent, FileReadEvent
 from pydantic_ai_harness.repo_context import RepoContext
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._agents import (
     GUIDANCE_CHUNK_READ,
     GUIDANCE_FOLDER_READS,
     GUIDANCE_LISTING,

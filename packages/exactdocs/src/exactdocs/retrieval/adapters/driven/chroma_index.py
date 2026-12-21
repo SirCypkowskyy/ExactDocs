@@ -38,7 +38,7 @@ from chromadb.api.models.Collection import Collection as ChromaCollection
 from chromadb.config import Settings
 from chromadb.errors import ChromaError, NotFoundError
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._vector_databases import (
     CHROMA_BACKEND,
     CHROMA_COLLECTION_NAME,
     CHROMA_COSINE,

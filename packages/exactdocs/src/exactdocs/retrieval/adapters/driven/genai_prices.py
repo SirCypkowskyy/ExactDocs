@@ -8,7 +8,7 @@ lookup, never when nothing is configured.
 import importlib
 from dataclasses import dataclass
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._spending import (
     FALLBACK_PRICE_PROVIDER,
     GATEWAY_PRICE_KINDS,
     PRICE_PROVIDERS,

@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from exactdocs.retrieval.constants import MAX_RESOLVED, QUERY_HITS_CAP
+from exactdocs.retrieval.constants._queries import MAX_RESOLVED, QUERY_HITS_CAP
 from exactdocs.retrieval.dtos import LibraryMatchOut, ResolveLibraryIdQuery, ResolveLibraryIdResult
 from exactdocs.retrieval.models import (
     Candidate,

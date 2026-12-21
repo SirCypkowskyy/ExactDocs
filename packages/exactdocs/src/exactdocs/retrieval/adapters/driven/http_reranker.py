@@ -22,7 +22,7 @@ from typing import Any
 
 import httpx2
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._ai import (
     COHERE_RERANK_BATCH,
     MAX_RERANK_DOCUMENT_CHARS,
     MAX_RERANK_QUERY_CHARS,
