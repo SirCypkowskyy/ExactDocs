@@ -19,18 +19,15 @@ from contextlib import (
     asynccontextmanager,
 )
 from dataclasses import dataclass, field, replace
-from datetime import datetime, timedelta
+from datetime import datetime
 from functools import partial
-from itertools import starmap
 from pathlib import Path
 from typing import Literal
 
 from exactdocs.ingestion.constants import (
-    ACTIVE_JOB_STATES,
     CHECKED_KINDS,
     CONTEXT7_FILE,
     CONTEXT7_MAX_BYTES,
-    DEFAULT_GRACE_SECONDS,
     DEFAULT_IMPORT_BATCH_FILES,
     DEFAULT_MAX_ARTICLE_BYTES,
     DEFAULT_MAX_IMAGE_BYTES,
@@ -46,64 +43,42 @@ from exactdocs.ingestion.constants import (
     MAX_WANTED_IMAGES,
     OUTSIDE_IMAGES_BATCH,
     PARSER_VERSION,
-    PERMANENT_IMPORT_FAILURES,
-    UNEXPECTED_BACKOFF_CAP,
     UNEXPECTED_ERROR,
 )
-from exactdocs.ingestion.constants._use_cases import _CASE_CLASH, _MAX_DOUBLINGS
+from exactdocs.ingestion.constants._use_cases import _CASE_CLASH
 from exactdocs.ingestion.dtos import (
     AddedLibrary,
     AddedVersion,
     AddLibraryCommand,
     AddVersionCommand,
-    AppliedSources,
-    ApplySourcesCommand,
-    AutoSyncOut,
     CheckedRepository,
     CheckRepositoryCommand,
     ChunkingIn,
     Context7Out,
     CredentialIn,
-    DisableAutoSyncCommand,
     EnqueueJobCommand,
-    GetAutoSyncQuery,
     GetLibraryAccessQuery,
-    JobSummary,
     LibraryAccess,
-    LibraryOutcome,
     ListRepositoryRefsQuery,
-    PlanSourcesCommand,
     PreviewRepositoryCommand,
     RefOut,
     ReimportedVersion,
     ReimportVersionCommand,
-    RemovalResult,
-    RemoveLibraryCommand,
-    RemoveVersionCommand,
     RepositoryPreview,
     RepositoryRefs,
-    ScheduledChecks,
-    SetAutoSyncCommand,
-    SourceLibrary,
-    SourcesPlanOut,
     SyncedLibrary,
     SyncedVersion,
     SyncLibraryCommand,
-    TagArticleCommand,
-    TaggedArticle,
     TagRuleIn,
     UpdatedLibrarySettings,
     UpdateLibrarySettingsCommand,
 )
 from exactdocs.ingestion.errors import (
-    AutoImportFailedError,
     CommitImportedError,
     FilesOverBudgetError,
-    ImportInProgressError,
     ImportNotPinnedError,
     ImportTooLargeError,
     InvalidContext7Error,
-    InvalidSourcesError,
     LibraryCreationDeniedError,
     LibraryIdTakenError,
     NoArticlesError,
@@ -121,17 +96,13 @@ from exactdocs.ingestion.errors import (
     VersionExistsError,
     VersionImportingError,
 )
-from exactdocs.ingestion.kinds import CHANGE_JOBS, IMPORT_KINDS, LIBRARY_KINDS, JobKind
+from exactdocs.ingestion.kinds import CHANGE_JOBS, IMPORT_KINDS, JobKind
 from exactdocs.ingestion.models import (
     Access,
     ArticleChunk,
-    AutoSync,
-    ChunkingConfig,
     Context7Config,
     CopiedVersion,
     Credential,
-    CurrentLibrary,
-    DeclaredLibrary,
     FetchedFile,
     FileProblem,
     GitRename,
@@ -145,7 +116,6 @@ from exactdocs.ingestion.models import (
     Job,
     JobId,
     JobState,
-    LibraryUpdate,
     NewLibrary,
     ParsedArticle,
     PathSelection,
@@ -155,12 +125,9 @@ from exactdocs.ingestion.models import (
     ReadmeSummary,
     RefKind,
     RemoteRefs,
-    Removed,
     RepositoryUrl,
     ResolvedRef,
     SettingsChange,
-    SourcesField,
-    SourcesPlan,
     StoredArticleTags,
     SyncErrorCode,
     SyncStatus,
@@ -178,8 +145,6 @@ from exactdocs.ingestion.models import (
     needs_conversion,
     parse_context7,
     pick_logo,
-    plan_auto_imports,
-    plan_sources,
     previous_version,
     readme_summary,
     ref_tips,
@@ -187,11 +152,9 @@ from exactdocs.ingestion.models import (
 )
 from exactdocs.ingestion.ports.driven import (
     AccessPolicy,
-    AutoSyncStore,
     Checkpoints,
     Chunker,
     ChunkIndex,
-    Collector,
     CredentialVault,
     GitGateway,
     GitRemote,
@@ -200,44 +163,31 @@ from exactdocs.ingestion.ports.driven import (
     JobHandler,
     JobProgress,
     JobRepository,
-    KnownLibraries,
     LibraryIds,
     LibraryLocks,
     LibraryLogos,
     LibrarySettingsStore,
     LibrarySources,
-    LibraryTexts,
-    ManualTagStore,
     MarkupConverter,
     NewLibraries,
-    Removals,
     RenameSource,
     RepositoryFiles,
     RepositoryTree,
     Requester,
-    ScheduleSwitch,
     StoredArticleSource,
     VersionCopier,
     VersionPublisher,
-    WebhookDeliveries,
-    WebhookSecrets,
 )
 from exactdocs.ingestion.ports.driving import (
-    AddLibrary,
-    AddVersion,
-    DisableAutoSync,
     EnqueueJob,
-    RemoveLibrary,
-    RemoveVersion,
-    SetAutoSync,
-    SyncLibraryFromRefs,
-    UpdateLibrarySettings,
 )
 from exactdocs.ingestion.use_cases._access import require_role
+from exactdocs.ingestion.use_cases._busy import busy_refs
 from exactdocs.ingestion.use_cases._failures import describe_failure, failure_code, read_failure
 from exactdocs.ingestion.use_cases._imports._articles import BatchArticle
 from exactdocs.ingestion.use_cases._imports._batches import Batch
 from exactdocs.ingestion.use_cases._imports._context7 import Context7Read
+from exactdocs.ingestion.use_cases._imports._enqueue import enqueue_import
 from exactdocs.ingestion.use_cases._imports._images import ImageBudget
 from exactdocs.ingestion.use_cases._imports._instructions import Instructions
 from exactdocs.ingestion.use_cases._imports._missing import MissingImage
@@ -257,6 +207,7 @@ from exactdocs.ingestion.use_cases._imports._reading._included import CheckoutFi
 from exactdocs.ingestion.use_cases._imports._reading._selection import list_selected
 from exactdocs.ingestion.use_cases._imports._skips import Skip
 from exactdocs.ingestion.use_cases._jobs._execution._no_checkpoints import NoCheckpoints
+from exactdocs.ingestion.use_cases._libraries._chunking import chunking_of
 from exactdocs.ingestion.use_cases._nobody import nobody
 from exactdocs.ingestion.use_cases._reprocessing._outcome import VersionOutcome
 from exactdocs.ingestion.use_cases._shielded import (
@@ -266,7 +217,6 @@ from exactdocs.ingestion.use_cases._shielded import (
 from exactdocs_kernel import (
     Clock,
     DomainError,
-    NotFoundError,
     ValidationError,
 )
 
@@ -483,27 +433,6 @@ def _context7_out(context7: Context7Read) -> Context7Out | None:
     return None if context7.config is None else Context7Out.from_model(context7.config)
 
 
-def chunking_of(wanted: ChunkingIn | None) -> ChunkingConfig | None:
-    """Validate chunking settings sent at the boundary.
-
-    Args:
-        wanted: The settings, or None.
-
-    Returns:
-        The domain value, or None when none was sent.
-    """
-    if wanted is None:
-        return None
-    config = ChunkingConfig(
-        split_depth=wanted.split_level,
-        min_chars=wanted.min_chars,
-        max_chars=wanted.max_chars,
-        chunker=wanted.chunker,
-    )
-    config.refuse_sizes_above_section_bound()
-    return config
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AddLibraryUseCase:
     """Implements ``ports.driving.AddLibrary``."""
@@ -632,35 +561,6 @@ async def _store_credential(
     await vault.save(library, scope, credential)
 
 
-async def enqueue_import(
-    enqueue_job: EnqueueJob,
-    library: str,
-    resolved: ResolvedRef,
-    origin: VersionOrigin = VersionOrigin.MANUAL,
-) -> JobSummary:
-    """Queue the import of a ref already pinned to its commit.
-
-    Args:
-        enqueue_job: Queues the job.
-        library: The library ID.
-        resolved: The ref and its commit.
-        origin: Who asked for the version.
-
-    Returns:
-        The queued import.
-    """
-    return await enqueue_job(
-        EnqueueJobCommand(
-            kind=JobKind.IMPORT,
-            library=library,
-            version=resolved.name,
-            commit_sha=resolved.commit_sha,
-            ref_kind=resolved.kind,
-            origin=origin,
-        )
-    )
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AddVersionUseCase:
     """Implements ``ports.driving.AddVersion``."""
@@ -757,22 +657,6 @@ def _cancelled_tips(
         and job.kind in IMPORT_KINDS
         and job.commit_sha is not None
         and tips.get((RefKind.BRANCH, ref)) == job.commit_sha
-    }
-
-
-def busy_refs(jobs: Sequence[Job]) -> dict[str, Job]:
-    """Return the library's unfinished import jobs by ref.
-
-    Args:
-        jobs: The library's jobs; its unfinished ones are enough.
-
-    Returns:
-        Each queued or running import, by its version's ref.
-    """
-    return {
-        job.version: job
-        for job in jobs
-        if job.kind in IMPORT_KINDS and job.state in ACTIVE_JOB_STATES and job.version
     }
 
 
@@ -3084,1081 +2968,7 @@ def _markup_name(path: str) -> Literal["reStructuredText", "AsciiDoc"]:
     return "reStructuredText" if is_restructuredtext(path) else "AsciiDoc"
 
 
-async def refuse_while_importing(jobs: JobRepository, library: str, version: str | None) -> None:
-    """Raise ``ImportInProgressError`` when an import of the library (or version) is unfinished.
-
-    Check, then remove. An import queued in between can only come from a sync (E9-01) and is
-    queued as a ``refresh`` job: it fails at store time if the version is gone, and a removal
-    that comes after the store deletes its pending manifest, so it cannot re-create the version.
-    An ``import`` job for a library that was removed fails at store time (no library).
-
-    Args:
-        jobs: Where jobs are stored.
-        library: The library ID.
-        version: The version being removed; ``None`` for the whole library.
-
-    Raises:
-        ImportInProgressError: An import of it is queued or running.
-    """
-    for job in await jobs.list_unfinished_for_library(library):
-        if (
-            job.kind in LIBRARY_KINDS  # re-processes every version, this one too
-            or (job.kind in IMPORT_KINDS and (version is None or job.version == version))
-        ):
-            raise ImportInProgressError(library, version)
-
-
-async def queue_collection(
-    jobs: JobRepository, enqueue_job: EnqueueJob, removed: Removed
-) -> str | None:
-    """Queue the job that frees the content; the removal itself is done, so never raise.
-
-    A collection already waiting for the library will see this removal too: reuse it.
-
-    Args:
-        jobs: Where jobs are stored.
-        enqueue_job: Queues the collection.
-        removed: What the catalog removed.
-
-    Returns:
-        The collection job's ID; ``None`` when it could not be queued.
-    """
-    try:
-        for job in await jobs.list_unfinished_for_library(removed.library):
-            if job.kind == JobKind.COLLECT and job.state is JobState.QUEUED:
-                return job.id
-        job = await enqueue_job(EnqueueJobCommand(kind=JobKind.COLLECT, library=removed.library))
-    except Exception:
-        log.exception("could not queue the collection after removing %s", removed.library)
-        return None
-    return job.id
-
-
-async def forget_chunks(index: ChunkIndex, removed: Removed) -> None:
-    """Drop the removed manifests' chunks now; if it fails the collection job sweeps them.
-
-    Args:
-        index: Where the chunks are.
-        removed: What the catalog removed.
-    """
-    try:
-        await index.remove(removed.manifest_ids)
-    except Exception:
-        log.exception("could not remove the chunks of %s", removed.library)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class TagArticleUseCase:
-    """Implements ``ports.driving.TagArticle``.
-
-    The catalog re-tags its manifests, then the chunk index gets the same tags. The library's
-    lock (``locks``, shared with the importer) keeps that pair whole against an import that
-    re-tags the manifest it is about to activate: otherwise the older of two writes could land
-    last in the chunk index. On SQLite one process runs the jobs and serves the API, so
-    ``TagLocks`` is enough; processes sharing a PostgreSQL database share an advisory lock.
-    """
-
-    tags: ManualTagStore
-    """Where manual tags are kept."""
-    index: ChunkIndex
-    """Where the chunks' tags are refreshed."""
-    locks: LibraryLocks
-    """The library's tag lock, shared with the importer."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(self, command: TagArticleCommand) -> TaggedArticle:
-        """Store the tags, then copy every touched article's tags onto its chunks.
-
-        Args:
-            command: The library, the article path and its new manual tags.
-
-        Returns:
-            The path with its manual tags now.
-        """
-        await require_role(self.access, command.library, Access.CONTRIBUTE)
-        async with self.locks.of(command.library):
-            tagged = await self.tags.set_tags(command.library, command.path, command.tags)
-            for manifest_id, articles in tagged.retagged.items():
-                await self.index.retag(manifest_id, articles)
-        return TaggedArticle(library=tagged.library, path=tagged.path, tags=list(tagged.tags))
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RemoveVersionUseCase:
-    """Implements ``ports.driving.RemoveVersion``."""
-
-    jobs: JobRepository
-    """Where jobs are stored."""
-    removals: Removals
-    """Removes the version from the catalog."""
-    index: ChunkIndex
-    """Where the version's chunks are removed."""
-    enqueue_job: EnqueueJob
-    """Queues the collection."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(self, command: RemoveVersionCommand) -> RemovalResult:
-        """Refuse during an import of the version, remove it from the catalog, then clean up.
-
-        Args:
-            command: The library and the version.
-
-        Returns:
-            What was removed, the default version now and the collection job.
-        """
-        await require_role(self.access, command.library, Access.ADMINISTER)
-        library = command.library.lower()  # library IDs are stored lower-case
-        await refuse_while_importing(self.jobs, library, command.ref)
-        removed = await self.removals.remove_version(library, command.ref)
-        await self.jobs.delete_for(library, command.ref)  # its history is not a state any more
-        await forget_chunks(self.index, removed)
-        return RemovalResult(
-            library=removed.library,
-            ref=removed.ref,
-            default_version=removed.default_ref,
-            collection_job_id=await queue_collection(self.jobs, self.enqueue_job, removed),
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RemoveLibraryUseCase:
-    """Implements ``ports.driving.RemoveLibrary``."""
-
-    jobs: JobRepository
-    """Where jobs are stored."""
-    removals: Removals
-    """Removes the library from the catalog."""
-    index: ChunkIndex
-    """Where the library's chunks are removed."""
-    enqueue_job: EnqueueJob
-    """Queues the collection."""
-    vault: CredentialVault
-    """Where the library's credential is forgotten."""
-    schedules: AutoSyncStore
-    """Where the library's schedule is forgotten."""
-    switch: ScheduleSwitch
-    """Turns the tick off once no library has a schedule."""
-    webhooks: WebhookSecrets
-    """Where the library's webhook secret is forgotten."""
-    deliveries: WebhookDeliveries
-    """Where the library's webhook deliveries are forgotten."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(self, command: RemoveLibraryCommand) -> RemovalResult:
-        """Refuse during any import of the library, remove it from the catalog, then clean up.
-
-        Args:
-            command: The library.
-
-        Returns:
-            What was removed and the collection job.
-        """
-        await require_role(self.access, command.library, Access.OWN)
-        library = command.library.lower()
-        await refuse_while_importing(self.jobs, library, None)
-        removed = await self.removals.remove_library(library)
-        await self.jobs.delete_for(library)
-        await self.vault.delete(library)  # the removed library's token or key goes with it
-        await self.schedules.delete(library)  # and its scheduled check
-        await self.webhooks.delete(library)  # and its webhook secret
-        await self.deliveries.delete_for(library)
-        await switch_to_need(self.schedules, self.switch)
-        await forget_chunks(self.index, removed)
-        return RemovalResult(
-            library=removed.library,
-            ref=None,
-            default_version=None,
-            collection_job_id=await queue_collection(self.jobs, self.enqueue_job, removed),
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CollectGarbageUseCase:
-    """Implements ``ports.driven.JobHandler`` for ``JobKind.COLLECT``.
-
-    Runs each domain's collector in order (the catalog first: retrieval keeps what the catalog
-    still knows), then fails the job if any collector failed, after the others had their turn.
-    Chunk IDs of collected manifests are not kept as tombstones yet: a stale ID older than the
-    grace period answers ``not_found`` instead of ``stale_chunk`` (see docs/plan/e7-mcp.md, E7-03).
-    """
-
-    collectors: Sequence[Collector]
-    """Each domain's collector, in order."""
-    grace_seconds: int = DEFAULT_GRACE_SECONDS
-    """How long something stays after it became unused."""
-
-    async def __call__(self, job: Job, progress: JobProgress, /) -> None:
-        """Collect; raising fails the job.
-
-        Args:
-            job: The ``collect`` job.
-            progress: Where the job reports, counting collectors.
-        """
-        errors: list[Exception] = []
-        await progress.report(done=0, total=len(self.collectors))
-        for done, collector in enumerate(self.collectors, 1):
-            try:
-                await collector.collect(grace_seconds=self.grace_seconds)
-            except Exception as error:
-                log.exception("collection for %s failed", job.library)
-                errors.append(error)
-            await progress.report(done=done, total=len(self.collectors))
-        if errors:
-            raise errors[0]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class GetAutoSyncUseCase:
-    """Implements ``ports.driving.GetAutoSync``."""
-
-    sources: LibrarySources
-    """Tells which libraries exist."""
-    schedules: AutoSyncStore
-    """Where schedules are kept."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(self, query: GetAutoSyncQuery) -> AutoSyncOut:
-        """Return the library's schedule; ``enabled`` false when it has none.
-
-        Args:
-            query: The library.
-
-        Returns:
-            The schedule.
-        """
-        await require_role(self.access, query.library, Access.READ)
-        library = query.library.lower()
-        await self.sources.get(library)  # an unknown library is not found
-        found = await self.schedules.get(library)
-        return AutoSyncOut.disabled(library) if found is None else AutoSyncOut.from_model(found)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SetAutoSyncUseCase:
-    """Implements ``ports.driving.SetAutoSync``."""
-
-    sources: LibrarySources
-    """Tells which libraries exist."""
-    schedules: AutoSyncStore
-    """Where schedules are kept."""
-    switch: ScheduleSwitch
-    """Turns the tick on."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(self, command: SetAutoSyncCommand) -> AutoSyncOut:
-        """Store the schedule; the library is due at once, so the next tick checks it.
-
-        Args:
-            command: The library and its schedule.
-
-        Returns:
-            The schedule as stored.
-        """
-        await require_role(self.access, command.library, Access.ADMINISTER)
-        library = command.library.lower()
-        await self.sources.get(library)
-        auto_sync = AutoSync(
-            library=library,
-            tag_pattern=command.tag_pattern,
-            keep_last=command.keep_last,
-            interval_minutes=command.interval_minutes,
-            sync_branches=command.sync_branches,
-            revision=uuid.uuid4().hex,
-        )
-        await self.schedules.save(auto_sync)
-        await self.switch.turn(on=True)
-        return AutoSyncOut.from_model(auto_sync)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class DisableAutoSyncUseCase:
-    """Implements ``ports.driving.DisableAutoSync``."""
-
-    sources: LibrarySources
-    """Tells which libraries exist."""
-    schedules: AutoSyncStore
-    """Where schedules are kept."""
-    switch: ScheduleSwitch
-    """Turns the tick off once no library has a schedule."""
-    access: AccessPolicy
-    """Decides what the caller may do with the library."""
-
-    async def __call__(self, command: DisableAutoSyncCommand) -> AutoSyncOut:
-        """Forget the schedule; every version stays. The last one off stops the tick.
-
-        Args:
-            command: The library.
-
-        Returns:
-            The schedule, now off.
-        """
-        await require_role(self.access, command.library, Access.ADMINISTER)
-        library = command.library.lower()
-        await self.sources.get(library)
-        await self.schedules.delete(library)
-        await switch_to_need(self.schedules, self.switch)
-        return AutoSyncOut.disabled(library)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SwitchScheduleUseCase:
-    """Implements ``ports.driving.SwitchSchedule``."""
-
-    schedules: AutoSyncStore
-    """Where schedules are kept."""
-    switch: ScheduleSwitch
-    """Turns the tick on or off."""
-
-    async def __call__(self) -> None:
-        """Tick only while some library has a schedule."""
-        await switch_to_need(self.schedules, self.switch)
-
-
-async def switch_to_need(schedules: AutoSyncStore, switch: ScheduleSwitch) -> None:
-    """Turn the tick on while some library has a schedule, off otherwise.
-
-    Args:
-        schedules: Where schedules are kept.
-        switch: Turns the tick on or off.
-    """
-    await switch.turn(on=bool(await schedules.list_all()))
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Tally:
-    """What a tick did so far."""
-
-    checked: list[str] = field(default_factory=list)
-    """The libraries checked."""
-    imports: list[str] = field(default_factory=list)
-    """IDs of the ``auto`` imports queued."""
-    removed: list[str] = field(default_factory=list)
-    """The ``auto`` versions removed, ``/owner/repo/ref``."""
-
-    def out(self) -> ScheduledChecks:
-        """Map the tally to the boundary.
-
-        Returns:
-            What the tick did.
-        """
-        return ScheduledChecks(checked=self.checked, imports=self.imports, removed=self.removed)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RunScheduledChecksUseCase:
-    """Implements ``ports.driving.RunScheduledChecks``: one tick of the schedule (SYNC-02).
-
-    The clock decides which libraries are due (``AutoSync.is_due``), so the schedule's own tick
-    only needs to be finer than the shortest interval. Each due library is checked in turn:
-    with a tag pattern the remote is asked for its tags and ``plan_auto_imports`` says what to
-    queue (``auto`` imports, oldest first) and which ``auto`` versions to remove (through
-    ``RemoveVersion``, which waits for nothing: a version being imported is left for the next
-    check); with ``sync_branches`` the library is then re-synced by ``SyncLibrary`` from the
-    same refs (listed once), which records its failures on the versions' jobs as a sync by hand
-    does. What a check could not do is its ``last_error``; the check is recorded when it ends
-    (compare-and-set: not over a schedule saved meanwhile), so a library that fails is tried
-    again only after its interval. A schedule of a removed library is dropped, and the tick
-    paused when none is left (``ScheduleSwitch``).
-    """
-
-    schedules: AutoSyncStore
-    """Where schedules are kept and checks recorded."""
-    sources: LibrarySources
-    """Where a library's repository and versions are read."""
-    remote: GitRemote
-    """Lists a repository's refs."""
-    vault: CredentialVault
-    """Where the library's credential is kept."""
-    jobs: JobRepository
-    """Where jobs are stored."""
-    clock: Clock
-    """Tells the time: which libraries are due."""
-    enqueue_job: EnqueueJob
-    """Queues the ``auto`` imports."""
-    sync_library: SyncLibraryFromRefs
-    """Re-syncs the branches, from the refs listed for the tags."""
-    remove_version: RemoveVersion
-    """Removes the ``auto`` versions that fell out of ``keep_last``."""
-    switch: ScheduleSwitch
-    """Turns the tick off once no library has a schedule."""
-    _running: asyncio.Lock = field(default_factory=asyncio.Lock, repr=False)
-    """Held while a tick runs."""
-
-    async def __call__(self) -> ScheduledChecks:
-        """Check every due library; a tick that meets one still running does nothing.
-
-        Returns:
-            The libraries checked, the imports queued and the versions removed.
-        """
-        tally = Tally()
-        if self._running.locked():
-            return tally.out()
-        async with self._running:
-            now = self.clock.now()
-            for auto_sync in await self.schedules.list_all():
-                if auto_sync.is_due(now):
-                    await self._check_one(auto_sync, tally)
-        return tally.out()
-
-    async def _check_one(self, auto_sync: AutoSync, tally: Tally) -> None:
-        """Check one library and record the check; a removed library's schedule is dropped.
-
-        Args:
-            auto_sync: The library's schedule.
-            tally: What the tick did so far; added to.
-        """
-        library = auto_sync.library
-        try:
-            error = await self._check(auto_sync, tally)
-        except NotFoundError:  # the library was removed: so is its schedule
-            await self.schedules.delete(library)
-            await switch_to_need(self.schedules, self.switch)
-            return
-        except Exception as raised:
-            log.exception("the scheduled check of %s failed", library)
-            error = describe_failure(raised)
-        tally.checked.append(library)
-        # Recorded only if nobody saved (or turned off) the schedule while it was checked.
-        await self.schedules.record_check(auto_sync, auto_sync.checked(self.clock.now(), error))
-
-    async def _check(self, auto_sync: AutoSync, tally: Tally) -> str | None:
-        """Import new tags, remove old ``auto`` versions and re-sync branches, as configured.
-
-        Args:
-            auto_sync: The library's schedule.
-            tally: What the tick did so far; added to.
-
-        Returns:
-            What the check could not do, or None.
-        """
-        library = auto_sync.library
-        source = await self.sources.get(library)
-        errors: list[str] = []
-        refs: RemoteRefs | None = None
-        if auto_sync.tag_pattern is not None:
-            credential: Credential | None = None
-            try:
-                credential = await self.vault.load(library, source.url.credential_scope)
-                refs = await self.remote.list_refs(source.url, credential=credential)
-            except DomainError as raised:
-                errors.append(f"tags not checked: {read_failure(raised, credential)}")
-            else:
-                errors += await self._tags(auto_sync, ref_tips(refs), tally)
-        if auto_sync.sync_branches:
-            try:
-                # The refs listed for the tags; without them (none, or the remote failed) the
-                # sync asks itself, and records a failure on the versions' jobs.
-                await self.sync_library(
-                    SyncLibraryCommand(library=library), refs=refs, scheduled=True
-                )
-            except VersionImportingError:
-                pass  # the branch is being imported already
-            except DomainError as raised:  # also recorded on the versions' jobs
-                errors.append(f"branches not synced: {raised}")
-        return "; ".join(errors) or None
-
-    async def _tags(
-        self, auto_sync: AutoSync, tips: Sequence[ResolvedRef], tally: Tally
-    ) -> list[str]:
-        """Queue the imports and the removals ``plan_auto_imports`` asks for.
-
-        Args:
-            auto_sync: The library's schedule.
-            tips: The refs the remote advertises.
-            tally: What the tick did so far; added to.
-
-        Returns:
-            What could not be queued or removed.
-        """
-        return await AutoImports(
-            sources=self.sources,
-            jobs=self.jobs,
-            clock=self.clock,
-            enqueue_job=self.enqueue_job,
-            remove_version=self.remove_version,
-        ).run(auto_sync, tips, tally)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class AutoImports:
-    """The tag part of a scheduled check, shared with the ``push`` job of a pushed tag."""
-
-    sources: LibrarySources
-    """Where a library's versions are read."""
-    jobs: JobRepository
-    """Where jobs are stored."""
-    clock: Clock
-    """Tells the time: how long a failed tag is held back."""
-    enqueue_job: EnqueueJob
-    """Queues the ``auto`` imports."""
-    remove_version: RemoveVersion
-    """Removes the ``auto`` versions that fell out of ``keep_last``."""
-
-    async def run(
-        self, auto_sync: AutoSync, tips: Sequence[ResolvedRef], tally: Tally
-    ) -> list[str]:
-        """Queue the imports and the removals ``plan_auto_imports`` asks for.
-
-        Args:
-            auto_sync: The library's schedule.
-            tips: The refs the remote advertises.
-            tally: What was done so far; added to.
-
-        Returns:
-            What could not be queued or removed.
-        """
-        library = auto_sync.library
-        versions = await self.sources.imported_versions(library)
-        jobs = await self.jobs.list_for_library(library)  # newest first
-        held = failed_tags(
-            jobs,
-            versions,
-            now=self.clock.now(),
-            interval=timedelta(minutes=auto_sync.interval_minutes),
-        )
-        plan = plan_auto_imports(auto_sync, tips, versions, failed=held)
-        busy = busy_refs(jobs)
-        errors: list[str] = []
-        for tip in plan.imports:
-            if tip.name in busy:
-                continue
-            try:
-                job = await enqueue_import(self.enqueue_job, library, tip, VersionOrigin.AUTO)
-            except VersionImportingError:
-                continue  # queued by someone else meanwhile
-            except DomainError as raised:
-                errors.append(f"{tip.name!r} not queued: {raised}")
-            else:
-                tally.imports.append(job.id)
-        for ref in plan.removals:
-            try:
-                await self.remove_version(RemoveVersionCommand(library=library, ref=ref))
-            except ImportInProgressError, NotFoundError:
-                continue  # being imported (tried at the next check), or already gone
-            except DomainError as raised:
-                errors.append(f"{ref!r} not removed: {raised}")
-            else:
-                tally.removed.append(f"{library}/{ref}")
-        return errors
-
-
-def failed_tags(
-    jobs: Sequence[Job], versions: Sequence[ImportedRef], *, now: datetime, interval: timedelta
-) -> set[tuple[str, str]]:
-    """Return (ref, commit) of the refs that are no version and are not to be imported now.
-
-    A failure the same commit would meet again (``PERMANENT_IMPORT_FAILURES``) holds the tag
-    back until it moves, and so does an import a person cancelled (importing the tag by hand
-    still works). An ``unexpected`` one (a bug, perhaps at that commit) backs off: after
-    the n-th in a row at the same commit, the tag waits 2**(n-1) - 1 more check intervals, at
-    most ``UNEXPECTED_BACKOFF_CAP``. Any other failure (an unreachable repository, a refused
-    credential...) is tried at the next check.
-
-    Args:
-        jobs: The library's jobs, newest first.
-        versions: The library's versions.
-        now: The time of the check.
-        interval: The library's check interval.
-
-    Returns:
-        The (tag, commit) pairs held back.
-    """
-    have = {v.ref for v in versions}
-    imports: dict[str, list[Job]] = {}
-    for job in jobs:  # newest first
-        if job.version and job.kind in IMPORT_KINDS:
-            imports.setdefault(job.version, []).append(job)
-    held: set[tuple[str, str]] = set()
-    for ref, tried in imports.items():
-        last = tried[0]
-        if ref in have or not last.commit_sha:
-            continue
-        if last.state is JobState.CANCELLED:  # a person stopped it: not again at this commit
-            held.add((ref, last.commit_sha))
-            continue
-        if last.state is not JobState.FAILED:
-            continue
-        backing_off = (
-            last.error_code == UNEXPECTED_ERROR
-            and last.finished_at is not None
-            and now < last.finished_at + _backoff(tried, interval)
-        )
-        if last.error_code in PERMANENT_IMPORT_FAILURES or backing_off:
-            held.add((ref, last.commit_sha))
-    return held
-
-
-def _backoff(tried: Sequence[Job], interval: timedelta) -> timedelta:
-    """How long after its last failure a tag that keeps failing ``unexpected`` waits.
-
-    Args:
-        tried: The tag's imports, newest first.
-        interval: The library's check interval.
-
-    Returns:
-        The wait, doubling with each failure in a row, at most ``UNEXPECTED_BACKOFF_CAP``.
-    """
-    last = tried[0]
-    in_a_row = 0
-    for job in tried:  # newest first
-        if (job.state, job.error_code, job.commit_sha) != (
-            JobState.FAILED,
-            UNEXPECTED_ERROR,
-            last.commit_sha,
-        ):
-            break
-        in_a_row += 1
-    doublings = min(in_a_row - 1, _MAX_DOUBLINGS)
-    return min(interval * (2**doublings - 1), UNEXPECTED_BACKOFF_CAP)
-
-
 # ---------------------------------------------------------------- the sources file (TEAM-02)
 
 
-def declared_entry(index: int, entry: SourceLibrary) -> DeclaredLibrary:
-    """Normalize one entry of a sources file the way the server stores its settings.
-
-    Args:
-        index: Its position in ``libraries``.
-        entry: The entry.
-
-    Returns:
-        The declared library.
-
-    Raises:
-        InvalidSourcesError: A setting cannot be stored (the URL, a pattern, a tag, the chunking
-            or the schedule).
-    """
-    named = entry.id or f"url of entry {index}"
-    try:
-        url = RepositoryUrl.parse(entry.url)
-        library_id = (entry.id or url.library_id).lower()
-        named = library_id
-        selection = PathSelection.of(entry.include_paths or (), entry.exclude_paths or ())
-        schedule = entry.auto_sync
-        return DeclaredLibrary(
-            library_id=library_id,
-            url=url,
-            refs=tuple(entry.refs),
-            include=None if entry.include_paths is None else selection.include,
-            exclude=None if entry.exclude_paths is None else selection.exclude,
-            tag_rules=None
-            if entry.tag_rules is None
-            else TagRule.many([(r.pattern, r.tag) for r in entry.tag_rules]),
-            chunking=chunking_of(entry.chunking),
-            title=entry.title,
-            description=entry.description,
-            manages_auto_sync=schedule is not None,
-            auto_sync=AutoSync(library=library_id, **schedule.model_dump()) if schedule else None,
-        )
-    except ValidationError as exc:
-        raise InvalidSourcesError(index, named, str(exc)) from None
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class SourcesReader:
-    """Reads the instance a sources file is compared with, and computes the plan."""
-
-    known: KnownLibraries
-    """Lists the libraries."""
-    sources: LibrarySources
-    """Reads a library's repository, settings and versions."""
-    jobs: JobRepository
-    """Tells which imports are queued or running."""
-    schedules: AutoSyncStore
-    """Reads the libraries' scheduled checks."""
-
-    async def plan(self, command: PlanSourcesCommand) -> SourcesPlan:
-        """Normalize the file, read the instance and compare them.
-
-        Args:
-            command: The file and whether to prune.
-
-        Returns:
-            The plan.
-        """
-        declared = list(starmap(declared_entry, enumerate(command.sources.libraries)))
-        current = [
-            found
-            for known in await self.known.all()
-            if (found := await self._current(known.library_id))
-        ]
-        return plan_sources(declared, current, prune=command.prune)
-
-    async def _current(self, library: str) -> CurrentLibrary | None:
-        """Read one library as a sources file can declare it.
-
-        Args:
-            library: The library ID.
-
-        Returns:
-            The library, or None when it was removed meanwhile.
-        """
-        try:
-            source = await self.sources.get(library)
-            versions = await self.sources.imported_versions(library)
-        except NotFoundError:
-            return None
-        busy = busy_refs(await self.jobs.list_unfinished_for_library(library))
-        return CurrentLibrary(
-            library_id=library.lower(),
-            source=source,
-            versions=tuple(versions),
-            busy_refs=frozenset(busy),
-            auto_sync=await self.schedules.get(library),
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class PlanSourcesUseCase:
-    """Implements ``ports.driving.PlanSources``."""
-
-    reader: SourcesReader
-    """Computes the plan."""
-
-    async def __call__(self, command: PlanSourcesCommand) -> SourcesPlanOut:
-        """Compare the file with the instance; only reads.
-
-        Args:
-            command: The file and whether to prune.
-
-        Returns:
-            The plan.
-        """
-        return SourcesPlanOut.from_model(await self.reader.plan(command))
-
-
-@dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- filled step by step
-class Applying:
-    """What apply has done so far for one library."""
-
-    jobs: list[str] = field(default_factory=list)
-    """The jobs queued."""
-    wrote: bool = False
-    """Whether a write succeeded: a later failure leaves the library changed, not ``failed``."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ApplySourcesUseCase:
-    """Implements ``ports.driving.ApplySources`` with ingestion's own driving ports."""
-
-    reader: SourcesReader
-    """Computes the plan."""
-    add_library: AddLibrary
-    """Creates a library and queues its first import."""
-    add_version: AddVersion
-    """Queues the import of another ref."""
-    update_library_settings: UpdateLibrarySettings
-    """Stores paths, tag rules and chunking, and queues the re-processing."""
-    set_auto_sync: SetAutoSync
-    """Turns a scheduled check on, or changes it."""
-    disable_auto_sync: DisableAutoSync
-    """Turns a scheduled check off."""
-    remove_version: RemoveVersion
-    """Removes an undeclared version (``prune``)."""
-    remove_library: RemoveLibrary
-    """Removes an undeclared library (``prune``)."""
-    texts: LibraryTexts
-    """Stores a declared title and description the way an edit by hand is stored."""
-
-    async def __call__(self, command: ApplySourcesCommand) -> AppliedSources:
-        """Plan again, then create, update and (only with ``prune``) remove, library by library.
-
-        Within a library the steps stop at the first failure; the other libraries go on.
-        Settings are written only when the plan shows a change, so a second apply calls no
-        write port.
-
-        Args:
-            command: The file and whether to prune.
-
-        Returns:
-            The plan and the outcome per library.
-        """
-        plan = await self.reader.plan(command)
-        results = [
-            *[
-                await self._step(d.library_id, "created", partial(self._create, d))
-                for d in plan.create
-            ],
-            *[
-                await self._step(u.library_id, "updated", partial(self._update, u))
-                if u.writes
-                else LibraryOutcome(library_id=u.library_id, action="unchanged", jobs=[])
-                for u in plan.update
-            ],
-            *[LibraryOutcome(library_id=i, action="unchanged", jobs=[]) for i in plan.unchanged],
-        ]
-        if plan.prune:
-            results += [
-                await self._step(c.library_id, "removed", partial(self._remove, c.library_id))
-                for c in plan.undeclared
-            ]
-        results += [
-            LibraryOutcome(
-                library_id=e.library_id,
-                action="failed",
-                jobs=[],
-                error_code=e.code,
-                error=e.message,
-            )
-            for e in plan.errors
-        ]
-        return AppliedSources(
-            plan=SourcesPlanOut.from_model(plan),
-            results=results,
-            failed=sum(r.error is not None for r in results),
-        )
-
-    @staticmethod
-    async def _step(
-        library: str,
-        action: Literal["created", "updated", "removed"],
-        work: Callable[[Applying], Awaitable[None]],
-    ) -> LibraryOutcome:
-        """Run one library's writes; a failure is reported, not raised.
-
-        Args:
-            library: The library ID.
-            action: What success means.
-            work: The writes.
-
-        Returns:
-            What was done, with the error if a step failed.
-        """
-        applying = Applying()
-        try:
-            await work(applying)
-        except Exception as exc:
-            if isinstance(exc, DomainError):
-                code, message = exc.code, str(exc)
-            else:
-                log.exception("applying the sources file to %s failed", library)
-                code, message = UNEXPECTED_ERROR, "unexpected error; see the server log"
-            return LibraryOutcome(
-                library_id=library,
-                action=action if applying.wrote else "failed",
-                jobs=applying.jobs,
-                error_code=code,
-                error=message,
-            )
-        return LibraryOutcome(library_id=library, action=action, jobs=applying.jobs)
-
-    async def _create(self, declared: DeclaredLibrary, applying: Applying) -> None:
-        """Add the library with its first ref, then its other refs, then its schedule.
-
-        Args:
-            declared: The declaration.
-            applying: Collects the jobs.
-        """
-        first, *others = declared.refs
-        added = await self.add_library(
-            AddLibraryCommand(
-                url=declared.url.url,
-                library_id=declared.library_id,
-                ref=first,
-                include_paths=list(declared.include or ()),
-                exclude_paths=list(declared.exclude or ()),
-                tag_rules=[
-                    TagRuleIn(pattern=r.pattern, tag=r.tag) for r in declared.tag_rules or ()
-                ],
-                chunking=None if declared.chunking is None else ChunkingIn.of(declared.chunking),
-                context7_paths=not declared.manages_paths,
-            )
-        )
-        applying.wrote = True
-        applying.jobs.append(added.job_id)
-        if declared.title is not None or declared.description is not None:
-            await self.texts.save(
-                added.library_id, title=declared.title, description=declared.description
-            )
-        await self._add_refs(added.library_id, others, applying)
-        if declared.auto_sync is not None:
-            await self._schedule(added.library_id, declared.auto_sync)
-
-    async def _update(self, update: LibraryUpdate, applying: Applying) -> None:
-        """Store the changed settings, add the missing refs, set the schedule, prune versions.
-
-        Settings the file does not manage are sent as stored: ``UpdateLibrarySettings`` takes
-        paths and tag rules as a whole set.
-
-        Args:
-            update: The difference.
-            applying: Collects the jobs.
-        """
-        library, declared = update.library_id, update.declared
-        if update.text_changed:
-            await self.texts.save(
-                library,
-                title=declared.title if SourcesField.TITLE in update.changed else None,
-                description=declared.description
-                if SourcesField.DESCRIPTION in update.changed
-                else None,
-            )
-            applying.wrote = True
-        if update.settings_changed:
-            selection = update.selection
-            stored = await self.update_library_settings(
-                UpdateLibrarySettingsCommand(
-                    library=library,
-                    include_paths=list(selection.include),
-                    exclude_paths=list(selection.exclude),
-                    tag_rules=[TagRuleIn(pattern=r.pattern, tag=r.tag) for r in update.tag_rules],
-                    chunking=None
-                    if declared.chunking is None
-                    else ChunkingIn.of(declared.chunking),
-                )
-            )
-            applying.wrote = True
-            if stored.job_id is not None:
-                applying.jobs.append(stored.job_id)
-        await self._add_refs(library, update.refs_to_add, applying)
-        if update.auto_sync_changes:
-            if declared.auto_sync is None:
-                await self.disable_auto_sync(DisableAutoSyncCommand(library=library))
-            else:
-                await self._schedule(library, declared.auto_sync)
-            applying.wrote = True
-        if update.prune:
-            for ref in update.undeclared_versions:
-                removed = await self.remove_version(RemoveVersionCommand(library=library, ref=ref))
-                applying.wrote = True
-                if removed.collection_job_id is not None:
-                    applying.jobs.append(removed.collection_job_id)
-
-    async def _add_refs(self, library: str, refs: Sequence[str], applying: Applying) -> None:
-        """Queue the import of each ref.
-
-        Args:
-            library: The library ID.
-            refs: The refs to add.
-            applying: Collects the jobs.
-        """
-        for ref in refs:
-            added = await self.add_version(AddVersionCommand(library=library, ref=ref))
-            applying.wrote = True
-            applying.jobs.append(added.job_id)
-
-    async def _schedule(self, library: str, auto_sync: AutoSync) -> None:
-        """Turn the library's scheduled check on with the declared settings.
-
-        Args:
-            library: The library ID.
-            auto_sync: The declared schedule.
-        """
-        await self.set_auto_sync(
-            SetAutoSyncCommand(
-                library=library,
-                tag_pattern=auto_sync.tag_pattern,
-                keep_last=auto_sync.keep_last,
-                interval_minutes=auto_sync.interval_minutes,
-                sync_branches=auto_sync.sync_branches,
-            )
-        )
-
-    async def _remove(self, library: str, applying: Applying) -> None:
-        """Remove an undeclared library (``prune``).
-
-        Args:
-            library: The library ID.
-            applying: Collects the collection job.
-        """
-        removed = await self.remove_library(RemoveLibraryCommand(library=library))
-        applying.wrote = True
-        if removed.collection_job_id is not None:
-            applying.jobs.append(removed.collection_job_id)
-
-
 # ---------------------------------------------------------------- push webhooks (TEAM-03)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class PushJobUseCase:
-    """Implements ``ports.driven.JobHandler`` for ``JobKind.PUSH``: what a pushed ref leads to.
-
-    A branch is synced alone (``SyncLibrary`` with ``refs``): the remote is listed with the
-    stored credential and an import queued if its tip moved; a deleted branch gets
-    ``ref_deleted`` on its version. A tag runs the tag part of the scheduled check (the
-    library's ``AutoSync``, ``plan_auto_imports``) without recording a check. The payload's
-    commits are never used: the remote is asked.
-    """
-
-    sync_library: SyncLibraryFromRefs
-    """Syncs the pushed branch."""
-    sources: LibrarySources
-    """Where the library's repository is read."""
-    remote: GitRemote
-    """Lists the repository's refs for a pushed tag."""
-    vault: CredentialVault
-    """Where the library's credential is kept."""
-    schedules: AutoSyncStore
-    """Where the library's tag pattern is read."""
-    auto_imports: AutoImports
-    """The tag part of the scheduled check."""
-
-    async def __call__(self, job: Job, progress: JobProgress, /) -> None:
-        """Sync the pushed branch, or auto-import after the pushed tag.
-
-        Args:
-            job: The ``push`` job: its ``version`` is the ref, its ``ref_kind`` what it is.
-            progress: Where the job reports.
-
-        Raises:
-            AutoImportFailedError: A tag could not be queued or an old version removed.
-        """
-        await progress.report(done=0, total=1)
-        if job.version is not None and job.ref_kind is RefKind.TAG:
-            errors = await self._tag(job.library)
-            if errors:
-                raise AutoImportFailedError(errors)
-        elif job.version is not None:
-            await self._branch(job.library, job.version)
-        await progress.report(done=1, total=1)
-
-    async def _branch(self, library: str, ref: str) -> None:
-        """Sync one branch version; what went wrong is recorded on the version's jobs.
-
-        Args:
-            library: The library ID.
-            ref: The branch.
-        """
-        try:
-            await self.sync_library(
-                SyncLibraryCommand(library=library, refs=(ref,)), origin=VersionOrigin.AUTO
-            )
-        except VersionImportingError:
-            pass  # an import of the branch waits: it runs after this job, at the tip it lists
-        except SyncFailedError as failed:  # recorded on a failed job of the version
-            log.info("the push sync of %s in %s failed: %s", ref, library, failed)
-
-    async def _tag(self, library: str) -> list[str]:
-        """Queue the ``auto`` imports and removals the library's tag pattern asks for now.
-
-        Args:
-            library: The library ID.
-
-        Returns:
-            What could not be queued or removed.
-
-        Raises:
-            DomainError: The remote could not be listed (a login demand without a credential is
-                ``not_a_git_repository``).
-        """
-        auto_sync = await self.schedules.get(library)
-        if auto_sync is None or auto_sync.tag_pattern is None:
-            return []  # turned off since the push was received
-        source = await self.sources.get(library)
-        credential: Credential | None = None
-        try:
-            credential = await self.vault.load(library, source.url.credential_scope)
-            refs = await self.remote.list_refs(source.url, credential=credential)
-        except DomainError as raised:
-            error = read_failure(raised, credential)
-            if error is raised:
-                raise
-            raise error from raised
-        return await self.auto_imports.run(auto_sync, ref_tips(refs), Tally())

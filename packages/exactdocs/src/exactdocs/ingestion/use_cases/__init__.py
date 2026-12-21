@@ -1,5 +1,11 @@
 """Ingestion use cases. Each one satisfies a driving port structurally, without inheriting it."""
 
+from exactdocs.ingestion.use_cases._contents import (
+    CollectGarbageUseCase,
+    RemoveLibraryUseCase,
+    RemoveVersionUseCase,
+    TagArticleUseCase,
+)
 from exactdocs.ingestion.use_cases._embedding import (
     EmbedAfterJob,
     EmbeddingQueue,
@@ -22,34 +28,34 @@ from exactdocs.ingestion.use_cases._jobs import (
     StopOnCancel,
     SubmitQueuedJobsUseCase,
 )
+from exactdocs.ingestion.use_cases._scheduling import (
+    AutoImports,
+    DisableAutoSyncUseCase,
+    GetAutoSyncUseCase,
+    PushJobUseCase,
+    RunScheduledChecksUseCase,
+    SetAutoSyncUseCase,
+    SwitchScheduleUseCase,
+)
+from exactdocs.ingestion.use_cases._sources import (
+    ApplySourcesUseCase,
+    PlanSourcesUseCase,
+    SourcesReader,
+)
 from exactdocs.ingestion.use_cases._unsplit import (
     AddLibraryUseCase,
     AddVersionUseCase,
-    ApplySourcesUseCase,
-    AutoImports,
     CheckRepositoryUseCase,
-    CollectGarbageUseCase,
-    DisableAutoSyncUseCase,
     DiscardInterruptedImportUseCase,
-    GetAutoSyncUseCase,
     GetLibraryAccessUseCase,
     ImportVersionUseCase,
     ListRepositoryRefsUseCase,
-    PlanSourcesUseCase,
     PreviewRepositoryUseCase,
-    PushJobUseCase,
     RechunkLibraryUseCase,
     ReimportVersionUseCase,
-    RemoveLibraryUseCase,
-    RemoveVersionUseCase,
     ReprocessLibraryUseCase,
     RetagLibraryUseCase,
-    RunScheduledChecksUseCase,
-    SetAutoSyncUseCase,
-    SourcesReader,
-    SwitchScheduleUseCase,
     SyncLibraryUseCase,
-    TagArticleUseCase,
     TagLocks,
     UpdateLibrarySettingsUseCase,
 )
