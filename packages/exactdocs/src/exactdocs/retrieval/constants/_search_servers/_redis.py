@@ -39,8 +39,6 @@ REDIS_MISSING_INDEX: Final[tuple[str, ...]] = (
 """What the Query Engine says, in one version or another, about an index that does not exist."""
 REDIS_TLS_FILES: Final[tuple[str, ...]] = ("tls_ca_file", "tls_cert_file", "tls_key_file")
 """The TLS options: the CA that signed the server's certificate, and a client certificate."""
-REDIS_VECTOR_ALGORITHMS: Final[frozenset[str]] = frozenset({"hnsw", "flat"})
-"""The ``vector_algorithm`` option's values: approximate (HNSW, the default) or exact (FLAT)."""
 REDIS_OPTIONS: Final[frozenset[str]] = frozenset(
     {
         "url",

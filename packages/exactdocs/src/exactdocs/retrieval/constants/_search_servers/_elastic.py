@@ -3,13 +3,16 @@
 import re
 from collections.abc import Mapping
 from types import MappingProxyType
-from typing import Final
+from typing import Final, Literal
 
 from exactdocs.retrieval.constants._indexes._postgres import PG_SEARCH_BOOSTS
 
-ELASTICSEARCH_BACKEND: Final[str] = "elasticsearch"
+type ElasticFlavour = Literal["elasticsearch", "opensearch"]
+"""The engine of an Elastic backend, and the name the backend is registered under: the values of
+``ELASTICSEARCH_BACKEND`` and ``OPENSEARCH_BACKEND``."""
+ELASTICSEARCH_BACKEND: Final[ElasticFlavour] = "elasticsearch"
 """The registered name of the Elasticsearch backend (#354)."""
-OPENSEARCH_BACKEND: Final[str] = "opensearch"
+OPENSEARCH_BACKEND: Final[ElasticFlavour] = "opensearch"
 """The registered name of the OpenSearch backend (#354)."""
 ELASTIC_INDEX_PREFIX: Final[str] = "exactdocs"
 """Default ``index_prefix``: the search index is ``<prefix>-search``, each embedding space's
@@ -73,7 +76,7 @@ ELASTIC_MAX_CANDIDATES: Final[int] = 10_000
 ELASTIC_REFRESH: Final[frozenset[str]] = frozenset({"wait_for", "true"})
 """``refresh`` values: ``wait_for`` (the default) returns a write once the next refresh made it
 searchable; ``true`` refreshes at once (tests, small instances)."""
-ELASTIC_MIN_MAJOR: Final[Mapping[str, int]] = MappingProxyType(
+ELASTIC_MIN_MAJOR: Final[Mapping[ElasticFlavour, int]] = MappingProxyType(
     {ELASTICSEARCH_BACKEND: 8, OPENSEARCH_BACKEND: 2}
 )
 """The oldest major version of each engine the adapter works with (dense vectors with cosine
