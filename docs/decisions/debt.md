@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859, #869, #870, #871, #872, #893, #916, #932, #950, #961 |
+| **Issue** | #806, #859, #869, #870, #871, #872, #893, #916, #932, #950, #961, #980 |
 
 ## Context
 
@@ -152,6 +152,20 @@ So the PR that fixes the checker records the findings it brings back in the ledg
 the rule's list while main lacks the rule. #932 added 19 rows to both. It also dropped the
 31 list rows still under `retrieval/models.py`, a module split up before; six of them belong
 to functions whose rows it added again at the modules that now hold them.
+
+#980 is the same case for `builder-origins`: counting the record fields a builder reads added
+10 rows and raised 3, recorded in the ledger and in `adopted/builder-origins.tsv`. The test that
+holds the ledger within each list reads every list still in `adopted/`, so a row goes into the
+list as long as the list exists.
+
+Such a fix measures main's tree too when develop is released, and what develop added since
+the last release is not base debt there. Before #980, `AiServices.build` was at 12 origins on
+develop and the record fields it reads were not counted. Measured with them, it is at 16 in
+main's tree and 23 in develop's: the 7 between are new debt against main, although each change
+that brought them passed its own check. A checker fix that finds more in code develop changed
+since the last release therefore blocks the next release, unless it is merged right after a
+release or the builders it reports come back to main's numbers first. Run the check against
+main (`check_debt.py --base origin/main`) before merging one.
 
 ## One file per owner
 

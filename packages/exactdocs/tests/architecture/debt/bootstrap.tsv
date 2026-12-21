@@ -1,7 +1,8 @@
 packages/exactdocs/src/exactdocs/bootstrap/__init__.py	misplaced-constant	message	1
 packages/exactdocs/src/exactdocs/bootstrap/_wire/executors.py	class-helper	_release	1
 packages/exactdocs/src/exactdocs/bootstrap/_wire/executors.py	class-helper	_slot	1
-packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py	builder-origins	build_ingestion	7
+packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py	builder-origins	_imports	5
+packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py	builder-origins	build_ingestion	17
 packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py	builder-tuple	_imports	1
 packages/exactdocs/src/exactdocs/bootstrap/access/caller.py	builder-tuple	bind_caller	1
 packages/exactdocs/src/exactdocs/bootstrap/access/caller.py	single-importer	bind_caller	1
@@ -143,6 +144,7 @@ packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres/_move.py	builder
 packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres/_move.py	single-importer	move_to_postgres	1	packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py
 packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres/_rows.py	builder-tuple	_vector_row	1	packages/exactdocs/src/exactdocs/bootstrap/cli/move_to_postgres.py
 packages/exactdocs/src/exactdocs/bootstrap/connections/__init__.py	module-family	catalog_*	1
+packages/exactdocs/src/exactdocs/bootstrap/connections/_catalog_for_ingestion.py	builder-origins	CatalogForIngestion.of	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.build	4
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-tuple	_system_git	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-tuple	_with_system_git	1
@@ -151,7 +153,7 @@ packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_system_git
 packages/exactdocs/src/exactdocs/bootstrap/container.py	class-helper	_with_system_git	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	extra-class	Container	1
 packages/exactdocs/src/exactdocs/bootstrap/container.py	module-size	lines	324
-packages/exactdocs/src/exactdocs/bootstrap/http.py	builder-origins	create_app	6
+packages/exactdocs/src/exactdocs/bootstrap/http.py	builder-origins	create_app	18
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_include_external_sign_in_routers	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_include_mode_routers	1
 packages/exactdocs/src/exactdocs/bootstrap/http.py	class-helper	_include_reading_routers	1
@@ -170,7 +172,7 @@ packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	class-helper	_bui
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	class-helper	build_index_backends	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	dynamic-import	_build.importlib.import_module(kind.module)	1
 packages/exactdocs/src/exactdocs/bootstrap/indexes/backends.py	extra-class	DriftWatch	1
-packages/exactdocs/src/exactdocs/bootstrap/mcp.py	builder-origins	build_mcp	2
+packages/exactdocs/src/exactdocs/bootstrap/mcp.py	builder-origins	build_mcp	11
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	_build	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	_register_adding	1
 packages/exactdocs/src/exactdocs/bootstrap/mcp.py	class-helper	_resource_caller	1

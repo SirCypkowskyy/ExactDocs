@@ -4,7 +4,8 @@
     - `RetrievalModule.build` takes six records of driven adapters plus the clock and the
       tracer, instead of 62 loose arguments. `RetrievalModule`'s fields did not change.
     - The build hands the construction to sub-builders, one per topic, each with a named
-      result. Every one stays at or under 15 inputs and 15 origins.
+      result. Each one was at or under 15 inputs and 15 origins when it was added, and a new
+      one has to be.
     - A sub-builder is a real seam: one topic, an honest name, its own measured origins. A
       helper that only moves constructors out of sight is not one.
     - The two composers name little besides records and sub-builders. `RetrievalModule.build`
@@ -15,8 +16,10 @@
       Splitting the ports (#881) changes the builders listed under [How sub-builders interact
       with builder-origins](#how-sub-builders-interact-with-builder-origins).
     - A test pins the build's parameters to the six records plus `clock` and `tracer`. It caps
-      each record at 15 fields and requires one production function to fill each.
-      `Agents` is at 15, so the next agent setting needs a new record.
+      each record at 15 fields. `Agents` is at 15, so the next agent setting needs a new record.
+    - Since #980 builder-origins charges a builder for the record fields it reads, so the ports
+      a sub-builder reads through a record count for it. Eight retrieval sub-builders went over
+      15 origins that way and are recorded as debt (see [Measured](#measured)).
     - `Container.build` and `ReadSide.build` take retrieval's AI stand-ins for tests and the eval
       suite as one record, `RetrievalStandIns` (#977), so the #881 split keeps them at or
       under their limits.
@@ -25,7 +28,7 @@
 |---|---|
 | **Status** | Accepted, 2026-12-17 |
 | **Scope** | `packages/exactdocs/src/exactdocs/retrieval/module/`, `bootstrap/_retrieval_inputs.py`, `bootstrap/_wire/read_side.py`, `bootstrap/container.py`, `bootstrap/ai/stand_ins.py` |
-| **Issue** | #972, under #802; unblocks #878 and #881. Amended by #977 (bootstrap's stand-ins) |
+| **Issue** | #972, under #802; unblocks #878 and #881. Amended by #977 (bootstrap's stand-ins) and #980 (record fields count) |
 | **Decided by** | The owner allowed the build's signature to change on 2026-12-17, after the review of #973. The layout below was decided under the owner's standing autonomy |
 
 ## Context
@@ -74,10 +77,11 @@ changed. Its type is now `AgentCacheAudience`, a `Literal["library", "caller"]` 
 `tracer` stay loose: most tests pass one of them and nothing else.
 
 A record groups the adapters one caller supplies together. Grouping them was the only way to
-keep the build's signature from naming every port: the origins rule counts annotations. The
-rule does not measure classes, so a record counts as one origin wherever it is named, and the
-ports in its fields are counted nowhere. That is accepted for records that hold one caller's
-adapters under an honest name, and only for them (see the rules below).
+keep the build's signature from naming every port: the origins rule counts annotations. A
+record counts as one origin for a builder that takes it and passes it on. Since #980 a builder
+that reads a field is also charged for the modules the field's annotation names, so the ports
+are counted where they are used. Records still hold one caller's adapters under an honest
+name, and only those (see the rules below).
 
 ### The build delegates to sub-builders
 
@@ -151,33 +155,29 @@ use cases it builds moved into modules of their own.
    reviewer cannot name the topic, it is not a sub-builder.
 
 A record follows the same rules: one group of adapters a caller supplies together, named for
-what it holds, 15 fields at most. Records are classes, so the rules do not measure them, and a
-reviewer has to. A new record needs a caller that fills it as a group, the way
+what it holds, 15 fields at most. A new record needs a caller that fills it as a group, the way
 `bootstrap/_retrieval_inputs.py` fills each one in one function. A record that only gathers
-ports so a builder names fewer modules is the device rule 5 rules out.
+ports so a builder names fewer modules no longer lowers anyone's count: every builder that
+reads its fields is charged for them (#980).
 
 ## How sub-builders interact with builder-origins
 
 - The rule counts the modules a builder names, its annotations included, and follows helpers
   only inside its own module. A sub-builder in another module counts once for its caller, and
   is measured in full on its own. Nothing goes uncounted.
-- A record in another module also counts once for the builder that takes it. The rule follows
-  a class only inside the builder's own module, so the ports a record's fields name count for
-  no builder. This is the one place the change lowers a count without moving the dependency
-  into a measured builder, and the reason records are limited to one group of adapters, 15
-  fields at most, named for what they hold. `tests/architecture/test_retrieval_records.py`
-  holds those limits until the metric counts the ports a builder reads through a record's
-  fields (#980). It reads the records from the build's signature, wherever they are defined,
-  and also rejects a dataclass in `_inputs/` that the build doesn't take. A record's field may
-  hold a dataclass only if it is a value of `retrieval.models`, looking through `| None` and
-  generic arguments: a nested group of adapters is a new record on the build's signature. A
-  filler is a call to a record with arguments, under any import alias, or a
-  `dataclasses.replace` of a record call or of a name annotated with a record. The test does
-  not see a copy of an attribute or of an unannotated variable, `copy.replace`,
-  `__replace__`, a record class aliased by assignment (`s = Spending`), or a string annotation
-  (`s: "Spending"`). It says so where it matches calls, and #980's rule has to cover them.
-  `Searches.build` shows the size of the gap: it reads eleven driven ports through record
-  fields and measures 4 origins.
+- A record in another module counts once for a builder that takes it and passes it on. A
+  builder that reads one of its fields is charged for the modules the field's annotation names
+  (#980), as if it took that field as a parameter, and a field holding one record continues the
+  read: `shared.backends.chunks` charges `_shared/_backends.py` and the chunk repository's
+  module. `Searches.build` reads eleven driven ports that way; the rule now counts their
+  modules (`tests/architecture/test_builder_record_fields.py` pins it). Before #980 the rule
+  followed a class only inside the builder's own module, so the ports in a record's fields
+  counted for no builder, and `tests/architecture/test_retrieval_records.py` held the gap
+  with a pin on the records, a cap of 15 fields, no nested group, and one production filler per
+  record. The filler check is gone: it could not see `copy.replace`, `__replace__`, an aliased
+  record class, a string annotation, or a copy of an attribute or an unannotated variable, and
+  a second filler no longer hides anything, since every reader is charged for the fields. The
+  pin, the cap and the nesting check stay as the layout this ADR decides.
 - Moving a use case changes the origins of the sub-builder that builds it, and of
   `Foundation.build` for `UntracedSearches`. Splitting a port module changes the origins of
   every builder that names a port, in its code or its signature:
@@ -187,7 +187,11 @@ ports so a builder names fewer modules is the device rule 5 rules out.
       `_retrieval_inputs.py`, and `ReadSide.build` (`Searchers`). Since #977,
       `Container.build` names no retrieval port.
 
-  The records' own modules name ports too, but classes are not measured.
+  A builder that reads a port through a record field is charged for the port's module too
+  (#980), so splitting a port module also changes every sub-builder that reads one of its
+  ports. A name resolves to the private module that defines it, even behind a package facade
+  such as `ports/driven/__init__.py`, so a split behind the facade raises those builders even
+  though their imports do not change (#1004).
 
 ## Measured
 
@@ -239,6 +243,32 @@ the ports they name now come from more than one module:
 
 `RetrievalModule.build` and `Foundation.build` stay at 14, `ReadSide.build` at 13 and
 `Container.build` at 19, and no other builder that names a port changes.
+
+Measured again for #980 on develop at 17f1810f, when the rule started counting the record
+fields a builder reads. Eight retrieval sub-builders and two bootstrap builders went over 15,
+and three bootstrap rows grew. All of them are base debt the changed checker finds in the base
+tree, recorded in `retrieval.tsv`, `bootstrap.tsv` and `adopted/builder-origins.tsv`:
+
+| Builder | Before | Read through record fields | After |
+|---|---|---|---|
+| `built_pipelines` | 13 | 11 | 24 |
+| `AiAdministration.build` | 14 | 9 | 23 |
+| `AiServices.build` | 12 | 11 | 23 |
+| `ModeAdministration.build` | 13 | 8 | 21 |
+| `Answers.build` | 7 | 11 | 18 |
+| `retrieval_modes` | 10 | 8 | 18 |
+| `Searches.build` | 11 | 6 | 17 |
+| `ChunkUpkeep.build` | 12 | 4 | 16 |
+| `RetrievalModule.build`, `Foundation.build` | 14 | 0 | 14 |
+| `create_app` (bootstrap) | 21 | 8, and 4 through helpers | 33 |
+| `build_ingestion` (bootstrap) | 22 | 10 through `_imports` | 32 |
+| `_imports` (bootstrap) | 10 | 10 | 20 |
+| `build_mcp` (bootstrap) | 17 | 6, and 3 through helpers | 26 |
+| `CatalogForIngestion.of` (bootstrap) | 15 | 1 | 16 |
+
+The two composers stay at 14: they pass records on and read no field. Bringing the eight
+sub-builders back to 15 means splitting them by topic, as rule 4 asks; #878's later waves
+already plan that for `built_pipelines`.
 
 ## Consequences
 
