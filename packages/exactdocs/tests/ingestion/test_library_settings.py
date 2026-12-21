@@ -33,7 +33,7 @@ from exactdocs.ingestion.errors import (
     RepositoryUnreachableError,
     ReprocessFailedError,
 )
-from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.kinds import JobKind, JobState
 from exactdocs.ingestion.models import (
     ChunkingConfig,
     ImportedRef,
@@ -41,7 +41,6 @@ from exactdocs.ingestion.models import (
     ImportSource,
     Job,
     JobId,
-    JobState,
     PathSelection,
     ProblemCode,
     ProposedId,

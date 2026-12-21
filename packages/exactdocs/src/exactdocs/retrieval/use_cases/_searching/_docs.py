@@ -3,11 +3,11 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._modes import SEARCH_DOCS
+from exactdocs.retrieval.constants._queries import (
     DEFAULT_SEARCH_LIMIT,
     PATH_PREFIX_POOL,
     RERANKED_SEARCH_LIMIT,
-    SEARCH_DOCS,
 )
 from exactdocs.retrieval.dtos import (
     CoverageOut,
@@ -36,8 +36,8 @@ from exactdocs.retrieval.ports.driven import (
     SearchTracer,
 )
 from exactdocs.retrieval.use_cases._access import require
+from exactdocs.retrieval.use_cases._modes import RetrievalModes
 from exactdocs.retrieval.use_cases._results import chunks_of, grouped
-from exactdocs.retrieval.use_cases._search import RetrievalModes
 from exactdocs.retrieval.use_cases._search_text import SearchText
 from exactdocs.retrieval.use_cases._searching._prefix import inside_prefix
 from exactdocs.retrieval.use_cases._searching._versions import asked_version
@@ -132,7 +132,7 @@ class SearchDocsUseCase:
         # Only a search that will run counts against the caller's limits; every stage after this
         # one sees the same choice.
         tag_filter = TagFilter(tags=tuple(query.tags), match=query.tags_match)
-        choice = await self.modes.within_budget(
+        choice = await self.modes.budgets.within_budget(
             choice,
             library=version.library,
             caller=caller,
@@ -159,7 +159,9 @@ class SearchDocsUseCase:
         if choice.rerank:  # a stage of its own; it records neither the query nor any text
             stage = "judge" if choice.reranker is RerankWith.JUDGE else "rerank"
             with self.tracer.span(f"{SEARCH_DOCS}.{stage}", mode=answer.mode.value):
-                answer, reread = await self.modes.rerank(choice, version, text.value, answer)
+                answer, reread = await self.modes.reranks.rerank(
+                    choice, version, text.value, answer
+                )
             read = {**read, **reread}
         # Unasked, a reranked answer is cut to its best three: as good as ten unreranked (#734).
         default = RERANKED_SEARCH_LIMIT if answer.reranked > 0 else DEFAULT_SEARCH_LIMIT

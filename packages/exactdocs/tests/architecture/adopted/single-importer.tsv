@@ -9,8 +9,6 @@ packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	clo
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	revalidating	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	sign_in_client	1
 packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	sign_in_providers	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	single-importer	model_folder	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	single-importer	read_marker	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	single-importer	configured_ai	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	single-importer	create_backup	1
 packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py	single-importer	restore_backup	1
@@ -99,7 +97,6 @@ packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	converted_a
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	converted_key	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	dump_credential	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	git_blob_sha	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	imported_tags	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	instruction_candidates	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	is_restructuredtext	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	is_unordered	1
@@ -119,7 +116,6 @@ packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	readme_summ
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	ref_tips	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	resolve_ref	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	route_push	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	sniff_image	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	verify_webhook	1
 packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	webhook_provider	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_explorer_sdk.py	single-importer	attempt	1

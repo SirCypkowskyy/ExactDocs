@@ -25,6 +25,7 @@ from exactdocs.retrieval.adapters.driven.harness_spend import (
 from exactdocs.retrieval.adapters.driven.memory import InMemorySpendLedger
 from exactdocs.retrieval.constants import LLM_REQUEST_LIMIT, LLM_TOKEN_LIMIT
 from exactdocs.retrieval.errors import UnknownSpendKeyError
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import (
     AiCaller,
     BudgetLimit,
@@ -144,7 +145,9 @@ async def test_an_agent_step_counts_to_the_callers_rows_in_the_pinned_key_format
 
 async def test_a_used_up_budget_refuses_the_agents_next_request() -> None:
     ledger = InMemorySpendLedger()
-    budgets = Budgets(limits=(BudgetLimit(scope_kind="library", window=SpendWindow.DAY, tokens=1),))
+    budgets = Budgets(
+        limits=(BudgetLimit(scope_kind=SpendScope.LIBRARY, window=SpendWindow.DAY, tokens=1),)
+    )
     caller = AiCaller(library=LIB, user=ADA)
     limits = agent_limits(ledger=ledger, budgets=budgets, caller=caller, clock=_clock, price=None)
     agent = Agent(TestModel(), capabilities=[limits.spend])
@@ -180,7 +183,10 @@ async def test_a_replayed_accrual_is_counted_once() -> None:
     assert first == again
     assert first[entry.key] == Spent(usd=Decimal("0.001235"), tokens=40, requests=1)
     key = SpendKey(
-        scope_kind="library", scope_id=LIB, window=SpendWindow.DAY, window_start=date(2026, 11, 7)
+        scope_kind=SpendScope.LIBRARY,
+        scope_id=LIB,
+        window=SpendWindow.DAY,
+        window_start=date(2026, 11, 7),
     )
     assert ledger.rows[key].usd_micros == 1235
 
@@ -207,7 +213,9 @@ async def test_an_operator_priced_model_reaches_a_usd_budget() -> None:
     # `[ai.prices]` prices a model genai-prices does not know: its spend must count in dollars.
     ledger = InMemorySpendLedger()
     budgets = Budgets(
-        limits=(BudgetLimit(scope_kind="instance", window=SpendWindow.DAY, usd_micros=100),)
+        limits=(
+            BudgetLimit(scope_kind=SpendScope.INSTANCE, window=SpendWindow.DAY, usd_micros=100),
+        )
     )
     price = ModelPrice(input_usd_per_million=1000.0, output_usd_per_million=4000.0)
     limits = agent_limits(
@@ -220,7 +228,12 @@ async def test_an_operator_priced_model_reaches_a_usd_budget() -> None:
     usage = result.usage
     expected = round(usage.input_tokens * 1000 + usage.output_tokens * 4000)  # micro-USD
     row = ledger.rows[
-        SpendKey(scope_kind="instance", scope_id="", window=SpendWindow.DAY, window_start=T0.date())
+        SpendKey(
+            scope_kind=SpendScope.INSTANCE,
+            scope_id="",
+            window=SpendWindow.DAY,
+            window_start=T0.date(),
+        )
     ]
     assert (row.usd_micros, row.unpriced) == (expected, 0)
     assert row.usd_micros >= 100

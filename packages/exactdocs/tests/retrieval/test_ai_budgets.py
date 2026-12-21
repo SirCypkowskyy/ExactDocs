@@ -9,6 +9,7 @@ stops an embedding job before its next batch.
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta, timezone
+from typing import cast
 
 import pytest
 
@@ -45,6 +46,7 @@ from exactdocs.retrieval.errors import (
     UnknownSpendKeyError,
     VersionNotIndexedError,
 )
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
 from exactdocs.retrieval.models import (
     AiCaller,
     BudgetLimit,
@@ -59,7 +61,6 @@ from exactdocs.retrieval.models import (
     ModelCheck,
     ModelPrice,
     ModelRef,
-    ModelRole,
     PipelineAnswer,
     PipelineRequest,
     ProfileOrigin,
@@ -371,7 +372,9 @@ class EmbedderFactory:
         del name
 
 
-async def _spend(world: World, kind: str, scope_id: str, window: SpendWindow, usd: int) -> None:
+async def _spend(
+    world: World, kind: SpendScope, scope_id: str, window: SpendWindow, usd: int
+) -> None:
     await world.ledger.add(
         [
             SpendEntry(
@@ -402,7 +405,9 @@ async def _search(
     )
 
 
-def _limit(kind: str, window: SpendWindow = DAY, usd: float | None = 1, tokens: int | None = None):
+def _limit(
+    kind: SpendScope, window: SpendWindow = DAY, usd: float | None = 1, tokens: int | None = None
+):
     return BudgetLimit(
         scope_kind=kind,
         window=window,
@@ -429,19 +434,23 @@ def test_windows_are_utc_days_and_months_and_reset_at_the_next_one() -> None:
 @pytest.mark.parametrize(("usd", "tokens"), [(None, None), (0, None), (None, 0), (-1, None)])
 def test_a_budget_limits_something(usd: int | None, tokens: int | None) -> None:
     with pytest.raises(InvalidBudgetError):
-        BudgetLimit(scope_kind="instance", window=DAY, usd_micros=usd, tokens=tokens)
+        BudgetLimit(scope_kind=SpendScope.INSTANCE, window=DAY, usd_micros=usd, tokens=tokens)
 
 
 def test_budgets_refuse_unknown_scopes_and_rates_below_one() -> None:
-    with pytest.raises(UnknownSpendKeyError):
-        BudgetLimit(scope_kind="team", window=DAY, tokens=10)
+    with pytest.raises(
+        UnknownSpendKeyError
+    ):  # a kind no typed caller can pass, as an old row would
+        BudgetLimit(scope_kind=cast("SpendScope", "team"), window=DAY, tokens=10)
     with pytest.raises(InvalidBudgetError):
         Budgets(llm_searches_per_minute=0)
 
 
 def test_a_limit_is_reached_at_either_ceiling() -> None:
-    key = SpendKey(scope_kind="user", scope_id=ADA, window=DAY, window_start=date(2026, 11, 30))
-    limit = BudgetLimit(scope_kind="user", window=DAY, usd_micros=USD, tokens=1000)
+    key = SpendKey(
+        scope_kind=SpendScope.USER, scope_id=ADA, window=DAY, window_start=date(2026, 11, 30)
+    )
+    limit = BudgetLimit(scope_kind=SpendScope.USER, window=DAY, usd_micros=USD, tokens=1000)
     row = SpendEntry.empty(key)
 
     assert not limit.reached(row)
@@ -464,17 +473,29 @@ def _entry(key: SpendKey, *, usd: int = 0, tokens: int = 0, output: int = 0) -> 
 
 
 def test_each_scope_of_a_kind_has_its_own_ceiling() -> None:
-    budgets = Budgets(limits=(_limit("library"), _limit("user", MONTH, usd=None, tokens=10)))
+    budgets = Budgets(
+        limits=(_limit(SpendScope.LIBRARY), _limit(SpendScope.USER, MONTH, usd=None, tokens=10))
+    )
     ada = AiCaller(library=LIB, user=ADA)
     keys = budgets.keys(ada.scopes(), T0)
     spent = {
-        SpendKey(scope_kind="library", scope_id=OTHER, window=DAY, window_start=T0.date()): (
+        SpendKey(
+            scope_kind=SpendScope.LIBRARY, scope_id=OTHER, window=DAY, window_start=T0.date()
+        ): (
             SpendEntry.empty(
-                SpendKey(scope_kind="library", scope_id=OTHER, window=DAY, window_start=T0.date())
+                SpendKey(
+                    scope_kind=SpendScope.LIBRARY,
+                    scope_id=OTHER,
+                    window=DAY,
+                    window_start=T0.date(),
+                )
             ).plus(
                 _entry(
                     SpendKey(
-                        scope_kind="library", scope_id=OTHER, window=DAY, window_start=T0.date()
+                        scope_kind=SpendScope.LIBRARY,
+                        scope_id=OTHER,
+                        window=DAY,
+                        window_start=T0.date(),
                     ),
                     usd=5 * USD,
                 )
@@ -519,7 +540,7 @@ def test_a_local_models_tokens_are_recorded_but_count_toward_no_token_budget() -
         price=ModelPrice(input_usd_per_million=0.0),
         local=True,
     )
-    budgets = Budgets(limits=(_limit("instance", usd=None, tokens=1),))
+    budgets = Budgets(limits=(_limit(SpendScope.INSTANCE, usd=None, tokens=1),))
     rows = {e.key: e for e in entries}
 
     assert {(e.input_tokens, e.output_tokens, e.local_tokens, e.tokens) for e in entries} == {
@@ -567,10 +588,10 @@ async def test_the_rate_limit_is_a_sliding_minute_per_caller() -> None:
 async def test_a_used_up_instance_budget_skips_the_llm_step_and_answers_in_the_cheaper_mode() -> (
     None
 ):
-    world = await _build(ModelRole.LLM, budgets=Budgets(limits=(_limit("instance"),)))
+    world = await _build(ModelRole.LLM, budgets=Budgets(limits=(_limit(SpendScope.INSTANCE),)))
     assert await _search(world, "agentic") == (AGENTIC, None, False, True)
 
-    await _spend(world, "instance", "", DAY, USD)
+    await _spend(world, SpendScope.INSTANCE, "", DAY, USD)
 
     assert await _search(world, "agentic") == (BM25, FallbackReason.LLM_BUDGET_REACHED, False, True)
     assert len(world.pipelines[AGENTIC].requests) == 1  # never asked again
@@ -578,9 +599,9 @@ async def test_a_used_up_instance_budget_skips_the_llm_step_and_answers_in_the_c
 
 async def test_hyde_falls_back_to_hybrid_not_bm25() -> None:
     world = await _build(
-        ModelRole.LLM, ModelRole.EMBEDDING, budgets=Budgets(limits=(_limit("instance"),))
+        ModelRole.LLM, ModelRole.EMBEDDING, budgets=Budgets(limits=(_limit(SpendScope.INSTANCE),))
     )
-    await _spend(world, "instance", "", DAY, USD)
+    await _spend(world, SpendScope.INSTANCE, "", DAY, USD)
 
     assert await _search(world, "hybrid_hyde") == (
         HYBRID,
@@ -592,10 +613,14 @@ async def test_hyde_falls_back_to_hybrid_not_bm25() -> None:
 
 @pytest.mark.parametrize(
     ("kind", "scope_id", "window"),
-    [("library", LIB, DAY), ("user", ADA, MONTH), ("instance", "", MONTH)],
+    [
+        (SpendScope.LIBRARY, LIB, DAY),
+        (SpendScope.USER, ADA, MONTH),
+        (SpendScope.INSTANCE, "", MONTH),
+    ],
 )
 async def test_library_user_and_monthly_budgets_count_too(
-    kind: str, scope_id: str, window: SpendWindow
+    kind: SpendScope, scope_id: str, window: SpendWindow
 ) -> None:
     world = await _build(ModelRole.LLM, budgets=Budgets(limits=(_limit(kind, window),)))
     await _spend(world, kind, scope_id, window, 2 * USD)
@@ -610,16 +635,16 @@ async def test_library_user_and_monthly_budgets_count_too(
 
 async def test_a_token_budget_counts_input_and_output_tokens() -> None:
     world = await _build(
-        ModelRole.LLM, budgets=Budgets(limits=(_limit("instance", usd=None, tokens=1000),))
+        ModelRole.LLM, budgets=Budgets(limits=(_limit(SpendScope.INSTANCE, usd=None, tokens=1000),))
     )
-    await _spend(world, "instance", "", DAY, 0)  # 500 in, 500 out
+    await _spend(world, SpendScope.INSTANCE, "", DAY, 0)  # 500 in, 500 out
 
     assert (await _search(world, "agentic"))[:2] == (BM25, FallbackReason.LLM_BUDGET_REACHED)
 
 
 async def test_the_budget_resets_with_its_window() -> None:
-    world = await _build(ModelRole.LLM, budgets=Budgets(limits=(_limit("instance"),)))
-    await _spend(world, "instance", "", DAY, USD)
+    world = await _build(ModelRole.LLM, budgets=Budgets(limits=(_limit(SpendScope.INSTANCE),)))
+    await _spend(world, SpendScope.INSTANCE, "", DAY, USD)
 
     world.clock.at = T0 + timedelta(hours=1, seconds=1)  # the next UTC day
 
@@ -664,10 +689,10 @@ async def test_without_a_rate_counter_nothing_is_rate_limited() -> None:
 
 
 async def test_a_paid_rerank_over_budget_is_skipped_and_the_results_say_so() -> None:
-    world = await _build(ModelRole.RERANKER, budgets=Budgets(limits=(_limit("library"),)))
+    world = await _build(ModelRole.RERANKER, budgets=Budgets(limits=(_limit(SpendScope.LIBRARY),)))
     assert await _search(world) == (BM25, None, True, True)
 
-    await _spend(world, "library", LIB, DAY, USD)
+    await _spend(world, SpendScope.LIBRARY, LIB, DAY, USD)
 
     assert await _search(world) == (BM25, FallbackReason.LLM_BUDGET_REACHED, False, True)
     assert len(world.reranker.calls) == 1  # the second search never called the reranker
@@ -708,10 +733,10 @@ async def test_an_unpriced_rerank_counts_its_tokens_and_is_marked_unpriced() -> 
 async def test_a_local_reranker_costs_nothing_and_is_never_skipped() -> None:
     world = await _build(
         ModelRole.RERANKER,
-        budgets=Budgets(limits=(_limit("library"),)),
+        budgets=Budgets(limits=(_limit(SpendScope.LIBRARY),)),
         reranker_kind=ProviderKind.LOCAL,
     )
-    await _spend(world, "library", LIB, DAY, USD)
+    await _spend(world, SpendScope.LIBRARY, LIB, DAY, USD)
 
     assert await _search(world) == (BM25, None, True, True)
     assert {r.usd_micros for k, r in world.ledger.rows.items() if k.scope_kind == "user"} == {0}
@@ -720,7 +745,7 @@ async def test_a_local_reranker_costs_nothing_and_is_never_skipped() -> None:
 async def test_a_local_rerank_is_recorded_as_local_tokens() -> None:
     world = await _build(
         ModelRole.RERANKER,
-        budgets=Budgets(limits=(_limit("library", usd=None, tokens=1),)),
+        budgets=Budgets(limits=(_limit(SpendScope.LIBRARY, usd=None, tokens=1),)),
         reranker_kind=ProviderKind.LOCAL,
     )
 
@@ -736,7 +761,7 @@ async def test_a_reranker_profile_that_cannot_be_read_under_a_budget_never_fails
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # A budget needs the reranker's kind before the search runs: that read is guarded too (#284).
-    world = await _build(ModelRole.RERANKER, budgets=Budgets(limits=(_limit("library"),)))
+    world = await _build(ModelRole.RERANKER, budgets=Budgets(limits=(_limit(SpendScope.LIBRARY),)))
 
     async def unreadable(*args: object) -> None:
         del args
@@ -755,7 +780,7 @@ async def test_the_reranker_profile_is_read_once_per_search_under_a_budget(
     # Its kind (the budget), its timeout, the reranker built and its spend share one read.
     world = await _build(
         ModelRole.RERANKER,
-        budgets=Budgets(limits=(_limit("library"),)),
+        budgets=Budgets(limits=(_limit(SpendScope.LIBRARY),)),
         reranker_kind=ProviderKind.LOCAL,
     )
     reads: list[ModelRole] = []
@@ -775,8 +800,8 @@ async def test_the_reranker_profile_is_read_once_per_search_under_a_budget(
 
 
 async def test_a_fallback_never_answers_from_another_version() -> None:
-    world = await _build(ModelRole.LLM, budgets=Budgets(limits=(_limit("instance"),)))
-    await _spend(world, "instance", "", DAY, USD)
+    world = await _build(ModelRole.LLM, budgets=Budgets(limits=(_limit(SpendScope.INSTANCE),)))
+    await _spend(world, SpendScope.INSTANCE, "", DAY, USD)
 
     result = await world.module.search_docs(
         SearchDocsQuery(library=LIB, ref="v1", query="retry_policy", mode="agentic"), caller=ADA
@@ -805,7 +830,8 @@ async def _plan(world: World, library: str = LIB, ref: str = "v2") -> EmbedBatch
 
 async def test_a_used_up_embedding_budget_stops_the_job_before_its_next_batch() -> None:
     world = await _build(
-        embedding=True, budgets=Budgets(limits=(_limit("embedding", MONTH, usd=None, tokens=5),))
+        embedding=True,
+        budgets=Budgets(limits=(_limit(SpendScope.EMBEDDING, MONTH, usd=None, tokens=5),)),
     )
     command = await _plan(world)
 
@@ -832,12 +858,14 @@ async def test_a_used_up_budget_never_stops_a_local_embedding_job() -> None:
         reranker_kind=ProviderKind.LOCAL,  # the embedding model is on the same local profile
         budgets=Budgets(
             limits=(
-                _limit("embedding", MONTH, usd=None, tokens=1),
-                _limit("instance", usd=1),
+                _limit(SpendScope.EMBEDDING, MONTH, usd=None, tokens=1),
+                _limit(SpendScope.INSTANCE, usd=1),
             )
         ),
     )
-    await _spend(world, "instance", "", DAY, USD)  # paid calls used up the instance's budget
+    await _spend(
+        world, SpendScope.INSTANCE, "", DAY, USD
+    )  # paid calls used up the instance's budget
     command = await _plan(world)
 
     batches = [await world.module.embed_batch(command) for _ in range(3)]
@@ -853,7 +881,10 @@ async def test_local_rerank_tokens_never_stop_a_paid_embedding_model() -> None:
     # #284: the embedding model is paid (instance-wide), the library reranks in-process. Its
     # rerank tokens fill the instance and library rows, but only paid tokens count: the paid
     # embedding job and the paid query embedding's gate are not stopped by them.
-    limits = (_limit("instance", usd=None, tokens=20), _limit("library", usd=None, tokens=20))
+    limits = (
+        _limit(SpendScope.INSTANCE, usd=None, tokens=20),
+        _limit(SpendScope.LIBRARY, usd=None, tokens=20),
+    )
     world = await _build(embedding=True, budgets=Budgets(limits=limits))
     await world.module.set_library_retrieval(
         SetLibraryRetrievalCommand(library=LIB, reranker="cpu:tiny-reranker")
@@ -886,8 +917,8 @@ async def test_embedding_counts_to_the_embedding_instance_and_library_rows_never
 
 
 async def test_a_library_over_its_budget_pauses_only_its_own_embedding() -> None:
-    world = await _build(embedding=True, budgets=Budgets(limits=(_limit("library"),)))
-    await _spend(world, "library", LIB, DAY, USD)
+    world = await _build(embedding=True, budgets=Budgets(limits=(_limit(SpendScope.LIBRARY),)))
+    await _spend(world, SpendScope.LIBRARY, LIB, DAY, USD)
 
     with pytest.raises(AiBudgetReachedError):
         await world.module.embed_batch(await _plan(world))
@@ -904,12 +935,15 @@ async def test_the_usage_shows_spend_and_budget_left_per_scope() -> None:
     world = await _build(
         ModelRole.LLM,
         budgets=Budgets(
-            limits=(_limit("instance", usd=2), _limit("user", MONTH, usd=None, tokens=4000)),
+            limits=(
+                _limit(SpendScope.INSTANCE, usd=2),
+                _limit(SpendScope.USER, MONTH, usd=None, tokens=4000),
+            ),
             llm_searches_per_minute=30,
         ),
     )
-    await _spend(world, "instance", "", DAY, USD)
-    await _spend(world, "user", ADA, MONTH, 0)
+    await _spend(world, SpendScope.INSTANCE, "", DAY, USD)
+    await _spend(world, SpendScope.USER, ADA, MONTH, 0)
 
     usage = await world.module.get_ai_usage()
 
@@ -934,9 +968,9 @@ async def test_the_usage_shows_spend_and_budget_left_per_scope() -> None:
 
 async def test_a_replayed_entry_is_counted_once() -> None:
     ledger = InMemorySpendLedger()
-    key = SpendKey(scope_kind="instance", scope_id="", window=DAY, window_start=T0.date())
+    key = SpendKey(scope_kind=SpendScope.INSTANCE, scope_id="", window=DAY, window_start=T0.date())
     replayed = SpendEntry(
-        scope_kind="instance",
+        scope_kind=SpendScope.INSTANCE,
         scope_id="",
         window=DAY,
         window_start=T0.date(),
@@ -954,7 +988,7 @@ async def test_a_replayed_entry_is_counted_once() -> None:
 
 async def test_a_read_only_process_adds_its_own_spend_to_the_shared_rows() -> None:
     shared = InMemorySpendLedger()
-    key = SpendKey(scope_kind="library", scope_id=LIB, window=DAY, window_start=T0.date())
+    key = SpendKey(scope_kind=SpendScope.LIBRARY, scope_id=LIB, window=DAY, window_start=T0.date())
     await shared.add([_entry(key, usd=3)])
     stdio = ReadOnlySpendLedger(shared=shared)
 
@@ -967,7 +1001,7 @@ async def test_a_read_only_process_adds_its_own_spend_to_the_shared_rows() -> No
 
 async def test_a_read_only_process_writes_its_spend_through_its_ledger_connection() -> None:
     shared = InMemorySpendLedger()  # the HTTP server reads these rows
-    key = SpendKey(scope_kind="instance", scope_id="", window=DAY, window_start=T0.date())
+    key = SpendKey(scope_kind=SpendScope.INSTANCE, scope_id="", window=DAY, window_start=T0.date())
     stdio = ReadOnlySpendLedger(shared=shared, writer=shared)
     spent = replace(_entry(key, tokens=60), token="response-1")
 
@@ -1001,7 +1035,7 @@ async def test_a_failed_ledger_write_is_logged_and_counted_in_the_process(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     shared = InMemorySpendLedger()
-    key = SpendKey(scope_kind="instance", scope_id="", window=DAY, window_start=T0.date())
+    key = SpendKey(scope_kind=SpendScope.INSTANCE, scope_id="", window=DAY, window_start=T0.date())
     writer = BrokenLedger()
     stdio = ReadOnlySpendLedger(shared=shared, writer=writer)
 
@@ -1038,7 +1072,7 @@ class FlakyLedger:
 
 async def test_a_replay_of_spend_kept_in_the_process_is_not_counted_again() -> None:
     shared = InMemorySpendLedger()
-    key = SpendKey(scope_kind="instance", scope_id="", window=DAY, window_start=T0.date())
+    key = SpendKey(scope_kind=SpendScope.INSTANCE, scope_id="", window=DAY, window_start=T0.date())
     stdio = ReadOnlySpendLedger(shared=shared, writer=FlakyLedger(rows=shared))
     spent = replace(_entry(key, tokens=60), token="response-1")
     other = replace(_entry(key, tokens=5), token="response-2")
@@ -1087,16 +1121,20 @@ async def test_the_budget_is_applied_to_the_choice_itself_so_every_later_stage_s
         pipelines={},
         roles=Roles(frozenset({ModelRole.RERANKER, ModelRole.LLM})),
         library_modes=InMemoryLibraryModes(),
-        spend=AiSpend(ledger=ledger, budgets=Budgets(limits=(_limit("library"),)), clock=clock),
+        spend=AiSpend(
+            ledger=ledger, budgets=Budgets(limits=(_limit(SpendScope.LIBRARY),)), clock=clock
+        ),
     )
     choice = ModeChoice(mode=AGENTIC, rerank=True, cheaper=BM25)
-    assert await modes.within_budget(choice, library=LIB.upper(), caller=ADA) == replace(
+    assert await modes.budgets.within_budget(choice, library=LIB.upper(), caller=ADA) == replace(
         choice, caller=ADA
     )
-    key = SpendKey(scope_kind="library", scope_id=LIB, window=DAY, window_start=clock.at.date())
+    key = SpendKey(
+        scope_kind=SpendScope.LIBRARY, scope_id=LIB, window=DAY, window_start=clock.at.date()
+    )
     await ledger.add([_entry(key, usd=USD)])
 
-    within = await modes.within_budget(choice, library=LIB.upper(), caller=ADA)
+    within = await modes.budgets.within_budget(choice, library=LIB.upper(), caller=ADA)
 
     assert within == ModeChoice(
         mode=BM25,
@@ -1114,7 +1152,7 @@ async def test_the_in_memory_ledger_forgets_replay_tokens_of_windows_that_are_ov
     def response(day: date, token: str) -> list[SpendEntry]:
         return [
             SpendEntry(
-                scope_kind="instance",
+                scope_kind=SpendScope.INSTANCE,
                 scope_id="",
                 window=window,
                 window_start=window.start(datetime(day.year, day.month, day.day, tzinfo=UTC)),
@@ -1154,13 +1192,15 @@ async def test_a_search_of_an_unknown_version_uses_up_no_llm_search() -> None:
 
 def test_a_library_has_at_most_one_own_budget_per_window_and_only_for_itself() -> None:
     with pytest.raises(InvalidBudgetError):
-        LibraryAi(budgets=(_limit("user"),))
+        LibraryAi(budgets=(_limit(SpendScope.USER),))
     with pytest.raises(InvalidBudgetError):
-        LibraryAi(budgets=(_limit("library"), _limit("library", usd=None, tokens=5)))
-    own = LibraryAi(budgets=(_limit("library", MONTH),))
+        LibraryAi(
+            budgets=(_limit(SpendScope.LIBRARY), _limit(SpendScope.LIBRARY, usd=None, tokens=5))
+        )
+    own = LibraryAi(budgets=(_limit(SpendScope.LIBRARY, MONTH),))
 
     assert (own.budget(MONTH), own.budget(DAY), own.is_default) == (
-        _limit("library", MONTH),
+        _limit(SpendScope.LIBRARY, MONTH),
         None,
         False,
     )
@@ -1169,31 +1209,34 @@ def test_a_library_has_at_most_one_own_budget_per_window_and_only_for_itself() -
 def test_the_tighter_of_a_librarys_own_budget_and_the_instances_applies() -> None:
     budgets = Budgets(
         limits=(
-            _limit("instance", usd=10),
-            _limit("library", usd=2, tokens=1000),
-            _limit("user", MONTH, usd=5),
+            _limit(SpendScope.INSTANCE, usd=10),
+            _limit(SpendScope.LIBRARY, usd=2, tokens=1000),
+            _limit(SpendScope.USER, MONTH, usd=5),
         )
     )
-    own = (_limit("library", usd=1, tokens=None), _limit("library", MONTH, usd=None, tokens=50))
+    own = (
+        _limit(SpendScope.LIBRARY, usd=1, tokens=None),
+        _limit(SpendScope.LIBRARY, MONTH, usd=None, tokens=50),
+    )
 
     merged = budgets.for_library(own)
 
     assert budgets.for_library(()) is budgets
     assert set(merged.limits) == {
-        _limit("instance", usd=10),
-        _limit("user", MONTH, usd=5),
-        _limit("library", usd=1, tokens=1000),  # its dollars, the instance's tokens
-        _limit("library", MONTH, usd=None, tokens=50),  # only its own for the month
+        _limit(SpendScope.INSTANCE, usd=10),
+        _limit(SpendScope.USER, MONTH, usd=5),
+        _limit(SpendScope.LIBRARY, usd=1, tokens=1000),  # its dollars, the instance's tokens
+        _limit(SpendScope.LIBRARY, MONTH, usd=None, tokens=50),  # only its own for the month
     }
 
 
 def test_a_librarys_ceiling_is_the_lowest_instance_or_per_library_limit_of_the_window() -> None:
     budgets = Budgets(
         limits=(
-            _limit("instance", usd=10, tokens=500),
-            _limit("library", usd=2),
-            _limit("user", usd=0.5),
-            _limit("embedding", MONTH, usd=0.1),
+            _limit(SpendScope.INSTANCE, usd=10, tokens=500),
+            _limit(SpendScope.LIBRARY, usd=2),
+            _limit(SpendScope.USER, usd=0.5),
+            _limit(SpendScope.EMBEDDING, MONTH, usd=0.1),
         )
     )
 
@@ -1206,23 +1249,34 @@ def test_a_librarys_ceiling_is_the_lowest_instance_or_per_library_limit_of_the_w
 @pytest.mark.parametrize(
     ("own", "what"),
     [
-        (_limit("library", usd=3), "daily_usd"),
-        (_limit("library", usd=None, tokens=501), "daily_tokens"),
+        (_limit(SpendScope.LIBRARY, usd=3), "daily_usd"),
+        (_limit(SpendScope.LIBRARY, usd=None, tokens=501), "daily_tokens"),
     ],
 )
 def test_a_librarys_own_budget_above_the_instances_is_refused(own: BudgetLimit, what: str) -> None:
-    budgets = Budgets(limits=(_limit("library", usd=2), _limit("instance", usd=None, tokens=500)))
+    budgets = Budgets(
+        limits=(
+            _limit(SpendScope.LIBRARY, usd=2),
+            _limit(SpendScope.INSTANCE, usd=None, tokens=500),
+        )
+    )
 
     with pytest.raises(LibraryBudgetAboveInstanceError, match=what) as raised:
         budgets.check_library([own])
 
     assert raised.value.code == "budget_above_instance"
-    budgets.check_library([_limit("library", usd=2, tokens=500), _limit("library", MONTH)])
-    Budgets().check_library([_limit("library", usd=1000)])  # no instance limit: anything goes
+    budgets.check_library(
+        [_limit(SpendScope.LIBRARY, usd=2, tokens=500), _limit(SpendScope.LIBRARY, MONTH)]
+    )
+    Budgets().check_library(
+        [_limit(SpendScope.LIBRARY, usd=1000)]
+    )  # no instance limit: anything goes
 
 
 async def test_a_librarys_own_budget_is_stored_shown_with_its_ceilings_and_cleared() -> None:
-    world = await _build(ModelRole.LLM, budgets=Budgets(limits=(_limit("library", usd=2),)))
+    world = await _build(
+        ModelRole.LLM, budgets=Budgets(limits=(_limit(SpendScope.LIBRARY, usd=2),))
+    )
 
     shown = await world.module.set_library_retrieval(
         SetLibraryRetrievalCommand(
@@ -1238,7 +1292,9 @@ async def test_a_librarys_own_budget_is_stored_shown_with_its_ceilings_and_clear
 
 
 async def test_a_librarys_own_budget_above_the_instances_is_not_stored() -> None:
-    world = await _build(ModelRole.LLM, budgets=Budgets(limits=(_limit("library", usd=2),)))
+    world = await _build(
+        ModelRole.LLM, budgets=Budgets(limits=(_limit(SpendScope.LIBRARY, usd=2),))
+    )
 
     with pytest.raises(LibraryBudgetAboveInstanceError):
         await world.module.set_library_retrieval(
@@ -1250,12 +1306,14 @@ async def test_a_librarys_own_budget_above_the_instances_is_not_stored() -> None
 
 
 async def test_a_librarys_own_budget_skips_its_llm_step_and_no_other_librarys() -> None:
-    world = await _build(ModelRole.LLM, budgets=Budgets(limits=(_limit("library", usd=5),)))
+    world = await _build(
+        ModelRole.LLM, budgets=Budgets(limits=(_limit(SpendScope.LIBRARY, usd=5),))
+    )
     await world.module.set_library_retrieval(
         SetLibraryRetrievalCommand(library=LIB, budgets=LibraryBudgets(daily_usd=1))
     )
-    await _spend(world, "library", LIB, DAY, USD)
-    await _spend(world, "library", OTHER, DAY, USD)
+    await _spend(world, SpendScope.LIBRARY, LIB, DAY, USD)
+    await _spend(world, SpendScope.LIBRARY, OTHER, DAY, USD)
 
     assert (await _search(world, "agentic"))[:2] == (BM25, FallbackReason.LLM_BUDGET_REACHED)
     assert (await _search(world, "agentic", library=OTHER))[:2] == (AGENTIC, None)
@@ -1266,7 +1324,7 @@ async def test_a_librarys_own_budget_works_without_any_instance_limit() -> None:
     await world.module.set_library_retrieval(
         SetLibraryRetrievalCommand(library=LIB, budgets=LibraryBudgets(daily_tokens=500))
     )
-    await _spend(world, "library", LIB, DAY, 0)  # 1000 tokens
+    await _spend(world, SpendScope.LIBRARY, LIB, DAY, 0)  # 1000 tokens
 
     assert (await _search(world, "agentic"))[:2] == (BM25, FallbackReason.LLM_BUDGET_REACHED)
 
@@ -1276,7 +1334,7 @@ async def test_a_librarys_own_budget_pauses_its_embedding() -> None:
     await world.module.set_library_retrieval(
         SetLibraryRetrievalCommand(library=LIB, budgets=LibraryBudgets(monthly_usd=1))
     )
-    await _spend(world, "library", LIB, MONTH, USD)
+    await _spend(world, SpendScope.LIBRARY, LIB, MONTH, USD)
 
     with pytest.raises(AiBudgetReachedError):
         await world.module.embed_batch(await _plan(world))
@@ -1286,12 +1344,14 @@ async def test_a_librarys_own_budget_pauses_its_embedding() -> None:
 
 
 async def test_the_usage_shows_a_librarys_own_budget_where_it_is_tighter() -> None:
-    world = await _build(ModelRole.LLM, budgets=Budgets(limits=(_limit("library", usd=2),)))
+    world = await _build(
+        ModelRole.LLM, budgets=Budgets(limits=(_limit(SpendScope.LIBRARY, usd=2),))
+    )
     await world.module.set_library_retrieval(
         SetLibraryRetrievalCommand(library=LIB, budgets=LibraryBudgets(daily_usd=1))
     )
-    await _spend(world, "library", LIB, DAY, USD)
-    await _spend(world, "library", OTHER, DAY, USD)
+    await _spend(world, SpendScope.LIBRARY, LIB, DAY, USD)
+    await _spend(world, SpendScope.LIBRARY, OTHER, DAY, USD)
 
     usage = await world.module.get_ai_usage()
 
@@ -1305,10 +1365,10 @@ async def test_the_usage_shows_a_librarys_own_budget_where_it_is_tighter() -> No
 
 async def test_a_stored_budget_above_a_lowered_instance_limit_is_kept_but_not_raised() -> None:
     stored = InMemoryLibraryModes()
-    await stored.save(LIB, None, LibraryAi(budgets=(_limit("library", usd=4),)))
+    await stored.save(LIB, None, LibraryAi(budgets=(_limit(SpendScope.LIBRARY, usd=4),)))
     # The operator lowered the per-library limit from 5 to 2 USD since.
     lowered = await _build(
-        ModelRole.LLM, budgets=Budgets(limits=(_limit("library", usd=2),)), modes=stored
+        ModelRole.LLM, budgets=Budgets(limits=(_limit(SpendScope.LIBRARY, usd=2),)), modes=stored
     )
     modes = lowered.module.set_library_retrieval
     await modes(SetLibraryRetrievalCommand(library=LIB, budgets=LibraryBudgets(daily_usd=4)))
@@ -1328,13 +1388,19 @@ async def test_a_stored_budget_above_a_lowered_instance_limit_is_kept_but_not_ra
 
 async def test_the_usage_shows_the_lower_instance_limit_and_the_librarys_higher_own_one() -> None:
     stored = InMemoryLibraryModes()
-    own = (_limit("library", usd=2, tokens=900), _limit("library", MONTH, usd=None, tokens=50))
+    own = (
+        _limit(SpendScope.LIBRARY, usd=2, tokens=900),
+        _limit(SpendScope.LIBRARY, MONTH, usd=None, tokens=50),
+    )
     await stored.save(LIB, None, LibraryAi(budgets=own))
     # The operator lowered the per-library daily limit to 1 USD since; tokens stay the library's.
-    limits = (_limit("library", usd=1, tokens=5000), _limit("library", MONTH, usd=None, tokens=50))
+    limits = (
+        _limit(SpendScope.LIBRARY, usd=1, tokens=5000),
+        _limit(SpendScope.LIBRARY, MONTH, usd=None, tokens=50),
+    )
     world = await _build(ModelRole.LLM, budgets=Budgets(limits=limits), modes=stored)
-    await _spend(world, "library", LIB, DAY, USD // 4)
-    await _spend(world, "library", OTHER, DAY, USD // 4)
+    await _spend(world, SpendScope.LIBRARY, LIB, DAY, USD // 4)
+    await _spend(world, SpendScope.LIBRARY, OTHER, DAY, USD // 4)
 
     usage = await world.module.get_ai_usage()
 
@@ -1351,7 +1417,7 @@ async def test_the_usage_lists_a_library_with_its_own_budget_before_it_spends() 
     await world.module.set_library_retrieval(
         SetLibraryRetrievalCommand(library=OTHER.upper(), budgets=LibraryBudgets(monthly_tokens=9))
     )
-    await _spend(world, "library", LIB, DAY, USD)
+    await _spend(world, SpendScope.LIBRARY, LIB, DAY, USD)
 
     usage = await world.module.get_ai_usage()
 

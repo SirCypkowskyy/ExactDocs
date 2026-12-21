@@ -17,7 +17,8 @@ from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
 from exactdocs.catalog.models import HostKind, Library, LibraryId, VersionRef
 from exactdocs.identity.dtos import CreateFirstAdminCommand
 from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
-from exactdocs.retrieval.models import ModelRole, PipelineAnswer, PipelineRequest, RetrievalMode
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import PipelineAnswer, PipelineRequest, RetrievalMode
 
 HORSE = "correct horse battery staple"
 SETTING = "/api/v1/libraries/acme/payments/retrieval"

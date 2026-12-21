@@ -37,13 +37,13 @@ from exactdocs.retrieval.errors import (
     RoleTakesNoThinkingError,
     ThinkingUnsupportedError,
 )
+from exactdocs.retrieval.kinds import THINKING_ROLES, ModelRole
 from exactdocs.retrieval.models import (
     CatalogLibrary,
     InstanceRoles,
     LibraryAi,
     ModelCheck,
     ModelRef,
-    ModelRole,
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,
@@ -219,7 +219,7 @@ def test_a_judge_of_its_own_does_not_take_the_llms_level() -> None:
 
 
 def test_only_the_chat_roles_think() -> None:
-    assert [r for r in ModelRole if r.thinks] == [ModelRole.LLM, ModelRole.JUDGE]
+    assert [r for r in ModelRole if r in THINKING_ROLES] == [ModelRole.LLM, ModelRole.JUDGE]
     assert LibraryAi(llm_thinking=LOW).thinking(ModelRole.EMBEDDING) is None
     assert not LibraryAi(judge_thinking=LOW).is_default
 

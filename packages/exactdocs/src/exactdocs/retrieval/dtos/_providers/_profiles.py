@@ -4,7 +4,7 @@ from typing import Literal, Self
 
 from pydantic import ConfigDict, Field, SecretStr, field_validator
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._ai import (
     DEFAULT_REQUEST_TIMEOUT,
     DEFAULT_RETRIES,
     MAX_KEY,
@@ -12,11 +12,11 @@ from exactdocs.retrieval.constants import (
     PROFILE_NAME_PATTERN,
 )
 from exactdocs.retrieval.dtos._base import Dto
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     AnthropicPlatform,
     AzureAuth,
     KeySource,
-    ModelRole,
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,

@@ -13,7 +13,7 @@
       provider.
 
 Identity providers are configured in settings only (`[auth.providers.<name>]`,
-`bootstrap/settings.py:SignInProviderSettings`); nothing about them is stored.
+`bootstrap/settings/_auth/_sign_in.py:SignInProviderSettings`); nothing about them is stored.
 
 `bootstrap/access/sign_in.py` turns each into:
 

@@ -19,13 +19,12 @@ from exactdocs.ingestion.dtos import (
     QueueEmbeddingCommand,
 )
 from exactdocs.ingestion.errors import EmbeddingUnavailableError, UnknownJobKindError
-from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.kinds import JobKind, JobState
 from exactdocs.ingestion.models import (
     EmbeddedBatch,
     EmbedPlan,
     Job,
     JobId,
-    JobState,
     ProblemCode,
     VersionOrigin,
     VersionToEmbed,

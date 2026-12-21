@@ -1,37 +1,11 @@
-"""The model roles, their thinking levels and the models the instance sets for them."""
+"""The thinking levels of the model roles, and the models the instance sets for them."""
 
 from dataclasses import dataclass
 from enum import StrEnum
 
-from exactdocs.retrieval.constants import MAX_MODEL_NAME, PROFILE_NAME
+from exactdocs.retrieval.constants._ai import MAX_MODEL_NAME, PROFILE_NAME
 from exactdocs.retrieval.errors import InvalidModelRefError
-
-
-class ModelRole(StrEnum):
-    """A model an operator can configure; which ones are set decides the modes on offer.
-
-    No mode needs ``judge`` to run; the LLM judge (#96) uses it to rerank. It defaults to the
-    ``llm`` role.
-    """
-
-    EMBEDDING = "embedding"
-    """Turns chunks and queries into vectors (hybrid search). Instance-wide only."""
-    RERANKER = "reranker"
-    """Reorders the best candidates of any mode (reranking is a flag on top of a mode)."""
-    LLM = "llm"
-    """Writes hypothetical answers (HyDE) and drives the agentic explorer."""
-    JUDGE = "judge"
-    """An LLM that grades candidates (#96), or a decision model that gives each the probability
-    that it answers the query (#735); the ``llm`` role when it is not set."""
-
-    @property
-    def thinks(self) -> bool:
-        """Say whether the role's model takes a thinking level (#421).
-
-        Returns:
-            True for the chat roles, ``llm`` and ``judge``.
-        """
-        return self in {ModelRole.LLM, ModelRole.JUDGE}
+from exactdocs.retrieval.kinds import ModelRole
 
 
 class ThinkingLevel(StrEnum):

@@ -83,6 +83,7 @@ from exactdocs.retrieval.errors import (
     LlmBudgetReachedError,
     LlmFailedError,
 )
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
 from exactdocs.retrieval.models import (
     AiCaller,
     BudgetLimit,
@@ -98,7 +99,6 @@ from exactdocs.retrieval.models import (
     ManifestStatus,
     ModelCheck,
     ModelRef,
-    ModelRole,
     PipelineAnswer,
     PipelineRequest,
     ProfileOrigin,
@@ -909,7 +909,9 @@ async def test_a_used_up_library_budget_answers_unreranked_without_calling_the_j
 async def test_the_adapter_refuses_once_a_budget_is_used_up() -> None:
     ledger = InMemorySpendLedger()
     caller = AiCaller(library=LIB)
-    tight = Budgets(limits=(BudgetLimit(scope_kind="instance", window=SpendWindow.DAY, tokens=1),))
+    tight = Budgets(
+        limits=(BudgetLimit(scope_kind=SpendScope.INSTANCE, window=SpendWindow.DAY, tokens=1),)
+    )
     await ledger.add(spend_entries(T0, caller.scopes(), input_tokens=5, requests=1, price=None))
     script = ScriptedJudge()
 

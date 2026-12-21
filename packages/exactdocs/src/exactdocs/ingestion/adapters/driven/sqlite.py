@@ -30,7 +30,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from exactdocs.ingestion.adapters.driven._jobs import RunnableJobs, filtered, utc_text
-from exactdocs.ingestion.constants import (
+from exactdocs.ingestion.constants._jobs import (
     ABOVE_EVERY_JOB_ID,
     ACTIVE_JOB_STATES,
     LEGACY_CODES,
@@ -44,7 +44,7 @@ from exactdocs.ingestion.errors import (
     VersionImportingError,
     WebhookSecretUnreadableError,
 )
-from exactdocs.ingestion.kinds import IMPORT_KINDS, JobKind
+from exactdocs.ingestion.kinds import IMPORT_KINDS, JobKind, JobState
 from exactdocs.ingestion.models import (
     AutoSync,
     Credential,
@@ -53,7 +53,6 @@ from exactdocs.ingestion.models import (
     JobDayCount,
     JobFilter,
     JobId,
-    JobState,
     Person,
     ProblemCode,
     RefKind,

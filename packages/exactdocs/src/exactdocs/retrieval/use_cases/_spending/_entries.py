@@ -3,7 +3,8 @@
 from collections.abc import Sequence
 from datetime import datetime
 
-from exactdocs.retrieval.constants import TOKENS_PER_MILLION
+from exactdocs.retrieval.constants._spending import TOKENS_PER_MILLION
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import AiCaller, ModelPrice, SpendEntry, SpendWindow
 
 
@@ -22,7 +23,7 @@ def estimated_usd(tokens: int, usd_per_million: float | None) -> float | None:
 
 def spend_entries(
     at: datetime,
-    scopes: Sequence[tuple[str, str]],
+    scopes: Sequence[tuple[SpendScope, str]],
     *,
     input_tokens: int,
     output_tokens: int = 0,

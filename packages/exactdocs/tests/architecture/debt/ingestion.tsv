@@ -72,7 +72,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-clas
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-class	_Auth	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-class	_Output	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-class	_Trees	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	module-size	lines	1782
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	module-size	lines	1779
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	class-helper	_anchor	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	class-helper	_attribute_id	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	class-helper	_bound	1
@@ -100,7 +100,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py	extra-class
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py	extra-class	NoIndex	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py	extra-class	NoRemovals	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py	extra-class	NoStoredTags	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py	module-size	lines	496
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/memory.py	module-size	lines	495
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/restructuredtext.py	adapter-peer	exactdocs.ingestion.adapters.driven.markdown_writer.code_span	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/restructuredtext.py	adapter-peer	exactdocs.ingestion.adapters.driven.markdown_writer.dedented	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/restructuredtext.py	adapter-peer	exactdocs.ingestion.adapters.driven.markdown_writer.escape	1
@@ -155,7 +155,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	extra-class
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	extra-class	SqliteCredentialVault	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	extra-class	SqliteWebhookDeliveries	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	extra-class	SqliteWebhookSecrets	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	module-size	lines	815
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/sqlite.py	module-size	lines	814
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	class-helper	_ignore_error	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	class-helper	_log_failed	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	class-helper	_request_cancel	1
@@ -185,271 +185,47 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	class-helper	
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	extra-class	KnownLibrary	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	extra-class	_Adder	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	module-size	lines	482
-packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	module-size	lines	29
 packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	package-width	modules	5
-packages/exactdocs/src/exactdocs/ingestion/constants/_models.py	module-size	lines	128
 packages/exactdocs/src/exactdocs/ingestion/dtos/_sources/_mappers.py	single-importer	sources_json_schema	1
-packages/exactdocs/src/exactdocs/ingestion/errors/_jobs.py	documented-enum	JobFinishedError.__init__.state	1	packages/exactdocs/src/exactdocs/ingestion/errors.py
 packages/exactdocs/src/exactdocs/ingestion/errors/_limits.py	class-helper	_size	1	packages/exactdocs/src/exactdocs/ingestion/errors.py
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_bitbucket_refs	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_exclude	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_folder	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_line	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_path	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_previous_version	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_previous_versions	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_root	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_strings	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_c7_text	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_changed_fields	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_clean_pattern	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_declared	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_delivery_id	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_description	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_dropped	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_dropped_reason	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_github_file	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_github_refs	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_gitlab_refs	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_glob	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_has_passphrase	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_head_events	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_host_kind	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_html_events	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_html_images	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_id_segment	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_image_alt	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_inline_events	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_inline_images	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_inline_text	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_is_badge	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_is_host	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_is_json_safe	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_jpeg_size	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_kept_element	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_load_front_matter	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_logo_name	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_logo_path	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_lowered	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_matches	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_name_matches	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_named	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_numbers	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_order	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_parse_svg	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_precedes	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_pushed	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_readme_title	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_reason	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_repository_key	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_reprocess_of	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_resolve	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_safe_attributes	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_same_repository	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_schedule	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_segment	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_segments	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_split_name	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_split_url	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_svg_elements	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_title	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_update_of	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_uses_bounded	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_webp_size	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	class-helper	_write_svg	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	module-size	lines	4525
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	admonition_block	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	branch_name	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	check_credential_fits	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	chunking_config_hash	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	compose_renames	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	converted_article	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	converted_key	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	dump_credential	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	git_blob_sha	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	imported_tags	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	instruction_candidates	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	is_restructuredtext	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	is_unordered	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	load_credential	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	logo_candidates	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	malformed_front_matter_length	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	markdown_include_problems	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	needs_conversion	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	parse_article	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	parse_context7	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	parse_push	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	pick_logo	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	plan_auto_imports	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	plan_sources	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	previous_version	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	readme_summary	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	ref_tips	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	resolve_ref	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	route_push	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	sniff_image	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	verify_webhook	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	single-importer	webhook_provider	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	wrong-declaration	NotJsonSafeError	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	wrong-declaration	_FrontMatterLoader	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	wrong-declaration	_HtmlHead	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	wrong-declaration	_HtmlImages	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	wrong-declaration	_RefusedSvgError	1
-packages/exactdocs/src/exactdocs/ingestion/models.py	wrong-declaration	_SvgReader	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	builder-inputs	IngestionModule.build	14
-packages/exactdocs/src/exactdocs/ingestion/module.py	builder-inputs	import_job	6
-packages/exactdocs/src/exactdocs/ingestion/module.py	builder-tuple	IngestionModule.build.settings_writers	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	builder-tuple	import_job	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	class-helper	_no_person	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	class-helper	_wrapped	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	class-helper	collect_job	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	class-helper	import_job	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	duplicate-export	TagLocks	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	IngestionModule	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_InlineSteps	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoAutoSyncs	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoCredentials	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoDeliveries	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoKnownLibraries	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoLibrarySources	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoManualTags	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoRunner	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoSettings	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoSwitch	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoTexts	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoTree	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	extra-class	_NoWebhooks	1
-packages/exactdocs/src/exactdocs/ingestion/module.py	module-size	lines	846
-packages/exactdocs/src/exactdocs/ingestion/ports/driven.py	module-size	lines	1263
+packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_conversion.py	single-importer	converted_article	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_conversion.py	single-importer	converted_key	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_conversion.py	single-importer	is_restructuredtext	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_front_matter.py	class-helper	_is_json_safe	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_front_matter.py	wrong-declaration	NotJsonSafeError	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_front_matter.py	wrong-declaration	_FrontMatterLoader	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_markdown.py	single-importer	admonition_block	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_articles/_parsing/_markdown.py	single-importer	markdown_include_problems	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_articles/_versions.py	single-importer	compose_renames	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_articles/_versions.py	single-importer	instruction_candidates	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_libraries/_logos/_candidates.py	single-importer	logo_candidates	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_libraries/_logos/_candidates.py	single-importer	pick_logo	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_libraries/_logos/_svg_reading.py	wrong-declaration	_RefusedSvgError	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_libraries/_logos/_svg_reading.py	wrong-declaration	_SvgReader	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_libraries/_sources_plan.py	single-importer	plan_sources	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_chunk_sets.py	single-importer	chunking_config_hash	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_git/_credentials.py	class-helper	_has_passphrase	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_git/_credentials.py	single-importer	check_credential_fits	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_git/_credentials.py	single-importer	dump_credential	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_git/_credentials.py	single-importer	load_credential	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_git/_urls.py	class-helper	_host_kind	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_git/_urls.py	class-helper	_id_segment	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_git/_urls.py	class-helper	_is_host	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_git/_urls.py	class-helper	_segments	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_git/_urls.py	class-helper	_split_url	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_selection.py	class-helper	_clean_pattern	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_selection.py	class-helper	_glob	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_selection.py	class-helper	_matches	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_selection.py	class-helper	_name_matches	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_selection.py	class-helper	_segment	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_planner.py	single-importer	is_unordered	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_planner.py	single-importer	plan_auto_imports	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_planner.py	single-importer	previous_version	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_pushes.py	single-importer	parse_push	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_pushes.py	single-importer	route_push	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_pushes.py	single-importer	verify_webhook	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/models/_sources/_sync/_pushes.py	single-importer	webhook_provider	1	packages/exactdocs/src/exactdocs/ingestion/models.py
+packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	builder-inputs	IngestionModule.build	13	packages/exactdocs/src/exactdocs/ingestion/module.py
+packages/exactdocs/src/exactdocs/ingestion/module/_jobs/_handlers.py	builder-tuple	import_job	1	packages/exactdocs/src/exactdocs/ingestion/module.py
+packages/exactdocs/src/exactdocs/ingestion/ports/driven/_unsplit.py	module-size	lines	1213	packages/exactdocs/src/exactdocs/ingestion/ports/driven.py
 packages/exactdocs/src/exactdocs/ingestion/ports/driving.py	module-size	lines	420
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_activate	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_anonymous	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_attempt	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_backoff	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_busy_refs	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_cancellable	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_cancelled_tips	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_chunking_of	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_chunks_of	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_context7	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_context7_of	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_context7_out	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_credential	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_cut	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_declared_entry	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_decode	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_describe	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_discard_pending	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_discard_shielded	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_dummy_secret	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_enqueue_import	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_failed_tags	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_fetch_context7	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_forget_chunks	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_forget_shielded	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_full_refs	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_instructions_of	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_job_changes	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_job_page	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_job_value	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_list	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_load	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_markup_name	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_new_job_id	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_nobody	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_one_file	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_open_plain	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_parse	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_prefilled	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_queue_collection	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_read	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_read_images	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_readme	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_refuse_while_importing	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_reimport	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_require	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_root_files	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_run	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_same	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_saving	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_selected_files	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_shown	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_stop_if_cancelled	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_store_credential	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_submit_queued	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_switch_to_need	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_through_a_link	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_too_large	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_unhealed	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	_versions	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	class-helper	failure_code	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	AddLibraryUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	AddVersionUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	ApplySourcesUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	AutoImports	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	CancelJobUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	CheckRepositoryUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	CollectGarbageUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	DisableAutoSyncUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	DisableWebhookUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	DiscardInterruptedImportUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	EmbedAfterJob	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	EmbedVersionUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	EmbeddingQueue	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	EnqueueJobUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	GetAutoSyncUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	GetJobStatsUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	GetJobUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	GetLibraryAccessUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	GetWebhookUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	ImportVersionUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	ListJobsUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	ListLatestJobsUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	ListLibrariesInSyncStatesUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	ListLibraryJobsUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	ListRepositoryRefsUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	PlanSourcesUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	PreviewRepositoryUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	PushJobUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	QueueEmbeddingUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	ReceiveWebhookUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	RechunkLibraryUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	RecoverJobsUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	ReimportVersionUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	RemoveLibraryUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	RemoveVersionUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	ReprocessLibraryUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	RetagLibraryUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	RunJobUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	RunNextJobUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	RunScheduledChecksUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	SetAutoSyncUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	SetWebhookUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	Skip	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	SourcesReader	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	StopOnCancel	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	SubmitQueuedJobsUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	SwitchScheduleUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	SyncLibraryUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	TagArticleUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	TagLocks	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	UpdateLibrarySettingsUseCase	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_Applying	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_Article	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_Batch	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_BatchInput	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_CancelCheck	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_Checkout	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_CheckoutFiles	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_Context7Read	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_Ended	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_ImageBudget	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_Instructions	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_Missing	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_NoCheckpoints	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_OneVersion	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_Progress	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_Tally	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_Unparsable	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	extra-class	_VersionOutcome	1
-packages/exactdocs/src/exactdocs/ingestion/use_cases.py	module-size	lines	5866

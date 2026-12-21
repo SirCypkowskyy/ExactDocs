@@ -2,9 +2,9 @@
 
 from dataclasses import dataclass, replace
 
-from exactdocs.retrieval.constants import DEFAULT_MODE_ORDER
+from exactdocs.retrieval.constants._modes import DEFAULT_MODE_ORDER
 from exactdocs.retrieval.errors import ModeNotAllowedError, UnavailableModeError
-from exactdocs.retrieval.models._providers import ModelRole
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models._search._modes._choice import ModeChoice
 from exactdocs.retrieval.models._search._modes._fallback import FallbackReason
 from exactdocs.retrieval.models._search._modes._kinds import ModeSource, RetrievalMode

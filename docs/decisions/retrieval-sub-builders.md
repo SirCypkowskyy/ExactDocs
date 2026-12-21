@@ -18,7 +18,7 @@
     - A test pins the build's parameters to the six records plus `clock` and `tracer`. It caps
       each record at 15 fields. `Agents` is at 15, so the next agent setting needs a new record.
     - Since #980 builder-origins charges a builder for the record fields it reads, so the ports
-      a sub-builder reads through a record count for it. Eight retrieval sub-builders went over
+      a sub-builder reads through a record count for it. Nine retrieval sub-builders went over
       15 origins that way and are recorded as debt (see [Measured](#measured)).
     - `Container.build` and `ReadSide.build` take retrieval's AI stand-ins for tests and the eval
       suite as one record, `RetrievalStandIns` (#977), so the #881 split keeps them at or
@@ -27,7 +27,7 @@
 | | |
 |---|---|
 | **Status** | Accepted, 2026-12-17 |
-| **Scope** | `packages/exactdocs/src/exactdocs/retrieval/module/`, `bootstrap/_retrieval_inputs.py`, `bootstrap/_wire/read_side.py`, `bootstrap/container.py`, `bootstrap/ai/stand_ins.py` |
+| **Scope** | `packages/exactdocs/src/exactdocs/retrieval/module/`, `bootstrap/_wire/read_side/` (`_retrieval_inputs.py` was `bootstrap/_retrieval_inputs.py` until #922), `bootstrap/container.py`, `bootstrap/ai/stand_ins.py` |
 | **Issue** | #972, under #802; unblocks #878 and #881. Amended by #977 (bootstrap's stand-ins) and #980 (record fields count) |
 | **Decided by** | The owner allowed the build's signature to change on 2026-12-17, after the review of #973. The layout below was decided under the owner's standing autonomy |
 
@@ -92,6 +92,8 @@ name, and only those (see the rules below).
 | `AiServices.build` (`_shared/_ai.py`) | `AiServices` | The provider configuration, the spend and the embedding runs |
 | `Caches.build` (`_shared/_caches.py`) | `Caches` | The answer caches and their prune |
 | `built_pipelines` (`_shared/_pipelines.py`) | a mode-to-pipeline map | The pipeline of each mode that can run |
+| `vector_pipelines` (`_shared/_vector_modes.py`) | a mode-to-pipeline map | `hybrid`, `vector` and HyDE, for `built_pipelines` |
+| `agentic_pipeline` (`_shared/_agentic.py`) | `AgenticPipeline`, or `None` | `agentic`, for `built_pipelines` |
 | `retrieval_modes` (`_shared/_modes.py`) | `RetrievalModes` | The modes, their rules and the reranker |
 | `Searches.build` (`_searching.py`) | `Searches` | The eight search and read ports |
 | `Answers.build` (`_answering.py`) | `Answers` | Agentic answers and their availability |
@@ -109,9 +111,10 @@ serve every use case, as before.
 
 ### Bootstrap fills the records
 
-`bootstrap/_retrieval_inputs.py` has one function per record, and `ReadSide.build` calls them.
-Each function is a builder the rules measure on its own. Without them, the read side would
-have named six record modules on top of what it names now and gone over 15 at once.
+`bootstrap/_wire/read_side/_retrieval_inputs.py` has one function per record, and
+`ReadSide.build` calls them. Each function is a builder the rules measure on its own. Without
+them, the read side would have named six record modules on top of what it names now and gone
+over 15 at once.
 
 ### Bootstrap's stand-ins
 
@@ -156,9 +159,9 @@ use cases it builds moved into modules of their own.
 
 A record follows the same rules: one group of adapters a caller supplies together, named for
 what it holds, 15 fields at most. A new record needs a caller that fills it as a group, the way
-`bootstrap/_retrieval_inputs.py` fills each one in one function. A record that only gathers
-ports so a builder names fewer modules no longer lowers anyone's count: every builder that
-reads its fields is charged for them (#980).
+`bootstrap/_wire/read_side/_retrieval_inputs.py` fills each one in one function. A record that
+only gathers ports so a builder names fewer modules no longer lowers anyone's count: every
+builder that reads its fields is charged for them (#980).
 
 ## How sub-builders interact with builder-origins
 
@@ -182,7 +185,8 @@ reads its fields is charged for them (#980).
   `Foundation.build` for `UntracedSearches`. Splitting a port module changes the origins of
   every builder that names a port, in its code or its signature:
     - in retrieval: `RetrievalModule.build` and `Foundation.build` (`SearchTracer`),
-      `Backends.build`, `Caches.build`, `built_pipelines` and `retrieval_modes`;
+      `Backends.build`, `Caches.build`, `built_pipelines`, `vector_pipelines`,
+      `agentic_pipeline` and `retrieval_modes`;
     - in bootstrap: `agents`, `search_policy` and `model_providers` in
       `_retrieval_inputs.py`, and `ReadSide.build` (`Searchers`). Since #977,
       `Container.build` names no retrieval port.
@@ -244,31 +248,56 @@ the ports they name now come from more than one module:
 `RetrievalModule.build` and `Foundation.build` stay at 14, `ReadSide.build` at 13 and
 `Container.build` at 19, and no other builder that names a port changes.
 
-Measured again for #980 on develop at 17f1810f, when the rule started counting the record
-fields a builder reads. Eight retrieval sub-builders and two bootstrap builders went over 15,
-and three bootstrap rows grew. All of them are base debt the changed checker finds in the base
-tree, recorded in `retrieval.tsv`, `bootstrap.tsv` and `adopted/builder-origins.tsv`:
+#878's fourth wave moved the five pipelines out of `use_cases/_search.py`, each into a module of
+its own under `use_cases/_pipelines/`. `built_pipelines` named all five, so it would have gone
+from 13 origins to 17. It now builds `bm25` and asks two sub-builders for the rest, one per
+topic: `vector_pipelines` for the modes that search vectors, which share one `HybridPipeline`,
+and `agentic_pipeline` for the agent. Measured on develop at 17f1810f with the wave on top:
+
+| Builder | Origins before | Origins after |
+|---|---|---|
+| `built_pipelines` | 13 | 12 |
+| `vector_pipelines` | (new) | 12 |
+| `agentic_pipeline` | (new) | 9 |
+| `Caches.build` | 8 | 9 |
+| `retrieval_modes` | 10 | 11 |
+
+The fifth wave moved the rest of `_search.py`: `RetrievalModes` into `use_cases/_modes/`, the
+search across libraries into `use_cases/_across/` and the answers into `use_cases/_questions/`.
+No sub-builder was needed. `Answers.build` names the two answer use cases, which now come from
+two modules, so it goes from 7 origins to 8. `retrieval_modes` stays at 11, `Searches.build` at
+11 and `ModeAdministration.build` at 13, and no other builder changes.
+
+Measured again for #980 on develop at 313f03cd (the tree of v0.16.0), when the rule started
+counting the record fields a builder reads. Nine retrieval sub-builders and five bootstrap
+builders went over 15, and three bootstrap rows grew. All of them are base debt the changed
+checker finds in the base tree, recorded in `retrieval.tsv` and `bootstrap.tsv`:
 
 | Builder | Before | Read through record fields | After |
 |---|---|---|---|
-| `built_pipelines` | 13 | 11 | 24 |
 | `AiAdministration.build` | 14 | 9 | 23 |
 | `AiServices.build` | 12 | 11 | 23 |
+| `vector_pipelines` | 12 | 10 | 22 |
 | `ModeAdministration.build` | 13 | 8 | 21 |
-| `Answers.build` | 7 | 11 | 18 |
-| `retrieval_modes` | 10 | 8 | 18 |
-| `Searches.build` | 11 | 6 | 17 |
+| `Answers.build` | 8 | 12 | 20 |
+| `retrieval_modes` | 11 | 8 | 19 |
+| `Searches.build` | 11 | 7 | 18 |
+| `agentic_pipeline` | 9 | 7 | 16 |
 | `ChunkUpkeep.build` | 12 | 4 | 16 |
+| `built_pipelines` | 12 | 1 | 13 |
+| `Caches.build` | 9 | 2 | 11 |
 | `RetrievalModule.build`, `Foundation.build` | 14 | 0 | 14 |
-| `create_app` (bootstrap) | 21 | 8, and 4 through helpers | 33 |
-| `build_ingestion` (bootstrap) | 22 | 10 through `_imports` | 32 |
-| `_imports` (bootstrap) | 10 | 10 | 20 |
+| `create_app` (bootstrap) | 21 | 10, and 4 through helpers | 35 |
+| `build_ingestion` (bootstrap) | 21 | 8 through `_imports` | 29 |
+| `_imports` (bootstrap) | 9 | 8 | 17 |
 | `build_mcp` (bootstrap) | 17 | 6, and 3 through helpers | 26 |
+| `build_identity` (bootstrap) | 14 | 3, and 1 through a helper | 18 |
+| `sign_in_providers` (bootstrap) | 15 | 2 | 17 |
+| `ai_configuration` (bootstrap) | 12 | 1, and 3 through helpers | 16 |
 | `CatalogForIngestion.of` (bootstrap) | 15 | 1 | 16 |
 
-The two composers stay at 14: they pass records on and read no field. Bringing the eight
-sub-builders back to 15 means splitting them by topic, as rule 4 asks; #878's later waves
-already plan that for `built_pipelines`.
+The two composers stay at 14: they pass records on and read no field. Bringing the nine
+sub-builders back to 15 means splitting them by topic, as rule 4 asks.
 
 ## Consequences
 

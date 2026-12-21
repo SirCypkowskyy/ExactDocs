@@ -26,6 +26,12 @@ docker exec exactdocs exactdocs reindex     # or: uvx exactdocs reindex
 It builds the new index from the stored chunks next to the one that answers, then swaps them in one
 step, so the server keeps serving throughout. Running it when nothing changed is harmless.
 
+When a release changes how background jobs store their progress, its notes say **Unfinished jobs
+start over**: an import, sync or embedding still queued or running when you stop the old version
+runs again from its start on the first start of the new one. Nothing needs doing by hand; to lose
+no work, wait until the Jobs page shows nothing queued or running before you upgrade. See
+[Background jobs](../architecture/jobs/index.md#when-steps_version-changes).
+
 ## External index backends
 
 With `EXACTDOCS_SEARCH_BACKEND` or `EXACTDOCS_VECTOR_BACKEND` set to an external backend (see

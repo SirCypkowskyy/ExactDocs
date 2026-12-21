@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from exactdocs.retrieval.constants import EMBEDDING_INPUT_FORMAT
+from exactdocs.retrieval.constants._indexes import EMBEDDING_INPUT_FORMAT
 from exactdocs.retrieval.models import EmbeddingSpec
 
 

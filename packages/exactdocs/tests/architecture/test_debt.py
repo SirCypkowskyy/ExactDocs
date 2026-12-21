@@ -7,14 +7,17 @@ from pathlib import Path
 import pytest
 import yaml
 
+import check_debt
 from archcheck import constants, read_sources
 from archcheck.constants import (
+    ADOPTABLE_RULES,
     ADOPTED,
-    ADOPTED_TUPLES,
     CHECKED_BRANCH,
     CHECKER,
     DEBT_OWNERS,
     DEBT_SHARDS,
+    WEB_ADOPTABLE_RULES,
+    WEB_ADOPTED,
 )
 from archcheck.debt import join, parse_ledger
 from archcheck.report import analyze
@@ -388,6 +391,7 @@ def test_limits_and_generated_files_need_explicit_review():
     assert constants.DEBT_LIMITS == constants.PINNED_DEBT_LIMITS
     policy = constants.PACKAGES.parent / "web/scripts/constants.json"
     config = json.loads(policy.read_text(encoding="utf-8"))
+    assert config["limits"]["MAX_MODULES"] == constants.PINNED_DEBT_LIMITS["package-width"]
     assert config["setupFiles"] == ["src/test/setup.ts"]
     assert set(config["generated"]) == {
         "src/routeTree.gen.ts",
@@ -418,33 +422,73 @@ def test_one_off_transfer_requires_the_same_qualified_symbol(repo, name):
             verify(root, base)
 
 
-def test_a_base_without_the_tuple_rule_admits_any_part_of_the_reviewed_list(repo, capsys):
-    root, base = repo
-    wire = dict(size(), rule="builder-tuple", symbol="wire", value=1)
-    other, extra = dict(wire, symbol="other"), dict(wire, symbol="extra")
-    listed = [f"{CATALOG}a.py\tbuilder-tuple\t{name}\t1\n" for name in ("extra", "other", "wire")]
-    record(root, "".join(listed[1:]) + row())
-    observed(root, wire, other, size())
+TUPLES = ADOPTED / "builder-tuple.tsv"
+"""The list #869 reviewed. Main has it since v0.15.0, so it is gone; these tests keep the rule
+adoptable, as it was until then, to exercise a list a base lacks."""
+LISTED = [f"{CATALOG}a.py\tbuilder-tuple\t{name}\t1\n" for name in ("extra", "other", "wire")]
+"""Three tuple rows; the base's list holds the last two."""
+WIRE = dict(size(), rule="builder-tuple", symbol="wire", value=1)
+OTHER, EXTRA = dict(WIRE, symbol="other"), dict(WIRE, symbol="extra")
+
+
+@pytest.fixture
+def adoptable(repo, monkeypatch):
+    """The base predates the tuple rule, and the rule may have a list."""
+    monkeypatch.setattr(check_debt, "ADOPTABLE_RULES", ADOPTABLE_RULES | {"builder-tuple"})
+    return repo
+
+
+@pytest.fixture
+def listed(adoptable):
+    """Two tuple rows in the ledger, both in the reviewed list the change adds."""
+    root, base = adoptable
+    record(root, "".join(LISTED[1:]) + row())
+    observed(root, WIRE, OTHER, size())
+    (root / ADOPTED).mkdir()
+    (root / TUPLES).write_text("".join(LISTED[1:]), encoding="utf-8")
+    return root, base
+
+
+def test_without_its_list_a_new_rule_s_rows_are_new_debt(adoptable):
+    root, base = adoptable
+    record(root, "".join(LISTED[1:]) + row())
+    observed(root, WIRE, OTHER, size())
     with pytest.raises(ValueError, match="new debt"):
         verify(root, base)
-    reviewed = root / ADOPTED_TUPLES
-    reviewed.parent.mkdir()
-    reviewed.write_text("".join(listed[1:]), encoding="utf-8")
+
+
+def test_the_list_admits_its_rows_and_prints_them(listed, capsys):
+    root, base = listed
     verify(root, base)
-    assert "+" + listed[2] in capsys.readouterr().out
-    record(root, listed[2] + row())
-    observed(root, wire, size())
+    assert "+" + LISTED[2] in capsys.readouterr().out
+
+
+def test_the_list_admits_any_part_of_itself(listed):
+    root, base = listed
+    record(root, LISTED[2] + row())
+    observed(root, WIRE, size())
     verify(root, base)
-    for ledger, items, error in (
-        ("".join(listed) + row(), [wire, other, extra, size()], "new debt"),
-        (listed[2].replace("\t1\n", "\t2\n") + row(), [wire, wire, size()], "debt grew"),
-        (listed[2] + row(excess=21), [wire, size(lines=321)], "debt grew"),
-    ):
-        record(root, ledger)
-        observed(root, *items)
-        with pytest.raises(ValueError, match=error):
-            verify(root, base)
-    reviewed.write_text(row(), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("ledger", "items", "error"),
+    [
+        ("".join(LISTED) + row(), [WIRE, OTHER, EXTRA, size()], "new debt"),
+        (LISTED[2].replace("\t1\n", "\t2\n") + row(), [WIRE, WIRE, size()], "debt grew"),
+        (LISTED[2] + row(excess=21), [WIRE, size(lines=321)], "debt grew"),
+    ],
+)
+def test_the_list_admits_nothing_beyond_itself(listed, ledger: str, items, error: str):
+    root, base = listed
+    record(root, ledger)
+    observed(root, *items)
+    with pytest.raises(ValueError, match=error):
+        verify(root, base)
+
+
+def test_a_list_holds_only_rows_of_its_own_rule(listed):
+    root, base = listed
+    (root / TUPLES).write_text(row(), encoding="utf-8")
     with pytest.raises(ValueError, match="lists only builder-tuple rows"):
         verify(root, base)
 
@@ -500,9 +544,9 @@ def test_a_new_rule_admits_its_listed_rows_and_nothing_wider(repo):
         verify(root, base)
 
 
-def test_a_base_with_the_reviewed_list_ratchets_tuples_whatever_file_implements_the_rule(repo):
-    root, _ = repo
-    reviewed = root / ADOPTED_TUPLES
+def test_a_base_with_the_reviewed_list_ratchets_tuples_whatever_file_implements_the_rule(adoptable):
+    root, _ = adoptable
+    reviewed = root / TUPLES
     reviewed.parent.mkdir()
     reviewed.write_text(original := f"{CATALOG}a.py\tbuilder-tuple\twire\t1\n", encoding="utf-8")
     observed(root, size())
@@ -522,9 +566,17 @@ def test_the_release_onto_a_base_without_a_new_rule_admits_the_committed_ledger(
     recorded, origins = join(shards)
     lists = sorted((root / ADOPTED).glob("*.tsv"))
     assert lists
-    for file in lists:
+    web = DEBT_OWNERS["web"]
+    for file in [*lists, *sorted((root / WEB_ADOPTED).glob("*.tsv"))]:
         reviewed, _ = parse_ledger(file.read_text(encoding="utf-8"))
-        rows = {key: value for key, value in recorded.items() if key[1] == file.stem}
+        # A rule adopted for the web separately has its web rows in ``adopted/web/`` only.
+        scoped = file.stem in WEB_ADOPTABLE_RULES
+        on_web = file.parent == root / WEB_ADOPTED
+        rows = {
+            key: value
+            for key, value in recorded.items()
+            if key[1] == file.stem and not (scoped and key[0].startswith(web) != on_web)
+        }
         for (path, rule, symbol), value in rows.items():
             listed = origins.get((path, rule, symbol), path), rule, symbol
             assert value <= reviewed.get(listed, 0), listed

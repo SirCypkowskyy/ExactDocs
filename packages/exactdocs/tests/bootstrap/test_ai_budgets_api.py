@@ -39,9 +39,9 @@ from exactdocs.bootstrap.storage.database import open_database
 from exactdocs.identity.dtos import CreateFirstAdminCommand
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
 from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
 from exactdocs.retrieval.models import (
     BudgetLimit,
-    ModelRole,
     PipelineAnswer,
     PipelineRequest,
     RetrievalMode,
@@ -165,7 +165,7 @@ async def test_a_users_budget_and_rate_limit_follow_their_account_over_rest_and_
     await SqliteSpendLedger(engine=container.engine).add(
         [
             SpendEntry(
-                scope_kind="user",
+                scope_kind=SpendScope.USER,
                 scope_id=account,
                 window=SpendWindow.DAY,
                 window_start=T0.date(),
@@ -204,7 +204,7 @@ async def test_the_spend_history_is_one_entry_per_window_of_a_scope(
         await ledger.add(
             [
                 SpendEntry(
-                    scope_kind="library",
+                    scope_kind=SpendScope.LIBRARY,
                     scope_id=LIBRARY.casefold(),
                     window=window,
                     window_start=window.containing(day),
@@ -284,11 +284,13 @@ def test_budget_settings_become_one_limit_per_scope_kind_and_window() -> None:
 
     assert limits.llm_searches_per_minute == 30
     assert set(limits.limits) == {
-        BudgetLimit(scope_kind="instance", window=SpendWindow.DAY, usd_micros=10_000_000),
-        BudgetLimit(scope_kind="instance", window=SpendWindow.MONTH, tokens=5_000_000),
-        BudgetLimit(scope_kind="library", window=SpendWindow.DAY, usd_micros=2_000_000),
-        BudgetLimit(scope_kind="user", window=SpendWindow.MONTH, usd_micros=1_500_000),
-        BudgetLimit(scope_kind="embedding", window=SpendWindow.MONTH, usd_micros=50_000_000),
+        BudgetLimit(scope_kind=SpendScope.INSTANCE, window=SpendWindow.DAY, usd_micros=10_000_000),
+        BudgetLimit(scope_kind=SpendScope.INSTANCE, window=SpendWindow.MONTH, tokens=5_000_000),
+        BudgetLimit(scope_kind=SpendScope.LIBRARY, window=SpendWindow.DAY, usd_micros=2_000_000),
+        BudgetLimit(scope_kind=SpendScope.USER, window=SpendWindow.MONTH, usd_micros=1_500_000),
+        BudgetLimit(
+            scope_kind=SpendScope.EMBEDDING, window=SpendWindow.MONTH, usd_micros=50_000_000
+        ),
     }
     assert budgets(BudgetSettings()).limits == ()
 

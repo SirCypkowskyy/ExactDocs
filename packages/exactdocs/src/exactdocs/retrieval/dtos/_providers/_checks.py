@@ -4,9 +4,10 @@ from typing import Literal, Self
 
 from pydantic import ConfigDict, Field, model_validator
 
-from exactdocs.retrieval.constants import MAX_MODEL_NAME, PROFILE_NAME_PATTERN
+from exactdocs.retrieval.constants._ai import MAX_MODEL_NAME, PROFILE_NAME_PATTERN
 from exactdocs.retrieval.dtos._base import Dto
-from exactdocs.retrieval.models import ModelCheck, ModelRole
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import ModelCheck
 
 
 class CheckProviderCommand(Dto):

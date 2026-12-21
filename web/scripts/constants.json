@@ -2,7 +2,8 @@
   "limits": {
     "MAX_LINES": 300,
     "MAX_IN": 10,
-    "MAX_OUT": 15
+    "MAX_OUT": 15,
+    "MAX_MODULES": 9
   },
   "setupFiles": ["src/test/setup.ts"],
   "generated": {

@@ -70,7 +70,7 @@ implements in `_backends.py`, the two optional ones in `_native.py`.
 - `Backends.build` checks for `NativeRerank` like `NativeHybrid`.
 - `HybridPipeline` asks it instead of `hybrid` when the search asks for reranking (the rerank flag,
   `PipelineRequest.rerank`: a reranker is configured for the library).
-- An answer it reranked (`reranked` > 0) says so (a `rerank` step), and `RetrievalModes.rerank`
+- An answer it reranked (`reranked` > 0) says so (a `rerank` step), and `ModeReranking.rerank`
   leaves it as it is.
 - One it could not rerank (`reranked` 0) is reranked by ExactDocs' reranker.
 - The filters to the version still apply: the backend filters before ranking, and the domain drops
@@ -183,7 +183,7 @@ Each adapter is a module in `retrieval/adapters/driven/`.
     - One process per file; a second is refused at open
       ([Configuration](../configuration/index-backends/duckdb.md)).
 
-??? info "`elasticsearch` and `opensearch`: `elasticsearch_index.py`, `opensearch_index.py` over `elastic_index.py`"
+??? info "`elasticsearch` and `opensearch`: `elasticsearch_index.py`, `opensearch_index.py` over the `elastic_index` package"
 
     See [Elasticsearch and OpenSearch](#elasticsearch-and-opensearch) below and
     [Configuration](../configuration/index-backends/elasticsearch.md).
@@ -272,8 +272,10 @@ come from the environment or `*_file` options.
 
 Elasticsearch and OpenSearch (#354) answer the same REST API for everything ExactDocs asks, so:
 
-- `elastic_index.py` builds the requests and reads the answers once, behind an `Engine` (one request
-  in, its JSON out) that each engine's module implements with its client;
+- the `elastic_index` package builds the requests and reads the answers once, behind an `Engine`
+  (one request in, its JSON out) that each engine's module implements with its client: the options
+  (`_options`, `_parsing`), the request bodies (`_requests`), the connection (`_cluster`), and the
+  search and vector backends (`_search`, `_vectors`);
 - where the engines differ (the vector field, the kNN query, the hybrid query), the engine's name
   decides;
 - it imports neither client.

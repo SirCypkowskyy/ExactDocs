@@ -5,7 +5,8 @@ from typing import Self
 from pydantic import ConfigDict
 
 from exactdocs.retrieval.dtos._base import Dto
-from exactdocs.retrieval.models import ModelRole, ModeRegistry, RetrievalMode
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import ModeRegistry, RetrievalMode
 
 
 class ModeStatusOut(Dto):

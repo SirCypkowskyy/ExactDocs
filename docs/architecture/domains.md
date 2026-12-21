@@ -72,7 +72,9 @@ the domain graph has no cycles.
 
 An architecture test (`tests/architecture/test_bridge_direction.py`) reads the imports of every
 bridge class in `bootstrap/bridges/`: the consumer's `models` / `ports.driven` on one side, the
-provider's `ports.driving` / `dtos` on the other. Only the edges above pass.
+provider's `ports.driving` / `dtos` on the other. Only the edges above pass. A bridge whose port
+takes and returns plain values imports nothing of its consumer (`CatalogLibraryTexts`): the test
+reads its consumer from the group it is filed under, so `bridges/_ingestion/` means ingestion.
 
 Each bridge is filed under its consumer: `bridges/_retrieval/`, `bridges/_ingestion/`,
 `bridges/_usage.py`. `IdentityAccessPolicy` serves three consumers, so it sits beside the groups.
@@ -109,7 +111,7 @@ checks it), so none depends on another's adapter to seal a secret.
       is derived for.
     - Bootstrap builds one box per use and passes it to that domain's adapter, so a text sealed
       for one use (a table, a domain) never opens in another. Each builder selects the purpose.
-      `_wire/identity.py` handles sign-in, `_wire/ingestion.py` handles repository credentials
+      `_wire/identity.py` handles sign-in, `_wire/ingestion/_pipeline.py` handles repository credentials
       and webhook secrets, and `_wire/ai_startup.py` handles provider keys.
     - Ingestion's repository credentials use `CREDENTIALS_KEY_PURPOSE`
       (`b"exactdocs credentials v1"`, in `bootstrap/secrets/constants.py`), the context they were always

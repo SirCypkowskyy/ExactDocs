@@ -15,7 +15,7 @@ from typing import Any
 from sqlalchemy import Column, Integer, MetaData, Row, Table, Text, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from exactdocs.retrieval.constants import VECTOR_BATCH, VECTOR_TABLE_PREFIX
+from exactdocs.retrieval.constants._indexes import VECTOR_BATCH, VECTOR_TABLE_PREFIX
 from exactdocs.retrieval.models import (
     ChunkKey,
     EmbeddingSpace,

@@ -148,6 +148,20 @@ def test_a_sub_package_of_a_split_layer_builds_on_the_layer_s_bases(base, accept
     assert (("wrong-declaration", "Query") not in flagged) == accepted
 
 
+@pytest.mark.parametrize(("base", "accepted"), [(DTO, True), (SERVICE, False)])
+def test_a_split_settings_package_builds_on_its_sibling_sections(base, accepted) -> None:
+    importing = "from exactdocs.bootstrap.settings._fields import Dto"
+    child = f"{importing}\nclass Checked(Dto):\n    def check(self): ..."
+    found = scan(
+        {
+            "exactdocs/bootstrap/settings/_fields.py": base.replace("Service", "Dto"),
+            "exactdocs/bootstrap/settings/_auth/_checked.py": child,
+        }
+    )
+    flagged = {(item.rule, item.symbol) for item in found.diagnostics}
+    assert (("wrong-declaration", "Checked") not in flagged) == accepted
+
+
 @pytest.mark.parametrize(
     ("base", "accepted"), [("class Boom(Exception): ...", True), (SERVICE, False)]
 )
@@ -305,6 +319,7 @@ ENTRY_POINTS = {
     ("builders/_builders.py", "builders"),
     ("closed_sets/_documented_enums.py", "documented_enums"),
     ("closed_sets/_text_aliases.py", "text_aliases"),
+    ("closed_sets/_text_tuples.py", "text_tuples"),
     ("dependencies/_bridges.py", "bridges"),
     ("dependencies/_exposure.py", "exposure"),
     ("dependencies/_graph.py", "edges"),

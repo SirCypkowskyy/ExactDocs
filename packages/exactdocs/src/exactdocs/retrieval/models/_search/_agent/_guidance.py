@@ -4,7 +4,7 @@ import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._agents import (
     GUIDANCE_ANGLES,
     GUIDANCE_CUT,
     GUIDANCE_IGNORABLE,

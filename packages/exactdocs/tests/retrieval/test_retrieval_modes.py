@@ -47,7 +47,7 @@ from exactdocs.retrieval.errors import (
     UnknownLibraryError,
     UnknownModeRuleError,
 )
-from exactdocs.retrieval.kinds import AccountRole
+from exactdocs.retrieval.kinds import AccountRole, ModelRole, ModeRuleKind
 from exactdocs.retrieval.models import (
     CatalogLibrary,
     DocTarget,
@@ -55,10 +55,8 @@ from exactdocs.retrieval.models import (
     LibraryAi,
     ManifestStatus,
     ModeChoice,
-    ModelRole,
     ModeRegistry,
     ModeRule,
-    ModeRuleKind,
     ModeSource,
     PipelineAnswer,
     PipelineRequest,
@@ -1060,7 +1058,7 @@ async def test_a_configured_rule_wins_over_a_stored_one_and_is_read_only() -> No
     ]
     with pytest.raises(ConfiguredModeRuleError):
         await module.save_mode_rule(SaveModeRuleCommand(kind=ROLE, subject="user", modes=[HYBRID]))
-    with pytest.raises(ConfiguredModeRuleError):
+    with pytest.raises(ConfiguredModeRuleError, match="of the role 'user' is set in"):
         await module.remove_mode_rule(RemoveModeRuleCommand(kind=ROLE, subject="user"))
 
 
@@ -1074,7 +1072,7 @@ async def test_removing_a_rule_lifts_the_limit_and_an_unknown_one_is_not_found()
     await module.remove_mode_rule(RemoveModeRuleCommand(kind=GROUP, subject="contractors"))
 
     assert await _mode_of(world, "hybrid") == (HYBRID, None)
-    with pytest.raises(UnknownModeRuleError):
+    with pytest.raises(UnknownModeRuleError, match="stored for the group 'contractors'"):
         await module.remove_mode_rule(RemoveModeRuleCommand(kind=GROUP, subject="contractors"))
     with pytest.raises(InvalidModeRuleError):
         await module.save_mode_rule(SaveModeRuleCommand(kind=ROLE, subject="owner", modes=[BM25]))

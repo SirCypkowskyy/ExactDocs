@@ -28,10 +28,10 @@ from urllib.parse import SplitResult, unquote, urlsplit
 from redis.asyncio import Redis
 from redis.exceptions import AuthenticationError, NoPermissionError, RedisError, ResponseError
 
-from exactdocs.retrieval.constants import (
-    EXTERNAL_HIT_MARGIN,
-    HEADING_WEIGHT,
-    PATH_WEIGHT,
+from exactdocs.retrieval.constants._external import EXTERNAL_HIT_MARGIN
+from exactdocs.retrieval.constants._indexes import HEADING_WEIGHT, PATH_WEIGHT, TEXT_WEIGHT
+from exactdocs.retrieval.constants._modes import RRF_DEPTH, RRF_K
+from exactdocs.retrieval.constants._search_servers import (
     REDIS_BACKEND,
     REDIS_DEFAULT_PORT,
     REDIS_DEFAULT_PREFIX,
@@ -48,13 +48,10 @@ from exactdocs.retrieval.constants import (
     REDIS_TAG_SEPARATOR,
     REDIS_TLS_FILES,
     REDIS_TRUE,
-    REDIS_VECTOR_ALGORITHMS,
     REDIS_WRITE_BATCH,
-    RRF_DEPTH,
-    RRF_K,
-    TEXT_WEIGHT,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
+from exactdocs.retrieval.kinds import RedisVectorAlgorithm
 from exactdocs.retrieval.models import (
     BackendHit,
     BackendNeighbour,
@@ -717,7 +714,7 @@ class RedisSearchBackend(_RedisIndex):
 class RedisVectorBackend(_RedisIndex):
     """Implements ``ports.driven.VectorBackend`` over the Query Engine: one index per space."""
 
-    algorithm: str = "hnsw"
+    algorithm: RedisVectorAlgorithm = RedisVectorAlgorithm.HNSW
     """``hnsw`` (approximate, the default) or ``flat`` (exact): the ``VECTOR`` field's kind."""
 
     def _index(self, space_id: EmbeddingSpaceId) -> str:
@@ -1131,7 +1128,7 @@ class _Settings:
     """The ``timeout`` option, in milliseconds."""
     hybrid: bool
     """The ``hybrid`` option."""
-    algorithm: str
+    algorithm: RedisVectorAlgorithm
     """The ``vector_algorithm`` option."""
 
 
@@ -1160,8 +1157,8 @@ def _settings(options: Mapping[str, object], network: OutboundNetwork | None) ->
     if not REDIS_PREFIX.fullmatch(prefix):
         message = f"prefix {prefix!r} must be letters, digits, '_' and '-'"
         raise ValueError(message)
-    algorithm = str(options.get("vector_algorithm") or "hnsw").strip().lower()
-    if algorithm not in REDIS_VECTOR_ALGORITHMS:
+    algorithm = str(options.get("vector_algorithm") or RedisVectorAlgorithm.HNSW).strip().lower()
+    if algorithm not in RedisVectorAlgorithm:
         message = f"vector_algorithm must be hnsw or flat (got {algorithm!r})"
         raise ValueError(message)
     tls = url.scheme == "rediss"
@@ -1197,7 +1194,7 @@ def _settings(options: Mapping[str, object], network: OutboundNetwork | None) ->
         prefix=prefix,
         timeout_ms=timeout * 1000,
         hybrid=_switch(options, "hybrid"),
-        algorithm=algorithm,
+        algorithm=RedisVectorAlgorithm(algorithm),
     )
 
 

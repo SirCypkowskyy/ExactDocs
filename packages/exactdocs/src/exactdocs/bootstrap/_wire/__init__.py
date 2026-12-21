@@ -6,7 +6,7 @@ Private to bootstrap: each builder here has one caller, the container or the rea
 - ``generation``: one spend ledger and the right cache access for retrieval's AI calls.
 - ``identity``: identity connected to sign-in providers and usage reporting.
 - ``wired_identity``: what ``identity`` returns: the domain with its policy and HTTP client.
-- ``ingestion``: the import pipeline, sharing its library locks with ingestion.
+- ``ingestion``: the import pipeline, sharing its library locks with ingestion, and its markups.
 - ``read_side``: the catalog and retrieval modules the server and read-only MCP tools share.
 - ``ai_startup``: validate AI settings and warm the models this process uses.
 - ``worker``: what runs beside requests: the DBOS worker and the release check.

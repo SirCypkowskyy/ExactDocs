@@ -29,11 +29,11 @@ from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.dtos import SearchDocsQuery, SearchDocsResult
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     AgentRead,
     ChunkId,
     LibraryAi,
-    ModelRole,
     PipelineAnswer,
     PipelineRequest,
     RerankWith,

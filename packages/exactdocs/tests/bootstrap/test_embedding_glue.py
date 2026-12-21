@@ -39,9 +39,9 @@ from exactdocs.retrieval.dtos import (
     UnembeddedVersionsQuery,
 )
 from exactdocs.retrieval.errors import EmbeddingFailedError
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     EmbeddingSkip,
-    ModelRole,
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,

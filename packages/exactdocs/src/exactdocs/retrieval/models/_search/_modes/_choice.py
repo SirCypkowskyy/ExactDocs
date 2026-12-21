@@ -3,7 +3,8 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
-from exactdocs.retrieval.models._providers import ModelRef, ModelRole, ProviderProfile
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models._providers import ModelRef, ProviderProfile
 from exactdocs.retrieval.models._search._cache import AgentCacheLookup
 from exactdocs.retrieval.models._search._modes._fallback import FallbackReason
 from exactdocs.retrieval.models._search._modes._kinds import ModeSource, RetrievalMode

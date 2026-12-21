@@ -17,7 +17,7 @@ from exactdocs.bootstrap.serving.rest import ErrorResponse, add_error_handlers, 
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.constants import MAX_TOKENS_PER_ACCOUNT
 from exactdocs.ingestion.errors import JobFinishedError
-from exactdocs.ingestion.models import JobState
+from exactdocs.ingestion.kinds import JobState
 
 pytestmark = pytest.mark.usefixtures("demo_catalog")
 

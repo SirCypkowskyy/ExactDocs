@@ -4,9 +4,6 @@ from typing import Self
 
 from pydantic import Field
 
-from exactdocs.ingestion.constants import (
-    MAX_TAG_RULES,
-)
 from exactdocs.ingestion.constants._dtos import (
     _CONTEXT7,
     _CONTEXT7_WARNING,
@@ -17,6 +14,7 @@ from exactdocs.ingestion.constants._dtos import (
     _TAG_RULES_DESCRIPTION,
     _URL_DESCRIPTION,
 )
+from exactdocs.ingestion.constants._models import MAX_TAG_RULES
 from exactdocs.ingestion.dtos._base import Dto
 from exactdocs.ingestion.dtos._jobs._summaries import JobSummary
 from exactdocs.ingestion.dtos._repositories import Context7Out, CredentialIn

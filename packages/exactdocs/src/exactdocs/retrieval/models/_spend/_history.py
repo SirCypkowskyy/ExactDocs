@@ -3,14 +3,12 @@
 from dataclasses import dataclass
 from datetime import date
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._spending import (
     SPEND_HISTORY_BEFORE_YEAR_ONE,
     SPEND_INSTANCE_ID,
-    SPEND_INSTANCE_WIDE_KINDS,
-    SPEND_SCOPE_KINDS,
-    SPEND_SCOPE_LIBRARY,
 )
 from exactdocs.retrieval.errors import InvalidSpendHistoryError, UnknownSpendKeyError
+from exactdocs.retrieval.kinds import SPEND_INSTANCE_WIDE_KINDS, SpendScope
 from exactdocs.retrieval.models._spend._ledger import SpendKey
 from exactdocs.retrieval.models._spend._windows import SpendWindow
 
@@ -22,8 +20,8 @@ class SpendHistorySpan:
     Windows are UTC days or months, both ends included, at most ``SpendWindow.history_limit``.
     """
 
-    scope_kind: str
-    """``instance``, ``embedding``, ``library`` or ``user`` (``SPEND_SCOPE_KINDS``)."""
+    scope_kind: SpendScope
+    """``instance``, ``embedding``, ``library`` or ``user`` (``SpendScope``)."""
     scope_id: str
     """The library ID (case-folded, as the ledger keeps it) or the account ID; empty for the
     instance-wide kinds."""
@@ -38,11 +36,11 @@ class SpendHistorySpan:
         """Refuse a span the ledger cannot show.
 
         Raises:
-            UnknownSpendKeyError: The kind is not one of ``SPEND_SCOPE_KINDS``.
+            UnknownSpendKeyError: The kind is not one of ``SpendScope``.
             InvalidSpendHistoryError: The scope ID does not fit the kind, a day is not a
                 window's first day, the span ends before it starts or holds too many windows.
         """
-        if self.scope_kind not in SPEND_SCOPE_KINDS:
+        if self.scope_kind not in SpendScope:
             raise UnknownSpendKeyError(self.scope_kind)
         problem = self._problem()
         if problem is not None:
@@ -73,7 +71,7 @@ class SpendHistorySpan:
     def of(
         cls,
         *,
-        scope_kind: str,
+        scope_kind: SpendScope,
         scope_id: str,
         window: SpendWindow,
         first: date | None,
@@ -109,7 +107,7 @@ class SpendHistorySpan:
                 start = window.shift(end, 1 - window.history_default)
             except (OverflowError, ValueError) as error:
                 raise InvalidSpendHistoryError(SPEND_HISTORY_BEFORE_YEAR_ONE) from error
-        if scope_kind == SPEND_SCOPE_LIBRARY:
+        if scope_kind == SpendScope.LIBRARY:
             scope_id = scope_id.casefold()
         return cls(scope_kind=scope_kind, scope_id=scope_id, window=window, first=start, last=end)
 

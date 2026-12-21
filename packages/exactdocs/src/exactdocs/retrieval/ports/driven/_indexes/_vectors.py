@@ -4,6 +4,7 @@ from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime
 from typing import Protocol
 
+from exactdocs.retrieval.kinds import VectorStoreRequirement
 from exactdocs.retrieval.models import (
     ChunkKey,
     EmbeddingSpace,
@@ -27,7 +28,7 @@ class VectorIndex(Protocol):
     same step, in every space. Search is exact and scoped to one manifest (no ANN index).
     """
 
-    def requirement(self) -> str:
+    def requirement(self) -> VectorStoreRequirement:
         """Name what the store needs from the database to search (its extension).
 
         Returns:

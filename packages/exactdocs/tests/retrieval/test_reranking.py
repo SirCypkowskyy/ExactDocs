@@ -34,6 +34,7 @@ from exactdocs.retrieval.dtos import (
     SetLibraryRetrievalCommand,
 )
 from exactdocs.retrieval.errors import ProviderUnsupportedError, RerankerError
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     CatalogLibrary,
     ChunkId,
@@ -44,7 +45,6 @@ from exactdocs.retrieval.models import (
     ManifestStatus,
     ModelCheck,
     ModelRef,
-    ModelRole,
     PipelineAnswer,
     PipelineRequest,
     ProfileOrigin,

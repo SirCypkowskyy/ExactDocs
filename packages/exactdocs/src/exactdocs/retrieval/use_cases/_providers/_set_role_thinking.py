@@ -2,6 +2,7 @@ from dataclasses import dataclass, replace
 
 from exactdocs.retrieval.dtos import RoleOut, SetRoleThinkingCommand
 from exactdocs.retrieval.errors import RoleConfiguredError, RoleTakesNoThinkingError
+from exactdocs.retrieval.kinds import THINKING_ROLES
 from exactdocs.retrieval.models import LibraryAi
 from exactdocs.retrieval.use_cases._providers._ai_providers import AiProviders
 from exactdocs.retrieval.use_cases._providers._roles import role_out, without_thinking
@@ -28,7 +29,7 @@ class SetRoleThinkingUseCase:
             RoleConfiguredError: Its level is set in the environment or the configuration file.
         """
         role = command.role
-        if not role.thinks:
+        if role not in THINKING_ROLES:
             raise RoleTakesNoThinkingError(role.value)
         if self.providers.roles.thinking(role) is not None:
             raise RoleConfiguredError(role.value)

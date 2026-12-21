@@ -22,9 +22,9 @@ from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.adapters.driven.memory import HashEmbeddingModels
 from exactdocs.retrieval.errors import ProviderUnsupportedError
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     ModelCheck,
-    ModelRole,
     ProviderProfile,
     RetrievalMode,
     ThinkingLevel,

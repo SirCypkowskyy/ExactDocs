@@ -25,10 +25,12 @@
     | `allow-positional` | `kw_only` | a one-field value object built like a conversion,<br/>Starlette middleware |
     | `allow-dict` | `slots` | |
 - **Constants in `constants.py`.** A module-level constant (an `UPPER_CASE` name, or anything
-  `Final`) lives only in its package's `constants.py`, or in a `constants/` package whose
-  `__init__.py` re-exports the public ones from private topic modules (`constants/_git.py`, see
-  `ingestion`). Bootstrap's subpackages each keep their own `constants.py`, and nothing
-  re-exports them ([record](../decisions/bootstrap-constants.md)).
+  `Final`) lives only in its package's `constants.py`, or in a private topic module of a
+  `constants/` package (`constants/_git.py`, see `ingestion`). The package's `__init__.py`
+  re-exports the names read outside the domain, and the domain's own modules import the rest from
+  the topic module ([record](../decisions/domain-constants.md)). Bootstrap's subpackages each
+  keep their own `constants.py`, and nothing re-exports them
+  ([record](../decisions/bootstrap-constants.md)).
     - Each is typed `Final[<type>]` and followed by an attribute docstring:
 
         ```python
@@ -124,6 +126,14 @@ bridge directions and optional backend factories. Run
   The two generated web files still appear in the report. Only `src/routeTree.gen.ts` and
   `src/shared/lib/api-schema.d.ts` are exempt from size debt. The two analyzers read shared
   thresholds from `web/scripts/constants.json`, which also lists the exact paths and reasons.
+- **Web directory width.** A directory under `web/src` holds at most 9 source files
+  (`MAX_MODULES` in `web/scripts/constants.json`, pinned to the Python package limit). The
+  files directly in it count; test files, `web/src/test/setup.ts`, the two generated files
+  and subdirectories do not. `web/src/routes` counts like any other directory: each route
+  module directly in it is one file, so a new route goes into a route directory
+  (`routes/_app/…`, which TanStack Router reads the same way) once `routes` is over the limit.
+  The report calls it `package-width` with the file count as its value; the directories
+  over the limit when the rule came are in the debt ledger and can only shrink.
 - **Responsibilities.** Keep one class per file and keep free functions separate from classes.
   A Python declaration module may group related models, DTOs, Protocols or errors by capability.
   Models may expose public pure business functions alongside classes. Private helpers can
@@ -138,12 +148,15 @@ bridge directions and optional backend factories. Run
   for two or more fields. A positional pair such as `tuple[bytes, bytes]` can silently swap
   the two keys. The report counts each returned tuple display of two or more items, including
   one bound to a local name above the return, or one fixed-size annotation when a builder
-  forwards the result. It follows type aliases, nullable types, `Annotated` and awaitables.
-  A display counts under `tuple[T, ...]` too, because two keys of one type fit that annotation.
-  A forwarded `tuple[T, ...]`, a display with a starred item and a display returned under
-  `Sequence`, `Iterable` or another abstract collection remain collections. `DICTATED_RESULTS`
-  in `archcheck/constants/_results.py` exempts a builder whose result a framework or `except`
-  dictates. The docstring of `archcheck/builders/_tuples.py` lists what the rule misses.
+  forwards the result. It follows type aliases, `NewType`, nullable types, `Annotated` and
+  awaitables. A slice of a display (`(a, b)[::-1]`), a sum of displays (`(a,) + (b,)`) and
+  `tuple(...)` or `builtins.tuple(...)` of one count as the display. A display counts under
+  `tuple[T, ...]` too, because two keys of one type fit that annotation. A forwarded
+  `tuple[T, ...]`, a display with a starred item and a display returned under `Sequence`,
+  `Iterable` or another abstract collection remain collections. `DICTATED_RESULTS` in
+  `archcheck/constants/_results.py` exempts a builder whose result a framework or `except`
+  dictates; a test pins its entries and fails when one no longer names a function. The
+  docstring of `archcheck/builders/_tuples.py` lists what the rule misses.
 - **Closed value sets.** When a value has a closed set of allowed values, its type says so: an
   `enum.StrEnum`, or a `Literal` for a set local to one function or module. The report flags
   text (`str`, `str | None`, a collection of `str`, or an alias or `NewType` of `str`) whose
@@ -151,7 +164,9 @@ bridge directions and optional backend factories. Run
   `|`, or after "one of", "either" or "allowed values". It reads attribute docstrings, `Args:`,
   `Returns:` and `Yields:` entries, property docstrings, `self.x: str` in a method, any call's
   `description=` or `help=` (`Field`, `Query`, `Parameter`), also through a module constant, an
-  f-string or `+`, and the docstring or comments of an alias. An alias of `str` with two
+  f-string or `+`, and the docstring or comments of an alias. An f-string that joins a tuple
+  constant, such as `{', '.join(USER_SORT_FIELDS)}`, reads as that constant's values in code
+  quotes, whichever module declares it (`archcheck/closed_sets/_text_tuples.py`). An alias of `str` with two
   or more constants declared with it (`A: Final[X] = X("a")`, `A = X("a")`, and `A: X = ...` in
   a module; in a class body only `Final`, `ClassVar` and unannotated constants count, since any
   other annotated assignment there is a field default) is reported whatever its
@@ -325,7 +340,7 @@ and fill in `reason`. Commit that file and rerun. CI requires the exact fields a
 the changed values. A declaration inherited from the base grants no permission.
 
 Run `just arch` and the ingestion tests in `test_step_results.py` and `test_step_errors.py`
-as well. The named compatibility exception is `tests/ingestion/jobs-12-types.txt` under
+as well. The named compatibility exception is `tests/ingestion/jobs-13-types.txt` under
 `packages/exactdocs`. Only the replay test may resolve the listed private step classes
 dynamically to verify historical pickle paths. A stored type change requires an explicit
 [job upgrade](jobs/index.md) decision. `tests/bootstrap/test_model_free.py` checks startup

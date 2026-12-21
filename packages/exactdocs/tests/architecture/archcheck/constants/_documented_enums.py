@@ -82,10 +82,10 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "bootstrap/serving/rest:FieldError.loc": (
         "a path into the request; only its first item is a location"
     ),
-    "bootstrap/settings:SignInProviderSettings.username_claim": (
+    "bootstrap/settings/_auth/_sign_in_fields:SignInProviderFields.username_claim": (
         "any claim name; the two from ADFS are examples"
     ),
-    "bootstrap/settings:_microsoft_issuer.tenant": (
+    "bootstrap/settings/_presets:_microsoft_issuer.tenant": (
         "a directory ID or one of three names: an open set"
     ),
     "identity/adapters/driven/_svg:_pixels.value": (
@@ -106,7 +106,7 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "ingestion/dtos/_sources/_file:SourceLibrary.include_paths": (
         "any folder, file or glob; the quoted values are the default extensions"
     ),
-    "ingestion/models:_repository_key.return": (
+    "ingestion/models/_libraries/_sources_plan:_repository_key.return": (
         "any URL; the quoted values are the suffixes it loses"
     ),
     "retrieval/adapters/driven/ai_answerer_sdk:article_outline.path": (

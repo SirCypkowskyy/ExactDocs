@@ -4,13 +4,14 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from exactdocs.retrieval.constants import EXTERNAL_HIT_MARGIN
+from exactdocs.retrieval.constants._external import EXTERNAL_HIT_MARGIN
 from exactdocs.retrieval.errors import (
     IndexBackendUnavailableError,
     RetiredEmbeddingSpaceError,
     UnknownEmbeddingSpaceError,
     VectorStoreUnavailableError,
 )
+from exactdocs.retrieval.kinds import VectorStoreRequirement
 from exactdocs.retrieval.models import (
     ChunkKey,
     EmbeddingSpace,
@@ -47,7 +48,7 @@ class ExternalVectorIndex:
     mirror: ExternalIndexes
     """Copies the vectors to the backend."""
 
-    def requirement(self) -> str:
+    def requirement(self) -> VectorStoreRequirement:
         """Name what the database's store needs to keep vectors.
 
         Returns:

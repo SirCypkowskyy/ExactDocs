@@ -56,7 +56,6 @@ from exactdocs.ingestion.adapters.driven.markdown_writer import (
     table_row,
     wrapped,
 )
-from exactdocs.ingestion.constants import RESTRUCTUREDTEXT_SUFFIXES
 from exactdocs.ingestion.constants._markdown_writer import _PARAGRAPH_START, _TRANSITION
 from exactdocs.ingestion.constants._restructuredtext import (
     _ADMONITION_TITLES,
@@ -96,6 +95,7 @@ from exactdocs.ingestion.constants._restructuredtext import (
     _TITLED_ATTRIBUTE,
     _UNKNOWN_DIRECTIVE,
     _UNKNOWN_ROLE,
+    RESTRUCTUREDTEXT_SUFFIXES,
 )
 from exactdocs.ingestion.models import ConvertedArticle, IncludeRefused
 from exactdocs.ingestion.ports.driven import IncludedFiles

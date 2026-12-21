@@ -24,7 +24,8 @@ from pydantic import BaseModel, ConfigDict
 from pydantic_evals.reporting import EvaluationReport, ReportCase
 
 from exactdocs.retrieval.dtos import GetLibraryRetrievalQuery, LibraryRetrievalOut
-from exactdocs.retrieval.models import ModelRole, RerankWith, RetrievalMode
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import RerankWith, RetrievalMode
 from exactdocs.retrieval.ports.driving import GetLibraryRetrieval, ReadChunk, SearchDocs
 from retrieval_eval.dataset import Answer, CaseInfo, Question, RetrievalDataset
 from retrieval_eval.evaluators import (

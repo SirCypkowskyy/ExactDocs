@@ -1,12 +1,16 @@
 """Provider-kind configuration defaults and fail-closed admission."""
 
+from typing import get_args
+
 import httpx2
 import pytest
 from pydantic import ValidationError
 
 from exactdocs.bootstrap.access.sign_in import sign_in_providers
+from exactdocs.bootstrap.constants import SIGN_IN_PRESETS, SignInPreset
 from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.settings import Settings, SignInProviderSettings
+from exactdocs.bootstrap.settings._presets import is_preset
 from exactdocs_kernel import SystemClock
 
 
@@ -168,6 +172,18 @@ def test_presets_link_people_by_default_and_create_no_accounts() -> None:
     assert (opened.creates_accounts, opened.admits_anyone) == (True, True)
     grouped = preset("microsoft", tenant=TENANT, allowed_groups=["docs"])
     assert (grouped.creates_accounts, grouped.admits_anyone) == (False, False)
+
+
+def test_the_presets_are_the_values_of_their_type() -> None:
+    assert set(get_args(SignInPreset.__value__)) == set(SIGN_IN_PRESETS)
+
+
+@pytest.mark.parametrize(
+    ("kind", "expected"),
+    [("google", True), ("microsoft", True), ("discord", True), ("github", False), (None, False)],
+)
+def test_only_a_preset_kind_is_read_as_a_preset(kind: object, expected: bool) -> None:
+    assert is_preset(kind) is expected
 
 
 def test_a_generic_provider_creates_accounts_unless_told_otherwise() -> None:

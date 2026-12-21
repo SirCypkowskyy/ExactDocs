@@ -1,0 +1,114 @@
+"""How an import reads one batch of files: their text, or the article another markup converts to."""
+
+import asyncio
+from dataclasses import dataclass
+from pathlib import Path
+
+from exactdocs.ingestion.constants._use_cases import _CASE_CLASH
+from exactdocs.ingestion.errors import ImportTooLargeError
+from exactdocs.ingestion.models import (
+    ParsedArticle,
+    ProblemCode,
+    converted_article,
+    converted_key,
+    needs_conversion,
+)
+from exactdocs.ingestion.ports.driven import GitGateway, JobProgress
+from exactdocs.ingestion.use_cases._imports._markup import MarkupReaders
+from exactdocs.ingestion.use_cases._imports._parsing._batch_input import BatchInput
+from exactdocs.ingestion.use_cases._imports._reading._files import load_file
+from exactdocs.ingestion.use_cases._imports._reading._included import CheckoutFiles
+from exactdocs.ingestion.use_cases._imports._skips import Skip
+from exactdocs.ingestion.use_cases._imports._version._reasons import markup_name
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class BatchReader:
+    """Reads a batch's files within the article and import budgets, converting other markups."""
+
+    gateway: GitGateway
+    """Says which files the checkout left out."""
+    markup: MarkupReaders
+    """Converts the articles in other markups."""
+    max_article_bytes: int
+    """The most bytes one article may have; a bigger one is skipped."""
+    max_import_bytes: int
+    """The most bytes of text the version's articles may add up to."""
+
+    async def read(
+        self, folder: Path, given: BatchInput, progress: JobProgress
+    ) -> tuple[list[tuple[str, str, str] | Skip], int]:
+        """Read the batch's files: ``(path, blob SHA, text)`` or why skipped; the bytes used.
+
+        Args:
+            folder: The checkout's folder.
+            given: The batch's files and the bytes the steps before it used.
+            progress: Where the job reports.
+
+        Returns:
+            Each file's text or skip, and the bytes of text used so far.
+
+        Raises:
+            ImportTooLargeError: The text adds up to more than ``max_import_bytes``.
+        """
+        read: list[tuple[str, str, str] | Skip] = []
+        used = given.used
+        left = set(self.gateway.left_out(folder))
+        for offset, path in enumerate(given.paths, 1):
+            if path in left:
+                result = Skip(code=ProblemCode.UNREADABLE, reason=_CASE_CLASH)
+            else:
+                result = await asyncio.to_thread(load_file, folder, path, self.max_article_bytes)
+            if isinstance(result, Skip):
+                read.append(result)
+            else:
+                blob_sha, text, size = result
+                used += size
+                if used > self.max_import_bytes:
+                    raise ImportTooLargeError(self.max_import_bytes)
+                read.append((path, blob_sha, text))
+            if offset < len(given.paths):  # the caller reports the last one, also on a replay
+                await progress.report(done=given.first + offset, total=given.total)
+        return read, used
+
+    async def converted(
+        self, folder: Path, read: list[tuple[str, str, str] | Skip], used: int
+    ) -> tuple[list[tuple[str, str, str | ParsedArticle] | Skip], int]:
+        """Convert the files read in other markups into articles, keyed by what they depend on.
+
+        The files their includes read count toward ``max_import_bytes`` too. A file no converter
+        takes is skipped.
+
+        Args:
+            folder: The checkout's folder.
+            read: Each file's ``(path, blob SHA, text)`` or skip.
+            used: The bytes of text used so far.
+
+        Returns:
+            The same list, a converted file as ``(path, key, article)``, and the bytes used.
+
+        Raises:
+            ImportTooLargeError: The text adds up to more than ``max_import_bytes``.
+        """
+        result: list[tuple[str, str, str | ParsedArticle] | Skip] = []
+        for item in read:
+            if isinstance(item, Skip) or not needs_conversion(item[0]):
+                result.append(item)
+                continue
+            path, _, text = item
+            lowered = path.lower()
+            converter = next(
+                (c for c in self.markup.converters if lowered.endswith(c.suffixes)), None
+            )
+            if converter is None:
+                reason = f"{markup_name(path)} is not converted here"
+                result.append(Skip(code=ProblemCode.UNREADABLE, reason=reason))
+                continue
+            files = CheckoutFiles(folder=folder, limit=self.max_article_bytes)
+            converted = await asyncio.to_thread(converter.convert, path, text, files)
+            used += files.used
+            if used > self.max_import_bytes:
+                raise ImportTooLargeError(self.max_import_bytes)
+            key = converted_key(path, text, files.read_files, converter.version)
+            result.append((path, key, converted_article(path, converted)))
+        return result, used

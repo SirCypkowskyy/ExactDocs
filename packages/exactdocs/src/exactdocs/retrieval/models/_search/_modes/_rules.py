@@ -1,20 +1,10 @@
 """Mode rules: the modes the accounts of one role or the members of one group may use (#731)."""
 
 from dataclasses import dataclass
-from enum import StrEnum
 
 from exactdocs.retrieval.errors import InvalidModeRuleError
-from exactdocs.retrieval.kinds import AccountRole
+from exactdocs.retrieval.kinds import AccountRole, ModeRuleKind
 from exactdocs.retrieval.models._search._modes._kinds import RetrievalMode
-
-
-class ModeRuleKind(StrEnum):
-    """Whom a mode rule is for (#731)."""
-
-    ROLE = "role"
-    """Every account with one account role: ``admin`` or ``user``."""
-    GROUP = "group"
-    """Every member of one group, named as ExactDocs stores it (``group_prefix`` included)."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -15,6 +15,7 @@ Python 3.14 deprecates, and the extra stays free of aiohttp.
 import asyncio
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
+from http import HTTPMethod
 from typing import Any
 
 from opensearchpy import OpenSearch, RequestsHttpConnection, TransportError
@@ -29,7 +30,7 @@ from exactdocs.retrieval.adapters.driven.elastic_index import (
     make_vector_backend,
     parse_options,
 )
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._search_servers import (
     ELASTIC_MAX_RETRIES,
     OPENSEARCH_BACKEND,
     OPENSEARCH_SECRETS,
@@ -47,7 +48,7 @@ class _Client:
 
     async def request(
         self,
-        method: str,
+        method: HTTPMethod,
         path: str,
         *,
         body: object = None,

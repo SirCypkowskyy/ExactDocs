@@ -37,6 +37,7 @@ from exactdocs.retrieval.errors import (
     UnavailableModeError,
     VersionNotIndexedError,
 )
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     Access,
     ChunkId,
@@ -49,7 +50,6 @@ from exactdocs.retrieval.models import (
     ManifestStatus,
     ModelCheck,
     ModelRef,
-    ModelRole,
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,
