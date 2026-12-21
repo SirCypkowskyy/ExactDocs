@@ -24,6 +24,7 @@ from exactdocs.ingestion.adapters.driven.memory import (
     NoCopier,
     NoStoredTags,
 )
+from exactdocs.ingestion.adapters.driven.readme import MarkdownReadmeParser
 from exactdocs.ingestion.adapters.driven.restructuredtext import RestructuredTextConverter
 from exactdocs.ingestion.constants import (
     LOGO_FILES,
@@ -69,6 +70,7 @@ from exactdocs.ingestion.models import (
     ProblemCode,
     ProjectLogo,
     ProposedId,
+    ReadmeSummary,
     RefKind,
     RepositoryHost,
     RepositoryUrl,
@@ -83,11 +85,13 @@ from exactdocs.ingestion.ports import (
     GuidancePolicy,
     LibraryLogos,
     MarkupConverter,
+    ReadmeParser,
     RenameSource,
     RepositoryFiles,
 )
 from exactdocs.ingestion.use_cases import (
     ImportVersionUseCase,
+    MarkupReaders,
     RunNextJobUseCase,
     Skip,
 )
@@ -96,6 +100,9 @@ from exactdocs_kernel import SystemClock
 
 # The module that holds the import's code and helpers, wherever #885 cuts it to.
 import_code = sys.modules[ImportVersionUseCase.__module__]
+
+PARSER = MarkdownReadmeParser()
+"""The README parser imports use (#887)."""
 
 SHA = "a" * 40
 URL = RepositoryUrl(
@@ -429,6 +436,7 @@ def build_world(
     guidance: GuidancePolicy | None = None,
     reader: RepositoryFiles | None = None,
     converters: Sequence[MarkupConverter] = (),
+    readme: ReadmeParser = PARSER,
     logos: LibraryLogos | None = None,
 ) -> World:
     checkout = tmp_path / "checkout"
@@ -454,7 +462,7 @@ def build_world(
         copier=NoCopier(),
         guidance=guidance,
         files=reader,
-        converters=converters,
+        markup=MarkupReaders(converters=converters, readme=readme),
         logos=logos,
     )
     run = handlers[kind]
@@ -1227,14 +1235,9 @@ async def test_a_readme_that_is_not_a_plain_file_is_absent(tmp_path: Path) -> No
     assert world.catalog.described == [("/a/b", "v1", None, None)]
 
 
-async def test_a_summary_that_blows_up_does_not_fail_the_import(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def explode(source: str) -> object:
-        raise RecursionError(source)
-
-    monkeypatch.setattr(import_code, "readme_summary", explode)
-    world = build_world(tmp_path, {"docs/a.md": INSTALL.encode(), "README.md": README})
+async def test_a_summary_that_blows_up_does_not_fail_the_import(tmp_path: Path) -> None:
+    files = {"docs/a.md": INSTALL.encode(), "README.md": README}
+    world = build_world(tmp_path, files, readme=Exploding())
 
     await world.run(make_job(), world.progress)
 
@@ -2700,24 +2703,28 @@ async def test_a_logo_never_fails_the_import(tmp_path: Path, failure: str) -> No
 
 
 # ---------------------------------------------------------------- the README parser (#887)
-# What an import does with the README's summary, pinned before the parser moves behind a port;
-# the parser alone: test_readme_parser.py.
+# What an import does with the README's summary, through the ``ReadmeParser`` port; the parser
+# alone: test_readme_parser.py.
 
 
-def _no_summary(source: str) -> object:
-    raise RecursionError(source)
+class Exploding:
+    """A README parser that raises on every README."""
+
+    def summarize(self, source: str) -> ReadmeSummary:
+        raise RecursionError(source)
 
 
 @pytest.mark.parametrize("failure", ["the parser raises", "not UTF-8", "a link", "too big"])
 async def test_an_unusable_readme_keeps_the_articles_and_the_conventional_logo(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
+    tmp_path: Path, failure: str
 ) -> None:
     files = {"docs/install.md": INSTALL.encode(), "secret.md": README_WITH_LOGO}
     links: dict[str, str] = {}
+    parser: ReadmeParser = PARSER
     match failure:
         case "the parser raises":
             files["README.md"] = README_WITH_LOGO
-            monkeypatch.setattr(import_code, "readme_summary", _no_summary)
+            parser = Exploding()
         case "not UTF-8":
             files["README.md"] = b"\xff" + README_WITH_LOGO
         case "a link":
@@ -2725,7 +2732,9 @@ async def test_an_unusable_readme_keeps_the_articles_and_the_conventional_logo(
         case _:
             files["README.md"] = README_WITH_LOGO + b"x" * 2048
     logos, reader = Logos(), Files(held={"logo.png": FetchedFile(data=png_of(64, 64))})
-    world = build_world(tmp_path, files, links=links, max_bytes=2048, reader=reader, logos=logos)
+    world = build_world(
+        tmp_path, files, links=links, max_bytes=2048, reader=reader, logos=logos, readme=parser
+    )
 
     await world.run(make_job(), world.progress)
 
@@ -2763,7 +2772,7 @@ async def test_the_readmes_first_logos_are_tried_in_order_before_the_conventiona
 
 
 async def test_a_resumed_import_offers_the_readme_summary_its_first_run_read(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     world = build_world(tmp_path, {"docs/a.md": INSTALL.encode(), "README.md": README})
     checkpoints = InMemoryCheckpoints()
@@ -2774,9 +2783,9 @@ async def test_a_resumed_import_offers_the_readme_summary_its_first_run_read(
     assert world.catalog.described == []
 
     world.chunks.fail_at = None
-    monkeypatch.setattr(import_code, "readme_summary", _no_summary)  # the README is not read again
     resumed = checkpoints.resumed()
-    world.run = replace(world.run, checkpoints=resumed)
+    # The README is not read again: a parser that raises would leave the summary empty.
+    world.run = replace(world.run, checkpoints=resumed, markup=MarkupReaders(readme=Exploding()))
     await world.run(make_job(), world.progress)
 
     assert "read the README, context7.json and the images" not in resumed.ran

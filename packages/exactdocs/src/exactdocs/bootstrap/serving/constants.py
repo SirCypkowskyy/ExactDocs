@@ -8,7 +8,7 @@ import re
 from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
-from typing import Final
+from typing import Final, Literal
 
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs_kernel import (
@@ -53,7 +53,9 @@ UNTRUSTED_HOST: Final[str] = "untrusted_host"
 """Request state key set on a probe request whose ``Host`` is not trusted: it gets no details."""
 HOST_TRUSTED: Final[str] = "exactdocs.host_trusted"
 """ASGI scope key the Host check's probe sets when Starlette's own check accepts the Host."""
-LIBRARY_ARGUMENTS: Final[frozenset[str]] = frozenset({"library", "libraryId"})
+type LibraryArgument = Literal["library", "libraryId"]
+"""A tool argument that names a library: the values of ``LIBRARY_ARGUMENTS``."""
+LIBRARY_ARGUMENTS: Final[frozenset[LibraryArgument]] = frozenset({"library", "libraryId"})
 """Tool arguments that name a library: a name given there is resolved to the library's ID."""
 VERSIONED_ID: Final[re.Pattern[str]] = re.compile(r"(/[^/]+/[^/]+)/(.+)")
 """A library ID with its version after it, context7's ``/owner/repo/v1.2.0``."""
