@@ -6,6 +6,7 @@ from datetime import datetime
 
 from exactdocs.retrieval.adapters.driven.memory._chunks._repository import InMemoryChunkRepository
 from exactdocs.retrieval.errors import RetiredEmbeddingSpaceError, UnknownEmbeddingSpaceError
+from exactdocs.retrieval.kinds import VectorStoreRequirement
 from exactdocs.retrieval.models import (
     ChunkKey,
     ChunkSet,
@@ -31,13 +32,13 @@ class InMemoryVectorSpaces:
     )
     """The vectors of each space that is not retired, with the chunk set each was stored for."""
 
-    def requirement(self) -> str:
+    def requirement(self) -> VectorStoreRequirement:
         """Name what the store needs: nothing outside this process.
 
         Returns:
             ``memory``.
         """
-        return "memory"
+        return VectorStoreRequirement.MEMORY
 
     async def available(self) -> bool:
         """Say whether searches can run.
