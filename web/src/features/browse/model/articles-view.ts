@@ -1,8 +1,9 @@
+import type { components } from "@/shared/lib/api-schema";
 import { pickSort } from "@/shared/lib/list-sort";
 import { parseTags } from "@/shared/lib/tags";
 import type { TableSearch } from "@/shared/ui/data-table/table-search";
 import { ARTICLE_SORTS } from "../constants";
-import type { ArticleSort, BrowseSearch } from "./browse";
+import type { BrowseSearch } from "./browse";
 
 /**
  * The table's view, read from the library page's URL. The page's `q` is the version's search
@@ -31,7 +32,7 @@ export interface ArticleFilters {
   q?: string;
   tags: readonly string[];
   prefix?: string;
-  sort?: ArticleSort;
+  sort?: components["schemas"]["ArticleSort"];
 }
 
 export const articleFilters = (view: ArticlesView): ArticleFilters => {
