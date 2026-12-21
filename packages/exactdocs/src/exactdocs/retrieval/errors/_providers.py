@@ -127,7 +127,7 @@ class ThinkingUnsupportedError(ValidationError):
             f"the {role} role's model {data(model)} cannot take a thinking level: {reason}; "
             "leave the level unset"
         )
-        self.role = role
+        self.role = str(role)
         self.model = model
 
 
