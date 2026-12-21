@@ -1,4 +1,4 @@
-"""Driven (secondary) ports of ingestion: what it needs from git, storage and other domains."""
+"""The driven ports not cut into capability modules yet, behind the package's re-exports."""
 
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
@@ -14,7 +14,6 @@ from exactdocs.ingestion.models import (
     AutoSync,
     ChunkingConfig,
     Collected,
-    ConvertedArticle,
     CopiedVersion,
     Credential,
     EmbeddedBatch,
@@ -25,7 +24,6 @@ from exactdocs.ingestion.models import (
     ImportedTags,
     ImportedVersion,
     ImportSource,
-    IncludeRefused,
     InstructionPolicy,
     Job,
     JobDayCount,
@@ -707,53 +705,6 @@ class Chunker(Protocol):
 
         Returns:
             The chunks, in order.
-        """
-        ...
-
-
-class IncludedFiles(Protocol):
-    """Reads the repository files an article in another markup includes, within import limits."""
-
-    def read(self, path: str) -> str | IncludeRefused:
-        """Return a file's text, or why it is not read.
-
-        A file outside the fetched files, not a plain file, too large, not text, or over the
-        article's budget of includes is refused. Synchronous: it runs in the converter's thread.
-
-        Args:
-            path: A repository path (resolved, inside the repository).
-
-        Returns:
-            The text, or the refusal.
-        """
-        ...
-
-
-class MarkupConverter(Protocol):
-    """Writes an article in another markup (reStructuredText, AsciiDoc) as Markdown to chunk."""
-
-    @property
-    def version(self) -> str:
-        """The converter's identity: in a converted article's key, so a new one converts again."""
-        ...
-
-    @property
-    def suffixes(self) -> tuple[str, ...]:
-        """The file suffixes (lowercase) of the articles it converts."""
-        ...
-
-    def convert(self, path: str, source: str, files: IncludedFiles) -> ConvertedArticle:
-        """Convert one file; never raises for what the file holds (a problem says what was lost).
-
-        CPU-bound and synchronous: the import use case calls it through ``asyncio.to_thread``.
-
-        Args:
-            path: The article's repository path.
-            source: Its text.
-            files: Reads the files its includes name.
-
-        Returns:
-            The Markdown body and the problems.
         """
         ...
 

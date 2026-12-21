@@ -1,5 +1,4 @@
 packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	documented-enum	_official_url.path	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	documented-enum	LenientArguments._library.name	1
 packages/exactdocs/src/exactdocs/bootstrap/settings.py	documented-enum	_preset.kind	1
 packages/exactdocs/src/exactdocs/catalog/use_cases.py	documented-enum	_entry_value.field	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/asciidoc.py	documented-enum	_Preprocessor._evaluate.kind	1

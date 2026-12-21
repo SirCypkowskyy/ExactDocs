@@ -7,13 +7,14 @@ not have (still refused, but the error names the real ones).
 """
 
 import hashlib
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 from fastmcp import Client
 
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.mcp import build_mcp
+from exactdocs.bootstrap.serving.constants import LIBRARY_ARGUMENTS, LibraryArgument
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.catalog.dtos import ActivateManifestCommand, ArticleIn, StoreManifestCommand
 from exactdocs.catalog.models import RefKind
@@ -367,6 +368,10 @@ async def test_a_library_id_with_its_version_is_split_into_library_and_ref(
     assert result.structured_content["notes"] == [
         "library '/acme/payments/v1.4.0' holds a version: used '/acme/payments' at ref 'v1.4.0'."
     ]
+
+
+def test_the_arguments_that_name_a_library_are_the_values_of_their_type() -> None:
+    assert set(get_args(LibraryArgument.__value__)) == LIBRARY_ARGUMENTS
 
 
 # ---------------------------------------------------------------- missing paths and chunks

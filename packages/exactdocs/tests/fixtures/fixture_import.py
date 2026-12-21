@@ -4,6 +4,8 @@ Shared by the ranking suite (``tests/retrieval/ranking``) and the retrieval eval
 (``packages/exactdocs/evals``): both search the same three imported versions.
 """
 
+from typing import Any
+
 from exactdocs.bootstrap.bridges import (
     CatalogLibrarySources,
     CatalogVersionPublisher,
@@ -26,6 +28,19 @@ except ModuleNotFoundError as error:
     from exactdocs.ingestion.constants import JobKind  # ty: ignore[missing-module-member]
 from exactdocs.ingestion.models import Job, JobId, RefKind
 from exactdocs.ingestion.use_cases import ImportVersionUseCase
+
+# shortcut: a base from before #887 parses the README inside the import, with no parser to hand
+# in, and the revision comparison imports this fixture on it; drop the fallback once no open pull
+# request forks from before #887.
+try:
+    from exactdocs.ingestion.adapters.driven.readme import MarkdownReadmeParser
+    from exactdocs.ingestion.use_cases import MarkupReaders
+
+    READERS: dict[str, Any] = {"markup": MarkupReaders(readme=MarkdownReadmeParser())}
+except ModuleNotFoundError as error:
+    if error.name != "exactdocs.ingestion.adapters.driven.readme":
+        raise
+    READERS = {}
 from exactdocs.retrieval.dtos import (
     EmbedBatchCommand,
     EmbedVersionCommand,
@@ -74,6 +89,7 @@ def importer(container: Container) -> ImportVersionUseCase:
     return ImportVersionUseCase(
         gateway=GitCli.locate(),
         chunker=MarkdownChunker(),
+        **READERS,
         sources=CatalogLibrarySources(
             get_library=container.catalog.get_library,
             list_renames=container.catalog.list_renames,
