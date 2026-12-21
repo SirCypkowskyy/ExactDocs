@@ -7,7 +7,7 @@ from exactdocs.ingestion.constants._models import DEFAULT_GRACE_SECONDS
 from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.module._absent._inline_steps import InlineSteps
 from exactdocs.ingestion.module._absent._stores._no_credentials import NoCredentials
-from exactdocs.ingestion.module._inputs import ImportLimits
+from exactdocs.ingestion.module._inputs import ImportExtras, ImportLimits
 from exactdocs.ingestion.ports.driven import (
     Checkpoints,
     Chunker,
@@ -15,15 +15,12 @@ from exactdocs.ingestion.ports.driven import (
     Collector,
     CredentialVault,
     GitGateway,
-    GuidancePolicy,
     ImportedTagStore,
     JobHandler,
     LibraryLocks,
-    LibraryLogos,
     LibrarySources,
     RecoveryHook,
     RenameSource,
-    RepositoryFiles,
     StoredArticleSource,
     VersionCopier,
     VersionPublisher,
@@ -55,10 +52,8 @@ def import_job(
     imported_tags: ImportedTagStore,
     copier: VersionCopier,
     checkpoints: Checkpoints | None = None,
-    guidance: GuidancePolicy | None = None,
-    files: RepositoryFiles | None = None,
+    extras: ImportExtras | None = None,
     markup: MarkupReaders,
-    logos: LibraryLogos | None = None,
 ) -> tuple[Mapping[JobKind, JobHandler], Mapping[JobKind, RecoveryHook]]:
     """Return the ``handlers`` and ``recovery_hooks`` that make the module import versions.
 
@@ -68,11 +63,11 @@ def import_job(
     version serves; ``retag`` re-tags them from what ``imported_tags`` has stored.
     ``stored`` lets an import take the files earlier imports stored instead of parsing them.
     ``checkpoints`` makes the import's steps durable (one per ``limits.batch_files`` files parsed
-    and chunked); without it an interrupted import starts over. ``guidance`` says which libraries
-    keep their ``AGENTS.md`` / ``CLAUDE.md`` files with each version (RET-08), read with
-    ``files``; without both none do. ``markup`` writes reStructuredText and AsciiDoc articles as
-    Markdown and summarizes the root README (#887). ``logos`` keeps the default version's logo
-    (#504), read with ``files``; without both none is looked for.
+    and chunked); without it an interrupted import starts over. ``extras.guidance`` says which
+    libraries keep their ``AGENTS.md`` / ``CLAUDE.md`` files with each version (RET-08), read
+    with ``extras.files``; without both none do. ``markup`` writes reStructuredText and AsciiDoc
+    articles as Markdown and summarizes the root README (#887). ``extras.logos`` keeps the
+    default version's logo (#504), read with ``extras.files``; without both none is looked for.
 
     Args:
         gateway: Fetches a commit's files.
@@ -89,15 +84,16 @@ def import_job(
         imported_tags: The imported tags of what a version serves, for ``retag``.
         copier: Copies what a version serves, for ``rechunk``.
         checkpoints: Makes the import's steps durable.
-        guidance: Which libraries keep their instruction files.
-        files: Reads the instruction files.
+        extras: Which libraries keep their instruction files, what reads them and the logo
+            candidates, and what keeps the logo of a library's default version; None: neither
+            instruction files nor logos are kept.
         markup: Converts other markups by file suffix and summarizes the README.
-        logos: Keeps the logo of a library's default version.
 
     Returns:
         The handlers and the recovery hooks, by job kind.
     """
     limits = limits or ImportLimits()
+    extras = extras or ImportExtras()
     importer = ImportVersionUseCase(
         gateway=gateway,
         chunker=chunker,
@@ -113,10 +109,10 @@ def import_job(
         max_images_bytes=limits.max_images_bytes,
         batch_files=limits.batch_files,
         tag_locks=tag_locks,
-        guidance=guidance,
-        files=files,
+        guidance=extras.guidance,
+        files=extras.files,
         markup=markup,
-        logos=logos,
+        logos=extras.logos,
     )
     # A cancelled job stops before its next step; each step leaves nothing half done.
     importer = replace(importer, checkpoints=StopOnCancel(inner=checkpoints or InlineSteps()))

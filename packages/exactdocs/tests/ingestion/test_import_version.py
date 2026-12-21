@@ -13,7 +13,7 @@ from typing import Self
 
 import pytest
 
-from exactdocs.ingestion import ImportLimits, TagLocks, import_job
+from exactdocs.ingestion import ImportExtras, ImportLimits, TagLocks, import_job
 from exactdocs.ingestion.adapters.driven.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.memory import (
@@ -461,10 +461,8 @@ def build_world(
         tag_locks=TagLocks(),
         imported_tags=NoStoredTags(),
         copier=NoCopier(),
-        guidance=guidance,
-        files=reader,
+        extras=ImportExtras(files=reader, guidance=guidance, logos=logos),
         markup=MarkupReaders(converters=converters, readme=readme),
-        logos=logos,
     )
     run = handlers[kind]
     return World(run, gateway, catalog, chunks, chunker, Progress())  # ty: ignore[invalid-argument-type]
