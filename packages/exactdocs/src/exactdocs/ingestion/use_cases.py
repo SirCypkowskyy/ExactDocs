@@ -317,6 +317,60 @@ from exactdocs_kernel import (
 
 log = logging.getLogger(__name__)
 
+__all__ = [
+    "AddLibraryUseCase",
+    "AddVersionUseCase",
+    "ApplySourcesUseCase",
+    "AutoImports",
+    "CancelJobUseCase",
+    "CheckRepositoryUseCase",
+    "CollectGarbageUseCase",
+    "DisableAutoSyncUseCase",
+    "DisableWebhookUseCase",
+    "DiscardInterruptedImportUseCase",
+    "EmbedAfterJob",
+    "EmbedVersionUseCase",
+    "EmbeddingQueue",
+    "EnqueueJobUseCase",
+    "GetAutoSyncUseCase",
+    "GetJobStatsUseCase",
+    "GetJobUseCase",
+    "GetLibraryAccessUseCase",
+    "GetWebhookUseCase",
+    "ImportVersionUseCase",
+    "ListJobsUseCase",
+    "ListLatestJobsUseCase",
+    "ListLibrariesInSyncStatesUseCase",
+    "ListLibraryJobsUseCase",
+    "ListRepositoryRefsUseCase",
+    "PlanSourcesUseCase",
+    "PreviewRepositoryUseCase",
+    "PushJobUseCase",
+    "QueueEmbeddingUseCase",
+    "ReceiveWebhookUseCase",
+    "RechunkLibraryUseCase",
+    "RecoverJobsUseCase",
+    "ReimportVersionUseCase",
+    "RemoveLibraryUseCase",
+    "RemoveVersionUseCase",
+    "ReprocessLibraryUseCase",
+    "RetagLibraryUseCase",
+    "RunJobUseCase",
+    "RunNextJobUseCase",
+    "RunScheduledChecksUseCase",
+    "SetAutoSyncUseCase",
+    "SetWebhookUseCase",
+    "Skip",
+    "SourcesReader",
+    "StopOnCancel",
+    "SubmitQueuedJobsUseCase",
+    "SwitchScheduleUseCase",
+    "SyncLibraryUseCase",
+    "TagArticleUseCase",
+    "TagLocks",
+    "UpdateLibrarySettingsUseCase",
+]
+
 
 async def _nobody() -> Person | None:
     """The default ``Requester``: no person asks (the command line, a test).
@@ -1288,7 +1342,7 @@ class PreviewRepositoryUseCase:
         )
 
 
-def _prefilled(selection: PathSelection, context7: _Context7Read) -> PathSelection:
+def _prefilled(selection: PathSelection, context7: Context7Read) -> PathSelection:
     """Keep the paths a user sent; without any, take those of ``context7.json`` (LIB-06).
 
     Args:
@@ -1303,7 +1357,7 @@ def _prefilled(selection: PathSelection, context7: _Context7Read) -> PathSelecti
     return context7.config.selection or selection
 
 
-def _context7_out(context7: _Context7Read) -> Context7Out | None:
+def _context7_out(context7: Context7Read) -> Context7Out | None:
     """Map a usable ``context7.json`` to the boundary.
 
     Args:
@@ -2312,7 +2366,7 @@ class UpdateLibrarySettingsUseCase:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _VersionOutcome:
+class VersionOutcome:
     """What re-processing one version did: the result of its durable step (plain data)."""
 
     chunked: int = 0
@@ -2361,7 +2415,7 @@ class _OneVersion:
     """The job's progress."""
     ref: str
     """The version being re-imported."""
-    before: _VersionOutcome
+    before: VersionOutcome
     """The counters of the versions before this one."""
     chunked: int = 0
     """Articles of this version cut into chunks."""
@@ -2417,7 +2471,7 @@ class _OneVersion:
             parsed=self.before.parsed + parsed, taken=self.before.taken + taken
         )
 
-    def outcome(self, failure: tuple[str, str] | None = None) -> _VersionOutcome:
+    def outcome(self, failure: tuple[str, str] | None = None) -> VersionOutcome:
         """Make the step's result.
 
         Args:
@@ -2426,7 +2480,7 @@ class _OneVersion:
         Returns:
             The version's counters, problems and failure.
         """
-        return _VersionOutcome(
+        return VersionOutcome(
             chunked=self.chunked,
             reused=self.reused,
             parsed=self.parsed,
@@ -2489,7 +2543,7 @@ class ReprocessLibraryUseCase:
         step = self.checkpoints.step
         versions = await step("list the versions", partial(_versions, self.sources, job.library))
         await progress.report(done=0, total=len(versions))
-        total = _VersionOutcome()
+        total = VersionOutcome()
         failures: list[tuple[str, str, str]] = []
         for done, current in enumerate(versions, 1):
             tracker = _OneVersion(progress=progress, ref=current.ref, before=total)
@@ -2507,7 +2561,7 @@ class ReprocessLibraryUseCase:
         if failures:
             raise ReprocessFailedError(failures)
 
-    async def _one(self, job: Job, current: ImportedRef, tracker: _OneVersion) -> _VersionOutcome:
+    async def _one(self, job: Job, current: ImportedRef, tracker: _OneVersion) -> VersionOutcome:
         """Re-import one version, inside its durable step.
 
         Args:
@@ -2523,7 +2577,7 @@ class ReprocessLibraryUseCase:
 
 async def _reimport(
     importer: JobHandler, job: Job, current: ImportedRef, tracker: _OneVersion
-) -> _VersionOutcome:
+) -> VersionOutcome:
     """Re-import one version at the commit it serves; a failure is the outcome, not raised.
 
     Args:
@@ -2605,7 +2659,7 @@ class RetagLibraryUseCase:
         if failures:
             raise ReprocessFailedError(failures)
 
-    async def _one(self, library: str, ref: str) -> _VersionOutcome:
+    async def _one(self, library: str, ref: str) -> VersionOutcome:
         """Re-tag one version, inside its durable step; a failure is the outcome.
 
         Args:
@@ -2616,10 +2670,10 @@ class RetagLibraryUseCase:
             The version's outcome.
         """
         try:
-            return _VersionOutcome(reused=await self._retag(library, ref))
+            return VersionOutcome(reused=await self._retag(library, ref))
         except Exception as error:
             log.warning("re-tagging %s %s failed", library, ref, exc_info=True)
-            return _VersionOutcome(failure=(failure_code(error), _describe(error)))
+            return VersionOutcome(failure=(failure_code(error), _describe(error)))
 
     async def _retag(self, library: str, ref: str) -> int:
         """Re-tag one version with the rules as they are now; return its stored articles.
@@ -2697,7 +2751,7 @@ class RechunkLibraryUseCase:
         step = self.checkpoints.step
         versions = await step("list the versions", partial(_versions, self.sources, job.library))
         await progress.report(done=0, total=len(versions))
-        total = _VersionOutcome()
+        total = VersionOutcome()
         failures: list[tuple[str, str, str]] = []
         for done, current in enumerate(versions, 1):
             tracker = _OneVersion(progress=progress, ref=current.ref, before=total)
@@ -2715,7 +2769,7 @@ class RechunkLibraryUseCase:
         if failures:
             raise ReprocessFailedError(failures)
 
-    async def _one(self, job: Job, current: ImportedRef, tracker: _OneVersion) -> _VersionOutcome:
+    async def _one(self, job: Job, current: ImportedRef, tracker: _OneVersion) -> VersionOutcome:
         """Re-chunk one version from its stored text, inside its durable step.
 
         A version whose stored text is outdated, or only a parse can rebuild, is re-imported.
@@ -3000,7 +3054,7 @@ class ImportVersionUseCase:
         await self._logo(job, source, credential, readme)
 
     async def _describe(
-        self, library: str, ref: str, readme: ReadmeSummary, context7: _Context7Read
+        self, library: str, ref: str, readme: ReadmeSummary, context7: Context7Read
     ) -> None:
         """Offer the version's text and rules; ``context7.json`` wins over the README (LIB-07).
 
@@ -3090,7 +3144,7 @@ class ImportVersionUseCase:
 
     async def _assets(
         self, checkout: _Checkout, wanted: Sequence[str]
-    ) -> tuple[ReadmeSummary, _Context7Read, _ImageBudget]:
+    ) -> tuple[ReadmeSummary, Context7Read, ImageBudget]:
         """Read the root README and ``context7.json``, and the wanted images the checkout holds.
 
         Args:
@@ -3102,7 +3156,7 @@ class ImportVersionUseCase:
         """
         folder = await checkout.folder()
         readme, context7 = await asyncio.to_thread(_root_files, folder, self.max_article_bytes)
-        taken = _ImageBudget(per_image=self.max_image_bytes, total=self.max_images_bytes)
+        taken = ImageBudget(per_image=self.max_image_bytes, total=self.max_images_bytes)
         taken.absent = await asyncio.to_thread(_read_images, folder, wanted, taken)
         return readme, context7, taken
 
@@ -3281,7 +3335,7 @@ class ImportVersionUseCase:
         job: Job,
         source: ImportSource,
         credential: Credential | None,
-        taken: _ImageBudget,
+        taken: ImageBudget,
         progress: JobProgress,
     ) -> tuple[ImportedImage, ...]:
         """Add the images outside the selection (a step) to ``taken``'s; list the ones left out.
@@ -3300,7 +3354,11 @@ class ImportVersionUseCase:
             "fetch the images outside the selection",
             lambda: self._outside_images(job, source, credential, taken),
         )
-        for skip in (*taken.skipped, *outside.skipped, *(_Missing(path=p) for p in outside.absent)):
+        for skip in (
+            *taken.skipped,
+            *outside.skipped,
+            *(MissingImage(path=p) for p in outside.absent),
+        ):
             await progress.problem(
                 skip.path.encode(errors="replace").decode(), skip.code, skip.reason
             )
@@ -3348,7 +3406,7 @@ class ImportVersionUseCase:
         source: ImportSource,
         credential: Credential | None,
         paths: Sequence[str],
-    ) -> _Instructions:
+    ) -> Instructions:
         """Fetch and read the instruction files, if the library keeps them; never raises.
 
         They are a nicety for agentic retrieval: a fetch that fails is logged (by class) and
@@ -3369,9 +3427,9 @@ class ImportVersionUseCase:
             or job.commit_sha is None
             or job.version is None
         ):
-            return _Instructions()
+            return Instructions()
         if await self.guidance.instruction_policy(job.library) is not InstructionPolicy.KEEP:
-            return _Instructions()
+            return Instructions()
         wanted = instruction_candidates(paths)
         try:
             found = await self.files.read_files(
@@ -3384,10 +3442,10 @@ class ImportVersionUseCase:
             )
         except DomainError as error:  # expected: unreachable, auth, ...
             log.warning("no instruction files for %s: %s", job.library, type(error).__name__)
-            return _Instructions(failure=f"{INSTRUCTIONS_NOT_READ} ({type(error).__name__})")
+            return Instructions(failure=f"{INSTRUCTIONS_NOT_READ} ({type(error).__name__})")
         except Exception:  # never a reason to fail an import
             log.exception("no instruction files for %s", job.library)
-            return _Instructions(failure=INSTRUCTIONS_NOT_READ)
+            return Instructions(failure=INSTRUCTIONS_NOT_READ)
         return _instructions_of(wanted, found)
 
     async def _outside_images(
@@ -3395,8 +3453,8 @@ class ImportVersionUseCase:
         job: Job,
         source: ImportSource,
         credential: Credential | None,
-        taken: _ImageBudget,
-    ) -> _ImageBudget:
+        taken: ImageBudget,
+    ) -> ImageBudget:
         """Fetch the images the first checkout lacked (outside the selection).
 
         Returns only what this step adds (its images, skips and the paths the commit lacks), on
@@ -3412,7 +3470,7 @@ class ImportVersionUseCase:
         Returns:
             What this step adds, on what is left of ``taken``'s budget.
         """
-        outside = _ImageBudget(
+        outside = ImageBudget(
             per_image=taken.per_image, total=taken.total, count=taken.count, used=taken.used
         )
         if not (taken.absent and job.commit_sha and job.version):
@@ -3525,7 +3583,7 @@ class ImportVersionUseCase:
         """
         total, config_hash = len(paths), chunker.config_hash
         await progress.report(done=0, total=total)
-        articles: list[_Article] = []
+        articles: list[BatchArticle] = []
         chunks: dict[str, tuple[ArticleChunk, ...]] = {}
         stored: set[str] = set()
         used = taken = 0
@@ -3570,9 +3628,7 @@ class ImportVersionUseCase:
             await progress.problem("", ProblemCode.TRUNCATED, reason)
         return [article.imported for article in articles], wanted[:MAX_WANTED_IMAGES]
 
-    async def _batch(
-        self, checkout: _Checkout, given: _BatchInput, progress: JobProgress
-    ) -> _Batch:
+    async def _batch(self, checkout: _Checkout, given: _BatchInput, progress: JobProgress) -> Batch:
         """Read some files; parse the ones not stored before, chunk the blobs not chunked before.
 
         A file an earlier import stored at the same path with the same parser is not parsed: its
@@ -3616,9 +3672,9 @@ class ImportVersionUseCase:
             path: imported_tags(path, parsed.tags, given.source.tag_rules)
             for path, _, parsed in loaded
         }
-        return _Batch(
+        return Batch(
             articles=tuple(
-                _Article(
+                BatchArticle(
                     imported=ImportedArticle(
                         path=path,
                         blob_sha=blob_sha,
@@ -4028,7 +4084,7 @@ class _BatchInput:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Article:
+class BatchArticle:
     """An article of a step, with the images it references."""
 
     imported: ImportedArticle
@@ -4038,10 +4094,10 @@ class _Article:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Batch:
+class Batch:
     """The durable result of one parse-and-chunk step."""
 
-    articles: tuple[_Article, ...]
+    articles: tuple[BatchArticle, ...]
     """The step's articles."""
     problems: tuple[tuple[str, ProblemCode, str], ...]
     """``(path, code, reason)`` of each file skipped or imported with a note."""
@@ -4128,7 +4184,7 @@ def _selected_files(folder: Path, selection: PathSelection) -> list[str]:
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- spent on import
-class _ImageBudget:
+class ImageBudget:
     """What the images of one version may still take; the images turned away, with why."""
 
     per_image: int
@@ -4141,14 +4197,14 @@ class _ImageBudget:
     """Bytes the images taken so far add up to."""
     images: list[ImportedImage] = field(default_factory=list)
     """The images taken."""
-    skipped: list[Skip | _Missing] = field(default_factory=list)
+    skipped: list[Skip | MissingImage] = field(default_factory=list)
     """The images turned away, with why."""
     absent: list[str] = field(default_factory=list)
     """Wanted paths the folder read did not have."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Instructions:
+class Instructions:
     """What the instruction-file step found: the files kept, the ones turned away."""
 
     files: tuple[ImportedInstruction, ...] = ()
@@ -4159,7 +4215,7 @@ class _Instructions:
     """Why none could be read at all (the error's class only), listed as a job problem."""
 
 
-def _instructions_of(paths: Sequence[str], found: Mapping[str, FetchedFile]) -> _Instructions:
+def _instructions_of(paths: Sequence[str], found: Mapping[str, FetchedFile]) -> Instructions:
     """Decode the instruction files read; a missing one is not a problem.
 
     One that could not be read (too big, not a regular file, a link that leads nowhere usable)
@@ -4188,11 +4244,11 @@ def _instructions_of(paths: Sequence[str], found: Mapping[str, FetchedFile]) -> 
             skipped.append(replace(text, path=path))
         else:
             files.append(ImportedInstruction(path=path, content=text))
-    return _Instructions(files=tuple(files), skipped=tuple(skipped))
+    return Instructions(files=tuple(files), skipped=tuple(skipped))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Missing:
+class MissingImage:
     """The repository has no file at this path (at the commit)."""
 
     path: str
@@ -4242,7 +4298,7 @@ def _too_large(error: FilesOverBudgetError | RepositoryTooLargeError) -> str:
     return f"over the fetch limit {error.setting}"
 
 
-def _read_images(folder: Path, paths: Sequence[str], budget: _ImageBudget) -> list[str]:
+def _read_images(folder: Path, paths: Sequence[str], budget: ImageBudget) -> list[str]:
     """Read the images that exist in ``folder`` into ``budget``; return the paths it lacks.
 
     A file that is not a plain file, too big, not an allowed image by its content, or over the
@@ -4316,7 +4372,7 @@ def _readme(folder: Path, limit: int) -> ReadmeSummary:
     return ReadmeSummary()
 
 
-def _root_files(folder: Path, limit: int) -> tuple[ReadmeSummary, _Context7Read]:
+def _root_files(folder: Path, limit: int) -> tuple[ReadmeSummary, Context7Read]:
     """Read the root README and ``context7.json`` of a checkout; never raises.
 
     Args:
@@ -4330,7 +4386,7 @@ def _root_files(folder: Path, limit: int) -> tuple[ReadmeSummary, _Context7Read]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Context7Read:
+class Context7Read:
     """The root ``context7.json`` of a checkout: parsed, or why it is ignored, or neither."""
 
     config: Context7Config | None = None
@@ -4347,7 +4403,7 @@ class _Context7Read:
         return (self.warning,) if self.warning else (self.config.notes if self.config else ())
 
 
-def _context7(folder: Path) -> _Context7Read:
+def _context7(folder: Path) -> Context7Read:
     """Read and parse the root ``context7.json``; nothing if there is none. Never raises.
 
     Like the README it is read whatever the selection says and is untrusted. A file that is
@@ -4362,15 +4418,15 @@ def _context7(folder: Path) -> _Context7Read:
     try:
         data = _read(folder / CONTEXT7_FILE, CONTEXT7_MAX_BYTES)
         if isinstance(data, Skip):
-            return _Context7Read(warning=str(InvalidContext7Error(data.reason)))
-        return _Context7Read(config=parse_context7(data))
+            return Context7Read(warning=str(InvalidContext7Error(data.reason)))
+        return Context7Read(config=parse_context7(data))
     except FileNotFoundError:
-        return _Context7Read()
+        return Context7Read()
     except InvalidContext7Error as error:
-        return _Context7Read(warning=str(error))
+        return Context7Read(warning=str(error))
     except Exception:
         log.exception("could not read the context7.json of a checkout")
-        return _Context7Read(warning=str(InvalidContext7Error("it could not be read")))
+        return Context7Read(warning=str(InvalidContext7Error("it could not be read")))
 
 
 async def _fetch_context7(
@@ -4380,7 +4436,7 @@ async def _fetch_context7(
     credential: Credential | None,
     *,
     busy_raises: bool = False,
-) -> _Context7Read:
+) -> Context7Read:
     """Read only the root ``context7.json`` of the pinned commit; raises only when told to.
 
     The file is a pre-fill: whatever goes wrong (the remote, every preview slot busy for longer
@@ -4402,7 +4458,7 @@ async def _fetch_context7(
         PreviewBusyError: No preview slot was free in time, with ``busy_raises``.
     """
     if tree is None:
-        return _Context7Read()
+        return Context7Read()
     try:
         found = await tree.read_file(
             repository,
@@ -4424,10 +4480,10 @@ async def _fetch_context7(
         reason = "it could not be read"
     else:
         return _context7_of(found)
-    return _Context7Read(warning=str(InvalidContext7Error(reason)))
+    return Context7Read(warning=str(InvalidContext7Error(reason)))
 
 
-def _context7_of(found: FetchedFile) -> _Context7Read:
+def _context7_of(found: FetchedFile) -> Context7Read:
     """Parse a fetched ``context7.json``.
 
     Args:
@@ -4437,13 +4493,13 @@ def _context7_of(found: FetchedFile) -> _Context7Read:
         The parsed file, or why it is ignored; nothing when the commit has none.
     """
     if found.problem is not None:
-        return _Context7Read(warning=str(InvalidContext7Error(found.problem)))
+        return Context7Read(warning=str(InvalidContext7Error(found.problem)))
     if found.data is None:
-        return _Context7Read()
+        return Context7Read()
     try:
-        return _Context7Read(config=parse_context7(found.data))
+        return Context7Read(config=parse_context7(found.data))
     except InvalidContext7Error as error:
-        return _Context7Read(warning=str(error))
+        return Context7Read(warning=str(error))
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
