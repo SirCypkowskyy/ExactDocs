@@ -3,7 +3,7 @@
 import codecs
 from typing import Final
 
-from exactdocs.ingestion.constants._models import MAX_IMAGES
+from exactdocs.ingestion.constants._jobs import MAX_IMAGES
 
 MAX_LISTED_REFS: Final[int] = 1000
 """Refs a repository may advertise to be listed."""

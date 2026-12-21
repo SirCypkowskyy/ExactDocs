@@ -10,7 +10,7 @@ from exactdocs.retrieval.adapters.driven.elastic_index._requests import (
     error_reason,
 )
 from exactdocs.retrieval.adapters.driven.elastic_index._vectors._queries import ElasticVectorQueries
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._search_servers import (
     ELASTIC_PAGE,
     OPENSEARCH_BACKEND,
     OPENSEARCH_COMBINATION,

@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 
 from exactdocs.retrieval.adapters.driven.elastic_index._answer import Json
 from exactdocs.retrieval.adapters.driven.elastic_index._options import ElasticOptions
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._search_servers import (
     ELASTIC_ERROR_CHARS,
     ELASTIC_FIELD_BOOSTS,
     ELASTIC_TIE_BREAKER,

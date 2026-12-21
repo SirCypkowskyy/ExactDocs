@@ -65,7 +65,8 @@ working.
 6. For bootstrap, #897's criterion that "the old import path keeps working for every name" is
    relaxed. Every importer in `src`, the tests, the evals, the behave steps, `deploy/` and the
    two workflows now imports from the owning module. Domains keep #897's rule: their
-   `constants/` packages re-export their topic modules.
+   `constants/` packages re-export their topic modules. Retrieval's and ingestion's facades re-export
+   what other packages read ([record](domain-constants.md)).
 
 ## Consequences
 

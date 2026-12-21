@@ -3,7 +3,8 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from exactdocs.retrieval.constants import DEFAULT_EMBEDDING_BATCH, QUERY_EMBEDDING_TIMEOUT
+from exactdocs.retrieval.constants._modes import QUERY_EMBEDDING_TIMEOUT
+from exactdocs.retrieval.constants._spending import DEFAULT_EMBEDDING_BATCH
 from exactdocs.retrieval.models import InstanceRoles, ProviderProfile
 from exactdocs.retrieval.ports.driven import (
     EmbeddingModels,

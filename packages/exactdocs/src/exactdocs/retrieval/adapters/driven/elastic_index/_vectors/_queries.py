@@ -13,12 +13,11 @@ from exactdocs.retrieval.adapters.driven.elastic_index._requests import (
     filters,
     text_query,
 )
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._modes import RRF_DEPTH, RRF_K
+from exactdocs.retrieval.constants._search_servers import (
     ELASTIC_DISTANCE_DECIMALS,
     ELASTIC_MAX_CANDIDATES,
     OPENSEARCH_BACKEND,
-    RRF_DEPTH,
-    RRF_K,
 )
 from exactdocs.retrieval.models import (
     BackendHit,

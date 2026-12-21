@@ -6,10 +6,7 @@ from http import HTTPStatus
 
 from exactdocs.retrieval.adapters.driven.elastic_index._cluster import Cluster
 from exactdocs.retrieval.adapters.driven.elastic_index._requests import doc_id, document, text_query
-from exactdocs.retrieval.constants import (
-    ELASTIC_PAGE,
-    ElasticFlavour,
-)
+from exactdocs.retrieval.constants._search_servers import ELASTIC_PAGE, ElasticFlavour
 from exactdocs.retrieval.models import (
     BackendHit,
     HeldVersion,

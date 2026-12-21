@@ -4,7 +4,7 @@ import asyncio
 import logging
 from dataclasses import dataclass, field
 
-from exactdocs.retrieval.constants import AGENT_STAGE, ANSWER_STAGE
+from exactdocs.retrieval.constants._agents import AGENT_STAGE, ANSWER_STAGE
 from exactdocs.retrieval.errors import AgentStoppedError
 from exactdocs.retrieval.models import (
     AgentBounds,

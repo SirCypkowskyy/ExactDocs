@@ -141,7 +141,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/azure_search_index.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/azure_search_index.py	extra-class	_Connection	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/azure_search_index.py	extra-class	_Service	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/azure_search_index.py	extra-class	_ThreadedCredential	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/azure_search_index.py	module-size	lines	1870
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/azure_search_index.py	module-size	lines	1868
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/chroma_index.py	class-helper	_every	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/chroma_index.py	class-helper	_http	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/chroma_index.py	class-helper	_persistent	1
@@ -222,7 +222,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	clas
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	extra-class	LanceDBSearchBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	extra-class	LanceDBStore	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	extra-class	LanceDBVectorBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	module-size	lines	873
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	module-size	lines	870
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.sqlite_fts.fts_match	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.sqlite_fts.fts_row	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_as_float	1
@@ -249,7 +249,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra-class	_FileEngine	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra-class	_HttpEngine	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra-class	_Options	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	module-size	lines	912
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	module-size	lines	909
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	class-helper	_run	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	class-helper	_sigmoid	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	extra-class	CrossEncoderModel	1
@@ -286,7 +286,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	ReadOnlySpendLedger	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	StaticPrices	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	StaticSearchers	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	module-size	lines	1607
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	module-size	lines	1606
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.memory._cosine_distance	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory_index.py	class-helper	_held	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory_index.py	class-helper	_score	1
@@ -339,7 +339,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/mongodb_index.py	extr
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/mongodb_index.py	extra-class	MongoSearchBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/mongodb_index.py	extra-class	MongoVectorBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/mongodb_index.py	extra-class	_Settings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/mongodb_index.py	module-size	lines	1168
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/mongodb_index.py	module-size	lines	1166
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/opensearch_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.elastic_index.Answer	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/opensearch_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.elastic_index.ElasticOptions	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/opensearch_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.elastic_index.ElasticSearchBackend	1
@@ -401,7 +401,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/qdrant_index.py	class
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/qdrant_index.py	class-helper	vector_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/qdrant_index.py	class-helper	words_vector	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/qdrant_index.py	extra-class	QdrantHybridVectorBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/qdrant_index.py	module-size	lines	566
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/qdrant_index.py	module-size	lines	565
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_any_of	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_distance	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_escape	1
@@ -433,7 +433,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	RedisSearchBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	RedisVectorBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	_Settings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	module-size	lines	955
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	module-size	lines	952
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_batches	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_budget_columns	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_cached_answer	1
@@ -549,7 +549,6 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	search_packing	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	extra-class	_UntrustedText	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	module-size	lines	564
-packages/exactdocs/src/exactdocs/retrieval/constants/__init__.py	module-size	lines	887	packages/exactdocs/src/exactdocs/retrieval/constants.py
 packages/exactdocs/src/exactdocs/retrieval/dtos/_indexes.py	documented-enum	VectorStoreStateOut.requirement	1	packages/exactdocs/src/exactdocs/retrieval/dtos.py
 packages/exactdocs/src/exactdocs/retrieval/dtos/_spending.py	documented-enum	ScopeUsageOut.scope	1	packages/exactdocs/src/exactdocs/retrieval/dtos.py
 packages/exactdocs/src/exactdocs/retrieval/errors/_chunks.py	wrong-declaration	MovedSection	1	packages/exactdocs/src/exactdocs/retrieval/errors.py

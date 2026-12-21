@@ -5,7 +5,7 @@ from typing import Self
 
 from pydantic import Field
 
-from exactdocs.retrieval.constants import EMBEDDING_INPUT_FORMAT, MAX_EMBEDDING_DIMENSIONS
+from exactdocs.retrieval.constants._indexes import EMBEDDING_INPUT_FORMAT, MAX_EMBEDDING_DIMENSIONS
 from exactdocs.retrieval.dtos._base import Dto
 from exactdocs.retrieval.models import EmbeddingSkip, EmbeddingSpace, SpaceState, VectorMetric
 from exactdocs_kernel import MAX_NAME
