@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._spending import (
     BUDGET_NOT_POSITIVE,
     BUDGET_WITHOUT_CEILING,
     SPEND_SCOPE_KINDS,

@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
-from exactdocs.retrieval.constants import QUERY_EMBEDDING_TIMEOUT, RRF_DEPTH
+from exactdocs.retrieval.constants._modes import QUERY_EMBEDDING_TIMEOUT, RRF_DEPTH
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
     EmbeddingSpace,

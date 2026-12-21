@@ -48,7 +48,7 @@ from weaviate.exceptions import (
     WeaviateGRPCUnavailableError,
 )
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._search_servers import (
     WEAVIATE_BACKEND,
     WEAVIATE_COLLECTION_NAME,
     WEAVIATE_DEFAULT_ALPHA,

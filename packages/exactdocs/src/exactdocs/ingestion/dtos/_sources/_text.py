@@ -2,10 +2,7 @@
 
 import unicodedata
 
-from exactdocs.ingestion.constants import (
-    FULL_SHA,
-    SHORT_SHA,
-)
+from exactdocs.ingestion.constants._sources import FULL_SHA, SHORT_SHA
 
 
 def source_ref(ref: str) -> str:

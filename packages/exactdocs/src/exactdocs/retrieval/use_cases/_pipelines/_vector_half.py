@@ -5,7 +5,8 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from exactdocs.retrieval.constants import FREE_PROFILE_KINDS, QUERY_EMBEDDING_TIMEOUT
+from exactdocs.retrieval.constants._modes import QUERY_EMBEDDING_TIMEOUT
+from exactdocs.retrieval.constants._spending import FREE_PROFILE_KINDS
 from exactdocs.retrieval.errors import (
     EmbeddingFailedError,
     InvalidVectorError,

@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from enum import StrEnum
 from typing import Literal
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._queries import (
     CHARS_PER_TOKEN,
     DEFAULT_QUERY_DOCS_TOKEN_BUDGET,
     RERANKED_QUERY_DOCS_TOKEN_BUDGET,

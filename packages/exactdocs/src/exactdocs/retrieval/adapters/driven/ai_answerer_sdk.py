@@ -35,7 +35,7 @@ from exactdocs.retrieval.adapters.driven.ai_explorer_sdk import (
     stopping_errors,
 )
 from exactdocs.retrieval.adapters.driven.harness_spend import agent_limits
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._agents import (
     AGENT_SEARCH_LIMIT,
     ANSWERER_INSTRUCTIONS,
     ANSWERER_TOOLS,

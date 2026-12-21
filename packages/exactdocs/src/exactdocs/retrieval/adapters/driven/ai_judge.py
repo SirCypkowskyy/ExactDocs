@@ -9,7 +9,7 @@ import importlib
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from exactdocs.retrieval.constants import JUDGE_SDK_MODULE
+from exactdocs.retrieval.constants._ai import JUDGE_SDK_MODULE
 from exactdocs.retrieval.models import JudgedCandidate, JudgeVerdict, LlmStep
 from exactdocs.retrieval.ports.driven import SpendLedger
 

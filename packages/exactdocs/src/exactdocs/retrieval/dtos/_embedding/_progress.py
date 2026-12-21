@@ -4,7 +4,8 @@ from datetime import datetime
 
 from pydantic import Field
 
-from exactdocs.retrieval.constants import ESTIMATE_NOTE, ESTIMATED_TOKENS_DESCRIPTION
+from exactdocs.retrieval.constants._queries import ESTIMATED_TOKENS_DESCRIPTION
+from exactdocs.retrieval.constants._spending import ESTIMATE_NOTE
 from exactdocs.retrieval.dtos._base import Dto
 from exactdocs.retrieval.models import SpaceState
 
