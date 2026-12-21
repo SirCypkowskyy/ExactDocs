@@ -4,11 +4,10 @@ It does not pick adapters itself; the composition root (``exactdocs.bootstrap``)
 together with the job kinds it supports. ``import_job`` builds the import's handler and hook.
 """
 
-from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
 from types import MappingProxyType
-from typing import Never, Self
+from typing import Self
 
 from exactdocs.ingestion.constants import (
     DEFAULT_GRACE_SECONDS,
@@ -18,23 +17,18 @@ from exactdocs.ingestion.constants import (
     DEFAULT_MAX_IMAGES_BYTES,
     DEFAULT_MAX_IMPORT_BYTES,
 )
-from exactdocs.ingestion.errors import GitNotInstalledError
-from exactdocs.ingestion.kinds import EMBED_AFTER_KINDS, LIBRARY_KINDS, JobKind
-from exactdocs.ingestion.models import (
-    Access,
-    AutoSync,
-    ChunkingConfig,
-    Credential,
-    GitRename,
-    ImportedRef,
-    Job,
-    KnownLibrary,
-    PathSelection,
-    Person,
-    TagRule,
-    Webhook,
-    WebhookDelivery,
-)
+from exactdocs.ingestion.kinds import LIBRARY_KINDS, JobKind
+from exactdocs.ingestion.module._absent._inline_steps import InlineSteps
+from exactdocs.ingestion.module._absent._stores._no_credentials import NoCredentials
+from exactdocs.ingestion.module._defaults import no_person, open_access
+from exactdocs.ingestion.module._fallbacks import Fallbacks
+from exactdocs.ingestion.module._jobs import Jobs
+from exactdocs.ingestion.module._library_contents import LibraryContents
+from exactdocs.ingestion.module._library_edits import LibraryEdits
+from exactdocs.ingestion.module._repositories import Repositories
+from exactdocs.ingestion.module._scheduling import Scheduling
+from exactdocs.ingestion.module._sources import Sources
+from exactdocs.ingestion.module._webhooks import Webhooks
 from exactdocs.ingestion.ports.driven import (
     AccessPolicy,
     AutoSyncStore,
@@ -113,513 +107,15 @@ from exactdocs.ingestion.ports.driving import (
     UpdateLibrarySettings,
 )
 from exactdocs.ingestion.use_cases import (
-    AddLibraryUseCase,
-    AddVersionUseCase,
-    ApplySourcesUseCase,
-    AutoImports,
-    CancelJobUseCase,
-    CheckRepositoryUseCase,
     CollectGarbageUseCase,
-    DisableAutoSyncUseCase,
-    DisableWebhookUseCase,
     DiscardInterruptedImportUseCase,
-    EmbedAfterJob,
-    EmbeddingQueue,
-    EmbedVersionUseCase,
-    EnqueueJobUseCase,
-    GetAutoSyncUseCase,
-    GetJobStatsUseCase,
-    GetJobUseCase,
-    GetLibraryAccessUseCase,
-    GetWebhookUseCase,
     ImportVersionUseCase,
-    ListJobsUseCase,
-    ListLatestJobsUseCase,
-    ListLibrariesInSyncStatesUseCase,
-    ListLibraryJobsUseCase,
-    ListRepositoryRefsUseCase,
-    PlanSourcesUseCase,
-    PreviewRepositoryUseCase,
-    PushJobUseCase,
-    QueueEmbeddingUseCase,
-    ReceiveWebhookUseCase,
     RechunkLibraryUseCase,
-    RecoverJobsUseCase,
-    ReimportVersionUseCase,
-    RemoveLibraryUseCase,
-    RemoveVersionUseCase,
     ReprocessLibraryUseCase,
     RetagLibraryUseCase,
-    RunJobUseCase,
-    RunNextJobUseCase,
-    RunScheduledChecksUseCase,
-    SetAutoSyncUseCase,
-    SetWebhookUseCase,
-    SourcesReader,
     StopOnCancel,
-    SubmitQueuedJobsUseCase,
-    SwitchScheduleUseCase,
-    SyncLibraryUseCase,
-    TagArticleUseCase,
-    TagLocks,
-    UpdateLibrarySettingsUseCase,
 )
-from exactdocs_kernel import Clock, NotFoundError
-
-
-class EveryoneMayDoAnything:
-    """The default ``access`` of ``build``: no roles, as in a local process the owner runs."""
-
-    async def can_create(self, library: str | None = None) -> bool:
-        """Allow creation by internal callers.
-
-        Args:
-            library: The proposed ID, if known.
-
-        Returns:
-            Always True.
-        """
-        del library
-        return True
-
-    async def allows(self, library: str, access: Access) -> bool:
-        """Allow everything.
-
-        Args:
-            library: The library.
-            access: The role the action needs.
-
-        Returns:
-            Always ``True``.
-        """
-        del library, access
-        return True
-
-    async def readable(self, libraries: Collection[str]) -> frozenset[str]:
-        """Allow reading every library.
-
-        Args:
-            libraries: Library IDs.
-
-        Returns:
-            All of them, lower-case.
-        """
-        return frozenset(library.casefold() for library in libraries)
-
-    async def set_private(self, library: str, *, private: bool) -> None:
-        """Note nothing: without roles, no rule reaches a library.
-
-        Args:
-            library: The library ID.
-            private: Whether it is private.
-        """
-        del library, private
-
-
-open_access = EveryoneMayDoAnything()
-
-
-class NoLibrarySources:
-    """The default ``sources`` of ``build``: no library is known, so no version can be added."""
-
-    async def get(self, library: str) -> Never:
-        """Refuse: no library is known.
-
-        Args:
-            library: The library ID.
-
-        Raises:
-            NotFoundError: Always.
-        """
-        message = f"library {library!r} not found"
-        raise NotFoundError(message)
-
-    async def imported_versions(self, library: str) -> list[ImportedRef]:
-        """Refuse: no library is known.
-
-        Args:
-            library: The library ID.
-
-        Returns:
-            Never: ``get`` raises ``NotFoundError``.
-        """
-        await self.get(library)
-        return []
-
-    async def renames_of(self, library: str, ref: str) -> list[GitRename]:
-        """Know no renames.
-
-        Args:
-            library: The library ID.
-            ref: The version's ref.
-
-        Returns:
-            No renames.
-        """
-        del library, ref
-        return []
-
-
-class InlineSteps:
-    """``Checkpoints`` that only run each step: for work done inside another durable step."""
-
-    async def step[T](self, name: str, run: Callable[[], Awaitable[T]], /) -> T:
-        """Run the step; nothing is recorded.
-
-        Args:
-            name: The step's name.
-            run: Runs the step.
-
-        Returns:
-            What ``run`` returned.
-        """
-        del name
-        return await run()
-
-
-class NoSettings:
-    """The default ``settings`` of ``build``: no library is known, so none can be edited."""
-
-    async def save(
-        self,
-        library: str,
-        selection: PathSelection,
-        tag_rules: Sequence[TagRule],
-        chunking: ChunkingConfig,
-    ) -> None:
-        """Refuse: no library is known.
-
-        Args:
-            library: The library ID.
-            selection: The paths to import.
-            tag_rules: Tags given to articles by path.
-            chunking: How articles are cut into chunks.
-
-        Raises:
-            NotFoundError: Always.
-        """
-        del selection, tag_rules, chunking
-        message = f"library {library!r} not found"
-        raise NotFoundError(message)
-
-
-class NoTexts:
-    """The default ``texts`` of ``build``: no library is known, so none can be edited."""
-
-    async def save(self, library: str, *, title: str | None, description: str | None) -> None:
-        """Refuse: no library is known.
-
-        Args:
-            library: The library ID.
-            title: The new title.
-            description: The new description.
-
-        Raises:
-            NotFoundError: Always.
-        """
-        del title, description
-        message = f"library {library!r} not found"
-        raise NotFoundError(message)
-
-
-class NoManualTags:
-    """The default ``manual_tags`` of ``build``: no library is known, so none can be tagged."""
-
-    async def set_tags(self, library: str, path: str, tags: Sequence[str]) -> Never:
-        """Refuse: no library is known.
-
-        Args:
-            library: The library ID.
-            path: The article's path.
-            tags: The manual tags.
-
-        Raises:
-            NotFoundError: Always.
-        """
-        del path, tags
-        message = f"library {library!r} not found"
-        raise NotFoundError(message)
-
-
-class NoTree:
-    """The default ``tree`` of ``build``: no git to list a commit with.
-
-    (Not ``MissingGit``: the core does not import adapters.)
-    """
-
-    async def list_files(self, repository: object, commit_sha: str, **_: object) -> Never:
-        """Refuse: there is no git.
-
-        Args:
-            repository: The repository.
-            commit_sha: The commit.
-            **_: The port's other arguments.
-
-        Raises:
-            GitNotInstalledError: Always.
-        """
-        del repository, commit_sha
-        raise GitNotInstalledError
-
-    async def read_file(self, repository: object, commit_sha: str, path: str, **_: object) -> Never:
-        """Refuse: there is no git.
-
-        Args:
-            repository: The repository.
-            commit_sha: The commit.
-            path: The file's name.
-            **_: The port's other arguments.
-
-        Raises:
-            GitNotInstalledError: Always.
-        """
-        del repository, commit_sha, path
-        raise GitNotInstalledError
-
-
-class NoCredentials:
-    """The default ``vault`` of ``build``: nothing is kept, so only public repositories work."""
-
-    async def save(self, library: str, scope: str, credential: Credential) -> None:
-        """Keep nothing.
-
-        Args:
-            library: The library ID.
-            scope: Where the credential may be offered.
-            credential: The token or deploy key.
-        """
-        del library, scope, credential
-
-    async def load(self, library: str, scope: str) -> Credential | None:
-        """Find nothing.
-
-        Args:
-            library: The library ID.
-            scope: The library's credential scope.
-
-        Returns:
-            Always ``None``: no library has a credential.
-        """
-        del library, scope
-        return None
-
-    async def delete(self, library: str) -> None:
-        """Forget nothing: nothing is kept.
-
-        Args:
-            library: The library ID.
-        """
-        del library
-
-    async def has(self, library: str) -> bool:
-        """Tell that the library has no credential.
-
-        Args:
-            library: The library ID.
-
-        Returns:
-            Always False.
-        """
-        del library
-        return False
-
-
-class NoAutoSyncs:
-    """The default ``auto_syncs`` of ``build``: nothing is kept, so no library is checked."""
-
-    async def get(self, library: str) -> AutoSync | None:
-        """Find nothing.
-
-        Args:
-            library: The library ID.
-
-        Returns:
-            Always ``None``: no library is checked on its own.
-        """
-        del library
-        return None
-
-    async def save(self, auto_sync: AutoSync) -> None:
-        """Keep nothing.
-
-        Args:
-            auto_sync: The schedule.
-        """
-        del auto_sync
-
-    async def delete(self, library: str) -> None:
-        """Forget nothing: nothing is kept.
-
-        Args:
-            library: The library ID.
-        """
-        del library
-
-    async def list_all(self) -> list[AutoSync]:
-        """List no schedule.
-
-        Returns:
-            No schedules.
-        """
-        return []
-
-    async def record_check(self, read: AutoSync, checked: AutoSync) -> bool:
-        """Store nothing.
-
-        Args:
-            read: The schedule as the check read it.
-            checked: The same schedule with the check's result.
-
-        Returns:
-            Always False: no schedule is stored.
-        """
-        del read, checked
-        return False
-
-
-class NoKnownLibraries:
-    """The default ``known_libraries`` of ``build``: no library is known."""
-
-    async def all(self) -> list[KnownLibrary]:
-        """List no library.
-
-        Returns:
-            Nothing.
-        """
-        return []
-
-
-class NoWebhooks:
-    """The default ``webhooks`` of ``build``: no library has a secret, so every delivery fails."""
-
-    async def save(self, webhook: Webhook) -> None:
-        """Refuse: without a store a secret would be shown that never works.
-
-        Args:
-            webhook: The webhook.
-
-        Raises:
-            NotImplementedError: Always.
-        """
-        del webhook
-        message = "no webhook store was given to IngestionModule.build"
-        raise NotImplementedError(message)
-
-    async def get(self, library: str) -> Webhook | None:
-        """Find nothing.
-
-        Args:
-            library: The library ID.
-
-        Returns:
-            Always ``None``.
-        """
-        del library
-        return None
-
-    async def created_at(self, library: str) -> datetime | None:
-        """Find nothing.
-
-        Args:
-            library: The library ID.
-
-        Returns:
-            Always ``None``.
-        """
-        del library
-        return None
-
-    async def delete(self, library: str) -> None:
-        """Forget nothing: nothing is kept.
-
-        Args:
-            library: The library ID.
-        """
-        del library
-
-
-class NoDeliveries:
-    """The default ``webhook_deliveries`` of ``build``: nothing is remembered."""
-
-    async def record(self, delivery: WebhookDelivery, *, prune_before: datetime) -> bool:
-        """Remember nothing: every delivery is new.
-
-        Args:
-            delivery: The delivery.
-            prune_before: Unused.
-
-        Returns:
-            Always True.
-        """
-        del delivery, prune_before
-        return True
-
-    async def forget(self, delivery: WebhookDelivery) -> None:
-        """Forget nothing.
-
-        Args:
-            delivery: The delivery.
-        """
-        del delivery
-
-    async def delete_for(self, library: str) -> None:
-        """Forget nothing.
-
-        Args:
-            library: The library ID.
-        """
-        del library
-
-
-def wrapped(
-    kind: JobKind,
-    handler: JobHandler,
-    wrap_handler: Callable[[JobKind, JobHandler], JobHandler] | None,
-) -> JobHandler:
-    """Wrap a handler built inside ``build``, as ``build``'s ``wrap_handler`` says.
-
-    Args:
-        kind: The handler's job kind.
-        handler: The handler, as built.
-        wrap_handler: Wraps it, given its kind; None: it runs as built.
-
-    Returns:
-        The handler to register for ``kind``.
-    """
-    return handler if wrap_handler is None else wrap_handler(kind, handler)
-
-
-class NoSwitch:
-    """The default ``schedule_switch`` of ``build``: no tick to turn on or off."""
-
-    async def turn(self, *, on: bool) -> None:
-        """Do nothing: there is no tick.
-
-        Args:
-            on: Whether the tick should run.
-        """
-        del on
-
-
-async def no_person() -> Person | None:
-    """The default ``requester`` of ``build``: no person asks (a local process, a test).
-
-    Returns:
-        ``None``.
-    """
-    return None
-
-
-class NoRunner:
-    """The default ``runner`` of ``build``: jobs wait in the repository for ``RunNextJob``."""
-
-    async def submit(self, job: Job) -> None:
-        """Do nothing: the job waits in the repository.
-
-        Args:
-            job: The queued job.
-        """
-        del job
+from exactdocs_kernel import Clock
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -786,224 +282,112 @@ class IngestionModule:
         if settings is not None and not handlers.keys() >= LIBRARY_KINDS:
             message = "settings needs the reprocess, rechunk and retag handlers of import_job"
             raise TypeError(message)
-        runner = runner or NoRunner()
-        # The `push` handler needs the use cases built over `enqueue_job`: added below, to this
-        # same mapping, which `enqueue_job` and the runners read when a job comes.
-        kinds: dict[JobKind, JobHandler] = dict(handlers)
-        embedding = None
-        if embedder is not None:
-            embedding = EmbeddingQueue(jobs=jobs, runner=runner, clock=clock, embedder=embedder)
-            kinds = {
-                **{
-                    kind: EmbedAfterJob(inner=handler, queue=embedding)
-                    if kind in EMBED_AFTER_KINDS
-                    else handler
-                    for kind, handler in kinds.items()
-                },
-                JobKind.EMBED: EmbedVersionUseCase(
-                    embedder=embedder,
-                    queue=embedding,
-                    # A cancelled job stops before its next batch; the batches done are kept.
-                    checkpoints=StopOnCancel(inner=checkpoints or InlineSteps()),
-                ),
-            }
-        enqueue_job = EnqueueJobUseCase(
-            jobs=jobs, clock=clock, handlers=kinds, runner=runner, requester=requester
-        )
-        sources = sources or NoLibrarySources()
-        vault = vault or NoCredentials()
-        schedules = auto_syncs or NoAutoSyncs()
-        switch = schedule_switch or NoSwitch()
-        remove_version = RemoveVersionUseCase(
-            jobs=jobs, removals=removals, index=index, enqueue_job=enqueue_job, access=access
-        )
-        sync_library = SyncLibraryUseCase(
-            remote=remote,
+        shared = Fallbacks.build(
             sources=sources,
+            vault=vault,
+            auto_syncs=auto_syncs,
+            schedule_switch=schedule_switch,
+            runner=runner,
+            webhooks=webhooks,
+            deliveries=webhook_deliveries,
+        )
+        queue = Jobs.build(
+            jobs=jobs,
+            clock=clock,
+            fallbacks=shared,
+            handlers=handlers,
+            hooks=recovery_hooks,
+            requester=requester,
+            embedder=embedder,
+            checkpoints=checkpoints,
+            access=access,
+        )
+        enqueue_job = queue.running.enqueue_job
+        edits = LibraryEdits.build(
+            remote=remote,
+            fallbacks=shared,
             jobs=jobs,
             clock=clock,
             enqueue_job=enqueue_job,
-            vault=vault,
             access=access,
             requester=requester,
-        )
-        add_library = AddLibraryUseCase(
-            access=access,
-            remote=remote,
-            library_ids=creation_library_ids or library_ids,
+            library_ids=library_ids,
+            creation_library_ids=creation_library_ids,
             libraries=libraries,
-            enqueue_job=enqueue_job,
-            vault=vault,
             tree=tree,
+            settings=settings,
+            settings_locks=settings_locks,
         )
-        remove_library = RemoveLibraryUseCase(
+        contents = LibraryContents.build(
             jobs=jobs,
             removals=removals,
             index=index,
             enqueue_job=enqueue_job,
-            vault=vault,
-            schedules=schedules,
-            switch=switch,
-            webhooks=webhooks or NoWebhooks(),
-            deliveries=webhook_deliveries or NoDeliveries(),
+            fallbacks=shared,
             access=access,
+            manual_tags=manual_tags,
+            tag_locks=tag_locks,
         )
-
-        def settings_writers() -> tuple[UpdateLibrarySettingsUseCase, AddVersionUseCase]:
-            """Keep edits and retries under one lock, local to this process by default.
-
-            Returns:
-                The two writers sharing the same settings store and per-library locks.
-            """
-            store = settings or NoSettings()
-            locks = settings_locks or TagLocks()
-            return (
-                UpdateLibrarySettingsUseCase(
-                    sources=sources,
-                    settings=store,
-                    jobs=jobs,
-                    enqueue_job=enqueue_job,
-                    locks=locks,
-                    access=access,
-                ),
-                AddVersionUseCase(
-                    settings=store,
-                    locks=locks,
-                    remote=remote,
-                    sources=sources,
-                    jobs=jobs,
-                    enqueue_job=enqueue_job,
-                    vault=vault,
-                    access=access,
-                ),
-            )
-
-        update_library_settings, add_version = settings_writers()
-        kinds[JobKind.PUSH] = wrapped(
-            JobKind.PUSH,
-            PushJobUseCase(
-                sync_library=sync_library,
-                sources=sources,
-                remote=remote,
-                vault=vault,
-                schedules=schedules,
-                auto_imports=AutoImports(
-                    sources=sources,
-                    jobs=jobs,
-                    clock=clock,
-                    enqueue_job=enqueue_job,
-                    remove_version=remove_version,
-                ),
-            ),
-            wrap_handler,
+        scheduling = Scheduling.build(
+            fallbacks=shared,
+            remote=remote,
+            jobs=jobs,
+            clock=clock,
+            enqueue_job=enqueue_job,
+            access=access,
+            sync_library=edits.sync_library,
+            remove_version=contents.remove_version,
+            wrap_handler=wrap_handler,
+        )
+        queue.handlers[JobKind.PUSH] = scheduling.push
+        repositories = Repositories.build(remote=remote, library_ids=library_ids, tree=tree)
+        hooks = Webhooks.build(fallbacks=shared, clock=clock, enqueue_job=enqueue_job)
+        files = Sources.build(
+            known_libraries=known_libraries,
+            fallbacks=shared,
+            jobs=jobs,
+            texts=texts,
+            edits=edits,
+            contents=contents,
+            scheduling=scheduling,
         )
         return cls(
-            add_library=add_library,
-            add_version=add_version,
-            apply_sources=ApplySourcesUseCase(
-                reader=SourcesReader(
-                    known=known_libraries or NoKnownLibraries(),
-                    sources=sources,
-                    jobs=jobs,
-                    schedules=schedules,
-                ),
-                add_library=add_library,
-                add_version=add_version,
-                update_library_settings=update_library_settings,
-                set_auto_sync=SetAutoSyncUseCase(
-                    sources=sources, schedules=schedules, switch=switch, access=access
-                ),
-                disable_auto_sync=DisableAutoSyncUseCase(
-                    sources=sources, schedules=schedules, switch=switch, access=access
-                ),
-                remove_version=remove_version,
-                remove_library=remove_library,
-                texts=texts or NoTexts(),
-            ),
-            cancel_job=CancelJobUseCase(jobs=jobs, clock=clock, access=access),
-            check_repository=CheckRepositoryUseCase(remote=remote, library_ids=library_ids),
-            disable_auto_sync=DisableAutoSyncUseCase(
-                sources=sources, schedules=schedules, switch=switch, access=access
-            ),
-            disable_webhook=DisableWebhookUseCase(
-                sources=sources, webhooks=webhooks or NoWebhooks()
-            ),
+            add_library=edits.add_library,
+            add_version=edits.add_version,
+            apply_sources=files.apply_sources,
+            cancel_job=queue.reads.cancel_job,
+            check_repository=repositories.check_repository,
+            disable_auto_sync=scheduling.disable_auto_sync,
+            disable_webhook=hooks.disable_webhook,
             enqueue_job=enqueue_job,
-            get_auto_sync=GetAutoSyncUseCase(sources=sources, schedules=schedules, access=access),
-            get_job=GetJobUseCase(jobs=jobs, access=access),
-            get_job_stats=GetJobStatsUseCase(jobs=jobs, clock=clock),
-            get_library_access=GetLibraryAccessUseCase(
-                vault=vault, library_ids=library_ids, access=access
-            ),
-            get_webhook=GetWebhookUseCase(sources=sources, webhooks=webhooks or NoWebhooks()),
-            list_latest_jobs=ListLatestJobsUseCase(jobs=jobs, access=access),
-            list_jobs=ListJobsUseCase(jobs=jobs, access=access),
-            list_libraries_in_sync_states=ListLibrariesInSyncStatesUseCase(
-                jobs=jobs, access=access
-            ),
-            list_library_jobs=ListLibraryJobsUseCase(jobs=jobs, access=access),
-            list_repository_refs=ListRepositoryRefsUseCase(remote=remote),
-            plan_sources=PlanSourcesUseCase(
-                reader=SourcesReader(
-                    known=known_libraries or NoKnownLibraries(),
-                    sources=sources,
-                    jobs=jobs,
-                    schedules=schedules,
-                )
-            ),
-            preview_repository=PreviewRepositoryUseCase(remote=remote, tree=tree or NoTree()),
-            queue_embedding=QueueEmbeddingUseCase(queue=embedding),
-            receive_webhook=ReceiveWebhookUseCase(
-                webhooks=webhooks or NoWebhooks(),
-                deliveries=webhook_deliveries or NoDeliveries(),
-                sources=sources,
-                schedules=schedules,
-                enqueue_job=enqueue_job,
-                clock=clock,
-            ),
-            recover_jobs=RecoverJobsUseCase(
-                jobs=jobs, clock=clock, hooks=recovery_hooks, runner=runner
-            ),
-            reimport_version=ReimportVersionUseCase(
-                remote=remote,
-                sources=sources,
-                jobs=jobs,
-                enqueue_job=enqueue_job,
-                vault=vault,
-                access=access,
-            ),
-            remove_library=remove_library,
-            remove_version=remove_version,
-            run_job=RunJobUseCase(jobs=jobs, clock=clock, handlers=kinds, hooks=recovery_hooks),
-            run_next_job=RunNextJobUseCase(jobs=jobs, clock=clock, handlers=kinds),
-            run_scheduled_checks=RunScheduledChecksUseCase(
-                schedules=schedules,
-                sources=sources,
-                remote=remote,
-                vault=vault,
-                jobs=jobs,
-                clock=clock,
-                enqueue_job=enqueue_job,
-                sync_library=sync_library,
-                remove_version=remove_version,
-                switch=switch,
-            ),
-            set_auto_sync=SetAutoSyncUseCase(
-                sources=sources, schedules=schedules, switch=switch, access=access
-            ),
-            set_webhook=SetWebhookUseCase(
-                sources=sources, webhooks=webhooks or NoWebhooks(), clock=clock
-            ),
-            submit_queued_jobs=SubmitQueuedJobsUseCase(jobs=jobs, runner=runner),
-            switch_schedule=SwitchScheduleUseCase(schedules=schedules, switch=switch),
-            sync_library=sync_library,
-            tag_article=TagArticleUseCase(
-                tags=manual_tags or NoManualTags(),
-                index=index,
-                locks=tag_locks or TagLocks(),
-                access=access,
-            ),
-            update_library_settings=update_library_settings,
+            get_auto_sync=scheduling.get_auto_sync,
+            get_job=queue.reads.get_job,
+            get_job_stats=queue.reads.get_job_stats,
+            get_library_access=edits.get_library_access,
+            get_webhook=hooks.get_webhook,
+            list_latest_jobs=queue.reads.list_latest_jobs,
+            list_jobs=queue.reads.list_jobs,
+            list_libraries_in_sync_states=queue.reads.list_libraries_in_sync_states,
+            list_library_jobs=queue.reads.list_library_jobs,
+            list_repository_refs=repositories.list_repository_refs,
+            plan_sources=files.plan_sources,
+            preview_repository=repositories.preview_repository,
+            queue_embedding=queue.embedding.queue_embedding,
+            receive_webhook=hooks.receive_webhook,
+            recover_jobs=queue.running.recover_jobs,
+            reimport_version=edits.reimport_version,
+            remove_library=contents.remove_library,
+            remove_version=contents.remove_version,
+            run_job=queue.running.run_job,
+            run_next_job=queue.running.run_next_job,
+            run_scheduled_checks=scheduling.run_scheduled_checks,
+            set_auto_sync=scheduling.set_auto_sync,
+            set_webhook=hooks.set_webhook,
+            submit_queued_jobs=queue.running.submit_queued_jobs,
+            switch_schedule=scheduling.switch_schedule,
+            sync_library=edits.sync_library,
+            tag_article=contents.tag_article,
+            update_library_settings=edits.update_library_settings,
         )
 
 

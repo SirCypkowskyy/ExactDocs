@@ -295,27 +295,10 @@ packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	wrong-declaration	
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	wrong-declaration	_SvgReader	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	builder-inputs	IngestionModule.build	14
 packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	builder-inputs	import_job	6
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	builder-tuple	IngestionModule.build.settings_writers	1
 packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	builder-tuple	import_job	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	class-helper	_no_person	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	class-helper	_wrapped	1
 packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	class-helper	collect_job	1
 packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	class-helper	import_job	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	extra-class	IngestionModule	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	extra-class	_InlineSteps	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	extra-class	_NoAutoSyncs	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	extra-class	_NoCredentials	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	extra-class	_NoDeliveries	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	extra-class	_NoKnownLibraries	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	extra-class	_NoLibrarySources	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	extra-class	_NoManualTags	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	extra-class	_NoRunner	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	extra-class	_NoSettings	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	extra-class	_NoSwitch	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	extra-class	_NoTexts	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	extra-class	_NoTree	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	extra-class	_NoWebhooks	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	module-size	lines	846
+packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	module-size	lines	230
 packages/exactdocs/src/exactdocs/ingestion/ports/driven.py	module-size	lines	1263
 packages/exactdocs/src/exactdocs/ingestion/ports/driving.py	module-size	lines	420
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_activate	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
