@@ -294,6 +294,19 @@ async def test_the_mode_argument_lists_each_mode_the_instance_can_run_on_a_line(
     ]
 
 
+async def test_the_mode_argument_accepts_every_mode_and_describes_the_ones_on_offer(
+    container: Container,
+) -> None:
+    # A library's own AI settings may add a mode the instance's roles leave out, so the schema
+    # lists every mode while the description names those on offer (bm25 alone here).
+    async with container.running(), Client(build_mcp(container)) as mcp:
+        (search,) = [tool for tool in await mcp.list_tools() if tool.name == "search_docs"]
+    text, null = search.input_schema["properties"]["mode"]["anyOf"]
+
+    assert text["enum"] == [mode.value for mode in RetrievalMode]
+    assert null == {"type": "null"}
+
+
 def test_every_mode_has_its_one_line() -> None:
     assert set(MODE_SUMMARIES) == {mode.value for mode in RetrievalMode}
     assert all("\n" not in line for line in MODE_SUMMARIES.values())

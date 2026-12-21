@@ -5,17 +5,18 @@ from collections.abc import Mapping
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from exactdocs.bootstrap._wire.ingestion._markup import markup_readers
+from exactdocs.bootstrap._wire.ingestion._webhooks import webhook_stores
 from exactdocs.bootstrap.access.caller import current_person
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
 from exactdocs.bootstrap.connections import CatalogAndRetrievalForIngestion
 from exactdocs.bootstrap.errors import StartupError
-from exactdocs.bootstrap.secrets.constants import CREDENTIALS_KEY_PURPOSE, WEBHOOK_SECRETS_PURPOSE
+from exactdocs.bootstrap.secrets.constants import CREDENTIALS_KEY_PURPOSE
 from exactdocs.bootstrap.secrets.instance import secret_box
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import is_postgres
 from exactdocs.bootstrap.telemetry.setup import traced_job, traced_jobs
 from exactdocs.catalog import CatalogModule
-from exactdocs.ingestion import IngestionModule, TagLocks, collect_job, import_job
+from exactdocs.ingestion import ImportLimits, IngestionModule, TagLocks, collect_job, import_job
 from exactdocs.ingestion.adapters.driven.dbos import (
     DbosCheckpoints,
     DbosJobQueue,
@@ -27,8 +28,6 @@ from exactdocs.ingestion.adapters.driven.sqlite import (
     SqliteAutoSyncStore,
     SqliteCredentialVault,
     SqliteJobRepository,
-    SqliteWebhookDeliveries,
-    SqliteWebhookSecrets,
 )
 from exactdocs.ingestion.constants import SCHEDULE
 from exactdocs.ingestion.kinds import JobKind
@@ -97,14 +96,16 @@ def _imports(
         versions=providers.catalog.versions,
         index=providers.retrieval.index,
         vault=vault,
-        max_article_bytes=settings.max_article_bytes,
-        max_import_bytes=settings.max_import_bytes,
+        limits=ImportLimits(
+            max_article_bytes=settings.max_article_bytes,
+            max_import_bytes=settings.max_import_bytes,
+            max_image_bytes=settings.max_image_bytes,
+            max_images_bytes=settings.max_images_bytes,
+            batch_files=settings.import_batch_files,
+        ),
         renames=renames,
         stored=providers.catalog.stored,
-        max_image_bytes=settings.max_image_bytes,
-        max_images_bytes=settings.max_images_bytes,
         checkpoints=DbosCheckpoints(),
-        batch_files=settings.import_batch_files,
         markup=markup_readers(),
         tag_locks=tag_locks,
         imported_tags=providers.catalog.imported_tags,
@@ -188,10 +189,7 @@ def build_ingestion(
         embedder=providers.retrieval.embedder,
         checkpoints=DbosCheckpoints(),
         known_libraries=providers.catalog.known_libraries,
-        webhooks=SqliteWebhookSecrets(
-            engine=engine, box=secret_box(settings, WEBHOOK_SECRETS_PURPOSE)
-        ),
-        webhook_deliveries=SqliteWebhookDeliveries(engine=engine),
+        webhooks=webhook_stores(settings, engine),
         wrap_handler=traced_job(settings),  # the `push` handler, built inside the module
         access=access,
         requester=current_person,
