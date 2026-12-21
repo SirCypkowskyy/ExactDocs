@@ -40,8 +40,8 @@ def is_text(annotation: ast.expr | None, aliases: Iterable[str]) -> bool:
             return is_text(left, aliases) or is_text(right, aliases)
         case ast.Subscript(value=outer, slice=inner):
             items = inner.elts if isinstance(inner, ast.Tuple) else [inner]
-            if name_of(outer) in TEXT_WRAPPERS:
-                return is_text(items[0], aliases)
+            if name_of(outer) in TEXT_WRAPPERS:  # ``Optional[()]`` wraps nothing
+                return bool(items) and is_text(items[0], aliases)
             return name_of(outer) in TEXT_COLLECTIONS and any(is_text(i, aliases) for i in items)
         case _:
             return False
