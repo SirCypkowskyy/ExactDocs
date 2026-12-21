@@ -1,8 +1,8 @@
 packages/exactdocs/src/exactdocs/bootstrap/__init__.py	misplaced-constant	message	1
 packages/exactdocs/src/exactdocs/bootstrap/_wire/executors.py	class-helper	_release	1
 packages/exactdocs/src/exactdocs/bootstrap/_wire/executors.py	class-helper	_slot	1
-packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py	builder-origins	build_ingestion	7
-packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py	builder-tuple	_imports	1
+packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion/_pipeline.py	builder-origins	build_ingestion	6	packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py
+packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion/_pipeline.py	builder-tuple	_imports	1	packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py
 packages/exactdocs/src/exactdocs/bootstrap/access/caller.py	builder-tuple	bind_caller	1
 packages/exactdocs/src/exactdocs/bootstrap/access/caller.py	single-importer	bind_caller	1
 packages/exactdocs/src/exactdocs/bootstrap/access/caller.py	single-importer	current_person	1
