@@ -12,7 +12,7 @@ from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
 from exactdocs.retrieval.adapters.driven.memory import _cosine_distance
-from exactdocs.retrieval.constants import MEMORY_BACKEND
+from exactdocs.retrieval.constants._external import MEMORY_BACKEND
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
     BackendHit,

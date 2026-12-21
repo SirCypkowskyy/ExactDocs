@@ -3,10 +3,10 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._modes import QUERY_DOCS
+from exactdocs.retrieval.constants._queries import (
     CHARS_PER_TOKEN,
     FOOTER_CHARS,
-    QUERY_DOCS,
     QUERY_DOCS_CANDIDATES,
     RULE_FRAMING_CHARS,
     RULES_FRAMING_CHARS,

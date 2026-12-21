@@ -1,6 +1,6 @@
 """How much text a search response carries."""
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._queries import (
     POINTER_TEXT,
     SECTION_FRAMING_CHARS,
     WHOLE_FIRST_CHUNK_TOKEN_CAP,

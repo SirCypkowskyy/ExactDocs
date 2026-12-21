@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import replace
 
-from exactdocs.retrieval.constants import RRF_DEPTH
+from exactdocs.retrieval.constants._modes import RRF_DEPTH
 from exactdocs.retrieval.models import (
     AiCaller,
     FallbackReason,

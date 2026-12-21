@@ -5,19 +5,17 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import Self
 
-from exactdocs.ingestion.constants import (
-    ANY,
-    ARTICLE_SUFFIXES,
-    EXPLICIT_SUFFIXES,
-    GLOB_CHARS,
-    ONE,
-)
 from exactdocs.ingestion.constants._models import (
     _MAX_PATH,
     _MAX_PATTERN,
     _MAX_PATTERNS,
     _MAX_SEGMENT,
+    ANY,
+    ARTICLE_SUFFIXES,
+    GLOB_CHARS,
+    ONE,
 )
+from exactdocs.ingestion.constants._restructuredtext import EXPLICIT_SUFFIXES
 from exactdocs.ingestion.errors import (
     InvalidPathPatternError,
     PatternProblem,

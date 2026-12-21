@@ -3,7 +3,7 @@
 import asyncio
 from dataclasses import dataclass, field
 
-from exactdocs.retrieval.constants import DEFAULT_EMBEDDING_BATCH, NO_VECTOR_STORE
+from exactdocs.retrieval.constants._spending import DEFAULT_EMBEDDING_BATCH, NO_VECTOR_STORE
 from exactdocs.retrieval.errors import ProviderUnsupportedError, VectorStoreUnavailableError
 from exactdocs.retrieval.models import EmbeddingSpace, ManifestStatus
 from exactdocs.retrieval.ports.driven import (

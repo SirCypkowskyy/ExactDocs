@@ -16,13 +16,13 @@ from functools import partial
 from itertools import batched
 from typing import Protocol
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._ai import (
     LOCAL_EMBEDDING_BATCH,
     LOCAL_MODEL_ERRORS,
     LOCAL_QUERY_INSTRUCTIONS,
     LOCAL_RERANK_BATCH,
-    MAX_EMBEDDING_ERROR,
 )
+from exactdocs.retrieval.constants._spending import MAX_EMBEDDING_ERROR
 from exactdocs.retrieval.errors import (
     EmbeddingFailedError,
     ProviderUnsupportedError,

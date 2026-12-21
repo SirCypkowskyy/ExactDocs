@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from exactdocs.retrieval.constants import MAX_JUSTIFICATION_CHARS, READ_BEFORE_STOP
+from exactdocs.retrieval.constants._agents import MAX_JUSTIFICATION_CHARS, READ_BEFORE_STOP
 from exactdocs.retrieval.dtos import AnswerSourceOut
 from exactdocs.retrieval.models import (
     AnswerCitation,

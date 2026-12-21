@@ -2,7 +2,7 @@
 
 from pydantic import Field, field_validator
 
-from exactdocs.retrieval.constants import MAX_CHOSEN_LIBRARIES, MAX_QUERY, MAX_TAGS
+from exactdocs.retrieval.constants._queries import MAX_CHOSEN_LIBRARIES, MAX_QUERY, MAX_TAGS
 from exactdocs.retrieval.dtos._base import (
     Dto,
     LibraryId,
