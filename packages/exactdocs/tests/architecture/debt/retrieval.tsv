@@ -434,7 +434,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	extra-class
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	extra-class	SqliteProviderProfiles	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	extra-class	SqliteRoleThinkingLevels	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	extra-class	SqliteSpendLedger	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	module-size	lines	1658
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	module-size	lines	1657
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_fts.py	class-helper	_forms	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_fts.py	class-helper	_phrase_match	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_fts.py	class-helper	_rows	1
@@ -502,7 +502,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	RoleThinkingIn	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	_Camel	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	_QueuedProgress	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	module-size	lines	1107
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	module-size	lines	1106
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_not_shown	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_offering	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_result_card	1
