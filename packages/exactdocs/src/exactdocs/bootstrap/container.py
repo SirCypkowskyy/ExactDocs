@@ -107,7 +107,7 @@ def _system_git(settings: Settings, engine: AsyncEngine) -> tuple[GitCli | Missi
         git: GitCli | MissingGit = GitCli.locate(
             work_root=work_root,
             known_hosts=settings.data_dir / KNOWN_HOSTS_FILE,
-            network=outbound_network(settings),  # git's proxy, NO_PROXY and CA bundle (#538)
+            network=outbound_network(settings.outbound),  # git's proxy, NO_PROXY, CA bundle (#538)
             max_tree_listing_bytes=settings.max_tree_listing_bytes,
             max_fetch_files=settings.max_fetch_files,
             max_fetch_bytes=settings.max_fetch_bytes,
@@ -364,7 +364,7 @@ class Container:
         Returns:
             The container, not running yet.
         """
-        outbound_network(settings)  # an unusable proxy or CA bundle stops the start here
+        outbound_network(settings.outbound)  # an unusable proxy or CA bundle stops the start here
         engine = open_database(settings)  # creates the data dir first (or says why not)
         check_shared_key(settings, engine)
         work_owner = None
@@ -568,7 +568,7 @@ class Container:
         try:
             # Held while it runs: a move to PostgreSQL refuses meanwhile (#698).
             instance.enter_context(using_instance(self.engine))
-            network = outbound_network(self.settings)
+            network = outbound_network(self.settings.outbound)
             if network.proxied or network.ca_bundle is not None:
                 logger.info("Outbound connections (#538): %s", describe_outbound(network))
             await migrate(self.engine)
