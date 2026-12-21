@@ -4,6 +4,7 @@ from collections.abc import Mapping
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from exactdocs.bootstrap._wire.ingestion._markup import markup_readers
 from exactdocs.bootstrap.access.caller import current_person
 from exactdocs.bootstrap.bridges import IdentityAccessPolicy
 from exactdocs.bootstrap.connections import CatalogAndRetrievalForIngestion
@@ -15,7 +16,6 @@ from exactdocs.bootstrap.storage.database import is_postgres
 from exactdocs.bootstrap.telemetry.setup import traced_job, traced_jobs
 from exactdocs.catalog import CatalogModule
 from exactdocs.ingestion import IngestionModule, TagLocks, collect_job, import_job
-from exactdocs.ingestion.adapters.driven.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.adapters.driven.dbos import (
     DbosCheckpoints,
     DbosJobQueue,
@@ -23,7 +23,6 @@ from exactdocs.ingestion.adapters.driven.dbos import (
 )
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.postgres import PostgresLibraryLocks
-from exactdocs.ingestion.adapters.driven.restructuredtext import RestructuredTextConverter
 from exactdocs.ingestion.adapters.driven.sqlite import (
     SqliteAutoSyncStore,
     SqliteCredentialVault,
@@ -106,7 +105,7 @@ def _imports(
         max_images_bytes=settings.max_images_bytes,
         checkpoints=DbosCheckpoints(),
         batch_files=settings.import_batch_files,
-        converters=(RestructuredTextConverter(), AsciiDocConverter()),
+        markup=markup_readers(),
         tag_locks=tag_locks,
         imported_tags=providers.catalog.imported_tags,
         copier=providers.catalog.copier,

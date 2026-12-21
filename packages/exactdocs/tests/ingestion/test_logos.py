@@ -2,6 +2,7 @@
 
 import pytest
 
+from exactdocs.ingestion.adapters.driven.readme import MarkdownReadmeParser
 from exactdocs.ingestion.constants import (
     LOGO_FILES,
     MAX_LOGO_BYTES,
@@ -19,8 +20,10 @@ from exactdocs.ingestion.models import (
     image_size,
     logo_candidates,
     pick_logo,
-    readme_summary,
 )
+
+PARSER = MarkdownReadmeParser()
+"""Summarizes a README as every import does (#887)."""
 
 GITHUB = RepositoryUrl(
     url="https://github.com/Acme/Payments",
@@ -95,7 +98,7 @@ Payments for everyone.
 
 ![logo](docs/late-logo.png)
 """
-    summary = readme_summary(readme)
+    summary = PARSER.summarize(readme)
 
     assert summary.logos == (
         "docs/img/acme-logo.svg",  # the path says logo
@@ -109,7 +112,7 @@ Payments for everyone.
 def test_a_readme_offers_at_most_a_few_logos() -> None:
     images = "\n".join(f"![logo](logo-{n}.svg)" for n in range(10))
 
-    assert len(readme_summary(f"{images}\n\n# Acme\n").logos) == MAX_README_LOGOS
+    assert len(PARSER.summarize(f"{images}\n\n# Acme\n").logos) == MAX_README_LOGOS
 
 
 @pytest.mark.parametrize(
@@ -122,7 +125,7 @@ def test_a_readme_offers_at_most_a_few_logos() -> None:
     ids=["another word", "a badge", "no image"],
 )
 def test_images_that_are_not_logos_are_not_offered(readme: str) -> None:
-    assert readme_summary(readme).logos == ()
+    assert PARSER.summarize(readme).logos == ()
 
 
 def test_the_readmes_logos_come_first_then_the_conventional_files() -> None:
