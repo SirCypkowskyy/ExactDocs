@@ -1,4 +1,8 @@
-"""The ingestion domain's closed value sets: what a job does, what a ref is, how git reaches it."""
+"""The ingestion domain's closed value sets: what a job does, what a ref is, how git reaches it.
+
+``RefKind`` and ``VersionOrigin`` (who asked for a version) keep the module ``models`` gave them:
+stored jobs and their OpenAPI keys name it there.
+"""
 
 from enum import StrEnum
 from typing import Final
@@ -34,6 +38,17 @@ class RefKind(StrEnum):
     TAG = "tag"
     BRANCH = "branch"
     COMMIT = "commit"
+
+
+class VersionOrigin(StrEnum):
+    """Who asked for a version: a person (``manual``) or the scheduled check (``auto``).
+
+    Retention (``AutoSync.keep_last``) only ever removes ``auto`` versions.
+    """
+
+    __module__ = "exactdocs.ingestion.models"  # stored jobs and the OpenAPI key name it there
+    MANUAL = "manual"
+    AUTO = "auto"
 
 
 class GitTransport(StrEnum):

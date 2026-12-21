@@ -320,7 +320,7 @@ and fill in `reason`. Commit that file and rerun. CI requires the exact fields a
 the changed values. A declaration inherited from the base grants no permission.
 
 Run `just arch` and the ingestion tests in `test_step_results.py` and `test_step_errors.py`
-as well. The named compatibility exception is `tests/ingestion/jobs-12-types.txt` under
+as well. The named compatibility exception is `tests/ingestion/jobs-13-types.txt` under
 `packages/exactdocs`. Only the replay test may resolve the listed private step classes
 dynamically to verify historical pickle paths. A stored type change requires an explicit
 [job upgrade](jobs/index.md) decision. `tests/bootstrap/test_model_free.py` checks startup

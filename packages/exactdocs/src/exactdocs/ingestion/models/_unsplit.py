@@ -3,6 +3,8 @@
 Parsing covers front matter, the title rule and removal of invisible characters. Nothing here
 touches the filesystem or evaluates content. ``.mdx`` is plain Markdown: JSX, ``import`` and
 ``export`` lines stay in the body as text and are never executed.
+
+The models not cut into topic modules yet, behind the package's re-exports (#886 cuts them).
 """
 
 import base64
@@ -17,11 +19,10 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from enum import StrEnum
 from fnmatch import fnmatchcase
-from functools import lru_cache
 from html import escape
 from html.parser import HTMLParser
 from io import BytesIO
-from itertools import pairwise, starmap
+from itertools import pairwise
 from operator import itemgetter
 from pathlib import PurePosixPath
 from typing import Any, NewType, NoReturn, Self
@@ -34,17 +35,12 @@ from markdown_it.rules_block import StateBlock
 from markdown_it.token import Token
 
 from exactdocs.ingestion.constants import (
-    ANY,
-    ARTICLE_SUFFIXES,
     CHUNKER_VERSION,
-    CHUNKERS,
     CONTEXT7_MAX_BYTES,
     CONVERTED_SUFFIXES,
     DEFAULT_CHUNKER,
     DEFAULT_INTERVAL_MINUTES,
     DEFAULT_KEEP_LAST,
-    DEFAULT_MAX_SECTION_CHARS,
-    EXPLICIT_SUFFIXES,
     FLAT_HOSTS,
     GITHUB_SIGNATURE_HEADER,
     GLOB_CHARS,
@@ -54,7 +50,6 @@ from exactdocs.ingestion.constants import (
     LOGO_FILES,
     LOGO_TYPES,
     MAX_CHECK_ERROR,
-    MAX_CHUNK_CHARS,
     MAX_CONTEXT7_RULE_CHARS,
     MAX_CONTEXT7_RULES,
     MAX_DELIVERY_ID,
@@ -74,13 +69,10 @@ from exactdocs.ingestion.constants import (
     MAX_PREVIOUS_VERSIONS,
     MAX_README_LOGOS,
     MAX_RENAMES,
-    MAX_SIMILARITY,
     MAX_TAG_PATTERN,
-    MAX_TAG_RULES,
     MERGED_HEADINGS_VERSION,
     MIN_INTERVAL_MINUTES,
     MIN_LOGO_SIDE,
-    ONE,
     OPENSSH_MAGIC,
     PARSER_VERSION,
     PEELED,
@@ -115,11 +107,7 @@ from exactdocs.ingestion.constants._models import (
     _MAX_IMAGE_DEPTH,
     _MAX_KEY,
     _MAX_LOGO_SOURCE,
-    _MAX_PATH,
-    _MAX_PATTERN,
-    _MAX_PATTERNS,
     _MAX_RAW_TAGS,
-    _MAX_SEGMENT,
     _MAX_TOKEN,
     _NO_ALIASES,
     _NUMERIC_REF,
@@ -134,7 +122,6 @@ from exactdocs.ingestion.constants._models import (
     _SHA_PREFIX,
     _SSH_USER,
     _STRAY_JOINER,
-    _SVG,
     _SVG_ELEMENTS,
     _SVG_NAMESPACE,
     _TOKEN_USER,
@@ -149,22 +136,35 @@ from exactdocs.ingestion.errors import (
     AmbiguousRefError,
     CredentialProblem,
     InvalidAutoSyncError,
-    InvalidChunkingConfigError,
     InvalidContext7Error,
     InvalidCredentialError,
     InvalidPathPatternError,
     InvalidProgressError,
     InvalidRepositoryUrlError,
-    InvalidTagError,
     InvalidWebhookPayloadError,
     JobFinishedError,
     MissingDeliveryIdError,
-    PatternProblem,
-    TagProblem,
     UnknownRefError,
     UrlProblem,
 )
-from exactdocs.ingestion.kinds import GitTransport, JobKind, RefKind
+from exactdocs.ingestion.kinds import GitTransport, JobKind, RefKind, VersionOrigin
+from exactdocs.ingestion.models._articles._images import ImportedImage, sniff_image
+from exactdocs.ingestion.models._articles._imported import ImportedArticle
+from exactdocs.ingestion.models._articles._instructions import (
+    ImportedInstruction,
+)
+from exactdocs.ingestion.models._articles._readme import ReadmeSummary
+from exactdocs.ingestion.models._articles._renames import GitRename
+from exactdocs.ingestion.models._articles._tags import (
+    ImportedTags,
+    TagRule,
+    imported_tags,
+)
+from exactdocs.ingestion.models._jobs._problems import FileProblem, ProblemCode
+from exactdocs.ingestion.models._sources._chunking import ChunkingConfig
+from exactdocs.ingestion.models._sources._context7 import Context7Config, PreviousVersion
+from exactdocs.ingestion.models._sources._selection import PathSelection
+from exactdocs.ingestion.models._sources._versions import ImportedRef
 from exactdocs_kernel import MAX_TAGS, normalize_tag
 
 
@@ -695,19 +695,6 @@ def converted_key(path: str, source: str, read: Sequence[tuple[str, str]], conve
     return digest.hexdigest()
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ReadmeSummary:
-    """What a root README says about its library; ``None`` where it says nothing usable."""
-
-    title: str | None = None
-    """The first H1's text (or its image's ``alt``), else the ``alt`` of a logo opening the file."""
-    description: str | None = None
-    """The first paragraph's text after where the title was found."""
-    logos: tuple[str, ...] = ()
-    """The ``src`` of each image at the top of the README whose path or ``alt`` says "logo", in
-    order (#504); ``logo_candidates`` turns them into repository paths."""
-
-
 def readme_summary(source: str) -> ReadmeSummary:
     """Take the title and the first paragraph after it from untrusted README text.
 
@@ -974,16 +961,6 @@ def _inline_text(inline: Token, *, skip_link_only: bool = False) -> str:
 JobId = NewType("JobId", str)
 
 
-class VersionOrigin(StrEnum):
-    """Who asked for a version: a person (``manual``) or the scheduled check (``auto``).
-
-    Retention (``AutoSync.keep_last``) only ever removes ``auto`` versions.
-    """
-
-    MANUAL = "manual"
-    AUTO = "auto"
-
-
 class JobState(StrEnum):
     """Where a job is in its life. Only ``queued`` and ``running`` jobs are unfinished."""
 
@@ -1017,53 +994,6 @@ class JobFilter:
     """Only jobs queued before this time."""
 
 
-class ProblemCode(StrEnum):
-    """Why a file shows up in a job's problems; stable, clients may branch on it."""
-
-    BINARY = "binary"
-    TOO_LARGE = "too_large"
-    UNDECODABLE = "undecodable"
-    NOT_A_FILE = "not_a_file"
-    UNREADABLE = "unreadable"
-    BAD_FILE_NAME = "bad_file_name"
-    UNPARSABLE = "unparsable"
-    """The file was read but could not be parsed or cut into chunks; the rest was imported."""
-    FRONT_MATTER = "front_matter"
-    """The article was imported, but its front matter is malformed or partly ignored."""
-    NOT_AN_IMAGE = "not_an_image"
-    """A referenced image is not a PNG, JPEG, GIF, WebP or SVG by its content."""
-    IMAGE_BUDGET = "image_budget"
-    """An image was left out because the version's images already use their count or byte budget."""
-    MISSING_IMAGE = "missing_image"
-    """An article references an image that the repository does not have at this commit."""
-    TRUNCATED = "truncated"
-    """The marker that says more files were skipped than ``MAX_JOB_PROBLEMS``."""
-    CONTEXT7 = "context7"
-    """The root ``context7.json`` cannot be used and was ignored; the import went on without it."""
-    INSTRUCTION_FILES = "instruction_files"
-    """The instruction files (repo guidance) could not be read; the version has none."""
-    MARKUP = "markup"
-    """The article was imported, but some of its markup was not converted: an unknown
-    reStructuredText directive or role (kept as text), an include (reStructuredText, AsciiDoc)
-    that could not be read, or a Markdown include left unexpanded."""
-
-    @property
-    def is_skip(self) -> bool:
-        """Whether the file was left out of the version (as opposed to imported with a note)."""
-        return self not in {
-            ProblemCode.FRONT_MATTER,
-            ProblemCode.MARKUP,
-            ProblemCode.TRUNCATED,
-            ProblemCode.CONTEXT7,
-            ProblemCode.INSTRUCTION_FILES,
-        }
-
-    @property
-    def is_article_note(self) -> bool:
-        """Whether it is a per-article note, listed up to ``MAX_JOB_NOTES`` apart from skips."""
-        return self in {ProblemCode.FRONT_MATTER, ProblemCode.MARKUP}
-
-
 class SyncErrorCode(StrEnum):
     """Why a re-sync could not bring a version up to date; stable, clients may branch on it.
 
@@ -1078,18 +1008,6 @@ class SyncErrorCode(StrEnum):
     """The branch or tag the version follows is no longer in the repository."""
     TAG_MOVED = "tag_moved"
     """The tag now points at another commit; it is reported, never re-imported by a sync."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class FileProblem:
-    """A problem with one file of an import: ``code`` is the stable kind, ``reason`` the text."""
-
-    path: str
-    """The file's repository path; empty for the ``truncated`` marker."""
-    code: ProblemCode
-    """What kind of problem it is."""
-    reason: str
-    """What happened, in words for users."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1830,87 +1748,6 @@ def branch_name(raw: str) -> str | None:
     return raw if ok else None
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ChunkingConfig:
-    """How articles are cut (per library, LIB-09).
-
-    ``split_depth`` is the deepest heading level that starts a chunk (``h1``...``h6``). The field
-    defaults cut at every heading, unbounded: what a chunker does unless told otherwise, not what a
-    new library gets, which is ``ChunkingIn``'s (``DEFAULT_SPLIT_LEVEL``, ``DEFAULT_MAX_CHARS``,
-    #381) and is stored with the library. A section
-    longer than ``max_chars`` is cut again at its deeper headings, and sections shorter than
-    ``min_chars`` are merged with the next one (the last with the one before) while the merged
-    chunk stays within ``max_chars``: never inside a block, never with the text before the first
-    heading. ``max_section_chars`` bounds every chunk the same way, and a section still longer
-    than it is split at its top-level blocks (#141): never inside a code fence, table or list, so
-    a single block longer than it stays whole. ``None`` means no upper bound. ``chunker`` is one
-    of ``CHUNKERS``. A ``max_chars`` or ``min_chars`` above ``max_section_chars`` has no effect:
-    the settings API refuses one (``refuse_sizes_above_section_bound``), but a config stored
-    before the bound existed still loads.
-    """
-
-    split_depth: int = MAX_HEADING_LEVEL
-    """The deepest heading level that starts a chunk."""
-    min_chars: int = 0
-    """Shorter chunks are merged; 0 merges none."""
-    max_chars: int | None = None
-    """Longer chunks are cut again at deeper headings; ``None``: no bound."""
-    max_section_chars: int | None = DEFAULT_MAX_SECTION_CHARS
-    """Longer chunks are cut again at deeper headings, then at top-level blocks; ``None``: no
-    bound."""
-    chunker: str = DEFAULT_CHUNKER
-    """Which chunker cuts."""
-
-    def __post_init__(self) -> None:
-        """Refuse settings out of range or a chunker that is not provided.
-
-        Raises:
-            InvalidChunkingConfigError: A setting is out of range, ``max_chars`` is below
-                ``min_chars`` or the chunker is unknown.
-        """
-        if not 1 <= self.split_depth <= MAX_HEADING_LEVEL:
-            raise InvalidChunkingConfigError
-        if not 0 <= self.min_chars <= MAX_CHUNK_CHARS:
-            reason = f"min_chars must be between 0 and {MAX_CHUNK_CHARS}"
-            raise InvalidChunkingConfigError(reason)
-        if self.max_chars is not None and not 1 <= self.max_chars <= MAX_CHUNK_CHARS:
-            reason = f"max_chars must be between 1 and {MAX_CHUNK_CHARS}"
-            raise InvalidChunkingConfigError(reason)
-        if self.max_section_chars is not None and not (
-            1 <= self.max_section_chars <= MAX_CHUNK_CHARS
-        ):
-            reason = f"max_section_chars must be between 1 and {MAX_CHUNK_CHARS}"
-            raise InvalidChunkingConfigError(reason)
-        if self.max_chars is not None and self.max_chars < self.min_chars:
-            reason = "max_chars must not be smaller than min_chars"
-            raise InvalidChunkingConfigError(reason)
-        if self.chunker not in CHUNKERS:
-            reason = f"chunker must be one of {', '.join(sorted(CHUNKERS))}"
-            raise InvalidChunkingConfigError(reason)
-
-    def refuse_sizes_above_section_bound(self) -> None:
-        """Refuse a ``max_chars`` or ``min_chars`` that ``max_section_chars`` would make void.
-
-        No chunk is longer than ``max_section_chars`` (but a single block), so a bigger
-        ``max_chars`` never cuts and a bigger ``min_chars`` never merges. Only new settings are
-        checked: a config stored before the bound existed is not refused when it is read.
-
-        Raises:
-            InvalidChunkingConfigError: ``max_chars`` or ``min_chars`` is above
-                ``max_section_chars``.
-        """
-        bound = self.max_section_chars
-        if bound is None:
-            return
-        for name, value in (("max_chars", self.max_chars), ("min_chars", self.min_chars)):
-            if value is not None and value > bound:
-                reason = (
-                    f"{name} must be at most {bound}: no chunk is longer than that, unless a "
-                    "single block is"
-                )
-                raise InvalidChunkingConfigError(reason)
-
-
 def chunking_config_hash(config: ChunkingConfig, engine: str = "") -> str:
     """Return the hash that keys chunk sets: the effective config plus both version constants.
 
@@ -1944,45 +1781,6 @@ def chunking_config_hash(config: ChunkingConfig, engine: str = "") -> str:
         fields.append(f"sections-{config.max_section_chars}")
     payload = json.dumps(fields, separators=(",", ":"))
     return hashlib.sha256(payload.encode()).hexdigest()[:32]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ChunkHeading:
-    """One heading a chunk holds, as the chunker found it."""
-
-    heading_path: tuple[str, ...]
-    """The heading and every heading above it, whatever the split level."""
-    anchor: str
-    """The heading's own GitHub-style anchor in the article."""
-    starts_chunk: bool
-    """True for the heading the chunk starts with (and is named after); false for one merged in."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ArticleChunk:
-    """One section of an article. The contents of all chunks, joined, are the article body."""
-
-    heading_path: tuple[str, ...]
-    """Empty for the text before the first heading."""
-    occurrence_index: int
-    """Among sections with the same heading path: 0, 1, ...; every part of a split section has
-    its section's."""
-    part: int = 0
-    """Among the parts of a section split at its blocks (#141): 0, 1, ...; 0 for a section that
-    is not split."""
-    position: int
-    """0-based index in the article."""
-    content: str
-    """The chunk's Markdown, verbatim."""
-    content_hash: str
-    """SHA-256 of ``content``, hexadecimal."""
-    anchor: str
-    """GitHub-style, unique in the article; empty before the first heading."""
-    code_languages: tuple[str, ...] = ()
-    """Languages of the fenced code blocks in it, in order of first appearance."""
-    headings: tuple[ChunkHeading, ...] | None = None
-    """Every heading the chunk holds, in order; ``None`` when not recorded (a chunk set stored
-    before heading records existed)."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -2075,376 +1873,6 @@ def resolve_ref(refs: RemoteRefs, requested: str | None) -> ResolvedRef:
         raise UnknownRefError(requested)
     (sha,) = commits
     return ResolvedRef(name=sha, kind=RefKind.COMMIT, commit_sha=sha)
-
-
-type _Token = str | tuple[str, ...]  # text, or the alternatives of a `{a,b}`
-type _Segment = tuple[_Token, ...] | None  # None: `**`, any number of folders
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class _Glob:
-    """A parsed path pattern."""
-
-    segments: tuple[_Segment, ...]
-    """One per folder level; ``None`` for ``**``."""
-    folder: bool
-    """A plain name also selects everything below it."""
-
-
-def _segment(text: str) -> _Segment:
-    """Split one path segment into tokens; ``**`` alone is a globstar.
-
-    Args:
-        text: One segment of a pattern.
-
-    Returns:
-        Its tokens, or ``None`` for ``**``.
-
-    Raises:
-        InvalidPathPatternError: A ``{`` has no ``}``.
-    """
-    if text == "**":
-        return None
-    tokens: list[_Token] = []
-    literal = ""
-    i = 0
-    while i < len(text):
-        char = text[i]
-        if char in GLOB_CHARS:
-            if literal:
-                tokens.append(literal)
-                literal = ""
-            if char == "{":
-                end = text.find("}", i)
-                if end < 0:
-                    raise InvalidPathPatternError(PatternProblem.BRACE)
-                tokens.append(("{", *text[i + 1 : end].split(",")))
-                i = end
-            elif not (char == "*" and tokens and tokens[-1] == (ANY,)):  # `**` in a name is `*`
-                tokens.append((char,))
-        else:
-            literal += char
-        i += 1
-    if literal:
-        tokens.append(literal)
-    return tuple(tokens)
-
-
-@lru_cache(maxsize=512)
-def _glob(pattern: str) -> _Glob:
-    """Parse a cleaned pattern. Matching never backtracks: see ``_matches``.
-
-    Args:
-        pattern: A pattern ``_clean_pattern`` accepted.
-
-    Returns:
-        The parsed pattern.
-    """
-    folder = not GLOB_CHARS & set(pattern)
-    parts = pattern.split("/")
-    if not parts[-1]:  # `docs/` is `docs/**`
-        parts[-1] = "**"
-    segments: list[_Segment] = []
-    for part in parts:
-        segment = _segment(part)
-        if segment is None and segments and segments[-1] is None:
-            continue  # `**/**` is `**`
-        segments.append(segment)
-    return _Glob(segments=tuple(segments), folder=folder)
-
-
-def _name_matches(tokens: tuple[_Token, ...], name: str) -> bool:
-    """Match one segment: the set of reachable positions, so the time is tokens x length.
-
-    Args:
-        tokens: A pattern segment's tokens.
-        name: One name of a path.
-
-    Returns:
-        True when the whole name matches.
-    """
-    if len(name) > _MAX_SEGMENT:
-        return False
-    reach = {0}
-    for token in tokens:
-        if isinstance(token, str):
-            reach = {p + len(token) for p in reach if name.startswith(token, p)}
-        elif token == (ANY,):
-            reach = set(range(min(reach), len(name) + 1)) if reach else set()
-        elif token == (ONE,):
-            reach = {p + 1 for p in reach if p < len(name)}
-        else:
-            reach = {p + len(a) for p in reach for a in token[1:] if name.startswith(a, p)}
-        if not reach:
-            return False
-    return len(name) in reach
-
-
-def _matches(glob: _Glob, path: str) -> bool:
-    """Match ``path`` folder by folder, keeping the set of positions reached so far.
-
-    ``**`` reaches every position from the first one on. Linear in pattern segments times path
-    segments, whatever the pattern (a regex would backtrack on stacked wildcards).
-
-    Args:
-        glob: The parsed pattern.
-        path: A repository path.
-
-    Returns:
-        True when the pattern selects the path.
-    """
-    if len(path) > _MAX_PATH:
-        return False
-    names = path.split("/")
-    reach = {0}
-    for segment in glob.segments:
-        if segment is None:
-            reach = set(range(min(reach), len(names) + 1))
-        else:
-            reach = {i + 1 for i in reach if i < len(names) and _name_matches(segment, names[i])}
-        if not reach:
-            return False
-    return len(names) in reach or (glob.folder and bool(reach))
-
-
-def _clean_pattern(raw: str) -> str:
-    """Trim a pattern and refuse what cannot be one.
-
-    Args:
-        raw: A pattern as given.
-
-    Returns:
-        The pattern without surrounding blanks or a leading ``./``.
-
-    Raises:
-        InvalidPathPatternError: It is empty, too long, absolute, has ``.``/``..`` parts, a
-            backslash or a control character.
-    """
-    pattern = raw.strip().removeprefix("./")
-    if not pattern or len(pattern) > _MAX_PATTERN or not pattern.isprintable():
-        raise InvalidPathPatternError(PatternProblem.EMPTY)
-    parts = pattern.split("/")
-    if (
-        pattern.startswith("/")
-        or "\\" in pattern
-        or any(p in {"", ".", ".."} for p in parts[:-1])
-        or parts[-1] in {".", ".."}
-    ):
-        raise InvalidPathPatternError(PatternProblem.PATH)
-    _glob(pattern)  # fails on an unclosed brace
-    return pattern
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class PathSelection:
-    """Which repository files are articles: ``include`` minus ``exclude``, only articles' suffixes.
-
-    Articles are ``.md``/``.mdx`` (Markdown), ``.rst`` (reStructuredText) and
-    ``.adoc``/``.asciidoc`` (AsciiDoc) files, and ``.txt`` files (read as reStructuredText) that
-    an include pattern naming ``.txt`` selects (#435).
-    Patterns are repo-relative with ``/`` (an absolute path, ``..`` or a backslash is refused) and
-    **case-sensitive**: ``Docs/`` does not match ``docs/``. Only the suffix is
-    case-insensitive. ``docs/`` is a folder and all below it, ``docs`` a file or a folder, ``*``
-    and ``?`` stay within one name, ``**`` as a whole name crosses folders, ``{a,b}`` is a choice
-    (not nestable; ``{}`` matches nothing; a lone ``}`` is a plain character). No ``include``
-    means every article file of those kinds. An exclusion always wins.
-    """
-
-    include: tuple[str, ...] = ()
-    """Patterns of what to import; empty: every article file (``.md``, ``.rst``, ``.adoc``...)."""
-    exclude: tuple[str, ...] = ()
-    """Patterns of what to leave out; they win over ``include``."""
-
-    @classmethod
-    def of(cls, include: Sequence[str] = (), exclude: Sequence[str] = ()) -> Self:
-        """Validate and normalise the patterns (blank, duplicate-free, bounded).
-
-        Args:
-            include: Patterns of what to import.
-            exclude: Patterns of what to leave out.
-
-        Returns:
-            The selection.
-
-        Raises:
-            InvalidPathPatternError: There are too many patterns.
-        """
-        if len(include) + len(exclude) > _MAX_PATTERNS:
-            raise InvalidPathPatternError(PatternProblem.TOO_MANY)
-        return cls(
-            include=tuple(dict.fromkeys(map(_clean_pattern, include))),
-            exclude=tuple(dict.fromkeys(map(_clean_pattern, exclude))),
-        )
-
-    def selects(self, path: str) -> bool:
-        """Tell whether the file at this repo-relative path is an article.
-
-        Args:
-            path: A repository path.
-
-        Returns:
-            True for an article file the patterns select (``.txt``: only a pattern naming it).
-        """
-        lowered = path.lower()
-        if not lowered.endswith(ARTICLE_SUFFIXES):
-            return False
-        if any(_matches(_glob(p), path) for p in self.exclude):
-            return False
-        explicit = lowered.endswith(EXPLICIT_SUFFIXES)
-        if not self.include:
-            return not explicit
-        return any(
-            _matches(_glob(p), path)
-            for p in self.include
-            if not explicit or any(s in p.lower() for s in EXPLICIT_SUFFIXES)
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class TagRule:
-    """Articles whose path matches the glob get the tag (``docs/api/** -> api``).
-
-    The glob follows the rules of ``PathSelection`` (and so only ``.md``/``.mdx`` files match).
-    """
-
-    selection: PathSelection
-    """The glob, as a selection of one include pattern."""
-    tag: str
-    """The tag, normalized."""
-
-    @classmethod
-    def of(cls, pattern: str, tag: str) -> Self:
-        """Validate the glob and normalize the tag; a tag that cannot be one is refused.
-
-        Args:
-            pattern: A path pattern.
-            tag: The tag as given.
-
-        Returns:
-            The rule.
-
-        Raises:
-            InvalidTagError: The tag cannot be one.
-        """
-        if (normalized := normalize_tag(tag)) is None:
-            raise InvalidTagError(TagProblem.INVALID)
-        return cls(selection=PathSelection.of([pattern]), tag=normalized)
-
-    @classmethod
-    def many(cls, pairs: Sequence[tuple[str, str]]) -> tuple[Self, ...]:
-        """Build the rules of a library: bounded and duplicate-free.
-
-        Args:
-            pairs: ``(pattern, tag)`` of each rule.
-
-        Returns:
-            The rules, in order, without duplicates.
-
-        Raises:
-            InvalidTagError: There are too many rules.
-        """
-        if len(pairs) > MAX_TAG_RULES:
-            raise InvalidTagError(TagProblem.TOO_MANY)
-        return tuple(dict.fromkeys(starmap(cls.of, pairs)))
-
-    @property
-    def pattern(self) -> str:
-        """The glob, as cleaned."""
-        return self.selection.include[0]
-
-
-def article_tags(path: str, declared: Sequence[str], rules: Sequence[TagRule]) -> tuple[str, ...]:
-    """Combine the tags of the rules matching ``path`` with the front-matter ones.
-
-    Rule tags come first (they are the library owner's), then ``declared`` (already normalized by
-    ``parse_article``); duplicates go; at most ``MAX_TAGS`` are kept.
-
-    Args:
-        path: The article's repository path.
-        declared: Its front-matter tags.
-        rules: The library's tag rules.
-
-    Returns:
-        The article's imported tags.
-    """
-    return imported_tags(path, declared, rules).tags
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ImportedTags:
-    """An article's imported tags, and which of them come from the front matter and path rules.
-
-    A tag both give is in both. The catalog keeps the sources so readers can tell them apart.
-    """
-
-    tags: tuple[str, ...]
-    """Every imported tag: path rules first, then front matter, at most ``MAX_TAGS``."""
-    front_matter: tuple[str, ...] = ()
-    """Declared in the front matter, normalized."""
-    rules: tuple[str, ...] = ()
-    """Given by the library's tag rules that match the article's path."""
-
-
-def imported_tags(path: str, declared: Sequence[str], rules: Sequence[TagRule]) -> ImportedTags:
-    """Combine the tags of the rules matching ``path`` with the front-matter ones, keeping both.
-
-    See ``article_tags`` for how they combine.
-
-    Args:
-        path: The article's repository path.
-        declared: Its front-matter tags.
-        rules: The library's tag rules.
-
-    Returns:
-        The article's imported tags and their sources.
-    """
-    ruled = tuple(dict.fromkeys(rule.tag for rule in rules if rule.selection.selects(path)))
-    front_matter = tuple(dict.fromkeys(declared))
-    return ImportedTags(
-        tags=tuple(dict.fromkeys((*ruled, *front_matter)))[:MAX_TAGS],
-        front_matter=front_matter,
-        rules=ruled,
-    )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class PreviousVersion:
-    """An older tag a ``context7.json`` offers for import, with its optional display title."""
-
-    tag: str
-    """The tag, as the file gives it."""
-    title: str = ""
-    """Its display title, flattened to one line; empty when the file gives none."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Context7Config:
-    """What a repository's ``context7.json`` says, validated and ready to apply.
-
-    ``selection`` is ``folders`` / ``excludeFolders`` / ``excludeFiles`` as ``PathSelection``
-    patterns (see ``context7_selection``), or ``None`` when the file names none of them. All
-    text is untrusted repository text: title and description are flattened and cut like a
-    README's, every rule is one printable line.
-    """
-
-    project_title: str | None = None
-    """Its ``projectTitle``, cut like a README's title."""
-    description: str | None = None
-    """Its ``description``, cut like a README's description."""
-    folders: tuple[str, ...] = ()
-    """Its ``folders``, as given."""
-    exclude_folders: tuple[str, ...] = ()
-    """Its ``excludeFolders``, as given."""
-    exclude_files: tuple[str, ...] = ()
-    """Its ``excludeFiles``, as given."""
-    rules: tuple[str, ...] = ()
-    """Its ``rules``, distinct, each one line."""
-    previous_versions: tuple[PreviousVersion, ...] = ()
-    """Its importable ``previousVersions``, one per tag."""
-    selection: PathSelection | None = None
-    """The folders and excludes as patterns; ``None`` when the file names none."""
-    notes: tuple[str, ...] = ()
-    """What was left out of an otherwise usable file (``previousVersions`` entries), and why."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -2801,69 +2229,6 @@ class ImportSource:
     """The library's title as stored (a sources file compares its declared title with it)."""
     description: str = ""
     """The library's description as stored."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ImportedArticle:
-    """An article ready to publish: its text, metadata and chunks."""
-
-    path: str
-    """The file's repository path."""
-    blob_sha: str
-    """The file's git blob SHA."""
-    title: str
-    """The article's title."""
-    tags: tuple[str, ...]
-    """The tags its chunks carry: imported (path rules first, then front matter), and once the
-    catalog has the article, the manual ones too."""
-    imported: ImportedTags
-    """The imported tags, and which come from the front matter and which from path rules."""
-    front_matter: dict[str, Any]
-    """The front matter as loaded."""
-    content: str
-    """The body, verbatim (invisible characters removed)."""
-    chunks: tuple[ArticleChunk, ...]
-    """The body's chunks, in order."""
-
-
-def sniff_image(data: bytes) -> str | None:
-    """Name the allowed image type by the content (never by the file name), else ``None``.
-
-    PNG, JPEG, GIF, WebP and SVG. An SVG is a document whose root element is ``<svg``; one that
-    declares entities is refused (nothing here parses it, but a browser would expand them).
-
-    Args:
-        data: The file's bytes.
-
-    Returns:
-        The media type, e.g. ``image/png``, or ``None``.
-    """
-    if data.startswith(b"\x89PNG\r\n\x1a\n"):
-        return "image/png"
-    if data.startswith(b"\xff\xd8\xff"):
-        return "image/jpeg"
-    if data.startswith((b"GIF87a", b"GIF89a")):
-        return "image/gif"
-    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-        return "image/webp"
-    # XML is case-sensitive: `<!entity` declares nothing, so only the exact spelling is refused.
-    if _SVG.match(data[:4096]) and b"<!ENTITY" not in data:
-        return "image/svg+xml"
-    return None
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ImportedImage:
-    """An image an article references: its repository path, git blob SHA, sniffed type, bytes."""
-
-    path: str
-    """The image's repository path."""
-    blob_sha: str
-    """Its git blob SHA."""
-    content_type: str
-    """The media type sniffed from its bytes."""
-    data: bytes = field(repr=False)
-    """Its bytes."""
 
 
 # ---------------------------------------------------------------- project logos (#504)
@@ -3460,28 +2825,6 @@ def _write_svg(root: _SvgElement) -> str:
     return "".join(parts)
 
 
-class InstructionPolicy(StrEnum):
-    """Whether a library's imports keep its ``AGENTS.md`` / ``CLAUDE.md`` files (RET-08)."""
-
-    DROP = "drop"
-    """Keep none (repo guidance off, the default)."""
-    KEEP = "keep"
-    """Keep the root's and the selected files' folders' files with each version."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ImportedInstruction:
-    """An instruction file (``AGENTS.md`` / ``CLAUDE.md``) of the commit (RET-08).
-
-    Kept for agentic retrieval when the library's repo guidance is on. Untrusted repository text.
-    """
-
-    path: str
-    """Repository-relative: the root's or a selected file's folder's."""
-    content: str = field(repr=False)
-    """Its decoded text."""
-
-
 def instruction_candidates(paths: Sequence[str]) -> list[str]:
     """Name the instruction files to look for: the root's and the selected files' folders'.
 
@@ -3505,28 +2848,6 @@ def instruction_candidates(paths: Sequence[str]) -> list[str]:
     return [
         f"{folder}/{name}" if folder else name for folder in kept for name in INSTRUCTION_FILE_NAMES
     ]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class GitRename:
-    """A file git sees as moved between two commits: ``old_path`` became ``new_path``."""
-
-    old_path: str
-    """The path in the older commit."""
-    new_path: str
-    """The path in the newer commit."""
-    similarity: int
-    """Percent of the content kept (100: moved unchanged); git reports renames from 50."""
-
-    def __post_init__(self) -> None:
-        """Refuse a similarity out of range.
-
-        Raises:
-            ValueError: ``similarity`` is not a percentage above 0.
-        """
-        if not 0 < self.similarity <= MAX_SIMILARITY:
-            message = f"similarity must be 1..{MAX_SIMILARITY}, not {self.similarity}"
-            raise ValueError(message)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -3764,22 +3085,6 @@ class Collected:
 
     deleted: int
     """How many things it deleted."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ImportedRef:
-    """A version a library has: its ref, what kind of ref it is and the commit it serves."""
-
-    ref: str
-    """The version's ref."""
-    kind: RefKind
-    """What the ref is."""
-    commit_sha: str
-    """The commit the version serves."""
-    origin: VersionOrigin = VersionOrigin.MANUAL
-    """Who asked for the version: retention only removes ``auto`` ones."""
-    pinned: bool = False
-    """The library's owner pinned it as the default version (LIB-10): retention keeps it."""
 
 
 def _numbers(ref: str) -> tuple[int, ...] | None:
@@ -4082,46 +3387,6 @@ def plan_auto_imports(
         imports=tuple(new[name] for name in reversed(ranked) if name in wanted and name in new),
         removals=tuple(reversed(autos[auto_sync.keep_last :])),
     )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class VersionToEmbed:
-    """A version the instance's embedding model has not fully embedded."""
-
-    library: str
-    """The library ID."""
-    ref: str
-    """The version."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class EmbedPlan:
-    """What an ``embed`` job of one version does (a durable step's result)."""
-
-    space_id: int | None
-    """The embedding space it fills; ``None`` when nothing of the version is to be sent."""
-    manifest_id: str | None
-    """The version's manifest when the job started."""
-    missing: int
-    """Chunks without a vector then, each once: the job's ``total``."""
-    created: bool
-    """The job created the space (the model changed): every other version needs embedding too."""
-    skipped: str | None
-    """Why nothing is sent (``ai_off``, ``no_embedding_model``...), if nothing is."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class EmbeddedBatch:
-    """One batch of an ``embed`` job (a durable step's result)."""
-
-    embedded: int
-    """Vectors stored."""
-    finished: bool
-    """Nothing of the version is left to embed, or nothing more may be sent."""
-    left: int | None = None
-    """Chunks of the plan's ``missing`` still without a vector after the batch; ``None`` when not
-    counted (the job stopped early). What is neither embedded by the job nor left was embedded
-    meanwhile by another job sharing chunks with it (identical files in another library)."""
 
 
 # ---------------------------------------------------------------- the sources file (TEAM-02)

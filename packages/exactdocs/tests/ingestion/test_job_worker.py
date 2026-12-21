@@ -1,16 +1,20 @@
 """``DbosJobWorker``: jobs run as DBOS workflows over a real DBOS SQLite file."""
 
 import asyncio
+import dataclasses
+import enum
 import logging
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from contextlib import AbstractAsyncContextManager
 from dataclasses import replace
 from pathlib import Path
 
+import pytest
 from dbos import DBOS
 from sqlalchemy import NullPool
 
 from exactdocs.ingestion import IngestionModule
+from exactdocs.ingestion.adapters.driven import dbos as dbos_adapter
 from exactdocs.ingestion.adapters.driven.dbos import (
     DbosCheckpoints,
     DbosJobQueue,
@@ -23,12 +27,45 @@ from exactdocs.ingestion.constants import QUEUE, SCHEDULE, STEPS_VERSION, WORKFL
 from exactdocs.ingestion.dtos import EnqueueJobCommand, GetJobQuery, ScheduledChecks
 from exactdocs.ingestion.errors import RepositoryTooLargeError
 from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.models import Job, JobId, JobState
+from exactdocs.ingestion.models import (
+    ArticleChunk,
+    ChunkHeading,
+    ChunkingConfig,
+    Context7Config,
+    EmbeddedBatch,
+    EmbedPlan,
+    FileProblem,
+    GitRename,
+    ImportedArticle,
+    ImportedImage,
+    ImportedInstruction,
+    ImportedRef,
+    ImportedTags,
+    Job,
+    JobId,
+    JobState,
+    PathSelection,
+    PreviousVersion,
+    ProblemCode,
+    ReadmeSummary,
+    RefKind,
+    VersionOrigin,
+)
 from exactdocs.ingestion.ports import JobHandler, JobProgress, JobRunner, RecoveryHook
+from exactdocs.ingestion.use_cases._imports._articles import BatchArticle
+from exactdocs.ingestion.use_cases._imports._batches import Batch
+from exactdocs.ingestion.use_cases._imports._context7 import Context7Read
+from exactdocs.ingestion.use_cases._imports._images import ImageBudget
+from exactdocs.ingestion.use_cases._imports._instructions import Instructions
+from exactdocs.ingestion.use_cases._imports._missing import MissingImage
+from exactdocs.ingestion.use_cases._imports._skips import Skip
+from exactdocs.ingestion.use_cases._reprocessing._outcome import VersionOutcome
 from exactdocs_kernel import SystemClock
 
 IMPORT = JobKind("import")
 TWICE = 2
+PREVIOUS = "jobs-12"
+"""The ``STEPS_VERSION`` before this one: a process of the previous release."""
 
 
 class _NoLibraryIds:
@@ -80,7 +117,11 @@ def module_of(
 
 
 def worker_of(
-    module: IngestionModule, tmp_path: Path, concurrency: int = 2, resubmit: float = 30
+    module: IngestionModule,
+    tmp_path: Path,
+    concurrency: int = 2,
+    resubmit: float = 30,
+    version: str = STEPS_VERSION,
 ) -> DbosJobWorker:
     return DbosJobWorker(
         run_job=module.run_job,
@@ -89,7 +130,7 @@ def worker_of(
         database=tmp_path / "jobs.sqlite",
         queue=QUEUE,
         workflow=WORKFLOW,
-        version=STEPS_VERSION,
+        version=version,
         engine_options={"poolclass": NullPool},
         concurrency=concurrency,
         stop_grace=0.05,
@@ -463,3 +504,228 @@ async def test_after_a_lost_slot_threads_still_run_and_the_worker_stops_cleanly(
         assert await asyncio.to_thread(sum, [1, 2]) == 3  # DBOS's pool is gone, a new one runs
     assert await asyncio.to_thread(sum, [3, 4]) == 7
     assert stopped == ["stop"]
+
+
+def stored_samples() -> tuple[object, ...]:
+    """One result of each step that returns one, between them every type a job stores."""
+    selection = PathSelection.of(include=["docs/**"], exclude=["docs/drafts/**"])
+    heading = ChunkHeading(heading_path=("Guide",), anchor="guide", starts_chunk=True)
+    chunk = ArticleChunk(
+        heading_path=("Guide",),
+        occurrence_index=0,
+        position=0,
+        content="# Guide",
+        content_hash="c0ffee",
+        anchor="guide",
+        code_languages=("python",),
+        headings=(heading,),
+    )
+    article = ImportedArticle(
+        path="docs/guide.md",
+        blob_sha="b10b",
+        title="Guide",
+        tags=("guide",),
+        imported=ImportedTags(tags=("guide",), front_matter=("guide",)),
+        front_matter={"tags": ["guide"]},
+        content="# Guide",
+        chunks=(chunk,),
+    )
+    image = ImportedImage(path="docs/a.png", blob_sha="1a", content_type="image/png", data=b"png")
+    skip = Skip(code=ProblemCode.TOO_LARGE, reason="too large", path="docs/b.png")
+    return (
+        ChunkingConfig(max_chars=2000),
+        Batch(
+            articles=(BatchArticle(imported=article, images=("docs/a.png",)),),
+            problems=(("docs/x.md", ProblemCode.UNPARSABLE, "bad"),),
+            stored=frozenset({"docs/a.png"}),
+            used=3,
+        ),
+        ImageBudget(
+            per_image=10,
+            total=100,
+            count=1,
+            used=3,
+            images=[image],
+            skipped=[skip, MissingImage(path="docs/c.png")],
+            absent=["docs/d.png"],
+        ),
+        Instructions(files=(ImportedInstruction(path="AGENTS.md", content="Read me"),)),
+        Context7Read(
+            config=Context7Config(
+                project_title="Docs",
+                previous_versions=(PreviousVersion(tag="v1"),),
+                selection=selection,
+            ),
+            warning="old field",
+        ),
+        ReadmeSummary(title="Docs", description="All of them", logos=("logo.png",)),
+        GitRename(old_path="a.md", new_path="b.md", similarity=95),
+        ImportedRef(ref="v2", kind=RefKind.TAG, commit_sha="abc", origin=VersionOrigin.AUTO),
+        VersionOutcome(
+            chunked=1,
+            problems=(FileProblem(path="docs/x.md", code=ProblemCode.UNPARSABLE, reason="bad"),),
+            failure=("parse", "bad"),
+        ),
+        EmbedPlan(space_id=1, manifest_id="m", missing=4, created=True, skipped=None),
+        EmbeddedBatch(embedded=4, finished=True, left=0),
+    )
+
+
+def types_in(value: object) -> Iterator[str]:
+    """The stored path of each class ``value`` holds, itself included."""
+    if isinstance(value, enum.Enum) or dataclasses.is_dataclass(value):
+        yield f"{type(value).__module__}.{type(value).__qualname__}"
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        for field in dataclasses.fields(value):
+            yield from types_in(getattr(value, field.name))
+    elif isinstance(value, dict):
+        for item in value.items():
+            yield from types_in(item)
+    elif isinstance(value, list | tuple | set | frozenset):
+        for item in value:
+            yield from types_in(item)
+
+
+def test_the_samples_hold_every_stored_type() -> None:
+    names = Path(__file__).with_name(f"{STEPS_VERSION}-types.txt").read_text().splitlines()
+    assert set(names) <= {name for sample in stored_samples() for name in types_in(sample)}
+
+
+async def test_every_stored_type_comes_back_from_dbos_when_a_job_resumes(
+    tmp_path: Path, eventually
+) -> None:
+    """DBOS stores each step's result pickled, by its type's path, and reads it on a resume."""
+    samples = stored_samples()
+    ran: list[int] = []
+    results: list[list[object]] = []
+    stopping = asyncio.Event()
+    checkpoints = DbosCheckpoints()
+
+    async def produce(index: int) -> object:
+        ran.append(index)
+        return samples[index]
+
+    async def import_in_steps(_job: Job, progress: JobProgress) -> None:
+        results.append(
+            [
+                await checkpoints.step(f"step-{i}", lambda i=i: produce(i))
+                for i in range(len(samples))
+            ]
+        )
+        if not stopping.is_set():
+            stopping.set()
+            await asyncio.Event().wait()  # the app stops here, after every step
+        await progress.report(done=1, total=1)
+
+    jobs = InMemoryJobRepository()
+    module = module_of(jobs, {IMPORT: import_in_steps})
+    async with worker_of(module, tmp_path).running():
+        queued = await module.enqueue_job(EnqueueJobCommand(kind="import", library="/a/b"))
+        await stopping.wait()
+
+    async with worker_of(module_of(jobs, {IMPORT: import_in_steps}), tmp_path).running():
+
+        async def finished() -> bool:
+            return await state_of(module, queued.id) is JobState.SUCCEEDED
+
+        await eventually(finished)
+
+    assert ran == list(range(len(samples)))  # no step ran again: each result was read back
+    assert results[-1] == list(samples)
+    assert all(a is not b for a, b in zip(results[-1], samples, strict=True))
+
+
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [(PREVIOUS, STEPS_VERSION), (STEPS_VERSION, PREVIOUS)],
+    ids=["upgrade", "rollback"],
+)
+async def test_the_jobs_another_version_left_unfinished_start_over_on_the_next_start(
+    tmp_path: Path, eventually, monkeypatch: pytest.MonkeyPatch, before: str, after: str
+) -> None:
+    """Halfway or still queued behind it, a job of another release runs from its first step."""
+    ran: list[str] = []
+    halfway = asyncio.Event()
+    checkpoints = DbosCheckpoints()
+
+    async def batch(name: str) -> str:
+        ran.append(name)
+        if name == "second" and not halfway.is_set():
+            halfway.set()
+            await asyncio.Event().wait()  # the app stops here
+        return name.upper()
+
+    async def import_in_steps(job: Job, progress: JobProgress) -> None:
+        if job.version == "next":
+            ran.append("next")
+            return
+        for name in ("first", "second", "third"):
+            await checkpoints.step(name, lambda name=name: batch(name))
+        await progress.report(done=3, total=3)
+
+    jobs = InMemoryJobRepository()
+    module = module_of(jobs, {IMPORT: import_in_steps})
+    monkeypatch.setattr(dbos_adapter, "STEPS_VERSION", before)
+    async with worker_of(module, tmp_path, version=before).running():
+        halfway_job = await module.enqueue_job(EnqueueJobCommand(kind="import", library="/a/b"))
+        await halfway.wait()
+        waiting = await module.enqueue_job(  # never started: its library is busy
+            EnqueueJobCommand(kind="import", library="/a/b", version="next")
+        )
+    assert await state_of(module, waiting.id) is JobState.QUEUED
+
+    monkeypatch.setattr(dbos_adapter, "STEPS_VERSION", after)
+    restarted = module_of(jobs, {IMPORT: import_in_steps})
+    async with worker_of(restarted, tmp_path, version=after).running():
+
+        async def finished() -> bool:
+            states = [await state_of(restarted, i) for i in (halfway_job.id, waiting.id)]
+            return states == [JobState.SUCCEEDED, JobState.SUCCEEDED]
+
+        await eventually(finished)
+
+    assert ran == ["first", "second", "first", "second", "third", "next"]
+
+
+@pytest.mark.parametrize("next_start", [PREVIOUS, STEPS_VERSION])
+async def test_a_job_the_previous_release_queued_waits_for_its_release_or_the_next_start(
+    tmp_path: Path, eventually, monkeypatch: pytest.MonkeyPatch, next_start: str
+) -> None:
+    """A rolling upgrade: a process of the previous release queues a job in the shared queue.
+
+    This release's running process never takes it (DBOS dequeues only its own version's
+    workflows, and handing the job over again keeps the queued workflow), so it runs on a
+    process of its own release, or on this release's next start.
+    """
+    ran: list[str] = []
+
+    async def import_files(job: Job, progress: JobProgress) -> None:
+        ran.append(job.library)
+        await progress.report(done=1, total=1)
+
+    jobs = InMemoryJobRepository()
+    module = module_of(jobs, {IMPORT: import_files})
+    async with worker_of(module, tmp_path, resubmit=0.05).running():
+        with monkeypatch.context() as previous:
+            previous.setattr(dbos_adapter, "STEPS_VERSION", PREVIOUS)
+            old = await module.enqueue_job(EnqueueJobCommand(kind="import", library="/old/one"))
+        new = await module.enqueue_job(EnqueueJobCommand(kind="import", library="/new/one"))
+
+        async def new_finished() -> bool:
+            return await state_of(module, new.id) is JobState.SUCCEEDED
+
+        await eventually(new_finished)
+        await asyncio.sleep(0.3)  # several hand-overs of the queued job
+        assert await state_of(module, old.id) is JobState.QUEUED
+    assert ran == ["/new/one"]
+
+    monkeypatch.setattr(dbos_adapter, "STEPS_VERSION", next_start)
+    restarted = module_of(jobs, {IMPORT: import_files})
+    async with worker_of(restarted, tmp_path, version=next_start).running():
+
+        async def old_finished() -> bool:
+            return await state_of(restarted, old.id) is JobState.SUCCEEDED
+
+        await eventually(old_finished)
+
+    assert ran == ["/new/one", "/old/one"]
