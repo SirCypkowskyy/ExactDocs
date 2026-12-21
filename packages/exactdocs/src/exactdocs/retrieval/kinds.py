@@ -1,4 +1,7 @@
-"""The retrieval domain's closed value sets: the account roles that mode rules know."""
+"""The retrieval domain's closed value sets: the account roles that mode rules know.
+
+Also the algorithms the Redis backend can index a space's vectors with.
+"""
 
 from enum import StrEnum
 
@@ -13,3 +16,12 @@ class AccountRole(StrEnum):
     """An administrator of the instance."""
     USER = "user"
     """Any other account, and an account that identity does not know."""
+
+
+class RedisVectorAlgorithm(StrEnum):
+    """How the Redis backend indexes a space's vectors: its ``vector_algorithm`` option."""
+
+    HNSW = "hnsw"
+    """Approximate nearest neighbours over an HNSW graph, the default."""
+    FLAT = "flat"
+    """Exact search: every vector is compared with the query."""
