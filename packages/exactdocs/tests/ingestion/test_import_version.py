@@ -4,6 +4,7 @@ import asyncio
 import codecs
 import errno
 import os
+import sys
 from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
@@ -13,7 +14,6 @@ from typing import Self
 
 import pytest
 
-from exactdocs.ingestion import use_cases
 from exactdocs.ingestion.adapters.driven.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.memory import (
@@ -90,11 +90,12 @@ from exactdocs.ingestion.use_cases import (
     ImportVersionUseCase,
     RunNextJobUseCase,
     Skip,
-    _decode,
-    _ImageBudget,
-    _Progress,
 )
+from exactdocs.ingestion.use_cases._imports._images import ImageBudget
 from exactdocs_kernel import SystemClock
+
+# The module that holds the import's code and helpers, wherever #885 cuts it to.
+import_code = sys.modules[ImportVersionUseCase.__module__]
 
 SHA = "a" * 40
 URL = RepositoryUrl(
@@ -919,14 +920,14 @@ async def test_every_path_of_a_blob_the_chunker_cannot_cut_is_listed(tmp_path: P
 async def test_a_file_that_cannot_be_parsed_is_skipped_and_the_rest_imported(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    real = use_cases.parse_article
+    real = import_code.parse_article
 
     def parse(path: str, text: str) -> ParsedArticle:
         if path == "docs/bad.md":
             raise RecursionError
         return real(path, text)
 
-    monkeypatch.setattr(use_cases, "parse_article", parse)
+    monkeypatch.setattr(import_code, "parse_article", parse)
     world = build_world(tmp_path, {"docs/bad.md": b"# Bad\n", "docs/install.md": INSTALL.encode()})
 
     await world.run(make_job(), world.progress)
@@ -1125,7 +1126,7 @@ class CountingJobs:
 
 async def test_progress_is_stored_now_and_then_not_for_every_file() -> None:
     jobs = CountingJobs()
-    progress = _Progress(jobs=jobs, job=make_job())  # ty: ignore[invalid-argument-type]
+    progress = vars(import_code)["_Progress"](jobs=jobs, job=make_job())
 
     await progress.report(done=0, total=1000)
     for done in range(1, 1001):
@@ -1197,7 +1198,7 @@ async def test_front_matter_problems_are_listed_per_file_and_the_article_is_impo
     ],
 )
 def test_decode(data: bytes, expected: str | ProblemCode) -> None:
-    result = _decode(data)
+    result = vars(import_code)["_decode"](data)
     if isinstance(expected, ProblemCode):
         assert isinstance(result, Skip)
         assert result.code == expected
@@ -1232,7 +1233,7 @@ async def test_a_summary_that_blows_up_does_not_fail_the_import(
     def explode(source: str) -> object:
         raise RecursionError(source)
 
-    monkeypatch.setattr("exactdocs.ingestion.use_cases.readme_summary", explode)
+    monkeypatch.setattr(import_code, "readme_summary", explode)
     world = build_world(tmp_path, {"docs/a.md": INSTALL.encode(), "README.md": README})
 
     await world.run(make_job(), world.progress)
@@ -1688,8 +1689,8 @@ async def test_each_image_is_kept_by_the_one_step_that_read_it(tmp_path: Path) -
     outside = results["fetch the images outside the selection"]
     assert isinstance(assets, tuple)
     inside = assets[2]
-    assert isinstance(inside, _ImageBudget)
-    assert isinstance(outside, _ImageBudget)
+    assert isinstance(inside, ImageBudget)
+    assert isinstance(outside, ImageBudget)
     assert [i.path for i in inside.images] == ["docs/guide/logo.svg"]
     assert [i.path for i in outside.images] == ["docs/img/flow.png"]
     assert [i.path for i in world.catalog.stored[0].images] == [
@@ -1908,7 +1909,7 @@ def _counting_parses(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         parsed.append(path)
         return parse_article(path, source)
 
-    monkeypatch.setattr("exactdocs.ingestion.use_cases.parse_article", counting)
+    monkeypatch.setattr(import_code, "parse_article", counting)
     return parsed
 
 
@@ -2716,7 +2717,7 @@ async def test_an_unusable_readme_keeps_the_articles_and_the_conventional_logo(
     match failure:
         case "the parser raises":
             files["README.md"] = README_WITH_LOGO
-            monkeypatch.setattr(use_cases, "readme_summary", _no_summary)
+            monkeypatch.setattr(import_code, "readme_summary", _no_summary)
         case "not UTF-8":
             files["README.md"] = b"\xff" + README_WITH_LOGO
         case "a link":
@@ -2773,7 +2774,7 @@ async def test_a_resumed_import_offers_the_readme_summary_its_first_run_read(
     assert world.catalog.described == []
 
     world.chunks.fail_at = None
-    monkeypatch.setattr(use_cases, "readme_summary", _no_summary)  # the README is not read again
+    monkeypatch.setattr(import_code, "readme_summary", _no_summary)  # the README is not read again
     resumed = checkpoints.resumed()
     world.run = replace(world.run, checkpoints=resumed)
     await world.run(make_job(), world.progress)
