@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from exactdocs.retrieval.constants import AGENT_SEARCH_LIMIT
+from exactdocs.retrieval.constants._agents import AGENT_SEARCH_LIMIT
 from exactdocs.retrieval.models import (
     ArticleEntry,
     ChunkId,

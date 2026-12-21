@@ -1,6 +1,6 @@
 """Formatting helpers shared by retrieval errors."""
 
-from exactdocs.retrieval.constants import MAX_DATA_CHARS, MAX_HEADING_CHARS, MAX_HEADINGS
+from exactdocs.retrieval.constants._queries import MAX_DATA_CHARS, MAX_HEADING_CHARS, MAX_HEADINGS
 
 
 def data(text: str, limit: int = MAX_DATA_CHARS) -> str:

@@ -3,11 +3,11 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._modes import SEARCH_DOCS
+from exactdocs.retrieval.constants._queries import (
     DEFAULT_SEARCH_LIMIT,
     PATH_PREFIX_POOL,
     RERANKED_SEARCH_LIMIT,
-    SEARCH_DOCS,
 )
 from exactdocs.retrieval.dtos import (
     CoverageOut,

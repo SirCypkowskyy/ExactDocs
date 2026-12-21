@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from exactdocs.retrieval.constants import MAX_HEADING_CHARS
+from exactdocs.retrieval.constants._queries import MAX_HEADING_CHARS
 from exactdocs.retrieval.errors._quoting import data, headings
 from exactdocs_kernel import ConflictError, ValidationError
 

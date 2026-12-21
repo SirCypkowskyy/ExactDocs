@@ -64,7 +64,7 @@ from exactdocs.retrieval.adapters.driven.ai_guidance_sdk import (
     guidance_workspace,
 )
 from exactdocs.retrieval.adapters.driven.harness_spend import agent_limits
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._agents import (
     AGENT_SEARCH_LIMIT,
     EXPLORER_GUIDANCE,
     EXPLORER_INSTRUCTIONS,

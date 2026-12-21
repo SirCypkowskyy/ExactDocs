@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from datetime import datetime
 
-from exactdocs.retrieval.constants import UNKNOWN_MANIFEST_GRACE
+from exactdocs.retrieval.constants._queries import UNKNOWN_MANIFEST_GRACE
 from exactdocs.retrieval.dtos import RemovedChunks
 from exactdocs.retrieval.models import IndexedManifest, ManifestStatus
 from exactdocs.retrieval.ports.driven import (

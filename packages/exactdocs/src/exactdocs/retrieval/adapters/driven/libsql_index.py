@@ -45,11 +45,8 @@ from urllib.parse import parse_qs, urlsplit
 import httpx2
 
 from exactdocs.retrieval.adapters.driven.sqlite_fts import fts_match, fts_row
-from exactdocs.retrieval.constants import (
-    FTS5_TABLE,
-    FTS_COLUMNS,
-    FTS_NAMES,
-    FTS_WEIGHTS,
+from exactdocs.retrieval.constants import FTS5_TABLE, FTS_COLUMNS, FTS_NAMES, FTS_WEIGHTS
+from exactdocs.retrieval.constants._embedded import (
     LIBSQL_ANN_MAX_CANDIDATES,
     LIBSQL_ANN_OVERFETCH,
     LIBSQL_BACKEND,
@@ -84,8 +81,8 @@ from exactdocs.retrieval.constants import (
     LIBSQL_VECTOR_DELETE,
     LIBSQL_VECTOR_PUT,
     LIBSQL_VECTOR_REMOVE,
-    REBUILD_BATCH,
 )
+from exactdocs.retrieval.constants._indexes import REBUILD_BATCH
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
     BackendHit,

@@ -26,7 +26,8 @@ from qdrant_client import AsyncQdrantClient, models
 from qdrant_client.http.exceptions import ResponseHandlingException, UnexpectedResponse
 from qdrant_client.http.models import QueryResponse
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._modes import RRF_DEPTH, RRF_K
+from exactdocs.retrieval.constants._vector_databases import (
     QDRANT_BACKEND,
     QDRANT_BM25_AVERAGE_WORDS,
     QDRANT_BM25_B,
@@ -45,8 +46,6 @@ from exactdocs.retrieval.constants import (
     QDRANT_SPARSE_VECTOR,
     QDRANT_TRUE,
     QDRANT_UPSERT_BATCH,
-    RRF_DEPTH,
-    RRF_K,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (

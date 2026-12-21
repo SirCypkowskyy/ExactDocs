@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._external import (
     EXTERNAL_PAGE,
     EXTERNAL_WRITE_ATTEMPTS,
     EXTERNAL_WRITE_RETRY_SECONDS,

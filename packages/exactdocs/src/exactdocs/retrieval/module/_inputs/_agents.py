@@ -3,11 +3,8 @@
 from dataclasses import dataclass
 from datetime import timedelta
 
-from exactdocs.retrieval.constants import (
-    DEFAULT_AGENT_CACHE_TTL_DAYS,
-    HYDE_CACHE_TTL_DAYS,
-    HYDE_TIMEOUT,
-)
+from exactdocs.retrieval.constants._cache import DEFAULT_AGENT_CACHE_TTL_DAYS
+from exactdocs.retrieval.constants._modes import HYDE_CACHE_TTL_DAYS, HYDE_TIMEOUT
 from exactdocs.retrieval.models import AgentBounds, AgentCacheAudience
 from exactdocs.retrieval.ports.driven import (
     AgentAnswerCache,

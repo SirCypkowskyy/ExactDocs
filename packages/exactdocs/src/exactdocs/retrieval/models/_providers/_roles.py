@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from exactdocs.retrieval.constants import MAX_MODEL_NAME, PROFILE_NAME
+from exactdocs.retrieval.constants._ai import MAX_MODEL_NAME, PROFILE_NAME
 from exactdocs.retrieval.errors import InvalidModelRefError
 
 

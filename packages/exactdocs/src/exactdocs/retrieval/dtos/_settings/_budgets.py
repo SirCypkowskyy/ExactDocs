@@ -5,7 +5,7 @@ from typing import Self
 
 from pydantic import Field
 
-from exactdocs.retrieval.constants import MICROS_PER_USD, SPEND_SCOPE_LIBRARY
+from exactdocs.retrieval.constants._spending import MICROS_PER_USD, SPEND_SCOPE_LIBRARY
 from exactdocs.retrieval.dtos._base import Dto
 from exactdocs.retrieval.dtos._settings._dollars import dollars
 from exactdocs.retrieval.models import BudgetCeiling, BudgetLimit, SpendWindow
