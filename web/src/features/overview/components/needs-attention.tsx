@@ -9,16 +9,13 @@ import { LibraryMark } from "@/shared/ui/library-mark";
 import { Meter } from "@/shared/ui/meter";
 import { EmptyState, Section } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
-import { aiUsageQueryOptions, FAILING_SHOWN, failingLibrariesQueryOptions } from "../api/overview";
+import { aiUsageQueryOptions, failingLibrariesQueryOptions } from "../api/overview";
+import { attentionLink, attentionRow, FAILING_SHOWN } from "../constants";
 import { overviewMessages } from "../messages";
 import { type BudgetAlert, budgetAlerts, type LibrarySummary } from "../model/overview";
 import { BlockProblem } from "./block-problem";
 
 type M = (typeof overviewMessages)["en"]["attention"];
-
-const row = "flex flex-wrap items-center gap-x-3 gap-y-2 py-3";
-const link =
-  "inline-flex min-h-11 items-center gap-1 rounded-sm text-body font-medium underline-offset-4 outline-none fine:min-h-0 focus-visible:ring-2 focus-visible:ring-ring can-hover:hover:underline";
 
 const scopeName = (t: M, a: BudgetAlert) => {
   switch (a.scope) {
@@ -38,7 +35,7 @@ export function NeedsAttentionSkeleton() {
   return (
     <ul className="divide-y divide-rule">
       {[0, 1, 2].map((i) => (
-        <li key={i} className={row}>
+        <li key={i} className={attentionRow}>
           <Skeleton className="size-6" />
           <Skeleton className="h-4 w-40" />
           <Skeleton className="ml-auto h-4 w-24" />
@@ -52,12 +49,12 @@ export function NeedsAttentionSkeleton() {
 function FailingRow({ library, t }: { library: LibrarySummary; t: M }) {
   const [, owner = "", repo = ""] = library.id.split("/");
   return (
-    <li className={row}>
+    <li className={attentionRow}>
       <LibraryMark id={library.id} logo={library.logo} size="sm" />
       <Link
         to="/libraries/$owner/$repo"
         params={{ owner, repo }}
-        className={cn(link, "font-mono text-mono")}
+        className={cn(attentionLink, "font-mono text-mono")}
       >
         {library.id}
       </Link>
@@ -66,7 +63,7 @@ function FailingRow({ library, t }: { library: LibrarySummary; t: M }) {
         to="/jobs"
         search={{ library: library.id, state: ["failed"] }}
         aria-label={t.failedJobsOf(library.id)}
-        className={cn(link, "ml-auto text-muted-foreground")}
+        className={cn(attentionLink, "ml-auto text-muted-foreground")}
       >
         {t.failedJobs}
         <ArrowRight aria-hidden="true" data-icon-motion="forward" className="size-4" />
@@ -79,7 +76,7 @@ function FailingRow({ library, t }: { library: LibrarySummary; t: M }) {
 function BudgetRow({ alert, t }: { alert: BudgetAlert; t: M }) {
   const name = scopeName(t, alert);
   return (
-    <li className={row}>
+    <li className={attentionRow}>
       <Cpu aria-hidden="true" className="size-4 flex-none text-muted-foreground" />
       <span className="min-w-0 flex-1 basis-56 text-body">
         {alert.reached
@@ -93,7 +90,7 @@ function BudgetRow({ alert, t }: { alert: BudgetAlert; t: M }) {
         tone={alert.reached ? "destructive" : "warning"}
         className="w-24"
       />
-      <Link to="/ai" className={cn(link, "text-muted-foreground")}>
+      <Link to="/ai" className={cn(attentionLink, "text-muted-foreground")}>
         {t.openAi}
         <ArrowRight aria-hidden="true" data-icon-motion="forward" className="size-4" />
       </Link>
@@ -120,12 +117,12 @@ function AttentionList({
         <FailingRow key={library.id} library={library} t={t} />
       ))}
       {more > 0 && (
-        <li className={row}>
+        <li className={attentionRow}>
           <span className="text-body text-muted-foreground">{t.moreFailing(more)}</span>
           <Link
             to="/jobs"
             search={{ state: ["failed"] }}
-            className={cn(link, "ml-auto text-muted-foreground")}
+            className={cn(attentionLink, "ml-auto text-muted-foreground")}
           >
             {t.allFailed}
             <ArrowRight aria-hidden="true" data-icon-motion="forward" className="size-4" />

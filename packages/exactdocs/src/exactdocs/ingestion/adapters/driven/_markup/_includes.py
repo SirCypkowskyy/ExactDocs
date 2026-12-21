@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from exactdocs.ingestion.constants import MAX_INCLUDE_DEPTH
+from exactdocs.ingestion.constants._restructuredtext import MAX_INCLUDE_DEPTH
 from exactdocs.ingestion.models import IncludeRefused
 
 

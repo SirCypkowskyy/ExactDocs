@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 
 from exactdocs.retrieval.errors._quoting import data
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs_kernel import ConflictError, NotFoundError, ValidationError
 
 
@@ -114,7 +115,7 @@ class ThinkingUnsupportedError(ValidationError):
 
     code = "thinking_unsupported"
 
-    def __init__(self, role: str, model: str, reason: str) -> None:
+    def __init__(self, role: ModelRole, model: str, reason: str) -> None:
         """Name the role, its model and why.
 
         Args:
@@ -126,7 +127,7 @@ class ThinkingUnsupportedError(ValidationError):
             f"the {role} role's model {data(model)} cannot take a thinking level: {reason}; "
             "leave the level unset"
         )
-        self.role = role
+        self.role = str(role)
         self.model = model
 
 

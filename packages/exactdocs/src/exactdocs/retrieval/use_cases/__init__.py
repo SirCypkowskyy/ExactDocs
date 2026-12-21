@@ -5,26 +5,56 @@ this package. They are exported for ``packages/exactdocs/evals``, which may not 
 private module.
 """
 
+from exactdocs.retrieval.use_cases._across import SearchAllLibrariesUseCase
 from exactdocs.retrieval.use_cases._administration import ProviderAdministration
 from exactdocs.retrieval.use_cases._answering import LibrariesScope, VersionBrowser
-from exactdocs.retrieval.use_cases._caches import NoAgentAnswerCache, NoHypothesisCache
-from exactdocs.retrieval.use_cases._embedding import embedding_text
-from exactdocs.retrieval.use_cases._embedding_runs import (
+from exactdocs.retrieval.use_cases._caches import (
+    AgentAnswerCaching,
+    NoAgentAnswerCache,
+    NoHypothesisCache,
+    PruneHypothesesUseCase,
+)
+from exactdocs.retrieval.use_cases._embedding import (
+    CountVersionChunksUseCase,
     EmbedBatchUseCase,
+    EmbeddingRuns,
     EstimateEmbeddingUseCase,
     FinishEmbeddingUseCase,
     GetEmbeddingProgressUseCase,
     ListUnembeddedVersionsUseCase,
     OpenEmbeddingSpaceUseCase,
     PlanEmbeddingUseCase,
+    embedding_text,
 )
 from exactdocs.retrieval.use_cases._external import (
     CheckExternalIndexesUseCase,
+    ExternalIndexes,
     ExternalSearchIndex,
     ExternalVectorIndex,
     RebuildExternalIndexesUseCase,
 )
-from exactdocs.retrieval.use_cases._modes import ModePolicy, NoModeSettings
+from exactdocs.retrieval.use_cases._modes import (
+    ForgetLibraryUseCase,
+    GetAccountRetrievalUseCase,
+    GetLibraryRetrievalUseCase,
+    GetVectorStoreStateUseCase,
+    ListModeRulesUseCase,
+    ListModesUseCase,
+    ModePolicy,
+    NoModeSettings,
+    RemoveModeRuleUseCase,
+    RetrievalModes,
+    SaveModeRuleUseCase,
+    SetAccountRetrievalUseCase,
+    SetLibraryRetrievalUseCase,
+)
+from exactdocs.retrieval.use_cases._pipelines import (
+    AgenticPipeline,
+    Bm25Pipeline,
+    HybridPipeline,
+    HydePipeline,
+    VectorPipeline,
+)
 from exactdocs.retrieval.use_cases._providers import (
     AiProviders,
     CheckProviderUseCase,
@@ -41,51 +71,23 @@ from exactdocs.retrieval.use_cases._providers import (
     SetRoleThinkingUseCase,
     provider_configuration,
 )
+from exactdocs.retrieval.use_cases._questions import (
+    AnswerQuestionUseCase,
+    GetAnswerAvailabilityUseCase,
+)
+from exactdocs.retrieval.use_cases._reranking import Reranking
 from exactdocs.retrieval.use_cases._resolution import (
     ResolveLibraryIdUseCase,
     ResolveLibraryNameUseCase,
 )
 from exactdocs.retrieval.use_cases._response_size import section_cost, text_budget
 from exactdocs.retrieval.use_cases._results import article_groups
-from exactdocs.retrieval.use_cases._search import (
-    AgentAnswerCaching,
-    AgenticPipeline,
-    AnswerQuestionUseCase,
+from exactdocs.retrieval.use_cases._searching import (
     ArticleOutlineUseCase,
-    Bm25Pipeline,
-    CollectChunksUseCase,
-    CountVersionChunksUseCase,
-    DiscardPendingChunksUseCase,
-    EmbeddingRuns,
-    ExternalIndexes,
-    ForgetLibraryUseCase,
-    GetAccountRetrievalUseCase,
-    GetAnswerAvailabilityUseCase,
-    GetChunkSetsUseCase,
-    GetLibraryRetrievalUseCase,
-    GetSearchIndexStateUseCase,
-    GetVectorStoreStateUseCase,
-    HybridPipeline,
-    HydePipeline,
-    IndexManifestUseCase,
-    ListModeRulesUseCase,
-    ListModesUseCase,
-    PruneHypothesesUseCase,
     QueryDocsUseCase,
     ReadChunkUseCase,
-    RebuildSearchIndexUseCase,
-    RemoveChunksUseCase,
-    RemoveModeRuleUseCase,
-    Reranking,
-    RetagArticlesUseCase,
-    RetrievalModes,
-    SaveModeRuleUseCase,
-    SearchAllLibrariesUseCase,
     SearchDocsTextUseCase,
     SearchDocsUseCase,
-    SetAccountRetrievalUseCase,
-    SetLibraryRetrievalUseCase,
-    VectorPipeline,
 )
 from exactdocs.retrieval.use_cases._spending import (
     AiSpend,
@@ -95,6 +97,16 @@ from exactdocs.retrieval.use_cases._spending import (
     PriceBook,
 )
 from exactdocs.retrieval.use_cases._tracing import UnrecordedAgentReads, UntracedSearches
+from exactdocs.retrieval.use_cases._upkeep import (
+    CollectChunksUseCase,
+    DiscardPendingChunksUseCase,
+    GetChunkSetsUseCase,
+    GetSearchIndexStateUseCase,
+    IndexManifestUseCase,
+    RebuildSearchIndexUseCase,
+    RemoveChunksUseCase,
+    RetagArticlesUseCase,
+)
 
 __all__ = [
     "AgentAnswerCaching",

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from exactdocs.identity.dtos import ExternalTokenIdentity, MembershipsQuery
 from exactdocs.identity.ports.driving import GetMemberships
+from exactdocs.retrieval.kinds import AccountRole
 from exactdocs.retrieval.models import Searcher
 
 
@@ -43,6 +44,5 @@ class IdentitySearchers:
             )
         )
         if found is None:
-            return Searcher(role="user")
-        # Retrieval's Searcher.role is a str until retrieval has its own enum (#873).
-        return Searcher(role=found.role.value, groups=frozenset(found.groups))
+            return Searcher(role=AccountRole.USER)
+        return Searcher(role=AccountRole(found.role.value), groups=frozenset(found.groups))

@@ -34,7 +34,8 @@ from pydantic_ai.models.wrapper import WrapperModel
 from pydantic_ai.settings import ModelSettings
 
 from exactdocs.retrieval.errors import ProviderUnsupportedError
-from exactdocs.retrieval.models import ModelCheck, ModelRole, ProviderProfile, ThinkingLevel
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import ModelCheck, ProviderProfile, ThinkingLevel
 from exactdocs.retrieval.ports.driven import Reranker
 
 RUN_CODE = "run_code"

@@ -1,27 +1,17 @@
+import { WITHIN_MS } from "@/shared/config/time";
 import {
   parseChoice,
   parseFacet,
   parseTableSearch,
-  type TableConfig,
   type TableSearch,
 } from "@/shared/ui/data-table/table-search";
+import { IMPORTED_WITHIN, REF_KINDS, VERSION_ORIGINS, VERSIONS_TABLE } from "../constants";
 
-/** The versions table's view: what the settings URL holds and what `GET .../versions` is asked for. */
-export const REF_KINDS = ["tag", "branch", "commit"] as const;
-export const VERSION_ORIGINS = ["manual", "auto"] as const;
-/** "Imported within" presets of the date filter. */
-export const IMPORTED_WITHIN = ["24h", "7d", "30d"] as const;
+/* The versions table's view: what the settings URL holds and what `GET .../versions` is asked for. */
 
 type RefKind = (typeof REF_KINDS)[number];
 type VersionOrigin = (typeof VERSION_ORIGINS)[number];
 type ImportedWithin = (typeof IMPORTED_WITHIN)[number];
-
-/** The versions table (DataTable v2): sortable by the API's fields, by ref unless told. */
-export const VERSIONS_TABLE: TableConfig = {
-  id: "versions",
-  sortFields: ["ref", "kind", "imported_at", "origin"],
-  defaultSort: "ref",
-};
 
 export interface VersionsView extends TableSearch {
   kind?: RefKind[] | undefined;
@@ -36,12 +26,6 @@ export const parseVersionsView = (search: Record<string, unknown>): VersionsView
   origin: parseFacet(search.origin, VERSION_ORIGINS),
   imported: parseChoice(search.imported, IMPORTED_WITHIN),
 });
-
-const WITHIN_MS: Record<ImportedWithin, number> = {
-  "24h": 24 * 3_600_000,
-  "7d": 7 * 86_400_000,
-  "30d": 30 * 86_400_000,
-};
 
 /** What `GET .../versions` filters and sorts by: the view without its page and size. */
 interface VersionsFilters {

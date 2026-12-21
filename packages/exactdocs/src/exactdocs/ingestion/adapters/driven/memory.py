@@ -1,4 +1,4 @@
-import copy
+import pickle  # ruff: ignore[suspicious-pickle-import] - step results round-trip as DBOS's do
 from collections import Counter
 from collections.abc import Awaitable, Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -11,7 +11,7 @@ from exactdocs.ingestion.errors import (
     PushQueuedError,
     VersionImportingError,
 )
-from exactdocs.ingestion.kinds import IMPORT_KINDS, JobKind
+from exactdocs.ingestion.kinds import IMPORT_KINDS, JobKind, JobState
 from exactdocs.ingestion.models import (
     ArticleChunk,
     AutoSync,
@@ -26,7 +26,6 @@ from exactdocs.ingestion.models import (
     JobDayCount,
     JobFilter,
     JobId,
-    JobState,
     Removed,
     StoredTags,
     Webhook,
@@ -596,8 +595,8 @@ class InMemoryCheckpoints:
     """``Checkpoints`` that keep the results of one job's completed steps, as DBOS does.
 
     ``resumed()`` returns the checkpoints of the next run of the same job: it replays the
-    completed steps in order, then runs the rest. Results are copied, as a stored result would
-    be, so nothing a later step changes reaches them.
+    completed steps in order, then runs the rest. Results are pickled and read back as DBOS
+    stores them: a later step cannot change them, and a type moved off its path fails (#877).
     """
 
     completed: list[tuple[str, object]] = field(default_factory=list)
@@ -627,10 +626,10 @@ class InMemoryCheckpoints:
                 raise AssertionError(message)
             self._next += 1
             # The step of this name recorded a T: a job takes the same steps on every run.
-            return cast("T", copy.deepcopy(result))
+            return cast("T", pickle.loads(pickle.dumps(result)))  # ruff: ignore[suspicious-pickle-usage] - own bytes
         self.ran.append(name)
         value = await run()
-        self.completed.append((name, copy.deepcopy(value)))
+        self.completed.append((name, pickle.loads(pickle.dumps(value))))  # ruff: ignore[suspicious-pickle-usage] - own bytes
         self._next += 1
         return value
 

@@ -1,9 +1,9 @@
 """Report provider check failures without attempting an unsupported model call."""
 
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     ModelCheck,
     ModelRef,
-    ModelRole,
     ProviderProfile,
     ThinkingLevel,
 )

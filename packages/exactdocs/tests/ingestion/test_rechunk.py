@@ -20,7 +20,7 @@ from exactdocs.ingestion.errors import (
     ReprocessFailedError,
     StoredTextOutdatedError,
 )
-from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.kinds import JobKind, JobState
 from exactdocs.ingestion.models import (
     ArticleChunk,
     ChunkingConfig,
@@ -32,7 +32,6 @@ from exactdocs.ingestion.models import (
     ImportSource,
     Job,
     JobId,
-    JobState,
     ParsedArticle,
     PathSelection,
     ProblemCode,

@@ -120,6 +120,30 @@ function dependencies(file, checker, files, add) {
   return { direct: [...direct].sort(), resolved: [...resolved].sort() };
 }
 
+/**
+ * One `package-width` finding per directory under `src` with more source files directly in it
+ * than the limit. Subdirectories, test files and the generated files do not count.
+ */
+function width(paths) {
+  const folders = new Map();
+  for (const path of paths) {
+    if (!path.startsWith("src/") || !isSource(path) || Object.hasOwn(policy.generated, path))
+      continue;
+    const folder = posix.dirname(path);
+    folders.set(folder, (folders.get(folder) ?? 0) + 1);
+  }
+  return [...folders]
+    .filter(([, count]) => count > policy.limits.MAX_MODULES)
+    .sort(([a], [b]) => a.localeCompare(b, "en"))
+    .map(([folder, count]) => ({
+      path: `web/${folder}`,
+      line: 1,
+      rule: "package-width",
+      symbol: "modules",
+      value: count,
+    }));
+}
+
 export function analyze(files) {
   const program = programFor(files);
   const checker = program.getTypeChecker();
@@ -149,6 +173,7 @@ export function analyze(files) {
     shape(file, path, add);
     modules[path] = { path: `web/${path}`, lines, ...dependencies(file, checker, files, add) };
   }
+  diagnostics.push(...width(Object.keys(files)));
   for (const graph of ["direct", "resolved"]) {
     for (const [path, row] of Object.entries(modules)) {
       row[`${graph}_in`] = Object.values(modules).filter((other) =>

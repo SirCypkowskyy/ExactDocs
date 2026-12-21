@@ -1,6 +1,6 @@
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	module-family	ai_*	8
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	module-family	sqlite_*	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	package-width	modules	30
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/__init__.py	package-width	modules	29
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_answerer_sdk	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ArticleItem	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/ai_answerer_sdk.py	adapter-peer	exactdocs.retrieval.adapters.driven.ai_explorer_sdk.ArticleOutlineResult	1
@@ -141,7 +141,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/azure_search_index.py
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/azure_search_index.py	extra-class	_Connection	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/azure_search_index.py	extra-class	_Service	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/azure_search_index.py	extra-class	_ThreadedCredential	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/azure_search_index.py	module-size	lines	1870
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/azure_search_index.py	module-size	lines	1868
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/chroma_index.py	class-helper	_every	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/chroma_index.py	class-helper	_http	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/chroma_index.py	class-helper	_persistent	1
@@ -176,33 +176,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/duckdb_index.py	class
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/duckdb_index.py	class-helper	vector_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/duckdb_index.py	extra-class	DuckDBSearchBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/duckdb_index.py	extra-class	DuckDBVectorBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/duckdb_index.py	module-size	lines	544
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	_already_exists	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	_count	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	_distance	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	_doc_id	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	_document	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	_filters	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	_flag	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	_mappings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	_seconds	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	_secret	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	_settings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	_text_query	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	error_reason	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	make_search_backend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	make_vector_backend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	parse_options	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	ElasticSearchBackend.name	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	ElasticVectorBackend.name	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	Engine.request.method	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	Flavour	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	ElasticOptions	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	ElasticSearchBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	ElasticVectorBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	Engine	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	_Cluster	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	module-size	lines	1024
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/duckdb_index.py	module-size	lines	542
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elasticsearch_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.elastic_index.Answer	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elasticsearch_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.elastic_index.ElasticOptions	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elasticsearch_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.elastic_index.ElasticSearchBackend	1
@@ -247,7 +221,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	clas
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	extra-class	LanceDBSearchBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	extra-class	LanceDBStore	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	extra-class	LanceDBVectorBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	module-size	lines	873
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/lancedb_index.py	module-size	lines	870
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.sqlite_fts.fts_match	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.sqlite_fts.fts_row	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	class-helper	_as_float	1
@@ -274,7 +248,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra-class	_FileEngine	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra-class	_HttpEngine	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	extra-class	_Options	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	module-size	lines	912
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/libsql_index.py	module-size	lines	909
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	class-helper	_run	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	class-helper	_sigmoid	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	extra-class	CrossEncoderModel	1
@@ -283,43 +257,12 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	extra
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	extra-class	LocalEmbeddings	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	extra-class	LocalReranker	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/local_models.py	module-size	lines	40
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	class-helper	_answer_key	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	class-helper	_characters	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	class-helper	_cosine_distance	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	class-helper	_float32	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	class-helper	_hash_vector	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	class-helper	_hit	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	class-helper	_same_scope	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	class-helper	_summed	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	class-helper	_term_vector	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	HashEmbeddingModels	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	HashEmbeddings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	InMemoryAgentAnswerCache	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	InMemoryCallRates	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	InMemoryDefaultVersions	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	InMemoryHypothesisCache	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	InMemoryLibraries	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	InMemoryLibraryModes	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	InMemoryModeSettings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	InMemoryProviderProfiles	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	InMemoryRoleThinkingLevels	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	InMemorySearchIndex	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	InMemorySpendLedger	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	InMemoryVectorIndex	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	ReadOnlyAgentAnswerCache	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	ReadOnlyHypothesisCache	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	ReadOnlySpendLedger	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	StaticPrices	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	extra-class	StaticSearchers	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory.py	module-size	lines	1607
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.memory._cosine_distance	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory_index.py	class-helper	_held	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory_index.py	class-helper	_score	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory_index.py	class-helper	search_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory_index.py	class-helper	vector_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory_index.py	extra-class	InMemoryVectorBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory_index.py	module-size	lines	79
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/memory_index.py	private-symbol	exactdocs.retrieval.adapters.driven.memory._cosine_distance	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/milvus_index.py	class-helper	_backend_options	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/milvus_index.py	class-helper	_distance	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/milvus_index.py	class-helper	_flag	1
@@ -364,7 +307,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/mongodb_index.py	extr
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/mongodb_index.py	extra-class	MongoSearchBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/mongodb_index.py	extra-class	MongoVectorBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/mongodb_index.py	extra-class	_Settings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/mongodb_index.py	module-size	lines	1168
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/mongodb_index.py	module-size	lines	1166
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/opensearch_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.elastic_index.Answer	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/opensearch_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.elastic_index.ElasticOptions	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/opensearch_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.elastic_index.ElasticSearchBackend	1
@@ -426,7 +369,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/qdrant_index.py	class
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/qdrant_index.py	class-helper	vector_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/qdrant_index.py	class-helper	words_vector	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/qdrant_index.py	extra-class	QdrantHybridVectorBackend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/qdrant_index.py	module-size	lines	566
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/qdrant_index.py	module-size	lines	565
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_any_of	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_distance	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_escape	1
@@ -454,12 +397,11 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_words	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	search_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	vector_backend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	documented-enum	RedisVectorBackend.algorithm	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	RedisHybridVectorBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	RedisSearchBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	RedisVectorBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	_Settings	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	module-size	lines	955
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	module-size	lines	952
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_batches	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_budget_columns	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	class-helper	_cached_answer	1
@@ -492,7 +434,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	extra-class
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	extra-class	SqliteProviderProfiles	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	extra-class	SqliteRoleThinkingLevels	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	extra-class	SqliteSpendLedger	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	module-size	lines	1659
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite.py	module-size	lines	1657
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_fts.py	class-helper	_forms	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_fts.py	class-helper	_phrase_match	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_fts.py	class-helper	_rows	1
@@ -512,7 +454,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors.py	cla
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors.py	class-helper	_pack	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors.py	class-helper	_sqlite_vec_path	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors.py	class-helper	unpack	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors.py	module-size	lines	293
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/sqlite_vectors.py	module-size	lines	292
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/weaviate_index.py	class-helper	_api_key	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/weaviate_index.py	class-helper	_boosted	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/weaviate_index.py	class-helper	_distance	1
@@ -548,7 +490,6 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_library_retrieval_router	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_mode_rules_router	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_router	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	documented-enum	build_router.search_all.mode	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	AccountRetrievalIn	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	C7ContextResponse	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	C7InfoSnippet	1
@@ -561,7 +502,7 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	RoleThinkingIn	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	_Camel	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	_QueuedProgress	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	module-size	lines	1110
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	module-size	lines	1106
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_not_shown	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_offering	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	_result_card	1
@@ -575,24 +516,8 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	register_tools	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	class-helper	search_packing	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	extra-class	_UntrustedText	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	module-size	lines	566
-packages/exactdocs/src/exactdocs/retrieval/constants.py	module-size	lines	2519
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_model_of	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_normalize_tags	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	class-helper	_usd	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	ScopeUsageOut.scope	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	SearchAllQuery.mode	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	SearchDocsQuery.mode	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	SetAccountRetrievalCommand.mode	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	SetLibraryRetrievalCommand.mode	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	documented-enum	VectorStoreStateOut.requirement	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	duplicate-export	MAX_NAME	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	duplicate-export	MAX_PATH	1
-packages/exactdocs/src/exactdocs/retrieval/dtos.py	module-size	lines	2437
+packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	module-size	lines	562
 packages/exactdocs/src/exactdocs/retrieval/errors/_chunks.py	wrong-declaration	MovedSection	1	packages/exactdocs/src/exactdocs/retrieval/errors.py
-packages/exactdocs/src/exactdocs/retrieval/errors/_providers.py	documented-enum	ThinkingUnsupportedError.__init__.role	1	packages/exactdocs/src/exactdocs/retrieval/errors.py
-packages/exactdocs/src/exactdocs/retrieval/errors/_requests.py	documented-enum	ConfiguredModeRuleError.__init__.kind	1	packages/exactdocs/src/exactdocs/retrieval/errors.py
-packages/exactdocs/src/exactdocs/retrieval/errors/_requests.py	documented-enum	UnknownModeRuleError.__init__.kind	1	packages/exactdocs/src/exactdocs/retrieval/errors.py
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_fusion.py	class-helper	_convex_ranks	1	packages/exactdocs/src/exactdocs/retrieval/models.py
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_fusion.py	class-helper	_fused_ranks	1	packages/exactdocs/src/exactdocs/retrieval/models.py
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_fusion.py	class-helper	_scaled	1	packages/exactdocs/src/exactdocs/retrieval/models.py
@@ -602,22 +527,12 @@ packages/exactdocs/src/exactdocs/retrieval/models/_index/_phrases.py	class-helpe
 packages/exactdocs/src/exactdocs/retrieval/models/_index/_terms.py	single-importer	phrase_runs	1
 packages/exactdocs/src/exactdocs/retrieval/models/_search/_agent/_guidance.py	class-helper	_guidance_path	1	packages/exactdocs/src/exactdocs/retrieval/models.py
 packages/exactdocs/src/exactdocs/retrieval/models/_search/_agent/_guidance.py	class-helper	_guidance_text	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_search/_cache/_questions.py	documented-enum	_Token	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_search/_modes/_rules.py	documented-enum	Searcher.role	1	packages/exactdocs/src/exactdocs/retrieval/models.py
 packages/exactdocs/src/exactdocs/retrieval/models/_search/_rerank/_prompts.py	single-importer	estimated_tokens	1
 packages/exactdocs/src/exactdocs/retrieval/models/_search/_rerank/_prompts.py	single-importer	judge_prompt	1
 packages/exactdocs/src/exactdocs/retrieval/models/_search/_rerank/_prompts.py	single-importer	judge_window	1
 packages/exactdocs/src/exactdocs/retrieval/models/_spend/_budgets.py	class-helper	_raised_over	1	packages/exactdocs/src/exactdocs/retrieval/models.py
 packages/exactdocs/src/exactdocs/retrieval/models/_spend/_budgets.py	class-helper	_tighter	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_spend/_history.py	documented-enum	SpendHistorySpan.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_spend/_ledger.py	documented-enum	SpendEntry.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_spend/_ledger.py	documented-enum	SpendKey.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/models/_spend/_limits.py	documented-enum	BudgetLimit.scope_kind	1	packages/exactdocs/src/exactdocs/retrieval/models.py
-packages/exactdocs/src/exactdocs/retrieval/ports/driven.py	module-size	lines	1979
 packages/exactdocs/src/exactdocs/retrieval/ports/driving.py	module-size	lines	642
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_embedding_runs/_batch.py	class-helper	_done	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_embedding_runs/_finish.py	class-helper	_finished	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_embedding_runs/_plan.py	class-helper	_skipped	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/__init__.py	package-width	modules	8
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_ai_providers.py	module-name	_ai_providers	1
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_check_provider.py	module-name	_check_provider	1
@@ -626,83 +541,3 @@ packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_delete_provider
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_get_provider.py	module-name	_get_provider	1
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_list_providers.py	module-name	_list_providers	1
 packages/exactdocs/src/exactdocs/retrieval/use_cases/_providers/_save_provider.py	module-name	_save_provider	1
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_resolution/_library_id.py	class-helper	_no_hits	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_account_retrieval	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_asked_version	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_bm25_answer	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_called	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_chunks_of	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_confirmed_removals	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_coverage_across	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_covered	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_cross_library_embedding_scopes	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_default_versions	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_drifted	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_facets	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_fallen_back	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_fit_rules	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_grouped	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_inside_prefix	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_judge_within_budget	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_key	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_kind	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_library_retrieval	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_llm_models	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_may_use_agent	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_nearest	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_nearest_in	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_paid_rerank	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_parse_ref	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_pick	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_query_embedding_scopes	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_quoted	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_ranked_across	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_ref_text	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_refuse_configured	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_removed	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_require	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_shown_across	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	class-helper	_tightest	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	AgentAnswerCaching	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	AgenticPipeline	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	AnswerQuestionUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	ArticleOutlineUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	CollectChunksUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	CountVersionChunksUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	DiscardPendingChunksUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	EmbeddingRuns	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	ExternalIndexes	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	ForgetLibraryUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	GetAccountRetrievalUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	GetAnswerAvailabilityUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	GetChunkSetsUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	GetLibraryRetrievalUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	GetSearchIndexStateUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	GetVectorStoreStateUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	HybridPipeline	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	HydePipeline	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	IndexManifestUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	ListModeRulesUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	ListModesUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	PruneHypothesesUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	QueryDocsUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	ReadChunkUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	RebuildSearchIndexUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	RemoveChunksUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	RemoveModeRuleUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	Reranking	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	RetagArticlesUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	RetrievalModes	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	SaveModeRuleUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	SearchAllLibrariesUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	SearchDocsTextUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	SearchDocsUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	SetAccountRetrievalUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	SetLibraryRetrievalUseCase	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	VectorPipeline	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_ActiveVersion	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_Configured	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_Nearest	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_Ranked	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	extra-class	_SearchSpace	1	packages/exactdocs/src/exactdocs/retrieval/use_cases.py
-packages/exactdocs/src/exactdocs/retrieval/use_cases/_search.py	module-size	lines	5552	packages/exactdocs/src/exactdocs/retrieval/use_cases.py

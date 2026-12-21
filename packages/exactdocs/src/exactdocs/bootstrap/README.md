@@ -18,8 +18,7 @@ What goes where:
   one caller.
 - ``bridges/``: adapters that connect one domain's driven port to another domain's driving port.
 - ``connections/``: the set of bridges one domain is built with, made from the modules of the
-  domains it asks. It also holds ``_library_texts``, a bridge that cannot be filed under
-  ``bridges/`` yet (its docstring says why).
+  domains it asks.
 - ``operations/``: use cases that need two domains, built on the driving ports of both.
 - ``access/``: who may do what: callers, library roles, sign-in and MCP OAuth.
 - ``secrets/``: the instance's secret key and what is sealed or derived with it.
@@ -59,10 +58,9 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `migrations/` | Alembic migrations of the application database, run on start by ``exactdocs.bootstrap``. |
 | `network/` | Outbound connections: the proxy, NO_PROXY and CA bundle every client built at startup gets. |
 | `operations/` | Use cases that need two domains, built on the driving ports of both. |
-| `_retrieval_inputs.py` | Fill the records ``RetrievalModule.build`` takes, one function per record. |
 | `secrets/` | The instance's secret key and what is sealed or derived with it. |
 | `serving/` | What REST and MCP need around the domains while they answer requests. |
-| `settings.py` | Load and validate ExactDocs configuration from the environment and files. |
+| `settings/` | Load and validate ExactDocs configuration from the environment and files. |
 | `storage/` | The application database and the files beside it. |
 | `telemetry/` | Telemetry (OPS-01): traces to a collector and metrics for Prometheus. |
 | `_wire/` | How the container builds each domain module and what runs beside them. |

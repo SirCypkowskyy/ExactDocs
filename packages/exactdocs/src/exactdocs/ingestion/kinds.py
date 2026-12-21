@@ -1,4 +1,10 @@
-"""The ingestion domain's closed value sets: what a job does, what a ref is, how git reaches it."""
+"""The ingestion domain's closed value sets: what a job does, what a ref is, how git reaches it.
+
+``JobState`` says where a job is in its life; ``errors`` reads it too, so it sits here.
+
+``RefKind`` and ``VersionOrigin`` (who asked for a version) keep the module ``models`` gave them:
+stored jobs and their OpenAPI keys name it there.
+"""
 
 from enum import StrEnum
 from typing import Final
@@ -27,6 +33,17 @@ class JobKind(StrEnum):
     so."""
 
 
+class JobState(StrEnum):
+    """Where a job is in its life. Only ``queued`` and ``running`` jobs are unfinished."""
+
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    """A person cancelled it: before it started, or it stopped at its next step boundary."""
+
+
 class RefKind(StrEnum):
     """What a requested ref turned out to be."""
 
@@ -34,6 +51,17 @@ class RefKind(StrEnum):
     TAG = "tag"
     BRANCH = "branch"
     COMMIT = "commit"
+
+
+class VersionOrigin(StrEnum):
+    """Who asked for a version: a person (``manual``) or the scheduled check (``auto``).
+
+    Retention (``AutoSync.keep_last``) only ever removes ``auto`` versions.
+    """
+
+    __module__ = "exactdocs.ingestion.models"  # stored jobs and the OpenAPI key name it there
+    MANUAL = "manual"
+    AUTO = "auto"
 
 
 class GitTransport(StrEnum):

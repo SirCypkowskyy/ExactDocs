@@ -60,6 +60,7 @@ from exactdocs.retrieval.dtos import (
     SearchDocsResult,
     SetLibraryRetrievalCommand,
 )
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
 from exactdocs.retrieval.models import (
     AgentBounds,
     AgentCacheScope,
@@ -78,7 +79,6 @@ from exactdocs.retrieval.models import (
     ManifestStatus,
     ModelCheck,
     ModelRef,
-    ModelRole,
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,
@@ -881,12 +881,14 @@ async def test_a_used_up_library_budget_embeds_no_question() -> None:
     await world.modes.save(
         LIB,
         None,
-        LibraryAi(budgets=(BudgetLimit(scope_kind="library", window=SpendWindow.DAY, tokens=1),)),
+        LibraryAi(
+            budgets=(BudgetLimit(scope_kind=SpendScope.LIBRARY, window=SpendWindow.DAY, tokens=1),)
+        ),
     )
     await world.ledger.add(
         [
             SpendEntry(
-                scope_kind="library",
+                scope_kind=SpendScope.LIBRARY,
                 scope_id=LIB,
                 window=SpendWindow.DAY,
                 window_start=T0.date(),
@@ -1077,14 +1079,14 @@ async def test_a_library_with_ai_off_looks_nothing_up() -> None:
 
 async def test_a_cache_hit_costs_no_budget_even_when_it_is_used_up() -> None:
     budgets = Budgets(
-        limits=(BudgetLimit(scope_kind="instance", window=SpendWindow.DAY, tokens=10**6),)
+        limits=(BudgetLimit(scope_kind=SpendScope.INSTANCE, window=SpendWindow.DAY, tokens=10**6),)
     )
     world = await _world(budgets=budgets)
     await _ask(world, FIRST)  # within the budget
     await world.ledger.add(
         [
             SpendEntry(
-                scope_kind="instance",
+                scope_kind=SpendScope.INSTANCE,
                 scope_id="",
                 window=SpendWindow.DAY,
                 window_start=T0.date(),

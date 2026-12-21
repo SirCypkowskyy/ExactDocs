@@ -26,8 +26,9 @@ from fastmcp.tools import ToolResult
 from mcp.types import TextContent, ToolAnnotations
 from pydantic import Field
 
-from exactdocs.ingestion.constants import (
-    ACTIVE_JOB_STATES,
+from exactdocs.ingestion.constants._jobs import ACTIVE_JOB_STATES
+from exactdocs.ingestion.constants._mcp import (
+    _SHORTHAND,
     HTTPS_PORT,
     MAX_ANSWER_ERROR,
     MAX_ANSWER_PATHS,
@@ -40,7 +41,6 @@ from exactdocs.ingestion.constants import (
     SHORTHAND_HOST,
     STATUS_SCAN,
 )
-from exactdocs.ingestion.constants._mcp import _SHORTHAND
 from exactdocs.ingestion.dtos import (
     AddLibraryCommand,
     AddVersionCommand,
@@ -65,8 +65,8 @@ from exactdocs.ingestion.errors import (
     VersionExistsError,
     VersionImportingError,
 )
-from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.models import JobState, PathSelection, RepositoryUrl, SyncStatus
+from exactdocs.ingestion.kinds import JobKind, JobState
+from exactdocs.ingestion.models import PathSelection, RepositoryUrl, SyncStatus
 from exactdocs.ingestion.ports.driving import (
     AddLibrary,
     AddVersion,

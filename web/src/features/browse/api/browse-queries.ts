@@ -1,7 +1,8 @@
 import { queryOptions } from "@tanstack/react-query";
+import { BROWSE_KEY } from "@/shared/config/query-keys";
 import { getJson, HttpError, type QueryOf } from "@/shared/lib/http";
-import { BROWSE_KEY } from "@/shared/lib/query-keys";
 import type { ServerSource } from "@/shared/ui/data-table/server-pages";
+import { PAGE_SIZE, RENAME_LOOKUP_TIMEOUT_MS } from "../constants";
 import type { ArticleFilters } from "../model/articles-view";
 import {
   type Article,
@@ -14,9 +15,6 @@ import {
   type RenameDirection,
   type Version,
 } from "../model/browse";
-
-/** How many articles one request lists. The API allows 200. */
-const PAGE_SIZE = 100;
 
 const seg = encodeURIComponent;
 const lib = (owner: string, repo: string) => `/v1/libraries/${seg(owner)}/${seg(repo)}` as const;
@@ -130,12 +128,6 @@ export const accessQueryOptions = (owner: string, repo: string) =>
     queryFn: ({ signal }) => getJson<LibraryAccess>(`${lib(owner, repo)}/access`, { signal }),
     staleTime: 60_000,
   });
-
-/**
- * How long one rename lookup may take. The answer only refines the version switch (without it the
- * path is kept), so a slow or failing server is not waited for, and the lookup is not retried.
- */
-export const RENAME_LOOKUP_TIMEOUT_MS = 1500;
 
 /**
  * Where `path` moved across the renames of the version, one hop (`forward`: from the version

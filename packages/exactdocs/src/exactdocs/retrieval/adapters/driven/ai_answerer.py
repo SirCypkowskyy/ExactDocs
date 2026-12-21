@@ -8,7 +8,7 @@ first time an agentic answer runs (#428).
 import importlib
 from dataclasses import dataclass
 
-from exactdocs.retrieval.constants import ANSWERER_SDK_MODULE
+from exactdocs.retrieval.constants._agents import ANSWERER_SDK_MODULE
 from exactdocs.retrieval.models import AgentRun, AnswerDraft
 from exactdocs.retrieval.ports.driven import AnswerProgress, LibrariesBrowser, SpendLedger
 from exactdocs_kernel import Clock

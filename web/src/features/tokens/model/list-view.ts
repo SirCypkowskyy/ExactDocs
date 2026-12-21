@@ -1,10 +1,10 @@
 import {
   parseFacet,
   parseTableSearch,
-  type TableConfig,
   type TableSearch,
 } from "@/shared/ui/data-table/table-search";
-import { MAX_TOKENS, type Token } from "./token";
+import { RECENT, SOON, TOKEN_EXPIRIES, TOKEN_SCOPES, TOKEN_USES, TOKENS_TABLE } from "../constants";
+import type { Token } from "./token";
 
 /*
  * The token table's view state (blocks-map §2.3, API tokens): an account holds at most 50 tokens,
@@ -12,26 +12,11 @@ import { MAX_TOKENS, type Token } from "./token";
  * the view all the same, so a reload or a shared link shows the same rows.
  */
 
-/** Which libraries a token reaches: all the account can, some, or none. */
-export const TOKEN_SCOPES = ["all", "some", "none"] as const;
-/** The expiry filter's choices. */
-export const TOKEN_EXPIRIES = ["expired", "soon", "never"] as const;
-/** The last-use filter's choices. */
-export const TOKEN_USES = ["recent", "never"] as const;
-
 type TokenScope = (typeof TOKEN_SCOPES)[number];
 /** A token's expiry as the filter sorts it ("later": more than a week away). */
 type TokenExpiry = (typeof TOKEN_EXPIRIES)[number] | "later";
 /** A token's last use as the filter sorts it ("older": more than 30 days ago). */
 type TokenUse = (typeof TOKEN_USES)[number] | "older";
-
-/** The token table (DataTable v2, client mode): newest first, no page larger than the cap. */
-export const TOKENS_TABLE: TableConfig = {
-  id: "tokens",
-  sortFields: ["name", "created", "expires", "used"],
-  defaultSort: "-created",
-  maxRows: MAX_TOKENS,
-};
 
 interface TokensView extends TableSearch {
   libraries?: TokenScope[] | undefined;
@@ -48,12 +33,6 @@ export function parseTokensView(search: Record<string, unknown>): TokensView {
     used: parseFacet(search.used, TOKEN_USES),
   };
 }
-
-const DAY = 86_400_000;
-/** A token that expires within this is about to. */
-const SOON = 7 * DAY;
-/** A token used within this is in use. */
-const RECENT = 30 * DAY;
 
 export const scopeOf = (token: Token): TokenScope =>
   token.library_ids == null ? "all" : token.library_ids.length > 0 ? "some" : "none";

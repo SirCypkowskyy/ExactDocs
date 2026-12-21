@@ -52,11 +52,11 @@ from exactdocs.catalog.errors import (
     ManifestNotFoundError,
     ManifestNotPendingError,
     ManifestOutdatedError,
-    ManifestState,
     RenameLinkMismatchError,
     SelfRenameError,
     VersionNotFoundError,
 )
+from exactdocs.catalog.kinds import ManifestState
 from exactdocs.catalog.models import (
     HostKind,
     Library,

@@ -3,6 +3,7 @@ import { useMessages } from "@/shared/lib/i18n";
 import { tagsQueryOptions } from "@/shared/lib/tags-query";
 import { cn } from "@/shared/lib/utils";
 import { TagChips } from "@/shared/ui/tag-chips";
+import { matchModeButton } from "../constants";
 import { messages } from "../messages";
 import type { SearchContext } from "../model/context";
 import type { TagMatch } from "../model/search";
@@ -13,9 +14,6 @@ interface SearchTagsProps {
   onMatch: (match: TagMatch) => void;
   tagCount: number;
 }
-
-const mode =
-  "h-11 cursor-pointer px-3 text-small font-medium outline-none transition-[color,background-color,scale] duration-(--dur-fast) ease-(--ease-out) motion-safe:active:scale-[0.97] focus-visible:z-10 focus-visible:ring-2 focus-visible:ring-ring lg:h-7";
 
 /** The tag filter of a search: the shared chips plus "Match any / Match all" once two tags are chosen. */
 export function SearchTags({ ctx, onTags, onMatch, tagCount }: SearchTagsProps) {
@@ -40,7 +38,7 @@ export function SearchTags({ ctx, onTags, onMatch, tagCount }: SearchTagsProps) 
                 aria-pressed={ctx.match === m}
                 onClick={() => onMatch(m)}
                 className={cn(
-                  mode,
+                  matchModeButton,
                   ctx.match === m
                     ? "bg-route text-primary-foreground"
                     : "bg-secondary text-secondary-foreground can-hover:hover:bg-accent",

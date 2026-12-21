@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from typing import NoReturn
 from urllib.parse import urlsplit, urlunsplit
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._ai import (
     _KIND_FIELDS,
     _OPTIONAL_KIND_FIELDS,
     DEFAULT_REQUEST_TIMEOUT,

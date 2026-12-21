@@ -2,7 +2,7 @@
 
 from typing import Final
 
-from exactdocs.catalog.errors import ManifestState
+from exactdocs.catalog.kinds import ManifestState
 from exactdocs.retrieval.models import ManifestStatus
 
 STATUSES: Final[dict[ManifestState, ManifestStatus]] = {

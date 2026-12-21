@@ -2,22 +2,18 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ArrowRight, ExternalLink } from "lucide-react";
 import type { ReactNode } from "react";
+import { DOCS_URL } from "@/shared/config/ui";
 import { useMessages } from "@/shared/lib/i18n";
-import { DOCS_URL, guideUrl } from "@/shared/ui/page-help";
+import { guideUrl } from "@/shared/ui/page-help";
 import { Mark } from "@/shared/ui/wordmark";
 import { healthQueryOptions } from "../api/instance-status";
+import { footerLink, REPO } from "../constants";
 import { messages } from "../messages";
-
-const REPO = "https://github.com/SirCypkowskyy/ExactDocs";
-
-/** A footer link: muted ink that turns to ink and underlines, a line high with a mouse, 44px on touch. */
-const link =
-  "inline-flex min-h-11 items-center gap-1 rounded-sm underline-offset-4 outline-none transition-colors duration-(--dur-fast) ease-(--ease-out) fine:min-h-7 focus-visible:ring-2 focus-visible:ring-ring can-hover:hover:text-foreground can-hover:hover:underline [&_svg]:size-3";
 
 function Away({ href, children }: { href: string; children: ReactNode }) {
   const t = useMessages(messages).footer;
   return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className={link}>
+    <a href={href} target="_blank" rel="noopener noreferrer" className={footerLink}>
       {children}
       <ExternalLink aria-hidden="true" data-icon-motion="out" />
       <span className="sr-only">{t.newTab}</span>
@@ -53,7 +49,7 @@ export function AppFooter({ signedIn }: { signedIn: boolean }) {
         <ul className="flex flex-wrap items-center gap-x-4">
           {signedIn && (
             <li>
-              <Link to="/account" className={link}>
+              <Link to="/account" className={footerLink}>
                 {t.connect}
                 <ArrowRight aria-hidden="true" data-icon-motion="forward" />
               </Link>
@@ -67,7 +63,7 @@ export function AppFooter({ signedIn }: { signedIn: boolean }) {
           </li>
           <li>
             {/* The instance's own description of /api/v1, served without a caller. */}
-            <a href="/api/v1/openapi.json" className={link}>
+            <a href="/api/v1/openapi.json" className={footerLink}>
               {t.openapi}
             </a>
           </li>

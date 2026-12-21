@@ -6,7 +6,6 @@ them.
 
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
-from typing import get_args
 
 import pytest
 from pydantic import ValidationError
@@ -21,10 +20,10 @@ from exactdocs.retrieval.adapters.driven.memory import (
 from exactdocs.retrieval.constants import (
     SPEND_HISTORY_MAX_DAYS,
     SPEND_HISTORY_MAX_MONTHS,
-    SPEND_SCOPE_KINDS,
 )
-from exactdocs.retrieval.dtos import SpendHistoryOut, SpendHistoryQuery, SpendScope
+from exactdocs.retrieval.dtos import SpendHistoryOut, SpendHistoryQuery
 from exactdocs.retrieval.errors import InvalidSpendHistoryError
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import (
     DocTarget,
     ManifestStatus,
@@ -76,7 +75,7 @@ class World:
     clock: Clock
 
     async def spend(
-        self, kind: str, scope_id: str, day: date, *, calls: int = 1, local: int = 0
+        self, kind: SpendScope, scope_id: str, day: date, *, calls: int = 1, local: int = 0
     ) -> None:
         """Book ``calls`` calls on a day, to its day and its month, as a real call is booked."""
         for _ in range(calls):
@@ -133,10 +132,10 @@ def _spent(history: SpendHistoryOut) -> dict[date, tuple[int, int, float]]:
 async def test_each_day_of_the_range_has_one_entry_and_a_day_without_spend_shows_zero(
     world: World,
 ) -> None:
-    await world.spend("instance", "", date(2026, 11, 3))
-    await world.spend("instance", "", date(2026, 11, 20), calls=2)
-    await world.spend("instance", "", date(2026, 10, 31))  # before the range
-    await world.spend("user", "account-ada", date(2026, 11, 5))  # another scope
+    await world.spend(SpendScope.INSTANCE, "", date(2026, 11, 3))
+    await world.spend(SpendScope.INSTANCE, "", date(2026, 11, 20), calls=2)
+    await world.spend(SpendScope.INSTANCE, "", date(2026, 10, 31))  # before the range
+    await world.spend(SpendScope.USER, "account-ada", date(2026, 11, 5))  # another scope
 
     history = await world.history(scope="instance", first="2026-11-01", last="2026-11-23")
 
@@ -151,7 +150,7 @@ async def test_each_day_of_the_range_has_one_entry_and_a_day_without_spend_shows
 
 
 async def test_an_entry_carries_every_counter_of_the_usage(world: World) -> None:
-    await world.spend("instance", "", date(2026, 11, 3), local=100)
+    await world.spend(SpendScope.INSTANCE, "", date(2026, 11, 3), local=100)
 
     history = await world.history(first="2026-11-03", last="2026-11-03")
 
@@ -169,9 +168,9 @@ async def test_an_entry_carries_every_counter_of_the_usage(world: World) -> None
 
 
 async def test_months_are_their_own_rows_and_any_day_stands_for_its_month(world: World) -> None:
-    await world.spend("embedding", "", date(2025, 12, 31))
-    await world.spend("embedding", "", date(2026, 2, 1), calls=3)
-    await world.spend("embedding", "", date(2026, 2, 28))
+    await world.spend(SpendScope.EMBEDDING, "", date(2025, 12, 31))
+    await world.spend(SpendScope.EMBEDDING, "", date(2026, 2, 1), calls=3)
+    await world.spend(SpendScope.EMBEDDING, "", date(2026, 2, 28))
 
     history = await world.history(
         scope="embedding", window="month", first="2025-11-15", last="2026-02-02"
@@ -189,8 +188,8 @@ async def test_months_are_their_own_rows_and_any_day_stands_for_its_month(world:
 async def test_a_library_is_named_in_any_letter_case_and_an_account_as_it_is(
     world: World,
 ) -> None:
-    await world.spend("library", "/acme/payments", date(2026, 11, 23))
-    await world.spend("user", "Account-Ada", date(2026, 11, 23))
+    await world.spend(SpendScope.LIBRARY, "/acme/payments", date(2026, 11, 23))
+    await world.spend(SpendScope.USER, "Account-Ada", date(2026, 11, 23))
 
     library = await world.history(scope="library", id="/Acme/Payments", first="2026-11-23")
     user = await world.history(scope="user", id="Account-Ada", first="2026-11-23")
@@ -285,7 +284,7 @@ def test_the_query_refuses_unknown_scopes_windows_and_dates(query: dict[str, str
 def test_a_span_is_made_of_window_starts() -> None:
     with pytest.raises(InvalidSpendHistoryError, match="does not start a month"):
         SpendHistorySpan(
-            scope_kind="instance",
+            scope_kind=SpendScope.INSTANCE,
             scope_id="",
             window=MONTH,
             first=date(2026, 1, 2),
@@ -293,8 +292,9 @@ def test_a_span_is_made_of_window_starts() -> None:
         )
 
 
-def test_the_scope_names_are_the_ledgers() -> None:
-    assert set(get_args(SpendScope)) == SPEND_SCOPE_KINDS
+def test_the_scope_kinds_keep_the_values_the_ledger_stores() -> None:
+    # Ledger rows and the API name a scope kind by these strings; the order is the schema's.
+    assert [s.value for s in SpendScope] == ["instance", "embedding", "library", "user"]
 
 
 def test_months_shift_and_count_across_years() -> None:

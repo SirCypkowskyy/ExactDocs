@@ -97,6 +97,3 @@ export function budgetUsed(b: Budget): number {
   if (b.tokens_limit) shares.push(1 - (b.tokens_left ?? 0) / b.tokens_limit);
   return Math.round(Math.max(0, ...shares) * 100);
 }
-
-/** A budget is near its ceiling from this share of it on. */
-export const BUDGET_NEAR = 80;

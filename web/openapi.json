@@ -1277,17 +1277,16 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/UserSort"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Sort by one of created_at, username, role, last_active_at, token_count; prefix `-` for descending. Default: `created_at`. An unknown field is a 422.",
+              "description": "The sort field; prefix `-` for descending. Default: `created_at`. An unknown field is a 422.",
               "title": "Sort"
             },
-            "description": "Sort by one of created_at, username, role, last_active_at, token_count; prefix `-` for descending. Default: `created_at`. An unknown field is a 422."
+            "description": "The sort field; prefix `-` for descending. Default: `created_at`. An unknown field is a 422."
           },
           {
             "name": "role",
@@ -2403,17 +2402,16 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/AccessLogSort"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Sort by one of at, library, change; prefix `-` for descending. Default: `-at` (newest first). Ties go by the event's ID (the order it was recorded in), in the same direction. An unknown field is a 422.",
+              "description": "The sort field; prefix `-` for descending. Default: `-at` (newest first). Ties go by the event's ID (the order it was recorded in), in the same direction. An unknown field is a 422.",
               "title": "Sort"
             },
-            "description": "Sort by one of at, library, change; prefix `-` for descending. Default: `-at` (newest first). Ties go by the event's ID (the order it was recorded in), in the same direction. An unknown field is a 422."
+            "description": "The sort field; prefix `-` for descending. Default: `-at` (newest first). Ties go by the event's ID (the order it was recorded in), in the same direction. An unknown field is a 422."
           },
           {
             "name": "change",
@@ -3505,17 +3503,16 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/GrantSort"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Sort by one of kind, subject, role; prefix `-` for descending. Default: `kind` (users, then groups, by name). `role` sorts from `viewer` up to `creator`. An unknown field is a 422.",
+              "description": "The sort field; prefix `-` for descending. Default: `kind` (users, then groups, by name). `role` sorts from `viewer` up to `creator`. An unknown field is a 422.",
               "title": "Sort"
             },
-            "description": "Sort by one of kind, subject, role; prefix `-` for descending. Default: `kind` (users, then groups, by name). `role` sorts from `viewer` up to `creator`. An unknown field is a 422."
+            "description": "The sort field; prefix `-` for descending. Default: `kind` (users, then groups, by name). `role` sorts from `viewer` up to `creator`. An unknown field is a 422."
           },
           {
             "name": "kind",
@@ -4098,17 +4095,16 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/AccessLogSort"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Sort by one of at, library, change; prefix `-` for descending. Default: `-at` (newest first). Ties go by the event's ID (the order it was recorded in), in the same direction. An unknown field is a 422.",
+              "description": "The sort field; prefix `-` for descending. Default: `-at` (newest first). Ties go by the event's ID (the order it was recorded in), in the same direction. An unknown field is a 422.",
               "title": "Sort"
             },
-            "description": "Sort by one of at, library, change; prefix `-` for descending. Default: `-at` (newest first). Ties go by the event's ID (the order it was recorded in), in the same direction. An unknown field is a 422."
+            "description": "The sort field; prefix `-` for descending. Default: `-at` (newest first). Ties go by the event's ID (the order it was recorded in), in the same direction. An unknown field is a 422."
           },
           {
             "name": "change",
@@ -5271,17 +5267,16 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/VersionSort"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Sort by one of ref, kind, imported_at, origin; prefix `-` for descending. Default: `ref`. An unknown field is a 422.",
+              "description": "The sort field; prefix `-` for descending. Default: `ref`. An unknown field is a 422.",
               "title": "Sort"
             },
-            "description": "Sort by one of ref, kind, imported_at, origin; prefix `-` for descending. Default: `ref`. An unknown field is a 422."
+            "description": "The sort field; prefix `-` for descending. Default: `ref`. An unknown field is a 422."
           },
           {
             "name": "limit",
@@ -5612,17 +5607,16 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/LibrarySort"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Sort by one of id, title, last_imported_at, version_count, article_count; prefix `-` for descending. Default: `id`. An unknown field is a 422.",
+              "description": "The sort field; prefix `-` for descending. Default: `id`. An unknown field is a 422.",
               "title": "Sort"
             },
-            "description": "Sort by one of id, title, last_imported_at, version_count, article_count; prefix `-` for descending. Default: `id`. An unknown field is a 422."
+            "description": "The sort field; prefix `-` for descending. Default: `id`. An unknown field is a 422."
           },
           {
             "name": "q",
@@ -6633,17 +6627,16 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/ArticleSort"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Sort by one of path, title, size; prefix `-` for descending. Default: `path`. An unknown field is a 422.",
+              "description": "The sort field; prefix `-` for descending. Default: `path`. An unknown field is a 422.",
               "title": "Sort"
             },
-            "description": "Sort by one of path, title, size; prefix `-` for descending. Default: `path`. An unknown field is a 422."
+            "description": "The sort field; prefix `-` for descending. Default: `path`. An unknown field is a 422."
           },
           {
             "name": "limit",
@@ -8195,17 +8188,16 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/RequestedSearchAllMode"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "`bm25` (default), `vector` or `hybrid`; the vector modes need an embedding model (422 `mode_unavailable` otherwise).",
+              "description": "The mode, if it can run (422 `mode_unavailable`) and you may use it (403 `mode_not_allowed`). Default: your account's mode if it can run, else BM25.",
               "title": "Mode"
             },
-            "description": "`bm25` (default), `vector` or `hybrid`; the vector modes need an embedding model (422 `mode_unavailable` otherwise)."
+            "description": "The mode, if it can run (422 `mode_unavailable`) and you may use it (403 `mode_not_allowed`). Default: your account's mode if it can run, else BM25."
           },
           {
             "name": "group_by",
@@ -10896,15 +10888,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "enum": [
-                "instance",
-                "embedding",
-                "library",
-                "user"
-              ],
-              "type": "string",
-              "default": "instance",
-              "title": "Scope"
+              "$ref": "#/components/schemas/SpendScope",
+              "default": "instance"
             }
           },
           {
@@ -12301,17 +12286,16 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/JobSort"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Sort by one of id, created_at, state, kind, library; prefix `-` for descending. Default: `-id` (newest first). An unknown field is a 422.",
+              "description": "The sort field; prefix `-` for descending. Default: `-id` (newest first). An unknown field is a 422.",
               "title": "Sort"
             },
-            "description": "Sort by one of id, created_at, state, kind, library; prefix `-` for descending. Default: `-id` (newest first). An unknown field is a 422."
+            "description": "The sort field; prefix `-` for descending. Default: `-id` (newest first). An unknown field is a 422."
           },
           {
             "name": "limit",
@@ -12945,17 +12929,16 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/JobSort"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Sort by one of id, created_at, state, kind, library; prefix `-` for descending. Default: `-id` (newest first). An unknown field is a 422.",
+              "description": "The sort field; prefix `-` for descending. Default: `-id` (newest first). An unknown field is a 422.",
               "title": "Sort"
             },
-            "description": "Sort by one of id, created_at, state, kind, library; prefix `-` for descending. Default: `-id` (newest first). An unknown field is a 422."
+            "description": "The sort field; prefix `-` for descending. Default: `-id` (newest first). An unknown field is a 422."
           },
           {
             "name": "limit",
@@ -14121,6 +14104,19 @@
         ],
         "title": "AccessLogPage",
         "description": "A page of the access log, newest first unless sorted otherwise."
+      },
+      "AccessLogSort": {
+        "type": "string",
+        "enum": [
+          "at",
+          "library",
+          "change",
+          "-at",
+          "-library",
+          "-change"
+        ],
+        "maxLength": 256,
+        "description": "A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort."
       },
       "AccessTokenIn": {
         "properties": {
@@ -15594,6 +15590,19 @@
         ],
         "title": "ArticleOutlineOut",
         "description": "An article's heading tree with a chunk ID per heading, and no body text."
+      },
+      "ArticleSort": {
+        "type": "string",
+        "enum": [
+          "path",
+          "title",
+          "size",
+          "-path",
+          "-title",
+          "-size"
+        ],
+        "maxLength": 256,
+        "description": "A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort."
       },
       "ArticleSummary": {
         "properties": {
@@ -17196,6 +17205,19 @@
         "title": "FileProblemSummary",
         "description": "A problem with a file: skipped (`is_skip`) or imported with a note. `code` is stable."
       },
+      "GrantSort": {
+        "type": "string",
+        "enum": [
+          "kind",
+          "subject",
+          "role",
+          "-kind",
+          "-subject",
+          "-role"
+        ],
+        "maxLength": 256,
+        "description": "A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort."
+      },
       "Grouping": {
         "type": "string",
         "enum": [
@@ -17427,6 +17449,23 @@
         ],
         "title": "JobList",
         "description": "A page of jobs, newest first unless sorted otherwise."
+      },
+      "JobSort": {
+        "type": "string",
+        "enum": [
+          "id",
+          "created_at",
+          "state",
+          "kind",
+          "library",
+          "-id",
+          "-created_at",
+          "-state",
+          "-kind",
+          "-library"
+        ],
+        "maxLength": 256,
+        "description": "A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort."
       },
       "JobState": {
         "type": "string",
@@ -19199,6 +19238,23 @@
         ],
         "title": "LibrarySettingsOut",
         "description": "A library's import settings."
+      },
+      "LibrarySort": {
+        "type": "string",
+        "enum": [
+          "id",
+          "title",
+          "last_imported_at",
+          "version_count",
+          "article_count",
+          "-id",
+          "-title",
+          "-last_imported_at",
+          "-version_count",
+          "-article_count"
+        ],
+        "maxLength": 256,
+        "description": "A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort."
       },
       "LibrarySummary": {
         "properties": {
@@ -21485,6 +21541,16 @@
         "maxLength": 256,
         "description": "A retrieval mode (see RetrievalMode), in any letter case and with or without spaces around it."
       },
+      "RequestedSearchAllMode": {
+        "type": "string",
+        "enum": [
+          "bm25",
+          "vector",
+          "hybrid"
+        ],
+        "maxLength": 256,
+        "description": "A retrieval mode that can search across libraries (see RetrievalMode), in any letter case and with or without spaces around it. The vector modes need an embedding model."
+      },
       "RerankWith": {
         "type": "string",
         "enum": [
@@ -21853,15 +21919,7 @@
             "description": "The organization (`acme`), team (`acme/docs-writers`), group or role value, as the provider\nnames it (a group without `group_prefix`)."
           },
           "grant": {
-            "type": "string",
-            "enum": [
-              "instance_admin",
-              "create_libraries",
-              "viewer",
-              "contributor",
-              "admin"
-            ],
-            "title": "Grant",
+            "$ref": "#/components/schemas/RuleGrant",
             "description": "`instance_admin`, `create_libraries`, or a library role: `viewer`, `contributor`,\n`admin`."
           },
           "libraries": {
@@ -21931,15 +21989,7 @@
             "description": "The organization, `org/team`, group or role value, as the provider names it."
           },
           "grant": {
-            "type": "string",
-            "enum": [
-              "instance_admin",
-              "create_libraries",
-              "viewer",
-              "contributor",
-              "admin"
-            ],
-            "title": "Grant",
+            "$ref": "#/components/schemas/RuleGrant",
             "description": "`instance_admin`, `create_libraries`, or the library role it gives."
           },
           "libraries": {
@@ -22031,6 +22081,18 @@
         "title": "RoleThinkingIn",
         "description": "An instance role's thinking level, as the admin sets it."
       },
+      "RuleGrant": {
+        "type": "string",
+        "enum": [
+          "instance_admin",
+          "create_libraries",
+          "viewer",
+          "contributor",
+          "admin"
+        ],
+        "title": "RuleGrant",
+        "description": "What a role rule gives: an instance role, or a role on libraries."
+      },
       "RuleProviderSummary": {
         "properties": {
           "name": {
@@ -22074,8 +22136,7 @@
       "ScopeUsageOut": {
         "properties": {
           "scope": {
-            "type": "string",
-            "title": "Scope",
+            "$ref": "#/components/schemas/SpendScope",
             "description": "`instance`, `embedding` (embedding runs, instance-wide), `library` or `user`."
           },
           "id": {
@@ -22885,14 +22946,7 @@
       "SpendHistoryOut": {
         "properties": {
           "scope": {
-            "type": "string",
-            "enum": [
-              "instance",
-              "embedding",
-              "library",
-              "user"
-            ],
-            "title": "Scope",
+            "$ref": "#/components/schemas/SpendScope",
             "description": "The scope kind."
           },
           "id": {
@@ -22937,6 +22991,17 @@
         ],
         "title": "SpendHistoryOut",
         "description": "What one scope spent per UTC day or month: one entry per window, oldest first."
+      },
+      "SpendScope": {
+        "type": "string",
+        "enum": [
+          "instance",
+          "embedding",
+          "library",
+          "user"
+        ],
+        "title": "SpendScope",
+        "description": "A kind of scope the spend ledger counts to: the first part of its row key.\n\nThe usage and its history name it too (docs/decisions/ai-retrieval/cost.md)."
       },
       "SpendWindow": {
         "type": "string",
@@ -24014,6 +24079,23 @@
         "title": "UserList",
         "description": "A page of the accounts, oldest first unless sorted otherwise."
       },
+      "UserSort": {
+        "type": "string",
+        "enum": [
+          "created_at",
+          "username",
+          "role",
+          "last_active_at",
+          "token_count",
+          "-created_at",
+          "-username",
+          "-role",
+          "-last_active_at",
+          "-token_count"
+        ],
+        "maxLength": 256,
+        "description": "A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort."
+      },
       "UserSummary": {
         "properties": {
           "id": {
@@ -24195,6 +24277,21 @@
         ],
         "title": "VersionOut",
         "description": "One imported version: the ref, what kind of ref it is, and the commit it stands for."
+      },
+      "VersionSort": {
+        "type": "string",
+        "enum": [
+          "ref",
+          "kind",
+          "imported_at",
+          "origin",
+          "-ref",
+          "-kind",
+          "-imported_at",
+          "-origin"
+        ],
+        "maxLength": 256,
+        "description": "A field to sort by, with '-' before it for descending. Spaces around it are trimmed, and a blank value means the list's default sort."
       },
       "WebhookCreated": {
         "properties": {

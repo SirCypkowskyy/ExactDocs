@@ -110,6 +110,31 @@ lifespan (`Container.running()`).
   `unknown_job_kind`, unless its workflow is resuming, so the library's queue moves on.
   After saving the failure, recovery logs a warning with the job ID and unknown kind.
 
+#### When `STEPS_VERSION` changes
+
+A release that changes `STEPS_VERSION` cannot read the step results an older release stored (DBOS
+pickles them, and a pickle names each type by its module path). On the first start of the new
+release:
+
+- Every unfinished job of the previous release starts over from its first step, whatever its kind
+  (`import`, `refresh`, `reprocess`, `rechunk`, `retag`, `embed`, `collect`, `push`). That covers a
+  job stopped halfway and one still queued behind it: their workflows are deleted, then
+  `RecoverJobs` runs the hook and queues the job again. A rollback to the older release does the
+  same in the other direction.
+- Finished jobs and served versions are untouched. An `embed` job plans only the chunks still
+  missing their vectors, so a restarted one does not embed again what it already stored.
+- A running process never takes a workflow another version queued (DBOS dequeues only its own
+  version's, and handing the job over again keeps the queued workflow). On PostgreSQL such a job
+  waits for a process of its own release, or for this release's next start.
+- Nothing needs doing by hand. To lose no work, let the queue drain (no job `queued` or `running`)
+  before stopping the older release.
+- The release notes say so under *Upgrading* ([template](../../releasing/release-notes.md)).
+
+`jobs-13` (#877) moved the types of the step results to their final modules. The names a stored
+result or error may use are listed in `tests/ingestion/jobs-13-types.txt` and
+`jobs-13-errors.txt`; `test_step_results.py`, `test_step_errors.py` and the DBOS-backed tests in
+`test_job_worker.py` (resume, upgrade, rollback, a job the previous release queued) check them.
+
 ### Polling
 
 - DBOS looks for a queued job to start every `EXACTDOCS_JOB_POLL_SECONDS` (1 s), so an idle server

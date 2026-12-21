@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-from exactdocs.retrieval.constants import _EXCLUDED_KINDS, _HOSTED_KINDS, _SELF_HOSTED_KINDS
+from exactdocs.retrieval.constants._ai import _EXCLUDED_KINDS, _HOSTED_KINDS, _SELF_HOSTED_KINDS
 from exactdocs.retrieval.errors import InvalidProviderError
 
 

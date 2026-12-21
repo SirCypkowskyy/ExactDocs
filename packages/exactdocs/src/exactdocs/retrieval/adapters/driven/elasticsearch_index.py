@@ -11,6 +11,7 @@ custom CA (``ca_certs``). Imported only when ``EXACTDOCS_SEARCH_BACKEND`` or
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
+from http import HTTPMethod
 from typing import Any
 
 from elastic_transport import HttpxAsyncHttpNode
@@ -26,7 +27,7 @@ from exactdocs.retrieval.adapters.driven.elastic_index import (
     make_vector_backend,
     parse_options,
 )
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._search_servers import (
     ELASTIC_MAX_RETRIES,
     ELASTICSEARCH_BACKEND,
     ELASTICSEARCH_SECRETS,
@@ -44,7 +45,7 @@ class _Client:
 
     async def request(
         self,
-        method: str,
+        method: HTTPMethod,
         path: str,
         *,
         body: object = None,

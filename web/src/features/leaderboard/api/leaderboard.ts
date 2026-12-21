@@ -1,8 +1,7 @@
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import { getJson } from "@/shared/lib/http";
-import { type Board, type Leaderboard, LIMIT, type UsageSettings } from "../model/leaderboard";
-
-const STATS_KEY = ["stats"] as const;
+import { LIMIT, STATS_KEY } from "../constants";
+import type { Board, Leaderboard, UsageSettings } from "../model/leaderboard";
 
 /** Whether the operator turned the people board on, and how long counts are kept (#510). */
 export const statsSettingsQueryOptions = () =>

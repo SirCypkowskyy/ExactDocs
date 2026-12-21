@@ -6,7 +6,8 @@ or `dtos`). The allowed edges, consumer -> provider, follow the dependency order
 catalog < retrieval < ingestion, which also rules out cycles.
 
 In the package a bridge is filed under its consumer (`bridges/_retrieval/`, `bridges/_usage.py`).
-One that serves several consumers sits beside the groups.
+One that serves several consumers sits beside the groups. A bridge whose port takes and returns
+plain values imports nothing of its consumer: the group it is filed under names the consumer.
 """
 
 from graphlib import TopologicalSorter
@@ -103,6 +104,44 @@ def test_a_bridge_is_filed_under_its_only_consumer(
     found = {d.rule for d in analyze([module]).diagnostics if d.rule.startswith("bridge-")}
 
     assert found == ({"bridge-consumer"} if misfiled else set())
+
+
+def test_a_bridge_of_plain_values_is_read_from_its_group(observed) -> None:
+    assert observed["CatalogLibraryTexts"] == [["ingestion", "catalog"]]
+
+
+@pytest.mark.parametrize(
+    ("path", "provider", "rules", "edges"),
+    [
+        ("bridges/_ingestion/_bridge.py", "catalog", set(), {("ingestion", "catalog")}),
+        ("bridges/_ingestion/_library/_bridge.py", "catalog", set(), {("ingestion", "catalog")}),
+        ("bridges/_usage.py", "identity", set(), {("usage", "identity")}),
+        # filed under the wrong group: the group's domain may not call the provider
+        (
+            "bridges/_retrieval/_bridge.py",
+            "ingestion",
+            {"bridge-direction"},
+            {("retrieval", "ingestion")},
+        ),
+        ("bridges/_usage.py", "catalog", {"bridge-direction"}, {("usage", "catalog")}),
+        # filed under the provider itself, or under no group: no consumer to read
+        ("bridges/_retrieval/_bridge.py", "retrieval", {"bridge-unresolved"}, set()),
+        ("bridges/_bridge.py", "catalog", {"bridge-unresolved"}, set()),
+    ],
+)
+def test_a_bridge_of_plain_values_takes_its_consumer_from_its_group(
+    path: str, provider: str, rules: set[str], edges: set[tuple[str, str]]
+) -> None:
+    source = (
+        f"from exactdocs.{provider}.ports.driving import Offered\n\n"
+        "class Bridge:\n    offered: Offered\n"
+        "    async def save(self, library: str, title: str | None) -> None: ...\n"
+    )
+    module = parse(PurePosixPath("packages/exactdocs/src/exactdocs/bootstrap") / path, source)
+    result = analyze([module])
+
+    assert {d.rule for d in result.diagnostics if d.rule.startswith("bridge-")} == rules
+    assert {(c, p) for c, p in result.bridges["Bridge"]} == edges
 
 
 def test_a_new_export_cannot_move_outside_the_bridge_package() -> None:

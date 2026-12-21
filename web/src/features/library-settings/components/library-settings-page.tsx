@@ -15,8 +15,8 @@ import {
 import { buttonVariants } from "@/shared/ui/button";
 import { LibraryMark } from "@/shared/ui/library-mark";
 import { Page, PageHeader } from "@/shared/ui/page";
+import { SECTIONS } from "../constants";
 import { pageMessages } from "../messages/page";
-import { SECTIONS } from "../model/sections";
 import type { Activity, JobViews, SettingsLibrary } from "../model/settings";
 import { AiSection } from "./ai-section";
 import { DangerSection } from "./danger-section";

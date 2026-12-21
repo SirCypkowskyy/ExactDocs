@@ -6,14 +6,8 @@ from exactdocs.ingestion.constants import (
     KNOWN_HOSTS,
     LEGACY_CODES,
 )
-from exactdocs.ingestion.kinds import CHANGE_JOBS
-from exactdocs.ingestion.models import (
-    JobState,
-    ProblemCode,
-    RefKind,
-    RepositoryHost,
-    SettingsChange,
-)
+from exactdocs.ingestion.kinds import CHANGE_JOBS, JobState
+from exactdocs.ingestion.models import ProblemCode, RefKind, RepositoryHost, SettingsChange
 from exactdocs.retrieval.constants import TAG_CONDITIONS
 from exactdocs.retrieval.models import TagMatch
 

@@ -52,6 +52,7 @@ from exactdocs.retrieval.dtos import (
     SearchDocsResult,
 )
 from exactdocs.retrieval.errors import LlmBudgetReachedError, LlmFailedError
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
 from exactdocs.retrieval.models import (
     AiCaller,
     BudgetLimit,
@@ -69,7 +70,6 @@ from exactdocs.retrieval.models import (
     ModelCheck,
     ModelPrice,
     ModelRef,
-    ModelRole,
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,
@@ -762,25 +762,25 @@ async def test_the_step_counts_to_the_callers_budgets_in_the_ledger() -> None:
 
     rows = {(k.scope_kind, k.window): row for k, row in world.ledger.rows.items()}
     assert {kind for kind, _ in rows} == {"embedding", "instance", "library"}
-    day = rows["instance", SpendWindow.DAY]
+    day = rows[SpendScope.INSTANCE, SpendWindow.DAY]
     # The embedding of the hypothetical answer (7 tokens, unpriced) and the LLM step (priced)
     # both count.
     assert day.requests == 2
     assert day.input_tokens > 7
     assert day.usd_micros > 0
-    assert rows["library", SpendWindow.DAY].requests == 2
+    assert rows[SpendScope.LIBRARY, SpendWindow.DAY].requests == 2
 
 
 async def test_a_used_up_budget_answers_hybrid_without_calling_the_llm() -> None:
     budgets = Budgets(
-        limits=(BudgetLimit(scope_kind="instance", window=SpendWindow.DAY, tokens=10),)
+        limits=(BudgetLimit(scope_kind=SpendScope.INSTANCE, window=SpendWindow.DAY, tokens=10),)
     )
     # The query's embedding is in process (free), so the budget stops the LLM step only.
     world = await _ready(budgets=budgets, embedding_profile="box")
     await world.ledger.add(
         [
             SpendEntry(
-                scope_kind="instance",
+                scope_kind=SpendScope.INSTANCE,
                 scope_id="",
                 window=SpendWindow.DAY,
                 window_start=T0.date(),
@@ -801,7 +801,7 @@ async def test_a_used_up_budget_answers_hybrid_without_calling_the_llm() -> None
 
 async def test_a_cached_answer_still_answers_hyde_when_the_budget_is_used_up() -> None:
     budgets = Budgets(
-        limits=(BudgetLimit(scope_kind="instance", window=SpendWindow.DAY, tokens=10),)
+        limits=(BudgetLimit(scope_kind=SpendScope.INSTANCE, window=SpendWindow.DAY, tokens=10),)
     )
     world = await _ready(budgets=budgets, embedding_profile="box")
     world.ledger.rows.clear()
@@ -810,7 +810,7 @@ async def test_a_cached_answer_still_answers_hyde_when_the_budget_is_used_up() -
     await world.ledger.add(
         [
             SpendEntry(
-                scope_kind="instance",
+                scope_kind=SpendScope.INSTANCE,
                 scope_id="",
                 window=SpendWindow.DAY,
                 window_start=T0.date(),
@@ -848,12 +848,12 @@ async def test_a_cache_hit_is_not_counted_against_the_rate_limit() -> None:
 
 async def test_a_librarys_own_tighter_budget_stops_the_llm_step() -> None:
     world = await _ready(embedding_profile="box")  # no instance budget at all
-    own = BudgetLimit(scope_kind="library", window=SpendWindow.DAY, tokens=10)
+    own = BudgetLimit(scope_kind=SpendScope.LIBRARY, window=SpendWindow.DAY, tokens=10)
     await world.modes.save(LIB, None, LibraryAi(budgets=(own,)))
     await world.ledger.add(
         [
             SpendEntry(
-                scope_kind="library",
+                scope_kind=SpendScope.LIBRARY,
                 scope_id=LIB,
                 window=SpendWindow.DAY,
                 window_start=T0.date(),
@@ -884,8 +884,8 @@ class RecordingWriter:
 
 
 async def test_the_agent_runs_within_the_librarys_merged_budgets() -> None:
-    instance = BudgetLimit(scope_kind="library", window=SpendWindow.DAY, tokens=1_000_000)
-    own = BudgetLimit(scope_kind="library", window=SpendWindow.DAY, tokens=500)
+    instance = BudgetLimit(scope_kind=SpendScope.LIBRARY, window=SpendWindow.DAY, tokens=1_000_000)
+    own = BudgetLimit(scope_kind=SpendScope.LIBRARY, window=SpendWindow.DAY, tokens=500)
     writer = RecordingWriter()
     world = await _ready(writer=writer, budgets=Budgets(limits=(instance,)))
     await world.modes.save(LIB, None, LibraryAi(budgets=(own,)))
@@ -915,13 +915,15 @@ async def test_a_budget_refusing_the_request_itself_answers_hybrid() -> None:
 
 async def test_a_used_up_budget_also_stops_a_paid_query_embedding() -> None:
     budgets = Budgets(
-        limits=(BudgetLimit(scope_kind="library", window=SpendWindow.DAY, tokens=1_000_000),)
+        limits=(
+            BudgetLimit(scope_kind=SpendScope.LIBRARY, window=SpendWindow.DAY, tokens=1_000_000),
+        )
     )
     world = await _ready(budgets=budgets)
     await world.ledger.add(
         [
             SpendEntry(
-                scope_kind="library",
+                scope_kind=SpendScope.LIBRARY,
                 scope_id=LIB,
                 window=SpendWindow.DAY,
                 window_start=T0.date(),
@@ -1031,7 +1033,9 @@ async def test_the_writer_returns_the_answer_and_records_its_usage() -> None:
 async def test_the_writer_refuses_once_a_budget_is_used_up() -> None:
     ledger = InMemorySpendLedger()
     writer = PydanticAiHypotheticalAnswers(ledger=ledger)
-    budgets = Budgets(limits=(BudgetLimit(scope_kind="user", window=SpendWindow.DAY, tokens=1),))
+    budgets = Budgets(
+        limits=(BudgetLimit(scope_kind=SpendScope.USER, window=SpendWindow.DAY, tokens=1),)
+    )
     await writer.write(TestModel(), "q", step=_step(ledger, budgets))
 
     with pytest.raises(LlmBudgetReachedError):

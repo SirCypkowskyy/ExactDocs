@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._agents import (
     DEFAULT_AGENT_REPEATED_CALLS,
     DEFAULT_AGENT_REQUESTS,
     DEFAULT_AGENT_TIMEOUT,

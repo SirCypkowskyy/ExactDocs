@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { getJson, sendJson } from "@/shared/lib/http";
+import { LINK_RETURN_TO } from "../constants";
 import type { AccountProviders, LinkStart, UsageSettings } from "../model/providers";
 
 /*
@@ -12,9 +13,6 @@ export const accountProvidersQueryOptions = () =>
     queryKey: ["account", "providers"] as const,
     queryFn: ({ signal }) => getJson<AccountProviders>("/v1/account/providers", { signal }),
   });
-
-/** Where a link started on the Sign-in tab comes back to (with `?linked=` or `?link_error=`). */
-const LINK_RETURN_TO = "/account?tab=sign-in";
 
 /**
  * Starts linking an identity of `provider`: the server sets the binding cookie and answers where

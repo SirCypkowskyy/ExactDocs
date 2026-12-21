@@ -5,7 +5,7 @@ constants only it reads in its own ``constants.py``, and one that two subpackage
 with the subpackage that defines it. What is left here: the container's files in the data
 directory, its executor slots and how long it waits for its loops when it stops; the MCP error
 code, app renderer and skill that ``mcp.py`` serves; and the hosts, sign-in presets and settings
-file that ``settings.py`` reads. ``http.py`` takes its paths from ``serving/constants.py``, which
+file that ``settings`` reads. ``http.py`` takes its paths from ``serving/constants.py``, which
 must hold ``OPENAPI_PATH``, so that ``create_app`` names one constants module. A private constant
 is imported from its module by its one user.
 """
@@ -13,7 +13,7 @@ is imported from its module by its one user.
 from collections.abc import Mapping
 from pathlib import Path
 from types import MappingProxyType
-from typing import Final
+from typing import Final, Literal
 
 WORK_DIR: Final[str] = "work"
 """Under the data dir: one folder per running git fetch."""
@@ -54,7 +54,9 @@ MAX_EXECUTORS: Final[int] = 1024
 mistake, not a deployment."""
 LOCAL_HOSTS: Final[tuple[str, ...]] = ("localhost", "127.0.0.1", "::1")
 """Hosts every instance accepts; anything else must be listed in EXACTDOCS_ALLOWED_HOSTS."""
-SIGN_IN_PRESETS: Final[Mapping[str, Mapping[str, object]]] = MappingProxyType(
+type SignInPreset = Literal["discord", "google", "microsoft"]
+"""A sign-in provider kind that is a preset: the keys of ``SIGN_IN_PRESETS``."""
+SIGN_IN_PRESETS: Final[Mapping[SignInPreset, Mapping[str, object]]] = MappingProxyType(
     {
         "discord": MappingProxyType(
             {

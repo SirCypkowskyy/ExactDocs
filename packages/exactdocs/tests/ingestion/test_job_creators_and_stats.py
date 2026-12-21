@@ -26,16 +26,8 @@ from exactdocs.ingestion.dtos import (
     SyncStatesQuery,
 )
 from exactdocs.ingestion.errors import InvalidStatsRangeError
-from exactdocs.ingestion.kinds import JOB_KINDS, JobKind
-from exactdocs.ingestion.models import (
-    Job,
-    JobDayCount,
-    JobId,
-    JobState,
-    Person,
-    RefKind,
-    VersionOrigin,
-)
+from exactdocs.ingestion.kinds import JOB_KINDS, JobKind, JobState
+from exactdocs.ingestion.models import Job, JobDayCount, JobId, Person, RefKind, VersionOrigin
 from exactdocs.ingestion.ports import JobRepository
 from exactdocs.ingestion.use_cases import (
     EnqueueJobUseCase,

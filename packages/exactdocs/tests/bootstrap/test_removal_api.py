@@ -13,8 +13,8 @@ from exactdocs.bootstrap.settings import Settings
 from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
 from exactdocs.catalog.models import LibraryId, RefKind, Version, VersionRef
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository
-from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.models import Job, JobId, JobState
+from exactdocs.ingestion.kinds import JobKind, JobState
+from exactdocs.ingestion.models import Job, JobId
 
 pytestmark = pytest.mark.usefixtures("demo_catalog")
 

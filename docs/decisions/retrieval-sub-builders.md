@@ -24,7 +24,7 @@
 | | |
 |---|---|
 | **Status** | Accepted, 2026-12-17 |
-| **Scope** | `packages/exactdocs/src/exactdocs/retrieval/module/`, `bootstrap/_retrieval_inputs.py`, `bootstrap/_wire/read_side.py`, `bootstrap/container.py`, `bootstrap/ai/stand_ins.py` |
+| **Scope** | `packages/exactdocs/src/exactdocs/retrieval/module/`, `bootstrap/_wire/read_side/` (`_retrieval_inputs.py` was `bootstrap/_retrieval_inputs.py` until #922), `bootstrap/container.py`, `bootstrap/ai/stand_ins.py` |
 | **Issue** | #972, under #802; unblocks #878 and #881. Amended by #977 (bootstrap's stand-ins) |
 | **Decided by** | The owner allowed the build's signature to change on 2026-12-17, after the review of #973. The layout below was decided under the owner's standing autonomy |
 
@@ -88,6 +88,8 @@ adapters under an honest name, and only for them (see the rules below).
 | `AiServices.build` (`_shared/_ai.py`) | `AiServices` | The provider configuration, the spend and the embedding runs |
 | `Caches.build` (`_shared/_caches.py`) | `Caches` | The answer caches and their prune |
 | `built_pipelines` (`_shared/_pipelines.py`) | a mode-to-pipeline map | The pipeline of each mode that can run |
+| `vector_pipelines` (`_shared/_vector_modes.py`) | a mode-to-pipeline map | `hybrid`, `vector` and HyDE, for `built_pipelines` |
+| `agentic_pipeline` (`_shared/_agentic.py`) | `AgenticPipeline`, or `None` | `agentic`, for `built_pipelines` |
 | `retrieval_modes` (`_shared/_modes.py`) | `RetrievalModes` | The modes, their rules and the reranker |
 | `Searches.build` (`_searching.py`) | `Searches` | The eight search and read ports |
 | `Answers.build` (`_answering.py`) | `Answers` | Agentic answers and their availability |
@@ -105,9 +107,10 @@ serve every use case, as before.
 
 ### Bootstrap fills the records
 
-`bootstrap/_retrieval_inputs.py` has one function per record, and `ReadSide.build` calls them.
-Each function is a builder the rules measure on its own. Without them, the read side would
-have named six record modules on top of what it names now and gone over 15 at once.
+`bootstrap/_wire/read_side/_retrieval_inputs.py` has one function per record, and
+`ReadSide.build` calls them. Each function is a builder the rules measure on its own. Without
+them, the read side would have named six record modules on top of what it names now and gone
+over 15 at once.
 
 ### Bootstrap's stand-ins
 
@@ -153,8 +156,8 @@ use cases it builds moved into modules of their own.
 A record follows the same rules: one group of adapters a caller supplies together, named for
 what it holds, 15 fields at most. Records are classes, so the rules do not measure them, and a
 reviewer has to. A new record needs a caller that fills it as a group, the way
-`bootstrap/_retrieval_inputs.py` fills each one in one function. A record that only gathers
-ports so a builder names fewer modules is the device rule 5 rules out.
+`bootstrap/_wire/read_side/_retrieval_inputs.py` fills each one in one function. A record that
+only gathers ports so a builder names fewer modules is the device rule 5 rules out.
 
 ## How sub-builders interact with builder-origins
 
@@ -182,7 +185,8 @@ ports so a builder names fewer modules is the device rule 5 rules out.
   `Foundation.build` for `UntracedSearches`. Splitting a port module changes the origins of
   every builder that names a port, in its code or its signature:
     - in retrieval: `RetrievalModule.build` and `Foundation.build` (`SearchTracer`),
-      `Backends.build`, `Caches.build`, `built_pipelines` and `retrieval_modes`;
+      `Backends.build`, `Caches.build`, `built_pipelines`, `vector_pipelines`,
+      `agentic_pipeline` and `retrieval_modes`;
     - in bootstrap: `agents`, `search_policy` and `model_providers` in
       `_retrieval_inputs.py`, and `ReadSide.build` (`Searchers`). Since #977,
       `Container.build` names no retrieval port.
@@ -223,6 +227,42 @@ own module included:
 With the split, no builder row rises. The split's own `ports/driven/__init__.py` re-exports
 names from the subpackages `_ai/` and `_indexes/`, which the `deep-reexport` rule reports; #881
 has to settle that layout.
+
+#881 settled it: `ports/driven/__init__.py` imports only from its direct children, and each of
+`_ai/` and `_indexes/` re-exports its own modules. Measured on develop at 04e0c461, before and
+with the split, every builder that names a port stays at or under 15 origins. Five rise, because
+the ports they name now come from more than one module:
+
+| Builder | Origins before | Origins with the split |
+|---|---|---|
+| `built_pipelines` | 12 | 13 |
+| `model_providers` in `_retrieval_inputs.py` | 6 | 8 |
+| `Generation.build` in `bootstrap/_wire/generation.py` | 8 | 9 |
+| `AiModels`' methods in `bootstrap/ai/models.py` | 11 to 12 | 12 to 13 |
+| `AiRuntime.model_factory` in `bootstrap/ai/runtime.py` | 4 | 5 |
+
+`RetrievalModule.build` and `Foundation.build` stay at 14, `ReadSide.build` at 13 and
+`Container.build` at 19, and no other builder that names a port changes.
+
+#878's fourth wave moved the five pipelines out of `use_cases/_search.py`, each into a module of
+its own under `use_cases/_pipelines/`. `built_pipelines` named all five, so it would have gone
+from 13 origins to 17. It now builds `bm25` and asks two sub-builders for the rest, one per
+topic: `vector_pipelines` for the modes that search vectors, which share one `HybridPipeline`,
+and `agentic_pipeline` for the agent. Measured on develop at 17f1810f with the wave on top:
+
+| Builder | Origins before | Origins after |
+|---|---|---|
+| `built_pipelines` | 13 | 12 |
+| `vector_pipelines` | (new) | 12 |
+| `agentic_pipeline` | (new) | 9 |
+| `Caches.build` | 8 | 9 |
+| `retrieval_modes` | 10 | 11 |
+
+The fifth wave moved the rest of `_search.py`: `RetrievalModes` into `use_cases/_modes/`, the
+search across libraries into `use_cases/_across/` and the answers into `use_cases/_questions/`.
+No sub-builder was needed. `Answers.build` names the two answer use cases, which now come from
+two modules, so it goes from 7 origins to 8. `retrieval_modes` stays at 11, `Searches.build` at
+11 and `ModeAdministration.build` at 13, and no other builder changes.
 
 ## Consequences
 

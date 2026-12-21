@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { defineMessages, formatNumber, plural } from "@/shared/lib/i18n";
+import { scoreFormat } from "./constants";
 import type { AnswerResult, FallbackReason, PlaygroundMode } from "./model/playground";
 
 /*
@@ -24,7 +25,6 @@ const usdPl = (n: number) =>
     minimumFractionDigits: 4,
     maximumFractionDigits: 4,
   });
-const scoreFormat = { minimumFractionDigits: 4, maximumFractionDigits: 4 } as const;
 
 export const messages = defineMessages(
   {

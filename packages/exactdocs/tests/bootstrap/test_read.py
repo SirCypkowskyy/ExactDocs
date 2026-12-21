@@ -172,7 +172,7 @@ async def test_close_matches_read_the_message_the_model_gets(container: Containe
 async def test_the_suggestion_scan_is_capped(
     container: Container, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("exactdocs.catalog.use_cases.MAX_SUGGESTION_SCAN", 2)
+    monkeypatch.setattr("exactdocs.catalog.use_cases._articles._reads.MAX_SUGGESTION_SCAN", 2)
     paths = {"a1.md": "1", "a2.md": "2", "guide/install.md": "3"}  # sorted: the match is third
     async with container.running():
         await publish(container, "v1.4.0", "b", paths, kind=RefKind.TAG)

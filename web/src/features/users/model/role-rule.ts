@@ -9,16 +9,7 @@ export type RoleRuleList = components["schemas"]["RoleRuleList"];
 export type RuleProvider = components["schemas"]["RuleProviderSummary"];
 export type NewRoleRule = components["schemas"]["RoleRuleRequest"];
 export type RuleSource = NewRoleRule["source"];
-export type RuleGrant = NewRoleRule["grant"];
-
-/** The grants the form offers, in its order. */
-export const GRANTS: readonly RuleGrant[] = [
-  "viewer",
-  "contributor",
-  "admin",
-  "create_libraries",
-  "instance_admin",
-];
+export type RuleGrant = components["schemas"]["RuleGrant"];
 
 /** A library role, which may be limited to chosen libraries; the others are instance-wide. */
 export const isLibraryGrant = (grant: RuleGrant) =>

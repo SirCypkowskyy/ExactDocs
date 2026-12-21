@@ -1,10 +1,10 @@
+import importlib
+
 import pytest
 
-from exactdocs.ingestion import models
 from exactdocs.ingestion.constants import MAX_TAG_RULES, PARSER_VERSION
 from exactdocs.ingestion.errors import InvalidPathPatternError, InvalidTagError
 from exactdocs.ingestion.models import (
-    MAX_TAGS,
     ChunkingConfig,
     ImportedTags,
     TagRule,
@@ -13,6 +13,7 @@ from exactdocs.ingestion.models import (
     imported_tags,
     parse_article,
 )
+from exactdocs_kernel import MAX_TAGS
 
 RULES = TagRule.many([("docs/api/**", "API"), ("docs/adr/", "adr"), ("docs/api/**", "api")])
 
@@ -95,7 +96,8 @@ def test_front_matter_tags_are_capped() -> None:
 def test_the_parser_bump_changes_the_chunk_set_key(monkeypatch: pytest.MonkeyPatch) -> None:
     config = ChunkingConfig()
     current = chunking_config_hash(config)
-    monkeypatch.setattr(models, "PARSER_VERSION", 2)
+    hashing = importlib.import_module(chunking_config_hash.__module__)
+    monkeypatch.setattr(hashing, "PARSER_VERSION", 2)
 
-    assert models.PARSER_VERSION != PARSER_VERSION == 3
+    assert hashing.PARSER_VERSION != PARSER_VERSION == 3
     assert chunking_config_hash(config) != current

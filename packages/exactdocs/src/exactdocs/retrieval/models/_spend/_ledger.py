@@ -3,8 +3,8 @@
 from dataclasses import dataclass, replace
 from datetime import date
 
-from exactdocs.retrieval.constants import SPEND_SCOPE_KINDS
 from exactdocs.retrieval.errors import UnknownSpendKeyError
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models._spend._windows import SpendWindow
 
 
@@ -17,7 +17,7 @@ class SpendKey:
     over two sets of rows.
     """
 
-    scope_kind: str
+    scope_kind: SpendScope
     """``instance``, ``library``, ``user`` or ``embedding``."""
     scope_id: str
     """The library ID, the account ID, or empty for the instance-wide kinds."""
@@ -30,9 +30,9 @@ class SpendKey:
         """Refuse a scope kind the ledger does not have.
 
         Raises:
-            UnknownSpendKeyError: The kind is not one of ``SPEND_SCOPE_KINDS``.
+            UnknownSpendKeyError: The kind is not one of ``SpendScope``.
         """
-        if self.scope_kind not in SPEND_SCOPE_KINDS:
+        if self.scope_kind not in SpendScope:
             raise UnknownSpendKeyError(self.scope_kind)
 
 
@@ -44,8 +44,8 @@ class SpendEntry:
     its row atomically. Budgets read the same rows. Read back, an entry is a row's totals.
     """
 
-    scope_kind: str
-    """``instance``, ``library``, ``user`` or ``embedding`` (``SPEND_SCOPE_KINDS``)."""
+    scope_kind: SpendScope
+    """``instance``, ``library``, ``user`` or ``embedding`` (``SpendScope``)."""
     scope_id: str
     """Who spent: a library ID, an account ID, or empty for the instance-wide kinds."""
     window: SpendWindow

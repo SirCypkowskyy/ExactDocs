@@ -1,20 +1,16 @@
 // The file selection and tag rules of a library, as the add form and the settings page show them.
 import { Plus, X } from "lucide-react";
+import { MAX_TAG_RULES } from "@/shared/config/path-selection";
+import { control } from "@/shared/config/recipes";
+import { pathErrorText, pathLabel } from "@/shared/config/ui";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
-import {
-  badPathBox,
-  MAX_TAG_RULES,
-  type TagRuleDraft,
-  validateRule,
-} from "@/shared/lib/path-selection";
+import { badPathBox, type TagRuleDraft, validateRule } from "@/shared/lib/path-selection";
 import { useFocusAfterRender } from "@/shared/lib/use-focus-after-render";
 import { Button, IconButton } from "./button";
 import { Input } from "./input";
 import { messages } from "./messages";
-import { control } from "./recipes";
 
 const textarea = `${control} min-h-24 scroll-mt-6 px-3 py-2 font-mono leading-6`;
-const errorText = "fade-in text-small font-medium text-destructive";
 
 interface PathsProps {
   include: string;
@@ -26,7 +22,7 @@ interface PathsProps {
 
 function PathError({ id, message }: { id: string; message: string | undefined }) {
   return message ? (
-    <p id={id} className={errorText}>
+    <p id={id} className={pathErrorText}>
       {message}
     </p>
   ) : null;
@@ -97,8 +93,6 @@ interface RulesProps {
   onChange: (rules: TagRuleDraft[]) => void;
 }
 
-const label = "mb-1 block text-body text-muted-foreground md:sr-only";
-
 /** Tag rules as rows of path and tag, added and removed one at a time. */
 export function TagRules({ rules, showErrors, error, onChange }: RulesProps) {
   const language = useLanguage();
@@ -130,7 +124,7 @@ export function TagRules({ rules, showErrors, error, onChange }: RulesProps) {
                 <li key={rule.key} className="flex items-start gap-2">
                   <div className="grid min-w-0 flex-1 gap-x-2 gap-y-2 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
                     <div>
-                      <label htmlFor={`rule-path-${rule.key}`} className={label}>
+                      <label htmlFor={`rule-path-${rule.key}`} className={pathLabel}>
                         {t.pathFor(i + 1)}
                       </label>
                       <Input
@@ -148,7 +142,7 @@ export function TagRules({ rules, showErrors, error, onChange }: RulesProps) {
                       />
                     </div>
                     <div>
-                      <label htmlFor={`rule-tag-${rule.key}`} className={label}>
+                      <label htmlFor={`rule-tag-${rule.key}`} className={pathLabel}>
                         {t.tagFor(i + 1)}
                       </label>
                       <Input
@@ -167,12 +161,12 @@ export function TagRules({ rules, showErrors, error, onChange }: RulesProps) {
                     {(problem.pattern || problem.tag) && (
                       <div className="grid gap-1 md:col-span-2">
                         {problem.pattern && (
-                          <p id={`rule-path-${rule.key}-error`} className={errorText}>
+                          <p id={`rule-path-${rule.key}-error`} className={pathErrorText}>
                             {problem.pattern}
                           </p>
                         )}
                         {problem.tag && (
-                          <p id={`rule-tag-${rule.key}-error`} className={errorText}>
+                          <p id={`rule-tag-${rule.key}-error`} className={pathErrorText}>
                             {problem.tag}
                           </p>
                         )}
@@ -194,7 +188,7 @@ export function TagRules({ rules, showErrors, error, onChange }: RulesProps) {
         </>
       )}
       {error && (
-        <p id="tags-error" className={errorText}>
+        <p id="tags-error" className={pathErrorText}>
           {error}
         </p>
       )}

@@ -4,13 +4,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._spending import (
     MICROS_PER_USD,
     RATE_LIMIT_BELOW_ONE,
-    SPEND_SCOPE_INSTANCE,
-    SPEND_SCOPE_LIBRARY,
 )
 from exactdocs.retrieval.errors import InvalidBudgetError, LibraryBudgetAboveInstanceError
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models._spend._ledger import SpendEntry, SpendKey
 from exactdocs.retrieval.models._spend._limits import BudgetCeiling, BudgetLimit, ReachedBudget
 from exactdocs.retrieval.models._spend._windows import SpendWindow
@@ -94,14 +93,14 @@ class Budgets:
             limit.usd_micros
             for limit in self.limits
             if limit.window is window
-            and limit.scope_kind in {SPEND_SCOPE_INSTANCE, SPEND_SCOPE_LIBRARY}
+            and limit.scope_kind in {SpendScope.INSTANCE, SpendScope.LIBRARY}
             and limit.usd_micros is not None
         ]
         tokens = [
             limit.tokens
             for limit in self.limits
             if limit.window is window
-            and limit.scope_kind in {SPEND_SCOPE_INSTANCE, SPEND_SCOPE_LIBRARY}
+            and limit.scope_kind in {SpendScope.INSTANCE, SpendScope.LIBRARY}
             and limit.tokens is not None
         ]
         return BudgetCeiling(
@@ -147,7 +146,7 @@ class Budgets:
         if not own:
             return self
         merged: list[BudgetLimit] = [
-            limit for limit in self.limits if limit.scope_kind != SPEND_SCOPE_LIBRARY
+            limit for limit in self.limits if limit.scope_kind != SpendScope.LIBRARY
         ]
         for window in SpendWindow:
             mine = next((limit for limit in own if limit.window is window), None)
@@ -155,7 +154,7 @@ class Budgets:
                 (
                     limit
                     for limit in self.limits
-                    if limit.scope_kind == SPEND_SCOPE_LIBRARY and limit.window is window
+                    if limit.scope_kind == SpendScope.LIBRARY and limit.window is window
                 ),
                 None,
             )
@@ -165,7 +164,7 @@ class Budgets:
                 continue
             merged.append(
                 BudgetLimit(
-                    scope_kind=SPEND_SCOPE_LIBRARY,
+                    scope_kind=SpendScope.LIBRARY,
                     window=window,
                     usd_micros=_tighter(mine.usd_micros, theirs.usd_micros),
                     tokens=_tighter(mine.tokens, theirs.tokens),
@@ -173,7 +172,7 @@ class Budgets:
             )
         return replace(self, limits=tuple(merged))
 
-    def keys(self, scopes: Sequence[tuple[str, str]], at: datetime) -> tuple[SpendKey, ...]:
+    def keys(self, scopes: Sequence[tuple[SpendScope, str]], at: datetime) -> tuple[SpendKey, ...]:
         """List the rows the limits on these scopes read.
 
         Args:

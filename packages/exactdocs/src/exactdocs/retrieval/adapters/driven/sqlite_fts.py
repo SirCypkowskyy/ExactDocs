@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import bindparam, text
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._indexes._sqlite import (
     _COUNT,
     _CREATE_NEXT,
     _CREATE_NEXT_TRIGGER,

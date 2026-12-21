@@ -15,7 +15,8 @@ from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryCredentialVault,
     InMemoryJobRepository,
 )
-from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.adapters.driven.readme import MarkdownReadmeParser
+from exactdocs.ingestion.kinds import JobKind, JobState
 from exactdocs.ingestion.models import (
     ArticleChunk,
     ArticleTags,
@@ -26,7 +27,6 @@ from exactdocs.ingestion.models import (
     ImportSource,
     Job,
     JobId,
-    JobState,
     ParsedArticle,
     PathSelection,
     ProblemCode,
@@ -36,7 +36,8 @@ from exactdocs.ingestion.models import (
     RepositoryUrl,
 )
 from exactdocs.ingestion.ports.driven import JobProgress
-from exactdocs.ingestion.use_cases import ImportVersionUseCase, StopOnCancel, _Progress
+from exactdocs.ingestion.use_cases import ImportVersionUseCase, MarkupReaders, StopOnCancel
+from exactdocs.ingestion.use_cases._jobs._execution._progress import Progress
 
 SHA = "c" * 40
 FILES = 200
@@ -183,6 +184,7 @@ def importer(
     return ImportVersionUseCase(
         gateway=repository,
         chunker=chunker,
+        markup=MarkupReaders(readme=MarkdownReadmeParser()),
         sources=sources or Sources(),
         versions=catalog,
         index=catalog,
@@ -203,7 +205,7 @@ async def run(use_case: ImportVersionUseCase, jobs: InMemoryJobRepository) -> Jo
         now=datetime(2026, 1, 1, tzinfo=UTC),
     ).started(datetime(2026, 1, 1, tzinfo=UTC))
     await jobs.add(job)
-    progress = _Progress(jobs=jobs, job=job)
+    progress = Progress(jobs=jobs, job=job)
     await use_case(job, progress)
     return progress.job
 

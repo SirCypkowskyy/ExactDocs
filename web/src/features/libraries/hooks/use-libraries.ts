@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef } from "react";
-import { BROWSE_KEY } from "@/shared/lib/query-keys";
+import { BROWSE_KEY } from "@/shared/config/query-keys";
 import { latestJobsQueryOptions, librariesKeys } from "../api/libraries-query";
 import { type LatestJob, type Sync, syncOf } from "../model/library";
 

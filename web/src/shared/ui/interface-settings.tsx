@@ -1,15 +1,19 @@
 import { RotateCcw } from "lucide-react";
 import { RadioGroup as R, Switch as S } from "radix-ui";
 import { useId } from "react";
-import { LANGUAGE_NAMES, LANGUAGES, useMessages } from "@/shared/lib/i18n";
 import {
   DEFAULT_PREFERENCES,
+  LANGUAGE_NAMES,
+  LANGUAGES,
+  TEXT_SCALES,
+} from "@/shared/config/preferences";
+import { useMessages } from "@/shared/lib/i18n";
+import {
   type LanguageChoice,
   type Preferences,
   resetPreferences,
   resolveLanguage,
   setPreferences,
-  TEXT_SCALES,
   usePreferences,
 } from "@/shared/lib/preferences";
 import { cn } from "@/shared/lib/utils";

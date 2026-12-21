@@ -1601,6 +1601,14 @@
         "mode": {
           "anyOf": [
             {
+              "description": "A retrieval mode (see RetrievalMode), in any letter case and with or without spaces around it.",
+              "enum": [
+                "bm25",
+                "vector",
+                "hybrid",
+                "hybrid_hyde",
+                "agentic"
+              ],
               "maxLength": 256,
               "type": "string"
             },

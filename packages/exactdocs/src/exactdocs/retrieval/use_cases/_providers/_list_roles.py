@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from exactdocs.retrieval.dtos import RoleListOut
-from exactdocs.retrieval.models import ModelRole
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.use_cases._providers._ai_providers import AiProviders
 from exactdocs.retrieval.use_cases._providers._roles import role_out
 

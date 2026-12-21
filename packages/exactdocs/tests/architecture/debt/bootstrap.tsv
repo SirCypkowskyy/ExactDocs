@@ -1,9 +1,8 @@
 packages/exactdocs/src/exactdocs/bootstrap/__init__.py	misplaced-constant	message	1
 packages/exactdocs/src/exactdocs/bootstrap/_wire/executors.py	class-helper	_release	1
 packages/exactdocs/src/exactdocs/bootstrap/_wire/executors.py	class-helper	_slot	1
-packages/exactdocs/src/exactdocs/bootstrap/_wire/identity.py	builder-origins	build_identity	1
-packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py	builder-origins	build_ingestion	7
-packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py	builder-tuple	_imports	1
+packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion/_pipeline.py	builder-origins	build_ingestion	6	packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py
+packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion/_pipeline.py	builder-tuple	_imports	1	packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py
 packages/exactdocs/src/exactdocs/bootstrap/access/caller.py	builder-tuple	bind_caller	1
 packages/exactdocs/src/exactdocs/bootstrap/access/caller.py	single-importer	bind_caller	1
 packages/exactdocs/src/exactdocs/bootstrap/access/caller.py	single-importer	current_person	1
@@ -29,15 +28,7 @@ packages/exactdocs/src/exactdocs/bootstrap/access/sign_in.py	single-importer	sig
 packages/exactdocs/src/exactdocs/bootstrap/ai/hub.py	class-helper	as_os_error	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/hub.py	class-helper	hub_client_factory	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/hub.py	class-helper	use_outbound	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	class-helper	_installed	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	class-helper	model_folder	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	class-helper	onnx_threads	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	class-helper	read_marker	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	extra-class	LocalModelInfo	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	extra-class	LocalModels	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	module-size	lines	164
-packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	single-importer	model_folder	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/local.py	single-importer	read_marker	1
+packages/exactdocs/src/exactdocs/bootstrap/ai/local/_loader.py	class-helper	_installed	1	packages/exactdocs/src/exactdocs/bootstrap/ai/local.py
 packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	builder-tuple	PydanticAiModels._call	2
 packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	class-helper	_installed	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	class-helper	_needs	1
@@ -47,46 +38,12 @@ packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	class-helper	configured_
 packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	extra-class	AiEmbeddingModels	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	extra-class	AiModels	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	extra-class	ConfiguredAi	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	module-size	lines	429
+packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	module-size	lines	425
 packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	single-importer	configured_ai	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	builder-tuple	check_embedding	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	_anthropic_base_url	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	_anthropic_client	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	_azure_client	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	_bedrock_model	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	_chat_builder	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	_google_credentials	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	_google_provider	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	_official_url	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	_openai_client	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	_openai_provider	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	_openai_providers	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	_vertex_base_url	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	bare_chat_model	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	base_url	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	call_errors	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	chat_model	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	check_chat	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	check_embedding	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	check_rerank	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	embedder	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	entra_chain	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	entra_token_provider	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	http_client	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	instrumentation	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	read_key	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	reranker	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	thinking_room	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	thinking_settings	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	thinking_unsupported	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	class-helper	without_sdk_header_variables	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	documented-enum	_official_url.path	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	extra-class	ThinkingRoom	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	extra-class	_Guard	1
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	module-size	lines	745
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	module-family	catalog_*	13
+packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk/_checks.py	builder-tuple	check_embedding	1	packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py
+packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	module-family	catalog_*	9
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	module-family	retrieval_*	2
-packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	package-width	modules	10
+packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	package-width	modules	6
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_retrieval/__init__.py	module-family	catalog_*	8
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_retrieval/__init__.py	package-width	modules	2
 packages/exactdocs/src/exactdocs/bootstrap/cli/backup/_create.py	builder-tuple	_stage_and_write	1	packages/exactdocs/src/exactdocs/bootstrap/cli/backup.py
@@ -247,18 +204,9 @@ packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	module-size	lines	12
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	single-importer	add_error_handlers	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	single-importer	error_responses	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	single-importer	v1_openapi	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	builder-tuple	LenientArguments.normalized	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	builder-tuple	_range	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	builder-tuple	clamped	5
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	class-helper	_blank	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	class-helper	_range	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	class-helper	_type_of	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	class-helper	clamped	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	class-helper	noted	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	class-helper	unknown_arguments	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	class-helper	with_notes	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	documented-enum	LenientArguments._library.name	1
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py	module-size	lines	8
+packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments/_middleware.py	builder-tuple	LenientArguments.normalized	1	packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py
+packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments/_values.py	builder-tuple	_range	1	packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py
+packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments/_values.py	builder-tuple	clamped	5	packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py
 packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	class-helper	counted	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	class-helper	flushing	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	extra-class	CountedPorts	1
@@ -271,14 +219,7 @@ packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	extra-class	Me
 packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	extra-class	MeteredSearchDocsText	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	module-size	lines	63
 packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	single-importer	flushing	1
-packages/exactdocs/src/exactdocs/bootstrap/settings.py	builder-tuple	RoleRuleSettings.source	4
-packages/exactdocs/src/exactdocs/bootstrap/settings.py	class-helper	_default_data_dir	1
-packages/exactdocs/src/exactdocs/bootstrap/settings.py	class-helper	_microsoft_issuer	1
-packages/exactdocs/src/exactdocs/bootstrap/settings.py	class-helper	_preset	1
-packages/exactdocs/src/exactdocs/bootstrap/settings.py	class-helper	_secrets_in	1
-packages/exactdocs/src/exactdocs/bootstrap/settings.py	class-helper	read_config_file	1
-packages/exactdocs/src/exactdocs/bootstrap/settings.py	documented-enum	_preset.kind	1
-packages/exactdocs/src/exactdocs/bootstrap/settings.py	module-size	lines	1450
+packages/exactdocs/src/exactdocs/bootstrap/settings/_auth/_role_rules.py	builder-tuple	RoleRuleSettings.source	4	packages/exactdocs/src/exactdocs/bootstrap/settings.py
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	class-helper	_begin	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	class-helper	_begin_postgres	1
 packages/exactdocs/src/exactdocs/bootstrap/storage/database.py	class-helper	_begin_sqlite	1

@@ -3,12 +3,12 @@
 from dataclasses import dataclass
 from datetime import datetime
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._spending import (
     BUDGET_NOT_POSITIVE,
     BUDGET_WITHOUT_CEILING,
-    SPEND_SCOPE_KINDS,
 )
 from exactdocs.retrieval.errors import InvalidBudgetError, UnknownSpendKeyError
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models._spend._ledger import SpendEntry, SpendKey
 from exactdocs.retrieval.models._spend._windows import SpendWindow
 
@@ -17,7 +17,7 @@ from exactdocs.retrieval.models._spend._windows import SpendWindow
 class BudgetLimit:
     """A ceiling on one kind of scope in one window: each scope of the kind has its own."""
 
-    scope_kind: str
+    scope_kind: SpendScope
     """The scopes it limits: ``instance``, every ``library``, every ``user``, or ``embedding``."""
     window: SpendWindow
     """Per UTC day or month."""
@@ -31,9 +31,9 @@ class BudgetLimit:
 
         Raises:
             InvalidBudgetError: No ceiling, or a ceiling below one.
-            UnknownSpendKeyError: The scope kind is not one of ``SPEND_SCOPE_KINDS``.
+            UnknownSpendKeyError: The scope kind is not one of ``SpendScope``.
         """
-        if self.scope_kind not in SPEND_SCOPE_KINDS:
+        if self.scope_kind not in SpendScope:
             raise UnknownSpendKeyError(self.scope_kind)
         if self.usd_micros is None and self.tokens is None:
             raise InvalidBudgetError(BUDGET_WITHOUT_CEILING)

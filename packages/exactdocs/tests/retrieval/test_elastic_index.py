@@ -11,7 +11,9 @@ native hybrid query with its fallback.
 
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
+from http import HTTPMethod
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
@@ -24,6 +26,12 @@ from exactdocs.retrieval.adapters.driven.elastic_index import (
     ElasticSearchBackend,
     ElasticVectorBackend,
     parse_options,
+)
+from exactdocs.retrieval.constants import (
+    ELASTIC_MIN_MAJOR,
+    ELASTICSEARCH_BACKEND,
+    OPENSEARCH_BACKEND,
+    ElasticFlavour,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
@@ -160,6 +168,16 @@ def test_the_settings_build_the_backend_and_refuse_bad_options(name: str) -> Non
         build_index_backends(Settings(search_backend=name))
 
 
+def test_each_engine_is_a_flavour_with_a_minimum_version() -> None:
+    flavours = get_args(ElasticFlavour.__value__)
+
+    assert flavours == (ELASTICSEARCH_BACKEND, OPENSEARCH_BACKEND) == tuple(ENGINES)
+    assert set(ELASTIC_MIN_MAJOR) == set(flavours)
+    for name in flavours:
+        built = ENGINES[name].search_backend({"url": "http://cluster:9200"})
+        assert (built.name, built.cluster.flavour) == (name, name)
+
+
 @pytest.mark.parametrize("name", list(ENGINES))
 async def test_a_cluster_that_does_not_answer_is_unavailable_at_open(name: str) -> None:
     backend = ENGINES[name].search_backend({"url": UNREACHABLE, "request_timeout": "2"})
@@ -281,7 +299,7 @@ async def test_identifiers_are_found_whole_and_by_their_parts(
 async def test_the_keys_are_keyword_fields_filtered_inside_the_cluster(
     search: ElasticSearchBackend,
 ) -> None:
-    mapping = await search.cluster.send("GET", f"/{search.index}/_mapping")
+    mapping = await search.cluster.send(HTTPMethod.GET, f"/{search.index}/_mapping")
 
     fields = mapping.body[search.index]["mappings"]["properties"]
     assert {fields[k]["type"] for k in ("manifest_id", "library", "version_id", "tags")} == {
@@ -297,7 +315,7 @@ async def test_a_vector_index_per_space_holds_a_dense_vector_field(
     await vectors.put(SPACE, v1, [entry(v1, "a", "a", vector=(1.0, 0.0, 0.0))])
 
     index = vectors.index(SPACE.id)
-    mapping = await vectors.cluster.send("GET", f"/{index}/_mapping")
+    mapping = await vectors.cluster.send(HTTPMethod.GET, f"/{index}/_mapping")
 
     vector = mapping.body[index]["mappings"]["properties"]["vector"]
     assert vector["type"] in {"dense_vector", "knn_vector"}

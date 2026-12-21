@@ -6,15 +6,10 @@ from typing import Literal, Self
 
 from pydantic import ConfigDict, Field
 
-from exactdocs.ingestion.constants import (
-    MAX_STATS_DAYS,
-)
+from exactdocs.ingestion.constants._jobs import MAX_STATS_DAYS
 from exactdocs.ingestion.dtos._base import Dto
-from exactdocs.ingestion.kinds import JOB_KINDS
-from exactdocs.ingestion.models import (
-    JobDayCount,
-    JobState,
-)
+from exactdocs.ingestion.kinds import JOB_KINDS, JobState
+from exactdocs.ingestion.models import JobDayCount
 
 
 class JobStatsQuery(Dto):

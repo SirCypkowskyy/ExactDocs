@@ -33,7 +33,8 @@ from exactdocs.retrieval.adapters.driven.vector_tables import (
     spaces_table,
     vector_table,
 )
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._indexes._postgres import POSTGRES_TAG_CONDITIONS
+from exactdocs.retrieval.constants._indexes._vectors import (
     _PG_EXTENSION_CREATE,
     _PG_EXTENSION_SCHEMA,
     _PG_EXTENSIONS_SCHEMA_WRITABLE,
@@ -54,9 +55,7 @@ from exactdocs.retrieval.constants import (
     _VECTOR_MISSING_COUNT,
     _VECTOR_PENDING_ARTICLES,
     EXTENSIONS_SCHEMA,
-    PGVECTOR_EXTENSION,
     PGVECTOR_MODULE,
-    POSTGRES_TAG_CONDITIONS,
     TRANSIENT_SQLSTATES,
     VECTOR_BATCH,
 )
@@ -65,6 +64,7 @@ from exactdocs.retrieval.errors import (
     UnknownEmbeddingSpaceError,
     VectorStoreUnavailableError,
 )
+from exactdocs.retrieval.kinds import VectorStoreRequirement
 from exactdocs.retrieval.models import (
     ChunkId,
     ChunkKey,
@@ -130,7 +130,7 @@ class PostgresVectorIndex:
 
     engine: AsyncEngine
     """The application database (PostgreSQL)."""
-    extension: str = PGVECTOR_EXTENSION
+    extension: str = VectorStoreRequirement.PGVECTOR
     """The extension's name (tests: one that is not installed)."""
     vector_type: Callable[[], TypeEngine[Any]] = _pgvector_type
     """Returns pgvector's SQLAlchemy type (raises ``ImportError`` without the ``[ai]`` extra)."""
@@ -139,13 +139,13 @@ class PostgresVectorIndex:
     _dimensions: dict[EmbeddingSpaceId, int] = field(default_factory=dict)
     """The dimensions of each space searched (a spec never changes)."""
 
-    def requirement(self) -> str:
+    def requirement(self) -> VectorStoreRequirement:
         """Name what the store needs.
 
         Returns:
             The extension, ``vector``.
         """
-        return self.extension
+        return VectorStoreRequirement.PGVECTOR
 
     async def available(self) -> bool:
         """Find pgvector's extension, or create it, once; and say whether the store can search.

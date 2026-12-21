@@ -1,9 +1,9 @@
 import { Command as C } from "cmdk";
 import { SearchIcon } from "lucide-react";
 import type * as React from "react";
+import { menuLabel, menuRow, menuSeparator } from "@/shared/config/recipes";
 import { useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
-import { menuLabel, menuRow, menuSeparator } from "./dropdown-menu";
 import { messages } from "./messages";
 
 /*

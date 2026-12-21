@@ -46,7 +46,8 @@ from exactdocs.identity.models import LibraryRole
 from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
 from exactdocs.retrieval.constants import MODE_SUMMARIES
 from exactdocs.retrieval.dtos import ArticleChunksIn, ChunkIn, IndexManifestCommand
-from exactdocs.retrieval.models import ModelRole, PipelineAnswer, PipelineRequest, RetrievalMode
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import PipelineAnswer, PipelineRequest, RetrievalMode
 from exactdocs.retrieval.use_cases._index_rows import chunk_id
 from exactdocs_kernel import MAX_NOTICE, NOTICE, NOTICE_IN_FULL
 
@@ -292,6 +293,19 @@ async def test_the_mode_argument_lists_each_mode_the_instance_can_run_on_a_line(
     assert [line for line in lines if line.startswith("'")] == [
         f"'{mode}': {MODE_SUMMARIES[mode]}." for mode in ("bm25", "vector", "hybrid")
     ]
+
+
+async def test_the_mode_argument_accepts_every_mode_and_describes_the_ones_on_offer(
+    container: Container,
+) -> None:
+    # A library's own AI settings may add a mode the instance's roles leave out, so the schema
+    # lists every mode while the description names those on offer (bm25 alone here).
+    async with container.running(), Client(build_mcp(container)) as mcp:
+        (search,) = [tool for tool in await mcp.list_tools() if tool.name == "search_docs"]
+    text, null = search.input_schema["properties"]["mode"]["anyOf"]
+
+    assert text["enum"] == [mode.value for mode in RetrievalMode]
+    assert null == {"type": "null"}
 
 
 def test_every_mode_has_its_one_line() -> None:

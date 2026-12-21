@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859, #869, #870, #871, #872, #893, #916, #932, #950, #961 |
+| **Issue** | #806, #859, #869, #870, #871, #872, #892, #893, #916, #924, #932, #950, #956, #961 |
 
 ## Context
 
@@ -60,13 +60,32 @@ listed count, fails. CI still prints the additions and checks every other row. O
 contains the file, the ordinary ratchet applies, even if the last finding has disappeared or
 the module that implements the rule was renamed.
 
+A rule the web analyzer takes on after Python enforced it gets its own list,
+`adopted/web/<rule>.tsv` (`WEB_ADOPTABLE_RULES`), with only `web/` rows: the base ledger then
+counts as enforcing the rule for the web only once it records a web row of it. The web
+`package-width` rule (#911) found 9 directories over the limit this way.
+
 Until main contains a rule, a test keeps every row of it in the ledger within its list, so a
 paydown on develop cannot block the release. When a split moves a listed `builder-tuple`,
 `builder-origins`, `module-name`, `single-importer` or `duplicate-export` row, keep its fifth
 field until that release. When a module is renamed, move its rows in the list to the new path;
 the check reads the base's list at the renamed paths, so that is no added row. After that
 release, delete the list and its rule's name in `ADOPTABLE_RULES` in one change; the test then
-has nothing to check for that rule.
+has nothing to check for that rule. A list deleted before that release leaves the release
+nothing to bound the rule's rows by, so it fails with new debt (see "A checker that finds
+more").
+
+The `builder-tuple` list went that way after v0.15.0 brought it to main (#892): `adopted/` no
+longer has it, and `ADOPTABLE_RULES` no longer names the rule, so its rows follow the
+ordinary ratchet. The other lists in `adopted/` are on main since the same release and can go
+the same way, each in its own change.
+
+Until main has a list, the list certifies itself in a pull request straight into main, such as
+a hotfix. The check against main reads the list from the change, because main has none to
+read, so such a change can add a row to the ledger and to the list together and pass. Pull
+requests into develop are checked against develop, which has the list, and cannot. The release
+then brings the larger list to main as if it had been reviewed. A reviewer of a pull request
+into main reads every added or raised row in `adopted/` as new debt.
 
 Only the rules named in `ADOPTABLE_RULES` can have a list, and only while the base ledger has
 no row of that rule. A list for any other rule fails the check, so it cannot admit new debt
@@ -127,13 +146,24 @@ rows look like any reviewed row afterwards. The printed list in the job is the r
 paths. The other two sat behind a layer's facade before that rule was adopted (#845 and
 #914 merged before #915).
 
-A rule whose list in `adopted/` is in the change but not in the base admits nothing this
-way. A base whose checker predates a rule finds none of that rule's findings, so against
-main the change's checker would otherwise admit every finding of the rule in main's tree,
-listed or not. The list is the reviewed bound for such a rule, for the rows main has and
-the rows it lacks. Against main the two checkers therefore only add rows of rules main
-already records, such as a later fix to `misplaced-constant`, which develop admitted and
-which main would otherwise refuse as new debt at the release.
+A rule that has no list in the base's `adopted/` and none of whose findings the base's own
+checker reports admits nothing this way (#975). A base whose checker predates a rule finds
+none of that rule's findings, so against main the change's checker would otherwise admit
+every finding of the rule in main's tree. The rule's list in the change is then the
+reviewed bound, for the rows main has and the rows it lacks. Against main the two checkers
+therefore only add rows of rules main already has, by a list or by a finding of its own
+checker, such as a later fix to `misplaced-constant`, which develop admitted and which main
+would otherwise refuse as new debt at the release. Develop keeps its lists, so on develop a
+checker fix admits rows of every rule that has one.
+
+The bound is read from the base, not from the change, so deleting a list too early cannot
+leave the release open. If develop deletes a list and its name in `ADOPTABLE_RULES` before
+main has the rule, develop's own check allows it, but the release then has no list for the
+rule and admits none of its findings in main's tree: every row of the rule is new debt, and
+the release fails until the list and the rule's name are back. A rule renamed in the
+checker, or a fix that finds the first rows of a rule the base's checker reports none of, is
+the same case as a new rule, on develop too: its rows go into a list under `ADOPTABLE_RULES`
+(see "Adding a rule").
 
 So the PR that fixes the checker records the findings it brings back in the ledger, and in
 the rule's list while main lacks the rule. #932 added 19 rows to both. It also dropped the
@@ -190,6 +220,16 @@ not fail. On GitHub both show as warnings on the file and in the job summary.
    in the fifth field until main has the row at its new path: the release check against main
    still finds the row there. The field grants no further allowance.
 
+   The check enforces this (#956). A row that keeps its key needs no field against develop,
+   and a field added back to an existing row is refused there, so a dropped field could not be
+   repaired before the release. When a change drops the fifth field of a row that stays, the
+   check reads the ledger of `origin/main`. If main lacks the row at its current path and
+   still holds the row the field names, at that path or on a leftover of it, the change fails
+   and names the field to keep. Once main has the row at its new path, the field can go. Main
+   is read at its own paths, so a row whose module was renamed whole since main keeps its
+   field until the release too. A clone without `origin/main` skips this, and so does the
+   check against main itself, which is the release check. CI fetches every branch.
+
    A split that turns `models.py` into a package leaves modules directly in `models/`, such
    as `models/_unsplit.py`, whose rows name `models.py` (#950). Such a module is a leftover
    while `models.py` is gone from the base tree. A row on a leftover moves to any new path
@@ -234,12 +274,15 @@ not fail. On GitHub both show as warnings on the file and in the job summary.
    the old one gets no allowance, whatever its row says.
 
    Changes that already passed this check are judged one at a time: the first-parent
-   commits of `origin/develop` between the base and the point where the checked tree left
-   that branch. Their answers are chained, so a module moved in one pull request and cut by
+   commits of `origin/develop` after the base, up to the last of them that the checked tree
+   contains. Their answers are chained, so a module moved in one pull request and cut by
    more than half in a later one is still the same module when a release compares develop
    with main. Everything after that point is one diff. The commits of the branch under
    test are never chained, because nobody checked them one by one: a move in one commit and
-   a rewrite in the next would otherwise carry an allowance to unrelated code. Inside one
+   a rewrite in the next would otherwise carry an allowance to unrelated code. Neither are
+   the commits of a side branch that a true merge brought into develop (#924): a branch
+   forked from one of them has its merge base with develop there, off develop's first-parent
+   line, and none of them was checked on its own. Inside one
    pull request a moved module therefore has to keep at least half of its content. Stage
    the move (`git mv`) before a local run, because the last diff reads the index. A refused
    "new debt" for a finding that a deleted base file also had says so.

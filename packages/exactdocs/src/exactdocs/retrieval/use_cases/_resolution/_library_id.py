@@ -4,7 +4,7 @@ import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
-from exactdocs.retrieval.constants import MAX_RESOLVED, QUERY_HITS_CAP
+from exactdocs.retrieval.constants._queries import MAX_RESOLVED, QUERY_HITS_CAP
 from exactdocs.retrieval.dtos import LibraryMatchOut, ResolveLibraryIdQuery, ResolveLibraryIdResult
 from exactdocs.retrieval.models import (
     Candidate,
@@ -99,7 +99,7 @@ class ResolveLibraryIdUseCase:
                         QUERY_HITS_CAP,
                     )
                     if text is not None
-                    else _no_hits()
+                    else self._no_hits()
                     for _, _, version in readable
                 )
             )
@@ -143,11 +143,11 @@ class ResolveLibraryIdUseCase:
                 break
         return found[:MAX_RESOLVED]
 
+    @staticmethod
+    async def _no_hits() -> Sequence[SearchHit]:
+        """Stand in for a search not made: a ``resolve-library-id`` without a query counts no hits.
 
-async def _no_hits() -> Sequence[SearchHit]:
-    """Stand in for a search not made: a ``resolve-library-id`` without a query counts no hits.
-
-    Returns:
-        No hits.
-    """
-    return ()
+        Returns:
+            No hits.
+        """
+        return ()

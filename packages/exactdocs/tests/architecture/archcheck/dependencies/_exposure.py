@@ -214,6 +214,41 @@ def _boundary(module: Module, home: str, readers: list[Module]) -> bool:
     )
 
 
+def _home(index: Index, path: str) -> str:
+    """Find the module that defines a name; a constants module that renames one defines it.
+
+    Args:
+        index: Workspace bindings.
+        path: Qualified name as a module offers it.
+
+    Returns:
+        The first constants module on the way that binds the name under a new name
+        (``MAX_TAG = MAX_TAG_INPUT``), else the module the name resolves to.
+    """
+    hop, seen = path, set()
+    while hop and hop not in seen:
+        seen.add(hop)
+        owner = index.owner(hop)
+        local = hop.removeprefix(f"{owner}.")
+        source = index.files.get(owner)
+        if source and source.is_constants and local in _assigned(source):
+            return owner
+        hop = index.bindings.get(owner, {}).get(local, "")
+    return index.owner(index.resolve(path))
+
+
+def _assigned(module: Module) -> set[str]:
+    """Names a module binds by assignment.
+
+    Args:
+        module: Parsed source.
+
+    Returns:
+        Every name assigned at the top level.
+    """
+    return {name for node in statements(module.tree) for name, _ in assignments(node)}
+
+
 def _second_paths(
     module: Module, index: Index, readers: dict[str, set[str]], contracts: frozenset[str]
 ) -> Iterator[Violation]:
@@ -230,12 +265,12 @@ def _second_paths(
         new name in a constants module is a constant of its own.
     """
     body = list(statements(module.tree))
-    assigned = {name for node in body for name, _ in assignments(node)}
+    assigned = _assigned(module)
     imported = {local: node.lineno for node in body for local, _, _ in imports(module, node)}
     for name in sorted(readers.keys() | set(module.exports or ())):
         if is_private(name) or (module.is_constants and name in assigned):
             continue
-        home = index.owner(index.resolve(f"{module.name}.{name}"))
+        home = _home(index, f"{module.name}.{name}")
         facade = home.startswith(module.name + ".")
         if not home or home == module.name or facade or f"{module.name}.{name}" in contracts:
             continue

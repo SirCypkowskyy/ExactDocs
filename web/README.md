@@ -36,7 +36,7 @@ flowchart TD
         routes["routes/<br/>TanStack Router file routes (thin: loader + component from a feature)<br/>routeTree.gen.ts is generated, committed, never edited by hand"]
         subgraph feature ["features/(feature)/"]
             index["index.ts<br/>the only public API of the slice"]
-            parts["api/ queryOptions, mutations, HTTP calls<br/>components/ UI owned by the feature<br/>hooks/ React hooks<br/>model/ types and pure logic"]
+            parts["api/ queryOptions, mutations, HTTP calls<br/>components/ UI owned by the feature<br/>hooks/ React hooks<br/>model/ types and pure logic<br/>constants.ts fixed data: lists, limits, keys, class strings"]
             index --> parts
         end
         shared["shared/<br/>ui (shadcn/ui), lib (cn, HTTP client), config (constants)"]
@@ -61,5 +61,7 @@ feature, `app/` or `routes/`; `shared/` imports nothing from the rest).
 | Outside a feature, import it only through `@/features/<name>`, never a deep path | Biome `noRestrictedImports` |
 | `routes/` composes features; it may import `app/` for types only (router context) | fallow `allowTypeOnly` |
 | Every file in `src/` belongs to a zone | fallow `boundaries.coverage.requireAllFiles` |
+| Fixed data, enums and static constants live in a `constants.ts(x)` or a `constants/` directory: a feature's own in `features/<name>/constants.ts`, shared ones in `shared/config/` | the source architecture report (`misplaced-constant`, ratcheted by `just arch-debt`) |
+| A directory holds at most 9 source files directly in it (tests, generated files and subdirectories do not count; `routes/` counts too) | the source architecture report (`package-width`, ratcheted by `just arch-debt`; docs/architecture/conventions.md) |
 
-When two features need the same thing, move it to `shared/` or compose both in a route; do not import one feature from another.
+When two features need the same thing, move it to `shared/` or compose both in a route; do not import one feature from another. A value two features repeat (a day in milliseconds, the API's largest page) lives once in `shared/config/`.

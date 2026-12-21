@@ -1,16 +1,7 @@
-import {
-  Blocks,
-  Boxes,
-  Braces,
-  Component,
-  Layers,
-  type LucideIcon,
-  Package,
-  Puzzle,
-  SquareTerminal,
-} from "lucide-react";
+import { Package } from "lucide-react";
 import { useState } from "react";
 import { API_BASE_URL } from "@/shared/config/env";
+import { LIBRARY_MARK_ICONS, LIBRARY_MARK_SIZES, LINE_BG } from "@/shared/config/ui";
 import { usePreferences } from "@/shared/lib/preferences";
 import { cn } from "@/shared/lib/utils";
 import { LibraryBullet, lineIndex } from "./route";
@@ -23,28 +14,6 @@ import { LibraryBullet, lineIndex } from "./route";
  * visible in dark mode. With "Library logos" off in the interface preferences it falls back to the
  * line-coloured monogram bullet. Decorative: the library's name is always next to it.
  */
-
-const ICONS: readonly LucideIcon[] = [
-  Package,
-  Boxes,
-  Blocks,
-  Braces,
-  Puzzle,
-  Layers,
-  Component,
-  SquareTerminal,
-];
-
-const LINE_BG = [
-  "bg-line-1",
-  "bg-line-2",
-  "bg-line-3",
-  "bg-line-4",
-  "bg-line-5",
-  "bg-line-6",
-  "bg-line-7",
-  "bg-line-8",
-] as const;
 
 /**
  * Where this server serves a library's logo: `/api/v1/libraries/{owner}/{repo}/logo?v=<logo>`.
@@ -61,15 +30,8 @@ export function libraryLogoUrl(libraryId: string, logo: string): string {
 function iconIndex(libraryId: string): number {
   let h = 5381;
   for (let i = 0; i < libraryId.length; i++) h = Math.imul(h, 33) ^ libraryId.charCodeAt(i);
-  return (h >>> 0) % ICONS.length;
+  return (h >>> 0) % LIBRARY_MARK_ICONS.length;
 }
-
-const SIZES = {
-  sm: "size-6 [&_svg]:size-3.5",
-  md: "size-7 [&_svg]:size-4",
-  lg: "size-9 [&_svg]:size-5",
-  xl: "size-12 [&_svg]:size-6",
-} as const;
 
 export function LibraryMark({
   id,
@@ -80,7 +42,7 @@ export function LibraryMark({
   id: string;
   /** The library's `logo` as the API sends it (its version), or null when it has none. */
   logo?: string | null | undefined;
-  size?: keyof typeof SIZES;
+  size?: keyof typeof LIBRARY_MARK_SIZES;
   className?: string;
 }) {
   const { prefs } = usePreferences();
@@ -91,7 +53,7 @@ export function LibraryMark({
   }
   const box = cn(
     "inline-flex flex-none items-center justify-center overflow-hidden rounded-md select-none",
-    SIZES[size],
+    LIBRARY_MARK_SIZES[size],
     className,
   );
   if (logo && broken !== logo) {
@@ -112,7 +74,7 @@ export function LibraryMark({
       </span>
     );
   }
-  const Icon = ICONS[iconIndex(id)] ?? Package;
+  const Icon = LIBRARY_MARK_ICONS[iconIndex(id)] ?? Package;
   return (
     <span aria-hidden="true" className={cn(box, "text-white", LINE_BG[lineIndex(id)])}>
       <Icon strokeWidth={2} />

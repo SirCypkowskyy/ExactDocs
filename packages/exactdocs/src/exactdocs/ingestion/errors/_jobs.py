@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 
+from exactdocs.ingestion.kinds import JobState
 from exactdocs_kernel import ConflictError, DomainError, NotFoundError, ValidationError
 
 
@@ -23,12 +24,12 @@ class JobFinishedError(ConflictError):
 
     code = "job_finished"
 
-    def __init__(self, job_id: str, state: str) -> None:
+    def __init__(self, job_id: str, state: JobState) -> None:
         """Name the job and the state it ended in.
 
         Args:
             job_id: The job ID.
-            state: The state it is in: ``succeeded``, ``failed`` or ``cancelled``.
+            state: The state it ended in: one where the job is finished.
         """
         super().__init__(
             f"job {job_id!r} is {state}: only a queued or running job can be cancelled"

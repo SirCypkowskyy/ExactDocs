@@ -1,9 +1,11 @@
 """Library roles and grants, library creation and account memberships."""
 
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     Field,
+    StringConstraints,
+    WithJsonSchema,
 )
 
 from exactdocs.identity.constants import (
@@ -21,7 +23,14 @@ from exactdocs.identity.models import (
 from exactdocs_kernel import (
     MAX_NAME,
     Page,
+    sort_schema,
 )
+
+type GrantSort = Annotated[
+    str, StringConstraints(max_length=MAX_NAME), WithJsonSchema(sort_schema(GRANT_SORT_FIELDS))
+]
+"""A sort of a library's grants as a request names it, by a field of ``GRANT_SORT_FIELDS``. The
+value stays the text that was sent, and the use case answers an unknown field with a 422."""
 
 
 class LibraryRolesQuery(Dto):
@@ -134,16 +143,15 @@ class TransferLibraryCommand(LibraryTransferRequest):
 class GrantListQuery(PageQuery):
     """How a library's grants are filtered, sorted and paged."""
 
-    sort: str | None = Field(
+    sort: GrantSort | None = Field(
         default=None,
-        max_length=MAX_NAME,
         description=(
-            f"Sort by one of {', '.join(GRANT_SORT_FIELDS)}; prefix `-` for descending. "
+            "The sort field; prefix `-` for descending. "
             "Default: `kind` (users, then groups, by name). `role` sorts from `viewer` up to "
             "`creator`. An unknown field is a 422."
         ),
     )
-    """The sort field; its schema description names ``GRANT_SORT_FIELDS``."""
+    """The sort field; its schema lists each field of ``GRANT_SORT_FIELDS``."""
     kind: list[SubjectKind] | None = Field(
         default=None, description="Only grants to users or to groups; repeat for both."
     )
@@ -203,7 +211,7 @@ class LibraryGrantList(Dto):
     """Pass as `cursor` to get the next page; null on the last page."""
     total: int
     """How many of the library's grants match the filters, across every page."""
-    caller_role: Literal["admin", "creator"]
+    caller_role: Literal[LibraryRole.ADMIN, LibraryRole.CREATOR]
     """The caller's own role on the library. Only a `creator` (or an operator) gives, changes
     or removes an `admin` and transfers the library."""
     creator: str | None
@@ -218,7 +226,7 @@ class LibraryGrantList(Dto):
         cls,
         page: Page[LibraryGrantSummary],
         *,
-        caller_role: Literal["admin", "creator"],
+        caller_role: Literal[LibraryRole.ADMIN, LibraryRole.CREATOR],
         creator: str | None,
         rules: list[RoleRuleSummary] | None = None,
     ) -> Self:

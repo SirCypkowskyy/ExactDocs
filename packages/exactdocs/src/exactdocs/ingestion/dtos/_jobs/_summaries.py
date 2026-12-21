@@ -5,18 +5,10 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
-from exactdocs.ingestion.constants import ERROR_CODE
+from exactdocs.ingestion.constants._dtos import ERROR_CODE
 from exactdocs.ingestion.dtos._base import Dto
-from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.models import (
-    FileProblem,
-    Job,
-    JobState,
-    Person,
-    ProblemCode,
-    RefKind,
-    VersionOrigin,
-)
+from exactdocs.ingestion.kinds import JobKind, JobState
+from exactdocs.ingestion.models import FileProblem, Job, Person, ProblemCode, RefKind, VersionOrigin
 
 
 class FileProblemSummary(Dto):

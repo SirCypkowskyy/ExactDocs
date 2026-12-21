@@ -1,7 +1,19 @@
 {
-  "reason": "ruff 0.17.7 renamed hardcoded-sql-expression to suspicious-sql-string-construction, so the suppression comment in this migration names the new rule. Only that comment changes; the migration runs the same SQL.",
+  "reason": "The spend ledger's scope kinds are one SpendScope enum (#916): the scope of ScopeUsageOut (a plain string before), the scope of SpendHistoryOut and the scope parameter of the spend history endpoint refer to a new SpendScope component instead of an inline string or enum. Its values, their order, the default (instance) and the validation errors do not change; only ScopeUsageOut.scope narrows from any string to the four values it always held.",
   "fields": [
-    "resources.exactdocs/src/exactdocs/bootstrap/migrations/versions/20261212_9c3e5a7f1d24_retrieval_search_words.py"
+    "openapi.components.schemas.ScopeUsageOut.properties.scope.$ref",
+    "openapi.components.schemas.ScopeUsageOut.properties.scope.title",
+    "openapi.components.schemas.ScopeUsageOut.properties.scope.type",
+    "openapi.components.schemas.SpendHistoryOut.properties.scope.$ref",
+    "openapi.components.schemas.SpendHistoryOut.properties.scope.enum",
+    "openapi.components.schemas.SpendHistoryOut.properties.scope.title",
+    "openapi.components.schemas.SpendHistoryOut.properties.scope.type",
+    "openapi.components.schemas.SpendScope",
+    "openapi.paths./api/v1/ai/usage/history.get.parameters[0].schema.$ref",
+    "openapi.paths./api/v1/ai/usage/history.get.parameters[0].schema.enum",
+    "openapi.paths./api/v1/ai/usage/history.get.parameters[0].schema.title",
+    "openapi.paths./api/v1/ai/usage/history.get.parameters[0].schema.type",
+    "openapi_bytes"
   ],
-  "sha256": "9e7a4b76844b6cf7c1350deb951d76bb44c318681a74259aa6495519bcb15608"
+  "sha256": "e56ad32393f5f5273462960d334e8e3743330f6e2910d759d7b7ec276e6280fd"
 }

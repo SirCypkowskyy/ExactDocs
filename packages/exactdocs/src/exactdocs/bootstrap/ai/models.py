@@ -1,7 +1,7 @@
 """Implements retrieval's ``ModelFactory`` port with pydantic-ai, imported only when called.
 
 This module is light: it imports no SDK. ``unsupported`` says, from the installed packages alone,
-whether a profile can be called here; the first call loads ``models_sdk.py`` (pydantic-ai, the
+whether a profile can be called here; the first call loads ``models_sdk`` (pydantic-ai, the
 OpenAI, Anthropic and Google SDKs, azure-identity). Keys are produced at each call: a sealed
 one is opened with the secret box (its own HKDF purpose), an ``api_key_file`` is read again (so a
 rotated secret counts), an environment key is held here and nowhere else. Each profile has one
@@ -29,12 +29,9 @@ from exactdocs.retrieval.constants import (
     MASK,
     MAX_CHECK_ERROR,
     MICROS_PER_USD,
-    SPEND_SCOPE_EMBEDDING,
-    SPEND_SCOPE_INSTANCE,
-    SPEND_SCOPE_LIBRARY,
-    SPEND_SCOPE_USER,
 )
 from exactdocs.retrieval.errors import InvalidProviderError, ProviderUnsupportedError
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
 from exactdocs.retrieval.models import (
     AnthropicPlatform,
     AzureAuth,
@@ -45,7 +42,6 @@ from exactdocs.retrieval.models import (
     ModelCheck,
     ModelPrice,
     ModelRef,
-    ModelRole,
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,
@@ -693,14 +689,14 @@ def budgets(settings: BudgetSettings) -> Budgets:
         One limit per scope kind and window that has a ceiling.
     """
     fields = {
-        SPEND_SCOPE_INSTANCE: "",
-        SPEND_SCOPE_LIBRARY: "per_library_",
-        SPEND_SCOPE_USER: "per_user_",
-        SPEND_SCOPE_EMBEDDING: "",
+        SpendScope.INSTANCE: "",
+        SpendScope.LIBRARY: "per_library_",
+        SpendScope.USER: "per_user_",
+        SpendScope.EMBEDDING: "",
     }
     limits: list[BudgetLimit] = []
     for kind, prefix in fields.items():
-        suffix = "_embedding" if kind == SPEND_SCOPE_EMBEDDING else ""
+        suffix = "_embedding" if kind == SpendScope.EMBEDDING else ""
         for window, name in ((SpendWindow.DAY, "daily"), (SpendWindow.MONTH, "monthly")):
             usd = getattr(settings, f"{prefix}{name}{suffix}_usd")
             tokens = getattr(settings, f"{prefix}{name}{suffix}_tokens")

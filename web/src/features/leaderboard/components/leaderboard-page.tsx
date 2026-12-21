@@ -17,26 +17,21 @@ import { Meter } from "@/shared/ui/meter";
 import { EmptyState, Page, PageHeader, Section } from "@/shared/ui/page";
 import { ToggleGroup, ToggleGroupItem } from "@/shared/ui/toggle-group";
 import { leaderboardQueryOptions, statsSettingsQueryOptions } from "../api/leaderboard";
+import { DEFAULTS, LEADERBOARD_TABLE, METRICS, PERIODS, SUBJECTS, TOP } from "../constants";
 import { leaderboardMessages } from "../messages";
 import {
   type Board,
   boardOf,
-  DEFAULTS,
   type Entry,
   keyOf,
-  LEADERBOARD_TABLE,
   type Leaderboard,
   type LeaderboardView,
-  METRICS,
   type Metric,
   movementOf,
   nameOf,
-  PERIODS,
   parseLeaderboardView,
-  SUBJECTS,
   type Subject,
   shareOf,
-  TOP,
 } from "../model/leaderboard";
 import { MovementMark } from "./movement";
 import { Podium, PodiumSkeleton } from "./podium";

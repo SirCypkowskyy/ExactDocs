@@ -211,7 +211,7 @@ def test_a_size_error_keeps_its_code_and_the_setting_it_names(
 
 def test_recorded_error_paths_still_resolve_to_the_errors_we_round_trip() -> None:
     # Runtime discovery alone misses the old name after an error is moved or removed.
-    historical = Path(__file__).with_name("jobs-12-errors.txt").read_text().splitlines()
+    historical = Path(__file__).with_name("jobs-13-errors.txt").read_text().splitlines()
     assert len(set(historical)) == len(historical)
     pickled = {_resolve(path) for error in ERRORS for path in _pickled_paths(error)}
     for path in historical:
@@ -263,7 +263,7 @@ def test_every_module_path_an_error_pickles_is_on_a_stored_list() -> None:
     # error's state as much as the error. Catalog's and every other domain's errors count too.
     stored = {
         line
-        for name in ("jobs-12-errors.txt", "jobs-12-types.txt")
+        for name in ("jobs-13-errors.txt", "jobs-13-types.txt")
         for line in Path(__file__).with_name(name).read_text().splitlines()
     }
     missing = {

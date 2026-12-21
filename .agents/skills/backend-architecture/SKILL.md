@@ -21,9 +21,11 @@ Full reasoning: `docs/architecture/` (start at `docs/architecture/domains.md`). 
 
 ## Conventions the tests check (`tests/architecture/test_conventions.py`)
 
-- Constants only in the package's `constants.py` (or `constants/` topic modules re-exported by
-  its `__init__`), as `NAME: Final[T] = value` followed by a `"""docstring"""`. `constants`
-  imports only the kernel and the standard library.
+- Constants only in the package's `constants.py` (or `constants/` topic modules), as
+  `NAME: Final[T] = value` followed by a `"""docstring"""`. `constants` imports only the kernel
+  and the standard library. A `constants/` package's `__init__` re-exports only what other
+  packages read; inside the domain, import a constant from its topic module
+  (`docs/decisions/domain-constants.md`).
   In bootstrap, a constant goes in the `constants.py` of the subpackage that reads it, with no
   re-exports; see `docs/decisions/bootstrap-constants.md`.
 - Closed value sets are `StrEnum`s (`docs/decisions/closed-value-sets.md`). One that `errors`
@@ -93,7 +95,7 @@ takes the `AsyncEngine`, and a case in the adapter contract test next to the mem
 Don't import it. In the **consumer**, declare a driven port in its own words:
 
 ```python
-# retrieval/ports/driven.py
+# retrieval/ports/driven/_catalog.py
 class SearchableVersions(Protocol):
     async def find(self, library: str, ref: str | None) -> SearchableVersion | None: ...
 ```

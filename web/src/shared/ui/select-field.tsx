@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import type * as React from "react";
+import { select } from "@/shared/config/recipes";
 import { cn } from "@/shared/lib/utils";
-import { select } from "./recipes";
 
 interface SelectFieldProps extends Omit<React.ComponentProps<"select">, "id"> {
   id: string;

@@ -6,15 +6,6 @@ export type RetrievalMode = components["schemas"]["RetrievalMode"];
 /** One mode as a mode setting gets it from the server: can it run, and may this account use it. */
 export type ModeStatus = components["schemas"]["ModeStatusOut"];
 
-/** The modes in the order every picker lists them: the cheapest first. */
-export const RETRIEVAL_MODES: readonly RetrievalMode[] = [
-  "bm25",
-  "vector",
-  "hybrid",
-  "hybrid_hyde",
-  "agentic",
-];
-
 /**
  * What each mode does, when it helps, what it costs and what the benchmark recommends, in every
  * language of the UI. The one place these texts live (`retrieval-mode-help.json`, which a behave
@@ -22,9 +13,6 @@ export const RETRIEVAL_MODES: readonly RetrievalMode[] = [
  * The figures are those of docs/benchmark/defaults.md and docs/benchmark/retrieval/results.md.
  */
 export const modeHelp = defineMessages(help.languages.en, help.languages.pl);
-
-/** The documentation pages the explanations cite, as paths under the published docs. */
-export const MODE_GUIDES = help.guides;
 
 /** The words around the explanations: the parts' names, the links and why a mode is disabled. */
 export const modeWords = defineMessages(

@@ -1,4 +1,3 @@
-packages/exactdocs/src/exactdocs/bootstrap/_wire/identity.py	builder-origins	build_identity	1
 packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py	builder-origins	build_ingestion	7
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.build	5
 packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.running	1

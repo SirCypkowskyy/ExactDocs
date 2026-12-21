@@ -12,13 +12,13 @@ from exactdocs.bootstrap.bridges import (
     CatalogLibraryLogos,
     CatalogLibrarySettings,
     CatalogLibrarySources,
+    CatalogLibraryTexts,
     CatalogManualTags,
     CatalogNewLibraries,
     CatalogStoredArticles,
     CatalogVersionCopier,
     CatalogVersionPublisher,
 )
-from exactdocs.bootstrap.connections._library_texts import CatalogLibraryTexts
 from exactdocs.catalog import CatalogModule
 
 

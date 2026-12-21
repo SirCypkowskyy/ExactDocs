@@ -20,7 +20,8 @@ from exactdocs.retrieval.adapters.driven.vector_tables import (
     spaces_table,
     vector_table,
 )
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._indexes._sqlite import TAG_CONDITIONS
+from exactdocs.retrieval.constants._indexes._vectors import (
     _DIMENSIONS,
     _LIBSQL_VECTOR_NEAREST,
     _LIBSQL_VECTOR_PROBE,
@@ -38,10 +39,7 @@ from exactdocs.retrieval.constants import (
     _VECTOR_PENDING_ARTICLES,
     _VECTOR_READ,
     _VECTOR_UPSERT,
-    LIBSQL_VECTORS,
-    SQLITE_VEC_EXTENSION,
     SQLITE_VEC_MODULE,
-    TAG_CONDITIONS,
     VECTOR_BATCH,
     VECTOR_MMAP_BYTES,
 )
@@ -50,6 +48,7 @@ from exactdocs.retrieval.errors import (
     UnknownEmbeddingSpaceError,
     VectorStoreUnavailableError,
 )
+from exactdocs.retrieval.kinds import VectorStoreRequirement
 from exactdocs.retrieval.models import (
     ChunkId,
     ChunkKey,
@@ -132,13 +131,13 @@ class SqliteVectorIndex:
     _loads: dict[str, bool] = field(default_factory=dict)
     """Whether sqlite-vec loaded, once ``available`` found out (key ``"loads"``)."""
 
-    def requirement(self) -> str:
+    def requirement(self) -> VectorStoreRequirement:
         """Name what searching needs.
 
         Returns:
             ``sqlite-vec``, or libSQL's vectors on a libSQL database.
         """
-        return LIBSQL_VECTORS if self.native else SQLITE_VEC_EXTENSION
+        return VectorStoreRequirement.LIBSQL if self.native else VectorStoreRequirement.SQLITE_VEC
 
     async def available(self) -> bool:
         """Load sqlite-vec into a connection once, and remember whether it worked.

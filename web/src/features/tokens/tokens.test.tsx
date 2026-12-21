@@ -7,8 +7,9 @@ import { HttpError } from "@/shared/lib/http";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { TestRouter } from "@/shared/lib/test-router";
 import { TooltipProvider } from "@/shared/ui/tooltip";
+import { MAX_TOKENS } from "./constants";
 import { TokensSection } from "./index";
-import { expiresAt, explainTokenError, MAX_TOKENS } from "./model/token";
+import { expiresAt, explainTokenError } from "./model/token";
 
 const SECRET = "exd_SECRET_VALUE_0123456789";
 const row = (n: number, extra = {}) => ({

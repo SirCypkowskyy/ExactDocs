@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 
 from exactdocs.retrieval.dtos import ExternalIndexScope, RebuiltVersionsOut
-from exactdocs.retrieval.use_cases._search import ExternalIndexes
+from exactdocs.retrieval.use_cases._external._indexes import ExternalIndexes
+from exactdocs.retrieval.use_cases._external._upkeep import ExternalUpkeep
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -22,5 +23,5 @@ class RebuildExternalIndexesUseCase:
         Returns:
             What was written.
         """
-        rebuilt = await self.external.rebuild(scope.library, scope.version)
+        rebuilt = await ExternalUpkeep(indexes=self.external).rebuild(scope.library, scope.version)
         return RebuiltVersionsOut.from_model(rebuilt, self.external.kinds)

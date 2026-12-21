@@ -1,4 +1,4 @@
-import { CircleX, Clock, Infinity as Endless } from "lucide-react";
+import { CircleX, Clock } from "lucide-react";
 import { useMessages } from "@/shared/lib/i18n";
 import { useNow } from "@/shared/lib/use-now";
 import { cn } from "@/shared/lib/utils";
@@ -6,16 +6,9 @@ import { Badge } from "@/shared/ui/badge";
 import { Chips, MonoCopy, RelativeTime } from "@/shared/ui/data-table/cells";
 import type { ColumnDef, FilterFn, SortFn } from "@/shared/ui/data-table/features";
 import type { TableFilter } from "@/shared/ui/data-table/use-data-table";
+import { EXPIRY_ICONS, TOKEN_EXPIRIES, TOKEN_SCOPES, TOKEN_USES } from "../constants";
 import { messages } from "../messages";
-import {
-  expiryOf,
-  lastUseOf,
-  scopeOf,
-  sortTime,
-  TOKEN_EXPIRIES,
-  TOKEN_SCOPES,
-  TOKEN_USES,
-} from "../model/list-view";
+import { expiryOf, lastUseOf, scopeOf, sortTime } from "../model/list-view";
 import type { Token } from "../model/token";
 
 /*
@@ -161,9 +154,6 @@ export const columnsOf = (m: TokensMessages): ColumnDef<Token>[] => [
     cell: ({ row }) => <RelativeTime iso={row.original.last_used_at} empty={m.list.neverUsed} />,
   },
 ];
-
-/** The same marks as the expiry cell's pills. */
-const EXPIRY_ICONS = { expired: CircleX, soon: Clock, never: Endless } as const;
 
 export const filtersOf = (m: TokensMessages): TableFilter[] => [
   {

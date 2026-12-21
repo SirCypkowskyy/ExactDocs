@@ -47,6 +47,7 @@ from exactdocs.retrieval.errors import (
     UnknownLibraryError,
     UnknownModeRuleError,
 )
+from exactdocs.retrieval.kinds import AccountRole, ModelRole, ModeRuleKind
 from exactdocs.retrieval.models import (
     CatalogLibrary,
     DocTarget,
@@ -54,10 +55,8 @@ from exactdocs.retrieval.models import (
     LibraryAi,
     ManifestStatus,
     ModeChoice,
-    ModelRole,
     ModeRegistry,
     ModeRule,
-    ModeRuleKind,
     ModeSource,
     PipelineAnswer,
     PipelineRequest,
@@ -805,7 +804,7 @@ def _rule(kind: ModeRuleKind, subject: str, *modes: RetrievalMode) -> ModeRule:
     return ModeRule(kind=kind, subject=subject, modes=frozenset(modes))
 
 
-def _member(*groups: str, role: str = "user") -> Searcher:
+def _member(*groups: str, role: AccountRole = AccountRole.USER) -> Searcher:
     return Searcher(role=role, groups=frozenset(groups))
 
 
@@ -828,8 +827,8 @@ def test_an_account_may_use_what_its_role_and_its_groups_allow_together() -> Non
     assert allowed_modes(rules, _member()) == {BM25, HYBRID}
     assert allowed_modes(rules, _member("contractors", "researchers")) == {BM25, HYBRID, AGENTIC}
     # An operator is matched like anyone else: by a rule for `admin` or for one of its groups.
-    assert allowed_modes(rules, _member(role="admin")) is None
-    assert allowed_modes(rules, _member("contractors", role="admin")) == {BM25}
+    assert allowed_modes(rules, _member(role=AccountRole.ADMIN)) is None
+    assert allowed_modes(rules, _member("contractors", role=AccountRole.ADMIN)) == {BM25}
 
 
 def test_bm25_is_always_allowed() -> None:
@@ -1059,7 +1058,7 @@ async def test_a_configured_rule_wins_over_a_stored_one_and_is_read_only() -> No
     ]
     with pytest.raises(ConfiguredModeRuleError):
         await module.save_mode_rule(SaveModeRuleCommand(kind=ROLE, subject="user", modes=[HYBRID]))
-    with pytest.raises(ConfiguredModeRuleError):
+    with pytest.raises(ConfiguredModeRuleError, match="of the role 'user' is set in"):
         await module.remove_mode_rule(RemoveModeRuleCommand(kind=ROLE, subject="user"))
 
 
@@ -1073,7 +1072,7 @@ async def test_removing_a_rule_lifts_the_limit_and_an_unknown_one_is_not_found()
     await module.remove_mode_rule(RemoveModeRuleCommand(kind=GROUP, subject="contractors"))
 
     assert await _mode_of(world, "hybrid") == (HYBRID, None)
-    with pytest.raises(UnknownModeRuleError):
+    with pytest.raises(UnknownModeRuleError, match="stored for the group 'contractors'"):
         await module.remove_mode_rule(RemoveModeRuleCommand(kind=GROUP, subject="contractors"))
     with pytest.raises(InvalidModeRuleError):
         await module.save_mode_rule(SaveModeRuleCommand(kind=ROLE, subject="owner", modes=[BM25]))
@@ -1126,7 +1125,7 @@ async def test_an_accounts_own_mode_is_stored_replaced_and_cleared(
 
 async def test_an_operator_limited_by_a_rule_still_sees_every_mode_to_write_rules_with() -> None:
     limited = _rule(ROLE, "admin", BM25)
-    world = await _build(EMBEDDING, searcher=_member(role="admin"), mode_rules=(limited,))
+    world = await _build(EMBEDDING, searcher=_member(role=AccountRole.ADMIN), mode_rules=(limited,))
 
     listed = await world.module.list_mode_rules(ListModeRulesQuery())
     own = await world.module.get_account_retrieval(GetAccountRetrievalQuery(account=ME))

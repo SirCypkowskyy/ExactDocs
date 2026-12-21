@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
+import { BROWSE_KEY } from "@/shared/config/query-keys";
 import type { components } from "./api-schema";
 import { getJson, type QueryOf } from "./http";
-import { BROWSE_KEY } from "./query-keys";
 
 type TagList = components["schemas"]["TagList"];
 

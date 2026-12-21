@@ -1,3 +1,8 @@
+import {
+  MAX_PASSWORD_LENGTH,
+  MAX_USERNAME_LENGTH,
+  MIN_PASSWORD_LENGTH,
+} from "@/shared/config/identity";
 import type { components } from "@/shared/lib/api-schema";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
 import { messages } from "../messages";
@@ -6,11 +11,6 @@ export type SessionState = components["schemas"]["SessionState"];
 export type Account = components["schemas"]["AccountSummary"];
 /** An identity provider the sign-in page offers next to the password form. */
 export type SignInProvider = components["schemas"]["SignInProviderSummary"];
-
-// Mirrors the backend's rules (identity/dtos/, identity/models.py); the server stays the authority.
-export const MIN_PASSWORD_LENGTH = 12;
-export const MAX_PASSWORD_LENGTH = 1024;
-const MAX_USERNAME_LENGTH = 64;
 
 /** Where a visitor may be: behind the session (`app`), or on one of the two public pages. */
 export type Area = "app" | "sign-in" | "setup";

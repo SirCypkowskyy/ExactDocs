@@ -3,9 +3,9 @@ import { textParam } from "@/shared/lib/list-sort";
 import {
   parseChoice,
   parseTableSearch,
-  type TableConfig,
   type TableSearch,
 } from "@/shared/ui/data-table/table-search";
+import { ACCOUNT_ID, ALL_TOKENS_TABLE, TOKEN_EXPIRIES, TOKEN_USES } from "../constants";
 
 /*
  * Every account's API tokens (`GET /v1/users/tokens`, operators): numbered pages sorted and
@@ -16,27 +16,12 @@ import {
 export type AccountToken = components["schemas"]["AccountTokenSummary"];
 export type AccountTokenList = components["schemas"]["AllTokensList"];
 
-/** Expired (`expired=true`) or still valid (`expired=false`). */
-export const TOKEN_EXPIRIES = ["expired", "valid"] as const;
-/** Never used (`unused=true`) or used at least once (`unused=false`). */
-export const TOKEN_USES = ["unused", "used"] as const;
-
-/** The tokens table (DataTable v2): newest first unless sorted by another of the API's fields. */
-export const ALL_TOKENS_TABLE: TableConfig = {
-  id: "all-tokens",
-  sortFields: ["created_at", "name", "expires_at", "last_used_at", "owner"],
-  defaultSort: "-created_at",
-};
-
 export interface AllTokensView extends TableSearch {
   /** The owner's account ID. */
   owner?: string | undefined;
   expiry?: (typeof TOKEN_EXPIRIES)[number] | undefined;
   use?: (typeof TOKEN_USES)[number] | undefined;
 }
-
-/** An account ID: letters, digits, `-` and `_` (the server's are 32 hex digits). */
-const ACCOUNT_ID = /^[\w-]{1,64}$/;
 
 /** Anything unknown in a shared or hand-edited URL is dropped, never sent to the API. */
 export function parseAllTokensView(search: Record<string, unknown>): AllTokensView {

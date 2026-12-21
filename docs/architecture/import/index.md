@@ -12,7 +12,11 @@
       cleaned SVG logos, no symlinks.
 
 The `import` kind is `ImportVersionUseCase` (built by `ingestion.import_job`, which also returns its
-recovery hook). It imports the commit the job was pinned to:
+recovery hook). Its code is in `ingestion/use_cases/_imports/_version/`: the use case runs the steps
+in order, and one class does each part (`ArticleBatches` and `BatchReader` the articles,
+`CheckoutAssets` the README, `context7.json` and images, `OutsideImages` the images outside the
+selection, `InstructionFiles` the instruction files, `VersionRenames` the renames,
+`VersionPublication` publishing and the logo). It imports the commit the job was pinned to:
 
 1. fetch, read and parse every selected file;
 2. tag and chunk;
@@ -119,6 +123,30 @@ Details:
     - A text it cannot tell (a front matter that loaded to nothing before a block YAML refuses, or
       invisible characters the parser stripped, #228) is parsed anyway.
 - Importing a commit again changes nothing a reader can see.
+
+## The README (#887)
+
+The root README gives the library its title, its description and the first logo images to try
+([Project logos](images.md#project-logos-504)). It is parsed behind a driven port, so that the
+import never sees how a README is read:
+
+- **Port.** `ReadmeParser.summarize(source: str) -> ReadmeSummary`
+  (`ingestion/ports/driven/_markup.py`, beside `MarkupConverter`). Text in, the stored
+  `ReadmeSummary` value out. It is synchronous and CPU-bound, like a converter, and may raise.
+- **Import.** The import picks the file (`README.md`, else `README.mdx`, the names the git
+  gateway always fetches) and reads it as it reads an article: a plain file, at most
+  `EXACTDOCS_MAX_ARTICLE_BYTES`, UTF-8. Anything else, or a parser that raises, gives an empty
+  summary: the articles are kept and the logo falls back to the conventional files.
+- **Adapter.** `MarkdownReadmeParser` (`ingestion/adapters/driven/readme/`) holds every Markdown
+  and HTML rule: the markdown-it-py tokens and the HTML events never leave it. A README in
+  another markup would be another adapter, not a branch in the import.
+- **Wiring.** `import_job` takes `markup: MarkupReaders`, which holds the converters of other
+  markups and the README parser. Neither it nor the import has a default for the parser: a
+  construction that forgot it would import every version without a title or a README logo.
+  `bootstrap/_wire/ingestion/_markup.py` chooses them.
+- **Its cases.** `tests/ingestion/test_readme_parser.py` runs every case from a checkout's files
+  to the summary through the import's README reading and the adapter. They record what the parser
+  gave before the move, odd results included, and the move changed none.
 
 ## Memory
 

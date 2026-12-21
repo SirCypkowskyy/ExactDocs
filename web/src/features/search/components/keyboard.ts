@@ -1,5 +1,5 @@
 import type { KeyboardEvent } from "react";
-import { INPUT_ID } from "./search-box";
+import { INPUT_ID } from "../constants";
 
 /** True while a version's own search box is on the page; it owns the `/` key then. */
 export const hasVersionBox = () => document.getElementById(INPUT_ID) !== null;

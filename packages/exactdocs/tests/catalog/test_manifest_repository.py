@@ -29,19 +29,18 @@ from exactdocs.catalog.adapters.driven.sqlite import (
     SqliteManifestCopier,
     SqliteManifestRepository,
     SqliteStoredArticles,
-    _in_library,
-    _in_manifest,
     article_contents,
 )
+from exactdocs.catalog.adapters.driven.sqlite._articles._lookups import in_library, in_manifest
 from exactdocs.catalog.errors import (
     LibraryNotFoundError,
     ManifestNotFoundError,
     ManifestNotPendingError,
     ManifestOutdatedError,
-    ManifestState,
     StoredContentOutdatedError,
     VersionNotFoundError,
 )
+from exactdocs.catalog.kinds import ManifestState
 from exactdocs.catalog.models import (
     ContentKey,
     HostKind,
@@ -1454,8 +1453,8 @@ async def test_sqlite_stored_articles_are_looked_up_by_index_never_by_a_scan(
     files = [(INSTALL, sha("b1")), ("new.md", sha("b2"))]
 
     plans = [
-        await _plan(sqlite, _in_manifest("m1", 1)(files)),
-        await _plan(sqlite, _in_library(PAYMENTS.id, 1)(files)),
+        await _plan(sqlite, in_manifest("m1", 1)(files)),
+        await _plan(sqlite, in_library(PAYMENTS.id, 1)(files)),
     ]
 
     for plan in plans:
@@ -1472,7 +1471,7 @@ async def test_sqlite_a_file_many_manifests_hold_is_read_once(sqlite: Container)
         await manifests.add(
             manifest(f"m{i}", f"v{i}", "aaa111", install, kind=RefKind.TAG), contents(install)
         )
-    query = _in_library(PAYMENTS.id, 1)([(INSTALL, sha("b1"))])
+    query = in_library(PAYMENTS.id, 1)([(INSTALL, sha("b1"))])
 
     async with sqlite.engine.connect() as connection:
         rows = (await connection.execute(query)).all()

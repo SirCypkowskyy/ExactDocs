@@ -3,12 +3,13 @@ import type { ReactNode } from "react";
 import { useMessages } from "@/shared/lib/i18n";
 import { Page, PageHeader } from "@/shared/ui/page";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { SECTIONS } from "../constants";
 import { pageMessages } from "../messages/page";
 import { pathsMessages } from "../messages/paths";
 import { retrievalMessages } from "../messages/retrieval";
 import { syncMessages } from "../messages/sync";
 import { versionsMessages } from "../messages/versions";
-import { SECTIONS, type SectionId } from "../model/sections";
+import type { SectionId } from "../model/sections";
 import { SettingsBreadcrumb } from "./library-settings-page";
 import { SettingsSection } from "./settings-section";
 

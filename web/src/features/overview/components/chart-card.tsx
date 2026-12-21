@@ -1,5 +1,6 @@
 import { BarChart3, Table2 } from "lucide-react";
 import { lazy, type ReactNode, Suspense, useId, useState } from "react";
+import { card } from "@/shared/config/recipes";
 import { useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
 import { Skeleton } from "@/shared/ui/skeleton";
@@ -19,8 +20,6 @@ import { BlockProblem } from "./block-problem";
 
 // Recharts lives only in this lazily loaded chunk (owner's decision; blocks-map §5.2).
 const OverviewBarChart = lazy(() => import("./bar-chart"));
-
-export const card = "rounded-lg border border-border bg-raised";
 
 /** The chart's frame while its data or its chunk loads: the final size, no pulse. */
 export function ChartSkeleton() {

@@ -12,10 +12,9 @@ import { accountHelp, parseTokensView, TokensSection } from "@/features/tokens";
 import { useMessages } from "@/shared/lib/i18n";
 import { InterfaceSettings } from "@/shared/ui/interface-settings";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { TABS } from "./-account/constants";
 import { messages } from "./-messages";
 
-/** The tabs besides API tokens, which stays the default (no `tab` in the URL) so old links work. */
-const TABS = ["sign-in", "search", "interface"] as const;
 type Tab = (typeof TABS)[number];
 const isTab = (value: unknown): value is Tab => TABS.includes(value as Tab);
 

@@ -16,16 +16,11 @@ import { type TableFilter, useDataTable } from "@/shared/ui/data-table/use-data-
 import { VersionStation } from "@/shared/ui/route";
 import { libraryRetrievalQueryOptions } from "../api/retrieval";
 import { versionsSource } from "../api/settings";
+import { IMPORTED_WITHIN, REF_KINDS, VERSION_ORIGINS, VERSIONS_TABLE } from "../constants";
 import { versionsMessages } from "../messages/versions";
 import type { LibraryRetrieval } from "../model/retrieval";
 import type { ListedVersion, SettingsVersion } from "../model/settings";
-import {
-  IMPORTED_WITHIN,
-  parseVersionsView,
-  REF_KINDS,
-  VERSION_ORIGINS,
-  VERSIONS_TABLE,
-} from "../model/versions-view";
+import { parseVersionsView } from "../model/versions-view";
 import { ArticlesCell, EmbeddingCell, type NoEmbedding } from "./version-counts";
 
 /*

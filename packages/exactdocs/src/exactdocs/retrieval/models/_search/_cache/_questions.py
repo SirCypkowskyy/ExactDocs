@@ -3,8 +3,9 @@
 import math
 import re
 from collections.abc import Sequence
+from typing import Literal
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._cache import (
     _PLURALS,
     _SHORTEST_PLURAL,
     _UNFOLDED_S_ENDINGS,
@@ -65,8 +66,8 @@ def _question_text(query: str) -> str:
     return re.sub(r"(\w)n't\b", r"\1 not", text)
 
 
-type _Token = tuple[str, str]
-"""A token of a question and its kind: ``number``, ``word`` or ``symbol``."""
+type _Token = tuple[str, Literal["number", "word", "symbol"]]
+"""A token of a question and its kind."""
 
 
 def _question_tokens(query: str) -> list[_Token]:

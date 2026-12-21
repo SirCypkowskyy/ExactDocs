@@ -13,8 +13,8 @@ from exactdocs.ingestion.errors import (
     JobNotFoundError,
     LibraryAccessDeniedError,
 )
-from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.models import Job, JobId, JobState, RefKind
+from exactdocs.ingestion.kinds import JobKind, JobState
+from exactdocs.ingestion.models import Job, JobId, RefKind
 from exactdocs.ingestion.ports.driven import JobProgress
 from exactdocs.ingestion.use_cases import (
     CancelJobUseCase,
@@ -25,8 +25,8 @@ from exactdocs.ingestion.use_cases import (
     RecoverJobsUseCase,
     RunJobUseCase,
     StopOnCancel,
-    _NoCheckpoints,
 )
+from exactdocs.ingestion.use_cases._jobs._execution._no_checkpoints import NoCheckpoints
 from exactdocs_kernel import SystemClock
 from library_access import FakeAccess
 
@@ -147,7 +147,8 @@ async def test_every_step_after_the_cancellation_is_skipped() -> None:
 
     async def handler(job: Job, progress: JobProgress, /) -> None:
         del job, progress
-        for steps in (StopOnCancel(inner=_NoCheckpoints()), _NoCheckpoints()):
+        no_checkpoints = NoCheckpoints
+        for steps in (StopOnCancel(inner=no_checkpoints()), no_checkpoints()):
             for name in ("one", "two"):
 
                 async def step(name: str = name) -> None:

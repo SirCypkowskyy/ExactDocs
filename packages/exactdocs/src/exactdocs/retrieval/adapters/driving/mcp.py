@@ -36,12 +36,12 @@ from prefab_ui.rx import Rx
 from pydantic import Field
 
 from exactdocs.retrieval.adapters.driving._docs_text import format_docs, format_libraries, one_line
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._modes import MODE_SUMMARIES
+from exactdocs.retrieval.constants._queries import (
     ARTICLE_OUTLINE_DESCRIPTION,
     CHARS_PER_TOKEN,
     MAX_QUERY,
     MAX_TAGS,
-    MODE_SUMMARIES,
     MORE_MATCHES,
     NOT_SHOWN,
     VIEW_SEARCH_DESCRIPTION,
@@ -49,13 +49,12 @@ from exactdocs.retrieval.constants import (
     WHOLE_FIRST_CHUNK_TOKEN_CAP,
 )
 from exactdocs.retrieval.dtos import (
-    MAX_NAME,
-    MAX_PATH,
     ArticleOutlineOut,
     ArticleOutlineQuery,
     ChunkOut,
     QueryDocsQuery,
     ReadChunkQuery,
+    RequestedMode,
     ResolveLibraryIdQuery,
     RetrievalOut,
     SearchAllQuery,
@@ -83,7 +82,7 @@ from exactdocs.retrieval.ports.driving import (
     SearchAllLibraries,
     SearchDocsText,
 )
-from exactdocs_kernel import CLAMPED, LIBRARY_ARGUMENT, NOTICE, TOOL_HINTS
+from exactdocs_kernel import CLAMPED, LIBRARY_ARGUMENT, MAX_NAME, MAX_PATH, NOTICE, TOOL_HINTS
 
 LibraryArgument = Annotated[
     str, Field(min_length=1, max_length=MAX_NAME, description=LIBRARY_ARGUMENT)
@@ -466,11 +465,8 @@ def register_tools(
         limit: SearchLimit | None = None,
         path_prefix: PathPrefix = "",
         mode: Annotated[
-            str | None,
-            Field(
-                max_length=MAX_NAME,
-                description=mode_description([RetrievalMode.BM25]),  # see ModesOnOffer
-            ),
+            RequestedMode | None,
+            Field(description=mode_description([RetrievalMode.BM25])),  # see ModesOnOffer
         ] = None,
         detail: Annotated[
             Detail,

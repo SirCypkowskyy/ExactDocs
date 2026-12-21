@@ -15,12 +15,13 @@ import {
   validatePatterns,
   validateRule,
 } from "@/shared/lib/path-selection";
+import { MAX_URL_LENGTH, SKIP_CODES } from "../constants";
 import { addMessages } from "../messages/add";
 
 export type CheckedRepository = components["schemas"]["CheckedRepository"];
 export type AddedLibrary = components["schemas"]["AddedLibrary"];
 export type AddLibraryCommand = components["schemas"]["AddLibraryCommand"];
-type ProblemCode = components["schemas"]["ProblemCode"];
+export type ProblemCode = components["schemas"]["ProblemCode"];
 type FileProblem = components["schemas"]["FileProblemSummary"];
 export type RepositoryPreview = components["schemas"]["RepositoryPreview"];
 export type Context7 = components["schemas"]["Context7Out"];
@@ -37,9 +38,6 @@ export interface AddProblem {
   /** The library this repository already is (`/owner/repo`): the field links to it. */
   library?: string;
 }
-
-/** `https://github.com/acme/payments` or `git@host:org/repo.git`, no credentials. */
-const MAX_URL_LENGTH = 2048;
 
 /** The refusals in the language the UI speaks; model code takes it from the component. */
 const errorsIn = (language: Language) => addMessages[language].errors;
@@ -174,17 +172,6 @@ export function explainAddError(
       return error.status === 422 ? { message: t.refused } : generic(error, language);
   }
 }
-
-/** The groups of skipped files we have words for; unknown codes fall back to the server's sentence. */
-const SKIP_CODES: ReadonlySet<string> = new Set<ProblemCode>([
-  "binary",
-  "too_large",
-  "undecodable",
-  "not_a_file",
-  "unreadable",
-  "bad_file_name",
-  "unparsable",
-]);
 
 type SkipReasons = (typeof addMessages)["en"]["skipReasons"];
 const skipReason = (code: string, language: Language) =>

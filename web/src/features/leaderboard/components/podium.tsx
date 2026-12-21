@@ -5,6 +5,7 @@ import { cn } from "@/shared/lib/utils";
 import { Avatar } from "@/shared/ui/avatar";
 import { LibraryMark } from "@/shared/ui/library-mark";
 import { Skeleton } from "@/shared/ui/skeleton";
+import { podiumColumns, STAGGER_MS, TOP } from "../constants";
 import { leaderboardMessages } from "../messages";
 import {
   type Entry,
@@ -14,7 +15,6 @@ import {
   movementOf,
   nameOf,
   type Subject,
-  TOP,
 } from "../model/leaderboard";
 import { MovementMark } from "./movement";
 import { movementWords } from "./movement-words";
@@ -28,8 +28,6 @@ import { movementWords } from "./movement-words";
  * Only transform and opacity move, and nothing travels under reduced motion. The `<ol>` carries
  * the meaning ("3. alice, 128 reads"); the bars are decoration over it.
  */
-
-const STAGGER_MS = 30;
 
 /** First show: grow the fill from 0 to its height (the Web Animations API, transform only). */
 function growIn(fill: HTMLSpanElement | null) {
@@ -129,13 +127,11 @@ function Column({
   );
 }
 
-const columns = "grid min-w-[36rem] grid-cols-10 items-end gap-2 sm:gap-3";
-
 /** The ten columns' frame while the board loads. */
 export function PodiumSkeleton() {
   return (
     <div className="relative overflow-x-auto pb-1">
-      <div className={columns}>
+      <div className={podiumColumns}>
         {Array.from({ length: TOP }, (_, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: fixed placeholders
           <div key={i} className="flex flex-col items-stretch gap-1.5">
@@ -164,7 +160,7 @@ export function Podium({
   const top = entries[0]?.value ?? 0;
   return (
     <div className="relative overflow-x-auto pb-1">
-      <ol aria-label={t.top} className={columns}>
+      <ol aria-label={t.top} className={podiumColumns}>
         {entries.slice(0, TOP).map((entry, i) => (
           <Column
             key={keyOf(entry)}

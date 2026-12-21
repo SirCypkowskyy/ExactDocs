@@ -158,7 +158,9 @@ class ListLibraryGrantsUseCase:
         rules = [] if self.sharing.rules is None else await self.sharing.rules.reaching(library)
         return LibraryGrantList.from_page(
             page,
-            caller_role="creator" if caller.allows(LibraryRole.CREATOR) else "admin",
+            caller_role=LibraryRole.CREATOR
+            if caller.allows(LibraryRole.CREATOR)
+            else LibraryRole.ADMIN,
             creator=creator,
             # A rule's other libraries are not this library's admins' to see.
             rules=[

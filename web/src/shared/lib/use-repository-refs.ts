@@ -1,10 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { NOT_ASKED } from "@/shared/config/use-repository-refs";
 import type { Credential } from "./credentials";
 import { sendJson } from "./http";
 import { type RepositoryRefs, repositoryRefsQueryOptions } from "./refs";
 
-interface Listed {
+export interface Listed {
   data: RepositoryRefs | undefined;
   isPending: boolean;
   isError: boolean;
@@ -61,13 +62,3 @@ export function useRepositoryRefs(
   if (credential) return listed;
   return enabled ? query : NOT_ASKED;
 }
-
-/** Not asked at all (a private repository with no credential at hand): only typing is left. */
-const NOT_ASKED: Listed = {
-  data: undefined,
-  isPending: false,
-  isError: true,
-  error: undefined,
-  isFetching: false,
-  refetch: () => undefined,
-};
