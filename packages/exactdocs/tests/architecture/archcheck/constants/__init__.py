@@ -10,7 +10,6 @@ from archcheck.constants._contracts import (
 from archcheck.constants._debt import (
     ADOPTABLE_RULES,
     ADOPTED,
-    ADOPTED_TUPLES,
     CANDIDATE,
     CHECKED_BRANCH,
     CHECKER,
@@ -97,7 +96,6 @@ __all__ = [
     "ACCESSORS",
     "ADOPTABLE_RULES",
     "ADOPTED",
-    "ADOPTED_TUPLES",
     "ALTERNATIVE",
     "ARGS_SECTIONS",
     "ARG_ENTRY",
