@@ -3,7 +3,7 @@
 import os
 from pathlib import Path
 
-from exactdocs.ingestion.constants import PINNED
+from exactdocs.ingestion.constants._known_hosts import PINNED
 
 
 def seed_known_hosts(path: Path) -> None:

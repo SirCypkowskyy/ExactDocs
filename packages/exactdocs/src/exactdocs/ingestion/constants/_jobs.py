@@ -1,4 +1,4 @@
-"""Constants of the DBOS job queue and worker."""
+"""Constants of jobs: the DBOS queue and worker, job records and lists, import limits, auto-sync."""
 
 from datetime import timedelta
 from typing import Final
@@ -64,3 +64,76 @@ _LOCK_NAMESPACE: Final[str] = "exactdocs:{purpose}:{library}"
 library, so tag and settings locks of a library never wait on each other."""
 _MIN_TICK_RETENTION: Final[timedelta] = timedelta(minutes=10)
 """Shortest time an ended tick workflow is kept on PostgreSQL (see ``tick_retention``)."""
+
+# ---------------------------------------------------------------- job records and import limits
+PERMANENT_IMPORT_FAILURES: Final[frozenset[str]] = frozenset({"no_articles", "import_too_large"})
+"""Codes of an import that fails again at the same commit; anything else may pass next time. Not
+``checkout_unreadable``: a folder that cannot be listed is the disk's state (full, out of file
+handles, permissions), not the commit's.
+"""
+UNEXPECTED_BACKOFF_CAP: Final[timedelta] = timedelta(days=1)
+"""The longest wait before an auto import that failed ``unexpected`` again is retried."""
+UNEXPECTED_ERROR: Final[str] = "unexpected"
+"""The ``error_code`` of a job that failed on something no domain error describes (a bug)."""
+UNKNOWN_KIND_ERROR: Final[str] = "unknown_job_kind"
+"""The ``error_code`` of a running job of a kind this release does not know, failed at startup."""
+DEFAULT_MAX_ARTICLE_BYTES: Final[int] = 2 * 2**20
+"""Files above this many bytes are skipped without being read."""
+DEFAULT_MAX_IMPORT_BYTES: Final[int] = 256 * 2**20
+"""An import whose selected articles add up to more than this many bytes fails."""
+DEFAULT_IMPORT_BATCH_FILES: Final[int] = 100
+"""Files an import parses and chunks per durable step: a resumed import loses at most these."""
+DEFAULT_MAX_IMAGE_BYTES: Final[int] = 2 * 2**20
+"""Referenced images above this many bytes are skipped without being read."""
+DEFAULT_MAX_IMAGES_BYTES: Final[int] = 32 * 2**20
+"""The images of one version are kept until they add up to this many bytes, then skipped."""
+MAX_IMAGES: Final[int] = 1000
+"""At most this many distinct images are imported per version; later ones are skipped."""
+MAX_JOB_PROBLEMS: Final[int] = 1000
+"""File problems one job records; more are counted, not kept."""
+MAX_JOB_NOTES: Final[int] = 200
+"""Article notes (front matter, markup) one job records (below ``MAX_JOB_PROBLEMS``); more are
+dropped."""
+MAX_TAG_PATTERN: Final[int] = 200
+"""Longest tag pattern of an auto-sync, in characters."""
+MAX_KEEP_LAST: Final[int] = 100
+"""Most versions an auto-sync may keep."""
+MIN_INTERVAL_MINUTES: Final[int] = 1
+"""Shortest time between two auto-sync checks."""
+MAX_INTERVAL_MINUTES: Final[int] = 7 * 24 * 60
+"""Longest time between two auto-sync checks (a week)."""
+DEFAULT_KEEP_LAST: Final[int] = 5
+"""Versions an auto-sync keeps when its settings name no number."""
+DEFAULT_INTERVAL_MINUTES: Final[int] = 60
+"""Time between two auto-sync checks when the settings name none."""
+MAX_CHECK_ERROR: Final[int] = 500
+"""Longest error kept of an auto-sync check, in characters."""
+QUEUED_PUSH_SQL: Final[str] = "state = 'queued' AND kind = 'push'"
+"""The rows of the unique index that keeps one queued ``push`` job per (library, ref, kind)."""
+ACTIVE_JOB_STATES: Final[frozenset[str]] = frozenset({"queued", "running"})
+"""A job in one of these states (``JobState`` values) is unfinished: at most one import per
+(library, ref) may be.
+"""
+UNFINISHED_JOBS_SQL: Final[str] = (
+    "state IN (" + ", ".join(f"'{state}'" for state in sorted(ACTIVE_JOB_STATES)) + ")"
+)
+"""``ACTIVE_JOB_STATES`` as a literal SQL condition: the partial index of unfinished jobs and the
+query that reads it say the same, which a bound parameter could not prove to SQLite's planner.
+
+It must match ``UNFINISHED`` in the migration ``97095cfef767`` (which creates that index) byte for
+byte: SQLite uses a partial index only for a query that spells its condition exactly like the
+index's, so a condition that differs (another state, another order) silently stops the index
+being used.
+"""
+JOB_SORT_FIELDS: Final[tuple[str, ...]] = ("id", "created_at", "state", "kind", "library")
+"""What the jobs lists can be sorted by (columns that are never null); `-id` is the default, which
+is newest first."""
+DEFAULT_STATS_DAYS: Final[int] = 30
+"""Days the job statistics cover when the request names no start: the last 30, today included."""
+MAX_STATS_DAYS: Final[int] = 366
+"""The most days one request for job statistics may cover (a leap year): the range is bounded."""
+ABOVE_EVERY_JOB_ID: Final[str] = "\U0010ffff"
+"""The first page's cursor in the SQL job repository: the last Unicode code point sorts after
+every job ID (a UUID string), by code point in Python and SQLite and byte-wise in PostgreSQL's
+``C`` collation alike, so the first page is bounded like the pages after it (#330).
+"""

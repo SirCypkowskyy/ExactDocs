@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from exactdocs.ingestion.constants import MAX_MARKUP_REASON
+from exactdocs.ingestion.constants._restructuredtext import MAX_MARKUP_REASON
 
 
 def markup_problem(markup: str, said: Sequence[str]) -> tuple[str, ...]:
