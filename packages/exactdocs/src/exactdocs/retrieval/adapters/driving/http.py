@@ -14,7 +14,6 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 from pydantic.alias_generators import to_camel
 
 from exactdocs.retrieval.adapters.driving._docs_text import format_docs
-from exactdocs.retrieval.adapters.driving._modes import RequestedMode
 from exactdocs.retrieval.constants import (
     C7_VERSIONS_DESCRIPTION,
     CHARS_PER_TOKEN,
@@ -64,6 +63,8 @@ from exactdocs.retrieval.dtos import (
     QueryDocsResult,
     ReadChunkQuery,
     RemoveModeRuleCommand,
+    RequestedMode,
+    RequestedSearchAllMode,
     ResolveLibraryIdQuery,
     RoleListOut,
     RoleOut,
@@ -547,12 +548,11 @@ def build_router(
         tags_match: TagMatch = TagMatch.ANY,
         limit: Annotated[int, Query(ge=1, le=50)] = 10,
         mode: Annotated[
-            str | None,
+            RequestedSearchAllMode | None,
             Query(
-                max_length=MAX_NAME,
                 description=(
-                    "`bm25` (default), `vector` or `hybrid`; the vector modes need an embedding "
-                    "model (422 `mode_unavailable` otherwise)."
+                    "The mode, if it can run (422 `mode_unavailable`) and you may use it (403 "
+                    "`mode_not_allowed`). Default: your account's mode if it can run, else BM25."
                 ),
             ),
         ] = None,

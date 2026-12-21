@@ -8188,17 +8188,16 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "string",
-                  "maxLength": 256
+                  "$ref": "#/components/schemas/RequestedSearchAllMode"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "`bm25` (default), `vector` or `hybrid`; the vector modes need an embedding model (422 `mode_unavailable` otherwise).",
+              "description": "The mode, if it can run (422 `mode_unavailable`) and you may use it (403 `mode_not_allowed`). Default: your account's mode if it can run, else BM25.",
               "title": "Mode"
             },
-            "description": "`bm25` (default), `vector` or `hybrid`; the vector modes need an embedding model (422 `mode_unavailable` otherwise)."
+            "description": "The mode, if it can run (422 `mode_unavailable`) and you may use it (403 `mode_not_allowed`). Default: your account's mode if it can run, else BM25."
           },
           {
             "name": "group_by",
@@ -21548,6 +21547,16 @@
         ],
         "maxLength": 256,
         "description": "A retrieval mode (see RetrievalMode), in any letter case and with or without spaces around it."
+      },
+      "RequestedSearchAllMode": {
+        "type": "string",
+        "enum": [
+          "bm25",
+          "vector",
+          "hybrid"
+        ],
+        "maxLength": 256,
+        "description": "A retrieval mode that can search across libraries (see RetrievalMode), in any letter case and with or without spaces around it. The vector modes need an embedding model."
       },
       "RerankWith": {
         "type": "string",

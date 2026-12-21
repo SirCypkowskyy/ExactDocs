@@ -6436,6 +6436,11 @@ export interface components {
          */
         readonly RequestedMode: "bm25" | "vector" | "hybrid" | "hybrid_hyde" | "agentic";
         /**
+         * @description A retrieval mode that can search across libraries (see RetrievalMode), in any letter case and with or without spaces around it. The vector modes need an embedding model.
+         * @enum {string}
+         */
+        readonly RequestedSearchAllMode: "bm25" | "vector" | "hybrid";
+        /**
          * RerankWith
          * @description What reorders a search's best candidates when both are configured (#96).
          * @enum {string}
@@ -13247,8 +13252,8 @@ export interface operations {
                 readonly tags?: readonly string[] | null;
                 readonly tags_match?: components["schemas"]["exactdocs__retrieval__models__TagMatch"];
                 readonly limit?: number;
-                /** @description `bm25` (default), `vector` or `hybrid`; the vector modes need an embedding model (422 `mode_unavailable` otherwise). */
-                readonly mode?: string | null;
+                /** @description The mode, if it can run (422 `mode_unavailable`) and you may use it (403 `mode_not_allowed`). Default: your account's mode if it can run, else BM25. */
+                readonly mode?: components["schemas"]["RequestedSearchAllMode"] | null;
                 /** @description `chunk` (default here): the results best first. `article`: the same results grouped by library and article, as MCP's `search_all_docs` returns them. */
                 readonly group_by?: components["schemas"]["ResultGrouping"];
             };
