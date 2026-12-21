@@ -150,10 +150,10 @@ from exactdocs.ingestion.ports.driving import (
     EnqueueJob,
 )
 from exactdocs.ingestion.use_cases._access import require_role
+from exactdocs.ingestion.use_cases._activation import activate
 from exactdocs.ingestion.use_cases._busy import busy_refs
 from exactdocs.ingestion.use_cases._credentials import checked_credential
 from exactdocs.ingestion.use_cases._failures import describe_failure, failure_code, read_failure
-from exactdocs.ingestion.use_cases._imports._activation import activate
 from exactdocs.ingestion.use_cases._imports._articles import BatchArticle
 from exactdocs.ingestion.use_cases._imports._batches import Batch
 from exactdocs.ingestion.use_cases._imports._context7 import Context7Read
