@@ -2,7 +2,9 @@
 
 from pydantic import ConfigDict, Field, field_validator
 
-from exactdocs.retrieval.constants import MAX_MODEL_REF, MAX_RERANK_TOP_N, RERANK_TOP_N_DESCRIPTION
+from exactdocs.retrieval.constants._ai import MAX_MODEL_REF
+from exactdocs.retrieval.constants._modes import MAX_RERANK_TOP_N
+from exactdocs.retrieval.constants._queries import RERANK_TOP_N_DESCRIPTION
 from exactdocs.retrieval.dtos._base import Dto, RequestedMode
 from exactdocs.retrieval.dtos._settings._budgets import LibraryBudgets
 from exactdocs.retrieval.dtos._settings._modes import ModeStatusOut

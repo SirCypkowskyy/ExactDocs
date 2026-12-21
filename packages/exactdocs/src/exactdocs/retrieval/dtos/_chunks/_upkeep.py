@@ -4,7 +4,7 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
-from exactdocs.retrieval.constants import DEFAULT_GRACE_SECONDS, MAX_TAGS
+from exactdocs.retrieval.constants._queries import DEFAULT_GRACE_SECONDS, MAX_TAGS
 from exactdocs.retrieval.dtos._base import Dto
 from exactdocs.retrieval.models import Removed
 from exactdocs_kernel import MAX_PATH

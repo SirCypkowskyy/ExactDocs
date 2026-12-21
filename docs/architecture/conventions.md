@@ -25,10 +25,12 @@
     | `allow-positional` | `kw_only` | a one-field value object built like a conversion,<br/>Starlette middleware |
     | `allow-dict` | `slots` | |
 - **Constants in `constants.py`.** A module-level constant (an `UPPER_CASE` name, or anything
-  `Final`) lives only in its package's `constants.py`, or in a `constants/` package whose
-  `__init__.py` re-exports the public ones from private topic modules (`constants/_git.py`, see
-  `ingestion`). Bootstrap's subpackages each keep their own `constants.py`, and nothing
-  re-exports them ([record](../decisions/bootstrap-constants.md)).
+  `Final`) lives only in its package's `constants.py`, or in a private topic module of a
+  `constants/` package (`constants/_git.py`, see `ingestion`). The package's `__init__.py`
+  re-exports the names read outside the domain, and the domain's own modules import the rest from
+  the topic module ([record](../decisions/domain-constants.md)). Bootstrap's subpackages each
+  keep their own `constants.py`, and nothing re-exports them
+  ([record](../decisions/bootstrap-constants.md)).
     - Each is typed `Final[<type>]` and followed by an attribute docstring:
 
         ```python
@@ -162,7 +164,9 @@ bridge directions and optional backend factories. Run
   `|`, or after "one of", "either" or "allowed values". It reads attribute docstrings, `Args:`,
   `Returns:` and `Yields:` entries, property docstrings, `self.x: str` in a method, any call's
   `description=` or `help=` (`Field`, `Query`, `Parameter`), also through a module constant, an
-  f-string or `+`, and the docstring or comments of an alias. An alias of `str` with two
+  f-string or `+`, and the docstring or comments of an alias. An f-string that joins a tuple
+  constant, such as `{', '.join(USER_SORT_FIELDS)}`, reads as that constant's values in code
+  quotes, whichever module declares it (`archcheck/closed_sets/_text_tuples.py`). An alias of `str` with two
   or more constants declared with it (`A: Final[X] = X("a")`, `A = X("a")`, and `A: X = ...` in
   a module; in a class body only `Final`, `ClassVar` and unannotated constants count, since any
   other annotated assignment there is a field default) is reported whatever its

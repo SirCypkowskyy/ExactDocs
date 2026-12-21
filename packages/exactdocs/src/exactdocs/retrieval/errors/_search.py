@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from exactdocs.retrieval.constants import CHUNK_ID_SHAPE
+from exactdocs.retrieval.constants._queries import CHUNK_ID_SHAPE
 from exactdocs.retrieval.errors._quoting import data
 from exactdocs_kernel import (
     ForbiddenError,

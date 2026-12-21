@@ -25,7 +25,6 @@ from markdown_it import MarkdownIt
 from markdown_it.token import Token
 
 from exactdocs.ingestion import models
-from exactdocs.ingestion.constants import DEFAULT_CHUNKER
 from exactdocs.ingestion.constants._chunker import (
     _ANCHOR_DROP,
     _ATTRIBUTE_ID,
@@ -35,6 +34,7 @@ from exactdocs.ingestion.constants._chunker import (
     _HTML_TAG,
     _LANGUAGE,
     _LINE,
+    DEFAULT_CHUNKER,
 )
 from exactdocs.ingestion.errors import InvalidChunkingConfigError
 from exactdocs.ingestion.models import ArticleChunk, ChunkHeading, ChunkingConfig, ParsedArticle

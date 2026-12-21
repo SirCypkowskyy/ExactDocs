@@ -4,12 +4,10 @@ from collections.abc import Collection
 from datetime import UTC, datetime
 from typing import Annotated, Self
 
-from pydantic import Field, WithJsonSchema, field_validator
+from pydantic import Field, StringConstraints, WithJsonSchema, field_validator
 
-from exactdocs.ingestion.constants import (
-    ERROR_CODE,
-    JOB_SORT_FIELDS,
-)
+from exactdocs.ingestion.constants._dtos import ERROR_CODE
+from exactdocs.ingestion.constants._jobs import JOB_SORT_FIELDS
 from exactdocs.ingestion.dtos._base import Dto
 from exactdocs.ingestion.dtos._jobs._summaries import JobSummary, PersonSummary
 from exactdocs.ingestion.kinds import JobKind
@@ -25,7 +23,14 @@ from exactdocs_kernel import (
     MAX_NAME,
     MAX_OFFSET,
     Page,
+    sort_schema,
 )
+
+type JobSort = Annotated[
+    str, StringConstraints(max_length=MAX_NAME), WithJsonSchema(sort_schema(JOB_SORT_FIELDS))
+]
+"""A sort of jobs as a request names it, by a field of ``JOB_SORT_FIELDS``. The value stays the
+text that was sent, and the use case answers an unknown field with a 422."""
 
 
 class JobList(Dto):
@@ -195,15 +200,14 @@ class JobListQuery(Dto):
     """Only jobs queued at or after this time (ISO 8601; no offset means UTC)."""
     created_before: datetime | None = None
     """Only jobs queued before this time (ISO 8601; no offset means UTC)."""
-    sort: str | None = Field(
+    sort: JobSort | None = Field(
         default=None,
-        max_length=MAX_NAME,
         description=(
-            f"Sort by one of {', '.join(JOB_SORT_FIELDS)}; prefix `-` for descending. "
+            "The sort field; prefix `-` for descending. "
             "Default: `-id` (newest first). An unknown field is a 422."
         ),
     )
-    """The sort field; its schema description names ``JOB_SORT_FIELDS``."""
+    """The sort field; its schema lists each field of ``JOB_SORT_FIELDS``."""
     limit: Annotated[int, Field(ge=1, le=MAX_LIMIT)] = DEFAULT_LIMIT
     """How many jobs the page holds at most."""
     cursor: str | None = None

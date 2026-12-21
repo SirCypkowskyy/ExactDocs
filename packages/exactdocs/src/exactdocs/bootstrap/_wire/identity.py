@@ -48,7 +48,9 @@ def build_identity(
     """
     clock = stand_ins.clock or SystemClock()
     wanted = settings.auth.providers or settings.auth.cloudflare_access is not None
-    client = sign_in_client(stand_ins.transport, outbound_network(settings)) if wanted else None
+    client = (
+        sign_in_client(stand_ins.transport, outbound_network(settings.outbound)) if wanted else None
+    )
     stores = IdentityStores.on(engine)
     rules = stores.role_rules
     providers, policies = sign_in_providers(settings, client, clock, rules) if client else ({}, {})

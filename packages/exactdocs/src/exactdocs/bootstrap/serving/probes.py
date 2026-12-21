@@ -30,7 +30,6 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from exactdocs import __version__
-from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.serving.constants import (
     HEALTH_ALIAS_PATH,
     HOST_TRUSTED,
@@ -44,6 +43,7 @@ from exactdocs.bootstrap.serving.constants import (
     READINESS_UNREACHABLE,
     UNTRUSTED_HOST,
 )
+from exactdocs.bootstrap.serving.probed import ProbedInstance
 from exactdocs.bootstrap.storage import database
 from exactdocs.retrieval.models import SearchEngine
 
@@ -134,7 +134,7 @@ class Probes:
         await asyncio.gather(*(check.settle(grace) for check in self.checks))
 
 
-def build_probes(container: Container) -> Probes:
+def build_probes(container: ProbedInstance) -> Probes:
     """Liveness and readiness probes, outside ``/api/v1``: no sign-in, no setup guard.
 
     Args:
@@ -305,7 +305,7 @@ class _OneCheckAtATime[T]:
             logger.error("a probe's database check failed", exc_info=error)
 
 
-async def _database_details(container: Container) -> Health:
+async def _database_details(container: ProbedInstance) -> Health:
     """Liveness with what the database says about its schema, search index and vector store.
 
     Args:
@@ -339,7 +339,7 @@ async def _database_details(container: Container) -> Health:
     )
 
 
-async def _not_ready_because(container: Container, head: str | None) -> str | None:
+async def _not_ready_because(container: ProbedInstance, head: str | None) -> str | None:
     """Say why the instance cannot serve, or ``None`` when it can.
 
     Args:

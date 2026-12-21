@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { articleFilters } from "./articles-view";
 import {
   type ArticleSummary,
   ancestorsOf,
@@ -170,6 +171,13 @@ describe("links", () => {
       path: "a.md",
       tags: undefined,
     });
+  });
+
+  it("sends only a sort the article list takes", () => {
+    expect(parseSearch({ sort: "-title" }).sort).toBe("-title");
+    expect(parseSearch({ sort: "-mtime" }).sort).toBeUndefined();
+    expect(articleFilters({ sort: "-size" })).toEqual({ tags: [], sort: "-size" });
+    expect(articleFilters({ sort: "created_at" })).toEqual({ tags: [] });
   });
 });
 

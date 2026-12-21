@@ -2,14 +2,12 @@
 
 from pydantic import ConfigDict, Field, field_validator
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._agents import (
     DEFAULT_ANSWER_SOURCES,
-    JUSTIFICATION_DESCRIPTION,
     MAX_ANSWER_LIBRARIES,
     MAX_ANSWER_SOURCES,
-    MAX_QUERY,
-    MAX_TAGS,
 )
+from exactdocs.retrieval.constants._queries import JUSTIFICATION_DESCRIPTION, MAX_QUERY, MAX_TAGS
 from exactdocs.retrieval.dtos._base import Dto, LibraryId, Tag
 from exactdocs.retrieval.dtos._tags import normalize_tags
 from exactdocs.retrieval.models import FallbackReason, TagMatch

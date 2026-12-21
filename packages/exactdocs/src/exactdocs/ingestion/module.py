@@ -10,14 +10,14 @@ from datetime import datetime
 from types import MappingProxyType
 from typing import Never, Self
 
-from exactdocs.ingestion.constants import (
-    DEFAULT_GRACE_SECONDS,
+from exactdocs.ingestion.constants._jobs import (
     DEFAULT_IMPORT_BATCH_FILES,
     DEFAULT_MAX_ARTICLE_BYTES,
     DEFAULT_MAX_IMAGE_BYTES,
     DEFAULT_MAX_IMAGES_BYTES,
     DEFAULT_MAX_IMPORT_BYTES,
 )
+from exactdocs.ingestion.constants._models import DEFAULT_GRACE_SECONDS
 from exactdocs.ingestion.errors import GitNotInstalledError
 from exactdocs.ingestion.kinds import EMBED_AFTER_KINDS, LIBRARY_KINDS, JobKind
 from exactdocs.ingestion.models import (
@@ -58,7 +58,6 @@ from exactdocs.ingestion.ports.driven import (
     LibrarySources,
     LibraryTexts,
     ManualTagStore,
-    MarkupConverter,
     NewLibraries,
     RecoveryHook,
     Removals,
@@ -138,6 +137,7 @@ from exactdocs.ingestion.use_cases import (
     ListLibrariesInSyncStatesUseCase,
     ListLibraryJobsUseCase,
     ListRepositoryRefsUseCase,
+    MarkupReaders,
     PlanSourcesUseCase,
     PreviewRepositoryUseCase,
     PushJobUseCase,
@@ -1028,7 +1028,7 @@ def import_job(
     batch_files: int = DEFAULT_IMPORT_BATCH_FILES,
     guidance: GuidancePolicy | None = None,
     files: RepositoryFiles | None = None,
-    converters: Sequence[MarkupConverter] = (),
+    markup: MarkupReaders,
     logos: LibraryLogos | None = None,
 ) -> tuple[Mapping[JobKind, JobHandler], Mapping[JobKind, RecoveryHook]]:
     """Return the ``handlers`` and ``recovery_hooks`` that make the module import versions.
@@ -1041,8 +1041,8 @@ def import_job(
     ``checkpoints`` makes the import's steps durable (one per ``batch_files`` files parsed and
     chunked); without it an interrupted import starts over. ``guidance`` says which libraries
     keep their ``AGENTS.md`` / ``CLAUDE.md`` files with each version (RET-08), read with
-    ``files``; without both none do. ``converters`` write reStructuredText and AsciiDoc articles
-    as Markdown; an article none takes is skipped. ``logos`` keeps the default version's logo
+    ``files``; without both none do. ``markup`` writes reStructuredText and AsciiDoc articles as
+    Markdown and summarizes the root README (#887). ``logos`` keeps the default version's logo
     (#504), read with ``files``; without both none is looked for.
 
     Args:
@@ -1065,7 +1065,7 @@ def import_job(
         batch_files: Files parsed and chunked per durable step.
         guidance: Which libraries keep their instruction files.
         files: Reads the instruction files.
-        converters: Write articles in other markups as Markdown, by file suffix.
+        markup: Converts other markups by file suffix and summarizes the README.
         logos: Keeps the logo of a library's default version.
 
     Returns:
@@ -1088,7 +1088,7 @@ def import_job(
         tag_locks=tag_locks,
         guidance=guidance,
         files=files,
-        converters=converters,
+        markup=markup,
         logos=logos,
     )
     # A cancelled job stops before its next step; each step leaves nothing half done.

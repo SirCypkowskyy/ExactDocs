@@ -2,11 +2,13 @@
 
 from collections.abc import Mapping
 from datetime import UTC, datetime
-from typing import Literal, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     ConfigDict,
     Field,
+    StringConstraints,
+    WithJsonSchema,
     field_validator,
 )
 
@@ -27,7 +29,14 @@ from exactdocs_kernel import (
     MAX_NAME,
     NOTICE,
     Page,
+    sort_schema,
 )
+
+type LibrarySort = Annotated[
+    str, StringConstraints(max_length=MAX_NAME), WithJsonSchema(sort_schema(LIBRARY_SORT_FIELDS))
+]
+"""A sort of libraries as a request names it, by a field of ``LIBRARY_SORT_FIELDS``. The value
+stays the text that was sent, and the use case answers an unknown field with a 422."""
 
 
 class LibrarySummary(Dto):
@@ -188,15 +197,13 @@ class ListLibrariesQuery(Dto):
     offset: Offset | None = None
     """Jump to a page: skip this many matches, in the order and with the filters of the cursor
     walk. Not with `cursor`; the page's `next_cursor` goes on from it."""
-    sort: str | None = Field(
+    sort: LibrarySort | None = Field(
         default=None,
-        max_length=MAX_NAME,
         description=(
-            f"Sort by one of {', '.join(LIBRARY_SORT_FIELDS)}; prefix `-` for descending. "
-            "Default: `id`. An unknown field is a 422."
+            "The sort field; prefix `-` for descending. Default: `id`. An unknown field is a 422."
         ),
     )
-    """The sort field; its schema description names ``LIBRARY_SORT_FIELDS``."""
+    """The sort field; its schema lists each field of ``LIBRARY_SORT_FIELDS``."""
     q: str | None = Field(
         default=None,
         max_length=MAX_NAME,

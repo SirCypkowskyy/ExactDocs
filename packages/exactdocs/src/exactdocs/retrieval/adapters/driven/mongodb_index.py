@@ -52,8 +52,9 @@ from pymongo.errors import (
 )
 from pymongo.operations import SearchIndexModel
 
-from exactdocs.retrieval.constants import (
-    HEADING_WEIGHT,
+from exactdocs.retrieval.constants._indexes import HEADING_WEIGHT, PATH_WEIGHT, TEXT_WEIGHT
+from exactdocs.retrieval.constants._modes import RRF_DEPTH
+from exactdocs.retrieval.constants._search_servers import (
     MONGODB_ANALYZER,
     MONGODB_AUTH_FAILED,
     MONGODB_BACKEND,
@@ -81,9 +82,6 @@ from exactdocs.retrieval.constants import (
     MONGODB_VECTOR_INDEX,
     MONGODB_VECTOR_SEARCH,
     MONGODB_WRITE_BATCH,
-    PATH_WEIGHT,
-    RRF_DEPTH,
-    TEXT_WEIGHT,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (

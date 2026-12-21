@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from exactdocs.retrieval.constants import POINTER_TEXT, RULES_HEADING, SECTION_SEPARATOR
+from exactdocs.retrieval.constants._queries import POINTER_TEXT, RULES_HEADING, SECTION_SEPARATOR
 from exactdocs.retrieval.dtos import DocSectionOut, LibraryMatchOut, QueryDocsResult
 
 

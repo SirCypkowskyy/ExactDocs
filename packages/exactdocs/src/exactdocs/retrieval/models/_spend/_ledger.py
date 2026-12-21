@@ -3,7 +3,7 @@
 from dataclasses import dataclass, replace
 from datetime import date
 
-from exactdocs.retrieval.constants import SPEND_SCOPE_KINDS
+from exactdocs.retrieval.constants._spending import SPEND_SCOPE_KINDS
 from exactdocs.retrieval.errors import UnknownSpendKeyError
 from exactdocs.retrieval.models._spend._windows import SpendWindow
 

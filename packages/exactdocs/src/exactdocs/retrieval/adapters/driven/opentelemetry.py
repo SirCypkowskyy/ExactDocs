@@ -7,13 +7,15 @@ from time import perf_counter
 
 from opentelemetry import metrics, trace
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._agents import (
     AGENT_PINNED_MANIFEST_ATTRIBUTE,
     AGENT_PINNED_VERSION_ATTRIBUTE,
     AGENT_READ_EVENT,
     AGENT_SERVED_MANIFESTS_ATTRIBUTE,
     AGENT_SERVED_VERSIONS_ATTRIBUTE,
     AGENT_TOOL_ATTRIBUTE,
+)
+from exactdocs.retrieval.constants._telemetry import (
     ATTRIBUTE_PREFIX,
     CACHE_ATTRIBUTE,
     CACHE_HITS_METRIC,
