@@ -1090,13 +1090,13 @@ async def test_the_budget_is_applied_to_the_choice_itself_so_every_later_stage_s
         spend=AiSpend(ledger=ledger, budgets=Budgets(limits=(_limit("library"),)), clock=clock),
     )
     choice = ModeChoice(mode=AGENTIC, rerank=True, cheaper=BM25)
-    assert await modes.within_budget(choice, library=LIB.upper(), caller=ADA) == replace(
+    assert await modes.budgets.within_budget(choice, library=LIB.upper(), caller=ADA) == replace(
         choice, caller=ADA
     )
     key = SpendKey(scope_kind="library", scope_id=LIB, window=DAY, window_start=clock.at.date())
     await ledger.add([_entry(key, usd=USD)])
 
-    within = await modes.within_budget(choice, library=LIB.upper(), caller=ADA)
+    within = await modes.budgets.within_budget(choice, library=LIB.upper(), caller=ADA)
 
     assert within == ModeChoice(
         mode=BM25,

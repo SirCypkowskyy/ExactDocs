@@ -3,8 +3,10 @@
 from dataclasses import dataclass
 
 from exactdocs.retrieval.dtos import AccountRetrievalOut, SetAccountRetrievalCommand
-from exactdocs.retrieval.use_cases._mode_administration._account._retrieval import account_retrieval
-from exactdocs.retrieval.use_cases._search import RetrievalModes
+from exactdocs.retrieval.use_cases._modes._administration._account._retrieval import (
+    account_retrieval,
+)
+from exactdocs.retrieval.use_cases._modes._retrieval import RetrievalModes
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -4,8 +4,10 @@ from dataclasses import dataclass
 
 from exactdocs.retrieval.dtos import ModeRuleOut, SaveModeRuleCommand
 from exactdocs.retrieval.models import ModeRule
-from exactdocs.retrieval.use_cases._mode_administration._rules._configured import refuse_configured
-from exactdocs.retrieval.use_cases._modes import ModePolicy
+from exactdocs.retrieval.use_cases._modes._administration._rules._configured import (
+    refuse_configured,
+)
+from exactdocs.retrieval.use_cases._modes._policy import ModePolicy
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

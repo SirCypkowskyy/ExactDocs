@@ -5,6 +5,7 @@ this package. They are exported for ``packages/exactdocs/evals``, which may not 
 private module.
 """
 
+from exactdocs.retrieval.use_cases._across import SearchAllLibrariesUseCase
 from exactdocs.retrieval.use_cases._administration import ProviderAdministration
 from exactdocs.retrieval.use_cases._answering import LibrariesScope, VersionBrowser
 from exactdocs.retrieval.use_cases._caches import (
@@ -32,19 +33,21 @@ from exactdocs.retrieval.use_cases._external import (
     ExternalVectorIndex,
     RebuildExternalIndexesUseCase,
 )
-from exactdocs.retrieval.use_cases._mode_administration import (
+from exactdocs.retrieval.use_cases._modes import (
     ForgetLibraryUseCase,
     GetAccountRetrievalUseCase,
     GetLibraryRetrievalUseCase,
     GetVectorStoreStateUseCase,
     ListModeRulesUseCase,
     ListModesUseCase,
+    ModePolicy,
+    NoModeSettings,
     RemoveModeRuleUseCase,
+    RetrievalModes,
     SaveModeRuleUseCase,
     SetAccountRetrievalUseCase,
     SetLibraryRetrievalUseCase,
 )
-from exactdocs.retrieval.use_cases._modes import ModePolicy, NoModeSettings
 from exactdocs.retrieval.use_cases._pipelines import (
     AgenticPipeline,
     Bm25Pipeline,
@@ -68,6 +71,10 @@ from exactdocs.retrieval.use_cases._providers import (
     SetRoleThinkingUseCase,
     provider_configuration,
 )
+from exactdocs.retrieval.use_cases._questions import (
+    AnswerQuestionUseCase,
+    GetAnswerAvailabilityUseCase,
+)
 from exactdocs.retrieval.use_cases._reranking import Reranking
 from exactdocs.retrieval.use_cases._resolution import (
     ResolveLibraryIdUseCase,
@@ -75,12 +82,6 @@ from exactdocs.retrieval.use_cases._resolution import (
 )
 from exactdocs.retrieval.use_cases._response_size import section_cost, text_budget
 from exactdocs.retrieval.use_cases._results import article_groups
-from exactdocs.retrieval.use_cases._search import (
-    AnswerQuestionUseCase,
-    GetAnswerAvailabilityUseCase,
-    RetrievalModes,
-    SearchAllLibrariesUseCase,
-)
 from exactdocs.retrieval.use_cases._searching import (
     ArticleOutlineUseCase,
     QueryDocsUseCase,

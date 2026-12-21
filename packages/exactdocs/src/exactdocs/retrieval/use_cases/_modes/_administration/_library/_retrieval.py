@@ -11,7 +11,7 @@ from exactdocs.retrieval.models import (
     RetrievalMode,
     SpendWindow,
 )
-from exactdocs.retrieval.use_cases._search import RetrievalModes
+from exactdocs.retrieval.use_cases._modes._retrieval import RetrievalModes
 
 
 async def library_retrieval(
