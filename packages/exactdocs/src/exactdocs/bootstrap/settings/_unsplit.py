@@ -46,7 +46,7 @@ from exactdocs.bootstrap.constants import (
 )
 from exactdocs.bootstrap.indexes.constants import DATABASE_BACKEND, INDEX_BACKENDS
 from exactdocs.bootstrap.network.outbound import resolve as resolve_outbound_settings
-from exactdocs.bootstrap.settings._presets import preset
+from exactdocs.bootstrap.settings._presets import is_preset, preset
 from exactdocs.bootstrap.storage import constants as storage_constants
 from exactdocs.identity.adapters.driven.oidc import secure_url
 from exactdocs.identity.constants import LOCAL_SIGN_IN, PROVIDER_NAME_PATTERN, TENANT_PLACEHOLDER
@@ -783,7 +783,7 @@ class SignInProviderSettings(BaseModel):
             return value
         data = dict(value)
         kind = data.get("kind")
-        if isinstance(kind, str) and kind in SIGN_IN_PRESETS:
+        if is_preset(kind):
             return preset(kind, data)
         if kind == "github":
             data["scopes"] = ["read:user", "read:org"]

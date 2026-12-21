@@ -1,7 +1,7 @@
 """What a sign-in preset (``discord``, ``google``, ``microsoft``) fills in for its provider."""
 
 import re
-from typing import Any
+from typing import Any, TypeIs
 
 from exactdocs.bootstrap.constants import (
     MICROSOFT_CONSUMERS,
@@ -10,11 +10,24 @@ from exactdocs.bootstrap.constants import (
     MICROSOFT_MULTI_TENANTS,
     PRESET_FIXED_FIELDS,
     SIGN_IN_PRESETS,
+    SignInPreset,
 )
 from exactdocs.identity.constants import TENANT_ID_PATTERN, TENANT_PLACEHOLDER
 
 
-def preset(kind: str, data: dict[str, Any]) -> dict[str, Any]:
+def is_preset(kind: object) -> TypeIs[SignInPreset]:
+    """Tell whether a provider's raw ``kind`` names a preset.
+
+    Args:
+        kind: The ``kind`` of the raw provider settings, of any type.
+
+    Returns:
+        True for a preset's name, which narrows ``kind`` to it.
+    """
+    return isinstance(kind, str) and kind in SIGN_IN_PRESETS
+
+
+def preset(kind: SignInPreset, data: dict[str, Any]) -> dict[str, Any]:
     """Fill in what a preset sets: its endpoints, scopes and claims, and its display name.
 
     Args:

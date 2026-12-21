@@ -270,7 +270,6 @@ packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	extra-class	Me
 packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	extra-class	MeteredSearchDocsText	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	module-size	lines	63
 packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	single-importer	flushing	1
-packages/exactdocs/src/exactdocs/bootstrap/settings/_presets.py	documented-enum	preset.kind	1
 packages/exactdocs/src/exactdocs/bootstrap/settings/_unsplit.py	builder-tuple	RoleRuleSettings.source	4	packages/exactdocs/src/exactdocs/bootstrap/settings.py
 packages/exactdocs/src/exactdocs/bootstrap/settings/_unsplit.py	class-helper	_default_data_dir	1	packages/exactdocs/src/exactdocs/bootstrap/settings.py
 packages/exactdocs/src/exactdocs/bootstrap/settings/_unsplit.py	class-helper	_secrets_in	1	packages/exactdocs/src/exactdocs/bootstrap/settings.py
