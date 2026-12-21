@@ -59,7 +59,6 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `migrations/` | Alembic migrations of the application database, run on start by ``exactdocs.bootstrap``. |
 | `network/` | Outbound connections: the proxy, NO_PROXY and CA bundle every client built at startup gets. |
 | `operations/` | Use cases that need two domains, built on the driving ports of both. |
-| `_retrieval_inputs.py` | Fill the records ``RetrievalModule.build`` takes, one function per record. |
 | `secrets/` | The instance's secret key and what is sealed or derived with it. |
 | `serving/` | What REST and MCP need around the domains while they answer requests. |
 | `settings.py` | Load and validate ExactDocs configuration from the environment and files. |

@@ -7,7 +7,10 @@ from typing import Self
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from exactdocs.bootstrap._indexes import search_index, vector_index
-from exactdocs.bootstrap._retrieval_inputs import (
+from exactdocs.bootstrap._wire.ai_startup import LocalRoles, ai_configuration, local_roles
+from exactdocs.bootstrap._wire.catalog import ReadAccess, build_catalog
+from exactdocs.bootstrap._wire.generation import Generation
+from exactdocs.bootstrap._wire.read_side._retrieval_inputs import (
     agents,
     catalog_reads,
     index_stores,
@@ -15,9 +18,6 @@ from exactdocs.bootstrap._retrieval_inputs import (
     search_policy,
     spending,
 )
-from exactdocs.bootstrap._wire.ai_startup import LocalRoles, ai_configuration, local_roles
-from exactdocs.bootstrap._wire.catalog import ReadAccess, build_catalog
-from exactdocs.bootstrap._wire.generation import Generation
 from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.indexes.backends import IndexBackends, build_index_backends

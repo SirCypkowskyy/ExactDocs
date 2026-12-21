@@ -32,7 +32,7 @@ class AiRuntime:
             remote=PydanticAiModels(
                 keys=self.configured.keys,
                 box=box,
-                network=outbound_network(settings),
+                network=outbound_network(settings.outbound),
                 use_instance_proxy=settings.ai.use_instance_proxy,
             ),
             local=self.local,
