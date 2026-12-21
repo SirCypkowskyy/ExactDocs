@@ -24,6 +24,6 @@ Docs: [Import](https://sircypkowskyy.github.io/ExactDocs/architecture/import/), 
 | `errors/` | Ingestion errors. Messages never contain the URL a user typed: it may hold a credential. |
 | `kinds.py` | The ingestion domain's closed value sets: what a job does, what a ref is, how git reaches it. |
 | `models/` | Pure ingestion logic: git URL parsing and article parsing (front matter, title, invisibles). |
-| `module.py` | Wiring of the ingestion domain: driven adapters in, driving ports out. |
+| `module/` | Wiring of the ingestion domain: driven adapters in, driving ports out. |
 | `ports/` | Ports of the ingestion domain, the ``Protocol`` types its use cases are written against. |
 | `use_cases/` | Ingestion use cases. Each one satisfies a driving port structurally, without inheriting it. |

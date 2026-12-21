@@ -60,7 +60,7 @@ Docs: [Domains and boundaries](https://sircypkowskyy.github.io/ExactDocs/archite
 | `operations/` | Use cases that need two domains, built on the driving ports of both. |
 | `secrets/` | The instance's secret key and what is sealed or derived with it. |
 | `serving/` | What REST and MCP need around the domains while they answer requests. |
-| `settings.py` | Load and validate ExactDocs configuration from the environment and files. |
+| `settings/` | Load and validate ExactDocs configuration from the environment and files. |
 | `storage/` | The application database and the files beside it. |
 | `telemetry/` | Telemetry (OPS-01): traces to a collector and metrics for Prometheus. |
 | `_wire/` | How the container builds each domain module and what runs beside them. |
