@@ -5,8 +5,8 @@ from dataclasses import dataclass
 from typing import Self
 
 from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.module._absent._fallbacks import Fallbacks
 from exactdocs.ingestion.module._defaults import wrapped
-from exactdocs.ingestion.module._fallbacks import Fallbacks
 from exactdocs.ingestion.ports.driven import AccessPolicy, GitRemote, JobHandler, JobRepository
 from exactdocs.ingestion.ports.driving import (
     DisableAutoSync,

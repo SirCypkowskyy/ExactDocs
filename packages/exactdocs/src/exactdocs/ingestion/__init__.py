@@ -12,6 +12,7 @@ Docs: [Import](https://sircypkowskyy.github.io/ExactDocs/architecture/import/), 
 """
 
 from exactdocs.ingestion.module import (
+    ImportExtras,
     ImportLimits,
     IngestionModule,
     WebhookStores,
@@ -21,6 +22,7 @@ from exactdocs.ingestion.module import (
 from exactdocs.ingestion.use_cases import MarkupReaders, TagLocks
 
 __all__ = [
+    "ImportExtras",
     "ImportLimits",
     "IngestionModule",
     "MarkupReaders",

@@ -13,7 +13,6 @@ files of a checkout, as an import reads them.
 """
 
 import os
-import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
@@ -35,15 +34,12 @@ from exactdocs.ingestion.models import (
     RepositoryUrl,
     logo_candidates,
 )
-from exactdocs.ingestion.use_cases import ImportVersionUseCase
+from exactdocs.ingestion.use_cases._imports._reading._root_files import summarize_readme
 
 type Parser = Callable[[Path, int], ReadmeSummary]
 """Summarize the root README of a checkout's folder, reading at most ``limit`` bytes of it."""
 
-# The module that holds the import's README reading, wherever #885 cuts it to.
-import_code = sys.modules[ImportVersionUseCase.__module__]
-
-read_readme = vars(import_code)["_readme"]
+read_readme = summarize_readme
 """How an import reads the README: the file it picks, the limits, then the parser it is given."""
 
 PARSERS = [pytest.param(partial(read_readme, parser=MarkdownReadmeParser()), id="port")]

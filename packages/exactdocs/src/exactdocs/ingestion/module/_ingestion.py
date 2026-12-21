@@ -1,24 +1,23 @@
 """Wiring of the ingestion domain: driven adapters in, driving ports out.
 
 It does not pick adapters itself; the composition root (``exactdocs.bootstrap``) passes them in,
-together with the job kinds it supports. ``import_job`` builds the import's handler and hook.
+together with the job kinds it supports. ``IngestionModule.build`` returns the driving ports of
+``IngestionPorts``; ``import_job`` (in ``_jobs``) builds the import's handler and hook.
 """
 
-from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Self
 
-from exactdocs.ingestion.constants._models import DEFAULT_GRACE_SECONDS
 from exactdocs.ingestion.kinds import LIBRARY_KINDS, JobKind
-from exactdocs.ingestion.module._absent._inline_steps import InlineSteps
-from exactdocs.ingestion.module._absent._stores._no_credentials import NoCredentials
+from exactdocs.ingestion.module._absent._fallbacks import Fallbacks
 from exactdocs.ingestion.module._defaults import no_person, open_access
-from exactdocs.ingestion.module._fallbacks import Fallbacks
-from exactdocs.ingestion.module._inputs import ImportLimits, WebhookStores
+from exactdocs.ingestion.module._inputs import WebhookStores
 from exactdocs.ingestion.module._jobs import Jobs
 from exactdocs.ingestion.module._library_contents import LibraryContents
 from exactdocs.ingestion.module._library_edits import LibraryEdits
+from exactdocs.ingestion.module._ports import IngestionPorts
 from exactdocs.ingestion.module._repositories import Repositories
 from exactdocs.ingestion.module._scheduling import Scheduling
 from exactdocs.ingestion.module._sources import Sources
@@ -27,21 +26,15 @@ from exactdocs.ingestion.ports.driven import (
     AccessPolicy,
     AutoSyncStore,
     Checkpoints,
-    Chunker,
     ChunkIndex,
-    Collector,
     CredentialVault,
-    GitGateway,
     GitRemote,
-    GuidancePolicy,
-    ImportedTagStore,
     JobHandler,
     JobRepository,
     JobRunner,
     KnownLibraries,
     LibraryIds,
     LibraryLocks,
-    LibraryLogos,
     LibrarySettingsStore,
     LibrarySources,
     LibraryTexts,
@@ -49,143 +42,20 @@ from exactdocs.ingestion.ports.driven import (
     NewLibraries,
     RecoveryHook,
     Removals,
-    RenameSource,
-    RepositoryFiles,
     RepositoryTree,
     Requester,
     ScheduleSwitch,
-    StoredArticleSource,
-    VersionCopier,
     VersionEmbedder,
-    VersionPublisher,
-)
-from exactdocs.ingestion.ports.driving import (
-    AddLibrary,
-    AddVersion,
-    ApplySources,
-    CancelJob,
-    CheckRepository,
-    DisableAutoSync,
-    DisableWebhook,
-    EnqueueJob,
-    GetAutoSync,
-    GetJob,
-    GetJobStats,
-    GetLibraryAccess,
-    GetWebhook,
-    ListJobs,
-    ListLatestJobs,
-    ListLibrariesInSyncStates,
-    ListLibraryJobs,
-    ListRepositoryRefs,
-    PlanSources,
-    PreviewRepository,
-    QueueEmbedding,
-    ReceiveWebhook,
-    RecoverJobs,
-    ReimportVersion,
-    RemoveLibrary,
-    RemoveVersion,
-    RunJob,
-    RunNextJob,
-    RunScheduledChecks,
-    SetAutoSync,
-    SetWebhook,
-    SubmitQueuedJobs,
-    SwitchSchedule,
-    SyncLibrary,
-    TagArticle,
-    UpdateLibrarySettings,
-)
-from exactdocs.ingestion.use_cases import (
-    CollectGarbageUseCase,
-    DiscardInterruptedImportUseCase,
-    ImportVersionUseCase,
-    MarkupReaders,
-    RechunkLibraryUseCase,
-    ReprocessLibraryUseCase,
-    RetagLibraryUseCase,
-    StopOnCancel,
 )
 from exactdocs_kernel import Clock
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class IngestionModule:
-    """The ingestion's driving ports, ready to be exposed by driving adapters."""
+class IngestionModule(IngestionPorts):
+    """The ingestion's driving ports (``IngestionPorts``) and ``build``, which wires them.
 
-    add_library: AddLibrary
-    """Creates a library from a git URL and queues its first import."""
-    add_version: AddVersion
-    """Pins another ref of a library and queues its import."""
-    apply_sources: ApplySources
-    """Applies a sources file library by library."""
-    cancel_job: CancelJob
-    """Cancels a queued or running job."""
-    check_repository: CheckRepository
-    """Validates a git URL and proposes a library ID, saving nothing."""
-    disable_auto_sync: DisableAutoSync
-    """Turns a library's scheduled check off."""
-    disable_webhook: DisableWebhook
-    """Forgets a library's webhook secret."""
-    enqueue_job: EnqueueJob
-    """Queues a job of a registered kind."""
-    get_auto_sync: GetAutoSync
-    """Reads a library's scheduled check."""
-    get_job: GetJob
-    """Reads one job."""
-    get_library_access: GetLibraryAccess
-    """Says whether a library has a stored credential."""
-    get_webhook: GetWebhook
-    """Says whether a library's webhook is on."""
-    list_latest_jobs: ListLatestJobs
-    """Lists the newest job of every (library, version)."""
-    get_job_stats: GetJobStats
-    """Counts the jobs queued per UTC day, by state and by kind."""
-    list_jobs: ListJobs
-    """Lists a page of the jobs of every readable library."""
-    list_libraries_in_sync_states: ListLibrariesInSyncStates
-    """Names the readable libraries whose latest sync is in given states."""
-    list_library_jobs: ListLibraryJobs
-    """Lists a page of a library's jobs."""
-    list_repository_refs: ListRepositoryRefs
-    """Lists a repository's branches and tags."""
-    plan_sources: PlanSources
-    """Compares a sources file with the instance, writing nothing."""
-    preview_repository: PreviewRepository
-    """Lists the files an import would take, importing nothing."""
-    queue_embedding: QueueEmbedding
-    """Queues the ``embed`` jobs of the versions not fully embedded."""
-    receive_webhook: ReceiveWebhook
-    """Verifies a forge's push delivery and queues its ``push`` jobs."""
-    recover_jobs: RecoverJobs
-    """On start: cleans up after interrupted jobs and hands the queued ones to the runner."""
-    reimport_version: ReimportVersion
-    """Re-imports a tag version that moved upstream."""
-    remove_library: RemoveLibrary
-    """Removes a library and its versions, and queues the job that frees their content."""
-    remove_version: RemoveVersion
-    """Removes a version, and queues the job that frees its content."""
-    run_job: RunJob
-    """Runs one job to its end."""
-    run_next_job: RunNextJob
-    """Runs the next job that may run, if any."""
-    run_scheduled_checks: RunScheduledChecks
-    """Runs one tick of the scheduled checks."""
-    set_auto_sync: SetAutoSync
-    """Turns a library's scheduled check on, or changes it."""
-    set_webhook: SetWebhook
-    """Creates or rotates a library's webhook secret."""
-    submit_queued_jobs: SubmitQueuedJobs
-    """Hands every queued job to the runner again."""
-    switch_schedule: SwitchSchedule
-    """Turns the tick on while any library has a schedule, off otherwise."""
-    sync_library: SyncLibrary
-    """Re-syncs a library's branch versions."""
-    tag_article: TagArticle
-    """Sets the manual tags of an article path for every version of its library."""
-    update_library_settings: UpdateLibrarySettings
-    """Replaces a library's paths, tag rules and chunking and re-processes its versions."""
+    Driving adapters take the ports; ``build`` assembles them around the driven adapters.
+    """
 
     @classmethod
     def build(
@@ -381,136 +251,3 @@ class IngestionModule:
             tag_article=contents.tag_article,
             update_library_settings=edits.update_library_settings,
         )
-
-
-def import_job(
-    *,
-    gateway: GitGateway,
-    chunker: Chunker,
-    sources: LibrarySources,
-    versions: VersionPublisher,
-    index: ChunkIndex,
-    vault: CredentialVault | None = None,
-    limits: ImportLimits | None = None,
-    renames: RenameSource | None = None,
-    stored: StoredArticleSource | None = None,
-    tag_locks: LibraryLocks,
-    imported_tags: ImportedTagStore,
-    copier: VersionCopier,
-    checkpoints: Checkpoints | None = None,
-    guidance: GuidancePolicy | None = None,
-    files: RepositoryFiles | None = None,
-    markup: MarkupReaders,
-    logos: LibraryLogos | None = None,
-) -> tuple[Mapping[JobKind, JobHandler], Mapping[JobKind, RecoveryHook]]:
-    """Return the ``handlers`` and ``recovery_hooks`` that make the module import versions.
-
-    Pass the same ``tag_locks`` to ``IngestionModule.build`` (see ``TagArticleUseCase``).
-    The handlers re-process a library after a settings edit too: ``reprocess`` re-imports every
-    version; ``rechunk`` re-chunks (and re-tags) the copies ``copier`` makes of what each
-    version serves; ``retag`` re-tags them from what ``imported_tags`` has stored.
-    ``stored`` lets an import take the files earlier imports stored instead of parsing them.
-    ``checkpoints`` makes the import's steps durable (one per ``limits.batch_files`` files parsed
-    and chunked); without it an interrupted import starts over. ``guidance`` says which libraries
-    keep their ``AGENTS.md`` / ``CLAUDE.md`` files with each version (RET-08), read with
-    ``files``; without both none do. ``markup`` writes reStructuredText and AsciiDoc articles as
-    Markdown and summarizes the root README (#887). ``logos`` keeps the default version's logo
-    (#504), read with ``files``; without both none is looked for.
-
-    Args:
-        gateway: Fetches a commit's files.
-        chunker: Cuts articles into chunks.
-        sources: Where a library's articles come from.
-        versions: Publishes versions into the catalog.
-        index: Where chunks are stored and searched.
-        vault: Where credentials are kept; None: only public repositories work.
-        limits: The most bytes an article, an import and its images may take, and the files
-            parsed and chunked per durable step; None: the instance defaults.
-        renames: Tells which files git sees as renamed; None: no renames are followed.
-        stored: What earlier imports stored; None: every file is parsed.
-        tag_locks: Lets tagging and an import's activation take turns.
-        imported_tags: The imported tags of what a version serves, for ``retag``.
-        copier: Copies what a version serves, for ``rechunk``.
-        checkpoints: Makes the import's steps durable.
-        guidance: Which libraries keep their instruction files.
-        files: Reads the instruction files.
-        markup: Converts other markups by file suffix and summarizes the README.
-        logos: Keeps the logo of a library's default version.
-
-    Returns:
-        The handlers and the recovery hooks, by job kind.
-    """
-    limits = limits or ImportLimits()
-    importer = ImportVersionUseCase(
-        gateway=gateway,
-        chunker=chunker,
-        sources=sources,
-        versions=versions,
-        index=index,
-        vault=vault or NoCredentials(),
-        max_article_bytes=limits.max_article_bytes,
-        max_import_bytes=limits.max_import_bytes,
-        renames=renames,
-        stored=stored,
-        max_image_bytes=limits.max_image_bytes,
-        max_images_bytes=limits.max_images_bytes,
-        batch_files=limits.batch_files,
-        tag_locks=tag_locks,
-        guidance=guidance,
-        files=files,
-        markup=markup,
-        logos=logos,
-    )
-    # A cancelled job stops before its next step; each step leaves nothing half done.
-    importer = replace(importer, checkpoints=StopOnCancel(inner=checkpoints or InlineSteps()))
-    refresher = replace(importer, refresh=True)
-    hook = DiscardInterruptedImportUseCase(versions=versions, index=index)
-    steps = importer.checkpoints
-    # One durable step per version: the re-import inside it records none of its own.
-    inline = replace(refresher, checkpoints=InlineSteps())
-    handlers: dict[JobKind, JobHandler] = {
-        JobKind.IMPORT: importer,
-        JobKind.REFRESH: refresher,
-        JobKind.REPROCESS: ReprocessLibraryUseCase(
-            sources=sources, importer=inline, checkpoints=steps
-        ),
-        JobKind.RECHUNK: RechunkLibraryUseCase(
-            sources=sources,
-            copier=copier,
-            chunker=chunker,
-            tags=imported_tags,
-            versions=versions,
-            index=index,
-            tag_locks=tag_locks,
-            importer=inline,
-            checkpoints=steps,
-        ),
-        JobKind.RETAG: RetagLibraryUseCase(
-            sources=sources, tags=imported_tags, index=index, tag_locks=tag_locks, checkpoints=steps
-        ),
-    }
-    # A re-tag writes each version in one transaction and is safe to redo: nothing to clean up.
-    hooks = {
-        JobKind.IMPORT: hook,
-        JobKind.REFRESH: hook,
-        JobKind.REPROCESS: hook,
-        JobKind.RECHUNK: hook,
-    }
-    return handlers, hooks
-
-
-def collect_job(
-    *, collectors: Sequence[Collector], grace_seconds: int = DEFAULT_GRACE_SECONDS
-) -> Mapping[JobKind, JobHandler]:
-    """Return the ``handlers`` entry that makes the module free unused content, in this order.
-
-    Args:
-        collectors: What frees what each domain no longer needs, run in order.
-        grace_seconds: How long something stays after it became unused.
-
-    Returns:
-        The ``collect`` handler.
-    """
-    return {
-        JobKind.COLLECT: CollectGarbageUseCase(collectors=collectors, grace_seconds=grace_seconds)
-    }

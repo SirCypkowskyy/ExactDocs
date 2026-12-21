@@ -4,6 +4,11 @@ from collections.abc import Mapping
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from exactdocs.bootstrap._wire.ingestion._inputs import (
+    default_chunker,
+    import_extras,
+    import_limits,
+)
 from exactdocs.bootstrap._wire.ingestion._markup import markup_readers
 from exactdocs.bootstrap._wire.ingestion._webhooks import webhook_stores
 from exactdocs.bootstrap.access.caller import current_person
@@ -16,13 +21,12 @@ from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import is_postgres
 from exactdocs.bootstrap.telemetry.setup import traced_job, traced_jobs
 from exactdocs.catalog import CatalogModule
-from exactdocs.ingestion import ImportLimits, IngestionModule, TagLocks, collect_job, import_job
+from exactdocs.ingestion import IngestionModule, TagLocks, collect_job, import_job
 from exactdocs.ingestion.adapters.driven.dbos import (
     DbosCheckpoints,
     DbosJobQueue,
     DbosScheduleSwitch,
 )
-from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.postgres import PostgresLibraryLocks
 from exactdocs.ingestion.adapters.driven.sqlite import (
     SqliteAutoSyncStore,
@@ -91,18 +95,12 @@ def _imports(
     """
     return import_job(
         gateway=gateway,
-        chunker=chunker or MarkdownChunker(),
+        chunker=chunker or default_chunker(),
         sources=providers.catalog.sources,
         versions=providers.catalog.versions,
         index=providers.retrieval.index,
         vault=vault,
-        limits=ImportLimits(
-            max_article_bytes=settings.max_article_bytes,
-            max_import_bytes=settings.max_import_bytes,
-            max_image_bytes=settings.max_image_bytes,
-            max_images_bytes=settings.max_images_bytes,
-            batch_files=settings.import_batch_files,
-        ),
+        limits=import_limits(settings),
         renames=renames,
         stored=providers.catalog.stored,
         checkpoints=DbosCheckpoints(),
@@ -110,9 +108,7 @@ def _imports(
         tag_locks=tag_locks,
         imported_tags=providers.catalog.imported_tags,
         copier=providers.catalog.copier,
-        guidance=providers.retrieval.guidance,
-        files=files,
-        logos=providers.catalog.logos,
+        extras=import_extras(providers, files),
     )
 
 

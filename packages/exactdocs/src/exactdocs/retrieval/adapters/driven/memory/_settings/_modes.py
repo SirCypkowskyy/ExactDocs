@@ -2,7 +2,8 @@
 
 from dataclasses import dataclass, field
 
-from exactdocs.retrieval.models import ModeRule, ModeRuleKind, RetrievalMode
+from exactdocs.retrieval.kinds import ModeRuleKind
+from exactdocs.retrieval.models import ModeRule, RetrievalMode
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -4,7 +4,6 @@ import asyncio
 import codecs
 import errno
 import os
-import sys
 from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
@@ -14,7 +13,7 @@ from typing import Self
 
 import pytest
 
-from exactdocs.ingestion import ImportLimits, TagLocks, import_job
+from exactdocs.ingestion import ImportExtras, ImportLimits, TagLocks, import_job
 from exactdocs.ingestion.adapters.driven.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.memory import (
@@ -99,9 +98,6 @@ from exactdocs.ingestion.use_cases._imports._parsing import _articles as parsing
 from exactdocs.ingestion.use_cases._imports._reading._files import decode_text
 from exactdocs.ingestion.use_cases._jobs._execution import _progress as progress_code
 from exactdocs_kernel import SystemClock
-
-# The module that holds the import's code and helpers, wherever #885 cuts it to.
-import_code = sys.modules[ImportVersionUseCase.__module__]
 
 PARSER = MarkdownReadmeParser()
 """The README parser imports use (#887)."""
@@ -464,10 +460,8 @@ def build_world(
         tag_locks=TagLocks(),
         imported_tags=NoStoredTags(),
         copier=NoCopier(),
-        guidance=guidance,
-        files=reader,
+        extras=ImportExtras(files=reader, guidance=guidance, logos=logos),
         markup=MarkupReaders(converters=converters, readme=readme),
-        logos=logos,
     )
     run = handlers[kind]
     return World(run, gateway, catalog, chunks, chunker, Progress())  # ty: ignore[invalid-argument-type]
