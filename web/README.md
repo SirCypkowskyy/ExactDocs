@@ -62,5 +62,6 @@ feature, `app/` or `routes/`; `shared/` imports nothing from the rest).
 | `routes/` composes features; it may import `app/` for types only (router context) | fallow `allowTypeOnly` |
 | Every file in `src/` belongs to a zone | fallow `boundaries.coverage.requireAllFiles` |
 | Fixed data, enums and static constants live in a `constants.ts(x)` or a `constants/` directory: a feature's own in `features/<name>/constants.ts`, shared ones in `shared/config/` | the source architecture report (`misplaced-constant`, ratcheted by `just arch-debt`) |
+| A directory holds at most 9 source files directly in it (tests, generated files and subdirectories do not count; `routes/` counts too) | the source architecture report (`package-width`, ratcheted by `just arch-debt`; docs/architecture/conventions.md) |
 
 When two features need the same thing, move it to `shared/` or compose both in a route; do not import one feature from another. A value two features repeat (a day in milliseconds, the API's largest page) lives once in `shared/config/`.

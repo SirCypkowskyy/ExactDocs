@@ -1,6 +1,7 @@
 """Guarantees every ``Chunker`` adapter must keep, checked on fixture articles and random ones."""
 
 import hashlib
+import importlib
 import itertools
 import json
 import random
@@ -13,10 +14,21 @@ import markdown_it
 import pytest
 from markdown_it import MarkdownIt
 
-from exactdocs.ingestion import models
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
+from exactdocs.ingestion.constants import (
+    CHUNKER_VERSION,
+    DEFAULT_MAX_SECTION_CHARS,
+    MAX_CHUNK_CHARS,
+    MAX_HEADING_LEVEL,
+    PARSER_VERSION,
+)
 from exactdocs.ingestion.errors import InvalidChunkingConfigError
-from exactdocs.ingestion.models import ArticleChunk, ChunkingConfig, parse_article
+from exactdocs.ingestion.models import (
+    ArticleChunk,
+    ChunkingConfig,
+    chunking_config_hash,
+    parse_article,
+)
 from exactdocs.ingestion.ports import Chunker
 from exactdocs.retrieval.models import Chunk, ChunkSet
 from exactdocs.retrieval.use_cases._index_rows import article_chunk_rows
@@ -25,14 +37,14 @@ ADAPTERS: list[Callable[[ChunkingConfig], Chunker]] = [MarkdownChunker]
 # Every kind of setting a library can choose (LIB-09): the guarantees hold for each of them.
 CONFIGS = [
     ChunkingConfig(),
-    *(ChunkingConfig(split_depth=level) for level in range(1, models.MAX_HEADING_LEVEL)),
+    *(ChunkingConfig(split_depth=level) for level in range(1, MAX_HEADING_LEVEL)),
     ChunkingConfig(min_chars=200),
     ChunkingConfig(max_chars=300),
     ChunkingConfig(max_chars=1),
     ChunkingConfig(min_chars=100, max_chars=400),
     ChunkingConfig(split_depth=1, max_chars=200),
     ChunkingConfig(split_depth=2, min_chars=50, max_chars=120),
-    ChunkingConfig(min_chars=models.MAX_CHUNK_CHARS),
+    ChunkingConfig(min_chars=MAX_CHUNK_CHARS),
     ChunkingConfig(max_section_chars=None),
     ChunkingConfig(max_section_chars=1),
     ChunkingConfig(max_section_chars=120),
@@ -184,7 +196,9 @@ def test_config_hash_covers_the_config_the_chunker_version_and_the_parser_versio
     assert MarkdownChunker().config_hash == default
     assert MarkdownChunker(ChunkingConfig(split_depth=2)).config_hash != default
 
-    monkeypatch.setattr(models, "PARSER_VERSION", models.PARSER_VERSION + 1)
+    # The module that computes the hash reads the parser version.
+    hashing = importlib.import_module(chunking_config_hash.__module__)
+    monkeypatch.setattr(hashing, "PARSER_VERSION", PARSER_VERSION + 1)
     assert MarkdownChunker().config_hash != default
 
 
@@ -501,9 +515,9 @@ def test_a_long_section_without_deeper_headings_stays_whole() -> None:
         {"min_chars": -1},
         {"max_chars": 0},
         {"min_chars": 10, "max_chars": 9},
-        {"max_chars": models.MAX_CHUNK_CHARS + 1},
+        {"max_chars": MAX_CHUNK_CHARS + 1},
         {"max_section_chars": 0},
-        {"max_section_chars": models.MAX_CHUNK_CHARS + 1},
+        {"max_section_chars": MAX_CHUNK_CHARS + 1},
         {"chunker": "chonkie"},
     ],
 )
@@ -534,9 +548,7 @@ def test_sizes_within_the_section_bound_are_accepted(config: ChunkingConfig) -> 
 
 def _hash(*fields: object) -> str:
     """The config hash of a payload that starts with the parser and chunker versions."""
-    payload = json.dumps(
-        [models.PARSER_VERSION, models.CHUNKER_VERSION, *fields], separators=(",", ":")
-    )
+    payload = json.dumps([PARSER_VERSION, CHUNKER_VERSION, *fields], separators=(",", ":"))
     return hashlib.sha256(payload.encode()).hexdigest()[:32]
 
 
@@ -549,7 +561,7 @@ def test_without_a_section_bound_the_default_config_keeps_the_hash_from_before_s
 
 def test_the_default_config_hash_names_the_default_section_bound() -> None:
     engine = f"markdown-it-py {markdown_it.__version__}"
-    default = f"sections-{models.DEFAULT_MAX_SECTION_CHARS}"
+    default = f"sections-{DEFAULT_MAX_SECTION_CHARS}"
 
     assert MarkdownChunker().config_hash == _hash(6, engine, default)
 
@@ -571,7 +583,8 @@ def test_every_setting_changes_the_config_hash(config: ChunkingConfig) -> None:
 def test_a_chunker_this_adapter_does_not_provide_is_refused(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(models, "CHUNKERS", frozenset({"markdown", "other"}))
+    checking = importlib.import_module(ChunkingConfig.__module__)  # it reads the chunkers
+    monkeypatch.setattr(checking, "CHUNKERS", frozenset({"markdown", "other"}))
 
     with pytest.raises(InvalidChunkingConfigError):
         MarkdownChunker().configured(ChunkingConfig(chunker="other"))
@@ -655,7 +668,7 @@ def test_a_setting_that_can_merge_headings_changes_the_hash_it_had_before_headin
     engine = f"markdown-it-py {markdown_it.__version__}"
     config = ChunkingConfig(min_chars=400)
     before = json.dumps(
-        [models.PARSER_VERSION, models.CHUNKER_VERSION, 6, engine, 400, None, "markdown"],
+        [PARSER_VERSION, CHUNKER_VERSION, 6, engine, 400, None, "markdown"],
         separators=(",", ":"),
     )
 
@@ -872,7 +885,7 @@ def test_the_default_bound_splits_a_huge_section_and_none_keeps_it_whole() -> No
 
     default = _chunks(ChunkingConfig(), body)
     assert len(default) > 1
-    assert all(len(c.content) <= models.DEFAULT_MAX_SECTION_CHARS for c in default)
+    assert all(len(c.content) <= DEFAULT_MAX_SECTION_CHARS for c in default)
     assert {c.heading_path for c in default} == {("A",)}
     assert [c.content for c in _chunks(ChunkingConfig(max_section_chars=None), body)] == [body]
 

@@ -394,14 +394,14 @@ def test_only_a_boundary_layer_passes_on_and_only_inner_names_of_its_own_domain(
 
 def test_a_constants_module_renames_a_constant_but_passes_nothing_on() -> None:
     files = {
-        "ingestion/models.py": "from ._chunks import ArticleChunk, Other",
-        "ingestion/_chunks.py": "class ArticleChunk: ...\nclass Other: ...",
+        "ingestion/models.py": "from ._chunks import RefKind, Other",
+        "ingestion/_chunks.py": "class RefKind: ...\nclass Other: ...",
         "ingestion/_limits.py": "MAX_LIMIT = 1\nclass HostKind: ...",
         "ingestion/constants.py": (
             "from ._limits import MAX_LIMIT, HostKind\nMAX_LISTED = MAX_LIMIT"
         ),
         "ingestion/use.py": (
-            "from .models import ArticleChunk, Other\n"
+            "from .models import RefKind, Other\n"
             "from .constants import MAX_LISTED, MAX_LIMIT, HostKind"
         ),
     }
