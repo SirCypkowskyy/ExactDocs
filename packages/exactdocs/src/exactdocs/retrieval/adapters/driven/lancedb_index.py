@@ -45,8 +45,7 @@ from lancedb.query import MultiMatchQuery
 from lancedb.rerankers import RRFReranker
 from lancedb.table import AsyncTable
 
-from exactdocs.retrieval.constants import (
-    HEADING_WEIGHT,
+from exactdocs.retrieval.constants._embedded import (
     LANCEDB_BACKEND,
     LANCEDB_DEFAULT_PREFIX,
     LANCEDB_FALSE,
@@ -66,11 +65,9 @@ from exactdocs.retrieval.constants import (
     LANCEDB_TIE_MARGIN,
     LANCEDB_TRUE,
     LANCEDB_WORD_COLUMNS,
-    PATH_WEIGHT,
-    RRF_DEPTH,
-    RRF_K,
-    TEXT_WEIGHT,
 )
+from exactdocs.retrieval.constants._indexes import HEADING_WEIGHT, PATH_WEIGHT, TEXT_WEIGHT
+from exactdocs.retrieval.constants._modes import RRF_DEPTH, RRF_K
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
     BackendHit,

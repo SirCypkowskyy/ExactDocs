@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from exactdocs.retrieval.constants import FREE_PROFILE_KINDS
+from exactdocs.retrieval.constants._spending import FREE_PROFILE_KINDS
 from exactdocs.retrieval.models import (
     AgentCacheLookup,
     AiCaller,

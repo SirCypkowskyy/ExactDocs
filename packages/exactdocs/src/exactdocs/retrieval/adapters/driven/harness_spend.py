@@ -23,7 +23,7 @@ from pydantic_ai.usage import UsageLimits
 from pydantic_ai_harness.spend_limits import Budget, SpendLimits, Spent
 from pydantic_ai_harness.spend_limits import SpendEntry as HarnessEntry
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._spending import (
     HARNESS_ANY_SCOPE,
     HARNESS_KEY_PARTS,
     HARNESS_KEY_SEPARATOR,

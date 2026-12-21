@@ -1,6 +1,6 @@
 """US dollars from the millionths the spend ledger counts in."""
 
-from exactdocs.retrieval.constants import MICROS_PER_USD
+from exactdocs.retrieval.constants._spending import MICROS_PER_USD
 
 
 def dollars(micros: int | None) -> float | None:

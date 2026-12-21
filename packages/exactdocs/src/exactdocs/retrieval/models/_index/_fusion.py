@@ -4,10 +4,7 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from exactdocs.retrieval.constants import (
-    FUSION_WEIGHT,
-    RRF_K,
-)
+from exactdocs.retrieval.constants._modes import FUSION_WEIGHT, RRF_K
 from exactdocs.retrieval.models._index._chunks import ChunkId
 
 
