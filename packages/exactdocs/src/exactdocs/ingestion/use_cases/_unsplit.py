@@ -30,35 +30,18 @@ from exactdocs.ingestion.constants import (
     KNOWN_BATCH,
     MAX_IMAGES,
     MAX_INSTRUCTION_FILE_BYTES,
-    MAX_LISTED_REFS,
     MAX_LOGO_BYTES,
-    MAX_PREVIEW_FILES,
     MAX_WANTED_IMAGES,
     OUTSIDE_IMAGES_BATCH,
     PARSER_VERSION,
 )
 from exactdocs.ingestion.constants._use_cases import _CASE_CLASH
-from exactdocs.ingestion.dtos import (
-    AddedLibrary,
-    AddLibraryCommand,
-    CheckedRepository,
-    CheckRepositoryCommand,
-    Context7Out,
-    ListRepositoryRefsQuery,
-    PreviewRepositoryCommand,
-    RefOut,
-    RepositoryPreview,
-    RepositoryRefs,
-)
 from exactdocs.ingestion.errors import (
     FilesOverBudgetError,
     ImportNotPinnedError,
     ImportTooLargeError,
     InvalidContext7Error,
-    LibraryCreationDeniedError,
-    LibraryIdTakenError,
     NoArticlesError,
-    PreviewBusyError,
     RepositoryAuthRequiredError,
     RepositoryTooLargeError,
 )
@@ -66,7 +49,6 @@ from exactdocs.ingestion.models import (
     ArticleChunk,
     Context7Config,
     Credential,
-    FetchedFile,
     GitRename,
     ImportedArticle,
     ImportedImage,
@@ -76,16 +58,10 @@ from exactdocs.ingestion.models import (
     ImportSource,
     InstructionPolicy,
     Job,
-    NewLibrary,
     ParsedArticle,
-    PathSelection,
     ProblemCode,
-    ProposedId,
     ReadmeSummary,
     RefKind,
-    RepositoryUrl,
-    ResolvedRef,
-    TagRule,
     compose_renames,
     converted_article,
     converted_key,
@@ -99,41 +75,29 @@ from exactdocs.ingestion.models import (
     pick_logo,
     previous_version,
     readme_summary,
-    ref_tips,
-    resolve_ref,
 )
 from exactdocs.ingestion.ports.driven import (
-    AccessPolicy,
     Checkpoints,
     Chunker,
     ChunkIndex,
     CredentialVault,
     GitGateway,
-    GitRemote,
     GuidancePolicy,
     JobProgress,
-    LibraryIds,
     LibraryLocks,
     LibraryLogos,
     LibrarySources,
     MarkupConverter,
-    NewLibraries,
     RenameSource,
     RepositoryFiles,
-    RepositoryTree,
     StoredArticleSource,
     VersionPublisher,
 )
-from exactdocs.ingestion.ports.driving import (
-    EnqueueJob,
-)
 from exactdocs.ingestion.use_cases._activation import activate
-from exactdocs.ingestion.use_cases._credentials import checked_credential
 from exactdocs.ingestion.use_cases._failures import read_failure
 from exactdocs.ingestion.use_cases._imports._articles import BatchArticle
 from exactdocs.ingestion.use_cases._imports._batches import Batch
 from exactdocs.ingestion.use_cases._imports._context7 import Context7Read
-from exactdocs.ingestion.use_cases._imports._enqueue import enqueue_import
 from exactdocs.ingestion.use_cases._imports._images import ImageBudget
 from exactdocs.ingestion.use_cases._imports._instructions import Instructions
 from exactdocs.ingestion.use_cases._imports._missing import MissingImage
@@ -153,8 +117,8 @@ from exactdocs.ingestion.use_cases._imports._reading._included import CheckoutFi
 from exactdocs.ingestion.use_cases._imports._reading._selection import list_selected
 from exactdocs.ingestion.use_cases._imports._skips import Skip
 from exactdocs.ingestion.use_cases._jobs._execution._no_checkpoints import NoCheckpoints
-from exactdocs.ingestion.use_cases._libraries._chunking import chunking_of
 from exactdocs.ingestion.use_cases._libraries._locks import TagLocks
+from exactdocs.ingestion.use_cases._repositories._refs import full_refs
 from exactdocs.ingestion.use_cases._shielded import (
     discard_pending,
     discard_shielded,
@@ -167,281 +131,6 @@ log = logging.getLogger(__name__)
 
 
 """Branches and tags listed each; a repository with more is cut and flagged ``truncated``."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CheckRepositoryUseCase:
-    """Implements ``ports.driving.CheckRepository``."""
-
-    remote: GitRemote
-    """Lists a repository's refs."""
-    library_ids: LibraryIds
-    """Tells which library IDs are taken."""
-
-    async def __call__(self, command: CheckRepositoryCommand) -> CheckedRepository:
-        """Parse the URL, refuse a taken ID, then ask the remote for its default branch.
-
-        Args:
-            command: The URL and, optionally, a credential.
-
-        Returns:
-            The host, the proposed library ID, the default branch and the SSH host key.
-
-        Raises:
-            LibraryIdTakenError: A library already has the ID the URL proposes.
-        """
-        repository = RepositoryUrl.parse(command.url)
-        if await self.library_ids.is_taken(repository.library_id):
-            raise LibraryIdTakenError(repository.library_id)
-        credential = checked_credential(command.credential, repository)
-        refs = await self.remote.list_refs(repository, "HEAD", credential=credential)
-        return CheckedRepository(
-            host=repository.host_kind,
-            library_id=repository.library_id,
-            default_branch=refs.default_branch,
-            host_key_fingerprint=await self.remote.host_key_fingerprint(repository),
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ListRepositoryRefsUseCase:
-    """Implements ``ports.driving.ListRepositoryRefs``."""
-
-    remote: GitRemote
-    """Lists a repository's refs."""
-
-    async def __call__(self, query: ListRepositoryRefsQuery) -> RepositoryRefs:
-        """Parse the URL and list what the remote advertises, at most ``MAX_LISTED_REFS`` each.
-
-        A credential is only used for this one listing: nothing is stored.
-
-        Args:
-            query: The URL and, optionally, a credential.
-
-        Returns:
-            The default branch, the branches and the tags.
-        """
-        repository = RepositoryUrl.parse(query.url)
-        credential = checked_credential(query.credential, repository)
-        refs = await self.remote.list_refs(repository, credential=credential)
-        tips = ref_tips(refs)
-        branches = [
-            RefOut(name=t.name, commit_sha=t.commit_sha) for t in tips if t.kind is RefKind.BRANCH
-        ]
-        tags = [RefOut(name=t.name, commit_sha=t.commit_sha) for t in tips if t.kind is RefKind.TAG]
-        return RepositoryRefs(
-            default_branch=refs.default_branch,
-            branches=branches[:MAX_LISTED_REFS],
-            tags=tags[:MAX_LISTED_REFS],
-            truncated=max(len(branches), len(tags)) > MAX_LISTED_REFS,
-        )
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class PreviewRepositoryUseCase:
-    """Implements ``ports.driving.PreviewRepository``."""
-
-    remote: GitRemote
-    """Lists a repository's refs."""
-    tree: RepositoryTree
-    """Lists a commit's files and reads its ``context7.json``."""
-
-    async def __call__(self, command: PreviewRepositoryCommand) -> RepositoryPreview:
-        """Validate, pin the ref, list the commit's tree and apply the selection to it.
-
-        The same ``PathSelection.selects`` the import uses decides, so the preview and the
-        import agree (except for files the import then skips as unreadable or too big). The
-        root ``context7.json`` is read too (that one blob, under a preview slot like the
-        listing): without paths its selection is the one applied, as adding the library would,
-        and the file is returned for the form.
-
-        Args:
-            command: The URL, the ref, the paths and, optionally, a credential.
-
-        Returns:
-            The matching files, the paths applied and the ``context7.json`` found.
-        """
-        repository = RepositoryUrl.parse(command.url)
-        credential = checked_credential(command.credential, repository)
-        selection = PathSelection.of(command.include_paths, command.exclude_paths)
-        refs = await self.remote.list_refs(repository, credential=credential)
-        resolved = resolve_ref(refs, command.ref)
-        paths = await self.tree.list_files(
-            repository,
-            resolved.commit_sha,
-            refs=full_refs(resolved.kind, resolved.name),
-            credential=credential,
-        )
-        context7 = await fetch_context7(self.tree, repository, resolved, credential)
-        selection = prefilled(selection, context7)
-        matching = sorted(path for path in paths if selection.selects(path))
-        return RepositoryPreview(
-            ref=resolved.name,
-            ref_kind=resolved.kind,
-            commit_sha=resolved.commit_sha,
-            files=matching[:MAX_PREVIEW_FILES],
-            total=len(matching),
-            truncated=len(matching) > MAX_PREVIEW_FILES,
-            include_paths=list(selection.include),
-            exclude_paths=list(selection.exclude),
-            context7=context7_out(context7),
-            context7_warning=context7.warning,
-        )
-
-
-def prefilled(selection: PathSelection, context7: Context7Read) -> PathSelection:
-    """Keep the paths a user sent; without any, take those of ``context7.json`` (LIB-06).
-
-    Args:
-        selection: The paths the user sent.
-        context7: What reading ``context7.json`` gave.
-
-    Returns:
-        The selection to apply.
-    """
-    if selection.include or selection.exclude or context7.config is None:
-        return selection
-    return context7.config.selection or selection
-
-
-def context7_out(context7: Context7Read) -> Context7Out | None:
-    """Map a usable ``context7.json`` to the boundary.
-
-    Args:
-        context7: What reading it gave.
-
-    Returns:
-        The file's settings, or None when there is none or it is ignored.
-    """
-    return None if context7.config is None else Context7Out.from_model(context7.config)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class AddLibraryUseCase:
-    """Implements ``ports.driving.AddLibrary``."""
-
-    remote: GitRemote
-    """Lists a repository's refs."""
-    library_ids: LibraryIds
-    """Tells which library IDs are taken."""
-    access: AccessPolicy
-    """Resolves instance-wide library creation permission."""
-    libraries: NewLibraries
-    """Where new libraries go."""
-    enqueue_job: EnqueueJob
-    """Queues the import."""
-    vault: CredentialVault
-    """Where the credential is kept."""
-    tree: RepositoryTree | None = None
-    """Reads the root ``context7.json``; None: there is none."""
-
-    async def __call__(self, command: AddLibraryCommand) -> AddedLibrary:
-        """Check everything that can be checked first, then store the library and queue its import.
-
-        Sent without paths, the library takes those of the root ``context7.json`` at the pinned
-        commit (LIB-06), unless ``context7_paths`` is false; paths a user sends win. A chunking
-        sent is stored with the library, so its first import already uses it. Without paths,
-        ``PreviewBusyError`` (429) when
-        the file cannot be read because every preview slot stays busy, before anything is
-        stored: changing the paths later re-processes every version, so guessing "every file"
-        is no harmless default. The file's title, description and rules are applied by the
-        import, which reads it again with the README.
-        The credential, if any, is stored (encrypted) before the import is queued, because the
-        import reads it. If that or queueing fails, the new library and its credential are
-        removed again, so a retry is not met with a 409.
-
-        Args:
-            command: The repository, the ref, the paths and the settings of the new library.
-
-        Returns:
-            The new library, its pinned ref, its queued import and its ``context7.json``.
-
-        Raises:
-            LibraryIdTakenError: A library already has the ID.
-            LibraryCreationDeniedError: The caller lacks instance creation permission.
-        """
-        repository = RepositoryUrl.parse(command.url)
-        if not await self.access.can_create(command.library_id or repository.library_id):
-            raise LibraryCreationDeniedError
-        credential = checked_credential(command.credential, repository)
-        selection = PathSelection.of(command.include_paths, command.exclude_paths)
-        tag_rules = TagRule.many([(r.pattern, r.tag) for r in command.tag_rules])
-        chunking = chunking_of(command.chunking)
-        library_id = ProposedId(command.library_id or repository.library_id)
-        if await self.library_ids.is_taken(library_id):
-            raise LibraryIdTakenError(library_id)
-        refs = await self.remote.list_refs(repository, credential=credential)
-        resolved = resolve_ref(refs, command.ref)
-        # Without paths the file decides them for good: a busy slot is a 429, not "every file".
-        prefill = command.context7_paths is not False and not (
-            selection.include or selection.exclude
-        )
-        context7 = await fetch_context7(
-            self.tree, repository, resolved, credential, busy_raises=prefill
-        )
-        if prefill:
-            selection = prefilled(selection, context7)
-        created = await self.libraries.add(
-            NewLibrary(
-                library_id=library_id,
-                title=library_id.rsplit("/", 1)[-1],
-                source_url=repository.url,
-                host=repository.host_kind,
-                default_branch=refs.default_branch,
-                selection=selection,
-                tag_rules=tag_rules,
-                chunking=chunking,
-            )
-        )
-        try:
-            await store_credential(
-                self.vault, self.access, created, repository.credential_scope, credential
-            )
-            job = await enqueue_import(self.enqueue_job, created, resolved)
-        except BaseException:
-            for undo in (self.vault.delete, self.libraries.discard):
-                try:
-                    await undo(created)
-                except Exception:
-                    log.exception(
-                        "could not remove library %s after its import failed to queue", created
-                    )
-            raise
-        return AddedLibrary.of(created, resolved, job).model_copy(
-            update={
-                "include_paths": list(selection.include),
-                "exclude_paths": list(selection.exclude),
-                "context7": context7_out(context7),
-                "context7_warning": context7.warning,
-            }
-        )
-
-
-async def store_credential(
-    vault: CredentialVault,
-    access: AccessPolicy,
-    library: str,
-    scope: str,
-    credential: Credential | None,
-) -> None:
-    """Store a new library's credential, or forget one an earlier library of its ID left.
-
-    Identity hears that the library is private before the credential lands, so no role rule
-    for every library reaches it meanwhile.
-
-    Args:
-        vault: Where credentials are kept.
-        access: Library roles, told whether the library is private.
-        library: The library ID.
-        scope: Where the credential may be offered.
-        credential: The token or deploy key; ``None`` for a public repository.
-    """
-    if credential is None:
-        await vault.delete(library)
-        await access.set_private(library, private=False)
-        return
-    await access.set_private(library, private=True)
-    await vault.save(library, scope, credential)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1365,20 +1054,6 @@ async def _same[T](value: T) -> T:
     return value
 
 
-def full_refs(kind: RefKind, name: str) -> list[str]:
-    """Name the full ref a server may be asked for instead of a bare SHA.
-
-    Args:
-        kind: What the ref is.
-        name: The ref's name.
-
-    Returns:
-        ``refs/tags/<name>`` or ``refs/heads/<name>``; nothing for a commit.
-    """
-    prefix = {RefKind.TAG: "refs/tags/", RefKind.BRANCH: "refs/heads/"}.get(kind)
-    return [] if prefix is None else [prefix + name]
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _BatchInput:
     """What one parse-and-chunk step needs, all of it fixed by the steps before it."""
@@ -1502,79 +1177,6 @@ def _context7(folder: Path) -> Context7Read:
     except Exception:
         log.exception("could not read the context7.json of a checkout")
         return Context7Read(warning=str(InvalidContext7Error("it could not be read")))
-
-
-async def fetch_context7(
-    tree: RepositoryTree | None,
-    repository: RepositoryUrl,
-    resolved: ResolvedRef,
-    credential: Credential | None,
-    *,
-    busy_raises: bool = False,
-) -> Context7Read:
-    """Read only the root ``context7.json`` of the pinned commit; raises only when told to.
-
-    The file is a pre-fill: whatever goes wrong (the remote, every preview slot busy for longer
-    than a preview waits, the disk) is a warning and adding or previewing goes on without it,
-    except that ``busy_raises`` lets ``PreviewBusyError`` through. Without a tree (a module
-    built with no git) there is no file.
-
-    Args:
-        tree: Reads the file; None: there is none.
-        repository: The repository.
-        resolved: The pinned ref.
-        credential: The library's credential, if any.
-        busy_raises: Let ``PreviewBusyError`` through instead of a warning.
-
-    Returns:
-        The parsed file, or why it is ignored.
-
-    Raises:
-        PreviewBusyError: No preview slot was free in time, with ``busy_raises``.
-    """
-    if tree is None:
-        return Context7Read()
-    try:
-        found = await tree.read_file(
-            repository,
-            resolved.commit_sha,
-            CONTEXT7_FILE,
-            max_bytes=CONTEXT7_MAX_BYTES,
-            refs=full_refs(resolved.kind, resolved.name),
-            credential=credential,
-        )
-    except PreviewBusyError:
-        if busy_raises:
-            raise
-        reason = "it was not read, every preview slot is busy; try again shortly"
-    except DomainError as error:
-        log.warning("could not fetch context7.json: %s", type(error).__name__)
-        reason = f"it could not be fetched: {error}"
-    except Exception:
-        log.exception("could not read context7.json")
-        reason = "it could not be read"
-    else:
-        return _context7_of(found)
-    return Context7Read(warning=str(InvalidContext7Error(reason)))
-
-
-def _context7_of(found: FetchedFile) -> Context7Read:
-    """Parse a fetched ``context7.json``.
-
-    Args:
-        found: What the tree read.
-
-    Returns:
-        The parsed file, or why it is ignored; nothing when the commit has none.
-    """
-    if found.problem is not None:
-        return Context7Read(warning=str(InvalidContext7Error(found.problem)))
-    if found.data is None:
-        return Context7Read()
-    try:
-        return Context7Read(config=parse_context7(found.data))
-    except InvalidContext7Error as error:
-        return Context7Read(warning=str(error))
 
 
 def _markup_name(path: str) -> Literal["reStructuredText", "AsciiDoc"]:
