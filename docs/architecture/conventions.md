@@ -138,12 +138,15 @@ bridge directions and optional backend factories. Run
   for two or more fields. A positional pair such as `tuple[bytes, bytes]` can silently swap
   the two keys. The report counts each returned tuple display of two or more items, including
   one bound to a local name above the return, or one fixed-size annotation when a builder
-  forwards the result. It follows type aliases, nullable types, `Annotated` and awaitables.
-  A display counts under `tuple[T, ...]` too, because two keys of one type fit that annotation.
-  A forwarded `tuple[T, ...]`, a display with a starred item and a display returned under
-  `Sequence`, `Iterable` or another abstract collection remain collections. `DICTATED_RESULTS`
-  in `archcheck/constants/_results.py` exempts a builder whose result a framework or `except`
-  dictates. The docstring of `archcheck/builders/_tuples.py` lists what the rule misses.
+  forwards the result. It follows type aliases, `NewType`, nullable types, `Annotated` and
+  awaitables. A slice of a display (`(a, b)[::-1]`), a sum of displays (`(a,) + (b,)`) and
+  `tuple(...)` or `builtins.tuple(...)` of one count as the display. A display counts under
+  `tuple[T, ...]` too, because two keys of one type fit that annotation. A forwarded
+  `tuple[T, ...]`, a display with a starred item and a display returned under `Sequence`,
+  `Iterable` or another abstract collection remain collections. `DICTATED_RESULTS` in
+  `archcheck/constants/_results.py` exempts a builder whose result a framework or `except`
+  dictates; a test pins its entries and fails when one no longer names a function. The
+  docstring of `archcheck/builders/_tuples.py` lists what the rule misses.
 - **Closed value sets.** When a value has a closed set of allowed values, its type says so: an
   `enum.StrEnum`, or a `Literal` for a set local to one function or module. The report flags
   text (`str`, `str | None`, a collection of `str`, or an alias or `NewType` of `str`) whose
