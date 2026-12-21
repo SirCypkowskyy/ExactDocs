@@ -7,12 +7,9 @@ from datetime import datetime
 from exactdocs.retrieval.constants._spending import (
     MICROS_PER_USD,
     SPEND_INSTANCE_ID,
-    SPEND_SCOPE_EMBEDDING,
-    SPEND_SCOPE_INSTANCE,
-    SPEND_SCOPE_LIBRARY,
-    SPEND_SCOPE_USER,
     TOKENS_PER_MILLION,
 )
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models._spend._budgets import Budgets
 
 
@@ -67,7 +64,7 @@ class AiCaller:
     """Further libraries the call reads and counts to (an agentic answer over several, #428):
     each is charged the whole call, so each library's budget bounds it."""
 
-    def scopes(self) -> tuple[tuple[str, str], ...]:
+    def scopes(self) -> tuple[tuple[SpendScope, str], ...]:
         """Name the ledger scopes an LLM or a rerank call counts to.
 
         Returns:
@@ -76,23 +73,23 @@ class AiCaller:
         """
         libraries = dict.fromkeys([self.library, *self.also])
         scopes = [
-            (SPEND_SCOPE_INSTANCE, SPEND_INSTANCE_ID),
-            *((SPEND_SCOPE_LIBRARY, library) for library in libraries),
+            (SpendScope.INSTANCE, SPEND_INSTANCE_ID),
+            *((SpendScope.LIBRARY, library) for library in libraries),
         ]
         if self.user is not None:
-            scopes.append((SPEND_SCOPE_USER, self.user))
+            scopes.append((SpendScope.USER, self.user))
         return tuple(scopes)
 
-    def embedding_scopes(self) -> tuple[tuple[str, str], ...]:
+    def embedding_scopes(self) -> tuple[tuple[SpendScope, str], ...]:
         """Name the ledger scopes an embedding batch counts to (never a user's).
 
         Returns:
             (kind, ID) of the embedding budget, the instance and the library.
         """
         return (
-            (SPEND_SCOPE_EMBEDDING, SPEND_INSTANCE_ID),
-            (SPEND_SCOPE_INSTANCE, SPEND_INSTANCE_ID),
-            (SPEND_SCOPE_LIBRARY, self.library),
+            (SpendScope.EMBEDDING, SPEND_INSTANCE_ID),
+            (SpendScope.INSTANCE, SPEND_INSTANCE_ID),
+            (SpendScope.LIBRARY, self.library),
         )
 
     @property

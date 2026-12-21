@@ -1,5 +1,7 @@
 """The ingestion domain's closed value sets: what a job does, what a ref is, how git reaches it.
 
+``JobState`` says where a job is in its life; ``errors`` reads it too, so it sits here.
+
 ``RefKind`` and ``VersionOrigin`` (who asked for a version) keep the module ``models`` gave them:
 stored jobs and their OpenAPI keys name it there.
 """
@@ -29,6 +31,17 @@ class JobKind(StrEnum):
     PUSH = "push"
     """Syncs one pushed branch, or auto-imports after one pushed tag, when a forge's webhook said
     so."""
+
+
+class JobState(StrEnum):
+    """Where a job is in its life. Only ``queued`` and ``running`` jobs are unfinished."""
+
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    """A person cancelled it: before it started, or it stopped at its next step boundary."""
 
 
 class RefKind(StrEnum):

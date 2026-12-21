@@ -16,7 +16,7 @@ from exactdocs.ingestion.adapters.driven.memory import (
     InMemoryJobRepository,
 )
 from exactdocs.ingestion.adapters.driven.readme import MarkdownReadmeParser
-from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.kinds import JobKind, JobState
 from exactdocs.ingestion.models import (
     ArticleChunk,
     ArticleTags,
@@ -27,7 +27,6 @@ from exactdocs.ingestion.models import (
     ImportSource,
     Job,
     JobId,
-    JobState,
     ParsedArticle,
     PathSelection,
     ProblemCode,

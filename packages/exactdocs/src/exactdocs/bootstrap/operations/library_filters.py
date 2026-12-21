@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from exactdocs.catalog.dtos import LibraryList, ListLibrariesQuery
 from exactdocs.catalog.ports.driving import ListLibraries
 from exactdocs.ingestion.dtos import SyncStatesQuery
-from exactdocs.ingestion.models import JobState
+from exactdocs.ingestion.kinds import JobState
 from exactdocs.ingestion.ports.driving import ListLibrariesInSyncStates
 from exactdocs.retrieval.ports.driven import LibraryModes
 

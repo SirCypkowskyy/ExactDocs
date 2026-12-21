@@ -26,7 +26,7 @@ from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker, Slot
 from exactdocs.ingestion.constants import QUEUE, SCHEDULE, STEPS_VERSION, WORKFLOW
 from exactdocs.ingestion.dtos import EnqueueJobCommand, GetJobQuery, ScheduledChecks
 from exactdocs.ingestion.errors import RepositoryTooLargeError
-from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.kinds import JobKind, JobState
 from exactdocs.ingestion.models import (
     ArticleChunk,
     ChunkHeading,
@@ -43,7 +43,6 @@ from exactdocs.ingestion.models import (
     ImportedTags,
     Job,
     JobId,
-    JobState,
     PathSelection,
     PreviousVersion,
     ProblemCode,

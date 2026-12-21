@@ -32,7 +32,7 @@ from exactdocs.ingestion.dtos import (
     UpdateLibrarySettingsCommand,
 )
 from exactdocs.ingestion.errors import NoArticlesError, UnknownRefError
-from exactdocs.ingestion.models import JobState
+from exactdocs.ingestion.kinds import JobState
 from exactdocs_kernel import ValidationError
 
 LIBRARY = "/keycloak/keycloak"

@@ -27,6 +27,7 @@ from exactdocs.bootstrap.settings import AiSettings
 from exactdocs.retrieval.adapters.driven.memory import HashEmbeddingModels
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
 from exactdocs.retrieval.errors import ProviderUnsupportedError
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import (
     ModelCheck,
     ModelRole,
@@ -176,7 +177,7 @@ def use_up_the_daily_budget(context: Context) -> None:
     """
     now = datetime.now(UTC)
     entry = SpendEntry(
-        scope_kind="instance",
+        scope_kind=SpendScope.INSTANCE,
         scope_id="",
         window=SpendWindow.DAY,
         window_start=SpendWindow.DAY.start(now),

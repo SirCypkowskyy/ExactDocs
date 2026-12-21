@@ -21,8 +21,8 @@ from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository, jobs
 from exactdocs.ingestion.constants import ABOVE_EVERY_JOB_ID
 from exactdocs.ingestion.errors import PushQueuedError, VersionImportingError
-from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.models import Job, JobFilter, JobId, JobState, ProblemCode, RefKind
+from exactdocs.ingestion.kinds import JobKind, JobState
+from exactdocs.ingestion.models import Job, JobFilter, JobId, ProblemCode, RefKind
 from exactdocs.ingestion.ports import JobRepository
 from exactdocs.ingestion.use_cases import RecoverJobsUseCase
 from exactdocs_kernel import Sort, SystemClock

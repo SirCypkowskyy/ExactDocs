@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 
 from exactdocs.retrieval.constants._modes import RRF_DEPTH
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import (
     AiCaller,
     FallbackReason,
@@ -19,7 +20,7 @@ from exactdocs.retrieval.ports.driven import ChunkRepository
 from exactdocs.retrieval.use_cases._results import leading_hit
 
 
-def query_embedding_scopes(request: PipelineRequest) -> tuple[tuple[str, str], ...]:
+def query_embedding_scopes(request: PipelineRequest) -> tuple[tuple[SpendScope, str], ...]:
     """Name the ledger scopes a search's query embedding counts to.
 
     An embedding (the embedding budget's scope) made for a search (the instance's, the library's

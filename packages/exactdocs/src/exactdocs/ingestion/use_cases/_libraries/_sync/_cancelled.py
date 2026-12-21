@@ -2,8 +2,8 @@
 
 from collections.abc import Mapping
 
-from exactdocs.ingestion.kinds import IMPORT_KINDS
-from exactdocs.ingestion.models import Job, JobState, RefKind
+from exactdocs.ingestion.kinds import IMPORT_KINDS, JobState
+from exactdocs.ingestion.models import Job, RefKind
 
 
 def cancelled_tips(

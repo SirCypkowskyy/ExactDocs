@@ -2,8 +2,8 @@
 
 from collections.abc import Sequence
 
-from exactdocs.ingestion.kinds import CHANGE_JOBS, JobKind
-from exactdocs.ingestion.models import Job, JobState, SettingsChange
+from exactdocs.ingestion.kinds import CHANGE_JOBS, JobKind, JobState
+from exactdocs.ingestion.models import Job, SettingsChange
 
 
 def job_changes() -> dict[JobKind, SettingsChange]:

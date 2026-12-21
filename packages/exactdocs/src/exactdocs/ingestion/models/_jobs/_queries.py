@@ -3,8 +3,7 @@
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from exactdocs.ingestion.kinds import VersionOrigin
-from exactdocs.ingestion.models._jobs._fields import JobState
+from exactdocs.ingestion.kinds import JobState, VersionOrigin
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

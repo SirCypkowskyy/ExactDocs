@@ -11,7 +11,7 @@ from exactdocs.ingestion.errors import (
     PushQueuedError,
     VersionImportingError,
 )
-from exactdocs.ingestion.kinds import IMPORT_KINDS, JobKind
+from exactdocs.ingestion.kinds import IMPORT_KINDS, JobKind, JobState
 from exactdocs.ingestion.models import (
     ArticleChunk,
     AutoSync,
@@ -26,7 +26,6 @@ from exactdocs.ingestion.models import (
     JobDayCount,
     JobFilter,
     JobId,
-    JobState,
     Removed,
     StoredTags,
     Webhook,

@@ -129,7 +129,6 @@ from exactdocs.retrieval.dtos._spending import (
     SpendHistoryEntryOut,
     SpendHistoryOut,
     SpendHistoryQuery,
-    SpendScope,
     SpentOut,
 )
 
@@ -239,7 +238,6 @@ __all__ = [
     "SpendHistoryEntryOut",
     "SpendHistoryOut",
     "SpendHistoryQuery",
-    "SpendScope",
     "SpentOut",
     "Tag",
     "UnembeddedVersionsOut",
