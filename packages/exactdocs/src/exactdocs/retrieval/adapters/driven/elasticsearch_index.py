@@ -11,6 +11,7 @@ custom CA (``ca_certs``). Imported only when ``EXACTDOCS_SEARCH_BACKEND`` or
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, replace
+from http import HTTPMethod
 from typing import Any
 
 from elastic_transport import HttpxAsyncHttpNode
@@ -44,7 +45,7 @@ class _Client:
 
     async def request(
         self,
-        method: str,
+        method: HTTPMethod,
         path: str,
         *,
         body: object = None,

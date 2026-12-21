@@ -2,7 +2,7 @@
 
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
-from http import HTTPStatus
+from http import HTTPMethod, HTTPStatus
 
 from exactdocs.retrieval.adapters.driven.elastic_index._cluster import Cluster
 from exactdocs.retrieval.adapters.driven.elastic_index._requests import doc_id, document, text_query
@@ -124,7 +124,7 @@ class ElasticSearchBackend:
             "aggs": {"versions": {"terms": {"field": "manifest_id", "size": len(wanted)}}},
         }
         answer = await self.cluster.send(
-            "POST", f"/{self.index}/_search", body=body, allow=(HTTPStatus.NOT_FOUND,)
+            HTTPMethod.POST, f"/{self.index}/_search", body=body, allow=(HTTPStatus.NOT_FOUND,)
         )
         buckets = answer.body.get("aggregations", {}).get("versions", {}).get("buckets", [])
         return {b["key"]: int(b["doc_count"]) for b in buckets if b["doc_count"]}
