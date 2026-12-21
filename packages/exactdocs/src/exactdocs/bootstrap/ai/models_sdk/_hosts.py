@@ -1,6 +1,7 @@
 """The URL a profile's calls go to: its own ``base_url``, or the one its kind and identity give."""
 
 import re
+from typing import Literal
 
 import httpx2
 
@@ -87,7 +88,12 @@ def _vertex_base_url(profile: ProviderProfile, *, express: bool) -> str:
     return _official_url(profile, host, "/", VERTEX_HOST)
 
 
-def _official_url(profile: ProviderProfile, host: str, path: str, official: re.Pattern[str]) -> str:
+def _official_url(
+    profile: ProviderProfile,
+    host: str,
+    path: Literal["", "/", "/anthropic/"],
+    official: re.Pattern[str],
+) -> str:
     """Build a derived endpoint with a URL constructor, then check it is the provider's own.
 
     ``resource`` and ``location`` are single DNS labels already (``ProviderProfile``); this is
@@ -100,7 +106,7 @@ def _official_url(profile: ProviderProfile, host: str, path: str, official: re.P
     Args:
         profile: The profile.
         host: The host, built from the profile's fields.
-        path: The path (``/`` or ``""``).
+        path: The path (``/``, ``/anthropic/`` or ``""``).
         official: The provider's host form (``AZURE_OPENAI_HOST``, ``FOUNDRY_HOST``, ...).
 
     Returns:

@@ -49,7 +49,6 @@ packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	extra-class	ConfiguredAi
 packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	module-size	lines	429
 packages/exactdocs/src/exactdocs/bootstrap/ai/models.py	single-importer	configured_ai	1
 packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk/_checks.py	builder-tuple	check_embedding	1	packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk/_hosts.py	documented-enum	_official_url.path	1	packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	module-family	catalog_*	9
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	module-family	retrieval_*	2
 packages/exactdocs/src/exactdocs/bootstrap/bridges/_ingestion/__init__.py	package-width	modules	6
