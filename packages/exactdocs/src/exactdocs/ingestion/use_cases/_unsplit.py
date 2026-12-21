@@ -193,7 +193,7 @@ log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Stamp:
+class Stamp:
     """Who the jobs of one request are queued by."""
 
     origin: VersionOrigin
@@ -480,7 +480,7 @@ async def _store_credential(
     await vault.save(library, scope, credential)
 
 
-def _cancelled_tips(
+def cancelled_tips(
     newest: Mapping[str, Job], tips: Mapping[tuple[RefKind, str], str]
 ) -> dict[str, Job]:
     """Return the branches whose newest job is a sync a person cancelled at the tip they name now.
@@ -564,9 +564,9 @@ class SyncLibraryUseCase:
         """
         await require_role(self.access, command.library, Access.CONTRIBUTE)
         stamp = (
-            _Stamp(origin=VersionOrigin.AUTO, created_by=None)
+            Stamp(origin=VersionOrigin.AUTO, created_by=None)
             if scheduled or origin is VersionOrigin.AUTO
-            else _Stamp(origin=VersionOrigin.MANUAL, created_by=await self.requester())
+            else Stamp(origin=VersionOrigin.MANUAL, created_by=await self.requester())
         )
         return await self._run(command, refs=refs, scheduled=scheduled, stamp=stamp)
 
@@ -576,7 +576,7 @@ class SyncLibraryUseCase:
         *,
         refs: RemoteRefs | None,
         scheduled: bool,
-        stamp: _Stamp,
+        stamp: Stamp,
     ) -> SyncedLibrary:
         """Sync the library, as ``__call__`` says, once the caller may.
 
@@ -630,7 +630,7 @@ class SyncLibraryUseCase:
             tips = {(t.kind, t.name): t.commit_sha for t in ref_tips(refs)}
         # The busy check is repeated, atomically, by ``enqueue_job`` (the repository).
         if scheduled:  # a sync a person cancelled is not re-queued at the same tip
-            busy = {**_cancelled_tips(newest, tips), **busy}
+            busy = {**cancelled_tips(newest, tips), **busy}
         synced = [await self._sync(library, v, tips, busy, newest, stamp) for v in versions]
         importing = [v for v in synced if v.status is SyncStatus.IMPORTING]
         if importing and not any(v.status is SyncStatus.QUEUED for v in synced):
@@ -644,7 +644,7 @@ class SyncLibraryUseCase:
         tips: Mapping[tuple[RefKind, str], str],
         busy: Mapping[str, Job],
         newest: Mapping[str, Job],
-        stamp: _Stamp,
+        stamp: Stamp,
     ) -> SyncedVersion:
         """Check one version against the remote's tips.
 
@@ -729,7 +729,7 @@ class SyncLibraryUseCase:
         return await self._moved(library, current, tip, outcome, stamp)
 
     async def _confirm(
-        self, library: str, current: ImportedRef, tip: str, last: Job | None, stamp: _Stamp
+        self, library: str, current: ImportedRef, tip: str, last: Job | None, stamp: Stamp
     ) -> str | None:
         """Record a succeeded no-op job when the version last failed: its error is over.
 
@@ -756,7 +756,7 @@ class SyncLibraryUseCase:
         current: ImportedRef,
         tip: str,
         outcome: Callable[[SyncStatus, str, str | None], SyncedVersion],
-        stamp: _Stamp,
+        stamp: Stamp,
     ) -> SyncedVersion:
         """Queue the import of a branch that moved.
 
@@ -797,7 +797,7 @@ class SyncLibraryUseCase:
         library: str,
         current: ImportedRef,
         now: datetime,
-        stamp: _Stamp,
+        stamp: Stamp,
         *,
         commit_sha: str | None = None,
     ) -> Job:
@@ -832,7 +832,7 @@ class SyncLibraryUseCase:
         reason: str,
         code: str,
         last: Job | None,
-        stamp: _Stamp,
+        stamp: Stamp,
     ) -> Job:
         """Record a failed job, unless the version's newest job already says the same.
 
