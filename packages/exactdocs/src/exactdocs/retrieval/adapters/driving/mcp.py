@@ -54,6 +54,7 @@ from exactdocs.retrieval.dtos import (
     ChunkOut,
     QueryDocsQuery,
     ReadChunkQuery,
+    RequestedMode,
     ResolveLibraryIdQuery,
     RetrievalOut,
     SearchAllQuery,
@@ -464,11 +465,8 @@ def register_tools(
         limit: SearchLimit | None = None,
         path_prefix: PathPrefix = "",
         mode: Annotated[
-            str | None,
-            Field(
-                max_length=MAX_NAME,
-                description=mode_description([RetrievalMode.BM25]),  # see ModesOnOffer
-            ),
+            RequestedMode | None,
+            Field(description=mode_description([RetrievalMode.BM25])),  # see ModesOnOffer
         ] = None,
         detail: Annotated[
             Detail,

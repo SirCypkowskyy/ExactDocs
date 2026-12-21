@@ -14,6 +14,7 @@ from typing import Self
 
 import pytest
 
+from exactdocs.ingestion import ImportLimits, TagLocks, import_job
 from exactdocs.ingestion.adapters.driven.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.memory import (
@@ -80,7 +81,6 @@ from exactdocs.ingestion.models import (
     instruction_candidates,
     parse_article,
 )
-from exactdocs.ingestion.module import TagLocks, import_job
 from exactdocs.ingestion.ports import (
     GuidancePolicy,
     LibraryLogos,
@@ -96,6 +96,9 @@ from exactdocs.ingestion.use_cases import (
     Skip,
 )
 from exactdocs.ingestion.use_cases._imports._images import ImageBudget
+from exactdocs.ingestion.use_cases._imports._parsing import _articles as parsing_code
+from exactdocs.ingestion.use_cases._imports._reading._files import decode_text
+from exactdocs.ingestion.use_cases._jobs._execution import _progress as progress_code
 from exactdocs_kernel import SystemClock
 
 # The module that holds the import's code and helpers, wherever #885 cuts it to.
@@ -451,12 +454,14 @@ def build_world(
         versions=catalog,
         index=chunks,
         vault=vault,
-        max_article_bytes=max_bytes,
-        max_import_bytes=max_import_bytes,
+        limits=ImportLimits(
+            max_article_bytes=max_bytes,
+            max_import_bytes=max_import_bytes,
+            max_image_bytes=max_image_bytes,
+            max_images_bytes=max_images_bytes,
+        ),
         renames=renames,
         stored=stored,
-        max_image_bytes=max_image_bytes,
-        max_images_bytes=max_images_bytes,
         tag_locks=TagLocks(),
         imported_tags=NoStoredTags(),
         copier=NoCopier(),
@@ -928,14 +933,14 @@ async def test_every_path_of_a_blob_the_chunker_cannot_cut_is_listed(tmp_path: P
 async def test_a_file_that_cannot_be_parsed_is_skipped_and_the_rest_imported(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    real = import_code.parse_article
+    real = parsing_code.parse_article
 
     def parse(path: str, text: str) -> ParsedArticle:
         if path == "docs/bad.md":
             raise RecursionError
         return real(path, text)
 
-    monkeypatch.setattr(import_code, "parse_article", parse)
+    monkeypatch.setattr(parsing_code, "parse_article", parse)
     world = build_world(tmp_path, {"docs/bad.md": b"# Bad\n", "docs/install.md": INSTALL.encode()})
 
     await world.run(make_job(), world.progress)
@@ -1134,7 +1139,7 @@ class CountingJobs:
 
 async def test_progress_is_stored_now_and_then_not_for_every_file() -> None:
     jobs = CountingJobs()
-    progress = vars(import_code)["_Progress"](jobs=jobs, job=make_job())
+    progress = vars(progress_code)["Progress"](jobs=jobs, job=make_job())
 
     await progress.report(done=0, total=1000)
     for done in range(1, 1001):
@@ -1206,7 +1211,7 @@ async def test_front_matter_problems_are_listed_per_file_and_the_article_is_impo
     ],
 )
 def test_decode(data: bytes, expected: str | ProblemCode) -> None:
-    result = vars(import_code)["_decode"](data)
+    result = decode_text(data)
     if isinstance(expected, ProblemCode):
         assert isinstance(result, Skip)
         assert result.code == expected
@@ -1912,7 +1917,7 @@ def _counting_parses(monkeypatch: pytest.MonkeyPatch) -> list[str]:
         parsed.append(path)
         return parse_article(path, source)
 
-    monkeypatch.setattr(import_code, "parse_article", counting)
+    monkeypatch.setattr(parsing_code, "parse_article", counting)
     return parsed
 
 
