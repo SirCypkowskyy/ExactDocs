@@ -12,8 +12,6 @@ MAX_FLOAT32: Final[float] = 3.4028234663852886e38
 """The largest value a vector may hold: stores keep vectors as 32-bit floats."""
 SQLITE_VEC_MODULE: Final[str] = "sqlite_vec"
 """The Python package of sqlite-vec (``[ai]`` extra), imported only to find its extension."""
-SQLITE_VEC_EXTENSION: Final[str] = "sqlite-vec"
-"""What the SQLite vector store needs to search, as `/api/health` names it when it is missing."""
 VECTOR_TABLE_PREFIX: Final[str] = "retrieval_vec_"
 """Each embedding space keeps its vectors in ``retrieval_vec_<space ID>``."""
 VECTOR_MMAP_BYTES: Final[int] = 1 << 30
@@ -68,8 +66,6 @@ _LIBSQL_VECTOR_NEAREST: Final[str] = _VECTOR_NEAREST.replace(
 same little-endian float32 BLOBs, instead of sqlite-vec's (a libSQL server loads no extension)."""
 _LIBSQL_VECTOR_PROBE: Final[str] = "SELECT vector_distance_cos(vector32('[1]'), vector32('[1]'))"
 """Answers on a libSQL database, fails on SQLite: whether the vector store can search there."""
-LIBSQL_VECTORS: Final[str] = "libSQL vectors"
-"""What the vector store needs to search on a libSQL database, as `/api/health` names it."""
 _VECTOR_COVERAGE: Final[str] = (
     "SELECT count(*) AS chunks, count(v.chunk_key) AS embedded"
     + _VECTOR_JOIN
@@ -131,10 +127,6 @@ _VECTOR_PENDING_ARTICLES: Final[str] = (
 """The pending chunks per article, each chunk under its first manifest and path (for titles)."""
 _VECTOR_ABSENT: Final[str] = "AND c.id NOT IN (SELECT chunk_key FROM {table})"
 """Narrows ``_VECTOR_PENDING`` to chunks without a vector in one space's table."""
-PGVECTOR_EXTENSION: Final[str] = "vector"
-"""pgvector's PostgreSQL extension. The store creates it (``CREATE EXTENSION IF NOT EXISTS``)
-the first time it is needed, when it is not in the database yet; `/api/health` names it when it
-cannot."""
 PGVECTOR_MODULE: Final[str] = "pgvector.sqlalchemy"
 """The SQLAlchemy type of pgvector's Python package (``[ai]`` extra), imported only by a store
 that is used (an embedding model is configured)."""
