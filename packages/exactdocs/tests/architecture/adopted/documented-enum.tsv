@@ -1,4 +1,3 @@
-packages/exactdocs/src/exactdocs/bootstrap/ai/models_sdk.py	documented-enum	_official_url.path	1
 packages/exactdocs/src/exactdocs/bootstrap/settings.py	documented-enum	_preset.kind	1
 packages/exactdocs/src/exactdocs/catalog/adapters/driven/sqlite.py	documented-enum	_tag_condition.dialect	1
 packages/exactdocs/src/exactdocs/catalog/use_cases.py	documented-enum	_entry_value.field	1

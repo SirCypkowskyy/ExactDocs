@@ -7,16 +7,14 @@ touches the filesystem or evaluates content. ``.mdx`` is plain Markdown: JSX, ``
 The models not cut into topic modules yet, behind the package's re-exports (#886 cuts them).
 """
 
-import base64
 import hashlib
 import hmac
-import ipaddress
 import json
 import math
 import re
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from enum import StrEnum
 from fnmatch import fnmatchcase
 from html import escape
@@ -24,7 +22,7 @@ from io import BytesIO
 from itertools import pairwise
 from operator import itemgetter
 from pathlib import PurePosixPath
-from typing import Any, NewType, NoReturn, Self
+from typing import Any, NoReturn, Self
 from urllib.parse import unquote, urlsplit
 from xml.parsers import expat
 
@@ -39,12 +37,10 @@ from exactdocs.ingestion.constants import (
     DEFAULT_CHUNKER,
     DEFAULT_INTERVAL_MINUTES,
     DEFAULT_KEEP_LAST,
-    FLAT_HOSTS,
     GITHUB_SIGNATURE_HEADER,
     GLOB_CHARS,
     HEADS,
     INSTRUCTION_FILE_NAMES,
-    KNOWN_HOSTS,
     LOGO_FILES,
     LOGO_TYPES,
     MAX_CHECK_ERROR,
@@ -55,8 +51,6 @@ from exactdocs.ingestion.constants import (
     MAX_IMAGES_PER_ARTICLE,
     MAX_INSTRUCTION_DIRS,
     MAX_INTERVAL_MINUTES,
-    MAX_JOB_NOTES,
-    MAX_JOB_PROBLEMS,
     MAX_KEEP_LAST,
     MAX_LOGO_BYTES,
     MAX_LOGO_PIXELS,
@@ -71,9 +65,7 @@ from exactdocs.ingestion.constants import (
     MERGED_HEADINGS_VERSION,
     MIN_INTERVAL_MINUTES,
     MIN_LOGO_SIDE,
-    OPENSSH_MAGIC,
     PARSER_VERSION,
-    PEELED,
     README_DESCRIPTION_MAX,
     README_TITLE_MAX,
     RESTRUCTUREDTEXT_SUFFIXES,
@@ -84,25 +76,17 @@ from exactdocs.ingestion.constants import (
 from exactdocs.ingestion.constants._chunker import _ADMONITION_MARKER, _CODE_INDENT
 from exactdocs.ingestion.constants._models import (
     _ALWAYS_INVISIBLE,
-    _BAD_REF_CHARS,
     _FRONT_MATTER,
-    _GIT_SUFFIX,
     _GITHUB_RAW_HOSTS,
-    _HOST,
-    _ID_SEGMENTS,
     _JPEG_FRAMES,
     _JPEG_LENGTH_FIELD,
     _JPEG_MARKER,
     _JPEG_SIZE_SEGMENT,
     _JPEG_STANDALONE,
     _JPEG_STOP,
-    _LOOPBACK,
     _MARKDOWN_INCLUDE,
-    _MAX_BRANCH,
     _MAX_IMAGE_DEPTH,
-    _MAX_KEY,
     _MAX_RAW_TAGS,
-    _MAX_TOKEN,
     _NO_ALIASES,
     _NUMERIC_REF,
     _ORDER_WIDTH,
@@ -110,35 +94,23 @@ from exactdocs.ingestion.constants._models import (
     _PNG_SIGNATURE,
     _SCHEME,
     _SCP_LIKE,
-    _SHA_PREFIX,
-    _SSH_USER,
     _STRAY_JOINER,
     _SVG_ELEMENTS,
     _SVG_NAMESPACE,
-    _TOKEN_USER,
     _UNSAFE_CSS,
-    _UNSAFE_ID_CHARS,
     _VP8L_SIGNATURE,
     _WEBP_HEADER,
     _XLINK_NAMESPACE,
     _XML_NAMESPACE,
 )
 from exactdocs.ingestion.errors import (
-    AmbiguousRefError,
-    CredentialProblem,
     InvalidAutoSyncError,
     InvalidContext7Error,
-    InvalidCredentialError,
     InvalidPathPatternError,
-    InvalidProgressError,
-    InvalidRepositoryUrlError,
     InvalidWebhookPayloadError,
-    JobFinishedError,
     MissingDeliveryIdError,
-    UnknownRefError,
-    UrlProblem,
 )
-from exactdocs.ingestion.kinds import GitTransport, JobKind, RefKind, VersionOrigin
+from exactdocs.ingestion.kinds import RefKind, VersionOrigin
 from exactdocs.ingestion.models._articles._images import ImportedImage, sniff_image
 from exactdocs.ingestion.models._articles._imported import ImportedArticle
 from exactdocs.ingestion.models._articles._instructions import (
@@ -150,9 +122,11 @@ from exactdocs.ingestion.models._articles._tags import (
     TagRule,
     imported_tags,
 )
-from exactdocs.ingestion.models._jobs._problems import FileProblem, ProblemCode
+from exactdocs.ingestion.models._jobs._problems import ProblemCode
 from exactdocs.ingestion.models._sources._chunking import ChunkingConfig
 from exactdocs.ingestion.models._sources._context7 import Context7Config, PreviousVersion
+from exactdocs.ingestion.models._sources._git._refs import ResolvedRef, branch_name
+from exactdocs.ingestion.models._sources._git._urls import ProposedId, RepositoryHost, RepositoryUrl
 from exactdocs.ingestion.models._sources._selection import PathSelection
 from exactdocs.ingestion.models._sources._versions import ImportedRef
 from exactdocs_kernel import MAX_TAGS, normalize_tag
@@ -684,798 +658,6 @@ def converted_key(path: str, source: str, read: Sequence[tuple[str, str]], conve
     return digest.hexdigest()
 
 
-# ---------------------------------------------------------------- jobs
-
-JobId = NewType("JobId", str)
-
-
-class JobState(StrEnum):
-    """Where a job is in its life. Only ``queued`` and ``running`` jobs are unfinished."""
-
-    QUEUED = "queued"
-    RUNNING = "running"
-    SUCCEEDED = "succeeded"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
-    """A person cancelled it: before it started, or it stopped at its next step boundary."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class JobFilter:
-    """Which jobs a list is about; every field that is set must match."""
-
-    libraries: frozenset[str] | None = None
-    """Only jobs of these libraries, as spelled in the job; ``None``: any library."""
-    states: frozenset[JobState] = frozenset()
-    """Only jobs in one of these states; empty: any state."""
-    kinds: frozenset[str] = frozenset()
-    """Only jobs of one of these kinds; empty: any kind."""
-    origins: frozenset[VersionOrigin] = frozenset()
-    """Only jobs with one of these origins (who queued them); empty: any origin."""
-    version: str | None = None
-    """Only jobs for this exact ref."""
-    text: str | None = None
-    """Only jobs whose version, library or error contains this text, any case."""
-    created_after: datetime | None = None
-    """Only jobs queued at or after this time."""
-    created_before: datetime | None = None
-    """Only jobs queued before this time."""
-
-
-class SyncErrorCode(StrEnum):
-    """Why a re-sync could not bring a version up to date; stable, clients may branch on it.
-
-    The version keeps serving what it had in every case: these say which upstream problem it was.
-    """
-
-    REPO_UNREACHABLE = "repo_unreachable"
-    """The repository cannot be read: deleted, made private, moved, or the server is down."""
-    AUTH_FAILED = "auth_failed"
-    """The server refused the credential (expired, revoked) or the stored one cannot be read."""
-    REF_DELETED = "ref_deleted"
-    """The branch or tag the version follows is no longer in the repository."""
-    TAG_MOVED = "tag_moved"
-    """The tag now points at another commit; it is reported, never re-imported by a sync."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Person:
-    """The account of a person who asked for something, as it was when they asked.
-
-    The name is kept with the ID, so a job still names who queued it after the account is gone.
-    """
-
-    id: str
-    """The account's stable ID."""
-    username: str
-    """The account's user name, the name people see."""
-    via: str | None = None
-    """How the request came in when it was not the web UI or REST: ``mcp`` for an agent's
-    ``add_docs`` (#613); ``None`` otherwise."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class JobDayCount:
-    """How many jobs of one kind, now in one state, were queued on one UTC day."""
-
-    day: date
-    """The UTC day the jobs were queued on."""
-    state: JobState
-    """The state they are in now."""
-    kind: str
-    """What they do."""
-    count: int
-    """How many there are; never 0 (a day without such jobs has no count)."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Job:
-    """A long task for one library (optionally one version) and how far it got.
-
-    ``total`` is 0 until the job knows its size. ``chunked`` and ``reused`` count the articles an
-    import cut into chunks and those whose chunks an earlier import had already stored (for an
-    ``embed`` job, ``reused`` counts the chunks another job embedded meanwhile, within ``done``);
-    ``parsed`` and ``taken`` the articles it parsed and those it took as an earlier import had
-    stored them.
-    ``commit_sha`` is the commit the job's ``version`` was pinned to when it was queued,
-    ``ref_kind`` what ``version`` is (a tag, a branch or a bare commit) as resolved then.
-    Every transition returns a new job.
-    """
-
-    id: JobId
-    """Time-ordered: a later job has a greater ID."""
-    kind: JobKind
-    """What the job does. A running job of an unknown kind can carry a plain string."""
-    library: str
-    """The library ID."""
-    version: str | None
-    """The ref of the version the job is for; ``None`` for a job of the whole library."""
-    state: JobState
-    """Where the job is in its life."""
-    commit_sha: str | None = None
-    """The commit ``version`` was pinned to when the job was queued."""
-    ref_kind: RefKind | None = None
-    """What ``version`` is, as resolved when the job was queued."""
-    done: int = 0
-    """How much of ``total`` is done."""
-    total: int = 0
-    """The job's size; 0 until it is known."""
-    problems: tuple[FileProblem, ...] = ()
-    """The files skipped or imported with a note."""
-    notes: int = 0
-    """How many of ``problems`` are notes on imported files (derived, not stored)."""
-    chunked: int = 0
-    """Articles an import cut into chunks."""
-    reused: int = 0
-    """Articles whose chunks an earlier import had stored; for ``embed``, chunks found embedded."""
-    parsed: int = 0
-    """Articles an import parsed."""
-    taken: int = 0
-    """Articles an import took as an earlier import had stored them."""
-    error: str | None = None
-    """Why the job failed, for users; ``None`` unless it failed."""
-    error_code: str | None = None
-    """The stable code of ``error``: a ``SyncErrorCode``, an error's own code or ``unexpected``."""
-    origin: VersionOrigin = VersionOrigin.MANUAL
-    """``auto`` when the instance queued it on its own (the scheduled check, a repository's
-    webhook, the embedding of what an import stored), else ``manual``; the first import of a
-    version gives the version this origin."""
-    created_by: Person | None = None
-    """The person whose request queued it; ``None`` for the instance's own work, the command
-    line, and jobs queued before #512."""
-    created_at: datetime
-    """When the job was queued."""
-    started_at: datetime | None = None
-    """When the job last started running."""
-    finished_at: datetime | None = None
-    """When the job ended."""
-    cancelled_by: str | None = None
-    """Who asked to cancel it (their user name); ``None`` unless someone did."""
-    cancelled_at: datetime | None = None
-    """When someone asked to cancel it; a running job stops at its next step boundary."""
-
-    @property
-    def cancel_requested(self) -> bool:
-        """Whether someone asked to cancel the job (it may still be running until its next step)."""
-        return self.cancelled_at is not None
-
-    @property
-    def finished(self) -> bool:
-        """Whether the job has ended: ``succeeded``, ``failed`` or ``cancelled``."""
-        return self.state not in {JobState.QUEUED, JobState.RUNNING}
-
-    @classmethod
-    def queued(
-        cls,
-        *,
-        job_id: JobId,
-        kind: JobKind,
-        library: str,
-        version: str | None,
-        now: datetime,
-        commit_sha: str | None = None,
-        ref_kind: RefKind | None = None,
-        origin: VersionOrigin = VersionOrigin.MANUAL,
-        created_by: Person | None = None,
-    ) -> Self:
-        """Create a job that waits for the worker.
-
-        Args:
-            job_id: The new job's ID.
-            kind: What the job does.
-            library: The library ID.
-            version: The version's ref; ``None`` for a job of the whole library.
-            now: The time it is queued.
-            commit_sha: The commit ``version`` is pinned to.
-            ref_kind: What ``version`` is.
-            origin: Whether the instance queued it on its own (``auto``) or not.
-            created_by: The person whose request queued it, if any.
-
-        Returns:
-            The queued job.
-        """
-        return cls(
-            id=job_id,
-            kind=kind,
-            library=library,
-            version=version,
-            commit_sha=commit_sha,
-            ref_kind=ref_kind,
-            origin=origin,
-            created_by=created_by,
-            state=JobState.QUEUED,
-            created_at=now,
-        )
-
-    def started(self, now: datetime) -> Self:
-        """Mark the job as picked up by the worker.
-
-        Args:
-            now: The time it starts.
-
-        Returns:
-            The running job.
-        """
-        return replace(self, state=JobState.RUNNING, started_at=now)
-
-    def progressed(self, *, done: int, total: int) -> Self:
-        """``done`` of ``total`` files processed so far.
-
-        Args:
-            done: How much is done.
-            total: How much there is.
-
-        Returns:
-            The job with that progress.
-
-        Raises:
-            InvalidProgressError: ``done`` is negative or more than ``total``.
-        """
-        if not 0 <= done <= total:
-            raise InvalidProgressError(done, total)
-        return replace(self, done=done, total=total)
-
-    def chunking(self, *, chunked: int, reused: int) -> Self:
-        """Record how many articles were chunked now and how many reused stored chunks.
-
-        Args:
-            chunked: Articles cut into chunks.
-            reused: Articles whose stored chunks were reused.
-
-        Returns:
-            The job with those counts.
-        """
-        return replace(self, chunked=chunked, reused=reused)
-
-    def parsing(self, *, parsed: int, taken: int) -> Self:
-        """Record how many articles were parsed now and how many taken as stored before.
-
-        Args:
-            parsed: Articles parsed.
-            taken: Articles taken as stored.
-
-        Returns:
-            The job with those counts.
-        """
-        return replace(self, parsed=parsed, taken=taken)
-
-    def with_problem(self, path: str, code: ProblemCode, reason: str) -> Self:
-        """Record a problem with a file; the job goes on.
-
-        Skips are kept up to ``MAX_JOB_PROBLEMS``, then counted in one ``truncated`` marker.
-        Notes on imported articles (``front_matter``, ``markup``) have a separate, lower
-        ``MAX_JOB_NOTES`` and are dropped beyond it, so they can never crowd skips out.
-
-        Args:
-            path: The file's repository path.
-            code: What kind of problem it is.
-            reason: What happened, in words for users.
-
-        Returns:
-            The job with the problem recorded, counted or dropped.
-        """
-        if code.is_article_note:
-            if self.notes >= MAX_JOB_NOTES:
-                return self
-            problem = FileProblem(path=path, code=code, reason=reason)
-            return replace(self, problems=(*self.problems, problem), notes=self.notes + 1)
-        if len(self.problems) - self.notes < MAX_JOB_PROBLEMS:
-            return replace(
-                self, problems=(*self.problems, FileProblem(path=path, code=code, reason=reason))
-            )
-        # The marker is the last skip-sized entry; notes may have been appended after it.
-        marker = next(
-            (i for i, p in enumerate(self.problems) if p.code is ProblemCode.TRUNCATED), None
-        )
-        if marker is None:
-            problem = FileProblem(path="", code=ProblemCode.TRUNCATED, reason=_dropped_reason(1))
-            return replace(self, problems=(*self.problems, problem))
-        dropped = _dropped(self.problems[marker]) + 1
-        problems = list(self.problems)
-        problems[marker] = FileProblem(
-            path="", code=ProblemCode.TRUNCATED, reason=_dropped_reason(dropped)
-        )
-        return replace(self, problems=tuple(problems))
-
-    @property
-    def skipped_count(self) -> int:
-        """Files left out of the version, including the ones past the cap."""
-        return sum(
-            _dropped(p) if p.code is ProblemCode.TRUNCATED else p.code.is_skip
-            for p in self.problems
-        )
-
-    def succeeded(self, now: datetime) -> Self:
-        """Mark the job as finished.
-
-        Args:
-            now: The time it ended.
-
-        Returns:
-            The succeeded job.
-        """
-        return replace(self, state=JobState.SUCCEEDED, finished_at=now)
-
-    def failed(self, error: str, now: datetime, *, code: str | None = None) -> Self:
-        """Mark the job as stopped with ``error`` (the text) and its stable ``code``.
-
-        Args:
-            error: Why it failed, for users.
-            now: The time it ended.
-            code: The stable code of ``error``.
-
-        Returns:
-            The failed job.
-        """
-        return replace(self, state=JobState.FAILED, error=error, error_code=code, finished_at=now)
-
-    def cancelling(self, by: str | None, now: datetime) -> Self:
-        """Ask to cancel the job: a queued one is cancelled at once, a running one is flagged.
-
-        Asking again while a running job is being cancelled changes nothing.
-
-        Args:
-            by: Who asks (their user name); ``None`` for the instance itself.
-            now: The time of the request.
-
-        Returns:
-            The job, ``cancelled`` if it was queued, else flagged with who and when.
-
-        Raises:
-            JobFinishedError: The job has ended already.
-        """
-        if self.finished:
-            raise JobFinishedError(self.id, self.state)
-        if self.cancel_requested:
-            return self
-        flagged = replace(self, cancelled_by=by, cancelled_at=now)
-        return flagged.cancelled(now) if self.state is JobState.QUEUED else flagged
-
-    def cancelled(self, now: datetime) -> Self:
-        """Mark the job as stopped because someone cancelled it.
-
-        Args:
-            now: The time it ended.
-
-        Returns:
-            The cancelled job; what it did so far is kept.
-        """
-        return replace(self, state=JobState.CANCELLED, finished_at=now)
-
-    def requeued(self) -> Self:
-        """Run again from the beginning, as if never started.
-
-        Returns:
-            The job queued again, its progress, problems and error cleared.
-        """
-        return replace(
-            self,
-            state=JobState.QUEUED,
-            done=0,
-            total=0,
-            problems=(),
-            chunked=0,
-            reused=0,
-            parsed=0,
-            taken=0,
-            notes=0,
-            error=None,
-            error_code=None,
-            started_at=None,
-            finished_at=None,
-        )
-
-
-ProposedId = NewType("ProposedId", str)
-"""A proposed `/owner/repo` library ID."""
-
-
-class RepositoryHost(StrEnum):
-    """Where a repository is hosted, by exact host name; ``git`` is any other server."""
-
-    GITHUB = "github"
-    GITLAB = "gitlab"
-    BITBUCKET = "bitbucket"
-    GITEA = "gitea"
-    GIT = "git"
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RepositoryUrl:
-    """A git URL that passed ``parse``: the text to hand to git, where it lives, a library ID.
-
-    ``parse`` is the gate. It accepts only ``https``, ``http``, ``ssh`` (``ssh://`` and
-    ``user@host:path``) and ``file`` URLs; refuses a leading ``-`` (an option), whitespace and
-    control characters, transport helpers such as ``ext::`` and ``fd::``, ``git://``, and any
-    credential, query or fragment in the URL. Nothing it raises repeats the input.
-    """
-
-    url: str
-    """The URL as typed, trimmed: what git is given."""
-    host_kind: RepositoryHost
-    """The hosting service, for source links."""
-    library_id: ProposedId
-    """The proposed library ID."""
-
-    @property
-    def transport(self) -> GitTransport | None:
-        """How git reaches the repository; ``None`` for a scheme ``parse`` refuses."""
-        scheme = urlsplit(self.url).scheme.lower() if "://" in self.url else "ssh"
-        return GitTransport(scheme) if scheme in GitTransport else None
-
-    @property
-    def hostname(self) -> str:
-        """The lower-case host name (no user, no port); empty for ``file:``."""
-        if "://" in self.url:
-            return (urlsplit(self.url).hostname or "").lower()
-        match = _SCP_LIKE.fullmatch(self.url)
-        return match["host"].lower() if match else ""
-
-    @property
-    def authority(self) -> str:
-        """``host[:port]`` as git prints it in credential prompts; empty for scp-like URLs."""
-        if "://" not in self.url:
-            return ""
-        return urlsplit(self.url).netloc.rpartition("@")[2].lower()
-
-    @property
-    def credential_scope(self) -> str:
-        """``scheme://host[:port]``, lower-case: the only place a credential may be offered."""
-        scheme = self.transport or urlsplit(self.url).scheme.lower()  # never ``None://``
-        return f"{scheme}://{self.authority or self.hostname}"
-
-    @classmethod
-    def parse(cls, text: str) -> Self:
-        """Validate ``text`` and propose a library ID (``/owner/repo``, lower-case).
-
-        Args:
-            text: The URL a user typed.
-
-        Returns:
-            The URL and the library ID it proposes.
-
-        Raises:
-            InvalidRepositoryUrlError: The URL is not one ExactDocs accepts, or no library ID
-                can be derived from it.
-        """
-        url = text.strip()
-        if not url:
-            raise InvalidRepositoryUrlError(UrlProblem.EMPTY)
-        if url.startswith("-") or any(c.isspace() or not c.isprintable() for c in url):
-            raise InvalidRepositoryUrlError(UrlProblem.OPTION)
-        if "?" in url or "#" in url:
-            raise InvalidRepositoryUrlError(UrlProblem.QUERY)
-        if "://" in url:
-            host, segments, top_level_owner = _split_url(url)
-        elif match := _SCP_LIKE.fullmatch(url):
-            host = match["host"].lower()
-            segments, top_level_owner = _segments(match["path"]), True
-        else:
-            raise InvalidRepositoryUrlError(UrlProblem.FORM)
-        # Hosts with nested groups (GitLab) key a library by its top-level group; plain HTTP
-        # and file URLs (fixture servers, local mirrors) have no such convention: last two.
-        if len(segments) < _ID_SEGMENTS:
-            raise InvalidRepositoryUrlError(UrlProblem.NO_OWNER)
-        if host in FLAT_HOSTS and len(segments) != _ID_SEGMENTS:
-            raise InvalidRepositoryUrlError(UrlProblem.PAGE_URL)
-        owner, name = (segments[0] if top_level_owner else segments[-2]), segments[-1]
-        name = _GIT_SUFFIX.sub("", name)
-        return cls(
-            url=url,
-            host_kind=_host_kind(host),
-            library_id=ProposedId(f"/{_id_segment(owner)}/{_id_segment(name)}"),
-        )
-
-
-def _split_url(url: str) -> tuple[str, list[str], bool]:
-    """Check a ``scheme://`` URL; return its host, path segments and the owner-group flag.
-
-    Args:
-        url: The URL, trimmed.
-
-    Returns:
-        The lower-case host, the path segments, and whether the first segment is the owner
-        (``https`` and ``ssh``: a host with nested groups keys a library by its top group).
-
-    Raises:
-        InvalidRepositoryUrlError: The URL is malformed, has another scheme, an invalid host or
-            credentials.
-    """
-    try:
-        parts = urlsplit(url)
-        port = parts.port
-    except ValueError:
-        raise InvalidRepositoryUrlError(UrlProblem.MALFORMED) from None
-    scheme, host = parts.scheme.lower(), (parts.hostname or "").lower()
-    if scheme not in GitTransport:
-        raise InvalidRepositoryUrlError(UrlProblem.SCHEME)
-    if scheme == "file":
-        if host not in {"", "localhost"} or port is not None or "@" in parts.netloc:
-            raise InvalidRepositoryUrlError(UrlProblem.FILE_HOST)
-    else:
-        if not _is_host(host):
-            raise InvalidRepositoryUrlError(UrlProblem.HOST)
-        userinfo = parts.netloc.rpartition("@")[0] if "@" in parts.netloc else None
-        if userinfo is not None and (scheme != "ssh" or not _SSH_USER.fullmatch(userinfo)):
-            raise InvalidRepositoryUrlError(UrlProblem.CREDENTIALS)
-    return host, _segments(parts.path), scheme in {"https", "ssh"}
-
-
-def _segments(path: str) -> list[str]:
-    """Split a URL's path into its segments, unquoted.
-
-    Args:
-        path: The URL's path.
-
-    Returns:
-        The non-empty segments.
-
-    Raises:
-        InvalidRepositoryUrlError: A segment is ``.`` or ``..`` or holds an encoded ``/``.
-    """
-    segments = [unquote(s) for s in path.split("/") if s]
-    if any(s in {".", ".."} or "/" in s for s in segments):
-        raise InvalidRepositoryUrlError(UrlProblem.DOTS)
-    return segments
-
-
-def _is_host(host: str) -> bool:
-    """Tell whether ``host`` is a valid host name or an IP address.
-
-    Args:
-        host: The lower-case host.
-
-    Returns:
-        True when it is.
-    """
-    if _HOST.fullmatch(host):
-        return True
-    try:
-        ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    return True
-
-
-def _host_kind(host: str) -> RepositoryHost:
-    """Tell which hosting service a host is.
-
-    Args:
-        host: The lower-case host.
-
-    Returns:
-        Its service; ``git`` for any host ExactDocs does not know.
-    """
-    return RepositoryHost(KNOWN_HOSTS.get(host, RepositoryHost.GIT))
-
-
-def _id_segment(raw: str) -> str:
-    """Shape a path segment like a library ID segment (letters, digits, ``._-``), lower-case.
-
-    Args:
-        raw: A path segment.
-
-    Returns:
-        The library ID segment.
-
-    Raises:
-        InvalidRepositoryUrlError: Nothing usable is left of it.
-    """
-    segment = _UNSAFE_ID_CHARS.sub("-", raw).strip("-").lower()
-    if not segment or set(segment) == {"."}:
-        raise InvalidRepositoryUrlError(UrlProblem.NO_ID)
-    return segment
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class AccessToken:
-    """An HTTPS token (a personal or project access token); ``username`` is what the host expects.
-
-    GitHub and GitLab accept any user name next to a token; Bitbucket repository tokens want
-    ``x-token-auth``. ``repr`` never shows the token.
-    """
-
-    token: str = field(repr=False)
-    """The token, on one line."""
-    username: str = "x-access-token"
-    """The user name sent with the token."""
-
-    def __post_init__(self) -> None:
-        """Refuse a token that is empty, not one line or too long, or a bad user name.
-
-        Raises:
-            InvalidCredentialError: The token or the user name cannot be used.
-        """
-        if not self.token:
-            raise InvalidCredentialError(CredentialProblem.EMPTY)
-        if (
-            len(self.token) > _MAX_TOKEN
-            or not self.token.isprintable()
-            or self.token != self.token.strip()
-        ):
-            raise InvalidCredentialError(CredentialProblem.ONE_LINE)
-        if not _TOKEN_USER.fullmatch(self.username):
-            raise InvalidCredentialError(CredentialProblem.USERNAME)
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class DeployKey:
-    """An SSH private key without a passphrase, kept in the OpenSSH or PEM text format."""
-
-    private_key: str = field(repr=False)
-    """The key, armour lines included; normalized to ``\\n`` line ends and a final newline."""
-
-    def __post_init__(self) -> None:
-        """Normalize the key; refuse one that is empty, too long, flattened or encrypted.
-
-        Raises:
-            InvalidCredentialError: The key cannot be used.
-        """
-        key = self.private_key.replace("\r\n", "\n").strip()
-        if not key:
-            raise InvalidCredentialError(CredentialProblem.EMPTY)
-        if len(key) > _MAX_KEY:
-            raise InvalidCredentialError(CredentialProblem.TOO_LONG)
-        lines = key.split("\n")
-        if len(lines) == 1 and key.startswith("-----BEGIN ") and "-----END " in key:
-            # A password box or a JSON client flattened it. Re-wrapping a secret here would
-            # guess at its layout; saying why is safer, and the web form re-wraps it itself.
-            raise InvalidCredentialError(CredentialProblem.ONE_LINE_KEY)
-        if (
-            not (lines[0].startswith("-----BEGIN ") and lines[0].endswith("PRIVATE KEY-----"))
-            or not lines[-1].startswith("-----END ")
-            or any(not line.isprintable() for line in lines)
-        ):
-            raise InvalidCredentialError(CredentialProblem.KEY)
-        if _has_passphrase(lines):
-            raise InvalidCredentialError(CredentialProblem.ENCRYPTED_KEY)
-        object.__setattr__(self, "private_key", key + "\n")  # ssh wants the final newline
-
-
-def _has_passphrase(lines: Sequence[str]) -> bool:
-    """Whether the key is encrypted: said in a PEM armour or header, or an OpenSSH cipher.
-
-    ssh would only prompt for it (and, with no terminal, fail as if the repository refused the
-    key), so it is refused here with words that say why. An OpenSSH key names its cipher right
-    after the magic: ``none`` when there is no passphrase.
-
-    Args:
-        lines: The key's lines, armour included.
-
-    Returns:
-        True when the key needs a passphrase.
-    """
-    if "ENCRYPTED" in lines[0] or any(line.startswith("Proc-Type: 4,ENCRYPTED") for line in lines):
-        return True
-    if "OPENSSH" not in lines[0]:
-        return False
-    try:
-        blob = base64.b64decode("".join(lines[1:-1]), validate=True)
-    except ValueError:
-        return False
-    if not blob.startswith(OPENSSH_MAGIC):
-        return False
-    rest = blob[len(OPENSSH_MAGIC) :]
-    size = int.from_bytes(rest[:4])
-    return rest[4 : 4 + size] not in {b"none", b""}
-
-
-Credential = AccessToken | DeployKey
-
-
-def check_credential_fits(repository: RepositoryUrl, credential: Credential) -> None:
-    """Refuse a credential the repository's transport cannot carry safely.
-
-    A token over plain ``http://`` would cross the network in the clear, so only localhost (a
-    local mirror, the test servers) may use it. A deploy key needs an SSH URL.
-
-    Args:
-        repository: The repository.
-        credential: The token or deploy key.
-
-    Raises:
-        InvalidCredentialError: A token without https (or http to localhost), or a deploy key
-            without SSH.
-    """
-    transport = repository.transport
-    if isinstance(credential, AccessToken):
-        if transport == "https" or (transport == "http" and repository.hostname in _LOOPBACK):
-            return
-        raise InvalidCredentialError(CredentialProblem.HTTPS_ONLY)
-    if transport != "ssh":
-        raise InvalidCredentialError(CredentialProblem.SSH_ONLY)
-
-
-def dump_credential(library: str, scope: str, credential: Credential) -> str:
-    """Serialize a credential for storage (always encrypted before it is written).
-
-    The library and the ``credential_scope`` it was given for are part of the text, so it opens
-    for that library and that host only.
-
-    Args:
-        library: The library ID.
-        scope: The repository's ``credential_scope``.
-        credential: The token or deploy key.
-
-    Returns:
-        JSON text holding the secret.
-    """
-    if isinstance(credential, AccessToken):
-        body = {"kind": "token", "token": credential.token, "username": credential.username}
-    else:
-        body = {"kind": "ssh_key", "private_key": credential.private_key}
-    return json.dumps({"library": library, "scope": scope, **body})
-
-
-def load_credential(library: str, scope: str, text: str) -> Credential:
-    """Inverse of ``dump_credential``; ``ValueError`` when it is for another library or host.
-
-    Args:
-        library: The library ID it must be for.
-        scope: The ``credential_scope`` it must be for.
-        text: What ``dump_credential`` returned.
-
-    Returns:
-        The credential.
-
-    Raises:
-        ValueError: It was stored for another library or scope.
-    """
-    body = json.loads(text)
-    if body["library"] != library or body["scope"] != scope:
-        raise ValueError(library)  # a copied row, or the library now lives on another host
-    if body["kind"] == "token":
-        return AccessToken(token=body["token"], username=body["username"])
-    return DeployKey(private_key=body["private_key"])
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RemoteRef:
-    """One ref a remote advertises: ``refs/heads/main`` or ``refs/tags/v1.4.0`` and its object."""
-
-    name: str
-    """The full ref name, e.g. ``refs/heads/main``; ``^{}`` ends a peeled annotated tag."""
-    sha: str
-    """The object it points at."""
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class RemoteRefs:
-    """What ``git ls-remote`` saw: the branch ``HEAD`` points at (``None`` if unknown) and refs."""
-
-    default_branch: str | None
-    """The branch ``HEAD`` points at."""
-    refs: tuple[RemoteRef, ...] = ()
-    """Every ref listed, in git's order."""
-
-
-def branch_name(raw: str) -> str | None:
-    """Return ``raw`` if it is a branch name git would accept (``git check-ref-format``), else None.
-
-    The name comes from a remote, so it is also capped and checked for control characters
-    before it is stored or shown.
-
-    Args:
-        raw: A branch name without ``refs/heads/``.
-
-    Returns:
-        ``raw``, or None.
-    """
-    parts = raw.split("/")
-    ok = (
-        0 < len(raw) <= _MAX_BRANCH
-        and not _BAD_REF_CHARS.search(raw)
-        and all(p and not p.startswith(".") and not p.endswith(".lock") for p in parts)
-        and ".." not in raw
-        and "@{" not in raw
-        and raw != "@"  # git refuses the single character @
-        and not raw.startswith("-")
-        and not raw.endswith((".", "/"))
-        and raw.isprintable()
-    )
-    return raw if ok else None
-
-
 def chunking_config_hash(config: ChunkingConfig, engine: str = "") -> str:
     """Return the hash that keys chunk sets: the effective config plus both version constants.
 
@@ -1509,98 +691,6 @@ def chunking_config_hash(config: ChunkingConfig, engine: str = "") -> str:
         fields.append(f"sections-{config.max_section_chars}")
     payload = json.dumps(fields, separators=(",", ":"))
     return hashlib.sha256(payload.encode()).hexdigest()[:32]
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class ResolvedRef:
-    """A ref pinned to a commit. For a commit, ``name`` is the full SHA."""
-
-    name: str
-    """The tag or branch name, or the full commit SHA."""
-    kind: RefKind
-    """What the ref is."""
-    commit_sha: str
-    """The full SHA of the commit it names."""
-
-
-def ref_tips(refs: RemoteRefs) -> tuple[ResolvedRef, ...]:
-    """List the branches then the tags a remote advertises, each sorted, with commit SHAs.
-
-    An annotated tag points at a tag object; its ``^{}`` line carries the commit, which is used.
-
-    Args:
-        refs: What the remote advertised.
-
-    Returns:
-        The branches, then the tags whose names git accepts.
-    """
-    branches: dict[str, str] = {}
-    tags: dict[str, str] = {}
-    peeled: dict[str, str] = {}
-    for ref in refs.refs:
-        if ref.name.startswith(HEADS) and (name := branch_name(ref.name.removeprefix(HEADS))):
-            branches[name] = ref.sha
-        elif ref.name.startswith(TAGS):
-            tag = ref.name.removeprefix(TAGS)
-            if tag.endswith(PEELED):
-                peeled[tag.removesuffix(PEELED)] = ref.sha
-            else:
-                tags[tag] = ref.sha
-    return (
-        *(
-            ResolvedRef(name=n, kind=RefKind.BRANCH, commit_sha=s)
-            for n, s in sorted(branches.items())
-        ),
-        *(
-            ResolvedRef(name=n, kind=RefKind.TAG, commit_sha=peeled.get(n, s))
-            for n, s in sorted(tags.items())
-            if branch_name(n)
-        ),
-    )
-
-
-def resolve_ref(refs: RemoteRefs, requested: str | None) -> ResolvedRef:
-    """Pin ``requested`` to a commit using only what the remote advertises.
-
-    No ref means the default branch. A name is a tag (preferred) or a branch; otherwise a full
-    or short (7+ characters) commit SHA that is the tip of some advertised ref.
-    ponytail: a commit that is not a ref tip cannot be seen by ``ls-remote``, so it is refused;
-    verify it with a fetch (E3-03) if importing arbitrary commits matters.
-
-    Args:
-        refs: What the remote advertised.
-        requested: A tag, a branch, a full or short commit SHA; ``None`` for the default branch.
-
-    Returns:
-        The ref, its kind and its commit.
-
-    Raises:
-        UnknownRefError: Nothing advertised matches (or there is no default branch).
-        AmbiguousRefError: A short SHA starts more than one advertised commit.
-    """
-    tips = ref_tips(refs)
-    if requested is None:
-        default = next(
-            (t for t in tips if t.kind is RefKind.BRANCH and t.name == refs.default_branch), None
-        )
-        if default is None:
-            raise UnknownRefError(None)
-        return default
-    named = {t.kind: t for t in tips if t.name == requested}
-    if found := named.get(RefKind.TAG) or named.get(RefKind.BRANCH):
-        return found
-    prefix = requested.lower()
-    commits = {
-        t.commit_sha
-        for t in tips
-        if _SHA_PREFIX.fullmatch(prefix) and t.commit_sha.startswith(prefix)
-    }
-    if len(commits) > 1:
-        raise AmbiguousRefError(prefix)
-    if not commits:
-        raise UnknownRefError(requested)
-    (sha,) = commits
-    return ResolvedRef(name=sha, kind=RefKind.COMMIT, commit_sha=sha)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1912,33 +1002,6 @@ class NewLibrary:
 
 
 # ---------------------------------------------------------------- import
-
-
-def _dropped_reason(count: int) -> str:
-    """Say how many skipped files are not listed.
-
-    Args:
-        count: How many.
-
-    Returns:
-        The ``truncated`` marker's reason.
-    """
-    return f"{count} more skipped files are not listed"
-
-
-def _dropped(marker: FileProblem) -> int:
-    """Read how many skipped files a ``truncated`` marker counts.
-
-    Args:
-        marker: The marker.
-
-    Returns:
-        The count its reason starts with.
-    """
-    return int(marker.reason.split()[0])
-
-
-"""Skipped files a job lists; the rest are only counted in a last entry."""
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
