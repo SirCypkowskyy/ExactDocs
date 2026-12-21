@@ -9,19 +9,13 @@ from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Self
 
-from exactdocs.ingestion.constants._jobs import (
-    DEFAULT_IMPORT_BATCH_FILES,
-    DEFAULT_MAX_ARTICLE_BYTES,
-    DEFAULT_MAX_IMAGE_BYTES,
-    DEFAULT_MAX_IMAGES_BYTES,
-    DEFAULT_MAX_IMPORT_BYTES,
-)
 from exactdocs.ingestion.constants._models import DEFAULT_GRACE_SECONDS
 from exactdocs.ingestion.kinds import LIBRARY_KINDS, JobKind
 from exactdocs.ingestion.module._absent._inline_steps import InlineSteps
 from exactdocs.ingestion.module._absent._stores._no_credentials import NoCredentials
 from exactdocs.ingestion.module._defaults import no_person, open_access
 from exactdocs.ingestion.module._fallbacks import Fallbacks
+from exactdocs.ingestion.module._inputs import ImportLimits, WebhookStores
 from exactdocs.ingestion.module._jobs import Jobs
 from exactdocs.ingestion.module._library_contents import LibraryContents
 from exactdocs.ingestion.module._library_edits import LibraryEdits
@@ -64,8 +58,6 @@ from exactdocs.ingestion.ports.driven import (
     VersionCopier,
     VersionEmbedder,
     VersionPublisher,
-    WebhookDeliveries,
-    WebhookSecrets,
 )
 from exactdocs.ingestion.ports.driving import (
     AddLibrary,
@@ -223,8 +215,7 @@ class IngestionModule:
         embedder: VersionEmbedder | None = None,
         checkpoints: Checkpoints | None = None,
         known_libraries: KnownLibraries | None = None,
-        webhooks: WebhookSecrets | None = None,
-        webhook_deliveries: WebhookDeliveries | None = None,
+        webhooks: WebhookStores | None = None,
         wrap_handler: Callable[[JobKind, JobHandler], JobHandler] | None = None,
         access: AccessPolicy = open_access,
         requester: Requester = no_person,
@@ -262,8 +253,8 @@ class IngestionModule:
             embedder: Embeds versions; None: no ``embed`` job.
             checkpoints: Makes the ``embed`` job's batches durable steps.
             known_libraries: Lists the libraries, for a sources file; None: none is known.
-            webhooks: Where webhook secrets are kept; None: no library can have one.
-            webhook_deliveries: Where deliveries are remembered; None: none is.
+            webhooks: Where webhook secrets are kept and deliveries remembered; None, or a store
+                left out: no library can have one, no delivery is remembered.
             wrap_handler: Wraps the ``push`` handler, given its kind; None: it runs as built.
             access: Library roles: what the caller may do with a library; everything without it.
             requester: Names the person whose request queues a job (``created_by``); without
@@ -282,14 +273,15 @@ class IngestionModule:
         if settings is not None and not handlers.keys() >= LIBRARY_KINDS:
             message = "settings needs the reprocess, rechunk and retag handlers of import_job"
             raise TypeError(message)
+        stores = webhooks or WebhookStores()
         shared = Fallbacks.build(
             sources=sources,
             vault=vault,
             auto_syncs=auto_syncs,
             schedule_switch=schedule_switch,
             runner=runner,
-            webhooks=webhooks,
-            deliveries=webhook_deliveries,
+            webhooks=stores.secrets,
+            deliveries=stores.deliveries,
         )
         queue = Jobs.build(
             jobs=jobs,
@@ -399,17 +391,13 @@ def import_job(
     versions: VersionPublisher,
     index: ChunkIndex,
     vault: CredentialVault | None = None,
-    max_article_bytes: int = DEFAULT_MAX_ARTICLE_BYTES,
-    max_import_bytes: int = DEFAULT_MAX_IMPORT_BYTES,
+    limits: ImportLimits | None = None,
     renames: RenameSource | None = None,
     stored: StoredArticleSource | None = None,
-    max_image_bytes: int = DEFAULT_MAX_IMAGE_BYTES,
-    max_images_bytes: int = DEFAULT_MAX_IMAGES_BYTES,
     tag_locks: LibraryLocks,
     imported_tags: ImportedTagStore,
     copier: VersionCopier,
     checkpoints: Checkpoints | None = None,
-    batch_files: int = DEFAULT_IMPORT_BATCH_FILES,
     guidance: GuidancePolicy | None = None,
     files: RepositoryFiles | None = None,
     markup: MarkupReaders,
@@ -422,8 +410,8 @@ def import_job(
     version; ``rechunk`` re-chunks (and re-tags) the copies ``copier`` makes of what each
     version serves; ``retag`` re-tags them from what ``imported_tags`` has stored.
     ``stored`` lets an import take the files earlier imports stored instead of parsing them.
-    ``checkpoints`` makes the import's steps durable (one per ``batch_files`` files parsed and
-    chunked); without it an interrupted import starts over. ``guidance`` says which libraries
+    ``checkpoints`` makes the import's steps durable (one per ``limits.batch_files`` files parsed
+    and chunked); without it an interrupted import starts over. ``guidance`` says which libraries
     keep their ``AGENTS.md`` / ``CLAUDE.md`` files with each version (RET-08), read with
     ``files``; without both none do. ``markup`` writes reStructuredText and AsciiDoc articles as
     Markdown and summarizes the root README (#887). ``logos`` keeps the default version's logo
@@ -436,17 +424,14 @@ def import_job(
         versions: Publishes versions into the catalog.
         index: Where chunks are stored and searched.
         vault: Where credentials are kept; None: only public repositories work.
-        max_article_bytes: The most bytes one article may have.
-        max_import_bytes: The most bytes of text one import may take.
+        limits: The most bytes an article, an import and its images may take, and the files
+            parsed and chunked per durable step; None: the instance defaults.
         renames: Tells which files git sees as renamed; None: no renames are followed.
         stored: What earlier imports stored; None: every file is parsed.
-        max_image_bytes: The most bytes one image may have.
-        max_images_bytes: The most bytes a version's images may add up to.
         tag_locks: Lets tagging and an import's activation take turns.
         imported_tags: The imported tags of what a version serves, for ``retag``.
         copier: Copies what a version serves, for ``rechunk``.
         checkpoints: Makes the import's steps durable.
-        batch_files: Files parsed and chunked per durable step.
         guidance: Which libraries keep their instruction files.
         files: Reads the instruction files.
         markup: Converts other markups by file suffix and summarizes the README.
@@ -455,6 +440,7 @@ def import_job(
     Returns:
         The handlers and the recovery hooks, by job kind.
     """
+    limits = limits or ImportLimits()
     importer = ImportVersionUseCase(
         gateway=gateway,
         chunker=chunker,
@@ -462,13 +448,13 @@ def import_job(
         versions=versions,
         index=index,
         vault=vault or NoCredentials(),
-        max_article_bytes=max_article_bytes,
-        max_import_bytes=max_import_bytes,
+        max_article_bytes=limits.max_article_bytes,
+        max_import_bytes=limits.max_import_bytes,
         renames=renames,
         stored=stored,
-        max_image_bytes=max_image_bytes,
-        max_images_bytes=max_images_bytes,
-        batch_files=batch_files,
+        max_image_bytes=limits.max_image_bytes,
+        max_images_bytes=limits.max_images_bytes,
+        batch_files=limits.batch_files,
         tag_locks=tag_locks,
         guidance=guidance,
         files=files,

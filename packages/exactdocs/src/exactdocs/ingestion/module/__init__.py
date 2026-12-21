@@ -6,5 +6,6 @@ together with the job kinds it supports. ``import_job`` builds the import's hand
 """
 
 from exactdocs.ingestion.module._ingestion import IngestionModule, collect_job, import_job
+from exactdocs.ingestion.module._inputs import ImportLimits, WebhookStores
 
-__all__ = ["IngestionModule", "collect_job", "import_job"]
+__all__ = ["ImportLimits", "IngestionModule", "WebhookStores", "collect_job", "import_job"]

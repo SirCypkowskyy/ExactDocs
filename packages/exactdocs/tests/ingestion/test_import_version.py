@@ -14,7 +14,7 @@ from typing import Self
 
 import pytest
 
-from exactdocs.ingestion import TagLocks, import_job
+from exactdocs.ingestion import ImportLimits, TagLocks, import_job
 from exactdocs.ingestion.adapters.driven.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.memory import (
@@ -454,12 +454,14 @@ def build_world(
         versions=catalog,
         index=chunks,
         vault=vault,
-        max_article_bytes=max_bytes,
-        max_import_bytes=max_import_bytes,
+        limits=ImportLimits(
+            max_article_bytes=max_bytes,
+            max_import_bytes=max_import_bytes,
+            max_image_bytes=max_image_bytes,
+            max_images_bytes=max_images_bytes,
+        ),
         renames=renames,
         stored=stored,
-        max_image_bytes=max_image_bytes,
-        max_images_bytes=max_images_bytes,
         tag_locks=TagLocks(),
         imported_tags=NoStoredTags(),
         copier=NoCopier(),

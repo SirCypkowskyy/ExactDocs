@@ -274,12 +274,12 @@ packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	wrong-declaration	
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	wrong-declaration	_FrontMatterLoader	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	wrong-declaration	_RefusedSvgError	1	packages/exactdocs/src/exactdocs/ingestion/models.py
 packages/exactdocs/src/exactdocs/ingestion/models/_unsplit.py	wrong-declaration	_SvgReader	1	packages/exactdocs/src/exactdocs/ingestion/models.py
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	builder-inputs	IngestionModule.build	14
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	builder-inputs	import_job	6
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	builder-tuple	import_job	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	class-helper	collect_job	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	class-helper	import_job	1
-packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	module-size	lines	230
+packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	builder-inputs	IngestionModule.build	13	packages/exactdocs/src/exactdocs/ingestion/module.py
+packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	builder-inputs	import_job	2	packages/exactdocs/src/exactdocs/ingestion/module.py
+packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	builder-tuple	import_job	1	packages/exactdocs/src/exactdocs/ingestion/module.py
+packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	class-helper	collect_job	1	packages/exactdocs/src/exactdocs/ingestion/module.py
+packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	class-helper	import_job	1	packages/exactdocs/src/exactdocs/ingestion/module.py
+packages/exactdocs/src/exactdocs/ingestion/module/_ingestion.py	module-size	lines	216	packages/exactdocs/src/exactdocs/ingestion/module.py
 packages/exactdocs/src/exactdocs/ingestion/ports/driven/_unsplit.py	module-size	lines	1214	packages/exactdocs/src/exactdocs/ingestion/ports/driven.py
 packages/exactdocs/src/exactdocs/ingestion/ports/driving.py	module-size	lines	420
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_context7	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
