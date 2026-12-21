@@ -225,7 +225,6 @@ from exactdocs.ingestion.models import (
     plan_auto_imports,
     plan_sources,
     previous_version,
-    readme_summary,
     ref_tips,
     resolve_ref,
     route_push,
@@ -256,8 +255,8 @@ from exactdocs.ingestion.ports.driven import (
     LibrarySources,
     LibraryTexts,
     ManualTagStore,
-    MarkupConverter,
     NewLibraries,
+    ReadmeParser,
     RecoveryHook,
     Removals,
     RenameSource,
@@ -290,6 +289,7 @@ from exactdocs.ingestion.use_cases._imports._batches import Batch
 from exactdocs.ingestion.use_cases._imports._context7 import Context7Read
 from exactdocs.ingestion.use_cases._imports._images import ImageBudget
 from exactdocs.ingestion.use_cases._imports._instructions import Instructions
+from exactdocs.ingestion.use_cases._imports._markup import MarkupReaders
 from exactdocs.ingestion.use_cases._imports._missing import MissingImage
 from exactdocs.ingestion.use_cases._imports._parsing._articles import (
     cut_articles,
@@ -2573,9 +2573,8 @@ class ImportVersionUseCase:
     """Says whether the library keeps its instruction files (RET-08); without it none are kept."""
     files: RepositoryFiles | None = None
     """Reads the instruction files (RET-08); without it none are kept."""
-    converters: Sequence[MarkupConverter] = ()
-    """Write articles in other markups as Markdown: reStructuredText (#435), AsciiDoc (#752); an
-    article no converter takes is skipped."""
+    markup: MarkupReaders
+    """Read articles in other markups (without a converter one is skipped) and the README (#887)."""
     logos: LibraryLogos | None = None
     """Keeps the default version's logo (#504); without it (or ``files``) none is looked for."""
 
@@ -2775,7 +2774,9 @@ class ImportVersionUseCase:
             The README's summary, ``context7.json``, and the images read with the budget.
         """
         folder = await checkout.folder()
-        readme, context7 = await asyncio.to_thread(_root_files, folder, self.max_article_bytes)
+        limit, parser = self.max_article_bytes, self.markup.readme
+        readme = await asyncio.to_thread(_readme, folder, limit, parser)
+        context7 = await asyncio.to_thread(_context7, folder)
         taken = ImageBudget(per_image=self.max_image_bytes, total=self.max_images_bytes)
         taken.absent = await asyncio.to_thread(read_images, folder, wanted, taken)
         return readme, context7, taken
@@ -3377,7 +3378,9 @@ class ImportVersionUseCase:
                 continue
             path, _, text = item
             lowered = path.lower()
-            converter = next((c for c in self.converters if lowered.endswith(c.suffixes)), None)
+            converter = next(
+                (c for c in self.markup.converters if lowered.endswith(c.suffixes)), None
+            )
             if converter is None:
                 reason = f"{_markup_name(path)} is not converted here"
                 result.append(Skip(code=ProblemCode.UNREADABLE, reason=reason))
@@ -3527,44 +3530,33 @@ def _too_large(error: FilesOverBudgetError | RepositoryTooLargeError) -> str:
     return f"over the fetch limit {error.setting}"
 
 
-def _readme(folder: Path, limit: int) -> ReadmeSummary:
+def _readme(folder: Path, limit: int, parser: ReadmeParser) -> ReadmeSummary:
     """Summarize the root README (``README.md``, else ``README.mdx``); nothing if there is none.
 
     It is read whatever the path selection says (the git gateway always fetches it) and is as
     untrusted as any article. A README that is a symlink, not a plain file, too big or not
-    UTF-8 counts as absent (the first of the two names that exists decides). This never raises:
-    the summary is a nicety and must not fail an import whose articles are fine.
+    UTF-8 counts as absent (the first of the two names that exists decides). This never raises,
+    whatever ``parser`` does: the summary is a nicety and must not fail an import whose articles
+    are fine.
 
     Args:
         folder: The checkout's folder.
         limit: The most bytes the README may have.
+        parser: Reads the README's text.
 
     Returns:
-        Its title and description; empty when there is none.
+        Its title, description and logos; empty when there is none.
     """
     for name in ("README.md", "README.mdx"):
         try:
             data = read_plain(folder / name, limit)
-            return ReadmeSummary() if isinstance(data, Skip) else readme_summary(data.decode())
+            return ReadmeSummary() if isinstance(data, Skip) else parser.summarize(data.decode())
         except FileNotFoundError:
             continue
         except Exception:
             log.exception("could not summarize the README of a checkout")
             return ReadmeSummary()
     return ReadmeSummary()
-
-
-def _root_files(folder: Path, limit: int) -> tuple[ReadmeSummary, Context7Read]:
-    """Read the root README and ``context7.json`` of a checkout; never raises.
-
-    Args:
-        folder: The checkout's folder.
-        limit: The most bytes the README may have.
-
-    Returns:
-        The README's summary and what reading ``context7.json`` gave.
-    """
-    return _readme(folder, limit), _context7(folder)
 
 
 def _context7(folder: Path) -> Context7Read:
