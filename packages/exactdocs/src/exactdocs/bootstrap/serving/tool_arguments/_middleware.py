@@ -9,7 +9,7 @@ from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.tools import Tool, ToolResult
 from mcp import types as mt
 
-from exactdocs.bootstrap.serving.constants import LIBRARY_ARGUMENTS, VERSIONED_ID
+from exactdocs.bootstrap.serving.constants import LIBRARY_ARGUMENTS, VERSIONED_ID, LibraryArgument
 from exactdocs.bootstrap.serving.tool_arguments._notes import noted, with_notes
 from exactdocs.bootstrap.serving.tool_arguments._refusals import unknown_arguments
 from exactdocs.bootstrap.serving.tool_arguments._values import blank, clamped
@@ -99,12 +99,12 @@ class LenientArguments(Middleware):
             number, note = clamped(name, value, properties[name])
             kept[name] = number
             notes += [note] if note else []
-        for name in sorted(LIBRARY_ARGUMENTS & set(kept)):
+        for name in sorted(LIBRARY_ARGUMENTS.intersection(kept)):
             notes += await self._library(name, kept, properties)
         return kept, notes
 
     async def _library(
-        self, name: str, arguments: dict[str, Any], properties: Mapping[str, object]
+        self, name: LibraryArgument, arguments: dict[str, Any], properties: Mapping[str, object]
     ) -> list[str]:
         """Put the library's ID in place of a name, in ``arguments``; split a versioned ID.
 

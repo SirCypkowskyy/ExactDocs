@@ -247,7 +247,6 @@ packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	single-importer	add_e
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	single-importer	error_responses	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/rest.py	single-importer	v1_openapi	1
 packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments/_middleware.py	builder-tuple	LenientArguments.normalized	1	packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py
-packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments/_middleware.py	documented-enum	LenientArguments._library.name	1	packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py
 packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments/_values.py	builder-tuple	_range	1	packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py
 packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments/_values.py	builder-tuple	clamped	5	packages/exactdocs/src/exactdocs/bootstrap/serving/tool_arguments.py
 packages/exactdocs/src/exactdocs/bootstrap/serving/usage_meter.py	class-helper	counted	1
