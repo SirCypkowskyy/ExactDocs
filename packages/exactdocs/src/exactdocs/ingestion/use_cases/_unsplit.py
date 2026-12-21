@@ -234,7 +234,7 @@ class ImportVersionUseCase:
         # A step of its own: a resumed import cuts and labels its chunks with the config its
         # first run read, even if the library's chunking was edited in between.
         chunker = self.chunker.configured(
-            await step("read the chunking settings", partial(_same, source.chunking))
+            await step("read the chunking settings", partial(same, source.chunking))
         )
         try:
             async with AsyncExitStack() as stack:
@@ -400,8 +400,8 @@ class ImportVersionUseCase:
         """
         folder = await checkout.folder()
         limit, parser = self.max_article_bytes, self.markup.readme
-        readme = await asyncio.to_thread(_readme, folder, limit, parser)
-        context7 = await asyncio.to_thread(_context7, folder)
+        readme = await asyncio.to_thread(summarize_readme, folder, limit, parser)
+        context7 = await asyncio.to_thread(read_context7, folder)
         taken = ImageBudget(per_image=self.max_image_bytes, total=self.max_images_bytes)
         taken.absent = await asyncio.to_thread(read_images, folder, wanted, taken)
         return readme, context7, taken
@@ -754,7 +754,7 @@ class ImportVersionUseCase:
                     )
                     fits = tripped is None
                     if tripped is not None:
-                        reason = _too_large(tripped)
+                        reason = too_large(tripped)
                         outside.skipped.extend(
                             Skip(code=ProblemCode.TOO_LARGE, reason=reason, path=p)
                             for part in (batch, *pending)
@@ -767,7 +767,7 @@ class ImportVersionUseCase:
                     pending[:0] = [batch[:half], batch[half:]]
                 else:
                     outside.skipped.append(
-                        Skip(code=ProblemCode.TOO_LARGE, reason=_too_large(error), path=batch[0])
+                        Skip(code=ProblemCode.TOO_LARGE, reason=too_large(error), path=batch[0])
                     )
         return outside
 
@@ -840,7 +840,7 @@ class ImportVersionUseCase:
                 partial(
                     self._batch,
                     checkout,
-                    _BatchInput(
+                    BatchInput(
                         paths=files,
                         first=start,
                         total=total,
@@ -874,7 +874,7 @@ class ImportVersionUseCase:
             await progress.problem("", ProblemCode.TRUNCATED, reason)
         return [article.imported for article in articles], wanted[:MAX_WANTED_IMAGES]
 
-    async def _batch(self, checkout: Checkout, given: _BatchInput, progress: JobProgress) -> Batch:
+    async def _batch(self, checkout: Checkout, given: BatchInput, progress: JobProgress) -> Batch:
         """Read some files; parse the ones not stored before, chunk the blobs not chunked before.
 
         A file an earlier import stored at the same path with the same parser is not parsed: its
@@ -942,7 +942,7 @@ class ImportVersionUseCase:
         )
 
     async def _read(
-        self, folder: Path, given: _BatchInput, progress: JobProgress
+        self, folder: Path, given: BatchInput, progress: JobProgress
     ) -> tuple[list[tuple[str, str, str] | Skip], int]:
         """Read the batch's files: ``(path, blob SHA, text)`` or why skipped; the bytes used.
 
@@ -1007,7 +1007,7 @@ class ImportVersionUseCase:
                 (c for c in self.markup.converters if lowered.endswith(c.suffixes)), None
             )
             if converter is None:
-                reason = f"{_markup_name(path)} is not converted here"
+                reason = f"{markup_name(path)} is not converted here"
                 result.append(Skip(code=ProblemCode.UNREADABLE, reason=reason))
                 continue
             files = CheckoutFiles(folder=folder, limit=self.max_article_bytes)
@@ -1045,7 +1045,7 @@ class ImportVersionUseCase:
         return found
 
 
-async def _same[T](value: T) -> T:
+async def same[T](value: T) -> T:
     """Return ``value``: a step whose result is fixed when the job first runs it.
 
     Args:
@@ -1058,7 +1058,7 @@ async def _same[T](value: T) -> T:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _BatchInput:
+class BatchInput:
     """What one parse-and-chunk step needs, all of it fixed by the steps before it."""
 
     paths: Sequence[str]
@@ -1101,7 +1101,7 @@ class DiscardInterruptedImportUseCase:
         await discard_pending(self.versions, self.index, job.library, None)
 
 
-def _too_large(error: FilesOverBudgetError | RepositoryTooLargeError) -> str:
+def too_large(error: FilesOverBudgetError | RepositoryTooLargeError) -> str:
     """Why an image outside the selection was not fetched: its budget, or the limit that tripped.
 
     Args:
@@ -1116,7 +1116,7 @@ def _too_large(error: FilesOverBudgetError | RepositoryTooLargeError) -> str:
     return f"over the fetch limit {error.setting}"
 
 
-def _readme(folder: Path, limit: int, parser: ReadmeParser) -> ReadmeSummary:
+def summarize_readme(folder: Path, limit: int, parser: ReadmeParser) -> ReadmeSummary:
     """Summarize the root README (``README.md``, else ``README.mdx``); nothing if there is none.
 
     It is read whatever the path selection says (the git gateway always fetches it) and is as
@@ -1145,7 +1145,7 @@ def _readme(folder: Path, limit: int, parser: ReadmeParser) -> ReadmeSummary:
     return ReadmeSummary()
 
 
-def _context7(folder: Path) -> Context7Read:
+def read_context7(folder: Path) -> Context7Read:
     """Read and parse the root ``context7.json``; nothing if there is none. Never raises.
 
     Like the README it is read whatever the selection says and is untrusted. A file that is
@@ -1171,7 +1171,7 @@ def _context7(folder: Path) -> Context7Read:
         return Context7Read(warning=str(InvalidContext7Error("it could not be read")))
 
 
-def _markup_name(path: str) -> Literal["reStructuredText", "AsciiDoc"]:
+def markup_name(path: str) -> Literal["reStructuredText", "AsciiDoc"]:
     """Name an article's markup in words for users.
 
     Args:

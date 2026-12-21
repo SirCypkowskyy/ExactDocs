@@ -43,7 +43,7 @@ type Parser = Callable[[Path, int], ReadmeSummary]
 # The module that holds the import's README reading, wherever #885 cuts it to.
 import_code = sys.modules[ImportVersionUseCase.__module__]
 
-read_readme = vars(import_code)["_readme"]
+read_readme = vars(import_code)["summarize_readme"]
 """How an import reads the README: the file it picks, the limits, then the parser it is given."""
 
 PARSERS = [pytest.param(partial(read_readme, parser=MarkdownReadmeParser()), id="port")]
