@@ -233,6 +233,24 @@ def test_commits_of_one_branch_cannot_walk_an_allowance_in_the_merge_ci_tests(re
         verify(root, base)
 
 
+def test_commits_of_a_side_branch_merged_into_the_checked_branch_are_not_chained(repo):
+    """#924: the checked branch took a true merge, and the change forked from its side branch.
+
+    Only first-parent commits of the checked branch passed the check, so the side branch's
+    move and rewrite are judged as one diff, like any unchecked commits.
+    """
+    root, _ = repo
+    base = walked(root)
+    side = git("rev-parse", "HEAD", cwd=root)
+    git("checkout", "--quiet", "--detach", base, cwd=root)
+    identity = ("-c", "user.name=Test", "-c", "user.email=test@example.com")
+    git(*identity, "merge", "--no-ff", "-m", "merge the side branch", side, cwd=root)
+    git("update-ref", f"refs/remotes/{CHECKED_BRANCH}", "HEAD", cwd=root)
+    git("checkout", "--quiet", "--detach", side, cwd=root)
+    with pytest.raises(ValueError, match="new debt"):
+        verify(root, base)
+
+
 def test_a_whole_module_moved_into_its_own_package_keeps_its_rows(repo):
     root, _ = repo
     (root / CATALOG / "a.py").write_text(lines(320))
