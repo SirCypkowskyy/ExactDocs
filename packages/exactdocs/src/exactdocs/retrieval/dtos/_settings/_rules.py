@@ -6,7 +6,8 @@ from pydantic import ConfigDict, Field
 
 from exactdocs.retrieval.dtos._base import Dto
 from exactdocs.retrieval.dtos._settings._modes import ModeStatusOut
-from exactdocs.retrieval.models import ModeRule, ModeRuleKind, RetrievalMode
+from exactdocs.retrieval.kinds import ModeRuleKind
+from exactdocs.retrieval.models import ModeRule, RetrievalMode
 from exactdocs_kernel import MAX_NAME
 
 

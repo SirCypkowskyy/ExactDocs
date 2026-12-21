@@ -1,6 +1,7 @@
 """Errors raised for a search's text and mode, and for the mode rules that limit the modes."""
 
 from exactdocs.retrieval.errors._quoting import data
+from exactdocs.retrieval.kinds import ModeRuleKind
 from exactdocs_kernel import ConflictError, ForbiddenError, NotFoundError, ValidationError
 
 
@@ -93,7 +94,7 @@ class UnknownModeRuleError(NotFoundError):
 
     code = "unknown_mode_rule"
 
-    def __init__(self, kind: str, subject: str) -> None:
+    def __init__(self, kind: ModeRuleKind, subject: str) -> None:
         """Name the rule that is not there.
 
         Args:
@@ -108,7 +109,7 @@ class ConfiguredModeRuleError(ConflictError):
 
     code = "configured_mode_rule"
 
-    def __init__(self, kind: str, subject: str) -> None:
+    def __init__(self, kind: ModeRuleKind, subject: str) -> None:
         """Name the rule and where to change it.
 
         Args:

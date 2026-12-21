@@ -29,4 +29,4 @@ class RemoveModeRuleUseCase:
         """
         refuse_configured(self.policy, command.kind, command.subject)
         if not await self.policy.settings.remove_rule(command.kind, command.subject):
-            raise UnknownModeRuleError(command.kind.value, command.subject)
+            raise UnknownModeRuleError(command.kind, command.subject)

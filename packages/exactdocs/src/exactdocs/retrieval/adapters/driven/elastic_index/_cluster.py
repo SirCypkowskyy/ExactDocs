@@ -3,7 +3,7 @@
 import json
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from http import HTTPStatus
+from http import HTTPMethod, HTTPStatus
 
 from exactdocs.retrieval.adapters.driven.elastic_index._answer import Answer, Json
 from exactdocs.retrieval.adapters.driven.elastic_index._engine import Engine
@@ -66,7 +66,7 @@ class Cluster:
         Raises:
             IndexBackendUnavailableError: It is another engine, or too old.
         """
-        about = (await engine.request("GET", "/")).body
+        about = (await engine.request(HTTPMethod.GET, "/")).body
         version = about.get("version", {}) if isinstance(about.get("version"), dict) else {}
         is_opensearch = version.get("distribution") == "opensearch"
         if is_opensearch != (self.flavour == OPENSEARCH_BACKEND):
@@ -88,7 +88,7 @@ class Cluster:
 
     async def send(
         self,
-        method: str,
+        method: HTTPMethod,
         path: str,
         *,
         body: object = None,
@@ -129,14 +129,16 @@ class Cluster:
             IndexBackendUnavailableError: The cluster refused it.
         """
         if (
-            await self.send("HEAD", f"/{index}", allow=(HTTPStatus.NOT_FOUND,))
+            await self.send(HTTPMethod.HEAD, f"/{index}", allow=(HTTPStatus.NOT_FOUND,))
         ).status != HTTPStatus.NOT_FOUND:
             return
         body = {
             "settings": settings(self.options, self.flavour),
             "mappings": mappings(self.flavour, dimensions),
         }
-        answer = await self.send("PUT", f"/{index}", body=body, allow=(HTTPStatus.BAD_REQUEST,))
+        answer = await self.send(
+            HTTPMethod.PUT, f"/{index}", body=body, allow=(HTTPStatus.BAD_REQUEST,)
+        )
         if answer.status == HTTPStatus.BAD_REQUEST and not already_exists(answer.body):
             raise IndexBackendUnavailableError(self.name, error_reason(answer.status, answer.body))
 
@@ -158,7 +160,7 @@ class Cluster:
             if document is not None:
                 lines.append(json.dumps(document, ensure_ascii=False))
         answer = await self.send(
-            "POST",
+            HTTPMethod.POST,
             f"/{index}/_bulk",
             body="\n".join(lines) + "\n",
             params={"refresh": self.options.refresh},
@@ -181,7 +183,7 @@ class Cluster:
             query: The query.
         """
         await self.send(
-            "POST",
+            HTTPMethod.POST,
             f"/{index}/_delete_by_query",
             body={"query": query},
             params={
@@ -217,7 +219,7 @@ class Cluster:
             if after is not None:
                 composite["after"] = after
             answer = await self.send(
-                "POST",
+                HTTPMethod.POST,
                 f"/{index}/_search",
                 body={"size": 0, "query": query, "aggs": {"held": {"composite": composite}}},
                 allow=(HTTPStatus.NOT_FOUND,),
@@ -255,7 +257,7 @@ class Cluster:
             "sort": [{"_score": "desc"}, {"chunk_id": "asc"}, {"manifest_id": "asc"}],
         }
         answer = await self.send(
-            "POST", f"/{index}/_search", body=body, allow=(HTTPStatus.NOT_FOUND,)
+            HTTPMethod.POST, f"/{index}/_search", body=body, allow=(HTTPStatus.NOT_FOUND,)
         )
         return [
             BackendHit(manifest_id=h["sort"][2], chunk_id=ChunkId(h["sort"][1]), score=h["sort"][0])

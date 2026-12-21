@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Sequence
 from dataclasses import dataclass
-from http import HTTPStatus
+from http import HTTPMethod, HTTPStatus
 
 from exactdocs.retrieval.adapters.driven.elastic_index._answer import Json
 from exactdocs.retrieval.adapters.driven.elastic_index._cluster import Cluster
@@ -88,7 +88,10 @@ class ElasticVectorQueries:
             **self._knn(manifest_ids, query, tag_filter, k),
         }
         answer = await self.cluster.send(
-            "POST", f"/{self.index(space.id)}/_search", body=body, allow=(HTTPStatus.NOT_FOUND,)
+            HTTPMethod.POST,
+            f"/{self.index(space.id)}/_search",
+            body=body,
+            allow=(HTTPStatus.NOT_FOUND,),
         )
         hits = [
             BackendNeighbour(
@@ -188,7 +191,7 @@ class ElasticVectorQueries:
             }
         body["_source"] = ["manifest_id", "chunk_id"]
         answer = await self.cluster.send(
-            "POST",
+            HTTPMethod.POST,
             f"/{self.index(space.id)}/_search",
             body=body,
             params=params,

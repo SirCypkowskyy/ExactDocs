@@ -7,11 +7,11 @@ pipeline a mode runs.
 from collections.abc import Mapping, Sequence
 from typing import Protocol
 
+from exactdocs.retrieval.kinds import ModeRuleKind
 from exactdocs.retrieval.models import (
     BudgetLimit,
     LibraryAi,
     ModeRule,
-    ModeRuleKind,
     PipelineAnswer,
     PipelineRequest,
     RetrievalMode,
