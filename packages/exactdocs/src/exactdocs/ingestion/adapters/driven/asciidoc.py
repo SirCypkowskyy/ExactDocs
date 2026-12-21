@@ -51,7 +51,6 @@ from exactdocs.ingestion.adapters.driven.markdown_writer import (
     slug,
     table_row,
 )
-from exactdocs.ingestion.constants import ASCIIDOC_SUFFIXES
 from exactdocs.ingestion.constants._asciidoc import (
     _ADMONITION_PARAGRAPH,
     _ADMONITIONS,
@@ -113,6 +112,7 @@ from exactdocs.ingestion.constants._asciidoc import (
     _XREF,
     _XREF_MARK,
     _XREF_PLACEHOLDER,
+    ASCIIDOC_SUFFIXES,
 )
 from exactdocs.ingestion.constants._markdown_writer import _PARAGRAPH_START, _TRANSITION
 from exactdocs.ingestion.models import ConvertedArticle, IncludeRefused
