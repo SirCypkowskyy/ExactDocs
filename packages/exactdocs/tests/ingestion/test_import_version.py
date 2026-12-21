@@ -94,7 +94,7 @@ from exactdocs.ingestion.use_cases import (
 from exactdocs.ingestion.use_cases._imports._images import ImageBudget
 from exactdocs.ingestion.use_cases._imports._parsing import _articles as parsing_code
 from exactdocs.ingestion.use_cases._imports._reading._files import decode_text
-from exactdocs.ingestion.use_cases._jobs._execution._progress import Progress as JobProgressSaver
+from exactdocs.ingestion.use_cases._jobs._execution import _progress as progress_code
 from exactdocs_kernel import SystemClock
 
 # The module that holds the import's code and helpers, wherever #885 cuts it to.
@@ -1129,7 +1129,7 @@ class CountingJobs:
 
 async def test_progress_is_stored_now_and_then_not_for_every_file() -> None:
     jobs = CountingJobs()
-    progress = JobProgressSaver(jobs=jobs, job=make_job())
+    progress = vars(progress_code)["Progress"](jobs=jobs, job=make_job())
 
     await progress.report(done=0, total=1000)
     for done in range(1, 1001):
