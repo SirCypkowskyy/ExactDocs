@@ -4,10 +4,11 @@ from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 
-from exactdocs.catalog.constants import _ASSET_HEADERS, _LOGO_CACHED, _SVG, ARTICLE_SORT_FIELDS
+from exactdocs.catalog.constants import _ASSET_HEADERS, _LOGO_CACHED, _SVG
 from exactdocs.catalog.dtos import (
     Article,
     ArticleList,
+    ArticleSort,
     DefaultVersionPin,
     GetArticleQuery,
     GetAssetQuery,
@@ -195,12 +196,11 @@ def build_router(
             ),
         ] = None,
         sort: Annotated[
-            str | None,
+            ArticleSort | None,
             Query(
-                max_length=MAX_NAME,
                 description=(
-                    f"Sort by one of {', '.join(ARTICLE_SORT_FIELDS)}; prefix `-` for "
-                    "descending. Default: `path`. An unknown field is a 422."
+                    "The sort field; prefix `-` for descending. Default: `path`. An unknown "
+                    "field is a 422."
                 ),
             ),
         ] = None,
