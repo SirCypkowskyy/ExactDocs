@@ -65,6 +65,7 @@ from exactdocs.retrieval.constants import (
     OPENSEARCH_NORMALIZATION,
     RRF_DEPTH,
     RRF_K,
+    ElasticFlavour,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
@@ -86,8 +87,6 @@ from exactdocs_kernel import OutboundNetwork
 
 logger = logging.getLogger(__name__)
 
-type Flavour = str
-"""The engine: ``elasticsearch`` or ``opensearch`` (the backend constants of the same names)."""
 type Json = dict[str, Any]
 
 
@@ -461,7 +460,7 @@ def _text_query(manifest_ids: Sequence[str], query: TextQuery, tag_filter: TagFi
     }
 
 
-def _settings(options: ElasticOptions, flavour: Flavour) -> Json:
+def _settings(options: ElasticOptions, flavour: ElasticFlavour) -> Json:
     """Return an index's settings: its shards and the analyzers of the text fields.
 
     Args:
@@ -498,7 +497,7 @@ def _settings(options: ElasticOptions, flavour: Flavour) -> Json:
     }
 
 
-def _mappings(flavour: Flavour, dimensions: int | None) -> Json:
+def _mappings(flavour: ElasticFlavour, dimensions: int | None) -> Json:
     """Return an index's mappings: keyword keys, analysed text and, for vectors, the vector.
 
     Args:
@@ -554,9 +553,9 @@ def _distance(score: float) -> float:
 class _Cluster:
     """The connection both backends of an engine keep: opened at start, closed at stop."""
 
-    name: str
+    name: ElasticFlavour
     """The backend's registered name."""
-    flavour: Flavour
+    flavour: ElasticFlavour
     """The engine."""
     options: ElasticOptions
     """The checked options."""
@@ -806,7 +805,7 @@ class ElasticSearchBackend:
     """The connection and options."""
 
     @property
-    def name(self) -> str:
+    def name(self) -> ElasticFlavour:
         """The registered name (``elasticsearch`` or ``opensearch``)."""
         return self.cluster.name
 
@@ -921,7 +920,7 @@ class ElasticVectorBackend:
     """The spaces whose index is known to exist."""
 
     @property
-    def name(self) -> str:
+    def name(self) -> ElasticFlavour:
         """The registered name (``elasticsearch`` or ``opensearch``)."""
         return self.cluster.name
 
@@ -1283,8 +1282,8 @@ class ElasticVectorBackend:
 
 
 def make_search_backend(
-    name: str,
-    flavour: Flavour,
+    name: ElasticFlavour,
+    flavour: ElasticFlavour,
     options: ElasticOptions,
     connect: Callable[[ElasticOptions], Engine],
 ) -> ElasticSearchBackend:
@@ -1304,8 +1303,8 @@ def make_search_backend(
 
 
 def make_vector_backend(
-    name: str,
-    flavour: Flavour,
+    name: ElasticFlavour,
+    flavour: ElasticFlavour,
     options: ElasticOptions,
     connect: Callable[[ElasticOptions], Engine],
 ) -> ElasticVectorBackend:
