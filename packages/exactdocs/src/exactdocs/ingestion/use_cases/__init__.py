@@ -1,57 +1,75 @@
 """Ingestion use cases. Each one satisfies a driving port structurally, without inheriting it."""
 
-from exactdocs.ingestion.use_cases._imports import MarkupReaders, Skip
-from exactdocs.ingestion.use_cases._unsplit import (
-    AddLibraryUseCase,
-    AddVersionUseCase,
-    ApplySourcesUseCase,
-    AutoImports,
-    CancelJobUseCase,
-    CheckRepositoryUseCase,
+from exactdocs.ingestion.use_cases._contents import (
     CollectGarbageUseCase,
-    DisableAutoSyncUseCase,
-    DisableWebhookUseCase,
-    DiscardInterruptedImportUseCase,
+    RemoveLibraryUseCase,
+    RemoveVersionUseCase,
+    TagArticleUseCase,
+)
+from exactdocs.ingestion.use_cases._embedding import (
     EmbedAfterJob,
     EmbeddingQueue,
     EmbedVersionUseCase,
+    QueueEmbeddingUseCase,
+)
+from exactdocs.ingestion.use_cases._imports import MarkupReaders, Skip
+from exactdocs.ingestion.use_cases._jobs import (
+    CancelJobUseCase,
     EnqueueJobUseCase,
-    GetAutoSyncUseCase,
     GetJobStatsUseCase,
     GetJobUseCase,
-    GetLibraryAccessUseCase,
-    GetWebhookUseCase,
-    ImportVersionUseCase,
     ListJobsUseCase,
     ListLatestJobsUseCase,
     ListLibrariesInSyncStatesUseCase,
     ListLibraryJobsUseCase,
-    ListRepositoryRefsUseCase,
-    PlanSourcesUseCase,
-    PreviewRepositoryUseCase,
-    PushJobUseCase,
-    QueueEmbeddingUseCase,
-    ReceiveWebhookUseCase,
-    RechunkLibraryUseCase,
     RecoverJobsUseCase,
-    ReimportVersionUseCase,
-    RemoveLibraryUseCase,
-    RemoveVersionUseCase,
-    ReprocessLibraryUseCase,
-    RetagLibraryUseCase,
     RunJobUseCase,
     RunNextJobUseCase,
-    RunScheduledChecksUseCase,
-    SetAutoSyncUseCase,
-    SetWebhookUseCase,
-    SourcesReader,
     StopOnCancel,
     SubmitQueuedJobsUseCase,
-    SwitchScheduleUseCase,
+)
+from exactdocs.ingestion.use_cases._libraries import (
+    AddLibraryUseCase,
+    AddVersionUseCase,
+    GetLibraryAccessUseCase,
+    ReimportVersionUseCase,
     SyncLibraryUseCase,
-    TagArticleUseCase,
     TagLocks,
     UpdateLibrarySettingsUseCase,
+)
+from exactdocs.ingestion.use_cases._repositories import (
+    CheckRepositoryUseCase,
+    ListRepositoryRefsUseCase,
+    PreviewRepositoryUseCase,
+)
+from exactdocs.ingestion.use_cases._reprocessing import (
+    RechunkLibraryUseCase,
+    ReprocessLibraryUseCase,
+    RetagLibraryUseCase,
+)
+from exactdocs.ingestion.use_cases._scheduling import (
+    AutoImports,
+    DisableAutoSyncUseCase,
+    GetAutoSyncUseCase,
+    PushJobUseCase,
+    RunScheduledChecksUseCase,
+    SetAutoSyncUseCase,
+    SwitchScheduleUseCase,
+)
+from exactdocs.ingestion.use_cases._sources import (
+    ApplySourcesUseCase,
+    PlanSourcesUseCase,
+    SourcesReader,
+)
+from exactdocs.ingestion.use_cases._unsplit import (
+    DiscardInterruptedImportUseCase,
+    ImportVersionUseCase,
+)
+from exactdocs.ingestion.use_cases._webhooks import (
+    DisableWebhookUseCase,
+    GetWebhookUseCase,
+    ReceiveWebhookUseCase,
+    SetWebhookUseCase,
 )
 
 __all__ = [

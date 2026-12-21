@@ -82,10 +82,10 @@ DOCUMENTED_ENUM_EXCEPTIONS: Final[dict[str, str]] = {
     "bootstrap/serving/rest:FieldError.loc": (
         "a path into the request; only its first item is a location"
     ),
-    "bootstrap/settings:SignInProviderSettings.username_claim": (
+    "bootstrap/settings/_unsplit:SignInProviderSettings.username_claim": (
         "any claim name; the two from ADFS are examples"
     ),
-    "bootstrap/settings:_microsoft_issuer.tenant": (
+    "bootstrap/settings/_presets:_microsoft_issuer.tenant": (
         "a directory ID or one of three names: an open set"
     ),
     "identity/adapters/driven/_svg:_pixels.value": (
