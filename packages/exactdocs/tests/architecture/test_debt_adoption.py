@@ -35,8 +35,9 @@ def web_wide(root, excess=3):
 
 
 @pytest.fixture
-def listed(repo):
-    """The origins list with one paid row, committed as the base."""
+def listed(repo, monkeypatch):
+    """The origins list with one paid row, committed as the base, while the rule may have one."""
+    monkeypatch.setattr(check_debt, "ADOPTABLE_RULES", ADOPTABLE_RULES | {"builder-origins"})
     root, _ = repo
     (root / ADOPTED).mkdir()
     file = root / ADOPTED / "builder-origins.tsv"

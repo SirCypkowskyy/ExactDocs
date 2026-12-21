@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859, #869, #870, #871, #872, #892, #893, #916, #924, #932, #950, #956, #961 |
+| **Issue** | #806, #859, #869, #870, #871, #872, #892, #893, #916, #924, #932, #950, #956, #961, #980 |
 
 ## Context
 
@@ -75,10 +75,11 @@ has nothing to check for that rule. A list deleted before that release leaves th
 nothing to bound the rule's rows by, so it fails with new debt (see "A checker that finds
 more").
 
-The `builder-tuple` list went that way after v0.15.0 brought it to main (#892): `adopted/` no
-longer has it, and `ADOPTABLE_RULES` no longer names the rule, so its rows follow the
-ordinary ratchet. The other lists in `adopted/` are on main since the same release and can go
-the same way, each in its own change.
+The `builder-tuple` list went that way after v0.15.0 brought it to main (#892), and the
+`builder-origins` list with #980 (see "A checker that finds more"): `adopted/` no longer has
+them, and `ADOPTABLE_RULES` no longer names their rules, so their rows follow the ordinary
+ratchet. The other lists in `adopted/` are on main since the same release and can go the same
+way, each in its own change.
 
 Until main has a list, the list certifies itself in a pull request straight into main, such as
 a hotfix. The check against main reads the list from the change, because main has none to
@@ -169,6 +170,24 @@ So the PR that fixes the checker records the findings it brings back in the ledg
 the rule's list while main lacks the rule. #932 added 19 rows to both. It also dropped the
 31 list rows still under `retrieval/models.py`, a module split up before; six of them belong
 to functions whose rows it added again at the modules that now hold them.
+
+#980 is the same case for `builder-origins`, a rule main already has: counting the record
+fields a builder reads added 14 rows and raised 3, recorded in the ledger. The same change
+deleted `adopted/builder-origins.tsv` and the rule's name in `ADOPTABLE_RULES`. The list could
+not hold one of the raised rows: `build_ingestion` keeps `bootstrap/_wire/ingestion.py` in its
+fifth field since that module was split, so the test bounds it by the list row at the old
+path, while the check admits what the changed checker finds at the row's current path only.
+Main has had the rule since v0.15.0, so the list bounded nothing the ordinary ratchet does not.
+
+Such a fix measures main's tree too when develop is released, and what develop added since
+the last release is not base debt there. Before #980, `AiServices.build` was at 12 origins on
+develop and the record fields it reads were not counted. Measured with them, it was at 16 in
+main's tree (v0.15.0) and 23 in develop's: the 7 between were new debt against main, although
+each change that brought them passed its own check. A checker fix that finds more in code
+develop changed since the last release therefore blocks the next release, unless it is merged
+right after a release or the builders it reports come back to main's numbers first. #980 was
+merged after v0.16.0 for that reason. Run the check against main
+(`check_debt.py --base origin/main`) before merging one.
 
 ## One file per owner
 

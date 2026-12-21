@@ -46,7 +46,6 @@ ADOPTED: Final[Path] = DEBT.with_name("adopted")
 """One file per rule added after the ratchet, named after the rule, with the rows it found first."""
 ADOPTABLE_RULES: Final[frozenset[str]] = frozenset(
     {
-        Rule.BUILDER_ORIGINS,
         Rule.PACKAGE_WIDTH,
         Rule.MODULE_FAMILY,
         Rule.MODULE_NAME,
