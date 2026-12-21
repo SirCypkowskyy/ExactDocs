@@ -3,7 +3,8 @@
 !!! abstract "TL;DR"
     - Pull requests and pushes to `develop` and `main` run the fast checks (#507): parallel jobs
       with no image build. One has a service container: a pull request that changes `packages/`,
-      and every push, also runs twelve PostgreSQL scenarios (#860).
+      and every push, also runs twelve PostgreSQL scenarios (#860) and the pytest integration
+      tests that need only PostgreSQL (#986).
     - Integration tests need a container, a service, the network or a download. pytest marks them
       `integration`, behave tags them `@integration`, and both leave them out by default.
     - `--integration` or `EXACTDOCS_INTEGRATION=1` turns them on. Each then runs when its
@@ -21,7 +22,7 @@ The fast checks are the parallel jobs of `ci.yml`:
 | *pytest (1/6)* … *(6/6)* | `uv run pytest` in six groups of about the same time[^pytest]; each writes its coverage data |
 | *behave (1/3)* … *(3/3)* | `uv run behave`, every scenario but the `@integration` ones, the feature files in three groups of about the same time[^behave] |
 | *Coding tasks (references pass, other versions fail)* | `just coding-tasks check` (#496): installs each pinned environment of the [coding tasks](../evals/coding-tasks.md) from its lockfile (cached by the lockfiles' hash) and checks that every reference solution passes its hidden tests and every other-version solution fails, naming a forbidden API; no model |
-| *PostgreSQL scenarios (behave)* | on a pull request that touches `packages/` and on every push: twelve `@postgres` scenarios on ParadeDB ([below](#the-postgresql-scenarios)) |
+| *PostgreSQL (behave scenarios, pytest)* | on a pull request that touches `packages/` and on every push: twelve `@postgres` scenarios and the pytest integration tests that need only PostgreSQL, on ParadeDB ([below](#the-postgresql-scenarios)) |
 | *Python (ruff, ty, pytest, behave)* | waits for the jobs above and fails unless all passed; combines the shards' coverage into one report |
 | *Web (biome, fallow, react-doctor, vitest, build)* | the web client |
 
@@ -57,20 +58,31 @@ branch's workflow immediately once dispatch is available.
 
 ### The PostgreSQL scenarios
 
-The job *PostgreSQL scenarios (behave)* runs the scenarios tagged `@postgres` and not `@pgbouncer`
-in `postgres.feature` (7), `pgvector.feature` (2), `move_to_postgresql.feature` (2) and
-`pooler.feature` (1), on the ParadeDB image `integration.yml` pins
-([decision](../decisions/postgres-on-prs.md)).
+The job *PostgreSQL (behave scenarios, pytest)* runs, on the ParadeDB image `integration.yml` pins
+([decision](../decisions/postgres-on-prs.md)):
+
+- the scenarios tagged `@postgres` and not `@pgbouncer` in `postgres.feature` (7),
+  `pgvector.feature` (2), `move_to_postgresql.feature` (2) and `pooler.feature` (1);
+- then (#986), even after a failed scenario, every pytest integration test whose `integration`
+  marker names only `EXACTDOCS_TEST_POSTGRES_URL` and `EXACTDOCS_TEST_PG_SEARCH`: the PostgreSQL
+  cases of the adapter contract suites, the move to PostgreSQL, DBOS, and the API tests on
+  PostgreSQL (about 980 tests). The pytest plugin `deploy/postgres_tests.py` picks them. It leaves
+  out tests that need another server, PgBouncer, Supabase, Docker or the network, and the `eval`
+  ones.
 
 - On a pull request it runs them when the diff against the base has any change under
   `packages/` (an added, removed, edited or renamed file), or when git cannot read the base.
   Otherwise the job passes without running them.
 - A push to `develop` or `main` and a manual run always run them.
 - A change outside `packages/` that affects the run (a lock-only `uv.lock` bump, a new ParadeDB
-  digest, an edit to `deploy/postgres_scenarios.py`) is therefore first tested on the push to
-  `develop`, or on the next pull request that changes `packages/`.
+  digest, an edit to `deploy/postgres_scenarios.py` or `deploy/postgres_tests.py`) is therefore
+  first tested on the push to `develop`, or on the next pull request that changes `packages/`.
 - A skipped, missing or failed scenario fails the job. `deploy/postgres_scenarios.py` counts
   behave's reports, so a scenario added to these files needs its file's number raised there.
+- A failed pytest test fails the job. The plugin refuses to start unless both variables are set,
+  and the job sets `EXACTDOCS_REQUIRE_POSTGRES=1`, so none of its tests can skip for want of the
+  server. A new test marked `integration.POSTGRES` (or taking `on_postgres`) joins the run with
+  nothing to update.
 - In `ephemeral` mode the job runs on `ubuntu-24.04`, since Cloud Run has no Docker.
 
 The same run on your machine, with a server from that image:
@@ -81,6 +93,7 @@ export EXACTDOCS_REQUIRE_POSTGRES=1 EXACTDOCS_TEST_PG_SEARCH=1
 just bdd-integration --tags='@postgres and not @pgbouncer' --junit --junit-directory=reports/behave \
   $(python3 deploy/postgres_scenarios.py)
 python3 deploy/postgres_scenarios.py --check reports/behave
+PYTHONPATH=deploy uv run pytest --integration -m "integration and not eval" -p postgres_tests
 ```
 
 ### Durations
