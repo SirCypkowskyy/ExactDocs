@@ -56,6 +56,10 @@ ADOPTABLE_RULES: Final[frozenset[str]] = frozenset(
     }
 )
 """Rules added after the ratchet. Only these may have a list in ``adopted/``."""
+WEB_ADOPTED: Final[Path] = ADOPTED / "web"
+"""One file per rule the web analyzer took on after Python enforced it, with its first web rows."""
+WEB_ADOPTABLE_RULES: Final[frozenset[str]] = frozenset({Rule.PACKAGE_WIDTH})
+"""Rules the web analyzer added later. Only these may have a list in ``adopted/web/``."""
 CHECKED_BRANCH: Final[str] = "origin/develop"
 """Every first-parent commit of this branch passed the debt check as a pull request."""
 RELEASE_BRANCH: Final[str] = "origin/main"

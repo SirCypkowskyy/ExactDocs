@@ -258,6 +258,12 @@ and `agentic_pipeline` for the agent. Measured on develop at 17f1810f with the w
 | `Caches.build` | 8 | 9 |
 | `retrieval_modes` | 10 | 11 |
 
+The fifth wave moved the rest of `_search.py`: `RetrievalModes` into `use_cases/_modes/`, the
+search across libraries into `use_cases/_across/` and the answers into `use_cases/_questions/`.
+No sub-builder was needed. `Answers.build` names the two answer use cases, which now come from
+two modules, so it goes from 7 origins to 8. `retrieval_modes` stays at 11, `Searches.build` at
+11 and `ModeAdministration.build` at 13, and no other builder changes.
+
 ## Consequences
 
 - Callers name records: `RetrievalModule.build(catalog=CatalogReads(...), stores=IndexStores(...),

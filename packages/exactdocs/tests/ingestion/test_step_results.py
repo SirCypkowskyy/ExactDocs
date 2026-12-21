@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from exactdocs.ingestion.adapters.driven.memory import InMemoryCheckpoints
 from exactdocs.ingestion.constants import STEPS_VERSION
 from exactdocs.ingestion.models import (
     ChunkingConfig,
@@ -27,28 +28,25 @@ from exactdocs.ingestion.models import (
     ImportedRef,
     ReadmeSummary,
 )
-from exactdocs.ingestion.use_cases import (
-    _Batch,
-    _Context7Read,
-    _ImageBudget,
-    _Instructions,
-    _Missing,
-    _VersionOutcome,
-)
+from exactdocs.ingestion.use_cases._imports._batches import Batch
+from exactdocs.ingestion.use_cases._imports._context7 import Context7Read
+from exactdocs.ingestion.use_cases._imports._images import ImageBudget
+from exactdocs.ingestion.use_cases._imports._instructions import Instructions
+from exactdocs.ingestion.use_cases._reprocessing._outcome import VersionOutcome
 
 # Every type a step of a job returns (the rest is reached through their fields): the import's,
 # then the re-processing jobs' (``reprocess``, ``rechunk``, ``retag``), then ``embed``'s.
+# ``MissingImage`` is reached through ``ImageBudget.skipped``.
 ROOTS = (
     ChunkingConfig,
-    _Batch,
-    _ImageBudget,
-    _Missing,
-    _Instructions,
-    _Context7Read,
+    Batch,
+    ImageBudget,
+    Instructions,
+    Context7Read,
     ReadmeSummary,
     GitRename,
     ImportedRef,
-    _VersionOutcome,
+    VersionOutcome,
     EmbedPlan,
     EmbeddedBatch,
 )
@@ -66,6 +64,7 @@ FINGERPRINTS = {
     "jobs-10": "b1433c48a661ba8d697f9ed176da2fe711b0bab1790c388d6b8bacc132b5c014",
     "jobs-11": "8a0581e1ea62b42263e81f23349121b6cbc95bb5b86841e27409288bef2b15d0",
     "jobs-12": "421114aa739abc57854b29cd29e9f230951c94cad7fc92f4a142727545dada3c",
+    "jobs-13": "9b8a0943138ed30d0a68ec66db00035072e95c2e81fafa05ff91dab64f3a041b",
 }
 
 
@@ -123,9 +122,9 @@ def test_the_fingerprint_sees_a_changed_field() -> None:
     assert fingerprint((Before,)) != fingerprint((After,))
 
 
-def test_jobs_12_types_still_resolve_at_their_stored_paths() -> None:
-    names = Path(__file__).with_name("jobs-12-types.txt").read_text().splitlines()
-    assert STEPS_VERSION == "jobs-12"
+def test_jobs_13_types_still_resolve_at_their_stored_paths() -> None:
+    names = Path(__file__).with_name("jobs-13-types.txt").read_text().splitlines()
+    assert STEPS_VERSION == "jobs-13"
     assert sorted(shape(ROOTS)) == names
     for name in names:
         module, _, symbol = name.rpartition(".")
@@ -153,3 +152,17 @@ def test_moving_a_pickled_type_without_its_old_binding_breaks_replay(
     monkeypatch.delattr(module, "GitRename")
     with pytest.raises(AttributeError, match="GitRename"):
         restore_rename()
+
+
+async def test_in_memory_checkpoints_refuse_a_result_dbos_could_not_read_back() -> None:
+    """They store results as DBOS does: a type not importable at its path fails at once."""
+
+    @dataclasses.dataclass(frozen=True)
+    class Local:  # its path names no module attribute, like a type moved without its binding
+        path: str
+
+    async def result() -> Local:
+        return Local(path="a")
+
+    with pytest.raises((pickle.PicklingError, AttributeError)):
+        await InMemoryCheckpoints().step("local", result)

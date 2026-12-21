@@ -168,7 +168,7 @@ The ledger owns its key format, `SpendKey` (scope kind, scope ID, window, window
 
 ### Where the checks run
 
-The search use cases call `RetrievalModes.within_budget` right after `choose`, with the caller, so
+The search use cases call `ModeBudgets.within_budget` right after `choose`, with the caller, so
 every later stage sees the same choice. The caller is:
 
 - over REST, the session's or token's account, through a FastAPI dependency;
@@ -184,7 +184,7 @@ every later stage sees the same choice. The caller is:
   checked against the budgets, and against the rate limit too unless the search's own LLM step
   already counted it.
 
-A rerank that ran (`RetrievalModes.rerank`, #93's `Reranking`) is recorded for the caller's scopes
+A rerank that ran (`ModeReranking.rerank`, #93's `Reranking`) is recorded for the caller's scopes
 (`ModeChoice.caller`): one request, its tokens estimated from the characters sent, priced with the
 `PriceBook`.
 

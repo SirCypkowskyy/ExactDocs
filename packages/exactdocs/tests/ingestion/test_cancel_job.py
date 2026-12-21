@@ -1,5 +1,6 @@
 """Cancelling a job (#432): who may, which jobs, and what a cancelled job becomes."""
 
+import sys
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -25,7 +26,6 @@ from exactdocs.ingestion.use_cases import (
     RecoverJobsUseCase,
     RunJobUseCase,
     StopOnCancel,
-    _NoCheckpoints,
 )
 from exactdocs_kernel import SystemClock
 from library_access import FakeAccess
@@ -147,7 +147,9 @@ async def test_every_step_after_the_cancellation_is_skipped() -> None:
 
     async def handler(job: Job, progress: JobProgress, /) -> None:
         del job, progress
-        for steps in (StopOnCancel(inner=_NoCheckpoints()), _NoCheckpoints()):
+        # The private no-op checkpoints beside StopOnCancel, wherever #885 cuts them to.
+        no_checkpoints = vars(sys.modules[StopOnCancel.__module__])["_NoCheckpoints"]
+        for steps in (StopOnCancel(inner=no_checkpoints()), no_checkpoints()):
             for name in ("one", "two"):
 
                 async def step(name: str = name) -> None:

@@ -49,17 +49,18 @@ when the module it belongs in is over the size limit, and what happens to inputs
    one name is a `duplicate-export` finding ("A name has one home",
    `docs/architecture/conventions.md`). Each moved import changes in place, with no line added. The
    exception is an enum whose old `models` path is a stored contract: the path is in a stored pickle
-   list (`tests/ingestion/jobs-12-types.txt`), or the enum's OpenAPI key is built from it. That enum
+   list (`tests/ingestion/jobs-13-types.txt`), or the enum's OpenAPI key is built from it. That enum
    pins `__module__` to the old path, `models` keeps the name resolvable, and a test loads a pickle
    written before the move. `duplicate-export` already exempts a path in a stored list. `RefKind`
-   moved this way into `ingestion/kinds.py` (#916): its path is in `jobs-12-types.txt`, and its
-   OpenAPI key is `exactdocs__ingestion__models__RefKind`. The same check applies to `JobState`. Its
-   path is in no stored list and its OpenAPI key is `JobState`, so today it would get no re-export.
+   moved this way into `ingestion/kinds.py` (#916), and `VersionOrigin` after it (#877): their paths
+   are in `jobs-13-types.txt`, and `RefKind`'s OpenAPI key is
+   `exactdocs__ingestion__models__RefKind`. The same check applies to `JobState`. Its path is in no
+   stored list and its OpenAPI key is `JobState`, so today it would get no re-export.
    `ManifestState`, which #945 had moved down into `catalog/errors`, moved on into
    `catalog/kinds.py` (#916) with neither a pin nor a re-export: no stored list names it and no
    schema has its key.
    Errors that move into an `errors` package go straight into their topic modules, never into
-   `_unsplit.py`: a pickled step error records its module, so `jobs-12-errors.txt` lists the new
+   `_unsplit.py`: a pickled step error records its module, so `jobs-13-errors.txt` lists the new
    paths, and a path listed there must stay importable until `STEPS_VERSION` changes.
 3. Values do not change. A `StrEnum` member equals its string, so database rows, JSON and pickles
    stay compatible. A type that is pickled gets a test that loads a payload written before the
