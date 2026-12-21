@@ -5,16 +5,16 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, field_validator, model_validator
 
-from exactdocs.ingestion.constants import (
+from exactdocs.ingestion.constants._dtos import (
+    _URL_DESCRIPTION,
+)
+from exactdocs.ingestion.constants._models import MAX_TAG_RULES
+from exactdocs.ingestion.constants._sources import (
     MAX_SOURCE_DESCRIPTION,
     MAX_SOURCE_REF,
     MAX_SOURCE_REFS,
     MAX_SOURCE_TITLE,
     MAX_SOURCES,
-    MAX_TAG_RULES,
-)
-from exactdocs.ingestion.constants._dtos import (
-    _URL_DESCRIPTION,
 )
 from exactdocs.ingestion.dtos._base import Dto
 from exactdocs.ingestion.dtos._settings import AutoSyncIn, ChunkingIn, TagRuleIn
