@@ -1,5 +1,8 @@
+import type { components } from "@/shared/lib/api-schema";
+import { pickSort } from "@/shared/lib/list-sort";
 import { parseTags } from "@/shared/lib/tags";
 import type { TableSearch } from "@/shared/ui/data-table/table-search";
+import { ARTICLE_SORTS } from "../constants";
 import type { BrowseSearch } from "./browse";
 
 /**
@@ -29,15 +32,18 @@ export interface ArticleFilters {
   q?: string;
   tags: readonly string[];
   prefix?: string;
-  sort?: string;
+  sort?: components["schemas"]["ArticleSort"];
 }
 
-export const articleFilters = (view: ArticlesView): ArticleFilters => ({
-  ...(view.q && { q: view.q }),
-  tags: view.tags ?? [],
-  ...(view.prefix && { prefix: view.prefix }),
-  ...(view.sort && { sort: view.sort }),
-});
+export const articleFilters = (view: ArticlesView): ArticleFilters => {
+  const sort = pickSort(view.sort, ARTICLE_SORTS);
+  return {
+    ...(view.q && { q: view.q }),
+    tags: view.tags ?? [],
+    ...(view.prefix && { prefix: view.prefix }),
+    ...(sort && { sort }),
+  };
+};
 
 /** `docs/guide/auth.md` -> `docs/guide`; empty for a file at the root. */
 export const folderOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
