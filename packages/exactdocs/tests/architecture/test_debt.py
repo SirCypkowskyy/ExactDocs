@@ -15,6 +15,8 @@ from archcheck.constants import (
     CHECKER,
     DEBT_OWNERS,
     DEBT_SHARDS,
+    WEB_ADOPTABLE_RULES,
+    WEB_ADOPTED,
 )
 from archcheck.debt import join, parse_ledger
 from archcheck.report import analyze
@@ -370,6 +372,7 @@ def test_limits_and_generated_files_need_explicit_review():
     assert constants.DEBT_LIMITS == constants.PINNED_DEBT_LIMITS
     policy = constants.PACKAGES.parent / "web/scripts/constants.json"
     config = json.loads(policy.read_text(encoding="utf-8"))
+    assert config["limits"]["MAX_MODULES"] == constants.PINNED_DEBT_LIMITS["package-width"]
     assert config["setupFiles"] == ["src/test/setup.ts"]
     assert set(config["generated"]) == {
         "src/routeTree.gen.ts",
@@ -504,9 +507,17 @@ def test_the_release_onto_a_base_without_a_new_rule_admits_the_committed_ledger(
     recorded, origins = join(shards)
     lists = sorted((root / ADOPTED).glob("*.tsv"))
     assert lists
-    for file in lists:
+    web = DEBT_OWNERS["web"]
+    for file in [*lists, *sorted((root / WEB_ADOPTED).glob("*.tsv"))]:
         reviewed, _ = parse_ledger(file.read_text(encoding="utf-8"))
-        rows = {key: value for key, value in recorded.items() if key[1] == file.stem}
+        # A rule adopted for the web separately has its web rows in ``adopted/web/`` only.
+        scoped = file.stem in WEB_ADOPTABLE_RULES
+        on_web = file.parent == root / WEB_ADOPTED
+        rows = {
+            key: value
+            for key, value in recorded.items()
+            if key[1] == file.stem and not (scoped and key[0].startswith(web) != on_web)
+        }
         for (path, rule, symbol), value in rows.items():
             listed = origins.get((path, rule, symbol), path), rule, symbol
             assert value <= reviewed.get(listed, 0), listed

@@ -15,8 +15,11 @@ from archcheck.constants import (
     CANDIDATE,
     CHECKER,
     DEBT,
+    DEBT_OWNERS,
     DEBT_SHARDS,
     PINNED_DEBT_LIMITS,
+    WEB_ADOPTABLE_RULES,
+    WEB_ADOPTED,
 )
 from archcheck.debt import (
     check_changes,
@@ -66,6 +69,10 @@ def adopted(
     it changes nothing. A list for a rule outside ``ADOPTABLE_RULES``, or for one the base
     ledger already records, is refused: it would admit new debt under an old rule.
 
+    ``adopted/web/<rule>.tsv`` does the same for a rule the web analyzer takes on after Python
+    enforced it (``WEB_ADOPTABLE_RULES``). It holds only ``web/`` rows, and only a web row of
+    the rule in the base ledger counts as the base enforcing it there.
+
     A list the base already has admits nothing, and it is still read: no row may be added to
     it or raised, because a later base without the file takes it as reviewed. The base's list
     is read at the paths in ``moved``, so a row that follows its renamed module is the same
@@ -74,30 +81,39 @@ def adopted(
     tree beyond the base's own checker (``found``, already at the current paths, see
     ``debt_remeasure.admitted``): that is debt the base had, which its checker missed.
     """
-    recorded = {rule for _, rule, _ in before}
     reviewed: Entries = {}
-    lists = {file.stem: file for file in sorted((root / ADOPTED).glob("*.tsv"))}
-    for rule in sorted(ADOPTABLE_RULES - lists.keys()):
-        if (gone := (ADOPTED / f"{rule}.tsv").as_posix()) in existing:
-            message = f"{gone} is deleted: remove {rule} from ADOPTABLE_RULES in the same change"
-            raise ValueError(message)
-    for rule, file in lists.items():
-        name = file.relative_to(root).as_posix()
-        if name not in existing and (rule not in ADOPTABLE_RULES or rule in recorded):
-            message = f"{name} adopts a rule the base already enforces"
-            raise ValueError(message)
-        rows, origins = parse_ledger(file.read_bytes().decode())
-        if origins or {listed for _, listed, _ in rows} - {rule}:
-            message = f"{name} lists only {rule} rows, without transfers"
-            raise ValueError(message)
-        if name not in existing:
-            reviewed |= rows
-            continue
-        listed, _ = follow_renames(parse_ledger(show(name))[0], {}, moved)
-        for key, value in rows.items():
-            if value > listed.get(key, 0) + found.get(key, 0):
-                message = f"{name} raises {key} above the list in the base"
+    scopes = (
+        (ADOPTED, ADOPTABLE_RULES, "", "ADOPTABLE_RULES"),
+        (WEB_ADOPTED, WEB_ADOPTABLE_RULES, DEBT_OWNERS["web"], "WEB_ADOPTABLE_RULES"),
+    )
+    for folder, rules, prefix, setting in scopes:
+        recorded = {rule for path, rule, _ in before if path.startswith(prefix)}
+        lists = {file.stem: file for file in sorted((root / folder).glob("*.tsv"))}
+        for rule in sorted(rules - lists.keys()):
+            if (gone := (folder / f"{rule}.tsv").as_posix()) in existing:
+                message = f"{gone} is deleted: remove {rule} from {setting} in the same change"
                 raise ValueError(message)
+        for rule, file in lists.items():
+            name = file.relative_to(root).as_posix()
+            if name not in existing and (rule not in rules or rule in recorded):
+                message = f"{name} adopts a rule the base already enforces"
+                raise ValueError(message)
+            rows, origins = parse_ledger(file.read_bytes().decode())
+            if (
+                origins
+                or {listed for _, listed, _ in rows} - {rule}
+                or not all(path.startswith(prefix) for path, _, _ in rows)
+            ):
+                message = f"{name} lists only {prefix}{rule} rows, without transfers"
+                raise ValueError(message)
+            if name not in existing:
+                reviewed |= rows
+                continue
+            listed, _ = follow_renames(parse_ledger(show(name))[0], {}, moved)
+            for key, value in rows.items():
+                if value > listed.get(key, 0) + found.get(key, 0):
+                    message = f"{name} raises {key} above the list in the base"
+                    raise ValueError(message)
     return reviewed
 
 
@@ -230,9 +246,20 @@ def trusted(
     return listed | before, before, previous
 
 
+def web_limits() -> dict[str, int]:
+    """Read the thresholds of the web analyzer from ``web/scripts/constants.json``.
+
+    Returns:
+        Each limit by name.
+    """
+    policy = constants.PACKAGES.parent / "web/scripts/constants.json"
+    return json.loads(policy.read_text(encoding="utf-8"))["limits"]
+
+
 def check_ledger(root: Path, base: str | None) -> None:
     if (
         PINNED_DEBT_LIMITS["module-size"] != constants.MAX_LINES
+        or PINNED_DEBT_LIMITS["package-width"] != web_limits()["MAX_MODULES"]
         or constants.DEBT_LIMITS != PINNED_DEBT_LIMITS
     ):
         message = f"Architecture policy requires {PINNED_DEBT_LIMITS}"

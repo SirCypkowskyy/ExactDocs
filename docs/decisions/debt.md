@@ -60,6 +60,11 @@ listed count, fails. CI still prints the additions and checks every other row. O
 contains the file, the ordinary ratchet applies, even if the last finding has disappeared or
 the module that implements the rule was renamed.
 
+A rule the web analyzer takes on after Python enforced it gets its own list,
+`adopted/web/<rule>.tsv` (`WEB_ADOPTABLE_RULES`), with only `web/` rows: the base ledger then
+counts as enforcing the rule for the web only once it records a web row of it. The web
+`package-width` rule (#911) found 9 directories over the limit this way.
+
 Until main contains a rule, a test keeps every row of it in the ledger within its list, so a
 paydown on develop cannot block the release. When a split moves a listed `builder-tuple`,
 `builder-origins`, `module-name`, `single-importer` or `duplicate-export` row, keep its fifth
