@@ -55,5 +55,5 @@
     "openapi.paths./api/v1/users.get.parameters[4].schema.description",
     "openapi_bytes"
   ],
-  "sha256": "4a0683ec0f8324e73f0bdadbb16900b7dd0170c2e035e28ff26f1d51007a6209"
+  "sha256": "287d8bcd3d8c574fe795e6e8b5fd2e5514d034cb8f382ebd21b4cb409bce6678"
 }
