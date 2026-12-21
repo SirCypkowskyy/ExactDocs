@@ -483,7 +483,7 @@ def _context7_out(context7: Context7Read) -> Context7Out | None:
     return None if context7.config is None else Context7Out.from_model(context7.config)
 
 
-def _chunking_of(wanted: ChunkingIn | None) -> ChunkingConfig | None:
+def chunking_of(wanted: ChunkingIn | None) -> ChunkingConfig | None:
     """Validate chunking settings sent at the boundary.
 
     Args:
@@ -554,7 +554,7 @@ class AddLibraryUseCase:
         credential = _credential(command.credential, repository)
         selection = PathSelection.of(command.include_paths, command.exclude_paths)
         tag_rules = TagRule.many([(r.pattern, r.tag) for r in command.tag_rules])
-        chunking = _chunking_of(command.chunking)
+        chunking = chunking_of(command.chunking)
         library_id = ProposedId(command.library_id or repository.library_id)
         if await self.library_ids.is_taken(library_id):
             raise LibraryIdTakenError(library_id)
@@ -585,7 +585,7 @@ class AddLibraryUseCase:
             await _store_credential(
                 self.vault, self.access, created, repository.credential_scope, credential
             )
-            job = await _enqueue_import(self.enqueue_job, created, resolved)
+            job = await enqueue_import(self.enqueue_job, created, resolved)
         except BaseException:
             for undo in (self.vault.delete, self.libraries.discard):
                 try:
@@ -632,7 +632,7 @@ async def _store_credential(
     await vault.save(library, scope, credential)
 
 
-async def _enqueue_import(
+async def enqueue_import(
     enqueue_job: EnqueueJob,
     library: str,
     resolved: ResolvedRef,
@@ -718,7 +718,7 @@ class AddVersionUseCase:
             for ref, version in existing.items():
                 if version.commit_sha == resolved.commit_sha:
                     raise CommitImportedError(library, version.commit_sha, ref)
-        if resolved.name in _busy_refs(await self.jobs.list_unfinished_for_library(library)):
+        if resolved.name in busy_refs(await self.jobs.list_unfinished_for_library(library)):
             raise VersionImportingError(library, resolved.name)
         if sent is not None:
             await self.access.set_private(library, private=True)
@@ -734,7 +734,7 @@ class AddVersionUseCase:
                 await edits.enter_async_context(
                     _saving(self.settings, library, current, replace(current, selection=selection))
                 )
-            job = await _enqueue_import(self.enqueue_job, library, resolved)
+            job = await enqueue_import(self.enqueue_job, library, resolved)
         return AddedVersion.of(library, resolved, job)
 
 
@@ -760,7 +760,7 @@ def _cancelled_tips(
     }
 
 
-def _busy_refs(jobs: Sequence[Job]) -> dict[str, Job]:
+def busy_refs(jobs: Sequence[Job]) -> dict[str, Job]:
     """Return the library's unfinished import jobs by ref.
 
     Args:
@@ -874,7 +874,7 @@ class SyncLibraryUseCase:
             versions = [v for v in versions if v.ref in command.refs]
         checked = [v for v in versions if v.kind in CHECKED_KINDS]
         jobs = await self.jobs.list_for_library(library)  # newest first
-        busy = _busy_refs(jobs)
+        busy = busy_refs(jobs)
         newest: dict[str, Job] = {}
         for job in jobs:
             # A `push` job names its ref too, but says nothing about how the version fared.
@@ -1184,7 +1184,7 @@ class ReimportVersionUseCase:
             raise UnknownVersionError(library, command.ref)
         if current.kind is not RefKind.TAG:
             raise NotATagError(current.ref, current.kind)
-        if current.ref in _busy_refs(await self.jobs.list_unfinished_for_library(library)):
+        if current.ref in busy_refs(await self.jobs.list_unfinished_for_library(library)):
             raise VersionImportingError(library, current.ref)
         credential: Credential | None = None
         try:
@@ -1363,7 +1363,7 @@ class UpdateLibrarySettingsUseCase:
         library = command.library.lower()
         selection = PathSelection.of(command.include_paths, command.exclude_paths)
         tag_rules = TagRule.many([(r.pattern, r.tag) for r in command.tag_rules])
-        sent = _chunking_of(command.chunking)
+        sent = chunking_of(command.chunking)
         async with self.locks.of(library):
             current = await self.sources.get(library)
             chunking = current.chunking if sent is None else sent
@@ -1378,9 +1378,7 @@ class UpdateLibrarySettingsUseCase:
                     jobs = await self.jobs.list_for_library(library)
                     failed = _unhealed(jobs)
                     change = failed if failed and failed.reach > edit.reach else edit
-                    job_id = (
-                        await self._queue(library, change) if refs or _busy_refs(jobs) else None
-                    )
+                    job_id = await self._queue(library, change) if refs or busy_refs(jobs) else None
         return UpdatedLibrarySettings(
             library_id=library,
             include_paths=list(selection.include),
@@ -3086,7 +3084,7 @@ def _markup_name(path: str) -> Literal["reStructuredText", "AsciiDoc"]:
     return "reStructuredText" if is_restructuredtext(path) else "AsciiDoc"
 
 
-async def _refuse_while_importing(jobs: JobRepository, library: str, version: str | None) -> None:
+async def refuse_while_importing(jobs: JobRepository, library: str, version: str | None) -> None:
     """Raise ``ImportInProgressError`` when an import of the library (or version) is unfinished.
 
     Check, then remove. An import queued in between can only come from a sync (E9-01) and is
@@ -3110,7 +3108,7 @@ async def _refuse_while_importing(jobs: JobRepository, library: str, version: st
             raise ImportInProgressError(library, version)
 
 
-async def _queue_collection(
+async def queue_collection(
     jobs: JobRepository, enqueue_job: EnqueueJob, removed: Removed
 ) -> str | None:
     """Queue the job that frees the content; the removal itself is done, so never raise.
@@ -3136,7 +3134,7 @@ async def _queue_collection(
     return job.id
 
 
-async def _forget_chunks(index: ChunkIndex, removed: Removed) -> None:
+async def forget_chunks(index: ChunkIndex, removed: Removed) -> None:
     """Drop the removed manifests' chunks now; if it fails the collection job sweeps them.
 
     Args:
@@ -3212,15 +3210,15 @@ class RemoveVersionUseCase:
         """
         await require_role(self.access, command.library, Access.ADMINISTER)
         library = command.library.lower()  # library IDs are stored lower-case
-        await _refuse_while_importing(self.jobs, library, command.ref)
+        await refuse_while_importing(self.jobs, library, command.ref)
         removed = await self.removals.remove_version(library, command.ref)
         await self.jobs.delete_for(library, command.ref)  # its history is not a state any more
-        await _forget_chunks(self.index, removed)
+        await forget_chunks(self.index, removed)
         return RemovalResult(
             library=removed.library,
             ref=removed.ref,
             default_version=removed.default_ref,
-            collection_job_id=await _queue_collection(self.jobs, self.enqueue_job, removed),
+            collection_job_id=await queue_collection(self.jobs, self.enqueue_job, removed),
         )
 
 
@@ -3260,20 +3258,20 @@ class RemoveLibraryUseCase:
         """
         await require_role(self.access, command.library, Access.OWN)
         library = command.library.lower()
-        await _refuse_while_importing(self.jobs, library, None)
+        await refuse_while_importing(self.jobs, library, None)
         removed = await self.removals.remove_library(library)
         await self.jobs.delete_for(library)
         await self.vault.delete(library)  # the removed library's token or key goes with it
         await self.schedules.delete(library)  # and its scheduled check
         await self.webhooks.delete(library)  # and its webhook secret
         await self.deliveries.delete_for(library)
-        await _switch_to_need(self.schedules, self.switch)
-        await _forget_chunks(self.index, removed)
+        await switch_to_need(self.schedules, self.switch)
+        await forget_chunks(self.index, removed)
         return RemovalResult(
             library=removed.library,
             ref=None,
             default_version=None,
-            collection_job_id=await _queue_collection(self.jobs, self.enqueue_job, removed),
+            collection_job_id=await queue_collection(self.jobs, self.enqueue_job, removed),
         )
 
 
@@ -3403,7 +3401,7 @@ class DisableAutoSyncUseCase:
         library = command.library.lower()
         await self.sources.get(library)
         await self.schedules.delete(library)
-        await _switch_to_need(self.schedules, self.switch)
+        await switch_to_need(self.schedules, self.switch)
         return AutoSyncOut.disabled(library)
 
 
@@ -3418,10 +3416,10 @@ class SwitchScheduleUseCase:
 
     async def __call__(self) -> None:
         """Tick only while some library has a schedule."""
-        await _switch_to_need(self.schedules, self.switch)
+        await switch_to_need(self.schedules, self.switch)
 
 
-async def _switch_to_need(schedules: AutoSyncStore, switch: ScheduleSwitch) -> None:
+async def switch_to_need(schedules: AutoSyncStore, switch: ScheduleSwitch) -> None:
     """Turn the tick on while some library has a schedule, off otherwise.
 
     Args:
@@ -3432,7 +3430,7 @@ async def _switch_to_need(schedules: AutoSyncStore, switch: ScheduleSwitch) -> N
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _Tally:
+class Tally:
     """What a tick did so far."""
 
     checked: list[str] = field(default_factory=list)
@@ -3497,7 +3495,7 @@ class RunScheduledChecksUseCase:
         Returns:
             The libraries checked, the imports queued and the versions removed.
         """
-        tally = _Tally()
+        tally = Tally()
         if self._running.locked():
             return tally.out()
         async with self._running:
@@ -3507,7 +3505,7 @@ class RunScheduledChecksUseCase:
                     await self._check_one(auto_sync, tally)
         return tally.out()
 
-    async def _check_one(self, auto_sync: AutoSync, tally: _Tally) -> None:
+    async def _check_one(self, auto_sync: AutoSync, tally: Tally) -> None:
         """Check one library and record the check; a removed library's schedule is dropped.
 
         Args:
@@ -3519,7 +3517,7 @@ class RunScheduledChecksUseCase:
             error = await self._check(auto_sync, tally)
         except NotFoundError:  # the library was removed: so is its schedule
             await self.schedules.delete(library)
-            await _switch_to_need(self.schedules, self.switch)
+            await switch_to_need(self.schedules, self.switch)
             return
         except Exception as raised:
             log.exception("the scheduled check of %s failed", library)
@@ -3528,7 +3526,7 @@ class RunScheduledChecksUseCase:
         # Recorded only if nobody saved (or turned off) the schedule while it was checked.
         await self.schedules.record_check(auto_sync, auto_sync.checked(self.clock.now(), error))
 
-    async def _check(self, auto_sync: AutoSync, tally: _Tally) -> str | None:
+    async def _check(self, auto_sync: AutoSync, tally: Tally) -> str | None:
         """Import new tags, remove old ``auto`` versions and re-sync branches, as configured.
 
         Args:
@@ -3565,7 +3563,7 @@ class RunScheduledChecksUseCase:
         return "; ".join(errors) or None
 
     async def _tags(
-        self, auto_sync: AutoSync, tips: Sequence[ResolvedRef], tally: _Tally
+        self, auto_sync: AutoSync, tips: Sequence[ResolvedRef], tally: Tally
     ) -> list[str]:
         """Queue the imports and the removals ``plan_auto_imports`` asks for.
 
@@ -3602,7 +3600,7 @@ class AutoImports:
     """Removes the ``auto`` versions that fell out of ``keep_last``."""
 
     async def run(
-        self, auto_sync: AutoSync, tips: Sequence[ResolvedRef], tally: _Tally
+        self, auto_sync: AutoSync, tips: Sequence[ResolvedRef], tally: Tally
     ) -> list[str]:
         """Queue the imports and the removals ``plan_auto_imports`` asks for.
 
@@ -3617,20 +3615,20 @@ class AutoImports:
         library = auto_sync.library
         versions = await self.sources.imported_versions(library)
         jobs = await self.jobs.list_for_library(library)  # newest first
-        held = _failed_tags(
+        held = failed_tags(
             jobs,
             versions,
             now=self.clock.now(),
             interval=timedelta(minutes=auto_sync.interval_minutes),
         )
         plan = plan_auto_imports(auto_sync, tips, versions, failed=held)
-        busy = _busy_refs(jobs)
+        busy = busy_refs(jobs)
         errors: list[str] = []
         for tip in plan.imports:
             if tip.name in busy:
                 continue
             try:
-                job = await _enqueue_import(self.enqueue_job, library, tip, VersionOrigin.AUTO)
+                job = await enqueue_import(self.enqueue_job, library, tip, VersionOrigin.AUTO)
             except VersionImportingError:
                 continue  # queued by someone else meanwhile
             except DomainError as raised:
@@ -3649,7 +3647,7 @@ class AutoImports:
         return errors
 
 
-def _failed_tags(
+def failed_tags(
     jobs: Sequence[Job], versions: Sequence[ImportedRef], *, now: datetime, interval: timedelta
 ) -> set[tuple[str, str]]:
     """Return (ref, commit) of the refs that are no version and are not to be imported now.
@@ -3722,7 +3720,7 @@ def _backoff(tried: Sequence[Job], interval: timedelta) -> timedelta:
 # ---------------------------------------------------------------- the sources file (TEAM-02)
 
 
-def _declared_entry(index: int, entry: SourceLibrary) -> DeclaredLibrary:
+def declared_entry(index: int, entry: SourceLibrary) -> DeclaredLibrary:
     """Normalize one entry of a sources file the way the server stores its settings.
 
     Args:
@@ -3752,7 +3750,7 @@ def _declared_entry(index: int, entry: SourceLibrary) -> DeclaredLibrary:
             tag_rules=None
             if entry.tag_rules is None
             else TagRule.many([(r.pattern, r.tag) for r in entry.tag_rules]),
-            chunking=_chunking_of(entry.chunking),
+            chunking=chunking_of(entry.chunking),
             title=entry.title,
             description=entry.description,
             manages_auto_sync=schedule is not None,
@@ -3784,7 +3782,7 @@ class SourcesReader:
         Returns:
             The plan.
         """
-        declared = list(starmap(_declared_entry, enumerate(command.sources.libraries)))
+        declared = list(starmap(declared_entry, enumerate(command.sources.libraries)))
         current = [
             found
             for known in await self.known.all()
@@ -3806,7 +3804,7 @@ class SourcesReader:
             versions = await self.sources.imported_versions(library)
         except NotFoundError:
             return None
-        busy = _busy_refs(await self.jobs.list_unfinished_for_library(library))
+        busy = busy_refs(await self.jobs.list_unfinished_for_library(library))
         return CurrentLibrary(
             library_id=library.lower(),
             source=source,
@@ -3836,7 +3834,7 @@ class PlanSourcesUseCase:
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- filled step by step
-class _Applying:
+class Applying:
     """What apply has done so far for one library."""
 
     jobs: list[str] = field(default_factory=list)
@@ -3920,7 +3918,7 @@ class ApplySourcesUseCase:
     async def _step(
         library: str,
         action: Literal["created", "updated", "removed"],
-        work: Callable[[_Applying], Awaitable[None]],
+        work: Callable[[Applying], Awaitable[None]],
     ) -> LibraryOutcome:
         """Run one library's writes; a failure is reported, not raised.
 
@@ -3932,7 +3930,7 @@ class ApplySourcesUseCase:
         Returns:
             What was done, with the error if a step failed.
         """
-        applying = _Applying()
+        applying = Applying()
         try:
             await work(applying)
         except Exception as exc:
@@ -3950,7 +3948,7 @@ class ApplySourcesUseCase:
             )
         return LibraryOutcome(library_id=library, action=action, jobs=applying.jobs)
 
-    async def _create(self, declared: DeclaredLibrary, applying: _Applying) -> None:
+    async def _create(self, declared: DeclaredLibrary, applying: Applying) -> None:
         """Add the library with its first ref, then its other refs, then its schedule.
 
         Args:
@@ -3982,7 +3980,7 @@ class ApplySourcesUseCase:
         if declared.auto_sync is not None:
             await self._schedule(added.library_id, declared.auto_sync)
 
-    async def _update(self, update: LibraryUpdate, applying: _Applying) -> None:
+    async def _update(self, update: LibraryUpdate, applying: Applying) -> None:
         """Store the changed settings, add the missing refs, set the schedule, prune versions.
 
         Settings the file does not manage are sent as stored: ``UpdateLibrarySettings`` takes
@@ -4032,7 +4030,7 @@ class ApplySourcesUseCase:
                 if removed.collection_job_id is not None:
                     applying.jobs.append(removed.collection_job_id)
 
-    async def _add_refs(self, library: str, refs: Sequence[str], applying: _Applying) -> None:
+    async def _add_refs(self, library: str, refs: Sequence[str], applying: Applying) -> None:
         """Queue the import of each ref.
 
         Args:
@@ -4062,7 +4060,7 @@ class ApplySourcesUseCase:
             )
         )
 
-    async def _remove(self, library: str, applying: _Applying) -> None:
+    async def _remove(self, library: str, applying: Applying) -> None:
         """Remove an undeclared library (``prune``).
 
         Args:
@@ -4163,4 +4161,4 @@ class PushJobUseCase:
             if error is raised:
                 raise
             raise error from raised
-        return await self.auto_imports.run(auto_sync, ref_tips(refs), _Tally())
+        return await self.auto_imports.run(auto_sync, ref_tips(refs), Tally())
