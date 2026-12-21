@@ -3,7 +3,7 @@
 from collections import Counter
 
 from archcheck.builders import builders
-from archcheck.closed_sets import documented_enums, text_aliases
+from archcheck.closed_sets import documented_enums, text_aliases, text_tuples
 from archcheck.constants import MAX_IN, MAX_LINES, MAX_OUT
 from archcheck.dependencies import bridges, edges, exposure
 from archcheck.report._domain_metrics import DomainMetrics
@@ -24,7 +24,7 @@ def analyze(modules: list[Module]) -> Report:
         Typed inventory.
     """
     index = Index(modules)
-    aliases = text_aliases(modules)
+    workspace = text_aliases(modules), text_tuples(modules)
     findings = list(exposure(modules, index))
     dependencies = {}
     factories = {}
@@ -36,7 +36,7 @@ def analyze(modules: list[Module]) -> Report:
         direct, resolved, violations = edges(module, index)
         findings.extend(violations)
         findings.extend(inspect_shape(module, index))
-        findings.extend(documented_enums(module, aliases))
+        findings.extend(documented_enums(module, *workspace))
         for bridge, directions, issues in bridges(module, index):
             if bridge in links:
                 findings.append(

@@ -164,7 +164,9 @@ bridge directions and optional backend factories. Run
   `|`, or after "one of", "either" or "allowed values". It reads attribute docstrings, `Args:`,
   `Returns:` and `Yields:` entries, property docstrings, `self.x: str` in a method, any call's
   `description=` or `help=` (`Field`, `Query`, `Parameter`), also through a module constant, an
-  f-string or `+`, and the docstring or comments of an alias. An alias of `str` with two
+  f-string or `+`, and the docstring or comments of an alias. An f-string that joins a tuple
+  constant, such as `{', '.join(USER_SORT_FIELDS)}`, reads as that constant's values in code
+  quotes, whichever module declares it (`archcheck/closed_sets/_text_tuples.py`). An alias of `str` with two
   or more constants declared with it (`A: Final[X] = X("a")`, `A = X("a")`, and `A: X = ...` in
   a module; in a class body only `Final`, `ClassVar` and unannotated constants count, since any
   other annotated assignment there is a field default) is reported whatever its

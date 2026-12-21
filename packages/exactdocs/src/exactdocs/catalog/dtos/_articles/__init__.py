@@ -9,6 +9,7 @@ from exactdocs.catalog.dtos._articles._content import (
 )
 from exactdocs.catalog.dtos._articles._lists import (
     ArticleList,
+    ArticleSort,
     ArticleSummary,
     ArticleTitles,
     GetArticleTitlesQuery,
@@ -20,6 +21,7 @@ __all__ = [
     "Article",
     "ArticleInfo",
     "ArticleList",
+    "ArticleSort",
     "ArticleSummary",
     "ArticleTitles",
     "GetArticleQuery",
