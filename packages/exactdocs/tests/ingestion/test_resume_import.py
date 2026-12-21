@@ -1,5 +1,6 @@
 """A killed import resumes at its first unfinished step (``Checkpoints``), with no duplicates."""
 
+import sys
 from collections.abc import AsyncGenerator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
@@ -36,7 +37,7 @@ from exactdocs.ingestion.models import (
     RepositoryUrl,
 )
 from exactdocs.ingestion.ports.driven import JobProgress
-from exactdocs.ingestion.use_cases import ImportVersionUseCase, StopOnCancel, _Progress
+from exactdocs.ingestion.use_cases import ImportVersionUseCase, StopOnCancel
 
 SHA = "c" * 40
 FILES = 200
@@ -203,7 +204,8 @@ async def run(use_case: ImportVersionUseCase, jobs: InMemoryJobRepository) -> Jo
         now=datetime(2026, 1, 1, tzinfo=UTC),
     ).started(datetime(2026, 1, 1, tzinfo=UTC))
     await jobs.add(job)
-    progress = _Progress(jobs=jobs, job=job)
+    # The private progress of the module that holds the import, wherever #885 cuts it to.
+    progress = vars(sys.modules[ImportVersionUseCase.__module__])["_Progress"](jobs=jobs, job=job)
     await use_case(job, progress)
     return progress.job
 

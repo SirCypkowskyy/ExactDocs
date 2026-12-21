@@ -1,3 +1,4 @@
+import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 
@@ -13,6 +14,7 @@ from exactdocs.ingestion.models import (
     RepositoryUrl,
 )
 from exactdocs.ingestion.module import IngestionModule
+from exactdocs.ingestion.use_cases import PreviewRepositoryUseCase
 from exactdocs_kernel import SystemClock
 
 TIP = "a" * 40
@@ -111,7 +113,8 @@ async def test_no_pattern_means_every_article() -> None:
 
 
 async def test_a_cap_keeps_the_first_files_and_the_count(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr("exactdocs.ingestion.use_cases.MAX_PREVIEW_FILES", 2)
+    # The module that holds the preview, wherever #885 cuts it to, reads the cap.
+    monkeypatch.setattr(sys.modules[PreviewRepositoryUseCase.__module__], "MAX_PREVIEW_FILES", 2)
 
     preview = await build(FakeTree()).preview_repository(PreviewRepositoryCommand(url=URL))
 

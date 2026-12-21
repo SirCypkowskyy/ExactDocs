@@ -20,6 +20,8 @@ from archcheck.constants._debt import (
     DIRECTORY_RULES,
     PINNED_DEBT_LIMITS,
     RELEASE_BRANCH,
+    WEB_ADOPTABLE_RULES,
+    WEB_ADOPTED,
 )
 from archcheck.constants._documented_enums import (
     ALTERNATIVE,
@@ -163,5 +165,7 @@ __all__ = [
     "TYPE_FACTORIES",
     "TYPING_MODULES",
     "VALUE_LIST",
+    "WEB_ADOPTABLE_RULES",
+    "WEB_ADOPTED",
     "YIELDS_SECTIONS",
 ]

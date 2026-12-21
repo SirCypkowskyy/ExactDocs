@@ -12,13 +12,13 @@ files of a checkout, as an import reads them.
 """
 
 import os
+import sys
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
-from exactdocs.ingestion import use_cases
 from exactdocs.ingestion.constants import (
     LOGO_FILES,
     MAX_README_LOGOS,
@@ -32,12 +32,15 @@ from exactdocs.ingestion.models import (
     RepositoryUrl,
     logo_candidates,
 )
-from exactdocs.ingestion.use_cases import _readme
+from exactdocs.ingestion.use_cases import ImportVersionUseCase
 
 type Parser = Callable[[Path, int], ReadmeSummary]
 """Summarize the root README of a checkout's folder, reading at most ``limit`` bytes of it."""
 
-PARSERS = [pytest.param(_readme, id="previous")]
+# The module that holds the import's README reading, wherever #885 cuts it to.
+import_code = sys.modules[ImportVersionUseCase.__module__]
+
+PARSERS = [pytest.param(vars(import_code)["_readme"], id="previous")]
 """The parsers compared: today's, and the port's adapter once #887 adds it."""
 
 LIMIT = 2048
@@ -369,7 +372,7 @@ def test_a_parser_that_raises_gives_an_empty_summary(
     def explode(source: str) -> ReadmeSummary:
         raise RecursionError(source)
 
-    monkeypatch.setattr(use_cases, "readme_summary", explode)
+    monkeypatch.setattr(import_code, "readme_summary", explode)
 
     assert parse(readme("# Acme\n\nText.\n")) == NONE
 

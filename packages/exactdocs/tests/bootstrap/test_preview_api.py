@@ -1,4 +1,5 @@
 import asyncio
+import sys
 from collections.abc import AsyncIterator
 
 import httpx
@@ -11,6 +12,7 @@ from exactdocs.ingestion.adapters.driven.git_cli import GitCli
 from exactdocs.ingestion.constants import MAX_FETCHES, MAX_PREVIEWS
 from exactdocs.ingestion.errors import PreviewBusyError
 from exactdocs.ingestion.models import FetchedFile
+from exactdocs.ingestion.use_cases import PreviewRepositoryUseCase
 from fixture_repo import DocsRepo
 
 pytestmark = pytest.mark.usefixtures("demo_catalog")
@@ -195,7 +197,8 @@ async def test_a_ref_without_context7_json_has_none(
 async def test_the_list_is_capped_but_counted(
     client: httpx.AsyncClient, docs_repo: DocsRepo, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("exactdocs.ingestion.use_cases.MAX_PREVIEW_FILES", 3)
+    # The module that holds the preview, wherever #885 cuts it to, reads the cap.
+    monkeypatch.setattr(sys.modules[PreviewRepositoryUseCase.__module__], "MAX_PREVIEW_FILES", 3)
 
     body = (await preview(client, docs_repo.file_url, ref="v1.3.0")).json()
 

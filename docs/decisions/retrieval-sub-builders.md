@@ -24,7 +24,7 @@
 | | |
 |---|---|
 | **Status** | Accepted, 2026-12-17 |
-| **Scope** | `packages/exactdocs/src/exactdocs/retrieval/module/`, `bootstrap/_retrieval_inputs.py`, `bootstrap/_wire/read_side.py`, `bootstrap/container.py`, `bootstrap/ai/stand_ins.py` |
+| **Scope** | `packages/exactdocs/src/exactdocs/retrieval/module/`, `bootstrap/_wire/read_side/` (`_retrieval_inputs.py` was `bootstrap/_retrieval_inputs.py` until #922), `bootstrap/container.py`, `bootstrap/ai/stand_ins.py` |
 | **Issue** | #972, under #802; unblocks #878 and #881. Amended by #977 (bootstrap's stand-ins) |
 | **Decided by** | The owner allowed the build's signature to change on 2026-12-17, after the review of #973. The layout below was decided under the owner's standing autonomy |
 
@@ -107,9 +107,10 @@ serve every use case, as before.
 
 ### Bootstrap fills the records
 
-`bootstrap/_retrieval_inputs.py` has one function per record, and `ReadSide.build` calls them.
-Each function is a builder the rules measure on its own. Without them, the read side would
-have named six record modules on top of what it names now and gone over 15 at once.
+`bootstrap/_wire/read_side/_retrieval_inputs.py` has one function per record, and
+`ReadSide.build` calls them. Each function is a builder the rules measure on its own. Without
+them, the read side would have named six record modules on top of what it names now and gone
+over 15 at once.
 
 ### Bootstrap's stand-ins
 
@@ -155,8 +156,8 @@ use cases it builds moved into modules of their own.
 A record follows the same rules: one group of adapters a caller supplies together, named for
 what it holds, 15 fields at most. Records are classes, so the rules do not measure them, and a
 reviewer has to. A new record needs a caller that fills it as a group, the way
-`bootstrap/_retrieval_inputs.py` fills each one in one function. A record that only gathers
-ports so a builder names fewer modules is the device rule 5 rules out.
+`bootstrap/_wire/read_side/_retrieval_inputs.py` fills each one in one function. A record that
+only gathers ports so a builder names fewer modules is the device rule 5 rules out.
 
 ## How sub-builders interact with builder-origins
 
@@ -256,6 +257,12 @@ and `agentic_pipeline` for the agent. Measured on develop at 17f1810f with the w
 | `agentic_pipeline` | (new) | 9 |
 | `Caches.build` | 8 | 9 |
 | `retrieval_modes` | 10 | 11 |
+
+The fifth wave moved the rest of `_search.py`: `RetrievalModes` into `use_cases/_modes/`, the
+search across libraries into `use_cases/_across/` and the answers into `use_cases/_questions/`.
+No sub-builder was needed. `Answers.build` names the two answer use cases, which now come from
+two modules, so it goes from 7 origins to 8. `retrieval_modes` stays at 11, `Searches.build` at
+11 and `ModeAdministration.build` at 13, and no other builder changes.
 
 ## Consequences
 

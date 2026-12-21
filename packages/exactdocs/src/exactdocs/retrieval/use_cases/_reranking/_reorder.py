@@ -138,7 +138,7 @@ class Reranking:
             The answer reordered, or in its own order with a fallback reason.
         """
         found = choice.reranker_profile
-        if found is None:  # not read for this search yet (``RetrievalModes.rerank`` reads it)
+        if found is None:  # not read for this search yet (``ModeReranking.rerank`` reads it)
             found = await self.profile(version.library, choice.library_ai)
             if isinstance(found, FallbackReason):
                 return fallen_back(answer, found)

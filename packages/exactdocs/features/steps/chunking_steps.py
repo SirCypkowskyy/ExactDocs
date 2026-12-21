@@ -1,13 +1,14 @@
 """Steps for the heading-based chunker, run on articles of the fixture docs repository."""
 
+import importlib
 from unittest.mock import patch
 
 from behave import given, then, when
 from behave.runner import Context
 
-from exactdocs.ingestion import models
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
-from exactdocs.ingestion.models import ArticleChunk, parse_article
+from exactdocs.ingestion.constants import PARSER_VERSION
+from exactdocs.ingestion.models import ArticleChunk, chunking_config_hash, parse_article
 
 
 def _find(context: Context, path: str) -> ArticleChunk:
@@ -50,7 +51,8 @@ def step_anchors(context: Context, first: str, second: str, a: str, b: str) -> N
 @given("the parser version is bumped")
 def step_bump(context: Context) -> None:
     context.before = MarkdownChunker().config_hash
-    patcher = patch.object(models, "PARSER_VERSION", models.PARSER_VERSION + 1)
+    hashing = importlib.import_module(chunking_config_hash.__module__)  # it reads the version
+    patcher = patch.object(hashing, "PARSER_VERSION", PARSER_VERSION + 1)
     patcher.start()
     context.add_cleanup(patcher.stop)
 

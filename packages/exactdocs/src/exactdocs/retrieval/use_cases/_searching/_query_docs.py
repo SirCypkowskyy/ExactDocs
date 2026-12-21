@@ -35,9 +35,9 @@ from exactdocs.retrieval.ports.driven import (
 )
 from exactdocs.retrieval.use_cases._access import require
 from exactdocs.retrieval.use_cases._languages import language_first
+from exactdocs.retrieval.use_cases._modes import RetrievalModes
 from exactdocs.retrieval.use_cases._response_size import section_cost
 from exactdocs.retrieval.use_cases._results import chunks_of
-from exactdocs.retrieval.use_cases._search import RetrievalModes
 from exactdocs.retrieval.use_cases._search_text import SearchText
 from exactdocs.retrieval.use_cases._searching._rules import fit_rules
 from exactdocs.retrieval.use_cases._searching._versions import asked_version
@@ -128,7 +128,7 @@ class QueryDocsUseCase:
             version, notes = await asked_version(self.versions, self.known, library, ref)
         # Only a request that will run counts against the caller's limits.
         everything = TagFilter(tags=(), match=TagMatch.ANY)
-        choice = await self.modes.within_budget(
+        choice = await self.modes.budgets.within_budget(
             choice,
             library=version.library,
             caller=caller,
@@ -148,7 +148,7 @@ class QueryDocsUseCase:
         if choice.rerank:  # a stage of its own; it records neither the query nor any text
             stage = "judge" if choice.reranker is RerankWith.JUDGE else "rerank"
             with self.tracer.span(f"{QUERY_DOCS}.{stage}", mode=answer.mode.value):
-                answer, read = await self.modes.rerank(choice, version, text.value, answer)
+                answer, read = await self.modes.reranks.rerank(choice, version, text.value, answer)
         answer = answer.cut(QUERY_DOCS_CANDIDATES)
         if answer.fallback_reason is not None:
             self.tracer.fallback(mode=answer.mode.value, reason=answer.fallback_reason.value)
