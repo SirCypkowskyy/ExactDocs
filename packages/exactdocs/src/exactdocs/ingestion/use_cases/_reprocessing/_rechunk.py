@@ -30,8 +30,8 @@ from exactdocs.ingestion.ports.driven import (
     VersionCopier,
     VersionPublisher,
 )
+from exactdocs.ingestion.use_cases._activation import activate
 from exactdocs.ingestion.use_cases._failures import describe_failure, failure_code
-from exactdocs.ingestion.use_cases._imports._activation import activate
 from exactdocs.ingestion.use_cases._imports._parsing._articles import cut_articles
 from exactdocs.ingestion.use_cases._jobs._execution._no_checkpoints import NoCheckpoints
 from exactdocs.ingestion.use_cases._reprocessing._one_version import OneVersion
