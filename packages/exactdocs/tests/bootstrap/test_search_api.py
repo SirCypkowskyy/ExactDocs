@@ -284,3 +284,20 @@ async def test_a_mode_that_is_no_short_text_keeps_its_validation_errors(
     assert fields(long_query) == [(["query", "mode"], "string_too_long")]
     # A mode that cannot run is named as it was sent.
     assert "retrieval mode ' HYBRID ' is not available" in padded.json()["detail"]
+
+
+async def test_rest_search_all_reads_a_mode_as_text_whatever_its_schema_lists(
+    signed_in: httpx.AsyncClient,
+) -> None:
+    url = "/api/v1/search"
+    padded = await signed_in.get(url, params={"q": "x", "mode": " BM25 "})
+    one_version = await signed_in.get(url, params={"q": "x", "mode": "hybrid_hyde"})
+    long_query = await signed_in.get(url, params={"q": "x", "mode": "x" * 300})
+
+    assert (padded.status_code, padded.json()["retrieval"]["mode"]) == (200, "bm25")
+    # Not in the schema's list, still read by the use case: it names the modes that can run.
+    assert (one_version.status_code, one_version.json()["error"]) == (422, "mode_unavailable")
+    assert "retrieval mode 'hybrid_hyde' is not available" in one_version.json()["detail"]
+    assert [(f["loc"], f["type"]) for f in long_query.json()["fields"]] == [
+        (["query", "mode"], "string_too_long")
+    ]

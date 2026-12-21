@@ -11,7 +11,7 @@ from exactdocs.retrieval.dtos._answers import (
     AnswerSourceOut,
     AnswerUsageOut,
 )
-from exactdocs.retrieval.dtos._base import LibraryId, Tag
+from exactdocs.retrieval.dtos._base import LibraryId, RequestedMode, RequestedSearchAllMode, Tag
 from exactdocs.retrieval.dtos._caches import PrunedHypothesesOut
 from exactdocs.retrieval.dtos._chunks import (
     ArticleChunksIn,
@@ -209,6 +209,8 @@ __all__ = [
     "RemoveModeRuleCommand",
     "RemovedChunks",
     "RepoGuidance",
+    "RequestedMode",
+    "RequestedSearchAllMode",
     "ResolveLibraryIdQuery",
     "ResolveLibraryIdResult",
     "ResolveLibraryNameQuery",

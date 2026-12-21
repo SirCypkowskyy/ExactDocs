@@ -438,7 +438,6 @@ from exactdocs.retrieval.constants._search_servers import (
     REDIS_TAG_SEPARATOR,
     REDIS_TLS_FILES,
     REDIS_TRUE,
-    REDIS_VECTOR_ALGORITHMS,
     REDIS_WRITE_BATCH,
     WEAVIATE_BACKEND,
     WEAVIATE_COLLECTION_NAME,
@@ -460,6 +459,7 @@ from exactdocs.retrieval.constants._search_servers import (
     WEAVIATE_TEXT_FIELDS,
     WEAVIATE_TIE_MARGIN,
     WEAVIATE_VECTOR_NAME,
+    ElasticFlavour,
 )
 from exactdocs.retrieval.constants._spending import (
     BUDGET_NOT_POSITIVE,
@@ -1099,7 +1099,6 @@ __all__ = [
     "REDIS_TAG_SEPARATOR",
     "REDIS_TLS_FILES",
     "REDIS_TRUE",
-    "REDIS_VECTOR_ALGORITHMS",
     "REDIS_WRITE_BATCH",
     "REPEATED_CALL",
     "REPEATED_CALLS_TOO_LOW",
@@ -1184,4 +1183,5 @@ __all__ = [
     "WEAVIATE_VECTOR_NAME",
     "WHOLE_FIRST_CHUNK_TOKEN_CAP",
     "WHOLE_SEARCH",
+    "ElasticFlavour",
 ]

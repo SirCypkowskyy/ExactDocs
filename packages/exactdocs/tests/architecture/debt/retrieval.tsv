@@ -193,16 +193,13 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	clas
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	make_search_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	make_vector_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	class-helper	parse_options	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	ElasticSearchBackend.name	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	ElasticVectorBackend.name	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	Engine.request.method	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	documented-enum	Flavour	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	ElasticOptions	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	ElasticSearchBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	ElasticVectorBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	Engine	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	extra-class	_Cluster	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	module-size	lines	1024
+packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elastic_index.py	module-size	lines	1023
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elasticsearch_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.elastic_index.Answer	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elasticsearch_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.elastic_index.ElasticOptions	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/elasticsearch_index.py	adapter-peer	exactdocs.retrieval.adapters.driven.elastic_index.ElasticSearchBackend	1
@@ -454,7 +451,6 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	_words	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	search_backend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	class-helper	vector_backend	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	documented-enum	RedisVectorBackend.algorithm	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	RedisHybridVectorBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	RedisSearchBackend	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driven/redis_index.py	extra-class	RedisVectorBackend	1
@@ -548,7 +544,6 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_library_retrieval_router	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_mode_rules_router	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	class-helper	build_router	1
-packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	documented-enum	build_router.search_all.mode	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	AccountRetrievalIn	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	C7ContextResponse	1
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/http.py	extra-class	C7InfoSnippet	1
@@ -578,10 +573,6 @@ packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	extra-class	_
 packages/exactdocs/src/exactdocs/retrieval/adapters/driving/mcp.py	module-size	lines	564
 packages/exactdocs/src/exactdocs/retrieval/constants/__init__.py	module-size	lines	887	packages/exactdocs/src/exactdocs/retrieval/constants.py
 packages/exactdocs/src/exactdocs/retrieval/dtos/_indexes.py	documented-enum	VectorStoreStateOut.requirement	1	packages/exactdocs/src/exactdocs/retrieval/dtos.py
-packages/exactdocs/src/exactdocs/retrieval/dtos/_search/_queries.py	documented-enum	SearchAllQuery.mode	1	packages/exactdocs/src/exactdocs/retrieval/dtos.py
-packages/exactdocs/src/exactdocs/retrieval/dtos/_search/_queries.py	documented-enum	SearchDocsQuery.mode	1	packages/exactdocs/src/exactdocs/retrieval/dtos.py
-packages/exactdocs/src/exactdocs/retrieval/dtos/_settings/_accounts.py	documented-enum	SetAccountRetrievalCommand.mode	1	packages/exactdocs/src/exactdocs/retrieval/dtos.py
-packages/exactdocs/src/exactdocs/retrieval/dtos/_settings/_libraries.py	documented-enum	SetLibraryRetrievalCommand.mode	1	packages/exactdocs/src/exactdocs/retrieval/dtos.py
 packages/exactdocs/src/exactdocs/retrieval/dtos/_spending.py	documented-enum	ScopeUsageOut.scope	1	packages/exactdocs/src/exactdocs/retrieval/dtos.py
 packages/exactdocs/src/exactdocs/retrieval/errors/_chunks.py	wrong-declaration	MovedSection	1	packages/exactdocs/src/exactdocs/retrieval/errors.py
 packages/exactdocs/src/exactdocs/retrieval/errors/_providers.py	documented-enum	ThinkingUnsupportedError.__init__.role	1	packages/exactdocs/src/exactdocs/retrieval/errors.py
