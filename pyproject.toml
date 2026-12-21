@@ -210,6 +210,8 @@ ignore = [
 # CI's PostgreSQL scenarios (#860): a standalone stdlib script that prints them and counts the
 # reports, which are XML the same job's behave run wrote.
 "deploy/postgres_scenarios.py" = ["implicit-namespace-package", "print", "suspicious-xml-etree-import", "suspicious-xml-element-tree-usage"]
+# The pytest plugin that keeps only the PostgreSQL integration tests (#986): loaded with -p.
+"deploy/postgres_tests.py" = ["implicit-namespace-package"]
 # Prints free loopback ports for the test-server scripts' `docker run -p` (#817).
 "deploy/free_ports.py" = ["implicit-namespace-package", "print"]
 # The CI upgrade test is a standalone stdlib script that runs two releases and reports on stdout.
@@ -222,6 +224,8 @@ ignore = [
 "**/tests/ci/test_integration_tests.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # Runs the `postgres` job's scope step with bash in throwaway git repositories (#860).
 "**/tests/ci/test_postgres_scenarios.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true", "start-process-with-partial-path"]
+# Collects the suite with the PostgreSQL job's pytest arguments in a fresh interpreter (#986).
+"**/tests/ci/test_postgres_tests.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # Runs the Cloud Run runner's entrypoint with a fake run.sh (#756).
 "**/tests/ci/test_cloud_run_runner.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # Runs the runners' job-started hook with fake commands on PATH.

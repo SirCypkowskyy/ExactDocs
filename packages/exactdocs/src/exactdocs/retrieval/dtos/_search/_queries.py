@@ -3,7 +3,13 @@
 from pydantic import Field, field_validator
 
 from exactdocs.retrieval.constants import MAX_CHOSEN_LIBRARIES, MAX_QUERY, MAX_TAGS
-from exactdocs.retrieval.dtos._base import Dto, LibraryId, Tag
+from exactdocs.retrieval.dtos._base import (
+    Dto,
+    LibraryId,
+    RequestedMode,
+    RequestedSearchAllMode,
+    Tag,
+)
 from exactdocs.retrieval.dtos._tags import normalize_tags
 from exactdocs.retrieval.models import ResultGrouping, TagMatch
 from exactdocs_kernel import LIBRARY_ID_PATTERN, MAX_NAME, clean_path_prefix
@@ -24,9 +30,9 @@ class SearchDocsQuery(Dto):
     """`any`: at least one of `tags`; `all`: every one."""
     limit: int | None = Field(default=None, ge=1, le=50)
     """How many results to return, best first; none: 3 when a reranker reordered them, else 5."""
-    mode: str | None = Field(default=None, max_length=MAX_NAME)
-    """`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`, if configured; default: the
-    library's mode, else the instance's, else the best one configured.
+    mode: RequestedMode | None = None
+    """The retrieval mode, if configured; default: the library's mode, else the instance's, else
+    the best one configured.
     """
     path_prefix: str = Field(default="", max_length=MAX_NAME)
     """Only chunks of articles inside this directory, as `list_articles` filters: `guide` keeps
@@ -86,8 +92,8 @@ class SearchAllQuery(Dto):
     libraries: list[LibraryId] = Field(default_factory=list, max_length=MAX_CHOSEN_LIBRARIES)
     """`/owner/repo` of each library to search (with `library`, if set); none: every library
     the caller may read. Counts stay global."""
-    mode: str | None = Field(default=None, max_length=MAX_NAME)
-    """`bm25` (the default), `vector` or `hybrid`; the vector modes need an embedding model."""
+    mode: RequestedSearchAllMode | None = None
+    """The retrieval mode, BM25 by default; the vector modes need an embedding model."""
     tags: list[Tag] = Field(default_factory=list, max_length=MAX_TAGS)
     """Only chunks of articles so tagged. Case-insensitive; a comma separates tags."""
     tags_match: TagMatch = Field(default=TagMatch.ANY)
