@@ -38,6 +38,7 @@ from archcheck.constants._documented_enums import (
 from archcheck.constants._layers import (
     BOUNDARY_LAYERS,
     BRIDGE_DIRECTIONS,
+    BRIDGE_GROUPS,
     BRIDGE_ROOT,
     DATABASE_LIBRARIES,
     FRAMEWORKS,
@@ -103,6 +104,7 @@ __all__ = [
     "ARG_ENTRY",
     "BOUNDARY_LAYERS",
     "BRIDGE_DIRECTIONS",
+    "BRIDGE_GROUPS",
     "BRIDGE_ROOT",
     "BUNDLED_WEB",
     "CANDIDATE",

@@ -3,12 +3,9 @@
 import ast
 from collections.abc import Iterator
 
-from archcheck.constants import BRIDGE_DIRECTIONS, BRIDGE_ROOT
+from archcheck.constants import BRIDGE_DIRECTIONS, BRIDGE_GROUPS, BRIDGE_ROOT
 from archcheck.rules import Rule
 from archcheck.source import Index, Layout, Module, Violation, statements
-
-CONSUMERS = frozenset(consumer for consumer, _ in BRIDGE_DIRECTIONS)
-"""Domains a bridge group may be named after."""
 
 
 def _side(target: str) -> tuple[str, str] | None:
@@ -62,7 +59,7 @@ def bridges(module: Module, index: Index) -> Iterator[tuple[str, list[list[str]]
         }
         consumers = {item[0] for item in evidence if item and item[1] == "consumer"}
         providers = {item[0] for item in evidence if item and item[1] == "provider"}
-        if inside and not consumers and _group(module) in CONSUMERS:
+        if inside and not consumers and _group(module) in BRIDGE_GROUPS:
             # A port of plain values leaves no consumer evidence: the group names the consumer.
             consumers = {_group(module)}
         edges = {(c, p) for c in consumers for p in providers if c != p}
@@ -118,7 +115,7 @@ def _misfiled(module: Module, consumers: set[str]) -> bool:
         True for a bridge under another consumer, or one with a single consumer outside its group.
     """
     group = _group(module)
-    if group in CONSUMERS:
+    if group in BRIDGE_GROUPS:
         return consumers != {group}
     return len(consumers) == 1
 
