@@ -1,11 +1,18 @@
 """Find positional records at the outer boundary of a builder result.
 
 A tuple display returned under ``Sequence``, ``Iterable`` or another abstract collection is a
-collection by contract and is not reported. Neither is one with a starred item.
+collection by contract and is not reported. Neither is one with a starred item. A slice of a
+tuple display, a sum of tuple displays and ``builtins.tuple`` of one are the tuple itself, and
+a ``NewType`` stands for the type it wraps.
 
 Known limits. The rule misses:
 
+- a pair returned under an abstract collection, ``-> Sequence[bytes]: return hyde, agent``,
+  although the #857 swap fits that annotation too: the annotation says the order carries no
+  meaning, and a reviewer has to check that it does not;
 - a list display such as ``return [a, b]``, and a tuple built by a comprehension;
+- a tuple display added to anything but another display (``(a, b) + rest``), and one indexed
+  by anything but a slice: the length then depends on the data, as with a starred item;
 - a name bound by a walrus, ``with``, ``for``, unpacking or an augmented assignment, and a
   name bound in a loop below the return that reads it. When a name is bound more than once,
   the last binding above the return decides, whatever the branch;
@@ -46,7 +53,26 @@ def _shape(
             return _shape(ast.parse(expr.value, mode="eval").body, module, index, seen)
         except SyntaxError:
             return None
+    if isinstance(expr, ast.Call) and len(expr.args) == 2 and _typing(expr.func, module, index):
+        return _shape(expr.args[1], module, index, seen)  # NewType("Keys", tuple[A, B])
     return _named_shape(expr, module, index, seen)
+
+
+def _typing(func: ast.expr, module: Module, index: Index) -> bool:
+    """Tell whether a call builds a ``NewType``.
+
+    Args:
+        func: The called expression.
+        module: Module whose imports apply here.
+        index: First-party modules and resolved import bindings.
+
+    Returns:
+        Whether it resolves to ``typing.NewType``.
+    """
+    path = dotted(func)
+    root, _, suffix = path.partition(".")
+    binding = index.bindings[module.name].get(root) or root
+    return bool(path) and ".".join(filter(None, (binding, suffix))) == "typing.NewType"
 
 
 def _named_shape(expr: ast.expr, module: Module, index: Index, seen: frozenset[str]) -> Shape:
@@ -72,7 +98,7 @@ def _named_shape(expr: ast.expr, module: Module, index: Index, seen: frozenset[s
         return "abstract"
     if isinstance(expr, ast.Subscript):
         fields = expr.slice.elts if isinstance(expr.slice, ast.Tuple) else [expr.slice]
-        if name in RESULT_WRAPPERS:
+        if name in RESULT_WRAPPERS and fields:  # ``Optional[()]`` wraps nothing
             # Annotated[T, ...] names its type first, Coroutine[..., T] its result last.
             return _shape(fields[0 if name == "Annotated" else -1], module, index, seen)
         if name == "Union":
@@ -162,10 +188,31 @@ def _literal(
         return _literal(expr.value, bindings, seen)
     if isinstance(expr, ast.Name) and expr.id in bindings and expr.id not in seen:
         return _literal(bindings[expr.id], bindings, seen | {expr.id})
-    if isinstance(expr, ast.Call) and dotted(expr.func) == "tuple" and len(expr.args) == 1:
+    if isinstance(expr, ast.Subscript) and isinstance(expr.slice, ast.Slice):
+        return _literal(expr.value, bindings, seen)  # (a, b)[::-1] is the pair swapped
+    calls = {"tuple", "builtins.tuple"}
+    if isinstance(expr, ast.Call) and dotted(expr.func) in calls and len(expr.args) == 1:
         inner = expr.args[0]  # tuple((a, b)) and tuple([a, b]) spell the same pair
         return isinstance(inner, (ast.Tuple, ast.List)) and _fixed(inner.elts)
-    return isinstance(expr, ast.Tuple) and _fixed(expr.elts)
+    items = _displayed(expr)
+    return items is not None and _fixed(items)
+
+
+def _displayed(expr: ast.expr) -> list[ast.expr] | None:
+    """Read the items of a tuple display, or of a sum of tuple displays.
+
+    Args:
+        expr: Returned value to inspect.
+
+    Returns:
+        The items in order, or None for anything else.
+    """
+    if isinstance(expr, ast.Tuple):
+        return expr.elts
+    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Add):
+        left, right = _displayed(expr.left), _displayed(expr.right)
+        return None if left is None or right is None else [*left, *right]
+    return None
 
 
 def _fixed(items: list[ast.expr]) -> bool:
