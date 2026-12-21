@@ -65,8 +65,8 @@ from exactdocs.ingestion.errors import (
     VersionExistsError,
     VersionImportingError,
 )
-from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.models import JobState, PathSelection, RepositoryUrl, SyncStatus
+from exactdocs.ingestion.kinds import JobKind, JobState
+from exactdocs.ingestion.models import PathSelection, RepositoryUrl, SyncStatus
 from exactdocs.ingestion.ports.driving import (
     AddLibrary,
     AddVersion,

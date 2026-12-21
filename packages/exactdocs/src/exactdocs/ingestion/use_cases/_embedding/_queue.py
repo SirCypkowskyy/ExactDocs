@@ -2,8 +2,8 @@
 
 from dataclasses import dataclass
 
-from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.models import Job, JobState, VersionOrigin
+from exactdocs.ingestion.kinds import JobKind, JobState
+from exactdocs.ingestion.models import Job, VersionOrigin
 from exactdocs.ingestion.ports.driven import JobRepository, JobRunner, VersionEmbedder
 from exactdocs.ingestion.use_cases._jobs._ids import new_job_id
 from exactdocs_kernel import Clock

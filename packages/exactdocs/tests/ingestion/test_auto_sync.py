@@ -23,14 +23,13 @@ from exactdocs.ingestion.dtos import (
     SetAutoSyncCommand,
 )
 from exactdocs.ingestion.errors import InvalidAutoSyncError, RepositoryUnreachableError
-from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.kinds import JobKind, JobState
 from exactdocs.ingestion.models import (
     AutoSync,
     ImportedRef,
     ImportedVersion,
     ImportSource,
     JobId,
-    JobState,
     PathSelection,
     ProposedId,
     RefKind,

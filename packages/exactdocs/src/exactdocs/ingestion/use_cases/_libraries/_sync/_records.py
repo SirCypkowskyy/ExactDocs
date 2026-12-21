@@ -4,8 +4,8 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
-from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.models import ImportedRef, Job, JobId, JobState
+from exactdocs.ingestion.kinds import JobKind, JobState
+from exactdocs.ingestion.models import ImportedRef, Job, JobId
 from exactdocs.ingestion.ports.driven import JobRepository
 from exactdocs.ingestion.use_cases._libraries._sync._stamp import Stamp
 from exactdocs_kernel import Clock

@@ -26,14 +26,13 @@ from exactdocs.ingestion.errors import (
     MissingDeliveryIdError,
     WebhookSecretUnreadableError,
 )
-from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.kinds import JobKind, JobState
 from exactdocs.ingestion.models import (
     AutoSync,
     Credential,
     ImportedRef,
     ImportSource,
     Job,
-    JobState,
     PathSelection,
     ProposedId,
     PushedRef,

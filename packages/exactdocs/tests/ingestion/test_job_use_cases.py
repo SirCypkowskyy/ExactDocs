@@ -17,8 +17,8 @@ from exactdocs.ingestion.errors import (
     RepositoryUnreachableError,
     UnknownJobKindError,
 )
-from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.models import Job, JobId, JobState, ProblemCode, RefKind
+from exactdocs.ingestion.kinds import JobKind, JobState
+from exactdocs.ingestion.models import Job, JobId, ProblemCode, RefKind
 from exactdocs.ingestion.ports import JobProgress
 from exactdocs.ingestion.use_cases import GetJobUseCase, ListLibraryJobsUseCase
 from exactdocs_kernel import InvalidCursorError, ValidationError

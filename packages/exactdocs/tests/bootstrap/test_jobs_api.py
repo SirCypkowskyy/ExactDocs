@@ -13,8 +13,8 @@ from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import migrate
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository
 from exactdocs.ingestion.dtos import GetJobQuery
-from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.models import Job, JobId, JobState, ProblemCode
+from exactdocs.ingestion.kinds import JobKind, JobState
+from exactdocs.ingestion.models import Job, JobId, ProblemCode
 
 pytestmark = pytest.mark.usefixtures("demo_catalog")  # also ends the setup state
 

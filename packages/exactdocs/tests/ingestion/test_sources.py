@@ -35,7 +35,7 @@ from exactdocs.ingestion.dtos import (
     sources_json_schema,
 )
 from exactdocs.ingestion.errors import InvalidSourcesError, UnknownRefError
-from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.kinds import JobKind, JobState
 from exactdocs.ingestion.models import (
     AutoSync,
     ChunkingConfig,
@@ -45,7 +45,6 @@ from exactdocs.ingestion.models import (
     ImportSource,
     Job,
     JobId,
-    JobState,
     KnownLibrary,
     PathSelection,
     RefKind,

@@ -5,7 +5,7 @@ jobs a list is about.
 """
 
 from exactdocs.ingestion.models._jobs._embedding import EmbeddedBatch, EmbedPlan, VersionToEmbed
-from exactdocs.ingestion.models._jobs._fields import JobId, JobState, SyncErrorCode
+from exactdocs.ingestion.models._jobs._fields import JobId, SyncErrorCode
 from exactdocs.ingestion.models._jobs._job import Job
 from exactdocs.ingestion.models._jobs._problems import FileProblem, ProblemCode
 from exactdocs.ingestion.models._jobs._queries import JobDayCount, JobFilter
@@ -18,7 +18,6 @@ __all__ = [
     "JobDayCount",
     "JobFilter",
     "JobId",
-    "JobState",
     "ProblemCode",
     "SyncErrorCode",
     "VersionToEmbed",

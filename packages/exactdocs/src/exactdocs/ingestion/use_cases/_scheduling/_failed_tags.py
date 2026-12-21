@@ -9,8 +9,8 @@ from exactdocs.ingestion.constants import (
     UNEXPECTED_ERROR,
 )
 from exactdocs.ingestion.constants._use_cases import _MAX_DOUBLINGS
-from exactdocs.ingestion.kinds import IMPORT_KINDS
-from exactdocs.ingestion.models import ImportedRef, Job, JobState
+from exactdocs.ingestion.kinds import IMPORT_KINDS, JobState
+from exactdocs.ingestion.models import ImportedRef, Job
 
 
 def failed_tags(

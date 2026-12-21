@@ -5,8 +5,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from exactdocs.ingestion.constants import ACTIVE_JOB_STATES
-from exactdocs.ingestion.kinds import JobKind
-from exactdocs.ingestion.models import JobId, JobState
+from exactdocs.ingestion.kinds import JobKind, JobState
+from exactdocs.ingestion.models import JobId
 from exactdocs.ingestion.ports.driven import JobHandler, JobRepository, RecoveryHook
 from exactdocs.ingestion.use_cases._failures import describe_failure, failure_code
 from exactdocs.ingestion.use_cases._jobs._execution._steps import run_started
