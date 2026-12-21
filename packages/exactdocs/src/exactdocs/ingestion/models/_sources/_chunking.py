@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from exactdocs.ingestion.constants import (
+from exactdocs.ingestion.constants._chunker import (
     CHUNKERS,
     DEFAULT_CHUNKER,
     DEFAULT_MAX_SECTION_CHARS,

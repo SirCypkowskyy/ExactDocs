@@ -4,7 +4,7 @@ import logging
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
-from exactdocs.retrieval.constants import CHARS_PER_TOKEN
+from exactdocs.retrieval.constants._queries import CHARS_PER_TOKEN
 from exactdocs.retrieval.models import (
     AiCaller,
     ChunkId,

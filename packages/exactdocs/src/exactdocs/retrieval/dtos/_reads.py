@@ -5,7 +5,7 @@ from typing import Self
 
 from pydantic import ConfigDict, Field, field_validator
 
-from exactdocs.retrieval.constants import MAX_QUERY
+from exactdocs.retrieval.constants._queries import MAX_QUERY
 from exactdocs.retrieval.dtos._base import Dto
 from exactdocs.retrieval.models import (
     FallbackReason,

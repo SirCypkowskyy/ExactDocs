@@ -3,7 +3,7 @@
 from datetime import timedelta
 from typing import Final
 
-from exactdocs.ingestion.constants._models import UNEXPECTED_BACKOFF_CAP
+from exactdocs.ingestion.constants._jobs import UNEXPECTED_BACKOFF_CAP
 from exactdocs.ingestion.constants._use_cases import MAX_LISTED_REFS, MAX_PREVIEW_FILES
 
 ERROR_CODE: Final[str] = (

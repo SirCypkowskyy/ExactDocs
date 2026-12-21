@@ -29,7 +29,7 @@ from urllib.parse import quote, unquote
 
 from pinecone import AsyncIndex, AsyncPinecone, PineconeError
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._vector_databases import (
     PINECONE_API_URL,
     PINECONE_BACKEND,
     PINECONE_DELETE_BATCH,

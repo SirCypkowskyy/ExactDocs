@@ -5,7 +5,8 @@ import logging
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
-from exactdocs.retrieval.constants import AGENT_STAGE, AGENTIC_ANSWER_CACHE
+from exactdocs.retrieval.constants._agents import AGENT_STAGE
+from exactdocs.retrieval.constants._cache import AGENTIC_ANSWER_CACHE
 from exactdocs.retrieval.errors import AgentStoppedError
 from exactdocs.retrieval.models import (
     AgentBounds,
