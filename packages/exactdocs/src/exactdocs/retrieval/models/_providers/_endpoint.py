@@ -2,7 +2,7 @@
 
 from urllib.parse import urlsplit
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._ai import (
     CREDENTIAL_HEADER_SUFFIXES,
     CREDENTIAL_HEADERS,
     HEADER_NAME,

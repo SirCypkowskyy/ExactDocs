@@ -12,7 +12,7 @@ from pydantic_ai.settings import ModelSettings
 from pydantic_ai_harness.spend_limits import SpendLimitExceeded
 
 from exactdocs.retrieval.adapters.driven.harness_spend import agent_limits
-from exactdocs.retrieval.constants import HYDE_INSTRUCTIONS, HYDE_MAX_TOKENS
+from exactdocs.retrieval.constants._modes import HYDE_INSTRUCTIONS, HYDE_MAX_TOKENS
 from exactdocs.retrieval.errors import LlmBudgetReachedError, LlmFailedError
 from exactdocs.retrieval.models import HypotheticalAnswer, LlmStep
 from exactdocs.retrieval.ports.driven import SpendLedger

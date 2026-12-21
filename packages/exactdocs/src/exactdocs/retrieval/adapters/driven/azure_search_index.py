@@ -70,7 +70,9 @@ from azure.search.documents.aio import SearchClient
 from azure.search.documents.indexes.aio import SearchIndexClient
 from azure.search.documents.models import VectorizedQuery
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._indexes import HEADING_WEIGHT, PATH_WEIGHT, TEXT_WEIGHT
+from exactdocs.retrieval.constants._modes import RRF_DEPTH
+from exactdocs.retrieval.constants._search_servers import (
     AZURE_SEARCH_ANALYZER,
     AZURE_SEARCH_AUTH,
     AZURE_SEARCH_BACKEND,
@@ -106,10 +108,6 @@ from exactdocs.retrieval.constants import (
     AZURE_SEARCH_VECTOR_PROFILE,
     AZURE_SEARCH_VECTOR_SEARCH,
     AZURE_SEARCH_WRITE_BATCH,
-    HEADING_WEIGHT,
-    PATH_WEIGHT,
-    RRF_DEPTH,
-    TEXT_WEIGHT,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (

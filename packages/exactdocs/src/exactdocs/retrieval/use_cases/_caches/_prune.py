@@ -4,7 +4,8 @@ import logging
 from dataclasses import dataclass, field
 from datetime import timedelta
 
-from exactdocs.retrieval.constants import DEFAULT_AGENT_CACHE_TTL_DAYS, HYDE_CACHE_TTL_DAYS
+from exactdocs.retrieval.constants._cache import DEFAULT_AGENT_CACHE_TTL_DAYS
+from exactdocs.retrieval.constants._modes import HYDE_CACHE_TTL_DAYS
 from exactdocs.retrieval.dtos import PrunedHypothesesOut
 from exactdocs.retrieval.models import ModelRef, ModelRole
 from exactdocs.retrieval.ports.driven import AgentAnswerCache, HypotheticalAnswerCache

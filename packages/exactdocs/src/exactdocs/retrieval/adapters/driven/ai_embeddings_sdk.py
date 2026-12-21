@@ -16,7 +16,7 @@ from pydantic_ai import Embedder
 from pydantic_ai.embeddings import EmbeddingResult, EmbeddingSettings
 from pydantic_ai.exceptions import AgentRunError, ModelAPIError, ModelHTTPError, UserError
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._spending import (
     DIMENSIONS_PROBE,
     MAX_EMBEDDING_ERROR,
     SERVER_ERROR,

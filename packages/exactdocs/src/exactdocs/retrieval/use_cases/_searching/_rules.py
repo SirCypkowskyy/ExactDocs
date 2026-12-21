@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 
-from exactdocs.retrieval.constants import RULE_FRAMING_CHARS, RULES_FRAMING_CHARS
+from exactdocs.retrieval.constants._queries import RULE_FRAMING_CHARS, RULES_FRAMING_CHARS
 
 
 def fit_rules(rules: Sequence[str], room: int) -> list[str]:

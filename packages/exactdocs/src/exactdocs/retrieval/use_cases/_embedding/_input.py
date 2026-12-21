@@ -1,6 +1,6 @@
 """The text a chunk is embedded from."""
 
-from exactdocs.retrieval.constants import HEADING_SEPARATOR
+from exactdocs.retrieval.constants._spending import HEADING_SEPARATOR
 from exactdocs.retrieval.models import EmbeddingSource
 
 

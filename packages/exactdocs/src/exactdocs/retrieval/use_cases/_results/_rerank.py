@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import replace
 
-from exactdocs.retrieval.constants import WEAK_MATCH_BELOW
+from exactdocs.retrieval.constants._queries import WEAK_MATCH_BELOW
 from exactdocs.retrieval.models import SearchHit, model_key
 
 

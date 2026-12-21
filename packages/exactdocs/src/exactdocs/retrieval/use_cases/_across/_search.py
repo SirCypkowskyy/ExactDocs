@@ -4,12 +4,11 @@ import asyncio
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._modes import RRF_DEPTH, SEARCH_ALL
+from exactdocs.retrieval.constants._queries import (
     MAX_SEARCHED_LIBRARIES,
     PATH_PREFIX_POOL,
     PHRASE_POOL,
-    RRF_DEPTH,
-    SEARCH_ALL,
 )
 from exactdocs.retrieval.dtos import LibrarySearchResultOut, SearchAllQuery, SearchAllResult
 from exactdocs.retrieval.models import (

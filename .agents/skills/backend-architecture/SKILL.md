@@ -25,7 +25,9 @@ Full reasoning: `docs/architecture/` (start at `docs/architecture/domains.md`). 
   its `__init__`), as `NAME: Final[T] = value` followed by a `"""docstring"""`. `constants`
   imports only the kernel and the standard library.
   In bootstrap, a constant goes in the `constants.py` of the subpackage that reads it, with no
-  re-exports; see `docs/decisions/bootstrap-constants.md`.
+  re-exports; see `docs/decisions/bootstrap-constants.md`. Inside `retrieval`, import a
+  constant from its topic module; the facade holds only what other packages read
+  (`docs/decisions/retrieval-constants.md`).
 - Closed value sets are `StrEnum`s (`docs/decisions/closed-value-sets.md`). One that `errors`
   needs goes in the optional `kinds.py`, with the `Final` sets made of it, and
   nothing else. An enum there holds members only (an enum with methods stays in `models`), and
