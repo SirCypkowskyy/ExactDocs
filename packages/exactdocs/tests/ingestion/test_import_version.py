@@ -14,6 +14,7 @@ from typing import Self
 
 import pytest
 
+from exactdocs.ingestion import TagLocks, import_job
 from exactdocs.ingestion.adapters.driven.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.memory import (
@@ -78,7 +79,6 @@ from exactdocs.ingestion.models import (
     instruction_candidates,
     parse_article,
 )
-from exactdocs.ingestion.module import TagLocks, import_job
 from exactdocs.ingestion.ports import (
     GuidancePolicy,
     LibraryLogos,

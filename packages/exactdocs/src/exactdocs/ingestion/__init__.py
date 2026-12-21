@@ -11,6 +11,7 @@ Docs: [Import](https://sircypkowskyy.github.io/ExactDocs/architecture/import/), 
 [Chunking](https://sircypkowskyy.github.io/ExactDocs/architecture/import/chunking/).
 """
 
-from exactdocs.ingestion.module import IngestionModule, TagLocks, collect_job, import_job
+from exactdocs.ingestion.module import IngestionModule, collect_job, import_job
+from exactdocs.ingestion.use_cases import TagLocks
 
 __all__ = ["IngestionModule", "TagLocks", "collect_job", "import_job"]
