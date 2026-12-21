@@ -3,8 +3,8 @@
 from dataclasses import dataclass
 from typing import Self
 
+from exactdocs.ingestion.module._absent._fallbacks import Fallbacks
 from exactdocs.ingestion.module._absent._stores._no_settings import NoSettings
-from exactdocs.ingestion.module._fallbacks import Fallbacks
 from exactdocs.ingestion.ports.driven import (
     AccessPolicy,
     GitRemote,

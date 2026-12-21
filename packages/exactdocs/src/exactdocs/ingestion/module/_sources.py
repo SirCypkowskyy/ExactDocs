@@ -3,9 +3,9 @@
 from dataclasses import dataclass
 from typing import Self
 
+from exactdocs.ingestion.module._absent._fallbacks import Fallbacks
 from exactdocs.ingestion.module._absent._stores._no_known_libraries import NoKnownLibraries
 from exactdocs.ingestion.module._absent._stores._no_texts import NoTexts
-from exactdocs.ingestion.module._fallbacks import Fallbacks
 from exactdocs.ingestion.module._library_contents import LibraryContents
 from exactdocs.ingestion.module._library_edits import LibraryEdits
 from exactdocs.ingestion.module._scheduling import Scheduling

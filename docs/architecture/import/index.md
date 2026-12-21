@@ -12,7 +12,11 @@
       cleaned SVG logos, no symlinks.
 
 The `import` kind is `ImportVersionUseCase` (built by `ingestion.import_job`, which also returns its
-recovery hook). It imports the commit the job was pinned to:
+recovery hook). Its code is in `ingestion/use_cases/_imports/_version/`: the use case runs the steps
+in order, and one class does each part (`ArticleBatches` and `BatchReader` the articles,
+`CheckoutAssets` the README, `context7.json` and images, `OutsideImages` the images outside the
+selection, `InstructionFiles` the instruction files, `VersionRenames` the renames,
+`VersionPublication` publishing and the logo). It imports the commit the job was pinned to:
 
 1. fetch, read and parse every selected file;
 2. tag and chunk;
