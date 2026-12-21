@@ -6,10 +6,8 @@ from typing import Annotated, Self
 
 from pydantic import Field, StringConstraints, WithJsonSchema, field_validator
 
-from exactdocs.ingestion.constants import (
-    ERROR_CODE,
-    JOB_SORT_FIELDS,
-)
+from exactdocs.ingestion.constants._dtos import ERROR_CODE
+from exactdocs.ingestion.constants._jobs import JOB_SORT_FIELDS
 from exactdocs.ingestion.dtos._base import Dto
 from exactdocs.ingestion.dtos._jobs._summaries import JobSummary, PersonSummary
 from exactdocs.ingestion.kinds import JobKind
