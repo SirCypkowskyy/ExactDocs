@@ -28,10 +28,10 @@ from urllib.parse import SplitResult, unquote, urlsplit
 from redis.asyncio import Redis
 from redis.exceptions import AuthenticationError, NoPermissionError, RedisError, ResponseError
 
-from exactdocs.retrieval.constants import (
-    EXTERNAL_HIT_MARGIN,
-    HEADING_WEIGHT,
-    PATH_WEIGHT,
+from exactdocs.retrieval.constants._external import EXTERNAL_HIT_MARGIN
+from exactdocs.retrieval.constants._indexes import HEADING_WEIGHT, PATH_WEIGHT, TEXT_WEIGHT
+from exactdocs.retrieval.constants._modes import RRF_DEPTH, RRF_K
+from exactdocs.retrieval.constants._search_servers import (
     REDIS_BACKEND,
     REDIS_DEFAULT_PORT,
     REDIS_DEFAULT_PREFIX,
@@ -49,9 +49,6 @@ from exactdocs.retrieval.constants import (
     REDIS_TLS_FILES,
     REDIS_TRUE,
     REDIS_WRITE_BATCH,
-    RRF_DEPTH,
-    RRF_K,
-    TEXT_WEIGHT,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.kinds import RedisVectorAlgorithm

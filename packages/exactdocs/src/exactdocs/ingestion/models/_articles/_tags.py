@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from itertools import starmap
 from typing import Self
 
-from exactdocs.ingestion.constants import MAX_TAG_RULES
+from exactdocs.ingestion.constants._models import MAX_TAG_RULES
 from exactdocs.ingestion.errors import (
     InvalidTagError,
     TagProblem,

@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from datetime import datetime
 
-from exactdocs.retrieval.constants import TOKENS_PER_MILLION
+from exactdocs.retrieval.constants._spending import TOKENS_PER_MILLION
 from exactdocs.retrieval.models import AiCaller, ModelPrice, SpendEntry, SpendWindow
 
 

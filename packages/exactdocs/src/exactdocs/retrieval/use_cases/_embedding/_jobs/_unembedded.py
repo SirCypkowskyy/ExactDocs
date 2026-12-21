@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from exactdocs.retrieval.constants import FREE_PROFILE_KINDS
+from exactdocs.retrieval.constants._spending import FREE_PROFILE_KINDS
 from exactdocs.retrieval.dtos import UnembeddedVersionsOut, UnembeddedVersionsQuery, VersionRefOut
 from exactdocs.retrieval.models import AiCaller
 from exactdocs.retrieval.use_cases._embedding._runs import EmbeddingRuns

@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._spending import (
     MICROS_PER_USD,
     RATE_LIMIT_BELOW_ONE,
     SPEND_SCOPE_INSTANCE,

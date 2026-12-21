@@ -29,7 +29,7 @@ from exactdocs.retrieval.adapters.driven.elastic_index import (
     make_vector_backend,
     parse_options,
 )
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._search_servers import (
     ELASTIC_MAX_RETRIES,
     OPENSEARCH_BACKEND,
     OPENSEARCH_SECRETS,

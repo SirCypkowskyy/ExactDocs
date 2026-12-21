@@ -72,7 +72,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-clas
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-class	_Auth	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-class	_Output	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	extra-class	_Trees	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	module-size	lines	1782
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/git_cli.py	module-size	lines	1779
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	class-helper	_anchor	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	class-helper	_attribute_id	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	class-helper	_bound	1
@@ -185,9 +185,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	class-helper	
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	extra-class	KnownLibrary	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	extra-class	_Adder	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	module-size	lines	482
-packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	module-size	lines	29
 packages/exactdocs/src/exactdocs/ingestion/constants/__init__.py	package-width	modules	5
-packages/exactdocs/src/exactdocs/ingestion/constants/_models.py	module-size	lines	128
 packages/exactdocs/src/exactdocs/ingestion/dtos/_sources/_mappers.py	single-importer	sources_json_schema	1
 packages/exactdocs/src/exactdocs/ingestion/errors/_jobs.py	documented-enum	JobFinishedError.__init__.state	1	packages/exactdocs/src/exactdocs/ingestion/errors.py
 packages/exactdocs/src/exactdocs/ingestion/errors/_limits.py	class-helper	_size	1	packages/exactdocs/src/exactdocs/ingestion/errors.py
