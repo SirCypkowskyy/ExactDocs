@@ -34,6 +34,7 @@ from exactdocs.catalog.models import RefKind as CatalogRefKind
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.memory import InMemoryCredentialVault
+from exactdocs.ingestion.adapters.driven.readme import MarkdownReadmeParser
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository
 from exactdocs.ingestion.constants import PARSER_VERSION
 from exactdocs.ingestion.dtos import RemoveLibraryCommand, RemoveVersionCommand
@@ -48,7 +49,7 @@ from exactdocs.ingestion.models import (
     ProblemCode,
     RefKind,
 )
-from exactdocs.ingestion.use_cases import ImportVersionUseCase
+from exactdocs.ingestion.use_cases import ImportVersionUseCase, MarkupReaders
 from exactdocs.retrieval.adapters.driven.sqlite import (
     chunk_set_rows,
     indexed_manifests,
@@ -142,6 +143,7 @@ class World:
         return ImportVersionUseCase(
             gateway=git_cli,
             chunker=self.chunker,
+            markup=MarkupReaders(readme=MarkdownReadmeParser()),
             sources=CatalogLibrarySources(
                 get_library=c.catalog.get_library, list_renames=c.catalog.list_renames
             ),
