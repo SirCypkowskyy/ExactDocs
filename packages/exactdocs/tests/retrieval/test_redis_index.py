@@ -27,6 +27,7 @@ from exactdocs.retrieval.adapters.driven.redis_index import (
     vector_backend,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
+from exactdocs.retrieval.kinds import RedisVectorAlgorithm
 from exactdocs.retrieval.models import (
     ChunkId,
     EmbeddingSpace,
@@ -170,7 +171,7 @@ def test_the_client_is_made_from_the_options(tmp_path: Path) -> None:
     )
     assert given["ssl_cert_reqs"] == "required"  # the server's certificate is always checked
     assert (given["socket_timeout"], backend.timeout_ms) == (3, 3000)
-    assert (backend.prefix, backend.algorithm) == ("docs", "hnsw")
+    assert (backend.prefix, backend.algorithm) == ("docs", RedisVectorAlgorithm.HNSW)
     assert "s3cret" not in repr(backend)
 
 
@@ -182,7 +183,7 @@ def test_hybrid_gives_the_native_hybrid_backend() -> None:
     assert not isinstance(plain, NativeHybrid)
     assert isinstance(hybrid, RedisHybridVectorBackend)
     assert isinstance(hybrid, NativeHybrid)
-    assert hybrid.algorithm == "flat"
+    assert hybrid.algorithm is RedisVectorAlgorithm.FLAT
 
 
 def test_the_settings_put_both_indexes_in_redis() -> None:
@@ -198,6 +199,21 @@ def test_the_settings_put_both_indexes_in_redis() -> None:
     assert isinstance(backends.vectors, RedisHybridVectorBackend)
     assert backends.names == ("redis", "redis")
     assert backends.search.index == "docs:search"
+
+
+def test_an_unknown_vector_algorithm_in_the_environment_stops_the_start_naming_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("EXACTDOCS_VECTOR_BACKEND", "redis")
+    monkeypatch.setenv("EXACTDOCS_INDEX_BACKENDS__REDIS__URL", URL)
+    monkeypatch.setenv("EXACTDOCS_INDEX_BACKENDS__REDIS__VECTOR_ALGORITHM", "ivf")
+
+    with pytest.raises(StartupError) as stopped:
+        build_index_backends(Settings())
+
+    assert "[index_backends.redis]" in str(stopped.value)
+    assert "vector_algorithm must be hnsw or flat (got 'ivf')" in str(stopped.value)
+    assert [str(a) for a in RedisVectorAlgorithm] == ["hnsw", "flat"]
 
 
 async def test_a_server_that_does_not_answer_stops_the_start_naming_it() -> None:
