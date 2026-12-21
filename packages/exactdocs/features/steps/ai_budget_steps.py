@@ -26,6 +26,7 @@ from exactdocs.bootstrap.settings import AiSettings
 from exactdocs.ingestion.dtos import EnqueueJobCommand
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
 from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import (
     ModelRole,
     PipelineAnswer,
@@ -105,7 +106,9 @@ def serve_budgets(
     )
 
 
-def record_spend(context: Context, kind: str, scope_id: str, window: SpendWindow, usd: int) -> None:
+def record_spend(
+    context: Context, kind: SpendScope, scope_id: str, window: SpendWindow, usd: int
+) -> None:
     """Record spend as earlier calls would have, in the current window.
 
     Args:
@@ -156,7 +159,7 @@ def step_daily_budget_used_up(context: Context) -> None:
         pipelines={RetrievalMode.AGENTIC: StandInAgentic()},
     )
     assert _search(context, "agentic")["retrieval"]["mode"] == "agentic"  # within budget: LLM step
-    record_spend(context, "instance", "", SpendWindow.DAY, ONE_USD)
+    record_spend(context, SpendScope.INSTANCE, "", SpendWindow.DAY, ONE_USD)
 
 
 @when("a search needs an LLM step")
@@ -236,7 +239,7 @@ def step_embedding_budget_used_up(context: Context) -> None:
         _embedding_ai(context.endpoint),
         pipelines={RetrievalMode.HYBRID: AnswersHybrid()},
     )
-    record_spend(context, "embedding", "", SpendWindow.MONTH, ONE_USD)
+    record_spend(context, SpendScope.EMBEDDING, "", SpendWindow.MONTH, ONE_USD)
 
 
 @when("an embed job runs")
@@ -297,7 +300,7 @@ def step_library_budget_used_up(context: Context) -> None:
     )  # within budget: the endpoint reranked
     context.rerank_calls = _rerank_calls(context)
     assert context.rerank_calls == 1
-    record_spend(context, "library", LIBRARY, SpendWindow.DAY, ONE_USD)
+    record_spend(context, SpendScope.LIBRARY, LIBRARY, SpendWindow.DAY, ONE_USD)
 
 
 def _rerank_calls(context: Context) -> int:
@@ -363,7 +366,7 @@ def step_spent_on_days(context: Context) -> None:
             moment = datetime(day.year, day.month, day.day, 12, tzinfo=UTC)
             entries = [
                 SpendEntry(
-                    scope_kind="instance",
+                    scope_kind=SpendScope.INSTANCE,
                     scope_id="",
                     window=window,
                     window_start=window.start(moment),

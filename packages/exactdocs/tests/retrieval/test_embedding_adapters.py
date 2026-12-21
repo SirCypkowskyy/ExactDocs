@@ -13,7 +13,7 @@ import pytest
 from pydantic_ai import Embedder
 from pydantic_ai.embeddings import EmbeddingResult, TestEmbeddingModel
 from pydantic_ai.exceptions import ModelHTTPError
-from sqlalchemy import select
+from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from databases import SQL_BACKENDS
@@ -37,6 +37,7 @@ from exactdocs.retrieval.errors import (
     EmbeddingFailedError,
     ProviderUnsupportedError,
 )
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import (
     EmbeddingSource,
     SpendEntry,
@@ -237,21 +238,53 @@ async def test_the_sqlite_ledger_adds_usage_to_its_rows(engine: AsyncEngine) -> 
     assert {key.window for key in memory.rows} == {SpendWindow.DAY, SpendWindow.MONTH}
 
 
+async def test_a_row_written_before_the_scope_enum_reads_as_its_member(
+    engine: AsyncEngine,
+) -> None:
+    # Rows hold the scope kind as plain text; a row stored before SpendScope reads back typed.
+    async with engine.begin() as connection:
+        await connection.execute(
+            insert(ai_spend).values(
+                scope_kind="library",
+                scope_id="/acme/x",
+                window_kind="day",
+                window_start="2026-11-07",
+                requests=1,
+            )
+        )
+
+    (row,) = await SqliteSpendLedger(engine=engine).since(T0.date())
+
+    assert row.scope_kind is SpendScope.LIBRARY
+    assert row.key == SpendKey(
+        scope_kind=SpendScope.LIBRARY,
+        scope_id="/acme/x",
+        window=SpendWindow.DAY,
+        window_start=date(2026, 11, 7),
+    )
+
+
 async def test_the_sql_ledger_reads_rows_and_counts_a_replayed_entry_once(
     engine: AsyncEngine,
 ) -> None:
     for ledger in (SqliteSpendLedger(engine=engine), InMemorySpendLedger()):
         day = SpendKey(
-            scope_kind="user", scope_id="u1", window=SpendWindow.DAY, window_start=T0.date()
+            scope_kind=SpendScope.USER,
+            scope_id="u1",
+            window=SpendWindow.DAY,
+            window_start=T0.date(),
         )
         month = SpendKey(
-            scope_kind="user",
+            scope_kind=SpendScope.USER,
             scope_id="u1",
             window=SpendWindow.MONTH,
             window_start=SpendWindow.MONTH.start(T0),
         )
         old = SpendKey(
-            scope_kind="user", scope_id="u1", window=SpendWindow.DAY, window_start=date(2026, 10, 1)
+            scope_kind=SpendScope.USER,
+            scope_id="u1",
+            window=SpendWindow.DAY,
+            window_start=date(2026, 10, 1),
         )
         response = [
             SpendEntry(
@@ -279,7 +312,10 @@ async def test_the_sql_ledger_reads_rows_and_counts_a_replayed_entry_once(
                 month,
                 old,
                 SpendKey(
-                    scope_kind="user", scope_id="u2", window=SpendWindow.DAY, window_start=T0.date()
+                    scope_kind=SpendScope.USER,
+                    scope_id="u2",
+                    window=SpendWindow.DAY,
+                    window_start=T0.date(),
                 ),
             ]
         )
@@ -298,7 +334,7 @@ async def test_a_spend_historys_longest_span_is_read_in_one_call_on_every_ledger
     engine: AsyncEngine,
 ) -> None:
     span = SpendHistorySpan(
-        scope_kind="library",
+        scope_kind=SpendScope.LIBRARY,
         scope_id="/acme/x",
         window=SpendWindow.DAY,
         first=date(2025, 11, 7),
@@ -311,7 +347,7 @@ async def test_a_spend_historys_longest_span_is_read_in_one_call_on_every_ledger
         await ledger.add(
             [
                 SpendEntry(
-                    scope_kind="library",
+                    scope_kind=SpendScope.LIBRARY,
                     scope_id="/acme/x",
                     window=SpendWindow.DAY,
                     window_start=day,
@@ -345,7 +381,7 @@ async def test_the_sql_ledger_counts_past_32_bits_in_one_window(engine: AsyncEng
     """A month's spend past 2^31 micro-dollars and tokens keeps counting (#722)."""
     big = 2**31 - 1_000  # about $2,147 or 2.1 billion tokens: PostgreSQL's integer held no more
     month = SpendKey(
-        scope_kind="instance",
+        scope_kind=SpendScope.INSTANCE,
         scope_id="",
         window=SpendWindow.MONTH,
         window_start=SpendWindow.MONTH.start(T0),

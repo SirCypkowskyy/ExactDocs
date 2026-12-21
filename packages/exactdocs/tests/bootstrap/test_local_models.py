@@ -40,6 +40,7 @@ from exactdocs.retrieval.adapters.driven.local_models import LocalEmbedder
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
 from exactdocs.retrieval.dtos import SearchDocsQuery, SearchDocsResult
 from exactdocs.retrieval.errors import ProviderUnsupportedError
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import (
     ModelRole,
     ProfileOrigin,
@@ -633,7 +634,7 @@ async def test_a_used_up_token_budget_never_stops_local_models(
             input_tokens=1000,
             requests=1,
         )
-        for kind in ("instance", "embedding")
+        for kind in (SpendScope.INSTANCE, SpendScope.EMBEDDING)
     ]
 
     embedded, answer, after = await _embedded_and_searched(

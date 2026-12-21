@@ -31,6 +31,7 @@ from exactdocs.retrieval.constants import (
     JUDGE_INSTRUCTIONS,
     MAX_JUDGE_DOCUMENT_CHARS,
 )
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import SpendEntry, SpendWindow
 from fake_llm import gateway, reversed_scores
 from steps.http_steps import DEMO_COOKIE, SESSION_COOKIE
@@ -140,7 +141,7 @@ def step_library_budget_used_up(context: Context) -> None:
     _choose_judge(context, budgets={"daily_tokens": DAILY_TOKENS})
     now = datetime.now(UTC)
     entry = SpendEntry(
-        scope_kind="library",
+        scope_kind=SpendScope.LIBRARY,
         scope_id=LIBRARY_SCOPE,
         window=SpendWindow.DAY,
         window_start=SpendWindow.DAY.start(now),

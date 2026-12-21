@@ -28,7 +28,6 @@ from exactdocs.retrieval.constants._spending import (
     HARNESS_KEY_PARTS,
     HARNESS_KEY_SEPARATOR,
     HARNESS_MONTH_BUCKET,
-    INSTANCE_WIDE_KINDS,
     LLM_REQUEST_LIMIT,
     LLM_TOKEN_LIMIT,
     MICROS_PER_USD,
@@ -36,6 +35,7 @@ from exactdocs.retrieval.constants._spending import (
     TOKENS_PER_MILLION,
 )
 from exactdocs.retrieval.errors import UnknownSpendKeyError
+from exactdocs.retrieval.kinds import SPEND_INSTANCE_WIDE_KINDS, SpendScope
 from exactdocs.retrieval.models import (
     AiCaller,
     BudgetLimit,
@@ -69,11 +69,11 @@ def ledger_key(key: str) -> SpendKey:
     if len(parts) != HARNESS_KEY_PARTS:
         raise UnknownSpendKeyError(key)
     kind, window_name, scope, bucket = parts
-    if (kind in INSTANCE_WIDE_KINDS) != (scope == HARNESS_ANY_SCOPE):
+    if (kind in SPEND_INSTANCE_WIDE_KINDS) != (scope == HARNESS_ANY_SCOPE):
         raise UnknownSpendKeyError(key)
-    if window_name not in {w.value for w in SpendWindow}:
+    if window_name not in SpendWindow or kind not in SpendScope:
         raise UnknownSpendKeyError(key)
-    window = SpendWindow(window_name)
+    window, kind = SpendWindow(window_name), SpendScope(kind)
     if window is SpendWindow.MONTH and not re.fullmatch(HARNESS_MONTH_BUCKET, bucket):
         raise UnknownSpendKeyError(key)
     first_day = f"{bucket}-01" if window is SpendWindow.MONTH else bucket
@@ -197,7 +197,7 @@ def _scoped(scope_id: str) -> Callable[[RunContext[object]], str]:
 
 
 def _budget(
-    kind: str, scope_id: str, window: SpendWindow, limit: BudgetLimit | None
+    kind: SpendScope, scope_id: str, window: SpendWindow, limit: BudgetLimit | None
 ) -> Budget[object]:
     """Build the harness budget of one scope and window: a ceiling, or a plain counter.
 
@@ -220,7 +220,7 @@ def _budget(
         window=window.value,
         usd=usd,
         tokens=tokens,
-        scope=None if kind in INSTANCE_WIDE_KINDS else _scoped(scope_id),
+        scope=None if kind in SPEND_INSTANCE_WIDE_KINDS else _scoped(scope_id),
     )
 
 

@@ -5,9 +5,10 @@ from typing import Self
 
 from pydantic import Field
 
-from exactdocs.retrieval.constants._spending import MICROS_PER_USD, SPEND_SCOPE_LIBRARY
+from exactdocs.retrieval.constants._spending import MICROS_PER_USD
 from exactdocs.retrieval.dtos._base import Dto
 from exactdocs.retrieval.dtos._settings._dollars import dollars
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import BudgetCeiling, BudgetLimit, SpendWindow
 
 
@@ -38,7 +39,7 @@ class LibraryBudgets(Dto):
                 continue
             found.append(
                 BudgetLimit(
-                    scope_kind=SPEND_SCOPE_LIBRARY,
+                    scope_kind=SpendScope.LIBRARY,
                     window=window,
                     usd_micros=None if usd is None else max(1, round(usd * MICROS_PER_USD)),
                     tokens=tokens,

@@ -13,7 +13,8 @@ from exactdocs.bootstrap.ai.stand_ins import RetrievalStandIns
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.sqlite import ai_spend
-from exactdocs.retrieval.constants import MICROS_PER_USD, SPEND_SCOPE_INSTANCE
+from exactdocs.retrieval.constants import MICROS_PER_USD
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import ModelRole, RetrievalMode, SpendWindow
 from exactdocs.retrieval.ports.driven import AgentReads
 from exactdocs.retrieval.use_cases import NoModelRoles
@@ -195,7 +196,7 @@ async def instance_spend(engine: AsyncEngine) -> tuple[int, float]:
         func.coalesce(func.sum(ai_spend.c.input_tokens), 0),
         func.coalesce(func.sum(ai_spend.c.usd_micros), 0),
     ).where(
-        ai_spend.c.scope_kind == SPEND_SCOPE_INSTANCE,
+        ai_spend.c.scope_kind == SpendScope.INSTANCE,
         ai_spend.c.window_kind == SpendWindow.MONTH.value,
     )
     async with engine.connect() as connection:
