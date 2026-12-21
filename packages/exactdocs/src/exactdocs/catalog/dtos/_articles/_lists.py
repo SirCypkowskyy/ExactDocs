@@ -1,11 +1,13 @@
 """Lists of articles: the list query, its tag filter and page, and article titles."""
 
 import operator
-from typing import Self
+from typing import Annotated, Self
 
 from pydantic import (
     ConfigDict,
     Field,
+    StringConstraints,
+    WithJsonSchema,
     field_validator,
 )
 
@@ -23,7 +25,14 @@ from exactdocs_kernel import (
     MAX_NAME,
     NOTICE,
     clean_path_prefix,
+    sort_schema,
 )
+
+type ArticleSort = Annotated[
+    str, StringConstraints(max_length=MAX_NAME), WithJsonSchema(sort_schema(ARTICLE_SORT_FIELDS))
+]
+"""A sort of a version's articles as a request names it, by a field of ``ARTICLE_SORT_FIELDS``.
+The value stays the text that was sent, and the use case answers an unknown field with a 422."""
 
 
 class TagFilter(Dto):
@@ -65,15 +74,13 @@ class ListArticlesQuery(Dto):
         description="Only articles whose path or title contains this text (any case).",
     )
     """Text filter on the path and title, applied before paging."""
-    sort: str | None = Field(
+    sort: ArticleSort | None = Field(
         default=None,
-        max_length=MAX_NAME,
         description=(
-            f"Sort by one of {', '.join(ARTICLE_SORT_FIELDS)}; prefix `-` for descending. "
-            "Default: `path`. An unknown field is a 422."
+            "The sort field; prefix `-` for descending. Default: `path`. An unknown field is a 422."
         ),
     )
-    """The sort field; its schema description names ``ARTICLE_SORT_FIELDS``."""
+    """The sort field; its schema lists each field of ``ARTICLE_SORT_FIELDS``."""
     limit: Limit = DEFAULT_LIMIT
     """How many articles per page."""
     cursor: str | None = Field(default=None)

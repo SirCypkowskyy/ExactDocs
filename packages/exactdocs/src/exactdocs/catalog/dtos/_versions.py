@@ -3,11 +3,13 @@
 import operator
 from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import Self
+from typing import Annotated, Self
 
 from pydantic import (
     ConfigDict,
     Field,
+    StringConstraints,
+    WithJsonSchema,
     field_validator,
 )
 
@@ -24,7 +26,14 @@ from exactdocs.catalog.models import (
 from exactdocs_kernel import (
     DEFAULT_LIMIT,
     MAX_NAME,
+    sort_schema,
 )
+
+type VersionSort = Annotated[
+    str, StringConstraints(max_length=MAX_NAME), WithJsonSchema(sort_schema(VERSION_SORT_FIELDS))
+]
+"""A sort of a library's versions as a request names it, by a field of ``VERSION_SORT_FIELDS``.
+The value stays the text that was sent, and the use case answers an unknown field with a 422."""
 
 
 class VersionOut(Dto):
@@ -141,15 +150,13 @@ class VersionListQuery(Dto):
     """Only versions last imported at or after this time (ISO 8601; no offset means UTC)."""
     imported_before: datetime | None = None
     """Only versions last imported before this time (ISO 8601; no offset means UTC)."""
-    sort: str | None = Field(
+    sort: VersionSort | None = Field(
         default=None,
-        max_length=MAX_NAME,
         description=(
-            f"Sort by one of {', '.join(VERSION_SORT_FIELDS)}; prefix `-` for descending. "
-            "Default: `ref`. An unknown field is a 422."
+            "The sort field; prefix `-` for descending. Default: `ref`. An unknown field is a 422."
         ),
     )
-    """The sort field; its schema description names ``VERSION_SORT_FIELDS``."""
+    """The sort field; its schema lists each field of ``VERSION_SORT_FIELDS``."""
     limit: Limit = DEFAULT_LIMIT
     """How many versions per page."""
     cursor: str | None = None
