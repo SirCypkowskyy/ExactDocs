@@ -12,6 +12,7 @@ from exactdocs.ingestion.use_cases._imports._reading._files import read_plain
 from exactdocs.ingestion.use_cases._imports._skips import Skip
 
 log = logging.getLogger(__name__)
+"""Logs a README or ``context7.json`` that could not be read; reading them never fails an import."""
 
 
 def summarize_readme(folder: Path, limit: int, parser: ReadmeParser) -> ReadmeSummary:
