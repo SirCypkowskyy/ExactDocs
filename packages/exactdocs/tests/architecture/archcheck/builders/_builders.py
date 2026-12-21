@@ -2,18 +2,14 @@
 
 import ast
 from collections.abc import Iterator
-from weakref import WeakKeyDictionary
 
 from archcheck.builders._metrics import BuilderMetrics
 from archcheck.builders._reach import reach
-from archcheck.builders._records import Records, field_reads
+from archcheck.builders._records import Reads, Records
 from archcheck.builders._tuples import positional_results
 from archcheck.constants import DICTATED_RESULTS, MAX_OUT
 from archcheck.rules import Rule
 from archcheck.source import Index, Module, Violation, definitions, name_of
-
-_RECORDS: WeakKeyDictionary[Index, Records] = WeakKeyDictionary()
-"""The record classes read for each workspace index, kept while the index lives."""
 
 
 def builders(module: Module, index: Index) -> Iterator[tuple[str, BuilderMetrics, list[Violation]]]:
@@ -119,10 +115,10 @@ def _measured(
         The definition, its qualified name, whether it is a method, its own origins, and those
         of them that only the record fields it reads bring.
     """
-    records = _RECORDS.setdefault(index, Records(index))
+    records = Records(index)
     for node, name, method in definitions(module.tree):
         named = {index.owner(index.resolve(ref)) for _, ref in index.uses(module, node)}
-        fields = field_reads(records, module, node)
+        fields = Reads.of(records, module, node)
         yield (
             node,
             name,

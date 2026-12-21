@@ -30,50 +30,12 @@ therefore raises every builder that reads one of its names through a field (#100
 import ast
 from collections.abc import Callable, Iterator
 
-from archcheck.builders._records._classes import Record, Records
+from archcheck.builders._records._classes import Records
+from archcheck.builders._records._record import Record
 from archcheck.source import Module, statements
 
 type Typed = dict[str, Record | None]
 """Names of one scope and the record each is typed with; None hides an outer name."""
-
-
-def _chain(tree: ast.expr) -> list[str]:
-    """Split a pure attribute chain.
-
-    Args:
-        tree: An expression.
-
-    Returns:
-        ``["r", "inner", "deep"]`` for ``r.inner.deep``, empty for anything else.
-    """
-    parts: list[str] = []
-    while isinstance(tree, ast.Attribute):
-        parts.append(tree.attr)
-        tree = tree.value
-    return [tree.id, *reversed(parts)] if isinstance(tree, ast.Name) else []
-
-
-def _bindings(node: ast.stmt) -> Iterator[tuple[str, ast.expr | list[str] | None]]:
-    """Read what one statement binds, in the scope of its function.
-
-    Args:
-        node: A statement of the function's own body.
-
-    Yields:
-        Each name with its annotation, the field chain assigned to it, or None for anything else.
-    """
-    if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-        yield node.target.id, node.annotation
-    elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-        yield node.name, None
-    elif isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
-        targets = node.targets if isinstance(node, ast.Assign) else [node.target]
-        alone = isinstance(node, ast.Assign) and len(targets) == 1
-        for target in targets:
-            for name in ast.walk(target):
-                if isinstance(name, ast.Name) and isinstance(name.ctx, ast.Store):
-                    chain = _chain(node.value) if alone and isinstance(target, ast.Name) else []
-                    yield name.id, chain or None
 
 
 class Reads:
@@ -89,6 +51,22 @@ class Reads:
         self.records = records
         self.module = module
         self.found: set[str] = set()
+
+    @classmethod
+    def of(cls, records: Records, module: Module, tree: ast.AST) -> set[str]:
+        """Collect the modules of the record fields read anywhere in a definition.
+
+        Args:
+            records: The workspace's records.
+            module: The definition's module.
+            tree: A function or class.
+
+        Returns:
+            The first-party modules of every field annotation read, nested records included.
+        """
+        reads = cls(records, module)
+        reads.walk(tree, {})
+        return reads.found
 
     def read(self, parts: list[str], typed: Typed, *, record: bool = True) -> Record | None:
         """Follow one chain of field reads.
@@ -128,7 +106,7 @@ class Reads:
             if isinstance(arg, ast.arg):
                 bound[arg.arg] = [arg.annotation]
         for node in statements(tree) if not isinstance(tree, ast.Lambda) else ():
-            for name, kind in _bindings(node):
+            for name, kind in Reads._bindings(node):
                 bound.setdefault(name, []).append(kind)
         typed = dict(outer)
         for _ in range(3):  # a local bound to a field of a local bound to a field
@@ -150,6 +128,14 @@ class Reads:
         """
 
         def kind(binding: ast.expr | list[str] | None) -> Record | None:
+            """Type one binding.
+
+            Args:
+                binding: An annotation, the parts of a field read, or None.
+
+            Returns:
+                The record it stands for, or None.
+            """
             if isinstance(binding, list):
                 return self.read(binding, typed, record=False)
             return self.records.annotation(self.module.name, binding).record if binding else None
@@ -173,24 +159,52 @@ class Reads:
                 if isinstance(name, ast.Name)
             }
             typed = {**typed, **hidden}
-        if isinstance(tree, ast.Attribute) and (parts := _chain(tree)):
+        if isinstance(tree, ast.Attribute) and (parts := Reads._chain(tree)):
             self.read(parts, typed)
             return
         for child in ast.iter_child_nodes(tree):
             self.walk(child, typed)
 
+    @staticmethod
+    def _chain(tree: ast.expr) -> list[str]:
+        """Split a pure attribute chain.
 
-def field_reads(records: Records, module: Module, tree: ast.AST) -> set[str]:
-    """Collect the modules of the record fields read anywhere in a definition.
+        Args:
+            tree: An expression.
 
-    Args:
-        records: The workspace's records.
-        module: The definition's module.
-        tree: A function or class.
+        Returns:
+            ``["r", "inner", "deep"]`` for ``r.inner.deep``, empty for anything else.
+        """
+        parts: list[str] = []
+        while isinstance(tree, ast.Attribute):
+            parts.append(tree.attr)
+            tree = tree.value
+        return [tree.id, *reversed(parts)] if isinstance(tree, ast.Name) else []
 
-    Returns:
-        The first-party modules of every field annotation read, nested records included.
-    """
-    reads = Reads(records, module)
-    reads.walk(tree, {})
-    return reads.found
+    @staticmethod
+    def _bindings(node: ast.stmt) -> Iterator[tuple[str, ast.expr | list[str] | None]]:
+        """Read what one statement binds, in the scope of its function.
+
+        Args:
+            node: A statement of the function's own body.
+
+        Yields:
+            Each name with its annotation, the field chain assigned to it, or None for anything
+            else.
+        """
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            yield node.target.id, node.annotation
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            yield node.name, None
+        elif isinstance(node, (ast.Assign, ast.AugAssign, ast.AnnAssign)):
+            targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+            alone = isinstance(node, ast.Assign) and len(targets) == 1
+            for target in targets:
+                for name in ast.walk(target):
+                    if isinstance(name, ast.Name) and isinstance(name.ctx, ast.Store):
+                        chain = (
+                            Reads._chain(node.value)
+                            if alone and isinstance(target, ast.Name)
+                            else []
+                        )
+                        yield name.id, chain or None
