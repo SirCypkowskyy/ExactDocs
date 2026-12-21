@@ -42,12 +42,10 @@ from exactdocs.bootstrap.ai.constants import (
 )
 from exactdocs.bootstrap.ai.endpoint import Endpoint
 from exactdocs.bootstrap.ai.models import PydanticAiModels, configured_ai
-from exactdocs.bootstrap.ai.models_sdk import (
-    ForeignHostError,
-    _anthropic_client,
-    _official_url,
-    _openai_provider,
-)
+from exactdocs.bootstrap.ai.models_sdk import ForeignHostError
+from exactdocs.bootstrap.ai.models_sdk import _providers as sdk_providers
+from exactdocs.bootstrap.ai.models_sdk._hosts import _official_url
+from exactdocs.bootstrap.ai.models_sdk._providers import anthropic_client, openai_provider
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.errors import InvalidProviderError, ProviderUnsupportedError
@@ -194,7 +192,7 @@ def test_every_openai_api_kind_gets_its_endpoint_and_key_from_the_profile(
         api_version="2024-10-21" if kind is ProviderKind.AZURE else None,
     )
 
-    client = _openai_provider(_endpoint(profile)).client
+    client = openai_provider(_endpoint(profile)).client
 
     assert str(client.base_url).startswith(ai_sdk.base_url(profile).rstrip("/"))
     assert "invalid" not in str(client.base_url)
@@ -446,7 +444,7 @@ async def test_claude_on_vertex_gets_project_region_and_endpoint_from_the_profil
         credentials_file=str(_service_account(tmp_path)),
     )
 
-    client = await _anthropic_client(_endpoint(profile, key=None))
+    client = await anthropic_client(_endpoint(profile, key=None))
 
     assert isinstance(client, AsyncAnthropicVertex)
     assert (client.project_id, client.region) == ("acme-ml", "us-east5")
@@ -460,7 +458,7 @@ async def test_vertex_calls_the_profiles_project_and_location(
         del profile
         return Credentials(token="vertex-token")
 
-    monkeypatch.setattr(ai_sdk, "_google_credentials", credentials)
+    monkeypatch.setattr(sdk_providers, "_google_credentials", credentials)
     profile = ProviderProfile(
         name="vertex",
         kind=ProviderKind.GOOGLE_VERTEX,
@@ -1031,7 +1029,7 @@ async def test_vertex_gemini_4_gets_googles_thinking_level(
         del profile
         return Credentials(token="vertex-token")
 
-    monkeypatch.setattr(ai_sdk, "_google_credentials", credentials)
+    monkeypatch.setattr(sdk_providers, "_google_credentials", credentials)
     profile = ProviderProfile(
         name="gcp",
         kind=ProviderKind.GOOGLE_VERTEX,

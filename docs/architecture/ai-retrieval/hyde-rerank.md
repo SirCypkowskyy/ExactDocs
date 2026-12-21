@@ -229,7 +229,7 @@ Its spend is recorded by the harness, not by `ModeReranking._record_rerank`.
 
 ### A decision model as the judge (#735)
 
-A `system-one` profile's model is pydantic-ai's `SystemOneModel` (`ai.models_sdk._chat_builder`), built
+A `system-one` profile's model is pydantic-ai's `SystemOneModel` (`ai.models_sdk._builders._chat_builder`), built
 on the profile's one guarded `httpx2` client with the profile's URL and key, never
 `SYSTEM_ONE_BASE_URL` or `SYSTEM_ONE_API_KEY`. It is a `DecisionModel`: it fills typed fields and
 writes no text, so `list[Rating]` with its `str` IDs cannot be asked of it. `ai_judge_sdk.judge`
