@@ -25,7 +25,7 @@ from exactdocs.ingestion.errors import (
     TagNotMovedError,
     VersionImportingError,
 )
-from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.kinds import JobKind, JobState
 from exactdocs.ingestion.models import (
     AccessToken,
     Credential,
@@ -33,7 +33,6 @@ from exactdocs.ingestion.models import (
     ImportSource,
     Job,
     JobId,
-    JobState,
     PathSelection,
     Person,
     ProposedId,

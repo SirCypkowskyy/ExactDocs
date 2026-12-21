@@ -15,31 +15,10 @@ NO_VECTOR_STORE: Final[str] = "this instance has no vector store, so nothing is 
 DIMENSIONS_PROBE: Final[str] = "ExactDocs embedding dimensions"
 """The fixed text embedded once to learn a model's dimensions when none are configured: no
 library text, so it may be sent before any library is known to have AI on."""
-SPEND_SCOPE_INSTANCE: Final[str] = "instance"
-"""The ledger scope kind of what the whole instance spends (docs/decisions/ai-retrieval/cost.md)."""
 SPEND_INSTANCE_ID: Final[str] = ""
 """The scope ID of the instance's rows: there is one instance."""
-SPEND_SCOPE_LIBRARY: Final[str] = "library"
-"""The ledger scope kind of what one library spends; its scope ID is the library ID."""
-SPEND_SCOPE_USER: Final[str] = "user"
-"""The ledger scope kind of what one account spends (the API token's or the session's); its
-scope ID is the account ID. A stdio MCP process has no account: it counts to instance and
-library only."""
-SPEND_SCOPE_EMBEDDING: Final[str] = "embedding"
-"""The ledger scope kind of what embedding runs spend, instance-wide (the separate embedding
-budget); its scope ID is ``SPEND_INSTANCE_ID``. Embedding runs count to the instance's and the
-library's rows as well."""
-SPEND_SCOPE_KINDS: Final[frozenset[str]] = frozenset(
-    {SPEND_SCOPE_INSTANCE, SPEND_SCOPE_LIBRARY, SPEND_SCOPE_USER, SPEND_SCOPE_EMBEDDING}
-)
-"""Every scope kind of the ledger, the first part of its row key."""
 MONTHS_PER_YEAR: Final[int] = 12
 """December is the last month: the month window after it starts in January."""
-SPEND_INSTANCE_WIDE_KINDS: Final[frozenset[str]] = frozenset(
-    {SPEND_SCOPE_INSTANCE, SPEND_SCOPE_EMBEDDING}
-)
-"""The scope kinds with one row per window, whose scope ID is ``SPEND_INSTANCE_ID``; the others
-(``library``, ``user``) have one per library or account."""
 SPEND_HISTORY_MAX_DAYS: Final[int] = 366
 """The most days one spend history shows (a leap year's worth); a longer range is refused."""
 SPEND_HISTORY_MAX_MONTHS: Final[int] = 60
@@ -125,5 +104,3 @@ HARNESS_ANY_SCOPE: Final[str] = "*"
 """The scope part of a harness key of a budget without a scope: our instance-wide kinds."""
 HARNESS_MONTH_BUCKET: Final[str] = r"\d{4}-\d{2}"
 """A month window's bucket in a harness key: ``YYYY-MM``."""
-INSTANCE_WIDE_KINDS: Final[frozenset[str]] = frozenset({"instance", "embedding"})
-"""Scope kinds with one scope for the whole instance, unscoped in the harness."""

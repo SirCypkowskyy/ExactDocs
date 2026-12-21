@@ -44,7 +44,7 @@ from exactdocs.retrieval.errors import (
     UnavailableModeError,
     UnknownProviderError,
 )
-from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
 from exactdocs.retrieval.models import (
     AnthropicPlatform,
     AzureAuth,
@@ -983,9 +983,12 @@ async def test_a_librarys_own_budgets_are_stored_with_it(
     usd = 5_000_000_000  # 5,000 US dollars in millionths: past a 32-bit column
     ai = LibraryAi(
         budgets=(
-            BudgetLimit(scope_kind="library", window=SpendWindow.DAY, usd_micros=usd),
+            BudgetLimit(scope_kind=SpendScope.LIBRARY, window=SpendWindow.DAY, usd_micros=usd),
             BudgetLimit(
-                scope_kind="library", window=SpendWindow.MONTH, usd_micros=usd, tokens=10**10
+                scope_kind=SpendScope.LIBRARY,
+                window=SpendWindow.MONTH,
+                usd_micros=usd,
+                tokens=10**10,
             ),
         )
     )

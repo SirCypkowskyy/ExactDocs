@@ -48,14 +48,13 @@ from exactdocs.retrieval.constants._indexes import VECTOR_BATCH
 from exactdocs.retrieval.constants._spending import (
     BUDGET_WINDOW_PREFIX,
     SPEND_COUNTERS,
-    SPEND_SCOPE_LIBRARY,
 )
 from exactdocs.retrieval.errors import (
     ChunkSetMismatchError,
     InvalidModelRefError,
     InvalidProviderError,
 )
-from exactdocs.retrieval.kinds import ModelRole, ModeRuleKind
+from exactdocs.retrieval.kinds import ModelRole, ModeRuleKind, SpendScope
 from exactdocs.retrieval.models import (
     AgentCacheScope,
     AnthropicPlatform,
@@ -1260,7 +1259,7 @@ def _stored_budgets(row: Row[Any]) -> tuple[BudgetLimit, ...]:
         if usd is not None or tokens is not None:
             found.append(
                 BudgetLimit(
-                    scope_kind=SPEND_SCOPE_LIBRARY, window=window, usd_micros=usd, tokens=tokens
+                    scope_kind=SpendScope.LIBRARY, window=window, usd_micros=usd, tokens=tokens
                 )
             )
     return tuple(found)
@@ -1596,7 +1595,7 @@ def _spend_row(row: Row[Any]) -> SpendEntry:
         Its totals.
     """
     return SpendEntry(
-        scope_kind=row.scope_kind,
+        scope_kind=SpendScope(row.scope_kind),
         scope_id=row.scope_id,
         window=SpendWindow(row.window_kind),
         window_start=date.fromisoformat(row.window_start),

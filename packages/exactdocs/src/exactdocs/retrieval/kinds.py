@@ -1,8 +1,8 @@
 """The retrieval domain's closed value sets: the account roles that mode rules know.
 
 Also whom a mode rule is for, the algorithms the Redis backend can index a space's vectors
-with, what each vector store needs to search, and the model roles an operator configures (and
-the ones that think).
+with, the kinds of scope the spend ledger counts to, what each vector store needs to search, and
+the model roles an operator configures (and the ones that think).
 """
 
 from enum import StrEnum
@@ -37,6 +37,33 @@ class ModeRuleKind(StrEnum):
     """Every account with one account role: ``admin`` or ``user``."""
     GROUP = "group"
     """Every member of one group, named as ExactDocs stores it (``group_prefix`` included)."""
+
+
+class SpendScope(StrEnum):
+    """A kind of scope the spend ledger counts to: the first part of its row key.
+
+    The usage and its history name it too (docs/decisions/ai-retrieval/cost.md).
+    """
+
+    INSTANCE = "instance"
+    """What the whole instance spends; its scope ID is ``SPEND_INSTANCE_ID``."""
+    EMBEDDING = "embedding"
+    """What embedding runs spend, instance-wide (the separate embedding budget); its scope ID is
+    ``SPEND_INSTANCE_ID``. Embedding runs count to the instance's and the library's rows as
+    well."""
+    LIBRARY = "library"
+    """What one library spends; its scope ID is the library ID."""
+    USER = "user"
+    """What one account spends (the API token's or the session's); its scope ID is the account
+    ID. A stdio MCP process has no account: it counts to instance and library only."""
+
+
+SPEND_INSTANCE_WIDE_KINDS: Final[frozenset[SpendScope]] = frozenset(
+    {SpendScope.INSTANCE, SpendScope.EMBEDDING}
+)
+"""The scope kinds with one row per window, whose scope ID is ``SPEND_INSTANCE_ID``, and which
+the harness keys leave unscoped; the others (``library``, ``user``) have one per library or
+account."""
 
 
 class VectorStoreRequirement(StrEnum):

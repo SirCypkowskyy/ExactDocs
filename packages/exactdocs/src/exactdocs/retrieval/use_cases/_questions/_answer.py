@@ -8,10 +8,10 @@ from exactdocs.retrieval.constants._agents import (
     MAX_ANSWER_CHARS,
     MAX_ANSWER_LIBRARIES,
 )
-from exactdocs.retrieval.constants._spending import SPEND_SCOPE_LIBRARY, TOKENS_PER_MILLION
+from exactdocs.retrieval.constants._spending import TOKENS_PER_MILLION
 from exactdocs.retrieval.dtos import AnswerLibraryOut, AnswerQuery, AnswerResult, AnswerUsageOut
 from exactdocs.retrieval.errors import ModeNotAllowedError, UnavailableModeError
-from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
 from exactdocs.retrieval.models import (
     AgentBounds,
     AgentRun,
@@ -196,7 +196,7 @@ class AnswerQuestionUseCase:
         draft = await self._agent.run(found, browser, run, progress)
         if who.also and (draft.usage.requests or draft.usage.input_tokens):
             await self.spend.record(
-                [(SPEND_SCOPE_LIBRARY, library) for library in who.also],
+                [(SpendScope.LIBRARY, library) for library in who.also],
                 ref=ref,
                 profile_kind=profile.kind.value,
                 input_tokens=draft.usage.input_tokens,

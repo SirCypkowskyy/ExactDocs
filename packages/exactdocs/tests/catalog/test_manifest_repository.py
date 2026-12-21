@@ -31,7 +31,7 @@ from exactdocs.catalog.adapters.driven.sqlite import (
     SqliteStoredArticles,
     article_contents,
 )
-from exactdocs.catalog.adapters.driven.sqlite._article_lookups import in_library, in_manifest
+from exactdocs.catalog.adapters.driven.sqlite._articles._lookups import in_library, in_manifest
 from exactdocs.catalog.errors import (
     LibraryNotFoundError,
     ManifestNotFoundError,

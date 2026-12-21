@@ -6790,11 +6790,8 @@ export interface components {
          * @description What one scope spent today and this month, and its budgets.
          */
         readonly ScopeUsageOut: {
-            /**
-             * Scope
-             * @description `instance`, `embedding` (embedding runs, instance-wide), `library` or `user`.
-             */
-            readonly scope: string;
+            /** @description `instance`, `embedding` (embedding runs, instance-wide), `library` or `user`. */
+            readonly scope: components["schemas"]["SpendScope"];
             /**
              * Id
              * @description The library ID or the account ID; empty for `instance` and `embedding`.
@@ -7285,12 +7282,8 @@ export interface components {
          * @description What one scope spent per UTC day or month: one entry per window, oldest first.
          */
         readonly SpendHistoryOut: {
-            /**
-             * Scope
-             * @description The scope kind.
-             * @enum {string}
-             */
-            readonly scope: "instance" | "embedding" | "library" | "user";
+            /** @description The scope kind. */
+            readonly scope: components["schemas"]["SpendScope"];
             /**
              * Id
              * @description The library ID (case-folded) or the account ID; empty for `instance` and `embedding`.
@@ -7316,6 +7309,14 @@ export interface components {
              */
             readonly entries: readonly components["schemas"]["SpendHistoryEntryOut"][];
         };
+        /**
+         * SpendScope
+         * @description A kind of scope the spend ledger counts to: the first part of its row key.
+         *
+         *     The usage and its history name it too (docs/decisions/ai-retrieval/cost.md).
+         * @enum {string}
+         */
+        readonly SpendScope: "instance" | "embedding" | "library" | "user";
         /**
          * SpendWindow
          * @description A budget window of the spend ledger, in UTC.
@@ -15192,7 +15193,7 @@ export interface operations {
     readonly "ai-get_ai_spend_history": {
         readonly parameters: {
             readonly query?: {
-                readonly scope?: "instance" | "embedding" | "library" | "user";
+                readonly scope?: components["schemas"]["SpendScope"];
                 /** @description Library or account ID. */
                 readonly id?: string;
                 readonly window?: components["schemas"]["SpendWindow"];

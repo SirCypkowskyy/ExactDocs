@@ -50,7 +50,7 @@ from exactdocs.ingestion.errors import (
     RepositoryTooLargeError,
     RepositoryUnreachableError,
 )
-from exactdocs.ingestion.kinds import JobKind
+from exactdocs.ingestion.kinds import JobKind, JobState
 from exactdocs.ingestion.models import (
     AccessToken,
     ArticleChunk,
@@ -64,7 +64,6 @@ from exactdocs.ingestion.models import (
     InstructionPolicy,
     Job,
     JobId,
-    JobState,
     ParsedArticle,
     PathSelection,
     ProblemCode,

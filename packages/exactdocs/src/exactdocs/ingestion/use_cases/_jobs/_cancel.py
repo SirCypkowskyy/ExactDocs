@@ -4,7 +4,8 @@ from dataclasses import dataclass
 
 from exactdocs.ingestion.dtos import CancelJobCommand, JobSummary
 from exactdocs.ingestion.errors import JobFinishedError, JobNotFoundError
-from exactdocs.ingestion.models import Access, JobId, JobState
+from exactdocs.ingestion.kinds import JobState
+from exactdocs.ingestion.models import Access, JobId
 from exactdocs.ingestion.ports.driven import AccessPolicy, JobRepository
 from exactdocs.ingestion.use_cases._access import require_role
 from exactdocs_kernel import Clock

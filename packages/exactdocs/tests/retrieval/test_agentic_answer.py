@@ -28,7 +28,7 @@ from exactdocs.retrieval.dtos import (
     IndexManifestCommand,
 )
 from exactdocs.retrieval.errors import UnavailableModeError, VersionNotIndexedError
-from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
 from exactdocs.retrieval.models import (
     Access,
     AgentBounds,
@@ -343,7 +343,7 @@ async def test_a_hanging_model_stops_at_the_time_limit() -> None:
 
 
 async def test_a_used_up_library_budget_answers_nothing_and_runs_no_agent() -> None:
-    limit = BudgetLimit(scope_kind="library", window=SpendWindow.DAY, tokens=10)
+    limit = BudgetLimit(scope_kind=SpendScope.LIBRARY, window=SpendWindow.DAY, tokens=10)
     world = await _world(budgets=Budgets(limits=(limit,)))
     await world.module.answer_question(AnswerQuery(question=QUESTION, libraries=[BILLING]))
     before = dict(world.ledger.rows)

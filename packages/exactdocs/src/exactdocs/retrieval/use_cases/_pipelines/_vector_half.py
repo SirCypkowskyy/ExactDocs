@@ -16,6 +16,7 @@ from exactdocs.retrieval.errors import (
     VectorDimensionError,
     VectorStoreUnavailableError,
 )
+from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import (
     EmbeddedTexts,
     EmbeddingSpace,
@@ -110,7 +111,7 @@ class VectorHalf:
         embed: str,
         *,
         mode: RetrievalMode,
-        scopes: Sequence[tuple[str, str]],
+        scopes: Sequence[tuple[SpendScope, str]],
         search: str,
     ) -> tuple[float, ...] | FallbackReason:
         """Embed a text with the configured model, which must be the one that made ``space``.

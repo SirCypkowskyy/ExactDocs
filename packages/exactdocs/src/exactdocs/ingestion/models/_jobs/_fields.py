@@ -1,20 +1,9 @@
-"""The types of a job's fields: its ID and state, and why a sync failed."""
+"""The types of a job's fields: its ID, and why a sync failed (its state is in ``kinds``)."""
 
 from enum import StrEnum
 from typing import NewType
 
 JobId = NewType("JobId", str)
-
-
-class JobState(StrEnum):
-    """Where a job is in its life. Only ``queued`` and ``running`` jobs are unfinished."""
-
-    QUEUED = "queued"
-    RUNNING = "running"
-    SUCCEEDED = "succeeded"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
-    """A person cancelled it: before it started, or it stopped at its next step boundary."""
 
 
 class SyncErrorCode(StrEnum):

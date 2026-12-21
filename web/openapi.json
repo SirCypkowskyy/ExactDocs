@@ -10888,15 +10888,8 @@
             "in": "query",
             "required": false,
             "schema": {
-              "enum": [
-                "instance",
-                "embedding",
-                "library",
-                "user"
-              ],
-              "type": "string",
-              "default": "instance",
-              "title": "Scope"
+              "$ref": "#/components/schemas/SpendScope",
+              "default": "instance"
             }
           },
           {
@@ -22143,8 +22136,7 @@
       "ScopeUsageOut": {
         "properties": {
           "scope": {
-            "type": "string",
-            "title": "Scope",
+            "$ref": "#/components/schemas/SpendScope",
             "description": "`instance`, `embedding` (embedding runs, instance-wide), `library` or `user`."
           },
           "id": {
@@ -22954,14 +22946,7 @@
       "SpendHistoryOut": {
         "properties": {
           "scope": {
-            "type": "string",
-            "enum": [
-              "instance",
-              "embedding",
-              "library",
-              "user"
-            ],
-            "title": "Scope",
+            "$ref": "#/components/schemas/SpendScope",
             "description": "The scope kind."
           },
           "id": {
@@ -23006,6 +22991,17 @@
         ],
         "title": "SpendHistoryOut",
         "description": "What one scope spent per UTC day or month: one entry per window, oldest first."
+      },
+      "SpendScope": {
+        "type": "string",
+        "enum": [
+          "instance",
+          "embedding",
+          "library",
+          "user"
+        ],
+        "title": "SpendScope",
+        "description": "A kind of scope the spend ledger counts to: the first part of its row key.\n\nThe usage and its history name it too (docs/decisions/ai-retrieval/cost.md)."
       },
       "SpendWindow": {
         "type": "string",
