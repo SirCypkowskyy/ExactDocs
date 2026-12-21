@@ -1,7 +1,8 @@
 """Every paged list over HTTP jumps to any page with `offset` (#509), on both databases.
 
 A page at an offset is the slice of the cursor walk with the same sort and filters, `total` does
-not change, its `next_cursor` goes on from it, and `offset` with `cursor` is refused.
+not change, its `next_cursor` goes on from it, and `offset` with `cursor` is refused. Each list's
+`sort` lists its fields in the OpenAPI document and is still read as it was sent (#930).
 """
 
 import hashlib
@@ -15,17 +16,31 @@ import pytest
 from databases import SQL_BACKENDS
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
+from exactdocs.bootstrap.serving.rest import v1_openapi
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.catalog.adapters.driven.sqlite import SqliteLibraryRepository
+from exactdocs.catalog.constants import (
+    ARTICLE_SORT_FIELDS,
+    LIBRARY_SORT_FIELDS,
+    VERSION_SORT_FIELDS,
+)
 from exactdocs.catalog.dtos import ActivateManifestCommand, ArticleIn, StoreManifestCommand
 from exactdocs.catalog.models import HostKind, Library, LibraryId, RefKind, Version, VersionRef
 from exactdocs.identity.adapters.driven.sqlite import (
     SqliteAccountRepository,
     SqliteSessionRepository,
 )
-from exactdocs.identity.constants import SESSION_COOKIE
+from exactdocs.identity.constants import (
+    ACCESS_LOG_SORT_FIELDS,
+    ALL_TOKENS_SORT_FIELDS,
+    GRANT_SORT_FIELDS,
+    SESSION_COOKIE,
+    TOKEN_SORT_FIELDS,
+    USER_SORT_FIELDS,
+)
 from exactdocs.identity.models import Account, AccountId, Role, Session, Username, hash_token
 from exactdocs.ingestion.adapters.driven.sqlite import SqliteJobRepository
+from exactdocs.ingestion.constants import JOB_SORT_FIELDS
 from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import Job, JobId
 from exactdocs_kernel import MAX_OFFSET
@@ -55,6 +70,21 @@ LISTS = [
     pytest.param("/api/v1/access-log", "events", {"change": "granted"}, id="access log"),
     pytest.param(f"{PAYMENTS}/access-log", "events", {}, id="library access log"),
 ]
+
+# The fields each list's `sort` takes, by path
+SORTED: dict[str, tuple[str, ...]] = {
+    "/api/v1/libraries": LIBRARY_SORT_FIELDS,
+    f"{PAYMENTS}/versions": VERSION_SORT_FIELDS,
+    "/api/v1/jobs": JOB_SORT_FIELDS,
+    f"{PAYMENTS}/jobs": JOB_SORT_FIELDS,
+    f"{PAYMENTS}/articles": ARTICLE_SORT_FIELDS,
+    "/api/v1/users": USER_SORT_FIELDS,
+    "/api/v1/tokens": TOKEN_SORT_FIELDS,
+    "/api/v1/users/tokens": ALL_TOKENS_SORT_FIELDS,
+    f"{PAYMENTS}/grants": GRANT_SORT_FIELDS,
+    "/api/v1/access-log": ACCESS_LOG_SORT_FIELDS,
+    f"{PAYMENTS}/access-log": ACCESS_LOG_SORT_FIELDS,
+}
 
 
 def version(ref: str, hour: int) -> Version:
@@ -227,3 +257,42 @@ async def test_an_offset_with_a_cursor_or_out_of_bounds_is_a_422(
         refused = await client.get(path, params={**params, "offset": offset})
         assert (refused.status_code, refused.json()["error"]) == (422, "validation_error")
         assert [field["loc"] for field in refused.json()["fields"]] == [["query", "offset"]]
+
+
+def test_every_sort_parameter_lists_its_fields_both_ways() -> None:
+    document = v1_openapi(create_app(Container.build(Settings())))
+    schemas = document["components"]["schemas"]
+    listed = {
+        path.replace("{owner}/{repo}", "acme/payments"): schemas[
+            parameter["schema"]["anyOf"][0]["$ref"].rsplit("/", 1)[-1]
+        ]
+        for path, item in document["paths"].items()
+        for parameter in item.get("get", {}).get("parameters", [])
+        if parameter["name"] == "sort"
+    }
+
+    assert sorted(listed) == sorted(SORTED)
+    for path, fields in SORTED.items():
+        assert listed[path]["enum"] == [*fields, *(f"-{field}" for field in fields)], path
+        assert listed[path]["type"] == "string"
+
+
+@pytest.mark.parametrize(("path", "fields"), SORTED.items(), ids=list(SORTED))
+async def test_a_sort_is_read_as_sent_and_an_unknown_field_is_an_invalid_sort(
+    client: httpx.AsyncClient, path: str, fields: tuple[str, ...]
+) -> None:
+    scope = {"ref": "main"} if path.endswith("/articles") else {}
+    descending = await page(client, path, **scope, sort=f"-{fields[-1]}")
+
+    assert await page(client, path, **scope, sort=f"  -{fields[-1]} ") == descending
+    assert await page(client, path, **scope, sort=" ") == await page(client, path, **scope)
+    for unknown in ("password", "-password", "PATH"):
+        refused = await client.get(path, params={**scope, "sort": unknown})
+        assert refused.status_code == 422, unknown
+        assert refused.json()["error"] == "invalid_sort"
+        assert f"sort by one of: {', '.join(fields)} " in refused.json()["message"]
+    too_long = await client.get(path, params={**scope, "sort": "x" * 300})
+    assert (too_long.status_code, too_long.json()["error"]) == (422, "validation_error")
+    assert [(f["loc"], f["type"]) for f in too_long.json()["fields"]] == [
+        (["query", "sort"], "string_too_long")
+    ]
