@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._search_servers import (
     ELASTIC_INDEX_PREFIX,
     ELASTIC_NUM_CANDIDATES,
     ELASTIC_REQUEST_TIMEOUT,

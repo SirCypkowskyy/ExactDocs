@@ -4,10 +4,6 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, SecretStr
 
-from exactdocs.ingestion.constants import (
-    PREVIEW_FILES_DESCRIPTION,
-    REFS_TRUNCATED_DESCRIPTION,
-)
 from exactdocs.ingestion.constants._dtos import (
     _CONTEXT7,
     _CONTEXT7_WARNING,
@@ -16,6 +12,8 @@ from exactdocs.ingestion.constants._dtos import (
     _INCLUDE_PATHS_DESCRIPTION,
     _REF_DESCRIPTION,
     _URL_DESCRIPTION,
+    PREVIEW_FILES_DESCRIPTION,
+    REFS_TRUNCATED_DESCRIPTION,
 )
 from exactdocs.ingestion.dtos._base import Dto
 from exactdocs.ingestion.models import (

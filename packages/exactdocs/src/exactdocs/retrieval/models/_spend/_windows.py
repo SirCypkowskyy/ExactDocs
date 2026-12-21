@@ -3,7 +3,7 @@
 from datetime import UTC, date, datetime, timedelta
 from enum import StrEnum
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._spending import (
     MONTHS_PER_YEAR,
     REPLAY_RETAIN_DAYS,
     SPEND_HISTORY_DEFAULT_DAYS,

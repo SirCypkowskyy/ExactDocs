@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, WithJsonSchema
 
-from exactdocs.retrieval.constants import MAX_TAG
+from exactdocs.retrieval.constants._queries import MAX_TAG
 from exactdocs.retrieval.models import RetrievalMode
 from exactdocs_kernel import LIBRARY_ID_PATTERN, MAX_NAME
 

@@ -5,7 +5,7 @@ from collections.abc import Collection, Mapping
 from pathlib import Path
 
 from exactdocs.retrieval.adapters.driven.elastic_index._options import ElasticOptions
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._search_servers import (
     ELASTIC_INDEX_PREFIX,
     ELASTIC_MAX_CANDIDATES,
     ELASTIC_NUM_CANDIDATES,

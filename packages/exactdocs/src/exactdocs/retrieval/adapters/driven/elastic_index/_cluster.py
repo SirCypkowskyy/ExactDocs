@@ -14,7 +14,7 @@ from exactdocs.retrieval.adapters.driven.elastic_index._requests import (
     mappings,
     settings,
 )
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._search_servers import (
     ELASTIC_MIN_MAJOR,
     ELASTIC_PAGE,
     OPENSEARCH_BACKEND,

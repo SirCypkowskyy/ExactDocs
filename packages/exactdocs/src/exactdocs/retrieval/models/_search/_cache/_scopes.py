@@ -5,7 +5,7 @@ import json
 from dataclasses import dataclass, fields
 from typing import Literal
 
-from exactdocs.retrieval.constants import AGENT_CACHE_FORMAT
+from exactdocs.retrieval.constants._cache import AGENT_CACHE_FORMAT
 from exactdocs.retrieval.models._index import TagFilter, TagMatch
 from exactdocs.retrieval.models._providers import ModelRef
 from exactdocs.retrieval.models._search._agent import AgentBounds

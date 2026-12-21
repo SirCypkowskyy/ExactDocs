@@ -8,7 +8,7 @@ loads pydantic-ai. ``bind`` loads ``ai_embeddings_sdk`` (pydantic-ai's ``Embedde
 import importlib
 from dataclasses import dataclass
 
-from exactdocs.retrieval.constants import EMBEDDINGS_SDK_MODULE
+from exactdocs.retrieval.constants._ai import EMBEDDINGS_SDK_MODULE
 from exactdocs.retrieval.ports.driven import Embeddings
 
 

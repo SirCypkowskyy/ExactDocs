@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import replace
 
-from exactdocs.retrieval.constants import MAX_QUOTE_CHARS
+from exactdocs.retrieval.constants._agents import MAX_QUOTE_CHARS
 from exactdocs.retrieval.models import BudgetLimit, RetrievalMode, SpendWindow
 from exactdocs.retrieval.use_cases._agentic import model_text
 

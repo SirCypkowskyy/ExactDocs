@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from exactdocs.retrieval.constants import EXTERNAL_WRITE_RETRY_SECONDS
+from exactdocs.retrieval.constants._external import EXTERNAL_WRITE_RETRY_SECONDS
 from exactdocs.retrieval.ports.driven import (
     ChunkRepository,
     SearchBackend,

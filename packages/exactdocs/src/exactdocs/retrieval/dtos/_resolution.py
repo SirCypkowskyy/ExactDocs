@@ -5,7 +5,7 @@ from typing import Self
 
 from pydantic import Field, field_validator
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._queries import (
     LIBRARY_VERSIONS_DESCRIPTION,
     MAX_QUERY,
     QUERY_HITS_DESCRIPTION,

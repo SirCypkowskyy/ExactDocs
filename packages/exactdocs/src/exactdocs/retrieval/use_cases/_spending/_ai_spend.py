@@ -3,7 +3,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from exactdocs.retrieval.constants import FREE_PROFILE_KINDS, SPEND_SCOPE_LIBRARY
+from exactdocs.retrieval.constants._spending import FREE_PROFILE_KINDS, SPEND_SCOPE_LIBRARY
 from exactdocs.retrieval.errors import AiBudgetReachedError
 from exactdocs.retrieval.models import (
     AiCaller,
