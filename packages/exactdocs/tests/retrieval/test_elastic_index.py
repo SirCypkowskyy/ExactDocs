@@ -12,6 +12,7 @@ native hybrid query with its fallback.
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import get_args
 
 import pytest
 
@@ -24,6 +25,12 @@ from exactdocs.retrieval.adapters.driven.elastic_index import (
     ElasticSearchBackend,
     ElasticVectorBackend,
     parse_options,
+)
+from exactdocs.retrieval.constants import (
+    ELASTIC_MIN_MAJOR,
+    ELASTICSEARCH_BACKEND,
+    OPENSEARCH_BACKEND,
+    ElasticFlavour,
 )
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
@@ -158,6 +165,16 @@ def test_the_settings_build_the_backend_and_refuse_bad_options(name: str) -> Non
     assert isinstance(built.vectors, NativeHybrid)
     with pytest.raises(StartupError, match=rf"\[index_backends\.{name}\].*`url` is required"):
         build_index_backends(Settings(search_backend=name))
+
+
+def test_each_engine_is_a_flavour_with_a_minimum_version() -> None:
+    flavours = get_args(ElasticFlavour.__value__)
+
+    assert flavours == (ELASTICSEARCH_BACKEND, OPENSEARCH_BACKEND) == tuple(ENGINES)
+    assert set(ELASTIC_MIN_MAJOR) == set(flavours)
+    for name in flavours:
+        built = ENGINES[name].search_backend({"url": "http://cluster:9200"})
+        assert (built.name, built.cluster.flavour) == (name, name)
 
 
 @pytest.mark.parametrize("name", list(ENGINES))

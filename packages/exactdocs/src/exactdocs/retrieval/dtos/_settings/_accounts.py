@@ -2,7 +2,7 @@
 
 from pydantic import ConfigDict, Field, field_validator
 
-from exactdocs.retrieval.dtos._base import Dto
+from exactdocs.retrieval.dtos._base import Dto, RequestedMode
 from exactdocs.retrieval.dtos._settings._modes import ModeStatusOut
 from exactdocs.retrieval.models import FallbackReason, RetrievalMode
 from exactdocs_kernel import MAX_NAME
@@ -20,9 +20,9 @@ class SetAccountRetrievalCommand(Dto):
 
     account: str = Field(max_length=MAX_NAME)
     """The account's ID: the caller's."""
-    mode: str | None = Field(default=None, max_length=MAX_NAME)
-    """`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`: one the account may use and that
-    can run now. Empty: no default of its own."""
+    mode: RequestedMode | None = None
+    """The retrieval mode: one the account may use and that can run now. Empty: no default of its
+    own."""
 
     @field_validator("mode", mode="before")
     @classmethod

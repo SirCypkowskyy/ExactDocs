@@ -3,7 +3,7 @@
 from pydantic import ConfigDict, Field, field_validator
 
 from exactdocs.retrieval.constants import MAX_MODEL_REF, MAX_RERANK_TOP_N, RERANK_TOP_N_DESCRIPTION
-from exactdocs.retrieval.dtos._base import Dto
+from exactdocs.retrieval.dtos._base import Dto, RequestedMode
 from exactdocs.retrieval.dtos._settings._budgets import LibraryBudgets
 from exactdocs.retrieval.dtos._settings._modes import ModeStatusOut
 from exactdocs.retrieval.models import (
@@ -29,10 +29,8 @@ class SetLibraryRetrievalCommand(Dto):
 
     library: str = Field(pattern=LIBRARY_ID_PATTERN, max_length=MAX_NAME)
     """`/owner/repo`, any letter case."""
-    mode: str | None = Field(default=None, max_length=MAX_NAME)
-    """`bm25`, `vector`, `hybrid`, `hybrid_hyde` or `agentic`; it must be available now. Empty:
-    use the instance's mode.
-    """
+    mode: RequestedMode | None = None
+    """The retrieval mode; it must be available now. Empty: use the instance's mode."""
 
     ai_enabled: bool = True
     """False: nothing of the library is ever sent to an AI provider, and its searches are BM25."""
