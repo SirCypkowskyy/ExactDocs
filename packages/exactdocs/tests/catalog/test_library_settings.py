@@ -135,7 +135,9 @@ async def test_a_tag_that_cannot_be_one_is_refused(catalog):
 
 
 async def test_version_tags_list_every_article_with_its_tag_sources(catalog, monkeypatch):
-    monkeypatch.setattr("exactdocs.catalog.use_cases.TAG_SOURCE_PAGE", 2)  # several pages
+    monkeypatch.setattr(
+        "exactdocs.catalog.use_cases._tags._by_version.TAG_SOURCE_PAGE", 2
+    )  # several pages
     manifest_id = await publish(
         catalog,
         "v1",

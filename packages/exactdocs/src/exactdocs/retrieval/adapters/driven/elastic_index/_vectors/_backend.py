@@ -2,7 +2,7 @@
 
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
-from http import HTTPStatus
+from http import HTTPMethod, HTTPStatus
 
 from exactdocs.retrieval.adapters.driven.elastic_index._requests import (
     doc_id,
@@ -61,7 +61,7 @@ class ElasticVectorBackend(ElasticVectorQueries):
             ],
         }
         answer = await self.cluster.send(
-            "PUT",
+            HTTPMethod.PUT,
             f"/_search/pipeline/{self.pipeline}",
             body=body,
             allow=(HTTPStatus.BAD_REQUEST, HTTPStatus.FORBIDDEN, HTTPStatus.NOT_FOUND),
@@ -136,7 +136,9 @@ class ElasticVectorBackend(ElasticVectorQueries):
         Args:
             space_id: The space.
         """
-        await self.cluster.send("DELETE", f"/{self.index(space_id)}", allow=(HTTPStatus.NOT_FOUND,))
+        await self.cluster.send(
+            HTTPMethod.DELETE, f"/{self.index(space_id)}", allow=(HTTPStatus.NOT_FOUND,)
+        )
         self.created.discard(space_id)
 
     async def held(self, space_id: EmbeddingSpaceId, library: str | None) -> Sequence[HeldVersion]:
