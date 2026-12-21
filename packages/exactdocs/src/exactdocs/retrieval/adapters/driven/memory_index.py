@@ -11,7 +11,7 @@ from collections import Counter
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass, field
 
-from exactdocs.retrieval.adapters.driven.memory import _cosine_distance
+from exactdocs.retrieval.adapters.driven._cosine import cosine_distance
 from exactdocs.retrieval.constants._external import MEMORY_BACKEND
 from exactdocs.retrieval.errors import IndexBackendUnavailableError
 from exactdocs.retrieval.models import (
@@ -285,7 +285,7 @@ class InMemoryVectorBackend:
         entries = self.spaces.get(space.id, {})
         hits = [
             BackendNeighbour(
-                manifest_id=m, chunk_id=e.chunk_id, distance=_cosine_distance(wanted, e.vector)
+                manifest_id=m, chunk_id=e.chunk_id, distance=cosine_distance(wanted, e.vector)
             )
             for m in dict.fromkeys(manifest_ids)
             for e in entries.get(m, {}).values()

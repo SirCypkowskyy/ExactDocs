@@ -111,7 +111,7 @@ checks it), so none depends on another's adapter to seal a secret.
       is derived for.
     - Bootstrap builds one box per use and passes it to that domain's adapter, so a text sealed
       for one use (a table, a domain) never opens in another. Each builder selects the purpose.
-      `_wire/identity.py` handles sign-in, `_wire/ingestion.py` handles repository credentials
+      `_wire/identity.py` handles sign-in, `_wire/ingestion/_pipeline.py` handles repository credentials
       and webhook secrets, and `_wire/ai_startup.py` handles provider keys.
     - Ingestion's repository credentials use `CREDENTIALS_KEY_PURPOSE`
       (`b"exactdocs credentials v1"`, in `bootstrap/secrets/constants.py`), the context they were always

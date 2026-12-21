@@ -80,10 +80,11 @@ from exactdocs.identity.dtos import CreateFirstAdminCommand
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.memory import InMemoryCredentialVault
+from exactdocs.ingestion.adapters.driven.readme import MarkdownReadmeParser
 from exactdocs.ingestion.constants import ALLOWED_PROTOCOLS
 from exactdocs.ingestion.errors import RepositoryUnreachableError
 from exactdocs.ingestion.models import Job, JobId, RefKind, RepositoryUrl
-from exactdocs.ingestion.use_cases import ImportVersionUseCase
+from exactdocs.ingestion.use_cases import ImportVersionUseCase, MarkupReaders
 from exactdocs_kernel import SystemClock
 from fixture_repo import DocsRepo, git
 from forward_proxy import ForwardProxy, forward_proxy
@@ -556,6 +557,7 @@ async def run_the_loop(
     importer = ImportVersionUseCase(
         gateway=GitCli.locate(),
         chunker=MarkdownChunker(),
+        markup=MarkupReaders(readme=MarkdownReadmeParser()),
         sources=CatalogLibrarySources(
             get_library=c.catalog.get_library, list_renames=c.catalog.list_renames
         ),

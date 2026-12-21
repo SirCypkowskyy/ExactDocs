@@ -1,0 +1,77 @@
+"""What reads the markups of a repository's files: other markups as Markdown, the root README."""
+
+from typing import Protocol
+
+from exactdocs.ingestion.models import ConvertedArticle, IncludeRefused, ReadmeSummary
+
+
+class IncludedFiles(Protocol):
+    """Reads the repository files an article in another markup includes, within import limits."""
+
+    def read(self, path: str) -> str | IncludeRefused:
+        """Return a file's text, or why it is not read.
+
+        A file outside the fetched files, not a plain file, too large, not text, or over the
+        article's budget of includes is refused. Synchronous: it runs in the converter's thread.
+
+        Args:
+            path: A repository path (resolved, inside the repository).
+
+        Returns:
+            The text, or the refusal.
+        """
+        ...
+
+
+class MarkupConverter(Protocol):
+    """Writes an article in another markup (reStructuredText, AsciiDoc) as Markdown to chunk."""
+
+    @property
+    def version(self) -> str:
+        """The converter's identity: in a converted article's key, so a new one converts again."""
+        ...
+
+    @property
+    def suffixes(self) -> tuple[str, ...]:
+        """The file suffixes (lowercase) of the articles it converts."""
+        ...
+
+    def convert(self, path: str, source: str, files: IncludedFiles) -> ConvertedArticle:
+        """Convert one file; never raises for what the file holds (a problem says what was lost).
+
+        CPU-bound and synchronous: the import use case calls it through ``asyncio.to_thread``.
+
+        Args:
+            path: The article's repository path.
+            source: Its text.
+            files: Reads the files its includes name.
+
+        Returns:
+            The Markdown body and the problems.
+        """
+        ...
+
+
+class ReadmeParser(Protocol):
+    """Takes what a repository's root README says about its library (#887).
+
+    The import chooses and reads the file (``README.md``, else ``README.mdx``, a plain file of at
+    most ``max_article_bytes``) and hands its text here; the parser never touches the checkout.
+    How the text is read (Markdown tokens, HTML) stays inside the adapter: the import only sees
+    the ``ReadmeSummary``.
+    """
+
+    def summarize(self, source: str) -> ReadmeSummary:
+        """Take the title, the description and the logo images of one README.
+
+        CPU-bound and synchronous: the import calls it through ``asyncio.to_thread``. The text is
+        untrusted. It may raise on anything it cannot read; the import then takes nothing from
+        the README and keeps its articles.
+
+        Args:
+            source: The README's text, decoded as UTF-8.
+
+        Returns:
+            What it says; ``ReadmeSummary()`` when it says nothing usable.
+        """
+        ...
