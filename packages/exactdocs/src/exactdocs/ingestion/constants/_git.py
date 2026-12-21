@@ -1,4 +1,4 @@
-"""Constants of the git command-line adapter: timeouts, limits, git configuration."""
+"""Constants of git: the command-line adapter's timeouts, limits and settings; hosts and refs."""
 
 import os
 import re
@@ -254,4 +254,28 @@ _GIT_OVERHEAD: Final[int] = 4 * 2**20
 
 What is on disk before the download (the trees, the index of every path) is measured and added
 on its own (``read_file``, ``read_files``, ``fetch_files``), not counted in this room.
+"""
+
+# ---------------------------------------------------------------- hosts and refs
+KNOWN_HOSTS: Final[dict[str, str]] = {
+    "github.com": "github",
+    "gitlab.com": "gitlab",
+    "bitbucket.org": "bitbucket",
+    "gitea.com": "gitea",
+    "codeberg.org": "gitea",
+}
+"""The ``RepositoryHost`` of each host name ExactDocs knows; any other server is ``git``."""
+FLAT_HOSTS: Final[frozenset[str]] = frozenset(
+    {"github.com", "bitbucket.org", "gitea.com", "codeberg.org"}
+)
+"""Hosts without nested groups: a longer path is a page (``/tree/main/docs``), not a repository."""
+HEADS: Final[str] = "refs/heads/"
+"""Prefix of branch refs."""
+TAGS: Final[str] = "refs/tags/"
+"""Prefix of tag refs."""
+PEELED: Final[str] = "^{}"
+"""Suffix of a peeled annotated tag in a ref listing: the commit it points to."""
+CHECKED_KINDS: Final[frozenset[str]] = frozenset({"branch", "tag"})
+"""What a sync asks the remote about (``RefKind`` values): a commit names itself and cannot move
+or go.
 """

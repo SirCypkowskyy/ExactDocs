@@ -5,7 +5,7 @@ from typing import Self
 
 from pydantic import Field, model_validator
 
-from exactdocs.ingestion.constants import ERROR_CODE
+from exactdocs.ingestion.constants._dtos import ERROR_CODE
 from exactdocs.ingestion.dtos._base import Dto
 from exactdocs.ingestion.kinds import JobKind
 from exactdocs.ingestion.models import (

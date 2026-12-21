@@ -13,7 +13,7 @@ from collections.abc import Awaitable, Callable
 
 from dbos import DBOS, EnqueueOptions
 
-from exactdocs.ingestion.constants import QUEUE, SCHEDULE, STEPS_VERSION, WORKFLOW
+from exactdocs.ingestion.constants._jobs import QUEUE, SCHEDULE, STEPS_VERSION, WORKFLOW
 from exactdocs.ingestion.models import Job
 
 log = logging.getLogger(__name__)

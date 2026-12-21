@@ -3,10 +3,7 @@
 from collections.abc import Sequence
 from typing import Literal
 
-from exactdocs.ingestion.constants import (
-    SOURCES_SCHEMA_DIALECT,
-    SOURCES_SCHEMA_TITLE,
-)
+from exactdocs.ingestion.constants._sources import SOURCES_SCHEMA_DIALECT, SOURCES_SCHEMA_TITLE
 from exactdocs.ingestion.dtos._settings import AutoSyncIn, ChunkingIn, TagRuleIn
 from exactdocs.ingestion.dtos._sources._file import SourceLibrary, SourcesFile
 from exactdocs.ingestion.models import (
