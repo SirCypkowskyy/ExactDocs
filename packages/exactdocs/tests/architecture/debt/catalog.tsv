@@ -52,12 +52,5 @@ packages/exactdocs/src/exactdocs/catalog/models.py	class-helper	_sharing_words	1
 packages/exactdocs/src/exactdocs/catalog/models.py	class-helper	_stable_semver	1
 packages/exactdocs/src/exactdocs/catalog/models.py	module-size	lines	749
 packages/exactdocs/src/exactdocs/catalog/models.py	single-importer	close_paths	1
-packages/exactdocs/src/exactdocs/catalog/module.py	extra-class	CatalogModule	1
-packages/exactdocs/src/exactdocs/catalog/module.py	extra-class	_EveryoneMayDoAnything	1
-packages/exactdocs/src/exactdocs/catalog/module.py	extra-class	_NoLogos	1
-packages/exactdocs/src/exactdocs/catalog/module.py	extra-class	_NoTitles	1
-packages/exactdocs/src/exactdocs/catalog/module.py	extra-class	_ScannedArticleCounts	1
-packages/exactdocs/src/exactdocs/catalog/module.py	extra-class	_ScannedEntries	1
-packages/exactdocs/src/exactdocs/catalog/module.py	module-size	lines	273
 packages/exactdocs/src/exactdocs/catalog/ports/driven.py	module-size	lines	490
 packages/exactdocs/src/exactdocs/catalog/ports/driving.py	module-size	lines	449
