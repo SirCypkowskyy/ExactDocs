@@ -11,7 +11,7 @@
 | **Status** | Accepted, 2026-12-13 |
 | **Scope** | Python and web source under the [source architecture rules](../architecture/conventions.md#source-architecture-report) |
 | **Decided by** | ExactDocs maintainers |
-| **Issue** | #806, #859, #869, #870, #871, #872, #893, #916, #924, #932, #950, #956, #961 |
+| **Issue** | #806, #859, #869, #870, #871, #872, #892, #893, #916, #924, #932, #950, #956, #961 |
 
 ## Context
 
@@ -69,6 +69,18 @@ release, delete the list and its rule's name in `ADOPTABLE_RULES` in one change;
 has nothing to check for that rule. A list deleted before that release leaves the release
 nothing to bound the rule's rows by, so it fails with new debt (see "A checker that finds
 more").
+
+The `builder-tuple` list went that way after v0.15.0 brought it to main (#892): `adopted/` no
+longer has it, and `ADOPTABLE_RULES` no longer names the rule, so its rows follow the
+ordinary ratchet. The other lists in `adopted/` are on main since the same release and can go
+the same way, each in its own change.
+
+Until main has a list, the list certifies itself in a pull request straight into main, such as
+a hotfix. The check against main reads the list from the change, because main has none to
+read, so such a change can add a row to the ledger and to the list together and pass. Pull
+requests into develop are checked against develop, which has the list, and cannot. The release
+then brings the larger list to main as if it had been reviewed. A reviewer of a pull request
+into main reads every added or raised row in `adopted/` as new debt.
 
 Only the rules named in `ADOPTABLE_RULES` can have a list, and only while the base ledger has
 no row of that rule. A list for any other rule fails the check, so it cannot admit new debt
