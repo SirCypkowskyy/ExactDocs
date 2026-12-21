@@ -52,7 +52,7 @@ from exactdocs.ingestion.models import (
     verify_webhook,
     webhook_provider,
 )
-from exactdocs.ingestion.module import IngestionModule
+from exactdocs.ingestion.module import IngestionModule, WebhookStores
 from exactdocs.ingestion.ports.driven import JobHandler, JobProgress
 from exactdocs_kernel import NotFoundError
 
@@ -372,8 +372,7 @@ def world(clock) -> World:
         index=NoIndex(),
         handlers={JobKind.IMPORT: _noop, JobKind.REFRESH: _noop},
         auto_syncs=schedules,
-        webhooks=secrets,
-        webhook_deliveries=deliveries,
+        webhooks=WebhookStores(secrets=secrets, deliveries=deliveries),
     )
     return World(module, jobs, remote, secrets, deliveries, schedules, versions)
 
@@ -574,7 +573,7 @@ async def test_an_unreadable_secret_is_refused_alike_and_logged(
         sources=InMemoryLibrarySources(sources={LIBRARY: SOURCE}),
         removals=NoRemovals(),
         index=NoIndex(),
-        webhooks=UnreadableSecrets(),
+        webhooks=WebhookStores(secrets=UnreadableSecrets()),
     )
 
     with caplog.at_level(logging.WARNING), pytest.raises(InvalidWebhookSignatureError):
@@ -646,8 +645,7 @@ async def test_a_delivery_that_could_not_be_queued_is_forgotten_for_the_retry(
         removals=NoRemovals(),
         index=NoIndex(),
         auto_syncs=FailingOnce(error),
-        webhooks=secrets,
-        webhook_deliveries=deliveries,
+        webhooks=WebhookStores(secrets=secrets, deliveries=deliveries),
     )
     secret = (await module.set_webhook(WebhookQuery(library=LIBRARY))).secret
 
@@ -719,8 +717,7 @@ async def test_the_push_handler_runs_inside_the_given_wrapper(world: World, cloc
         removals=NoRemovals(),
         index=NoIndex(),
         handlers={JobKind.IMPORT: _noop, JobKind.REFRESH: _noop},
-        webhooks=world.secrets,
-        webhook_deliveries=world.deliveries,
+        webhooks=WebhookStores(secrets=world.secrets, deliveries=world.deliveries),
         wrap_handler=wrap,
     )
     secret = (await module.set_webhook(WebhookQuery(library=LIBRARY))).secret
