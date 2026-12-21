@@ -1,20 +1,14 @@
 """The built-in pipeline of each retrieval mode the adapters given can run."""
 
-from exactdocs.retrieval.models import AgentBounds, RetrievalMode
+from exactdocs.retrieval.models import RetrievalMode
 from exactdocs.retrieval.module._inputs import Agents, CatalogReads, ModelProviders
+from exactdocs.retrieval.module._shared._agentic import agentic_pipeline
 from exactdocs.retrieval.module._shared._ai import AiServices
 from exactdocs.retrieval.module._shared._backends import Backends
 from exactdocs.retrieval.module._shared._caches import Caches
+from exactdocs.retrieval.module._shared._vector_modes import vector_pipelines
 from exactdocs.retrieval.ports.driven import RetrievalPipeline, SearchTracer
-from exactdocs.retrieval.use_cases import (
-    AgenticPipeline,
-    Bm25Pipeline,
-    HybridPipeline,
-    HydePipeline,
-    NoHypothesisCache,
-    UnrecordedAgentReads,
-    VectorPipeline,
-)
+from exactdocs.retrieval.use_cases import Bm25Pipeline
 
 
 def built_pipelines(
@@ -41,48 +35,25 @@ def built_pipelines(
     Returns:
         The pipeline of each mode that can run.
     """
-    search, vectors, chunks = backends.search, backends.vectors, backends.chunks
     built: dict[RetrievalMode, RetrievalPipeline] = {
-        RetrievalMode.BM25: Bm25Pipeline(search=search)
+        RetrievalMode.BM25: Bm25Pipeline(search=backends.search),
+        **vector_pipelines(
+            backends=backends,
+            services=services,
+            caches=caches,
+            agents=agents,
+            providers=providers,
+            tracer=tracer,
+        ),
     }
-    if vectors is not None:
-        hybrid = HybridPipeline(
-            search=search,
-            vectors=vectors,
-            chunks=chunks,
-            runs=services.runs,
-            tracer=tracer,
-            timeout=providers.query_embedding_timeout,
-            native=backends.native,
-            reranks=backends.reranks,
-        )
-        built[RetrievalMode.HYBRID] = hybrid
-        built[RetrievalMode.VECTOR] = VectorPipeline(hybrid=hybrid)
-        if agents.hypotheses is not None:
-            built[RetrievalMode.HYBRID_HYDE] = HydePipeline(
-                hybrid=hybrid,
-                providers=services.providers,
-                writer=agents.hypotheses,
-                cache=caches.prune.hypotheses
-                if agents.hyde_cache_key is not None
-                else NoHypothesisCache(),
-                cache_key=agents.hyde_cache_key or b"",
-                spend=services.spend,
-                tracer=tracer,
-                timeout=agents.hyde_timeout,
-            )
-    if agents.explorer is not None:
-        built[RetrievalMode.AGENTIC] = AgenticPipeline(
-            providers=services.providers,
-            chunks=chunks,
-            search=search,
-            spend=services.spend,
-            explorer=agents.explorer,
-            articles=catalog.version_articles,
-            bounds=agents.agent_bounds or AgentBounds(),
-            tracer=tracer,
-            instructions=catalog.instruction_files,
-            reads=agents.agent_reads or UnrecordedAgentReads(),
-            cache=caches.caching,
-        )
+    agentic = agentic_pipeline(
+        backends=backends,
+        services=services,
+        caches=caches,
+        agents=agents,
+        catalog=catalog,
+        tracer=tracer,
+    )
+    if agentic is not None:
+        built[RetrievalMode.AGENTIC] = agentic
     return built

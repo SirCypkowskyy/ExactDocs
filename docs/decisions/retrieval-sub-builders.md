@@ -88,6 +88,8 @@ adapters under an honest name, and only for them (see the rules below).
 | `AiServices.build` (`_shared/_ai.py`) | `AiServices` | The provider configuration, the spend and the embedding runs |
 | `Caches.build` (`_shared/_caches.py`) | `Caches` | The answer caches and their prune |
 | `built_pipelines` (`_shared/_pipelines.py`) | a mode-to-pipeline map | The pipeline of each mode that can run |
+| `vector_pipelines` (`_shared/_vector_modes.py`) | a mode-to-pipeline map | `hybrid`, `vector` and HyDE, for `built_pipelines` |
+| `agentic_pipeline` (`_shared/_agentic.py`) | `AgenticPipeline`, or `None` | `agentic`, for `built_pipelines` |
 | `retrieval_modes` (`_shared/_modes.py`) | `RetrievalModes` | The modes, their rules and the reranker |
 | `Searches.build` (`_searching.py`) | `Searches` | The eight search and read ports |
 | `Answers.build` (`_answering.py`) | `Answers` | Agentic answers and their availability |
@@ -182,7 +184,8 @@ ports so a builder names fewer modules is the device rule 5 rules out.
   `Foundation.build` for `UntracedSearches`. Splitting a port module changes the origins of
   every builder that names a port, in its code or its signature:
     - in retrieval: `RetrievalModule.build` and `Foundation.build` (`SearchTracer`),
-      `Backends.build`, `Caches.build`, `built_pipelines` and `retrieval_modes`;
+      `Backends.build`, `Caches.build`, `built_pipelines`, `vector_pipelines`,
+      `agentic_pipeline` and `retrieval_modes`;
     - in bootstrap: `agents`, `search_policy` and `model_providers` in
       `_retrieval_inputs.py`, and `ReadSide.build` (`Searchers`). Since #977,
       `Container.build` names no retrieval port.
@@ -239,6 +242,20 @@ the ports they name now come from more than one module:
 
 `RetrievalModule.build` and `Foundation.build` stay at 14, `ReadSide.build` at 13 and
 `Container.build` at 19, and no other builder that names a port changes.
+
+#878's fourth wave moved the five pipelines out of `use_cases/_search.py`, each into a module of
+its own under `use_cases/_pipelines/`. `built_pipelines` named all five, so it would have gone
+from 13 origins to 17. It now builds `bm25` and asks two sub-builders for the rest, one per
+topic: `vector_pipelines` for the modes that search vectors, which share one `HybridPipeline`,
+and `agentic_pipeline` for the agent. Measured on develop at 17f1810f with the wave on top:
+
+| Builder | Origins before | Origins after |
+|---|---|---|
+| `built_pipelines` | 13 | 12 |
+| `vector_pipelines` | (new) | 12 |
+| `agentic_pipeline` | (new) | 9 |
+| `Caches.build` | 8 | 9 |
+| `retrieval_modes` | 10 | 11 |
 
 ## Consequences
 
