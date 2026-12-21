@@ -5,12 +5,12 @@ from collections.abc import Awaitable, Callable, Sequence
 from contextlib import suppress
 from dataclasses import dataclass, replace
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._cache import (
     BM25_SIMILARITY,
     DEFAULT_AGENT_CACHE_THRESHOLD,
     DEFAULT_BM25_CACHE_THRESHOLD,
-    QUERY_EMBEDDING_TIMEOUT,
 )
+from exactdocs.retrieval.constants._modes import QUERY_EMBEDDING_TIMEOUT
 from exactdocs.retrieval.errors import AgentCacheError
 from exactdocs.retrieval.models import (
     AgentBounds,

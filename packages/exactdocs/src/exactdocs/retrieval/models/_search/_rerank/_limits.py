@@ -3,11 +3,11 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._ai import LOCAL_RERANK_TIMEOUT
+from exactdocs.retrieval.constants._modes import (
     DEFAULT_JUDGE_TIMEOUT,
     DEFAULT_RERANK_TIMEOUT,
     DEFAULT_RERANK_TOP_N,
-    LOCAL_RERANK_TIMEOUT,
 )
 from exactdocs.retrieval.models._providers import ProviderKind
 

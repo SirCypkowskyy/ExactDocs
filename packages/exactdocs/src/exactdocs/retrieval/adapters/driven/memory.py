@@ -9,16 +9,15 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from itertools import batched
 
-from exactdocs.retrieval.constants import (
-    AGENT_CACHE_MEMORY_SIZE,
-    AGENT_CACHE_PER_SCOPE,
-    CHARS_PER_TOKEN,
-    HYDE_MEMORY_CACHE_SIZE,
+from exactdocs.retrieval.constants._cache import AGENT_CACHE_MEMORY_SIZE, AGENT_CACHE_PER_SCOPE
+from exactdocs.retrieval.constants._indexes import (
     MEMORY_FORMAT,
-    RATE_WINDOW_SECONDS,
     TERM_HASH_BIAS,
     TERM_HASH_STOP_WORDS,
 )
+from exactdocs.retrieval.constants._modes import HYDE_MEMORY_CACHE_SIZE
+from exactdocs.retrieval.constants._queries import CHARS_PER_TOKEN
+from exactdocs.retrieval.constants._spending import RATE_WINDOW_SECONDS
 from exactdocs.retrieval.errors import (
     ChunkSetMismatchError,
     RetiredEmbeddingSpaceError,

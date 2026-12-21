@@ -17,7 +17,11 @@ from exactdocs.retrieval.adapters.driven.ai_judge_sdk._inputs import (
     judge_max_tokens,
 )
 from exactdocs.retrieval.adapters.driven.harness_spend import AgentLimits, agent_limits
-from exactdocs.retrieval.constants import DECISION_QUESTION, JUDGE_INSTRUCTIONS, JUDGE_MAX_SCORE
+from exactdocs.retrieval.constants._modes import (
+    DECISION_QUESTION,
+    JUDGE_INSTRUCTIONS,
+    JUDGE_MAX_SCORE,
+)
 from exactdocs.retrieval.errors import InvalidJudgmentError, LlmBudgetReachedError, LlmFailedError
 from exactdocs.retrieval.models import (
     JudgedCandidate,

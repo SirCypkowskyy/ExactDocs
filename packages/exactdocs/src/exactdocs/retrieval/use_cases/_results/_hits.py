@@ -3,7 +3,7 @@
 import re
 from collections.abc import Collection, Sequence
 
-from exactdocs.retrieval.constants import VECTOR_SNIPPET_WORDS
+from exactdocs.retrieval.constants._modes import VECTOR_SNIPPET_WORDS
 from exactdocs.retrieval.models import ChunkId, SearchHit, highlights
 
 
