@@ -331,7 +331,6 @@ packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_q
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_readme	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_refuse_while_importing	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_reimport	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
-packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_root_files	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_same	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_saving	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	class-helper	_store_credential	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
@@ -393,4 +392,4 @@ packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	extra-class	_Ap
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	extra-class	_BatchInput	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	extra-class	_OneVersion	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
 packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	extra-class	_Tally	1	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
-packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	module-size	lines	4876	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
+packages/exactdocs/src/exactdocs/ingestion/use_cases/_unsplit.py	module-size	lines	4868	packages/exactdocs/src/exactdocs/ingestion/use_cases.py
