@@ -12,11 +12,11 @@ from exactdocs.retrieval.constants._ai import (
     PROFILE_NAME_PATTERN,
 )
 from exactdocs.retrieval.dtos._base import Dto
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     AnthropicPlatform,
     AzureAuth,
     KeySource,
-    ModelRole,
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,

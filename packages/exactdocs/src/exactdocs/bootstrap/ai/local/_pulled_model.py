@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from exactdocs.retrieval.models import ModelRole
+from exactdocs.retrieval.kinds import ModelRole
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

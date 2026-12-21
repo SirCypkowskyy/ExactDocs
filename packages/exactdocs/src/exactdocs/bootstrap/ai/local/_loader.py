@@ -24,7 +24,8 @@ from exactdocs.bootstrap.ai.constants import (
 from exactdocs.bootstrap.ai.local._markers import model_folder, read_marker
 from exactdocs.bootstrap.ai.local._threads import onnx_threads
 from exactdocs.retrieval.errors import ProviderUnsupportedError
-from exactdocs.retrieval.models import ModelRole, ProviderProfile
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import ProviderProfile
 
 logger = logging.getLogger(__name__)
 

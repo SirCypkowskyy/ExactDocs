@@ -37,6 +37,7 @@ from exactdocs.retrieval.dtos import (
     SearchDocsResult,
 )
 from exactdocs.retrieval.errors import EmbeddingFailedError, ProviderUnsupportedError
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     BackendHit,
     BudgetLimit,
@@ -52,7 +53,6 @@ from exactdocs.retrieval.models import (
     ManifestStatus,
     ModelCheck,
     ModelRef,
-    ModelRole,
     NativeRanking,
     PipelineRequest,
     ProfileOrigin,

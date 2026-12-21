@@ -9,7 +9,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Final
 
-from exactdocs.retrieval.models import ModelRole, RetrievalMode
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import RetrievalMode
 from fixture_repo import DocsRepo, build
 from offline_embedding import offline_data_container
 from retrieval_eval.dataset import DATASET_FILE, fingerprint, load_dataset

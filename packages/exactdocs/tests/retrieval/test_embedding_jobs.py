@@ -41,6 +41,7 @@ from exactdocs.retrieval.errors import (
     UnknownLibraryError,
     VectorStoreUnavailableError,
 )
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     DocTarget,
     EmbeddingSkip,
@@ -54,7 +55,6 @@ from exactdocs.retrieval.models import (
     ManifestStatus,
     ModelCheck,
     ModelRef,
-    ModelRole,
     PendingChunks,
     PipelineAnswer,
     PipelineRequest,

@@ -11,7 +11,8 @@ from behave import given, then, when
 from behave.runner import Context
 
 from exactdocs.bootstrap.settings import AiSettings
-from exactdocs.retrieval.models import ModelRole, RetrievalMode, SpendWindow
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import RetrievalMode, SpendWindow
 from steps.ai_budget_steps import ONE_USD, StandInAgentic, record_spend, serve_budgets
 from steps.embedding_steps import (
     embedding_ai,

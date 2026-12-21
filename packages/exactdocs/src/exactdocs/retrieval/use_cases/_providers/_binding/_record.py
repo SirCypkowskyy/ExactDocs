@@ -2,7 +2,8 @@
 
 from dataclasses import dataclass
 
-from exactdocs.retrieval.models import ModelRef, ModelRole, RoleSource, ThinkingLevel
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import ModelRef, RoleSource, ThinkingLevel
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

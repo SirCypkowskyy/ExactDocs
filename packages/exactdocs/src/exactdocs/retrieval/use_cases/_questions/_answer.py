@@ -11,6 +11,7 @@ from exactdocs.retrieval.constants._agents import (
 from exactdocs.retrieval.constants._spending import SPEND_SCOPE_LIBRARY, TOKENS_PER_MILLION
 from exactdocs.retrieval.dtos import AnswerLibraryOut, AnswerQuery, AnswerResult, AnswerUsageOut
 from exactdocs.retrieval.errors import ModeNotAllowedError, UnavailableModeError
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     AgentBounds,
     AgentRun,
@@ -19,7 +20,6 @@ from exactdocs.retrieval.models import (
     BudgetLimit,
     FallbackReason,
     ModelRef,
-    ModelRole,
     ProviderProfile,
     RetrievalMode,
     SearchableVersion,

@@ -6,11 +6,11 @@ from dataclasses import dataclass, field, replace
 from exactdocs.retrieval.constants._modes import SEARCH_DOCS
 from exactdocs.retrieval.constants._queries import PHRASE_POOL
 from exactdocs.retrieval.errors import AgentStoppedError
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     FallbackReason,
     LibraryAi,
     ModeChoice,
-    ModelRole,
     ModeRegistry,
     PipelineAnswer,
     PipelineRequest,

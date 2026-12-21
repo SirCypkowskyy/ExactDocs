@@ -3,7 +3,8 @@
 from pydantic import ConfigDict
 
 from exactdocs.retrieval.dtos._base import Dto
-from exactdocs.retrieval.models import ModelRole, RoleSource, ThinkingLevel
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import RoleSource, ThinkingLevel
 
 
 class RoleOut(Dto):

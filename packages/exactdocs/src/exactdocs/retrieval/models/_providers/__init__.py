@@ -12,7 +12,6 @@ from exactdocs.retrieval.models._providers._roles import (
     InstanceRoles,
     ModelCheck,
     ModelRef,
-    ModelRole,
     RoleSource,
     ThinkingLevel,
 )
@@ -24,7 +23,6 @@ __all__ = [
     "KeySource",
     "ModelCheck",
     "ModelRef",
-    "ModelRole",
     "ProfileOrigin",
     "ProviderKind",
     "ProviderProfile",

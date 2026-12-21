@@ -52,6 +52,7 @@ from exactdocs.retrieval.dtos import (
     SearchDocsResult,
 )
 from exactdocs.retrieval.errors import LlmBudgetReachedError, LlmFailedError
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     AiCaller,
     BudgetLimit,
@@ -69,7 +70,6 @@ from exactdocs.retrieval.models import (
     ModelCheck,
     ModelPrice,
     ModelRef,
-    ModelRole,
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,

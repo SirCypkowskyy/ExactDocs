@@ -18,7 +18,8 @@ from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
-from exactdocs.retrieval.models import ModelRole, RetrievalMode
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import RetrievalMode
 from steps.http_steps import DEMO_COOKIE, SESSION_COOKIE, store_demo_catalog
 from steps.retrieval_mode_steps import StandInHybrid
 from steps.search_steps import import_versions

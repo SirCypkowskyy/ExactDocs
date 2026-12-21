@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from exactdocs.retrieval.dtos import VectorStoreStateOut
-from exactdocs.retrieval.models import ModelRole
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.use_cases._modes._retrieval import RetrievalModes
 
 

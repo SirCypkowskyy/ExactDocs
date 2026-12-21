@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, replace
 from exactdocs.retrieval.constants._agents import AGENT_STAGE
 from exactdocs.retrieval.constants._cache import AGENTIC_ANSWER_CACHE
 from exactdocs.retrieval.errors import AgentStoppedError
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     AgentBounds,
     AgentCacheLookup,
@@ -17,7 +18,6 @@ from exactdocs.retrieval.models import (
     FallbackReason,
     GuidanceFiles,
     LibraryAi,
-    ModelRole,
     PipelineAnswer,
     PipelineRequest,
     RepoGuidance,

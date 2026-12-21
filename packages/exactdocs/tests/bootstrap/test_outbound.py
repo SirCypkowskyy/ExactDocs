@@ -38,7 +38,8 @@ from exactdocs.bootstrap.settings import Settings
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli, _environment
 from exactdocs.ingestion.errors import RepositoryUnreachableError
 from exactdocs.ingestion.models import RepositoryUrl
-from exactdocs.retrieval.models import ModelRole, ProviderKind, ProviderProfile
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import ProviderKind, ProviderProfile
 from exactdocs_kernel import OutboundNetwork, resolve_outbound
 from fake_hub import FakeHub, answer, fake_hub
 from fake_llm import FakeGateway, gateway

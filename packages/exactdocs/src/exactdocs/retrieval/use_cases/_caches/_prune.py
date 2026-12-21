@@ -7,7 +7,8 @@ from datetime import timedelta
 from exactdocs.retrieval.constants._cache import DEFAULT_AGENT_CACHE_TTL_DAYS
 from exactdocs.retrieval.constants._modes import HYDE_CACHE_TTL_DAYS
 from exactdocs.retrieval.dtos import PrunedHypothesesOut
-from exactdocs.retrieval.models import ModelRef, ModelRole
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import ModelRef
 from exactdocs.retrieval.ports.driven import AgentAnswerCache, HypotheticalAnswerCache
 from exactdocs.retrieval.use_cases._caches._agent_answers import AgentAnswerCaching
 from exactdocs.retrieval.use_cases._caches._no_agent_answers import NoAgentAnswerCache

@@ -3,7 +3,8 @@
 from dataclasses import dataclass, field
 
 from exactdocs.retrieval.dtos import AnswerAvailabilityOut
-from exactdocs.retrieval.models import AgentBounds, ModelRole
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import AgentBounds
 from exactdocs.retrieval.ports.driven import Answerer
 from exactdocs.retrieval.use_cases._modes import ModePolicy
 from exactdocs.retrieval.use_cases._providers import AiProviders

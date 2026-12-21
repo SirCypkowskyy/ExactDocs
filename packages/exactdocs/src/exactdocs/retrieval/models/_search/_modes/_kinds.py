@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-from exactdocs.retrieval.models._providers import ModelRole
+from exactdocs.retrieval.kinds import ModelRole
 
 
 class RetrievalStep(StrEnum):

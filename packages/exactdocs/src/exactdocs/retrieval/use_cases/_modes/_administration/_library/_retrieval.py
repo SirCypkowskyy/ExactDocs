@@ -3,11 +3,11 @@
 from dataclasses import replace
 
 from exactdocs.retrieval.dtos import LibraryBudgets, LibraryRetrievalOut, ModeStatusOut
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     Budgets,
     LibraryAi,
     ModelRef,
-    ModelRole,
     RetrievalMode,
     SpendWindow,
 )

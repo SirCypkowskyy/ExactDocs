@@ -41,8 +41,8 @@ from exactdocs.retrieval.adapters.driven.local_models import LocalEmbedder
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
 from exactdocs.retrieval.dtos import SearchDocsQuery, SearchDocsResult
 from exactdocs.retrieval.errors import ProviderUnsupportedError
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
-    ModelRole,
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,

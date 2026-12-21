@@ -3,7 +3,8 @@
 from collections.abc import Mapping, Sequence
 from typing import Protocol
 
-from exactdocs.retrieval.models import LibraryAi, ModelRole, ProviderProfile, ThinkingLevel
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import LibraryAi, ProviderProfile, ThinkingLevel
 
 
 class ModelRoles(Protocol):

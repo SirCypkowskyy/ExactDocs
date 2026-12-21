@@ -20,10 +20,10 @@ from exactdocs.bootstrap.settings import AiSettings
 from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
 from exactdocs.retrieval.dtos import OpenEmbeddingSpaceCommand
 from exactdocs.retrieval.errors import VectorDimensionError
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     ChunkKey,
     EmbeddingSpaceId,
-    ModelRole,
     RetrievalMode,
     TagFilter,
     VectorHit,

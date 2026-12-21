@@ -18,7 +18,8 @@ from exactdocs.retrieval.adapters.driven.local_models import (
     TextEmbeddingModel,
 )
 from exactdocs.retrieval.errors import EmbeddingFailedError, ProviderUnsupportedError, RerankerError
-from exactdocs.retrieval.models import ModelCheck, ModelRole, ProviderProfile, ThinkingLevel
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import ModelCheck, ProviderProfile, ThinkingLevel
 
 logger = logging.getLogger(__name__)
 

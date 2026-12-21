@@ -1,10 +1,12 @@
 """The retrieval domain's closed value sets: the account roles that mode rules know.
 
 Also whom a mode rule is for, the algorithms the Redis backend can index a space's vectors
-with, and what each vector store needs to search.
+with, what each vector store needs to search, and the model roles an operator configures (and
+the ones that think).
 """
 
 from enum import StrEnum
+from typing import Final
 
 
 class AccountRole(StrEnum):
@@ -49,3 +51,25 @@ class VectorStoreRequirement(StrEnum):
     EXISTS``) the first time it is needed, when it is not in the database yet."""
     MEMORY = "memory"
     """Nothing outside this process: the in-memory reference store."""
+
+
+class ModelRole(StrEnum):
+    """A model an operator can configure; which ones are set decides the modes on offer.
+
+    No mode needs ``judge`` to run; the LLM judge (#96) uses it to rerank. It defaults to the
+    ``llm`` role.
+    """
+
+    EMBEDDING = "embedding"
+    """Turns chunks and queries into vectors (hybrid search). Instance-wide only."""
+    RERANKER = "reranker"
+    """Reorders the best candidates of any mode (reranking is a flag on top of a mode)."""
+    LLM = "llm"
+    """Writes hypothetical answers (HyDE) and drives the agentic explorer."""
+    JUDGE = "judge"
+    """An LLM that grades candidates (#96), or a decision model that gives each the probability
+    that it answers the query (#735); the ``llm`` role when it is not set."""
+
+
+THINKING_ROLES: Final[frozenset[ModelRole]] = frozenset({ModelRole.LLM, ModelRole.JUDGE})
+"""The roles whose model takes a thinking level (#421): the chat roles, ``llm`` and ``judge``."""

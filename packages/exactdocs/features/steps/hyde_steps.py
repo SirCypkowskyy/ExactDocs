@@ -27,9 +27,9 @@ from exactdocs.bootstrap.settings import AiSettings
 from exactdocs.retrieval.adapters.driven.memory import HashEmbeddingModels
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
 from exactdocs.retrieval.errors import ProviderUnsupportedError
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     ModelCheck,
-    ModelRole,
     ProviderKind,
     ProviderProfile,
     SpendEntry,

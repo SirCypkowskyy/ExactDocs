@@ -28,7 +28,8 @@ from exactdocs.bootstrap.storage.database import is_postgres
 from exactdocs.ingestion.dtos import QueueEmbeddingCommand
 from exactdocs.ingestion.ports.driving import QueueEmbedding
 from exactdocs.retrieval.dtos import ProviderOut, SaveProviderCommand
-from exactdocs.retrieval.models import ModelRole, SpendWindow
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import SpendWindow
 from exactdocs.retrieval.ports.driving import SaveProvider
 
 logger = logging.getLogger(__name__)

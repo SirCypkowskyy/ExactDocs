@@ -45,6 +45,7 @@ from exactdocs.retrieval.errors import (
     UnknownSpendKeyError,
     VersionNotIndexedError,
 )
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     AiCaller,
     BudgetLimit,
@@ -59,7 +60,6 @@ from exactdocs.retrieval.models import (
     ModelCheck,
     ModelPrice,
     ModelRef,
-    ModelRole,
     PipelineAnswer,
     PipelineRequest,
     ProfileOrigin,

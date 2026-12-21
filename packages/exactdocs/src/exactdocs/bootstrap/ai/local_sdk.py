@@ -19,7 +19,7 @@ from fastembed.rerank.cross_encoder.onnx_text_cross_encoder import OnnxTextCross
 from exactdocs.bootstrap.ai.constants import CROSS_ENCODER_MAX_TOKENS, CUSTOM_CROSS_ENCODERS
 from exactdocs.bootstrap.ai.local import LocalModelInfo
 from exactdocs.retrieval.constants import LOCAL_MODEL_ERRORS
-from exactdocs.retrieval.models import ModelRole
+from exactdocs.retrieval.kinds import ModelRole
 
 _listed = {str(m["model"]).lower() for m in TextCrossEncoder.list_supported_models()}
 for _model, (_repository, _file, _size) in CUSTOM_CROSS_ENCODERS.items():

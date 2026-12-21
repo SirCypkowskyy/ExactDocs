@@ -2,7 +2,8 @@
 
 from typing import Protocol
 
-from exactdocs.retrieval.models import ModelCheck, ModelRole, ProviderProfile, ThinkingLevel
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import ModelCheck, ProviderProfile, ThinkingLevel
 from exactdocs.retrieval.ports.driven._ai._reranking import Reranker
 
 

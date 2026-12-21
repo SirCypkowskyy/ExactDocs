@@ -2,12 +2,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
 from exactdocs.retrieval.errors import ThinkingUnsupportedError
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     InstanceRoles,
     LibraryAi,
     ModelCheck,
     ModelRef,
-    ModelRole,
     ProviderProfile,
     ThinkingLevel,
 )
@@ -133,7 +133,7 @@ class AiProviders:
             if binding is None or binding.thinking is None:
                 continue
             if (reason := await self.thinking_problem(binding)) is not None:
-                raise ThinkingUnsupportedError(role.value, str(binding.ref), reason)
+                raise ThinkingUnsupportedError(role, str(binding.ref), reason)
 
     def configured_profile(self, name: str) -> ProviderProfile | None:
         """Find a configured profile.

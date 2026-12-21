@@ -20,9 +20,9 @@ from exactdocs.bootstrap.errors import StartupError
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval import RetrievalModule
 from exactdocs.retrieval.adapters.driven.genai_prices import GenaiPrices
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     AgentBounds,
-    ModelRole,
     ProviderKind,
     ProviderProfile,
     RerankLimits,

@@ -35,6 +35,7 @@ from exactdocs.retrieval.constants import (
     SPEND_SCOPE_USER,
 )
 from exactdocs.retrieval.errors import InvalidProviderError, ProviderUnsupportedError
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     AnthropicPlatform,
     AzureAuth,
@@ -45,7 +46,6 @@ from exactdocs.retrieval.models import (
     ModelCheck,
     ModelPrice,
     ModelRef,
-    ModelRole,
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,

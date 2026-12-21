@@ -5,7 +5,7 @@ from pathlib import Path
 
 from exactdocs.bootstrap.ai.constants import MODEL_MARKER, MODEL_NAME
 from exactdocs.bootstrap.ai.local._pulled_model import PulledModel
-from exactdocs.retrieval.models import ModelRole
+from exactdocs.retrieval.kinds import ModelRole
 
 
 def model_folder(models_dir: Path, model: str) -> Path:

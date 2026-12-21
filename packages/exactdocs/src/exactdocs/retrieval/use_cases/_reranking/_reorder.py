@@ -7,13 +7,13 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 
 from exactdocs.retrieval.errors import RerankerError
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     ChunkId,
     FallbackReason,
     LibraryAi,
     ModeChoice,
     ModelRef,
-    ModelRole,
     PipelineAnswer,
     ProviderProfile,
     RerankLimits,
