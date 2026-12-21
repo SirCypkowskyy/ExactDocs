@@ -36,7 +36,7 @@ retrieval* milestone, and built:
 ## Local models (#245)
 
 Bootstrap's `ModelFactory` is `AiModels`: `local` profiles go to `LocalModels`
-(`bootstrap/ai/local.py`), every other kind to `PydanticAiModels`.
+(`bootstrap/ai/local/`), every other kind to `PydanticAiModels`.
 
 ### Pulling and checking
 

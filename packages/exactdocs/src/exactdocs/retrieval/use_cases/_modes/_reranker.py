@@ -2,7 +2,8 @@
 
 from collections.abc import Collection
 
-from exactdocs.retrieval.models import ModelRole, RerankWith
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import RerankWith
 
 
 def pick_reranker(roles: Collection[ModelRole], wanted: RerankWith) -> RerankWith | None:

@@ -14,13 +14,13 @@ from exactdocs.retrieval.errors import (
     LlmFailedError,
     ProviderUnsupportedError,
 )
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     AiCaller,
     FallbackReason,
     HydeKey,
     LlmStep,
     ModelRef,
-    ModelRole,
     PipelineAnswer,
     PipelineRequest,
     ProviderProfile,

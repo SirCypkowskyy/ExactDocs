@@ -6,11 +6,11 @@ from dataclasses import dataclass
 from exactdocs.retrieval.constants._modes import SEARCH_ALL
 from exactdocs.retrieval.dtos import RetrievalOut, SearchAllQuery
 from exactdocs.retrieval.errors import ModeNotAllowedError, UnavailableModeError
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     FallbackReason,
     LibraryAi,
     ModeChoice,
-    ModelRole,
     ModeSource,
     RetrievalMode,
     SearchableVersion,

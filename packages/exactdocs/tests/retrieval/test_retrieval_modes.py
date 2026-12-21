@@ -47,7 +47,7 @@ from exactdocs.retrieval.errors import (
     UnknownLibraryError,
     UnknownModeRuleError,
 )
-from exactdocs.retrieval.kinds import AccountRole, ModeRuleKind
+from exactdocs.retrieval.kinds import AccountRole, ModelRole, ModeRuleKind
 from exactdocs.retrieval.models import (
     CatalogLibrary,
     DocTarget,
@@ -55,7 +55,6 @@ from exactdocs.retrieval.models import (
     LibraryAi,
     ManifestStatus,
     ModeChoice,
-    ModelRole,
     ModeRegistry,
     ModeRule,
     ModeSource,

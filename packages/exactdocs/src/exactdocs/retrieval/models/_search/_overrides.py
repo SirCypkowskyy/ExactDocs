@@ -8,8 +8,8 @@ from exactdocs.retrieval.constants._spending import (
     LIBRARY_BUDGET_TWICE,
 )
 from exactdocs.retrieval.errors import InvalidBudgetError
-from exactdocs.retrieval.kinds import SpendScope
-from exactdocs.retrieval.models._providers import ModelRef, ModelRole, ThinkingLevel
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
+from exactdocs.retrieval.models._providers import ModelRef, ThinkingLevel
 from exactdocs.retrieval.models._search._rerank import RerankWith
 from exactdocs.retrieval.models._spend import BudgetLimit, SpendWindow
 

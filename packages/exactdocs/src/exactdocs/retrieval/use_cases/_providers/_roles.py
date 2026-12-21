@@ -1,7 +1,8 @@
 from dataclasses import replace
 
 from exactdocs.retrieval.dtos import RoleOut
-from exactdocs.retrieval.models import InstanceRoles, ModelRole
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import InstanceRoles
 from exactdocs.retrieval.use_cases._providers._ai_providers import AiProviders
 from exactdocs.retrieval.use_cases._providers._binding import RoleBindings
 

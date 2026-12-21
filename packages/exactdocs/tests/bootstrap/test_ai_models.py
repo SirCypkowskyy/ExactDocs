@@ -49,11 +49,11 @@ from exactdocs.bootstrap.ai.models_sdk._providers import anthropic_client, opena
 from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import AiSettings, Settings
 from exactdocs.retrieval.errors import InvalidProviderError, ProviderUnsupportedError
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     AnthropicPlatform,
     AzureAuth,
     KeySource,
-    ModelRole,
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,

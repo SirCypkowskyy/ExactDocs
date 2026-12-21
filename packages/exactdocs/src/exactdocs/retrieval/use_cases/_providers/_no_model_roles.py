@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
-from exactdocs.retrieval.models import LibraryAi, ModelRole
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import LibraryAi
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

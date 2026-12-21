@@ -18,7 +18,8 @@ import asyncio
 from pathlib import Path
 from exactdocs.bootstrap.ai.local import LocalModels
 from exactdocs.retrieval.adapters.driven.local_models import LocalEmbeddingModels
-from exactdocs.retrieval.models import ModelRole, ProfileOrigin, ProviderKind, ProviderProfile
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import ProfileOrigin, ProviderKind, ProviderProfile
 
 async def main():
     local = LocalModels(models_dir=Path(os.environ["EXACTDOCS_TEST_MODELS_DIR"]))

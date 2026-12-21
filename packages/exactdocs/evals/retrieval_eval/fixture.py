@@ -14,8 +14,8 @@ from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.retrieval.adapters.driven.sqlite import ai_spend
 from exactdocs.retrieval.constants import MICROS_PER_USD
-from exactdocs.retrieval.kinds import SpendScope
-from exactdocs.retrieval.models import ModelRole, RetrievalMode, SpendWindow
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
+from exactdocs.retrieval.models import RetrievalMode, SpendWindow
 from exactdocs.retrieval.ports.driven import AgentReads
 from exactdocs.retrieval.use_cases import NoModelRoles
 from fixture_import import LIBRARY, commits, embed_fixture, import_fixture

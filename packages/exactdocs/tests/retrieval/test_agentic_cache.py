@@ -60,7 +60,7 @@ from exactdocs.retrieval.dtos import (
     SearchDocsResult,
     SetLibraryRetrievalCommand,
 )
-from exactdocs.retrieval.kinds import SpendScope
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
 from exactdocs.retrieval.models import (
     AgentBounds,
     AgentCacheScope,
@@ -79,7 +79,6 @@ from exactdocs.retrieval.models import (
     ManifestStatus,
     ModelCheck,
     ModelRef,
-    ModelRole,
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,

@@ -54,7 +54,7 @@ from exactdocs.retrieval.errors import (
     InvalidModelRefError,
     InvalidProviderError,
 )
-from exactdocs.retrieval.kinds import ModeRuleKind, SpendScope
+from exactdocs.retrieval.kinds import ModelRole, ModeRuleKind, SpendScope
 from exactdocs.retrieval.models import (
     AgentCacheScope,
     AnthropicPlatform,
@@ -76,7 +76,6 @@ from exactdocs.retrieval.models import (
     LibraryAi,
     ManifestChunk,
     ModelRef,
-    ModelRole,
     ModeRule,
     ProfileOrigin,
     ProviderKind,

@@ -44,7 +44,7 @@ from exactdocs.retrieval.errors import (
     UnavailableModeError,
     UnknownProviderError,
 )
-from exactdocs.retrieval.kinds import SpendScope
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
 from exactdocs.retrieval.models import (
     AnthropicPlatform,
     AzureAuth,
@@ -55,7 +55,6 @@ from exactdocs.retrieval.models import (
     LibraryAi,
     ModelCheck,
     ModelRef,
-    ModelRole,
     PipelineAnswer,
     PipelineRequest,
     ProfileOrigin,

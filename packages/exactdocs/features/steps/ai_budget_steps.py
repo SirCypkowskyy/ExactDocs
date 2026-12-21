@@ -26,9 +26,8 @@ from exactdocs.bootstrap.settings import AiSettings
 from exactdocs.ingestion.dtos import EnqueueJobCommand
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
 from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
-from exactdocs.retrieval.kinds import SpendScope
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
 from exactdocs.retrieval.models import (
-    ModelRole,
     PipelineAnswer,
     PipelineRequest,
     RetrievalMode,

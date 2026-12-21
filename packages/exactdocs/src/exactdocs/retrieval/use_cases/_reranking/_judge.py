@@ -11,6 +11,7 @@ from exactdocs.retrieval.errors import (
     LlmFailedError,
     RerankerError,
 )
+from exactdocs.retrieval.kinds import ModelRole
 from exactdocs.retrieval.models import (
     AiCaller,
     Budgets,
@@ -18,7 +19,6 @@ from exactdocs.retrieval.models import (
     JudgedCandidate,
     LlmStep,
     ModeChoice,
-    ModelRole,
     PipelineAnswer,
     RerankLimits,
     SearchableVersion,

@@ -83,7 +83,7 @@ from exactdocs.retrieval.errors import (
     LlmBudgetReachedError,
     LlmFailedError,
 )
-from exactdocs.retrieval.kinds import SpendScope
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
 from exactdocs.retrieval.models import (
     AiCaller,
     BudgetLimit,
@@ -99,7 +99,6 @@ from exactdocs.retrieval.models import (
     ManifestStatus,
     ModelCheck,
     ModelRef,
-    ModelRole,
     PipelineAnswer,
     PipelineRequest,
     ProfileOrigin,

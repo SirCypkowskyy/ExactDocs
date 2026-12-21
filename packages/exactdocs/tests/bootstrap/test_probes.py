@@ -24,7 +24,7 @@ from exactdocs.bootstrap.serving.constants import (
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage.database import schema_head
 from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
-from exactdocs.retrieval.models import ModelRole
+from exactdocs.retrieval.kinds import ModelRole
 
 LIVENESS = (LIVENESS_PATH, HEALTH_ALIAS_PATH)
 """The liveness probe and its alias."""

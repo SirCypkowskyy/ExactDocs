@@ -46,7 +46,8 @@ from exactdocs.identity.models import LibraryRole
 from exactdocs.retrieval.adapters.driven.static_model_roles import StaticModelRoles
 from exactdocs.retrieval.constants import MODE_SUMMARIES
 from exactdocs.retrieval.dtos import ArticleChunksIn, ChunkIn, IndexManifestCommand
-from exactdocs.retrieval.models import ModelRole, PipelineAnswer, PipelineRequest, RetrievalMode
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import PipelineAnswer, PipelineRequest, RetrievalMode
 from exactdocs.retrieval.use_cases._index_rows import chunk_id
 from exactdocs_kernel import MAX_NOTICE, NOTICE, NOTICE_IN_FULL
 

@@ -31,7 +31,7 @@ from exactdocs.retrieval.constants import (
     MICROS_PER_USD,
 )
 from exactdocs.retrieval.errors import InvalidProviderError, ProviderUnsupportedError
-from exactdocs.retrieval.kinds import SpendScope
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
 from exactdocs.retrieval.models import (
     AnthropicPlatform,
     AzureAuth,
@@ -42,7 +42,6 @@ from exactdocs.retrieval.models import (
     ModelCheck,
     ModelPrice,
     ModelRef,
-    ModelRole,
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,

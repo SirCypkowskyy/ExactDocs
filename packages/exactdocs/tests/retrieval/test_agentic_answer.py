@@ -28,7 +28,7 @@ from exactdocs.retrieval.dtos import (
     IndexManifestCommand,
 )
 from exactdocs.retrieval.errors import UnavailableModeError, VersionNotIndexedError
-from exactdocs.retrieval.kinds import SpendScope
+from exactdocs.retrieval.kinds import ModelRole, SpendScope
 from exactdocs.retrieval.models import (
     Access,
     AgentBounds,
@@ -44,7 +44,6 @@ from exactdocs.retrieval.models import (
     ManifestStatus,
     ModelCheck,
     ModelRef,
-    ModelRole,
     ProfileOrigin,
     ProviderKind,
     ProviderProfile,

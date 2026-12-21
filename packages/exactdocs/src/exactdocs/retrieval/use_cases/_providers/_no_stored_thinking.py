@@ -1,7 +1,8 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from exactdocs.retrieval.models import ModelRole, ThinkingLevel
+from exactdocs.retrieval.kinds import ModelRole
+from exactdocs.retrieval.models import ThinkingLevel
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
