@@ -123,7 +123,6 @@ from exactdocs.ingestion.models._unsplit import (
     parse_article,
     pick_logo,
     plan_sources,
-    readme_summary,
     strip_invisible,
 )
 
@@ -229,7 +228,6 @@ __all__ = [
     "plan_auto_imports",
     "plan_sources",
     "previous_version",
-    "readme_summary",
     "ref_tips",
     "resolve_ref",
     "route_push",
