@@ -1,16 +1,13 @@
 {
-  "reason": "A role rule's grant is the RuleGrant enum now (#916), in place of a string Literal that listed the same five values: RoleRuleRequest.grant and RoleRuleSummary.grant refer to a new RuleGrant component instead of an inline enum. The accepted values do not change.",
+  "reason": "The mode parameter of GET /api/v1/search names its values now (#916): it refers to a new RequestedSearchAllMode component, text of at most 256 characters whose schema lists bm25, vector and hybrid, the modes a search across libraries can run. The value stays lenient text as before (any letter case, spaces around it, an unknown mode answered by mode_unavailable), and its description no longer lists the values, which the schema now holds.",
   "fields": [
-    "openapi.components.schemas.RoleRuleRequest.properties.grant.$ref",
-    "openapi.components.schemas.RoleRuleRequest.properties.grant.enum",
-    "openapi.components.schemas.RoleRuleRequest.properties.grant.title",
-    "openapi.components.schemas.RoleRuleRequest.properties.grant.type",
-    "openapi.components.schemas.RoleRuleSummary.properties.grant.$ref",
-    "openapi.components.schemas.RoleRuleSummary.properties.grant.enum",
-    "openapi.components.schemas.RoleRuleSummary.properties.grant.title",
-    "openapi.components.schemas.RoleRuleSummary.properties.grant.type",
-    "openapi.components.schemas.RuleGrant",
+    "openapi.components.schemas.RequestedSearchAllMode",
+    "openapi.paths./api/v1/search.get.parameters[5].description",
+    "openapi.paths./api/v1/search.get.parameters[5].schema.anyOf[0].$ref",
+    "openapi.paths./api/v1/search.get.parameters[5].schema.anyOf[0].maxLength",
+    "openapi.paths./api/v1/search.get.parameters[5].schema.anyOf[0].type",
+    "openapi.paths./api/v1/search.get.parameters[5].schema.description",
     "openapi_bytes"
   ],
-  "sha256": "950f432cd727b626b9b9fd96d62506cc512b02512f78a9ddf2d7c59b3cf74852"
+  "sha256": "35997f46fee667120471433fa9f82736d911c916344558575bbf3e1af7e8ee93"
 }
