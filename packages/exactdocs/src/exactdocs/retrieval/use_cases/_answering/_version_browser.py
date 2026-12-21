@@ -3,15 +3,15 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._agents import (
     AGENT_CHUNK_CHARS,
     AGENT_LIST_LIMIT,
     AGENT_READ_CHARS,
     AGENT_SEARCH_LIMIT,
     AGENT_STEP_ARGUMENT_CHARS,
     MAX_EXPLORED_STEPS,
-    SEARCH_DOCS,
 )
+from exactdocs.retrieval.constants._modes import SEARCH_DOCS
 from exactdocs.retrieval.models import (
     AgentRead,
     ArticleEntry,

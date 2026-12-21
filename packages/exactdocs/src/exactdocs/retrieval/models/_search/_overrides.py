@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from enum import StrEnum
 
-from exactdocs.retrieval.constants import (
+from exactdocs.retrieval.constants._spending import (
     LIBRARY_BUDGET_NOT_LIBRARY,
     LIBRARY_BUDGET_TWICE,
     SPEND_SCOPE_LIBRARY,

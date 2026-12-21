@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
-from exactdocs.retrieval.constants import FREE_PROFILE_KINDS
+from exactdocs.retrieval.constants._spending import FREE_PROFILE_KINDS
 from exactdocs.retrieval.models import ModelPrice, ModelRef
 from exactdocs.retrieval.ports.driven import Prices
 

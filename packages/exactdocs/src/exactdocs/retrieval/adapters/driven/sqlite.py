@@ -42,13 +42,13 @@ from sqlalchemy.dialects.sqlite import Insert as SqliteInsert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
-from exactdocs.retrieval.constants import (
-    AGENT_CACHE_PER_SCOPE,
+from exactdocs.retrieval.constants._ai import STORED_PROFILE_FIELDS
+from exactdocs.retrieval.constants._cache import AGENT_CACHE_PER_SCOPE
+from exactdocs.retrieval.constants._indexes import VECTOR_BATCH
+from exactdocs.retrieval.constants._spending import (
     BUDGET_WINDOW_PREFIX,
     SPEND_COUNTERS,
     SPEND_SCOPE_LIBRARY,
-    STORED_PROFILE_FIELDS,
-    VECTOR_BATCH,
 )
 from exactdocs.retrieval.errors import (
     ChunkSetMismatchError,

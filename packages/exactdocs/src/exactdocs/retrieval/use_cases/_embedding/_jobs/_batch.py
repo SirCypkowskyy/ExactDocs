@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from exactdocs.retrieval.constants import FREE_PROFILE_KINDS
+from exactdocs.retrieval.constants._spending import FREE_PROFILE_KINDS
 from exactdocs.retrieval.dtos import EmbedBatchCommand, EmbeddedBatchOut
 from exactdocs.retrieval.errors import RetiredEmbeddingSpaceError
 from exactdocs.retrieval.models import ManifestPaths
