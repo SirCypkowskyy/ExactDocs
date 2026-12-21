@@ -21,13 +21,13 @@ Full reasoning: `docs/architecture/` (start at `docs/architecture/domains.md`). 
 
 ## Conventions the tests check (`tests/architecture/test_conventions.py`)
 
-- Constants only in the package's `constants.py` (or `constants/` topic modules re-exported by
-  its `__init__`), as `NAME: Final[T] = value` followed by a `"""docstring"""`. `constants`
-  imports only the kernel and the standard library.
+- Constants only in the package's `constants.py` (or `constants/` topic modules), as
+  `NAME: Final[T] = value` followed by a `"""docstring"""`. `constants` imports only the kernel
+  and the standard library. A `constants/` package's `__init__` re-exports only what other
+  packages read; inside the domain, import a constant from its topic module
+  (`docs/decisions/domain-constants.md`).
   In bootstrap, a constant goes in the `constants.py` of the subpackage that reads it, with no
-  re-exports; see `docs/decisions/bootstrap-constants.md`. Inside `retrieval`, import a
-  constant from its topic module; the facade holds only what other packages read
-  (`docs/decisions/retrieval-constants.md`).
+  re-exports; see `docs/decisions/bootstrap-constants.md`.
 - Closed value sets are `StrEnum`s (`docs/decisions/closed-value-sets.md`). One that `errors`
   needs goes in the optional `kinds.py`, with the `Final` sets made of it, and
   nothing else. An enum there holds members only (an enum with methods stays in `models`), and

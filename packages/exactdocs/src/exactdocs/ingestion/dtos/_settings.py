@@ -5,25 +5,27 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field
 
-from exactdocs.ingestion.constants import (
+from exactdocs.ingestion.constants._chunker import (
     DEFAULT_CHUNKER,
-    DEFAULT_INTERVAL_MINUTES,
-    DEFAULT_KEEP_LAST,
     DEFAULT_MAX_CHARS,
     DEFAULT_SPLIT_LEVEL,
     MAX_CHUNK_CHARS,
     MAX_HEADING_LEVEL,
-    MAX_INTERVAL_MINUTES,
-    MAX_KEEP_LAST,
-    MAX_TAG_PATTERN,
-    MAX_TAG_RULES,
-    MIN_INTERVAL_MINUTES,
 )
 from exactdocs.ingestion.constants._dtos import (
     _EXCLUDE_PATHS_DESCRIPTION,
     _INCLUDE_PATHS_DESCRIPTION,
     _TAG_RULES_DESCRIPTION,
 )
+from exactdocs.ingestion.constants._jobs import (
+    DEFAULT_INTERVAL_MINUTES,
+    DEFAULT_KEEP_LAST,
+    MAX_INTERVAL_MINUTES,
+    MAX_KEEP_LAST,
+    MAX_TAG_PATTERN,
+    MIN_INTERVAL_MINUTES,
+)
+from exactdocs.ingestion.constants._models import MAX_TAG_RULES
 from exactdocs.ingestion.dtos._base import Dto
 from exactdocs.ingestion.models import (
     AutoSync,

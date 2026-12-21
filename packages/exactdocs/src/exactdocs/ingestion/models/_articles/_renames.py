@@ -2,9 +2,7 @@
 
 from dataclasses import dataclass
 
-from exactdocs.ingestion.constants import (
-    MAX_SIMILARITY,
-)
+from exactdocs.ingestion.constants._models import MAX_SIMILARITY
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
