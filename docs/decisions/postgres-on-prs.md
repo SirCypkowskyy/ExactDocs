@@ -89,13 +89,19 @@ uses no secret.
   two and a half minutes in the runs on #866: about 20 seconds to start ParadeDB, 5 to install
   from the cache and 90 to 110 for the scenarios. The self-hosted VMs were not measured, since
   `RUNNER_MODE` was `hybrid`.
+- The pytest tests (#986) made the job about 11 minutes long on a GitHub-hosted runner, from two
+  and a half: on #1009 the pytest step took 9 min 10 s (977 passed, 6 skipped by their own
+  `skipif`, 1 xfail, of 984 selected). That is about a minute longer than the slowest other job of
+  that run (behave, 9 min 50 s), so it now sets the end of a pull request's CI. The job's timeout
+  went from 20 to 40 minutes, the pytest shards' timeout, since the 2-vCPU VMs were not measured.
 - A pull request that changes nothing under `packages/` still starts the job and its ParadeDB
   container. It reads the diff and ends without installing anything, which by the step times of
   those runs is about half a minute.
 - Some changes outside `packages/` affect the run and are not tested on their own pull request: a
   `uv.lock` bump that touches no package file, a new ParadeDB digest, an edit to
-  `deploy/postgres_scenarios.py` or `deploy/postgres_tests.py`, or to the job itself. A failure they cause shows on the push
-  to `develop` after the merge, or on the next pull request that changes `packages/`.
+  `deploy/postgres_scenarios.py` or `deploy/postgres_tests.py`, or to the job itself. A failure
+  they cause shows on the push to `develop` after the merge, or on the next pull request that
+  changes `packages/`.
 - For these twelve scenarios nobody has to ask for an integration run. For everything else the
   rule of #554 stands: a maintainer starts it, an agent never does.
 - To run them locally, start ParadeDB and set the variables as in

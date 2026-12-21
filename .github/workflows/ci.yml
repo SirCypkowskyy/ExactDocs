@@ -280,7 +280,9 @@ jobs:
   postgres:
     name: PostgreSQL (behave scenarios, pytest)
     runs-on: ${{ (vars.RUNNER_MODE == 'self-hosted' && !github.event.pull_request.head.repo.fork) && fromJSON('["self-hosted","linux","ARM64","exactdocs","gcp"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 30
+    # About 11 minutes on a GitHub-hosted runner (the pytest step 9 of them, #986); the 2-vCPU GCP
+    # runners were not measured, so the pytest shards' 40 minutes.
+    timeout-minutes: 40
     # The image, account and health check of integration.yml's `postgres` service
     # (tests/ci/test_postgres_scenarios.py keeps the two the same), on a free host port.
     services:
