@@ -5,10 +5,7 @@ The use cases not cut into topic modules yet, behind the package's re-exports (#
 
 import asyncio
 import logging
-import os
 import secrets
-import stat
-import time
 import uuid
 import weakref
 from collections.abc import (
@@ -16,24 +13,19 @@ from collections.abc import (
     Awaitable,
     Callable,
     Collection,
-    Generator,
     Mapping,
     Sequence,
 )
 from contextlib import (
-    AbstractAsyncContextManager,
     AsyncExitStack,
     asynccontextmanager,
-    contextmanager,
-    suppress,
 )
-from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from itertools import starmap
 from pathlib import Path
-from typing import BinaryIO, Literal
+from typing import Literal
 
 from exactdocs.ingestion.constants import (
     ACTIVE_JOB_STATES,
@@ -52,9 +44,7 @@ from exactdocs.ingestion.constants import (
     INSTRUCTIONS_NOT_READ,
     JOB_SORT_FIELDS,
     KNOWN_BATCH,
-    MAX_CONTROL_RATIO,
     MAX_IMAGES,
-    MAX_INCLUDES,
     MAX_INSTRUCTION_FILE_BYTES,
     MAX_LISTED_REFS,
     MAX_LOGO_BYTES,
@@ -64,15 +54,13 @@ from exactdocs.ingestion.constants import (
     OUTSIDE_IMAGES_BATCH,
     PARSER_VERSION,
     PERMANENT_IMPORT_FAILURES,
-    SAVE_EVERY_FILES,
-    SAVE_EVERY_SECONDS,
     UNEXPECTED_BACKOFF_CAP,
     UNEXPECTED_ERROR,
     UNKNOWN_KIND_ERROR,
     WEBHOOK_DELIVERY_TTL,
     WEBHOOK_SECRET_BYTES,
 )
-from exactdocs.ingestion.constants._use_cases import _BOMS, _CASE_CLASH, _MAX_DOUBLINGS, _NOT_TEXT
+from exactdocs.ingestion.constants._use_cases import _CASE_CLASH, _MAX_DOUBLINGS
 from exactdocs.ingestion.dtos import (
     AddedLibrary,
     AddedVersion,
@@ -138,9 +126,7 @@ from exactdocs.ingestion.dtos import (
 )
 from exactdocs.ingestion.errors import (
     AutoImportFailedError,
-    CheckoutUnreadableError,
     CommitImportedError,
-    CredentialsRequiredError,
     EmbeddingUnavailableError,
     FilesOverBudgetError,
     ImportInProgressError,
@@ -150,21 +136,17 @@ from exactdocs.ingestion.errors import (
     InvalidSourcesError,
     InvalidStatsRangeError,
     InvalidWebhookSignatureError,
-    JobCancelledError,
     JobFinishedError,
     JobNotFoundError,
-    LibraryAccessDeniedError,
     LibraryCreationDeniedError,
     LibraryIdTakenError,
     NoArticlesError,
-    NotAGitRepositoryError,
     NotATagError,
     PreviewBusyError,
     PushQueuedError,
     RefDeletedError,
     RepositoryAuthRequiredError,
     RepositoryTooLargeError,
-    RepositoryUnreachableError,
     ReprocessFailedError,
     StoredTextOutdatedError,
     SyncFailedError,
@@ -198,7 +180,6 @@ from exactdocs.ingestion.models import (
     ImportedRef,
     ImportedVersion,
     ImportSource,
-    IncludeRefused,
     InstructionPolicy,
     Job,
     JobId,
@@ -232,15 +213,12 @@ from exactdocs.ingestion.models import (
     compose_renames,
     converted_article,
     converted_key,
-    git_blob_sha,
     imported_tags,
     instruction_candidates,
     is_restructuredtext,
     is_unordered,
     logo_candidates,
-    markdown_include_problems,
     needs_conversion,
-    parse_article,
     parse_context7,
     parse_push,
     pick_logo,
@@ -251,7 +229,6 @@ from exactdocs.ingestion.models import (
     ref_tips,
     resolve_ref,
     route_push,
-    sniff_image,
     verify_webhook,
     webhook_provider,
 )
@@ -306,14 +283,37 @@ from exactdocs.ingestion.ports.driving import (
     SyncLibraryFromRefs,
     UpdateLibrarySettings,
 )
+from exactdocs.ingestion.use_cases._access import require_role
+from exactdocs.ingestion.use_cases._failures import describe_failure, failure_code, read_failure
 from exactdocs.ingestion.use_cases._imports._articles import BatchArticle
 from exactdocs.ingestion.use_cases._imports._batches import Batch
 from exactdocs.ingestion.use_cases._imports._context7 import Context7Read
 from exactdocs.ingestion.use_cases._imports._images import ImageBudget
 from exactdocs.ingestion.use_cases._imports._instructions import Instructions
 from exactdocs.ingestion.use_cases._imports._missing import MissingImage
+from exactdocs.ingestion.use_cases._imports._parsing._articles import (
+    cut_articles,
+    parse_batch,
+    shown_path,
+)
+from exactdocs.ingestion.use_cases._imports._reading._checkout import Checkout
+from exactdocs.ingestion.use_cases._imports._reading._files import (
+    instructions_of,
+    load_file,
+    read_plain,
+)
+from exactdocs.ingestion.use_cases._imports._reading._images import read_images
+from exactdocs.ingestion.use_cases._imports._reading._included import CheckoutFiles
+from exactdocs.ingestion.use_cases._imports._reading._selection import list_selected
 from exactdocs.ingestion.use_cases._imports._skips import Skip
+from exactdocs.ingestion.use_cases._jobs._execution._no_checkpoints import NoCheckpoints
+from exactdocs.ingestion.use_cases._jobs._execution._steps import run_started
 from exactdocs.ingestion.use_cases._reprocessing._outcome import VersionOutcome
+from exactdocs.ingestion.use_cases._shielded import (
+    discard_pending,
+    discard_shielded,
+    forget_shielded,
+)
 from exactdocs_kernel import (
     Clock,
     DomainError,
@@ -348,38 +348,6 @@ class _Stamp:
     """The person whose request it is; ``None`` for the instance."""
 
 
-@dataclass(frozen=True, slots=True, kw_only=True)
-class CancelCheck:
-    """Tells a running job, between its steps, whether someone cancelled it."""
-
-    jobs: JobRepository
-    """Where the job is stored."""
-    job_id: JobId
-    """The running job."""
-
-    async def __call__(self) -> None:
-        """Raise when someone asked to cancel the job.
-
-        Raises:
-            JobCancelledError: The job is to stop here, at a step boundary.
-        """
-        job = await self.jobs.get(self.job_id)
-        if job is not None and job.cancel_requested:
-            raise JobCancelledError(self.job_id)
-
-
-async def stop_if_cancelled() -> None:
-    """Raise ``JobCancelledError`` when the job running in this task was cancelled."""
-    check = _running_job.get()
-    if check is not None:
-        await check()
-
-
-# The cancellation check of the job running in this task (set by ``run_started``): the steps of its
-# handler call it before each step, however deep they are built. ``None`` outside a job.
-_running_job: ContextVar[CancelCheck | None] = ContextVar("exactdocs_running_job", default=None)
-
-
 def _credential(sent: CredentialIn | None, repository: RepositoryUrl) -> Credential | None:
     """Convert what a client sent and refuse one the repository's transport cannot carry.
 
@@ -398,24 +366,6 @@ def _credential(sent: CredentialIn | None, repository: RepositoryUrl) -> Credent
 
 
 """Branches and tags listed each; a repository with more is cut and flagged ``truncated``."""
-
-
-async def require_role(access: AccessPolicy, library: str, needed: Access) -> None:
-    """Refuse unless the caller holds the role ``needed`` on the library.
-
-    Args:
-        access: Library roles.
-        library: The library ID, any case.
-        needed: The role the action needs.
-
-    Raises:
-        UnknownLibraryError: The library is hidden from this caller.
-        LibraryAccessDeniedError: The caller's role on the library is lower.
-    """
-    if not await access.allows(library, Access.READ):
-        raise UnknownLibraryError(library)
-    if needed is not Access.READ and not await access.allows(library, needed):
-        raise LibraryAccessDeniedError(library, needed.value)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -976,207 +926,6 @@ class RunNextJobUseCase:
             return False
         await run_started(self.jobs, self.clock, self.handlers, job)
         return True
-
-
-async def run_started(
-    jobs: JobRepository, clock: Clock, handlers: Mapping[JobKind, JobHandler], job: Job
-) -> None:
-    """Run a started job's handler and store how it ended (raising only if that store fails).
-
-    The handler's steps stop it, between two of them, once someone cancelled the job: it is
-    then stored ``cancelled``, with what it had done. A handler that ended before its next step
-    boundary ends as it would have (the cancellation came too late).
-
-    Args:
-        jobs: Where jobs are stored.
-        clock: Tells the time.
-        handlers: What runs each job kind.
-        job: The started job.
-    """
-    progress = Progress(jobs=jobs, job=job)
-    handler = handlers.get(job.kind)
-    running = _running_job.set(CancelCheck(jobs=jobs, job_id=job.id))
-    try:
-        ended = await _attempt(handler, job, progress)
-    finally:
-        _running_job.reset(running)
-    now = clock.now()
-    if ended is None:
-        final = progress.job.cancelled(now)
-    elif ended.failure is None:
-        final = progress.job.succeeded(now)
-    else:
-        final = progress.job.failed(ended.failure, now, code=ended.code)
-    try:
-        await jobs.save(final)
-    except Exception:
-        log.exception("could not store the end of job %s (%s)", job.id, job.kind)
-        raise
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Ended:
-    """How a job's handler ended, when it was not cancelled."""
-
-    failure: str | None = None
-    """Why it failed, for users; ``None`` when it succeeded."""
-    code: str = UNEXPECTED_ERROR
-    """The stable code of ``failure``."""
-
-
-async def _attempt(handler: JobHandler | None, job: Job, progress: JobProgress) -> Ended | None:
-    """Run the handler; return how it ended, or ``None`` when it stopped because it was cancelled.
-
-    Args:
-        handler: What runs the job's kind; ``None`` when none is registered.
-        job: The started job.
-        progress: Where it reports.
-
-    Returns:
-        How it ended; ``None`` for a job that stopped at a step boundary, cancelled.
-    """
-    if handler is None:
-        return Ended(failure=f"no handler is registered for job kind {str(job.kind)!r}")
-    try:
-        await stop_if_cancelled()  # cancelled while it was being started
-        await handler(job, progress)
-    except JobCancelledError:
-        log.info("job %s (%s) stopped: it was cancelled", job.id, job.kind)
-        return None
-    except Exception as error:
-        log.exception("job %s (%s) failed", job.id, job.kind)
-        return Ended(failure=describe_failure(error), code=failure_code(error))
-    return Ended()
-
-
-@dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- job counters
-class Progress:
-    """Implements ``ports.driven.JobProgress``: keeps the latest job, stores it every so often.
-
-    A job over thousands of files would otherwise rewrite its row (and its problem list) for
-    each one. The first and the last report are always stored, and ``RunNextJob`` stores the end.
-    """
-
-    jobs: JobRepository
-    """Where the job is stored."""
-    job: Job
-    """The job as it is now."""
-    saved_done: int = 0
-    """``done`` when the job was last stored."""
-    reported: bool = False
-    """Whether any progress was reported yet."""
-    saved_at: float = field(default_factory=time.monotonic)
-    """When the job was last stored (``time.monotonic``)."""
-
-    async def chunking(self, *, chunked: int, reused: int) -> None:
-        """Record the chunking counts; store the job if it is due.
-
-        Args:
-            chunked: Articles cut into chunks.
-            reused: Articles whose stored chunks were reused.
-        """
-        self.job = self.job.chunking(chunked=chunked, reused=reused)
-        await self._save_if_due()
-
-    async def parsing(self, *, parsed: int, taken: int) -> None:
-        """Record the parsing counts; store the job if it is due.
-
-        Args:
-            parsed: Articles parsed.
-            taken: Articles taken as stored.
-        """
-        self.job = self.job.parsing(parsed=parsed, taken=taken)
-        await self._save_if_due()
-
-    async def report(self, *, done: int, total: int) -> None:
-        """Record the progress; the first, the last and every ``SAVE_EVERY_FILES`` are stored.
-
-        Args:
-            done: How much is done.
-            total: How much there is.
-        """
-        self.job = self.job.progressed(done=done, total=total)
-        first, self.reported = not self.reported, True
-        if first or done == total or done - self.saved_done >= SAVE_EVERY_FILES:
-            await self._save()
-        else:
-            await self._save_if_due()
-
-    async def problem(self, path: str, code: ProblemCode, reason: str) -> None:
-        """Record a problem with a file; store the job if it is due.
-
-        Args:
-            path: The file's repository path.
-            code: What kind of problem it is.
-            reason: What happened, in words for users.
-        """
-        self.job = self.job.with_problem(path, code, reason)
-        await self._save_if_due()
-
-    async def _save_if_due(self) -> None:
-        """Store the job when ``SAVE_EVERY_SECONDS`` have passed since it was last stored."""
-        if time.monotonic() - self.saved_at >= SAVE_EVERY_SECONDS:
-            await self._save()
-
-    async def _save(self) -> None:
-        """Store the job now."""
-        self.saved_done, self.saved_at = self.job.done, time.monotonic()
-        await self.jobs.save(self.job)
-
-
-def describe_failure(error: Exception) -> str:
-    """Return the text users see: a domain error says what is wrong, else only its type.
-
-    Args:
-        error: Why the job failed.
-
-    Returns:
-        The text.
-    """
-    return str(error) if isinstance(error, DomainError) else f"unexpected {type(error).__name__}"
-
-
-def failure_code(error: Exception) -> str:
-    """Return the stable code a failed job records for ``error``.
-
-    A repository that cannot be read is ``repo_unreachable``, a refused or unreadable credential
-    ``auth_failed`` (callers that sent no credential turn an auth demand into
-    ``NotAGitRepositoryError`` first, see ``read_failure``); any other domain error keeps its own
-    code (``no_articles``, ``host_key_changed``...), anything else is ``unexpected``.
-
-    Args:
-        error: Why the job failed.
-
-    Returns:
-        The code.
-    """
-    # Upstream failures, by what users can do about them; the git adapter's finer errors stay the
-    # HTTP answer of the request that met them (adding a library), a job records the coarse code.
-    match error:
-        case NotAGitRepositoryError() | RepositoryUnreachableError():
-            return SyncErrorCode.REPO_UNREACHABLE
-        case RepositoryAuthRequiredError() | CredentialsRequiredError():
-            return SyncErrorCode.AUTH_FAILED
-    return error.code if isinstance(error, DomainError) else UNEXPECTED_ERROR
-
-
-def read_failure(error: DomainError, credential: Credential | None) -> DomainError:
-    """Return what ``error`` means for a library read with ``credential``.
-
-    A server that wants a login when none was sent is hiding the repository: it was deleted or
-    made private (GitHub answers a missing repository with 401, never 404). Only when a token or
-    key was sent and refused is it a credential problem.
-
-    Args:
-        error: What reading the repository raised.
-        credential: The credential it was read with, if any.
-
-    Returns:
-        ``NotAGitRepositoryError`` for a login demand without a credential, else ``error``.
-    """
-    if credential is None and isinstance(error, RepositoryAuthRequiredError):
-        return NotAGitRepositoryError()
-    return error
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -1974,55 +1723,6 @@ class SyncLibraryUseCase:
         job = self._job(library, current, now, stamp).failed(reason, now, code=code)
         await self.jobs.add(job)
         return job
-
-
-class NoCheckpoints:
-    """The default ``Checkpoints``: every step runs, nothing survives a crash.
-
-    A cancelled job stops before its next step, as with ``StopOnCancel``.
-    """
-
-    async def step[T](self, name: str, run: Callable[[], Awaitable[T]], /) -> T:
-        """Run the step, unless the job was cancelled; nothing is recorded.
-
-        Args:
-            name: The step's name.
-            run: Runs the step.
-
-        Returns:
-            What ``run`` returned.
-        """
-        del name
-        await stop_if_cancelled()
-        return await run()
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class StopOnCancel:
-    """Implements ``ports.driven.Checkpoints``: ``inner``'s steps, the job stopping between them.
-
-    Before each step it reads whether someone cancelled the job running in this task; if so it
-    raises ``JobCancelledError`` instead of starting the step. Every step that ran is complete
-    (a version activated, a batch of vectors stored), so the job stops with nothing half done,
-    and ``RunJob`` records it ``cancelled``. Not for steps run inside another durable step (a
-    re-import within a ``reprocess``'s version step): those finish with their step.
-    """
-
-    inner: Checkpoints
-    """The durable steps (DBOS's), or steps that only run."""
-
-    async def step[T](self, name: str, run: Callable[[], Awaitable[T]], /) -> T:
-        """Run the step through ``inner``, unless the job was cancelled.
-
-        Args:
-            name: The step's name.
-            run: Runs the step.
-
-        Returns:
-            What ``run`` returned, now or on the run that completed the step.
-        """
-        await stop_if_cancelled()
-        return await self.inner.step(name, run)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -3729,138 +3429,6 @@ async def _same[T](value: T) -> T:
     return value
 
 
-def parse_batch(
-    paths: Sequence[str],
-    read: Sequence[tuple[str, str, str | ParsedArticle] | Skip],
-    found: Mapping[tuple[str, str], ParsedArticle],
-) -> tuple[list[tuple[str, str, ParsedArticle]], list[tuple[str, ProblemCode, str]]]:
-    """Parse the files read, unless an earlier import stored them; list every file's problems.
-
-    A file skipped while reading, or that cannot be parsed, is left out with a problem; an
-    article imported with notes on its front matter is listed with them, and unexpanded Markdown
-    includes are listed as markup problems. A converted (reStructuredText) file is taken as it
-    is, its notes listed as markup problems too.
-
-    Args:
-        paths: The batch's files.
-        read: Each file's ``(path, blob SHA or key, text or converted article)`` or why it was
-            skipped, in ``paths`` order.
-        found: What earlier imports stored, by ``(path, blob SHA)``.
-
-    Returns:
-        ``(path, blob SHA, article)`` of each article, and ``(path, code, reason)`` of each
-        problem.
-    """
-    loaded: list[tuple[str, str, ParsedArticle]] = []
-    problems: list[tuple[str, ProblemCode, str]] = []
-    for path, result in zip(paths, read, strict=True):
-        shown = shown_path(path)
-        if isinstance(result, Skip):
-            problems.append((shown, result.code, result.reason))
-            continue
-        _, blob_sha, text = result
-        code = ProblemCode.FRONT_MATTER
-        if isinstance(text, ParsedArticle):
-            parsed, code = text, ProblemCode.MARKUP
-        else:
-            parsed = found.get((path, blob_sha)) or _one_file(
-                shown, partial(parse_article, path, text)
-            )
-        if isinstance(parsed, Unparsable):  # the version imports without it
-            problems.append((shown, ProblemCode.UNPARSABLE, parsed.reason))
-            continue
-        loaded.append((path, blob_sha, parsed))
-        # The article is imported; the note is listed.
-        problems.extend((shown, code, note) for note in parsed.problems)
-        problems.extend(
-            (shown, ProblemCode.MARKUP, note) for note in markdown_include_problems(parsed.body)
-        )
-    return loaded, problems
-
-
-def shown_path(path: str) -> str:
-    """A path as a job lists it: a name that is not valid UTF-8 gets replacement characters.
-
-    Args:
-        path: The file's path, maybe with surrogate escapes.
-
-    Returns:
-        A printable path.
-    """
-    return path.encode(errors="replace").decode()
-
-
-def cut_articles(
-    chunker: Chunker, articles: Mapping[str, ParsedArticle]
-) -> tuple[dict[str, tuple[ArticleChunk, ...]], dict[str, str]]:
-    """Cut articles into chunks (CPU-bound: call it in a thread).
-
-    An article the chunker fails on is that file's problem, not the version's: it is left out
-    and the others are cut (#430).
-
-    Args:
-        chunker: The configured chunker.
-        articles: The articles to cut, by blob SHA.
-
-    Returns:
-        Their chunks, by blob SHA; and why each article the chunker failed on was left out.
-    """
-    chunks: dict[str, tuple[ArticleChunk, ...]] = {}
-    failed: dict[str, str] = {}
-    for sha, article in articles.items():
-        cut = _one_file(article.path, partial(_chunks_of, chunker, article))
-        if isinstance(cut, Unparsable):
-            failed[sha] = cut.reason
-        else:
-            chunks[sha] = cut
-    return chunks, failed
-
-
-def _chunks_of(chunker: Chunker, article: ParsedArticle) -> tuple[ArticleChunk, ...]:
-    """Cut one article.
-
-    Args:
-        chunker: The configured chunker.
-        article: The article.
-
-    Returns:
-        Its chunks.
-    """
-    return tuple(chunker.chunk(article))
-
-
-@dataclass(frozen=True, slots=True, kw_only=True)
-class Unparsable:
-    """Why one file could not be parsed or chunked."""
-
-    reason: str
-    """The job problem's reason: the error's type only, never the file's text."""
-
-
-def _one_file[T](path: str, work: Callable[[], T]) -> T | Unparsable:
-    """Parse or chunk one file; an error there is that file's problem, not the version's (#430).
-
-    Running out of memory is not about one file: it is raised, and fails the import.
-
-    Args:
-        path: The file's repository path, for the log.
-        work: The parse or the cut.
-
-    Returns:
-        What ``work`` returned, or why it failed.
-
-    Raises:
-        MemoryError: ``work`` ran out of memory.
-    """
-    try:
-        return work()
-    except MemoryError:
-        raise
-    except Exception as error:  # one file's problem: listed on the job, the rest is imported
-        log.warning("parsing or chunking %s failed", path, exc_info=True)
-        return Unparsable(reason=f"could not be parsed or chunked: {type(error).__name__}")
-
-
 async def _activate(
     versions: VersionPublisher,
     index: ChunkIndex,
@@ -3886,34 +3454,6 @@ async def _activate(
         await versions.activate(manifest_id)
 
 
-async def discard_shielded(
-    versions: VersionPublisher, index: ChunkIndex, library: str, manifest_id: str | None
-) -> None:
-    """Discard what a failed publish left pending; the cancellation that got here cannot stop it.
-
-    Run as a task of its own and shielded, so that the clean-up is not cut short. A failing
-    clean-up is logged, never hides the cause.
-
-    Args:
-        versions: Discards the pending manifests.
-        index: Discards the pending chunks.
-        library: The library ID.
-        manifest_id: Only this manifest's; ``None`` for all of the library's.
-    """
-
-    async def discard() -> None:
-        """Discard, logging a failure instead of raising it."""
-        try:
-            await discard_pending(versions, index, library, manifest_id)
-        except Exception:
-            log.exception("could not discard the pending import of %s", library)
-
-    cleanup = asyncio.ensure_future(discard())
-    _cleanups.add(cleanup)
-    cleanup.add_done_callback(_cleanups.discard)
-    await asyncio.shield(cleanup)
-
-
 def _full_refs(kind: RefKind, name: str) -> list[str]:
     """Name the full ref a server may be asked for instead of a bare SHA.
 
@@ -3926,55 +3466,6 @@ def _full_refs(kind: RefKind, name: str) -> list[str]:
     """
     prefix = {RefKind.TAG: "refs/tags/", RefKind.BRANCH: "refs/heads/"}.get(kind)
     return [] if prefix is None else [prefix + name]
-
-
-_cleanups: set[asyncio.Future[None]] = set()  # the loop holds tasks weakly
-
-
-@dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- fetched lazily
-class Checkout:
-    """The commit's files, fetched when a step first needs them, removed with ``stack``."""
-
-    fetch: Callable[[], AbstractAsyncContextManager[Path]]
-    """Fetches the commit's files."""
-    stack: AsyncExitStack
-    """Removes the folder when the import is done."""
-    fetched: Path | None = None
-    """The folder, once fetched."""
-
-    async def folder(self) -> Path:
-        """Fetch the commit the first time; later calls return the same folder.
-
-        Returns:
-            The folder of the checked-out files.
-        """
-        if self.fetched is None:
-            self.fetched = await self.stack.enter_async_context(self.fetch())
-        return self.fetched
-
-
-async def list_selected(gateway: GitGateway, checkout: Checkout, source: ImportSource) -> list[str]:
-    """List the selected files of the checkout, with the ones it left out (``_read`` skips them).
-
-    Args:
-        gateway: Says which files the checkout left out.
-        checkout: The commit's checkout.
-        source: The library's settings.
-
-    Returns:
-        The selected files, sorted.
-
-    Raises:
-        CheckoutUnreadableError: A folder of the checkout could not be listed.
-    """
-    # Only the walk of the checkout is `checkout_unreadable`; a fetch that fails on the disk
-    # (full, out of file handles) fails as itself.
-    folder = await checkout.folder()
-    left = [path for path in gateway.left_out(folder) if source.selection.selects(path)]
-    try:
-        return sorted([*await asyncio.to_thread(_selected_files, folder, source.selection), *left])
-    except OSError as error:
-        raise CheckoutUnreadableError from error
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -4021,119 +3512,6 @@ class DiscardInterruptedImportUseCase:
         await discard_pending(self.versions, self.index, job.library, None)
 
 
-async def discard_pending(
-    versions: VersionPublisher, index: ChunkIndex, library: str, manifest_id: str | None
-) -> None:
-    """Delete the pending chunks, then the pending manifests (the order matters, see the port).
-
-    Both are attempted whatever happens to the first; the first error is raised afterwards.
-
-    Args:
-        versions: Discards the pending manifests.
-        index: Discards the pending chunks.
-        library: The library ID.
-        manifest_id: Only this manifest's; ``None`` for all of the library's.
-    """
-    errors: list[Exception] = []
-    for discard in (index.discard, versions.discard):
-        try:
-            await discard(manifest_id=manifest_id, library=library)
-        except Exception as error:
-            log.exception("discarding pending data of %s failed", library)
-            errors.append(error)
-    if errors:
-        raise errors[0]
-
-
-def _selected_files(folder: Path, selection: PathSelection) -> list[str]:
-    """List the checked-out files the library takes, repository-relative, sorted.
-
-    A folder that cannot be listed raises, so that a version is never published without it.
-
-    Args:
-        folder: The checkout's folder.
-        selection: The library's paths.
-
-    Returns:
-        The selected files.
-    """
-
-    def fail(error: OSError) -> None:
-        """Raise a listing error (``error`` itself) instead of letting ``os.walk`` skip the folder.
-
-        Args:
-            error: Why a folder could not be listed.
-        """
-        raise error
-
-    found = []
-    # symlinked folders are listed in `dirs`, not entered
-    for root, dirs, files in os.walk(folder, onerror=fail):
-        dirs[:] = [d for d in dirs if d != ".git"]
-        for name in files:
-            path = (Path(root) / name).relative_to(folder).as_posix()
-            if selection.selects(path):
-                found.append(path)
-    return sorted(found)
-
-
-def instructions_of(paths: Sequence[str], found: Mapping[str, FetchedFile]) -> Instructions:
-    """Decode the instruction files read; a missing one is not a problem.
-
-    One that could not be read (too big, not a regular file, a link that leads nowhere usable)
-    or is not text is turned away. The text is decoded as an article's is and kept verbatim: it
-    is untrusted, and retrieval frames it as such.
-
-    Args:
-        paths: The repository paths looked for, in order.
-        found: What the reader returned for them.
-
-    Returns:
-        What was kept and what was turned away.
-    """
-    files: list[ImportedInstruction] = []
-    skipped: list[Skip] = []
-    for path in paths:
-        read = found.get(path)
-        if read is None or (read.data is None and read.problem is None):
-            continue
-        if read.data is None:
-            code = read.code or ProblemCode.UNREADABLE
-            skipped.append(Skip(code=code, reason=read.problem or "unreadable", path=path))
-            continue
-        text = decode_text(read.data)
-        if isinstance(text, Skip):
-            skipped.append(replace(text, path=path))
-        else:
-            files.append(ImportedInstruction(path=path, content=text))
-    return Instructions(files=tuple(files), skipped=tuple(skipped))
-
-
-def through_a_link(folder: Path, path: str) -> bool:
-    """Whether any directory on the way to ``path`` is a symlink (it could lead out of ``folder``).
-
-    ``read_plain`` only refuses a link as the last component. Git is run with
-    ``core.symlinks=false``, so a real checkout holds none; this keeps a checkout that does from
-    reading the host's files.
-
-    Args:
-        folder: The checkout's folder.
-        path: A repository path.
-
-    Returns:
-        True when a folder on the way is a symlink.
-    """
-    current = folder
-    for part in path.split("/")[:-1]:
-        current /= part
-        try:
-            if stat.S_ISLNK(current.lstat().st_mode):
-                return True
-        except OSError:
-            return False  # absent: the read reports it
-    return False
-
-
 def _too_large(error: FilesOverBudgetError | RepositoryTooLargeError) -> str:
     """Why an image outside the selection was not fetched: its budget, or the limit that tripped.
 
@@ -4147,53 +3525,6 @@ def _too_large(error: FilesOverBudgetError | RepositoryTooLargeError) -> str:
     if isinstance(error, FilesOverBudgetError):
         return "larger than what is left of the version's image budget"
     return f"over the fetch limit {error.setting}"
-
-
-def read_images(folder: Path, paths: Sequence[str], budget: ImageBudget) -> list[str]:
-    """Read the images that exist in ``folder`` into ``budget``; return the paths it lacks.
-
-    A file that is not a plain file, too big, not an allowed image by its content, or over the
-    version's budget is turned away (``budget.skipped``) and the rest goes on. Content is
-    hashed with git's blob rule, like articles.
-
-    Args:
-        folder: The checkout's folder.
-        paths: The image paths wanted.
-        budget: What the images may still take; filled in place.
-
-    Returns:
-        The paths the folder lacks.
-    """
-    absent: list[str] = []
-    for path in paths:
-        try:
-            if through_a_link(folder, path):
-                budget.skipped.append(
-                    Skip(code=ProblemCode.NOT_A_FILE, reason="not a regular file", path=path)
-                )
-                continue
-            data = read_plain(folder / path, budget.per_image)
-        except FileNotFoundError, NotADirectoryError:
-            absent.append(path)
-            continue
-        except OSError:
-            budget.skipped.append(Skip(code=ProblemCode.UNREADABLE, reason="unreadable", path=path))
-            continue
-        if isinstance(data, Skip):
-            budget.skipped.append(replace(data, path=path))
-        elif (kind := sniff_image(data)) is None:
-            reason = "not a PNG, JPEG, GIF, WebP or SVG image"
-            budget.skipped.append(Skip(code=ProblemCode.NOT_AN_IMAGE, reason=reason, path=path))
-        elif budget.count >= MAX_IMAGES or budget.used + len(data) > budget.total:
-            reason = "the version's image budget is used up"
-            budget.skipped.append(Skip(code=ProblemCode.IMAGE_BUDGET, reason=reason, path=path))
-        else:
-            budget.count += 1
-            budget.used += len(data)
-            budget.images.append(
-                ImportedImage(path=path, blob_sha=git_blob_sha(data), content_type=kind, data=data)
-            )
-    return absent
 
 
 def _readme(folder: Path, limit: int) -> ReadmeSummary:
@@ -4345,180 +3676,6 @@ def _markup_name(path: str) -> Literal["reStructuredText", "AsciiDoc"]:
         ``reStructuredText`` or ``AsciiDoc``.
     """
     return "reStructuredText" if is_restructuredtext(path) else "AsciiDoc"
-
-
-@dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- counts what it read
-class CheckoutFiles:
-    """Implements ``IncludedFiles`` over the checkout: the files one article's includes read.
-
-    Each file is read as an article is (a plain file, decoded the same way, at most ``limit``
-    bytes); together they may take at most ``limit`` bytes and ``MAX_INCLUDES`` files. A file
-    outside the checkout (the selected paths) is not fetched.
-    """
-
-    folder: Path
-    """The checkout's folder."""
-    limit: int
-    """The most bytes one file, and all of them together, may have."""
-    read_files: list[tuple[str, str]] = field(default_factory=list)
-    """``(path, text)`` of every file read, in order."""
-    used: int = 0
-    """Bytes read."""
-
-    def read(self, path: str) -> str | IncludeRefused:
-        """Return a file's text, or why it is not read; see the ``IncludedFiles`` port.
-
-        Args:
-            path: A repository path.
-
-        Returns:
-            The text, or the refusal.
-        """
-        refused = self._refused(path)
-        loaded = load_file(self.folder, path, self.limit) if refused is None else None
-        if isinstance(loaded, Skip):
-            refused = loaded.reason
-        elif loaded is not None and self.used + loaded[2] > self.limit:
-            refused = f"includes add up to more than {self.limit} bytes"
-        if refused is not None or not isinstance(loaded, tuple):
-            return IncludeRefused(reason=refused or "unreadable")
-        _, text, size = loaded
-        self.used += size
-        self.read_files.append((path, text))
-        return text
-
-    def _refused(self, path: str) -> str | None:
-        """Say why a file is not even looked at: too many included already, absent, a link.
-
-        Args:
-            path: A repository path.
-
-        Returns:
-            The reason, or None when it may be read.
-        """
-        if len(self.read_files) >= MAX_INCLUDES:
-            return f"more than {MAX_INCLUDES} files included"
-        try:
-            if through_a_link(self.folder, path):
-                return "not a regular file"
-            if not (self.folder / path).is_file():
-                return "not among the imported files"
-        except OSError:
-            return "unreadable"
-        return None
-
-
-def load_file(folder: Path, path: str, limit: int) -> tuple[str, str, int] | Skip:
-    """Read and decode one file, or say why it is skipped.
-
-    Returns the blob SHA, the text and the byte size. A file over ``limit`` bytes is not read
-    at all. Anything that is not a plain file (a symlink could point outside the checkout) or not
-    readable is skipped, as is text that no supported encoding decodes.
-    The blob SHA is hashed from the checked-out bytes, which equals git's because the
-    ``GitGateway`` must check files out verbatim (no eol or filter conversion).
-    Chunk sets are reused by blob SHA, so changing ``decode_text`` leaves already-imported blobs
-    with their old text until they change; a UTF-8 BOM is stripped now (``utf-8-sig``), so
-    blobs imported before that may still carry U+FEFF in their chunks.
-
-    Args:
-        folder: The checkout's folder.
-        path: The file's repository path.
-        limit: The most bytes it may have.
-
-    Returns:
-        The blob SHA, the text and the byte size, or why it is skipped.
-    """
-    try:
-        path.encode()
-    except UnicodeEncodeError:
-        return Skip(code=ProblemCode.BAD_FILE_NAME, reason="file name is not valid UTF-8")
-    try:
-        data = read_plain(folder / path, limit)
-    except OSError:
-        return Skip(code=ProblemCode.UNREADABLE, reason="unreadable")
-    if isinstance(data, Skip):
-        return data
-    text = decode_text(data)
-    if isinstance(text, Skip):
-        return text
-    return git_blob_sha(data), text, len(data)
-
-
-def decode_text(data: bytes) -> str | Skip:
-    """UTF-8, else UTF-16/32 announced by a BOM, else Windows-1252; NUL bytes mean binary.
-
-    Windows-1252 stands in for Latin-1 (it is a superset where text lives); bytes it leaves
-    undefined, or more than 2% control characters, make the file undecodable. Not detected:
-    UTF-16/32 without a BOM (reported as binary, or imported as mojibake when it has no NULs),
-    and other legacy charsets (CJK, Cyrillic) that happen to pass as Windows-1252. A real
-    charset detector is not worth a dependency.
-
-    Args:
-        data: The file's bytes.
-
-    Returns:
-        The text, or why it is skipped.
-    """
-    for bom, codec in _BOMS:
-        if data.startswith(bom):
-            try:
-                return data.decode(codec)
-            except UnicodeDecodeError:
-                return Skip(code=ProblemCode.UNDECODABLE, reason=_NOT_TEXT)
-    if b"\0" in data:
-        return Skip(code=ProblemCode.BINARY, reason="binary file")
-    with suppress(UnicodeDecodeError):
-        return data.decode("utf-8-sig")
-    with suppress(UnicodeDecodeError):
-        text = data.decode("cp1252")
-        controls = sum(c < " " and c not in "\t\n\r\f" for c in text)
-        if controls <= len(text) * MAX_CONTROL_RATIO:
-            return text
-    return Skip(code=ProblemCode.UNDECODABLE, reason=_NOT_TEXT)
-
-
-def read_plain(file: Path, limit: int) -> bytes | Skip:
-    """Return the bytes of a plain file of up to ``limit`` bytes, else why it is skipped.
-
-    Args:
-        file: The file.
-        limit: The most bytes it may have.
-
-    Returns:
-        Its bytes, or why it is skipped.
-    """
-    too_big = Skip(code=ProblemCode.TOO_LARGE, reason=f"larger than {limit} bytes")
-    not_a_file = Skip(code=ProblemCode.NOT_A_FILE, reason="not a regular file")
-    info = file.lstat()
-    if not stat.S_ISREG(info.st_mode):
-        return not_a_file
-    if info.st_size > limit:
-        return too_big
-    with _open_plain(file) as handle:
-        if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):  # swapped since lstat
-            return not_a_file
-        data = handle.read(limit + 1)
-    return data if len(data) <= limit else too_big
-
-
-@contextmanager
-def _open_plain(file: Path) -> Generator[BinaryIO]:
-    """Open for reading without following a symlink; the descriptor is always closed.
-
-    Args:
-        file: The file.
-
-    Yields:
-        The binary file object.
-    """
-    fd = os.open(file, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
-    try:
-        handle = os.fdopen(fd, "rb")
-    except BaseException:
-        os.close(fd)
-        raise
-    with handle:
-        yield handle
 
 
 async def _refuse_while_importing(jobs: JobRepository, library: str, version: str | None) -> None:
@@ -5929,30 +5086,6 @@ class ReceiveWebhookUseCase:
                 continue  # a push of this ref already waits: it lists the remote when it runs
             job_ids.append(job.id)
         return WebhookReceipt(status="queued", job_ids=job_ids)
-
-
-async def forget_shielded(deliveries: WebhookDeliveries, delivery: WebhookDelivery) -> None:
-    """Forget a delivery nothing was queued for; the cancellation that got here cannot stop it.
-
-    Run as a task of its own and shielded, as ``discard_shielded`` is. A failure is logged,
-    never hides the cause.
-
-    Args:
-        deliveries: The deliveries accepted lately.
-        delivery: The delivery to forget.
-    """
-
-    async def forget() -> None:
-        """Forget, logging a failure instead of raising it."""
-        try:
-            await deliveries.forget(delivery)
-        except Exception:
-            log.exception("could not forget the webhook delivery %s", delivery.delivery_id)
-
-    cleanup = asyncio.ensure_future(forget())
-    _cleanups.add(cleanup)
-    cleanup.add_done_callback(_cleanups.discard)
-    await asyncio.shield(cleanup)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

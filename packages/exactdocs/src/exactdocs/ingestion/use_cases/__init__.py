@@ -1,6 +1,7 @@
 """Ingestion use cases. Each one satisfies a driving port structurally, without inheriting it."""
 
 from exactdocs.ingestion.use_cases._imports import Skip
+from exactdocs.ingestion.use_cases._jobs import StopOnCancel
 from exactdocs.ingestion.use_cases._unsplit import (
     AddLibraryUseCase,
     AddVersionUseCase,
@@ -45,7 +46,6 @@ from exactdocs.ingestion.use_cases._unsplit import (
     SetAutoSyncUseCase,
     SetWebhookUseCase,
     SourcesReader,
-    StopOnCancel,
     SubmitQueuedJobsUseCase,
     SwitchScheduleUseCase,
     SyncLibraryUseCase,
