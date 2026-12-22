@@ -341,13 +341,13 @@ def guidance_capabilities(guidance: GuidanceFiles) -> list[AbstractCapability[ob
 
     Returns:
         RepoContext (nested notes on the user channel; the root's file as system instructions
-        only for a trusted library, no inventory tool) and ``Traversals``.
+        only for a trusted library; no inventory tool, the default) and ``Traversals``.
     """
     return [
         RepoContext(
             filenames=INSTRUCTION_FILE_NAMES,
             autoload_instructions=guidance.trusted,
-            expose_inventory_tool=False,
+            walk_up=None,  # /repo is the whole repository: nothing above it to look for
             nested_traversal=True,
             nested_inject="contents",
         ),

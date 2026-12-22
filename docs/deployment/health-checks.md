@@ -12,15 +12,16 @@ Docker, Kubernetes or a load balancer:
 | Path | Answers | Use it for |
 |---|---|---|
 | `/healthz` | `200` while the process runs, whatever the database does, within about 0.3 s, with the fields below | liveness: restart the process when it stops answering |
-| `/readyz` | `200 {"status": "ready"}` when the database file exists, answers within 2 s and is at this version's schema; else `503 {"status": "not_ready", "reason": ...}` | readiness: send traffic only while it is ready |
+| `/readyz` | `200 {"status": "ready", "reason": null}` when the database file exists, answers within 2 s and is at this version's schema; else `503 {"status": "not_ready", "reason": ...}` | readiness: send traffic only while it is ready |
 
 `/healthz` answers with:
 
 - `status`, `version` and `database_reachable`;
 - when the database answered in time, also `schema_revision`, `search_index_format`,
-  `reindex_required`, `search_engine` (`null` when unknown) and `vector_store_missing` (the
+  `reindex_required`, `search_engine` (`null` when unknown), `vector_store_missing` (the
   extension hybrid search needs and cannot load once an embedding model is configured,
-  `sqlite-vec` or `vector`; `null` otherwise).
+  `sqlite-vec` or `vector`; `null` otherwise), `search_backend`, `vector_backend` and
+  `index_versions_missing` ([Health](../rest-api/health.md#get-healthz) explains each).
 
 `/api/health` is an alias of `/healthz`, kept for existing clients. Neither probe creates a missing
 database file (an existing empty one gets SQLite's header and WAL files on connect). To wait for a

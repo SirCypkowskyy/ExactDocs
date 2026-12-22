@@ -108,5 +108,5 @@ chunks and 3,000 without one ([Smaller search results by default](../decisions/r
 - A chunk too large for the budget is listed as a pointer to fetch with `read_chunk`.
 - A last line says how many matching chunks were left out.
 
-[^tokens]: ../Characters divided by four undercounts CJK text and dense code. The budget must be at
+[^tokens]: Characters divided by four undercounts CJK text and dense code. The budget must be at
     least 500.

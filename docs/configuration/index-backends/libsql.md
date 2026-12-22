@@ -74,7 +74,7 @@ versions' share of the space fills the limit (twice that many, at most 2,000), k
 orders them by their exact cosine distance; when the versions are too small a share of the space
 for that (or a tag filter keeps too few of them), it compares every vector of those versions
 instead, which is exact and cheap for a version's few thousand chunks. Hybrid search fuses
-libSQL's two halves in ExactDocs (reciprocal rank fusion), as with the database.
+libSQL's two halves in ExactDocs by their scaled scores, as with the database.
 
 ## Several processes
 
