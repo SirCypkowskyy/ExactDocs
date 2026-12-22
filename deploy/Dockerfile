@@ -32,7 +32,7 @@
 # readable in the image history. Git credentials are stored by the app in /data at run time.
 
 # --- web UI: platform-independent static files, so build once on the native platform
-FROM --platform=$BUILDPLATFORM node:26-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS web
+FROM --platform=$BUILDPLATFORM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS web
 # Keep equal to "packageManager" in web/package.json (checked below).
 ARG PNPM_VERSION=12.16.1
 RUN npm install --global "pnpm@${PNPM_VERSION}"
