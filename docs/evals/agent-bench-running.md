@@ -49,6 +49,7 @@ just agent-bench run --help
 | `--thinking on\|off\|minimal\|low\|medium\|high\|xhigh\|max` | sets the agents' thinking ([below](#thinking)) |
 | `--retrieval name[:key=value,...]` | names one configuration of the `exactdocs` arm (repeat for several; [below](#retrieval-configurations)) |
 | `--projects`, `--kinds`, `--limit N` | pick the cases (`--limit`: cases per project) |
+| `--part held-out` | asks only one part of the golden set, as `just retrieval-bench` does: results are published from `held-out`, settings chosen on `tuning` ([the split](golden-set.md#the-split)); taken before the sample |
 | `--per-stratum N` (with `--seed`, default 495) | a stratified random sample of N cases per kind and project, as the golden set's review does |
 | `--concurrency` | asks several questions at once (wall time then includes contention) |
 | `--work-dir` | keeps the data directories and each server's log (`server-<configuration>.log`) |
