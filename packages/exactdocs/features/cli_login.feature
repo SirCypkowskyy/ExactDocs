@@ -42,7 +42,7 @@ Feature: The CLI is a client of the REST API
     When the user runs "exactdocs login" with the admin's username and password
     And the user runs "exactdocs logout"
     Then no config file exists
-    And the output says the token is still valid until revoked
+    And the output says the token is still valid until revoked on the Account page
 
   Scenario: An existing token can be used instead
     Given the admin is signed in to the UI

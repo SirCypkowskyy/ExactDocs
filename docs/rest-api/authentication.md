@@ -220,8 +220,8 @@ allowed sign-in. Access ends on:
 
 <figure class="xd-shot" markdown>
 
-![The account page with one API token and a ready-to-paste MCP client config that uses a token placeholder](../assets/screenshots/account-tokens-light.webp#only-light){ loading=lazy }
-![The account page with one API token and a ready-to-paste MCP client config that uses a token placeholder](../assets/screenshots/account-tokens-dark.webp#only-dark){ loading=lazy }
+![The Account page with two API tokens and a ready-to-paste MCP client config that uses a token placeholder](../assets/screenshots/connect-light.webp#only-light){ loading=lazy }
+![The Account page with two API tokens and a ready-to-paste MCP client config that uses a token placeholder](../assets/screenshots/connect-dark.webp#only-dark){ loading=lazy }
 
 <figcaption>The <strong>API tokens</strong> tab of the account page, with the MCP client config below.</figcaption>
 
