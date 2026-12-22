@@ -344,7 +344,7 @@ function AiForm({
                     <Fragment key={role}>
                       <RoleOverride
                         role={role}
-                        draft={draft}
+                        value={draft[role]}
                         providers={providers}
                         error={errors[role]}
                         onChange={(value) => edit({ [role]: value })}
@@ -483,26 +483,26 @@ function AiForm({
 
 function RoleOverride({
   role,
-  draft,
+  value,
   providers,
   error,
   onChange,
 }: {
   role: OverridableRole;
-  draft: RetrievalDraft;
+  value: RetrievalDraft[OverridableRole];
   providers: readonly AiProvider[] | undefined;
   error: string | undefined;
   onChange: (value: RetrievalDraft[OverridableRole]) => void;
 }) {
   const language = useLanguage();
   const t = retrievalMessages[language];
-  const value = draft[role];
   const label = aiLabels[language].roles[role];
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <SelectField
         id={`ai-${role}-profile`}
         label={t.profile(label)}
+        hint={role === "reranker" ? t.rerankerProfileHint : undefined}
         value={value.profile}
         // Until the profiles are read only the stored one is offered, never marked missing.
         disabled={providers === undefined}

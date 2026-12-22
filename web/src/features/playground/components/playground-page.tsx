@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { FlaskConical, Search, Sparkles } from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
 import { common, useMessages } from "@/shared/lib/i18n";
+import { modeHelp } from "@/shared/lib/retrieval-modes";
 import { usePageTitle } from "@/shared/lib/use-page-title";
 import { Button } from "@/shared/ui/button";
 import { Field } from "@/shared/ui/field";
@@ -40,12 +41,14 @@ function ModeSelect({
   agent?: string | undefined;
 }) {
   const t = useMessages(messages);
+  const help = useMessages(modeHelp);
+  const hint = value === AGENT ? undefined : help[value].benchmark;
   return (
     <SelectField
       id={id}
       label={label}
       value={value}
-      hint={agent ? t.page.agentUnavailable(agent) : undefined}
+      hint={agent ? [hint, t.page.agentUnavailable(agent)].filter(Boolean).join(" ") : hint}
       onChange={(e) => onChange(e.target.value as PlaygroundChoice)}
     >
       {PLAYGROUND_MODES.map((m) => (
