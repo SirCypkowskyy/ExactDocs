@@ -88,21 +88,27 @@ _SKIPPED = {"connection", "keep-alive", "proxy-connection", "transfer-encoding",
 _SKIPPED_BACK = _SKIPPED | {"server", "date"}
 
 
-def _store_repo(dest: Path) -> None:
+def store_repo(dest: Path) -> None:
     """A git repository of the fixture Sphinx docs: one commit, tagged v2.1.0, with a fixed SHA."""
     shutil.copytree(FIXTURES / "sphinx-docs" / "doc", dest / "doc")
     fixture_repo.git("init", "-q", "-b", "main", "--template=", str(dest))
     fixture_repo.git("config", "uploadpack.allowFilter", "true", cwd=dest)
     fixture_repo.git("config", "uploadpack.allowAnySHA1InWant", "true", cwd=dest)
     fixture_repo.git("add", "-A", cwd=dest)
+    release_store(dest, "2.1.0")
+
+
+def release_store(repo: Path, version: str) -> None:
+    """Commit what is staged in the Acme Store repository and tag it, with a fixed SHA."""
     who = {"NAME": "Fixture Author", "EMAIL": "fixture@exactdocs.invalid", "DATE": STORE_DATE}
     stamps = {
         f"GIT_{role}_{key}": value for role in ("AUTHOR", "COMMITTER") for key, value in who.items()
     }
+    message = f"docs: Acme Store {version}"
     fixture_repo.git(
-        "commit", "-q", "--no-verify", "-m", "docs: Acme Store 2.1.0", cwd=dest, **stamps
+        "commit", "-q", "--no-verify", "--allow-empty", "-m", message, cwd=repo, **stamps
     )
-    fixture_repo.git("tag", "v2.1.0", cwd=dest)
+    fixture_repo.git("tag", f"v{version}", cwd=repo)
 
 
 def _body(request: http.server.BaseHTTPRequestHandler) -> bytes:
@@ -256,6 +262,26 @@ grant = "instance_admin"
     }
 
 
+@contextlib.contextmanager
+def stage(tmp: Path) -> Generator[tuple[dict[str, str], fake_oidc.FakeIssuer]]:
+    """Serve the repositories in `tmp`/git and the stand-ins, and proxy the fictional hosts.
+
+    Yields:
+        The environment of a server that sees them, and the identity provider.
+    """
+    with (
+        fixture_repo.serve_copy(tmp / "git", token=None) as git,
+        fake_llm.gateway(by_terms=True) as gateway,
+        _issuer() as issuer,
+    ):
+        routes = {
+            GIT_HOST: ("127.0.0.1", urlsplit(git.url).port or 80),
+            MODELS_HOST: ("127.0.0.1", urlsplit(gateway.url).port or 80),
+        }
+        with _serving(_proxy(routes)) as proxy_port:
+            yield _server_env(tmp, f"http://127.0.0.1:{proxy_port}", issuer.issuer), issuer
+
+
 def _until(what: str, done: Callable[[], bool]) -> None:
     """Poll `done()` every quarter of a second, for at most two and a half minutes."""
     for _ in range(600):
@@ -399,23 +425,15 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="exactdocs-screenshots-") as name:
         tmp = Path(name)
         fixture_repo.build(tmp / "git/acme/payments")
-        _store_repo(tmp / "git/acme/store")
+        store_repo(tmp / "git/acme/store")
         with (
-            fixture_repo.serve_copy(tmp / "git", token=None) as git,
-            fake_llm.gateway(by_terms=True) as gateway,
-            _issuer() as issuer,
+            stage(tmp) as (server_env, issuer),
+            run.exactdocs(run.server_command(), tmp / "data", server_env) as url,
         ):
-            routes = {
-                GIT_HOST: ("127.0.0.1", urlsplit(git.url).port or 80),
-                MODELS_HOST: ("127.0.0.1", urlsplit(gateway.url).port or 80),
-            }
-            with _serving(_proxy(routes)) as proxy_port:
-                server_env = _server_env(tmp, f"http://127.0.0.1:{proxy_port}", issuer.issuer)
-                with run.exactdocs(run.server_command(), tmp / "data", server_env) as url:
-                    env = {**os.environ, "EXACTDOCS_URL": url, **seed(url, SHOTS, issuer)}
-                    args = ["--config", "screenshots.config.ts", *sys.argv[1:]]
-                    if code := run.playwright(args, env):
-                        return code
+            env = {**os.environ, "EXACTDOCS_URL": url, **seed(url, SHOTS, issuer)}
+            args = ["--config", "screenshots.config.ts", *sys.argv[1:]]
+            if code := run.playwright(args, env):
+                return code
     OUT.mkdir(parents=True, exist_ok=True)
     for path in to_webp(SHOTS, OUT):
         print(f"{path.relative_to(ROOT)}  {path.stat().st_size // 1024} KiB")  # ruff: ignore[print]
