@@ -92,22 +92,28 @@ RUN uv export --frozen --no-emit-workspace --no-dev --package exactdocs \
 # The virtualenv's third-party packages, one stage per variant, each on top of the smaller one:
 # uv skips what is installed already, so [ai] adds only its own packages.
 # Each also deletes files its wheels ship that nothing runs, to stay inside the size budgets
-# (docs/releasing/images.md): psycopg-binary's Cython-generated C sources (7.4 MB) and
-# google-genai's own test suite (4.1 MB).
+# (docs/releasing/images.md): psycopg-binary's Cython-generated C sources (7.4 MB), the test
+# suites of google-genai (4.1 MB) and four others (2 MB), and the READMEs and coding-agent skills
+# of pydantic-ai and its harness (3.4 MB).
 FROM builder AS deps
 COPY --from=export /requirements.txt /tmp/requirements.txt
 RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     uv venv /app/.venv \
     && VIRTUAL_ENV=/app/.venv uv pip install --no-deps -r /tmp/requirements.txt \
       --python-platform "$(cat /tmp/python-platform)" \
-    && find /app/.venv/lib/python3.14/site-packages/psycopg_binary -name '*.c' -delete
+    && find /app/.venv/lib/python3.14/site-packages/psycopg_binary -name '*.c' -delete \
+    && site=/app/.venv/lib/python3.14/site-packages \
+    && rm -rf "$site/greenlet/tests" "$site/jsonschema/tests" "$site/croniter/tests"
 
 FROM deps AS deps-ai
 COPY --from=export /requirements-ai.txt /tmp/requirements-ai.txt
 RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     VIRTUAL_ENV=/app/.venv uv pip install --no-deps -r /tmp/requirements-ai.txt \
       --python-platform "$(cat /tmp/python-platform)" \
-    && rm -rf /app/.venv/lib/python3.14/site-packages/google/genai/tests
+    && site=/app/.venv/lib/python3.14/site-packages \
+    && rm -rf "$site/google/genai/tests" "$site/regex/tests" \
+      "$site/pydantic_ai/.agents" "$site/pydantic_ai_harness/.agents" \
+    && find "$site/pydantic_ai" "$site/pydantic_ai_harness" -name README.md -delete
 
 FROM deps-ai AS deps-local
 COPY --from=export /requirements-ai-local.txt /tmp/requirements-ai-local.txt
