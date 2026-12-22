@@ -79,7 +79,7 @@ On the golden set's held-out part (133 answerable questions), over BM25's first 
 | `ms-marco-MiniLM-L-6-v2` | sentence-transformers (#735) | 76.7% (p 0.076) | 94.0% | 0.841 | 0.16 / 0.18 s, GPU |
 | `gte-reranker-modernbert-base` | sentence-transformers (#735) | 83.5% (p 0.002) | 97.0% (p 0.031) | 0.894 | 1.7 / 2.2 s, GPU |
 | `gte-reranker-modernbert-base` | ExactDocs, `local:` | 83.5% (p 0.002) | 97.0% (p 0.031) | 0.894 | 19.3 / 25.2 s, CPU |
-| `gte-reranker-modernbert-base-int8` | ExactDocs, `local:` | 80.5% (p 0.017) | 95.5% (p 0.29) | 0.871 | 10.4 / 13.8 s, CPU |
+| `gte-reranker-modernbert-base-int8` | ExactDocs, `local:`, fastembed 0.10.0 | 83.5% (p < 0.001) | 96.2% (p 0.13) | 0.893 | 10.4 / 13.8 s, CPU, fastembed 0.9.1 |
 
 The GPU is an Apple M1 Pro's (MPS); the CPU runs are ExactDocs' own search
 (`just retrieval-bench --configs bm25+ce --chunkings default --part held-out
@@ -87,6 +87,15 @@ The GPU is an Apple M1 Pro's (MPS); the CPU runs are ExactDocs' own search
 timeout raised to 30 s; no search timed out. ExactDocs' own search with the full model gives the
 same recall@1, recall@5, MRR and nDCG@10 as the measurement outside it, and about the same tokens
 before the answer (1,340 against 1,342).
+
+The `local:` runs above used fastembed 0.9.1, except the 8-bit model's recall and MRR, measured
+again with 0.10.0 (22 December 2026, 4 threads, a 60 s timeout that no search reached). With 0.9.1
+that row was 80.5%, 95.5% and 0.871. The 8-bit model's score for a candidate depends on the others
+in its batch, and 0.10.0 batches candidates of similar length together. Scored with both versions,
+the same candidates gave another first result for 29 of the 133 questions, but no significant
+difference: recall@1 +3.0 points (-2.3 to +8.3, p 0.27), the same recall@5 and MRR +0.02 (p 0.26).
+The full model's scores change by about 0.000001 between the versions, and its order did not change
+on the 32 texts tried. Every CPU time on this page is from 0.9.1.
 
 Over the BM25 shipped since #800, `gte-reranker-modernbert-base` puts 97.7% of these answers in
 the first five against 94.0% (+3.8, p 0.031), and 83.5% first against 78.2% (+5.3, p 0.17). This

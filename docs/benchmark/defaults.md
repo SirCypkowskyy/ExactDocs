@@ -126,7 +126,9 @@ Keep **BM25 at `default`**.
   because the model had scored only the chunks the old BM25 returned ([Rerankers, the query and
   result size](retrieval/variants.md)).
     - ExactDocs runs it in process as `local:Alibaba-NLP/gte-reranker-modernbert-base`; its own
-      search reaches the same 83.5% and 97.0%. The 8-bit `-int8` reaches 80.5% (+10.5, p 0.017) and 95.5%.
+      search reaches the same 83.5% and 97.0%. The 8-bit `-int8` reaches 83.5%
+      (+13.5, p < 0.001) and 96.2% with fastembed 0.10.0 (80.5% and 95.5% with 0.9.1, not a
+      significant difference).
     - It is slow on a CPU: 19.3 s per search (p50) for the full model and 10.4 s for the 8-bit one
       on an M1 Pro's CPU, 21.6 s and 8.4 s on 2 Grace cores, where MiniLM takes 2.5 s
       ([Which cross-encoder](../search/reranking.md#which-cross-encoder)). On a small CPU the
