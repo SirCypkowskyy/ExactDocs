@@ -1,5 +1,5 @@
-// Renders videos and their captions into out/, for YouTube: `just videos [video...]`. A single
-// scene is `setup-1`. `--draft` is 1080p instead of 4K, `--no-music` leaves out the music bed.
+// Renders videos and their captions into out/, for YouTube: `just videos [video...]`, all of
+// them without a name. `--draft` is 1080p instead of 4K, `--no-music` leaves out the music bed.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { serializeSrt } from "@remotion/captions";
@@ -13,19 +13,17 @@ const MAX_PEAK = -1; // dBTP
 
 const flags = process.argv.slice(2).filter((arg) => arg.startsWith("--"));
 const asked = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
-// shortcut: these have all their scenes in the new look; add each video here when it has them
-const ids = asked.length ? asked : ["setup", "add-library"];
+const ids = asked.length ? asked : videos.map(({ id }) => id);
 
 process.chdir(import.meta.dirname);
 mkdirSync("out", { recursive: true });
 const made = JSON.parse(readFileSync("public/voice/lines.json", "utf-8"));
 for (const id of ids) {
-  const number = videos.findIndex((video) => id === video.id || id.startsWith(`${video.id}-`)) + 1;
+  const number = videos.findIndex((video) => id === video.id) + 1;
   const video = videos[number - 1];
   if (!video) throw new Error(`no such video: ${id}`);
   for (const [i, scene] of video.scenes.entries()) {
     const line = `${video.id}-${i + 1}`;
-    if (id !== video.id && id !== line) continue;
     const file = `public/voice/${line}.mp3`;
     if (!existsSync(file) || made[line] !== lineOf(scene, voice).made) {
       throw new Error(`${line} is not spoken, or was edited since: run \`pnpm voice\``);
@@ -45,10 +43,8 @@ for (const id of ids) {
   const audio = ["-af", LOUDNESS, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"];
   execFileSync("ffmpeg", ["-v", "error", "-y", "-i", quiet, "-c:v", "copy", ...audio, `${name}.mp4`]);
   rmSync(quiet);
-  if (id === video.id) {
-    const lines = sentences(video).map((sentence) => [sentence]);
-    writeFileSync(`out/${number}-${id}.srt`, serializeSrt({ lines }));
-  }
+  const lines = sentences(video).map((sentence) => [sentence]);
+  writeFileSync(`out/${number}-${id}.srt`, serializeSrt({ lines }));
 
   const measure = ["-hide_banner", "-nostats", "-i", `${name}.mp4`, "-af", "ebur128=peak=true"];
   const report = spawnSync("ffmpeg", [...measure, "-f", "null", "-"], { encoding: "utf-8" }).stderr;

@@ -5,8 +5,8 @@
 
 It uses the server, the stand-ins and the seed of `screenshots.py`, with a new instance for each
 video: an empty one for `setup`, one with only the admin for `add-library`, the seeded one for the
-rest. `videos.ts` then walks the scenes in Playwright and writes them to
-videos/public/recordings/, where the Remotion project (videos/) reads them.
+rest. `videos.ts` then walks the scenes in Playwright and writes them to videos/public/films/ and
+videos/public/terminals/, where the Remotion project (videos/) reads them.
 
 Acme Payments is imported from its public repository on GitHub, DEMO_REPOSITORY, which the second
 command writes from the fixture docs repository. It differs from the fixture, which the tests pin:
@@ -45,7 +45,6 @@ DEMO_COMMITS = {
 DEMO_LIBRARY = "/sircypkowskyy/acme-payments"
 """The ID ExactDocs gives it."""
 SCENES = run.ROOT / "videos/scenes.json"
-RECORDINGS = run.ROOT / "videos/public/recordings"
 GITHUB = dict.fromkeys(("no_proxy", "NO_PROXY"), "localhost,127.0.0.1,github.com,api.github.com")
 """Lets the server past the proxy of the stand-ins, to the demo repository only."""
 
@@ -123,7 +122,7 @@ def prepare(video: str, url: str, tmp: Path, issuer: screenshots.fake_oidc.FakeI
         only = {"include_paths": ["docs/"], "exclude_paths": ["docs/archive/", "docs/legacy/"]}
         if video == "team":  # as the fourth video leaves it
             screenshots.LIBRARIES["/acme/store"] = ["v2.1.0", "v2.2.0"]
-        screenshots.seed(url, tmp, issuer, DEMO_LIBRARY, DEMO_REPOSITORY, only)
+        screenshots.seed(url, tmp, issuer, DEMO_LIBRARY, DEMO_REPOSITORY, only, "VS Code")
     with httpx.Client(base_url=url, trust_env=False, timeout=60) as api:
         admin = {"username": screenshots.ADMIN, "password": screenshots.PASSWORD}
         if video == "add-library":
@@ -145,8 +144,6 @@ def record(video: str, grep: str) -> int:
     Returns:
         Playwright's exit code.
     """
-    if not grep:  # a skipped scene must not keep its old recording
-        shutil.rmtree(RECORDINGS / video, ignore_errors=True)
     with tempfile.TemporaryDirectory(prefix="exactdocs-videos-") as name:
         tmp = Path(name)
         shop = tmp / "acme-shop"  # where the terminal scenes run; it gets a token

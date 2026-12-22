@@ -367,9 +367,10 @@ def seed(
     payments: str = "/acme/payments",
     source: str = f"http://{GIT_HOST}/acme/payments.git",
     paths: dict[str, list[str]] | None = None,
+    client: str = "Claude Code",
 ) -> dict[str, str]:
     """Fill the instance with what the pictures show; Acme Payments is `payments`, from `source`,
-    with the include and exclude `paths` of an import.
+    with the include and exclude `paths` of an import. The token of `client` has been used.
 
     Returns:
         The variables screenshots.ts reads.
@@ -403,7 +404,7 @@ def seed(
             sign_in_once(url, issuer, name)
         grant = {"kind": "user", "subject": USERS[0], "role": "viewer"}
         api.put(f"/api/v1/libraries{payments}/grants", json=grant).raise_for_status()
-        token = api.post("/api/v1/tokens", json={"name": "Claude Code"}).raise_for_status().json()
+        token = api.post("/api/v1/tokens", json={"name": client}).raise_for_status().json()
         cursor = {
             "name": "Cursor",
             "library_ids": [payments],

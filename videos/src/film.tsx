@@ -3,7 +3,6 @@
 // every place a CSS pixel of the window that was filmed.
 import type { ReactNode } from "react";
 import {
-  AbsoluteFill,
   cancelRender,
   getRemotionEnvironment,
   Img,

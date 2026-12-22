@@ -1,10 +1,10 @@
-// The compositions. Each scene has its own, to work on it in Studio; `setup` is the whole video.
+// The compositions. Each scene has its own, to work on it in Studio.
 import { Composition, Folder, registerRoot } from "remotion";
 import { AddLibrary } from "./add-library.tsx";
 import { Intro, Outro } from "./bookends.tsx";
-import { Answers, Config } from "./connect-agent.tsx";
+import { ConnectAgent } from "./connect-agent.tsx";
 import { ReadSearch } from "./read-search.tsx";
-import { frames, INTRO, length, OUTRO, videoOf, videoSeconds } from "./scenes.ts";
+import { frames, INTRO, OUTRO, videoOf, videoSeconds } from "./scenes.ts";
 import { Setup } from "./setup.tsx";
 import { Team } from "./team.tsx";
 
@@ -34,6 +34,13 @@ registerRoot(() => (
       defaultProps={{ music: true }}
     />
     <Composition
+      id="connect-agent"
+      component={ConnectAgent}
+      durationInFrames={frames(videoSeconds(videoOf("connect-agent")))}
+      {...frame}
+      defaultProps={{ music: true }}
+    />
+    <Composition
       id="team"
       component={Team}
       durationInFrames={frames(videoSeconds(videoOf("team")))}
@@ -49,10 +56,6 @@ registerRoot(() => (
         {...frame}
         defaultProps={{ station: 0, x: 1690, y: 600 }}
       />
-    </Folder>
-    <Folder name="connect-agent-scenes">
-      <Composition id="connect-agent-1" component={Config} durationInFrames={length("connect-agent-1")} {...frame} />
-      <Composition id="connect-agent-8" component={Answers} durationInFrames={length("connect-agent-8")} {...frame} />
     </Folder>
   </>
 ));

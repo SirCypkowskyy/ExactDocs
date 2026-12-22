@@ -162,70 +162,54 @@
       "youtube": "",
       "scenes": [
         {
-          "callout": "This creates a token for one client and writes its config.",
           "voice": "The config tells your agent where the server is and how to sign in. We're using Claude Code here. The command asks for the password you chose during setup.",
-          "seconds": 11.4,
-          "action": 7,
+          "seconds": 12.6,
+          "voiceAt": 1.5
+        },
+        {
+          "voice": "Keep that file out of git. Anyone with the token can use it.",
+          "seconds": 6.0,
+          "voiceAt": 0.8
+        },
+        {
+          "voice": "The list shows when each token was last used. That helps you find the ones nobody needs.",
+          "seconds": 6.8,
+          "voiceAt": 0.6
+        },
+        {
+          "voice": "Models often mix up releases when they answer from memory. We ask for the file and commit too, to check the answer.",
+          "seconds": 8.6,
           "voiceAt": 1.2
         },
         {
-          "callout": "The token went into the file, so it never shows here.",
-          "voice": "Keep that file out of git. Anyone with the token can use it.",
-          "seconds": 6.5,
-          "action": 0.8
-        },
-        {
-          "callout": "Each client has its own token, so you can revoke just one.",
-          "voice": "The list shows when each token was last used. That helps you find the ones nobody needs.",
-          "seconds": 8.5,
-          "action": 1.4
-        },
-        {
-          "callout": "Ask about two versions of the same library.",
-          "voice": "Models often mix up releases when they answer from memory. We ask for the file and commit too, to check the answer.",
-          "seconds": 11.5,
-          "action": 5.3
-        },
-        {
-          "callout": "resolve-library-id turns the name into a library ID.",
           "voice": "You only need the everyday name. The agent looks up the rest.",
-          "seconds": 6.5,
-          "action": 1.2,
-          "label": true
+          "seconds": 4.7,
+          "voiceAt": 0.4
         },
         {
-          "callout": "query-docs asks v1.3.0 and v1.4.0 separately.",
           "voice": "Text from one version never shows up in the results for the other.",
-          "seconds": 6.5,
-          "action": 2.3,
-          "label": true
+          "seconds": 6.4,
+          "voiceAt": 0.9
         },
         {
-          "callout": "read_chunk adds the commit the text came from.",
           "voice": "With the commit, you can open the repository and check the text yourself.",
-          "seconds": 7,
-          "action": 2,
-          "label": true
+          "seconds": 5.7,
+          "voiceAt": 0.8
         },
         {
-          "callout": "Each version gets its own text, file and commit.",
           "voice": "The Docker tag is different, and between the two releases the file moved as well.",
-          "seconds": 7.4,
-          "action": 2.5,
-          "voiceAt": 1.0
+          "seconds": 6.6,
+          "voiceAt": 0.5
         },
         {
-          "callout": "If a version is missing, the agent can import it.",
           "voice": "You can stay in the chat while the server does the import. The tool is only there for accounts that may add libraries.",
-          "seconds": 11,
-          "action": 5.1
+          "seconds": 8.4,
+          "voiceAt": 1.2
         },
         {
-          "callout": "import_status shows when the import is done.",
           "voice": "From then on, the agent can answer questions about the new version too.",
-          "seconds": 8,
-          "action": 3.5,
-          "label": true
+          "seconds": 5.5,
+          "voiceAt": 0.5
         }
       ]
     },

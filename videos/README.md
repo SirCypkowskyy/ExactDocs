@@ -1,8 +1,9 @@
 # Walkthrough videos
 
-Five short videos show ExactDocs in use (#988). Playwright takes terminals and parts of the UI from
-the running product, and this [Remotion](https://www.remotion.dev) project puts them together with
-the headlines, the voice and the sounds. The finished videos are on YouTube. No recording, audio or
+Five short videos show ExactDocs in use (#988). Playwright films the
+pages of the running product and saves the text of real terminals, and this
+[Remotion](https://www.remotion.dev) project plays them back with the pointer, the voice, the
+captions and the sounds. The finished videos are on YouTube. No recording, audio or
 video file is committed.
 
 ```bash
@@ -14,22 +15,17 @@ just videos setup           # render it and its captions (.srt) into videos/out/
 | Where | What |
 |---|---|
 | `scenes.json` | Every scene: spoken line, length in seconds, when the line starts. Also the voice and how it says names. |
-| `words.json` | When each word is said, for the captions and the light |
-| `../e2e/videos.ts`, `../e2e/capture.ts` | What is recorded, and how |
-| `../e2e/film.ts` | Films a whole page, frame by frame |
-| `src/film.tsx`, `src/camera.ts` | Play a film over the full frame, with the camera and the pointer |
-| `src/add-library-take.tsx`, `src/add-library-cues.ts` | A sample of that, and its times and places: scenes 2 to 5 of `add-library` in one take |
+| `words.json` | When each word is said, for the captions and the cues |
+| `../e2e/videos.ts` | What is recorded |
+| `../e2e/film.ts`, `../e2e/terminal.ts` | Film a whole page, frame by frame, and run a real shell |
+| `src/<video>.tsx`, `src/<video>-cues.ts` | A video, and when each piece of its film plays and where the pointer goes |
+| `src/film.tsx`, `src/camera.ts` | Play a film over the full frame, with the pointer and the captions |
+| `src/shell.tsx`, `src/syntax.ts` | Draw a terminal, in the app's own colours for code in the dark theme |
 | `../e2e/videos.py` | The server, its data and its stand-in hosts |
-| `src/setup.tsx`, `src/add-library.tsx`, `src/connect-agent.tsx` | The scenes of a video |
-| `src/drawing.tsx`, `src/demo.ts` | Drawn data: plates, discs and tables, and the names and commits on them |
-| `src/syntax.ts` | The colours of commands, the app's own for code in the dark theme |
+| `src/drawing.tsx`, `src/demo.ts` | The two graphics, in `setup` and `add-library`, and the names and commits on them |
 | `src/bookends.tsx` | The intro and the outro of all videos |
 | `src/mole.ts` | How the mole moves in them |
 | `public/`, `out/` | Recordings, voice, sounds and rendered videos, all ignored by git |
-
-`setup` and `add-library` are finished, and so are scenes 1 and 8 of `connect-agent`. The other
-scenes still have only the full-page recordings of the first version (`public/recordings/`), and
-`callout` and `action` in `scenes.json` belong to those.
 
 ## Change a scene
 
@@ -37,22 +33,19 @@ scenes still have only the full-page recordings of the first version (`public/re
 cd videos && pnpm install && pnpm studio
 ```
 
-Studio lists the whole video, the intro, the outro and every scene. A scene in the video opens on
-its own with a double click. Headlines, and the place and time of what comes into a shot, can be
-edited there. The light and the typing follow the recording and the words, so they are code.
+Studio lists the five videos, the intro and the outro. What happens when is in the cues files:
+`film.click("menu", at(4, "leaves"))` clicks what the recorder named `menu` when Helen says "leaves"
+in scene 4. Without a new recording you can move, shorten or leave out pieces.
 
 - Scene lengths are in `scenes.json`. `pnpm check` fails if a line doesn't fit its scene with half a
   second of silence after it.
-- `said("setup-4", "terminal")` is the frame in which that word starts. Use it for whatever has to
-  happen on a word.
-- Mark new elements with `data-role`: `object`, `headline`, `text`, `caption` or `lockup`.
+- Mark new drawn elements with `data-role`: `object`, `headline`, `text`, `caption` or `lockup`.
   `src/guard.tsx` measures them in every frame. A render stops if one leaves the frame or its panel,
   if a headline or caption touches an object, or if a text is under 30 pixels.
 - The logo is `docs/assets/logo/exactdocs-lockup-dark.svg`, cut into parts in `src/lockup.ts`.
   `pnpm check` compares the two. If the logo changes, cut the new file the same way.
 
-`just videos --draft setup` renders 1080p instead of 4K, `--no-music` leaves out the music, and
-`just videos setup-1` renders one scene. In Studio, `music` is a prop of the whole video.
+`just videos --draft setup` renders 1080p instead of 4K, and `--no-music` leaves out the music. In Studio, `music` is a prop of the whole video.
 
 ## The demo repository
 
@@ -77,11 +70,10 @@ Acme Store isn't on GitHub. A stand-in host serves it during the recording.
 ## Record
 
 - Record from the tag of a release, so the videos show what people install.
-- A part of the UI is a picture at three times its size, in the dark theme, with the places of what
-  is in it. A terminal is stored as text and drawn by `src/terminal.tsx`. With each of them the
-  recorder reads the text on the page, and it stops at a token, address, host name or home folder
-  that isn't on the short list of demo names in `../e2e/frame-check.ts`, and at the user and host
-  name of the machine.
+- The recorder reads the text of every page it films and every terminal it saves. It stops at a
+  token, address, host name or home folder that isn't on the short list of demo names in
+  `../e2e/frame-check.ts`, and at the user and host name of the machine.
+- `FILM_QUICK=1` takes only the last picture of each piece, which is enough to check the steps.
 - A film (`../e2e/film.ts`) has a picture for every frame in which the page changes. The recorder
   stops the page's animations and moves them on by a frame of the video for each picture, so a slow
   machine doesn't show. The pointer isn't in the pictures. `src/film.tsx` draws it, and its places
@@ -89,28 +81,29 @@ Acme Store isn't on GitHub. A stand-in host serves it during the recording.
 - A film leaves a band of 75 pixels under the page for the captions, so they never lie on it. The
   recorder also writes down where the controls and the lines of text are. A render stops if the edge
   of the frame cuts a control while the camera rests.
-- `just videos-record` deletes the old recordings of a video first, so a skipped scene is missing
-  afterwards. With `--grep <pattern>` it records only the tests that match and keeps the rest.
+- A new film of a video replaces the old one. With `--grep <pattern>` only the tests that match run:
+  `just videos-record setup --grep films` leaves out the terminal, which needs Docker.
 - The open list of a native select box is not part of the page, so it can't be recorded. The
   pointer clicks the field and the value changes.
-- Recording needs the network. The server imports the demo repository from GitHub, and the GitHub
-  pages in `setup` and `add-library` are recorded there, signed out. The run fails if the README has
+- Recording needs the network. The server imports the demo repository from GitHub, and the pages
+  of GitHub are filmed there, signed out. The run fails if the README has
   another command than the terminal.
 - `add-library` shows the import while it runs. The demo repository is small, so the import can be
   over before the picture is taken. The run then fails and says so: start it again.
 - Scenes 1 and 2 of `setup` need Docker. The screen shows the README's command, but the shell's
   `docker` is a function that runs the same image under a name of its own, on a free port of
   127.0.0.1. The recorder removes that container and its volume, and the run fails if it can't.
-- `connect-agent` needs a free port 3000. Its scenes 4 to 10 show a real Claude Code session, on the
+- `connect-agent` needs a free port 3000. It shows a real Claude Code session, on the
   account of whoever records and at the cost of some of its limits. With `RECORD_AGENT=1` the
-  session runs first, in a temporary folder with the `.mcp.json` of scene 1, and everything it
-  writes to the terminal is stored with its times in `public/recordings/agent-session.json`. The
-  scenes then replay that file, and later runs do so without a new session.
-- The replay cuts and stretches the waiting time to fit the scenes. The text is never changed, and
-  scene 8 checks that the answer has the files, tags and commits the callouts talk about.
-- The session gets none of its owner's settings, memory, plugins or other MCP servers. The frames
-  leave out Claude Code's header, which names the plan, and a session that shows the account's email
-  address or IDs isn't kept. The file is not for sharing: it does have the header. Claude Code keeps
+  session runs during the recording, in a temporary folder with the `.mcp.json` of scene 1, and the
+  text it leaves in the terminal is stored in `public/terminals/`. Later runs keep that text, but
+  their film has another job ID on the Jobs page than the session.
+- The text of the session is never changed. `src/connect-agent-cues.ts` says when its rows appear, by
+  their numbers, so check them after a new session: the answer can have another length.
+- The session gets none of its owner's settings, memory, plugins or other MCP servers. The video
+  leaves out Claude Code's header, which names the plan, and the recording fails if the rest shows the
+  account's email address or IDs. `agent-session-whole.json` is not for sharing: it does have the
+  header. Claude Code keeps
   a project entry in `~/.claude.json` and a transcript for each session's folder.
 
 ## Voice

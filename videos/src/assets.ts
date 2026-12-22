@@ -3,7 +3,7 @@ import "@fontsource-variable/jetbrains-mono";
 import "@fontsource-variable/schibsted-grotesk";
 import { useEffect, useState } from "react";
 import { cancelRender, continueRender, delayRender, staticFile } from "remotion";
-import type { Box, Component, Line, Shot } from "./recording.ts";
+import type { Line, Shot } from "./recording.ts";
 
 export const WORDS = "'Schibsted Grotesk Variable', sans-serif";
 export const MONO = "'JetBrains Mono Variable', monospace";
@@ -36,17 +36,5 @@ function useRecorded<T>(file: string): T | undefined {
 /** The lines of a recorded terminal. */
 export const useTerminal = (name: string) => useRecorded<Line[]>(`terminals/${name}.json`);
 
-/** The components of a video by name. */
-export const useComponents = (video: string) =>
-  useRecorded<Record<string, Component>>(`components/${video}.json`);
-
 /** The pieces of a film by name. */
 export const useFilm = (name: string) => useRecorded<Record<string, Shot>>(`films/${name}.json`);
-
-/** Where a part of a component is in the frame, if the component is at `x`, `y` in this `scale`. */
-export function partOf(component: Component, part: string, x: number, y: number, scale: number): Box {
-  const box = component.parts[part];
-  if (!box) throw new Error(`${component.file} has no part ${part}`);
-  const [width, height] = [box.width * scale, box.height * scale];
-  return { x: x + box.x * scale, y: y + box.y * scale, width, height };
-}

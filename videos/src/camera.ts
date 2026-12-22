@@ -55,9 +55,11 @@ export class Timeline {
     return this.show(piece, at);
   }
   /** Typing `letters` letters; not every one of them is heard. */
-  type(piece: string, at: number, letters: number) {
+  type = (piece: string, at: number, letters: number) => this.keys(at, letters).show(piece, at);
+  /** The sound of typing `letters` letters. */
+  keys(at: number, letters: number) {
     for (let i = 0; i < letters; i += 2) this.sounds.push([`key-${((i / 2) * 3) % 8}`, at + Math.round(i * KEY * 60)]);
-    return this.show(piece, at);
+    return this;
   }
   /** The pointer gets to the target of the piece `<name>` at `at`. */
   hover(piece: string, at: number, x = 0.6, y = 0.6) {

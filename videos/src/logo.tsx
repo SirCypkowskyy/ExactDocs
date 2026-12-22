@@ -2,7 +2,6 @@
 // word. At REST with everything lit it is the file, pixel for pixel.
 import { useId } from "react";
 import { Easing, interpolate } from "remotion";
-import { falloff } from "./light.tsx";
 import { LOCKUP } from "./lockup.ts";
 import { type Paw, type Pose, REST } from "./mole.ts";
 
@@ -148,8 +147,12 @@ export function Lockup(props: { place: Place; pose?: Pose; lit?: Lit; opacity?: 
   );
 }
 
-/** The lockup in its corner, all through the scenes. */
-export const Corner = () => <Lockup place={CORNER} opacity={DIMMED} />;
+/** A round fall of light without an edge: `strength` in the middle, nothing at the rim. */
+const falloff = (strength: number) =>
+  `radial-gradient(closest-side, ${Array.from({ length: 13 }, (_, i) => {
+    const alpha = strength * Math.cos((Math.PI / 2) * (i / 12)) ** 2;
+    return `rgb(255 236 196 / ${alpha.toFixed(4)}) ${((i / 12) * 100).toFixed(1)}%`;
+  }).join(", ")})`;
 
 /** The light itself, when it is not on the mole's head: a lit station, or on its way. Around it is a
  * small pool of its light. */

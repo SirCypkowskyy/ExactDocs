@@ -1,18 +1,16 @@
-// The scenes of the walkthrough videos, in the order of videos/scenes.json, which has their
-// callouts and lengths. A test records the scenes in its title; take.ts says how.
+// Records the walkthrough videos: the films of their pages (film.ts) and the text of their terminals
+// (terminal.ts). videos/src/<video>-cues.ts says when each piece plays (videos/README.md).
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, resolve } from "node:path";
 import { type Browser, expect, type Locator, type Page, request, test } from "@playwright/test";
-import { FOLDERS } from "../videos/src/demo";
-import { type Box, STAGE } from "../videos/src/recording";
-import { boxOf, Components, saveTerminal, textIn } from "./capture";
+import { type Line, STAGE } from "../videos/src/recording";
+import { boxOf, saveLines } from "./capture";
 import { Film } from "./film";
 import { signIn } from "./helpers";
 import { env, serverUrl, stable, stableContext } from "./stable";
-import { checkText, Take } from "./take";
-import { Replay, type Session, Terminal } from "./terminal";
+import { Terminal } from "./terminal";
 
 const USER = env("SHOTS_USER");
 const PASSWORD = env("SHOTS_PASSWORD");
@@ -24,17 +22,6 @@ const SHOP = env("SHOP_FOLDER"); // videos.py removes it, and the token in it, a
 
 test.beforeEach(({ context }) => stableContext(context, true));
 test.afterEach(() => Terminal.closeAll());
-
-/** Opens a menu of the top bar, which opens under the pointer, and clicks one of its links. */
-async function menu(take: Take, name: string, item: RegExp) {
-  await take.move(take.page.getByRole("button", { name, exact: true }));
-  const link = take.page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: item });
-  await link.waitFor();
-  await take.settle();
-  await take.click(link);
-}
-
-// The new videos: components and terminal text, which videos/src composes (videos/README.md).
 
 /** The command of the README, which the terminal gets too, a flag in each line. */
 const RUN = "docker run -d --name exactdocs -p 3000:3000 -v exactdocs-data:/data ghcr.io/sircypkowskyy/exactdocs:latest";
@@ -51,7 +38,7 @@ test("setup 1-2: a container, and a new one for its volume", async ({ page }) =>
   const rm = `command docker rm -f ${name} | sed s/${name}/exactdocs/`; // it prints the name
   const both = `docker() { if [ "$1" = run ]; then ${run}; else ${rm}; fi; }`;
   try {
-    const terminal = await Terminal.open(new Take(page, "setup"), SHOP, `${both}; export -f docker`, 0, 66);
+    const terminal = await Terminal.open(page, SHOP, `${both}; export -f docker`, 66);
     await terminal.say(`${RUN.replace(/ (?=--name|-p|-v|ghcr)/g, " \\\n  ")}\n`, 0.02);
     await terminal.line(/^[0-9a-f]{64}/).waitFor();
     await terminal.say("docker rm -f exactdocs\n", 0.02);
@@ -59,7 +46,7 @@ test("setup 1-2: a container, and a new one for its volume", async ({ page }) =>
     await terminal.say("\x1b[A\x1b[A"); // the first command again, as the shell remembers it
     await terminal.say("\r");
     await expect.poll(async () => (await terminal.text()).match(/^[0-9a-f]{64}$/gm)?.length).toBe(2);
-    await saveTerminal("docker-run", terminal);
+    saveLines("docker-run", await terminal.lines());
   } finally {
     Terminal.closeAll();
     const removed = docker("rm", "-f", name) && docker("volume", "rm", "-f", name);
@@ -68,42 +55,13 @@ test("setup 1-2: a container, and a new one for its volume", async ({ page }) =>
 });
 
 const REPOSITORY = GIT.replace("https://github.com/", "");
+const OLDER = "4c950dc86f0e80ed3d214a8aa73ff650339ff961"; // v1.3.0
 
-test("connect-agent 1-2: a token for one client", async ({ page }) => {
-  // The checkout's own command, under the name it has once it is installed.
-  const uvx = `uvx() { shift; uv run --quiet --project '${resolve("..")}' exactdocs "$@"; }`;
-  const take = new Take(page, "connect-agent");
-  const terminal = await Terminal.open(take, SHOP, `${uvx}; export -f uvx`);
-  await terminal.say(
-    "uvx exactdocs config \\\n  --client claude \\\n  --url http://localhost:3000 \\\n  --username maya \\\n  --new-token > .mcp.json\n",
-    0.02,
-  );
-  await terminal.line("Password:").waitFor();
-  await terminal.say(`${PASSWORD}\n`);
-  await terminal.line("created token").waitFor();
-  await saveTerminal("agent-config", terminal);
-});
-
-test("connect-agent 3: the token on the Account page", async ({ page }) => {
-  await signIn(page, USER, PASSWORD);
-  await page.goto("/account");
-  const token = page.getByText("mcp-claude", { exact: true });
-  await token.waitFor();
-  const take = new Take(page, "connect-agent");
-  await take.scene(3, async () => {
-    take.pointerAt(1100, 640);
-    await take.scroll(token);
-    take.say();
-    await take.move(token);
-    await take.point(token);
-  });
-});
-
-const HEADER = 4; // rows of Claude Code's header, which names the plan and the folder
-const SESSION = "../videos/public/recordings/agent-session.json";
+const COLUMNS = 84; // of the agent's terminal
+const SESSION = "../videos/public/terminals/agent-session-whole.json";
 
 /** Asks a real Claude Code both questions, with nothing of its owner's setup but the login. */
-async function ask(take: Take): Promise<Session> {
+async function ask(page: Page): Promise<Line[]> {
   const tools = (names: string) => names.split(" ").map((name) => `mcp__exactdocs__${name}`).join();
   const allowed = tools("resolve-library-id query-docs read_chunk add_docs import_status");
   const others = tools(
@@ -118,86 +76,40 @@ async function ask(take: Take): Promise<Session> {
     "CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1",
     "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false",
   ];
-  const settings = `'{"theme": "light", "spinnerTipsEnabled": false}'`;
-  const terminal = await Terminal.open(take, SHOP, `export ${quiet.join(" ")}`, HEADER);
+  const settings = `'{"theme": "dark", "spinnerTipsEnabled": false}'`;
+  const terminal = await Terminal.open(page, SHOP, `export ${quiet.join(" ")}`, COLUMNS);
   await terminal.say(
     `clear; claude --model claude-opus-5-6 --permission-mode manual --no-chrome --verbose --tools "" --disable-slash-commands --setting-sources project --settings ${settings} --strict-mcp-config --mcp-config .mcp.json --allowedTools ${allowed} --disallowedTools ${others}\r`,
   );
   if (await terminal.line("trust this folder").count()) {
     await terminal.say("\x1b[B"); // it is new, and has only our .mcp.json
-    await terminal.line(/❯ Yes, I trust/).waitFor({ state: "attached" });
+    await terminal.line(/❯ Yes, I trust/).waitFor();
     await terminal.say("\r");
   }
   for (const question of [
     "How do I start the Acme Payments sandbox with Docker in v1.3.0, and in v1.4.0? Give the file and commit for each.",
     "Add v2.2.0 of /acme/store and tell me when it is imported.",
   ]) {
-    terminal.next();
     await terminal.say(question, 0.045);
-    terminal.next();
     await terminal.say("\r");
   }
-  const config = JSON.parse(readFileSync(`${homedir()}/.claude.json`, "utf-8"));
-  const text = (await terminal.text()).replace(/\s/g, "").toLowerCase();
-  const account = Object.values(config.oauthAccount ?? {}).filter((v) => typeof v === "string");
+  const lines = await terminal.lines();
+  Terminal.closeAll();
+  return lines;
+}
+
+/** The session without what is above its first question, Claude Code's header, which names the plan
+ * and the folder. The command that starts it is there without the flags that keep the owner's setup out. */
+function asked(lines: Line[]): Line[] {
+  const own = lines.slice(lines.findIndex(({ text }) => /^❯ How do I/.test(text)));
+  const text = own.map((line) => line.text).join("").replace(/\s/g, "").toLowerCase();
+  const { oauthAccount } = JSON.parse(readFileSync(`${homedir()}/.claude.json`, "utf-8"));
+  const account = Object.values(oauthAccount ?? {}).filter((v) => typeof v === "string");
   if (account.some((v) => v.length > 7 && text.includes(v.replace(/\s/g, "").toLowerCase()))) {
     throw new Error("the session shows something of the account it ran on");
   }
-  Terminal.closeAll();
-  return terminal.session;
+  return [{ text: "$ claude" }, { text: "" }, ...own.map((line) => ({ ...line, text: line.text.trimEnd() }))];
 }
-
-// The session runs first, and the scenes replay it. It needs Claude Code signed in on this machine
-// and spends its owner's usage, so it runs only when asked for. Uses the .mcp.json of scene 1.
-test("connect-agent 4-10: the agent's session", async ({ page }) => {
-  const take = new Take(page, "connect-agent");
-  if (process.env.RECORD_AGENT) writeFileSync(SESSION, JSON.stringify(await ask(take)));
-  test.skip(!existsSync(SESSION), "there is no session: set RECORD_AGENT=1 (videos/README.md)");
-  const session = await Replay.open(take, JSON.parse(readFileSync(SESSION, "utf-8")), HEADER);
-  await take.scene(4, async () => {
-    await session.play(5.3);
-    await take.point(session.line(/^❯\sHow do I/));
-  });
-  await take.scene(5, async () => {
-    await session.play(1.2, /Versions: /);
-    take.say();
-    await take.point(await session.part(/library ID: \/sircypkowskyy\/acme-payments/), "right");
-  });
-  await take.scene(6, async () => {
-    await session.play(2.3, /payments\/v1\.4\.0"/);
-    take.say();
-    await take.point(session.line('payments/v1.4.0"'));
-  });
-  await take.scene(7, async () => {
-    await session.play(1.5, /"commit_sha"/);
-    await session.scrollTo('"commit_sha"', 7); // the result is longer than the screen
-    take.say();
-    await take.point(await session.part(/"commit_sha": \S+/), "right");
-  });
-  await take.scene(8, async () => {
-    await session.play(2);
-    const text = await session.text();
-    const commits = [...text.matchAll(/"commit_sha":\s*"(\w{7})/g)].map(([, commit]) => commit);
-    const answer = text.slice(text.lastIndexOf("\n⏺"));
-    const facts = ["payments:1.3", "payments:1.4", "guide/setup.md", "guide/install.md"];
-    expect(new Set(commits).size).toBe(2);
-    for (const fact of [...facts, ...commits]) expect(answer).toContain(fact);
-    await session.scrollTo("⏺");
-    take.say();
-    await take.point(await session.part(/Commit: \w+/), "right");
-  });
-  await take.scene(9, async () => {
-    await session.play(2.9);
-    await session.play(2.2, /queued/);
-    await take.point(session.line("queued"));
-  });
-  await take.scene(10, async () => {
-    await session.play(3.5);
-    take.say();
-    await take.point(session.line("succeeded:"), "above");
-  });
-  await saveTerminal("agent-session", session, HEADER);
-});
 
 const GITHUB = { width: 1024, height: 536 }; // STAGE's shape, and as wide as a file's page needs
 
@@ -259,8 +171,35 @@ async function replayed(page: Page) {
   };
 }
 
+/** A menu gives the focus back to its button, which then has a ring and a tooltip. */
+const blur = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement).blur());
+
+/** Hides the columns that the table of the page has no room for in this window. */
+const hide = (page: Page, ...columns: string[]) => async () => {
+  await page.getByRole("button", { name: "Columns" }).click();
+  for (const column of columns) await page.getByRole("menuitemcheckbox", { name: column }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await blur(page);
+};
+
+/** Asks for v2.2.0 of Acme Store as an agent does, over MCP. */
+async function add(token: string) {
+  const mcp = await request.newContext({
+    baseURL: env("EXACTDOCS_URL"),
+    extraHTTPHeaders: { authorization: `Bearer ${token}`, accept: "application/json, text/event-stream" },
+  });
+  const call = (id: number, method: string, params: object) =>
+    mcp.post("/mcp", { data: { jsonrpc: "2.0", id, method, params } });
+  const clientInfo = { name: "recorder", version: "1" };
+  await call(1, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo });
+  const params = { name: "add_docs", arguments: { source: "/acme/store", ref: "v2.2.0" } };
+  const answer = await call(2, "tools/call", params);
+  if (!(await answer.text()).includes("queued")) throw new Error("the import is not queued");
+}
+
 test.describe("films", () => {
-  test.use({ deviceScaleFactor: 3, colorScheme: "dark", viewport: STAGE });
+  test.use({ deviceScaleFactor: 3, colorScheme: "dark" });
 
   test("setup 1-6: from the README to the first visit", async ({ browser, page }) => {
     const hub = await visit(browser, "SirCypkowskyy/ExactDocs/blob/main/README.md#quick-start", { width: 1040, height: 544 });
@@ -451,6 +390,79 @@ test.describe("films", () => {
     await film.scroll("ranks", (await boxOf(first)).y - 200, 0.8, { target: first });
   });
 
+  test("connect-agent 1-10: a client with a token of its own", async ({ page, browser }) => {
+    test.setTimeout(20 * 60_000);
+    await signIn(page, USER, PASSWORD);
+    const film = new Film(page, "connect-agent");
+    const main = page.getByRole("navigation", { name: "Main" });
+    await page.getByRole("link", { name: "Acme Payments", exact: true }).waitFor();
+    await page.mouse.move(700, 470);
+    await film.still("libraries");
+    const snippet = page.getByRole("region", { name: /config/i }).locator("code");
+    const unused = page.getByRole("row", { name: /Cursor/ });
+    await film.open("account", page.getByRole("link", { name: /^Connect an agent/ }), unused, 34);
+    await film.scroll("to-config", (await boxOf(snippet)).y - 294);
+    await film.still("config", { target: snippet });
+
+    // The checkout's own command, under the name it has once it is installed.
+    const uvx = `uvx() { shift; uv run --quiet --project '${resolve("..")}' exactdocs "$@"; }`;
+    const shell = await browser.newPage();
+    const terminal = await Terminal.open(shell, SHOP, `${uvx}; export -f uvx`, 66);
+    await terminal.say(
+      "uvx exactdocs config \\\n  --client claude \\\n  --url http://localhost:3000 \\\n  --username maya \\\n  --new-token > .mcp.json\n",
+      0.02,
+    );
+    await terminal.line("Password:").waitFor();
+    await terminal.say(`${PASSWORD}\n`);
+    await terminal.line("created token").waitFor();
+    saveLines("agent-config", await terminal.lines());
+    const config = readFileSync(`${SHOP}/.mcp.json`, "utf-8");
+    const token = /exd_[\w-]+/.exec(config)?.[0] ?? "";
+    saveLines("mcp-json", config.replace(token, "•".repeat(24)).split("\n").map((text) => ({ text })));
+
+    await page.goto("/account");
+    const mine = page.getByRole("row", { name: /mcp-claude/ });
+    await mine.waitFor();
+    await page.mouse.move(200, 420);
+    await page.evaluate(() => scrollTo({ top: 102, behavior: "instant" })); // goto keeps the place it had
+    await page.waitForTimeout(300);
+    await film.still("tokens");
+    await film.hover("last-used", page.getByRole("columnheader", { name: "Last used" }));
+    await film.hover("never", unused.getByText("Never used"));
+    await film.click("menu", unused.getByRole("button").last());
+
+    const hub = await visit(browser, `${REPOSITORY}/blob/${OLDER}/docs/guide/setup.md`);
+    film.on(hub);
+    await film.still("hub");
+    const pull = hub.getByText("docker pull registry.acme.invalid/payments:1.3").last();
+    await film.scroll("hub-docker", (await boxOf(pull)).y - 300, 0.8, { target: pull });
+
+    film.on(page);
+    await page.goto(`/libraries${PAYMENTS}?version=v1.3.0&path=docs%2Fguide%2Fsetup.md`);
+    await page.getByRole("heading", { name: "Installing Acme Payments" }).waitFor();
+    await page.mouse.move(700, 100);
+    await page.evaluate(() => scrollBy({ top: 28, behavior: "instant" }));
+    await film.still("article");
+    await film.click("picker", page.getByRole("button", { name: /Change version/ }));
+    const newer = page.getByRole("list", { name: "Versions" }).getByText("v1.4.0");
+    await film.open("newer", newer, page.getByText("docker pull registry.acme.invalid/payments:1.4"), 28);
+
+    // Without a session the text of the last one stays, and the recorder asks for the import.
+    if (process.env.RECORD_AGENT) writeFileSync(SESSION, JSON.stringify(await ask(shell)));
+    else await add(token);
+    if (existsSync(SESSION)) saveLines("agent-session", asked(JSON.parse(readFileSync(SESSION, "utf-8"))));
+
+    await page.goto("/");
+    await page.getByRole("link", { name: "Acme Store", exact: true }).waitFor();
+    await film.hover("tools", page.getByRole("button", { name: "Tools", exact: true }));
+    const job = page.getByRole("row", { name: /v2\.2\.0.* import/ });
+    await film.open("jobs", main.getByRole("link", { name: /^Jobs/ }), job, 30, hide(page, "Progress", "Took"));
+    await film.hover("via", job.getByText("via MCP"));
+    const store = page.getByRole("row", { name: /Acme Store/ });
+    await film.click("home", main.getByRole("link", { name: "Libraries" }), 0.4, store);
+    await film.hover("new", store.getByText("v2.2.0"));
+  });
+
   test("team 1-7: accounts, rules, sharing and jobs", async ({ page, browser }) => {
     const theo = await browser.newContext({ deviceScaleFactor: 3, colorScheme: "dark", viewport: STAGE });
     await stableContext(theo, true);
@@ -464,17 +476,7 @@ test.describe("films", () => {
     const main = page.getByRole("navigation", { name: "Main" });
     const tab = (name: string) => page.getByRole("navigation", { name: "Users views" }).getByRole("link", { name });
     const row = (name: string) => page.getByRole("row", { name: new RegExp(name) });
-    // A menu gives the focus back to its button, which then has a ring and a tooltip.
-    const blur = () => page.evaluate(() => (document.activeElement as HTMLElement).blur());
-    /** Hides what the page's table has no room for in this window. */
-    const hide = (...columns: string[]) => async () => {
-      await page.getByRole("button", { name: "Columns" }).click();
-      for (const column of columns) await page.getByRole("menuitemcheckbox", { name: column }).click();
-      await page.keyboard.press("Escape");
-      await expect(page.getByRole("menu")).toHaveCount(0);
-      await blur();
-    };
-    const narrow = hide("Last active", "Tokens");
+    const narrow = hide(page, "Last active", "Tokens");
     // The accounts name the provider once the app knows it, from the rules.
     await page.goto("/users");
     await tab("Role rules").click();
@@ -498,7 +500,7 @@ test.describe("films", () => {
     await film.motion("closed", async () => {
       await page.keyboard.press("Escape");
       await expect(page.getByRole("menu")).toHaveCount(0);
-      await blur();
+      await blur(page);
     }, 0.1);
     await film.click("tokens", tab("API tokens"), 0.4, page.getByRole("columnheader", { name: /Owner/ }));
     await film.hover("codex", row("Codex").getByText("theo"));
@@ -534,7 +536,7 @@ test.describe("films", () => {
     film.on(page);
     const failed = row("v2\\.3\\.0.* import");
     await film.hover("tools", page.getByRole("button", { name: "Tools", exact: true }));
-    await film.open("jobs", main.getByRole("link", { name: /^Jobs/ }), failed, 30, hide("Took"));
+    await film.open("jobs", main.getByRole("link", { name: /^Jobs/ }), failed, 30, hide(page, "Took"));
     await film.hover("version", failed.getByText("v2.3.0"));
     await film.hover("failed", failed.getByText("failed"));
     await film.motion("reason", () => failed.getByText("no_articles").hover(), 0.3, { target: failed.getByText("no_articles") }, page.getByRole("tooltip"));

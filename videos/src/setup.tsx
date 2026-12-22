@@ -7,6 +7,7 @@ import { Film, Over } from "./film.tsx";
 import { Shell } from "./shell.tsx";
 import { again, film, left, STEPS, terminal } from "./setup-cues.ts";
 import { Sound } from "./sound.tsx";
+import { shell } from "./syntax.ts";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const move = { ...clamp, easing: Easing.bezier(0.77, 0, 0.175, 1) };
@@ -137,7 +138,7 @@ export const Setup = ({ music }: { music: boolean }) => (
         from={terminal}
         steps={STEPS}
         size={44}
-        commands={({ text }) => /^[$>] /.test(text)}
+        colors={shell}
       />
     </Over>
     <Over name="The volume stays" from={left} to={film.covered[0][1]}>

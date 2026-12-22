@@ -1,180 +1,102 @@
-// Video 4: so far its first scene and its eighth.
-import { Easing, Interactive, interpolate, useCurrentFrame } from "remotion";
-import { MONO, useTerminal } from "./assets.ts";
-import { Guard } from "./guard.tsx";
-import type { Stop } from "./light.tsx";
-import { Corner } from "./logo.tsx";
-import { Enter, Headline } from "./parts.tsx";
-import type { Box, Line } from "./recording.ts";
-import { said } from "./scenes.ts";
-import { Sound, Voice } from "./sound.tsx";
-import { cellsAt, Keys, type Panel, panelBox, Terminal } from "./terminal.tsx";
-import { typing, wrap } from "./typing.ts";
+// The fourth video: a token for an agent, its config, and what it answers.
+import { interpolate, useCurrentFrame } from "remotion";
+import { MONO, useTerminal, WORDS } from "./assets.ts";
+import { article, back, CONFIG, editor, end, film, hub, ignored, jobs, MARKS, SESSION, shell, token } from "./connect-agent-cues.ts";
+import { Film, Over } from "./film.tsx";
+import { KEY } from "./recording.ts";
+import { timesOf } from "./scenes.ts";
+import { Shell } from "./shell.tsx";
+import { json, SYNTAX, shell as commands, chat, type Token } from "./syntax.ts";
 
-const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
-const move = { ...clamp, easing: Easing.bezier(0.77, 0, 0.175, 1) };
-const scene = { layout: "absolute-fill", schema: {} } as const;
+const { scene } = timesOf("connect-agent");
+const SIZE = 31;
+const ROW = 62;
 
-const CONFIG: Panel = { x: 780, y: 232, width: 1020, size: 48, leading: 84, inset: 35 };
-
-/** The command is what ran, and the light is on the part she talks about. */
-function ConfigScene() {
-  const frame = useCurrentFrame();
-  const lines = useTerminal("agent-config")?.slice(0, 6);
-  if (!lines) return null;
-  const line = "connect-agent-1";
-  const presses = typing(lines.slice(0, 5), 16, 118);
-  const answered = 152;
-  /** The text of rows `from` to `to`, without the prompt of the shell. */
-  const rows = (from: number, to = from): Box => {
-    const letters = Math.max(...lines.slice(from, to + 1).map(({ text }) => text.length + 1));
-    const start = from === 5 ? 0 : 4;
-    return { ...cellsAt(CONFIG, from, start, letters), height: (to - from + 1) * CONFIG.leading };
-  };
+/** One file in the editor: its tab, and its rows with their numbers. */
+function File(props: { name: string; left: number; width: number; rows: Token[][]; marked?: string; cursor?: boolean }) {
+  const { name, left, width, rows, marked, cursor } = props;
+  const text = { font: `400 ${SIZE}px/${ROW}px ${MONO}`, fontVariantLigatures: "none", whiteSpace: "pre" } as const;
   return (
-    <Guard>
-      <Headline name="Headline, line 1" x={120} y={414} size={104} at={6}>
-        A token for
-      </Headline>
-      <Headline name="Headline, line 2" x={120} y={530} size={104} at={9}>
-        one client.
-      </Headline>
-      <Enter name="Terminal" at={0}>
-        <Terminal
-          panel={CONFIG}
-          lines={lines}
-          typed={5}
-          presses={presses}
-          answered={answered}
-          cursor
-          stops={[
-            { ...panelBox(CONFIG, 6), at: 4 },
-            { ...rows(2), at: said(line, "server") + 10 },
-            { ...rows(3, 4), at: said(line, "sign") + 10 },
-            { ...rows(1), at: said(line, "Claude") + 10 },
-            { ...rows(5), at: said(line, "password") + 10 },
-          ]}
-        />
-      </Enter>
-      <Corner />
-      <Sound name="arrive" at={4} line={line} />
-      <Keys presses={presses} line={line} />
-      <Sound name="enter" at={answered - 8} line={line} softer={2} />
-      <Voice line={line} />
-    </Guard>
-  );
-}
-export const Config = Interactive.create({ ...scene, Component: ConfigScene, componentName: "Config" });
-
-const RAIL = 288;
-const COLUMNS = 40;
-
-/** What the agent answered about `version`: from its name to the commit. */
-function answer(lines: Line[], version: string): Line[] {
-  const first = lines.findLastIndex(({ text }) => text.replace(/^⏺/, " ").trim() === version);
-  const last = lines.findIndex(({ text }, i) => i > first && text.includes("Commit:"));
-  if (first < 0 || last < 0) throw new Error(`the session has no answer about ${version}`);
-  return lines.slice(first + 2, last + 1).map(({ text }) => ({ text: text.replace(/^ {2}/, "") }));
-}
-
-/** One version: its station on the line, and under it what the agent brought back. */
-function Lane(props: { lines: Line[]; version: string; tag: string; file: string; x: number; at: number }) {
-  const { version, tag, file, x, at } = props;
-  const frame = useCurrentFrame();
-  const line = "connect-agent-8";
-  const lines = props.lines.flatMap(({ text }) =>
-    wrap(text, COLUMNS).map((row) => ({ ...row, code: /^\s*docker /.test(text) })),
-  );
-  const panel: Panel = { x, y: 392, width: 872, size: 34, leading: 56, inset: 28 };
-  const box = panelBox(panel, lines.length);
-  const placeOf = (text: string): Box => {
-    const row = lines.findLastIndex((found) => found.text.includes(text));
-    const from = lines[row].text.indexOf(text);
-    return cellsAt(panel, row, from, from + text.length);
-  };
-  const [image, number, path] = [placeOf(`registry.acme.invalid/payments:${tag}`), placeOf(tag), placeOf(file)];
-  const moved = said(line, "file");
-  const stops: Stop[] = [
-    { ...box, at: at + 8 },
-    { ...image, at: said(line, "tag") + 6 },
-    { ...path, at: moved },
-  ];
-  const rule = frame < moved - 48 ? number : path;
-  const drawn =
-    frame < moved - 48
-      ? interpolate(frame, [stops[1].at - 20, stops[1].at + 14], [0, 1], move)
-      : interpolate(frame, [moved - 14, moved + 20], [0, 1], move);
-  return (
-    <Enter name="Lane" at={at}>
-      <Terminal panel={panel} lines={lines} stops={stops} />
-      <div
-        data-role="text"
-        style={{
-          position: "absolute",
-          left: x + 28,
-          top: RAIL + 20,
-          font: `600 44px/60px ${MONO}`,
-          color: "#f3f1ec",
-        }}
-      >
-        {version}
+    <div style={{ position: "absolute", left, width, top: 0, height: "100%", borderLeft: left ? "2px solid #2b2b31" : undefined }}>
+      <div style={{ height: 78, background: "#1c1c20" }}>
+        <div
+          style={{
+            display: "inline-block",
+            height: 78,
+            padding: "0 40px",
+            background: "#0e0e10",
+            borderTop: "3px solid #f5c542",
+            boxSizing: "border-box",
+            font: `400 32px/72px ${WORDS}`,
+            color: "#f3f1ec",
+          }}
+        >
+          {name}
+        </div>
       </div>
-      <div
-        style={{
-          position: "absolute",
-          left: rule.x,
-          top: rule.y + rule.height - 3,
-          width: rule.width,
-          height: 5,
-          background: "#f5c542",
-          transformOrigin: "0 50%",
-          scale: `${drawn} 1`,
-        }}
-      />
-    </Enter>
+      {rows.map((tokens, row) => (
+        <div
+          key={`${name} ${row + 1}`}
+          style={{ ...text, position: "absolute", left: 0, right: 0, top: 112 + row * ROW, height: ROW, color: "#f3f1ec" }}
+        >
+          <span style={{ position: "absolute", width: 74, textAlign: "right", color: "#6f6f78" }}>{row + 1}</span>
+          <span style={{ position: "absolute", left: 112 }}>
+            {tokens.map(({ role, from, text: word }) => (
+              <span
+                key={from}
+                style={{ color: role && SYNTAX[role], background: marked && word.includes(marked) ? "#5a4f22" : undefined }}
+              >
+                {word}
+              </span>
+            ))}
+            {cursor && row === rows.length - 1 && (
+              <span style={{ display: "inline-block", width: 3, height: 40, marginLeft: 3, verticalAlign: "-9px", background: "#f3f1ec" }} />
+            )}
+          </span>
+        </div>
+      ))}
+    </div>
   );
 }
 
-/** One question, two lanes: each version answers with its own text, file and commit. */
-function AnswersScene() {
-  const frame = useCurrentFrame();
-  const lines = useTerminal("agent-session");
+/** The config the command wrote, with its token hidden, and beside it the file that keeps it out of git. */
+function Editor() {
+  const frame = useCurrentFrame() + editor;
+  const lines = useTerminal("mcp-json");
   if (!lines) return null;
+  const typed = interpolate(frame, [ignored, ignored + 9 * KEY * 60], [0, 9], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   return (
-    <Guard>
-      <Headline name="Headline" x={120} y={128} size={92} at={0}>
-        Each version gets its own answer.
-      </Headline>
-      <svg viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
-        <title>v1.3.0 and v1.4.0 on one line</title>
-        <path
-          d={`M -20 ${RAIL} H 1940`}
-          pathLength={1}
-          stroke="#4a4a52"
-          strokeWidth={6}
-          strokeDasharray="1 1"
-          strokeDashoffset={interpolate(frame, [0, 48], [1, 0], move)}
-        />
-        {[136, 1028].map((x, i) => (
-          <circle
-            key={x}
-            cx={x}
-            cy={RAIL}
-            r={15}
-            fill="#0e0e10"
-            stroke="#f3f1ec"
-            strokeWidth={6}
-            opacity={interpolate(frame, [10 + i * 16, 16 + i * 16], [0, 1], clamp)}
-          />
-        ))}
-      </svg>
-      <Lane lines={answer(lines, "v1.3.0")} version="v1.3.0" tag="1.3" file="docs/guide/setup.md" x={92} at={14} />
-      <Lane lines={answer(lines, "v1.4.0")} version="v1.4.0" tag="1.4" file="docs/guide/install.md" x={984} at={26} />
-      <Corner />
-      <Sound name="arrive" at={18} line="connect-agent-8" />
-      <Sound name="arrive" at={30} line="connect-agent-8" softer={2} />
-      <Voice line="connect-agent-8" />
-    </Guard>
+    <>
+      <File
+        name=".mcp.json"
+        left={0}
+        width={1250}
+        rows={json(lines)}
+        marked={frame >= token ? "Bearer" : undefined}
+      />
+      <File name=".gitignore" left={1250} width={670} rows={[[{ text: ".mcp.json".slice(0, typed), from: 0 }]]} cursor />
+    </>
   );
 }
-export const Answers = Interactive.create({ ...scene, Component: AnswersScene, componentName: "Answers" });
+
+/** The session from frame `from` to `to`. */
+const Session = ({ from, to }: { from: number; to: number }) => (
+  <Over name="Claude Code" from={from} to={to}>
+    <Shell id="connect-agent" name="agent-session" from={from} steps={SESSION} size={34} leading={1.45} colors={chat} marks={MARKS} />
+  </Over>
+);
+
+export const ConnectAgent = ({ music }: { music: boolean }) => (
+  <Film id="connect-agent" timeline={film} music={music} lamp={{ x: 664, y: 871 }}>
+    <Over name="The terminal" from={shell} to={editor}>
+      <Shell id="connect-agent" name="agent-config" from={shell} steps={CONFIG} size={44} colors={commands} />
+    </Over>
+    <Over name="The config" from={editor} to={scene(3)}>
+      <Editor />
+    </Over>
+    <Session from={scene(4)} to={hub} />
+    <Session from={scene(8)} to={article} />
+    <Session from={scene(9)} to={jobs} />
+    <Session from={back} to={end} />
+  </Film>
+);

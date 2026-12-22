@@ -45,6 +45,9 @@ export function colored(lines: Line[]): Token[][] {
   );
 }
 
+/** The rows of a shell: its commands in colour, what they answer plain. */
+export const shell = (lines: Line[]) => colored(lines.map((line) => ({ ...line, code: /^[$>] /.test(line.text) })));
+
 function tokensOf(lines: Line[]): Token[][] {
   let words = true; // still the program and its subcommands
   let value = false; // the next word belongs to a flag or to `>`
@@ -82,3 +85,47 @@ function tokensOf(lines: Line[]): Token[][] {
     return tokens;
   });
 }
+
+/** `text` in the colour `base`, what `pattern` finds in it in the colour `roleOf` it. */
+function painted(text: string, pattern: RegExp, roleOf: (piece: string) => Role | undefined, base?: Role): Token[] {
+  const tokens: Token[] = [];
+  let end = 0;
+  for (const { 0: piece, index } of text.matchAll(pattern)) {
+    if (index > end) tokens.push({ text: text.slice(end, index), from: end, role: base });
+    tokens.push({ text: piece, from: index, role: roleOf(piece) });
+    end = index + piece.length;
+  }
+  return [...tokens, { text: text.slice(end), from: end, role: base }];
+}
+
+/** The rows of a session with Claude Code: a call of a tool has its names and strings in colour,
+ * its result steps back, and the commands in both are coloured as in a shell. */
+export function chat(lines: Line[]): Token[][] {
+  let part: "question" | "call" | "result" | "answer" = "question";
+  let open = false; // a string goes on in the next row
+  return lines.map(({ text }) => {
+    if (/^❯/.test(text)) part = "question";
+    else if (/^⏺ exactdocs - /.test(text)) part = "call";
+    else if (/^ +⎿/.test(text)) part = "result";
+    else if (/^[⏺✻]/.test(text)) part = "answer";
+    if (/^(\$| +docker) /.test(text)) return colored([{ text, code: true }])[0];
+    if (part === "question") return painted(text, /^❯/g, () => "comment");
+    if (part === "call") {
+      const strings = open ? /^[^"]*("|$)|"[^"]*("|$)/g : /^⏺|exactdocs - [^(]+|\w+:|"[^"]*("|$)/g;
+      if ((text.split('"').length - 1) % 2) open = !open;
+      return painted(text, strings, (piece) =>
+        piece === "⏺" ? "string" : /^exactdocs/.test(piece) ? "keyword" : /^\w+:$/.test(piece) ? "type" : "string",
+      );
+    }
+    if (part === "result") return painted(text, /⎿|https:\S+|^ +[0-9a-f]+\/docs\S+|succeeded/g, (piece) => (piece === "⎿" ? "comment" : "string"), "comment");
+    return painted(text, /^⏺|^✻.*|^ {2}v[\d.]+$|(File|Commit):|https:\S+|^ +\/?[0-9a-f]+\/docs\S+/g, (piece) =>
+      /^✻/.test(piece) ? "comment" : piece === "⏺" ? undefined : /^ +v/.test(piece) ? "title" : /:$/.test(piece) ? "type" : "string",
+    );
+  });
+}
+
+/** The rows of a JSON file. */
+export const json = (lines: Line[]): Token[][] =>
+  lines.map(({ text }) =>
+    painted(text, /"[^"]*"(?=:)|"[^"]*"/g, (piece) => (text.includes(`${piece}:`) ? "keyword" : "string"), "comment"),
+  );

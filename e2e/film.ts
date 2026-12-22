@@ -7,8 +7,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
 import type { Box, Shot, Thing } from "../videos/src/recording";
 import { KEY, STAGE } from "../videos/src/recording";
-import { boxOf, textIn } from "./capture";
-import { checkText } from "./take";
+import { boxOf, checkText, textIn } from "./capture";
 
 const PUBLIC = "../videos/public";
 const FRAME = 1000 / 60;

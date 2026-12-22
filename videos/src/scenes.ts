@@ -12,9 +12,6 @@ export interface Scene {
   seconds: number;
   /** When the line starts in its scene; after half a second if not set. */
   voiceAt?: number;
-  /** Of the scenes that are not redesigned yet: the old callout, and how long its actions take. */
-  callout?: string;
-  action?: number;
 }
 export interface VideoData {
   id: string;

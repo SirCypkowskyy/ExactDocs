@@ -21,8 +21,8 @@ import {
   videos,
 } from "./src/scenes.ts";
 import { introPose, OFF, ON, outroPose, type Pose, REST } from "./src/mole.ts";
-import { colored, SYNTAX } from "./src/syntax.ts";
-import { typing, wrap } from "./src/typing.ts";
+import { chat, colored, json, type Role, SYNTAX, type Token } from "./src/syntax.ts";
+import { typing } from "./src/typing.ts";
 import { speak } from "./voice.ts";
 
 for (const video of videos) {
@@ -100,12 +100,6 @@ test("a command is typed as it was recorded, in at most 2.5 seconds", () => {
   assert.ok(presses.every(({ at }, i) => at >= 10 && at <= 128 && at > (presses[i - 1]?.at ?? 0)));
 });
 
-test("a folded line has the words of the recorded one", () => {
-  const text = "- File: docs/guide/setup.md (Guide > Install > Docker)";
-  const rows = wrap(text, 40).map((row) => row.text);
-  assert.deepEqual(rows, ["- File: docs/guide/setup.md", "(Guide > Install > Docker)"]);
-});
-
 test("the words of a command have the app's colours", () => {
   const css = readFileSync("../web/src/app/styles.css", "utf-8");
   const dark = css.slice(css.indexOf("\n.dark {"));
@@ -158,6 +152,33 @@ test("the words of a command have the app's colours", () => {
   const folded = [{ text: "$ docker -v exactdocs-d", code: true }, { text: "ata:/data", folded: true }];
   assert.deepEqual(colored(folded)[1], [{ text: "ata:/data", from: 0, role: "string" }]);
   assert.deepEqual(colored([{ text: "docker is output" }]), [[{ text: "docker is output", from: 0 }]]);
+});
+
+test("a session with the agent and a JSON file keep their text and get their colours", () => {
+  const roles = (color: (lines: { text: string }[]) => Token[][], ...rows: string[]) =>
+    color(rows.map((text) => ({ text }))).map((tokens, row) => {
+      assert.equal(tokens.map(({ text }) => text).join(""), rows[row]);
+      const found: [string, Role | undefined][] = tokens.filter(({ text }) => text.trim()).map(({ text, role }) => [text.trim(), role]);
+      return Object.fromEntries(found);
+    });
+  const [, call, rest, result, command, answer] = roles(
+    chat,
+    "❯ How do I start it?",
+    '⏺ exactdocs - Query documentation (MCP)(libraryId: "/acme/store", query: "start',
+    '  the sandbox", tokens: 5)',
+    "  ⎿  Source: https://example.com/a",
+    "     docker pull registry.acme.invalid/payments:1.3",
+    "⏺ Commit: 4c950dc",
+  );
+  assert.equal(call['"/acme/store"'], "string");
+  assert.equal(call['"start'], "string");
+  assert.equal(rest['the sandbox"'], "string", "a string goes on in the next row");
+  assert.equal(result["https://example.com/a"], "string");
+  assert.equal(command["registry.acme.invalid/payments:1.3"], "title");
+  assert.equal(answer["Commit:"], "type");
+  assert.deepEqual(roles(json, '  "url": "http://localhost:3000/mcp",'), [
+    { '"url"': "keyword", ":": "comment", '"http://localhost:3000/mcp"': "string", ",": "comment" },
+  ]);
 });
 
 const VIDEO: VideoData = {
