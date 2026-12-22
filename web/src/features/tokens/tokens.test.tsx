@@ -223,6 +223,13 @@ describe("tokens", () => {
     expect(expiresAt("30", now)).toBe("2026-12-04T00:00:00.000Z");
   });
 
+  it("takes no more characters than the API lets a name have", async () => {
+    stubApi();
+    renderSection();
+    await userEvent.click(await screen.findByRole("button", { name: "New token" }));
+    expect(screen.getByLabelText("Name")).toHaveAttribute("maxlength", "64");
+  });
+
   it("asks for a name before calling the API", async () => {
     const fetchMock = stubApi();
     renderSection();
@@ -355,6 +362,16 @@ describe("tokens", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     release(json({ ...row(1, { name: "laptop" }), token: SECRET }, 201));
     expect(await screen.findByText(SECRET)).toBeInTheDocument();
+  });
+
+  it("returns focus to the button that opened the form", async () => {
+    stubApi();
+    renderSection();
+    const opener = await screen.findByRole("button", { name: "New token" });
+    await userEvent.click(opener);
+    expect(screen.getByLabelText("Name")).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 
   it("closes the form with Cancel and creates nothing", async () => {
