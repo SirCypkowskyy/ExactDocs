@@ -5,14 +5,14 @@ export const REPOSITORY = "SirCypkowskyy/acme-payments";
 
 /** The refs of the repository and their commits, the newest first. */
 export const REFS = [
-  { ref: "next", commit: "fb36122" },
-  { ref: "v1.4.0", commit: "fc5c414" },
-  { ref: "v1.3.0", commit: "b5b93d8" },
+  { ref: "next", commit: "ddf57d9" },
+  { ref: "v1.4.0", commit: "4d22cd3" },
+  { ref: "v1.3.0", commit: "4c950dc" },
 ];
 /** What the server of the recordings has imported. */
 export const LIBRARIES = [
-  { library: PAYMENTS, ref: "v1.4.0", commit: "fc5c414" },
-  { library: PAYMENTS, ref: "v1.3.0", commit: "b5b93d8" },
+  { library: PAYMENTS, ref: "v1.4.0", commit: "4d22cd3" },
+  { library: PAYMENTS, ref: "v1.3.0", commit: "4c950dc" },
   { library: "/acme/store", ref: "v2.1.0", commit: "7bd0779" },
 ];
 /** Some of the files of v1.4.0. */

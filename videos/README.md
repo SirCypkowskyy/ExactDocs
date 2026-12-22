@@ -57,15 +57,16 @@ Acme Payments is a fictional SDK. Its documentation is in a public repository,
 [SirCypkowskyy/acme-payments](https://github.com/SirCypkowskyy/acme-payments), so that anyone can
 import what the videos import. ExactDocs gives it the library ID `/sircypkowskyy/acme-payments`.
 
-The repository is built from the fixture the tests use, with the changes of `payments_fixture` in
-`../e2e/videos.py`. This writes it to a new folder, with the same commits as on GitHub:
+The repository is built from the fixture the tests use. `payments_fixture` in `../e2e/videos.py`
+replaces the files that are there to test the importer with the pages in `../e2e/demo-repository/`.
+This writes it to a new folder, with the same commits as on GitHub:
 
 ```bash
 uv run python e2e/videos.py --demo-repository <folder>
 ```
 
 **Its commits must not change.** The videos and the recorded agent session show them: `v1.4.0` is
-fc5c414, `v1.3.0` is b5b93d8 and `next` is fb36122. The command fails if the fixture no longer gives
+4d22cd3, `v1.3.0` is 4c950dc and `next` is ddf57d9. The command fails if the fixture no longer gives
 these three. In that case leave the repository on GitHub as it is.
 
 Acme Store isn't on GitHub. A stand-in host serves it during the recording.

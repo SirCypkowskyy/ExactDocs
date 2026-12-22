@@ -652,7 +652,7 @@ function PinnedScene() {
               git repository
             </Label>
             <path d={`M${TRACK} ${rowOf(0)}V${rowOf(2)}`} stroke="#6f6f78" strokeWidth={5} />
-            {["fb36122", "fc5c414", "b5b93d8"].map((commit, i) => (
+            {["ddf57d9", "4d22cd3", "4c950dc"].map((commit, i) => (
               <g key={commit}>
                 <Rule x={GIT.x + 2} y={GIT.y + GIT.head + i * GIT.row} width={GIT.width - 4} />
                 <Label x={GIT.x + 330} y={rowOf(i) + 15} size={44} color="#c9c9cf">
@@ -680,8 +680,8 @@ function PinnedScene() {
               your copy
             </Label>
             {[
-              ["v1.4.0", "fc5c414"],
-              ["v1.3.0", "b5b93d8"],
+              ["v1.4.0", "4d22cd3"],
+              ["v1.3.0", "4c950dc"],
             ].map(([ref, commit], i) => (
               <g key={ref}>
                 <Label x={COPY.x + 60} y={rowOf(i + 1) + 15} size={44}>

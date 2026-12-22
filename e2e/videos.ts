@@ -362,7 +362,7 @@ test("read-search 1-7: the reader, search and the playground", async ({ page }) 
   await take.scene(4, async () => {
     await take.click(change);
     await take.click(page.getByRole("list", { name: "Versions" }).getByText("v1.3.0"));
-    const command = page.getByText("docker pull acme/payments:1.3");
+    const command = page.getByText("docker pull registry.acme.invalid/payments:1.3");
     await take.follow(command, 0.3);
     take.say();
     await take.scroll(command, 300); // the file tree stays beside it, with the new path
@@ -385,7 +385,7 @@ test("read-search 1-7: the reader, search and the playground", async ({ page }) 
     await take.type(page.getByLabel("Query", { exact: true }), "which python version", 0.06);
     take.say();
     await take.click(page.getByRole("button", { name: /^Libraries/ }));
-    await take.click(page.getByRole("option", { name: /\/acme\/payments/ }));
+    await take.click(page.getByRole("option", { name: PAYMENTS }));
     await page.keyboard.press("Escape");
     await take.move(page.getByLabel("Mode", { exact: true })); // hybrid, the default here
     const compare = page.getByRole("checkbox", { name: "Compare two modes side by side" });
@@ -497,7 +497,7 @@ test("connect-agent 4-10: the agent's session", async ({ page }) => {
   await take.scene(5, async () => {
     await session.play(1.2, /Versions: /);
     take.say();
-    await take.point(await session.part(/library ID: \/acme\/payments/), "right");
+    await take.point(await session.part(/library ID: \/sircypkowskyy\/acme-payments/), "right");
   });
   await take.scene(6, async () => {
     await session.play(2.3, /payments\/v1\.4\.0"/);

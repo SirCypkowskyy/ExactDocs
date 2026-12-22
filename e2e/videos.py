@@ -33,10 +33,12 @@ import screenshots
 fixture_repo = screenshots.fixture_repo
 DEMO_REPOSITORY = "https://github.com/SirCypkowskyy/acme-payments"
 """`payments_fixture` as a public repository, so the videos show an address that works."""
+DEMO_AUTHOR = "Acme Payments <docs@acme.invalid>"
+"""Its commits are by this author, whose name GitHub shows on the repository's page."""
 DEMO_COMMITS = {
-    "v1.4.0": "fc5c4143c9352691fc85ee9649c3888e1a1f63db",
-    "v1.3.0": "b5b93d810620a73faf8011285816a329bf9b5b05",
-    "next": "fb3612284df07db28a82d491cf6cd5bd940757c9",
+    "v1.4.0": "4d22cd394e6263e23d1c367026655b75d860a8b5",
+    "v1.3.0": "4c950dc86f0e80ed3d214a8aa73ff650339ff961",
+    "next": "ddf57d9a203d51189c73dfb6a0fc120a10576a34",
 }
 """Its refs. The videos show these commits, so they must not change."""
 DEMO_LIBRARY = "/sircypkowskyy/acme-payments"
@@ -47,6 +49,22 @@ GITHUB = dict.fromkeys(("no_proxy", "NO_PROXY"), "localhost,127.0.0.1,github.com
 """Lets the server past the proxy of the stand-ins, to the demo repository only."""
 
 
+DEMO_FILES = Path(__file__).parent / "demo-repository"
+"""Pages of a real project, in place of the fixture's files that are there to test the importer."""
+TEST_FILES = {
+    "v1.3.0": (
+        "docs/assets/logo.png",
+        "docs/guide/callouts.md",
+        "docs/legacy/binary.md",
+        "docs/legacy/latin1.md",
+        "docs/legacy/undecodable.md",
+        "docs/notes.md",
+    ),
+    "next": ("img/flow.png",),
+}
+"""The files the demo repository doesn't have, by the commit that adds them."""
+
+
 def payments_fixture(dest: Path) -> Path:
     """A copy of the fixture docs repository's files, changed for the videos.
 
@@ -55,19 +73,26 @@ def payments_fixture(dest: Path) -> Path:
     """
     shutil.copytree(fixture_repo.FIXTURE, dest)
     commits = dest / "commits"
+    for version, paths in TEST_FILES.items():
+        for path in paths:
+            (commits / version / path).unlink()
+    shutil.copytree(DEMO_FILES, commits, dirs_exist_ok=True)
     config = json.loads((commits / "next/context7.json").read_text(encoding="utf-8"))
     config["projectTitle"] = "Acme Payments"  # as the voice says it
     config["description"] = "Guides and API reference of the Acme Payments SDK."
     for version in ("next", "v1.4.0"):
-        (commits / version / "context7.json").write_text(json.dumps(config), encoding="utf-8")
+        text = json.dumps(config, indent=2) + "\n"
+        (commits / version / "context7.json").write_text(text, encoding="utf-8")
     history = dest / "history.toml"
-    lines = history.read_text(encoding="utf-8").splitlines(keepends=True)
-    history.write_text(
-        "".join(line for line in lines if not line.startswith("generated =")), encoding="utf-8"
-    )
+    text = re.sub(r"(?m)^generated = .*\n", "", history.read_text(encoding="utf-8"))
+    text = re.sub(r"(?m)^author = .*", f'author = "{DEMO_AUTHOR}"', text)
+    history.write_text(text, encoding="utf-8")
     for path in commits.rglob("*.md"):
-        text = path.read_bytes()
-        path.write_bytes(re.sub(rb"sk_test_\w+", b"YOUR_TOKEN", text))
+        text = re.sub(rb"sk_test_\w+", b"YOUR_TOKEN", path.read_bytes())
+        # Docker Hub has a real account called acme; .invalid never resolves (RFC 2606).
+        path.write_bytes(
+            re.sub(rb"\bacme/payments:(?=\d)", b"registry.acme.invalid/payments:", text)
+        )
     return dest
 
 

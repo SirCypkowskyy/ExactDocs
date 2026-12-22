@@ -92,7 +92,7 @@ function Lane(props: { lines: Line[]; version: string; tag: string; file: string
     const from = lines[row].text.indexOf(text);
     return cellsAt(panel, row, from, from + text.length);
   };
-  const [image, number, path] = [placeOf(`acme/payments:${tag}`), placeOf(tag), placeOf(file)];
+  const [image, number, path] = [placeOf(`registry.acme.invalid/payments:${tag}`), placeOf(tag), placeOf(file)];
   const moved = said(line, "file");
   const stops: Stop[] = [
     { ...box, at: at + 8 },

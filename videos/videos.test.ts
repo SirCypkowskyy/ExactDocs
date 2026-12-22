@@ -111,9 +111,10 @@ test("the words of a command have the app's colours", () => {
       ["> comment", "--new-token type", "> comment", ".mcp.json string"],
     ],
   );
-  assert.deepEqual(roles("docker pull acme/payments:1.3", "docker run --rm -p 8080:8080 acme/payments:1.3"), [
-    ["docker keyword", "pull keyword", "acme/payments:1.3 title"],
-    ["docker keyword", "run keyword", "--rm type", "-p type", "8080:8080 string", "acme/payments:1.3 title"],
+  const image = "registry.acme.invalid/payments:1.3";
+  assert.deepEqual(roles(`docker pull ${image}`, `docker run --rm -p 8080:8080 ${image}`), [
+    ["docker keyword", "pull keyword", `${image} title`],
+    ["docker keyword", "run keyword", "--rm type", "-p type", "8080:8080 string", `${image} title`],
   ]);
   assert.deepEqual(roles(`echo "a b" '$c' $HOME`), [["echo keyword", '"a b" string', "'$c' string", "$HOME undefined"]]);
   assert.deepEqual(colored([{ text: "docker is output" }]), [[{ text: "docker is output", from: 0 }]]);
@@ -243,7 +244,7 @@ test("the frame check finds what must not be on screen", () => {
     "Repository address\nhttp://git.exam\nCheck",
     "http://localhost:3000, canada, maya",
     "queued /acme/store@v2.2.0 (279476d)",
-    "It is on git.example.com. docs/guide/install.md in v1.4.0 at fc5c414",
+    "It is on git.example.com. docs/guide/install.md in v1.4.0 at 4d22cd3",
   ]) {
     assert.ok(!seen(text), text);
   }
