@@ -85,6 +85,9 @@ editors that use it (VS Code's YAML extension, for one) complete and check the f
   Spring, Hibernate, Quarkus).
     - A `.txt` file is read as reStructuredText, but only when an `include_paths` entry names
       `.txt` (`doc/**/*.txt`), so a folder never brings in `requirements.txt`.
+    - Upgrading docutils leaves stored articles unchanged. The next import that reads a
+      reStructuredText file converts it again and builds fresh chunks because the article key
+      includes the docutils version. This also applies to selected `.txt` files.
     - Every format in one library is imported into the same version.
     - Files that reStructuredText `include` / `literalinclude` or AsciiDoc `include::` name must be
       inside the selected paths to be read; one that is not is listed as a `markup` problem and the
