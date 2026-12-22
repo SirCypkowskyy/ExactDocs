@@ -8,7 +8,7 @@ import asyncio
 import concurrent.futures
 import threading
 import time
-from collections.abc import AsyncGenerator, Collection
+from collections.abc import AsyncGenerator, Awaitable, Callable, Collection
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field, replace
 from datetime import timedelta
@@ -20,10 +20,10 @@ import pytest
 from exactdocs.ingestion.adapters.driving import dbos_worker
 from exactdocs.ingestion.adapters.driving.dbos_worker import (
     DbosJobWorker,
-    SlotState,
     sort_workflows,
     tick_retention,
 )
+from exactdocs.ingestion.kinds import SlotState
 
 LIVE = ["ENQUEUED", "PENDING", "DELAYED"]
 
@@ -42,6 +42,7 @@ class FakeSlots:
     clock: list[float] | None = None
     claim_takes: float = 0.0
     """How long ``claim`` takes on ``clock``: ``claim_grace`` when the slot left pending jobs."""
+    calls: list[str] = field(default_factory=list)
 
     @asynccontextmanager
     async def claim(self) -> AsyncGenerator[str]:
@@ -55,6 +56,14 @@ class FakeSlots:
     @asynccontextmanager
     async def orphaned(self, executor_ids: Collection[str]) -> AsyncGenerator[Collection[str]]:
         yield sorted(set(executor_ids) & self.dead)
+
+    @asynccontextmanager
+    async def recovering(self, version: str) -> AsyncGenerator[None]:
+        self.calls.append(f"recovery of {version} begins")
+        try:
+            yield
+        finally:
+            self.calls.append("recovery ends")
 
 
 async def _nothing(*_: object, **__: object) -> None:
@@ -107,6 +116,40 @@ def test_one_process_answers_for_every_workflow() -> None:
     ]
 
     assert sort_workflows(workflows, "v2", None, LIVE) == ({"a", "b"}, {"c"})
+
+
+async def test_the_workflows_are_listed_and_replaced_in_one_turn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Listed before its turn, a process would delete what the one before it queued again."""
+    slots = FakeSlots()
+
+    async def listed(**_: object) -> list[Any]:
+        slots.calls.append("list")
+        return [workflow("job-1", "exactdocs-0", "PENDING", version="v1")]
+
+    async def delete(ids: list[str]) -> None:
+        slots.calls.append(f"delete {','.join(ids)}")
+
+    async def recover(*, resuming: Callable[[], Awaitable[Collection[str]]] | None = None) -> None:
+        slots.calls.append("recover")
+        assert resuming is not None
+        await resuming()
+
+    monkeypatch.setattr(dbos_worker.DBOS, "list_workflows_async", listed)
+    monkeypatch.setattr(dbos_worker.DBOS, "delete_workflows_async", delete)
+
+    subject = replace(worker(slots), recover_jobs=recover)
+    await subject._recover("exactdocs-0")  # ruff: ignore[private-member-access]
+
+    assert slots.calls == [
+        "recovery of v2 begins",
+        "list",
+        "delete job-1",
+        "recover",
+        "list",
+        "recovery ends",
+    ]
 
 
 async def test_a_free_slot_is_adopted_only_once_it_stayed_free(

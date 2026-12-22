@@ -1,6 +1,7 @@
 """Jobs end to end through the driving ports, with the in-memory repository."""
 
 import asyncio
+from collections.abc import Collection
 from datetime import UTC, datetime
 
 import pydantic
@@ -340,13 +341,31 @@ async def test_recovery_leaves_the_jobs_the_runner_resumes_and_submits_the_queue
         await jobs.add(each)
     await jobs.save(jobs.jobs[JobId("lost")].started(clock.now()))
 
-    await build_module({IMPORT: succeed}, {IMPORT: hook}, runner=runner).recover_jobs(
-        resuming={"resumed"}
-    )
+    async def resuming() -> Collection[str]:
+        return {"resumed"}
+
+    module = build_module({IMPORT: succeed}, {IMPORT: hook}, runner=runner)
+    await module.recover_jobs(resuming=resuming)
 
     assert hooked == ["lost"]
     assert jobs.jobs[JobId("resumed")] == resumed
     assert runner.submitted == ["older", "lost"]  # oldest first
+
+
+async def test_recovery_leaves_a_job_alone_that_another_process_ends_meanwhile(
+    clock, jobs: InMemoryJobRepository, build_module
+) -> None:
+    await jobs.add(queued(clock, "theirs").started(clock.now()))
+    runner = Runner()
+
+    async def resuming() -> Collection[str]:  # it ends before the runner is asked: no workflow
+        await jobs.save(jobs.jobs[JobId("theirs")].succeeded(clock.now()))
+        return ()
+
+    await build_module({IMPORT: succeed}, runner=runner).recover_jobs(resuming=resuming)
+
+    assert jobs.jobs[JobId("theirs")].state is JobState.SUCCEEDED
+    assert runner.submitted == []
 
 
 async def test_run_job_runs_a_queued_job_to_its_end(clock, jobs, build_module) -> None:
