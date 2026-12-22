@@ -99,8 +99,8 @@ hybrid cells and the app cells are kept from the 25 November run (`resumed` in t
 | `h6/bm25+article` | 70.4% → 74.2% (+3.8) | 91.8% → 95.1% (+3.4) | 94.8% → 95.9% (+1.1) | 0.795 → 0.834 | 25.8% → 23.2% (-2.6) |
 
 The app cell `bm25@default` in this report was run before #800, so the grid's control now scores
-above it (recall@1 63.3% against 58.8%, p 0.06); the shipped BM25 scores 70.8% on the current
-[retrieval results](index.md), where the results are grouped by article. The hybrid cells still
+above it (recall@1 63.3% against 58.8%, p 0.06); the shipped BM25 scores 76.5% on the current
+[retrieval results](index.md), where the results are grouped by article and the golden set is larger. The hybrid cells still
 fuse the old BM25 ranking: running them again means embedding the corpus with bge-small, hours on
 one machine, and is left for a later run.
 

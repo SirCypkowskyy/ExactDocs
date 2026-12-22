@@ -10,7 +10,8 @@
       Jina's hosted `jina-reranker-v3` reaches 87.2% and 97.7% in 0.6 s. An LLM judge
       (`claude-haiku-5.5`) reaches 92.5% and 97.7% for about $1.86 per 1,000 searches.
     - The cross-encoder ExactDocs offers today (`ms-marco-MiniLM-L-6-v2`) gains 6.8 points at
-      rank 1, not significant here (p 0.076).
+      rank 1, not significant here (p 0.076). Over the BM25 shipped since #800 it gains nothing
+      ([Retrieval results](index.md#what-it-shows)).
     - **A reranked search can return a third of the text.** Three results after
       `gte-reranker-modernbert-base` are 971 tokens (28% of today's), with rank 1 still 10.5
       points above today's ten results and no metric significantly worse. Without a reranker no
@@ -77,8 +78,8 @@ question at a time, added to the BM25 search.
 
 - **The local models ran on the laptop's GPU**, with a window of 1,024 tokens (MiniLM: 512) and 8
   candidates per pass. That is 5 ms per candidate for MiniLM, 53 ms for the ModernBERT reranker
-  and 102 ms for `bge-reranker-v2-m3`. On a CPU they are slower: the recorded MiniLM run took
-  about 15 s per question on 2 vCPUs.
+  and 102 ms for `bge-reranker-v2-m3`. On a CPU they are slower: in the retrieval run of
+  November 2026 MiniLM took about 15 s per question on 2 vCPUs.
 - **Jina's reranker** answered in 0.6 s (p50). The key's rate limit refused many requests, which
   waited 30 s and were sent again, so its p95 here (31 s) measures the limit and not the model.
   It read 3.58 million tokens for 321 questions, about 11,000 per search; the API does not report
@@ -166,8 +167,8 @@ Against BM25's ten chunks: **bold** significantly better, *italic* significantly
   are about 3%. Collapsing or stripping them would save some 150 tokens of 3,400. They were not
   made variants.
 - **Smaller chunks** were measured by #494: `h6` holds the answer within 1,000 tokens for 46.4%
-  against 43.1%, with MRR and nDCG@10 significantly worse
-  ([Retrieval results](index.md#what-it-shows)). Not run again.
+  against 43.1%, with MRR and nDCG@10 significantly worse in the run of November 2026. In the
+  run of December they no longer are ([Retrieval results](index.md#what-it-shows)).
 
 ## The query and the index (#732)
 

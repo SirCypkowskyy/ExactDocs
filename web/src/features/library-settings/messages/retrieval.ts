@@ -39,7 +39,7 @@ export const retrievalMessages = defineMessages(
     rerankTopNHint: (most: number) => `1 to ${most}. Empty: the instance's number.`,
     rerankWith: "Rerank with",
     rerankerProfileHint:
-      "Use MiniLM on a small CPU or gte-reranker-modernbert-base on a GPU or a CPU with many cores. For a hosted model, use jina-reranker-v3.",
+      "Use gte-reranker-modernbert-base on a GPU or a CPU with many cores. On a small CPU, leave reranking off: MiniLM did not improve results in the benchmark. For a hosted model, use jina-reranker-v3.",
     rerankWithHint:
       "Reranking is off by default. Jina and an LLM judge both put the answer first more often but slow down searches. The judge needs a configured model (its own or the fallback LLM) and makes one call per search that counts against spend limits.",
     instanceChoice: (label: string) => `The instance's choice (${label})`,
@@ -161,7 +161,7 @@ export const retrievalMessages = defineMessages(
     rerankTopNHint: (most) => `Od 1 do ${formatNumber(most, "pl")}. Puste: liczba z instancji.`,
     rerankWith: "Reranking za pomocą",
     rerankerProfileHint:
-      "Na słabszym procesorze wybierz MiniLM, a na GPU lub procesorze z wieloma rdzeniami wybierz gte-reranker-modernbert-base. Jeśli korzystasz z zewnętrznej usługi, wybierz jina-reranker-v3.",
+      "Na GPU lub procesorze z wieloma rdzeniami wybierz gte-reranker-modernbert-base. Na słabszym procesorze nie włączaj rerankingu: w benchmarku MiniLM nie poprawił wyników. Jeśli korzystasz z zewnętrznej usługi, wybierz jina-reranker-v3.",
     rerankWithHint:
       "Reranking jest domyślnie wyłączony. Model Jina i sędzia LLM częściej umieszczają odpowiedź na pierwszym miejscu, ale wydłużają wyszukiwanie. Sędzia wymaga skonfigurowanego modelu (własnego lub domyślnego LLM) i przy każdym wyszukiwaniu wykonuje jedno wywołanie wliczane do limitów wydatków.",
     instanceChoice: (label) => `Wybór instancji (${label})`,

@@ -4,7 +4,7 @@ Feature: The default search's failures are read, and a variant is scored on ques
   So that a fix is aimed at what fails and its gain is not a fit to the questions it was tuned on
 
   Scenario: Every miss has a cause
-    Given the recorded retrieval run of BM25 at default
+    Given the retrieval run of BM25 at default whose failures were read
     When the questions it did not answer first are read
     Then each one is assigned one cause from a fixed list
     And the report counts the causes per question kind and project

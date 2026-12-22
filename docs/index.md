@@ -64,7 +64,7 @@ never another version's text.</figcaption>
 
 Every library version is a git ref resolved to a commit SHA, and every search runs inside one
 version. In the [benchmark](benchmark/index.md), no configuration returned a chunk of another
-version for any of its 321 questions.
+version for any of its 501 questions.
 
 </div>
 
@@ -170,11 +170,12 @@ hybrid result's BM25 and vector rank.</figcaption>
 
 <div class="xd-prose" markdown>
 
-The [golden set](benchmark/golden-set.md) is 321 questions about the docs of Starlette, Pydantic,
+The [golden set](benchmark/golden-set.md) is 501 questions about the docs of Starlette, Pydantic,
 TanStack Query, Zod and Electron, at three pinned versions each. With no model at all, BM25 puts
-a section that answers first for 70.8% of the 267 answerable questions and in the top 5 for
-91.4%, at 120 ms p95 on 2 vCPUs. Hybrid search on a small local embedding model reaches
-76.4% and 93.3%. Hosted models have not run yet. [Recommended defaults](benchmark/defaults.md) has the numbers and the known weak spots.
+a section that answers first for 76.5% of the 447 answerable questions and in the top 5 for
+94.2%. Hybrid search on a small local embedding model reaches 82.1% and 95.3%. In an earlier run on
+2 vCPUs, BM25 answered with a p95 of 120 ms. Of the hosted models only two rerankers have run.
+[Recommended defaults](benchmark/defaults.md) has the numbers and the known weak spots.
 
 </div>
 
