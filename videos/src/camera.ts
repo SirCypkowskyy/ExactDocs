@@ -28,6 +28,8 @@ export interface Stay {
 type On = Stay & { on?: string };
 /** The band under the picture has the captions. */
 export const PICTURE = { width: 1920, height: (STAGE.height * 1920) / STAGE.width };
+/** The height of the address bar over it. */
+export const BAR = 72;
 
 /** What happens in a film, and when. The pieces and the names are those of the recorder. */
 export class Timeline {
@@ -36,6 +38,8 @@ export class Timeline {
   readonly sounds: [name: SoundName, at: number][] = [];
   /** When a terminal or a graphic lies over the film. */
   readonly covered: [from: number, to: number][] = [];
+  /** When the browser's address bar is in the picture, and when someone clicks into it. */
+  bar?: { from: number; to: number; click: number };
   private readonly rests: On[] = [];
 
   /** `piece` starts at `at`. */
@@ -72,6 +76,13 @@ export class Timeline {
   }
   look(at: number, left: number, top: number, zoom: number, cut?: boolean) {
     this.looks.push({ at, left, top, zoom, cut });
+    return this;
+  }
+  /** The camera backs off until it sees the browser's address bar, and the address is selected at
+   * `click`. It is back at `to`. */
+  address(from: number, click: number, to: number) {
+    this.bar = { from, to, click };
+    this.rests.push({ at: click - 10, x: 640, y: BAR / -2 / (PICTURE.width / STAGE.width) + 4, click });
     return this;
   }
   /** Back to the whole page. */
@@ -116,6 +127,13 @@ export function viewAt(looks: Look[], frame: number) {
     width += (view.width - width) * go;
   }
   return { left, top, zoom: STAGE.width / width };
+}
+
+/** How much of the way to the address bar the camera is at `frame`, from 0 to 1. */
+export function barAt({ bar }: Timeline, frame: number): number {
+  if (!bar) return 0;
+  const easing = Easing.bezier(0.65, 0, 0.35, 1);
+  return interpolate(frame, [bar.from, bar.from + 40, bar.to - 40, bar.to], [0, 1, 1, 0], { ...clamp, easing });
 }
 
 /** What the edge of the frame cuts at `frame`, if the camera and the page rest then. */

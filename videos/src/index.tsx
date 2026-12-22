@@ -3,6 +3,7 @@ import { Composition, Folder, registerRoot } from "remotion";
 import { AddLibrary } from "./add-library.tsx";
 import { Intro, Outro } from "./bookends.tsx";
 import { Answers, Config } from "./connect-agent.tsx";
+import { ReadSearch } from "./read-search.tsx";
 import { frames, INTRO, length, OUTRO, videoOf, videoSeconds } from "./scenes.ts";
 import { Setup } from "./setup.tsx";
 
@@ -21,6 +22,13 @@ registerRoot(() => (
       id="add-library"
       component={AddLibrary}
       durationInFrames={frames(videoSeconds(videoOf("add-library")))}
+      {...frame}
+      defaultProps={{ music: true }}
+    />
+    <Composition
+      id="read-search"
+      component={ReadSearch}
+      durationInFrames={frames(videoSeconds(videoOf("read-search")))}
       {...frame}
       defaultProps={{ music: true }}
     />

@@ -478,37 +478,64 @@ test.describe("films", () => {
   test("read-search 1-7: the reader, search and the playground", async ({ page }) => {
     await signIn(page, USER, PASSWORD);
     const film = new Film(page, "read-search");
+    // The window ends between two rows of the page, not in one.
+    const open = async (name: string, link: Locator, seen: Locator, by: number) => {
+      await film.hover(`${name}-hover`, link);
+      await film.motion(name, async () => {
+        await link.click();
+        await seen.waitFor();
+        await page.evaluate((top) => scrollBy({ top, behavior: "instant" }), by);
+      }, 0.4);
+    };
     const payments = page.getByRole("link", { name: "Acme Payments", exact: true });
     const row = page.getByRole("row", { name: /Acme Payments/ });
     await payments.waitFor();
+    await page.mouse.move(700, 470);
     await film.still("libraries");
     await film.hover("default", row.getByText("v1.4.0"));
     const folder = (name: string) => page.getByRole("treeitem", { name, exact: true });
-    await film.click("library", payments, 0.4, folder("docs"));
+    await open("library", payments, folder("docs"), 18);
+    await film.scroll("to-tree", 142);
     await film.click("docs", folder("docs"));
     await film.click("guide", folder("guide"));
     const article = page.getByRole("treeitem", { name: "Installing Acme Payments" });
+    const sections = page.locator("summary", { hasText: "On this page" });
+    await film.click("article", article, 0.4, sections);
     const docker = page.getByRole("link", { name: "Docker", exact: true });
-    await film.click("article", article, 0.4, docker);
-    await film.click("docker", docker);
+    await film.click("sections", sections, 0.3, docker);
+    await film.click("docker", docker, 0.8);
     const change = page.getByRole("button", { name: /Change version/ });
     await film.click("picker", change);
     const older = page.getByRole("list", { name: "Versions" }).getByText("v1.3.0");
     const command = page.getByText("docker pull registry.acme.invalid/payments:1.3");
-    await film.click("older", older, 0.4, command);
-    await film.scroll("command", (await boxOf(command)).y - 300, 0.8, { target: command });
-    await page.screenshot({ path: "/tmp/988/x/full.png", fullPage: true });
+    await open("older", older, command, 28);
+    await film.scroll("command", (await boxOf(command)).y - 332, 0.8, { target: command });
 
-    const search = page.getByRole("searchbox", { name: "Search all libraries" });
-    await film.click("search", search);
+    const main = page.getByRole("navigation", { name: "Main" });
+    const search = page.getByRole("main").getByRole("searchbox", { name: "Search all libraries" });
+    await film.click("to-search", main.getByRole("link", { name: "Search" }), 0.4, search);
+    await expect(search).toBeFocused();
     await film.type("retry", "retry");
     await film.waiting("searching", () => page.keyboard.press("Enter"), 0.4);
     await film.motion("found", async () => {}, 0.4, {}, page.getByText(/in 2 libraries/));
 
     await film.hover("tools", page.getByRole("button", { name: "Tools", exact: true }));
-    const main = page.getByRole("navigation", { name: "Main" });
     const query = page.getByLabel("Query", { exact: true });
-    await film.click("playground", main.getByRole("link", { name: /^Playground/ }), 0.4, query);
-    await page.screenshot({ path: "/tmp/988/x/full2.png", fullPage: true });
+    await open("playground", main.getByRole("link", { name: /^Playground/ }), query, 24);
+    await film.scroll("to-form", 86, 0.6);
+    await film.click("compare", page.getByRole("checkbox", { name: "Compare two modes side by side" }));
+    await film.hover("bm25", page.getByLabel("Compare with", { exact: true })); // the defaults here
+    await film.hover("hybrid", page.getByLabel("Mode", { exact: true }));
+    await film.click("query", query, 0.2);
+    await film.type("question", "which python version");
+    const only = page.getByRole("option", { name: PAYMENTS });
+    await film.click("filter", page.getByRole("button", { name: /^Libraries/ }), 0.4, only);
+    await film.click("only", only);
+    await film.motion("filtered", () => page.keyboard.press("Escape"), 0.4);
+    await film.ask("asking", page.getByRole("button", { name: "Search", exact: true }), 0.4);
+    const lists = page.getByRole("list", { name: /results$/ });
+    await film.motion("answers", () => expect(lists).toHaveCount(2), 0.5);
+    const first = lists.first().getByRole("listitem").first();
+    await film.scroll("ranks", (await boxOf(first)).y - 200, 0.8, { target: first });
   });
 });

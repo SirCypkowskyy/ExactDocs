@@ -12,9 +12,9 @@ import {
   staticFile,
   useCurrentFrame,
 } from "remotion";
-import { useFilm } from "./assets.ts";
+import { useFilm, WORDS } from "./assets.ts";
 import { Intro, Outro } from "./bookends.tsx";
-import { cutAt, PICTURE, pictureAt, pointerAt, type Timeline, viewAt } from "./camera.ts";
+import { BAR, barAt, cutAt, PICTURE, pictureAt, pointerAt, type Timeline, viewAt } from "./camera.ts";
 import { Guard } from "./guard.tsx";
 import { OFF } from "./mole.ts";
 import { STAGE } from "./recording.ts";
@@ -34,6 +34,48 @@ export function Over({ from, to, name, children }: { from: number; to: number; n
   );
 }
 
+/** The address of the page, as a browser shows it: what a click there selects. */
+function Address({ children, selected, still }: { children: string; selected: boolean; still: boolean }) {
+  const [path, section] = children.split("#");
+  return (
+    <div style={{ position: "absolute", top: -BAR, width: 1920, height: BAR, background: "#2b2b31", borderRadius: "14px 14px 0 0" }}>
+      <svg viewBox="0 0 160 72" style={{ position: "absolute", width: 160, height: BAR }}>
+        <title>Back, forward, reload</title>
+        <path
+          d="M42 26 L32 36 L42 46 M78 26 L88 36 L78 46 M136 30 A12 12 0 1 0 138 40 M138 24 V32 H130"
+          fill="none"
+          stroke="#8f8f98"
+          strokeWidth={3}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+      <div
+        data-role={still ? "text" : undefined} // it comes from outside the frame
+        style={{
+          position: "absolute",
+          left: 172,
+          right: 28,
+          top: 9,
+          height: 54,
+          padding: "0 26px",
+          borderRadius: 27,
+          background: "#17171a",
+          outline: selected ? "3px solid #f5c542" : undefined,
+          font: `400 30px/54px ${WORDS}`,
+          whiteSpace: "nowrap",
+          color: "#a9a9b2",
+        }}
+      >
+        <span style={{ background: selected ? "#4a4326" : undefined, color: selected ? "#f3f1ec" : undefined }}>
+          {path}
+          {section && <span style={{ color: "#f3f1ec" }}>#{section}</span>}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function Page({ id, timeline }: { id: string; timeline: Timeline }) {
   const frame = useCurrentFrame();
   const film = useFilm(id);
@@ -49,8 +91,23 @@ function Page({ id, timeline }: { id: string; timeline: Timeline }) {
   const pointer = pointerAt(stays, frame);
   const clicks = stays.flatMap(({ click }) => (click === undefined ? [] : [click]));
   const pressed = Math.min(1, ...clicks.map((at) => interpolate(frame, [at - 4, at, at + 4, at + 12], [1, 0.86, 0.86, 1], clamp)));
+  const back = barAt(timeline, frame);
+  const far = 1 - 0.07 * back; // the bar and the whole page fit in the picture
+  const [shot] = cues.findLast(([, at]) => at <= frame) ?? cues[0];
   return (
-    <>
+    <div
+      style={{
+        position: "absolute",
+        ...PICTURE,
+        transformOrigin: "50% 0",
+        transform: `translateY(${back * (BAR * far + 2)}px) scale(${far})`,
+      }}
+    >
+      {back > 0 && (
+        <Address selected={frame >= (timeline.bar?.click ?? 0)} still={back === 1}>
+          {film[shot].address}
+        </Address>
+      )}
       <Img
         src={staticFile(pictureAt(film, cues, frame))}
         style={{
@@ -81,7 +138,7 @@ function Page({ id, timeline }: { id: string; timeline: Timeline }) {
           strokeLinejoin="round"
         />
       </svg>
-    </>
+    </div>
   );
 }
 

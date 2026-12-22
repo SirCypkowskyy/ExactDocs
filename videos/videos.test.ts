@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { leaks } from "../e2e/frame-check.ts";
 import { linked, outdated, PAGES } from "./links.ts";
-import { cutAt, pictureAt, Timeline, viewAt } from "./src/camera.ts";
+import { barAt, cutAt, pictureAt, Timeline, viewAt } from "./src/camera.ts";
 import { LOCKUP } from "./src/lockup.ts";
 import {
   captionsOf,
@@ -71,6 +71,8 @@ test("a timeline is written in its order, and the pointer clicks what was record
   assert.deepEqual(film.cues, [["page", 0], ["open-hover", 48], ["open", 60]]);
   assert.deepEqual(film.stays({ "open-hover": shot }), [{ at: 50, x: 120, y: 210, click: 60 }]);
   assert.throws(() => film.show("late", 10), /comes before/);
+  film.address(100, 200, 300);
+  assert.deepEqual([100, 140, 260, 300].map((frame) => barAt(film, frame)), [0, 1, 1, 0]);
 });
 
 test("the lockup is the logo's file, letter by letter", () => {

@@ -361,8 +361,10 @@ def seed(
     issuer: fake_oidc.FakeIssuer,
     payments: str = "/acme/payments",
     source: str = f"http://{GIT_HOST}/acme/payments.git",
+    paths: dict[str, list[str]] | None = None,
 ) -> dict[str, str]:
-    """Fill the instance with what the pictures show; Acme Payments is `payments`, from `source`.
+    """Fill the instance with what the pictures show; Acme Payments is `payments`, from `source`,
+    with the include and exclude `paths` of an import.
 
     Returns:
         The variables screenshots.ts reads.
@@ -376,10 +378,10 @@ def seed(
             user = {"username": name, "password": PASSWORD, "role": "user"}
             api.post("/api/v1/users", json=user).raise_for_status()
         for name, (first, *others) in LIBRARIES.items():
-            library, address = name, f"http://{GIT_HOST}{name}.git"
+            library, address, only = name, f"http://{GIT_HOST}{name}.git", {}
             if name == "/acme/payments":
-                library, address = payments, source
-            body = {"url": address, "library_id": library, "ref": first}
+                library, address, only = payments, source, paths or {}
+            body = {"url": address, "library_id": library, "ref": first, **only}
             job = api.post("/api/v1/libraries", json=body).raise_for_status().json()["job_id"]
             _until(f"the import of {library} {first}", lambda job=job: _imported(api, job))
             for ref in others:

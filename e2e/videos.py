@@ -113,7 +113,10 @@ def prepare(video: str, url: str, tmp: Path, issuer: screenshots.fake_oidc.FakeI
     if video == "setup":
         return
     if video != "add-library":
-        screenshots.seed(url, tmp, issuer, DEMO_LIBRARY, DEMO_REPOSITORY)
+        # As the second video leaves it.
+        screenshots.LIBRARIES["/acme/payments"] = ["v1.4.0", "v1.3.0"]
+        only = {"include_paths": ["docs/"], "exclude_paths": ["docs/archive/", "docs/legacy/"]}
+        screenshots.seed(url, tmp, issuer, DEMO_LIBRARY, DEMO_REPOSITORY, only)
     with httpx.Client(base_url=url, trust_env=False, timeout=60) as api:
         admin = {"username": screenshots.ADMIN, "password": screenshots.PASSWORD}
         if video == "add-library":

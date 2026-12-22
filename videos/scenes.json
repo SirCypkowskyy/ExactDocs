@@ -120,46 +120,39 @@
       "youtube": "",
       "scenes": [
         {
-          "callout": "Each library shows its default version and commit.",
           "voice": "If you don't name a version, you get the default one.",
-          "seconds": 6.5,
-          "action": 1.5
+          "seconds": 4.6,
+          "voiceAt": 0.8
         },
         {
-          "callout": "The file tree follows the repository's folders.",
           "voice": "If you've worked in the repository, you already know where to look.",
-          "seconds": 8.5,
-          "action": 3.4
+          "seconds": 6,
+          "voiceAt": 1.4
         },
         {
-          "callout": "Headings on the right jump to a section.",
           "voice": "The address changes too. Copy it to send someone a link to that section.",
-          "seconds": 7,
-          "action": 0.8
+          "seconds": 7.6,
+          "voiceAt": 2.2
         },
         {
-          "callout": "In v1.3.0 this page had another path. The reader finds it.",
           "voice": "The project moved this file between releases. Look at the Docker command, where the tag is now 1.3.",
-          "seconds": 9.5,
-          "action": 2.7
+          "seconds": 8.8,
+          "voiceAt": 1.5
         },
         {
-          "callout": "One search covers the default version of every library.",
           "voice": "Search everything when you can't remember which project had the answer. Older versions stay out of the results.",
-          "seconds": 9,
-          "action": 2.2
+          "seconds": 8.4,
+          "voiceAt": 0.9
         },
         {
-          "callout": "The playground runs one query in two search modes.",
           "voice": "BM25 matches the words you type. Hybrid also looks for text with a similar meaning, and it needs an embedding model for that. We'll ask which Python version Acme Payments needs.",
-          "seconds": 16,
-          "action": 8
+          "seconds": 14.2,
+          "voiceAt": 1.7
         },
         {
-          "callout": "Hybrid ranks the install guide first. BM25 ranks it second.",
           "voice": "Your docs will give other results, so try questions your own team asks.",
-          "seconds": 8,
-          "action": 1.7
+          "seconds": 7.2,
+          "voiceAt": 1.9
         }
       ]
     },
