@@ -110,9 +110,12 @@ describe("tokens", () => {
     expect(config).toHaveTextContent(`${window.location.origin}/mcp`);
     expect(config).toHaveTextContent("Bearer exd_YOUR_TOKEN");
     await userEvent.click(screen.getByRole("button", { name: "Copy config" }));
-    expect(writeText).toHaveBeenCalledWith(
-      expect.stringContaining(`${window.location.origin}/mcp`),
-    );
+    // Claude Code skips a server with a url and no type
+    expect(JSON.parse(writeText.mock.lastCall?.[0]).mcpServers.exactdocs).toEqual({
+      type: "http",
+      url: `${window.location.origin}/mcp`,
+      headers: { Authorization: "Bearer exd_YOUR_TOKEN" },
+    });
     expect(await screen.findByRole("button", { name: "Config copied" })).toBeInTheDocument();
   });
 

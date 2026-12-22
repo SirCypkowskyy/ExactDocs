@@ -58,20 +58,20 @@ Every command takes `--url` and `--token` and, for scripts, `--json`. The progre
 goes to stderr.
 
 ```bash
-uvx exactdocs add https://github.com/acme/docs --ref v1.4.0 --path docs/ --exclude docs/archive/ --wait
-uvx exactdocs add https://github.com/acme/docs --id /acme/docs --tag-rule 'docs/api/**=api'
-uvx exactdocs add https://github.com/acme/docs --ref v1.4.0 --path 'docs/**' --dry-run  # lists the files, stores nothing
+uvx exactdocs add https://github.com/SirCypkowskyy/acme-payments --ref v1.4.0 --path docs/ --exclude docs/archive/ --wait
+uvx exactdocs add https://github.com/SirCypkowskyy/acme-payments --id /acme/docs --tag-rule 'docs/api/**=api'  # the same docs under an ID of your own
+uvx exactdocs add https://github.com/SirCypkowskyy/acme-payments --ref v1.4.0 --path 'docs/**' --dry-run  # lists the files, stores nothing
 uvx exactdocs libraries --json
-uvx exactdocs version add /acme/docs v1.5.0 --wait
-uvx exactdocs sync /acme/docs --wait             # re-syncs the branch versions, checks the tags
-uvx exactdocs sync /acme/docs --confirm --wait   # also re-imports every tag that moved upstream
-uvx exactdocs sync /acme/docs --confirm-tag v1.4.0  # ... or only the moved tags named
-uvx exactdocs remove /acme/docs/v1.4.0           # asks first; --yes skips the question
+uvx exactdocs version add /sircypkowskyy/acme-payments v1.3.0 --wait
+uvx exactdocs sync /sircypkowskyy/acme-payments --wait             # re-syncs the branch versions, checks the tags
+uvx exactdocs sync /sircypkowskyy/acme-payments --confirm --wait   # also re-imports every tag that moved upstream
+uvx exactdocs sync /sircypkowskyy/acme-payments --confirm-tag v1.4.0  # ... or only the moved tags named (exit 6 if one has not moved)
+uvx exactdocs remove /sircypkowskyy/acme-payments/v1.3.0           # asks first; --yes skips the question
 uvx exactdocs remove /acme/docs --yes
 uvx exactdocs add git@github.com:acme/private.git --ssh-key ./deploy_key
 uvx exactdocs token create ci --expires-in 30    # asks for your password
-uvx exactdocs token list
-uvx exactdocs token revoke 0198f2c1
+uvx exactdocs token list                         # prints each token's ID
+uvx exactdocs token revoke 0198f2c1a4b27c3d8e5f60718293a4b5  # the whole ID
 uvx exactdocs sources plan exactdocs.sources.yaml   # what a declared set of libraries would change
 uvx exactdocs sources apply exactdocs.sources.yaml --prune  # apply it; --prune removes the rest
 uvx exactdocs sources export --output exactdocs.sources.yaml  # write the file from the instance
@@ -115,8 +115,8 @@ command need your password, not an API token.
 
 ```bash
 uvx exactdocs library acme "retry policy"
-uvx exactdocs docs /acme/docs "retry policy"
-uvx exactdocs docs /acme/docs@v1.4.0 "retry policy" --language go --json
+uvx exactdocs docs /sircypkowskyy/acme-payments "retry policy"
+uvx exactdocs docs /sircypkowskyy/acme-payments@v1.4.0 "retry policy" --language go --json
 ```
 
 They differ from `ctx7` in a few ways:

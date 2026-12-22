@@ -67,7 +67,7 @@ once: Elasticsearch fuses BM25 and kNN with its RRF retriever, OpenSearch with a
 and a normalisation search pipeline (min-max, arithmetic mean, equal weights). Elasticsearch's
 RRF needs an Enterprise (or trial) licence and OpenSearch's hybrid query the neural-search plugin
 (in the default distribution); a cluster that refuses it gets the two halves asked separately and
-fused by ExactDocs (reciprocal rank fusion, as with the database), and the server logs that once.
+fused by ExactDocs with reciprocal rank fusion, and the server logs that once.
 
 ## Sizing
 

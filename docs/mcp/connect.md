@@ -92,6 +92,7 @@ uvx exactdocs skill                             # prints the agent usage skill; 
 {
   "mcpServers": {
     "exactdocs": {
+      "type": "http",
       "url": "http://localhost:3000/mcp",
       "headers": { "Authorization": "Bearer <your-token>" }
     }
@@ -209,7 +210,7 @@ is in it:
 | `github` | the current user, with the organization/team checks of browser sign-in[^gh-checks] | FastMCP `OAuthProxy` with the configured endpoints |
 | OIDC / ADFS | the ID token (above) | `OIDCProxy` |
 
-[^gh-checks]: ../The same organization/team checks and app-approval/SSO refusals as browser sign-in.
+[^gh-checks]: The same organization/team checks and app-approval/SSO refusals as browser sign-in.
 
 - Lost membership is refused at the next MCP request.
 - The presets follow their protocol:
@@ -246,6 +247,7 @@ no ExactDocs token. It sends only the Access service-token headers:
 {
   "mcpServers": {
     "exactdocs": {
+      "type": "http",
       "url": "https://docs.acme.com/mcp",
       "headers": {
         "CF-Access-Client-Id": "<client id>.access",

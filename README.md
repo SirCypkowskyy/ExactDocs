@@ -135,6 +135,7 @@ uvx exactdocs serve
    {
      "mcpServers": {
        "exactdocs": {
+         "type": "http",
          "url": "http://localhost:3000/mcp",
          "headers": { "Authorization": "Bearer <your-token>" }
        }

@@ -21,7 +21,7 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/SirCypkowskyy/ExactDocs/main/docs/schemas/exactdocs.sources.schema.json
 version: 1
 libraries:
-  - url: https://github.com/acme/payments
+  - url: https://github.com/SirCypkowskyy/acme-payments
     refs: [main, v1.4.0]          # tags, branches or full commit SHAs
     include_paths: [docs/]
     exclude_paths: [docs/archive/]
@@ -31,7 +31,7 @@ libraries:
     title: Payments            # default: named after the repository's README
     description: Payment APIs and the ledger.
     auto_sync: {tag_pattern: "v*", keep_last: 3}
-  - url: https://gitlab.com/acme/ledger.git
+  - url: https://git.example.com/acme/ledger.git  # a made-up address: put your own here
     id: /acme/ledger-docs         # default: the ID derived from the URL, as when adding a library
     refs: ["2.1"]                 # quote what YAML would read as a number
     auto_sync: false              # turn the scheduled check off

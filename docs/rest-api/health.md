@@ -31,12 +31,15 @@ Answers 200 while the process runs, giving the database about 0.3 s for its deta
 | `reindex_required` | `true` when that format is older than this version's or not recorded,<br/>until `exactdocs reindex` has run (search keeps answering meanwhile) |
 | `search_engine` | the engine that answers searches, below |
 | `vector_store_missing` | once an embedding model is configured, the extension the vector store needs<br/>and cannot load (`sqlite-vec` on SQLite, `vector` on PostgreSQL), else `null` |
+| `search_backend`, `vector_backend` | where full-text and vector searches run: `database`,<br/>or the external backend's name |
+| `index_versions_missing` | how many versions differ between an external backend and the database, as last compared;<br/>`null` without an external backend or before the first comparison |
 
 | `search_engine` | Engine |
 |---|---|
 | `fts5` | SQLite |
 | `pg_search` | ParadeDB's BM25 on PostgreSQL |
 | `postgres_fts` | PostgreSQL full-text search, when the database has no `pg_search` |
+| `external` | the backend `search_backend` names |
 
 - When the database did not answer in time, `database_reachable` is `false` and the database
   fields are `null`.
@@ -46,7 +49,7 @@ Answers 200 while the process runs, giving the database about 0.3 s for its deta
 
 | Answer | When |
 |---|---|
-| 200 `{"status": "ready"}` | the database file exists, answers within 2 s and is at this version's schema revision |
+| 200 `{"status": "ready", "reason": null}` | the database file exists, answers within 2 s and is at this version's schema revision |
 | 503 `{"status": "not_ready", "reason": ...}` | otherwise, with a fixed sentence |
 
 Both probes keep their budget while a database statement is still running.
