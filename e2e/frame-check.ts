@@ -1,4 +1,4 @@
-// What must never be in a frame. A recording is made of pictures of a page, so take.ts checks the
+// What must never be in a frame. A recording is made of pictures of a page, so capture.ts checks the
 // text of the page with each one: no picture skips it. The fictional names are listed whole; any
 // other token, address, host or home folder is an error, also one that only starts like them.
 const DEMO = [
