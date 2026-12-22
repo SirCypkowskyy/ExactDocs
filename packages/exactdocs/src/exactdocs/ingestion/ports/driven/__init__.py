@@ -1,6 +1,7 @@
 """Driven (secondary) ports of ingestion: what it needs from git, storage and other domains."""
 
 from exactdocs.ingestion.kinds import JobKind  # importable here before the split too
+from exactdocs.ingestion.ports.driven._executors import ExecutorSlots, LiveJobs
 from exactdocs.ingestion.ports.driven._markup import IncludedFiles, MarkupConverter, ReadmeParser
 from exactdocs.ingestion.ports.driven._unsplit import (
     AccessPolicy,
@@ -51,6 +52,7 @@ __all__ = [
     "Chunker",
     "Collector",
     "CredentialVault",
+    "ExecutorSlots",
     "GitGateway",
     "GitRemote",
     "GuidancePolicy",
@@ -68,6 +70,7 @@ __all__ = [
     "LibrarySettingsStore",
     "LibrarySources",
     "LibraryTexts",
+    "LiveJobs",
     "ManualTagStore",
     "MarkupConverter",
     "NewLibraries",

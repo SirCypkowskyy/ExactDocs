@@ -33,8 +33,8 @@ export const SOON = 7 * DAY_MS;
 /** A token used within this is in use. */
 export const RECENT = 30 * DAY_MS;
 
-/** `CreateTokenCommand.name` maxLength in openapi.json. */
-export const MAX_NAME_LENGTH = 256;
+/** The server refuses a longer name (`MAX_TOKEN_NAME_LENGTH`); openapi.json only caps raw input. */
+export const MAX_NAME_LENGTH = 64;
 
 /** The expiry choices, in the order the form offers them; their words are in the catalogue. */
 export const EXPIRY_CHOICES = ["never", "7", "30", "90", "365"] as const;

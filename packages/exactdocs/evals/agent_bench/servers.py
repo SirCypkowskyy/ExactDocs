@@ -39,6 +39,7 @@ from agent_bench import shapes
 from agent_bench.arms import CONTEXT7, EXACTDOCS, GROUNDED_DOCS, NONE, Arm
 from agent_bench.harness import (
     EMBEDDING_VARIABLE,
+    SERVER_SECONDS,
     Recorder,
     RetrievalConfig,
     Section,
@@ -89,9 +90,6 @@ SOURCE_LINE: Final[re.Pattern[str]] = re.compile(r"\A> Source: (\S+)")
 """The first line of a ``read_page`` answer: the page's URL."""
 PART_NOTICE: Final[str] = "> Showing chunks "
 """How a ``read_page`` answer that holds only part of the page says so."""
-SERVER_SECONDS: Final[float] = 120.0
-"""How long a server may take to start its MCP session, and a tool call to answer: pydantic-ai's
-default of 5 seconds for the first is too short on a busy machine."""
 
 
 def context7_home() -> Path:
