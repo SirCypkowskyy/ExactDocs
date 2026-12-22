@@ -38,7 +38,8 @@ def wait_healthy(url: str, server: subprocess.Popen[bytes]) -> None:
             sys.exit(f"the server exited early with {server.returncode}")
         with contextlib.suppress(OSError):
             urllib.request.urlopen(f"{url}/api/health", timeout=2)  # ruff: ignore[suspicious-url-open-usage]
-            return
+            if server.poll() is None:
+                return
         time.sleep(0.5)
     sys.exit("the server did not become healthy in 60 s")
 
@@ -74,6 +75,8 @@ def exactdocs(
         Its URL, once it answers its health check.
     """
     port = port or free_port()
+    with contextlib.suppress(OSError), socket.create_connection(("localhost", port), timeout=2):
+        sys.exit(f"something already listens on port {port}: stop it, it could be a real server")
     url = f"http://127.0.0.1:{port}"
     server_env = {**(os.environ if env is None else env), "EXACTDOCS_DATA_DIR": str(data_dir)}
     server_env.pop("EXACTDOCS_DATABASE_URL", None)

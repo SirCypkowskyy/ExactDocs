@@ -5,12 +5,27 @@
 // The model eleven_v4 has no speed setting, so each file is measured and checked with its scene.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { audioSeconds, BITRATE, PAUSE, spoken, type VideoData, videos, voice } from "./src/scenes.ts";
+import {
+  audioSeconds,
+  BITRATE,
+  PAUSE,
+  type Scene,
+  spoken,
+  type VideoData,
+  videos,
+  voice,
+} from "./src/scenes.ts";
+
+/** What is sent for a line, and the hash that lines.json keeps of it. */
+export function lineOf(scene: Scene, { voiceId, ...settings }: typeof voice) {
+  const body = JSON.stringify({ text: spoken(scene.voice), ...settings });
+  return { body, made: createHash("sha256").update(voiceId + body).digest("hex") };
+}
 
 /** Returns a message for every line that does not fit its scene. */
 export async function speak(
   scripts: VideoData[],
-  { voiceId, ...settings }: typeof voice,
+  settings: typeof voice,
   { api, key, out }: { api: string; key: string; out: string },
 ): Promise<string[]> {
   mkdirSync(out, { recursive: true });
@@ -23,11 +38,10 @@ export async function speak(
     for (const [i, scene] of video.scenes.entries()) {
       const name = `${video.id}-${i + 1}`;
       const file = `${out}/${name}.mp3`;
-      const body = JSON.stringify({ text: spoken(scene.voice), ...settings });
-      const made = createHash("sha256").update(voiceId + body).digest("hex");
+      const { body, made } = lineOf(scene, settings);
       if (lines[name] !== made || !existsSync(file)) {
         const response = await fetch(
-          `${api}/v1/text-to-speech/${encodeURIComponent(voiceId)}?output_format=mp3_44100_${BITRATE}`,
+          `${api}/v1/text-to-speech/${encodeURIComponent(settings.voiceId)}?output_format=mp3_44100_${BITRATE}`,
           {
             method: "POST",
             headers: { "xi-api-key": key, "content-type": "application/json" },
@@ -35,7 +49,10 @@ export async function speak(
           },
         );
         if (!response.ok) {
-          throw new Error(`${name}: ElevenLabs answered ${response.status} ${await response.text()}`);
+          // Only the code: the message of an error can repeat the key.
+          const code = (await response.json().catch(() => null))?.detail?.status;
+          const known = /^[a-z_]{1,60}$/.test(code) ? code : "";
+          throw new Error(`${name}: ElevenLabs answered ${response.status} ${known}`);
         }
         writeFileSync(file, Buffer.from(await response.arrayBuffer()));
         lines[name] = made; // saved line by line: a failure later does not pay for this one twice

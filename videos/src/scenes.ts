@@ -7,6 +7,8 @@ export interface Scene {
   /** The spoken line, spelled for reading; `spoken()` spells it for the voice. */
   voice: string;
   seconds: number;
+  /** What happens on screen takes this long; the recorder checks it. Then the callout appears. */
+  action: number;
   /** Drawn as a flat label instead of a speech bubble (the tool names of video 4). */
   label?: boolean;
 }

@@ -1,9 +1,8 @@
 // The scenes of the walkthrough videos, in the order of videos/scenes.json, which has their
 // callouts and lengths. A test records the scenes in its title; take.ts says how.
 import { spawnSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
-import { resolve } from "node:path";
-import { expect, test } from "@playwright/test";
+import { basename, dirname, resolve } from "node:path";
+import { expect, type Locator, test } from "@playwright/test";
 import { signIn } from "./helpers";
 import { env, stableContext } from "./stable";
 import { Take } from "./take";
@@ -13,15 +12,10 @@ const USER = env("SHOTS_USER");
 const PASSWORD = env("SHOTS_PASSWORD");
 const GIT = "http://git.example.com/acme/payments.git";
 
-test.beforeEach(({ context }) => stableContext(context, true));
+const SHOP = env("SHOP_FOLDER"); // videos.py removes it, and the token in it, after the run
 
-/** The folder of the terminal scenes. The agent needs one it already trusts (videos/README.md). */
-const AGENT_FOLDER = process.env.AGENT_FOLDER;
-function shop(): string {
-  const folder = AGENT_FOLDER ?? test.info().outputPath("acme-shop");
-  mkdirSync(folder, { recursive: true });
-  return folder;
-}
+test.beforeEach(({ context }) => stableContext(context, true));
+test.afterEach(() => Terminal.closeAll());
 
 /** Opens a menu of the top bar, which opens under the pointer, and clicks one of its links. */
 async function menu(take: Take, name: string, item: RegExp) {
@@ -35,15 +29,15 @@ async function menu(take: Take, name: string, item: RegExp) {
 test("setup 1-2: docker run", async ({ page }) => {
   const docker = (...args: string[]) => spawnSync("docker", args).status === 0;
   test.skip(!docker("info"), "Docker is not running");
-  // The names are the README's, so they may be someone's real server: never touch that one.
-  if (docker("inspect", "exactdocs") || docker("volume", "inspect", "exactdocs-data")) {
-    throw new Error("this machine has a container `exactdocs` or a volume `exactdocs-data`");
-  }
   const image = "ghcr.io/sircypkowskyy/exactdocs:latest";
   if (!docker("pull", "-q", image)) throw new Error(`can't pull ${image}`);
+  // The README's command is on screen. What runs is the same image under a name of this run, on a
+  // free port of this machine only: `exactdocs` may be someone's server, and this one has no admin.
+  const name = basename(dirname(SHOP));
+  const run = `docker() { command docker run -d --name ${name} -p 127.0.0.1::3000 -v ${name}:/data ${image}; }`;
   const take = new Take(page, "setup");
-  const terminal = await Terminal.open(take, shop());
   try {
+    const terminal = await Terminal.open(take, SHOP, `${run}; export -f docker`);
     await take.scene(1, async () => {
       await terminal.type(
         `docker run -d --name exactdocs -p 3000:3000 -v exactdocs-data:/data ${image}`,
@@ -60,9 +54,9 @@ test("setup 1-2: docker run", async ({ page }) => {
       await take.point(volume);
     });
   } finally {
-    terminal.close();
-    docker("rm", "-f", "exactdocs");
-    docker("volume", "rm", "exactdocs-data");
+    Terminal.closeAll();
+    const removed = docker("rm", "-f", name) && docker("volume", "rm", "-f", name);
+    expect.soft(removed, `remove the container and the volume ${name} yourself`).toBe(true);
   }
 });
 
@@ -294,7 +288,7 @@ test("connect-agent 1-2: a token for one client", async ({ page }) => {
   // The checkout's own command, under the name it has once it is installed.
   const uvx = `uvx() { shift; uv run --quiet --project '${resolve("..")}' exactdocs "$@"; }`;
   const take = new Take(page, "connect-agent");
-  const terminal = await Terminal.open(take, shop(), `${uvx}; export -f uvx`);
+  const terminal = await Terminal.open(take, SHOP, `${uvx}; export -f uvx`);
   await take.scene(1, async () => {
     await terminal.type(
       "uvx exactdocs config --client claude --url http://localhost:3000 --username maya --new-token > .mcp.json",
@@ -312,7 +306,6 @@ test("connect-agent 1-2: a token for one client", async ({ page }) => {
     take.say();
     await take.point(terminal.line("created token"));
   });
-  terminal.close();
 });
 
 test("connect-agent 3: the token on the Account page", async ({ page }) => {
@@ -333,15 +326,21 @@ test("connect-agent 3: the token on the Account page", async ({ page }) => {
 // Needs Claude Code signed in on this machine, and spends its owner's usage: off unless asked for.
 // Uses the .mcp.json that scene 1 wrote.
 test("connect-agent 4-10: the agent's session", async ({ page }) => {
-  test.skip(!AGENT_FOLDER, "AGENT_FOLDER is not set (videos/README.md)");
+  test.skip(!process.env.RECORD_AGENT, "RECORD_AGENT is not set (videos/README.md)");
   const tools = ["resolve-library-id", "query-docs", "read_chunk", "add_docs", "import_status"];
   const allowed = tools.map((tool) => `mcp__exactdocs__${tool}`).join(",");
   const take = new Take(page, "connect-agent");
-  const terminal = await Terminal.open(take, shop());
-  const command = `clear; claude --no-chrome --verbose --tools "" --setting-sources project --strict-mcp-config --mcp-config .mcp.json --allowedTools ${allowed}`;
+  const terminal = await Terminal.open(take, SHOP);
+  const command = `clear; IS_DEMO=1 claude --no-chrome --verbose --tools "" --setting-sources project --strict-mcp-config --mcp-config .mcp.json --allowedTools ${allowed}`;
   await terminal.type(`${command}\r`, { hidden: true });
   const prompt = terminal.line(/^[>❯]/);
   await prompt.waitFor({ timeout: 60_000 });
+  const trust = terminal.line("trust this folder"); // it is new, and holds only our .mcp.json
+  if (await trust.isVisible()) {
+    await terminal.type("\r", { hidden: true });
+    await trust.waitFor({ state: "hidden" });
+    await prompt.waitFor();
+  }
   const session = page.locator(".xterm-rows > div");
   await take.scene(4, async () => {
     // Below the header, which names the plan and the folder.
@@ -353,17 +352,20 @@ test("connect-agent 4-10: the agent's session", async ({ page }) => {
     await take.point(prompt);
     await terminal.enter();
   });
-  const calls: [number, string | RegExp, number][] = [
-    [5, "Resolve library ID", 2],
-    [6, "Query documentation", 2.5],
-    [7, "Read one chunk", 2],
-    [8, "1.4", 2.5],
+  // The question and the tools' results name the versions too. The answer is there when the agent
+  // has stopped writing, and has the last line with the image's tag.
+  const answer = page.locator("body[data-idle]").locator(terminal.line("acme/payments:1.4"));
+  const steps: [number, Locator, number][] = [
+    [5, terminal.line("Resolve library ID"), 1.2],
+    [6, terminal.line("Query documentation"), 2.3],
+    [7, terminal.line("Read one chunk"), 2],
+    [8, answer, 2.5],
   ];
-  for (const [scene, text, seconds] of calls) {
+  for (const [scene, shown, seconds] of steps) {
     await take.scene(scene, async () => {
-      await take.follow(terminal.line(text), seconds);
+      await take.follow(shown, seconds);
       take.say();
-      await take.point(terminal.line(text));
+      await take.point(shown);
     });
   }
   await take.scene(9, async () => {
@@ -377,7 +379,6 @@ test("connect-agent 4-10: the agent's session", async ({ page }) => {
     take.say();
     await take.point(terminal.line("succeeded"));
   });
-  terminal.close();
 });
 
 test("team 1-7: accounts, rules, sharing and jobs", async ({ page, browser }) => {

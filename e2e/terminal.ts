@@ -9,6 +9,11 @@ const XTERM = "node_modules/@xterm/xterm";
 const ROWS = 24;
 const COLUMNS = 108; // the longest command fits on one line
 
+// Nothing else of the environment: it may have keys, and a program could print them.
+const PASSED = ["PATH", "HOME", "LANG", "TMPDIR", "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_CONFIG"];
+const passed = Object.fromEntries(PASSED.map((name) => [name, process.env[name]]));
+const shells = new Set<ReturnType<typeof spawn>>();
+
 export class Terminal {
   private constructor(
     private readonly take: Take,
@@ -46,19 +51,21 @@ export class Terminal {
     const pty = "import pty, sys; pty.spawn(['bash', '-c', sys.argv[1]])";
     const shell = spawn("python3", ["-c", pty, bash], {
       cwd,
-      env: { ...process.env, TERM: "xterm-256color", BASH_SILENCE_DEPRECATION_WARNING: "1" },
+      env: { ...passed, TERM: "xterm-256color", BASH_SILENCE_DEPRECATION_WARNING: "1" },
     });
-    let writing = Promise.resolve();
+    shells.add(shell);
     shell.stdout.on("data", (data: Buffer) => {
-      writing = writing.then(() => write(page, data)).catch(() => {}); // the page has closed
+      take.exclusive(() => write(page, data)).catch(() => {}); // the page has closed
     });
     const terminal = new Terminal(take, shell);
     await terminal.line("$").waitFor();
     return terminal;
   }
 
-  close() {
-    this.shell.kill();
+  /** Ends every shell that is open. What runs in one gets a hangup, as when a window closes. */
+  static closeAll() {
+    for (const shell of shells) shell.kill();
+    shells.clear();
   }
 
   /** The last line that contains `text`. */
@@ -97,10 +104,15 @@ export class Terminal {
   }
 }
 
+/** Writes to the screen; the body has `data-idle` once nothing has been written for 2 seconds. */
 const write = (page: Page, data: Buffer) =>
   page.evaluate(
     (base64) =>
       new Promise<void>((done) => {
+        const { body } = document;
+        delete body.dataset.idle;
+        clearTimeout((window as any).idle);
+        (window as any).idle = setTimeout(() => body.setAttribute("data-idle", ""), 2000);
         const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
         (window as any).terminal.write(bytes, done);
       }),

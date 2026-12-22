@@ -25,7 +25,7 @@ for (const video of videos) {
   for (const [i, scene] of video.scenes.entries()) {
     test(`${video.id} ${i + 1}: there is time to read the callout and to say the line`, () => {
       assert.ok(words(scene.callout) <= 12, "a callout has at most 12 words");
-      assert.ok(calloutSeconds(scene.callout) <= scene.seconds);
+      assert.ok(scene.action + calloutSeconds(scene.callout) <= scene.seconds + 1e-9);
       assert.ok(voiceSeconds(scene) + 2 * PAUSE <= scene.seconds + 1e-9);
     });
   }
@@ -36,8 +36,8 @@ const VIDEO: VideoData = {
   title: "Demo",
   youtube: "",
   scenes: [
-    { callout: "One", voice: "First line. BM25 it is.", seconds: 5 },
-    { callout: "Two", voice: "The second line.", seconds: 4 },
+    { callout: "One", voice: "First line. BM25 it is.", seconds: 5, action: 1 },
+    { callout: "Two", voice: "The second line.", seconds: 4, action: 1 },
   ],
 };
 
@@ -107,7 +107,11 @@ test("only new and changed lines are spoken, and a long one is reported", async 
   const api = createServer(async (request, response) => {
     const body = JSON.parse(Buffer.concat(await Array.fromAsync(request)).toString());
     asked.push({ url: request.url, key: request.headers["xi-api-key"], text: body.text });
-    if (body.text === "refused") response.writeHead(401);
+    if (body.text === "refused") {
+      response.writeHead(401);
+      const detail = { status: "invalid_api_key", message: "k-secret is not a key" };
+      return response.end(JSON.stringify({ detail }));
+    }
     response.end(Buffer.alloc(16_000 * 3.5)); // 3.5 seconds at 128 kbit/s
   });
   await new Promise<void>((done) => api.listen(0, "127.0.0.1", done));
@@ -115,14 +119,14 @@ test("only new and changed lines are spoken, and a long one is reported", async 
     api.close();
     rmSync(out, { recursive: true });
   });
-  const where = { api: `http://127.0.0.1:${(api.address() as AddressInfo).port}`, key: "k", out };
+  const where = { api: `http://127.0.0.1:${(api.address() as AddressInfo).port}`, key: "k-secret", out };
   const settings = { voiceId: "v", model_id: "m", voice_settings: { stability: 0.5 } };
   const run = (video: VideoData, with_ = settings) =>
     speak([video], with_ as Parameters<typeof speak>[1], where);
 
   assert.deepEqual(await run(VIDEO), ["demo-2: 3.5 s of speech in a scene of 4 s"]);
   assert.equal(asked[0].url, "/v1/text-to-speech/v?output_format=mp3_44100_128");
-  assert.equal(asked[0].key, "k");
+  assert.equal(asked[0].key, "k-secret");
   assert.equal(asked[0].text, "First line. B M twenty-five it is.");
   assert.equal(readFileSync(join(out, "demo-1.mp3")).length, 56_000);
 
@@ -136,29 +140,48 @@ test("only new and changed lines are spoken, and a long one is reported", async 
   assert.equal(asked.length, 5, "another voice speaks every line again");
 
   const refused = { ...VIDEO, scenes: [first, { ...second, voice: "refused" }] };
-  await assert.rejects(run(refused, { ...settings, voiceId: "other" }), /demo-2: .* 401/);
+  await assert.rejects(run(refused, { ...settings, voiceId: "other" }), /: demo-2: ElevenLabs answered 401 invalid_api_key$/);
   await run(VIDEO, { ...settings, voiceId: "other" });
   assert.equal(asked.at(-1)?.text, "The second line.");
 });
 
 test("the frame check finds what must not be on screen", () => {
-  const seen = (text: string) => leaks(text, ["ada", "her-laptop"]).length > 0;
+  const seen = (text: string) => leaks(text, ["ada", "her-laptop", "zoë"]).length > 0;
   for (const text of [
     "Bearer exd_Ab12cd34ef56",
     "Bearer exd_Ab\n12cd34ef56", // a terminal wraps it
+    "exd_YOUR_TOKENab12",
+    "exd_YOUR_TOKEN-ab12",
+    "key: Zq81hVbT0sLkP3xWc9RmE5yN",
     "ada@mail.test",
+    "demo@example.com",
+    "lena@example.com.other.org",
+    "ssh someone@laptop",
     "cd /Users/someone/shop",
+    "cd /home/józef",
+    "cd /Users/ł",
     "Signed in as Ada",
+    "Signed in as a\n  da at last",
+    "zoë",
     "her-laptop:~ $",
     "http://127.0.0.1:53124/",
+    "10.0.0.7",
+    "http://localhost:30001/",
+    "http://git.exam/acme",
+    "https://git.example.com.other.org/acme",
+    "docs.corp.net",
+    "printer.local",
     "Claude Max",
   ]) {
     assert.ok(seen(text), text);
   }
   for (const text of [
     "exd_yLKA… exd_YOUR_TOKEN",
+    "exd_YOUR_TOKEN\nCopy",
     "lena@example.com, http://git.example.com/acme/payments.git",
+    "Repository address\nhttp://git.exam\nCheck",
     "http://localhost:3000, canada, maya",
+    "It is on git.example.com. docs/guide/install.md in v1.4.0 at fc5c414",
   ]) {
     assert.ok(!seen(text), text);
   }

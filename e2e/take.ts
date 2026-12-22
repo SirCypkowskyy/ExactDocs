@@ -6,7 +6,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { hostname, userInfo } from "node:os";
 import type { Locator, Page } from "@playwright/test";
 import { type Box, PAGE, type Recording } from "../videos/src/recording";
-import { calloutSeconds, type VideoData, videos } from "../videos/src/scenes";
+import { type VideoData, videos } from "../videos/src/scenes";
 import { leaks } from "./frame-check";
 import { env } from "./stable";
 
@@ -33,6 +33,7 @@ export class Take {
   private at = 0;
   private recording: Recording = { pictures: [], pointer: [], camera: [] };
   private first = true;
+  private last: Promise<unknown> = Promise.resolve();
 
   constructor(page: Page, id: string) {
     this.page = page;
@@ -41,7 +42,7 @@ export class Take {
     this.video = video;
   }
 
-  /** Records scene `number`: `act` has to be done when the callout appears. */
+  /** Records scene `number`. `act` takes the scene's `action` seconds, then the callout appears. */
   async scene(number: number, act: () => Promise<void>) {
     this.folder = `recordings/${this.video.id}/${number}`;
     rmSync(`${PUBLIC}/${this.folder}`, { recursive: true, force: true });
@@ -53,17 +54,34 @@ export class Take {
     await this.picture();
     await act();
     await this.settle(); // what stays up while the callout is read
-    const { seconds, callout } = this.video.scenes[number - 1];
-    const room = seconds - calloutSeconds(callout);
-    if (this.at > room + 0.01) {
-      throw new Error(`scene ${number} takes ${this.at.toFixed(1)} s, but has ${room} s`);
+    const { action } = this.video.scenes[number - 1];
+    if (Math.abs(this.at - action) > 0.06) {
+      throw new Error(`scene ${number}: set "action" to ${this.at.toFixed(1)} in scenes.json`);
     }
     const file = `${PUBLIC}/${this.folder}/recording.json`;
     writeFileSync(file, JSON.stringify(this.recording, null, 1));
   }
 
-  /** The page as it is now, `at` seconds into the scene. */
-  async picture(at = this.at) {
+  /** Runs `step` when the ones before it are done: nothing is written during a picture. */
+  exclusive<T>(step: () => Promise<T>): Promise<T> {
+    const result = this.last.then(step);
+    this.last = result.catch(() => {});
+    return result;
+  }
+
+  /** The page as it is now, `at` seconds into the scene. Its text is checked before and after the
+   * picture, and only then is the picture saved. */
+  picture = (at = this.at) =>
+    this.exclusive(async () => {
+      await this.check();
+      const file = `${this.folder}/${this.recording.pictures.length}.png`;
+      const picture = await this.page.screenshot({ caret: "initial" });
+      await this.check();
+      writeFileSync(`${PUBLIC}/${file}`, picture);
+      this.recording.pictures.push({ at, file });
+    });
+
+  private async check() {
     const text = await this.page.evaluate(() => {
       const fields = [...document.querySelectorAll("input, textarea")] as HTMLInputElement[];
       const typed = fields.filter((field) => field.type !== "password").map((f) => f.value);
@@ -71,9 +89,6 @@ export class Take {
     });
     const found = leaks(text, SECRETS);
     if (found.length) throw new Error(`the frame would show ${found.join(" and ")}`);
-    const file = `${this.folder}/${this.recording.pictures.length}.png`;
-    await this.page.screenshot({ path: `${PUBLIC}/${file}`, caret: "initial" });
-    this.recording.pictures.push({ at, file });
   }
 
   wait(seconds: number) {

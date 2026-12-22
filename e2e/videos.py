@@ -30,6 +30,7 @@ import screenshots
 
 fixture_repo = screenshots.fixture_repo
 SCENES = run.ROOT / "videos/scenes.json"
+RECORDINGS = run.ROOT / "videos/public/recordings"
 
 
 def payments_fixture(dest: Path) -> Path:
@@ -72,14 +73,18 @@ def prepare(video: str, url: str, tmp: Path, issuer: screenshots.fake_oidc.FakeI
             api.post("/api/v1/tokens", json={"name": "Codex"}).raise_for_status()
 
 
-def record(video: str, playwright_args: list[str]) -> int:
-    """Record the scenes of `video` on an instance of its own.
+def record(video: str, grep: str) -> int:
+    """Record the scenes of `video` on an instance of its own: all, or those `grep` matches.
 
     Returns:
         Playwright's exit code.
     """
+    if not grep:  # a skipped scene must not keep its old recording
+        shutil.rmtree(RECORDINGS / video, ignore_errors=True)
     with tempfile.TemporaryDirectory(prefix="exactdocs-videos-") as name:
         tmp = Path(name)
+        shop = tmp / "acme-shop"  # where the terminal scenes run; it gets a token
+        shop.mkdir()
         fixture_repo.FIXTURE, original = payments_fixture(tmp / "fixture"), fixture_repo.FIXTURE
         try:
             fixture_repo.build(tmp / "git/acme/payments")
@@ -98,23 +103,25 @@ def record(video: str, playwright_args: list[str]) -> int:
             env = {
                 **os.environ,
                 "EXACTDOCS_URL": url,
+                "SHOP_FOLDER": str(shop),
                 "SHOTS_USER": screenshots.ADMIN,
                 "SHOTS_PASSWORD": screenshots.PASSWORD,
                 "SHOTS_STARTED_AT": started,
                 "SHOTS_SEEDED_AT": screenshots.SEEDED_AT,
             }
-            args = ["--config", "videos.config.ts", "--grep", f"{video} [0-9]", *playwright_args]
-            return run.playwright(args, env)
+            scenes = f"(?=.*{video} [0-9])(?=.*{grep})"
+            return run.playwright(["--config", "videos.config.ts", "--grep", scenes], env)
 
 
 def main() -> int:
     known = [video["id"] for video in json.loads(SCENES.read_text(encoding="utf-8"))["videos"]]
     parser = argparse.ArgumentParser()
     parser.add_argument("videos", nargs="*", metavar="video", help=f"one of {', '.join(known)}")
-    args, playwright_args = parser.parse_known_args()
+    parser.add_argument("--grep", default="", help="only the tests of videos.ts that match")
+    args = parser.parse_args()
     if unknown := set(args.videos) - set(known):
         parser.error(f"no such video: {', '.join(sorted(unknown))}")
-    return max(record(video, playwright_args) for video in args.videos or known)
+    return max(record(video, args.grep) for video in args.videos or known)
 
 
 if __name__ == "__main__":

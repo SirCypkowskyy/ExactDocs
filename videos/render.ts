@@ -3,7 +3,8 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { Recording } from "./src/recording.ts";
-import { audioSeconds, captions, PAUSE, videos, voiceStart } from "./src/scenes.ts";
+import { audioSeconds, captions, PAUSE, videos, voice, voiceStart } from "./src/scenes.ts";
+import { lineOf } from "./voice.ts";
 
 // The voice files are near -25 LUFS, and the web expects about -16: one gain for all of them, and
 // a limiter for the few peaks it would lift over full scale (it leaves the rest as it is).
@@ -24,6 +25,11 @@ for (const video of videos.filter(({ id }) => !ids.length || ids.includes(id))) 
     ),
   );
   if (missing.length) throw new Error(`${video.id} is not complete:\n${missing.join("\n")}`);
+  const made = JSON.parse(readFileSync("public/voice/lines.json", "utf-8"));
+  const old = video.scenes.flatMap((scene, i) =>
+    made[`${video.id}-${i + 1}`] === lineOf(scene, voice).made ? [] : [i + 1],
+  );
+  if (old.length) throw new Error(`${video.id}: run \`pnpm voice\`, scenes ${old} were edited`);
   const lines = video.scenes.map((scene, i) => {
     const recording: Recording = JSON.parse(
       readFileSync(`public/recordings/${video.id}/${i + 1}/recording.json`, "utf-8"),

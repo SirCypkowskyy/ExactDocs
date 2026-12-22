@@ -21,8 +21,9 @@ just videos setup           # render it and its captions (.srt) into videos/out/
 ## Change a scene
 
 Edit `scenes.json` and run `pnpm check`. It fails if a callout is up for less time than it takes to
-read, or if the line doesn't fit the scene with half a second of silence at both ends. The recorder
-stops with an error when the actions of a scene run into its callout.
+read, or if the line doesn't fit the scene with half a second of silence at both ends. `action` is
+how long the actions of a scene take, and the callout has to fit after them. The recorder measures it
+and says what to write there when it changed.
 
 A line starts half a second into its scene, or where the scene calls `take.say()`, because what the
 line is about shows only then. `just videos` stops if a scene is too short for that.
@@ -37,18 +38,21 @@ pnpm render setup out/draft.mp4 --frames=495-1319
 ## Record
 
 - Record from the tag of a release, so the videos show what people install.
-- A recording is a series of pictures of the page, one for each change. Before each picture the
-  recorder reads the text on the page and stops if it finds a token, a home folder, an email
-  address outside example.com, or the user or host name of the machine.
+- A recording is a series of pictures of the page, one for each change. With each picture the
+  recorder reads the text on the page, and it stops at a token, address, host name or home folder
+  that isn't on the short list of demo names in `../e2e/frame-check.ts`, and at the user and host
+  name of the machine.
+- `just videos-record` deletes the old recordings of a video first, so a skipped scene is missing
+  afterwards. With `--grep <pattern>` it records only the tests that match and keeps the rest.
 - The open list of a native select box is not part of the page, so it can't be recorded. The
   pointer clicks the field and the value changes.
-- Scenes 1 and 2 of `setup` need Docker and a free port 3000. They run the README's command with
-  the published image. If the machine already has a container `exactdocs` or a volume
-  `exactdocs-data`, the recorder stops and leaves both alone.
-- `connect-agent` needs port 3000 as well. Its scenes 4 to 10 are a real Claude Code session on the
-  account of whoever records, so they run only with `AGENT_FOLDER` set to an empty folder. Name
-  it `acme-shop` and let Claude Code trust it beforehand, because its question shows the full path.
-  Scene 1 writes the `.mcp.json` there.
+- Scenes 1 and 2 of `setup` need Docker. The screen shows the README's command, but the shell's
+  `docker` is a function that runs the same image under a name of its own, on a free port of
+  127.0.0.1. The recorder removes that container and its volume, and the run fails if it can't.
+- `connect-agent` needs a free port 3000. Its scenes 4 to 10 are a real Claude Code session on the
+  account of whoever records and use some of its limits, so they run only with `RECORD_AGENT=1`.
+  The session runs in a temporary folder with the `.mcp.json` of scene 1, and the folder is deleted
+  after the run. Claude Code keeps an entry for it in its own settings.
 
 ## Voice
 
