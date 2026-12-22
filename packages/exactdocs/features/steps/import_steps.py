@@ -286,18 +286,29 @@ def step_import(context: Context, paths: str, ref: str) -> None:
 
 @given('branch "{branch}" adds "{path}" with an unexpanded Markdown include "{target}"')
 def step_add_markdown_include(context: Context, branch: str, path: str, target: str) -> None:
+    directive = f"{{!{target}!}}"
+    text = f"# Generated example\n\n{directive}\n\n{directive}\n\n```markdown\n{directive}\n```\n"
+    _add_on_branch(context, branch, path, text, "docs: add a Markdown include")
+
+
+@given('branch "{branch}" adds "{path}" whose prose holds the literal text "{literal}"')
+def step_add_literal_text(context: Context, branch: str, path: str, literal: str) -> None:
+    heading = "= Syntax" if path.endswith(".adoc") else "Syntax\n======"
+    text = (
+        f"{heading}\n\nMkDocs pulls a file in with {literal} on a line of its own.\n\n{literal}\n"
+    )
+    _add_on_branch(context, branch, path, text, "docs: document the include syntax")
+
+
+def _add_on_branch(context: Context, branch: str, path: str, text: str, message: str) -> None:
     repo = context.fixture_repo.path
     context.fixture_git("checkout", "-q", "-b", branch, "next", cwd=repo)
     article = repo / path
     article.parent.mkdir(parents=True, exist_ok=True)
-    directive = f"{{!{target}!}}"
-    article.write_text(
-        f"# Generated example\n\n{directive}\n\n{directive}\n\n```markdown\n{directive}\n```\n",
-        encoding="utf-8",
-    )
+    article.write_text(text, encoding="utf-8")
     context.fixture_git("add", path, cwd=repo)
     context.fixture_git("-c", "user.name=Fixture", "-c", "user.email=f@exactdocs.invalid",
-                        "commit", "-q", "-m", "docs: add a Markdown include", cwd=repo)  # fmt: skip
+                        "commit", "-q", "-m", message, cwd=repo)  # fmt: skip
     context.fixture_git("checkout", "-q", "main", cwd=repo)
 
 
@@ -387,6 +398,11 @@ def step_commit(context: Context, ref: str) -> None:
 @then("the import succeeds")
 def step_import_succeeds(context: Context) -> None:
     assert context.job["state"] == "succeeded", context.job
+
+
+@then('the job lists no problem for "{path}"')
+def step_no_problem(context: Context, path: str) -> None:
+    assert not [p for p in context.job["problems"] if p["path"] == path], context.job["problems"]
 
 
 @then("the job lists these skipped files:")
