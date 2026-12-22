@@ -1,5 +1,7 @@
 """What the markup converters share: repository paths, include refusals, the one-line problem."""
 
+from collections import UserDict
+
 import pytest
 
 from exactdocs.ingestion.adapters.driven._markup import (
@@ -7,6 +9,8 @@ from exactdocs.ingestion.adapters.driven._markup import (
     markup_problem,
     repository_path,
 )
+from exactdocs.ingestion.adapters.driven.markdown_chunker import _anchor
+from exactdocs.ingestion.adapters.driven.markdown_writer import slug
 from exactdocs.ingestion.constants import MAX_INCLUDE_DEPTH, MAX_MARKUP_REASON
 from exactdocs.ingestion.models import IncludeRefused
 
@@ -74,3 +78,33 @@ def test_markup_problem_is_cut_to_the_reason_limit() -> None:
     assert len(problem) == MAX_MARKUP_REASON
     assert problem.startswith("reStructuredText: y")
     assert problem.endswith("…")
+
+
+@pytest.mark.parametrize("issue", [slug, _anchor])
+def test_heading_suffixes_match_first_free_search(issue) -> None:
+    used = {}
+    old = set()
+    for base in ["a", "a", "a-1", "a", "a-4", "a", "a", "a-1", "", ""] * 3:
+        expected = base
+        n = 0
+        while expected in old:
+            n += 1
+            expected = f"{base}-{n}"
+        old.add(expected)
+        assert issue(base, used) == expected
+
+
+@pytest.mark.parametrize("issue", [slug, _anchor])
+def test_repeated_headings_take_linear_work(issue) -> None:
+    class Counted(UserDict[str, int]):
+        probes = 0
+
+        def __contains__(self, key: object) -> bool:
+            self.probes += 1
+            assert self.probes <= 60_000
+            return super().__contains__(key)
+
+    used = Counted()
+    for _ in range(20_000):
+        last = issue("a", used)
+    assert last == "a-19999"

@@ -33,11 +33,12 @@ function plainText(inline: Token): string {
  * GitHub's slug (github-slugger), as `_anchor` in the chunker: lower-case, no punctuation, dashes
  * for spaces; a taken slug gets `-1`, `-2`... and every issued slug is remembered.
  */
-function slug(text: string, used: Set<string>): string {
+function slug(text: string, used: Map<string, number>): string {
   const base = text.toLowerCase().replace(DROP, "").replaceAll(" ", "-");
   let anchor = base;
-  for (let n = 1; used.has(anchor); n++) anchor = `${base}-${n}`;
-  used.add(anchor);
+  let n = used.get(base) ?? 0;
+  while (used.has(anchor)) anchor = `${base}-${++n}`;
+  used.set(base, n);
   return anchor;
 }
 
@@ -63,7 +64,7 @@ interface HeadingAnchor {
 
 /** The anchor of every heading of a token stream, in document order, deduplicated across it. */
 export function anchorsOf(tokens: readonly Token[]): Map<Token, HeadingAnchor> {
-  const used = new Set<string>();
+  const used = new Map<string, number>();
   const found = new Map<Token, HeadingAnchor>();
   tokens.forEach((token, i) => {
     const inline = tokens[i + 1];
@@ -71,7 +72,7 @@ export function anchorsOf(tokens: readonly Token[]): Map<Token, HeadingAnchor> {
     const text = plainText(inline);
     const given = (token.meta as { id?: string } | null)?.id;
     const anchor = given ?? slug(text, used);
-    used.add(anchor);
+    if (!used.has(anchor)) used.set(anchor, 0);
     found.set(token, { text, anchor, topLevel: token.level === 0 });
   });
   return found;
