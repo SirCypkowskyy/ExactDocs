@@ -1,19 +1,17 @@
 // Where a film of a page is at a frame: its picture, what the camera sees, and the pointer.
 import { Easing, interpolate } from "remotion";
-import type { Shot } from "./recording.ts";
+import { type Shot, STAGE, type Thing } from "./recording.ts";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
-/** The page that was filmed (STAGE in e2e/film.ts). */
-export const PAGE = { width: 1280, height: 720 };
 
 /** A piece of the film starts at `at`, and its last picture stays until the next piece. */
 export type Cue = [shot: string, at: number];
-/** The camera looks at `x`, `y` from `at` on, `zoom` times closer than the whole page. It gets there in
- * the second before, or at once at a `cut`. */
+/** From `at` on, the camera sees the page from `left` and `top`, `zoom` times closer than the whole
+ * window. It gets there in the second before, or at once at a `cut`. */
 export interface Look {
   at: number;
-  x: number;
-  y: number;
+  left: number;
+  top: number;
   zoom: number;
   cut?: boolean;
 }
@@ -24,6 +22,11 @@ export interface Stay {
   y: number;
   click?: number;
   cut?: boolean;
+}
+export interface Spoken {
+  line: string;
+  /** The first frame of her voice. */
+  at: number;
 }
 /** The picture at `frame`. */
 export function pictureAt(film: Record<string, Shot>, cues: Cue[], frame: number): string {
@@ -38,11 +41,10 @@ export function pictureAt(film: Record<string, Shot>, cues: Cue[], frame: number
 
 /** The part of the page the camera sees at `frame`: it never looks past the page's edges. */
 export function viewAt(looks: Look[], frame: number) {
-  const views = looks.map(({ at, x, y, zoom, cut }) => {
-    const [width, height] = [PAGE.width / zoom, PAGE.height / zoom];
-    const inside = (middle: number, size: number, all: number) =>
-      Math.max(0, Math.min(all - size, middle - size / 2));
-    return { at, cut, width, left: inside(x, width, PAGE.width), top: inside(y, height, PAGE.height) };
+  const views = looks.map(({ at, cut, zoom, ...look }) => {
+    const width = STAGE.width / zoom;
+    const left = Math.min(look.left, STAGE.width - width);
+    return { at, cut, width, left, top: Math.min(look.top, STAGE.height - STAGE.height / zoom) };
   });
   let { left, top, width } = views[0];
   for (const view of views.slice(1)) {
@@ -52,7 +54,24 @@ export function viewAt(looks: Look[], frame: number) {
     top += (view.top - top) * go;
     width += (view.width - width) * go;
   }
-  return { left, top, zoom: PAGE.width / width };
+  return { left, top, zoom: STAGE.width / width };
+}
+
+/** What the edge of the frame cuts at `frame`, if the camera and the page rest then. */
+export function cutAt(film: Record<string, Shot>, cues: Cue[], looks: Look[], frame: number): Thing[] {
+  const view = viewAt(looks, frame);
+  const [shot, from] = cues.findLast(([, at]) => at <= frame) ?? cues[0];
+  const moves = [frame - 1, frame + 1].some((other) => {
+    const { left, top, zoom } = viewAt(looks, other);
+    return left !== view.left || top !== view.top || zoom !== view.zoom;
+  });
+  if (moves || frame - from <= (film[shot].pictures.at(-1)?.at ?? 0) * 60) return [];
+  const [right, bottom] = [view.left + STAGE.width / view.zoom, view.top + STAGE.height / view.zoom];
+  return film[shot].things.filter(({ x, y, width, height, cut }) => {
+    const seen = x < right - 1 && x + width > view.left + 1 && y < bottom - 1 && y + height > view.top + 1;
+    const whole = x >= view.left - 1 && x + width <= right + 1 && y >= view.top - 1 && y + height <= bottom + 1;
+    return seen && (cut || !whole);
+  });
 }
 
 export function pointerAt(stays: Stay[], frame: number) {

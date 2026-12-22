@@ -4,14 +4,13 @@
 // isn't in the pictures: videos/src/film.tsx draws it, at the places written down here.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import type { Locator, Page, Request, Route } from "@playwright/test";
-import type { Box, Shot } from "../videos/src/recording";
+import type { Box, Shot, Thing } from "../videos/src/recording";
+import { STAGE } from "../videos/src/recording";
 import { boxOf, textIn } from "./capture";
 import { checkText } from "./take";
 
 const PUBLIC = "../videos/public";
 const FRAME = 1000 / 60;
-/** The size of the page, which fills the frame of the video. */
-export const STAGE = { width: 1280, height: 720 };
 
 type Parts = Record<string, Locator>;
 
@@ -140,10 +139,11 @@ export class Film {
     });
 
   private async shot(name: string, parts: Parts, act: (picture: (at: number) => Promise<void>) => Promise<void>) {
-    const shot: Shot = { pictures: [], parts: {} };
+    const shot: Shot = { pictures: [], parts: {}, things: [] };
     await act(async (at) => {
       await this.check();
       const picture = await this.page.screenshot({ caret: "initial" });
+      shot.things = await this.page.evaluate(things, STAGE);
       await this.check();
       if (shot.pictures.length && this.last?.equals(picture)) return; // nothing moved
       this.last = picture;
@@ -157,4 +157,36 @@ export class Film {
   }
 
   private check = async () => checkText(await textIn(this.page, { x: 0, y: 0, ...STAGE } as Box));
+}
+
+/** The controls and the lines of text in the window, whole: also what its edge or a bar that stays at
+ * the top cuts off. */
+function things({ width, height }: { width: number; height: number }): Thing[] {
+  const found: Thing[] = [];
+  const bars = [...document.querySelectorAll("header, nav, [class*=sticky]")].filter((e) => {
+    const { top, width: wide } = e.getBoundingClientRect();
+    return /sticky|fixed/.test(getComputedStyle(e).position) && top <= 0 && wide > width * 0.9;
+  });
+  const roof = Math.max(0, ...bars.map((bar) => bar.getBoundingClientRect().bottom));
+  const add = (element: Element, rect: DOMRect, name: string, control: boolean) => {
+    const { x, y, width: wide, height: high } = rect;
+    const inBar = bars.some((bar) => bar.contains(element));
+    const top = inBar ? 0 : roof;
+    if (wide < 4 || high < 4 || x >= width || x + wide <= 0 || y >= height || y + high <= top + 1) return;
+    if (!element.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
+    const cut = x < 0 || y < top - 1 || x + wide > width || y + high > height;
+    found.push({ x, y, width: wide, height: high, name: name.trim().slice(0, 40), control, ...(cut && { cut }) });
+  };
+  for (const e of document.querySelectorAll("button, input, select, textarea, summary, a[class*=button i]")) {
+    add(e, e.getBoundingClientRect(), e.getAttribute("aria-label") || e.textContent || e.id, true);
+  }
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (texts.nextNode()) {
+    const { currentNode: node } = texts;
+    if (!node.textContent?.trim() || !node.parentElement) continue;
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects()) add(node.parentElement, rect, node.textContent, false);
+  }
+  return found;
 }

@@ -18,7 +18,7 @@ just videos setup           # render it and its captions (.srt) into videos/out/
 | `../e2e/videos.ts`, `../e2e/capture.ts` | What is recorded, and how |
 | `../e2e/film.ts` | Films a whole page, frame by frame |
 | `src/film.tsx`, `src/camera.ts` | Play a film over the full frame, with the camera and the pointer |
-| `src/add-library-take.tsx` | A sample of that: scenes 2 to 5 of `add-library` in one take |
+| `src/add-library-take.tsx`, `src/add-library-cues.ts` | A sample of that, and its times and places: scenes 2 to 5 of `add-library` in one take |
 | `../e2e/videos.py` | The server, its data and its stand-in hosts |
 | `src/setup.tsx`, `src/add-library.tsx`, `src/connect-agent.tsx` | The scenes of a video |
 | `src/drawing.tsx`, `src/demo.ts` | Drawn data: plates, discs and tables, and the names and commits on them |
@@ -86,6 +86,9 @@ Acme Store isn't on GitHub. A stand-in host serves it during the recording.
   stops the page's animations and moves them on by a frame of the video for each picture, so a slow
   machine doesn't show. The pointer isn't in the pictures. `src/film.tsx` draws it, and its places
   and clicks are written by hand next to the times of the pieces.
+- A film leaves a band of 75 pixels under the page for the captions, so they never lie on it. The
+  recorder also writes down where the controls and the lines of text are. A render stops if the edge
+  of the frame cuts a control while the camera rests.
 - `just videos-record` deletes the old recordings of a video first, so a skipped scene is missing
   afterwards. With `--grep <pattern>` it records only the tests that match and keeps the rest.
 - The open list of a native select box is not part of the page, so it can't be recorded. The

@@ -3,6 +3,11 @@
 // the scene's start, places are CSS pixels of the recorded page.
 export const PAGE = { width: 1440, height: 810 };
 
+/** The window a film is taken in (e2e/film.ts). It is small, so that the whole page is large in the
+ * frame, and as wide as the forms need for their steps beside them. It fills the frame's width and
+ * leaves a band of 75 pixels under it for the captions. */
+export const STAGE = { width: 1152, height: 603 };
+
 export interface Box {
   x: number;
   y: number;
@@ -23,11 +28,20 @@ export interface Recording {
   side?: "above" | "left" | "right";
 }
 
+/** A control or a line of text on a page. `cut` if the window or the bar at its top cuts it off. */
+export interface Thing extends Box {
+  name: string;
+  control: boolean;
+  cut?: boolean;
+}
+
 /** A piece of a film of the whole page (e2e/film.ts): its pictures with their times in seconds, and
- * where some parts of the page are at its end. Places are CSS pixels of the page. */
+ * where some parts of the page, and all `things` on it, are at its end. Places are CSS pixels of the
+ * window. */
 export interface Shot {
   pictures: { at: number; file: string }[];
   parts: Record<string, Box>;
+  things: Thing[];
 }
 
 /** A component of the product (e2e/capture.ts), 3 pixels per CSS pixel. Its places are CSS pixels

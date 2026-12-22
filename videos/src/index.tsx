@@ -1,7 +1,8 @@
 // The compositions. Each scene has its own, to work on it in Studio; `setup` is the whole video.
 import { Composition, Folder, registerRoot } from "remotion";
 import { ADD_LIBRARY, AddLibrary } from "./add-library.tsx";
-import { AddLibraryTake, TAKE } from "./add-library-take.tsx";
+import { TAKE } from "./add-library-cues.ts";
+import { AddLibraryTake } from "./add-library-take.tsx";
 import { Intro, Outro } from "./bookends.tsx";
 import { Answers, Config } from "./connect-agent.tsx";
 import { frames, INTRO, length, OUTRO, videoOf, videoSeconds } from "./scenes.ts";

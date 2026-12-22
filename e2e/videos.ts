@@ -6,9 +6,9 @@ import { homedir } from "node:os";
 import { basename, dirname, resolve } from "node:path";
 import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import { FOLDERS } from "../videos/src/demo";
-import type { Box } from "../videos/src/recording";
+import { type Box, STAGE } from "../videos/src/recording";
 import { boxOf, Components, saveTerminal, textIn } from "./capture";
-import { Film, STAGE } from "./film";
+import { Film } from "./film";
 import { signIn } from "./helpers";
 import { env, stableContext } from "./stable";
 import { checkText, Take } from "./take";
@@ -616,7 +616,7 @@ test.describe("films", () => {
     const film = new Film(hub, "add-library");
     // Down to the name of the repository: above it is GitHub's own bar for visitors.
     const name = hub.getByRole("link", { name: "acme-payments", exact: true }).first();
-    const top = (await boxOf(name)).y - 20;
+    const top = (await boxOf(name)).y - 12;
     await hub.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), top);
     const code = hub.getByRole("button", { name: "Code", exact: true });
     const address = hub.locator("#clone-with-https");
@@ -653,7 +653,9 @@ test.describe("films", () => {
     const found = page.getByText(/Found on GitHub/);
     const version = page.getByRole("combobox", { name: "Version to import" });
     await film.motion("found", async () => {}, 0.6, { found, version }, version);
-    await film.scroll("to-version", 230, 0.8, { version });
+    // The address goes under the bar at the top, whole.
+    const { y, height } = await boxOf(field);
+    await film.scroll("to-version", y + height - 57, 0.8, { version });
     await film.motion("version-hover", () => version.hover(), 0.15);
     const preview = page.getByRole("button", { name: "Preview", exact: true });
     await film.motion("version", () => version.selectOption("tag:v1.4.0"), 0.2, { version, preview });
@@ -665,7 +667,7 @@ test.describe("films", () => {
     await expect(paths).toHaveValue("docs/");
     const note = page.getByText("This repository has a context7.json.").locator("..");
     await film.still("end", { paths, without, note });
-    await film.scroll("to-note", (await boxOf(note)).y - 290, 1, { note });
-    await film.scroll("to-paths", (await boxOf(paths)).y - 230, 1, { paths, without });
+    await film.scroll("to-note", (await boxOf(note)).y - 285, 1, { note });
+    await film.scroll("to-paths", (await boxOf(paths)).y - 190, 1, { paths, without });
   });
 });

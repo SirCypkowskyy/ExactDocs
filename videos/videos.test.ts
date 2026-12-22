@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { leaks } from "../e2e/frame-check.ts";
 import { linked, outdated, PAGES } from "./links.ts";
-import { pictureAt, viewAt } from "./src/camera.ts";
+import { cutAt, pictureAt, viewAt } from "./src/camera.ts";
 import { LOCKUP } from "./src/lockup.ts";
 import {
   captionsOf,
@@ -42,19 +42,25 @@ test("a piece of a film stays until the next one has a picture", () => {
   const shot = (...pictures: [number, string][]) => ({
     pictures: pictures.map(([at, file]) => ({ at, file })),
     parts: {},
+    things: [],
   });
   const film = { page: shot([0, "a"]), scroll: shot([1 / 60, "b"], [2 / 60, "c"]) };
   const at = (frame: number) => pictureAt(film, [["page", 0], ["scroll", 10]], frame);
   assert.deepEqual([0, 9, 10, 11, 12, 99].map(at), ["a", "a", "a", "b", "c", "c"]);
 });
 
-test("the camera stays on the page and arrives in time", () => {
+test("the camera arrives in time and sees when the edge cuts something", () => {
   const looks = [
-    { at: 0, x: 640, y: 360, zoom: 1 },
-    { at: 100, x: 1270, y: 10, zoom: 2 },
+    { at: 0, left: 0, top: 0, zoom: 1 },
+    { at: 100, left: 900, top: 10, zoom: 2 },
   ];
   assert.deepEqual(viewAt(looks, 40), { left: 0, top: 0, zoom: 1 });
-  assert.deepEqual(viewAt(looks, 100), { left: 640, top: 0, zoom: 2 });
+  assert.deepEqual(viewAt(looks, 100), { left: 576, top: 10, zoom: 2 });
+  const thing = (name: string, x: number) => ({ name, control: true, x, y: 20, width: 50, height: 20 });
+  const things = [thing("out", 100), thing("cut", 550), thing("whole", 600)];
+  const film = { page: { pictures: [{ at: 0, file: "a" }], parts: {}, things } };
+  const names = (frame: number) => cutAt(film, [["page", 0]], looks, frame).map(({ name }) => name);
+  assert.deepEqual([20, 70, 120].map(names), [[], [], ["cut"]]);
 });
 
 test("the lockup is the logo's file, letter by letter", () => {
