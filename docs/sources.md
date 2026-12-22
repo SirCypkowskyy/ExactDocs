@@ -21,7 +21,7 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/SirCypkowskyy/ExactDocs/main/docs/schemas/exactdocs.sources.schema.json
 version: 1
 libraries:
-  - url: https://github.com/acme/payments
+  - url: https://github.com/SirCypkowskyy/acme-payments
     refs: [main, v1.4.0]          # tags, branches or full commit SHAs
     include_paths: [docs/]
     exclude_paths: [docs/archive/]
@@ -31,7 +31,7 @@ libraries:
     title: Payments            # default: named after the repository's README
     description: Payment APIs and the ledger.
     auto_sync: {tag_pattern: "v*", keep_last: 3}
-  - url: https://gitlab.com/acme/ledger.git
+  - url: https://git.example.com/acme/ledger.git  # a made-up address: put your own here
     id: /acme/ledger-docs         # default: the ID derived from the URL, as when adding a library
     refs: ["2.1"]                 # quote what YAML would read as a number
     auto_sync: false              # turn the scheduled check off
@@ -108,6 +108,9 @@ editors that use it (VS Code's YAML extension, for one) complete and check the f
       `&version;`). Nothing is fetched, and XInclude is not followed. A cross reference to
       another file shows its target's `id`. SGML that is not XML (PostgreSQL 10 and older) is
       imported as plain text with a `markup` problem.
+    - On upgrade to the release that reads DocBook, a library with no paths, or with paths that
+      already cover `.sgml` files, gets those files as articles at its next import; until then
+      they were not imported. `.xml` files arrive only once a path names `.xml`.
 - `chunking` takes the fields of the library settings' `chunking` as a whole set: what it
   leaves out takes its default, `split_level` 3 and `max_chars` 4,000 since #381 (6 and no bound
   before).

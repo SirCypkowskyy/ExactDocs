@@ -81,9 +81,7 @@ def block(element: Element, context: Context) -> list[str]:
     if tag in _DROPPED:
         return []
     if tag in _VERBATIM:
-        return [
-            fence("".join(_verbatim(element)).strip("\n").rstrip(), element.get("language", ""))
-        ]
+        return [fence("".join(_verbatim(element)).strip("\n"), element.get("language", ""))]
     if tag in _SYNOPSES:
         return [fence(plain(element), "")]
     if tag in _ADMONITIONS:

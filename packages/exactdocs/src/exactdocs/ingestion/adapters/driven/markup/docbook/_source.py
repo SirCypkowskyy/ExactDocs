@@ -15,13 +15,15 @@ from xml.sax.saxutils import escape as xml_escape
 
 from exactdocs.ingestion.adapters.driven.markup.docbook._expansion import Expansion
 from exactdocs.ingestion.constants._markup import (
-    _ANY_DECLARATION,
+    _DECLARATION_OPENING,
+    _DECLARATION_STOP,
     _DOCTYPE_START,
     _ENTITY_DECLARATION,
     _FRAGMENT,
     _MAX_ENTITY_DEPTH,
     _MAX_EXPANDED,
     _NAMESPACE,
+    _PARAMETER_REFERENCE,
     _PROTECTED,
     _REFERENCE,
     _ROOTS,
@@ -47,9 +49,10 @@ def parsed(source: str, notes: list[str]) -> ET.Element | NotThisMarkup:
             it declares a second DOCTYPE.
     """
     text, expansion = _without_doctype(source)
-    if not _ANY_DECLARATION.sub("", _PROTECTED.sub("", text)).strip().strip("﻿"):
+    unprotected = _unprotected(text, "")
+    if _only_declarations(unprotected):
         return NotThisMarkup(reason="not DocBook: no root element")
-    if _DOCTYPE_START.search(_PROTECTED.sub("", text)):
+    if _DOCTYPE_START.search(unprotected):
         message = "a second document type declaration"
         raise ET.ParseError(message)
     text = f"<{_FRAGMENT}>{_expanded(_XML_DECLARATION.sub('', text), expansion, 0)}</{_FRAGMENT}>"
@@ -79,12 +82,12 @@ def _without_doctype(source: str) -> tuple[str, Expansion]:
     Returns:
         The text without its DOCTYPE, and the expansion of its internal entities (first wins).
     """
-    found = _DOCTYPE_START.search(_PROTECTED.sub(lambda m: " " * len(m[0]), source))
+    found = _DOCTYPE_START.search(_unprotected(source, " "))
     if found is None:
         return source, Expansion(entities={})
     end = _declaration_end(source, found.end())
     entities: dict[str, str] = {}
-    for match in _ENTITY_DECLARATION.finditer(_PROTECTED.sub("", source[found.end() : end])):
+    for match in _ENTITY_DECLARATION.finditer(_unprotected(source[found.end() : end], "")):
         entities.setdefault(match[1], match[2] if match[2] is not None else match[3])
     return source[: found.start()] + source[end:], Expansion(entities=entities)
 
@@ -119,6 +122,88 @@ def _declaration_end(source: str, start: int) -> int:
     return len(source)
 
 
+def _protected_spans(text: str) -> list[tuple[int, int]]:
+    """Find the comments and CDATA sections, in one pass however many of them never close.
+
+    A kind of section that opens once without closing cannot close later either, so it is not
+    looked for again: the scan stays linear in the text's length.
+
+    Args:
+        text: XML text.
+
+    Returns:
+        Each section's start and end index, in order; an opening without its end is no section.
+    """
+    spans: list[tuple[int, int]] = []
+    nexts = dict.fromkeys(_PROTECTED, -1)
+    at = 0
+    while nexts:
+        for kind in [kind for kind, found in nexts.items() if found < at]:
+            nexts[kind] = text.find(kind[0], at)
+            if nexts[kind] < 0:
+                del nexts[kind]
+        if not nexts:
+            break
+        kind = min(nexts, key=nexts.__getitem__)
+        start = nexts[kind]
+        end = text.find(kind[1], start + len(kind[0]))
+        if end < 0:
+            del nexts[kind]
+            continue
+        at = end + len(kind[1])
+        spans.append((start, at))
+    return spans
+
+
+def _unprotected(text: str, blank: str) -> str:
+    """Take the comments and CDATA sections out of XML text.
+
+    Args:
+        text: XML text.
+        blank: What each of their characters becomes: ``" "`` keeps the other text's indexes,
+            ``""`` drops them.
+
+    Returns:
+        The text without them.
+    """
+    parts: list[str] = []
+    last = 0
+    for start, end in _protected_spans(text):
+        parts.extend((text[last:start], blank * (end - start)))
+        last = end
+    parts.append(text[last:])
+    return "".join(parts)
+
+
+def _only_declarations(text: str) -> bool:
+    """Tell whether text holds only entity declarations and parameter entity references.
+
+    The first declaration without its closing ``>`` ends the scan: its text stays, so the answer
+    is no, and nothing is read twice.
+
+    Args:
+        text: XML text without comments and CDATA sections.
+
+    Returns:
+        Whether nothing else but white space (and a byte order mark at either end) is left.
+    """
+    rest: list[str] = []
+    at = 0
+    while (opening := _DECLARATION_OPENING.search(text, at)) is not None:
+        rest.append(_PARAMETER_REFERENCE.sub("", text[at : opening.start()]))
+        at = opening.end()
+        while (stop := _DECLARATION_STOP.search(text, at)) is not None and stop[0] != ">":
+            closing = text.find(stop[0], stop.end())
+            if closing < 0:
+                return False
+            at = closing + 1
+        if stop is None:
+            return False
+        at = stop.end()
+    rest.append(_PARAMETER_REFERENCE.sub("", text[at:]))
+    return not "".join(rest).strip().strip("\ufeff")
+
+
 def _expanded(text: str, expansion: Expansion, depth: int) -> str:
     """Replace the entity references outside comments and CDATA sections.
 
@@ -132,9 +217,9 @@ def _expanded(text: str, expansion: Expansion, depth: int) -> str:
     """
     parts: list[str] = []
     last = 0
-    for protected in _PROTECTED.finditer(text):
-        parts.extend((_replaced(text[last : protected.start()], expansion, depth), protected[0]))
-        last = protected.end()
+    for start, end in _protected_spans(text):
+        parts.extend((_replaced(text[last:start], expansion, depth), text[start:end]))
+        last = end
     parts.append(_replaced(text[last:], expansion, depth))
     return "".join(parts)
 

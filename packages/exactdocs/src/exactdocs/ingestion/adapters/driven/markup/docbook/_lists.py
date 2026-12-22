@@ -34,7 +34,9 @@ def items(element: Element, context: Context, render: Render) -> list[str]:
     """
     ordered = element.tag in _ORDERED
     start = element.get("startingnumber", "1")
-    number = int(start) if start.isdigit() and len(start) <= _MAX_START_DIGITS else 1
+    number = (
+        int(start) if start.isascii() and start.isdigit() and len(start) <= _MAX_START_DIGITS else 1
+    )
     written: list[str] = []
     for item in (c for c in element if c.tag == _LISTS[element.tag]):
         marker = f"{number}. " if ordered else "- "

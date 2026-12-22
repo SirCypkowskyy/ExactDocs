@@ -59,18 +59,20 @@ _ENTITY_DECLARATION: Final[re.Pattern[str]] = re.compile(
     r"<!ENTITY\s+([A-Za-z_][\w.-]*)\s+(?:\"([^\"]*)\"|'([^']*)')\s*>"
 )
 """An internal general entity: ``<!ENTITY name "text">``; ``SYSTEM`` and ``%`` ones do not match."""
-_ANY_DECLARATION: Final[re.Pattern[str]] = re.compile(
-    r"<!ENTITY\s(?:[^\"'>]|\"[^\"]*\"|'[^']*')*>|%[A-Za-z_][\w.-]*;"
-)
-"""Any entity declaration (internal, external, parameter) or parameter entity reference: a file
-of only these (PostgreSQL's ``filelist.sgml``) is no DocBook."""
+_DECLARATION_OPENING: Final[re.Pattern[str]] = re.compile(r"<!ENTITY\s")
+"""Where any entity declaration (internal, external, parameter) starts: a file of only these and
+parameter entity references (PostgreSQL's ``filelist.sgml``) is no DocBook."""
+_DECLARATION_STOP: Final[re.Pattern[str]] = re.compile(r"[\"'>]")
+"""What a declaration's text stops at: a quote opening a literal, or its closing ``>``."""
+_PARAMETER_REFERENCE: Final[re.Pattern[str]] = re.compile(r"%[A-Za-z_][\w.-]*;")
+"""A parameter entity reference: ``%name;``."""
 _XML_DECLARATION: Final[re.Pattern[str]] = re.compile(r"^\ufeff?\s*<\?xml\s[^>]*\?>")
 """The XML declaration at a file's start (``<?xml version="1.0"?>``)."""
 _FRAGMENT: Final[str] = "exactdocs-fragment"
 """The element a file's text is parsed inside, so a file of several sections (an entity's text
 that PostgreSQL includes in a chapter) parses too."""
-_PROTECTED: Final[re.Pattern[str]] = re.compile(r"<!--.*?-->|<!\[CDATA\[.*?\]\]>", re.DOTALL)
-"""Comments and CDATA sections: their ``&`` is not a reference."""
+_PROTECTED: Final[tuple[tuple[str, str], ...]] = (("<!--", "-->"), ("<![CDATA[", "]]>"))
+"""How comments and CDATA sections open and close: their ``&`` is not a reference."""
 _REFERENCE: Final[re.Pattern[str]] = re.compile(r"&([A-Za-z_][\w.-]*);")
 """A general entity reference: ``&name;`` (character references ``&#...;`` do not match)."""
 _XML_PREDEFINED: Final[frozenset[str]] = frozenset({"lt", "gt", "amp", "quot", "apos"})

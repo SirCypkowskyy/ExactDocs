@@ -1,5 +1,6 @@
 """DocBook XML articles (#753): each construct, written as the Markdown the chunker takes."""
 
+import re
 import time
 from textwrap import dedent
 
@@ -7,6 +8,10 @@ import pytest
 
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
 from exactdocs.ingestion.adapters.driven.markup.docbook import DocBookConverter
+from exactdocs.ingestion.adapters.driven.markup.docbook._source import (
+    _only_declarations,
+    _protected_spans,
+)
 from exactdocs.ingestion.constants import ARTICLE_SUFFIXES, CONVERTED_SUFFIXES, MAX_MARKUP_REASON
 from exactdocs.ingestion.constants._markup import (
     _DOCBOOK_SUFFIXES,
@@ -182,6 +187,12 @@ def test_program_listings_keep_their_text_exactly() -> None:
     assert "```\n$ psql &copy; <b>\n```" in written  # CDATA: no entity, no markup
 
 
+def test_a_listing_keeps_the_spaces_that_end_its_last_line() -> None:
+    written = body("<sect1><title>T</title><programlisting>a  \nb  </programlisting></sect1>")
+
+    assert "```\na  \nb  \n```" in written
+
+
 def test_names_one_types_are_inline_code_and_emphasis_is_italic() -> None:
     written = body("""
         <sect1><title>T</title><para>
@@ -231,6 +242,17 @@ def test_lists_procedures_and_lists_of_terms() -> None:
     expected = "- **`guard_mode` (`enum`)**: How guards act.\n\n  Default `strict`."
     assert expected in written
     assert "- x\n- y" in written
+
+
+@pytest.mark.parametrize("start", ["\u00b2", "\u0663", "-2", "x"])
+def test_a_starting_number_that_is_not_ascii_digits_starts_at_one(start: str) -> None:
+    written = body(f"""
+        <sect1><title>T</title>
+          <orderedlist startingnumber="{start}"><listitem><para>a</para></listitem></orderedlist>
+        </sect1>
+    """)
+
+    assert "1. a" in written
 
 
 def test_admonitions_become_alerts_with_their_title() -> None:
@@ -417,6 +439,46 @@ def test_a_file_that_is_not_well_formed_is_kept_verbatim(source: str) -> None:
     assert isinstance(converted, ConvertedArticle)
     assert converted.body.startswith("```xml\n")
     assert converted.problems == ("not valid DocBook XML; imported as plain text",)
+
+
+@pytest.mark.parametrize(
+    ("opening", "in_para"),
+    [("<!--", True), ("<![CDATA[", True), ("<!ENTITY a ", False)],
+    ids=["comments", "cdata", "declarations"],
+)
+def test_openings_that_never_close_are_read_in_linear_time(opening: str, in_para: bool) -> None:
+    filler = opening * (2 * 2**20 // len(opening))
+    source = f"<article><para>{filler}</para></article>" if in_para else filler
+    started = time.perf_counter()
+    converted = DocBookConverter().convert(PAGE, source, Files())
+
+    assert time.perf_counter() - started < 2  # backtracking took minutes on a 200 KB file
+    assert isinstance(converted, ConvertedArticle)
+    assert converted.problems == ("not valid DocBook XML; imported as plain text",)
+
+
+_SAMPLES = [
+    "<!-- a --><![CDATA[b]]><!-- x",
+    "<!--<![CDATA[x]]>",
+    "<![CDATA[<!-- ]]> -->",
+    "<!-- <![CDATA[ --> ]]>",
+    "<!---->--><![CDATA[]]>]]><!--",
+    "<![CDATA[ never <!-- a --> <!-- b",
+    " %a; <!ENTITY b '>'> <!ENTITY c \"x'\" > %d;\ufeff",
+    "<!ENTITY a 'x> %b;",
+    '<!ENTITY a "x"<!ENTITY b>',
+    '<!ENTITY\ta SYSTEM "a.sgml">\n<chapter/>',
+]
+
+
+@pytest.mark.parametrize("text", _SAMPLES)
+def test_the_linear_scans_find_what_the_regular_expressions_did(text: str) -> None:
+    protected = re.compile(r"<!--.*?-->|<!\[CDATA\[.*?\]\]>", re.DOTALL)
+    declaration = re.compile(r"<!ENTITY\s(?:[^\"'>]|\"[^\"]*\"|'[^']*')*>|%[A-Za-z_][\w.-]*;")
+    without = protected.sub("", text)
+
+    assert _protected_spans(text) == [m.span() for m in protected.finditer(text)]
+    assert _only_declarations(without) == (not declaration.sub("", without).strip().strip("\ufeff"))
 
 
 def test_the_problem_line_is_capped() -> None:
