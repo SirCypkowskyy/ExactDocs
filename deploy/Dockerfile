@@ -102,17 +102,18 @@ RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     && VIRTUAL_ENV=/app/.venv uv pip install --no-deps -r /tmp/requirements.txt \
       --python-platform "$(cat /tmp/python-platform)" \
     && find /app/.venv/lib/python3.14/site-packages/psycopg_binary -name '*.c' -delete \
-    && cd /app/.venv/lib/python3.14/site-packages \
-    && rm -rf greenlet/tests jsonschema/tests croniter/tests
+    && site=/app/.venv/lib/python3.14/site-packages \
+    && rm -rf "$site/greenlet/tests" "$site/jsonschema/tests" "$site/croniter/tests"
 
 FROM deps AS deps-ai
 COPY --from=export /requirements-ai.txt /tmp/requirements-ai.txt
 RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     VIRTUAL_ENV=/app/.venv uv pip install --no-deps -r /tmp/requirements-ai.txt \
       --python-platform "$(cat /tmp/python-platform)" \
-    && cd /app/.venv/lib/python3.14/site-packages \
-    && rm -rf google/genai/tests regex/tests pydantic_ai/.agents pydantic_ai_harness/.agents \
-    && find pydantic_ai pydantic_ai_harness -name README.md -delete
+    && site=/app/.venv/lib/python3.14/site-packages \
+    && rm -rf "$site/google/genai/tests" "$site/regex/tests" \
+      "$site/pydantic_ai/.agents" "$site/pydantic_ai_harness/.agents" \
+    && find "$site/pydantic_ai" "$site/pydantic_ai_harness" -name README.md -delete
 
 FROM deps-ai AS deps-local
 COPY --from=export /requirements-ai-local.txt /tmp/requirements-ai-local.txt
