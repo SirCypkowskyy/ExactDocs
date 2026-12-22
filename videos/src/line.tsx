@@ -1,0 +1,100 @@
+// The five videos as five stations on one line, as the product draws the versions of a library.
+import { Easing, interpolate, useCurrentFrame } from "remotion";
+import { WORDS } from "./assets.ts";
+import { videos } from "./scenes.ts";
+
+export const STATIONS = [
+  { x: 240, y: 760, label: "Setup" },
+  { x: 600, y: 760, label: "Adding a library\nand its versions" },
+  { x: 960, y: 640, label: "Reading\nand searching" },
+  { x: 1320, y: 640, label: "Connecting\nan agent" },
+  { x: 1680, y: 760, label: "Running it\nfor a team" },
+];
+const PATH = "M -20 760 H 710 L 830 640 H 1440 L 1560 760 H 1940";
+
+/** The line is drawn from frame `at`, in 0.8 seconds, and leaves at `out`. `station` is lit. */
+export function SeriesLine({ station, at, out }: { station: number; at: number; out: number }) {
+  const frame = useCurrentFrame();
+  const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
+  const here = STATIONS[station];
+  const right = station > 2; // the title of a station near the right edge ends there
+  return (
+    <div
+      style={{
+        position: "absolute",
+        inset: 0,
+        opacity: interpolate(frame, [out, out + 14], [1, 0], clamp),
+      }}
+    >
+      <svg viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
+        <title>The five videos</title>
+        <path
+          d={PATH}
+          pathLength={1}
+          fill="none"
+          stroke="#4a4a52"
+          strokeWidth={6}
+          strokeDasharray="1 1"
+          strokeDashoffset={interpolate(frame, [at, at + 48], [1, 0], {
+            ...clamp,
+            easing: Easing.bezier(0.77, 0, 0.175, 1),
+          })}
+        />
+        {STATIONS.map(({ x, y }, i) => (
+          <circle
+            key={x}
+            cx={x}
+            cy={y}
+            r={15}
+            fill="#0e0e10"
+            stroke="#a6a6ae"
+            strokeWidth={6}
+            opacity={interpolate(frame, [at + 14 + i * 7, at + 20 + i * 7], [0, 1], clamp)}
+          />
+        ))}
+      </svg>
+      {STATIONS.map(({ x, y, label }, i) => (
+        <div
+          key={x}
+          data-role="text"
+          style={{
+            position: "absolute",
+            left: x - 15,
+            top: y + 44,
+            font: `400 30px/40px ${WORDS}`,
+            whiteSpace: "pre",
+            color: "#a6a6ae",
+            opacity:
+              i === station
+                ? 0
+                : interpolate(frame, [at + 22 + i * 7, at + 46 + i * 7], [0, 1], clamp),
+          }}
+        >
+          {label}
+        </div>
+      ))}
+      <div
+        data-role="headline"
+        style={{
+          position: "absolute",
+          ...(right ? { right: 1920 - here.x - 15, textAlign: "right" } : { left: here.x - 15 }),
+          bottom: 1080 - here.y + 64,
+          width: 1100,
+          font: `600 104px/120px ${WORDS}`,
+          letterSpacing: "-0.02em",
+          color: "#f3f1ec",
+          opacity: interpolate(frame, [at + 40, at + 72], [0, 1], {
+            ...clamp,
+            easing: Easing.bezier(0.23, 1, 0.32, 1),
+          }),
+          translate: interpolate(frame, [at + 40, at + 72], ["0px 20px", "0px 0px"], {
+            ...clamp,
+            easing: Easing.bezier(0.23, 1, 0.32, 1),
+          }),
+        }}
+      >
+        {videos[station].title}
+      </div>
+    </div>
+  );
+}

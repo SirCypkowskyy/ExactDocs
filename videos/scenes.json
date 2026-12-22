@@ -21,40 +21,30 @@
       "youtube": "",
       "scenes": [
         {
-          "callout": "One command starts ExactDocs. It needs no model or API key.",
           "voice": "If you have Docker, this is the whole install. Keyword search works straight away, and you can connect a model later.",
-          "seconds": 11.5,
-          "action": 5.2
+          "seconds": 8.6,
+          "voiceAt": 0.9
         },
         {
-          "callout": "Your libraries stay in the exactdocs-data volume.",
           "voice": "You can delete the container and your data stays.",
-          "seconds": 5.5,
-          "action": 0.8
+          "seconds": 6.8,
+          "voiceAt": 1.5
         },
         {
-          "callout": "Open localhost:3000. The first visit creates the admin account.",
           "voice": "Create the admin right away if other people can reach this server.",
-          "seconds": 7,
-          "action": 1.1
+          "seconds": 5.4
         },
         {
-          "callout": "Passwords need at least 12 characters.",
           "voice": "This account lives on your own server. You'll type the password again later, when you connect an agent from the terminal.",
-          "seconds": 9.5,
-          "action": 5.8
+          "seconds": 8.2
         },
         {
-          "callout": "That also signed you in.",
           "voice": "This is your list of libraries, and it's still empty.",
-          "seconds": 5,
-          "action": 1.6
+          "seconds": 4.8
         },
         {
-          "callout": "Next, add a git repository with Markdown docs.",
           "voice": "There's nothing to read or search here until you add a repository.",
-          "seconds": 6,
-          "action": 0.8
+          "seconds": 6.2
         }
       ]
     },
@@ -182,8 +172,9 @@
         {
           "callout": "This creates a token for one client and writes its config.",
           "voice": "The config tells your agent where the server is and how to sign in. We're using Claude Code here. The command asks for the password you chose during setup.",
-          "seconds": 14.5,
-          "action": 7
+          "seconds": 11.4,
+          "action": 7,
+          "voiceAt": 1.2
         },
         {
           "callout": "The token went into the file, so it never shows here.",
@@ -227,8 +218,9 @@
         {
           "callout": "Each version gets its own text, file and commit.",
           "voice": "The Docker tag is different, and between the two releases the file moved as well.",
-          "seconds": 8,
-          "action": 2.5
+          "seconds": 7.4,
+          "action": 2.5,
+          "voiceAt": 1.0
         },
         {
           "callout": "If a version is missing, the agent can import it.",

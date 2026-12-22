@@ -7,64 +7,77 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { leaks } from "../e2e/frame-check.ts";
 import { linked, outdated, PAGES } from "./links.ts";
-import { place, project, viewOf } from "./src/layout.ts";
+import { LOCKUP } from "./src/lockup.ts";
 import {
-  calloutSeconds,
-  captions,
+  captionsOf,
+  INTRO,
   PAUSE,
+  sceneStart,
+  sentences,
   spoken,
   type VideoData,
+  videoOf,
   videos,
-  voiceSeconds,
-  voiceStart,
-  words,
 } from "./src/scenes.ts";
+import { typing, wrap } from "./src/typing.ts";
 import { speak } from "./voice.ts";
 
 for (const video of videos) {
   for (const [i, scene] of video.scenes.entries()) {
-    test(`${video.id} ${i + 1}: there is time to read the callout and to say the line`, () => {
-      assert.ok(words(scene.callout) <= 12, "a callout has at most 12 words");
-      assert.ok(scene.action + calloutSeconds(scene.callout) <= scene.seconds + 1e-9);
-      assert.ok(voiceSeconds(scene) + 2 * PAUSE <= scene.seconds + 1e-9);
+    const line = `${video.id}-${i + 1}`;
+    test(`${line}: the words have their times, and the line fits its scene`, () => {
+      const captions = captionsOf(line);
+      assert.equal(captions.map(({ text }) => text.trim()).join(" "), scene.voice, "run `pnpm words`");
+      assert.ok(captions.every(({ startMs, endMs }) => startMs <= endMs));
+      const end = (scene.voiceAt ?? PAUSE) + (captions.at(-1)?.endMs ?? 0) / 1000;
+      assert.ok(end + PAUSE <= scene.seconds + 1e-9);
     });
   }
 }
+
+test("the lockup is the logo's file, letter by letter", () => {
+  const file = readFileSync("../docs/assets/logo/exactdocs-lockup-dark.svg", "utf-8");
+  assert.equal(Object.values(LOCKUP).join(""), file);
+});
+
+test("a command is typed as it was recorded, in at most 2.5 seconds", () => {
+  const lines = [{ text: "$ docker run -d \\" }, { text: ">   ghcr.io/sircypkowskyy/exactdocs:latest" }];
+  const presses = typing(lines, 10, 118);
+  const letters = lines.map(({ text }) => text.length - 2);
+  assert.equal(presses.reduce((sum, press) => sum + press.letters, 0), letters[0] + letters[1]);
+  assert.equal(presses.filter(({ enter }) => enter).length, 1);
+  assert.ok(presses.every(({ at }, i) => at >= 10 && at <= 128 && at > (presses[i - 1]?.at ?? 0)));
+});
+
+test("a folded line has the words of the recorded one", () => {
+  const text = "- File: docs/guide/setup.md (Guide > Install > Docker)";
+  const rows = wrap(text, 40).map((row) => row.text);
+  assert.deepEqual(rows, ["- File: docs/guide/setup.md", "(Guide > Install > Docker)"]);
+});
 
 const VIDEO: VideoData = {
   id: "demo",
   title: "Demo",
   youtube: "",
   scenes: [
-    { callout: "One", voice: "First line. BM25 it is.", seconds: 5, action: 1 },
-    { callout: "Two", voice: "The second line.", seconds: 4, action: 1 },
+    { voice: "First line. BM25 it is.", seconds: 5 },
+    { voice: "The second line.", seconds: 4 },
   ],
 };
 
-const LINES = [
-  { at: 0.5, seconds: 4 },
-  { at: 1, seconds: 2 },
-];
-
 test("names are spelled out for the voice only", () => {
   assert.equal(spoken("Ask v1.3.0 with BM25"), "Ask version one point three with B M twenty-five");
-  assert.match(captions(VIDEO, LINES), /BM25 it is\./);
+  assert.match(sentences(videoOf("read-search")).map(({ text }) => text).join(" "), /BM25 matches/);
 });
 
-test("captions follow the scenes, a cue per sentence", () => {
-  const times = [...captions(VIDEO, LINES).matchAll(/^(\S+) --> (\S+)$/gm)].map(([, a, b]) => [a, b]);
-  assert.equal(times.length, 3);
-  assert.equal(times[0][0], "00:00:00,500");
-  assert.equal(times[0][1], times[1][0]);
-  assert.deepEqual(times[2], ["00:00:06,000", "00:00:08,000"]);
-});
-
-test("a line starts with what it is about, with half a second of silence at both ends", () => {
-  const [scene] = VIDEO.scenes; // 5 seconds
-  assert.equal(voiceStart(scene, 2), 0.5);
-  assert.equal(voiceStart(scene, 2, 0.1), 0.5);
-  assert.equal(voiceStart(scene, 2, 1.7), 1.7);
-  assert.equal(voiceStart(scene, 2, 4), 2.5);
+test("the .srt has a cue per sentence, after the intro", () => {
+  const setup = videoOf("setup");
+  const cues = sentences(setup);
+  assert.equal(cues.length, 8);
+  assert.equal(cues[0].text, "If you have Docker, this is the whole install.");
+  assert.ok(cues[0].startMs > (INTRO + PAUSE) * 1000);
+  assert.ok(cues.every(({ startMs }, i) => startMs >= (cues[i - 1]?.endMs ?? 0)));
+  assert.ok((cues.at(-1)?.endMs ?? 0) < sceneStart(setup, setup.scenes.length) * 1000);
 });
 
 test("a video is on its page and in the README once it has a YouTube ID", () => {
@@ -83,30 +96,6 @@ test("a video is on its page and in the README once it has a YouTube ID", () => 
     assert.equal(marked.split(`<!-- videos: ${id} -->`).length, 2, id);
   }
   assert.deepEqual(outdated().map(({ path }) => path), [], "run `pnpm links`");
-});
-
-test("the camera stays on the page and sharp", () => {
-  const corner = viewOf({ x: 1300, y: 10, width: 100, height: 30 });
-  assert.equal(corner.zoom, 1.5);
-  assert.deepEqual(project(corner, 1440, 0), { x: 1920, y: 0 });
-  assert.equal(viewOf({ x: 0, y: 0, width: 1440, height: 400 }).zoom, 1);
-});
-
-test("a callout goes below its target, above it, or off it", () => {
-  const box = { x: 600, width: 200, height: 40 };
-  assert.equal(place(viewOf(), { ...box, y: 100 }).side, "below");
-  assert.equal(place(viewOf(), { ...box, y: 700 }).side, "above");
-  assert.equal(place(viewOf(), { ...box, y: 300 }, "above").side, "above");
-  assert.equal(place(viewOf(), { ...box, y: 300 }, "left").x < 800, true);
-  assert.equal(place(viewOf(), { x: 0, y: 0, width: 1440, height: 810 }).side, "none");
-  assert.ok(place(viewOf(), { ...box, x: 0, y: 300, width: 1440 }, "right").x + 520 <= 1880);
-  assert.ok(place(viewOf(), { ...box, x: 0, y: 300 }, "left").x - 520 >= 40);
-  for (const x of [0, 200, 700, 1200, 1380]) {
-    const at = place(viewOf(), { x, y: 100, width: 60, height: 20 });
-    for (const width of [300, 760]) {
-      assert.ok(at.x - at.along * width >= 40 && at.x + (1 - at.along) * width <= 1880);
-    }
-  }
 });
 
 test("only new and changed lines are spoken, and a long one is reported", async (t) => {

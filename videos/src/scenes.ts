@@ -1,16 +1,20 @@
-// What a scene says and for how long, from ../scenes.json. The timelines, the recorder
-// (e2e/videos.ts), the captions and the voice script all read it through this module.
+// What Helen says and when: the lines and the length of each scene are in ../scenes.json, the time
+// of each word in ../words.json. The compositions, the captions and the voice script read them here.
+import type { Caption } from "@remotion/captions";
 import data from "../scenes.json" with { type: "json" };
+import aligned from "../words.json" with { type: "json" };
+
+export const FPS = 60;
 
 export interface Scene {
-  callout: string;
   /** The spoken line, spelled for reading; `spoken()` spells it for the voice. */
   voice: string;
   seconds: number;
-  /** What happens on screen takes this long; the recorder checks it. Then the callout appears. */
-  action: number;
-  /** Drawn as a flat label instead of a speech bubble (the tool names of video 4). */
-  label?: boolean;
+  /** When the line starts in its scene; after half a second if not set. */
+  voiceAt?: number;
+  /** Of the scenes that are not redesigned yet: the old callout, and how long its actions take. */
+  callout?: string;
+  action?: number;
 }
 export interface VideoData {
   id: string;
@@ -24,23 +28,12 @@ export const voice = data.voice;
 
 /** Silence before and after a spoken line, in seconds. */
 export const PAUSE = 0.5;
-const WORDS_PER_SECOND = 2.5;
-
-export const words = (text: string) => text.split(/[\s-]+/).filter(Boolean).length;
-
-/** How long a callout stays up: a second, and one more per 2.5 words; at least 3, in halves. */
-export const calloutSeconds = (text: string) =>
-  Math.max(3, Math.ceil(2 * (1 + words(text) / WORDS_PER_SECOND)) / 2);
+export const INTRO = 4.75;
+export const OUTRO = 4;
 
 /** Bitrate of the voice files in kbit/s. It is constant, so a file's size gives its length. */
 export const BITRATE = 128;
 export const audioSeconds = (bytes: number) => (bytes * 8) / (BITRATE * 1000);
-
-/** When a line of `seconds` starts in its scene: at `wanted`, but with silence at both ends. */
-export const voiceStart = (scene: Scene, seconds: number, wanted = PAUSE) =>
-  Math.max(PAUSE, Math.min(wanted, scene.seconds - seconds - PAUSE));
-
-export const voiceSeconds = (scene: Scene) => words(spoken(scene.voice)) / WORDS_PER_SECOND;
 
 /** The line as the voice should say it: "v1.3.0" is "version one point three". */
 export const spoken = (text: string) =>
@@ -48,25 +41,80 @@ export const spoken = (text: string) =>
     .sort(([a], [b]) => b.length - a.length)
     .reduce((line, [written, said]) => line.replaceAll(written, said), text);
 
-export const videoSeconds = (video: VideoData) => video.scenes.reduce((s, x) => s + x.seconds, 0);
+const words = aligned as unknown as Record<string, [word: string, start: number, end: number][]>;
 
-/** When scene `index` (0 for the first) starts, in seconds. */
-export const sceneStart = (video: VideoData, index: number) =>
-  video.scenes.slice(0, index).reduce((s, x) => s + x.seconds, 0);
+export const videoOf = (id: string) => {
+  const video = videos.find((v) => v.id === id);
+  if (!video) throw new Error(`scenes.json has no video ${id}`);
+  return video;
+};
 
-const stamp = (seconds: number) =>
-  new Date(Math.round(seconds * 1000)).toISOString().slice(11, 23).replace(".", ",");
-
-/** The spoken lines as SubRip (.srt), a cue per sentence, each as long as its share of the words.
- * `lines` is when each one starts in its scene, and how long it takes. */
-export function captions(video: VideoData, lines: { at: number; seconds: number }[]): string {
-  const cues = video.scenes.flatMap((scene, i) => {
-    let at = sceneStart(video, i) + lines[i].at;
-    return scene.voice.split(/(?<=[.?!]) /).map((sentence) => {
-      const from = at;
-      at += (lines[i].seconds * words(spoken(sentence))) / words(spoken(scene.voice));
-      return `${stamp(from)} --> ${stamp(at)}\n${sentence}\n`;
-    });
-  });
-  return cues.map((cue, i) => `${i + 1}\n${cue}`).join("\n");
+/** The scene a line belongs to: "setup-1" is the first scene of `setup`. */
+export function sceneOf(line: string): Scene {
+  const [, id, number] = line.match(/^(.+)-(\d+)$/) ?? [];
+  const scene = videoOf(id).scenes[Number(number) - 1];
+  if (!scene) throw new Error(`there is no line ${line}`);
+  return scene;
 }
+
+export const frames = (seconds: number) => Math.round(seconds * FPS);
+/** How long the scene of a line is, in frames. */
+export const length = (line: string) => frames(sceneOf(line).seconds);
+export const voiceFrame = (line: string) => frames(sceneOf(line).voiceAt ?? PAUSE);
+
+/** The frame of the scene in which Helen starts to say `word`; its first time in the line. */
+export function said(line: string, word: string): number {
+  const found = words[line].find(([w]) => w.replace(/[.,]$/, "") === word);
+  if (!found) throw new Error(`${line} doesn't say "${word}"`);
+  return voiceFrame(line) + frames(found[1]);
+}
+
+/** Whether she speaks at `frame` of the scene: the effects are quieter then. */
+export const speaks = (line: string, frame: number) =>
+  words[line].some(([, start, end]) => {
+    const at = (frame - voiceFrame(line)) / FPS;
+    return at > start - 0.15 && at < end + 0.15;
+  });
+
+/** The words of a line with their times, a page for each sentence. */
+export const captionsOf = (line: string, startsAt = 0): Caption[] =>
+  words[line].map(([word, start, end], i) => ({
+    text: i && !/[.?!]$/.test(words[line][i - 1][0]) ? ` ${word}` : word,
+    startMs: startsAt + start * 1000,
+    endMs: startsAt + end * 1000,
+    timestampMs: null,
+    confidence: null,
+    pageBreakAfter: /[.?!]$/.test(word),
+  }));
+
+/** `captions` cut into its pages: the sentences. */
+export function pagesOf(captions: Caption[]): Caption[][] {
+  const pages: Caption[][] = [[]];
+  for (const caption of captions) {
+    pages.at(-1)?.push(caption);
+    if (caption.pageBreakAfter) pages.push([]);
+  }
+  return pages.filter((page) => page.length);
+}
+
+/** When scene `index` (0 for the first) starts in its video, in seconds. */
+export const sceneStart = (video: VideoData, index: number) =>
+  INTRO + video.scenes.slice(0, index).reduce((sum, scene) => sum + scene.seconds, 0);
+
+export const videoSeconds = (video: VideoData) => sceneStart(video, video.scenes.length) + OUTRO;
+
+/** The sentences of a video for its .srt: one caption each, in the video's time. */
+export const sentences = (video: VideoData): Caption[] =>
+  video.scenes.flatMap((scene, i) =>
+    pagesOf(
+      captionsOf(`${video.id}-${i + 1}`, (sceneStart(video, i) + (scene.voiceAt ?? PAUSE)) * 1000),
+    ).map((page) => ({
+      ...page[0],
+      text: page.map((word) => word.text).join(""),
+      endMs: (page.at(-1) as Caption).endMs,
+    })),
+  );
+
+/** When she speaks in a video, in frames, for the music under it. */
+export const spokenAt = (video: VideoData): [from: number, to: number][] =>
+  sentences(video).map(({ startMs, endMs }) => [frames(startMs / 1000), frames(endMs / 1000)]);

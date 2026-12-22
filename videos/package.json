@@ -8,11 +8,15 @@
     "studio": "remotion studio src/index.tsx",
     "render": "remotion render src/index.tsx",
     "voice": "node voice.ts",
+    "words": "uv run align.py",
+    "sounds": "node sounds.ts",
     "links": "node links.ts",
     "check": "tsc && node --test videos.test.ts"
   },
   "dependencies": {
+    "@fontsource-variable/jetbrains-mono": "5.3.1",
     "@fontsource-variable/schibsted-grotesk": "5.3.1",
+    "@remotion/captions": "4.0.550",
     "@remotion/cli": "4.0.550",
     "@remotion/media": "4.0.550",
     "react": "19.3.1",

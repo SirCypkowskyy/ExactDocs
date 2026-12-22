@@ -1,42 +1,42 @@
-import "@fontsource-variable/schibsted-grotesk";
-import { type CalculateMetadataFunction, Composition, registerRoot, staticFile } from "remotion";
-import { FRAME } from "./layout.ts";
-import type { Recording } from "./recording.ts";
-import { audioSeconds, sceneStart, videoSeconds, videos, voiceStart } from "./scenes.ts";
-import { type Track, Video, type VideoProps } from "./video.tsx";
+// The compositions. Each scene has its own, to work on it in Studio; `setup` is the whole video.
+import { Composition, Folder, registerRoot } from "remotion";
+import { Intro, Outro } from "./bookends.tsx";
+import { Answers, Config } from "./connect-agent.tsx";
+import { frames, INTRO, length, OUTRO, videoOf, videoSeconds } from "./scenes.ts";
+import { Add, Command, FirstVisit, NoLibraries, Password, Setup, Volume } from "./setup.tsx";
 
-const FPS = 30;
-
-/** Finds what is recorded and spoken so far: a missing scene or line leaves a gap, no error. */
-const tracksOf: CalculateMetadataFunction<VideoProps> = async ({ props: { video } }) => {
-  const tracks = video.scenes.map(async (scene, i): Promise<Track> => {
-    const file = await fetch(staticFile(`recordings/${video.id}/${i + 1}/recording.json`));
-    const recording: Recording | undefined = file.ok ? await file.json() : undefined;
-    const src = staticFile(`voice/${video.id}-${i + 1}.mp3`);
-    const voice = await fetch(src);
-    const seconds = audioSeconds((await voice.arrayBuffer()).byteLength);
-    return {
-      start: sceneStart(video, i),
-      recording,
-      voice: voice.ok ? { src, at: voiceStart(scene, seconds, recording?.voiceAt) } : undefined,
-    };
-  });
-  return { props: { video, tracks: await Promise.all(tracks) } };
-};
+const frame = { fps: 60, width: 1920, height: 1080 };
 
 registerRoot(() => (
   <>
-    {videos.map((video) => (
+    <Composition
+      id="setup"
+      component={Setup}
+      durationInFrames={frames(videoSeconds(videoOf("setup")))}
+      {...frame}
+      defaultProps={{ music: false }}
+    />
+    <Folder name="every-video">
+      <Composition id="intro" component={Intro} durationInFrames={frames(INTRO)} {...frame} defaultProps={{ station: 0 }} />
       <Composition
-        key={video.id}
-        id={video.id}
-        component={Video}
-        defaultProps={{ video, tracks: [] }}
-        calculateMetadata={tracksOf}
-        durationInFrames={Math.round(videoSeconds(video) * FPS)}
-        fps={FPS}
-        {...FRAME}
+        id="outro"
+        component={Outro}
+        durationInFrames={frames(OUTRO)}
+        {...frame}
+        defaultProps={{ station: 0, x: 1690, y: 600 }}
       />
-    ))}
+    </Folder>
+    <Folder name="setup-scenes">
+      <Composition id="setup-1" component={Command} durationInFrames={length("setup-1")} {...frame} />
+      <Composition id="setup-2" component={Volume} durationInFrames={length("setup-2")} {...frame} />
+      <Composition id="setup-3" component={FirstVisit} durationInFrames={length("setup-3")} {...frame} />
+      <Composition id="setup-4" component={Password} durationInFrames={length("setup-4")} {...frame} />
+      <Composition id="setup-5" component={NoLibraries} durationInFrames={length("setup-5")} {...frame} />
+      <Composition id="setup-6" component={Add} durationInFrames={length("setup-6")} {...frame} />
+    </Folder>
+    <Folder name="connect-agent-scenes">
+      <Composition id="connect-agent-1" component={Config} durationInFrames={length("connect-agent-1")} {...frame} />
+      <Composition id="connect-agent-8" component={Answers} durationInFrames={length("connect-agent-8")} {...frame} />
+    </Folder>
   </>
 ));

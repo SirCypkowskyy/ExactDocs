@@ -1,44 +1,58 @@
 # Walkthrough videos
 
-Five short videos show ExactDocs in use (#988). Playwright records the scenes from the running
-product, and this [Remotion](https://www.remotion.dev) project adds the zoom, the pointer, the
-callouts and the voice. The finished videos are on YouTube. No recording, audio or video file is
-committed.
+Five short videos show ExactDocs in use (#988). Playwright takes terminals and parts of the UI from
+the running product, and this [Remotion](https://www.remotion.dev) project puts them together with
+the headlines, the voice and the sounds. The finished videos are on YouTube. No recording, audio or
+video file is committed.
 
 ```bash
-just videos-record setup    # record the scenes of one video (all of them without a name)
+just videos-record setup    # record what one video shows (all of them without a name)
+cd videos && pnpm sounds    # fetch the sound effects and the music, once
 just videos setup           # render it and its captions (.srt) into videos/out/
 ```
 
 | Where | What |
 |---|---|
-| `scenes.json` | Every scene: callout, spoken line, length in seconds. Also the voice and how it says names. |
-| `../e2e/videos.ts` | What happens on screen in each scene |
+| `scenes.json` | Every scene: spoken line, length in seconds, when the line starts. Also the voice and how it says names. |
+| `words.json` | When each word is said, for the captions and the light |
+| `../e2e/videos.ts`, `../e2e/capture.ts` | What is recorded, and how |
 | `../e2e/videos.py` | The server, its fictional data and its stand-in hosts |
-| `public/recordings/`, `public/voice/`, `out/` | The recorded scenes, the spoken lines and the rendered videos, all ignored by git |
-| `src/` | The timeline |
+| `src/setup.tsx`, `src/connect-agent.tsx` | The scenes of a video |
+| `src/bookends.tsx` | The intro and the outro of all videos |
+| `public/`, `out/` | Recordings, voice, sounds and rendered videos, all ignored by git |
+
+`setup` is finished, and so are scenes 1 and 8 of `connect-agent`. The other scenes still have only
+the full-page recordings of the first version (`public/recordings/`), and `callout` and `action` in
+`scenes.json` belong to those.
 
 ## Change a scene
 
-Edit `scenes.json` and run `pnpm check`. It fails if a callout is up for less time than it takes to
-read, or if the line doesn't fit the scene with half a second of silence at both ends. `action` is
-how long the actions of a scene take, and the callout has to fit after them. The recorder measures it
-and says what to write there when it changed.
-
-A line starts half a second into its scene, or where the scene calls `take.say()`, because what the
-line is about shows only then. `just videos` stops if a scene is too short for that.
-
-To see a scene while you work on it, run `pnpm install` and `pnpm studio`. This renders a draft of
-part of a video, silent where a line has no audio yet:
-
 ```bash
-pnpm render setup out/draft.mp4 --frames=510-1334
+cd videos && pnpm install && pnpm studio
 ```
+
+Studio lists the whole video, the intro, the outro and every scene. A scene in the video opens on
+its own with a double click. Headlines, and the place and time of what comes into a shot, can be
+edited there. The light and the typing follow the recording and the words, so they are code.
+
+- Scene lengths are in `scenes.json`. `pnpm check` fails if a line doesn't fit its scene with half a
+  second of silence after it.
+- `said("setup-4", "terminal")` is the frame in which that word starts. Use it for whatever has to
+  happen on a word.
+- Mark new elements with `data-role`: `object`, `headline`, `text`, `caption` or `lockup`.
+  `src/guard.tsx` measures them in every frame. A render stops if one leaves the frame or its panel,
+  if a headline or caption touches an object, or if a text is under 30 pixels.
+- The logo is `docs/assets/logo/exactdocs-lockup-dark.svg`, cut into parts in `src/lockup.ts`.
+  `pnpm check` compares the two. If the logo changes, cut the new file the same way.
+
+`just videos --draft setup` renders 1080p instead of 4K, `--music` adds the music, and
+`just videos setup-1` renders one scene.
 
 ## Record
 
 - Record from the tag of a release, so the videos show what people install.
-- A recording is a series of pictures of the page, one for each change. With each picture the
+- A part of the UI is a picture at three times its size, in the dark theme, with the places of what
+  is in it. A terminal is stored as text and drawn by `src/terminal.tsx`. With each of them the
   recorder reads the text on the page, and it stops at a token, address, host name or home folder
   that isn't on the short list of demo names in `../e2e/frame-check.ts`, and at the user and host
   name of the machine.
@@ -71,12 +85,28 @@ ELEVENLABS_API_KEY=... pnpm voice
 ```
 
 It sends only the lines whose text or voice settings changed, and lists the files that are too long
-for their scene. `just videos` raises all of them by the same 6.5 dB, limits the peaks, and stops if
-the result clips. This step needs `ffmpeg`.
+for their scene. Then run `pnpm words`. It finds the time of each word with Whisper on your machine
+and writes `words.json`.
+
+`just videos` raises the finished mix by 6.5 dB, limits the peaks, and stops if the result clips.
+This step needs `ffmpeg`.
+
+## Sounds
+
+`pnpm sounds` downloads these files from their source and checks their hashes. All three are
+[CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+| Used for | Work | Author |
+|---|---|---|
+| Keys and Enter | [Keyboard Soundpack #1](https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes) | Unicae Games |
+| Clicks, the lamp, an object that arrives | [51 UI sound effects](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks) | Kenney |
+| Music, only with `--music` | [First Light Particles](https://opengameart.org/node/182244) | Yoiyami |
+
+The effects peak 15 dB under the voice, and 20 dB while she speaks.
 
 ## Publish
 
-1. Upload `out/<video>.mp4` to YouTube with `out/<video>.srt` as its English captions. Say in the
+1. Upload `out/<number>-<video>.mp4` to YouTube with the `.srt` of the same name as its English captions. Say in the
    description that the voice is AI-generated.
 2. Put the video's ID in `youtube` in `scenes.json`.
 3. Run `pnpm links`. It adds the player to the video's page in the docs, and a still image with a

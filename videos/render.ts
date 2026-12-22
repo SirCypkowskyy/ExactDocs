@@ -1,59 +1,59 @@
-// Renders videos and their captions into out/, for YouTube: `just videos [video...]`. Every scene
-// has to be recorded and spoken; `pnpm render <video> out/draft.mp4` renders what there is.
+// Renders videos and their captions into out/, for YouTube: `just videos [video...]`. A single
+// scene is `setup-1`. `--draft` is 1080p instead of 4K, `--music` adds the music bed.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import type { Recording } from "./src/recording.ts";
-import { audioSeconds, captions, PAUSE, videos, voice, voiceStart } from "./src/scenes.ts";
+import { serializeSrt } from "@remotion/captions";
+import { audioSeconds, PAUSE, sentences, videos, voice } from "./src/scenes.ts";
 import { lineOf } from "./voice.ts";
 
-// The voice track is near -22.5 LUFS in stereo, and the web expects about -16: one gain for all
-// videos, and a limiter for the few peaks it would lift over full scale (it leaves the rest as is).
+// The voice is near -22.5 LUFS in stereo, and the web expects about -16: one gain for the whole mix
+// (LIFT in src/sound.tsx), and a limiter for the few peaks it would lift over full scale.
 const LOUDNESS = "volume=6.5dB,alimiter=limit=0.84:level=false";
-const EARLY = 0.5; // seconds a line may start before what it is about shows
 const MAX_PEAK = -1; // dBTP
 
-const ids = process.argv.slice(2);
-const unknown = ids.filter((id) => !videos.some((video) => video.id === id));
-if (unknown.length) throw new Error(`no such video: ${unknown.join(", ")}`);
+const flags = process.argv.slice(2).filter((arg) => arg.startsWith("--"));
+const asked = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
+// shortcut: only setup has all its scenes in the new look; add each video here when it has them
+const ids = asked.length ? asked : ["setup"];
 
 process.chdir(import.meta.dirname);
 mkdirSync("out", { recursive: true });
-for (const video of videos.filter(({ id }) => !ids.length || ids.includes(id))) {
-  const missing = video.scenes.flatMap((_, i) =>
-    [`recordings/${video.id}/${i + 1}/recording.json`, `voice/${video.id}-${i + 1}.mp3`].filter(
-      (file) => !existsSync(`public/${file}`),
-    ),
-  );
-  if (missing.length) throw new Error(`${video.id} is not complete:\n${missing.join("\n")}`);
-  const made = JSON.parse(readFileSync("public/voice/lines.json", "utf-8"));
-  const old = video.scenes.flatMap((scene, i) =>
-    made[`${video.id}-${i + 1}`] === lineOf(scene, voice).made ? [] : [i + 1],
-  );
-  if (old.length) throw new Error(`${video.id}: run \`pnpm voice\`, scenes ${old} were edited`);
-  const lines = video.scenes.map((scene, i) => {
-    const recording: Recording = JSON.parse(
-      readFileSync(`public/recordings/${video.id}/${i + 1}/recording.json`, "utf-8"),
-    );
-    const seconds = audioSeconds(statSync(`public/voice/${video.id}-${i + 1}.mp3`).size);
-    const at = voiceStart(scene, seconds, recording.voiceAt);
-    if (at + seconds + PAUSE > scene.seconds + 1e-6 || at < (recording.voiceAt ?? 0) - EARLY) {
-      throw new Error(`${video.id} ${i + 1} is too short for its line: lengthen it in scenes.json`);
+const made = JSON.parse(readFileSync("public/voice/lines.json", "utf-8"));
+for (const id of ids) {
+  const number = videos.findIndex((video) => id === video.id || id.startsWith(`${video.id}-`)) + 1;
+  const video = videos[number - 1];
+  if (!video) throw new Error(`no such video: ${id}`);
+  for (const [i, scene] of video.scenes.entries()) {
+    const line = `${video.id}-${i + 1}`;
+    if (id !== video.id && id !== line) continue;
+    const file = `public/voice/${line}.mp3`;
+    if (!existsSync(file) || made[line] !== lineOf(scene, voice).made) {
+      throw new Error(`${line} is not spoken, or was edited since: run \`pnpm voice\``);
     }
-    return { at, seconds };
-  });
+    const seconds = audioSeconds(statSync(file).size);
+    if ((scene.voiceAt ?? PAUSE) + seconds + PAUSE > scene.seconds + 1e-6) {
+      throw new Error(`${line} is too short for its line: lengthen it in scenes.json`);
+    }
+  }
 
-  const quiet = `out/${video.id}-quiet.mp4`;
-  const file = `out/${video.id}.mp4`;
-  execFileSync("pnpm", ["render", video.id, quiet], { stdio: "inherit" });
-  const audio = ["-af", LOUDNESS, "-c:a", "aac", "-b:a", "192k"];
-  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", quiet, "-c:v", "copy", ...audio, file]);
+  const name = `out/${number}-${id}${flags.includes("--music") ? "-music" : ""}`;
+  const quiet = `${name}-quiet.mov`; // with its sound as it was mixed, not encoded twice
+  const options = ["--codec=h264", "--audio-codec=pcm-16", "--crf=14"];
+  if (!flags.includes("--draft")) options.push("--scale=2");
+  if (flags.includes("--music")) options.push(`--props=${JSON.stringify({ music: true })}`);
+  execFileSync("pnpm", ["render", id, quiet, ...options], { stdio: "inherit" });
+  const audio = ["-af", LOUDNESS, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"];
+  execFileSync("ffmpeg", ["-v", "error", "-y", "-i", quiet, "-c:v", "copy", ...audio, `${name}.mp4`]);
   rmSync(quiet);
-  writeFileSync(`out/${video.id}.srt`, captions(video, lines));
+  if (id === video.id) {
+    const lines = sentences(video).map((sentence) => [sentence]);
+    writeFileSync(`out/${number}-${id}.srt`, serializeSrt({ lines }));
+  }
 
-  const measure = ["-hide_banner", "-nostats", "-i", file, "-af", "ebur128=peak=true"];
+  const measure = ["-hide_banner", "-nostats", "-i", `${name}.mp4`, "-af", "ebur128=peak=true"];
   const report = spawnSync("ffmpeg", [...measure, "-f", "null", "-"], { encoding: "utf-8" }).stderr;
   const last = (label: string) =>
     Number(report.match(new RegExp(`.*${label}:\\s+(-?[\\d.]+)`, "s"))?.[1]);
-  console.log(`${file}: ${last("I")} LUFS, peak ${last("Peak")} dBTP`);
+  console.log(`${name}.mp4: ${last("I")} LUFS, peak ${last("Peak")} dBTP`);
   if (!(last("Peak") <= MAX_PEAK)) throw new Error("the voice track clips: lower the gain");
 }
