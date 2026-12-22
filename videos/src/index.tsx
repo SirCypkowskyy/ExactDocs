@@ -1,6 +1,7 @@
 // The compositions. Each scene has its own, to work on it in Studio; `setup` is the whole video.
 import { Composition, Folder, registerRoot } from "remotion";
 import { ADD_LIBRARY, AddLibrary } from "./add-library.tsx";
+import { AddLibraryTake, TAKE } from "./add-library-take.tsx";
 import { Intro, Outro } from "./bookends.tsx";
 import { Answers, Config } from "./connect-agent.tsx";
 import { frames, INTRO, length, OUTRO, videoOf, videoSeconds } from "./scenes.ts";
@@ -24,6 +25,7 @@ registerRoot(() => (
       {...frame}
       defaultProps={{ music: true }}
     />
+    <Composition id="add-library-take" component={AddLibraryTake} durationInFrames={TAKE} {...frame} defaultProps={{ music: true }} />
     <Folder name="every-video">
       <Composition id="intro" component={Intro} durationInFrames={frames(INTRO)} {...frame} defaultProps={{ station: 0 }} />
       <Composition

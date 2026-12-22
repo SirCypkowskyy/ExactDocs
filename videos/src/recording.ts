@@ -23,6 +23,13 @@ export interface Recording {
   side?: "above" | "left" | "right";
 }
 
+/** A piece of a film of the whole page (e2e/film.ts): its pictures with their times in seconds, and
+ * where some parts of the page are at its end. Places are CSS pixels of the page. */
+export interface Shot {
+  pictures: { at: number; file: string }[];
+  parts: Record<string, Box>;
+}
+
 /** A component of the product (e2e/capture.ts), 3 pixels per CSS pixel. Its places are CSS pixels
  * from its top left corner. */
 export interface Component {

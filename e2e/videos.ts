@@ -8,8 +8,9 @@ import { type Browser, expect, type Locator, type Page, test } from "@playwright
 import { FOLDERS } from "../videos/src/demo";
 import type { Box } from "../videos/src/recording";
 import { boxOf, Components, saveTerminal, textIn } from "./capture";
+import { Film, STAGE } from "./film";
 import { signIn } from "./helpers";
-import { env, serverUrl, stableContext } from "./stable";
+import { env, stableContext } from "./stable";
 import { checkText, Take } from "./take";
 import { Replay, type Session, Terminal } from "./terminal";
 
@@ -21,17 +22,7 @@ const PAYMENTS = "/sircypkowskyy/acme-payments";
 
 const SHOP = env("SHOP_FOLDER"); // videos.py removes it, and the token in it, after the run
 
-// The UI's own example address. The account is real and someone else's, so no video shows it.
-const EXAMPLE = "https://github.com/acme/payments";
-
-test.beforeEach(async ({ context }) => {
-  await stableContext(context, true);
-  await context.route("**/assets/*.js", async (route) => {
-    const response = await route.fetch({ url: serverUrl(route) });
-    const body = (await response.text()).replaceAll(EXAMPLE, GIT);
-    await route.fulfill({ response, body });
-  });
-});
+test.beforeEach(({ context }) => stableContext(context, true));
 test.afterEach(() => Terminal.closeAll());
 
 /** Opens a menu of the top bar, which opens under the pointer, and clicks one of its links. */
@@ -611,5 +602,70 @@ test("team 1-7: accounts, rules, sharing and jobs", async ({ page, browser }) =>
     const job = row("v2\\.2\\.0.* import");
     await take.follow(job.getByText("succeeded"), 2.4);
     await take.point(job);
+  });
+});
+
+test.describe("films", () => {
+  test.use({ deviceScaleFactor: 3, colorScheme: "dark", viewport: STAGE });
+
+  test("add-library 2-5: from GitHub to the paths, in one take", async ({ browser, page }) => {
+    const visitor = await browser.newContext({ deviceScaleFactor: 3, colorScheme: "dark", viewport: STAGE });
+    const hub = await visitor.newPage();
+    await hub.goto(GIT);
+    await hub.waitForLoadState("networkidle");
+    const film = new Film(hub, "add-library");
+    // Down to the name of the repository: above it is GitHub's own bar for visitors.
+    const name = hub.getByRole("link", { name: "acme-payments", exact: true }).first();
+    const top = (await boxOf(name)).y - 20;
+    await hub.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), top);
+    const code = hub.getByRole("button", { name: "Code", exact: true });
+    const address = hub.locator("#clone-with-https");
+    const copy = hub.getByRole("button", { name: /^Copy/ }).filter({ visible: true }).first();
+    await film.still("hub", { code });
+    await film.motion("hub-hover", () => code.hover(), 0.2);
+    await film.motion("hub-open", () => code.click(), 0.35, { code, address, copy }, address);
+    await expect(address).toHaveValue(CLONE);
+    await film.motion("hub-copy-hover", () => copy.hover(), 0.15);
+    await film.motion("hub-copied", () => copy.click(), 0.1); // GitHub's "Copied!" is gone after 2 s
+    await expect(hub.locator("[data-component=Tooltip]", { hasText: "Copied!" })).toBeVisible();
+    await visitor.close();
+
+    await signIn(page, USER, PASSWORD);
+    await page.mouse.move(900, 500);
+    film.on(page);
+    const add = page.getByRole("link", { name: "Add library" }).first();
+    await film.still("libraries", { add });
+    await film.motion("libraries-hover", () => add.hover(), 0.2);
+    const field = page.getByLabel("Repository address");
+    await film.motion("add", () => add.click(), 0.6, { field }, field);
+    await film.motion("field", () => field.click(), 0.2);
+    const check = page.getByRole("button", { name: "Check repository" });
+    const mine = page.getByRole("checkbox", { name: "This repository is private" });
+    await film.motion("pasted", () => field.fill(CLONE), 0.1, { field, check, private: mine });
+    await film.motion("check-hover", () => check.hover(), 0.2);
+    const token = page.getByLabel("Access token");
+    await film.motion("check-leave", () => page.mouse.move(700, 440), 0.15);
+    await film.motion("private-hover", () => mine.hover(), 0.15);
+    await film.motion("private", () => mine.click(), 0.4, { token, private: mine }, token);
+    await film.motion("public", () => mine.click(), 0.4, { check });
+    await film.motion("check-again", () => check.hover(), 0.2);
+    await film.waiting("checking", () => check.click(), 0.6);
+    const found = page.getByText(/Found on GitHub/);
+    const version = page.getByRole("combobox", { name: "Version to import" });
+    await film.motion("found", async () => {}, 0.6, { found, version }, version);
+    await film.scroll("to-version", 230, 0.8, { version });
+    await film.motion("version-hover", () => version.hover(), 0.15);
+    const preview = page.getByRole("button", { name: "Preview", exact: true });
+    await film.motion("version", () => version.selectOption("tag:v1.4.0"), 0.2, { version, preview });
+    await film.motion("preview-hover", () => preview.hover(), 0.2);
+    await film.waiting("previewing", () => preview.click(), 0.6);
+    const paths = page.getByLabel("Only these paths");
+    const without = page.getByLabel("Leave out");
+    await film.motion("paths", async () => {}, 0.6, { paths, without }, paths);
+    await expect(paths).toHaveValue("docs/");
+    const note = page.getByText("This repository has a context7.json.").locator("..");
+    await film.still("end", { paths, without, note });
+    await film.scroll("to-note", (await boxOf(note)).y - 290, 1, { note });
+    await film.scroll("to-paths", (await boxOf(paths)).y - 230, 1, { paths, without });
   });
 });

@@ -16,6 +16,9 @@ just videos setup           # render it and its captions (.srt) into videos/out/
 | `scenes.json` | Every scene: spoken line, length in seconds, when the line starts. Also the voice and how it says names. |
 | `words.json` | When each word is said, for the captions and the light |
 | `../e2e/videos.ts`, `../e2e/capture.ts` | What is recorded, and how |
+| `../e2e/film.ts` | Films a whole page, frame by frame |
+| `src/film.tsx`, `src/camera.ts` | Play a film over the full frame, with the camera and the pointer |
+| `src/add-library-take.tsx` | A sample of that: scenes 2 to 5 of `add-library` in one take |
 | `../e2e/videos.py` | The server, its data and its stand-in hosts |
 | `src/setup.tsx`, `src/add-library.tsx`, `src/connect-agent.tsx` | The scenes of a video |
 | `src/drawing.tsx`, `src/demo.ts` | Drawn data: plates, discs and tables, and the names and commits on them |
@@ -79,6 +82,10 @@ Acme Store isn't on GitHub. A stand-in host serves it during the recording.
   recorder reads the text on the page, and it stops at a token, address, host name or home folder
   that isn't on the short list of demo names in `../e2e/frame-check.ts`, and at the user and host
   name of the machine.
+- A film (`../e2e/film.ts`) has a picture for every frame in which the page changes. The recorder
+  stops the page's animations and moves them on by a frame of the video for each picture, so a slow
+  machine doesn't show. The pointer isn't in the pictures. `src/film.tsx` draws it, and its places
+  and clicks are written by hand next to the times of the pieces.
 - `just videos-record` deletes the old recordings of a video first, so a skipped scene is missing
   afterwards. With `--grep <pattern>` it records only the tests that match and keeps the rest.
 - The open list of a native select box is not part of the page, so it can't be recorded. The
@@ -88,9 +95,6 @@ Acme Store isn't on GitHub. A stand-in host serves it during the recording.
   another command than the terminal.
 - `add-library` shows the import while it runs. The demo repository is small, so the import can be
   over before the picture is taken. The run then fails and says so: start it again.
-- The UI has an example address in an empty form and in an empty list, `github.com/acme/payments`.
-  That account belongs to someone else, so the recorder replaces the address with the one of the
-  demo repository.
 - Scenes 1 and 2 of `setup` need Docker. The screen shows the README's command, but the shell's
   `docker` is a function that runs the same image under a name of its own, on a free port of
   127.0.0.1. The recorder removes that container and its volume, and the run fails if it can't.

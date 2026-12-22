@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { leaks } from "../e2e/frame-check.ts";
 import { linked, outdated, PAGES } from "./links.ts";
+import { pictureAt, viewAt } from "./src/camera.ts";
 import { LOCKUP } from "./src/lockup.ts";
 import {
   captionsOf,
@@ -36,6 +37,25 @@ for (const video of videos) {
     });
   }
 }
+
+test("a piece of a film stays until the next one has a picture", () => {
+  const shot = (...pictures: [number, string][]) => ({
+    pictures: pictures.map(([at, file]) => ({ at, file })),
+    parts: {},
+  });
+  const film = { page: shot([0, "a"]), scroll: shot([1 / 60, "b"], [2 / 60, "c"]) };
+  const at = (frame: number) => pictureAt(film, [["page", 0], ["scroll", 10]], frame);
+  assert.deepEqual([0, 9, 10, 11, 12, 99].map(at), ["a", "a", "a", "b", "c", "c"]);
+});
+
+test("the camera stays on the page and arrives in time", () => {
+  const looks = [
+    { at: 0, x: 640, y: 360, zoom: 1 },
+    { at: 100, x: 1270, y: 10, zoom: 2 },
+  ];
+  assert.deepEqual(viewAt(looks, 40), { left: 0, top: 0, zoom: 1 });
+  assert.deepEqual(viewAt(looks, 100), { left: 640, top: 0, zoom: 2 });
+});
 
 test("the lockup is the logo's file, letter by letter", () => {
   const file = readFileSync("../docs/assets/logo/exactdocs-lockup-dark.svg", "utf-8");

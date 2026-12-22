@@ -11,8 +11,8 @@ const gain = (decibels: number) => 10 ** (decibels / 20);
  * would be cut before the limiter sees them. */
 export const LIFT = 6.5;
 
-/** A line of Helen's and its captions, in the scene of the line. */
-export function Voice({ line }: { line: string }) {
+/** A line of Helen's and its captions, in the scene of the line. Over a page they get a `ground`. */
+export function Voice({ line, ground = false }: { line: string; ground?: boolean }) {
   return (
     <>
       <Audio
@@ -20,13 +20,14 @@ export function Voice({ line }: { line: string }) {
         src={staticFile(`voice/${line}.mp3`)}
         from={voiceFrame(line)}
       />
-      <Captions name={line} pages={pagesOf(captionsOf(line))} from={voiceFrame(line)} />
+      <Captions name={line} pages={pagesOf(captionsOf(line))} from={voiceFrame(line)} ground={ground} />
     </>
   );
 }
 
 /** The sentence she says, and the word she is at. */
-function Captions({ pages, from }: { name: string; pages: Caption[][]; from: number }) {
+function Captions(props: { name: string; pages: Caption[][]; from: number; ground: boolean }) {
+  const { pages, from, ground } = props;
   const { fps } = useVideoConfig();
   const now = ((useCurrentFrame() - from) / fps) * 1000;
   const page = pages.findLast((words) => words[0].startMs - 120 <= now);
@@ -38,7 +39,11 @@ function Captions({ pages, from }: { name: string; pages: Caption[][]; from: num
       style={{
         position: "absolute",
         left: "50%",
-        top: 962,
+        top: 954,
+        padding: "8px 22px",
+        borderRadius: 12,
+        background: ground ? "#000" : undefined,
+        boxShadow: ground ? "0 0 0 2px #3a3a42" : undefined,
         translate: "-50% 0",
         whiteSpace: "pre",
         font: `400 36px/48px ${WORDS}`,
