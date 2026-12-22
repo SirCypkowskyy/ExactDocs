@@ -97,6 +97,12 @@ export const JOBS_TABLE: TableConfig = {
   defaultSort: "-id",
 };
 
+/** How often jobs are asked for again while one of them is unfinished. */
+export const JOBS_POLL_MS = 2000;
+
+/** How often the jobs page asks again while every job it shows is finished. */
+export const JOBS_IDLE_POLL_MS = 10_000;
+
 /** AI allowed or turned off (`ai_enabled`). */
 export const AI_CHOICES = ["on", "off"] as const;
 
