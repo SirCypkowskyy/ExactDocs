@@ -167,7 +167,7 @@ dependencies = [
     "dbos>=3.3,<4",
     # reStructuredText (Sphinx) articles (#435): parsed, never built; no Sphinx, no network.
     # Exact pin: the converter maps its node classes and directive API.
-    "docutils==0.23",
+    "docutils==0.23.2",
     "fastapi>=0.120",
     # MCP Apps (#115): view_article and view_search return Prefab UI. Exact pin: Prefab is pre-1.0
     # and its renderer and wire format change between minor versions (FastMCP says to pin it).
