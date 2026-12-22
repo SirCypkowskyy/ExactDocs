@@ -56,6 +56,18 @@ Feature: An import publishes a complete version or nothing
     And the job lists "docs/guide/include.md" as imported with a markup problem naming ".tmp_examples/models_recursive.md" and "unexpanded Markdown include"
     And "/fixture/docs-repo/include-warning" has the article "docs/guide/include.md"
 
+  Scenario Outline: A literal include directive in <markup> prose is text, not a Markdown include
+    Given branch "<branch>" adds "<path>" whose prose holds the literal text "{!snippet.md!}"
+    When "<path>" of the fixture repository at "<branch>" is imported
+    Then the import succeeds
+    And the job lists no problem for "<path>"
+    And "/fixture/docs-repo/<branch>" has the article "<path>"
+
+    Examples:
+      | markup           | branch       | path                   |
+      | reStructuredText | literal-rst  | docs/guide/syntax.rst  |
+      | AsciiDoc         | literal-adoc | docs/guide/syntax.adoc |
+
   Scenario: Exclusions win over inclusions
     When "docs/**" of the fixture repository at "v1.3.0" is imported excluding "docs/archive/**"
     Then "/fixture/docs-repo/v1.3.0" has no article "docs/archive/old-release.md"
