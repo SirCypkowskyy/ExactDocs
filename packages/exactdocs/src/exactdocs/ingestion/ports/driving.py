@@ -1,6 +1,5 @@
 """Driving (primary) ports of ingestion: what the outside world may ask it to do."""
 
-from collections.abc import Awaitable, Callable, Collection
 from typing import Protocol
 
 from exactdocs.ingestion.dtos import (
@@ -57,6 +56,7 @@ from exactdocs.ingestion.dtos import (
     WebhookReceipt,
 )
 from exactdocs.ingestion.models import RemoteRefs, VersionOrigin
+from exactdocs.ingestion.ports.driven import LiveJobs
 
 
 class EnqueueJob(Protocol):
@@ -202,17 +202,14 @@ class ListLibrariesInSyncStates(Protocol):
 class RecoverJobs(Protocol):
     """On start: clean up after interrupted jobs and hand every queued job to the runner."""
 
-    async def __call__(
-        self, *, resuming: Callable[[], Awaitable[Collection[str]]] | None = None
-    ) -> None:
+    async def __call__(self, *, resuming: LiveJobs | None = None) -> None:
         """Run the hook of each ``running`` job, queue it again, then submit the queued jobs.
 
         Jobs whose ID ``resuming`` answers are left as they are: the runner already has them and
         resumes them from their last durable step. So is a job that ended meanwhile.
 
         Args:
-            resuming: Tells the IDs of the jobs the runner has; asked once the running jobs are
-                read. ``None``: it has none.
+            resuming: Asked for those IDs once the running jobs are read; ``None``: no job.
         """
         ...
 

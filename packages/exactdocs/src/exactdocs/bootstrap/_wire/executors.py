@@ -27,7 +27,7 @@ from exactdocs.bootstrap.constants import (
     SLOT_KEEPALIVES,
 )
 from exactdocs.bootstrap.errors import StartupError
-from exactdocs.ingestion.adapters.driving.dbos_worker import SlotState
+from exactdocs.ingestion.kinds import SlotState
 
 log = logging.getLogger(__name__)
 

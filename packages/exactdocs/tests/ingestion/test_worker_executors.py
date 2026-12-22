@@ -20,10 +20,10 @@ import pytest
 from exactdocs.ingestion.adapters.driving import dbos_worker
 from exactdocs.ingestion.adapters.driving.dbos_worker import (
     DbosJobWorker,
-    SlotState,
     sort_workflows,
     tick_retention,
 )
+from exactdocs.ingestion.kinds import SlotState
 
 LIVE = ["ENQUEUED", "PENDING", "DELAYED"]
 

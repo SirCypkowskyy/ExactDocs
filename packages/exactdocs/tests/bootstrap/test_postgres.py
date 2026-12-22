@@ -40,7 +40,8 @@ from exactdocs.bootstrap.storage.database import (
 )
 from exactdocs.ingestion.adapters.driven.postgres import PostgresLibraryLocks
 from exactdocs.ingestion.adapters.driving import dbos_worker
-from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker, SlotState
+from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker
+from exactdocs.ingestion.kinds import SlotState
 from exactdocs.retrieval.adapters.driven.memory import ReadOnlySpendLedger
 from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
 from exactdocs.retrieval.kinds import SpendScope

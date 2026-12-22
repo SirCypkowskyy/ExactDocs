@@ -23,16 +23,13 @@ import time
 from collections.abc import AsyncGenerator, Callable, Collection, Coroutine, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import (
-    AbstractAsyncContextManager,
     AsyncExitStack,
     asynccontextmanager,
     closing,
 )
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from enum import StrEnum
 from pathlib import Path
-from typing import Protocol
 
 from croniter import croniter
 from dbos import DBOS, DBOSClient, DBOSConfig, WorkflowStatus
@@ -49,6 +46,8 @@ from exactdocs.ingestion.constants._jobs import (
     _VACUUM_ABOVE,
     _WAIT_FOR_OTHER,
 )
+from exactdocs.ingestion.kinds import SlotState
+from exactdocs.ingestion.ports.driven import ExecutorSlots
 from exactdocs.ingestion.ports.driving import (
     RecoverJobs,
     RunJob,
@@ -62,73 +61,6 @@ log = logging.getLogger(__name__)
 # DBOS keeps one instance per process (its registry and its threads are module state), so one
 # worker runs at a time per process; a second would take over the first one's workflows.
 _one_per_process = threading.Lock()
-
-
-class SlotState(StrEnum):
-    """What ``ExecutorSlots.keep`` found."""
-
-    HELD = "held"
-    """This process still holds its slot."""
-    RETAKEN = "retaken"
-    """The slot was lost (its connection died) and this process holds it again."""
-    LOST = "lost"
-    """Another process holds the slot now."""
-    UNKNOWN = "unknown"
-    """The database cannot be reached to tell (an outage, a failover in progress)."""
-
-
-class ExecutorSlots(Protocol):
-    """Gives each process sharing DBOS's database an executor ID no live process has."""
-
-    @property
-    def claim_grace(self) -> float:
-        """How long ``claim`` waits before it returns a slot whose executor left pending work."""
-        ...
-
-    def claim(self) -> AbstractAsyncContextManager[str]:
-        """Return this process's executor ID, held until the context ends.
-
-        Returns:
-            A context manager that yields the ID; the lowest one free, so a restarted process
-            usually gets the ID its predecessor had and DBOS resumes that one's workflows.
-        """
-        ...
-
-    async def keep(self) -> SlotState:
-        """Check that this process still holds its slot, taking it again if it was freed.
-
-        Returns:
-            Whether the slot is held, was taken again, or is lost.
-        """
-        ...
-
-    def orphaned(
-        self, executor_ids: Collection[str]
-    ) -> AbstractAsyncContextManager[Collection[str]]:
-        """Return those of the IDs no live process holds, held by this one while the context runs.
-
-        Args:
-            executor_ids: Executors that have pending workflows.
-
-        Returns:
-            A context manager that yields the IDs of dead executors.
-        """
-        ...
-
-    def recovering(self, version: str) -> AbstractAsyncContextManager[None]:
-        """Keep other processes from recovering jobs while the context runs; wait for one that does.
-
-        On entry the workflows another version queued and no process has taken become this
-        version's, each in one step: a live process of that version takes a workflow before it
-        or not at all.
-
-        Args:
-            version: This build's ``STEPS_VERSION``.
-
-        Returns:
-            A context manager that one process at a time is in.
-        """
-        ...
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

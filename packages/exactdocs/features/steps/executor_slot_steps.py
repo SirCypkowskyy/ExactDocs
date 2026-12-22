@@ -21,8 +21,9 @@ from sqlalchemy import NullPool
 
 from exactdocs.ingestion.adapters.driven.dbos import enqueue_options
 from exactdocs.ingestion.adapters.driving import dbos_worker
-from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker, SlotState
+from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker
 from exactdocs.ingestion.constants import QUEUE, STEPS_VERSION, WORKFLOW
+from exactdocs.ingestion.kinds import SlotState
 
 # Short production-shaped timings: given up 3 s after the last confirmed hold, and stopped by
 # 3 + 1 + 0.5 + 2 = 6.5 s, under the 10 s a slot must stay free before its jobs are adopted.
