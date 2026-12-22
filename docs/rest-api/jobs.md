@@ -175,8 +175,13 @@ Asking again while it stops answers the same job.
 | `unreadable` | true | the file could not be read |
 | `bad_file_name` | true | the file name is not valid UTF-8 |
 | `unparsable` | true | the file was read but could not be parsed or cut into chunks;<br/>the rest of the version is imported |
+| `not_an_image` | true | a referenced image is not a PNG, JPEG, GIF, WebP or SVG by its content |
+| `image_budget` | true | an image was left out because the version's images already use their count or byte budget |
+| `missing_image` | true | an article references an image the repository does not have at this commit |
 | `front_matter` | false | the article was imported, its front matter is malformed or partly ignored |
 | `markup` | false | the article was imported, but some markup was not converted or an include was left unexpanded |
+| `context7` | false | the root `context7.json` cannot be used; the import went on without it |
+| `instruction_files` | false | the repository's instruction files could not be read; the version has none |
 | `truncated` | false | marker with an empty `path`: more files were skipped than are listed |
 
 - Text is decoded as UTF-8, then UTF-16/32 announced by a byte order mark, then Windows-1252

@@ -113,8 +113,8 @@ budgets described below.
 
 <figure class="xd-shot" markdown>
 
-![The AI page: an openai-compatible profile named gateway, used for the embedding role with demo-embedding; the embedding space at 100%, 136 of 136 chunks and 4 of 4 versions; and today's and this month's usage of the instance, the embedding runs and both libraries, with no budgets set.](../assets/screenshots/ai-light.webp#only-light){ loading=lazy }
-![The AI page: an openai-compatible profile named gateway, used for the embedding role with demo-embedding; the embedding space at 100%, 136 of 136 chunks and 4 of 4 versions; and today's and this month's usage of the instance, the embedding runs and both libraries, with no budgets set.](../assets/screenshots/ai-dark.webp#only-dark){ loading=lazy }
+![The AI page: an openai-compatible profile named gateway, used for the embedding role with demo-embedding; the embedding space at 100%, 136 of 136 chunks and 4 of 4 versions; the instance's default retrieval mode and the rules for who may use which mode; and today's and this month's usage of the instance, the embedding runs and both libraries, with no budgets set.](../assets/screenshots/ai-light.webp#only-light){ loading=lazy }
+![The AI page: an openai-compatible profile named gateway, used for the embedding role with demo-embedding; the embedding space at 100%, 136 of 136 chunks and 4 of 4 versions; the instance's default retrieval mode and the rules for who may use which mode; and today's and this month's usage of the instance, the embedding runs and both libraries, with no budgets set.](../assets/screenshots/ai-dark.webp#only-dark){ loading=lazy }
 
 <figcaption>The <em>AI</em> page, with a stand-in embedding model behind an OpenAI-compatible gateway.</figcaption>
 

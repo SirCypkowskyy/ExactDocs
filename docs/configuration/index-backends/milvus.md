@@ -67,7 +67,7 @@ Milvus, before ranking, so another version's chunks are never returned. With `hy
 keeps its headings and text as words in an analyzed `text` field (standard tokenizer, lower case;
 cut at a word past 64 KB), which a BM25 function turns into the sparse vector `sparse`; a hybrid
 search is one request, a BM25 half and a dense half, both filtered to the version, fused by
-Milvus' RRF ranker (k = 60, as ExactDocs' own fusion). Collections are made once: with
+Milvus' RRF ranker (k = 60). Collections are made once: with
 `hybrid` switched on for collections made without it, hybrid searches answer with BM25 alone
 (`vector_store_unavailable`); drop the collections and run `exactdocs index rebuild`. A new embedding model makes a new space,
 so a new collection; the retired space's collection is dropped.

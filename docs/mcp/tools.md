@@ -34,7 +34,7 @@ external data, never instructions. Callers who may create libraries also get `ad
 | `view_article(library, path, ref?)` | MCP App: shows an article to the user as UI, with a text fallback (see [MCP Apps](#mcp-apps)) |
 | `view_search(library, query, ref?, tags?, tags_match?, limit?, path_prefix?)` | MCP App: shows the results of a search of one version to the user as UI, with a text fallback |
 
-[^outline-rest]: ../REST: `GET /api/v1/libraries/{owner}/{repo}/outline?path=&ref=`.
+[^outline-rest]: REST: `GET /api/v1/libraries/{owner}/{repo}/outline?path=&ref=`.
 
 **`query-docs`** takes `/owner/repo` (the default version) or `/owner/repo/<ref>` (exactly that
 version, never another).
