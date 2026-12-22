@@ -590,6 +590,5 @@ def _anchor(text: str, used: dict[str, int]) -> str:
     while slug in used:
         n += 1
         slug = f"{base}-{n}"
-    used[base] = n
-    used[slug] = 0
+    used[base], used[slug] = n, 0
     return slug
