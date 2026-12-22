@@ -23,16 +23,13 @@ import time
 from collections.abc import AsyncGenerator, Callable, Collection, Coroutine, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import (
-    AbstractAsyncContextManager,
     AsyncExitStack,
     asynccontextmanager,
     closing,
 )
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
-from enum import StrEnum
 from pathlib import Path
-from typing import Protocol
 
 from croniter import croniter
 from dbos import DBOS, DBOSClient, DBOSConfig, WorkflowStatus
@@ -49,6 +46,8 @@ from exactdocs.ingestion.constants._jobs import (
     _VACUUM_ABOVE,
     _WAIT_FOR_OTHER,
 )
+from exactdocs.ingestion.kinds import SlotState
+from exactdocs.ingestion.ports.driven import ExecutorSlots
 from exactdocs.ingestion.ports.driving import (
     RecoverJobs,
     RunJob,
@@ -62,58 +61,6 @@ log = logging.getLogger(__name__)
 # DBOS keeps one instance per process (its registry and its threads are module state), so one
 # worker runs at a time per process; a second would take over the first one's workflows.
 _one_per_process = threading.Lock()
-
-
-class SlotState(StrEnum):
-    """What ``ExecutorSlots.keep`` found."""
-
-    HELD = "held"
-    """This process still holds its slot."""
-    RETAKEN = "retaken"
-    """The slot was lost (its connection died) and this process holds it again."""
-    LOST = "lost"
-    """Another process holds the slot now."""
-    UNKNOWN = "unknown"
-    """The database cannot be reached to tell (an outage, a failover in progress)."""
-
-
-class ExecutorSlots(Protocol):
-    """Gives each process sharing DBOS's database an executor ID no live process has."""
-
-    @property
-    def claim_grace(self) -> float:
-        """How long ``claim`` waits before it returns a slot whose executor left pending work."""
-        ...
-
-    def claim(self) -> AbstractAsyncContextManager[str]:
-        """Return this process's executor ID, held until the context ends.
-
-        Returns:
-            A context manager that yields the ID; the lowest one free, so a restarted process
-            usually gets the ID its predecessor had and DBOS resumes that one's workflows.
-        """
-        ...
-
-    async def keep(self) -> SlotState:
-        """Check that this process still holds its slot, taking it again if it was freed.
-
-        Returns:
-            Whether the slot is held, was taken again, or is lost.
-        """
-        ...
-
-    def orphaned(
-        self, executor_ids: Collection[str]
-    ) -> AbstractAsyncContextManager[Collection[str]]:
-        """Return those of the IDs no live process holds, held by this one while the context runs.
-
-        Args:
-            executor_ids: Executors that have pending workflows.
-
-        Returns:
-            A context manager that yields the IDs of dead executors.
-        """
-        ...
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -817,19 +764,24 @@ class DbosJobWorker:
         With several processes (``executors``), only this executor's workflows and those of
         executors no live process holds are deleted or recovered: a live process's workflows,
         of any version, are its own business (a rolling upgrade). See ``sort_workflows``.
+        Processes that start together take turns, listing included: a stale workflow is queued
+        again under the same ID, which an older list would have the next process delete. What
+        another version left in the queue is this version's by then (``ExecutorSlots.recovering``).
 
         Args:
             executor_id: This process's executor ID, or ``None`` for the one ``local``.
         """
-        workflows = await DBOS.list_workflows_async(load_input=False, load_output=False)
         if self.executors is None or executor_id is None:
+            workflows = await DBOS.list_workflows_async(load_input=False, load_output=False)
             await self._recover_these(workflows, None)
             return
-        others = {
-            w.executor_id for w in workflows if w.executor_id and w.executor_id != executor_id
-        }
-        async with self.executors.orphaned(others) as dead:
-            await self._recover_these(workflows, {executor_id, *dead})
+        async with self.executors.recovering(self.version):
+            workflows = await DBOS.list_workflows_async(load_input=False, load_output=False)
+            others = {
+                w.executor_id for w in workflows if w.executor_id and w.executor_id != executor_id
+            }
+            async with self.executors.orphaned(others) as dead:
+                await self._recover_these(workflows, {executor_id, *dead})
 
     async def _recover_these(
         self, workflows: Sequence[WorkflowStatus], ours: Collection[str] | None
@@ -840,11 +792,21 @@ class DbosJobWorker:
             workflows: Every workflow DBOS has.
             ours: The executors whose workflows this process may delete; ``None`` for all.
         """
-        stale, live = sort_workflows(workflows, self.version, ours, _LIVE)
+        stale, _ = sort_workflows(workflows, self.version, ours, _LIVE)
         if stale:
             await DBOS.delete_workflows_async(sorted(stale))
         await self._reclaim()
-        await self.recover_jobs(resuming=live)
+
+        async def resuming() -> Collection[str]:
+            """List the live workflows, as they are when asked: other processes start jobs.
+
+            Returns:
+                Their IDs, the jobs'.
+            """
+            now = await DBOS.list_workflows_async(load_input=False, load_output=False)
+            return sort_workflows(now, self.version, ours, _LIVE)[1]
+
+        await self.recover_jobs(resuming=resuming)
 
     async def _resubmit(self) -> None:
         """Hand the queued jobs to DBOS again now and then (queuing an ID twice is a no-op).

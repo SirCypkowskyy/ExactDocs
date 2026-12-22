@@ -240,7 +240,7 @@ function UserMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={t.account.menuLabel(account.username)}
-        className="inline-flex h-11 min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-body outline-none transition-[background-color,scale] duration-(--dur-fast) ease-(--ease-out) focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.97] data-[state=open]:bg-band-hover fine:h-9 can-hover:hover:bg-band-hover lg:pr-2.5"
+        className="inline-flex h-11 min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 text-body outline-none transition-[background-color,scale] duration-(--dur-fast) ease-(--ease-out) focus-visible:ring-2 focus-visible:ring-ring motion-safe:active:scale-[0.97] data-[state=open]:bg-band-hover fine:h-9 can-hover:hover:bg-band-hover xl:pr-2.5"
       >
         <span
           aria-hidden="true"
@@ -248,7 +248,7 @@ function UserMenu() {
         >
           {initials(account.username)}
         </span>
-        <span className="hidden max-w-[10rem] truncate font-medium lg:inline">
+        <span className="hidden max-w-24 truncate font-medium xl:inline 2xl:max-w-40">
           {account.username}
         </span>
       </DropdownMenuTrigger>
@@ -431,7 +431,7 @@ export function AppShell({
         <div className="ml-auto flex min-w-0 flex-auto flex-wrap items-center justify-end gap-1 md:gap-2">
           {search && (
             <>
-              <div className="hidden w-full max-w-xs min-w-0 xl:block">{search}</div>
+              <div className="hidden w-48 max-w-xs min-w-0 grow xl:block">{search}</div>
               {/* Below xl the box lives at the top of /search; the band keeps a door to it. */}
               <Tooltip label={t.nav.searchAll} shortcut="/">
                 <Link

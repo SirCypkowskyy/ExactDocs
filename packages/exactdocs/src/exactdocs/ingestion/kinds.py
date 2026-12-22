@@ -2,6 +2,8 @@
 
 ``JobState`` says where a job is in its life; ``errors`` reads it too, so it sits here.
 
+``SlotState`` is what a server process finds of its executor slot (``ports.ExecutorSlots``).
+
 ``RefKind`` and ``VersionOrigin`` (who asked for a version) keep the module ``models`` gave them:
 stored jobs and their OpenAPI keys name it there.
 """
@@ -72,6 +74,19 @@ class GitTransport(StrEnum):
     SSH = "ssh"
     """Also ``user@host:path``."""
     FILE = "file"
+
+
+class SlotState(StrEnum):
+    """What ``ExecutorSlots.keep`` found."""
+
+    HELD = "held"
+    """This process still holds its slot."""
+    RETAKEN = "retaken"
+    """The slot was lost (its connection died) and this process holds it again."""
+    LOST = "lost"
+    """Another process holds the slot now."""
+    UNKNOWN = "unknown"
+    """The database cannot be reached to tell (an outage, a failover in progress)."""
 
 
 IMPORT_KINDS: Final[frozenset[JobKind]] = frozenset({JobKind.IMPORT, JobKind.REFRESH})
