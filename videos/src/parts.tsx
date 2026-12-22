@@ -2,7 +2,8 @@
 import type { ReactNode } from "react";
 import { AbsoluteFill, Easing, Img, Interactive, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { WORDS } from "./assets.ts";
-import type { Component } from "./recording.ts";
+import { DIM, litAt, type Stop, Surface } from "./light.tsx";
+import type { Box, Component } from "./recording.ts";
 import { Sound } from "./sound.tsx";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
@@ -107,12 +108,59 @@ export function Piece(props: {
   );
 }
 
+/** A component in the light of `stops`, on a panel of its own ground. `cuts` are the heights in the
+ * component between its parts, where there is only ground: each part is lit as a whole. */
+export function LitPiece(props: {
+  component: Component;
+  x: number;
+  y: number;
+  scale: number;
+  stops: Stop[];
+  cuts?: number[];
+  panel?: Box;
+  round?: number;
+}) {
+  const { component, x, y, scale, stops, cuts = [], round } = props;
+  const frame = useCurrentFrame();
+  const { width, height } = { width: component.width * scale, height: component.height * scale };
+  const place = { position: "absolute", left: x, top: y, width, height, mixBlendMode: "lighten" } as const;
+  const edges = [0, ...cuts, component.height];
+  const rim = 2 * scale;
+  const inside = `M ${rim} ${rim} H ${width - rim} V ${height - rim} H ${rim} Z`;
+  return (
+    <Surface box={props.panel ?? { x, y, width, height }} stops={stops} round={round} bare={!props.panel}>
+      <Img src={staticFile(component.file)} style={{ ...place, opacity: DIM, filter: "grayscale(1)" }} />
+      {edges.slice(1).map((to, i) => {
+        const [top, bottom] = [edges[i] * scale, to * scale];
+        return (
+          <Img
+            key={to}
+            src={staticFile(component.file)}
+            style={{
+              ...place,
+              opacity: litAt(stops, frame, { x, y: y + top, width, height: bottom - top }),
+              clipPath: `inset(${top}px 0 ${height - bottom}px 0)`,
+            }}
+          />
+        );
+      })}
+      {!props.panel && ( // its own border, which doesn't dim
+        <Img
+          src={staticFile(component.file)}
+          style={{ ...place, clipPath: `path(evenodd, "M 0 0 H ${width} V ${height} H 0 Z ${inside}")` }}
+        />
+      )}
+    </Surface>
+  );
+}
+
 /** How far a control is pressed at `frame`, if the click is at `click`. */
 export const press = (frame: number, click: number) =>
   interpolate(frame, [click - 3, click, click + 4, click + 10], [1, 0.97, 0.97, 1], clamp);
 
-/** The pointer comes in for one click at `x`, `y`, and leaves. */
-export function Pointer({ x, y, click, line }: { x: number; y: number; click: number; line: string }) {
+/** The pointer comes in for a click at `x`, `y`, or a few `times`, and leaves. */
+export function Pointer(props: { x: number; y: number; click: number; line: string; times?: number }) {
+  const { x, y, click, line, times = 1 } = props;
   const frame = useCurrentFrame();
   const move = { ...clamp, easing: Easing.bezier(0.77, 0, 0.175, 1) };
   const near = interpolate(frame, [click - 54, click - 8], [1, 0], move);
@@ -141,7 +189,9 @@ export function Pointer({ x, y, click, line }: { x: number; y: number; click: nu
           strokeLinejoin="round"
         />
       </svg>
-      <Sound name="click" at={click} line={line} />
+      {Array.from({ length: times }, (_, i) => (
+        <Sound key={`click ${i + 1}`} name="click" at={click + 7 * i} line={line} softer={2 * i} />
+      ))}
     </>
   );
 }

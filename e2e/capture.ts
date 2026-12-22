@@ -26,8 +26,6 @@ export class Components {
   async save(name: string, component: Locator, parts: Record<string, Locator> = {}, around = 0) {
     await this.page.waitForLoadState("networkidle");
     await settled(this.page);
-    await check(this.page);
-    const file = `components/${this.video}/${name}.png`;
     await component.scrollIntoViewIfNeeded();
     const inner = await boxOf(component);
     const box = {
@@ -36,15 +34,28 @@ export class Components {
       width: inner.width + 2 * around,
       height: inner.height + 2 * around,
     };
+    const places = Object.entries(parts).map(
+      async ([part, locator]) => [part, await boxOf(locator)] as const,
+    );
+    await this.area(name, box, Object.fromEntries(await Promise.all(places)), () =>
+      check(this.page),
+    );
+  }
+
+  /** Saves what is in `box`, a part of the page. `checked` throws if its text must not be seen; it
+   * runs before and after the picture. */
+  async area(name: string, box: Box, parts: Record<string, Box>, checked: () => Promise<void>) {
+    const file = `components/${this.video}/${name}.png`;
+    await checked();
     const picture = await this.page.screenshot({ caret: "initial", clip: box });
-    await check(this.page);
+    await checked();
     writeFileSync(`${PUBLIC}/${file}`, picture);
-    const places = Object.entries(parts).map(async ([part, locator]) => {
-      const { x, y, width, height } = await boxOf(locator);
-      return [part, { x: x - box.x, y: y - box.y, width, height }] as const;
-    });
+    const places = Object.entries(parts).map(([part, { x, y, width, height }]) => [
+      part,
+      { x: x - box.x, y: y - box.y, width, height },
+    ]);
     const { width, height } = box;
-    this.all[name] = { file, width, height, parts: Object.fromEntries(await Promise.all(places)) };
+    this.all[name] = { file, width, height, parts: Object.fromEntries(places) };
     const list = `${PUBLIC}/components/${this.video}.json`;
     writeFileSync(list, JSON.stringify(this.all, null, 1));
   }

@@ -3,6 +3,7 @@ import type { Caption } from "@remotion/captions";
 import { Audio } from "@remotion/media";
 import { staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { WORDS } from "./assets.ts";
+import { ON } from "./mole.ts";
 import { captionsOf, pagesOf, speaks, voiceFrame } from "./scenes.ts";
 
 const gain = (decibels: number) => 10 ** (decibels / 20);
@@ -64,7 +65,8 @@ export function Sound(props: { name: SoundName; at: number; line?: string; softe
   return <Audio name={`Sound: ${name}`} src={src} from={at} volume={gain(level - LIFT)} />;
 }
 
-/** The music bed: 22 dB under the voice, 27 while she speaks, and out with the lamp. */
+/** The music bed: 22 dB under the voice, 27 while she speaks. It comes with the light of the intro and
+ * ends with the lamp. The file is longer than any of the videos, so it never starts again. */
 export function Music({ spoken, end }: { spoken: [from: number, to: number][]; end: number }) {
   const level = (frame: number) => {
     const near = Math.min(
@@ -72,7 +74,7 @@ export function Music({ spoken, end }: { spoken: [from: number, to: number][]; e
       Number.POSITIVE_INFINITY,
     );
     const under = 22 + 5 * Math.max(0, 1 - near / 30);
-    const fade = Math.min(1, frame / 90, Math.max(0, (end - frame) / 120));
+    const fade = Math.max(0, Math.min(1, (frame - ON) / 90, (end - frame) / 120));
     return gain(2.3 - under - LIFT) * fade; // the file is at -18.3 LUFS, the voice at -16
   };
   return <Audio name="Music" src={staticFile("sounds/music.mp3")} volume={level} />;

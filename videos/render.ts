@@ -1,5 +1,5 @@
 // Renders videos and their captions into out/, for YouTube: `just videos [video...]`. A single
-// scene is `setup-1`. `--draft` is 1080p instead of 4K, `--music` adds the music bed.
+// scene is `setup-1`. `--draft` is 1080p instead of 4K, `--no-music` leaves out the music bed.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { serializeSrt } from "@remotion/captions";
@@ -36,11 +36,11 @@ for (const id of ids) {
     }
   }
 
-  const name = `out/${number}-${id}${flags.includes("--music") ? "-music" : ""}`;
+  const name = `out/${number}-${id}${flags.includes("--no-music") ? "-no-music" : ""}`;
   const quiet = `${name}-quiet.mov`; // with its sound as it was mixed, not encoded twice
   const options = ["--codec=h264", "--audio-codec=pcm-16", "--crf=14"];
   if (!flags.includes("--draft")) options.push("--scale=2");
-  if (flags.includes("--music")) options.push(`--props=${JSON.stringify({ music: true })}`);
+  if (flags.includes("--no-music")) options.push(`--props=${JSON.stringify({ music: false })}`);
   execFileSync("pnpm", ["render", id, quiet, ...options], { stdio: "inherit" });
   const audio = ["-af", LOUDNESS, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart"];
   execFileSync("ffmpeg", ["-v", "error", "-y", "-i", quiet, "-c:v", "copy", ...audio, `${name}.mp4`]);

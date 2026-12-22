@@ -1,8 +1,10 @@
 // A terminal drawn as text: the lines a program wrote (e2e/capture.ts), in a panel of their size.
-import { AbsoluteFill, useCurrentFrame } from "remotion";
+import { Easing, interpolate, interpolateColors, useCurrentFrame } from "remotion";
 import { MONO } from "./assets.ts";
+import { DIM, litAt, type Stop, Surface } from "./light.tsx";
 import type { Box, Line } from "./recording.ts";
 import { Sound } from "./sound.tsx";
+import { colored, SYNTAX } from "./syntax.ts";
 import { type Press, PROMPT } from "./typing.ts";
 
 /** Where a terminal is, and how large its letters are. JetBrains Mono is 0.6 em wide. */
@@ -55,8 +57,8 @@ export const Keys = ({ presses, line }: { presses: Press[]; line: string }) =>
     ) : null,
   );
 
-/** `lines` in a panel. With `presses` they are typed, and lines after the command (`typed` lines)
- * are there from frame `answered`. */
+/** `lines` in a panel. With `presses` they are typed, lines after the command (`typed` lines) are
+ * there from frame `answered`, and the panel grows with them. Commands are in colour, output isn't. Without `stops` all of it is lit. */
 export function Terminal(props: {
   panel: Panel;
   lines: Line[];
@@ -64,8 +66,9 @@ export function Terminal(props: {
   presses?: Press[];
   answered?: number;
   cursor?: boolean;
+  stops?: Stop[];
 }) {
-  const { panel, lines, typed = 0, presses, answered = 0, cursor = false } = props;
+  const { panel, lines, typed = 0, presses, answered = 0, cursor = false, stops } = props;
   const frame = useCurrentFrame();
   let left = presses
     ? presses.filter((press) => press.at <= frame).reduce((sum, press) => sum + press.letters, 0)
@@ -74,6 +77,7 @@ export function Terminal(props: {
     ? presses.filter((press) => press.enter && press.at <= frame).length
     : Number.POSITIVE_INFINITY;
   let end = { row: 0, column: 2 };
+  const commands = colored(lines.map((line, row) => ({ ...line, code: line.code || row < typed })));
   const shown = lines.map(({ text }, row) => {
     if (row >= typed) {
       if (frame >= answered) end = { row, column: text.length };
@@ -86,35 +90,47 @@ export function Terminal(props: {
     end = { row, column: now.length };
     return now;
   });
-  const box = panelBox(panel, lines.length);
+  // A row is there when its Enter is pressed, and the panel makes room for it just before.
+  const starts = presses
+    ? [...presses.filter((press) => press.enter).map(({ at }) => at), ...lines.slice(typed).map(() => answered)]
+    : [];
+  const grown = starts.map((at) =>
+    interpolate(frame, [at - 7, at + 5], [0, 1], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+      easing: Easing.bezier(0.23, 1, 0.32, 1),
+    }),
+  );
+  const rows = presses ? 1 + grown.reduce((sum, row) => sum + row, 0) : lines.length;
+  const lit = (row: number) =>
+    stops ? litAt(stops, frame, { ...cellsAt(panel, row, 0, 1), x: panel.x, width: panel.width }) : 1;
   const at = cellsAt(panel, end.row, end.column, end.column + 1);
   return (
-    <AbsoluteFill>
-      <div
-        data-role="object"
-        style={{
-          position: "absolute",
-          left: box.x,
-          top: box.y,
-          width: box.width,
-          height: box.height,
-          boxSizing: "border-box",
-          padding: `${PADDING}px ${insetOf(panel)}px`,
-          borderRadius: 14,
-          border: "1px solid #2a2a30",
-          background: "#17171a",
-          color: "#f3f1ec",
-          font: `400 ${panel.size}px/${panel.leading}px ${MONO}`,
-          fontVariantLigatures: "none",
-          whiteSpace: "pre",
-        }}
-      >
-        {shown.map((text, row) => (
-          <div key={lines[row].text + String(row)} style={{ height: panel.leading }}>
-            <span data-role="text">{text}</span>
-          </div>
-        ))}
-      </div>
+    <Surface box={panelBox(panel, rows)} stops={stops}>
+      {shown.map((text, row) => (
+        <div
+          key={lines[row].text + String(row)}
+          data-role="text"
+          style={{
+            position: "absolute",
+            left: panel.x + insetOf(panel),
+            top: panel.y + PADDING + row * panel.leading,
+            font: `400 ${panel.size}px/${panel.leading}px ${MONO}`,
+            fontWeight: 400 + 110 * lit(row),
+            fontVariantLigatures: "none",
+            whiteSpace: "pre",
+            color: interpolateColors(lit(row), [0, 1], ["#f3f1ec", "#fff5dc"]),
+            opacity: DIM + (1 - DIM) * lit(row),
+          }}
+        >
+          {/* A letter has the colour of its whole word as soon as it is typed. */}
+          {commands[row].map(({ role, from, text: word }) => (
+            <span key={from} style={{ color: role && SYNTAX[role] }}>
+              {text.slice(from, from + word.length)}
+            </span>
+          ))}
+        </div>
+      ))}
       {cursor && (
         <div
           style={{
@@ -124,10 +140,10 @@ export function Terminal(props: {
             width: panel.size * 0.54,
             height: panel.size * 1.24,
             borderRadius: 3,
-            background: "#f5c542",
+            background: interpolateColors(lit(end.row), [0, 1], ["#6b6b73", "#f5c542"]),
           }}
         />
       )}
-    </AbsoluteFill>
+    </Surface>
   );
 }

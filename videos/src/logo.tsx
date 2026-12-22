@@ -2,6 +2,7 @@
 // word. At REST with everything lit it is the file, pixel for pixel.
 import { useId } from "react";
 import { Easing, interpolate } from "remotion";
+import { falloff } from "./light.tsx";
 import { LOCKUP } from "./lockup.ts";
 import { type Paw, type Pose, REST } from "./mole.ts";
 
@@ -38,18 +39,16 @@ export function between(from: Place, to: Place, frame: number, at: number): Plac
   };
 }
 
-/** What the lamp lights: 0 to 1 each, and `outline` for what is left of the mole in the dark. */
+/** What the lamp lights: 0 to 1 each. With `on` at 0 nothing is there. */
 export interface Lit {
   on: number;
   mole: number;
   word: number;
-  outline: number;
 }
-export const ALL: Lit = { on: 1, mole: 1, word: 1, outline: 0 };
+export const ALL: Lit = { on: 1, mole: 1, word: 1 };
 
-/** The mole, or in the dark only the outline of his body, paws and page. */
-function Mole({ pose, id, dark = false }: { pose: Pose; id: string; dark?: boolean }) {
-  const { lean, breath, press, blink, nose, page, rightPaw, leftPaw } = pose;
+function Mole({ pose, id }: { pose: Pose; id: string }) {
+  const { lean, press, blink, nose, page, rightPaw, leftPaw } = pose;
   // Every copy of the logo on the page needs its own clip paths.
   const part = (name: keyof typeof LOCKUP) => ({
     __html: LOCKUP[name].replace(/(id="|url\(#)c/g, `$1${id}`),
@@ -59,20 +58,16 @@ function Mole({ pose, id, dark = false }: { pose: Pose; id: string; dark?: boole
   return (
     <>
       <g dangerouslySetInnerHTML={part("FEET")} />
-      <g transform={about(128, FEET, `rotate(${lean}) scale(1 ${1 + breath})`)}>
+      <g transform={about(128, FEET, `rotate(${lean})`)}>
         <g dangerouslySetInnerHTML={part("BODY")} />
         <g transform={about(HEADLAMP.x, HEADLAMP.y, `scale(${1 - press})`)} dangerouslySetInnerHTML={part("LAMP")} />
-        {!dark && (
-          <>
-            <g transform={about(128, 118, `scale(1 ${1 - 0.85 * blink})`)} dangerouslySetInnerHTML={part("EYES")} />
-            <g dangerouslySetInnerHTML={part("CHEEKS")} />
-            <g
-              transform={`translate(0 ${-1.6 * Math.abs(nose)}) rotate(${4 * nose} 128 146)`}
-              dangerouslySetInnerHTML={part("NOSE")}
-            />
-            <g dangerouslySetInnerHTML={part("MOUTH")} />
-          </>
-        )}
+        <g transform={about(128, 118, `scale(1 ${1 - 0.85 * blink})`)} dangerouslySetInnerHTML={part("EYES")} />
+        <g dangerouslySetInnerHTML={part("CHEEKS")} />
+        <g
+          transform={`translate(0 ${-1.6 * Math.abs(nose)}) rotate(${4 * nose} 128 146)`}
+          dangerouslySetInnerHTML={part("NOSE")}
+        />
+        <g dangerouslySetInnerHTML={part("MOUTH")} />
         <g transform={`rotate(${page} 158 178)`} dangerouslySetInnerHTML={part("PAGE")} />
         <g transform={paw(rightPaw, 88)} dangerouslySetInnerHTML={part("RIGHT_PAW")} />
         <g transform={paw(leftPaw, 168)} dangerouslySetInnerHTML={part("LEFT_PAW")} />
@@ -81,7 +76,11 @@ function Mole({ pose, id, dark = false }: { pose: Pose; id: string; dark?: boole
   );
 }
 
-/** The light around the headlamp: full up to `radius`, and gone `edge` further out. */
+const FALL = Array.from({ length: 9 }, (_, i) => Math.cos((Math.PI / 2) * (i / 8)) ** 2);
+/** Light that has come `far` from the headlamp. Its front is as wide as two letters of the word, so
+ * they come out of the dark instead of being cut from it. */
+const front = (far: number) => ({ radius: Math.max(0, far - 210), edge: Math.min(far, 210) });
+/** The light around the headlamp: full up to `radius`, and softly gone `edge` further out. */
 function LightMask({ id, radius, edge }: { id: string; radius: number; edge: number }) {
   const area = { x: 0, y: 0, width: 840, height: 300 };
   return (
@@ -93,8 +92,14 @@ function LightMask({ id, radius, edge }: { id: string; radius: number; edge: num
         cy={HEADLAMP.y}
         r={radius + edge}
       >
-        <stop offset={radius / (radius + edge)} stopColor="white" />
-        <stop offset="1" stopColor="black" />
+        {FALL.map((light, i) => (
+          <stop
+            key={light}
+            offset={(radius + (edge * i) / (FALL.length - 1)) / (radius + edge)}
+            stopColor="white"
+            stopOpacity={light}
+          />
+        ))}
       </radialGradient>
       <rect {...area} fill={`url(#${id}-light)`} />
     </mask>
@@ -119,17 +124,8 @@ export function Lockup(props: { place: Place; pose?: Pose; lit?: Lit; opacity?: 
       }}
     >
       <title>ExactDocs</title>
-      {lit.outline > 0 && (
-        <g className="mole-in-the-dark" opacity={lit.outline}>
-          <style>{`
-            .mole-in-the-dark [fill]:not([fill="none"]) { fill: #0e0e10 }
-            .mole-in-the-dark [stroke]:not([stroke="#F6EFE4"]) { stroke: none }
-          `}</style>
-          <Mole pose={pose} id={`${id}d`} dark />
-        </g>
-      )}
-      {lit.mole < 1 && <LightMask id={`${id}m`} radius={18 + 150 * lit.mole} edge={14 + 50 * lit.mole} />}
-      {lit.word < 1 && <LightMask id={`${id}w`} radius={660 * lit.word} edge={90} />}
+      {lit.mole < 1 && <LightMask id={`${id}m`} radius={14 + 154 * lit.mole} edge={70} />}
+      {lit.word < 1 && <LightMask id={`${id}w`} {...front(80 + 860 * lit.word)} />}
       {lit.on > 0 && (
         <g opacity={lit.on} mask={lit.mole < 1 ? `url(#${id}m)` : undefined}>
           <Mole pose={pose} id={`${id}c`} />
@@ -149,21 +145,28 @@ export function Lockup(props: { place: Place; pose?: Pose; lit?: Lit; opacity?: 
 /** The lockup in its corner, all through the scenes. */
 export const Corner = () => <Lockup place={CORNER} opacity={DIMMED} />;
 
-/** The light itself, when it is not on the mole's head: a lit station, or on its way. */
+/** The light itself, when it is not on the mole's head: a lit station, or on its way. Around it is a
+ * small pool of its light. */
 export function Lamp(props: { x: number; y: number; size?: number; opacity?: number }) {
   const { x, y, size = 40, opacity } = props;
-  return (
+  const round = (width: number, background: string) => (
     <div
       style={{
         position: "absolute",
-        left: x - size / 2,
-        top: y - size / 2,
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        background: "#f5c542",
+        left: x - width / 2,
+        top: y - width / 2,
+        width,
+        height: width,
+        borderRadius: width / 2,
+        background,
         opacity,
       }}
     />
+  );
+  return (
+    <>
+      <div style={{ mixBlendMode: "screen" }}>{round(size * 13, falloff(0.2))}</div>
+      {round(size, "#f5c542")}
+    </>
   );
 }

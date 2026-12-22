@@ -11,8 +11,6 @@ export interface Paw {
 export interface Pose {
   /** The body over its feet, to the right. */
   lean: number;
-  /** How much taller he is than in the file, 0.01 for 1%. */
-  breath: number;
   /** The headlamp: 0.06 when it is pressed in by 6%. */
   press: number;
   /** 0 is as in the file, 1 is a blink. */
@@ -26,7 +24,6 @@ export interface Pose {
 const DOWN: Paw = { x: 0, y: 0, turn: 0 };
 export const REST: Pose = {
   lean: 0,
-  breath: 0,
   press: 0,
   blink: 0,
   nose: 0,
@@ -47,10 +44,10 @@ function soft(frame: number, at: number, seconds: number, bounce = 0.14): number
   return spring({ frame: frame - at, fps: FPS, config });
 }
 
-/** 0 to 1 in 24 frames from `at`, for a paw on its way back: it lands a little too far, and settles. */
-const settle = (frame: number, at: number) =>
-  interpolate(frame, [at, at + 24], [0, 1], { ...clamp, easing: Easing.bezier(0.45, 0, 0.35, 1) }) +
-  0.05 * pulse(frame, at + 17, 16);
+/** 0 to 1 in `length` frames from `at`, for a paw on its way back: it lands a little too far, and settles. */
+const settle = (frame: number, at: number, length = 24) =>
+  interpolate(frame, [at, at + length], [0, 1], { ...clamp, easing: Easing.bezier(0.45, 0, 0.35, 1) }) +
+  0.05 * pulse(frame, at + length - 7, 16);
 
 /** Up and back to 0, once, in `length` frames. */
 const pulse = (frame: number, at: number, length: number) =>
@@ -69,19 +66,21 @@ function reach(way: number): Paw {
   };
 }
 
-/** He reaches up from frame `at` and taps the lamp 26 frames later; from `back` the paw returns. */
-function tap(frame: number, at: number, back: number): Pose {
+/** He reaches up from frame `at` and taps the lamp 26 frames later; from `back` the paw returns in
+ * `length` frames. */
+function tap(frame: number, at: number, back: number, length = 24): Pose {
   const hit = at + 26;
   const up = interpolate(frame, [at, hit - 4], [0, 1], {
     ...clamp,
     easing: Easing.bezier(0.45, 0, 0.35, 1),
   });
-  const down = settle(frame, back);
+  const down = settle(frame, back, length);
+  const land = back + length - 10;
   // The last bit is the tap itself; then the paw rests beside the lamp and lets the light out.
   const push = interpolate(frame, [hit - 7, hit - 4, hit, hit + 3, hit + 12], [0, -0.6, 1, 1, -1.2], clamp) * Math.max(0, 1 - down);
   const paw = reach(up * (1 - down));
-  const away = soft(frame, at + 3, 0.4) - soft(frame, back + 14, 0.36);
-  const page = -2.6 * away - 2 * pulse(frame, back + 11, 22);
+  const away = soft(frame, at + 3, 0.4) - soft(frame, land, 0.36);
+  const page = -2.6 * away - 2 * pulse(frame, land - 3, 22);
   return {
     ...REST,
     // The weight goes over to the other foot before the paw leaves, and comes back after it.
@@ -94,34 +93,35 @@ function tap(frame: number, at: number, back: number): Pose {
 }
 
 /** The lamp is on from this frame of the intro, and off from this one of the outro. */
-export const ON = 36;
-export const OFF = 216;
+export const ON = 27;
+export const OFF = 228;
 
 export function introPose(frame: number): Pose {
-  const pose = tap(frame, ON - 26, 57);
+  // It is dark until the tap, so the light finds his paw on the lamp. It stays there for a moment.
+  const pose = tap(frame, ON - 26, ON + 14, 32);
   return {
     ...pose,
-    breath: 0.016 * pulse(frame, 0, 34),
     // He looks over to the word while his light moves along it.
-    lean: pose.lean + 2.6 * (soft(frame, 66, 0.45, 0.05) - soft(frame, 88, 0.5, 0.05)),
-    blink: pulse(frame, 50, 11),
-    nose: pulse(frame, 66, 9) - 0.7 * pulse(frame, 74, 9),
+    lean: pose.lean + 2.6 * (soft(frame, 64, 0.45, 0.05) - soft(frame, 86, 0.5, 0.05)),
+    blink: pulse(frame, 47, 11),
+    nose: pulse(frame, 62, 9) - 0.7 * pulse(frame, 70, 9),
   };
 }
 
 export function outroPose(frame: number): Pose {
-  if (frame > 140) return tap(frame, OFF - 26, OFF + 5);
-  const up = soft(frame, 24, 0.42) - settle(frame, 66);
-  const swing = Math.sin((2 * Math.PI * (frame - 38)) / 16) * interpolate(frame, [34, 42, 60, 74], [0, 1, 1, 0], clamp);
-  const page = -2.2 * (soft(frame, 27, 0.4) - soft(frame, 79, 0.3)) - 1.4 * pulse(frame, 81, 17);
+  if (frame > 150) return tap(frame, OFF - 26, OFF + 5);
+  const up = soft(frame, 24, 0.42) - settle(frame, 78);
+  const swing = Math.sin((2 * Math.PI * (frame - 38)) / 21) * interpolate(frame, [34, 43, 70, 86], [0, 1, 1, 0], clamp);
+  const page = -2.6 * (soft(frame, 27, 0.4) - soft(frame, 91, 0.3)) - 1.4 * pulse(frame, 93, 17);
   return {
     ...REST,
-    lean: 1.4 * (soft(frame, 20, 0.45, 0.05) - soft(frame, 69, 0.42, 0.05)) - 0.4 * swing,
+    // He leans away from the paw, and rocks a little with it.
+    lean: 2.6 * (soft(frame, 20, 0.45, 0.05) - soft(frame, 81, 0.42, 0.05)) - 1.1 * swing,
     page,
     rightPaw: {
-      x: -8 * up - 14 * Math.sin(Math.PI * Math.min(1, Math.max(0, up))) + 3 * swing,
-      y: -46 * up,
-      turn: -62 * up + 26 * swing,
+      x: -7 * up - 14 * Math.sin(Math.PI * Math.min(1, Math.max(0, up))) + 6 * swing,
+      y: -52 * up,
+      turn: -68 * up + 42 * swing,
     },
     leftPaw: { x: 0, y: -0.3 * page, turn: 0.8 * page },
   };

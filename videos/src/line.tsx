@@ -1,5 +1,5 @@
 // The five videos as five stations on one line, as the product draws the versions of a library.
-import { Easing, interpolate, useCurrentFrame } from "remotion";
+import { Easing, interpolate, interpolateColors, useCurrentFrame } from "remotion";
 import { WORDS } from "./assets.ts";
 import { videos } from "./scenes.ts";
 
@@ -12,11 +12,20 @@ export const STATIONS = [
 ];
 const PATH = "M -20 760 H 710 L 830 640 H 1440 L 1560 760 H 1940";
 
-/** The line is drawn from frame `at`, in 0.8 seconds, and leaves at `out`. `station` is lit. */
-export function SeriesLine({ station, at, out }: { station: number; at: number; out: number }) {
+/** The line is drawn from frame `at`, in 0.8 seconds, and leaves at `out`. `station` is lit, and what
+ * the travelling `lamp` comes near is brighter. */
+export function SeriesLine(props: {
+  station: number;
+  at: number;
+  out: number;
+  lamp: { x: number; y: number };
+}) {
+  const { station, at, out, lamp } = props;
   const frame = useCurrentFrame();
   const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
   const here = STATIONS[station];
+  const near = (x: number, y: number) =>
+    interpolate(Math.hypot(x - lamp.x, y - lamp.y), [60, 340], [1, 0], clamp);
   // The title starts at its station, is centred on the middle one, and ends at the last two.
   const side =
     station < 2
@@ -34,11 +43,15 @@ export function SeriesLine({ station, at, out }: { station: number; at: number; 
     >
       <svg viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
         <title>The five videos</title>
+        <radialGradient id="near" gradientUnits="userSpaceOnUse" cx={lamp.x} cy={lamp.y} r={340}>
+          <stop offset="0.1" stopColor="#f3f1ec" />
+          <stop offset="1" stopColor="#4a4a52" />
+        </radialGradient>
         <path
           d={PATH}
           pathLength={1}
           fill="none"
-          stroke="#4a4a52"
+          stroke="url(#near)"
           strokeWidth={6}
           strokeDasharray="1 1"
           strokeDashoffset={interpolate(frame, [at, at + 48], [1, 0], {
@@ -53,7 +66,7 @@ export function SeriesLine({ station, at, out }: { station: number; at: number; 
             cy={y}
             r={15}
             fill="#0e0e10"
-            stroke="#a6a6ae"
+            stroke={interpolateColors(near(x, y), [0, 1], ["#a6a6ae", "#fff5dc"])}
             strokeWidth={6}
             opacity={interpolate(frame, [at + 14 + i * 7, at + 20 + i * 7], [0, 1], clamp)}
           />
@@ -69,7 +82,7 @@ export function SeriesLine({ station, at, out }: { station: number; at: number; 
             top: y + 44,
             font: `400 30px/40px ${WORDS}`,
             whiteSpace: "pre",
-            color: "#a6a6ae",
+            color: interpolateColors(near(x + 70, y + 80), [0, 1], ["#a6a6ae", "#fff5dc"]),
             opacity:
               i === station
                 ? 0

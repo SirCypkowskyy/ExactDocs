@@ -1,17 +1,20 @@
 // Video 1. Each scene is a composition of its own, and `Setup` puts them together.
-import { Easing, Interactive, interpolate, useCurrentFrame } from "remotion";
+import { Easing, Img, Interactive, interpolate, staticFile, useCurrentFrame } from "remotion";
 import { MONO, partOf, useComponents, useTerminal, WORDS } from "./assets.ts";
 import { Intro, Outro } from "./bookends.tsx";
+import { FILES, LIBRARIES, PAYMENTS, REFS, REPOSITORY } from "./demo.ts";
+import { Disc, Drawing, Label, Opened, Outline, Plate, Rule } from "./drawing.tsx";
 import { Guard } from "./guard.tsx";
-import { DIM, Lamplight } from "./light.tsx";
+import { type Stop, Surface } from "./light.tsx";
 import { SeriesLine, STATIONS } from "./line.tsx";
 import { Corner, Lamp } from "./logo.tsx";
 import { OFF } from "./mole.ts";
-import { Enter, Headline, Piece, Pointer, press } from "./parts.tsx";
+import { Enter, Headline, LitPiece, Piece, Pointer, press } from "./parts.tsx";
 import { frames, INTRO, length, OUTRO, said, sceneStart, spokenAt, videoOf } from "./scenes.ts";
 import { Music, Sound, type SoundName, Voice } from "./sound.tsx";
-import { cellsAt, find, Keys, type Panel, panelBox, Terminal } from "./terminal.tsx";
-import { typing } from "./typing.ts";
+import type { Component, Line } from "./recording.ts";
+import { colored, SYNTAX } from "./syntax.ts";
+import { cellsAt, find, type Panel, panelBox, Terminal } from "./terminal.tsx";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const move = { ...clamp, easing: Easing.bezier(0.77, 0, 0.175, 1) };
@@ -21,99 +24,237 @@ const scene = { layout: "absolute-fill", schema: {} } as const;
 const COMMAND: Panel = { x: 120, y: 452, width: 1680, size: 38, leading: 62 };
 const VOLUME = "exactdocs-data";
 const COMMAND_ROWS = 6;
-const LIGHT_VOLUME = 452;
+/** When the line of the README has become the command in the terminal, and when it runs. */
+const THERE = 312;
+const RUN = 340;
+/** The light on the command, and at last on the volume. */
+const COMMAND_STOPS = (lines: Line[]): Stop[] => [
+  { ...panelBox(COMMAND, COMMAND_ROWS), at: 262 },
+  { ...find(COMMAND, lines, `-v ${VOLUME}:/data`), at: 560 },
+];
 
-/** The lamp leaves the station and is the cursor of the prompt. The command is what ran. */
+/** The README on GitHub, in a window as wide as its command allows. */
+const PAGE = { x: 60, y: 326, width: 1800, height: 530, bar: 62 };
+/** What the window shows: the place in the picture at its top left corner, and the scale. */
+function readmeAt(frame: number) {
+  const scroll = interpolate(frame, [44, 108], [0, 1], move);
+  const near = interpolate(frame, [96, 140], [0, 1], move);
+  return { left: 14 * near, top: 14 + 88 * scroll + 12 * near, scale: 1.7 + 0.25 * near };
+}
+
+/** The line in the README is selected, and becomes the command in the terminal. */
 function CommandScene() {
   const frame = useCurrentFrame();
   const lines = useTerminal("docker-run")?.slice(0, COMMAND_ROWS);
-  if (!lines) return null;
-  const presses = typing(lines.slice(0, 5), 48, 118);
-  const box = panelBox(COMMAND, COMMAND_ROWS);
-  const prompt = cellsAt(COMMAND, 0, 2, 3);
-  const go = interpolate(frame, [0, 40], [0, 1], move);
-  const from = STATIONS[0];
+  const github = useComponents("github");
+  if (!lines || !github) return null;
+  const click = said("setup-1", "Docker") + 8;
+  const selected = frame >= click + 14;
+  const leave = said("setup-1", "install") + 30;
+  const view = readmeAt(frame);
+  const line = partOf(
+    github.selected,
+    "command",
+    PAGE.x - view.left * view.scale,
+    PAGE.y + PAGE.bar - view.top * view.scale,
+    view.scale,
+  );
+  // The rows without what the shell adds: the prompt, and the \ at the end.
+  const pieces = lines.slice(0, 5).map(({ text }) => text.replace(/^[$>] +/, "").replace(/ \\$/, ""));
+  const letter = line.width / pieces.join(" ").length;
+  const colors = colored(lines.slice(0, 5).map((row) => ({ ...row, code: true })));
+  const picture = selected ? github.selected : github.readme;
+  // All of the command is there at once; only what comes before THERE is drawn here.
+  const presses = lines.slice(0, 5).map(({ text }, i) => ({ at: THERE - 40, letters: text.length, enter: i < 4 }));
   return (
     <Guard>
-      <SeriesLine station={0} at={-200} out={0} />
-      <Enter name="Terminal" at={14}>
-        <Lamplight
-          stops={[
-            { ...box, at: 34 },
-            { ...find(COMMAND, lines, `-v ${VOLUME}:/data`), at: LIGHT_VOLUME + 48 },
-          ]}
-        >
-          <Terminal
-            panel={COMMAND}
-            lines={lines}
-            typed={5}
-            presses={presses}
-            answered={204}
-            cursor={frame >= 40 && frame < 204}
-          />
-        </Lamplight>
-      </Enter>
-      {frame < 40 && (
-        <Lamp
-          x={from.x + (prompt.x + 11 - from.x) * go}
-          y={from.y + (prompt.y + 31 - from.y) * go}
-          size={40 - 16 * go}
+      <SeriesLine station={0} at={-200} out={0} lamp={STATIONS[0]} />
+      <Lamp {...STATIONS[0]} opacity={interpolate(frame, [0, 14], [1, 0], clamp)} />
+      {frame < leave + 14 && (
+        <Enter name="README on GitHub" at={8} out={leave}>
+          <Surface box={PAGE}>
+            <div
+              data-role="text"
+              style={{
+                position: "absolute",
+                left: PAGE.x + 28,
+                top: PAGE.y,
+                font: `400 30px/${PAGE.bar}px ${MONO}`,
+                color: "#a6a6ae",
+              }}
+            >
+              github.com/SirCypkowskyy/ExactDocs
+            </div>
+            <div
+              style={{
+                position: "absolute",
+                left: PAGE.x,
+                top: PAGE.y + PAGE.bar,
+                width: PAGE.width,
+                height: PAGE.height - PAGE.bar,
+                overflow: "hidden",
+              }}
+            >
+              <Img
+                src={staticFile(picture.file)}
+                style={{
+                  position: "absolute",
+                  left: -view.left * view.scale,
+                  top: -view.top * view.scale,
+                  width: picture.width * view.scale,
+                  height: picture.height * view.scale,
+                }}
+              />
+            </div>
+          </Surface>
+        </Enter>
+      )}
+      {frame >= leave && frame < THERE && (
+        <div style={{ position: "absolute", inset: 0, opacity: interpolate(frame, [leave + 4, leave + 30], [0, 1], enter) }}>
+          <Surface box={panelBox(COMMAND, 5)} stops={COMMAND_STOPS(lines)} />
+        </div>
+      )}
+      {frame >= leave &&
+        frame < THERE &&
+        pieces.map((piece, row) => {
+          const start = pieces.slice(0, row).join(" ").length + (row ? 1 : 0);
+          const from = { x: line.x + start * letter, y: line.y };
+          const indent = lines[row].text.indexOf(piece);
+          const to = cellsAt(COMMAND, row, indent, indent);
+          // First down to its row and then aside, so no two of them lie on each other.
+          const down = interpolate(frame, [leave, THERE - 24], [0, 1], move);
+          const go = interpolate(frame, [leave + 14, THERE - 2], [0, 1], move);
+          const scale = letter / (COMMAND.size * 0.6);
+          const size = scale + (1 - scale) * go;
+          // The middle of the line of text moves from one place to the other.
+          const middle = from.y + line.height / 2 + (to.y + to.height / 2 - from.y - line.height / 2) * down;
+          const shell = interpolate(frame, [THERE - 11, THERE - 1], [0, 1], clamp);
+          return (
+            <div
+              key={piece}
+              style={{
+                position: "absolute",
+                left: 0,
+                top: 0,
+                font: `400 ${COMMAND.size}px/${COMMAND.leading}px ${MONO}`,
+                fontWeight: 510,
+                fontVariantLigatures: "none",
+                whiteSpace: "pre",
+                color: "#fff5dc",
+              }}
+            >
+              <div
+                style={{
+                  position: "absolute",
+                  left: from.x + (to.x - from.x) * go,
+                  top: middle - COMMAND.leading / 2,
+                  transformOrigin: "0 50%",
+                  scale: String(size),
+                }}
+              >
+                <div
+                  style={{
+                    position: "absolute",
+                    inset: "7px 0",
+                    background: "#355a82", // GitHub's selection, as in the picture
+                    opacity: interpolate(go, [0.55, 1], [1, 0], clamp),
+                  }}
+                />
+                <div style={{ position: "relative" }}>{piece}</div>
+                <div style={{ position: "absolute", left: 0, top: 0, opacity: interpolate(go, [0.4, 1], [0, 1], clamp) }}>
+                  {colors[row]
+                    .filter(({ from }) => from >= indent && from < indent + piece.length)
+                    .map(({ from, text, role }) => (
+                      <span key={from} style={{ color: role && SYNTAX[role] }}>
+                        {text}
+                      </span>
+                    ))}
+                </div>
+              </div>
+              {[lines[row].text[0], row < 4 ? "\\" : ""].map((sign, i) => (
+                <div
+                  key={sign}
+                  style={{
+                    position: "absolute",
+                    left: cellsAt(COMMAND, row, i ? lines[row].text.length - 1 : 0, 0).x,
+                    top: to.y,
+                    color: SYNTAX.comment,
+                    opacity: shell,
+                  }}
+                >
+                  {sign}
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      {frame >= THERE && (
+        <Terminal
+          panel={COMMAND}
+          lines={lines}
+          typed={5}
+          presses={presses}
+          answered={RUN + 16}
+          cursor={frame < RUN + 16}
+          stops={COMMAND_STOPS(lines)}
         />
       )}
-      <Headline name="Headline, line 1" x={120} y={176} size={100} at={24}>
+      <Headline name="Headline, line 1" x={120} y={166} size={100} at={18}>
         One command starts it.
       </Headline>
-      <Headline
-        name="Headline, line 2"
-        x={120}
-        y={290}
-        size={100}
-        at={said("setup-1", "Keyword") - 6}
-       
-      >
+      <Headline name="Headline, line 2" x={120} y={280} size={100} at={said("setup-1", "Keyword") - 6}>
         It needs no model or API key.
       </Headline>
+      <Pointer x={line.x + 330} y={line.y + line.height * 0.45} click={click} times={3} line="setup-1" />
       <Corner />
-      <Sound name="lamp" at={34} line="setup-1" softer={2} />
-      <Keys presses={presses} line="setup-1" />
-      <Sound name="enter" at={186} line="setup-1" softer={2} />
+      <Sound name="arrive" at={THERE - 12} line="setup-1" />
+      <Sound name="enter" at={RUN} line="setup-1" softer={2} />
       <Voice line="setup-1" />
     </Guard>
   );
 }
 export const Command = Interactive.create({ ...scene, Component: CommandScene, componentName: "Command" });
 
-/** The container on top, the volume under it, a line between them. */
-const BOX = { x: 1130, y: 180, width: 670, height: 210 };
-const DRUM = { x: 1465, y: 570, half: 315 };
-const LABEL = { x: DRUM.x - (VOLUME.length * 38 * 0.6) / 2, y: 652 };
+/** The container over its volume, and the volume's first layer opened into its rows. */
+const BOX = { x: 120, y: 156, width: 560, height: 226 };
+const DISCS = { x: 400, radius: 280, tilt: 52, height: 82, y: 512 };
+const LAYERS = ["Libraries and versions", "Search index", "Accounts and tokens"];
+const TABLE = { x: 800, y: 452, width: 1000, height: 442, head: 100, row: 114 };
+const COLUMNS = [36, 660, 822];
+const NAME = { x: DISCS.x - (VOLUME.length * 46 * 0.6) / 2, y: 908 };
 
-function ContainerBox(props: { opacity: number; rise: number; caption: string }) {
+function Container({ gone }: { gone: boolean }) {
+  const { x, y, width } = BOX;
+  const right = x + width - 36;
+  if (gone) {
+    return (
+      <>
+        <Outline {...BOX} />
+        <Label x={x + 36} y={y + 82} size={44} color="#6f6f78">
+          exactdocs
+        </Label>
+        <Label x={right} y={y + 80} size={34} words anchor="end" color="#a6a6ae" weight={400}>
+          deleted
+        </Label>
+      </>
+    );
+  }
   return (
-    <div
-      data-role="object"
-      style={{
-        position: "absolute",
-        left: BOX.x,
-        top: BOX.y,
-        width: BOX.width,
-        height: BOX.height,
-        boxSizing: "border-box",
-        border: "4px solid #a6a6ae",
-        borderRadius: 14,
-        background: "#17171a",
-        padding: "52px 52px",
-        opacity: props.opacity,
-        translate: `0 ${props.rise}px`,
-      }}
-    >
-      <div data-role="text" style={{ font: `500 40px/52px ${MONO}`, color: "#f3f1ec" }}>
+    <Plate {...BOX}>
+      <Label x={x + 36} y={y + 82} size={44}>
         exactdocs
-      </div>
-      <div data-role="text" style={{ font: `400 32px/44px ${WORDS}`, color: "#a6a6ae" }}>
-        {props.caption}
-      </div>
-    </div>
+      </Label>
+      <circle cx={right - 138} cy={y + 68} r={9} fill="oklch(0.75 0.14 155)" />
+      <Label x={right} y={y + 80} size={34} words anchor="end" color="#c9c9cf" weight={400}>
+        running
+      </Label>
+      <Rule x={x + 36} y={y + 114} width={width - 72} />
+      {["ghcr.io/sircypkowskyy/", "exactdocs:latest"].map((part, i) => (
+        <Label key={part} x={x + 36} y={y + 158 + 38 * i} size={30} color="#a6a6ae" weight={400}>
+          {part}
+        </Label>
+      ))}
+    </Plate>
   );
 }
 
@@ -123,110 +264,135 @@ function VolumeScene() {
   if (!lines) return null;
   const word = find(COMMAND, lines, VOLUME);
   const gone = said("setup-2", "delete");
-  const stays = said("setup-2", "stays");
-  const again = stays + 22;
-  const fly = interpolate(frame, [4, 52], [0, 1], move);
+  const again = said("setup-2", "stays") + 22;
+  const fly = interpolate(frame, [4, 46], [0, 1], move);
   const plug =
     frame < again
-      ? interpolate(frame, [62, 86, gone, gone + 18], [0, 1, 1, 0], move)
-      : interpolate(frame, [again + 24, again + 54], [0, 1], move);
-  const drum = interpolate(frame, [30, 62], [0, 1], enter);
+      ? interpolate(frame, [58, 82, gone, gone + 14], [0, 1, 1, 0], move)
+      : interpolate(frame, [again + 24, again + 50], [0, 1], move);
+  // The volume is built once, before the first word, and then nothing of it moves or changes.
+  const built = (at: number) => {
+    const go = interpolate(frame, [at, at + 30], [0, 1], enter);
+    return { opacity: go, transform: `translate(0 ${24 * (1 - go)})` };
+  };
+  const container = (at: number) => {
+    const go = interpolate(frame, [at, at + 32], [0, 1], enter);
+    return { opacity: go, transform: `translate(0 ${-26 * (1 - go)})` };
+  };
+  const size = 38 + 8 * fly;
   return (
     <Guard skip={[[0, 60]]}>
-      <Headline name="Headline, line 1" x={120} y={418} size={96} at={34}>
+      <Headline name="Headline, line 1" x={800} y={164} size={92} at={30}>
         Delete the container.
       </Headline>
-      <Headline name="Headline, line 2" x={120} y={526} size={96} at={said("setup-2", "data") - 6}>
+      <Headline name="Headline, line 2" x={800} y={266} size={92} at={said("setup-2", "data") - 6}>
         Your libraries stay.
       </Headline>
       {frame < 14 && (
-        <div style={{ position: "absolute", inset: 0, opacity: interpolate(frame, [0, 14], [DIM, 0], clamp) }}>
-          <Terminal panel={COMMAND} lines={lines} />
+        <div style={{ position: "absolute", inset: 0, opacity: interpolate(frame, [0, 14], [1, 0], clamp) }}>
+          <Terminal
+            panel={COMMAND}
+            lines={lines}
+            typed={5}
+            stops={COMMAND_STOPS(lines).map((stop) => ({ ...stop, at: stop.at - 700 }))}
+          />
         </div>
       )}
-      <svg viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
-        <title>A container that uses a volume</title>
-        <rect
-          {...BOX}
-          rx={14}
-          fill="none"
-          stroke="#4a4a52"
-          strokeWidth={4}
-          strokeDasharray="14 12"
-          opacity={interpolate(frame, [gone + 4, gone + 18, again + 10, again + 30], [0, 1, 1, 0], clamp)}
-        />
-        <g opacity={drum} style={{ translate: `0 ${20 * (1 - drum)}px` }}>
-          <path
-            d={`M ${DRUM.x - DRUM.half} ${DRUM.y} v 270 a ${DRUM.half} 46 0 0 0 ${2 * DRUM.half} 0 v -270`}
-            fill="#17171a"
-            stroke="#a6a6ae"
-            strokeWidth={4}
+      <Drawing title="A container that uses a volume">
+        <g {...built(30)}>
+          <ellipse cx={DISCS.x} cy={796} rx={290} ry={40} opacity={0.6} filter="url(#soft)" />
+        </g>
+        {[2, 1, 0].map((i) => (
+          <g key={i} {...built(42 - i * 6)}>
+            <Disc
+              {...DISCS}
+              y={DISCS.y + (i ? 22 : 0) + i * (DISCS.height + 6)}
+              title={LAYERS[i]}
+              lit={i ? 0.45 : 1}
+            />
+          </g>
+        ))}
+        <g {...built(50)}>
+          <Opened
+            from={[DISCS.x + DISCS.radius, DISCS.y, DISCS.y + DISCS.height]}
+            to={[TABLE.x, TABLE.y + 18, TABLE.y + 424]}
           />
-          <ellipse cx={DRUM.x} cy={DRUM.y} rx={DRUM.half} ry={46} fill="#1d1d21" stroke="#a6a6ae" strokeWidth={4} />
-          {[0, 1, 2].map((i) => (
-            <g key={i} stroke="#a6a6ae" strokeWidth={5} fill="#17171a">
-              <path d={`M ${DRUM.x - 200} ${DRUM.y + 178 + i * 42} H ${DRUM.x + 200 - ((i * 70) % 110)}`} />
-              {[0, 1, 2].slice(0, 3 - (i % 2)).map((n) => (
-                <circle key={n} cx={DRUM.x - 150 + n * 116 + i * 18} cy={DRUM.y + 178 + i * 42} r={9} />
-              ))}
-            </g>
-          ))}
+          <Plate {...TABLE}>
+            {["library", "version", "commit"].map((name, i) => (
+              <Label key={name} x={TABLE.x + COLUMNS[i]} y={TABLE.y + 66} size={34} words color="#a6a6ae" weight={400}>
+                {name}
+              </Label>
+            ))}
+            {LIBRARIES.map(({ library, ref, commit }, i) => (
+              <g key={library + ref}>
+                <Rule x={TABLE.x + 2} y={TABLE.y + TABLE.head + i * TABLE.row} width={TABLE.width - 4} />
+                {[library, ref, commit].map((text, column) => (
+                  <Label
+                    key={text}
+                    x={TABLE.x + COLUMNS[column]}
+                    y={TABLE.y + TABLE.head + 69 + i * TABLE.row}
+                    size={34}
+                    color={column === 2 ? "#c9c9cf" : undefined}
+                  >
+                    {text}
+                  </Label>
+                ))}
+              </g>
+            ))}
+          </Plate>
+        </g>
+        <g {...built(42)}>
+          <Label x={DISCS.x + 28} y={446}>
+            /data
+          </Label>
         </g>
         <path
-          d={`M ${DRUM.x} ${DRUM.y - 8} V ${BOX.y + BOX.height}`}
+          d={`M${DISCS.x} ${BOX.y + BOX.height + 14}V${DISCS.y}`}
           pathLength={1}
           stroke="#f3f1ec"
-          strokeWidth={6}
+          strokeWidth={5}
           strokeDasharray="1 1"
           strokeDashoffset={1 - plug}
           opacity={plug > 0 ? 1 : 0}
         />
-      </svg>
-      <div
-        data-role="text"
-        style={{
-          position: "absolute",
-          left: DRUM.x + 28,
-          top: BOX.y + BOX.height + 34,
-          font: `400 32px/44px ${MONO}`,
-          color: "#a6a6ae",
-          opacity: interpolate(plug, [0.6, 1], [0, 1], clamp),
-        }}
-      >
-        /data
-      </div>
-      {frame < again ? (
-        <ContainerBox
-          opacity={
-            interpolate(frame, [20, 52], [0, 1], enter) *
-            interpolate(frame, [gone, gone + 14], [1, 0], clamp)
-          }
-          rise={interpolate(frame, [20, 52], [-20, 0], enter)}
-          caption="container"
-        />
-      ) : (
-        <ContainerBox
-          opacity={interpolate(frame, [again, again + 32], [0, 1], enter)}
-          rise={interpolate(frame, [again, again + 32], [-24, 0], enter)}
-          caption="new container"
-        />
-      )}
-      <div
-        data-role="text"
-        style={{
-          position: "absolute",
-          left: word.x + (LABEL.x - word.x) * fly,
-          top: word.y + (LABEL.y - word.y) * fly,
-          font: `400 38px/62px ${MONO}`,
-          fontVariantLigatures: "none",
-          color: "#f3f1ec",
-        }}
-      >
-        {VOLUME}
-      </div>
-      <Lamp x={DRUM.x} y={DRUM.y} size={34 * interpolate(frame, [62, 78], [0, 1], enter)} />
+        <circle cx={DISCS.x} cy={DISCS.y} r={13 * interpolate(frame, [74, 90], [0, 1], enter)} fill="#f5c542" />
+        {frame < gone + 14 && (
+          <g opacity={interpolate(frame, [gone, gone + 14], [1, 0], clamp)}>
+            <g {...container(18)}>
+              <Container gone={false} />
+            </g>
+          </g>
+        )}
+        {frame >= gone && frame < again + 24 && (
+          <g opacity={interpolate(frame, [gone + 4, gone + 18, again, again + 20], [0, 1, 1, 0], clamp)}>
+            <Container gone />
+          </g>
+        )}
+        {frame >= again && (
+          <g {...container(again)}>
+            <Container gone={false} />
+          </g>
+        )}
+      </Drawing>
+      {[SYNTAX.string, "#f3f1ec"].map((color, i) => (
+        <div
+          key={color}
+          data-role="text"
+          style={{
+            position: "absolute",
+            left: word.x + (NAME.x - word.x) * fly,
+            top: word.y + (NAME.y - 44 - word.y) * fly,
+            font: `500 ${size}px/62px ${MONO}`,
+            fontVariantLigatures: "none",
+            color,
+            opacity: i ? interpolate(fly, [0.5, 1], [0, 1], clamp) : 1,
+          }}
+        >
+          {VOLUME}
+        </div>
+      ))}
       <Corner />
-      <Sound name="arrive" at={52} line="setup-2" />
+      <Sound name="arrive" at={44} line="setup-2" />
       <Sound name="click" at={gone} line="setup-2" softer={3} />
       <Sound name="arrive" at={again + 20} line="setup-2" />
       <Voice line="setup-2" />
@@ -239,38 +405,47 @@ function FirstVisitScene() {
   const frame = useCurrentFrame();
   const card = useComponents("setup")?.["first-visit"];
   if (!card) return null;
-  const place = [120, 146, 1.52] as const;
-  const whole = { x: 120, y: 146, width: card.width * 1.52, height: card.height * 1.52 };
+  // As high as the frame allows over the captions. The form's own heights: title, fields, button.
+  const place = { x: 1100, y: 62, scale: 1.76 };
+  const [title, fields] = [112, 419];
+  const part = (from: number, to: number) => ({
+    x: place.x,
+    y: place.y + from * place.scale,
+    width: card.width * place.scale,
+    height: (to - from) * place.scale,
+  });
   const reach = said("setup-3", "reach");
   return (
     <Guard>
       <Enter name="First visit" at={0}>
-        <Lamplight
+        <LitPiece
+          component={card}
+          {...place}
+          round={16 * place.scale}
+          cuts={[title, fields]}
           stops={[
-            { ...whole, at: 0 },
-            { ...partOf(card, "title", ...place), width: 420, at: said("setup-3", "admin") + 6 },
+            { ...part(0, title), at: 4 },
+            { ...part(title, fields), at: said("setup-3", "admin") + 12 },
           ]}
-        >
-          <Piece component={card} x={120} y={146} scale={1.52} />
-        </Lamplight>
+        />
       </Enter>
-      <Headline name="Headline, line 1" x={872} y={384} size={100} at={10}>
+      <Headline name="Headline, line 1" x={120} y={384} size={100} at={10}>
         The first visit
       </Headline>
-      <Headline name="Headline, line 2" x={872} y={494} size={100} at={14}>
+      <Headline name="Headline, line 2" x={120} y={494} size={100} at={14}>
         creates the admin.
       </Headline>
       <Enter name="Address" at={22}>
         <div
           data-role="text"
-          style={{ position: "absolute", left: 876, top: 646, font: `400 48px/64px ${MONO}`, color: "#f3f1ec" }}
+          style={{ position: "absolute", left: 124, top: 646, font: `400 48px/64px ${MONO}`, color: "#f3f1ec" }}
         >
           localhost:3000
         </div>
         <div
           style={{
             position: "absolute",
-            left: 876,
+            left: 124,
             top: 720,
             width: 14 * 48 * 0.6,
             height: 6,
@@ -288,8 +463,8 @@ function FirstVisitScene() {
 }
 export const FirstVisit = Interactive.create({ ...scene, Component: FirstVisitScene, componentName: "FirstVisit" });
 
-const FIELD = { x: 120, y: 384, width: 900, height: 388 };
-const SIGN_IN: Panel = { x: 1080, y: 384, width: 720, size: 31, leading: 50 };
+const FIELD = { x: 120, y: 392, width: 850, height: 484 };
+const SIGN_IN: Panel = { x: 1010, y: 392, width: 790, size: 36, leading: 66, inset: 38 };
 
 function PasswordScene() {
   const frame = useCurrentFrame();
@@ -299,40 +474,29 @@ function PasswordScene() {
   const typed = [30, 44, 55, 69, 80, 95]; // each picture of the field is there from its frame on
   const shown = typed.filter((at) => at <= frame).length;
   const terminal = said("setup-4", "connect");
-  const box = panelBox(SIGN_IN, 6);
+  const stops = [
+    { ...FIELD, at: 10 },
+    { ...panelBox(SIGN_IN, 6), at: terminal + 30 },
+    { ...cellsAt(SIGN_IN, 5, 0, 11), at: said("setup-4", "terminal") + 20 },
+  ];
   return (
     <Guard>
-      <Headline name="Headline" x={120} y={176} size={90} at={0}>
+      <Headline name="Headline" x={120} y={204} size={90} at={0}>
         Passwords need at least 12 characters.
       </Headline>
-      <Lamplight
-        stops={[
-          { ...FIELD, at: 10 },
-          { ...box, at: terminal + 30 },
-          { ...cellsAt(SIGN_IN, 5, 0, 11), at: said("setup-4", "terminal") },
-        ]}
-      >
-        <Enter name="Password" at={6}>
-          <div
-            data-role="object"
-            style={{
-              position: "absolute",
-              left: FIELD.x,
-              top: FIELD.y,
-              width: FIELD.width,
-              height: FIELD.height,
-              boxSizing: "border-box",
-              border: "1px solid #2a2a30",
-              borderRadius: 14,
-              background: "#17171a",
-            }}
-          />
-          <Piece component={components[`password-${shown}`]} x={FIELD.x + 39} y={FIELD.y + 54} scale={2.4} />
-        </Enter>
-        <Enter name="Terminal" at={10}>
-          <Terminal panel={SIGN_IN} lines={lines} cursor />
-        </Enter>
-      </Lamplight>
+      <Enter name="Password" at={6}>
+        <LitPiece
+          component={components[`password-${shown}`]}
+          x={FIELD.x + 32}
+          y={FIELD.y + 108}
+          scale={2.3}
+          panel={FIELD}
+          stops={stops}
+        />
+      </Enter>
+      <Enter name="Terminal" at={10}>
+        <Terminal panel={SIGN_IN} lines={lines} typed={5} cursor stops={stops} />
+      </Enter>
       <Corner />
       <Sound name="arrive" at={10} line="setup-4" />
       {typed.map((at, i) => (
@@ -345,26 +509,21 @@ function PasswordScene() {
 export const Password = Interactive.create({ ...scene, Component: PasswordScene, componentName: "Password" });
 
 const EMPTY = { x: 392, y: 140, scale: 2 };
+/** Over and under "No libraries yet" in the card. */
+const EMPTY_CUTS = [62, 92];
+/** The light on the whole card, and then on that line. */
+const emptyStops = (card: Component): Stop[] => [
+  { ...EMPTY, width: card.width * EMPTY.scale, height: card.height * EMPTY.scale, at: 0 },
+  { ...partOf(card, "none", EMPTY.x, EMPTY.y, EMPTY.scale), width: 210, at: said("setup-5", "still") + 12 },
+];
 
 function NoLibrariesScene() {
   const card = useComponents("setup")?.["no-libraries"];
   if (!card) return null;
-  const { x, y, scale } = EMPTY;
   return (
     <Guard>
       <Enter name="Libraries" at={0}>
-        <Lamplight
-          stops={[
-            { x, y, width: card.width * scale, height: card.height * scale, at: 0 },
-            {
-              ...partOf(card, "none", x, y, scale),
-              width: 210,
-              at: said("setup-5", "still"),
-            },
-          ]}
-        >
-          <Piece component={card} x={x} y={y} scale={scale} />
-        </Lamplight>
+        <LitPiece component={card} {...EMPTY} cuts={EMPTY_CUTS} stops={emptyStops(card)} />
       </Enter>
       <Headline name="Headline" x={0} y={810} size={92} at={10} centered>
         You're signed in. No libraries yet.
@@ -377,8 +536,15 @@ function NoLibrariesScene() {
 }
 export const NoLibraries = Interactive.create({ ...scene, Component: NoLibrariesScene, componentName: "NoLibraries" });
 
-const RAIL = 600;
-export const LIBRARY = { x: 1690, y: RAIL };
+/** The repository's refs on the left, and the library that one of them becomes. */
+const REPO = { x: 120, y: 420, width: 790, height: 442 };
+const LIST = { x: 1090, y: 420, width: 710, height: 442 };
+const TRACK = REPO.x + REPO.width - 64;
+const HEAD = 100;
+const ROW = 114;
+/** The row of v1.4.0, which the light goes along. */
+const TAG = REPO.y + HEAD + 1.5 * ROW;
+export const LIBRARY = { x: LIST.x, y: TAG };
 
 function AddScene() {
   const frame = useCurrentFrame();
@@ -388,121 +554,110 @@ function AddScene() {
   const button = components["add-button"];
   const start = partOf(card, "add", EMPTY.x, EMPTY.y, EMPTY.scale);
   const go = interpolate(frame, [10, 58], [0, 1], move);
-  const scale = 2 + 0.9 * go;
-  const end = { x: 960 - (button.width * 2.9) / 2, y: RAIL - (button.height * 2.9) / 2 };
+  const scale = 2 + go;
+  const end = {
+    x: LIST.x + (LIST.width - button.width * 3) / 2,
+    y: LIST.y + (LIST.height - button.height * 3) / 2,
+  };
   const click = said("setup-6", "add");
-  const drawn = interpolate(frame, [44, 92], [0, 1], move);
-  const lit = interpolate(frame, [click + 4, click + 46], [0, 1], move);
-  const there = frame >= click + 46;
+  const lit = interpolate(frame, [click + 8, click + 50], [0, 1], move);
+  const there = click + 50;
+  const built = (at: number) => {
+    const up = interpolate(frame, [at, at + 32], [0, 1], enter);
+    return { opacity: up, transform: `translate(0 ${20 * (1 - up)})` };
+  };
   return (
     <Guard skip={[[0, 24]]}>
       {frame < 14 && (
-        <div style={{ position: "absolute", inset: 0, opacity: interpolate(frame, [0, 14], [DIM, 0], clamp) }}>
-          <Piece component={card} {...EMPTY} />
+        <div style={{ position: "absolute", inset: 0, opacity: interpolate(frame, [0, 14], [1, 0], clamp) }}>
+          <LitPiece
+            component={card}
+            {...EMPTY}
+            cuts={EMPTY_CUTS}
+            stops={emptyStops(card).map((stop) => ({ ...stop, at: stop.at - 400 }))}
+          />
         </div>
       )}
-      <Headline name="Headline" x={0} y={196} size={100} at={30} centered>
+      <Headline name="Headline" x={0} y={200} size={104} at={30} centered>
         Next, add a git repository.
       </Headline>
-      <svg viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
-        <title>From a git repository to a library</title>
-        <g fill="none" strokeWidth={6}>
-          <path
-            d={`M 230 ${RAIL} H 960`}
-            pathLength={1}
-            stroke="#a6a6ae"
-            strokeDasharray="1 1"
-            strokeDashoffset={1 - drawn}
-          />
-          <path
-            d={`M 300 ${RAIL} L 370 ${RAIL - 80} H 520 L 590 ${RAIL}`}
-            pathLength={1}
-            stroke="#a6a6ae"
-            strokeDasharray="1 1"
-            strokeDashoffset={1 - drawn}
-          />
-          <path
-            d={`M 960 ${RAIL} H ${LIBRARY.x}`}
-            stroke="#4a4a52"
-            strokeDasharray="14 12"
-            opacity={interpolate(frame, [84, 104], [0, 1], clamp)}
-          />
-          <path
-            d={`M 960 ${RAIL} H ${LIBRARY.x}`}
-            pathLength={1}
-            stroke="#f5c542"
-            strokeDasharray="1 1"
-            strokeDashoffset={1 - lit}
-            opacity={lit > 0 ? 1 : 0}
-          />
+      <Drawing title="A version of a git repository becomes a library">
+        <g {...built(20)}>
+          <Plate {...REPO}>
+            <Label x={REPO.x + 40} y={REPO.y + 64} size={36}>
+              {REPOSITORY}
+            </Label>
+            <path d={`M${TRACK} ${REPO.y + HEAD + ROW / 2}v${2 * ROW}`} stroke="#6f6f78" strokeWidth={5} />
+            {REFS.map(({ ref, commit }, i) => (
+              <g key={ref}>
+                <Rule x={REPO.x + 2} y={REPO.y + HEAD + i * ROW} width={REPO.width - 4} />
+                <Label x={REPO.x + 40} y={REPO.y + HEAD + 71 + i * ROW} size={42}>
+                  {ref}
+                </Label>
+                <Label x={REPO.x + 300} y={REPO.y + HEAD + 71 + i * ROW} size={42} color="#c9c9cf">
+                  {commit}
+                </Label>
+                <circle
+                  cx={TRACK}
+                  cy={REPO.y + HEAD + (i + 0.5) * ROW}
+                  r={13}
+                  fill="#232328"
+                  stroke="#c9c9cf"
+                  strokeWidth={5}
+                />
+              </g>
+            ))}
+          </Plate>
         </g>
-        {[
-          [230, 0],
-          [300, 0],
-          [370, -80],
-          [445, -80],
-          [520, -80],
-          [445, 0],
-          [590, 0],
-          [670, 0],
-        ].map(([x, up], i) => (
-          <circle
-            key={`${x}${up}`}
-            cx={x}
-            cy={RAIL + up}
-            r={13}
-            fill="#0e0e10"
-            stroke="#a6a6ae"
-            strokeWidth={6}
-            opacity={interpolate(frame, [48 + i * 4, 54 + i * 4], [0, 1], clamp)}
-          />
-        ))}
-        <circle
-          cx={LIBRARY.x}
-          cy={LIBRARY.y}
-          r={20}
-          fill={there ? "#f5c542" : "#0e0e10"}
-          stroke={there ? "#f5c542" : "#4a4a52"}
-          strokeWidth={6}
-          opacity={interpolate(frame, [92, 108], [0, 1], clamp)}
+        <g opacity={interpolate(frame, [there - 8, there + 12], [1, 0], clamp)}>
+          <g {...built(34)}>
+            <Outline {...LIST} />
+          </g>
+        </g>
+        <path
+          d={`M${TRACK} ${TAG}H${LIST.x}`}
+          pathLength={1}
+          stroke="#f3f1ec"
+          strokeWidth={5}
+          strokeDasharray="1 1"
+          strokeDashoffset={1 - lit}
+          opacity={lit > 0 ? 1 : 0}
         />
-      </svg>
-      <Enter name="Repository" at={64}>
-        <div
-          data-role="text"
-          style={{ position: "absolute", left: 216, top: 660, font: `400 40px/52px ${WORDS}`, color: "#f3f1ec" }}
-        >
-          git repository
+        {frame >= there - 6 && (
+          <g {...built(there - 6)}>
+            <Plate {...LIST}>
+              <Label x={LIST.x + 40} y={LIST.y + 64} size={36}>
+                {PAYMENTS}
+              </Label>
+              {FILES.map((file, i) => (
+                <g key={file} opacity={interpolate(frame, [there + 4 + i * 6, there + 20 + i * 6], [0, 1], clamp)}>
+                  <Rule x={LIST.x + 2} y={LIST.y + HEAD + i * ROW} width={LIST.width - 4} />
+                  <Label x={LIST.x + 40} y={LIST.y + HEAD + 70 + i * ROW} size={38}>
+                    {file}
+                  </Label>
+                </g>
+              ))}
+            </Plate>
+          </g>
+        )}
+        {lit > 0 && <circle cx={TRACK + (LIST.x - TRACK) * lit} cy={TAG} r={13} fill="#f5c542" />}
+      </Drawing>
+      {frame < click + 26 && (
+        <div style={{ position: "absolute", inset: 0, opacity: interpolate(frame, [click + 12, click + 26], [1, 0], clamp) }}>
+          <Piece
+            component={button}
+            x={start.x + (end.x - start.x) * go}
+            y={start.y + (end.y - start.y) * go}
+            scale={scale}
+            round={6}
+            pressed={press(frame, click)}
+          />
         </div>
-      </Enter>
-      <Enter name="Library" at={92}>
-        <div
-          data-role="text"
-          style={{
-            position: "absolute",
-            left: LIBRARY.x - 200,
-            width: 400,
-            top: 660,
-            textAlign: "center",
-            font: `400 40px/52px ${WORDS}`,
-            color: there ? "#f3f1ec" : "#a6a6ae",
-          }}
-        >
-          library
-        </div>
-      </Enter>
-      <Piece
-        component={button}
-        x={start.x + (end.x - start.x) * go}
-        y={start.y + (end.y - start.y) * go}
-        scale={scale}
-        round={6}
-        pressed={press(frame, click)}
-      />
-      <Pointer x={1010} y={RAIL + 14} click={click} line="setup-6" />
+      )}
+      <Pointer x={LIST.x + LIST.width / 2 + 60} y={LIST.y + LIST.height / 2 + 14} click={click} line="setup-6" />
       <Corner />
-      <Sound name="arrive" at={56} line="setup-6" />
-      <Sound name="lamp" at={click + 46} line="setup-6" softer={2} />
+      <Sound name="arrive" at={34} line="setup-6" />
+      <Sound name="arrive" at={there} line="setup-6" softer={1} />
       <Voice line="setup-6" />
     </Guard>
   );
@@ -530,5 +685,5 @@ export const Setup = Interactive.create({
   Component: SetupVideo,
   componentName: "Setup",
   layout: "absolute-fill",
-  schema: { music: { type: "boolean", default: false, description: "Music" } },
+  schema: { music: { type: "boolean", default: true, description: "Music" } },
 });

@@ -7,17 +7,28 @@ import { basename, dirname, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
 import { Components, saveTerminal } from "./capture";
 import { signIn } from "./helpers";
-import { env, stableContext } from "./stable";
-import { Take } from "./take";
+import { env, serverUrl, stableContext } from "./stable";
+import { checkText, Take } from "./take";
 import { Replay, type Session, Terminal } from "./terminal";
 
 const USER = env("SHOTS_USER");
 const PASSWORD = env("SHOTS_PASSWORD");
-const GIT = "http://git.example.com/acme/payments.git";
+const GIT = "https://github.com/SirCypkowskyy/acme-payments"; // the demo repository (videos/README.md)
+const PAYMENTS = "/sircypkowskyy/acme-payments";
 
 const SHOP = env("SHOP_FOLDER"); // videos.py removes it, and the token in it, after the run
 
-test.beforeEach(({ context }) => stableContext(context, true));
+// The UI's own example address. The account is real and someone else's, so no video shows it.
+const EXAMPLE = "https://github.com/acme/payments";
+
+test.beforeEach(async ({ context }) => {
+  await stableContext(context, true);
+  await context.route("**/assets/*.js", async (route) => {
+    const response = await route.fetch({ url: serverUrl(route) });
+    const body = (await response.text()).replaceAll(EXAMPLE, GIT);
+    await route.fulfill({ response, body });
+  });
+});
 test.afterEach(() => Terminal.closeAll());
 
 /** Opens a menu of the top bar, which opens under the pointer, and clicks one of its links. */
@@ -53,6 +64,50 @@ test("setup 1-2: docker run", async ({ page }) => {
     const removed = docker("rm", "-f", name) && docker("volume", "rm", "-f", name);
     expect.soft(removed, `remove the container and the volume ${name} yourself`).toBe(true);
   }
+});
+
+test("setup 1: the command in the README on GitHub", async ({ browser }) => {
+  // The page of the file: the front page of the repository cuts the line off at every width.
+  const wide = { width: 1480, height: 1000 };
+  const visitor = await browser.newContext({ colorScheme: "dark", deviceScaleFactor: 3, viewport: wide });
+  const page = await visitor.newPage();
+  await page.goto("https://github.com/SirCypkowskyy/ExactDocs/blob/main/README.md#quick-start");
+  const article = page.locator("article");
+  const block = article.locator("pre").first();
+  await expect(block).toContainText("docker run -d --name exactdocs");
+  await page.waitForLoadState("networkidle");
+  const line = (await block.boundingBox())!;
+  await page.mouse.wheel(0, line.y - 420);
+  await expect.poll(async () => Math.round((await block.boundingBox())!.y)).toBe(420);
+  const { x, y } = (await block.boundingBox())!;
+  const { width } = (await article.locator("h2").first().boundingBox())!;
+  const area = { x: x - 24, y: y - 170, width: width + 48, height: 560 };
+  // Only what is in the picture is checked: the rest of the page has links to other sites.
+  const checked = async () =>
+    checkText(
+      await article.locator(":scope > *").evaluateAll((blocks, { top, bottom }) => {
+        const seen = blocks.filter((element) => {
+          const box = element.getBoundingClientRect();
+          return box.bottom > top && box.top < bottom;
+        });
+        return seen.map((element) => (element as HTMLElement).innerText).join("\n");
+      }, { top: area.y, bottom: area.y + area.height }),
+    );
+  const components = new Components(page, "github");
+  await components.area("readme", area, {}, checked);
+  // A triple click selects the line. The block's copy button would copy the `uvx` line as well.
+  await page.mouse.click(x + 200, y + 26, { clickCount: 3 });
+  const selected = await page.evaluate(() => {
+    const range = getSelection()!.getRangeAt(0);
+    const { x, y, width, height } = range.getClientRects()[0];
+    return { text: range.toString(), box: { x, y, width, height } };
+  });
+  const recorded = JSON.parse(readFileSync("../videos/public/terminals/docker-run.json", "utf-8"));
+  const typed = recorded.slice(0, 5).map(({ text }: { text: string }) => text.replace(/^[$>] +|\\$/g, "").trim());
+  expect(selected.text.trim()).toBe(typed.join(" "));
+  await page.mouse.move(5, 5);
+  await components.area("selected", area, { command: selected.box }, checked);
+  await visitor.close();
 });
 
 test.describe("components", () => {

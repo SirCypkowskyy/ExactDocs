@@ -16,8 +16,10 @@ just videos setup           # render it and its captions (.srt) into videos/out/
 | `scenes.json` | Every scene: spoken line, length in seconds, when the line starts. Also the voice and how it says names. |
 | `words.json` | When each word is said, for the captions and the light |
 | `../e2e/videos.ts`, `../e2e/capture.ts` | What is recorded, and how |
-| `../e2e/videos.py` | The server, its fictional data and its stand-in hosts |
+| `../e2e/videos.py` | The server, its data and its stand-in hosts |
 | `src/setup.tsx`, `src/connect-agent.tsx` | The scenes of a video |
+| `src/drawing.tsx`, `src/demo.ts` | Drawn data: plates, discs and tables, and the names and commits on them |
+| `src/syntax.ts` | The colours of commands, the app's own for code in the dark theme |
 | `src/bookends.tsx` | The intro and the outro of all videos |
 | `src/mole.ts` | How the mole moves in them |
 | `public/`, `out/` | Recordings, voice, sounds and rendered videos, all ignored by git |
@@ -46,8 +48,27 @@ edited there. The light and the typing follow the recording and the words, so th
 - The logo is `docs/assets/logo/exactdocs-lockup-dark.svg`, cut into parts in `src/lockup.ts`.
   `pnpm check` compares the two. If the logo changes, cut the new file the same way.
 
-`just videos --draft setup` renders 1080p instead of 4K, `--music` adds the music, and
-`just videos setup-1` renders one scene.
+`just videos --draft setup` renders 1080p instead of 4K, `--no-music` leaves out the music, and
+`just videos setup-1` renders one scene. In Studio, `music` is a prop of the whole video.
+
+## The demo repository
+
+Acme Payments is a fictional SDK. Its documentation is in a public repository,
+[SirCypkowskyy/acme-payments](https://github.com/SirCypkowskyy/acme-payments), so that anyone can
+import what the videos import. ExactDocs gives it the library ID `/sircypkowskyy/acme-payments`.
+
+The repository is built from the fixture the tests use, with the changes of `payments_fixture` in
+`../e2e/videos.py`. This writes it to a new folder, with the same commits as on GitHub:
+
+```bash
+uv run python e2e/videos.py --demo-repository <folder>
+```
+
+**Its commits must not change.** The videos and the recorded agent session show them: `v1.4.0` is
+fc5c414, `v1.3.0` is b5b93d8 and `next` is fb36122. The command fails if the fixture no longer gives
+these three. In that case leave the repository on GitHub as it is.
+
+Acme Store isn't on GitHub. A stand-in host serves it during the recording.
 
 ## Record
 
@@ -61,6 +82,12 @@ edited there. The light and the typing follow the recording and the words, so th
   afterwards. With `--grep <pattern>` it records only the tests that match and keeps the rest.
 - The open list of a native select box is not part of the page, so it can't be recorded. The
   pointer clicks the field and the value changes.
+- Recording needs the network. The server imports the demo repository from GitHub, and scene 1 of
+  `setup` shows the README's page there, signed out, with the command selected. The run fails if the
+  README has another command than the terminal.
+- The UI has an example address in an empty form and in an empty list, `github.com/acme/payments`.
+  That account belongs to someone else, so the recorder replaces the address with the one of the
+  demo repository.
 - Scenes 1 and 2 of `setup` need Docker. The screen shows the README's command, but the shell's
   `docker` is a function that runs the same image under a name of its own, on a free port of
   127.0.0.1. The recorder removes that container and its volume, and the run fails if it can't.
@@ -101,9 +128,11 @@ This step needs `ffmpeg`.
 |---|---|---|
 | Keys and Enter | [Keyboard Soundpack #1](https://opengameart.org/content/keyboard-soundpack-1-typing-and-single-keystrokes) | Unicae Games |
 | Clicks, the lamp, an object that arrives | [51 UI sound effects](https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks) | Kenney |
-| Music, only with `--music` | [First Light Particles](https://opengameart.org/node/182244) | Yoiyami |
+| Music | [First Light Particles](https://opengameart.org/node/182244) | Yoiyami |
 
-The effects peak 15 dB under the voice, and 20 dB while she speaks.
+The effects peak 15 dB under the voice, and 20 dB while she speaks. The music is 22 dB under the
+voice, and 27 dB while she speaks. It comes in with the light of the intro and ends with the lamp in
+the outro. The piece is longer than any of the videos, so it never starts again.
 
 ## Publish
 

@@ -14,9 +14,9 @@ const move = { ...clamp, easing: Easing.bezier(0.77, 0, 0.175, 1) };
 const open = { ...clamp, easing: Easing.bezier(0.45, 0, 0.4, 1) };
 const enter = { ...clamp, easing: Easing.bezier(0.23, 1, 0.32, 1) };
 
-const LEAVE = 150;
+const LEAVE = 147;
 
-/** The mole taps his headlamp on, and its light uncovers him and the word. Then the light leaves for
+/** Darkness, until the mole taps his headlamp on. Its light uncovers him and the word. Then the light leaves for
  * the station of this video, and the lockup goes to its corner. */
 function IntroScene({ station }: { station: number }) {
   const frame = useCurrentFrame();
@@ -34,14 +34,13 @@ function IntroScene({ station }: { station: number }) {
         pose={introPose(frame)}
         opacity={interpolate(frame, [LEAVE, LEAVE + 48], [1, DIMMED], move)}
         lit={{
-          outline: interpolate(frame, [ON + 30, ON + 48], [0.15, 0], clamp),
           // One flicker, and it stays on.
           on: interpolate(frame, [ON - 1, ON, ON + 2, ON + 3, ON + 5, ON + 6], [0, 1, 1, 0.2, 0.2, 1], clamp),
           mole: interpolate(frame, [ON + 6, ON + 42], [0, 1], open),
-          word: interpolate(frame, [66, 104], [0, 1], move),
+          word: interpolate(frame, [62, 100], [0, 1], move),
         }}
       />
-      <SeriesLine station={station} at={LEAVE + 8} out={1000} />
+      <SeriesLine station={station} at={LEAVE + 8} out={1000} lamp={{ x, y }} />
       {frame > LEAVE && (
         <Lamp x={x} y={y} opacity={interpolate(frame, [LEAVE, LEAVE + 8], [0, 1], clamp)} />
       )}
@@ -73,11 +72,7 @@ function OutroScene({ station, x, y }: { station: number; x: number; y: number }
         place={place}
         pose={pose}
         opacity={interpolate(frame, [0, 40], [DIMMED, 1], move)}
-        lit={{
-          ...ALL,
-          on,
-          outline: interpolate(frame, [OFF - 1, OFF, OFF + 12, OFF + 23], [0, 0.15, 0.15, 0], clamp),
-        }}
+        lit={{ ...ALL, on }}
       />
       <svg viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0, opacity: on }}>
         <title>The next video</title>

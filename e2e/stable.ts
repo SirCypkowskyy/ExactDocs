@@ -1,7 +1,7 @@
 // What makes a run of screenshots.ts and videos.ts look like every other: a fixed clock, fixed
 // token prefixes, no development version. Both get their variables from the Python script of the
 // same name.
-import type { BrowserContext } from "@playwright/test";
+import type { BrowserContext, Route } from "@playwright/test";
 
 export const env = (name: string) => {
   const value = process.env[name];
@@ -49,13 +49,15 @@ function stable(value: unknown, live: boolean): unknown {
   return value;
 }
 
+/** Where Node fetches a request: it knows nothing of the browser's mapping of localhost:3000. */
+export const serverUrl = (route: Route) =>
+  route.request().url().replace(/^http:\/\/localhost:3000/, SERVER);
+
 export async function stableContext(context: BrowserContext, live = false) {
   if (live) await context.clock.install({ time: NOW + Date.now() - LIVE_SINCE });
   else await context.clock.setFixedTime(NOW);
   await context.route("**/api/v1/**", async (route) => {
-    // Fetched from Node, which knows nothing of the browser's mapping of localhost:3000.
-    const url = route.request().url().replace(/^http:\/\/localhost:3000/, SERVER);
-    const response = await route.fetch({ url });
+    const response = await route.fetch({ url: serverUrl(route) });
     if (!(response.headers()["content-type"] ?? "").startsWith("application/json")) {
       return route.fulfill({ response });
     }
@@ -64,8 +66,7 @@ export async function stableContext(context: BrowserContext, live = false) {
   // The footer shows the version the server reports, which a checkout derives from its commit
   // (0.0.0.post231.dev0+6964a35): without it the footer shows none, the same on every run.
   await context.route("**/api/health", async (route) => {
-    const url = route.request().url().replace(/^http:\/\/localhost:3000/, SERVER);
-    const response = await route.fetch({ url });
+    const response = await route.fetch({ url: serverUrl(route) });
     if (!(response.headers()["content-type"] ?? "").startsWith("application/json")) {
       return route.fulfill({ response });
     }

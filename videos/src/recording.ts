@@ -36,4 +36,7 @@ export interface Component {
 export interface Line {
   text: string;
   bold?: string;
+  /** A command that someone reads, not output of a program; `folded` goes on with the row above. */
+  code?: boolean;
+  folded?: boolean;
 }

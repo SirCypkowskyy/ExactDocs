@@ -42,5 +42,5 @@ export function wrap(text: string, columns: number): Line[] {
     if (row && row.length + 1 + word.length > columns) rows.push(word);
     else rows[rows.length - 1] = row ? `${row} ${word}` : word;
   }
-  return rows.map((row) => ({ text: row }));
+  return rows.map((text, i) => (i ? { text, folded: true } : { text }));
 }

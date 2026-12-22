@@ -14,7 +14,7 @@ registerRoot(() => (
       component={Setup}
       durationInFrames={frames(videoSeconds(videoOf("setup")))}
       {...frame}
-      defaultProps={{ music: false }}
+      defaultProps={{ music: true }}
     />
     <Folder name="every-video">
       <Composition id="intro" component={Intro} durationInFrames={frames(INTRO)} {...frame} defaultProps={{ station: 0 }} />

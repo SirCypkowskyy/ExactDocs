@@ -20,6 +20,7 @@ import {
   videos,
 } from "./src/scenes.ts";
 import { introPose, OFF, ON, outroPose, type Pose, REST } from "./src/mole.ts";
+import { colored, SYNTAX } from "./src/syntax.ts";
 import { typing, wrap } from "./src/typing.ts";
 import { speak } from "./voice.ts";
 
@@ -45,8 +46,8 @@ test("the mole stands as in the logo's file while the whole lockup is shown", ()
   const numbers = ({ rightPaw, leftPaw, ...rest }: Pose) =>
     [rest, rightPaw, leftPaw].flatMap((part) => Object.values(part) as number[]);
   const away = (pose: Pose) => Math.max(...numbers(pose).map((n, i) => Math.abs(n - numbers(REST)[i])));
-  for (let frame = 114; frame < 288; frame++) assert.ok(away(introPose(frame)) < 0.05, `intro ${frame}`);
-  for (let frame = 99; frame < 187; frame++) assert.ok(away(outroPose(frame)) < 0.05, `outro ${frame}`);
+  for (let frame = 112; frame < 285; frame++) assert.ok(away(introPose(frame)) < 0.05, `intro ${frame}`);
+  for (let frame = 111; frame < 199; frame++) assert.ok(away(outroPose(frame)) < 0.05, `outro ${frame}`);
   assert.ok(away(introPose(132)) === 0 && away(outroPose(150)) === 0);
   assert.equal(introPose(ON).press, 0.06);
   assert.equal(outroPose(OFF).press, 0.06);
@@ -65,6 +66,57 @@ test("a folded line has the words of the recorded one", () => {
   const text = "- File: docs/guide/setup.md (Guide > Install > Docker)";
   const rows = wrap(text, 40).map((row) => row.text);
   assert.deepEqual(rows, ["- File: docs/guide/setup.md", "(Guide > Install > Docker)"]);
+});
+
+test("the words of a command have the app's colours", () => {
+  const css = readFileSync("../web/src/app/styles.css", "utf-8");
+  const dark = css.slice(css.indexOf("\n.dark {"));
+  for (const [role, color] of Object.entries(SYNTAX)) {
+    assert.equal(dark.match(new RegExp(`--hl-${role}: (.+);`))?.[1], color, role);
+  }
+  const roles = (...rows: string[]) =>
+    colored(rows.map((text) => ({ text, code: true }))).map((tokens, row) => {
+      assert.equal(tokens.map(({ text }) => text).join(""), rows[row]);
+      return tokens.filter(({ text }) => text.trim()).map(({ text, role }) => `${text.trim()} ${role}`);
+    });
+  assert.deepEqual(
+    roles(
+      "$ docker run -d \\",
+      ">   --name exactdocs \\",
+      ">   -p 3000:3000 \\",
+      ">   -v exactdocs-data:/data \\",
+      ">   ghcr.io/sircypkowskyy/exactdocs:latest",
+    ),
+    [
+      ["$ comment", "docker keyword", "run keyword", "-d type", "\\ comment"],
+      ["> comment", "--name type", "exactdocs string", "\\ comment"],
+      ["> comment", "-p type", "3000:3000 string", "\\ comment"],
+      ["> comment", "-v type", "exactdocs-data:/data string", "\\ comment"],
+      ["> comment", "ghcr.io/sircypkowskyy/exactdocs:latest title"],
+    ],
+  );
+  assert.deepEqual(
+    roles(
+      "$ uvx exactdocs config \\",
+      ">   --client claude \\",
+      ">   --url http://localhost:3000 \\",
+      ">   --username maya \\",
+      ">   --new-token > .mcp.json",
+    ),
+    [
+      ["$ comment", "uvx keyword", "exactdocs keyword", "config keyword", "\\ comment"],
+      ["> comment", "--client type", "claude string", "\\ comment"],
+      ["> comment", "--url type", "http://localhost:3000 string", "\\ comment"],
+      ["> comment", "--username type", "maya string", "\\ comment"],
+      ["> comment", "--new-token type", "> comment", ".mcp.json string"],
+    ],
+  );
+  assert.deepEqual(roles("docker pull acme/payments:1.3", "docker run --rm -p 8080:8080 acme/payments:1.3"), [
+    ["docker keyword", "pull keyword", "acme/payments:1.3 title"],
+    ["docker keyword", "run keyword", "--rm type", "-p type", "8080:8080 string", "acme/payments:1.3 title"],
+  ]);
+  assert.deepEqual(roles(`echo "a b" '$c' $HOME`), [["echo keyword", '"a b" string', "'$c' string", "$HOME undefined"]]);
+  assert.deepEqual(colored([{ text: "docker is output" }]), [[{ text: "docker is output", from: 0 }]]);
 });
 
 const VIDEO: VideoData = {

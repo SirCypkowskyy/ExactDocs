@@ -28,8 +28,8 @@ export const voice = data.voice;
 
 /** Silence before and after a spoken line, in seconds. */
 export const PAUSE = 0.5;
-export const INTRO = 4.8;
-export const OUTRO = 4;
+export const INTRO = 4.75;
+export const OUTRO = 4.2;
 
 /** Bitrate of the voice files in kbit/s. It is constant, so a file's size gives its length. */
 export const BITRATE = 128;

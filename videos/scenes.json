@@ -22,8 +22,8 @@
       "scenes": [
         {
           "voice": "If you have Docker, this is the whole install. Keyword search works straight away, and you can connect a model later.",
-          "seconds": 8.6,
-          "voiceAt": 0.9
+          "seconds": 9.8,
+          "voiceAt": 1.6
         },
         {
           "voice": "You can delete the container and your data stays.",

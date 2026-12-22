@@ -2,7 +2,7 @@
 import { Easing, Interactive, interpolate, useCurrentFrame } from "remotion";
 import { MONO, useTerminal } from "./assets.ts";
 import { Guard } from "./guard.tsx";
-import { Lamplight, type Stop } from "./light.tsx";
+import type { Stop } from "./light.tsx";
 import { Corner } from "./logo.tsx";
 import { Enter, Headline } from "./parts.tsx";
 import type { Box, Line } from "./recording.ts";
@@ -15,7 +15,7 @@ const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 const move = { ...clamp, easing: Easing.bezier(0.77, 0, 0.175, 1) };
 const scene = { layout: "absolute-fill", schema: {} } as const;
 
-const CONFIG: Panel = { x: 900, y: 300, width: 900, size: 40, leading: 64 };
+const CONFIG: Panel = { x: 780, y: 232, width: 1020, size: 48, leading: 84, inset: 35 };
 
 /** The command is what ran, and the light is on the part she talks about. */
 function ConfigScene() {
@@ -23,7 +23,7 @@ function ConfigScene() {
   const lines = useTerminal("agent-config")?.slice(0, 6);
   if (!lines) return null;
   const line = "connect-agent-1";
-  const presses = typing(lines.slice(0, 5), 24, 118);
+  const presses = typing(lines.slice(0, 5), 16, 118);
   const answered = 152;
   /** The text of rows `from` to `to`, without the prompt of the shell. */
   const rows = (from: number, to = from): Box => {
@@ -40,24 +40,21 @@ function ConfigScene() {
         one client.
       </Headline>
       <Enter name="Terminal" at={0}>
-        <Lamplight
+        <Terminal
+          panel={CONFIG}
+          lines={lines}
+          typed={5}
+          presses={presses}
+          answered={answered}
+          cursor
           stops={[
             { ...panelBox(CONFIG, 6), at: 4 },
-            { ...rows(2), at: said(line, "server") },
-            { ...rows(3, 4), at: said(line, "sign") },
-            { ...rows(1), at: said(line, "Claude") },
-            { ...rows(5), at: said(line, "password") },
+            { ...rows(2), at: said(line, "server") + 10 },
+            { ...rows(3, 4), at: said(line, "sign") + 10 },
+            { ...rows(1), at: said(line, "Claude") + 10 },
+            { ...rows(5), at: said(line, "password") + 10 },
           ]}
-        >
-          <Terminal
-            panel={CONFIG}
-            lines={lines}
-            typed={5}
-            presses={presses}
-            answered={answered}
-            cursor
-          />
-        </Lamplight>
+        />
       </Enter>
       <Corner />
       <Sound name="arrive" at={4} line={line} />
@@ -69,7 +66,7 @@ function ConfigScene() {
 }
 export const Config = Interactive.create({ ...scene, Component: ConfigScene, componentName: "Config" });
 
-const RAIL = 304;
+const RAIL = 288;
 const COLUMNS = 40;
 
 /** What the agent answered about `version`: from its name to the commit. */
@@ -85,8 +82,10 @@ function Lane(props: { lines: Line[]; version: string; tag: string; file: string
   const { version, tag, file, x, at } = props;
   const frame = useCurrentFrame();
   const line = "connect-agent-8";
-  const lines = props.lines.flatMap(({ text }) => wrap(text, COLUMNS));
-  const panel: Panel = { x, y: 396, width: 820, size: 31, leading: 56, inset: 38 };
+  const lines = props.lines.flatMap(({ text }) =>
+    wrap(text, COLUMNS).map((row) => ({ ...row, code: /^\s*docker /.test(text) })),
+  );
+  const panel: Panel = { x, y: 392, width: 872, size: 34, leading: 56, inset: 28 };
   const box = panelBox(panel, lines.length);
   const placeOf = (text: string): Box => {
     const row = lines.findLastIndex((found) => found.text.includes(text));
@@ -107,14 +106,12 @@ function Lane(props: { lines: Line[]; version: string; tag: string; file: string
       : interpolate(frame, [moved - 14, moved + 20], [0, 1], move);
   return (
     <Enter name="Lane" at={at}>
-      <Lamplight stops={stops}>
-        <Terminal panel={panel} lines={lines} />
-      </Lamplight>
+      <Terminal panel={panel} lines={lines} stops={stops} />
       <div
         data-role="text"
         style={{
           position: "absolute",
-          left: x + 38,
+          left: x + 28,
           top: RAIL + 20,
           font: `600 44px/60px ${MONO}`,
           color: "#f3f1ec",
@@ -145,7 +142,7 @@ function AnswersScene() {
   if (!lines) return null;
   return (
     <Guard>
-      <Headline name="Headline" x={120} y={144} size={92} at={0}>
+      <Headline name="Headline" x={120} y={128} size={92} at={0}>
         Each version gets its own answer.
       </Headline>
       <svg viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0 }}>
@@ -158,7 +155,7 @@ function AnswersScene() {
           strokeDasharray="1 1"
           strokeDashoffset={interpolate(frame, [0, 48], [1, 0], move)}
         />
-        {[136, 996].map((x, i) => (
+        {[136, 1028].map((x, i) => (
           <circle
             key={x}
             cx={x}
@@ -171,8 +168,8 @@ function AnswersScene() {
           />
         ))}
       </svg>
-      <Lane lines={answer(lines, "v1.3.0")} version="v1.3.0" tag="1.3" file="docs/guide/setup.md" x={120} at={14} />
-      <Lane lines={answer(lines, "v1.4.0")} version="v1.4.0" tag="1.4" file="docs/guide/install.md" x={980} at={26} />
+      <Lane lines={answer(lines, "v1.3.0")} version="v1.3.0" tag="1.3" file="docs/guide/setup.md" x={92} at={14} />
+      <Lane lines={answer(lines, "v1.4.0")} version="v1.4.0" tag="1.4" file="docs/guide/install.md" x={984} at={26} />
       <Corner />
       <Sound name="arrive" at={18} line="connect-agent-8" />
       <Sound name="arrive" at={30} line="connect-agent-8" softer={2} />

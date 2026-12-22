@@ -1,15 +1,17 @@
 """Record the scenes of the walkthrough videos from the real UI and terminal: `just videos-record`.
 
     uv run python e2e/videos.py [video...] [--grep PATTERN]
+    uv run python e2e/videos.py --demo-repository DIR
 
 It uses the server, the stand-ins and the seed of `screenshots.py`, with a new instance for each
 video: an empty one for `setup`, one with only the admin for `add-library`, the seeded one for the
 rest. `videos.ts` then walks the scenes in Playwright and writes them to
 videos/public/recordings/, where the Remotion project (videos/) reads them.
 
-The repositories differ from the screenshots' in ways only the videos need, so the fixtures the
-tests pin stay as they are: Acme Payments has its context7.json at v1.4.0 too, no file that is too
-large to import and no token that looks real, and Acme Store has a v2.2.0 that is not imported.
+Acme Payments is imported from its public repository on GitHub, DEMO_REPOSITORY, which the second
+command writes from the fixture docs repository. It differs from the fixture, which the tests pin:
+it has its context7.json at v1.4.0 too, no file that is too large to import and no token that
+looks real. Acme Store comes from the stand-in host and has a v2.2.0 that is not imported.
 """
 
 import argparse
@@ -29,8 +31,20 @@ import run
 import screenshots
 
 fixture_repo = screenshots.fixture_repo
+DEMO_REPOSITORY = "https://github.com/SirCypkowskyy/acme-payments"
+"""`payments_fixture` as a public repository, so the videos show an address that works."""
+DEMO_COMMITS = {
+    "v1.4.0": "fc5c4143c9352691fc85ee9649c3888e1a1f63db",
+    "v1.3.0": "b5b93d810620a73faf8011285816a329bf9b5b05",
+    "next": "fb3612284df07db28a82d491cf6cd5bd940757c9",
+}
+"""Its refs. The videos show these commits, so they must not change."""
+DEMO_LIBRARY = "/sircypkowskyy/acme-payments"
+"""The ID ExactDocs gives it."""
 SCENES = run.ROOT / "videos/scenes.json"
 RECORDINGS = run.ROOT / "videos/public/recordings"
+GITHUB = dict.fromkeys(("no_proxy", "NO_PROXY"), "localhost,127.0.0.1,github.com,api.github.com")
+"""Lets the server past the proxy of the stand-ins, to the demo repository only."""
 
 
 def payments_fixture(dest: Path) -> Path:
@@ -57,12 +71,24 @@ def payments_fixture(dest: Path) -> Path:
     return dest
 
 
+def demo_repository(dest: Path) -> None:
+    """Build DEMO_REPOSITORY at `dest`, with the commits it has on GitHub."""
+    with tempfile.TemporaryDirectory() as name:
+        fixture_repo.FIXTURE = payments_fixture(Path(name) / "fixture")
+        fixture_repo.build(dest)
+    for ref, commit in DEMO_COMMITS.items():
+        if (built := fixture_repo.git("rev-parse", f"{ref}^{{commit}}", cwd=dest)) != commit:
+            sys.exit(
+                f"{ref} is {built}, not {commit}: the fixture changed since. Don't publish it."
+            )
+
+
 def prepare(video: str, url: str, tmp: Path, issuer: screenshots.fake_oidc.FakeIssuer) -> None:
     """Bring a new instance to where `video` starts."""
     if video == "setup":
         return
     if video != "add-library":
-        screenshots.seed(url, tmp, issuer)
+        screenshots.seed(url, tmp, issuer, DEMO_LIBRARY, DEMO_REPOSITORY)
     with httpx.Client(base_url=url, trust_env=False, timeout=60) as api:
         admin = {"username": screenshots.ADMIN, "password": screenshots.PASSWORD}
         if video == "add-library":
@@ -85,18 +111,13 @@ def record(video: str, grep: str) -> int:
         tmp = Path(name)
         shop = tmp / "acme-shop"  # where the terminal scenes run; it gets a token
         shop.mkdir()
-        fixture_repo.FIXTURE, original = payments_fixture(tmp / "fixture"), fixture_repo.FIXTURE
-        try:
-            fixture_repo.build(tmp / "git/acme/payments")
-        finally:
-            fixture_repo.FIXTURE = original
         screenshots.store_repo(tmp / "git/acme/store")
         screenshots.release_store(tmp / "git/acme/store", "2.2.0")
         # The terminal and the agent use the address the videos show.
         port = 3000 if video == "connect-agent" else None
         with (
             screenshots.stage(tmp) as (server_env, issuer),
-            run.exactdocs(run.server_command(), tmp / "data", server_env, port) as url,
+            run.exactdocs(run.server_command(), tmp / "data", server_env | GITHUB, port) as url,
         ):
             started = datetime.now(UTC).isoformat()
             prepare(video, url, tmp, issuer)
@@ -118,7 +139,13 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("videos", nargs="*", metavar="video", help=f"one of {', '.join(known)}")
     parser.add_argument("--grep", default="", help="only the tests of videos.ts that match")
+    parser.add_argument(
+        "--demo-repository", type=Path, metavar="DIR", help="write the demo repository, and stop"
+    )
     args = parser.parse_args()
+    if args.demo_repository:
+        demo_repository(args.demo_repository)
+        return 0
     if unknown := set(args.videos) - set(known):
         parser.error(f"no such video: {', '.join(sorted(unknown))}")
     return max(record(video, args.grep) for video in args.videos or known)

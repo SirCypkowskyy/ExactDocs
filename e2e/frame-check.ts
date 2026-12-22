@@ -5,7 +5,7 @@ const DEMO = [
   "exd_YOUR_TOKEN",
   "http://localhost:3000",
   "http://git.example.com",
-  "https://github.com/acme/payments",
+  "https://github.com/SirCypkowskyy/acme-payments",
   "https://example.invalid",
   "https://api.example.invalid",
   "ghcr.io",
