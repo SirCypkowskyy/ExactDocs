@@ -15,7 +15,7 @@ first with all of its results, best first, then the next article ([MCP](../../mc
 the same chunks as before; only their order changes. The grid ran ExactDocs' own search both ways
 on the same code and machine: the app cells `bm25@default` and `hybrid:bge-small-en-v1.5@default`,
 which group, each against its `+by-chunk` control, which returns one chunk per result as the
-search did before. The two grouped cells are the runs recorded on [Retrieval results](index.md#the-recorded-run), taken into the grid.
+search did before. The two grouped cells are the retrieval benchmark's results of that day ([Every run](history.md)), taken into the grid.
 
 `packages/exactdocs/evals/results/retrieval-grid-grouped.json` was run on 25 November 2026 on 4
 shared CPUs (Linux x86_64) with:

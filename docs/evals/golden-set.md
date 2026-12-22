@@ -19,7 +19,7 @@ The fixture is synthetic, so the benchmarks use the golden set instead. It lives
 | `cases/<project>.yaml` | that project's cases |
 | `split.yaml` | the held-out cases ([The split](#the-split)) |
 | `review.yaml`, `review-added.yaml` | the independent reviews' verdicts ([Reviewing the golden set](#reviewing-the-golden-set)) |
-| `failures.yaml` | why the recorded run did not answer a case first ([The split](#the-split)) |
+| `failures.yaml` | why the run of November 2026 did not answer a case first ([The split](#the-split)) |
 
 - One case file per project, so several people can add cases without conflicts.
 - The format is the retrieval dataset's own (Pydantic Evals, the models in
@@ -247,11 +247,13 @@ added:                                # written after the draw, held out whole (
 **Do not tune on the held-out part**: choose a variant's settings with `--part tuning`, then run
 it once with `--part held-out` and publish that.
 
-`packages/exactdocs/evals/golden/failures.yaml` holds the reading of the recorded run's failures
+`packages/exactdocs/evals/golden/failures.yaml` holds the reading of a run's failures
 ([Why the first result is wrong](../benchmark/retrieval/failures.md)): for every answerable case
 BM25 at `default` did not answer first, its rank in that run, one cause from the file's own list
-and a note. `just bench-pages` writes the page's tables from it and fails when it does not cover
-the recorded run. After a new recorded run, read the cases that changed and update the file.
+and a note. The run it read, that of 26 and 27 November 2026, is kept in
+`results/retrieval-failures.json`. `just bench-pages` writes the page's tables from both and fails
+when the file does not cover the run. To read a newer run, replace both, with a run that
+leaves out the cases under `added`: their failures must stay unread.
 
 ## Adding a case
 

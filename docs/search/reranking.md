@@ -3,8 +3,8 @@
 !!! abstract "TL;DR"
 
     - A cross-encoder reranker reorders the best candidates of every search.
-    - `gte-reranker-modernbert-base` is the recommended one where a GPU or many cores serve it;
-      MiniLM stays on a small CPU ([Which cross-encoder](#which-cross-encoder)).
+    - `gte-reranker-modernbert-base` is the recommended one where a GPU or many cores serve it. On a
+      small CPU, leave reranking off ([Which cross-encoder](#which-cross-encoder)).
     - An LLM judge can rerank instead, where it is chosen with `rerank_with = "judge"`.
     - The judge can be a decision model behind the System One API (TypeSafe's Jev, Ollama, basal)
       instead of an LLM.
@@ -65,12 +65,13 @@ stop.
 ### Which cross-encoder
 
 Use **`Alibaba-NLP/gte-reranker-modernbert-base`** (150M parameters, Apache-2.0) where it has a
-GPU, through TEI, or a CPU with many cores to itself. Keep `Xenova/ms-marco-MiniLM-L-6-v2` on a
-small CPU (#744). For a hosted reranker, `jina-reranker-v3` (Jina's base URL above) and an LLM
-judge were measured too ([Recommended defaults](../benchmark/defaults.md#hosted-models)).
+GPU, through TEI, or a CPU with many cores to itself (#744). On a small CPU, leave reranking off:
+`Xenova/ms-marco-MiniLM-L-6-v2` is faster but does not improve the results. For a hosted reranker,
+`jina-reranker-v3` (Jina's base URL above) and an LLM judge were measured too
+([Recommended defaults](../benchmark/defaults.md#hosted-models)).
 
 On the golden set's held-out part (133 answerable questions), over BM25's first 32 chunks at
-`default`:
+`default`, with BM25 as it was before #800:
 
 | Reranker | Measured through | recall@1 | recall@5 | MRR | search p50 / p95 |
 |---|---|---|---|---|---|
@@ -85,10 +86,20 @@ The GPU is an Apple M1 Pro's (MPS); the CPU runs are ExactDocs' own search
 --local-reranker <model>`) on the same machine's CPU, with ONNX Runtime on 5 threads and the
 timeout raised to 30 s; no search timed out. ExactDocs' own search with the full model gives the
 same recall@1, recall@5, MRR and nDCG@10 as the measurement outside it, and about the same tokens
-before the answer (1,340 against 1,342). The 8-bit export loses 3 points at rank 1 against the full model.
+before the answer (1,340 against 1,342).
 
-**On a small CPU it is too slow.** On 2 cores of an NVIDIA GB10's Grace CPU (an instance limited
-to `--cpus 2`), reranking the real top 32 of 20 searches took, per search:
+Over the BM25 shipped since #800, `gte-reranker-modernbert-base` puts 97.7% of these answers in
+the first five against 94.0% (+3.8, p 0.031), and 83.5% first against 78.2% (+5.3, p 0.17). This
+is an estimate: the model had scored only the chunks the old BM25 returned.
+
+**MiniLM no longer helps.** In the [retrieval run](../benchmark/retrieval/index.md) of December
+2026 it scores 92.6% recall@5 over BM25 at `default`, against 94.2% without it (p 0.20), and 92.6%
+over hybrid search, against 95.3% (p 0.019). Since #800 BM25's own order is as good as
+MiniLM's.
+
+**On a small CPU `gte-reranker-modernbert-base` is too slow**, so use
+[hybrid search](index.md#retrieval-modes) alone there. On 2 cores of an NVIDIA GB10's Grace CPU (an
+instance limited to `--cpus 2`), reranking the real top 32 of 20 searches took, per search:
 
 | Model | Candidates | p50 | p95 |
 |---|---|---|---|

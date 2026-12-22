@@ -19,7 +19,8 @@ exactdocs models pull Alibaba-NLP/gte-reranker-modernbert-base   # the recommend
 ```
 
 `Alibaba-NLP/gte-reranker-modernbert-base` (and its 8-bit `-int8`, 150 MB) ranks better than
-MiniLM but needs a GPU or many cores: on 2 CPU cores a search waits 8 to 40 s for it
+MiniLM but needs a GPU or many cores: on 2 CPU cores a search waits 8 to 40 s for it. With fewer
+cores, use hybrid search without a reranker: in the benchmark MiniLM lowered its recall
 ([Which cross-encoder](reranking.md#which-cross-encoder)).
 
 ```toml
@@ -29,20 +30,20 @@ kind = "local"                          # a `local:` role without it is warned a
 [ai.embedding]
 model = "local:BAAI/bge-small-en-v1.5"  # <profile>:<model>, 384 dimensions
 
-[ai.reranker]
+[ai.reranker]                           # optional; not recommended with MiniLM, see above
 model = "local:Xenova/ms-marco-MiniLM-L-6-v2"
 # timeout: unset means 5 s for a reranker on a `local` profile, the instance's or a library's
 # own (2 s otherwise): a CPU reranks 32 long candidates in about 0.2 to 2 s, more with fewer cores
 ```
 
-The `-local` image already holds both default models, so the same settings in its environment are
-all it needs, even with no network at all (CI runs it with `--network none`):
+The `-local` image already holds both default models, so the same settings in its environment (here
+hybrid search without a reranker) are all it needs, even with no network at all (CI runs it with
+`--network none`):
 
 ```bash
 docker run -d --name exactdocs -p 3000:3000 -v exactdocs-data:/data \
   -e EXACTDOCS_AI__PROVIDERS__LOCAL__KIND=local \
   -e EXACTDOCS_AI__EMBEDDING__MODEL=local:BAAI/bge-small-en-v1.5 \
-  -e EXACTDOCS_AI__RERANKER__MODEL=local:Xenova/ms-marco-MiniLM-L-6-v2 \
   -e EXACTDOCS_AI__MODE=hybrid \
   ghcr.io/sircypkowskyy/exactdocs:latest-local
 ```

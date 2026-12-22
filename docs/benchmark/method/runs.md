@@ -48,7 +48,7 @@ EXACTDOCS_MODELS_DIR=~/.cache/exactdocs/models just retrieval-bench --offline \
 
 The second is the recorded retrieval run ([The recorded run](../../evals/retrieval-runs.md#the-recorded-run)): 3 h
 17 min on a 4-CPU runner, most of it embedding the corpus and the cross-encoder. The run recorded
-now was split by chunking over five 2-vCPU VMs, 7 h 23 min in all.
+now was split by chunking over two processes on an Apple M1 Pro and took 3 h 8 min.
 
 ## Coding tasks
 
@@ -67,7 +67,7 @@ versions where the right code differs. The task format, the sandbox and the comm
 
 The tables on the benchmark pages are not typed by hand. Each page holds generated blocks between
 `<!-- bench:<name> -->` and `<!-- /bench -->` markers, and `just bench-pages` refills them from
-`packages/exactdocs/evals/golden/failures.yaml`, `packages/exactdocs/evals/results/ingestion.json`, `retrieval.json`, `agent.json`,
+`packages/exactdocs/evals/golden/failures.yaml`, `packages/exactdocs/evals/results/ingestion.json`, `retrieval.json`, `retrieval-failures.json`, `agent.json`,
 `grounded-docs.json`, `harness-bench.json`, `coding-tasks.json`, `write-turns.json`, the grid's
 `retrieval-grid-rank1.json`, `retrieval-grid-grouped.json` and `retrieval-grid-variants.json`, the search load's `load.json` and the golden set, with the benchmarks' own Markdown renderers. Everything outside the markers is
 prose.

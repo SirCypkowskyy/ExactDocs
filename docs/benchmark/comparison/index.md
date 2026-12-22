@@ -47,7 +47,7 @@ when a page no longer matches its run.
   Service do not allow benchmarks of its services without its express permission (section C.8),
   and #493 is blocked until Upstash gives it in writing
   ([Fairness](fairness.md#context7-version-coverage-and-query-date)). Of #494's plain baselines,
-  the keyword grep over the raw Markdown is recorded (55.8% recall@5 against BM25's 91.4%,
+  the keyword grep over the raw Markdown is recorded (55.8% recall@5 against BM25's 91.4% in the same run,
   [Windows and baselines](../retrieval/grid-variants.md)); the fixed-window RAG is declared in
   the grid but has not run. Neither row moved when the grid's BM25 switched to the index ExactDocs
   ships (#824): grep needs no index, and the BM25 figure is ExactDocs' own search.
@@ -66,8 +66,8 @@ is configured. It ran on this machine, so it indexed exactly what ExactDocs impo
 works, and how to repeat it: [How Grounded Docs was measured](grounded-docs.md).
 
 Grounded Docs 3.4.1 indexed the golden corpus and answered the golden set on 27 November 2026,
-in both configurations, on a 2-vCPU Linux aarch64 runner VM like those of ExactDocs' recorded
-run. ExactDocs' BM25 at `default` is asked and scored the same way, with its results grouped by
+in both configurations, on a 2-vCPU Linux aarch64 runner VM like those of ExactDocs' retrieval
+run of that day, before #800 improved ExactDocs' BM25 and #954 added 180 questions. ExactDocs' BM25 at `default` is asked and scored the same way, with its results grouped by
 article (#575). A hit is a result that answers any section the case lists, a part or one of its
 alternatives, as in [Retrieval metrics](../method/metrics.md#retrieval-metrics). In parentheses:
 the 95% interval.
