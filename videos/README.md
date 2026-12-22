@@ -19,6 +19,7 @@ just videos setup           # render it and its captions (.srt) into videos/out/
 | `../e2e/videos.py` | The server, its fictional data and its stand-in hosts |
 | `src/setup.tsx`, `src/connect-agent.tsx` | The scenes of a video |
 | `src/bookends.tsx` | The intro and the outro of all videos |
+| `src/mole.ts` | How the mole moves in them |
 | `public/`, `out/` | Recordings, voice, sounds and rendered videos, all ignored by git |
 
 `setup` is finished, and so are scenes 1 and 8 of `connect-agent`. The other scenes still have only

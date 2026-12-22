@@ -17,7 +17,13 @@ export function SeriesLine({ station, at, out }: { station: number; at: number; 
   const frame = useCurrentFrame();
   const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
   const here = STATIONS[station];
-  const right = station > 2; // the title of a station near the right edge ends there
+  // The title starts at its station, is centred on the middle one, and ends at the last two.
+  const side =
+    station < 2
+      ? { left: here.x - 15 }
+      : station === 2
+        ? { left: here.x - 550, textAlign: "center" as const }
+        : { right: 1920 - here.x - 15, textAlign: "right" as const };
   return (
     <div
       style={{
@@ -77,8 +83,8 @@ export function SeriesLine({ station, at, out }: { station: number; at: number; 
         data-role="headline"
         style={{
           position: "absolute",
-          ...(right ? { right: 1920 - here.x - 15, textAlign: "right" } : { left: here.x - 15 }),
-          bottom: 1080 - here.y + 64,
+          ...side,
+          bottom: 1080 - (station ? 640 : here.y) + 64, // over the upper part of the line
           width: 1100,
           font: `600 104px/120px ${WORDS}`,
           letterSpacing: "-0.02em",

@@ -1,7 +1,9 @@
-// The lockup from docs/assets/logo, inlined so the lamp, the light, the eyes and the word can come
-// one after another. With everything lit it is the file, pixel for pixel.
+// The lockup from docs/assets/logo, inlined so the mole can move and his lamp can light him and the
+// word. At REST with everything lit it is the file, pixel for pixel.
+import { useId } from "react";
 import { Easing, interpolate } from "remotion";
 import { LOCKUP } from "./lockup.ts";
+import { type Paw, type Pose, REST } from "./mole.ts";
 
 const VIEW = { x: 56, y: 50, width: 724, height: 200 };
 const HEADLAMP = { x: 128, y: 92 };
@@ -11,13 +13,15 @@ export interface Place {
   width: number;
 }
 export const CORNER: Place = { x: 120, y: 56, width: 159.28 }; // 44 pixels high
-export const CENTER: Place = { x: 460, y: 402, width: 1000 };
+export const CENTER: Place = { x: 260, y: 346, width: 1400 };
 /** Slightly dimmed in the corner. */
 export const DIMMED = 0.8;
 
-/** The middle of the headlamp of a lockup at `place`. */
-export const headlamp = ({ x, y, width }: Place) => ({
-  x: x + ((HEADLAMP.x - VIEW.x) * width) / VIEW.width,
+const FEET = 228;
+
+/** The middle of the headlamp of a lockup at `place`, when he leans by `lean` degrees. */
+export const headlamp = ({ x, y, width }: Place, lean = 0) => ({
+  x: x + ((HEADLAMP.x - VIEW.x + (FEET - HEADLAMP.y) * Math.sin((lean * Math.PI) / 180)) * width) / VIEW.width,
   y: y + ((HEADLAMP.y - VIEW.y) * width) / VIEW.width,
 });
 
@@ -34,23 +38,72 @@ export function between(from: Place, to: Place, frame: number, at: number): Plac
   };
 }
 
-/** How far each part is lit, 0 to 1: the lens, the light on the mole, his eyes, the word. */
+/** What the lamp lights: 0 to 1 each, and `outline` for what is left of the mole in the dark. */
 export interface Lit {
-  lamp: number;
-  light: number;
-  eyes: number;
+  on: number;
+  mole: number;
   word: number;
+  outline: number;
 }
-export const ALL: Lit = { lamp: 1, light: 1, eyes: 1, word: 1 };
+export const ALL: Lit = { on: 1, mole: 1, word: 1, outline: 0 };
 
-export function Lockup({ place, lit = ALL, opacity = 1 }: { place: Place; lit?: Lit; opacity?: number }) {
-  const radius = 20 + 210 * lit.light;
-  const edge = VIEW.x + 150 + 640 * lit.word;
-  const part = (markup: string) => ({ __html: markup });
-  // The file's own markup: its one group is opened in BODY and closed in FACE.
-  const body = LOCKUP.BODY.replace(/^<g>/, "");
-  const face = LOCKUP.FACE.replace(/<\/g>\s*$/, "");
-  const word = LOCKUP.WORD.replace(/<\/svg>\s*$/, "");
+/** The mole, or in the dark only the outline of his body, paws and page. */
+function Mole({ pose, id, dark = false }: { pose: Pose; id: string; dark?: boolean }) {
+  const { lean, breath, press, blink, nose, page, rightPaw, leftPaw } = pose;
+  // Every copy of the logo on the page needs its own clip paths.
+  const part = (name: keyof typeof LOCKUP) => ({
+    __html: LOCKUP[name].replace(/(id="|url\(#)c/g, `$1${id}`),
+  });
+  const about = (x: number, y: number, change: string) => `translate(${x} ${y}) ${change} translate(${-x} ${-y})`;
+  const paw = ({ x, y, turn }: Paw, wrist: number) => `translate(${x} ${y}) rotate(${turn} ${wrist} 178)`;
+  return (
+    <>
+      <g dangerouslySetInnerHTML={part("FEET")} />
+      <g transform={about(128, FEET, `rotate(${lean}) scale(1 ${1 + breath})`)}>
+        <g dangerouslySetInnerHTML={part("BODY")} />
+        <g transform={about(HEADLAMP.x, HEADLAMP.y, `scale(${1 - press})`)} dangerouslySetInnerHTML={part("LAMP")} />
+        {!dark && (
+          <>
+            <g transform={about(128, 118, `scale(1 ${1 - 0.85 * blink})`)} dangerouslySetInnerHTML={part("EYES")} />
+            <g dangerouslySetInnerHTML={part("CHEEKS")} />
+            <g
+              transform={`translate(0 ${-1.6 * Math.abs(nose)}) rotate(${4 * nose} 128 146)`}
+              dangerouslySetInnerHTML={part("NOSE")}
+            />
+            <g dangerouslySetInnerHTML={part("MOUTH")} />
+          </>
+        )}
+        <g transform={`rotate(${page} 158 178)`} dangerouslySetInnerHTML={part("PAGE")} />
+        <g transform={paw(rightPaw, 88)} dangerouslySetInnerHTML={part("RIGHT_PAW")} />
+        <g transform={paw(leftPaw, 168)} dangerouslySetInnerHTML={part("LEFT_PAW")} />
+      </g>
+    </>
+  );
+}
+
+/** The light around the headlamp: full up to `radius`, and gone `edge` further out. */
+function LightMask({ id, radius, edge }: { id: string; radius: number; edge: number }) {
+  const area = { x: 0, y: 0, width: 840, height: 300 };
+  return (
+    <mask id={id} maskUnits="userSpaceOnUse" {...area}>
+      <radialGradient
+        id={`${id}-light`}
+        gradientUnits="userSpaceOnUse"
+        cx={HEADLAMP.x}
+        cy={HEADLAMP.y}
+        r={radius + edge}
+      >
+        <stop offset={radius / (radius + edge)} stopColor="white" />
+        <stop offset="1" stopColor="black" />
+      </radialGradient>
+      <rect {...area} fill={`url(#${id}-light)`} />
+    </mask>
+  );
+}
+
+export function Lockup(props: { place: Place; pose?: Pose; lit?: Lit; opacity?: number }) {
+  const { place, pose = REST, lit = ALL, opacity = 1 } = props;
+  const id = `logo${useId().replace(/\W/g, "")}`;
   return (
     <svg
       data-role="lockup"
@@ -61,62 +114,34 @@ export function Lockup({ place, lit = ALL, opacity = 1 }: { place: Place; lit?: 
         top: place.y,
         width: place.width,
         height: (place.width * VIEW.height) / VIEW.width,
+        overflow: "visible",
         opacity,
       }}
     >
       <title>ExactDocs</title>
-      {lit.light < 1 && (
-        <radialGradient
-          id="light"
-          gradientUnits="userSpaceOnUse"
-          cx={HEADLAMP.x}
-          cy={HEADLAMP.y}
-          r={radius}
-        >
-          <stop offset="0.62" stopColor="white" />
-          <stop offset="1" stopColor="black" />
-        </radialGradient>
+      {lit.outline > 0 && (
+        <g className="mole-in-the-dark" opacity={lit.outline}>
+          <style>{`
+            .mole-in-the-dark [fill]:not([fill="none"]) { fill: #0e0e10 }
+            .mole-in-the-dark [stroke]:not([stroke="#F6EFE4"]) { stroke: none }
+          `}</style>
+          <Mole pose={pose} id={`${id}d`} dark />
+        </g>
       )}
-      {lit.light < 1 && (
-        <mask id="lit" maskUnits="userSpaceOnUse" {...VIEW}>
-          <rect {...VIEW} fill="url(#light)" />
-        </mask>
+      {lit.mole < 1 && <LightMask id={`${id}m`} radius={18 + 150 * lit.mole} edge={14 + 50 * lit.mole} />}
+      {lit.word < 1 && <LightMask id={`${id}w`} radius={660 * lit.word} edge={90} />}
+      {lit.on > 0 && (
+        <g opacity={lit.on} mask={lit.mole < 1 ? `url(#${id}m)` : undefined}>
+          <Mole pose={pose} id={`${id}c`} />
+        </g>
       )}
-      {lit.word < 1 && (
-        <linearGradient
-          id="wipe"
-          gradientUnits="userSpaceOnUse"
-          x1={edge - 90}
-          x2={edge}
-          y1={0}
-          y2={0}
-        >
-          <stop offset="0" stopColor="white" />
-          <stop offset="1" stopColor="black" />
-        </linearGradient>
+      {lit.on > 0 && lit.word > 0 && (
+        <g
+          opacity={lit.on}
+          mask={lit.word < 1 ? `url(#${id}w)` : undefined}
+          dangerouslySetInnerHTML={{ __html: LOCKUP.WORD }}
+        />
       )}
-      {lit.word < 1 && (
-        <mask id="worded" maskUnits="userSpaceOnUse" {...VIEW}>
-          <rect {...VIEW} fill="url(#wipe)" />
-        </mask>
-      )}
-      <g
-        mask={lit.light < 1 ? "url(#lit)" : undefined}
-        opacity={Math.min(1, lit.light * 4)}
-        dangerouslySetInnerHTML={part(body)}
-      />
-      <g opacity={lit.lamp} dangerouslySetInnerHTML={part(LOCKUP.LAMP)} />
-      <g opacity={lit.eyes} dangerouslySetInnerHTML={part(LOCKUP.EYES)} />
-      <g
-        mask={lit.light < 1 ? "url(#lit)" : undefined}
-        opacity={Math.min(1, lit.light * 4)}
-        dangerouslySetInnerHTML={part(face)}
-      />
-      <g
-        mask={lit.word < 1 ? "url(#worded)" : undefined}
-        opacity={Math.min(1, lit.word * 8)}
-        dangerouslySetInnerHTML={part(word)}
-      />
     </svg>
   );
 }
@@ -125,7 +150,8 @@ export function Lockup({ place, lit = ALL, opacity = 1 }: { place: Place; lit?: 
 export const Corner = () => <Lockup place={CORNER} opacity={DIMMED} />;
 
 /** The light itself, when it is not on the mole's head: a lit station, or on its way. */
-export function Lamp({ x, y, size = 40 }: { x: number; y: number; size?: number }) {
+export function Lamp(props: { x: number; y: number; size?: number; opacity?: number }) {
+  const { x, y, size = 40, opacity } = props;
   return (
     <div
       style={{
@@ -136,6 +162,7 @@ export function Lamp({ x, y, size = 40 }: { x: number; y: number; size?: number 
         height: size,
         borderRadius: size / 2,
         background: "#f5c542",
+        opacity,
       }}
     />
   );

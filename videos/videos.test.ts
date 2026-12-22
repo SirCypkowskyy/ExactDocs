@@ -19,6 +19,7 @@ import {
   videoOf,
   videos,
 } from "./src/scenes.ts";
+import { introPose, OFF, ON, outroPose, type Pose, REST } from "./src/mole.ts";
 import { typing, wrap } from "./src/typing.ts";
 import { speak } from "./voice.ts";
 
@@ -38,6 +39,17 @@ for (const video of videos) {
 test("the lockup is the logo's file, letter by letter", () => {
   const file = readFileSync("../docs/assets/logo/exactdocs-lockup-dark.svg", "utf-8");
   assert.equal(Object.values(LOCKUP).join(""), file);
+});
+
+test("the mole stands as in the logo's file while the whole lockup is shown", () => {
+  const numbers = ({ rightPaw, leftPaw, ...rest }: Pose) =>
+    [rest, rightPaw, leftPaw].flatMap((part) => Object.values(part) as number[]);
+  const away = (pose: Pose) => Math.max(...numbers(pose).map((n, i) => Math.abs(n - numbers(REST)[i])));
+  for (let frame = 114; frame < 288; frame++) assert.ok(away(introPose(frame)) < 0.05, `intro ${frame}`);
+  for (let frame = 99; frame < 187; frame++) assert.ok(away(outroPose(frame)) < 0.05, `outro ${frame}`);
+  assert.ok(away(introPose(132)) === 0 && away(outroPose(150)) === 0);
+  assert.equal(introPose(ON).press, 0.06);
+  assert.equal(outroPose(OFF).press, 0.06);
 });
 
 test("a command is typed as it was recorded, in at most 2.5 seconds", () => {

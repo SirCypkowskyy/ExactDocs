@@ -6,6 +6,7 @@ import { Guard } from "./guard.tsx";
 import { DIM, Lamplight } from "./light.tsx";
 import { SeriesLine, STATIONS } from "./line.tsx";
 import { Corner, Lamp } from "./logo.tsx";
+import { OFF } from "./mole.ts";
 import { Enter, Headline, Piece, Pointer, press } from "./parts.tsx";
 import { frames, INTRO, length, OUTRO, said, sceneStart, spokenAt, videoOf } from "./scenes.ts";
 import { Music, Sound, type SoundName, Voice } from "./sound.tsx";
@@ -521,7 +522,7 @@ function SetupVideo({ music }: { music: boolean }) {
       <NoLibraries name="5 No libraries yet" from={from(4)} durationInFrames={length("setup-5")} />
       <Add name="6 Add a repository" from={from(5)} durationInFrames={length("setup-6")} />
       <Outro name="Outro" from={from(6)} durationInFrames={frames(OUTRO)} station={0} {...LIBRARY} />
-      {music && <Music spoken={spokenAt(video)} end={from(6) + 225} />}
+      {music && <Music spoken={spokenAt(video)} end={from(6) + OFF + 5} />}
     </>
   );
 }
