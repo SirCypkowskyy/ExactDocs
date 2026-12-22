@@ -5,6 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, resolve } from "node:path";
 import { expect, test } from "@playwright/test";
+import { Components, saveTerminal } from "./capture";
 import { signIn } from "./helpers";
 import { env, stableContext } from "./stable";
 import { Take } from "./take";
@@ -28,6 +29,8 @@ async function menu(take: Take, name: string, item: RegExp) {
   await take.click(link);
 }
 
+// The new videos: components and terminal text, which videos/src composes (videos/README.md).
+
 test("setup 1-2: docker run", async ({ page }) => {
   const docker = (...args: string[]) => spawnSync("docker", args).status === 0;
   test.skip(!docker("info"), "Docker is not running");
@@ -37,24 +40,14 @@ test("setup 1-2: docker run", async ({ page }) => {
   // free port of this machine only: `exactdocs` may be someone's server, and this one has no admin.
   const name = basename(dirname(SHOP));
   const run = `docker() { command docker run -d --name ${name} -p 127.0.0.1::3000 -v ${name}:/data ${image}; }`;
-  const take = new Take(page, "setup");
   try {
-    const terminal = await Terminal.open(take, SHOP, `${run}; export -f docker`);
-    await take.scene(1, async () => {
-      await terminal.type(
-        `docker run -d --name exactdocs -p 3000:3000 -v exactdocs-data:/data ${image}`,
-        { key: 0.04 },
-      );
-      await terminal.enter();
-      await take.follow(terminal.line(/^[0-9a-f]{64}/), 0.8);
-      await take.point(terminal.line("docker run"));
-    });
-    await take.scene(2, async () => {
-      const volume = await terminal.part(/-v exactdocs-data:\/data/);
-      await take.zoom(volume);
-      take.wait(0.8);
-      await take.point(volume);
-    });
+    const terminal = await Terminal.open(new Take(page, "setup"), SHOP, `${run}; export -f docker`);
+    await terminal.say(
+      `docker run -d \\\n  --name exactdocs \\\n  -p 3000:3000 \\\n  -v exactdocs-data:/data \\\n  ${image}\n`,
+      0.02,
+    );
+    await terminal.line(/^[0-9a-f]{64}/).waitFor();
+    await saveTerminal("docker-run", terminal);
   } finally {
     Terminal.closeAll();
     const removed = docker("rm", "-f", name) && docker("volume", "rm", "-f", name);
@@ -62,42 +55,38 @@ test("setup 1-2: docker run", async ({ page }) => {
   }
 });
 
-test("setup 3-6: the first visit", async ({ page }) => {
-  await page.goto("/");
-  const take = new Take(page, "setup");
-  const name = page.getByLabel("Username");
-  const password = page.getByLabel("Password", { exact: true });
-  const create = page.getByRole("button", { name: "Create account and sign in" });
-  const title = page.getByRole("heading", { name: "Create the admin account" });
-  const add = page.getByRole("link", { name: "Add library" }).last();
-  await create.waitFor();
-  await take.scene(3, async () => {
-    take.pointerAt(1100, 640);
-    take.wait(0.4);
-    await take.zoom(title, create);
-    await take.move(name);
-    await take.point(title, "right");
-  });
-  await take.scene(4, async () => {
-    await take.type(name, USER);
-    await take.type(password, PASSWORD, 0.045);
-    await take.type(page.getByLabel("Repeat the password"), PASSWORD, 0.045);
-    await take.point(password, "right");
-  });
-  await take.scene(5, async () => {
-    await take.click(create);
+test.describe("components", () => {
+  test.use({ deviceScaleFactor: 3, colorScheme: "dark", viewport: { width: 760, height: 900 } });
+
+  test("setup 3-6: the first visit", async ({ page }) => {
+    await page.goto("/");
+    const components = new Components(page, "setup");
+    const title = page.getByRole("heading", { name: "Create the admin account" });
+    const create = page.getByRole("button", { name: "Create account and sign in" });
+    const password = page.getByLabel("Password", { exact: true });
+    await create.waitFor();
+    const card = title.locator("xpath=ancestor::*[.//form][1]");
+    await components.save("first-visit", card, { title, create });
+
+    const field = password.locator("..");
+    const parts = { input: password, hint: page.locator("#password-hint") };
+    await password.focus();
+    await components.save("password-0", field, parts, 4);
+    const groups = PASSWORD.match(/.{1,6}/g) ?? [];
+    for (const [i, letters] of groups.entries()) {
+      await page.keyboard.type(letters);
+      await components.save(`password-${i + 1}`, field, parts, 4);
+    }
+    await page.getByLabel("Username").fill(USER);
+    await page.getByLabel("Repeat the password").fill(PASSWORD);
+    await create.click();
+    const add = page.getByRole("link", { name: "Add library" }).last();
+    const none = page.getByText("No libraries yet");
     await add.waitFor();
-    await take.settle();
-    take.say();
-    const account = page.getByRole("button", { name: "Account: maya" });
-    await take.zoom(); // the line is about the empty list, the callout about the account
-    take.wait(0.8);
-    await take.point(account);
-  });
-  await take.scene(6, async () => {
-    await take.zoom(page.getByText("No libraries yet"), add);
-    await take.move(add);
-    await take.point(add, "right");
+    await page.setViewportSize({ width: 600, height: 900 });
+    const empty = none.locator("xpath=ancestor::*[contains(@class,'border')][1]");
+    await components.save("no-libraries", empty, { none, add });
+    await components.save("add-button", add);
   });
 });
 
@@ -291,23 +280,14 @@ test("connect-agent 1-2: a token for one client", async ({ page }) => {
   const uvx = `uvx() { shift; uv run --quiet --project '${resolve("..")}' exactdocs "$@"; }`;
   const take = new Take(page, "connect-agent");
   const terminal = await Terminal.open(take, SHOP, `${uvx}; export -f uvx`);
-  await take.scene(1, async () => {
-    await terminal.type(
-      "uvx exactdocs config --client claude --url http://localhost:3000 --username maya --new-token > .mcp.json",
-    );
-    await terminal.enter();
-    await take.follow(terminal.line("Password:"), 0.6);
-    await terminal.type(PASSWORD, { hidden: true });
-    take.wait(1);
-    await take.zoom(terminal.line("uvx exactdocs"));
-    await take.point(terminal.line("uvx exactdocs"));
-  });
-  await take.scene(2, async () => {
-    await terminal.enter();
-    await take.follow(terminal.line("created token"), 0.6);
-    take.say();
-    await take.point(terminal.line("created token"));
-  });
+  await terminal.say(
+    "uvx exactdocs config \\\n  --client claude \\\n  --url http://localhost:3000 \\\n  --username maya \\\n  --new-token > .mcp.json\n",
+    0.02,
+  );
+  await terminal.line("Password:").waitFor();
+  await terminal.say(`${PASSWORD}\n`);
+  await terminal.line("created token").waitFor();
+  await saveTerminal("agent-config", terminal);
 });
 
 test("connect-agent 3: the token on the Account page", async ({ page }) => {
@@ -422,6 +402,7 @@ test("connect-agent 4-10: the agent's session", async ({ page }) => {
     take.say();
     await take.point(session.line("succeeded:"), "above");
   });
+  await saveTerminal("agent-session", session, HEADER);
 });
 
 test("team 1-7: accounts, rules, sharing and jobs", async ({ page, browser }) => {

@@ -3,7 +3,7 @@
 // also run first and be replayed for the scenes.
 import { spawn } from "node:child_process";
 import type { Locator, Page } from "@playwright/test";
-import type { Box } from "../videos/src/recording";
+import type { Box, Line } from "../videos/src/recording";
 import type { Take } from "./take";
 
 const XTERM = "node_modules/@xterm/xterm";
@@ -65,7 +65,7 @@ const write = (page: Page, base64: string) =>
     base64,
   );
 
-class Screen {
+export class Screen {
   constructor(protected readonly take: Take) {}
 
   /** The last line that contains `text`. */
@@ -84,11 +84,18 @@ class Screen {
   }
 
   /** All text so far, also what has left the screen. */
-  text = (): Promise<string> =>
+  text = async () => (await this.lines()).map((line) => line.text).join("\n");
+
+  /** Every line in xterm's buffer, with where it is bold. */
+  lines = (): Promise<Line[]> =>
     this.take.page.evaluate(() => {
       const { active } = (window as any).terminal.buffer;
-      const lines = Array.from({ length: active.length }, (_, i) => active.getLine(i));
-      return lines.map((line) => line.translateToString(true)).join("\n");
+      return Array.from({ length: active.length }, (_, y) => {
+        const line = active.getLine(y);
+        const text: string = line.translateToString(true);
+        const bold = Array.from(text, (_, x) => (line.getCell(x)?.isBold() ? "b" : " ")).join("");
+        return bold.includes("b") ? { text, bold } : { text };
+      });
     });
 }
 

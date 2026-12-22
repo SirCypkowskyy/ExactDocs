@@ -26,6 +26,22 @@ function around(boxes: Box[]): Box {
   return { x, y, width, height: Math.max(...boxes.map((b) => b.y + b.height)) - y };
 }
 
+/** An error if `text` has something that must not be in a video. */
+export function checkText(text: string) {
+  const found = leaks(text, SECRETS);
+  if (found.length) throw new Error(`the frame would show ${found.join(" and ")}`);
+}
+
+/** The same for all text on the page. */
+export const check = async (page: Page) =>
+  checkText(
+    await page.evaluate(() => {
+      const fields = [...document.querySelectorAll("input, textarea")] as HTMLInputElement[];
+      const typed = fields.filter((field) => field.type !== "password").map((f) => f.value);
+      return [document.body.innerText, ...typed].join("\n");
+    }),
+  );
+
 export class Take {
   readonly page: Page;
   private readonly video: VideoData;
@@ -73,23 +89,13 @@ export class Take {
    * picture, and only then is the picture saved. */
   picture = (at = this.at) =>
     this.exclusive(async () => {
-      await this.check();
+      await check(this.page);
       const file = `${this.folder}/${this.recording.pictures.length}.png`;
       const picture = await this.page.screenshot({ caret: "initial" });
-      await this.check();
+      await check(this.page);
       writeFileSync(`${PUBLIC}/${file}`, picture);
       this.recording.pictures.push({ at, file });
     });
-
-  private async check() {
-    const text = await this.page.evaluate(() => {
-      const fields = [...document.querySelectorAll("input, textarea")] as HTMLInputElement[];
-      const typed = fields.filter((field) => field.type !== "password").map((f) => f.value);
-      return [document.body.innerText, ...typed].join("\n");
-    });
-    const found = leaks(text, SECRETS);
-    if (found.length) throw new Error(`the frame would show ${found.join(" and ")}`);
-  }
 
   wait(seconds: number) {
     this.at += seconds;

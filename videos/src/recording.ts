@@ -22,3 +22,18 @@ export interface Recording {
   target?: Box;
   side?: "above" | "left" | "right";
 }
+
+/** A component of the product (e2e/capture.ts), 3 pixels per CSS pixel. Its places are CSS pixels
+ * from its top left corner. */
+export interface Component {
+  file: string;
+  width: number;
+  height: number;
+  parts: Record<string, Box>;
+}
+
+/** A line of a terminal, as the program wrote it; `bold` has a "b" under every bold letter. */
+export interface Line {
+  text: string;
+  bold?: string;
+}
