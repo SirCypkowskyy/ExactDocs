@@ -81,9 +81,14 @@ A test pins that list, and the OpenAPI document marks every other operation with
     {
       "state": "setup_required" | "signed_out" | "signed_in",
       "account": {"id", "username", "role", "has_password"},
-      "providers": [{"name", "display_name", "icon", "icon_url"}]
+      "providers": [{"name", "display_name", "icon", "icon_url"}],
+      "source": "session" | "cloudflare_access" | null,
+      "sign_out_url": string | null
     }
     ```
+
+    `source` says how the caller is signed in. Behind Cloudflare Access, `sign_out_url` is where to
+    send the browser to sign out; otherwise it is `null`.
 
     `providers` lists the configured identity providers. It is empty while setup is due.
 

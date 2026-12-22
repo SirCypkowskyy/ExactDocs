@@ -38,10 +38,10 @@
 | `POST` | `/repositories/refs` | the same, with a credential | any caller[^credential] |
 | `POST` | `/repositories/preview` | dry run of an import | any caller[^credential] |
 
-[^readable]: ../It lists only libraries the caller holds a role on. See
+[^readable]: It lists only libraries the caller holds a role on. See
     [Library roles](../users-and-access.md#library-roles).
 
-[^credential]: ../A `credential` needs a signed-in session. See
+[^credential]: A `credential` needs a signed-in session. See
     [Private repositories](adding.md#private-repositories).
 
 Paths, tag rules and chunking are on [Library settings](../library-settings.md), retrieval settings

@@ -56,4 +56,4 @@ path = "/data/index.duckdb"
   chunks of the searched versions; a vector takes 4 bytes per dimension. The `vss` extension's
   HNSW index is not used: in DuckDB 2.0 keeping it in a database file is still experimental
   (`hnsw_enable_experimental_persistence`; DuckDB warns that a crash can lose or corrupt it). Hybrid search
-  fuses BM25 and the vectors in ExactDocs (reciprocal rank fusion), as with the database.
+  fuses BM25 and the vectors in ExactDocs by their scaled scores, as with the database.
