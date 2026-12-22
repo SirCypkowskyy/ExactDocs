@@ -10,7 +10,7 @@ import json
 import signal
 import time
 from collections.abc import AsyncGenerator, AsyncIterator, Callable, Collection
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from contextlib import AbstractAsyncContextManager, AsyncExitStack, asynccontextmanager
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -46,6 +46,7 @@ from exactdocs.retrieval.adapters.driven.sqlite import SqliteSpendLedger
 from exactdocs.retrieval.kinds import SpendScope
 from exactdocs.retrieval.models import SpendEntry, SpendWindow
 from import_child import big_repository, page, run
+from queue_child import queue_process
 
 pytestmark = [integration.POSTGRES, pytest.mark.usefixtures("on_postgres")]
 
@@ -179,6 +180,128 @@ async def test_each_process_takes_the_lowest_free_executor_slot(
                 assert again == "exactdocs-2"  # slot 1 is held while it is adopted
         async with second.claim() as again:
             assert again == "exactdocs-1"
+
+
+async def test_one_process_at_a_time_recovers_the_jobs(
+    engines: tuple[AsyncEngine, AsyncEngine],
+) -> None:
+    first, second = (PostgresExecutorSlots(engine=e) for e in engines)
+    order: list[str] = []
+    async with engines[0].begin() as connection:  # what DBOS creates when a worker starts
+        await connection.execute(text("CREATE SCHEMA dbos"))
+        await connection.execute(
+            text(
+                "CREATE TABLE dbos.workflow_status"
+                " (status text, executor_id text, application_version text)"
+            )
+        )
+
+    async def recover(slots: PostgresExecutorSlots, name: str, seconds: float) -> None:
+        async with slots.recovering("v"):
+            order.append(f"{name} in")
+            await asyncio.sleep(seconds)
+            order.append(f"{name} out")
+
+    holder = asyncio.create_task(recover(first, "a", 0.4))
+    await asyncio.sleep(0.1)
+    await recover(second, "b", 0)
+    await holder
+
+    assert order == ["a in", "a out", "b in", "b out"]
+
+
+OLD, NEW = "jobs-0", "jobs-1"
+"""Two releases with different ``STEPS_VERSION``."""
+QUEUED = ("/a/a", "/a/a", "/a/a", "/b/b", "/b/b", "/c/c", "/d/d", "/e/e")
+"""Jobs of five libraries: a process runs two at once, and one per library."""
+
+
+async def _all_ended(engine: AsyncEngine, count: int, seconds: float = 60) -> None:
+    """Wait until the database has ``count`` jobs, all of them ``succeeded``."""
+    states: list[str] = []
+    async with asyncio.timeout(seconds):
+        while states != ["succeeded"] * count:
+            await asyncio.sleep(0.1)
+            async with engine.connect() as connection:
+                rows = await connection.execute(text("SELECT state FROM ingestion_jobs"))
+                states = list(rows.scalars())
+
+
+def _runs(log: Path) -> dict[str, list[str]]:
+    """Each job's events, in order: ``["start", "end"]`` for one that ran once."""
+    runs: dict[str, list[str]] = {}
+    if not log.exists():
+        return runs
+    for line in log.read_text(encoding="utf-8").splitlines():
+        event, job, _ = line.split()
+        runs.setdefault(job, []).append(event)
+    return runs
+
+
+async def _two_start(log: Path) -> None:
+    """Wait until the log has the start of two jobs: as many as a process runs at once."""
+    started = 0
+    async with asyncio.timeout(30):
+        while started < 2:
+            await asyncio.sleep(0.05)
+            started = len(_runs(log))
+
+
+async def test_jobs_an_older_release_left_queued_run_once_when_two_processes_start(
+    engines: tuple[AsyncEngine, AsyncEngine], tmp_path: Path
+) -> None:
+    """The jobs behind a running one of their library were never taken from the queue (#1082)."""
+    before, after = tmp_path / "before.log", tmp_path / "after.log"
+    async with queue_process(OLD, before, 30, *QUEUED):
+        await _two_start(before)
+
+    async with AsyncExitStack() as both:
+        starting = (queue_process(NEW, after, 0.2) for _ in range(2))
+        await asyncio.gather(*map(both.enter_async_context, starting))
+        await _all_ended(engines[0], len(QUEUED))
+
+    assert list(_runs(after).values()) == [["start", "end"]] * len(QUEUED)
+    assert {*_runs(before)} < {*_runs(after)}  # stopped halfway, they start over
+
+
+async def test_a_starting_process_leaves_the_jobs_of_a_live_one_alone(
+    engines: tuple[AsyncEngine, AsyncEngine], tmp_path: Path
+) -> None:
+    log = tmp_path / "jobs.log"
+    async with (
+        queue_process(NEW, log, 0.5, *QUEUED),
+        queue_process(NEW, log, 0.5),
+        queue_process(NEW, log, 0.5),
+    ):
+        await _all_ended(engines[0], len(QUEUED))
+
+    assert list(_runs(log).values()) == [["start", "end"]] * len(QUEUED)
+
+
+async def test_a_killed_process_s_running_and_queued_jobs_all_finish_after_a_restart(
+    engines: tuple[AsyncEngine, AsyncEngine], tmp_path: Path
+) -> None:
+    before, after = tmp_path / "before.log", tmp_path / "after.log"
+    async with queue_process(NEW, before, 30, *QUEUED) as process:
+        await _two_start(before)
+        process.kill()
+        await process.wait()
+
+    async with queue_process(NEW, after, 0.2):
+        await _all_ended(engines[0], len(QUEUED))
+
+    assert list(_runs(after).values()) == [["start", "end"]] * len(QUEUED)
+
+
+async def test_a_rolling_start_beside_an_older_release_runs_no_job_twice(
+    engines: tuple[AsyncEngine, AsyncEngine], tmp_path: Path
+) -> None:
+    """Upgrading asks for every process to stop first; starting early must still do no harm."""
+    log = tmp_path / "jobs.log"
+    async with queue_process(OLD, log, 0.5, *QUEUED), queue_process(NEW, log, 0.5):
+        await _all_ended(engines[0], len(QUEUED))
+
+    assert list(_runs(log).values()) == [["start", "end"]] * len(QUEUED)
 
 
 async def test_an_import_killed_halfway_resumes_in_the_next_process(tmp_path: Path) -> None:
@@ -545,6 +668,11 @@ class _Slots:
             return
         async with self.slots.orphaned(executor_ids) as dead:
             yield dead
+
+    @asynccontextmanager
+    async def recovering(self, version: str) -> AsyncGenerator[None]:
+        del version
+        yield  # as above: no connection during an outage
 
 
 def _starting_worker(stopped: list[str], slots: _Slots, now: list[float]) -> DbosJobWorker:

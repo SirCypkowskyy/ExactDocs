@@ -494,6 +494,9 @@ async def test_after_a_lost_slot_threads_still_run_and_the_worker_stops_cleanly(
         ) -> AbstractAsyncContextManager[Collection[str]]:
             raise NotImplementedError
 
+        def recovering(self, version: str) -> AbstractAsyncContextManager[None]:
+            raise NotImplementedError
+
     stopped: list[str] = []
     module = module_of(InMemoryJobRepository(), {})
     worker = replace(worker_of(module, tmp_path), on_slot_lost=lambda: stopped.append("stop"))

@@ -118,14 +118,18 @@ release:
 
 - Every unfinished job of the previous release starts over from its first step, whatever its kind
   (`import`, `refresh`, `reprocess`, `rechunk`, `retag`, `embed`, `collect`, `push`). That covers a
-  job stopped halfway and one still queued behind it: their workflows are deleted, then
-  `RecoverJobs` runs the hook and queues the job again. A rollback to the older release does the
-  same in the other direction.
+  job stopped halfway and one still queued behind it. The workflow of a job that had started is
+  deleted, then `RecoverJobs` runs the hook and queues the job again. On PostgreSQL a workflow no
+  process had taken from the queue has no steps, so it is only given the new version. A rollback to
+  the older release does the same in the other direction, except to 0.15.0 or older on PostgreSQL,
+  which leaves the jobs still in the queue there: cancel them and add the versions again.
 - Finished jobs and served versions are untouched. An `embed` job plans only the chunks still
   missing their vectors, so a restarted one does not embed again what it already stored.
 - A running process never takes a workflow another version queued (DBOS dequeues only its own
   version's, and handing the job over again keeps the queued workflow). On PostgreSQL such a job
-  waits for a process of its own release, or for this release's next start.
+  waits for a process of its own release, or for this release's next start. Whichever takes it
+  first runs it, once: the change of version and DBOS's dequeue lock the same row.
+- Processes of the new release that start together recover one after the other.
 - Nothing needs doing by hand. To lose no work, let the queue drain (no job `queued` or `running`)
   before stopping the older release.
 - The release notes say so under *Upgrading* ([template](../../releasing/release-notes.md)).

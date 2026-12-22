@@ -15,7 +15,7 @@ from collections.abc import AsyncGenerator, Collection
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 
-from sqlalchemy import NullPool, column, literal, select, table, text
+from sqlalchemy import NullPool, Update, column, literal, select, table, text, update
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
@@ -23,6 +23,7 @@ from exactdocs.bootstrap.constants import (
     EXECUTOR_LOCKS,
     EXECUTOR_PREFIX,
     MAX_EXECUTORS,
+    RECOVERY_LOCK,
     SLOT_KEEPALIVES,
 )
 from exactdocs.bootstrap.errors import StartupError
@@ -31,6 +32,7 @@ from exactdocs.ingestion.adapters.driving.dbos_worker import SlotState
 log = logging.getLogger(__name__)
 
 _try_lock = text("SELECT pg_try_advisory_lock(:space, :slot)")
+_lock = text("SELECT pg_advisory_lock(:space, :slot)")
 _unlock = text("SELECT pg_advisory_unlock(:space, :slot)")
 _holds = text(
     "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND classid = :space"
@@ -201,6 +203,59 @@ class PostgresExecutorSlots:
                 for slot in held:
                     await connection.execute(_unlock, {"space": EXECUTOR_LOCKS, "slot": slot})
                 await connection.commit()
+
+    @asynccontextmanager
+    async def recovering(self, version: str) -> AsyncGenerator[None]:
+        """Hold the lock of the job recovery at start, and take over what other versions queued.
+
+        DBOS gives a workflow its executor when a process takes it from the queue, and a process
+        takes only its own version's, so one of another version without an executor would wait
+        for ever once that version is gone (#1082). It has no steps yet: only its version
+        changes. The row's lock orders this and a live process that is taking the same workflow.
+
+        Args:
+            version: The version to give them.
+
+        Yields:
+            Nothing, while the lock is held.
+        """
+        key = {"space": EXECUTOR_LOCKS, "slot": RECOVERY_LOCK}
+        async with self.engine.connect() as connection:
+            await connection.execute(_lock, key)
+            await connection.commit()  # the lock is the session's: no transaction stays open
+            try:
+                await connection.execute(self._take_queued(version))
+                await connection.commit()
+                yield
+            finally:
+                await connection.execute(_unlock, key)
+                await connection.commit()
+
+    def _take_queued(self, version: str) -> Update:
+        """Return the statement that gives queued workflows without an executor this version.
+
+        Args:
+            version: The version to give them.
+
+        Returns:
+            The update of DBOS's table.
+        """
+        queued = table(
+            "workflow_status",
+            column("application_version"),
+            column("executor_id"),
+            column("status"),
+            schema=self.schema,
+        )
+        return (
+            update(queued)
+            .where(
+                queued.c.status == "ENQUEUED",
+                queued.c.executor_id.is_(None),
+                queued.c.application_version != version,
+            )
+            .values(application_version=version)
+        )
 
     async def _left_work(self, executor_id: str) -> bool:
         """Tell whether the executor has pending workflows (``False`` before DBOS's tables exist).

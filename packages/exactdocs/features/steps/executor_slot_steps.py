@@ -57,6 +57,11 @@ class DyingSlot:
         del executor_ids
         yield []
 
+    @asynccontextmanager
+    async def recovering(self, version: str) -> AsyncGenerator[None]:
+        del version
+        yield
+
 
 async def _nothing(*_: object, **__: object) -> None:
     return None
@@ -172,6 +177,11 @@ class TakenSlot:
     async def orphaned(self, executor_ids: Collection[str]) -> AsyncGenerator[Collection[str]]:
         del executor_ids
         yield []
+
+    @asynccontextmanager
+    async def recovering(self, version: str) -> AsyncGenerator[None]:
+        del version
+        yield
 
 
 # The job keeps going this long once cancelled: past the halt, and past the newcomer's wait.
@@ -323,6 +333,11 @@ class RetakenSlot:
     async def orphaned(self, executor_ids: Collection[str]) -> AsyncGenerator[Collection[str]]:
         del executor_ids
         yield []
+
+    @asynccontextmanager
+    async def recovering(self, version: str) -> AsyncGenerator[None]:
+        del version
+        yield
 
 
 class _LostAt(logging.Handler):
