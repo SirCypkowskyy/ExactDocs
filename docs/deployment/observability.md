@@ -19,8 +19,10 @@
 ## What leaves the server
 
 ExactDocs makes no outbound connections you did not configure: only your git hosts, your model
-endpoints and, if you turn it on, your trace collector; through your proxy when you set one. There are no analytics and no update
-checks. The Prometheus endpoint, if you turn it on, waits to be scraped and sends nothing.
+endpoints and what you turn on, such as an identity provider, an external index backend or your
+trace collector; through your proxy when you set one. There are no analytics. The daily
+[release check](upgrading.md#hearing-about-a-new-release), which asks PyPI for the latest version,
+is off by default. The Prometheus endpoint, if you turn it on, waits to be scraped and sends nothing.
 
 A test checks this:
 [`test_no_outbound.py`](https://github.com/SirCypkowskyy/ExactDocs/blob/develop/packages/exactdocs/tests/bootstrap/test_no_outbound.py).

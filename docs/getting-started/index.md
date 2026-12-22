@@ -41,7 +41,7 @@ Then open <http://localhost:3000>.
 What `uvx exactdocs serve` needs:
 
 - `git` on your `PATH`: it refuses to start without it, because imports run `git`.
-- Python 3.14, which `uv` fetches it if it is missing.
+- Python 3.14, which `uv` fetches if it is missing.
 - SQLite 3.35 or newer. uv's Python and the Docker image both have it, and ExactDocs refuses to
   start on an older one.
 
