@@ -368,7 +368,9 @@ describe("choosing what reranks", () => {
 
     const choice = ai.getByLabelText("Rerank with");
     expect(choice).toHaveAccessibleDescription(/off by default.*Jina.*LLM judge.*spend limits/);
-    expect(ai.getByLabelText("Reranker profile")).toHaveAccessibleDescription(/MiniLM.*modernbert/);
+    expect(ai.getByLabelText("Reranker profile")).toHaveAccessibleDescription(
+      /modernbert.*small CPU, leave reranking off/,
+    );
     expect(
       within(choice)
         .getAllByRole("option")

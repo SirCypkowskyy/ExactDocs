@@ -47,6 +47,9 @@ RESULTS: Final[Path] = Path(__file__).parents[1] / "results"
 PAGES: Final[Path] = Path(__file__).parents[4] / "docs" / "benchmark"
 HISTORY: Final[Path] = RESULTS / "history.json"
 """Every recorded run, one row per result (``bench_history``)."""
+FAILURES_RUN: Final[str] = "retrieval-failures.json"
+"""The run ``failures.yaml`` reads (#732): BM25 at ``default`` of 26 and 27 November 2026, kept when
+#1055 recorded ``retrieval.json`` again."""
 GRID_RESULTS: Final[str] = "retrieval-grid-rank1.json"
 """The recorded run of the grid's rank-1 cells (#575), in ``RESULTS``."""
 GRID_GROUPED: Final[str] = "retrieval-grid-grouped.json"
@@ -180,19 +183,19 @@ def retrieval_blocks(report: RetrievalBenchReport) -> dict[str, str]:
 
 
 def failures_block_of(report: RetrievalBenchReport) -> str:
-    """Why the recorded run's default search did not put an answer first (``failures.yaml``).
+    """Why the default search did not put an answer first in the run read (``failures.yaml``).
 
     Args:
-        report: The recorded retrieval run.
+        report: The run read (``FAILURES_RUN``).
 
     Returns:
-        The Markdown; a note when the reading is of another run than the recorded one.
+        The Markdown; a note when the reading is of another golden set than the run.
     """
     failures = load_failures()
     if failures.run.get("golden") != report.golden:
         return (
             f"The reading in `{FAILURES_FILE.name}` is of the golden set "
-            f"`{failures.run.get('golden')}`; the recorded run is of `{report.golden}`. "
+            f"`{failures.run.get('golden')}`; the run is of `{report.golden}`. "
             "Read the failures again."
         )
     result = next(
@@ -364,6 +367,9 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
     retrieval = RetrievalBenchReport.model_validate_json(
         (results / "retrieval.json").read_text("utf-8")
     )
+    failures_run = RetrievalBenchReport.model_validate_json(
+        (results / FAILURES_RUN).read_text("utf-8")
+    )
     agent = BenchReport.model_validate_json((results / "agent.json").read_text("utf-8"))
     path = results / "grounded-docs.json"
     competitors: dict[str, str] = {}
@@ -414,7 +420,7 @@ def blocks(results: Path = RESULTS, rows: list[bench_history.Row] | None = None)
     rows = history(results) if rows is None else rows
     return {
         "golden": golden_block(),
-        "retrieval-failures": failures_block_of(retrieval),
+        "retrieval-failures": failures_block_of(failures_run),
         "golden-review": review_block(load_review()),
         **(
             {"golden-review-added": review_block(load_review(REVIEW_ADDED_FILE))}
