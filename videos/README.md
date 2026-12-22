@@ -32,7 +32,7 @@ To see a scene while you work on it, run `pnpm install` and `pnpm studio`. This 
 part of a video, silent where a line has no audio yet:
 
 ```bash
-pnpm render setup out/draft.mp4 --frames=495-1319
+pnpm render setup out/draft.mp4 --frames=510-1334
 ```
 
 ## Record
@@ -49,10 +49,17 @@ pnpm render setup out/draft.mp4 --frames=495-1319
 - Scenes 1 and 2 of `setup` need Docker. The screen shows the README's command, but the shell's
   `docker` is a function that runs the same image under a name of its own, on a free port of
   127.0.0.1. The recorder removes that container and its volume, and the run fails if it can't.
-- `connect-agent` needs a free port 3000. Its scenes 4 to 10 are a real Claude Code session on the
-  account of whoever records and use some of its limits, so they run only with `RECORD_AGENT=1`.
-  The session runs in a temporary folder with the `.mcp.json` of scene 1, and the folder is deleted
-  after the run. Claude Code keeps an entry for it in its own settings.
+- `connect-agent` needs a free port 3000. Its scenes 4 to 10 show a real Claude Code session, on the
+  account of whoever records and at the cost of some of its limits. With `RECORD_AGENT=1` the
+  session runs first, in a temporary folder with the `.mcp.json` of scene 1, and everything it
+  writes to the terminal is stored with its times in `public/recordings/agent-session.json`. The
+  scenes then replay that file, and later runs do so without a new session.
+- The replay cuts and stretches the waiting time to fit the scenes. The text is never changed, and
+  scene 8 checks that the answer has the files, tags and commits the callouts talk about.
+- The session gets none of its owner's settings, memory, plugins or other MCP servers. The frames
+  leave out Claude Code's header, which names the plan, and a session that shows the account's email
+  address or IDs isn't kept. The file is not for sharing: it does have the header. Claude Code keeps
+  a project entry in `~/.claude.json` and a transcript for each session's folder.
 
 ## Voice
 
@@ -64,7 +71,7 @@ ELEVENLABS_API_KEY=... pnpm voice
 ```
 
 It sends only the lines whose text or voice settings changed, and lists the files that are too long
-for their scene. `just videos` raises all of them by the same 9 dB, limits the peaks, and stops if
+for their scene. `just videos` raises all of them by the same 6.5 dB, limits the peaks, and stops if
 the result clips. This step needs `ffmpeg`.
 
 ## Publish

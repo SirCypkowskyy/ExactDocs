@@ -12,6 +12,7 @@ const DEMO = [
   "git.example.com",
   "lena@example.com",
   "recall@5",
+  "/acme/store@v2.2.0",
 ];
 // The start of a name and its end: "git.example.com." may end a sentence, "….com.org" may not.
 const START = String.raw`(?<![\p{L}\p{N}_.@-])`;
@@ -33,7 +34,7 @@ const PATTERNS: [string, RegExp][] = [
   ["a web address", /:\/\/[^\s/]/],
   ["a host", /[\p{L}\p{N}-]\.(com|org|net|io|dev|app|ai|eu|pl|local|lan|internal|intranet|corp|home)(?![\p{L}\p{N}_-])/iu],
   ["an IP address", /(?<![\d.])\d{1,3}(\.\d{1,3}){3}(?![\d.])/],
-  ["the agent's account", /\bClaude\s*(Max|Pro|Team|Enterprise)\b/],
+  ["the agent's account", /\bClaude\s*(Max|Pro|Ultra|Team|Enterprise)\b/],
 ];
 
 // Upper case, lower case and digits in one long word; a commit or a container has no upper case.

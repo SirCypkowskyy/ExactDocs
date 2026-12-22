@@ -99,6 +99,14 @@ test("a callout goes below its target, above it, or off it", () => {
   assert.equal(place(viewOf(), { ...box, y: 300 }, "above").side, "above");
   assert.equal(place(viewOf(), { ...box, y: 300 }, "left").x < 800, true);
   assert.equal(place(viewOf(), { x: 0, y: 0, width: 1440, height: 810 }).side, "none");
+  assert.ok(place(viewOf(), { ...box, x: 0, y: 300, width: 1440 }, "right").x + 520 <= 1880);
+  assert.ok(place(viewOf(), { ...box, x: 0, y: 300 }, "left").x - 520 >= 40);
+  for (const x of [0, 200, 700, 1200, 1380]) {
+    const at = place(viewOf(), { x, y: 100, width: 60, height: 20 });
+    for (const width of [300, 760]) {
+      assert.ok(at.x - at.along * width >= 40 && at.x + (1 - at.along) * width <= 1880);
+    }
+  }
 });
 
 test("only new and changed lines are spoken, and a long one is reported", async (t) => {
@@ -181,6 +189,7 @@ test("the frame check finds what must not be on screen", () => {
     "lena@example.com, http://git.example.com/acme/payments.git",
     "Repository address\nhttp://git.exam\nCheck",
     "http://localhost:3000, canada, maya",
+    "queued /acme/store@v2.2.0 (279476d)",
     "It is on git.example.com. docs/guide/install.md in v1.4.0 at fc5c414",
   ]) {
     assert.ok(!seen(text), text);

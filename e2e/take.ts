@@ -164,19 +164,26 @@ export class Take {
   }
 
   /** Shows what happens until `done` is on the page, fitted into `seconds` of the video. */
-  async follow(done: Locator, seconds: number) {
-    const started = Date.now();
+  follow = (done: Locator, seconds: number) =>
+    this.fitted(seconds, async (picture) => {
+      const started = Date.now();
+      const taken = () => (Date.now() - started) / 1000;
+      do await picture(taken());
+      while (!(await done.isVisible()) && taken() < 180);
+      await done.waitFor({ timeout: 1000 });
+      await picture(taken());
+      return taken();
+    });
+
+  /** Fits what `act` shows into `seconds` of the video. It says when each picture was, in seconds
+   * since it started, and returns how long it took. */
+  async fitted(seconds: number, act: (picture: (at: number) => Promise<void>) => Promise<number>) {
     const first = this.recording.pictures.length;
-    const from = this.at;
-    do await this.picture((Date.now() - started) / 1000);
-    while (!(await done.isVisible()) && Date.now() - started < 180_000);
-    await done.waitFor({ timeout: 1000 });
-    await this.picture((Date.now() - started) / 1000);
-    const taken = (Date.now() - started) / 1000;
+    const taken = await act(this.picture);
     for (const picture of this.recording.pictures.slice(first)) {
-      picture.at = from + (picture.at * seconds) / taken;
+      picture.at = this.at + (picture.at * seconds) / (taken || 1);
     }
-    this.at = from + seconds;
+    this.at += seconds;
   }
 
   /** Frames `targets` from now on; without any, the whole page. */

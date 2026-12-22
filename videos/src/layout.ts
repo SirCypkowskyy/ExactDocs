@@ -10,7 +10,10 @@ const MARGIN = 40; // CSS pixels kept around what the camera frames
 /** Kept free of callouts: a player draws its captions there. */
 const CAPTIONS = 150;
 const GAP = 34; // from the target to the callout, room for its tail
-const CALLOUT = { width: 760, height: 190 }; // the most a callout takes: 12 words on two lines
+export const CALLOUT = { width: 760, height: 190 }; // the most a callout takes: 12 words on two lines
+
+/** The most it takes beside its target, over the end of a target as wide as the page. */
+export const BESIDE = 520;
 
 /** The page point in the middle of the frame, and the zoom. */
 export interface View {
@@ -51,30 +54,33 @@ export const project = (view: View, x: number, y: number) => ({
 });
 
 export interface Placement {
-  /** The middle of the callout's edge that faces the target; without a tail, of its lower edge. */
+  /** A point on the callout's edge that faces the target; without a tail, on its lower edge. */
   x: number;
   y: number;
   side: "below" | "above" | "left" | "right" | "none";
-  /** The tail's distance from the middle of that edge. */
-  tail: number;
+  /** How far along the callout's width that point is, 0 to 1: the callout may be narrower than
+   * `CALLOUT`, and its tail stays on it. */
+  along: number;
 }
 
 /** On `side` if given, else below the target, above it, or over the page without a tail. */
 export function place(view: View, target?: Box, side?: Recording["side"]): Placement {
   const low = FRAME.height - CAPTIONS;
-  const free: Placement = { x: FRAME.width / 2, y: low, side: "none", tail: 0 };
+  const free: Placement = { x: FRAME.width / 2, y: low, side: "none", along: 0.5 };
   if (!target) return free;
   const from = project(view, target.x, target.y);
   const to = project(view, target.x + target.width, target.y + target.height);
   if (side === "left" || side === "right") {
     const y = clamp((from.y + to.y) / 2, 40 + CALLOUT.height / 2, low - CALLOUT.height / 2);
-    return { x: side === "left" ? from.x - GAP : to.x + GAP, y, side, tail: 0 };
+    const x = side === "left" ? Math.max(from.x - GAP, 40 + BESIDE) : Math.min(to.x + GAP, FRAME.width - 40 - BESIDE);
+    return { x, y, side, along: 0.5 };
   }
-  const middle = clamp((from.x + to.x) / 2, 60, FRAME.width - 60);
+  const x = clamp((from.x + to.x) / 2, 100, FRAME.width - 100);
+  const [left, right] = [x - 40, FRAME.width - 40 - x]; // the room on both sides
   const half = CALLOUT.width / 2;
-  const x = clamp(middle, half + 40, FRAME.width - half - 40);
-  const tail = clamp(middle - x, 60 - half, half - 60);
-  if (side !== "above" && to.y + GAP + CALLOUT.height <= low) return { x, y: to.y + GAP, side: "below", tail };
-  if (from.y - GAP - CALLOUT.height >= 40) return { x, y: from.y - GAP, side: "above", tail };
+  const along = left < half ? left / CALLOUT.width : right < half ? 1 - right / CALLOUT.width : 0.5;
+  const below = to.y + GAP + CALLOUT.height <= low;
+  if (side !== "above" && below) return { x, y: to.y + GAP, side: "below", along };
+  if (from.y - GAP - CALLOUT.height >= 40) return { x, y: from.y - GAP, side: "above", along };
   return free;
 }

@@ -9,7 +9,7 @@ import {
   useCurrentFrame,
   useVideoConfig,
 } from "remotion";
-import { between, FRAME, place, project, type View, viewOf } from "./layout.ts";
+import { BESIDE, between, CALLOUT, FRAME, place, project, type View, viewOf } from "./layout.ts";
 import { PAGE, type Recording } from "./recording.ts";
 import { calloutSeconds, type Scene, sceneStart, type VideoData } from "./scenes.ts";
 
@@ -100,32 +100,33 @@ function Pointer({ tracks, time, view }: { tracks: Track[]; time: number; view: 
   );
 }
 
-/** Where the callout's box sits around its placement point, and its tail on the box. */
+/** How far the callout's box is moved up from its placement point, and its tail on the box. */
 const SIDES = {
-  below: { box: "-50% 0", tail: { top: -13, left: "50%" } },
-  above: { box: "-50% -100%", tail: { bottom: -13, left: "50%" } },
-  left: { box: "-100% -50%", tail: { right: -13, top: "50%" } },
-  right: { box: "0 -50%", tail: { left: -13, top: "50%" } },
-  none: { box: "-50% -100%", tail: undefined },
+  below: { box: "0", tail: { top: -13 } },
+  above: { box: "-100%", tail: { bottom: -13 } },
+  left: { box: "-50%", tail: { right: -13, top: "50%" } },
+  right: { box: "-50%", tail: { left: -13, top: "50%" } },
+  none: { box: "-100%", tail: undefined },
 };
 
 function Callout({ scene, view, recording }: { scene: Scene; view: View; recording?: Recording }) {
   const { fps } = useVideoConfig();
   const time = useCurrentFrame() / fps;
   const length = calloutSeconds(scene.callout);
-  const { x, y, side, tail } = place(view, recording?.target, recording?.side);
+  const { x, y, side, along } = place(view, recording?.target, recording?.side);
   const shown = Math.min(ease(time, 0, 0.25), 1 - ease(time, length - 0.2, length));
   const [background, color] = scene.label ? [LAMP, INK] : [INK, "white"];
   const beside = side === "left" || side === "right";
+  const across = side === "left" ? 100 : side === "right" ? 0 : along * 100;
   return (
     <div
       style={{
         position: "absolute",
         left: x,
         top: y,
-        translate: SIDES[side].box,
+        translate: `${-across}% ${SIDES[side].box}`,
         width: "max-content",
-        maxWidth: beside ? 520 : 760,
+        maxWidth: beside ? BESIDE : CALLOUT.width,
         opacity: shown,
         padding: "26px 36px",
         borderRadius: scene.label ? 10 : 26,
@@ -142,8 +143,9 @@ function Callout({ scene, view, recording }: { scene: Scene; view: View; recordi
         <div
           style={{
             position: "absolute",
+            ...(!beside && { left: `clamp(50px, ${across}%, 100% - 50px)` }), // off the round corners
             ...SIDES[side].tail,
-            translate: beside ? "0 -50%" : `calc(${tail}px - 50%) 0`,
+            translate: beside ? "0 -50%" : "-50% 0",
             width: 30,
             height: 30,
             rotate: "45deg",

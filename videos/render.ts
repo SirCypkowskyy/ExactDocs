@@ -6,9 +6,9 @@ import type { Recording } from "./src/recording.ts";
 import { audioSeconds, captions, PAUSE, videos, voice, voiceStart } from "./src/scenes.ts";
 import { lineOf } from "./voice.ts";
 
-// The voice files are near -25 LUFS, and the web expects about -16: one gain for all of them, and
-// a limiter for the few peaks it would lift over full scale (it leaves the rest as it is).
-const LOUDNESS = "volume=9dB,alimiter=limit=0.84:level=false";
+// The voice track is near -22.5 LUFS in stereo, and the web expects about -16: one gain for all
+// videos, and a limiter for the few peaks it would lift over full scale (it leaves the rest as is).
+const LOUDNESS = "volume=6.5dB,alimiter=limit=0.84:level=false";
 const EARLY = 0.5; // seconds a line may start before what it is about shows
 const MAX_PEAK = -1; // dBTP
 

@@ -1,12 +1,14 @@
 // The scenes of the walkthrough videos, in the order of videos/scenes.json, which has their
 // callouts and lengths. A test records the scenes in its title; take.ts says how.
 import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, resolve } from "node:path";
-import { expect, type Locator, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { signIn } from "./helpers";
 import { env, stableContext } from "./stable";
 import { Take } from "./take";
-import { Terminal } from "./terminal";
+import { Replay, type Session, Terminal } from "./terminal";
 
 const USER = env("SHOTS_USER");
 const PASSWORD = env("SHOTS_PASSWORD");
@@ -48,7 +50,7 @@ test("setup 1-2: docker run", async ({ page }) => {
       await take.point(terminal.line("docker run"));
     });
     await take.scene(2, async () => {
-      const volume = await terminal.part("-v exactdocs-data:/data");
+      const volume = await terminal.part(/-v exactdocs-data:\/data/);
       await take.zoom(volume);
       take.wait(0.8);
       await take.point(volume);
@@ -88,14 +90,14 @@ test("setup 3-6: the first visit", async ({ page }) => {
     await take.settle();
     take.say();
     const account = page.getByRole("button", { name: "Account: maya" });
-    await take.zoom(account);
+    await take.zoom(); // the line is about the empty list, the callout about the account
     take.wait(0.8);
     await take.point(account);
   });
   await take.scene(6, async () => {
     await take.zoom(page.getByText("No libraries yet"), add);
     await take.move(add);
-    await take.point(add);
+    await take.point(add, "right");
   });
 });
 
@@ -108,7 +110,7 @@ test("add-library 1-10: a library and its versions", async ({ page }) => {
     take.pointerAt(1000, 600);
     await take.zoom(page.getByText("No libraries yet"), add);
     await take.move(add);
-    await take.point(add);
+    await take.point(add, "right");
   });
   await take.scene(2, async () => {
     await take.click(add);
@@ -192,7 +194,7 @@ test("add-library 1-10: a library and its versions", async ({ page }) => {
     take.say();
     await take.zoom(versions.getByRole("columnheader", { name: "Version" }), added);
     take.wait(0.8);
-    await take.point(added);
+    await take.point(added, "left");
   });
   await page.goto("/libraries/acme/payments");
   const change = page.getByRole("button", { name: /Change version/ });
@@ -270,7 +272,7 @@ test("read-search 1-7: the reader, search and the playground", async ({ page }) 
     const compare = page.getByRole("checkbox", { name: "Compare two modes side by side" });
     await take.click(compare);
     await take.choose(page.getByLabel("Compare with", { exact: true }), "bm25");
-    await take.point(compare);
+    await take.point(page.getByText("Compare two modes side by side"), "right");
   });
   await take.scene(7, async () => {
     await take.click(page.getByRole("button", { name: "Search", exact: true }));
@@ -323,61 +325,102 @@ test("connect-agent 3: the token on the Account page", async ({ page }) => {
   });
 });
 
-// Needs Claude Code signed in on this machine, and spends its owner's usage: off unless asked for.
-// Uses the .mcp.json that scene 1 wrote.
-test("connect-agent 4-10: the agent's session", async ({ page }) => {
-  test.skip(!process.env.RECORD_AGENT, "RECORD_AGENT is not set (videos/README.md)");
-  const tools = ["resolve-library-id", "query-docs", "read_chunk", "add_docs", "import_status"];
-  const allowed = tools.map((tool) => `mcp__exactdocs__${tool}`).join(",");
-  const take = new Take(page, "connect-agent");
-  const terminal = await Terminal.open(take, SHOP);
-  const command = `clear; IS_DEMO=1 claude --no-chrome --verbose --tools "" --setting-sources project --strict-mcp-config --mcp-config .mcp.json --allowedTools ${allowed}`;
-  await terminal.type(`${command}\r`, { hidden: true });
-  const prompt = terminal.line(/^[>❯]/);
-  await prompt.waitFor({ timeout: 60_000 });
-  const trust = terminal.line("trust this folder"); // it is new, and holds only our .mcp.json
-  if (await trust.isVisible()) {
-    await terminal.type("\r", { hidden: true });
-    await trust.waitFor({ state: "hidden" });
-    await prompt.waitFor();
-  }
-  const session = page.locator(".xterm-rows > div");
-  await take.scene(4, async () => {
-    // Below the header, which names the plan and the folder.
-    await take.zoom(prompt, session.last());
-    await terminal.type(
-      "How do I start the Acme Payments sandbox with Docker in v1.3.0, and in v1.4.0? Give the file and commit for each.",
-      { key: 0.045 },
-    );
-    await take.point(prompt);
-    await terminal.enter();
-  });
-  // The question and the tools' results name the versions too. The answer is there when the agent
-  // has stopped writing, and has the last line with the image's tag.
-  const answer = page.locator("body[data-idle]").locator(terminal.line("acme/payments:1.4"));
-  const steps: [number, Locator, number][] = [
-    [5, terminal.line("Resolve library ID"), 1.2],
-    [6, terminal.line("Query documentation"), 2.3],
-    [7, terminal.line("Read one chunk"), 2],
-    [8, answer, 2.5],
+const HEADER = 4; // rows of Claude Code's header, which names the plan and the folder
+const SESSION = "../videos/public/recordings/agent-session.json";
+
+/** Asks a real Claude Code both questions, with nothing of its owner's setup but the login. */
+async function ask(take: Take): Promise<Session> {
+  const tools = (names: string) => names.split(" ").map((name) => `mcp__exactdocs__${name}`).join();
+  const allowed = tools("resolve-library-id query-docs read_chunk add_docs import_status");
+  const others = tools(
+    "list_libraries list_articles article_outline read_article search_docs search_all_docs view_article view_search",
+  );
+  const quiet = [
+    "IS_DEMO=1",
+    "CLAUDE_CODE_DISABLE_ALTERNATE_SCREEN=1",
+    "CLAUDE_CODE_DISABLE_AUTO_MEMORY=1",
+    "CLAUDE_CODE_DISABLE_CLAUDE_MDS=1",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1",
+    "CLAUDE_CODE_DISABLE_TERMINAL_TITLE=1",
+    "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION=false",
   ];
-  for (const [scene, shown, seconds] of steps) {
-    await take.scene(scene, async () => {
-      await take.follow(shown, seconds);
-      take.say();
-      await take.point(shown);
-    });
+  const settings = `'{"theme": "light", "spinnerTipsEnabled": false}'`;
+  const terminal = await Terminal.open(take, SHOP, `export ${quiet.join(" ")}`, HEADER);
+  await terminal.say(
+    `clear; claude --model claude-opus-5-6 --permission-mode manual --no-chrome --verbose --tools "" --disable-slash-commands --setting-sources project --settings ${settings} --strict-mcp-config --mcp-config .mcp.json --allowedTools ${allowed} --disallowedTools ${others}\r`,
+  );
+  if (await terminal.line("trust this folder").count()) {
+    await terminal.say("\x1b[B"); // it is new, and has only our .mcp.json
+    await terminal.line(/❯ Yes, I trust/).waitFor({ state: "attached" });
+    await terminal.say("\r");
   }
+  for (const question of [
+    "How do I start the Acme Payments sandbox with Docker in v1.3.0, and in v1.4.0? Give the file and commit for each.",
+    "Add v2.2.0 of /acme/store and tell me when it is imported.",
+  ]) {
+    terminal.next();
+    await terminal.say(question, 0.045);
+    terminal.next();
+    await terminal.say("\r");
+  }
+  const config = JSON.parse(readFileSync(`${homedir()}/.claude.json`, "utf-8"));
+  const text = (await terminal.text()).replace(/\s/g, "").toLowerCase();
+  const account = Object.values(config.oauthAccount ?? {}).filter((v) => typeof v === "string");
+  if (account.some((v) => v.length > 7 && text.includes(v.replace(/\s/g, "").toLowerCase()))) {
+    throw new Error("the session shows something of the account it ran on");
+  }
+  Terminal.closeAll();
+  return terminal.session;
+}
+
+// The session runs first, and the scenes replay it. It needs Claude Code signed in on this machine
+// and spends its owner's usage, so it runs only when asked for. Uses the .mcp.json of scene 1.
+test("connect-agent 4-10: the agent's session", async ({ page }) => {
+  const take = new Take(page, "connect-agent");
+  if (process.env.RECORD_AGENT) writeFileSync(SESSION, JSON.stringify(await ask(take)));
+  test.skip(!existsSync(SESSION), "there is no session: set RECORD_AGENT=1 (videos/README.md)");
+  const session = await Replay.open(take, JSON.parse(readFileSync(SESSION, "utf-8")), HEADER);
+  await take.scene(4, async () => {
+    await session.play(5.3);
+    await take.point(session.line(/^❯\sHow do I/));
+  });
+  await take.scene(5, async () => {
+    await session.play(1.2, /Versions: /);
+    take.say();
+    await take.point(await session.part(/library ID: \/acme\/payments/), "right");
+  });
+  await take.scene(6, async () => {
+    await session.play(2.3, /payments\/v1\.4\.0"/);
+    take.say();
+    await take.point(session.line('payments/v1.4.0"'));
+  });
+  await take.scene(7, async () => {
+    await session.play(1.5, /"commit_sha"/);
+    await session.scrollTo('"commit_sha"', 7); // the result is longer than the screen
+    take.say();
+    await take.point(await session.part(/"commit_sha": \S+/), "right");
+  });
+  await take.scene(8, async () => {
+    await session.play(2);
+    const text = await session.text();
+    const commits = [...text.matchAll(/"commit_sha":\s*"(\w{7})/g)].map(([, commit]) => commit);
+    const answer = text.slice(text.lastIndexOf("\n⏺"));
+    const facts = ["payments:1.3", "payments:1.4", "guide/setup.md", "guide/install.md"];
+    expect(new Set(commits).size).toBe(2);
+    for (const fact of [...facts, ...commits]) expect(answer).toContain(fact);
+    await session.scrollTo("⏺");
+    take.say();
+    await take.point(await session.part(/Commit: \w+/), "right");
+  });
   await take.scene(9, async () => {
-    await terminal.type("Add v2.2.0 of /acme/store and tell me when it is imported.");
-    await terminal.enter();
-    await take.follow(terminal.line("queued"), 2);
-    await take.point(terminal.line("queued"));
+    await session.play(2.9);
+    await session.play(2.2, /queued/);
+    await take.point(session.line("queued"));
   });
   await take.scene(10, async () => {
-    await take.follow(terminal.line("succeeded"), 3.5);
+    await session.play(3.5);
     take.say();
-    await take.point(terminal.line("succeeded"));
+    await take.point(session.line("succeeded:"), "above");
   });
 });
 
