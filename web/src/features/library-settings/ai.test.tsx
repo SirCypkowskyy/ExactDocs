@@ -367,15 +367,13 @@ describe("choosing what reranks", () => {
     expect(ai.getByText("The reranker reorders the best 32")).toBeInTheDocument();
 
     const choice = ai.getByLabelText("Rerank with");
+    expect(choice).toHaveAccessibleDescription(/off by default.*Jina.*LLM judge/);
+    expect(ai.getByLabelText("Reranker profile")).toHaveAccessibleDescription(/MiniLM.*modernbert/);
     expect(
       within(choice)
         .getAllByRole("option")
         .map((o) => o.textContent),
-    ).toEqual([
-      "The instance's choice (Cross-encoder (cheaper))",
-      "Cross-encoder (cheaper)",
-      "LLM judge",
-    ]);
+    ).toEqual(["The instance's choice (Cross-encoder)", "Cross-encoder", "LLM judge"]);
     await userEvent.selectOptions(choice, "judge");
     await userEvent.click(ai.getByRole("button", { name: "Save AI settings" }));
 

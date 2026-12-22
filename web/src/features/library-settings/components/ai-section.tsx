@@ -503,6 +503,7 @@ function RoleOverride({
       <SelectField
         id={`ai-${role}-profile`}
         label={t.profile(label)}
+        hint={role === "reranker" ? t.rerankerProfileHint : undefined}
         value={value.profile}
         // Until the profiles are read only the stored one is offered, never marked missing.
         disabled={providers === undefined}

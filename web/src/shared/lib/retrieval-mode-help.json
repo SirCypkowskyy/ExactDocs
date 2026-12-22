@@ -11,7 +11,7 @@
         "does": "Full-text search. Identifiers are indexed whole and by their parts.",
         "helps": "Exact names, error messages, flags and quoted phrases.",
         "costs": "No model call and no money. The benchmark measured a p95 of 120 ms on two vCPUs.",
-        "benchmark": "The recommended default: 91.4% recall@5 on the golden set, with no models."
+        "benchmark": "Start with BM25 alone (91.4% recall@5). Reranking is off by default because it slows searches even though it puts the answer first more often."
       },
       "vector": {
         "name": "Vector",
@@ -48,7 +48,7 @@
         "does": "Wyszukiwanie pełnotekstowe. Identyfikatory są indeksowane w całości i po częściach.",
         "helps": "Dokładne nazwy, komunikaty błędów, flagi i frazy w cudzysłowie.",
         "costs": "Bez wywołań modelu i bez kosztów. W benchmarku p95 wyniósł 120 ms na dwóch vCPU.",
-        "benchmark": "Zalecany tryb domyślny: 91,4% recall@5 na zbiorze wzorcowym, bez żadnych modeli."
+        "benchmark": "Zacznij od samego BM25 (91,4% recall@5). Reranking jest domyślnie wyłączony, bo wydłuża wyszukiwanie, choć częściej umieszcza odpowiedź na pierwszym miejscu."
       },
       "vector": {
         "name": "Wektorowe",
