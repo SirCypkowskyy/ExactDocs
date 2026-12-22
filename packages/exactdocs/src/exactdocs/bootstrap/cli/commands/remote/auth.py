@@ -127,8 +127,8 @@ def logout() -> None:
     """Forget the stored credentials (the token stays valid until revoked in the web UI)."""
     removed = forget(config_path())
     sys.stdout.write(
-        "Logged out. The token is still valid on the server until you revoke it in the web UI "
-        "(Tokens).\n"
+        "Logged out. The token is still valid on the server until you revoke it in the web UI, "
+        "on the Account page under API tokens.\n"
         if removed
         else "Not logged in.\n"
     )

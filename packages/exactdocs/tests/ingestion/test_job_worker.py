@@ -22,11 +22,11 @@ from exactdocs.ingestion.adapters.driven.dbos import (
 )
 from exactdocs.ingestion.adapters.driven.git_cli import MissingGit
 from exactdocs.ingestion.adapters.driven.memory import InMemoryJobRepository, NoIndex, NoRemovals
-from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker, SlotState
+from exactdocs.ingestion.adapters.driving.dbos_worker import DbosJobWorker
 from exactdocs.ingestion.constants import QUEUE, SCHEDULE, STEPS_VERSION, WORKFLOW
 from exactdocs.ingestion.dtos import EnqueueJobCommand, GetJobQuery, ScheduledChecks
 from exactdocs.ingestion.errors import RepositoryTooLargeError
-from exactdocs.ingestion.kinds import JobKind, JobState
+from exactdocs.ingestion.kinds import JobKind, JobState, SlotState
 from exactdocs.ingestion.models import (
     ArticleChunk,
     ChunkHeading,
@@ -492,6 +492,9 @@ async def test_after_a_lost_slot_threads_still_run_and_the_worker_stops_cleanly(
         def orphaned(
             self, executor_ids: Collection[str]
         ) -> AbstractAsyncContextManager[Collection[str]]:
+            raise NotImplementedError
+
+        def recovering(self, version: str) -> AbstractAsyncContextManager[None]:
             raise NotImplementedError
 
     stopped: list[str] = []

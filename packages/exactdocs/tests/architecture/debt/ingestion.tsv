@@ -141,9 +141,7 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	class
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	class-helper	_vacuum	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	class-helper	sort_workflows	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	class-helper	tick_retention	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	extra-class	DbosJobWorker	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	extra-class	ExecutorSlots	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	module-size	lines	709
+packages/exactdocs/src/exactdocs/ingestion/adapters/driving/dbos_worker.py	module-size	lines	671
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/http.py	module-size	lines	828
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	class-helper	_allowed_url	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driving/mcp.py	class-helper	_answer	1

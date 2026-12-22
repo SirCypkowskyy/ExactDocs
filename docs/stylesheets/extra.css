@@ -1139,6 +1139,16 @@ html {
   text-align: left;
 }
 
+/* A YouTube player as wide as the text (videos/links.ts). */
+.md-typeset .xd-video iframe {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 0.6rem;
+}
+
 /* The feature grid: text in columns, set apart by space, no boxes. */
 .md-typeset .xd-grid {
   display: grid;

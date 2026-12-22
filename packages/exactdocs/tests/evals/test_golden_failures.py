@@ -3,7 +3,7 @@
 import pytest
 from pydantic_evals import Case
 
-from retrieval_eval.bench_pages import failures_block_of
+from retrieval_eval.bench_pages import FAILURES_RUN, RESULTS, failures_block_of
 from retrieval_eval.dataset import Answer, CaseInfo, Hit, Question
 from retrieval_eval.golden import GoldenCase, load_golden
 from retrieval_eval.golden_failures import (
@@ -103,7 +103,7 @@ def test_an_identifier_is_told_by_its_spelling(query: str, *, held: bool) -> Non
     assert has_identifier(query) is held
 
 
-def test_the_recorded_reading_fits_the_golden_set_and_the_recorded_run() -> None:
+def test_the_recorded_reading_fits_the_golden_set_and_the_run_it_read() -> None:
     failures = load_failures()
 
     assert failure_problems(failures, load_golden().cases) == []
@@ -111,9 +111,7 @@ def test_the_recorded_reading_fits_the_golden_set_and_the_recorded_run() -> None
 
 
 def _recorded() -> RetrievalBenchReport:
-    from retrieval_eval.bench_pages import RESULTS  # ruff: ignore[import-outside-top-level]
-
-    return RetrievalBenchReport.model_validate_json((RESULTS / "retrieval.json").read_text("utf-8"))
+    return RetrievalBenchReport.model_validate_json((RESULTS / FAILURES_RUN).read_text("utf-8"))
 
 
 def test_a_reading_of_another_golden_set_is_said_so() -> None:

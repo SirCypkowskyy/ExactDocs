@@ -56,7 +56,7 @@ library IDs match context7's, so an agent already set up for context7 only needs
 
 - The version is a hard filter. Every library version is a git ref resolved to a commit SHA, and
   every search runs inside one version. In every configuration of the
-  [benchmark](docs/benchmark/index.md), none of the 321 questions got a chunk of another version.
+  [benchmark](docs/benchmark/index.md), none of the 501 questions got a chunk of another version.
 - Results are the original text. Markdown and MDX come back as written (Sphinx
   reStructuredText, AsciiDoc and DocBook XML are converted to Markdown on import), with the file path, the heading, the
   commit SHA and a link to the file on your git host.
@@ -116,6 +116,9 @@ differ.</sub>
 <sub>`just screenshots` takes every picture here from the running UI, with the test fixture
 libraries and a stand-in embedding model.</sub>
 
+<!-- videos: all -->
+<!-- videos: end -->
+
 ## Quick start
 
 ```bash
@@ -132,6 +135,7 @@ uvx exactdocs serve
    {
      "mcpServers": {
        "exactdocs": {
+         "type": "http",
          "url": "http://localhost:3000/mcp",
          "headers": { "Authorization": "Bearer <your-token>" }
        }
@@ -190,12 +194,13 @@ of failing. Articles are cut at their headings, never inside a code block or a t
 ## Benchmark
 
 ExactDocs is measured on a [golden set](docs/benchmark/golden-set.md) of questions about the
-docs of Starlette, Pydantic, TanStack Query, Zod and Electron, at three pinned versions each: 321
-when the runs below were recorded, 501 now. With no model at all, BM25 puts a section that
-answers first for 70.8% of the 267 answerable questions and in the top 5 for 91.4%, at 120 ms
-p95 on 2 vCPUs. Hybrid search on a small local embedding model (bge-small) reaches 76.4% and
-93.3%. Of the hosted models only two rerankers have run, on the 133 answerable questions of the
-golden set's held-out part: over BM25, Jina's `jina-reranker-v3` and an LLM judge both put a
+docs of Starlette, Pydantic, TanStack Query, Zod and Electron, at three pinned versions each: 501
+in the retrieval run of December 2026, 321 when the other runs below were recorded. With no model
+at all, BM25 puts a section that answers first for 76.5% of the 447 answerable questions and in
+the top 5 for 94.2%. Hybrid search on a small local embedding model (bge-small) reaches 82.1% and
+95.3%. In the run of November, on 2 vCPUs, BM25 answered with a p95 of 120 ms. Of the hosted
+models only two rerankers have run, on the 133 answerable questions the golden set's held-out part
+had then, over the BM25 of the time: Jina's `jina-reranker-v3` and an LLM judge both put a
 section that answers in the top 5 for 97.7%, 4.5 points above BM25's 93.2% on the same
 questions. Hosted embedding models, HyDE and agentic search are not measured yet. In the
 [agent benchmark](docs/benchmark/agent/index.md) (60 questions, two open-weight models on Ollama Cloud,
@@ -203,16 +208,15 @@ an LLM judge not yet checked against people), the judge checks each answer for t
 question asks for. An agent with the ExactDocs MCP tools answered 76.7% (`gpt-oss:120b`) and
 95.0% (`kimi-k3`) of the questions right, against 23.3% and 53.3% from memory, and 3 of its 120
 answers held only for another version, against 22 from memory. Against Grounded Docs
-3.4.1 on the same questions, BM25 is ahead of its full-text search (recall@5 91.4% against 83.5%)
-and shows no significant difference from its `bge-small` search (87.3%, p 0.073), and in the
-agent benchmark the two are level;
-[Comparison with other tools](docs/benchmark/comparison/index.md) has every arm, where ExactDocs
-loses and how to rerun each run. Context7 is not in these comparisons: Upstash's terms do not
-allow publishing benchmarks of its services without its permission, so the run stays
-unpublished until Upstash gives it
+3.4.1 on the same 321 questions, in November, BM25 was ahead of its full-text search (recall@5 91.4%
+against 83.5%) and showed no significant difference from its `bge-small` search (87.3%, p 0.073),
+and in the agent benchmark the two are level; [Comparison with other
+tools](docs/benchmark/comparison/index.md) has every arm, where ExactDocs loses and how to rerun
+each run. Context7 is not in these comparisons: Upstash's terms do not allow publishing benchmarks
+of its services without its permission, so the run stays unpublished until Upstash gives it
 ([Fairness](docs/benchmark/comparison/fairness.md#context7-version-coverage-and-query-date),
-[#493](https://github.com/SirCypkowskyy/ExactDocs/issues/493)).
-[Benchmark](docs/benchmark/index.md) has the method, every table and the known weak spots.
+[#493](https://github.com/SirCypkowskyy/ExactDocs/issues/493)). [Benchmark](docs/benchmark/index.md)
+has the method, every table and the known weak spots.
 
 ## How it works
 

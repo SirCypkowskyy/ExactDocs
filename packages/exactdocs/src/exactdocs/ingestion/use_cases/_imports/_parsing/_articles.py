@@ -27,8 +27,9 @@ def parse_batch(
 
     A file skipped while reading, or that cannot be parsed, is left out with a problem; an
     article imported with notes on its front matter is listed with them, and unexpanded Markdown
-    includes are listed as markup problems. A converted (reStructuredText) file is taken as it
-    is, its notes listed as markup problems too.
+    includes are listed as markup problems. A converted file (reStructuredText, AsciiDoc) is taken
+    as it is, its notes listed as markup problems too; it is not checked for Markdown includes,
+    since ``{!path!}`` is plain text in its own markup (#862).
 
     Args:
         paths: The batch's files.
@@ -49,7 +50,8 @@ def parse_batch(
             continue
         _, blob_sha, text = result
         code = ProblemCode.FRONT_MATTER
-        if isinstance(text, ParsedArticle):
+        converted = isinstance(text, ParsedArticle)
+        if converted:
             parsed, code = text, ProblemCode.MARKUP
         else:
             parsed = found.get((path, blob_sha)) or _one_file(
@@ -61,9 +63,9 @@ def parse_batch(
         loaded.append((path, blob_sha, parsed))
         # The article is imported; the note is listed.
         problems.extend((shown, code, note) for note in parsed.problems)
-        problems.extend(
-            (shown, ProblemCode.MARKUP, note) for note in markdown_include_problems(parsed.body)
-        )
+        if not converted:
+            includes = markdown_include_problems(parsed.body)
+            problems.extend((shown, ProblemCode.MARKUP, note) for note in includes)
     return loaded, problems
 
 

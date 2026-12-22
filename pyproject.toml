@@ -232,6 +232,8 @@ ignore = [
 "**/tests/ci/test_runner_hook.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # Runs the test-server scripts with a fake docker and curl on PATH (#817).
 "**/tests/ci/test_test_server_ports.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
+# Starts a Python that exits at once.
+"**/tests/ci/test_e2e_server.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # Runs its span test in a fresh interpreter: a process's tracer provider is set once.
 "**/tests/retrieval/test_agentic_search.py" = ["suspicious-subprocess-import", "subprocess-without-shell-equals-true"]
 # Runs the app behind a socket guard in a fresh interpreter, with the SDKs' variables set.
@@ -262,6 +264,7 @@ extra-paths = [
     "packages/exactdocs/tests/architecture",
     "packages/exactdocs/tests/fixtures",
     "packages/exactdocs/evals",
+    "e2e",
 ]
 
 [tool.ty.src]
@@ -290,6 +293,7 @@ pythonpath = [
     "packages/exactdocs/tests/architecture",  # archcheck
     "packages/exactdocs/tests/fixtures",  # fixture_repo.py
     "packages/exactdocs/evals",  # retrieval_eval, the retrieval eval suite
+    "e2e",  # run.py, which starts the server of the browser test
 ]
 addopts = [
     "-ra", "--strict-markers", "--strict-config", "--import-mode=importlib",

@@ -589,7 +589,7 @@ class _Writer:
         self._xrefs: list[tuple[str, str | None]] = []
         self._anchors: dict[str, str] = {}
         self._titles: dict[str, str] = {}
-        self._used: set[str] = set()
+        self._used: dict[str, int] = {}
         self._imagesdir = ""
         self._language = ""
         self._first = True

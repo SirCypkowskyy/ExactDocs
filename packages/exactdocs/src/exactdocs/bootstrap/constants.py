@@ -52,6 +52,8 @@ timeout (ms) ends a check whose packets a vanished host never acknowledges."""
 MAX_EXECUTORS: Final[int] = 1024
 """Slots tried before a process gives up: more server processes on one database than that is a
 mistake, not a deployment."""
+RECOVERY_LOCK: Final[int] = MAX_EXECUTORS
+"""Second key, after the last slot's, of the advisory lock of the job recovery at start."""
 LOCAL_HOSTS: Final[tuple[str, ...]] = ("localhost", "127.0.0.1", "::1")
 """Hosts every instance accepts; anything else must be listed in EXACTDOCS_ALLOWED_HOSTS."""
 type SignInPreset = Literal["discord", "google", "microsoft"]

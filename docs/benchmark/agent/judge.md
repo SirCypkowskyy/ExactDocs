@@ -12,9 +12,11 @@
     - Agreement says the judge applies its rubric as written. It does not say the rubric is
       right: the rubric counted a brief, right answer as a miss, and the judge could not see the
       documentation ([Why the wrong answers are wrong](failures.md)).
-    - Both are fixed in #749, and the recorded run was judged again. Everything on this page
-      measures the first judgement, on the old rubric. The new grades have not been checked
+    - Both are fixed in #749, and the recorded run was judged again. Apart from the local
+      judge's section, this page measures the first judgement, on the old rubric. The new grades have not been checked
       against labels yet.
+    - The local judge of the #734 run agrees with `glm-5.3` on 38 of the 50 for right or not, and is
+      the stricter one on the other 12: [below](#checking-the-local-judge-734).
 
 ## What was done
 
@@ -89,6 +91,35 @@ rules at its top. To finish #348's criterion:
 2. run `just agent-bench agreement --report packages/exactdocs/evals/results/agent.json
    --labels packages/exactdocs/evals/results/agent-labels-sheet.yaml`;
 3. put the person's numbers on this page next to the model's.
+
+## Checking the local judge (#734)
+
+`qwen4-35b-a3b` judged the run in
+[The reranked text with a local model](result-shapes.md#the-reranked-text-with-a-local-model-734).
+It graded the same 50 answers with today's prompt and facts. The grades are in
+`evals/results/agent-judge-local.json`. Both comparisons are between models. No person has labelled
+these answers.
+
+| Compared with | Answers | Same grade | Same right-or-not |
+|---|---|---|---|
+| `glm-5.3`, on today's rubric | 50 | 37 (74%) | 38 (76%, Cohen's kappa 0.50) |
+| The Claude model's labels, where the case's facts have not changed since | 17 | 16 | 17 |
+| The Claude model's labels, all of them | 50 | 39 (78%) | 41 (82%) |
+
+- The last row is misleading for today's judge. The labels follow the rubric used before #749, and
+  33 of the 50 answers belong to cases whose facts changed with it. There a judge that follows
+  today's rubric should differ from the label: `glm-5.3` agrees with only 35 of the 50 on it.
+- Against `glm-5.3` the local judge is stricter. All 12 answers on which they differ are right for
+  `glm-5.3` and not for the local judge. Some of its reasons name a missing extra fact, which the
+  rubric says not to count.
+- So its accuracies come out lower than `glm-5.3`'s would, and they should be compared only with
+  each other. A strictness that falls harder on one configuration would bias that comparison too,
+  and this check cannot rule it out.
+
+```bash
+just agent-bench agreement --report packages/exactdocs/evals/results/agent-judge-local.json \
+  --labels packages/exactdocs/evals/results/agent-labels-model.yaml   # the last row
+```
 
 ## What agreement does not cover
 

@@ -201,7 +201,7 @@ function AddressStep({
         inputMode="url"
         autoComplete="off"
         spellCheck={false}
-        placeholder="https://github.com/acme/payments"
+        placeholder="https://github.com/SirCypkowskyy/acme-payments"
         value={url}
         error={error}
         errorAction={taken ? <LibraryLink id={taken} /> : undefined}

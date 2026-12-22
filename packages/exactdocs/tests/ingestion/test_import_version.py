@@ -2315,6 +2315,30 @@ async def test_unexpanded_markdown_includes_are_markup_problems_and_the_article_
     ]
 
 
+@pytest.mark.parametrize(
+    ("path", "text"),
+    [
+        (
+            "docs/syntax.rst",
+            b"Syntax\n======\n\nMkDocs pulls in {!snippet.md!}.\n\n{!snippet.md!}\n",
+        ),
+        ("docs/syntax.adoc", b"= Syntax\n\nMkDocs pulls in {!snippet.md!}.\n\n{!snippet.md!}\n"),
+    ],
+)
+async def test_a_literal_include_in_converted_markup_is_text_not_a_problem(
+    tmp_path: Path, path: str, text: bytes
+) -> None:
+    world = build_world(
+        tmp_path, {path: text}, converters=(RestructuredTextConverter(), AsciiDocConverter())
+    )
+
+    await world.run(make_job(), world.progress)
+
+    (article,) = world.catalog.stored[0].articles
+    assert "{!snippet.md!}" in article.content
+    assert world.progress.problems == []
+
+
 async def test_markup_problems_are_listed_per_file_and_the_article_is_imported(
     tmp_path: Path,
 ) -> None:

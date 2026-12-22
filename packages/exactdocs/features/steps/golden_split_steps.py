@@ -1,6 +1,6 @@
 """Steps for the failure reading and the golden set's two parts (#732).
 
-The reading is the recorded one, checked against the recorded run and the real case files; the
+The reading is the recorded one, checked against the run it read and the real case files; the
 split runs on the retrieval benchmark's tiny corpus (``retrieval_bench_steps``), through the
 commands.
 """
@@ -9,7 +9,7 @@ from behave import given, then, when
 from behave.runner import Context
 
 from retrieval_bench_stand_ins import tiny_corpus
-from retrieval_eval.bench_pages import RESULTS, failures_block_of
+from retrieval_eval.bench_pages import FAILURES_RUN, RESULTS, failures_block_of
 from retrieval_eval.golden import load_golden
 from retrieval_eval.golden_cli import main as golden_main
 from retrieval_eval.golden_failures import failure_problems, load_failures, run_problems
@@ -18,9 +18,9 @@ from retrieval_eval.retrieval_bench import RetrievalBenchReport
 from retrieval_eval.retrieval_bench_cli import main as bench_main
 
 
-@given("the recorded retrieval run of BM25 at default")
+@given("the retrieval run of BM25 at default whose failures were read")
 def step_recorded(context: Context) -> None:
-    text = (RESULTS / "retrieval.json").read_text("utf-8")
+    text = (RESULTS / FAILURES_RUN).read_text("utf-8")
     context.recorded = RetrievalBenchReport.model_validate_json(text)
 
 

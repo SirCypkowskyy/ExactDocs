@@ -21,11 +21,11 @@ def outline(root: Element, context: Context) -> None:
         root: The file's root element.
         context: The conversion's context; its headings and anchors are filled in.
     """
-    used: set[str] = set()
+    used: dict[str, int] = {}
     _visit(root, 1, context, used)
 
 
-def _visit(element: Element, level: int, context: Context, used: set[str]) -> None:
+def _visit(element: Element, level: int, context: Context, used: dict[str, int]) -> None:
     """Number one element's sections, then those below them, in document order.
 
     Args:

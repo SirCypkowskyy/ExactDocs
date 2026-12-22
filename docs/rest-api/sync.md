@@ -67,6 +67,7 @@ The body lists every version with a `status`. Read it rather than the HTTP statu
 | `up_to_date` | nothing moved |
 | `importing` | an import of that branch is already queued or running:<br/>it is left alone and the others still sync |
 | `pinned` | commits, and tags that still name the commit they were imported at |
+| `cancelled` | the scheduled check left the branch alone:<br/>someone cancelled its sync to this same tip |
 | `failed` | with an `error_code` and an `error`, below |
 
 | `error_code` | Meaning |

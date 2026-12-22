@@ -173,6 +173,7 @@ import never sees how a README is read:
       as a job problem (the first 1000) and counted as processed.
     - An unexpanded Markdown `{!path!}` include stays verbatim and is recorded as a `markup`
       problem naming its target, including when the stored article is reused. No docs build runs.
+      Only Markdown articles are checked: in reStructuredText or AsciiDoc, `{!path!}` is text (#862).
     - A folder that cannot be listed fails the import.
     - `done`/`total` count the selected files.
 - **Bridges** (`bootstrap/bridges/`):

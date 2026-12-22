@@ -1,7 +1,10 @@
 # Why the first result is wrong (#732)
 
 !!! abstract "TL;DR"
-    - BM25 at `default` puts a section that answers first for 189 of the 267 answerable questions.
+    - This reads the run of 26 and 27 November 2026. What it found led to #800, and the search
+      shipped now answers more of these questions first ([Retrieval results](index.md)). The
+      failures of the current run have not been read.
+    - BM25 at `default` put a section that answers first for 189 of the 267 answerable questions.
       The other 78 were read one by one: 23 have no answer in the first five results, 55 have one
       that is not first.
     - Two causes that only a model of meaning can fix account for 38 of them: another section on
@@ -16,18 +19,18 @@
     - A question that holds an identifier is answered about as well as one in plain language
       (recall@5 92.9% against 89.8%).
 
-Recall@5 of BM25 at `default` is 91.4%, and the first result is right for 70.8% of the questions
-([Retrieval results](index.md)). This page says what happens in the rest. For each answerable
+In that run recall@5 of BM25 at `default` was 91.4%, and the first result was right for 70.8% of
+the 267 answerable questions. This page says what happened in the rest. For each answerable
 case whose first result did not answer it, the question, the sections the case expects and the ten
 chunks returned were read, with the terms each chunk matched and in which column of the index. Each
 case got one cause from a fixed list.
 
 | | |
 |---|---|
-| Run read | BM25 at `default` of the recorded retrieval run (`results/retrieval.json`), reproduced on 2 December 2026 on an Apple M1 Pro with the same rank for all 321 cases |
+| Run read | BM25 at `default` of the retrieval run of 26 and 27 November 2026 (`results/retrieval-failures.json`), reproduced on 2 December 2026 on an Apple M1 Pro with the same rank for all 321 cases |
 | Reading | `packages/exactdocs/evals/golden/failures.yaml`: the case, its rank, the cause, and what ranked above the answer |
 | Read by | an agent, once; no person has checked the causes |
-| Checked | `just bench-pages` refuses a reading that does not cover the recorded run: every answerable case not answered first, at the same rank |
+| Checked | `just bench-pages` refuses a reading that does not cover that run: every answerable case not answered first, at the same rank |
 
 A case with several causes has the one that put the first result above the answer. Where a single
 change to the search moved a tuning-part case to the top ([below](#what-one-change-does)), the

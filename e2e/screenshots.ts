@@ -2,79 +2,14 @@
 // this after screenshots.py has started and seeded the server. Each picture is taken in the light
 // and the dark theme, at 1440 px wide and twice the pixels; screenshots.py writes them as WebP.
 import { readFileSync } from "node:fs";
-import { type Browser, type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Page, test } from "@playwright/test";
 import { settled, signIn } from "./helpers";
+import { env, stableContext } from "./stable";
 
-const env = (name: string) => {
-  const value = process.env[name];
-  if (!value) throw new Error(`${name} is not set: run \`just screenshots\``);
-  return value;
-};
-const SERVER = env("EXACTDOCS_URL");
 const USER = env("SHOTS_USER");
 const PASSWORD = env("SHOTS_PASSWORD");
 const OUT = "shots/screenshots";
 const WIDTH = 1440;
-
-// A fixed clock. The server stamps what it does with the real time, so every time the API
-// returns from this run is moved to as if the seeding had started at SEEDED_AT, and the browser's
-// clock stands three and a half hours later: "3 hours ago", "Nov 2, 2026", on every run.
-const STARTED_AT = Date.parse(env("SHOTS_STARTED_AT"));
-const SEEDED_AT = Date.parse(env("SHOTS_SEEDED_AT"));
-const NOW = SEEDED_AT + 3.5 * 3600_000;
-const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})$/;
-// A token's prefix is the start of its random secret: each one gets a fixed one from its name.
-const TOKEN_PREFIX = /^exd_[A-Za-z0-9_-]+$/;
-
-function fixedPrefix(name: string): string {
-  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-  let hash = 7;
-  for (const c of name) hash = (hash * 31 + c.charCodeAt(0)) % 1_000_003;
-  const picks = Array.from({ length: 4 }, (_, i) => letters[(hash >> (i * 5)) % letters.length]);
-  return `exd_${picks.join("")}`;
-}
-
-function stable(value: unknown): unknown {
-  if (typeof value === "string" && ISO_TIME.test(value)) {
-    const t = Date.parse(value);
-    return t >= STARTED_AT - 60_000 ? new Date(t - STARTED_AT + SEEDED_AT).toISOString() : value;
-  }
-  if (Array.isArray(value)) return value.map(stable);
-  if (value && typeof value === "object") {
-    const entries = Object.entries(value).map(([k, v]) => [k, stable(v)] as const);
-    const object = Object.fromEntries(entries);
-    if (typeof object.prefix === "string" && TOKEN_PREFIX.test(object.prefix)) {
-      object.prefix = fixedPrefix(String(object.name));
-    }
-    return object;
-  }
-  return value;
-}
-
-async function stableContext(context: BrowserContext) {
-  await context.clock.setFixedTime(NOW);
-  await context.route("**/api/v1/**", async (route) => {
-    // Fetched from Node, which knows nothing of the browser's mapping of localhost:3000.
-    const url = route.request().url().replace(/^http:\/\/localhost:3000/, SERVER);
-    const response = await route.fetch({ url });
-    if (!(response.headers()["content-type"] ?? "").startsWith("application/json")) {
-      return route.fulfill({ response });
-    }
-    return route.fulfill({ response, json: stable(await response.json()) });
-  });
-  // The footer shows the version the server reports, which a checkout derives from its commit
-  // (0.0.0.post231.dev0+6964a35): without it the footer shows none, the same on every run.
-  await context.route("**/api/health", async (route) => {
-    const url = route.request().url().replace(/^http:\/\/localhost:3000/, SERVER);
-    const response = await route.fetch({ url });
-    if (!(response.headers()["content-type"] ?? "").startsWith("application/json")) {
-      return route.fulfill({ response });
-    }
-    const health = await response.json();
-    delete health.version;
-    return route.fulfill({ response, json: health });
-  });
-}
 
 /** Nothing loading, fonts in, animations done, and two more frames for what still lays out. */
 async function ready(page: Page) {

@@ -99,3 +99,8 @@ three of them would lose recall.
   questions were asked before the credit ran out
   ([The shipped text after a reranker](../benchmark/agent/result-shapes.md#the-shipped-text-after-a-reranker-734)).
   No agent reached a third of the old tool-result tokens: Sonnet got to 51%.
+- `qwen4-35b-a3b`, on the owner's own server, answered all 60 questions with the reranked text. It
+  read 33% fewer tool-result tokens than without a reranker (p 0.0002), with accuracy not
+  significantly different (44 against 39 right, p 0.21). It also reranked and judged. This is the
+  smallest size any agent was asked, and the default stays as it is
+  ([The reranked text with a local model](../benchmark/agent/result-shapes.md#the-reranked-text-with-a-local-model-734)).

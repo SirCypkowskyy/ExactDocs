@@ -50,7 +50,7 @@ class TextEmbeddingModel(Protocol):
     def query_embed(
         self, query: str | Iterable[str], **kwargs: object
     ) -> Iterable[Iterable[float]]:
-        """Embed a query (fastembed 0.9.1 adds no prefix for bge or arctic-embed models).
+        """Embed a query (fastembed 0.10.0 adds no prefix for bge or arctic-embed models).
 
         Args:
             query: The query.

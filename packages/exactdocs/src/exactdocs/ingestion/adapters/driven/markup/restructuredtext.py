@@ -975,7 +975,7 @@ class _Writer:
             nodes.substitution_reference: self._nothing,
             nodes.Element: self._children,
         }
-        used: set[str] = set()
+        used: dict[str, int] = {}
         for section in document.findall(nodes.section):
             title = section.next_node(nodes.title)
             text = self._plain(title) if title is not None else ""

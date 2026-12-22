@@ -7,9 +7,9 @@
       hosted models ([Recommendation and statistics](statistics.md)).
     - It scores `search_docs` as an agent reads it: grouped by article since #575, each group one
       result.
-    - In the recorded run BM25 reaches recall@5 92.9% at `h2` and 91.4% at `default`. Hybrid on
-      bge-small at `merge-400` reaches 94.0%, 1.1 points over BM25 at `h2`: under the 5-point
-      margin and not significant (p 0.50), so BM25 stays the default
+    - In the recorded run BM25 at `default` reaches recall@5 94.2%, the best of the model-free
+      results. Hybrid on bge-small at `merge-400` reaches 96.2%, 2.0 points more: significant
+      (p 0.031) but under the 5-point margin, so BM25 stays the default
       ([The recorded run](retrieval-runs.md#the-recorded-run)).
     - A run exits with 1 on a result of another version, a read outside the version, or a failed
       question.

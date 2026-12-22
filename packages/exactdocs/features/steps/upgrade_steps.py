@@ -7,6 +7,7 @@ import subprocess  # ruff: ignore[suspicious-subprocess-import]
 import sys
 import tempfile
 import time
+import traceback
 from contextlib import ExitStack
 from http import HTTPStatus
 from pathlib import Path
@@ -23,7 +24,7 @@ from exactdocs.bootstrap.container import Container
 from exactdocs.bootstrap.http import create_app
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.bootstrap.storage import database
-from exactdocs.bootstrap.storage.database import open_database
+from exactdocs.bootstrap.storage.database import _pragma, open_database
 from exactdocs.bootstrap.storage.revisions import alembic_config
 from exactdocs.identity.constants import SESSION_COOKIE
 from exactdocs.ingestion.adapters.driven.git_cli import GitCli
@@ -178,28 +179,46 @@ def step_processes_on_empty_database(context: Context, count: int) -> None:
 
 @given("the machine is so busy that a migration outlasts SQLite's wait for a lock")
 def step_busy_machine(context: Context) -> None:
-    # SQLite gives up on a lock after 100 ms: enough for a brief lock (a checkpoint, a pool's
-    # switch to WAL), shorter than migrating an empty database takes, as on a busy machine (#320).
-    # It also shrinks _enable_wal's own retry deadline to 100 ms: look there first if this
-    # scenario ever flakes on the switch to WAL rather than on the migration.
-    busy = mock.patch.object(database, "BUSY_TIMEOUT_MS", 100)
+    # migrate() brackets its transaction with these two pragmas. Leave WAL setup and
+    # later writes on the normal timeout, even when the pool reuses this connection.
+    def migration_pragma(connection: Connection, setting: str) -> None:
+        _pragma(connection, setting)
+        timeout = 100 if setting == "foreign_keys=OFF" else database.BUSY_TIMEOUT_MS
+        _pragma(connection, f"busy_timeout={timeout}")
+
+    busy = mock.patch.object(database, "_pragma", migration_pragma)
     busy.start()
     context.add_cleanup(busy.stop)
 
 
 @then('every process migrates or waits for the migration, and none fails with "database is locked"')
 def step_all_migrated(context: Context) -> None:
-    async def start(container: Container) -> str | None:
-        async with container.running(jobs=False):  # one job worker per process
-            return await database.current_revision(container.engine)
+    elapsed = [0.0] * context.process_count
+
+    async def start(i: int) -> str | None:
+        container = context.containers[i]
+        started = time.monotonic()
+        try:
+            async with container.running(jobs=False):
+                return await database.current_revision(container.engine)
+        finally:
+            elapsed[i] = time.monotonic() - started
 
     async def start_all() -> list[str | BaseException | None]:
-        # Every start runs to its end, so a failed one is reported, not left half started.
-        return await asyncio.gather(*(start(c) for c in context.containers), return_exceptions=True)
+        starts = (start(i) for i in range(context.process_count))
+        return await asyncio.gather(*starts, return_exceptions=True)
 
-    # Built only now, with the busy machine's timeout patched, whenever the timeout is read.
     settings = Settings(data_dir=context.data_dir)
     context.containers = [Container.build(settings) for _ in range(context.process_count)]
     head = ScriptDirectory.from_config(alembic_config()).get_current_head()
     outcomes = asyncio.run(start_all())
-    assert outcomes == [head] * len(context.containers), outcomes
+    failures = []
+    for i, result in enumerate(outcomes):
+        if result == head:
+            continue
+        detail = f"expected revision {head}, got {result}"
+        if isinstance(result, BaseException):
+            sql = getattr(result, "statement", None)
+            detail = f"SQL: {sql}\n" + "".join(traceback.format_exception(result))
+        failures.append(f"Start {i + 1} failed after {elapsed[i]:.3f}s, {detail}")
+    assert not failures, "\n".join(failures)

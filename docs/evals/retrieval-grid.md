@@ -172,7 +172,7 @@ By hand.
   (`tests/evals/test_retrieval_grid.py`, `retrieval_grid.feature`). No model is downloaded, and
   their numbers are never results.
 - A full grid embeds the corpus once per embedding cell: about 50 minutes per chunking for
-  `bge-base` on a 4-CPU runner (see [the recorded run](retrieval-runs.md#the-recorded-run)), and
+  `bge-base` on a 4-CPU runner ([Speed](retrieval-runs.md#speed-the-run-of-november)), and
   1 h 40 min for `bge-small` at `default` on a 2-vCPU runner VM
   ([Windows and baselines](../benchmark/retrieval/grid-variants.md)). So it is meant for the
   self-hosted runner, split into a few cells per machine.

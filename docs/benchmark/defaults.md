@@ -1,21 +1,17 @@
 # Recommended defaults
 
 !!! abstract "TL;DR"
-    - **No models:** BM25 at chunking `default`, the shipped default. BM25 at `h2` scores 92.9%
-      recall@5 against 91.4%, a lead that is not significant (p 0.27), and it holds the answer
-      within the first 1,000 tokens far less often (24.3% against 43.1%).
+    - **No models:** BM25 at chunking `default`, the shipped default: 94.2% recall@5, the best of
+      the model-free results. No other chunking differs significantly.
     - **Local models:** keep BM25 at `default`. The best local result, hybrid on
-      `bge-small-en-v1.5` at `merge-400`, reaches 94.0%, 2.6 points more, under the 5-point margin
-      and not significant (p 0.13), though it puts the answer first more often (76.0% against
-      70.8%, p 0.05).
-    - Rechecked on 29 November 2026 on one machine
-      ([The local default decided](retrieval/local-default.md)): hybrid at `h6` (94.0%, p 0.12),
-      bge-base at `default` (94.0%, p 0.12) and the grid's `h6` cell grouped by article (95.1%,
-      p 0.013) all stay under the margin. The default does not change (#656, #684).
+      `bge-small-en-v1.5` at `merge-400`, reaches 96.2%: 2.0 points more, significant (p 0.031) but
+      under the 5-point margin. It puts the answer first more often (81.7% against 76.5%, p 0.008),
+      so hybrid search is worth turning on where embedding the docs is acceptable.
     - **Local reranker:** where an operator turns reranking on, configure
-      `gte-reranker-modernbert-base` on a GPU (through TEI) or a CPU with many cores, MiniLM on
-      a small CPU. Reranking stays off by default: its recall@5 gain (+3.8, p 0.031) is under the
-      5-point margin (#744).
+      `gte-reranker-modernbert-base` on a GPU (through TEI) or a CPU with many cores. On a small
+      CPU leave reranking off: MiniLM, recommended there until now, no longer improves BM25 and
+      makes hybrid search worse. Reranking stays off by default: the recall@5 gain of
+      `gte-reranker-modernbert-base` (+3.8, p 0.031) is under the 5-point margin (#744).
     - **Hosted reranker:** where an operator turns reranking on with a hosted model, Jina's
       `jina-reranker-v3` and an LLM judge both reach 97.7% recall@5 (+4.5, p 0.016), under the
       5-point margin, so reranking stays off by default (#735). Hosted embedding models, HyDE and
@@ -23,8 +19,9 @@
     - **Result size:** with a reranker a search returns 3 results (`query-docs`: 1,000 tokens),
       about 970 tokens and 28% of ten BM25 chunks, with no quality metric worse. Without one,
       `query-docs` returns 3,000 tokens (about 2,400) and `search_docs` 5 results (#734).
-    - From the retrieval run recorded on 26 and 27 November 2026, every result grouped by article
-      as `search_docs` returns it (#575).
+    - From the retrieval run recorded on 22 December 2026 (#1055), every result grouped by article
+      as `search_docs` returns it (#575). Reranker and result-size numbers come from
+      [their own run](retrieval/variants.md) of December, on the held-out part.
 
 The configuration ExactDocs recommends for each budget, from the recorded
 [retrieval run](retrieval/index.md) on the [golden set](golden-set.md).
@@ -37,40 +34,41 @@ The configuration ExactDocs recommends for each budget, from the recorded
 <!-- bench:defaults -->
 | budget | configuration | chunking | USD / 1000 questions | why |
 |---|---|---|---|---|
-| none | `bm25` | `h2` | $0.0000 | best none configuration: `bm25` at `h2`: recall@5 92.9%, nDCG@10 0.764, MRR 0.803, wrong-version rate 0, p95 62 ms, $0.0000 per 1000 questions |
-| local | `bm25` | `h2` | $0.0000 | best local configuration: `hybrid:bge-small-en-v1.5` at `merge-400`: recall@5 94.0%, nDCG@10 0.798, MRR 0.841, wrong-version rate 0, p95 222 ms, $0.0000 per 1000 questions; +1.1 points of recall@5 over `bm25`, under the 5-point margin (McNemar mid-p 0.503): the cheaper `bm25` at `h2` stays the default |
+| none | `bm25` | `default` | $0.0000 | best none configuration: `bm25` at `default`: recall@5 94.2%, nDCG@10 0.810, MRR 0.841, wrong-version rate 0, p95 197 ms, $0.0000 per 1000 questions |
+| local | `bm25` | `default` | $0.0000 | best local configuration: `hybrid:bge-small-en-v1.5` at `merge-400`: recall@5 96.2%, nDCG@10 0.845, MRR 0.881, wrong-version rate 0, p95 408 ms, $0.0000 per 1000 questions; +2.0 points of recall@5 over `bm25`, under the 5-point margin (McNemar mid-p 0.0309): the cheaper `bm25` at `default` stays the default |
 | hosted | not measured yet: needs a real-providers run | - | - | - |
 <!-- /bench -->
+
+The p95 in the table was measured on a machine that did other work, so it says nothing about
+speed. The latencies below are from
+[the run of November](../evals/retrieval-runs.md#speed-the-run-of-november), on 2 vCPUs.
 
 ## No models
 
 Use **BM25 at chunking `default`**, the shipped default.
 
-BM25 at `h2` comes first in the table above, but its lead does not change the default:
+It comes first in the table above with 94.2% recall@5. The other chunkings do not differ from it
+significantly in recall@k, MRR or nDCG@10
+([Retrieval results](retrieval/results.md#against-the-budgets-default)):
 
-- BM25 at `h2` (only `#` and `##` start a chunk) reaches 92.9% recall@5 against 91.4% at
-  `default`. That is a lead of 4 questions out of 267, and it is not significant on any metric:
-  recall@5 p 0.27, recall@1 p 0.62, MRR p 0.65, nDCG@10 p 0.57
-  ([Retrieval results](retrieval/results.md#against-the-budgets-default)).
-- `h2` also returns about twice the text per question: 7,065 estimated tokens in ten results
-  against 3,464. Within the first 1,000 estimated tokens of what it returns, the answer is there
-  in 24.3% of the cases against 43.1% at `default`, within 2,000 in 49.8% against 71.5% (both
-  significant).
-- Between chunkings of one budget the benchmark names the best outright, so the table says `h2`.
-  Changing the shipped default needs a significant gain, and this is not one.
-- `merge-400` ties `default` (91.8%, p 0.73).
+- `h6` (every heading starts a chunk) has the same recall@5 (p 1). Its chunks are shorter, so the
+  answer is within the first 1,000 estimated tokens of what it returns in 46.8% of the cases
+  against 43.6%, and within 2,000 in 76.7% against 72.3% (both significant). It answers slower:
+  p95 183 ms against 120 ms on 2 vCPUs in November.
+- `h2` (only `#` and `##` start a chunk) reaches 94.0% (p 0.82) and returns about twice the text
+  per question: 7,478 estimated tokens in ten results against 3,562. The answer is within the
+  first 1,000 tokens in 29.3% of the cases, within 2,000 in 52.8% (both significantly fewer).
+- `merge-400` reaches 93.1% (p 0.15).
 
-What `default` is, and how it compares with `h6`:
+What `default` is:
 
 - Library settings `split_level` 3 and `max_chars` 4,000: headings `#` to `###` start a chunk,
   and a chunk over 4,000 characters is cut again at deeper headings.
-- It reaches 91.4% recall@5 on the golden set against 90.3% for BM25 at `h6` (every heading
-  starts a chunk), and it answers faster (p95 120 ms against 183 ms on 2 vCPUs).
-- The recall@5 gain is not significant on its own (p 0.22). MRR (+0.016) and nDCG@10 (+0.020)
-  are significantly better than at `h6` (p 0.047 and 0.004).
-- That changed the shipped default
+- It replaced `h6` as the shipped default
   ([#381](https://github.com/SirCypkowskyy/ExactDocs/issues/381)), on the numbers of the
-  time.[^381-numbers] **A library added without chunking settings gets this chunking.**
+  time.[^381-numbers] Until November its MRR and nDCG@10 were significantly better than those of
+  `h6`; with the BM25 of #800 they no longer are. Moving back would need a significant gain of 5
+  points, and `h6` gains none. **A library added without chunking settings gets this chunking.**
 
 !!! tip "Libraries that already exist keep their chunking"
     A library stores its chunking, so the change re-chunks none of the libraries that exist.
@@ -85,16 +83,18 @@ What `default` is, and how it compares with `h6`:
 
 Keep **BM25 at `default`**.
 
-- **Hybrid search on `BAAI/bge-small-en-v1.5`**, the best local configuration, reaches 94.0%
-  recall@5 at `merge-400` and at `h6`, and 93.3% at `default`.
-    - That is 2.6 points more than BM25 at `default` (1.1 more than BM25 at `h2`, the no-model
-      pick above): under the 5-point margin, and not significant on the same cases (McNemar mid-p
-      0.13 against `default`, 0.50 against `h2`).
-    - It ranks the answer higher: recall@1 76.0% against 70.8% (p 0.05), and MRR and nDCG@10
-      significantly better than BM25's.
-    - It needs the corpus embedded first (2 h 11 min for the whole golden corpus at `merge-400`
-      on a 2-vCPU VM, 23 minutes on the 4-CPU runner of 24 November) and has a p95 of 222 ms there.
-- **Rechecked on one machine (#656, #684).** On an Apple M1 Pro, on CPU
+- **Hybrid search on `BAAI/bge-small-en-v1.5`**, the best local configuration, reaches 96.2%
+  recall@5 at `merge-400`, 95.5% at `h6` and 95.3% at `default`.
+    - At `merge-400` that is 2.0 points more than BM25 at `default`: significant on the same cases
+      (McNemar mid-p 0.031), and under the 5-point margin. At `default` and `h6` the gain in
+      recall@5 is not significant (p 0.29 and 0.17).
+    - It ranks the answer higher at every chunking. At `default`, recall@1 is 82.1% against 76.5%
+      (p 0.002), with MRR and nDCG@10 significantly better too.
+    - It needs the corpus embedded first. In November that took 2 h 11 min for the whole golden
+      corpus at `merge-400` on a 2-vCPU VM and 25 minutes at `default` on a 4-CPU runner, and a
+      search had a p95 of 222 ms on the VM.
+- **Checked on 29 November (#656, #684)**, on the golden set and the BM25 of the time (91.4%
+  recall@5 and 70.8% recall@1 at `default`), on an Apple M1 Pro's CPU
   ([The local default decided](retrieval/local-default.md)):
     - ExactDocs' hybrid search on bge-small at `h6` reaches 94.0% recall@5 (+2.6, p 0.12) and
       76.0% recall@1 (+5.2, p 0.036). It also holds the answer within 2,000 and 4,000 tokens more
@@ -110,20 +110,29 @@ Keep **BM25 at `default`**.
       the size. The local embedding model stays bge-small.
     - The grid's own bge-base search scored 89.9% because it neither embeds the title and heading
       path nor groups by article; made like ExactDocs' search it scores 94.4%.
-- **The cross-encoder** on BM25 at `default` reaches 93.6% recall@5 (p 0.21 against BM25) and
-  76.4% recall@1 (p 0.04), at about 15 s per question on that VM. It adds nothing on hybrid, and
-  at `h2` it loses recall.
+- **The cross-encoder** MiniLM does not improve the search it reranks, at any chunking it ran at.
+    - Over BM25 at `default` it scores 92.6% recall@5 against 94.2% (p 0.20) and 78.1% recall@1
+      against 76.5% (p 0.48). At `h2` it lowers both significantly.
+    - Over hybrid search at `default` it lowers recall@5 by 2.7 points (p 0.019) and recall@1 by
+      4.5 (p 0.026).
+    - In November it put the answer first more often than BM25 (76.4% against 70.8%, p 0.04). Since
+      then BM25 has improved (#800) and MiniLM's order has stayed almost the same
+      ([What it found](../evals/retrieval-runs.md#what-it-found)).
 - **Which reranker (#744).** On the golden set's held-out part, over BM25's first 32 chunks at
   `default`, `gte-reranker-modernbert-base` puts the answer first for 83.5% of the questions
   (+13.5 points, p 0.002) and in the first five for 97.0% (+3.8, p 0.031), against 76.7% and
-  94.0% for MiniLM ([Rerankers, the query and result size](retrieval/variants.md)).
+  94.0% for MiniLM. These gains are over the BM25 from before #800. Over the BM25 shipped now it
+  reaches 83.5% against 78.2% (+5.3, p 0.17) and 97.7% against 94.0% (+3.8, p 0.031), an estimate
+  because the model had scored only the chunks the old BM25 returned ([Rerankers, the query and
+  result size](retrieval/variants.md)).
     - ExactDocs runs it in process as `local:Alibaba-NLP/gte-reranker-modernbert-base`; its own
-      search reaches the same 83.5% and 97.0%. The 8-bit `-int8` reaches 80.5% (+10.5, p 0.017) and 95.5%.
+      search reaches the same 83.5% and 97.0%. The 8-bit `-int8` reaches 83.5%
+      (+13.5, p < 0.001) and 96.2% with fastembed 0.10.0 (80.5% and 95.5% with 0.9.1, not a
+      significant difference).
     - It is slow on a CPU: 19.3 s per search (p50) for the full model and 10.4 s for the 8-bit one
       on an M1 Pro's CPU, 21.6 s and 8.4 s on 2 Grace cores, where MiniLM takes 2.5 s
       ([Which cross-encoder](../search/reranking.md#which-cross-encoder)). On a small CPU the
-      search times out waiting for it and keeps BM25's order, so MiniLM stays the one to use
-      there.
+      search times out waiting for it and keeps BM25's order, so leave reranking off there.
     - **It does not become the `local` default.** The rule is recall@5: 3.8 points is under the
       5-point margin, though rank 1 gains 13.5 points. Reranking stays off unless configured, and
       the default model `exactdocs models pull` fetches stays MiniLM. No default changed, so no
@@ -132,8 +141,9 @@ Keep **BM25 at `default`**.
 ## Hosted models
 
 The `hosted` row of the table above is still empty: it comes from the recorded retrieval run, and
-no hosted configuration is in it. Hosted rerankers were measured apart from it, on the golden
-set's held-out part over BM25's first 32 chunks at `default`
+no hosted configuration is in it. Hosted rerankers were measured apart from it, on the
+133 answerable questions the held-out part had then, over the first 32 chunks at `default` of the
+BM25 from before #800
 ([Rerankers, the query and result size](retrieval/variants.md#rerankers-735)).
 
 **Hosted reranker.** Where an operator turns reranking on with a hosted model, use either of the
@@ -194,7 +204,7 @@ Each names the issue whose benchmark found it; none has an issue of its own yet.
   measured threshold now says so with `retrieval.weak_match` (#747,
   [Weak matches](../search/weak-matches.md)); without a reranker there is still no signal.
 - **Multi-page answers.** On `cross-page` questions one page of the answer usually comes back and
-  the others often do not (section recall@5 25 to 29 points below recall@5 for BM25 and hybrid at
+  the others often do not (section recall@5 27 points below recall@5 for BM25 and 21 for hybrid at
   `default`). Found by #347.
 - **Importer problems in the corpus.** Zod v4's MDX pairs code fences wrongly and hides 60
   headings, MkDocs admonitions and tabs are read as code blocks, and Pydantic v1's includes stay unexpanded. Found by the golden set (#345)
@@ -211,7 +221,7 @@ Each names the issue whose benchmark found it; none has an issue of its own yet.
   three chunks, 28% of today's text, with no metric significantly worse
   ([Rerankers, the query and result size](retrieval/variants.md)). Nothing ships from it yet.
 - **Eval-only variants.** The grid's best variant, hybrid on bge-small at `h6` grouped by
-  article, leads BM25 at `default` by 3.8 points of recall@5 (p 0.013), under the 5-point
+  article, led BM25 at `default` by 3.8 points of recall@5 (p 0.013) in November, under the 5-point
   margin, and loses within every token budget
   ([Windows and baselines](retrieval/grid-variants.md)). Most of its lead comes from returning
   each hit's neighbouring chunks ([The local default decided](retrieval/local-default.md)). It does not

@@ -43,7 +43,8 @@ export const LIBRARY_SORTS = [
   "article_count",
 ] as const;
 
-export const ADD_COMMAND = "exactdocs add https://github.com/acme/payments --path docs/";
+export const ADD_COMMAND =
+  "exactdocs add https://github.com/SirCypkowskyy/acme-payments --path docs/";
 
 export const SKIPPED_RESULTS = ["skipped", "noted"] as const;
 

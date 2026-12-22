@@ -2,7 +2,7 @@
 
 !!! abstract "TL;DR"
     - Three benchmarks (ingestion, retrieval, agent) run on the same [golden set](golden-set.md):
-      321 questions about five projects at pinned versions.
+      501 questions about five projects at pinned versions.
     - The result tables are generated from the recorded runs, not typed by hand.
     - Each benchmark's *Every run* page lists every recorded run, back to the first, and sorts and
       filters it: [ingestion](ingestion/history.md), [retrieval](retrieval/history.md),

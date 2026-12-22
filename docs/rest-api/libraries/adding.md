@@ -4,8 +4,8 @@
     - `POST /libraries` validates first, stores the library with its selection and queues an
       `import` job; the library has no versions until that import has run.
     - A ref is a tag (which wins over a branch of the same name), a branch, a full or short commit
-      SHA, or omitted for the default branch; no `include_paths` means every `.md`/`.mdx` file, and
-      an exclusion always wins.
+      SHA, or omitted for the default branch; no `include_paths` means every Markdown,
+      reStructuredText and AsciiDoc file, and an exclusion always wins.
     - `POST /repositories/preview` is a dry run that stores nothing; at most two run at once, and a
       third gets 429 `preview_busy`.
     - A `credential` is accepted only on a signed-in session, stored encrypted and never returned.
@@ -54,7 +54,8 @@ Patterns are repo-relative and case-sensitive, never absolute or with `..`.
 | no `*`, `?` or `{` | a path: a file, or a folder and everything below it,<br/>with or without a trailing `/` |
 | `[` | a plain character (no character classes),<br/>so `app/[locale]` is a folder |
 
-- No `include_paths` means every `.md`/`.mdx` file. Only those are ever articles.
+- No `include_paths` means every `.md`, `.mdx`, `.rst`, `.adoc` and `.asciidoc` file. A `.txt` file
+  is an article only when an `include_paths` entry names `.txt`; no other file ever is.
 - An exclusion always wins.
 
 ### Looking at a repository first
@@ -207,7 +208,7 @@ stay comparable.
 | 409 `version_importing` | an import of that ref is queued or running[^atomic] |
 | 409 `commit_already_imported` | a commit SHA that is already a version under another ref,<br/>named in the message |
 
-[^atomic]: ../Enforced atomically, so two simultaneous requests queue one import.
+[^atomic]: Enforced atomically, so two simultaneous requests queue one import.
 
 A tag and a branch at the same commit stay two versions.
 

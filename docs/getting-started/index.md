@@ -21,6 +21,9 @@ The [next steps](#next-steps) cover the command line, private repositories, decl
 a file, keeping branch versions fresh, adding more accounts and signing in through an identity
 provider.
 
+<!-- videos: setup -->
+<!-- videos: end -->
+
 ## Start the server
 
 === "Docker"
@@ -41,7 +44,7 @@ Then open <http://localhost:3000>.
 What `uvx exactdocs serve` needs:
 
 - `git` on your `PATH`: it refuses to start without it, because imports run `git`.
-- Python 3.14, which `uv` fetches it if it is missing.
+- Python 3.14, which `uv` fetches if it is missing.
 - SQLite 3.35 or newer. uv's Python and the Docker image both have it, and ExactDocs refuses to
   start on an older one.
 
@@ -112,6 +115,9 @@ A fresh instance does nothing but offer its setup: until the first admin account
 
 ## Add your first library
 
+<!-- videos: add-library -->
+<!-- videos: end -->
+
 In the web UI, choose **Add library** and give:
 
 - a git URL
@@ -155,6 +161,9 @@ and only the files that changed are chunked again.
 <figcaption>The <strong>Add a library</strong> page starts with the repository address.</figcaption>
 
 </figure>
+
+<!-- videos: read-search -->
+<!-- videos: end -->
 
 ## From `docker run` to a searchable library, over REST
 
