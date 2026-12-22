@@ -143,8 +143,9 @@ Then ask your agent something. It finds the library with `resolve-library-id` an
 `query-docs`, the same way it would with context7.
 
 `exactdocs config --client claude --new-token` prints this snippet for Claude Code,
-Claude Desktop, Cursor, VS Code or Codex, with a token made for that client. A local agent that
-only reads can run `uvx exactdocs serve --stdio` instead, with no token and no port.
+Claude Desktop, Cursor, VS Code or Codex, with a token made for that client. It takes the server's
+address from `exactdocs login http://localhost:3000`, run once before it, or from `--url`. A local
+agent that only reads can run `uvx exactdocs serve --stdio` instead, with no token and no port.
 [Getting started](docs/getting-started/index.md) covers the rest: the CLI, private repositories, the
 sources file, webhooks, accounts and sign-in through an identity provider.
 

@@ -8,6 +8,7 @@ from cyclopts import Parameter
 from pydantic import SecretStr
 
 from exactdocs.bootstrap.cli.commands.local import runtime
+from exactdocs.bootstrap.cli.commands.prompt import ask
 from exactdocs.bootstrap.settings import Settings
 from exactdocs.identity.dtos import (
     CreateFirstAdminCommand,
@@ -154,7 +155,7 @@ def _read_credentials(
         SystemExit: There is no username or password to read.
     """
     try:
-        name = username if username is not None else input("Username: ")
+        name = username if username is not None else ask("Username: ")
         return name, _read_password(from_stdin=password_stdin, new=new)
     except EOFError, KeyboardInterrupt:
         message = (

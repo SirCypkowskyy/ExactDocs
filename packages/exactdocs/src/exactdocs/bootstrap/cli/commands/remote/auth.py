@@ -22,6 +22,7 @@ from exactdocs.bootstrap.cli.client import (
     resolve_url,
     store,
 )
+from exactdocs.bootstrap.cli.commands.prompt import ask
 from exactdocs.bootstrap.cli.commands.remote import rest
 from exactdocs.bootstrap.cli.constants import DEFAULT_TOKEN_DAYS
 
@@ -146,7 +147,7 @@ def _read_login(username: str | None, *, password_stdin: bool) -> tuple[str, str
     Raises:
         EOFError: Stdin is empty, or is not a terminal to prompt on.
     """
-    name = username if username is not None else input("Username: ")
+    name = username if username is not None else ask("Username: ")
     if password_stdin:
         line = sys.stdin.readline()
         if not line:

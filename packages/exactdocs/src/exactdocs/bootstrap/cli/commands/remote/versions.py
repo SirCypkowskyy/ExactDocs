@@ -10,6 +10,7 @@ from exactdocs.bootstrap.cli.client import (
     ApiClient,
     ClientError,
 )
+from exactdocs.bootstrap.cli.commands.prompt import ask
 from exactdocs.bootstrap.cli.commands.remote import rest
 from exactdocs.bootstrap.cli.commands.remote.auth import password_session
 from exactdocs.bootstrap.cli.commands.remote.rest import (
@@ -174,12 +175,10 @@ def remove(
             raise SystemExit(EXIT_USAGE)
         try:
             lib.split_target(target)  # a bad target is a usage error before any question
-            sys.stderr.write(lib.removal_prompt(target))  # stderr: stdout may be --json
-            sys.stderr.flush()
-            answer = sys.stdin.readline()
+            answer = ask(lib.removal_prompt(target))
         except ClientError as exc:
             raise SystemExit(client_error(exc)) from None
-        except KeyboardInterrupt:
+        except EOFError, KeyboardInterrupt:
             answer = ""
         if answer.strip().lower() not in {"y", "yes"}:
             sys.stderr.write("exactdocs: not removed\n")
