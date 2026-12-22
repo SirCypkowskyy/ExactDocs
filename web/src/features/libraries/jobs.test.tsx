@@ -1,10 +1,11 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TestRouter } from "@/shared/lib/test-router";
 import { TooltipProvider } from "@/shared/ui/tooltip";
+import { JOBS_IDLE_POLL_MS, JOBS_POLL_MS } from "./constants";
 import { JobsPage, parseJobsView } from "./index";
 import { jobsFilters, jobsParams } from "./model/jobs-view";
 
@@ -458,5 +459,71 @@ describe("the jobs table", () => {
     expect(
       await screen.findByRole("button", { name: "Remove filter Library: /acme/lib1" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("the jobs page left open", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  /** A jobs API whose answer the test changes between polls. */
+  function serveJobs(answer: () => Response) {
+    const fetchMock = vi.fn(async (_input: string) => answer());
+    vi.stubGlobal("fetch", fetchMock);
+    return () => fetchMock.mock.calls.filter(([u]) => String(u).includes("/v1/jobs?")).length;
+  }
+  const page = (jobs: unknown[]) => Response.json({ jobs, next_cursor: null, total: jobs.length });
+
+  it.each([
+    ["only finished jobs", [job(1)]],
+    ["no jobs", []],
+  ])("shows a job started elsewhere: %s before", async (_, before) => {
+    let jobs: unknown[] = before;
+    const asked = serveJobs(() => page(jobs));
+    renderPage();
+    await screen.findByText(before.length ? "1 job" : "No jobs yet");
+    expect(asked()).toBe(1);
+
+    jobs = [job(9, { state: "running", finished_at: null }), ...before];
+    await wait(JOBS_IDLE_POLL_MS + 100);
+
+    expect(await screen.findByRole("link", { name: "/acme/lib9" })).toBeInTheDocument();
+  });
+
+  it("asks every 2s while a job runs and every 10s once it ends", async () => {
+    expect([JOBS_POLL_MS, JOBS_IDLE_POLL_MS]).toEqual([2000, 10_000]);
+    let state = "running";
+    const asked = serveJobs(() => page([job(1, { state })]));
+    renderPage();
+    await screen.findByText("running");
+    await wait(JOBS_POLL_MS + 100);
+    expect(asked()).toBe(2);
+
+    state = "succeeded";
+    await wait(JOBS_POLL_MS + 100);
+    await screen.findByText("succeeded");
+    expect(asked()).toBe(3);
+
+    await wait(JOBS_IDLE_POLL_MS - 1000);
+    expect(asked()).toBe(3);
+    await wait(1000);
+    expect(asked()).toBe(4);
+  });
+
+  it("does not ask again after a first load that failed", async () => {
+    const asked = serveJobs(() => Response.json({ code: "x" }, { status: 500 }));
+    renderPage();
+    await screen.findByRole("alert");
+    expect(asked()).toBe(1);
+    await wait(JOBS_IDLE_POLL_MS * 2);
+    expect(asked()).toBe(1);
   });
 });
