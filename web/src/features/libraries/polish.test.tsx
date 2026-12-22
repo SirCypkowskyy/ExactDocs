@@ -213,10 +213,19 @@ describe("the libraries slice in Polish", () => {
     await userEvent.click(screen.getByRole("button", { name: "Sprawdź repozytorium" }));
     expect(await screen.findByText("Wklej adres repozytorium git.")).toBeInTheDocument();
 
-    await userEvent.type(
-      screen.getByLabelText("Adres repozytorium"),
-      "https://github.com/acme/payments",
+    const address = screen.getByLabelText("Adres repozytorium");
+    expect(address).toHaveAttribute(
+      "placeholder",
+      "https://github.com/SirCypkowskyy/acme-payments",
     );
+    await userEvent.type(address, "acme");
+    await userEvent.click(screen.getByRole("button", { name: "Sprawdź repozytorium" }));
+    expect(
+      await screen.findByText(/np\. https:\/\/github\.com\/SirCypkowskyy\/acme-payments\.$/),
+    ).toBeInTheDocument();
+
+    await userEvent.clear(address);
+    await userEvent.type(address, "https://github.com/acme/payments");
     await userEvent.click(screen.getByRole("button", { name: "Sprawdź repozytorium" }));
     expect(
       await screen.findByText("Znaleziono na GitHubie. Domyślna gałąź to main."),
