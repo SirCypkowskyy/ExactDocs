@@ -116,10 +116,11 @@ def step_logout(context: Context) -> None:
     context.output = output.getvalue()
 
 
-@then("the output says the token is still valid until revoked")
+@then("the output says the token is still valid until revoked on the Account page")
 def step_still_valid(context: Context) -> None:
     assert "still valid" in context.output
     assert "revoke" in context.output
+    assert "Account page under API tokens" in context.output
 
 
 def _tokens(context: Context) -> list[dict[str, str | None]]:
