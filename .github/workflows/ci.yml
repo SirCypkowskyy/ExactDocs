@@ -442,6 +442,9 @@ jobs:
       - run: pnpm lint:react
       - run: pnpm test
       - run: pnpm build
+      - name: Walkthrough videos (types, scene lengths, captions, voice script)
+        working-directory: videos
+        run: pnpm install --frozen-lockfile && pnpm check
 
   # A manual run with the input `integration`: the integration and end-to-end jobs too. Never on a
   # pull request or a push.

@@ -13,6 +13,7 @@ packages/exactdocs/src/exactdocs/_web
 .agents
 .claude
 docs
+videos
 deploy/runners
 reports
 *.md

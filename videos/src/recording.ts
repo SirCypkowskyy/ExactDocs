@@ -1,0 +1,24 @@
+// What the recorder (e2e/videos.ts) writes for each scene, and the timeline plays back:
+// public/recordings/<video>/<scene>/recording.json, next to its pictures. Times are seconds from
+// the scene's start, places are CSS pixels of the recorded page.
+export const PAGE = { width: 1440, height: 810 };
+
+export interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+export interface Recording {
+  /** A picture for each change on screen: when it shows, and its file. */
+  pictures: { at: number; file: string }[];
+  /** Where the pointer rests from `at` on; it arrives there then. */
+  pointer: { at: number; x: number; y: number; click?: boolean }[];
+  /** What the camera frames from `at` on; no box is the whole page, `cut` skips the move. */
+  camera: { at: number; box?: Box; cut?: boolean }[];
+  /** When what the line is about shows, if that is later than the line could start. */
+  voiceAt?: number;
+  /** What the callout points at, and the side it goes on; without one, wherever there is room. */
+  target?: Box;
+  side?: "above" | "left" | "right";
+}
