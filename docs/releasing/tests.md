@@ -49,14 +49,7 @@ Every pull request also runs `audit.yml` (#784), on GitHub-hosted runners:
 | Job | What it runs |
 |---|---|
 | *Workflow audit (zizmor)* | [zizmor](https://docs.zizmor.sh/) on `.github/workflows` and `.github/actions`; a finding fails the job and is annotated on its line. Fix it, or, when the pattern is intentional, ignore it inline with a reason (`# zizmor: ignore[<audit>] <why>`); a rule ignored for whole files goes in `.github/zizmor.yml` with its reason |
-| *Dependency review* | [dependency-review-action](https://github.com/actions/dependency-review-action): a dependency the pull request adds or changes that has a high or critical advisory fails the job; exceptions cover chromadb's server (#622) and orjson's mixed lists (#1056) |
-
-The optional vector clients keep strings and numbers in separate lists, so dependency review
-allows [GHSA-gxwc-9pfr-x84p](https://github.com/advisories/GHSA-gxwc-9pfr-x84p).
-Review still flags orjson's nested arrays and key cache. Chroma HTTP sends nested vectors and
-decodes store responses. The released-memoryview and Pillow ImageMath findings are below
-the high severity threshold. [Issue #1056](https://github.com/SirCypkowskyy/ExactDocs/issues/1056)
-tracks the fixes and removal of the exception.
+| *Dependency review* | [dependency-review-action](https://github.com/actions/dependency-review-action): a dependency the pull request adds or changes that has a high or critical advisory fails the job; chromadb's server-side advisories are allowed (#622) |
 
 ### macOS
 
