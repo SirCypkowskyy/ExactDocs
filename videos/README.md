@@ -17,16 +17,16 @@ just videos setup           # render it and its captions (.srt) into videos/out/
 | `words.json` | When each word is said, for the captions and the light |
 | `../e2e/videos.ts`, `../e2e/capture.ts` | What is recorded, and how |
 | `../e2e/videos.py` | The server, its data and its stand-in hosts |
-| `src/setup.tsx`, `src/connect-agent.tsx` | The scenes of a video |
+| `src/setup.tsx`, `src/add-library.tsx`, `src/connect-agent.tsx` | The scenes of a video |
 | `src/drawing.tsx`, `src/demo.ts` | Drawn data: plates, discs and tables, and the names and commits on them |
 | `src/syntax.ts` | The colours of commands, the app's own for code in the dark theme |
 | `src/bookends.tsx` | The intro and the outro of all videos |
 | `src/mole.ts` | How the mole moves in them |
 | `public/`, `out/` | Recordings, voice, sounds and rendered videos, all ignored by git |
 
-`setup` is finished, and so are scenes 1 and 8 of `connect-agent`. The other scenes still have only
-the full-page recordings of the first version (`public/recordings/`), and `callout` and `action` in
-`scenes.json` belong to those.
+`setup` and `add-library` are finished, and so are scenes 1 and 8 of `connect-agent`. The other
+scenes still have only the full-page recordings of the first version (`public/recordings/`), and
+`callout` and `action` in `scenes.json` belong to those.
 
 ## Change a scene
 
@@ -82,9 +82,11 @@ Acme Store isn't on GitHub. A stand-in host serves it during the recording.
   afterwards. With `--grep <pattern>` it records only the tests that match and keeps the rest.
 - The open list of a native select box is not part of the page, so it can't be recorded. The
   pointer clicks the field and the value changes.
-- Recording needs the network. The server imports the demo repository from GitHub, and scene 1 of
-  `setup` shows the README's page there, signed out, with the command selected. The run fails if the
-  README has another command than the terminal.
+- Recording needs the network. The server imports the demo repository from GitHub, and the GitHub
+  pages in `setup` and `add-library` are recorded there, signed out. The run fails if the README has
+  another command than the terminal.
+- `add-library` shows the import while it runs. The demo repository is small, so the import can be
+  over before the picture is taken. The run then fails and says so: start it again.
 - The UI has an example address in an empty form and in an empty list, `github.com/acme/payments`.
   That account belongs to someone else, so the recorder replaces the address with the one of the
   demo repository.

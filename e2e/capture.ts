@@ -14,26 +14,38 @@ export class Components {
   private readonly all: Record<string, Component> = {};
 
   constructor(
-    private readonly page: Page,
+    private page: Page,
     private readonly video: string,
   ) {
     rmSync(`${PUBLIC}/components/${video}`, { recursive: true, force: true });
     mkdirSync(`${PUBLIC}/components/${video}`, { recursive: true });
   }
 
-  /** Saves `component` as it is now, whole, with the places of its `parts`. `around` is a margin for
-   * what it draws outside its box, like the ring of a field in focus. */
-  async save(name: string, component: Locator, parts: Record<string, Locator> = {}, around = 0) {
+  /** The same set, from another page. */
+  on(page: Page): this {
+    this.page = page;
+    return this;
+  }
+
+  /** Saves `component` as it is now, whole, with the places of its `parts`; if it is a list, all that
+   * is between the first and the last of them. `around` is a margin for what it draws outside its
+   * box, like the ring of a field in focus. */
+  async save(
+    name: string,
+    component: Locator | Locator[],
+    parts: Record<string, Locator> = {},
+    around = 0,
+  ) {
     await this.page.waitForLoadState("networkidle");
     await settled(this.page);
-    await component.scrollIntoViewIfNeeded();
-    const inner = await boxOf(component);
-    const box = {
-      x: inner.x - around,
-      y: inner.y - around,
-      width: inner.width + 2 * around,
-      height: inner.height + 2 * around,
-    };
+    const all = [component].flat();
+    await all[0].scrollIntoViewIfNeeded();
+    const boxes = await Promise.all(all.map(boxOf));
+    const x = Math.min(...boxes.map((one) => one.x)) - around;
+    const y = Math.min(...boxes.map((one) => one.y)) - around;
+    const width = Math.max(...boxes.map((one) => one.x + one.width)) + around - x;
+    const height = Math.max(...boxes.map((one) => one.y + one.height)) + around - y;
+    const box = { x, y, width, height };
     const places = Object.entries(parts).map(
       async ([part, locator]) => [part, await boxOf(locator)] as const,
     );
@@ -61,7 +73,25 @@ export class Components {
   }
 }
 
-async function boxOf(locator: Locator): Promise<Box> {
+/** The text of a page that is in `box`: the rest of a GitHub page has links to other sites. */
+export const textIn = (page: Page, box: Box) =>
+  page.evaluate(({ x, y, width, height }) => {
+    const seen: string[] = [];
+    const inside = (rect: DOMRect) =>
+      rect.width && rect.right > x && rect.left < x + width && rect.bottom > y && rect.top < y + height;
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const range = document.createRange();
+      range.selectNodeContents(texts.currentNode);
+      if ([...range.getClientRects()].some(inside)) seen.push(texts.currentNode.textContent ?? "");
+    }
+    for (const field of document.querySelectorAll("input")) {
+      if (field.type !== "password" && inside(field.getBoundingClientRect())) seen.push(field.value);
+    }
+    return seen.join("\n");
+  }, box);
+
+export async function boxOf(locator: Locator): Promise<Box> {
   const box = await locator.boundingBox();
   if (!box) throw new Error(`${locator} is not on the page`);
   return box;

@@ -17,3 +17,13 @@ export const LIBRARIES = [
 ];
 /** Some of the files of v1.4.0. */
 export const FILES = ["docs/guide/install.md", "docs/guide/auth.md", "docs/reference/errors.md"];
+/** The folders of v1.4.0 and their documents, without those that context7.json leaves out. */
+export const FOLDERS = [
+  { folder: "docs/api/", files: 2 },
+  { folder: "docs/guide/", files: 5 },
+  { folder: "docs/legacy/", files: 3 },
+  { folder: "docs/reference/", files: 2 },
+  { folder: "docs/*.md", files: 2 },
+];
+/** What the library's context7.json tells agents. */
+export const RULES = ["Use v2 client", "Pass an idempotency key to every payments.create call"];

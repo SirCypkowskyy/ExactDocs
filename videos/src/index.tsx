@@ -1,5 +1,6 @@
 // The compositions. Each scene has its own, to work on it in Studio; `setup` is the whole video.
 import { Composition, Folder, registerRoot } from "remotion";
+import { ADD_LIBRARY, AddLibrary } from "./add-library.tsx";
 import { Intro, Outro } from "./bookends.tsx";
 import { Answers, Config } from "./connect-agent.tsx";
 import { frames, INTRO, length, OUTRO, videoOf, videoSeconds } from "./scenes.ts";
@@ -13,6 +14,13 @@ registerRoot(() => (
       id="setup"
       component={Setup}
       durationInFrames={frames(videoSeconds(videoOf("setup")))}
+      {...frame}
+      defaultProps={{ music: true }}
+    />
+    <Composition
+      id="add-library"
+      component={AddLibrary}
+      durationInFrames={frames(videoSeconds(videoOf("add-library")))}
       {...frame}
       defaultProps={{ music: true }}
     />
@@ -33,6 +41,12 @@ registerRoot(() => (
       <Composition id="setup-4" component={Password} durationInFrames={length("setup-4")} {...frame} />
       <Composition id="setup-5" component={NoLibraries} durationInFrames={length("setup-5")} {...frame} />
       <Composition id="setup-6" component={Add} durationInFrames={length("setup-6")} {...frame} />
+    </Folder>
+    <Folder name="add-library-scenes">
+      {ADD_LIBRARY.map(({ name, Scene }, i) => {
+        const id = `add-library-${i + 1}`;
+        return <Composition key={name} id={id} component={Scene} durationInFrames={length(id)} {...frame} />;
+      })}
     </Folder>
     <Folder name="connect-agent-scenes">
       <Composition id="connect-agent-1" component={Config} durationInFrames={length("connect-agent-1")} {...frame} />

@@ -4,8 +4,10 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, resolve } from "node:path";
-import { expect, test } from "@playwright/test";
-import { Components, saveTerminal } from "./capture";
+import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
+import { FOLDERS } from "../videos/src/demo";
+import type { Box } from "../videos/src/recording";
+import { boxOf, Components, saveTerminal, textIn } from "./capture";
 import { signIn } from "./helpers";
 import { env, serverUrl, stableContext } from "./stable";
 import { checkText, Take } from "./take";
@@ -14,6 +16,7 @@ import { Replay, type Session, Terminal } from "./terminal";
 const USER = env("SHOTS_USER");
 const PASSWORD = env("SHOTS_PASSWORD");
 const GIT = "https://github.com/SirCypkowskyy/acme-payments"; // the demo repository (videos/README.md)
+const CLONE = `${GIT}.git`; // what the Code button gives, and the form gets
 const PAYMENTS = "/sircypkowskyy/acme-payments";
 
 const SHOP = env("SHOP_FOLDER"); // videos.py removes it, and the token in it, after the run
@@ -66,35 +69,38 @@ test("setup 1-2: docker run", async ({ page }) => {
   }
 });
 
-test("setup 1: the command in the README on GitHub", async ({ browser }) => {
-  // The page of the file: the front page of the repository cuts the line off at every width.
-  const wide = { width: 1480, height: 1000 };
-  const visitor = await browser.newContext({ colorScheme: "dark", deviceScaleFactor: 3, viewport: wide });
+const REPOSITORY = GIT.replace("https://github.com/", "");
+
+/** A page of GitHub as a visitor sees it, who isn't signed in. */
+async function onGitHub(browser: Browser, path: string, width: number): Promise<Page> {
+  const visitor = await browser.newContext({
+    colorScheme: "dark",
+    deviceScaleFactor: 3,
+    viewport: { width, height: 1000 },
+  });
   const page = await visitor.newPage();
-  await page.goto("https://github.com/SirCypkowskyy/ExactDocs/blob/main/README.md#quick-start");
+  await page.goto(`https://github.com/${path}`);
+  await page.waitForLoadState("networkidle");
+  return page;
+}
+/** Saves what is in `area`; only the text in it is checked. */
+const saveArea = (to: Components, page: Page, name: string, area: Box, parts: Record<string, Box> = {}) =>
+  to.area(name, area, parts, async () => checkText(await textIn(page, area)));
+
+test("setup 1: the command in the README on GitHub", async ({ browser }) => {
+  // The page of the file: the front page of the repository cuts the line off at every width. This
+  // width leaves just enough room for the line and the copy button.
+  const page = await onGitHub(browser, "SirCypkowskyy/ExactDocs/blob/main/README.md#quick-start", 1408);
   const article = page.locator("article");
   const block = article.locator("pre").first();
   await expect(block).toContainText("docker run -d --name exactdocs");
-  await page.waitForLoadState("networkidle");
-  const line = (await block.boundingBox())!;
-  await page.mouse.wheel(0, line.y - 420);
-  await expect.poll(async () => Math.round((await block.boundingBox())!.y)).toBe(420);
-  const { x, y } = (await block.boundingBox())!;
-  const { width } = (await article.locator("h2").first().boundingBox())!;
+  await page.mouse.wheel(0, (await boxOf(block)).y - 420);
+  await expect.poll(async () => Math.round((await boxOf(block)).y)).toBe(420);
+  const { x, y } = await boxOf(block);
+  const { width } = await boxOf(article.locator("h2").first());
   const area = { x: x - 24, y: y - 170, width: width + 48, height: 560 };
-  // Only what is in the picture is checked: the rest of the page has links to other sites.
-  const checked = async () =>
-    checkText(
-      await article.locator(":scope > *").evaluateAll((blocks, { top, bottom }) => {
-        const seen = blocks.filter((element) => {
-          const box = element.getBoundingClientRect();
-          return box.bottom > top && box.top < bottom;
-        });
-        return seen.map((element) => (element as HTMLElement).innerText).join("\n");
-      }, { top: area.y, bottom: area.y + area.height }),
-    );
   const components = new Components(page, "github");
-  await components.area("readme", area, {}, checked);
+  await saveArea(components, page, "readme", area);
   // A triple click selects the line. The block's copy button would copy the `uvx` line as well.
   await page.mouse.click(x + 200, y + 26, { clickCount: 3 });
   const selected = await page.evaluate(() => {
@@ -103,12 +109,76 @@ test("setup 1: the command in the README on GitHub", async ({ browser }) => {
     return { text: range.toString(), box: { x, y, width, height } };
   });
   const recorded = JSON.parse(readFileSync("../videos/public/terminals/docker-run.json", "utf-8"));
-  const typed = recorded.slice(0, 5).map(({ text }: { text: string }) => text.replace(/^[$>] +|\\$/g, "").trim());
+  const typed = recorded
+    .slice(0, 5)
+    .map(({ text }: { text: string }) => text.replace(/^[$>] +|\\$/g, "").trim());
   expect(selected.text.trim()).toBe(typed.join(" "));
   await page.mouse.move(5, 5);
-  await components.area("selected", area, { command: selected.box }, checked);
-  await visitor.close();
+  await saveArea(components, page, "selected", area, { command: selected.box });
+  await page.context().close();
 });
+
+test("add-library 2-5: the demo repository on GitHub", async ({ browser }) => {
+  const front = await onGitHub(browser, REPOSITORY, 1100);
+  const components = new Components(front, "demo-repository");
+  const code = front.getByRole("button", { name: "Code", exact: true });
+  const button = await boxOf(code);
+  // Below the name of the repository, which has its owner's picture, down to the end of the address.
+  const shown = { x: 0, y: button.y - 14, width: button.x + button.width + 32, height: 206 };
+  await saveArea(components, front, "front", shown, { code: button });
+  await code.click();
+  const copy = front.getByRole("button", { name: /^Copy/ }).filter({ visible: true }).first();
+  const address = front.locator("#clone-with-https");
+  await expect(address).toHaveValue(CLONE);
+  const parts = { code: button, address: await boxOf(address), copy: await boxOf(copy) };
+  await saveArea(components, front, "code", shown, parts);
+  await copy.click();
+  await front.mouse.move(5, 5);
+  await saveArea(components, front, "copied", shown, parts);
+  await front.context().close();
+
+  const tags = await onGitHub(browser, `${REPOSITORY}/tags`, 740);
+  const list = tags.locator(".Box").filter({ hasText: "v1.4.0" }).first();
+  const row = async (tag: string) => boxOf(list.locator(".Box-row").filter({ hasText: tag }));
+  const whole = await boxOf(list);
+  await saveArea(components.on(tags), tags, "tags", whole, {
+    "v1.4.0": await row("v1.4.0"),
+    "v1.3.0": await row("v1.3.0"),
+  });
+  await tags.context().close();
+
+  // The file is one long line, which GitHub's own view option folds.
+  const file = await onGitHub(browser, `${REPOSITORY}/blob/v1.4.0/context7.json`, 740);
+  await file.getByRole("button", { name: /More file actions/ }).first().click();
+  await file.getByText("Wrap lines").click();
+  await file.keyboard.press("Escape");
+  const text = file.locator("#LC1");
+  await expect.poll(async () => (await text.boundingBox())?.height ?? 0).toBeGreaterThan(80);
+  const { x, y, width, height } = await boxOf(text);
+  const paths = await text.evaluate((line) => {
+    const all = line.textContent ?? "";
+    const [from, to] = [all.indexOf('"folders"'), all.indexOf('"rules"') - 2];
+    const range = document.createRange();
+    const texts = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    for (let at = 0; texts.nextNode(); ) {
+      const node = texts.currentNode as Text;
+      if (from >= at && from < at + node.length) range.setStart(node, from - at);
+      if (to > at && to <= at + node.length) range.setEnd(node, to - at);
+      at += node.length;
+    }
+    const { x, y, width, height } = range.getBoundingClientRect();
+    return { x, y, width, height };
+  });
+  const lines = { x: x - 60, y: y - 14, width: width + 72, height: height + 28 };
+  await saveArea(components.on(file), file, "context7", lines, { paths });
+  await file.context().close();
+});
+
+/** Puts a card on the ground of the page: the video draws it on a panel, and lights that. */
+const onGround = (card: Locator) =>
+  card.evaluate((element) => {
+    (element as HTMLElement).style.background = "var(--background)";
+  });
 
 test.describe("components", () => {
   test.use({ deviceScaleFactor: 3, colorScheme: "dark", viewport: { width: 760, height: 900 } });
@@ -143,115 +213,120 @@ test.describe("components", () => {
     await components.save("no-libraries", empty, { none, add });
     await components.save("add-button", add);
   });
-});
 
-test("add-library 1-10: a library and its versions", async ({ page }) => {
-  await signIn(page, USER, PASSWORD);
-  const take = new Take(page, "add-library");
-  const add = page.getByRole("link", { name: "Add library" }).last();
-  await add.waitFor();
-  await take.scene(1, async () => {
-    take.pointerAt(1000, 600);
-    await take.zoom(page.getByText("No libraries yet"), add);
-    await take.move(add);
-    await take.point(add, "right");
-  });
-  await take.scene(2, async () => {
-    await take.click(add);
-    await take.zoom();
-    const address = page.getByLabel("Repository address");
-    await take.type(address, GIT, 0.03);
+  test("add-library 3-10: the form, the import and the versions", async ({ page }) => {
+    const [narrow, wide] = [620, 820].map((width) => ({ width, height: 2400 }));
+    await page.setViewportSize(wide);
+    await signIn(page, USER, PASSWORD);
+    const components = new Components(page, "add-library");
+    await page.getByRole("link", { name: "Add library" }).last().click();
+    const url = page.getByLabel("Repository address");
+    const isPrivate = page.getByLabel("This repository is private");
+    const address = isPrivate.locator("xpath=../../..");
     const check = page.getByRole("button", { name: "Check repository" });
-    await take.click(check);
-    const found = page.getByText(/Found on a git server/);
-    await take.follow(page.getByRole("combobox", { name: "Version to import" }), 0.4);
-    await take.zoom(address, found);
-    await take.point(found);
-  });
-  const version = page.getByRole("combobox", { name: "Version to import" });
-  await take.scene(3, async () => {
-    await take.choose(version, "tag:v1.4.0");
-    await take.zoom(version);
-    take.wait(0.8);
-    await take.point(version);
-  });
-  const only = page.getByLabel("Only these paths");
-  const without = page.getByLabel("Leave out");
-  const preview = page.getByRole("button", { name: "Preview", exact: true });
-  await take.scene(4, async () => {
-    await take.click(page.locator("summary").first());
-    await take.click(preview);
-    await take.follow(page.getByRole("region", { name: "Files to import" }), 0.4);
-    take.say();
+    await components.save("address-empty", address, { url, private: isPrivate }, 4);
+    await components.save("check", check);
+    await url.fill(CLONE);
+    await components.save("address-pasted", address, { url }, 4);
+    await isPrivate.check();
+    const token = page.locator("#credential");
+    await components.save("address-private", address, { url, token, private: isPrivate }, 4);
+    await isPrivate.uncheck();
+    await check.click();
+    const found = page.getByText(/Found on GitHub/);
+    await found.waitFor();
+    await components.save("address-found", address, { url, found, private: isPrivate }, 4);
+
+    await page.setViewportSize(narrow);
+    const version = page.getByRole("combobox", { name: "Version to import" });
+    const pinned = page.getByText(/^The version is pinned/);
+    const picker = [page.getByText("Version to import", { exact: true }), version, pinned];
+    await components.save("version-main", picker, { version }, 4);
+    await version.selectOption("tag:v1.4.0");
+    await components.save("version-v1.4.0", picker, { version, pinned }, 4);
+
+    await page.locator("summary").first().click();
+    const only = page.getByLabel("Only these paths");
+    const without = page.getByLabel("Leave out");
+    const preview = page.getByRole("button", { name: "Preview", exact: true });
+    const paths = [page.getByText("Only these paths", { exact: true }), only, without];
+    await page.setViewportSize(wide);
+    await components.save("paths-empty", paths, { only, without }, 4);
+    await preview.click();
+    const files = page.getByRole("region", { name: "Files to import" });
     await expect(without).toHaveValue(/archive/);
-    await take.scroll(without);
-    await take.zoom(only, without);
-    await take.point(without);
-  });
-  await take.scene(5, async () => {
+    await components.save("paths-filled", paths, { only, without }, 4);
     const config = page.getByText(/This repository has a context7\.json/);
-    await take.zoom();
-    await take.scroll(config);
-    take.say();
-    await take.zoom(config);
-    take.wait(0.8);
-    await take.point(config);
-  });
-  await take.scene(6, async () => {
-    await take.zoom();
-    await take.scroll(without);
-    await take.click(without);
-    await page.keyboard.press("ControlOrMeta+ArrowDown");
-    for (const letter of "\ndocs/legacy/") {
-      await page.keyboard.type(letter);
-      take.wait(0.06);
-      await take.picture();
+    const card = config.locator("xpath=ancestor::div[contains(@class,'rounded')][1]");
+    await onGround(card);
+    const [title, rules] = [card.getByText("Acme Payments", { exact: true }), card.getByText(/rules are shown/)];
+    await components.save("context7", card, { title, rules });
+
+    // src/demo.ts has the folders and their files: the video draws the tree larger than it is here.
+    const count = files.getByText(/files match/);
+    const folders = async () => {
+      const text = (await files.getByText(/^docs\//).first().locator("xpath=ancestor::ul[last()]").innerText())
+      return [...text.matchAll(/(\w+\/)\s*\((\d+)\)/g)].map(([, name, files]) => [name, Number(files)]);
+    };
+    await expect(count).toHaveText(`${FOLDERS.reduce((sum, { files }) => sum + files, 0)} files match.`);
+    for (const { folder, files } of FOLDERS) {
+      if (folder === "docs/*.md") continue; // the rest: the files that are in no folder
+      expect(await folders()).toContainEqual([folder.replace("docs/", ""), files]);
     }
-    await take.click(preview);
-    const count = page.getByRole("paragraph").filter({ hasText: /files match/ });
-    await take.scroll(count);
-    await take.point(count, "right");
-  });
-  await take.scene(7, async () => {
-    await take.click(page.getByRole("button", { name: "Add library", exact: true }));
-    take.say();
-    const done = page.getByText("11 files imported", { exact: true });
-    await take.follow(done, 4);
-    await take.point(done);
-  });
-  await page.goto("/libraries/acme/payments/settings#versions-heading");
-  const versions = page.getByRole("region", { name: "Versions" });
-  const another = versions.getByRole("button", { name: "Add a version" });
-  await another.waitFor();
-  take.cut();
-  await take.scene(8, async () => {
-    take.pointerAt(1100, 640);
-    await take.click(another);
-    take.say();
-    await take.choose(versions.getByRole("combobox", { name: "Version to import" }), "tag:v1.3.0");
-    await take.point(versions.getByText(/same paths and tag rules/));
-  });
-  await take.scene(9, async () => {
-    await take.click(versions.getByRole("button", { name: "Add version", exact: true }));
-    const added = versions.getByRole("rowheader", { name: /v1\.3\.0/ });
-    await take.follow(added, 2.8);
-    take.say();
-    await take.zoom(versions.getByRole("columnheader", { name: "Version" }), added);
-    take.wait(0.8);
-    await take.point(added, "left");
-  });
-  await page.goto("/libraries/acme/payments");
-  const change = page.getByRole("button", { name: /Change version/ });
-  await change.waitFor();
-  take.cut();
-  await take.scene(10, async () => {
-    take.pointerAt(700, 500);
-    await take.click(change);
-    take.say();
-    const list = page.getByRole("list", { name: "Versions" });
-    await take.zoom(list);
-    take.wait(0.8);
-    await take.point(list, "right");
+    await page.setViewportSize({ width: 360, height: 3000 });
+    const field = [page.getByText("Leave out", { exact: true }), without];
+    await without.click();
+    await page.keyboard.press("ControlOrMeta+ArrowDown");
+    await components.save("leave-0", field, {}, 4);
+    for (const [i, letters] of ["\ndocs", "/lega", "cy/"].entries()) {
+      await page.keyboard.type(letters);
+      await components.save(`leave-${i + 1}`, field, {}, 4);
+    }
+    await page.setViewportSize(narrow);
+    await preview.click();
+    await count.filter({ hasText: "11 files" }).waitFor();
+
+    // What the import shows on its way, for as long as it takes.
+    await page.getByRole("button", { name: "Add library", exact: true }).click();
+    const heading = page.getByRole("heading", { name: /^Import(ing|ed) / });
+    const status = heading.locator("xpath=ancestor::section[1]");
+    const seen = new Set<string>();
+    while (!seen.has("imported")) {
+      const text = await status.innerText();
+      const state = Object.entries({
+        "import-queued": "Waiting for a free worker",
+        "import-running": "of 11 files",
+        imported: "11 files imported",
+      }).find(([, words]) => text.includes(words))?.[0];
+      if (!state || seen.has(state)) continue;
+      const { x, y, width } = await boxOf(status);
+      const area = { x: x - 4, y: y - 4, width: width + 8, height: 138 };
+      await components.area(state, area, {}, async () => checkText(text));
+      seen.add(state);
+    }
+    expect([...seen], "the import was too quick for a picture: record it again").toHaveLength(3);
+
+    await page.goto("/jobs");
+    const job = page.getByRole("list", { name: "Jobs" }).getByRole("listitem").filter({ hasText: "import" });
+    await components.save("job", job.first(), { done: job.first().getByText("succeeded") });
+
+    await page.setViewportSize(wide); // narrower, the table is a list
+    await page.goto(`/libraries${PAYMENTS}/settings#versions-heading`);
+    const versions = page.getByRole("region", { name: "Versions" });
+    await versions.getByRole("button", { name: "Add a version" }).click();
+    const another = versions.getByRole("combobox", { name: "Version to import" });
+    await another.selectOption("tag:v1.3.0");
+    const add = versions.getByRole("button", { name: "Add version", exact: true });
+    const form = add.locator("xpath=ancestor::*[.//select][1]");
+    await onGround(form.locator("xpath=ancestor-or-self::*[contains(@class,'bg-')][1]"));
+    const same = versions.getByText(/same paths and tag rules/);
+    await components.save("add-version", form, { version: another, same, add });
+    await components.save("versions-one", versions.getByRole("table"));
+    await add.click();
+    const older = versions.getByRole("rowheader", { name: /v1\.3\.0/ });
+    await older.waitFor();
+    const newer = versions.getByRole("rowheader", { name: /v1\.4\.0/ });
+    await components.save("versions-two", versions.getByRole("table"), { older, newer });
   });
 });
 

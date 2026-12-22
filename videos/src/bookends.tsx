@@ -72,7 +72,7 @@ function OutroScene({ station, x, y }: { station: number; x: number; y: number }
         place={place}
         pose={pose}
         opacity={interpolate(frame, [0, 40], [DIMMED, 1], move)}
-        lit={{ ...ALL, on }}
+        lit={{ ...ALL, on, lamp: interpolate(frame, [0, 8, 45, 53], [1, 0, 0, 1], clamp) }}
       />
       <svg viewBox="0 0 1920 1080" style={{ position: "absolute", inset: 0, opacity: on }}>
         <title>The next video</title>

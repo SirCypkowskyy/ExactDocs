@@ -1,5 +1,5 @@
 // Video 1. Each scene is a composition of its own, and `Setup` puts them together.
-import { Easing, Img, Interactive, interpolate, staticFile, useCurrentFrame } from "remotion";
+import { Easing, Interactive, interpolate, useCurrentFrame } from "remotion";
 import { MONO, partOf, useComponents, useTerminal, WORDS } from "./assets.ts";
 import { Intro, Outro } from "./bookends.tsx";
 import { FILES, LIBRARIES, PAYMENTS, REFS, REPOSITORY } from "./demo.ts";
@@ -9,7 +9,7 @@ import { type Stop, Surface } from "./light.tsx";
 import { SeriesLine, STATIONS } from "./line.tsx";
 import { Corner, Lamp } from "./logo.tsx";
 import { OFF } from "./mole.ts";
-import { Enter, Headline, LitPiece, Piece, Pointer, press } from "./parts.tsx";
+import { BAR, Browser, Enter, Headline, LitPiece, Piece, Pointer, press } from "./parts.tsx";
 import { frames, INTRO, length, OUTRO, said, sceneStart, spokenAt, videoOf } from "./scenes.ts";
 import { Music, Sound, type SoundName, Voice } from "./sound.tsx";
 import type { Component, Line } from "./recording.ts";
@@ -33,13 +33,15 @@ const COMMAND_STOPS = (lines: Line[]): Stop[] => [
   { ...find(COMMAND, lines, `-v ${VOLUME}:/data`), at: 560 },
 ];
 
-/** The README on GitHub, in a window as wide as its command allows. */
-const PAGE = { x: 60, y: 326, width: 1800, height: 530, bar: 62 };
+/** The README on GitHub, in a window. At the end its text has the same margin on both sides. */
+const PAGE = { x: 120, y: 326, width: 1680, height: 540 };
+/** Left and right of the text in the window, in CSS pixels; the picture has 24. */
+const MARGIN = 15;
 /** What the window shows: the place in the picture at its top left corner, and the scale. */
-function readmeAt(frame: number) {
-  const scroll = interpolate(frame, [44, 108], [0, 1], move);
-  const near = interpolate(frame, [96, 140], [0, 1], move);
-  return { left: 14 * near, top: 14 + 88 * scroll + 12 * near, scale: 1.7 + 0.25 * near };
+function readmeAt(frame: number, width: number) {
+  const near = interpolate(frame, [62, 128], [0, 1], move);
+  const scale = PAGE.width / (width - 2 * (24 - MARGIN) * near);
+  return { left: (24 - MARGIN) * near, top: 98 + 10 * near, scale };
 }
 
 /** The line in the README is selected, and becomes the command in the terminal. */
@@ -51,12 +53,12 @@ function CommandScene() {
   const click = said("setup-1", "Docker") + 8;
   const selected = frame >= click + 14;
   const leave = said("setup-1", "install") + 30;
-  const view = readmeAt(frame);
+  const view = readmeAt(frame, github.readme.width);
   const line = partOf(
     github.selected,
     "command",
     PAGE.x - view.left * view.scale,
-    PAGE.y + PAGE.bar - view.top * view.scale,
+    PAGE.y + BAR - view.top * view.scale,
     view.scale,
   );
   // The rows without what the shell adds: the prompt, and the \ at the end.
@@ -72,41 +74,7 @@ function CommandScene() {
       <Lamp {...STATIONS[0]} opacity={interpolate(frame, [0, 14], [1, 0], clamp)} />
       {frame < leave + 14 && (
         <Enter name="README on GitHub" at={8} out={leave}>
-          <Surface box={PAGE}>
-            <div
-              data-role="text"
-              style={{
-                position: "absolute",
-                left: PAGE.x + 28,
-                top: PAGE.y,
-                font: `400 30px/${PAGE.bar}px ${MONO}`,
-                color: "#a6a6ae",
-              }}
-            >
-              github.com/SirCypkowskyy/ExactDocs
-            </div>
-            <div
-              style={{
-                position: "absolute",
-                left: PAGE.x,
-                top: PAGE.y + PAGE.bar,
-                width: PAGE.width,
-                height: PAGE.height - PAGE.bar,
-                overflow: "hidden",
-              }}
-            >
-              <Img
-                src={staticFile(picture.file)}
-                style={{
-                  position: "absolute",
-                  left: -view.left * view.scale,
-                  top: -view.top * view.scale,
-                  width: picture.width * view.scale,
-                  height: picture.height * view.scale,
-                }}
-              />
-            </div>
-          </Surface>
+          <Browser box={PAGE} address="github.com/SirCypkowskyy/ExactDocs" page={picture} view={view} />
         </Enter>
       )}
       {frame >= leave && frame < THERE && (
@@ -205,7 +173,7 @@ function CommandScene() {
       <Headline name="Headline, line 2" x={120} y={280} size={100} at={said("setup-1", "Keyword") - 6}>
         It needs no model or API key.
       </Headline>
-      <Pointer x={line.x + 330} y={line.y + line.height * 0.45} click={click} times={3} line="setup-1" />
+      <Pointer path={[{ x: line.x + 330, y: line.y + line.height * 0.45, at: click, clicks: 3 }]} line="setup-1" />
       <Corner />
       <Sound name="arrive" at={THERE - 12} line="setup-1" />
       <Sound name="enter" at={RUN} line="setup-1" softer={2} />
@@ -425,7 +393,8 @@ function FirstVisitScene() {
           cuts={[title, fields]}
           stops={[
             { ...part(0, title), at: 4 },
-            { ...part(title, fields), at: said("setup-3", "admin") + 12 },
+            { ...part(0, fields), at: said("setup-3", "away") + 8 },
+            { ...part(0, card.height), at: said("setup-3", "people") + 20 },
           ]}
         />
       </Enter>
@@ -654,7 +623,10 @@ function AddScene() {
           />
         </div>
       )}
-      <Pointer x={LIST.x + LIST.width / 2 + 60} y={LIST.y + LIST.height / 2 + 14} click={click} line="setup-6" />
+      <Pointer
+        path={[{ x: LIST.x + LIST.width / 2 + 60, y: LIST.y + LIST.height / 2 + 14, at: click }]}
+        line="setup-6"
+      />
       <Corner />
       <Sound name="arrive" at={34} line="setup-6" />
       <Sound name="arrive" at={there} line="setup-6" softer={1} />

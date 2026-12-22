@@ -1,7 +1,7 @@
 // What the shots are put together from: a headline, an entrance, a component, the pointer.
 import type { ReactNode } from "react";
 import { AbsoluteFill, Easing, Img, Interactive, interpolate, staticFile, useCurrentFrame } from "remotion";
-import { WORDS } from "./assets.ts";
+import { MONO, WORDS } from "./assets.ts";
 import { DIM, litAt, type Stop, Surface } from "./light.tsx";
 import type { Box, Component } from "./recording.ts";
 import { Sound } from "./sound.tsx";
@@ -124,7 +124,7 @@ export function LitPiece(props: {
   const frame = useCurrentFrame();
   const { width, height } = { width: component.width * scale, height: component.height * scale };
   const place = { position: "absolute", left: x, top: y, width, height, mixBlendMode: "lighten" } as const;
-  const edges = [0, ...cuts, component.height];
+  const edges = [0, ...cuts.filter((cut) => cut < component.height), component.height];
   const rim = 2 * scale;
   const inside = `M ${rim} ${rim} H ${width - rim} V ${height - rim} H ${rim} Z`;
   return (
@@ -158,27 +158,36 @@ export function LitPiece(props: {
 export const press = (frame: number, click: number) =>
   interpolate(frame, [click - 3, click, click + 4, click + 10], [1, 0.97, 0.97, 1], clamp);
 
-/** The pointer comes in for a click at `x`, `y`, or a few `times`, and leaves. */
-export function Pointer(props: { x: number; y: number; click: number; line: string; times?: number }) {
-  const { x, y, click, line, times = 1 } = props;
+/** A place the pointer rests at from frame `at`, and clicks if it has to. */
+export interface Rest {
+  x: number;
+  y: number;
+  at: number;
+  /** How many times it clicks there; once if not set, 0 for not at all. */
+  clicks?: number;
+}
+/** The pointer comes in, goes from one place of `path` to the next, and leaves after the last. */
+export function Pointer({ path, line }: { path: Rest[]; line: string }) {
   const frame = useCurrentFrame();
-  const move = { ...clamp, easing: Easing.bezier(0.77, 0, 0.175, 1) };
-  const near = interpolate(frame, [click - 54, click - 8], [1, 0], move);
-  const away = interpolate(frame, [click + 24, click + 62], [0, 1], move);
+  const [first, last] = [path[0], path[path.length - 1]];
+  const go = (at: number) =>
+    interpolate(frame, [at - 54, at - 8], [0, 1], {
+      ...clamp,
+      easing: Easing.bezier(0.77, 0, 0.175, 1),
+    });
+  let [x, y] = [first.x + 260, first.y + 210];
+  for (const rest of [...path, { x: last.x + 90, y: last.y + 150, at: last.at + 70 }]) {
+    const near = go(rest.at);
+    [x, y] = [x + (rest.x - x) * near, y + (rest.y - y) * near];
+  }
+  const opacity =
+    interpolate(frame, [first.at - 54, first.at - 40], [0, 1], clamp) *
+    interpolate(frame, [last.at + 36, last.at + 52], [1, 0], clamp);
   return (
     <>
       <svg
         viewBox="0 0 24 32"
-        style={{
-          position: "absolute",
-          left: x + 260 * near + 90 * away,
-          top: y + 210 * near + 150 * away,
-          width: 42,
-          height: 56,
-          opacity:
-            interpolate(frame, [click - 54, click - 40], [0, 1], clamp) *
-            interpolate(frame, [click + 36, click + 52], [1, 0], clamp),
-        }}
+        style={{ position: "absolute", left: x, top: y, width: 42, height: 56, opacity }}
       >
         <title>Pointer</title>
         <path
@@ -189,9 +198,67 @@ export function Pointer(props: { x: number; y: number; click: number; line: stri
           strokeLinejoin="round"
         />
       </svg>
-      {Array.from({ length: times }, (_, i) => (
-        <Sound key={`click ${i + 1}`} name="click" at={click + 7 * i} line={line} softer={2 * i} />
-      ))}
+      {path.flatMap(({ at, clicks = 1 }) =>
+        Array.from({ length: clicks }, (_, i) => (
+          <Sound
+            key={`click at ${at + 7 * i}`}
+            name="click"
+            at={at + 7 * i}
+            line={line}
+            softer={2 * i}
+          />
+        )),
+      )}
     </>
+  );
+}
+
+/** The height of a browser window's bar with the address. */
+export const BAR = 62;
+/** A page of GitHub in a window. `view` is the place in the picture at the top left corner of the
+ * window, in the picture's own pixels, and the scale. */
+export function Browser(props: {
+  box: Box;
+  address: string;
+  page: Component;
+  view: { left: number; top: number; scale: number };
+}) {
+  const { box, address, page, view } = props;
+  return (
+    <Surface box={box}>
+      <div
+        data-role="text"
+        style={{
+          position: "absolute",
+          left: box.x + 28,
+          top: box.y,
+          font: `400 30px/${BAR}px ${MONO}`,
+          color: "#a6a6ae",
+        }}
+      >
+        {address}
+      </div>
+      <div
+        style={{
+          position: "absolute",
+          left: box.x,
+          top: box.y + BAR,
+          width: box.width,
+          height: box.height - BAR,
+          overflow: "hidden",
+        }}
+      >
+        <Img
+          src={staticFile(page.file)}
+          style={{
+            position: "absolute",
+            left: -view.left * view.scale,
+            top: -view.top * view.scale,
+            width: page.width * view.scale,
+            height: page.height * view.scale,
+          }}
+        />
+      </div>
+    </Surface>
   );
 }

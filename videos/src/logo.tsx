@@ -44,10 +44,12 @@ export interface Lit {
   on: number;
   mole: number;
   word: number;
+  /** His own lamp, while its light is on its way somewhere else. */
+  lamp?: number;
 }
 export const ALL: Lit = { on: 1, mole: 1, word: 1 };
 
-function Mole({ pose, id }: { pose: Pose; id: string }) {
+function Mole({ pose, id, lamp }: { pose: Pose; id: string; lamp: number }) {
   const { lean, press, blink, nose, page, rightPaw, leftPaw } = pose;
   // Every copy of the logo on the page needs its own clip paths.
   const part = (name: keyof typeof LOCKUP) => ({
@@ -60,7 +62,11 @@ function Mole({ pose, id }: { pose: Pose; id: string }) {
       <g dangerouslySetInnerHTML={part("FEET")} />
       <g transform={about(128, FEET, `rotate(${lean})`)}>
         <g dangerouslySetInnerHTML={part("BODY")} />
-        <g transform={about(HEADLAMP.x, HEADLAMP.y, `scale(${1 - press})`)} dangerouslySetInnerHTML={part("LAMP")} />
+        <g
+          transform={about(HEADLAMP.x, HEADLAMP.y, `scale(${1 - press})`)}
+          style={lamp < 1 ? { filter: `grayscale(${1 - lamp}) brightness(${0.45 + 0.55 * lamp})` } : undefined}
+          dangerouslySetInnerHTML={part("LAMP")}
+        />
         <g transform={about(128, 118, `scale(1 ${1 - 0.85 * blink})`)} dangerouslySetInnerHTML={part("EYES")} />
         <g dangerouslySetInnerHTML={part("CHEEKS")} />
         <g
@@ -128,7 +134,7 @@ export function Lockup(props: { place: Place; pose?: Pose; lit?: Lit; opacity?: 
       {lit.word < 1 && <LightMask id={`${id}w`} {...front(80 + 860 * lit.word)} />}
       {lit.on > 0 && (
         <g opacity={lit.on} mask={lit.mole < 1 ? `url(#${id}m)` : undefined}>
-          <Mole pose={pose} id={`${id}c`} />
+          <Mole pose={pose} id={`${id}c`} lamp={lit.lamp ?? 1} />
         </g>
       )}
       {lit.on > 0 && lit.word > 0 && (

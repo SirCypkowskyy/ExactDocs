@@ -13,8 +13,8 @@ const MAX_PEAK = -1; // dBTP
 
 const flags = process.argv.slice(2).filter((arg) => arg.startsWith("--"));
 const asked = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
-// shortcut: only setup has all its scenes in the new look; add each video here when it has them
-const ids = asked.length ? asked : ["setup"];
+// shortcut: these have all their scenes in the new look; add each video here when it has them
+const ids = asked.length ? asked : ["setup", "add-library"];
 
 process.chdir(import.meta.dirname);
 mkdirSync("out", { recursive: true });

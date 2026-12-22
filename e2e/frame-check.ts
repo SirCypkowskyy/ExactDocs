@@ -6,6 +6,8 @@ const DEMO = [
   "http://localhost:3000",
   "http://git.example.com",
   "https://github.com/SirCypkowskyy/acme-payments",
+  "https://github.com/SirCypkowskyy/acme-payments.git",
+  "https://context7.com/schema/context7.json",
   "https://example.invalid",
   "https://api.example.invalid",
   "ghcr.io",
