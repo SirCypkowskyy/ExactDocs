@@ -88,21 +88,27 @@ _SKIPPED = {"connection", "keep-alive", "proxy-connection", "transfer-encoding",
 _SKIPPED_BACK = _SKIPPED | {"server", "date"}
 
 
-def _store_repo(dest: Path) -> None:
+def store_repo(dest: Path) -> None:
     """A git repository of the fixture Sphinx docs: one commit, tagged v2.1.0, with a fixed SHA."""
     shutil.copytree(FIXTURES / "sphinx-docs" / "doc", dest / "doc")
     fixture_repo.git("init", "-q", "-b", "main", "--template=", str(dest))
     fixture_repo.git("config", "uploadpack.allowFilter", "true", cwd=dest)
     fixture_repo.git("config", "uploadpack.allowAnySHA1InWant", "true", cwd=dest)
     fixture_repo.git("add", "-A", cwd=dest)
+    release_store(dest, "2.1.0")
+
+
+def release_store(repo: Path, version: str) -> None:
+    """Commit what is staged in the Acme Store repository and tag it, with a fixed SHA."""
     who = {"NAME": "Fixture Author", "EMAIL": "fixture@exactdocs.invalid", "DATE": STORE_DATE}
     stamps = {
         f"GIT_{role}_{key}": value for role in ("AUTHOR", "COMMITTER") for key, value in who.items()
     }
+    message = f"docs: Acme Store {version}"
     fixture_repo.git(
-        "commit", "-q", "--no-verify", "-m", "docs: Acme Store 2.1.0", cwd=dest, **stamps
+        "commit", "-q", "--no-verify", "--allow-empty", "-m", message, cwd=repo, **stamps
     )
-    fixture_repo.git("tag", "v2.1.0", cwd=dest)
+    fixture_repo.git("tag", f"v{version}", cwd=repo)
 
 
 def _body(request: http.server.BaseHTTPRequestHandler) -> bytes:
@@ -256,6 +262,26 @@ grant = "instance_admin"
     }
 
 
+@contextlib.contextmanager
+def stage(tmp: Path) -> Generator[tuple[dict[str, str], fake_oidc.FakeIssuer]]:
+    """Serve the repositories in `tmp`/git and the stand-ins, and proxy the fictional hosts.
+
+    Yields:
+        The environment of a server that sees them, and the identity provider.
+    """
+    with (
+        fixture_repo.serve_copy(tmp / "git", token=None) as git,
+        fake_llm.gateway(by_terms=True) as gateway,
+        _issuer() as issuer,
+    ):
+        routes = {
+            GIT_HOST: ("127.0.0.1", urlsplit(git.url).port or 80),
+            MODELS_HOST: ("127.0.0.1", urlsplit(gateway.url).port or 80),
+        }
+        with _serving(_proxy(routes)) as proxy_port:
+            yield _server_env(tmp, f"http://127.0.0.1:{proxy_port}", issuer.issuer), issuer
+
+
 def _until(what: str, done: Callable[[], bool]) -> None:
     """Poll `done()` every quarter of a second, for at most two and a half minutes."""
     for _ in range(600):
@@ -284,7 +310,7 @@ def _embedded(api: httpx.Client) -> bool:
     )
 
 
-async def _ask(url: str, token: str) -> list[dict[str, object]]:
+async def _ask(url: str, token: str, payments: str) -> list[dict[str, object]]:
     """Ask QUESTION over MCP at v1.3.0 and v1.4.0 of Acme Payments.
 
     Returns:
@@ -310,7 +336,7 @@ async def _ask(url: str, token: str) -> list[dict[str, object]]:
     replies: list[dict[str, object]] = []
     async with Client(transport) as client:
         for version in ("v1.3.0", "v1.4.0"):
-            library = f"/acme/payments/{version}"
+            library = f"{payments}/{version}"
             result = await client.call_tool("query-docs", {"libraryId": library, "query": QUESTION})
             texts = [block.text for block in result.content if block.type == "text"]
             replies.append(
@@ -319,18 +345,32 @@ async def _ask(url: str, token: str) -> list[dict[str, object]]:
     return replies
 
 
-def _sign_in_once(url: str, issuer: fake_oidc.FakeIssuer, name: str) -> None:
-    """Sign `name` in through the SSO provider, which makes the account and stores its groups."""
+def sign_in_once(url: str, issuer: fake_oidc.FakeIssuer, name: str) -> dict[str, str]:
+    """Sign `name` in through the SSO provider, which makes the account and stores its groups.
+
+    Returns:
+        The cookies of the session.
+    """
     with httpx.Client(base_url=url, trust_env=False, timeout=60) as browser:
         begun = browser.get(f"/api/v1/auth/{SSO}/start")
         callback = issuer.authorize(begun.headers["location"], name)
         finished = browser.get(callback)
         if finished.headers.get("location") != "/":  # the sign-in page, with an error
             sys.exit(f"the sign-in of {name} ended {finished.status_code}: {finished.text}")
+        return dict(browser.cookies)
 
 
-def seed(url: str, shots: Path, issuer: fake_oidc.FakeIssuer) -> dict[str, str]:
-    """Fill the instance with what the pictures show.
+def seed(
+    url: str,
+    shots: Path,
+    issuer: fake_oidc.FakeIssuer,
+    payments: str = "/acme/payments",
+    source: str = f"http://{GIT_HOST}/acme/payments.git",
+    paths: dict[str, list[str]] | None = None,
+    client: str = "Claude Code",
+) -> dict[str, str]:
+    """Fill the instance with what the pictures show; Acme Payments is `payments`, from `source`,
+    with the include and exclude `paths` of an import. The token of `client` has been used.
 
     Returns:
         The variables screenshots.ts reads.
@@ -343,9 +383,12 @@ def seed(url: str, shots: Path, issuer: fake_oidc.FakeIssuer) -> dict[str, str]:
         for name in USERS:
             user = {"username": name, "password": PASSWORD, "role": "user"}
             api.post("/api/v1/users", json=user).raise_for_status()
-        for library, (first, *others) in LIBRARIES.items():
-            source = {"url": f"http://{GIT_HOST}{library}.git", "library_id": library, "ref": first}
-            job = api.post("/api/v1/libraries", json=source).raise_for_status().json()["job_id"]
+        for name, (first, *others) in LIBRARIES.items():
+            library, address, only = name, f"http://{GIT_HOST}{name}.git", {}
+            if name == "/acme/payments":
+                library, address, only = payments, source, paths or {}
+            body = {"url": address, "library_id": library, "ref": first, **only}
+            job = api.post("/api/v1/libraries", json=body).raise_for_status().json()["job_id"]
             _until(f"the import of {library} {first}", lambda job=job: _imported(api, job))
             for ref in others:
                 added = api.post(f"/api/v1/libraries{library}/versions", json={"ref": ref})
@@ -354,20 +397,22 @@ def seed(url: str, shots: Path, issuer: fake_oidc.FakeIssuer) -> dict[str, str]:
         api.patch("/api/v1/libraries/acme/store", json={"title": "Acme Store"}).raise_for_status()
         for rule in RULES:
             body = {"provider": SSO, "source": "group", **rule}
+            if "libraries" in rule:
+                body["libraries"] = [payments]
             api.post("/api/v1/role-rules", json=body).raise_for_status()
         for name in SSO_USERS:
-            _sign_in_once(url, issuer, name)
+            sign_in_once(url, issuer, name)
         grant = {"kind": "user", "subject": USERS[0], "role": "viewer"}
-        api.put("/api/v1/libraries/acme/payments/grants", json=grant).raise_for_status()
-        token = api.post("/api/v1/tokens", json={"name": "Claude Code"}).raise_for_status().json()
+        api.put(f"/api/v1/libraries{payments}/grants", json=grant).raise_for_status()
+        token = api.post("/api/v1/tokens", json={"name": client}).raise_for_status().json()
         cursor = {
             "name": "Cursor",
-            "library_ids": ["/acme/payments"],
+            "library_ids": [payments],
             "expires_at": (started + timedelta(days=90)).isoformat(),
         }
         api.post("/api/v1/tokens", json=cursor).raise_for_status()
         _until("the embedding of every version", lambda: _embedded(api))
-    replies = asyncio.run(_ask(url, token["token"]))
+    replies = asyncio.run(_ask(url, token["token"], payments))
     (shots / "mcp.json").write_text(json.dumps(replies, indent=2), encoding="utf-8")
     return {
         "SHOTS_USER": ADMIN,
@@ -399,23 +444,15 @@ def main() -> int:
     with tempfile.TemporaryDirectory(prefix="exactdocs-screenshots-") as name:
         tmp = Path(name)
         fixture_repo.build(tmp / "git/acme/payments")
-        _store_repo(tmp / "git/acme/store")
+        store_repo(tmp / "git/acme/store")
         with (
-            fixture_repo.serve_copy(tmp / "git", token=None) as git,
-            fake_llm.gateway(by_terms=True) as gateway,
-            _issuer() as issuer,
+            stage(tmp) as (server_env, issuer),
+            run.exactdocs(run.server_command(), tmp / "data", server_env) as url,
         ):
-            routes = {
-                GIT_HOST: ("127.0.0.1", urlsplit(git.url).port or 80),
-                MODELS_HOST: ("127.0.0.1", urlsplit(gateway.url).port or 80),
-            }
-            with _serving(_proxy(routes)) as proxy_port:
-                server_env = _server_env(tmp, f"http://127.0.0.1:{proxy_port}", issuer.issuer)
-                with run.exactdocs(run.server_command(), tmp / "data", server_env) as url:
-                    env = {**os.environ, "EXACTDOCS_URL": url, **seed(url, SHOTS, issuer)}
-                    args = ["--config", "screenshots.config.ts", *sys.argv[1:]]
-                    if code := run.playwright(args, env):
-                        return code
+            env = {**os.environ, "EXACTDOCS_URL": url, **seed(url, SHOTS, issuer)}
+            args = ["--config", "screenshots.config.ts", *sys.argv[1:]]
+            if code := run.playwright(args, env):
+                return code
     OUT.mkdir(parents=True, exist_ok=True)
     for path in to_webp(SHOTS, OUT):
         print(f"{path.relative_to(ROOT)}  {path.stat().st_size // 1024} KiB")  # ruff: ignore[print]

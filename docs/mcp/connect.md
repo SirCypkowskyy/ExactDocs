@@ -13,6 +13,9 @@
     - stdio (`exactdocs serve --stdio`) needs no token or server, opens an existing database
       read-only, and must run the same release as the same user as the server.
 
+<!-- videos: connect-agent -->
+<!-- videos: end -->
+
 The quickest way is to let ExactDocs print the configuration for your client. Tell it where the
 server is once:
 

@@ -13,6 +13,9 @@
     - Each library has four roles (viewer, contributor, admin, creator). API tokens and MCP clients
       act as their user.
 
+<!-- videos: team -->
+<!-- videos: end -->
+
 ## Sessions and lost passwords
 
 - The web UI signs in with `POST /api/v1/session`.
