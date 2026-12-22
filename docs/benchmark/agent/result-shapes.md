@@ -35,6 +35,10 @@
       (p 0.0001), and accuracy was level, 20 of 22 both ways. The run stopped at 22 of 60
       questions when the credit ran out:
       [below](#the-shipped-text-after-a-reranker-734).
+    - All 60 questions asked of `qwen4-35b-a3b` on the owner's own server: with the reranked text it
+      read 33% fewer tool-result tokens than with the unreranked text (p 0.0002), and accuracy was
+      not significantly different (44 against 39 of 60, p 0.21). The same model also reranked and
+      judged: [below](#the-reranked-text-with-a-local-model-734).
 
 ## The shapes
 
@@ -418,6 +422,96 @@ What it says:
   tool-result tokens did not fall with the reranked JSON (#785), and they halved with the text
   unreranked (9,458 to 4,334, p 0.0001, [above](#the-shipped-search-text-748)). Whether the
   reranked text lowers them further is open.
+
+## The reranked text with a local model (#734)
+
+The run above stopped at 22 questions. This one asks all 60 with the same three configurations and
+the same tests, using a model on the owner's own server, so it cost nothing. It ran on 22 December
+2026 with ExactDocs at `37010f00` and the golden cases as of `c3138fcf15d0`.
+
+`qwen4-35b-a3b` had three jobs: it answered as the agent, reranked BM25's candidates in `rerank`
+(`rerank_with=judge`, a 120 s timeout), and judged every answer. Every search in `rerank` was
+reranked. No answer was lost to a provider error.
+
+| Configuration | Accuracy | Right refusals | Tool calls | Tool-result tokens | Input tokens |
+|---|---|---|---|---|---|
+| `bm25` (JSON, 5 results) | 45 of 60 (75.0%) | 7 of 10 | 3.53 | 2,731 | 27,772 |
+| `served` (text, at most 3,000 tokens) | 39 of 60 (65.0%) | 7 of 10 | 2.55 | 2,760 | 22,163 |
+| `rerank` (text, 3 results, at most 1,000 tokens) | 44 of 60 (73.3%) | 5 of 10 | 3.03 | 1,846 | 22,816 |
+
+The paired differences, accuracy by McNemar's test and the rest by a paired permutation test.
+**Bold** is significant at 5%.
+
+| Compared | Accuracy | Gained / lost | Tool calls | Tool-result tokens | Input tokens |
+|---|---|---|---|---|---|
+| `rerank` with `served` | +8.3 [-3.4, +21.7], p 0.21 | 10 / 5 | **+0.48** [+0.10, +0.93], p 0.022 | **-914** [-1,291, -533], p 0.0002 | +653 [-2,706, +4,687], p 0.77 |
+| `rerank` with `bm25` | -1.7 [-13.3, +10.0], p 0.79 | 6 / 7 | **-0.50** [-0.88, -0.02], p 0.022 | **-885** [-1,512, -407], p 0.0003 | **-4,956** [-7,796, -1,007], p 0.0014 |
+| `served` with `bm25` | -10.0 [-23.3, +3.3], p 0.17 | 6 / 12 | **-0.98** [-1.25, -0.70], p 0.0001 | +29 [-486, +450], p 0.92 | **-5,609** [-7,697, -3,171], p 0.0001 |
+
+What it says:
+
+- The smaller results cost a third fewer tool-result tokens than either larger one. A search that
+  named no `limit` averaged 750 tokens reranked, 1,596 unreranked and 1,044 as JSON.
+- Accuracy was not significantly worse. Against `served` the interval leaves room for a loss of
+  about 3 points, against `bm25` for one of about 13.
+- The agent made about one more tool call in every two questions than with `served`, so its total
+  input did not fall. The reranker's own input, 9,000 to 13,000 tokens a search in the pilot, is
+  not in these numbers.
+- `served` lost 12 answers that `bm25` had right and gained 6. That is not significant, but it
+  points the other way from the first two agents [above](#the-shipped-search-text-748).
+
+### The smallest size that is safe
+
+- On the golden set's held-out part (133 answerable questions, measured in #743) the smallest size
+  with no quality metric significantly worse is two reranked chunks, about 650 tokens. Three
+  chunks, 971 tokens or 28% of the ten BM25 chunks returned before, ship because that part can only
+  confirm losses of about 8 points
+  ([How little a search can return](../retrieval/variants.md#how-little-a-search-can-return-734)).
+- On the agent benchmark the smallest size asked is the shipped default after a reranker: 3
+  results, at most 1,000 tokens of text. No agent's accuracy was significantly worse with it.
+  Nothing smaller was asked, so a smaller size may be safe too.
+- A third of the earlier size is reached per search on the held-out part, and not in what an agent
+  reads per question. There the reranked text left 68% of the JSON's tool-result tokens for
+  `qwen4-35b-a3b`, and 51% for `claude-sonnet-5.5` on its 22 questions.
+
+### Limits of this run
+
+- One model answered, reranked and judged. It may favour its own answers. All three configurations
+  share the judge, so the comparison is paired, but the accuracies cannot be compared with those of
+  the runs above, which `glm-5.3` judged.
+- The judge agrees only moderately with `glm-5.3`: on 38 of 50 answers for right or not. It was the
+  stricter one in all 12 others ([Checking the local judge](judge.md#checking-the-local-judge-734)).
+- The reranker was an LLM. The run says nothing about the order `gte-reranker-modernbert-base` or
+  `jina-reranker-v3` would give.
+- `rerank` differs from `served` in the order of the results and in their size, so the two effects
+  cannot be told apart.
+- The model thought at its server's default. The runs above asked for `medium`, which pydantic-ai
+  does not send for a model it does not know.
+
+### Running it again
+
+The report is `evals/results/agent-result-size-local.json`. The server speaks the OpenAI API through
+LiteLLM, which still lists the model under an old alias, `qwen3.8-27b`. Every answer's
+`x-litellm-model-name` header said `qwen4-35b-a3b`, with no fallback. The requests went through a
+small local proxy (the `127.0.0.1` address in the report) that replaced the alias with the real
+name, refused answers from any other model, and let two requests through at a time. With a server
+that lists the model under its own name, no proxy is needed:
+
+```bash
+git archive c3138fcf15d0 packages/exactdocs/evals/golden | tar -x -C <folder>
+export OLLAMA_BASE_URL=<server>/v1 OLLAMA_API_KEY=...
+export EXACTDOCS_AI__PROVIDERS__OWN__KIND=vllm EXACTDOCS_AI__PROVIDERS__OWN__BASE_URL=<server>/v1
+export EXACTDOCS_AI__PROVIDERS__OWN__API_KEY=...
+just agent-bench run --agent-model ollama:qwen4-35b-a3b --judge-model ollama:qwen4-35b-a3b \
+  --arm exactdocs --retrieval bm25:mode=bm25 --retrieval served:mode=bm25,shape=served \
+  --retrieval rerank:mode=bm25,rerank_with=judge,judge.model=own:qwen4-35b-a3b,judge.timeout=120,shape=served \
+  --per-stratum 2 --concurrency 2 \
+  --cases <folder>/packages/exactdocs/evals/golden/cases \
+  --corpus <folder>/packages/exactdocs/evals/golden/corpus.yaml
+```
+
+The report compares each configuration with `bm25`. The row of `rerank` with `served` comes from
+the same function (`report.against_reference`) with `served` first.
 
 ## Not measured
 
