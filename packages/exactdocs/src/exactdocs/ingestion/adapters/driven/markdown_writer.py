@@ -72,7 +72,7 @@ def escape(text: str) -> str:
     return _UNDERSCORE_EDGE.sub(r"\\_", text)
 
 
-def slug(text: str, used: set[str]) -> str:
+def slug(text: str, used: dict[str, int]) -> str:
     """GitHub's heading slug, as the Markdown chunker and the reader compute it.
 
     Args:
@@ -83,11 +83,12 @@ def slug(text: str, used: set[str]) -> str:
         The slug, unique within the article.
     """
     base = _SLUG_DROP.sub("", text.lower()).replace(" ", "-")
-    slug, n = base, 0
+    slug, n = base, used.get(base, 0)
     while slug in used:
         n += 1
         slug = f"{base}-{n}"
-    used.add(slug)
+    used[base] = n
+    used[slug] = 0
     return slug
 
 

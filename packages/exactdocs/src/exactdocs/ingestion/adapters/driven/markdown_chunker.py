@@ -394,7 +394,7 @@ def _sections(tokens: list[Token], line_count: int, skip: int) -> list[_Section]
     """
     sections = [_Section(level=0, path=(), anchor="", start=0, end=line_count)]
     stack: list[tuple[int, str]] = []
-    anchors: set[str] = set()
+    anchors: dict[str, int] = {}
     depth = 0  # MDX components and block HTML elements open at this point
     inside = _in_admonitions(tokens)  # tokens in an admonition
     for i, token in enumerate(tokens):
@@ -418,7 +418,7 @@ def _sections(tokens: list[Token], line_count: int, skip: int) -> list[_Section]
             given = _attribute_id(tokens[i + 1])
             text = _plain(tokens[i + 1])
             anchor = _anchor(text, anchors) if given is None else given  # every heading takes one
-            anchors.add(anchor)
+            anchors.setdefault(anchor, 0)
             if token.level != 0:
                 continue
             level = int(token.tag[1:])
@@ -573,7 +573,7 @@ def _attribute_id(inline: Token) -> str | None:
     return ids[-1] if ids else None
 
 
-def _anchor(text: str, used: set[str]) -> str:
+def _anchor(text: str, used: dict[str, int]) -> str:
     """GitHub's slug (github-slugger): lower-case, no punctuation, dashes for spaces.
 
     A taken slug gets ``-1``, ``-2``... until it is unused, and every issued slug is remembered.
@@ -586,9 +586,10 @@ def _anchor(text: str, used: set[str]) -> str:
         The slug, unique within the article.
     """
     base = _ANCHOR_DROP.sub("", text.lower()).replace(" ", "-")
-    slug, n = base, 0
+    slug, n = base, used.get(base, 0)
     while slug in used:
         n += 1
         slug = f"{base}-{n}"
-    used.add(slug)
+    used[base] = n
+    used[slug] = 0
     return slug
