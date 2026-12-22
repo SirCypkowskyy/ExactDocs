@@ -45,11 +45,20 @@ def step_config(context: Context, options: str) -> None:
 
 @when('the user runs "exactdocs config {options}" with the admin\'s password')
 def step_config_password(context: Context, options: str) -> None:
+    _config_with_stdin(context, options, HORSE + "\n")
+
+
+@when('the user runs "exactdocs config {options}" and types the username {username}')
+def step_config_username(context: Context, options: str, username: str) -> None:
+    _config_with_stdin(context, options, f"{username}\n{HORSE}\n")
+
+
+def _config_with_stdin(context: Context, options: str, stdin: str) -> None:
     output, errors = io.StringIO(), io.StringIO()
     env = {"EXACTDOCS_CLIENT_CONFIG": str(context.config_file)}
     with (
         patch.dict(os.environ, env),
-        patch("sys.stdin", io.StringIO(HORSE + "\n")),
+        patch("sys.stdin", io.StringIO(stdin)),
         redirect_stdout(output),
         redirect_stderr(errors),
     ):
@@ -65,6 +74,12 @@ def step_new_snippet(context: Context) -> None:
     context.server = json.loads(context.output)["mcpServers"]["exactdocs"]
     assert context.server["url"] == f"{context.server_url}/mcp"
     assert context.server["headers"]["Authorization"].startswith("Bearer ")
+
+
+@then("the user is asked for the username outside the output")
+def step_asked_outside(context: Context) -> None:
+    assert "Username: " in context.errors, context.errors
+    assert "Username: " not in context.output
 
 
 @then("the new token is not the one the user logged in with")

@@ -13,7 +13,14 @@
     - stdio (`exactdocs serve --stdio`) needs no token or server, opens an existing database
       read-only, and must run the same release as the same user as the server.
 
-The quickest way is to let ExactDocs print the configuration for your client:
+The quickest way is to let ExactDocs print the configuration for your client. Tell it where the
+server is once:
+
+```bash
+uvx exactdocs login http://localhost:3000       # asks for username and password
+```
+
+Then print the snippet:
 
 === "Claude Code"
 
@@ -55,6 +62,8 @@ uvx exactdocs skill                             # prints the agent usage skill; 
 
 `config` prints a snippet to paste into the client's configuration file.
 
+- The server's address comes from `--url`, else `EXACTDOCS_URL`, else the last `exactdocs login`.
+  With none of them, `config` stops with `no server configured`. `--stdio` needs no address.
 - The snippet never holds your token: it refers to `EXACTDOCS_TOKEN` (VS Code asks for it
   instead) unless you pass `--show-token`.
 - Claude Desktop reaches HTTP servers through `mcp-remote`, pinned to `0.16.0`. Replace the
@@ -71,6 +80,8 @@ uvx exactdocs skill                             # prints the agent usage skill; 
     - The token is named `mcp-<client>`; `--name` changes that.
     - It expires after 90 days; `--expires-in` changes that.
     - The command prints its id on stderr, for `exactdocs token revoke <id>`.
+    - Only the snippet goes to stdout, so `> .mcp.json` keeps the token off the screen. That
+      replaces the file, with any other servers in it.
 
 ## Over HTTP
 

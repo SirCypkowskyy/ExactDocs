@@ -7,7 +7,8 @@
       Create the admin on the setup page, with `exactdocs admin create`, or over the API.
     - Add a library from a git URL, a ref and the paths to import. The import runs as a background
       job, and no model or API key is needed.
-    - `exactdocs config --client <name>` prints the MCP snippet for your agent.
+    - `exactdocs login <url>`, then `exactdocs config --client <name>`, prints the MCP snippet for
+      your agent.
 
 This page takes you from nothing to an agent that answers from your own docs:
 
@@ -188,12 +189,14 @@ Step 8: point your agent at `http://localhost:3000/mcp` with the token, as descr
 ## Connect an agent
 
 ```bash
+uvx exactdocs login http://localhost:3000       # once: stores the server's address and a token
 uvx exactdocs config --client claude            # claude, claude-desktop, cursor, vscode, codex
 uvx exactdocs config --client codex --stdio     # local, read-only, no token
 ```
 
-`config` prints a snippet to paste into the client's configuration. [MCP](../mcp/index.md) covers the
-snippet, tokens, stdio and every tool.
+`config` prints a snippet to paste into the client's configuration. Without the login, pass the
+server's address as `--url` or in `EXACTDOCS_URL`; `--stdio` needs none. [MCP](../mcp/index.md)
+covers the snippet, tokens, stdio and every tool.
 
 ## Next steps
 
