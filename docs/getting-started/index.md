@@ -21,6 +21,9 @@ The [next steps](#next-steps) cover the command line, private repositories, decl
 a file, keeping branch versions fresh, adding more accounts and signing in through an identity
 provider.
 
+<!-- videos: setup -->
+<!-- videos: end -->
+
 ## Start the server
 
 === "Docker"
@@ -112,6 +115,9 @@ A fresh instance does nothing but offer its setup: until the first admin account
 
 ## Add your first library
 
+<!-- videos: add-library -->
+<!-- videos: end -->
+
 In the web UI, choose **Add library** and give:
 
 - a git URL
@@ -155,6 +161,9 @@ and only the files that changed are chunked again.
 <figcaption>The <strong>Add a library</strong> page starts with the repository address.</figcaption>
 
 </figure>
+
+<!-- videos: read-search -->
+<!-- videos: end -->
 
 ## From `docker run` to a searchable library, over REST
 

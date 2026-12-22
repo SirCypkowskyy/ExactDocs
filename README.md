@@ -116,6 +116,9 @@ differ.</sub>
 <sub>`just screenshots` takes every picture here from the running UI, with the test fixture
 libraries and a stand-in embedding model.</sub>
 
+<!-- videos: all -->
+<!-- videos: end -->
+
 ## Quick start
 
 ```bash
