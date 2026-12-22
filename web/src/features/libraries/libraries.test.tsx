@@ -427,7 +427,11 @@ describe("libraries slice", () => {
     serve([]);
     renderPage();
 
-    expect(await screen.findByText(/exactdocs add https:\/\/github\.com/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        "exactdocs add https://github.com/SirCypkowskyy/acme-payments --path docs/",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("offers each library's actions in its menu and syncs one now", async () => {
