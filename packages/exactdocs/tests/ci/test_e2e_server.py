@@ -8,10 +8,7 @@ from collections.abc import Generator
 from pathlib import Path
 
 import pytest
-
-ROOT = Path(__file__).resolve().parents[4]
-sys.path.insert(0, str(ROOT / "e2e"))
-import run  # ruff: ignore[module-import-not-at-top-of-file]  (e2e/ is not a package)
+import run
 
 
 @pytest.fixture
