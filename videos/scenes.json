@@ -235,46 +235,39 @@
       "youtube": "",
       "scenes": [
         {
-          "callout": "Local and SSO accounts share one list.",
           "voice": "The sign-in column shows which is which. Only local accounts have a password here.",
-          "seconds": 7.5,
-          "action": 1.6
+          "seconds": 7.9,
+          "voiceAt": 2.2
         },
         {
-          "callout": "Rules turn identity provider groups into roles.",
           "voice": "Write a rule once, and it also covers people who join later.",
-          "seconds": 6,
-          "action": 0.8
+          "seconds": 5.3,
+          "voiceAt": 0.7
         },
         {
-          "callout": "lena's groups let her edit Acme Payments.",
           "voice": "Lena's role comes from one of the rules we just saw.",
-          "seconds": 6.5,
-          "action": 1.6
+          "seconds": 5.0,
+          "voiceAt": 1.3
         },
         {
-          "callout": "Admins see who owns each token, but never the secret.",
           "voice": "If someone leaves, disable their account. All their tokens stop working too.",
-          "seconds": 7,
-          "action": 0.8
+          "seconds": 6.4,
+          "voiceAt": 0.7
         },
         {
-          "callout": "A viewer can read and search, here and over MCP.",
           "voice": "Theo can't import or change anything in this library. An agent that uses his token has the same limits.",
-          "seconds": 11,
-          "action": 3.4
+          "seconds": 10.4,
+          "voiceAt": 2.6
         },
         {
-          "callout": "theo now sees Acme Store too.",
           "voice": "The library is there as soon as you share it.",
-          "seconds": 5.5,
-          "action": 0.8
+          "seconds": 4.6,
+          "voiceAt": 0.9
         },
         {
-          "callout": "Jobs shows each import, its progress and who started it.",
           "voice": "Look here first when someone says a version is missing. If its import failed, the reason is in the list.",
-          "seconds": 10,
-          "action": 4
+          "seconds": 8.6,
+          "voiceAt": 1.0
         }
       ]
     }

@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, resolve } from "node:path";
-import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, request, test } from "@playwright/test";
 import { FOLDERS } from "../videos/src/demo";
 import { type Box, STAGE } from "../videos/src/recording";
 import { boxOf, Components, saveTerminal, textIn } from "./capture";
@@ -197,85 +197,6 @@ test("connect-agent 4-10: the agent's session", async ({ page }) => {
     await take.point(session.line("succeeded:"), "above");
   });
   await saveTerminal("agent-session", session, HEADER);
-});
-
-test("team 1-7: accounts, rules, sharing and jobs", async ({ page, browser }) => {
-  await signIn(page, USER, PASSWORD);
-  const take = new Take(page, "team");
-  const tab = (name: string) =>
-    page.getByRole("navigation", { name: "Users views" }).getByRole("link", { name });
-  const row = (name: string) => page.getByRole("row", { name: new RegExp(name) });
-  await take.scene(1, async () => {
-    take.pointerAt(1000, 600);
-    await menu(take, "Admin", /^Users/);
-    take.say();
-    await take.point(page.getByRole("columnheader", { name: "Sign-in" }), "above");
-  });
-  await take.scene(2, async () => {
-    await take.click(tab("Role rules"));
-    take.say();
-    await take.point(page.getByRole("table", { name: "Role rules" }));
-  });
-  await take.scene(3, async () => {
-    await take.click(tab("Accounts"));
-    const role = row("lena").getByText(/contributor on/);
-    await take.move(role);
-    take.say();
-    await take.point(role);
-  });
-  await take.scene(4, async () => {
-    await take.click(tab("API tokens"));
-    take.say();
-    await take.point(page.getByRole("columnheader", { name: "Sort by Owner" }), "above");
-  });
-  await page.goto("/libraries/acme/store/sharing");
-  const share = page.getByRole("button", { name: "Share", exact: true });
-  await share.waitFor();
-  take.cut();
-  await take.scene(5, async () => {
-    take.pointerAt(1000, 600);
-    await take.click(share);
-    const dialog = page.getByRole("dialog");
-    await take.type(dialog.getByLabel("Username"), "theo", 0.1);
-    await take.click(dialog.getByRole("button", { name: "Share", exact: true }));
-    await take.follow(row("theo"), 0.4);
-    take.say();
-    await take.point(row("theo"));
-  });
-
-  const theo = await browser.newContext();
-  await stableContext(theo, true);
-  const his = await theo.newPage();
-  await signIn(his, "theo", PASSWORD);
-  const store = his.getByRole("link", { name: "Acme Store", exact: true });
-  await store.waitFor();
-  const hisTake = new Take(his, "team");
-  await hisTake.scene(6, async () => {
-    hisTake.pointerAt(1000, 600);
-    await hisTake.move(store);
-    await hisTake.point(store);
-  });
-  await theo.close();
-
-  await page.goto("/");
-  await page.getByRole("link", { name: "Acme Store", exact: true }).waitFor();
-  take.cut();
-  await take.scene(7, async () => {
-    take.pointerAt(1000, 600);
-    // Started just before the page opens: it watches a running import closely (#1060).
-    await page.evaluate(() =>
-      fetch("/api/v1/libraries/acme/store/versions", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ref: "v2.2.0" }),
-      }),
-    );
-    await menu(take, "Tools", /^Jobs/);
-    take.say();
-    const job = row("v2\\.2\\.0.* import");
-    await take.follow(job.getByText("succeeded"), 2.4);
-    await take.point(job);
-  });
 });
 
 const GITHUB = { width: 1024, height: 536 }; // STAGE's shape, and as wide as a file's page needs
@@ -478,15 +399,6 @@ test.describe("films", () => {
   test("read-search 1-7: the reader, search and the playground", async ({ page }) => {
     await signIn(page, USER, PASSWORD);
     const film = new Film(page, "read-search");
-    // The window ends between two rows of the page, not in one.
-    const open = async (name: string, link: Locator, seen: Locator, by: number) => {
-      await film.hover(`${name}-hover`, link);
-      await film.motion(name, async () => {
-        await link.click();
-        await seen.waitFor();
-        await page.evaluate((top) => scrollBy({ top, behavior: "instant" }), by);
-      }, 0.4);
-    };
     const payments = page.getByRole("link", { name: "Acme Payments", exact: true });
     const row = page.getByRole("row", { name: /Acme Payments/ });
     await payments.waitFor();
@@ -494,7 +406,7 @@ test.describe("films", () => {
     await film.still("libraries");
     await film.hover("default", row.getByText("v1.4.0"));
     const folder = (name: string) => page.getByRole("treeitem", { name, exact: true });
-    await open("library", payments, folder("docs"), 18);
+    await film.open("library", payments, folder("docs"), 18);
     await film.scroll("to-tree", 142);
     await film.click("docs", folder("docs"));
     await film.click("guide", folder("guide"));
@@ -508,7 +420,7 @@ test.describe("films", () => {
     await film.click("picker", change);
     const older = page.getByRole("list", { name: "Versions" }).getByText("v1.3.0");
     const command = page.getByText("docker pull registry.acme.invalid/payments:1.3");
-    await open("older", older, command, 28);
+    await film.open("older", older, command, 28);
     await film.scroll("command", (await boxOf(command)).y - 332, 0.8, { target: command });
 
     const main = page.getByRole("navigation", { name: "Main" });
@@ -521,7 +433,7 @@ test.describe("films", () => {
 
     await film.hover("tools", page.getByRole("button", { name: "Tools", exact: true }));
     const query = page.getByLabel("Query", { exact: true });
-    await open("playground", main.getByRole("link", { name: /^Playground/ }), query, 24);
+    await film.open("playground", main.getByRole("link", { name: /^Playground/ }), query, 24);
     await film.scroll("to-form", 86, 0.6);
     await film.click("compare", page.getByRole("checkbox", { name: "Compare two modes side by side" }));
     await film.hover("bm25", page.getByLabel("Compare with", { exact: true })); // the defaults here
@@ -537,5 +449,94 @@ test.describe("films", () => {
     await film.motion("answers", () => expect(lists).toHaveCount(2), 0.5);
     const first = lists.first().getByRole("listitem").first();
     await film.scroll("ranks", (await boxOf(first)).y - 200, 0.8, { target: first });
+  });
+
+  test("team 1-7: accounts, rules, sharing and jobs", async ({ page, browser }) => {
+    const theo = await browser.newContext({ deviceScaleFactor: 3, colorScheme: "dark", viewport: STAGE });
+    await stableContext(theo, true);
+    const his = await theo.newPage();
+    await signIn(his, "theo", PASSWORD);
+    await his.getByRole("link", { name: "Acme Payments", exact: true }).waitFor();
+    await his.mouse.move(1070, 60);
+
+    await signIn(page, USER, PASSWORD);
+    const film = new Film(page, "team");
+    const main = page.getByRole("navigation", { name: "Main" });
+    const tab = (name: string) => page.getByRole("navigation", { name: "Users views" }).getByRole("link", { name });
+    const row = (name: string) => page.getByRole("row", { name: new RegExp(name) });
+    // A menu gives the focus back to its button, which then has a ring and a tooltip.
+    const blur = () => page.evaluate(() => (document.activeElement as HTMLElement).blur());
+    /** Hides what the page's table has no room for in this window. */
+    const hide = (...columns: string[]) => async () => {
+      await page.getByRole("button", { name: "Columns" }).click();
+      for (const column of columns) await page.getByRole("menuitemcheckbox", { name: column }).click();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      await blur();
+    };
+    const narrow = hide("Last active", "Tokens");
+    // The accounts name the provider once the app knows it, from the rules.
+    await page.goto("/users");
+    await tab("Role rules").click();
+    await page.getByText("Acme SSO").first().waitFor();
+    await main.getByRole("link", { name: "Libraries" }).click();
+    await page.getByRole("link", { name: "Acme Store", exact: true }).waitFor();
+    await page.mouse.move(700, 470);
+    await film.still("libraries");
+    await film.hover("admin", page.getByRole("button", { name: "Admin", exact: true }));
+    await film.open("users", main.getByRole("link", { name: /^Users/ }), row("lena"), 24, narrow);
+    await film.scroll("to-accounts", 108);
+    await film.hover("sign-in", page.getByRole("columnheader", { name: "Sign-in" }));
+    await film.hover("local", row("theo").getByText("Password"));
+    await film.click("rules", tab("Role rules"), 0.4, page.getByRole("table", { name: "Role rules" }));
+    await film.hover("rule", page.getByText(/^contributor on/));
+    await film.open("accounts", tab("Accounts"), row("lena"), 24, narrow);
+    await film.scroll("to-lena", 108);
+    await film.hover("lena", row("lena").getByText(/contributor on/));
+    await film.click("menu", row("theo").getByRole("button").last());
+    await film.hover("disable", page.getByRole("menuitem", { name: /^Disable/ }));
+    await film.motion("closed", async () => {
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+      await blur();
+    }, 0.1);
+    await film.click("tokens", tab("API tokens"), 0.4, page.getByRole("columnheader", { name: /Owner/ }));
+    await film.hover("codex", row("Codex").getByText("theo"));
+
+    await film.click("home", main.getByRole("link", { name: "Libraries" }), 0.4, row("Acme Store"));
+    const sharing = page.getByRole("link", { name: "Share", exact: true });
+    await film.click("store", page.getByRole("link", { name: "Acme Store", exact: true }), 0.4, sharing);
+    const share = page.getByRole("button", { name: "Share", exact: true });
+    await film.click("sharing", sharing, 0.4, share);
+    const dialog = page.getByRole("dialog");
+    await film.click("dialog", share, 0.4, dialog);
+    await film.click("name", dialog.getByLabel("Username"), 0.2);
+    await film.type("theo", "theo");
+    await film.hover("viewer", dialog.getByText(/^Finds, reads/));
+    film.on(his);
+    await film.still("his");
+    film.on(page);
+    await film.click("shared", dialog.getByRole("button", { name: "Share", exact: true }), 0.25, row("theo")); // before the toast goes
+
+    film.on(his);
+    const store = his.getByRole("link", { name: "Acme Store", exact: true });
+    await film.motion("his-new", () => his.reload(), 0.4, {}, store);
+    await film.hover("his-store", store);
+    await theo.close();
+
+    // A version that can't be imported: it has no docs.
+    const omar = await request.newContext({ baseURL: env("EXACTDOCS_URL"), extraHTTPHeaders: { cookie: env("OMAR_COOKIE") } });
+    const added = await omar.post("/api/v1/libraries/acme/store/versions", { data: { ref: "v2.3.0" } });
+    const { job_id } = await added.json();
+    const state = async () => (await (await omar.get(`/api/v1/jobs/${job_id}`)).json()).state;
+    await expect.poll(state).toBe("failed");
+    await page.getByRole("region", { name: /^Notifications/ }).getByRole("listitem").first().waitFor({ state: "hidden" });
+    film.on(page);
+    const failed = row("v2\\.3\\.0.* import");
+    await film.hover("tools", page.getByRole("button", { name: "Tools", exact: true }));
+    await film.open("jobs", main.getByRole("link", { name: /^Jobs/ }), failed, 30, hide("Took"));
+    await film.hover("version", failed.getByText("v2.3.0"));
+    await film.hover("failed", failed.getByText("failed"));
+    await film.motion("reason", () => failed.getByText("no_articles").hover(), 0.3, { target: failed.getByText("no_articles") }, page.getByRole("tooltip"));
   });
 });

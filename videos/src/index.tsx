@@ -6,6 +6,7 @@ import { Answers, Config } from "./connect-agent.tsx";
 import { ReadSearch } from "./read-search.tsx";
 import { frames, INTRO, length, OUTRO, videoOf, videoSeconds } from "./scenes.ts";
 import { Setup } from "./setup.tsx";
+import { Team } from "./team.tsx";
 
 const frame = { fps: 60, width: 1920, height: 1080 };
 
@@ -29,6 +30,13 @@ registerRoot(() => (
       id="read-search"
       component={ReadSearch}
       durationInFrames={frames(videoSeconds(videoOf("read-search")))}
+      {...frame}
+      defaultProps={{ music: true }}
+    />
+    <Composition
+      id="team"
+      component={Team}
+      durationInFrames={frames(videoSeconds(videoOf("team")))}
       {...frame}
       defaultProps={{ music: true }}
     />

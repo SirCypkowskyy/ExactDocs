@@ -11,7 +11,8 @@ videos/public/recordings/, where the Remotion project (videos/) reads them.
 Acme Payments is imported from its public repository on GitHub, DEMO_REPOSITORY, which the second
 command writes from the fixture docs repository. It differs from the fixture, which the tests pin:
 it has its context7.json at v1.4.0 too, no file that is too large to import and no token that
-looks real. Acme Store comes from the stand-in host and has a v2.2.0 that is not imported.
+looks real. Acme Store comes from the stand-in host. The agent adds its
+v2.2.0, and v2.3.0 has no docs, so its import fails.
 """
 
 import argparse
@@ -108,23 +109,34 @@ def demo_repository(dest: Path) -> None:
             )
 
 
-def prepare(video: str, url: str, tmp: Path, issuer: screenshots.fake_oidc.FakeIssuer) -> None:
-    """Bring a new instance to where `video` starts."""
+def prepare(video: str, url: str, tmp: Path, issuer: screenshots.fake_oidc.FakeIssuer) -> str:
+    """Bring a new instance to where `video` starts.
+
+    Returns:
+        The Cookie header of omar, an admin who works while the admin's pages are filmed.
+    """
     if video == "setup":
-        return
+        return ""
     if video != "add-library":
         # As the second video leaves it.
         screenshots.LIBRARIES["/acme/payments"] = ["v1.4.0", "v1.3.0"]
         only = {"include_paths": ["docs/"], "exclude_paths": ["docs/archive/", "docs/legacy/"]}
+        if video == "team":  # as the fourth video leaves it
+            screenshots.LIBRARIES["/acme/store"] = ["v2.1.0", "v2.2.0"]
         screenshots.seed(url, tmp, issuer, DEMO_LIBRARY, DEMO_REPOSITORY, only)
     with httpx.Client(base_url=url, trust_env=False, timeout=60) as api:
         admin = {"username": screenshots.ADMIN, "password": screenshots.PASSWORD}
         if video == "add-library":
             api.post("/api/v1/setup", json=admin).raise_for_status()
-        else:  # a token of someone who is not the admin
-            theo = {**admin, "username": screenshots.USERS[0]}
-            api.post("/api/v1/session", json=theo).raise_for_status()
-            api.post("/api/v1/tokens", json={"name": "Codex"}).raise_for_status()
+            return ""
+        if video == "team":
+            api.post("/api/v1/session", json=admin).raise_for_status()
+            api.post("/api/v1/tokens", json={"name": "mcp-claude"}).raise_for_status()
+        theo = {**admin, "username": screenshots.USERS[0]}  # a token of someone not the admin
+        api.post("/api/v1/session", json=theo).raise_for_status()
+        api.post("/api/v1/tokens", json={"name": "Codex"}).raise_for_status()
+    omar = screenshots.sign_in_once(url, issuer, "omar")
+    return "; ".join(f"{name}={value}" for name, value in omar.items())
 
 
 def record(video: str, grep: str) -> int:
@@ -139,8 +151,11 @@ def record(video: str, grep: str) -> int:
         tmp = Path(name)
         shop = tmp / "acme-shop"  # where the terminal scenes run; it gets a token
         shop.mkdir()
-        screenshots.store_repo(tmp / "git/acme/store")
-        screenshots.release_store(tmp / "git/acme/store", "2.2.0")
+        store = tmp / "git/acme/store"
+        screenshots.store_repo(store)
+        screenshots.release_store(store, "2.2.0")
+        fixture_repo.git("rm", "-rq", "doc", cwd=store)
+        screenshots.release_store(store, "2.3.0")
         # The terminal and the agent use the address the videos show.
         port = 3000 if video == "connect-agent" else None
         with (
@@ -148,11 +163,12 @@ def record(video: str, grep: str) -> int:
             run.exactdocs(run.server_command(), tmp / "data", server_env | GITHUB, port) as url,
         ):
             started = datetime.now(UTC).isoformat()
-            prepare(video, url, tmp, issuer)
+            omar = prepare(video, url, tmp, issuer)
             env = {
                 **os.environ,
                 "EXACTDOCS_URL": url,
                 "SHOP_FOLDER": str(shop),
+                "OMAR_COOKIE": omar,
                 "SHOTS_USER": screenshots.ADMIN,
                 "SHOTS_PASSWORD": screenshots.PASSWORD,
                 "SHOTS_STARTED_AT": started,

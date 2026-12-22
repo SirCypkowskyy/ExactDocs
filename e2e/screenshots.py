@@ -345,14 +345,19 @@ async def _ask(url: str, token: str, payments: str) -> list[dict[str, object]]:
     return replies
 
 
-def _sign_in_once(url: str, issuer: fake_oidc.FakeIssuer, name: str) -> None:
-    """Sign `name` in through the SSO provider, which makes the account and stores its groups."""
+def sign_in_once(url: str, issuer: fake_oidc.FakeIssuer, name: str) -> dict[str, str]:
+    """Sign `name` in through the SSO provider, which makes the account and stores its groups.
+
+    Returns:
+        The cookies of the session.
+    """
     with httpx.Client(base_url=url, trust_env=False, timeout=60) as browser:
         begun = browser.get(f"/api/v1/auth/{SSO}/start")
         callback = issuer.authorize(begun.headers["location"], name)
         finished = browser.get(callback)
         if finished.headers.get("location") != "/":  # the sign-in page, with an error
             sys.exit(f"the sign-in of {name} ended {finished.status_code}: {finished.text}")
+        return dict(browser.cookies)
 
 
 def seed(
@@ -395,7 +400,7 @@ def seed(
                 body["libraries"] = [payments]
             api.post("/api/v1/role-rules", json=body).raise_for_status()
         for name in SSO_USERS:
-            _sign_in_once(url, issuer, name)
+            sign_in_once(url, issuer, name)
         grant = {"kind": "user", "subject": USERS[0], "role": "viewer"}
         api.put(f"/api/v1/libraries{payments}/grants", json=grant).raise_for_status()
         token = api.post("/api/v1/tokens", json={"name": "Claude Code"}).raise_for_status().json()

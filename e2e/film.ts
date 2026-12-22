@@ -54,6 +54,21 @@ export class Film {
     await this.motion(name, () => target.click(), seconds, {}, seen);
   };
 
+  /** Clicks `link` to the page that has `seen`, which arrives `by` pixels down: the window then ends
+   * between two rows of it, not in one. What `ready` does there is not in the film. */
+  open = async (name: string, link: Locator, seen: Locator, by: number, ready = async () => {}) => {
+    await this.hover(`${name}-hover`, link);
+    const { x, y, width, height } = await boxOf(link);
+    const act = async () => {
+      await link.click();
+      await seen.waitFor();
+      await ready();
+      await this.page.mouse.move(x + width / 2, y + height / 2);
+      await this.page.evaluate((top) => scrollBy({ top, behavior: "instant" }), by);
+    };
+    await this.motion(name, act, 0.4);
+  };
+
   /** Clicks `target` and shows the page while it waits for the answer. */
   ask = async (name: string, target: Locator, seconds = 0.6) => {
     await this.hover(`${name}-hover`, target);
