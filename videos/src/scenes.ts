@@ -69,12 +69,40 @@ export function said(line: string, word: string): number {
   return voiceFrame(line) + frames(found[1]);
 }
 
+export interface Spoken {
+  line: string;
+  /** The first frame of her voice. */
+  at: number;
+}
+/** The lines of a video, in the frames of its film: that starts when the intro is over. */
+export const linesOf = (video: VideoData): Spoken[] =>
+  video.scenes.map((scene, i) => ({
+    line: `${video.id}-${i + 1}`,
+    at: frames(sceneStart(video, i) - INTRO + (scene.voiceAt ?? PAUSE)),
+  }));
+/** Frames of the film of video `id`: when she starts to say `word` of a scene, and when a scene starts. */
+export function timesOf(id: string) {
+  const video = videoOf(id);
+  const lines = linesOf(video);
+  return {
+    at(scene: number, word: string) {
+      const { line, at } = lines[scene - 1];
+      return at + said(line, word) - voiceFrame(line);
+    },
+    scene: (number: number) => frames(sceneStart(video, number - 1) - INTRO),
+  };
+}
+
 /** Whether she speaks at `frame` of the scene: the effects are quieter then. */
 export const speaks = (line: string, frame: number) =>
   words[line].some(([, start, end]) => {
     const at = (frame - voiceFrame(line)) / FPS;
     return at > start - 0.15 && at < end + 0.15;
   });
+
+/** How much softer an effect is at `frame` of the film of video `id`, in decibels. */
+export const quiet = (id: string, frame: number) =>
+  linesOf(videoOf(id)).some(({ line, at }) => speaks(line, frame - at + voiceFrame(line))) ? 5 : 0;
 
 /** The words of a line with their times, a page for each sentence. */
 export const captionsOf = (line: string, startsAt = 0): Caption[] =>

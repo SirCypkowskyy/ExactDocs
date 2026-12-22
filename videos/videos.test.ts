@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { leaks } from "../e2e/frame-check.ts";
 import { linked, outdated, PAGES } from "./links.ts";
-import { cutAt, pictureAt, viewAt } from "./src/camera.ts";
+import { cutAt, pictureAt, Timeline, viewAt } from "./src/camera.ts";
 import { LOCKUP } from "./src/lockup.ts";
 import {
   captionsOf,
@@ -40,6 +40,7 @@ for (const video of videos) {
 
 test("a piece of a film stays until the next one has a picture", () => {
   const shot = (...pictures: [number, string][]) => ({
+    address: "",
     pictures: pictures.map(([at, file]) => ({ at, file })),
     parts: {},
     things: [],
@@ -58,9 +59,18 @@ test("the camera arrives in time and sees when the edge cuts something", () => {
   assert.deepEqual(viewAt(looks, 100), { left: 576, top: 10, zoom: 2 });
   const thing = (name: string, x: number) => ({ name, control: true, x, y: 20, width: 50, height: 20 });
   const things = [thing("out", 100), thing("cut", 550), thing("whole", 600)];
-  const film = { page: { pictures: [{ at: 0, file: "a" }], parts: {}, things } };
+  const film = { page: { address: "", pictures: [{ at: 0, file: "a" }], parts: {}, things } };
   const names = (frame: number) => cutAt(film, [["page", 0]], looks, frame).map(({ name }) => name);
   assert.deepEqual([20, 70, 120].map(names), [[], [], ["cut"]]);
+});
+
+test("a timeline is written in its order, and the pointer clicks what was recorded", () => {
+  const film = new Timeline().show("page", 0).click("open", 60, 0.5, 0.5);
+  const target = { x: 100, y: 200, width: 40, height: 20 };
+  const shot = { address: "", pictures: [], parts: { target }, things: [] };
+  assert.deepEqual(film.cues, [["page", 0], ["open-hover", 48], ["open", 60]]);
+  assert.deepEqual(film.stays({ "open-hover": shot }), [{ at: 50, x: 120, y: 210, click: 60 }]);
+  assert.throws(() => film.show("late", 10), /comes before/);
 });
 
 test("the lockup is the logo's file, letter by letter", () => {
@@ -143,6 +153,8 @@ test("the words of a command have the app's colours", () => {
     ["docker keyword", "run keyword", "--rm type", "-p type", "8080:8080 string", `${image} title`],
   ]);
   assert.deepEqual(roles(`echo "a b" '$c' $HOME`), [["echo keyword", '"a b" string', "'$c' string", "$HOME undefined"]]);
+  const folded = [{ text: "$ docker -v exactdocs-d", code: true }, { text: "ata:/data", folded: true }];
+  assert.deepEqual(colored(folded)[1], [{ text: "ata:/data", from: 0, role: "string" }]);
   assert.deepEqual(colored([{ text: "docker is output" }]), [[{ text: "docker is output", from: 0 }]]);
 });
 

@@ -1,16 +1,19 @@
 // Films a page whole, as the video shows it: a picture for every frame in which something moves, at
 // three pixels per CSS pixel. The page's own animations are stopped and moved on by one frame of the
 // video for each picture, so a slow machine doesn't show and every run looks the same. The pointer
-// isn't in the pictures: videos/src/film.tsx draws it, at the places written down here.
+// isn't in the pictures: videos/src/film.tsx draws it, at the places written down here. A window may
+// be smaller than STAGE, with its shape: everything in it is larger then, and its places too.
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import type { Locator, Page, Request, Route } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import type { Box, Shot, Thing } from "../videos/src/recording";
-import { STAGE } from "../videos/src/recording";
+import { KEY, STAGE } from "../videos/src/recording";
 import { boxOf, textIn } from "./capture";
 import { checkText } from "./take";
 
 const PUBLIC = "../videos/public";
 const FRAME = 1000 / 60;
+/** FILM_QUICK=1 takes only the last picture of each piece: enough to work on a film. */
+const quick = !!process.env.FILM_QUICK;
 
 type Parts = Record<string, Locator>;
 
@@ -19,6 +22,9 @@ export class Film {
   private readonly folder: string;
   private pictures = 0;
   private last: Buffer | undefined;
+  /** The answers of the server wait for this. */
+  private gate: Promise<void> | undefined;
+  private readonly gated = new WeakSet<Page>();
 
   constructor(
     private page: Page,
@@ -34,6 +40,35 @@ export class Film {
     this.page = page;
     return this;
   }
+
+  /** Moves the pointer to `target`, for a rest or a click there. */
+  hover = async (name: string, target: Locator) => {
+    await target.waitFor();
+    const { x, y, width, height } = await boxOf(target);
+    await this.motion(name, () => this.page.mouse.move(x + width / 2, y + height / 2), 0.2, { target });
+  };
+
+  /** Moves the pointer to `target`, in a piece called `<name>-hover`, and clicks it. */
+  click = async (name: string, target: Locator, seconds = 0.4, seen?: Locator) => {
+    await this.hover(`${name}-hover`, target);
+    await this.motion(name, () => target.click(), seconds, {}, seen);
+  };
+
+  /** Clicks `target` and shows the page while it waits for the answer. */
+  ask = async (name: string, target: Locator, seconds = 0.6) => {
+    await this.hover(`${name}-hover`, target);
+    await this.waiting(name, () => target.click(), seconds);
+  };
+
+  /** Types `text` where the caret is, a letter in each `KEY` seconds. */
+  type = (name: string, text: string) =>
+    this.shot(name, {}, async (picture) => {
+      for (const [i, letter] of [...text].entries()) {
+        await this.page.keyboard.type(letter);
+        await this.finish();
+        await picture((i + 1) * KEY);
+      }
+    });
 
   /** The page as it is, at rest. */
   still = (name: string, parts: Parts = {}) =>
@@ -62,29 +97,27 @@ export class Film {
       const held = new Promise<void>((done) => {
         answer = done;
       });
-      const asked: Request[] = [];
-      const wait = async (route: Route) => {
-        asked.push(route.request());
-        await held;
-        await route.fallback();
-      };
-      await this.page.route("**/api/v1/**", wait);
+      if (!this.gated.has(this.page)) {
+        this.gated.add(this.page);
+        await this.page.route("**/api/v1/**", async (route) => {
+          await this.gate;
+          await route.fallback();
+        });
+      }
+      this.gate = held;
       await this.hold();
       await act();
       await this.run(picture, seconds);
       await this.hold(); // what the answer sets off belongs to the next piece
       answer();
-      // Only then: without this route, Playwright would answer what it still holds a second time.
-      await Promise.all(asked.map((request) => request.response()));
-      await this.page.unroute("**/api/v1/**", wait);
     });
 
   /** Scrolls the page down by `distance` pixels. */
-  scroll = (name: string, distance: number, seconds: number, parts: Parts = {}) =>
+  scroll = (name: string, distance: number, seconds = 0.8, parts: Parts = {}) =>
     this.shot(name, parts, async (picture) => {
       const from = await this.page.evaluate(() => scrollY);
       const steps = Math.round(seconds * 60);
-      for (let i = 1; i <= steps; i++) {
+      for (let i = quick ? steps : 1; i <= steps; i++) {
         const p = i / steps;
         const eased = p < 0.5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2;
         await this.page.evaluate((y) => scrollTo({ top: y, behavior: "instant" }), from + distance * eased);
@@ -106,7 +139,8 @@ export class Film {
 
   /** Pictures of `seconds`, with the animations of the page moved on by a frame for each. */
   private async run(picture: (at: number) => Promise<void>, seconds: number) {
-    for (let i = 0; i <= Math.round(seconds * 60); i++) {
+    const last = Math.round(seconds * 60);
+    for (let i = 0; i <= last; i += quick ? last || 1 : 1) {
       await this.page.evaluate((now) => {
         const film = globalThis as unknown as { started?: Map<Animation, number>; stop: () => void };
         for (const event of ["animationstart", "transitionrun"]) document.removeEventListener(event, film.stop);
@@ -139,11 +173,11 @@ export class Film {
     });
 
   private async shot(name: string, parts: Parts, act: (picture: (at: number) => Promise<void>) => Promise<void>) {
-    const shot: Shot = { pictures: [], parts: {}, things: [] };
+    const shot: Shot = { address: "", pictures: [], parts: {}, things: [] };
     await act(async (at) => {
       await this.check();
       const picture = await this.page.screenshot({ caret: "initial" });
-      shot.things = await this.page.evaluate(things, STAGE);
+      shot.things = (await this.page.evaluate(things, this.window)).map(this.large);
       await this.check();
       if (shot.pictures.length && this.last?.equals(picture)) return; // nothing moved
       this.last = picture;
@@ -151,10 +185,26 @@ export class Film {
       writeFileSync(`${PUBLIC}/${file}`, picture);
       shot.pictures.push({ at, file });
     });
-    for (const [part, locator] of Object.entries(parts)) shot.parts[part] = await boxOf(locator);
+    for (const [part, locator] of Object.entries(parts)) {
+      shot.parts[part] = this.large(await boxOf(locator));
+    }
+    shot.address = this.page.url().replace("http://", "");
     this.shots[name] = shot;
     writeFileSync(`${PUBLIC}/films/${this.name}.json`, JSON.stringify(this.shots, null, 1));
   }
+
+  private get window() {
+    const window = this.page.viewportSize();
+    if (!window) throw new Error("the page has no window");
+    return window;
+  }
+
+  /** Something in the window, as large as it is in one of STAGE's size. */
+  private large = <T extends Box>(box: T): T => {
+    const scale = STAGE.width / this.window.width;
+    const [x, y, width, height] = [box.x, box.y, box.width, box.height].map((n) => n * scale);
+    return { ...box, x, y, width, height };
+  };
 
   private check = async () => checkText(await textIn(this.page, { x: 0, y: 0, ...STAGE } as Box));
 }
@@ -178,6 +228,7 @@ function things({ width, height }: { width: number; height: number }): Thing[] {
     found.push({ x, y, width: wide, height: high, name: name.trim().slice(0, 40), control, ...(cut && { cut }) });
   };
   for (const e of document.querySelectorAll("button, input, select, textarea, summary, a[class*=button i]")) {
+    if (e.id === "read-only-cursor-text-area") continue; // GitHub's, unseen over the lines of a file
     add(e, e.getBoundingClientRect(), e.getAttribute("aria-label") || e.textContent || e.id, true);
   }
   const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);

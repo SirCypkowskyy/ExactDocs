@@ -31,7 +31,7 @@ function fixedPrefix(name: string): string {
   return `exd_${picks.join("")}`;
 }
 
-function stable(value: unknown, live: boolean): unknown {
+export function stable(value: unknown, live: boolean): unknown {
   if (typeof value === "string" && ISO_TIME.test(value)) {
     const t = Date.parse(value);
     if (live && t >= LIVE_SINCE) return new Date(t - LIVE_SINCE + NOW).toISOString();

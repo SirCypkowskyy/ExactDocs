@@ -23,14 +23,34 @@ const PIECE = /\s+|\\$|"[^"]*"|'[^']*'|\$\w+|[<>|&;]+|[^\s"'$<>|&;]+/g;
 /** Flags that take no value. shortcut: the ones in the videos; add others with their command. */
 const ALONE = new Set(["-d", "--rm", "--new-token"]);
 
-/** The pieces of each row. Commands are programs and subcommands (keyword), flags (type), their
+/** The pieces of each row, also of a line that the terminal folded, even inside a word. Commands are programs and subcommands (keyword), flags (type), their
  * values and strings (string), an image (title), and the prompt, `>` and `\` (comment). */
 export function colored(lines: Line[]): Token[][] {
+  const whole: Line[] = [];
+  const places = lines.map((line) => {
+    if (!line.folded) whole.push({ ...line, text: "" });
+    const row = whole[whole.length - 1];
+    const start = row.text.length;
+    row.text += line.text;
+    return { row: whole.length - 1, start, end: row.text.length };
+  });
+  const tokens = tokensOf(whole);
+  return places.map(({ row, start, end }) =>
+    tokens[row]
+      .filter(({ from, text }) => from < end && from + text.length > start)
+      .map((token) => {
+        const first = Math.max(token.from, start);
+        return { ...token, text: token.text.slice(first - token.from, end - token.from), from: first - start };
+      }),
+  );
+}
+
+function tokensOf(lines: Line[]): Token[][] {
   let words = true; // still the program and its subcommands
   let value = false; // the next word belongs to a flag or to `>`
-  return lines.map(({ text, code, folded }, row) => {
+  return lines.map(({ text, code }, row) => {
     if (!code) return [{ text, from: 0 }];
-    if (!folded && !lines[row - 1]?.text.endsWith("\\")) [words, value] = [true, false];
+    if (!lines[row - 1]?.text.endsWith("\\")) [words, value] = [true, false];
     const prompt = text.match(PROMPT)?.[0] ?? "";
     const tokens: Token[] = prompt ? [{ text: prompt, from: 0, role: "comment" }] : [];
     const roleOf = (piece: string): Role | undefined => {

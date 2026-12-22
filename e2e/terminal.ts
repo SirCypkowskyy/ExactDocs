@@ -8,7 +8,7 @@ import type { Take } from "./take";
 
 const XTERM = "node_modules/@xterm/xterm";
 const ROWS = 24;
-const COLUMNS = 108; // the longest command fits on one line
+const COLUMNS = 108; // for the wide output of an agent
 const ROW = 25; // its height in pixels
 
 // Nothing else of the environment: it may have keys, and a program could print them.
@@ -22,7 +22,7 @@ const shells = new Set<ReturnType<typeof spawn>>();
 export type Session = [number, string][][];
 
 /** Draws an empty terminal on the page. Its first `header` rows are above the frame and hidden. */
-async function draw(page: Page, header: number) {
+async function draw(page: Page, header: number, columns = COLUMNS) {
   const top = 105 - header * ROW;
   await page.setContent(
     `<body style="margin: 0; padding: ${top}px 36px 105px; background: white">`,
@@ -51,7 +51,7 @@ async function draw(page: Page, header: number) {
       terminal.focus();
       (window as any).terminal = terminal;
     },
-    [ROWS + header, COLUMNS],
+    [ROWS + header, columns],
   );
 }
 
@@ -94,7 +94,7 @@ export class Screen {
         const line = active.getLine(y);
         const text: string = line.translateToString(true);
         const bold = Array.from(text, (_, x) => (line.getCell(x)?.isBold() ? "b" : " ")).join("");
-        return bold.includes("b") ? { text, bold } : { text };
+        return { text, ...(bold.includes("b") && { bold }), ...(line.isWrapped && { folded: true }) };
       });
     });
 }
@@ -111,16 +111,17 @@ export class Terminal extends Screen {
   }
 
   /** A bash with the prompt `$` in `cwd`; `setup` runs before anything is on screen. */
-  static async open(take: Take, cwd: string, setup = ":", header = 0): Promise<Terminal> {
+  static async open(take: Take, cwd: string, setup = ":", header = 0, columns = COLUMNS): Promise<Terminal> {
     const { page } = take;
-    await draw(page, header);
+    await draw(page, header, columns);
     // Python has a pty in its standard library, Node doesn't.
-    const size = `stty rows ${ROWS + header} cols ${COLUMNS}`;
+    const size = `stty rows ${ROWS + header} cols ${columns}`;
     const bash = `${size}; ${setup}; PS1='$ ' exec bash --norc --noprofile`;
     const pty = "import pty, sys; pty.spawn(['bash', '-c', sys.argv[1]])";
     const shell = spawn("python3", ["-c", pty, bash], {
       cwd,
-      env: { ...passed, TERM: "xterm-256color", BASH_SILENCE_DEPRECATION_WARNING: "1" },
+      // Its history is its own: nothing of the owner's is in it, and nothing goes there.
+      env: { ...passed, HISTFILE: "/dev/null", TERM: "xterm-256color", BASH_SILENCE_DEPRECATION_WARNING: "1" },
     });
     shells.add(shell);
     const terminal = new Terminal(take, shell);

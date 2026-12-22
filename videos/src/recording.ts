@@ -8,6 +8,9 @@ export const PAGE = { width: 1440, height: 810 };
  * leaves a band of 75 pixels under it for the captions. */
 export const STAGE = { width: 1152, height: 603 };
 
+/** The seconds a typed letter takes. */
+export const KEY = 0.06;
+
 export interface Box {
   x: number;
   y: number;
@@ -39,6 +42,8 @@ export interface Thing extends Box {
  * where some parts of the page, and all `things` on it, are at its end. Places are CSS pixels of the
  * window. */
 export interface Shot {
+  /** What a browser's address bar has at its end. */
+  address: string;
   pictures: { at: number; file: string }[];
   parts: Record<string, Box>;
   things: Thing[];
@@ -57,7 +62,7 @@ export interface Component {
 export interface Line {
   text: string;
   bold?: string;
-  /** A command that someone reads, not output of a program; `folded` goes on with the row above. */
+  /** A command that someone reads, not output of a program; `folded` goes on with the row above: the line was longer than the terminal. */
   code?: boolean;
   folded?: boolean;
 }

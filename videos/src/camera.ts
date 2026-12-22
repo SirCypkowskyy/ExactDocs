@@ -1,6 +1,7 @@
 // Where a film of a page is at a frame: its picture, what the camera sees, and the pointer.
 import { Easing, interpolate } from "remotion";
-import { type Shot, STAGE, type Thing } from "./recording.ts";
+import { KEY, type Shot, STAGE, type Thing } from "./recording.ts";
+import type { SoundName } from "./sound.tsx";
 
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
@@ -23,10 +24,70 @@ export interface Stay {
   click?: number;
   cut?: boolean;
 }
-export interface Spoken {
-  line: string;
-  /** The first frame of her voice. */
-  at: number;
+/** A stay on something: on the `target` of a piece, `x` and `y` of its width and height into it. */
+type On = Stay & { on?: string };
+/** The band under the picture has the captions. */
+export const PICTURE = { width: 1920, height: (STAGE.height * 1920) / STAGE.width };
+
+/** What happens in a film, and when. The pieces and the names are those of the recorder. */
+export class Timeline {
+  readonly cues: Cue[] = [];
+  readonly looks: Look[] = [{ at: 0, left: 0, top: 0, zoom: 1 }];
+  readonly sounds: [name: SoundName, at: number][] = [];
+  /** When a terminal or a graphic lies over the film. */
+  readonly covered: [from: number, to: number][] = [];
+  private readonly rests: On[] = [];
+
+  /** `piece` starts at `at`. */
+  show(piece: string, at: number) {
+    const last = this.cues.at(-1);
+    if (last && last[1] > at) throw new Error(`${piece} at ${at} comes before ${last[0]} at ${last[1]}`);
+    this.cues.push([piece, at]);
+    return this;
+  }
+  /** The page scrolls, with the wheel's ticks. */
+  scroll(piece: string, at: number, ticks = 4) {
+    for (let i = 0; i < ticks; i++) this.sounds.push(["tick", at + 12 + i * 9]);
+    return this.show(piece, at);
+  }
+  /** Typing `letters` letters; not every one of them is heard. */
+  type(piece: string, at: number, letters: number) {
+    for (let i = 0; i < letters; i += 2) this.sounds.push([`key-${((i / 2) * 3) % 8}`, at + Math.round(i * KEY * 60)]);
+    return this.show(piece, at);
+  }
+  /** The pointer gets to the target of the piece `<name>` at `at`. */
+  hover(piece: string, at: number, x = 0.6, y = 0.6) {
+    this.rests.push({ at, x, y, on: piece });
+    return this.show(piece, at - 4);
+  }
+  /** The pointer gets to the target of `<piece>-hover` and clicks at `at`. */
+  click(piece: string, at: number, x = 0.6, y = 0.6) {
+    this.rests.push({ at: at - 10, x, y, on: `${piece}-hover`, click: at });
+    return this.show(`${piece}-hover`, at - 12).show(piece, at);
+  }
+  /** The pointer gets to a place on the page, with nothing under it that answers. */
+  rest(at: number, x: number, y: number, cut?: boolean) {
+    this.rests.push({ at, x, y, cut });
+    return this;
+  }
+  look(at: number, left: number, top: number, zoom: number, cut?: boolean) {
+    this.looks.push({ at, left, top, zoom, cut });
+    return this;
+  }
+  /** Back to the whole page. */
+  wide = (at: number, cut?: boolean) => this.look(at, 0, 0, 1, cut);
+  cover(from: number, to: number) {
+    this.covered.push([from, to]);
+    return this;
+  }
+  /** Where the pointer stays on the recorded pages. */
+  stays = (film: Record<string, Shot>): Stay[] =>
+    this.rests.map(({ on, ...stay }) => {
+      if (!on) return stay;
+      const box = film[on]?.parts.target;
+      if (!box) throw new Error(`the film has no target ${on}`);
+      return { ...stay, x: box.x + box.width * stay.x, y: box.y + box.height * stay.y };
+    });
 }
 /** The picture at `frame`. */
 export function pictureAt(film: Record<string, Shot>, cues: Cue[], frame: number): string {

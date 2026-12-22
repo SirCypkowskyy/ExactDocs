@@ -22,29 +22,33 @@
       "scenes": [
         {
           "voice": "If you have Docker, this is the whole install. Keyword search works straight away, and you can connect a model later.",
-          "seconds": 9.8,
-          "voiceAt": 1.6
+          "seconds": 8.4,
+          "voiceAt": 0.6
         },
         {
           "voice": "You can delete the container and your data stays.",
-          "seconds": 6.8,
+          "seconds": 6.5,
           "voiceAt": 1.5
         },
         {
           "voice": "Create the admin right away if other people can reach this server.",
-          "seconds": 5.4
+          "seconds": 5,
+          "voiceAt": 0.3
         },
         {
           "voice": "This account lives on your own server. You'll type the password again later, when you connect an agent from the terminal.",
-          "seconds": 8.2
+          "seconds": 7.5,
+          "voiceAt": 0.3
         },
         {
           "voice": "This is your list of libraries, and it's still empty.",
-          "seconds": 4.8
+          "seconds": 4.4,
+          "voiceAt": 0.4
         },
         {
           "voice": "There's nothing to read or search here until you add a repository.",
-          "seconds": 6.2
+          "seconds": 6,
+          "voiceAt": 0.4
         }
       ]
     },
@@ -55,49 +59,58 @@
       "scenes": [
         {
           "voice": "You can import your own project or one you depend on.",
-          "seconds": 5.6
+          "seconds": 4.8,
+          "voiceAt": 0.7
         },
         {
           "voice": "Copy the repository's address first. On GitHub, it's behind the green Code button.",
-          "seconds": 8.2
+          "seconds": 8.2,
+          "voiceAt": 0.3
         },
         {
           "voice": "If there's a typo in the address, you find out here. A private repository works too, if you add an access token.",
-          "seconds": 9
+          "seconds": 8.4,
+          "voiceAt": 0.3
         },
         {
           "voice": "Take the version your project runs, so the docs match the code you have.",
-          "seconds": 8.2,
-          "voiceAt": 1.2
+          "seconds": 5.2,
+          "voiceAt": 0.3
         },
         {
           "voice": "Some projects already keep this file for Context7. It saves you typing the paths yourself.",
-          "seconds": 8.6,
-          "voiceAt": 1.2
+          "seconds": 6.8,
+          "voiceAt": 0.3
         },
         {
           "voice": "The rules are short notes from the project's authors to coding agents.",
-          "seconds": 6.2
+          "seconds": 5,
+          "voiceAt": 0.4
         },
         {
           "voice": "Old pages turn up in search and can mislead an agent. This project keeps its old ones in a legacy folder.",
-          "seconds": 8.6
+          "seconds": 8.4,
+          "voiceAt": 0.4
         },
         {
           "voice": "This one is small and takes a few seconds. For a big repository, come back later and look at the Jobs page.",
-          "seconds": 8.8
+          "seconds": 8.6,
+          "voiceAt": 0.6
         },
         {
           "voice": "Maybe one of your projects still runs v1.3.0. Keep its docs next to the new ones.",
-          "seconds": 7.8
+          "seconds": 7,
+          "voiceAt": 0.3
         },
         {
           "voice": "An agent can ask for either one. If it doesn't say which, it gets the default version.",
-          "seconds": 6.8
+          "seconds": 6.4,
+          "voiceAt": 0.4
         },
         {
           "voice": "If someone moves the tag later, your copy stays the same until you import it again.",
-          "seconds": 7
+          "seconds": 6.4,
+          "voiceAt": 0.4
         }
       ]
     },
