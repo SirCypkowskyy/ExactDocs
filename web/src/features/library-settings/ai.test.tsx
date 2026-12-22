@@ -367,7 +367,7 @@ describe("choosing what reranks", () => {
     expect(ai.getByText("The reranker reorders the best 32")).toBeInTheDocument();
 
     const choice = ai.getByLabelText("Rerank with");
-    expect(choice).toHaveAccessibleDescription(/off by default.*Jina.*LLM judge/);
+    expect(choice).toHaveAccessibleDescription(/off by default.*Jina.*LLM judge.*spend limits/);
     expect(ai.getByLabelText("Reranker profile")).toHaveAccessibleDescription(/MiniLM.*modernbert/);
     expect(
       within(choice)

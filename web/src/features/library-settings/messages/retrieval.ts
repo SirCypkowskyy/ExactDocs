@@ -41,7 +41,7 @@ export const retrievalMessages = defineMessages(
     rerankerProfileHint:
       "Use MiniLM on a small CPU or gte-reranker-modernbert-base on a GPU or a CPU with many cores. For a hosted model, use jina-reranker-v3.",
     rerankWithHint:
-      "Reranking is off by default. Jina and an LLM judge both put the answer first more often but slow down searches.",
+      "Reranking is off by default. Jina and an LLM judge both put the answer first more often but slow down searches. The judge needs a configured model (its own or the fallback LLM) and makes one call per search that counts against spend limits.",
     instanceChoice: (label: string) => `The instance's choice (${label})`,
     repoGuidance: "Repository guidance (AGENTS.md / CLAUDE.md)",
     /** `hint`: what the chosen guidance does. */
@@ -163,7 +163,7 @@ export const retrievalMessages = defineMessages(
     rerankerProfileHint:
       "Na słabszym procesorze wybierz MiniLM, a na GPU lub procesorze z wieloma rdzeniami wybierz gte-reranker-modernbert-base. Jeśli korzystasz z zewnętrznej usługi, wybierz jina-reranker-v3.",
     rerankWithHint:
-      "Reranking jest domyślnie wyłączony. Model Jina i sędzia LLM częściej umieszczają odpowiedź na pierwszym miejscu, ale wydłużają wyszukiwanie.",
+      "Reranking jest domyślnie wyłączony. Model Jina i sędzia LLM częściej umieszczają odpowiedź na pierwszym miejscu, ale wydłużają wyszukiwanie. Sędzia wymaga skonfigurowanego modelu (własnego lub domyślnego LLM) i przy każdym wyszukiwaniu wykonuje jedno wywołanie wliczane do limitów wydatków.",
     instanceChoice: (label) => `Wybór instancji (${label})`,
     repoGuidance: "Wskazówki z repozytorium (AGENTS.md / CLAUDE.md)",
     guidanceHint: (hint) => `${hint} Włączenie tej opcji importuje ponownie wersje tej biblioteki.`,
