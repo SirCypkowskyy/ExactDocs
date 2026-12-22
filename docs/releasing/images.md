@@ -4,7 +4,7 @@
     - The wheel and the base image hold no models and no ML libraries (RUN-02). AI retrieval comes
       in two more image variants, `-ai` and `-local`, built from the same `deploy/Dockerfile`.
     - Budgets: wheel 5 MB, `base` 410 MB, `ai` 560 MB, `local` 950 MB. On arm64 `base` is at
-      402.7 MB and `ai` at 550.0 MB, both about 1.8% under their budgets.
+      402.9 MB (1.7% under its budget) and `ai` at 555.6 MB (0.8% under).
     - arm64 images come out larger than amd64 ones, so arm64 is the one that gets close to a
       budget. Pull request CI does not check it: a release or a dry run does.
     - Raising a budget needs a reason in the PR; dropping a dependency to stay inside it is the
@@ -59,8 +59,8 @@ The sizes land in the job summary.
 | Artifact | Budget | Now (arm64) | Now (amd64) |
 |---|---|---|---|
 | wheel (with the UI) | 5 MB | 0.9 MB (CI, PR #237) | |
-| image `base` (`<v>`) | 410 MB | 402.7 MB (v0.13.0, [dropped files](#dropped-files-since-v0130))<br/>387.1 MB before MCP Apps (PR #285) | 368.4 MB |
-| image `ai` (`<v>-ai`: `exactdocs[ai]`) | 560 MB | 550.0 MB (v0.13.0)<br/>520.4 MB at PR #285 (+133 MB) | 521.6 MB |
+| image `base` (`<v>`) | 410 MB | 402.9 MB (v0.16.0, [dropped files](#dropped-files-since-v0160))<br/>387.1 MB before MCP Apps (PR #285) | 368.4 MB |
+| image `ai` (`<v>-ai`: `exactdocs[ai]`) | 560 MB | 555.6 MB (v0.16.0, [dropped files](#dropped-files-since-v0160))<br/>550.0 MB (v0.13.0)<br/>520.4 MB at PR #285 (+133 MB) | 521.6 MB |
 | image `local` (`<v>-local`: `exactdocs[ai,local]` + default models) | 950 MB | 901.2 MB (v0.13.0)<br/>866.5 MB at PR #285 (+479 MB, of which 159 MB are the models) | about 890 MB |
 
 An image's size is its unpacked file bytes, `du -sxb /` in the container, which does not depend on
@@ -295,6 +295,19 @@ About +0.6 MB.
     - psycopg-binary's Cython-generated C sources (`_psycopg.c`, `pq.c`, 7.4 MB), in every
       variant. Python loads only the compiled extensions next to them;
     - google-genai's own test suite (`google/genai/tests`, 4.1 MB), in `ai` and `local`.
-- The headroom is about 1.8 % for both. Next candidates, should a dependency need room: the other
-  third-party `tests` directories (greenlet, regex, jsonschema, croniter: about 2.6 MB) and
-  Cython and C++ sources (uvloop, httptools, greenlet: about 0.6 MB).
+
+### Dropped files since v0.16.0
+
+402.9 MB (`base`) and 555.6 MB (`ai`) on arm64.
+
+- The v0.16.0 release dry run measured `ai` at 561.0 MB on arm64, over budget (554.7 MB a day
+  earlier). Most of the growth is openai 3.58 to 3.74, pydantic-ai 2.80 to 2.82 and its harness
+  0.80 to 0.82.
+- The budget stays. The Dockerfile also deletes:
+    - the test suites of greenlet, jsonschema and croniter, in every variant, and of regex, in `ai`
+      and `local`;
+    - the READMEs and the coding-agent skills (`.agents`) of pydantic-ai and its harness (3.4 MB),
+      in `ai` and `local`. No code in either package reads them.
+- Next candidates: `sqlalchemy/testing` (1.9 MB with its bytecode) and Cython and C++ sources
+  (uvloop, httptools, greenlet: about 0.6 MB). After those, `ai` needs a smaller dependency or a
+  larger budget.
