@@ -136,7 +136,8 @@ def replace_spans(spans: _Spans, write: Callable[[re.Match[str]], str], text: st
     """Replace each piece of one kind of inline markup, as ``re.sub`` does.
 
     A lazy pattern whose closing mark is missing reads to the end of the text at every opening.
-    Here each form is tried only up to the last place that can close it.
+    Here each form is tried only up to the last place that can close it, and not again inside a
+    target it already read in vain.
 
     Args:
         spans: Where the markup may start, and its forms in the order they are tried.
@@ -150,17 +151,25 @@ def replace_spans(spans: _Spans, write: Callable[[re.Match[str]], str], text: st
     if starts.search(text) is None:
         return text
     ends = [_last_end(closing, text) for _, closing in forms]
+    read = [0] * len(forms)
     parts: list[str] = []
     at = 0
     for start in starts.finditer(text):
         here = start.start()
         if here < at:
             continue
-        for (form, _), end in zip(forms, ends, strict=True):
-            if here < end and (match := form.match(text, here, end)) is not None:
-                parts.extend((text[at:here], write(match)))
-                at = match.end()
-                break
+        for index, (form, _) in enumerate(forms):
+            if not read[index] <= here < ends[index]:
+                continue
+            match = form.match(text, here, ends[index])
+            if match is None:
+                continue
+            if match.lastgroup == "open":
+                read[index] = match.end()
+                continue
+            parts.extend((text[at:here], write(match)))
+            at = match.end()
+            break
     parts.append(text[at:])
     return "".join(parts)
 

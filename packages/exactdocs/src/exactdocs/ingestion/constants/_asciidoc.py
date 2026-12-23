@@ -7,7 +7,7 @@ from typing import Any, Final
 
 ASCIIDOC_SUFFIXES: Final[tuple[str, ...]] = (".adoc", ".asciidoc")
 """File suffixes of AsciiDoc articles."""
-_CONVERTER_VERSION: Final[int] = 4
+_CONVERTER_VERSION: Final[int] = 5
 """Bump on any change to how AsciiDoc is written as Markdown: it is part of a converted article's
 key, so every such article is converted and chunked again at its next import."""
 _MAX_HEADING_LEVEL: Final[int] = 6
@@ -140,7 +140,9 @@ _LANGUAGE_TOKEN: Final[re.Pattern[str]] = re.compile(r"^[\w+#.-]{1,64}$")
 
 type _Spans = tuple[re.Pattern[str], tuple[tuple[re.Pattern[str], re.Pattern[str] | None], ...]]
 """Inline markup of one kind, for ``replace_spans``: where it may start, then each form with what
-closes it (None: nothing has to). A closing pattern matches a few characters at most."""
+closes it (None: nothing has to). A closing pattern matches a few characters at most. A form that
+reads a target of any length matches its group ``open`` when no text in brackets follows: then no
+later start inside that target can match either."""
 _BRACKET: Final[re.Pattern[str]] = re.compile(r"\]")
 """What closes a macro's text."""
 _PASSTHROUGH: Final[_Spans] = (
@@ -211,7 +213,7 @@ _XREF: Final[_Spans] = (
     re.compile(r"(?=<<|xref:)"),
     (
         (re.compile(r"<<([^<>,]+?)(?:,\s*(.+?))?>>"), re.compile(r">>")),
-        (re.compile(r"xref:([^\s\[]{1,2000})\[(.*?)\]"), _BRACKET),
+        (re.compile(r"xref:([^\s\[]++)(?:\[(.*?)\]|(?P<open>))"), _BRACKET),
     ),
 )
 """A cross reference: ``<<id>>``, ``<<id,text>>``, ``<<file.adoc#id,text>>``,
@@ -228,7 +230,7 @@ _URL: Final[_Spans] = (
 """A link: ``link:target[text]``, ``https://url[text]``, ``mailto:x[text]``, or a bare URL."""
 _INLINE_IMAGE: Final[_Spans] = (
     re.compile(r"(?<![\w\\])(?=image:)"),
-    ((re.compile(r"image:([^\s:\[][^\s\[]{0,2000})\[(.*?)\]"), _BRACKET),),
+    ((re.compile(r"image:([^\s:\[][^\s\[]*+)(?:\[(.*?)\]|(?P<open>))"), _BRACKET),),
 )
 """An inline image: ``image:path[alt]``."""
 _INLINE_MACRO: Final[_Spans] = (
@@ -236,7 +238,7 @@ _INLINE_MACRO: Final[_Spans] = (
         r"(?<![\w\\])(?=(?:kbd|btn|menu|footnote|footnoteref|anchor|indexterm2?|icon|stem"
         r"|latexmath|asciimath):)"
     ),
-    ((re.compile(r"(\w+):([^\s\[]{0,2000})\[(.*?)\]"), _BRACKET),),
+    ((re.compile(r"(\w+):([^\s\[]*+)(?:\[(.*?)\]|(?P<open>))"), _BRACKET),),
 )
 """The other inline macros: keys, buttons, menus, footnotes, anchors, index terms, icons, math."""
 _INLINE_ANCHOR: Final[re.Pattern[str]] = re.compile(r"\[\[\[?[\w:.-]+(?:,[^\[\]]*)?\]\]\]?")
