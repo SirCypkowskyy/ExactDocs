@@ -121,10 +121,6 @@ when the module it belongs in is over the size limit, and what happens to inputs
   pinned enum's old path also stays valid, for stored pickles and the OpenAPI document.
 - A conversion that needs a new enum in an oversized module waits for that module's rename into
   a package. #916 lists which rows wait for which change.
-- `JobFinishedError` still takes text. Moving `JobState` into `kinds` means
-  `ingestion/adapters/driving/mcp.py` imports it from there: one more line in a module over the
-  size limit, and `models` cannot pass the name on, because no stored contract names its
-  `models` path (decision 2). It waits for that adapter's split.
 
 ## Alternatives considered
 
