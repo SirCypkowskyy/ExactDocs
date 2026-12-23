@@ -5,12 +5,13 @@ import { toast } from "sonner";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { ruleGrant, ruleSource, ruleText } from "@/shared/lib/role-rules";
 import { usePageTitle } from "@/shared/lib/use-page-title";
+import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Button, IconButton } from "@/shared/ui/button";
 import { ConfirmDialog } from "@/shared/ui/confirm-dialog";
 import { Person } from "@/shared/ui/data-table/cells";
+import { SkeletonRows, TableError } from "@/shared/ui/data-table/states";
 import { EmptyState, Page, PageHeader } from "@/shared/ui/page";
-import { Skeleton } from "@/shared/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -21,7 +22,7 @@ import {
   TableRowHeader,
 } from "@/shared/ui/table";
 import { removeRoleRule, roleRulesQueryOptions } from "../api/role-rules-query";
-import { RULE_CHANGE_KEYS } from "../constants";
+import { RULE_CHANGE_KEYS, RULE_SKELETON } from "../constants";
 import { roleRulesHelp } from "../help";
 import { messages } from "../messages";
 import { editableProviders, explainRuleError, type RoleRule } from "../model/role-rule";
@@ -103,27 +104,32 @@ export function RoleRulesPage() {
       {lockedNames && (
         <p className="mb-4 text-body text-muted-foreground">{t.page.configuredOnly(lockedNames)}</p>
       )}
-      {list.isPending ? (
-        <div className="flex flex-col gap-3" aria-busy="true">
-          <Skeleton className="h-5 w-2/3" />
-          <Skeleton className="h-5 w-1/2" />
-        </div>
-      ) : list.isError ? (
-        <EmptyState
-          role="alert"
-          title={explainRuleError(list.error, language)}
-          action={
-            <Button variant="outline" onClick={() => void list.refetch()}>
-              {c.retry}
-            </Button>
-          }
+      {list.isLoadingError ? (
+        <TableError
+          message={`${t.list.loadFailed} ${explainRuleError(list.error, language)}`}
+          onRetry={list.refetch}
         />
-      ) : list.data.rules.length === 0 ? (
-        <EmptyState icon={<ListChecks />} title={t.list.emptyTitle}>
+      ) : list.data?.rules.length === 0 ? (
+        <EmptyState
+          icon={<ListChecks />}
+          title={t.list.emptyTitle}
+          action={
+            editable.length > 0 && (
+              <Button variant="outline" onClick={() => setAdding(true)}>
+                <Plus aria-hidden="true" data-icon-motion="pop" />
+                {t.page.add}
+              </Button>
+            )
+          }
+        >
           {t.list.emptyBody}
         </EmptyState>
       ) : (
-        <Table aria-label={t.list.label} data-tour="rules-list">
+        <Table
+          aria-label={t.list.label}
+          aria-busy={list.isPending || undefined}
+          data-tour="rules-list"
+        >
           <TableHeader>
             <TableRow>
               <TableHead>{t.list.columns.source}</TableHead>
@@ -135,8 +141,9 @@ export function RoleRulesPage() {
               </TableHead>
             </TableRow>
           </TableHeader>
-          <TableBody>
-            {list.data.rules.map((rule) => (
+          <TableBody className={cn(list.isPending && "pending-in")}>
+            {list.isPending && <SkeletonRows columns={RULE_SKELETON} rows={4} actions />}
+            {list.data?.rules.map((rule) => (
               <TableRow key={rule.id}>
                 <TableRowHeader className="font-mono [overflow-wrap:anywhere]">
                   {ruleSource(rule, language)}

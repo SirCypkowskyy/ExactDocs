@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NetworkError } from "@/shared/lib/async/network-error";
 import { HttpError } from "@/shared/lib/http";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { TestRouter } from "@/shared/lib/test-router";
@@ -124,7 +125,7 @@ function renderPage(search = "", logo: string | null = null) {
       </TooltipProvider>
     </QueryClientProvider>,
   );
-  return history;
+  return { history, client };
 }
 
 const sent = (fetchMock: ReturnType<typeof stubApi>, method: string) =>
@@ -214,7 +215,9 @@ describe("the sharing view", () => {
     expect(explainSharingError(err(422, "invalid_grant", "bob is already the creator"))).toMatch(
       /already the creator/,
     );
-    expect(explainSharingError(new TypeError("offline"))).toMatch(/Can't reach the server/);
+    expect(explainSharingError(new NetworkError(new TypeError("offline")))).toMatch(
+      /didn't answer/,
+    );
   });
 });
 
@@ -268,6 +271,47 @@ describe("sharing page", () => {
     await waitFor(() =>
       expect(screen.getByRole("heading", { level: 1, name: "Sharing" })).toHaveFocus(),
     );
+  });
+
+  it("shows the new role while it is being stored, then takes it back and says why", async () => {
+    const api = stubApi("alice");
+    renderPage();
+    await rows();
+    let refuseIt: () => void = () => {};
+    vi.stubGlobal("fetch", (url: string, init?: RequestInit) =>
+      init?.method === "PUT"
+        ? new Promise<Response>((resolve) => {
+            refuseIt = () => resolve(json({ error: "internal" }, 500));
+          })
+        : api(url, init),
+    );
+    const role = (name: string) => row(name).getByRole("combobox", { name: `Role of ${name}` });
+    await userEvent.selectOptions(role("bob"), "viewer");
+    expect(role("bob")).toHaveValue("viewer");
+    expect(role("bob")).toHaveAttribute("aria-busy", "true");
+    // One change at a time, in the row's menu too.
+    expect(role("dave")).toBeDisabled();
+    await userEvent.click(row("dave").getByRole("button", { name: "More actions for dave" }));
+    expect((await screen.findAllByRole("menuitem")).map((i) => i.textContent)).toEqual(["Remove…"]);
+    await userEvent.keyboard("{Escape}");
+
+    refuseIt();
+    await waitFor(() => expect(role("bob")).toHaveValue("admin"));
+    expect(document.getElementById("role-alert")).toHaveTextContent(
+      "Couldn't change the role of bob. The server failed to answer (error 500).",
+    );
+    expect(role("dave")).toBeEnabled();
+  });
+
+  it("keeps the table when a refresh fails", async () => {
+    stubApi("alice");
+    const { client } = renderPage();
+    await rows();
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
+    await act(() => client.invalidateQueries());
+    expect(fetch).toHaveBeenCalled();
+    expect(row("bob").getByText("bob")).toBeInTheDocument();
+    expect(screen.getByText("Created by", { exact: false })).toBeInTheDocument();
   });
 
   it("offers the other roles and removal in a row's menu, mirrored in its context menu", async () => {
@@ -392,7 +436,7 @@ describe("sharing page", () => {
 
   it("asks the server to sort and filter, keeps the view in the URL and clears it", async () => {
     const fetchMock = stubApi("alice");
-    const history = renderPage();
+    const { history } = renderPage();
     const table = await rows();
     // The API's own order (users, then groups) shows on the Kind column.
     expect(within(table).getByRole("columnheader", { name: /Kind/ })).toHaveAttribute(
@@ -439,7 +483,7 @@ describe("sharing page", () => {
       { kind: "user", subject: "alice", role: "creator" },
       ...people,
     ]);
-    const history = renderPage();
+    const { history } = renderPage();
     expect(await screen.findByText("1–20 of 25")).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Next page" }));
@@ -552,6 +596,8 @@ describe("sharing page in Polish", () => {
     expect(explainSharingError(refused, "pl")).toBe(
       "Żadne konto nie ma takiej nazwy użytkownika. Sprawdź pisownię lub poproś operatora o utworzenie konta.",
     );
-    expect(explainSharingError(new TypeError("offline"), "pl")).toMatch(/Nie można połączyć się/);
+    expect(explainSharingError(new NetworkError(new TypeError("offline")), "pl")).toMatch(
+      /nie odpowia/,
+    );
   });
 });

@@ -153,7 +153,7 @@ export function Person({ name, children }: { name: string; children?: ReactNode 
   return (
     <span className="flex min-w-0 items-center gap-2">
       <Avatar name={name} />
-      <span title={name} className="truncate">
+      <span title={name} className="max-w-64 truncate">
         {name}
       </span>
       {children}

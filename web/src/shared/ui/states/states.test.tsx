@@ -12,7 +12,9 @@ import { Toaster } from "../sonner";
 import { TagChips } from "../tag-chips";
 import { copyText } from "./copy-text";
 import { failureReason } from "./failure";
+import { KeepWhileClosing } from "./keep-while-closing";
 import { RetryButton } from "./retry-button";
+import { standingErrors } from "./standing-errors";
 
 describe("a pending button", () => {
   beforeEach(() => void vi.useFakeTimers());
@@ -69,6 +71,40 @@ describe("failureReason", () => {
   it("knows a request that got no answer from the browser's own error", async () => {
     vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
     await expect(getJson("/v1/session")).rejects.toBeInstanceOf(NetworkError);
+  });
+});
+
+describe("standingErrors", () => {
+  const typed = (name: string) => ({ target: { name } }) as never;
+
+  it("keeps what the checks still find, drops what is right now, and adds nothing", () => {
+    const shown = { username: "Choose a name.", password: "Too short." };
+    const found = { password: "Too short.", confirm: "No match." };
+    expect(standingErrors(shown, found, typed("new-username"))).toEqual({ password: "Too short." });
+    expect(standingErrors(shown, shown, typed("new-username"))).toBe(shown);
+  });
+
+  it("keeps a server's refusal until its own field changes", () => {
+    const shown = { username: "That name is taken." };
+    expect(standingErrors(shown, {}, typed("new-password"))).toBe(shown);
+    expect(standingErrors(shown, {}, typed("new-username"))).toEqual({});
+  });
+
+  it("clears a repeated password's error from the password too", () => {
+    expect(standingErrors({ confirm: "No match." }, {}, typed("new-password"))).toEqual({});
+  });
+});
+
+describe("KeepWhileClosing", () => {
+  it("keeps the last words while the dialog closes", () => {
+    const words = (open: boolean, name: string) => (
+      <KeepWhileClosing open={open}>Remove {name}?</KeepWhileClosing>
+    );
+    const { container, rerender } = render(words(true, "ada"));
+    rerender(words(false, ""));
+    expect(container).toHaveTextContent("Remove ada?");
+    rerender(words(true, "bob"));
+    expect(container).toHaveTextContent("Remove bob?");
   });
 });
 

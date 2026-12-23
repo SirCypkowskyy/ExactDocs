@@ -1,5 +1,6 @@
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
+import { failureReason } from "@/shared/ui/states/failure";
 import { messages } from "../messages";
 import type { FieldErrors } from "./session";
 
@@ -76,9 +77,7 @@ export function explainError(error: unknown, language: Language = currentLanguag
   if (error instanceof AdminCreated) {
     return { message: t.adminCreated, link: { href: "/sign-in", label: t.signIn } };
   }
-  if (!(error instanceof HttpError)) {
-    return { message: t.unreachable };
-  }
+  if (!(error instanceof HttpError)) return { message: failureReason(error, language) };
   if (error.code === "invalid_credentials") {
     return { message: t.invalidCredentials };
   }
@@ -101,5 +100,5 @@ export function explainError(error: unknown, language: Language = currentLanguag
     }
     if (Object.keys(fields).length > 0) return { fields };
   }
-  return { message: t.server(error.status) };
+  return { message: failureReason(error, language) };
 }

@@ -1,18 +1,14 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, LogOut } from "lucide-react";
-import { useState } from "react";
 import { useMessages } from "@/shared/lib/i18n";
 import { Button, buttonVariants } from "@/shared/ui/button";
-import { signOut } from "../api/session-query";
 import { useSession } from "../hooks/use-session";
+import { useSignOut } from "../hooks/use-sign-out";
 import { messages } from "../messages";
 
 export function SignOutButton({ onSignedOut }: { onSignedOut: () => void }) {
-  const queryClient = useQueryClient();
   const session = useSession();
   const t = useMessages(messages);
-  const [pending, setPending] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const { pending, failed, run } = useSignOut(onSignedOut);
 
   // Cloudflare Access signs this browser in on every request: ending only the ExactDocs session
   // would sign it straight back in. Access's own logout ends both.
@@ -29,30 +25,16 @@ export function SignOutButton({ onSignedOut }: { onSignedOut: () => void }) {
     );
   }
 
-  async function run() {
-    if (pending) return;
-    setPending(true);
-    setFailed(false);
-    try {
-      await signOut(queryClient);
-      onSignedOut();
-    } catch {
-      setFailed(true);
-      setPending(false);
-    }
-  }
-
   return (
     <div className="relative">
       <Button
         variant="ghost"
         onClick={run}
-        aria-disabled={pending}
-        aria-busy={pending}
+        pending={pending}
         aria-describedby={failed ? "sign-out-error" : undefined}
       >
         <LogOut aria-hidden="true" data-icon-motion="forward" />
-        {pending ? t.signOut.pending : t.signOut.action}
+        {t.signOut.action}
       </Button>
       {/* Hangs below the button so a failure never moves the layout. From sm up the button sits at
           the header's right edge, so the message opens leftwards; on a phone it sits at the left of

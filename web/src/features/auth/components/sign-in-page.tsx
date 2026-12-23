@@ -6,6 +6,7 @@ import { ProviderMark } from "@/shared/ui/brand-marks";
 import { buttonVariants } from "@/shared/ui/button";
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
+import { standingErrors } from "@/shared/ui/states/standing-errors";
 import { externalSignInHref, signIn } from "../api/session-query";
 import { FORM_ALERT_ID } from "../constants";
 import { messages } from "../messages";
@@ -15,6 +16,14 @@ import { type SignInProvider, safeNext, validateSignIn } from "../model/session"
 import { AuthLayout } from "./auth-layout";
 import { focusField } from "./focus-field";
 import { SubmitButton } from "./form-parts";
+
+const valuesOf = (form: HTMLFormElement) => {
+  const data = new FormData(form);
+  return {
+    username: String(data.get("username") ?? "").trim(),
+    password: String(data.get("password") ?? ""),
+  };
+};
 
 export function SignInPage({
   next,
@@ -39,11 +48,7 @@ export function SignInPage({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
-    const form = new FormData(event.currentTarget);
-    const credentials = {
-      username: String(form.get("username") ?? "").trim(),
-      password: String(form.get("password") ?? ""),
-    };
+    const credentials = valuesOf(event.currentTarget);
     const fields = validateSignIn(credentials);
     setProblem({ fields });
     if (fields.username || fields.password)
@@ -63,9 +68,14 @@ export function SignInPage({
     }
   }
 
+  function correct(event: FormEvent<HTMLFormElement>) {
+    const found = validateSignIn(valuesOf(event.currentTarget));
+    setProblem({ ...problem, fields: standingErrors(problem.fields ?? {}, found, event) });
+  }
+
   return (
     <AuthLayout title={t.signIn.title} intro={t.signIn.intro}>
-      <form onSubmit={submit} noValidate>
+      <form onSubmit={submit} onInput={correct} noValidate>
         <FormAlert id={FORM_ALERT_ID} message={problem.message} link={problem.link} />
         <div className="flex flex-col gap-4">
           <Field
@@ -86,8 +96,7 @@ export function SignInPage({
           />
           <SubmitButton
             pending={pending}
-            idle={t.signIn.submit}
-            busy={t.signIn.busy}
+            label={t.signIn.submit}
             icon={<LogIn aria-hidden="true" data-icon-motion="forward" />}
           />
         </div>
@@ -107,7 +116,10 @@ export function SignInPage({
               <li key={provider.name}>
                 <a
                   href={externalSignInHref(provider.name, safeNext(next))}
-                  className={buttonVariants({ variant: "outline", className: "w-full" })}
+                  className={buttonVariants({
+                    variant: "outline",
+                    className: "w-full [overflow-wrap:anywhere]",
+                  })}
                 >
                   <ProviderMark icon={provider.icon} iconUrl={provider.icon_url} />
                   {t.signIn.withProvider(provider.display_name)}

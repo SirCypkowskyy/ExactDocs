@@ -1,7 +1,6 @@
 import { Link, useSearch } from "@tanstack/react-router";
 import { ScrollText } from "lucide-react";
 import { useMessages } from "@/shared/lib/i18n";
-import { useNow } from "@/shared/lib/use-now";
 import { usePageTitle } from "@/shared/lib/use-page-title";
 import {
   Breadcrumb,
@@ -39,7 +38,6 @@ export function LibraryAccessLogPage({
   const t = useMessages(messages).pages;
   const heading = usePageTitle(t.libraryTitle(id));
   const view = parseLibraryAccessLogView(useRawSearch());
-  const now = useNow();
   return (
     <Page>
       <PageHeader
@@ -82,7 +80,7 @@ export function LibraryAccessLogPage({
       <AccessLogTable
         view={view}
         config={LIBRARY_ACCESS_LOG_TABLE}
-        source={libraryAccessLogSource(owner, repo, view, now)}
+        source={libraryAccessLogSource(owner, repo, view)}
       />
     </Page>
   );
@@ -93,7 +91,6 @@ export function AccessLogPage() {
   const t = useMessages(messages).pages;
   const heading = usePageTitle(t.title);
   const view = parseAccessLogView(useRawSearch());
-  const now = useNow();
   return (
     <Page>
       <PageHeader
@@ -105,7 +102,7 @@ export function AccessLogPage() {
       <AccessLogTable
         view={view}
         config={ACCESS_LOG_TABLE}
-        source={accessLogSource(view, now)}
+        source={accessLogSource(view)}
         everyLibrary
       />
     </Page>

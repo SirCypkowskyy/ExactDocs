@@ -3,10 +3,12 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { NetworkError } from "@/shared/lib/async/network-error";
 import { HttpError } from "@/shared/lib/http";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { TestRouter } from "@/shared/lib/test-router";
 import { TooltipProvider } from "@/shared/ui/tooltip";
+import { accessLogSource } from "./api/access-log-query";
 import {
   AccessLogPage,
   LibraryAccessLogPage,
@@ -248,7 +250,7 @@ describe("access log view", () => {
   });
 
   it("turns a preset or custom days into the API's time bounds", () => {
-    // A preset counts back from the minute, so the loader and the page ask for the same thing.
+    // A preset counts back from the minute.
     expect(whenBounds("24h", Date.parse("2026-11-23T12:00:30Z"))).toEqual({
       at_after: "2026-11-22T12:00:00.000Z",
     });
@@ -265,7 +267,27 @@ describe("access log view", () => {
 
   it("explains a refusal", () => {
     expect(explainAccessLogError(new HttpError(403, "/v1/access-log"))).toMatch(/admins/);
-    expect(explainAccessLogError(new TypeError("offline"))).toMatch(/Can't reach/);
+    expect(explainAccessLogError(new NetworkError(new TypeError("offline")))).toMatch(
+      /didn't answer/,
+    );
+  });
+
+  it("keeps a page's key while time passes, and counts the time when it asks", async () => {
+    const fetchMock = stubApi([]);
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.parse("2026-11-23T12:00:30Z") });
+    const ask = async () => {
+      const source = accessLogSource({ when: "24h" });
+      await source.fetchPage({ limit: 20, cursor: null, signal: new AbortController().signal });
+      return JSON.stringify(source.key);
+    };
+    const key = await ask();
+    vi.setSystemTime(Date.parse("2026-11-23T12:05:30Z"));
+    expect(await ask()).toBe(key);
+    expect(
+      asked(fetchMock).map((url) => new URL(url, "http://x").searchParams.get("at_after")),
+    ).toEqual(["2026-11-22T12:00:00.000Z", "2026-11-22T12:05:00.000Z"]);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 });
 

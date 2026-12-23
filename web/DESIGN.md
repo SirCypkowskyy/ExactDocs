@@ -576,6 +576,7 @@ and the lamp on the one lit thing.
 | `DataTable` (v2) | `ui/data-table/` | Every list with many rows (Data tables below): `useDataTable`, `DataTable`, `DataTableToolbar`, `DataTablePagination`, row actions and the cell kit. `ui/data-table.tsx` is v1 ("Load more"), kept until the last page moves. |
 | `Skeleton` | `ui/skeleton.tsx` | A flat bar at the size of the value it stands for; no pulse. |
 | `RetryButton`, `FieldError`, `failureReason`, `copyText` | `ui/states/` | The parts every failure is made of. `RetryButton` takes the query's `refetch` and is busy until it answers. `failureReason` says why a request failed: no answer, the API's own refusal, the server's error, or a bug in the page. `copyText` copies over plain HTTP too and says so when it cannot. |
+| `standingErrors`, `KeepWhileClosing` | `ui/states/` | On a form's `input` event, `standingErrors` drops the field errors that no longer hold and never adds one. `KeepWhileClosing` keeps a dialog's words while it fades out, after its target is cleared; `ConfirmDialog` has it built in. |
 | `Dialog`, `Sheet` | `ui/` | shadcn on these tokens. A dialog only for confirmations (as an `AlertDialog`), for showing a secret once, and for a page's Help tour. |
 | `PageHelp`, `HelpTopic` | `ui/page-help.tsx` | A page's Help tour (Help tours below). `PageHeader help={topic}` adds the Help button after the actions. |
 | `Toaster` / `toast` | `ui/sonner.tsx` | Mounted once in `__root`, bottom right, on `popover` with a hairline. |

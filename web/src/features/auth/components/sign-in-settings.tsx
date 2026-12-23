@@ -7,6 +7,7 @@ import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { Section } from "@/shared/ui/page";
+import { standingErrors } from "@/shared/ui/states/standing-errors";
 import { changePassword, sessionQueryOptions } from "../api/session-query";
 import { HIDDEN_PASSWORDS, PASSWORD_ALERT_ID, PASSWORD_FIELDS } from "../constants";
 import { useSession } from "../hooks/use-session";
@@ -29,6 +30,15 @@ import { PasswordInput } from "./password-input";
  */
 
 const inputId = (field: PasswordField) => `password-${field}`;
+
+const valuesOf = (form: HTMLFormElement) => {
+  const data = new FormData(form);
+  return {
+    current: String(data.get(inputId("current")) ?? ""),
+    next: String(data.get(inputId("next")) ?? ""),
+    confirm: String(data.get(inputId("confirm")) ?? ""),
+  };
+};
 
 export function SignInSettings({
   linked,
@@ -112,17 +122,11 @@ function PasswordForm({ onExternal }: { onExternal: () => void }) {
   });
 
   const problem = failure ? explainPasswordError(failure.error, language) : {};
-  const fields = failure ? (problem.fields ?? {}) : invalid;
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (change.isPending) return;
-    const data = new FormData(event.currentTarget);
-    const values = {
-      current: String(data.get(inputId("current")) ?? ""),
-      next: String(data.get(inputId("next")) ?? ""),
-      confirm: String(data.get(inputId("confirm")) ?? ""),
-    };
+    const values = valuesOf(event.currentTarget);
     const found = validatePasswordChange(values, language);
     setInvalid(found);
     setFailure(undefined);
@@ -146,6 +150,7 @@ function PasswordForm({ onExternal }: { onExternal: () => void }) {
           const explained = explainPasswordError(error, language);
           if (explained.external) return onExternal();
           setFailure({ error });
+          setInvalid(explained.fields ?? {});
           const wrong = PASSWORD_FIELDS.find((k) => explained.fields?.[k]);
           if (wrong) focusField(inputId(wrong), { select: true });
         },
@@ -153,18 +158,23 @@ function PasswordForm({ onExternal }: { onExternal: () => void }) {
     );
   }
 
+  function correct(event: FormEvent<HTMLFormElement>) {
+    const found = validatePasswordChange(valuesOf(event.currentTarget), language);
+    setInvalid(standingErrors(invalid, found, event));
+  }
+
   const box = (field: PasswordField) => ({
     id: inputId(field),
     label: t[field],
     showLabel: t.show[field],
     hideLabel: t.hide[field],
-    error: fields[field],
+    error: invalid[field],
     shown: shown[field],
     onShownChange: (next: boolean) => setShown((s) => ({ ...s, [field]: next })),
   });
 
   return (
-    <form ref={form} onSubmit={submit} noValidate className="max-w-md">
+    <form ref={form} onSubmit={submit} onInput={correct} noValidate className="max-w-md">
       <FormAlert id={PASSWORD_ALERT_ID} message={problem.message} link={problem.link} />
       <div className="flex flex-col gap-5">
         <PasswordInput {...box("current")} autoComplete="current-password" />
@@ -176,8 +186,8 @@ function PasswordForm({ onExternal }: { onExternal: () => void }) {
         <PasswordInput {...box("confirm")} autoComplete="new-password" />
         <div className="flex flex-col items-start gap-3">
           <Button type="submit" pending={change.isPending}>
-            {!change.isPending && <KeyRound aria-hidden="true" data-icon-motion="tilt" />}
-            {change.isPending ? t.busy : t.submit}
+            <KeyRound aria-hidden="true" data-icon-motion="tilt" />
+            {t.submit}
           </Button>
           <p role="status" className="text-body text-muted-foreground">
             {changed && (

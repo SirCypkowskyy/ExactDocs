@@ -1,4 +1,4 @@
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   CircleCheck,
   CircleSlash,
@@ -11,11 +11,12 @@ import {
 } from "lucide-react";
 import { useMemo } from "react";
 import { DAY_MS } from "@/shared/config/time";
-import { useMessages } from "@/shared/lib/i18n";
+import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { useNow } from "@/shared/lib/use-now";
 import { usePageTitle } from "@/shared/lib/use-page-title";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
+import { buttonVariants } from "@/shared/ui/button";
 import { Chips, MonoCopy, Person, RelativeTime } from "@/shared/ui/data-table/cells";
 import { DataTable } from "@/shared/ui/data-table/data-table";
 import type { ColumnDef } from "@/shared/ui/data-table/features";
@@ -195,6 +196,7 @@ const paramsOf = (m: Messages, ownerName?: string): TableParam[] => [
 /** Every account's API tokens (operators). */
 export function AllTokensPage() {
   const view = parseAllTokensView(useSearch({ strict: false }) as Record<string, unknown>);
+  const language = useLanguage();
   const m = useMessages(messages);
   const t = m.tokens;
   const heading = usePageTitle(t.documentTitle);
@@ -264,9 +266,19 @@ export function AllTokensPage() {
         label={t.label}
         rowActions={actions}
         rowLabel={(token) => t.row(token.name, token.owner)}
-        empty={{ icon: KeyRound, title: t.emptyTitle, body: t.emptyBody }}
+        empty={{
+          icon: KeyRound,
+          title: t.emptyTitle,
+          body: t.emptyBody,
+          action: (
+            <Link to="/account" className={buttonVariants({ variant: "outline" })}>
+              <KeyRound aria-hidden="true" data-icon-motion="tilt" />
+              {t.emptyAction}
+            </Link>
+          ),
+        }}
         noMatch={{ title: t.noMatchTitle, body: m.list.noMatch }}
-        errorMessage={model.error ? explainUserError(model.error) : t.loadFailed}
+        errorMessage={`${t.loadFailed} ${explainUserError(model.error, language)}`}
       />
       <DataTablePagination model={model} />
     </Page>

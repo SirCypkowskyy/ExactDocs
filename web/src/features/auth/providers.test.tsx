@@ -181,7 +181,7 @@ describe("Account → Sign-in → Linked sign-in providers", () => {
       false,
     ],
     [401, "unauthenticated", "Your session has ended. Sign in again", false],
-    [500, "internal", "Something went wrong on the server (500). Try again in a moment.", false],
+    [500, "internal", "The server failed to answer (error 500).", false],
   ])("explains a refused link start (%i %s)", async (status, code, message, refetches) => {
     const leave = vi.spyOn(browser, "leaveFor");
     const { calls } = mount({
@@ -218,7 +218,7 @@ describe("Account → Sign-in → Linked sign-in providers", () => {
     );
     await waitFor(() =>
       expect(document.getElementById("providers-alert")).toHaveTextContent(
-        "Can't reach the server. Check your connection and try again.",
+        "ExactDocs didn't answer. Check that it is running, then try again.",
       ),
     );
   });
@@ -353,18 +353,22 @@ describe("Account → Sign-in → Linked sign-in providers", () => {
 
   it("says when the list cannot be read, and tries again", async () => {
     let fail = true;
-    mount({
+    const { client } = mount({
       routes: {
         "GET /api/v1/account/providers": () => (fail ? refusal(500, "internal") : json(LIST)),
       },
     });
-    expect(await screen.findByText("Couldn't load your sign-in providers.")).toHaveAttribute(
-      "role",
-      "alert",
+    expect(await screen.findByText(/^Couldn't load your sign-in providers\./)).toHaveTextContent(
+      "The server failed to answer (error 500).",
     );
     fail = false;
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await list()).toBeInTheDocument();
+    // Once it is there, a failed refresh leaves it.
+    fail = true;
+    await act(() => client.invalidateQueries());
+    expect(await list()).toBeInTheDocument();
+    expect(screen.queryByText(/Couldn't load/)).toBeNull();
   });
 
   it("shows no section on a server without providers", async () => {

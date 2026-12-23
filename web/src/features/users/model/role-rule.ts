@@ -2,6 +2,7 @@ import type { components } from "@/shared/lib/api-schema";
 import { HttpError } from "@/shared/lib/http";
 import { currentLanguage, type Language } from "@/shared/lib/i18n";
 import type { RoleRule } from "@/shared/lib/role-rules";
+import { failureReason } from "@/shared/ui/states/failure";
 import { rulesMessages } from "../rules-messages";
 
 export type { RoleRule };
@@ -35,7 +36,7 @@ export function rulesOf(ids: readonly string[], list: RoleRuleList | undefined):
 /** One sentence a person can act on, for any failure of the role rules API. */
 export function explainRuleError(error: unknown, language: Language = currentLanguage()): string {
   const t = rulesMessages[language].errors;
-  if (!(error instanceof HttpError)) return t.offline;
+  if (!(error instanceof HttpError)) return failureReason(error, language);
   switch (error.code) {
     case "role_rule_exists":
       return t.exists;
@@ -55,5 +56,5 @@ export function explainRuleError(error: unknown, language: Language = currentLan
   }
   if (error.status === 401) return t.sessionEnded;
   if (error.status === 422) return t.invalid(error.fields[0]?.msg ?? error.message);
-  return t.other(error.status);
+  return failureReason(error, language);
 }

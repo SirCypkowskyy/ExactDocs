@@ -155,7 +155,7 @@ export function TokensSection() {
               title: m.list.noMatchTitle,
               body: searchOnly ? m.list.noMatch(view.q ?? "") : undefined,
             }}
-            errorMessage={tokens.isError ? explainTokenError(tokens.error, language) : undefined}
+            errorMessage={`${m.list.loadFailed} ${explainTokenError(tokens.error, language)}`}
           />
         </div>
         <DataTablePagination model={model} />

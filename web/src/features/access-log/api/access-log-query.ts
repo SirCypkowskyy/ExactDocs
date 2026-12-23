@@ -27,10 +27,9 @@ export function libraryAccessLogSource(
   owner: string,
   repo: string,
   view: AccessLogView,
-  now: number = Date.now(),
 ): ServerSource<AccessEvent> {
   // A library's own log has no library filter.
-  const filters = accessLogFilters({ ...view, library: undefined }, now);
+  const filters = accessLogFilters({ ...view, library: undefined });
   const lib = `/v1/libraries/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}` as const;
   return {
     key: [...accessLogKey, "library", owner, repo, filters],
@@ -43,15 +42,9 @@ export function libraryAccessLogSource(
   };
 }
 
-/**
- * Every library's access log, removed ones included (operators). `now` anchors a "within" preset
- * (see `whenBounds`).
- */
-export function accessLogSource(
-  view: AccessLogView,
-  now: number = Date.now(),
-): ServerSource<AccessEvent> {
-  const filters = accessLogFilters(view, now);
+/** Every library's access log, removed ones included (operators). */
+export function accessLogSource(view: AccessLogView): ServerSource<AccessEvent> {
+  const filters = accessLogFilters(view);
   return {
     key: [...accessLogKey, "all", filters],
     paging: "offset",

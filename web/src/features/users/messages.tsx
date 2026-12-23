@@ -122,6 +122,7 @@ export const messages = defineMessages(
       row: (name: string, owner: string) => `${name} (${owner})`,
       emptyTitle: "No API tokens",
       emptyBody: "Tokens show up here once someone creates one under Account → API tokens.",
+      emptyAction: "Go to your API tokens",
       noMatchTitle: "No tokens match",
       loadFailed: "Couldn't load the tokens.",
     },
@@ -155,7 +156,6 @@ export const messages = defineMessages(
       reserved: (text: string) => `A username can't contain "${text}".`,
     },
     errors: {
-      offline: "Can't reach the server. Check your connection and try again.",
       usernameTaken: "Another account already has that username. Pick another one.",
       invalidUsername: "That username isn't accepted: no spaces or control characters.",
       lastOperator:
@@ -169,7 +169,6 @@ export const messages = defineMessages(
         `That ${field} isn't accepted: ${why}.`,
       otherFieldRefused: (field: string, why: string) => `The server refused ${field}: ${why}.`,
       requestRefused: (why: string) => `The server refused the request: ${why}.`,
-      other: (status: number) => `Something went wrong (${status}). Try again.`,
     },
   },
   {
@@ -284,6 +283,7 @@ export const messages = defineMessages(
       row: (name, owner) => `${name} (${owner})`,
       emptyTitle: "Brak tokenów API",
       emptyBody: "Tokeny pojawią się tutaj, gdy ktoś utworzy token w sekcji Konto → Tokeny API.",
+      emptyAction: "Przejdź do swoich tokenów API",
       noMatchTitle: "Żaden token nie pasuje",
       loadFailed: "Nie udało się wczytać tokenów.",
     },
@@ -317,7 +317,6 @@ export const messages = defineMessages(
       reserved: (text) => `Nazwa użytkownika nie może zawierać „${text}”.`,
     },
     errors: {
-      offline: "Nie można połączyć się z serwerem. Sprawdź połączenie i spróbuj ponownie.",
       usernameTaken: "Inne konto ma już tę nazwę użytkownika. Wybierz inną.",
       invalidUsername:
         "Ta nazwa użytkownika jest niedozwolona: nie może zawierać spacji ani znaków sterujących.",
@@ -334,7 +333,6 @@ export const messages = defineMessages(
           : `To hasło jest niedozwolone: ${why}.`,
       otherFieldRefused: (field, why) => `Serwer odrzucił pole ${field}: ${why}.`,
       requestRefused: (why) => `Serwer odrzucił żądanie: ${why}.`,
-      other: (status) => `Coś poszło nie tak (${status}). Spróbuj ponownie.`,
     },
   },
 );

@@ -143,7 +143,10 @@ function Body({
           placeholder={t.namePlaceholder}
           hint={t.nameHint}
           error={nameMissing ? t.nameRequired : undefined}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => {
+            setName(e.target.value);
+            if (e.target.value.trim()) setNameMissing(false);
+          }}
         />
         <SelectField
           id="token-expiry"

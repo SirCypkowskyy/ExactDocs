@@ -17,12 +17,15 @@ import { messages } from "../messages";
 export function RouteError({
   error,
   wide: _wide = false,
+  onRetry,
 }: {
   error: unknown;
   /** The router passes it; a failed loader needs `invalidate`, which resets the boundary too. */
   reset?: () => void;
   /** Sit at the left edge of an app page instead of centred like the auth screens. */
   wide?: boolean;
+  /** Asks again for what failed, when that is not a route's loader or guard. */
+  onRetry?: () => Promise<unknown>;
 }) {
   const href = useLocation({ select: (l) => l.href });
   const t = useMessages(messages);
@@ -42,7 +45,7 @@ export function RouteError({
     setRetrying(true);
     // Runs the loaders again and resets the error boundary; the boundary alone would throw the
     // same stored error.
-    await router.invalidate();
+    await (onRetry ? onRetry() : router.invalidate());
     setRetrying(false);
   };
   return (

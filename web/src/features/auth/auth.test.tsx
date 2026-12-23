@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "@/shared/lib/http";
 import { resetPreferences, setPreferences } from "@/shared/lib/preferences";
 import { setUp, signIn } from "./api/session-query";
+import { guard } from "./guard";
 import { AccountPanel, SetupPage, SignInPage, SignOutButton, safeNext } from "./index";
 import { AdminCreated, explainError } from "./model/errors";
 import { resolveGuard, validateSetup } from "./model/session";
@@ -42,6 +43,54 @@ describe("resolveGuard", () => {
     expect(resolveGuard("signed_in", "app", "/")).toBeNull();
     expect(resolveGuard("signed_in", "sign-in", "/sign-in")).toEqual({ to: "/" });
     expect(resolveGuard("signed_in", "setup", "/setup")).toEqual({ to: "/" });
+  });
+});
+
+describe("guard, when someone was signed in", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const cached = { state: "signed_in", account: { id: "1", username: "ada", role: "user" } };
+  const check = (
+    answer: () => Response,
+    { known = true, area = "app" as "app" | "setup" } = {},
+  ) => {
+    vi.stubGlobal("fetch", async () => answer());
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // Long enough ago that the guard asks again.
+    if (known) client.setQueryData(["session"], cached, { updatedAt: Date.now() - 60_000 });
+    return { client, target: guard(client, area, "/account") };
+  };
+  const noAnswer = () => {
+    throw new TypeError("Failed to fetch");
+  };
+  const failing = () => Response.json({ error: "internal" }, { status: 503 });
+  const toSignIn = { to: "/sign-in", search: { next: "/account" } };
+
+  it.each([
+    ["no answer", noAnswer],
+    ["a 5xx", failing],
+  ])("keeps the app open on %s", async (_, answer) => {
+    await expect(check(answer).target).resolves.toBeNull();
+  });
+
+  it.each([
+    ["signed out", () => Response.json({ state: "signed_out" }), toSignIn],
+    ["a 401", () => Response.json({ error: "unauthenticated" }, { status: 401 }), toSignIn],
+    ["setup required", () => Response.json({ state: "setup_required" }), { to: "/setup" }],
+  ])("obeys the answer: %s", async (_, answer, to) => {
+    const { client, target } = check(answer);
+    await expect(target).resolves.toEqual(to);
+    // The cached session is gone too: a later failure cannot bring it back.
+    vi.stubGlobal("fetch", async () => failing());
+    await client.invalidateQueries({ queryKey: ["session"], refetchType: "none" });
+    await expect(guard(client, "app", "/account")).rejects.toBeInstanceOf(HttpError);
+  });
+
+  it("fails on any other refusal, without a known session, and outside the app", async () => {
+    const refused = () => Response.json({ error: "forbidden" }, { status: 403 });
+    await expect(check(refused).target).rejects.toBeInstanceOf(HttpError);
+    await expect(check(failing, { known: false }).target).rejects.toBeInstanceOf(HttpError);
+    await expect(check(failing, { area: "setup" }).target).rejects.toBeInstanceOf(HttpError);
   });
 });
 
@@ -143,7 +192,22 @@ describe("sign-in form", () => {
     await userEvent.type(screen.getByLabelText("Username"), "ada");
     await userEvent.type(screen.getByLabelText("Password"), "x");
     await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Can't reach the server");
+    expect(await screen.findByRole("alert")).toHaveTextContent("ExactDocs didn't answer");
+  });
+
+  it("clears a field's error once it is right, and never adds one while typing", async () => {
+    vi.stubGlobal("fetch", vi.fn());
+    renderWithClient(<SignInPage onSignedIn={vi.fn()} />);
+    const username = screen.getByLabelText("Username");
+    const password = screen.getByLabelText("Password");
+    await userEvent.type(username, "a{Backspace}");
+    expect(username).not.toHaveAttribute("aria-invalid");
+    await userEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect(username).toHaveAttribute("aria-invalid", "true");
+    await userEvent.type(username, "a");
+    expect(username).not.toHaveAttribute("aria-invalid");
+    expect(password).toHaveAttribute("aria-invalid", "true");
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
 

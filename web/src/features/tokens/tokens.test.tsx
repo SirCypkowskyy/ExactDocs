@@ -317,7 +317,9 @@ describe("tokens", () => {
       "aria-busy",
       "true",
     );
-    expect(await screen.findByRole("alert")).toHaveTextContent(/can't reach the server/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't load your tokens. ExactDocs didn't answer.",
+    );
     stubApi([row(1)]);
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await rowOf("token 1")).toBeInTheDocument();

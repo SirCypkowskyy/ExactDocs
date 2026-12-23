@@ -2,12 +2,7 @@ import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { KeyRound, LogIn, Route as RouteIcon, SlidersHorizontal } from "lucide-react";
 import { useCallback } from "react";
 import { AccountModeSettings } from "@/features/ai";
-import {
-  AccountPanel,
-  LeaderboardOptIn,
-  SignInSettings,
-  usePreferencesStatus,
-} from "@/features/auth";
+import { AccountPanel, LeaderboardOptIn, PreferencesStatus, SignInSettings } from "@/features/auth";
 import { accountHelp, parseTokensView, TokensSection } from "@/features/tokens";
 import { useMessages } from "@/shared/lib/i18n";
 import { InterfaceSettings } from "@/shared/ui/interface-settings";
@@ -44,7 +39,6 @@ export const Route = createFileRoute("/_app/account")({
     const router = useRouter();
     const { tab, linked, link_error, ...view } = Route.useSearch();
     const navigate = Route.useNavigate();
-    const status = usePreferencesStatus();
     const t = useMessages(messages).account;
     const linkResult = linked !== undefined || link_error !== undefined;
     // Once the Sign-in tab has said how the link went, the URL forgets it (a reload says nothing).
@@ -102,7 +96,7 @@ export const Route = createFileRoute("/_app/account")({
             <AccountModeSettings />
           </TabsContent>
           <TabsContent value="interface" className="mt-8">
-            <InterfaceSettings status={status}>
+            <InterfaceSettings status={<PreferencesStatus />}>
               <LeaderboardOptIn />
             </InterfaceSettings>
           </TabsContent>

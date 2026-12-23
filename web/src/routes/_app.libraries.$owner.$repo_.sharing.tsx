@@ -23,7 +23,9 @@ export const Route = createFileRoute("/_app/libraries/$owner/$repo_/sharing")({
     return context.queryClient.ensureQueryData(libraryQueryOptions(params.owner, params.repo));
   },
   pendingMs: 150,
-  pendingComponent: SharingSkeleton,
+  pendingComponent: function SharingPending() {
+    return <SharingSkeleton {...Route.useParams()} />;
+  },
   errorComponent: function SharingError(props) {
     const { owner, repo } = Route.useParams();
     if (props.error instanceof HttpError && props.error.status === 404) {

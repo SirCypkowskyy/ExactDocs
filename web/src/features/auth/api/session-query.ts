@@ -1,6 +1,6 @@
 import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { API_BASE_URL } from "@/shared/config/env";
-import { getJson, sendJson } from "@/shared/lib/http";
+import { getJson, HttpError, sendJson } from "@/shared/lib/http";
 import { sessionKey } from "../constants";
 import { AdminCreated } from "../model/errors";
 import type { PasswordChange } from "../model/password";
@@ -9,7 +9,12 @@ import type { Account, Credentials, SessionState } from "../model/session";
 export const sessionQueryOptions = () =>
   queryOptions({
     queryKey: sessionKey,
-    queryFn: ({ signal }) => getJson<SessionState>("/v1/session", { signal }),
+    queryFn: ({ signal }) =>
+      getJson<SessionState>("/v1/session", { signal }).catch((error: unknown): SessionState => {
+        // A 401 (from a proxy in front of the server) is an answer: it replaces a cached session.
+        if (error instanceof HttpError && error.status === 401) return { state: "signed_out" };
+        throw error;
+      }),
     staleTime: 30_000,
   });
 
