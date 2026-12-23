@@ -50,6 +50,7 @@ from exactdocs.ingestion.models._articles import (
     parse_article,
     sniff_image,
     strip_invisible,
+    token_text,
 )
 from exactdocs.ingestion.models._jobs import (
     EmbeddedBatch,
@@ -231,6 +232,7 @@ __all__ = [
     "route_push",
     "sniff_image",
     "strip_invisible",
+    "token_text",
     "verify_webhook",
     "webhook_provider",
 ]

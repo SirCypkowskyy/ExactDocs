@@ -27,6 +27,7 @@ from exactdocs.ingestion.models._articles._parsing import (
     needs_conversion,
     parse_article,
     strip_invisible,
+    token_text,
 )
 from exactdocs.ingestion.models._articles._readme import ReadmeSummary
 from exactdocs.ingestion.models._articles._renames import GitRename
@@ -95,4 +96,5 @@ __all__ = [
     "parse_article",
     "sniff_image",
     "strip_invisible",
+    "token_text",
 ]

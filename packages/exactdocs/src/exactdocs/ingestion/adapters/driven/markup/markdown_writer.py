@@ -8,11 +8,16 @@ import re
 from collections.abc import Sequence
 from typing import Literal
 
+from markdown_it import MarkdownIt
+
 from exactdocs.ingestion.constants._markup import (
     _INLINE_SPECIAL,
     _SLUG_DROP,
     _UNDERSCORE_EDGE,
 )
+from exactdocs.ingestion.models import token_text
+
+_markdown = MarkdownIt("commonmark")
 
 
 def longest_backticks(text: str) -> int:
@@ -73,7 +78,7 @@ def escape(text: str) -> str:
 
 
 def shown_text(markdown: str) -> str:
-    """The text a heading shows, as markdown-it reads it back (for its anchor).
+    """The text a heading shows, read back with the chunker's parser (for its anchor).
 
     Args:
         markdown: The heading's Markdown.
@@ -81,9 +86,7 @@ def shown_text(markdown: str) -> str:
     Returns:
         The text.
     """
-    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", markdown)
-    text = re.sub(r"\\(.)", r"\1", re.sub(r"(?<!\\)[*`]", "", text))
-    return text.strip()
+    return "".join(token_text(inline) for inline in _markdown.parseInline(markdown))
 
 
 def slug(text: str, used: dict[str, int]) -> str:

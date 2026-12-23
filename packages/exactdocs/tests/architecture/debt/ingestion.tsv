@@ -49,11 +49,10 @@ packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	c
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	class-helper	_opens_top_paragraph	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	class-helper	_part	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	class-helper	_parts	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	class-helper	_plain	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	class-helper	_sections	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	extra-class	MarkdownChunker	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	extra-class	_Piece	1
-packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	module-size	lines	294
+packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markdown_chunker.py	module-size	lines	276
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/asciidoc.py	class-helper	_attribute_list	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/asciidoc.py	class-helper	_compare	1
 packages/exactdocs/src/exactdocs/ingestion/adapters/driven/markup/asciidoc.py	class-helper	_grid	1

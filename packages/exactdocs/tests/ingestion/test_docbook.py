@@ -431,6 +431,28 @@ def test_a_cross_reference_finds_a_heading_with_a_menu_or_a_superscript() -> Non
     assert f"[Open File > New 2^32](#{chunk.anchor})" in article.body
 
 
+def test_a_cross_reference_finds_a_heading_whose_code_looks_like_a_link() -> None:
+    source = """
+        <sect1 id="s"><title><literal>[a](b)</literal> *c*</title>
+          <para><xref linkend="s"/></para>
+        </sect1>
+    """
+    article = converted_article(PAGE, convert(source))
+    (chunk,) = MarkdownChunker().chunk(article)
+
+    assert chunk.anchor == "ab-c"
+    assert "](#ab-c)" in article.body
+
+
+@pytest.mark.parametrize("opening", ["[", "[](", "![", "`", "*"])
+def test_a_heading_of_openings_that_never_close_is_read_in_linear_time(opening: str) -> None:
+    source = f"<sect1><title>{opening * 40_000}</title></sect1>"
+    started = time.process_time()
+    DocBookConverter().convert(PAGE, source, Files())
+
+    assert time.process_time() - started < 5  # 40,000 brackets took 8 s, four times that for twice
+
+
 def test_footnotes_images_quotes_and_dropped_elements() -> None:
     written = body("""
         <sect1><title>T</title>
