@@ -97,3 +97,8 @@ export const tagBase =
 /** A toggle reads like a choice (body text); a removable chip like a note about the list (small). */
 export const tagToggle =
   "cursor-pointer px-3 text-body outline-none transition-[background-color,scale] duration-(--dur-fast) ease-(--ease-out) focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-safe:active:scale-[0.97] fine:px-2.5";
+
+/** A spinner waits this long, so a fast request never flashes one. */
+export const SPINNER_DELAY_MS = 500;
+/** A spinner that has shown stays at least this long, so it never blinks. */
+export const SPINNER_MIN_MS = 200;

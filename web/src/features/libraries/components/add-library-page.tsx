@@ -145,13 +145,11 @@ function SubmitButton({ pending, checked }: { pending: boolean; checked: boolean
       : t.checkRepository;
   return (
     <Button type="submit" pending={pending} aria-disabled={pending} className="min-w-36">
-      {/* The spinner takes the icon's place while the request runs. */}
-      {!pending &&
-        (checked ? (
-          <Plus aria-hidden="true" data-icon-motion="turn" />
-        ) : (
-          <Search aria-hidden="true" data-icon-motion="tilt" />
-        ))}
+      {checked ? (
+        <Plus aria-hidden="true" data-icon-motion="turn" />
+      ) : (
+        <Search aria-hidden="true" data-icon-motion="tilt" />
+      )}
       {label}
     </Button>
   );

@@ -3,7 +3,13 @@ import { MIN_PASSWORD_LENGTH } from "@/shared/config/identity";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
 import { restoreRowFocus } from "@/shared/ui/data-table/row-actions";
-import { DialogContent, DialogDescription, DialogRoot, DialogTitle } from "@/shared/ui/dialog";
+import {
+  DialogContent,
+  DialogDescription,
+  DialogRoot,
+  DialogTitle,
+  useDialogBusy,
+} from "@/shared/ui/dialog";
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { resetUserPassword } from "../api/users-query";
@@ -44,6 +50,7 @@ function Body({
   // The failure itself, so its words follow the language if it changes meanwhile.
   const [failure, setFailure] = useState<{ error: unknown }>();
   const [pending, setPending] = useState(false);
+  useDialogBusy(pending);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -22,6 +22,7 @@ import type { RowAction } from "@/shared/ui/data-table/row-actions";
 import { DataTableToolbar } from "@/shared/ui/data-table/toolbar";
 import { useDataTable } from "@/shared/ui/data-table/use-data-table";
 import { Page, PageHeader } from "@/shared/ui/page";
+import { copyText } from "@/shared/ui/states/copy-text";
 import { librariesKeys, librariesSource } from "../api/libraries-query";
 import { syncLibrary } from "../api/sync-library";
 import { LIBRARIES_TABLE } from "../constants";
@@ -126,10 +127,7 @@ export function LibrariesPage() {
         motion: "pop",
         group: true,
         onSelect: () => {
-          void navigator.clipboard?.writeText(library.id).then(
-            () => toast.success(t.actions.copied),
-            () => {},
-          );
+          void copyText(library.id, t.actions.copied);
         },
       },
       {

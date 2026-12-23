@@ -38,8 +38,6 @@ interface ConfirmDialogProps {
   children?: ReactNode;
   /** The verb that does it: "Cancel job", "Remove". */
   confirmLabel: string;
-  /** The confirm's label while the request runs (the label stays otherwise, with a spinner). */
-  pendingLabel?: string | undefined;
   /** "Cancel" unless the action is itself a cancel ("Keep it"). */
   cancelLabel?: string | undefined;
   /** `destructive` (the default) fills the confirm red; `default` makes it the primary button. */
@@ -76,7 +74,6 @@ function ConfirmShell({
   title,
   body,
   confirmLabel,
-  pendingLabel,
   cancelLabel,
   tone = "destructive",
   icon,
@@ -143,13 +140,12 @@ function ConfirmShell({
                   "aria-disabled:cursor-not-allowed aria-disabled:bg-secondary aria-disabled:text-muted-foreground aria-disabled:ring-1 aria-disabled:ring-border aria-disabled:ring-inset aria-disabled:hover:bg-secondary",
               )}
             >
-              {!pending &&
-                (icon === undefined && tone === "destructive" ? (
-                  <Trash2 aria-hidden="true" data-icon-motion="warn" />
-                ) : (
-                  icon
-                ))}
-              {pending && pendingLabel ? pendingLabel : confirmLabel}
+              {icon === undefined && tone === "destructive" ? (
+                <Trash2 aria-hidden="true" data-icon-motion="warn" />
+              ) : (
+                icon
+              )}
+              {confirmLabel}
             </Button>
           </AlertDialogFooter>
         </form>

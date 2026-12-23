@@ -1,9 +1,12 @@
-import { Navigate, useLocation } from "@tanstack/react-router";
-import { CloudOff, RotateCcw } from "lucide-react";
+import { Navigate, useLocation, useRouter } from "@tanstack/react-router";
+import { CircleAlert, CloudOff, RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { NetworkError } from "@/shared/lib/async/network-error";
 import { HttpError } from "@/shared/lib/http";
-import { useMessages } from "@/shared/lib/i18n";
+import { useLanguage, useMessages } from "@/shared/lib/i18n";
 import { usePageTitle } from "@/shared/lib/use-page-title";
 import { Button } from "@/shared/ui/button";
+import { failureReason } from "@/shared/ui/states/failure";
 import { StatusScreen } from "@/shared/ui/status-screen";
 import { messages } from "../messages";
 
@@ -13,19 +16,20 @@ import { messages } from "../messages";
  */
 export function RouteError({
   error,
-  reset,
   wide: _wide = false,
 }: {
   error: unknown;
-  reset: () => void;
+  /** The router passes it; a failed loader needs `invalidate`, which resets the boundary too. */
+  reset?: () => void;
   /** Sit at the left edge of an app page instead of centred like the auth screens. */
   wide?: boolean;
 }) {
   const href = useLocation({ select: (l) => l.href });
   const t = useMessages(messages);
-  // 4xx details are written for people by the API; everything else gets the fixed sentence.
-  const answered = error instanceof HttpError && error.status < 500 && Boolean(error.code);
-  const title = answered ? t.screens.somethingWrong : t.screens.cantReach;
+  const router = useRouter();
+  const [retrying, setRetrying] = useState(false);
+  const title = error instanceof NetworkError ? t.screens.cantReach : t.screens.cantLoad;
+  const language = useLanguage();
   const heading = usePageTitle(title);
   if (error instanceof HttpError && error.status === 401) {
     return <Navigate to="/sign-in" search={{ next: href }} replace />;
@@ -33,21 +37,34 @@ export function RouteError({
   if (error instanceof HttpError && error.code === "setup_required") {
     return <Navigate to="/setup" replace />;
   }
-  const detail = error instanceof HttpError && answered ? error.message : t.screens.didntAnswer;
+  const retry = async () => {
+    if (retrying) return;
+    setRetrying(true);
+    // Runs the loaders again and resets the error boundary; the boundary alone would throw the
+    // same stored error.
+    await router.invalidate();
+    setRetrying(false);
+  };
   return (
     <StatusScreen
-      icon={<CloudOff aria-hidden="true" />}
+      icon={
+        error instanceof NetworkError ? (
+          <CloudOff aria-hidden="true" />
+        ) : (
+          <CircleAlert aria-hidden="true" />
+        )
+      }
       title={title}
       headingRef={heading}
       alert
       actions={
-        <Button onClick={reset}>
+        <Button pending={retrying} onClick={() => void retry()}>
           <RotateCcw aria-hidden="true" data-icon-motion="refresh" />
           {t.screens.tryAgain}
         </Button>
       }
     >
-      <p>{detail}</p>
+      <p>{failureReason(error, language)}</p>
     </StatusScreen>
   );
 }

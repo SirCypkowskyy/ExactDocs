@@ -248,7 +248,7 @@ function AddVersionForm({
             {cancel}
           </Button>
           <Button type="submit" pending={pending} aria-disabled={pending} className="min-w-32">
-            {!pending && <Plus aria-hidden="true" data-icon-motion="turn" />}
+            <Plus aria-hidden="true" data-icon-motion="turn" />
             {pending ? t.adding : t.addVersion}
           </Button>
         </div>
@@ -383,7 +383,6 @@ export function VersionsSection(props: Props) {
         phrase={removing?.ref ?? ""}
         initialFocus="phrase"
         confirmLabel={t.confirm}
-        pendingLabel={page.confirm.removing}
         pending={remove.isPending}
         error={problem?.message}
         errorTone={problem?.tone}

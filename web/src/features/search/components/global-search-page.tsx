@@ -326,7 +326,7 @@ function Failed({ onRetry, pending }: { onRetry: () => void; pending: boolean })
       className="max-w-xl"
       action={
         <Button variant="outline" size="sm" pending={pending} onClick={onRetry}>
-          {!pending && <RotateCcw aria-hidden="true" data-icon-motion="refresh" />}
+          <RotateCcw aria-hidden="true" data-icon-motion="refresh" />
           {c.retry}
         </Button>
       }

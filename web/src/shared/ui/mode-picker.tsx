@@ -14,6 +14,7 @@ import { cn } from "@/shared/lib/utils";
 import { IconButton } from "./button";
 import { guideUrl } from "./page-help";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
+import { FieldError } from "./states/field-error";
 
 /*
  * The one retrieval-mode picker (#731): a library's mode, an account's own, the instance's and
@@ -220,9 +221,9 @@ export function ModePicker(props: Single | Multiple) {
         })}
       </ul>
       {error && (
-        <p id={`${id}-error`} className="fade-in mt-2 text-small font-medium text-destructive">
+        <FieldError id={`${id}-error`} className="mt-2">
           {error}
-        </p>
+        </FieldError>
       )}
     </fieldset>
   );

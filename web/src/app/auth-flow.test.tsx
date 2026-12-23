@@ -148,6 +148,25 @@ describe("route errors", () => {
     expect(document.title).toBe("Can't reach the server - ExactDocs");
   });
 
+  it("asks the server again on Try again, and shows the page once it answers", async () => {
+    let healthy = false;
+    mount("/", (url) => {
+      if (!url.includes("/libraries?")) return json(signedIn);
+      return healthy
+        ? json({ libraries: [], next_cursor: null, total: 0 })
+        : json({ error: "internal", detail: "boom", fields: [] }, 500);
+    });
+    expect(
+      await screen.findByRole("heading", { name: "This page couldn't be loaded" }),
+    ).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent("error 500");
+    // The shell stays: only the page failed.
+    expect(screen.getByRole("navigation", { name: "Main" })).toBeInTheDocument();
+    healthy = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Libraries" })).toBeInTheDocument();
+  });
+
   it("sends a 401 from a page's own data to sign-in", async () => {
     const { router } = mount("/", (url) =>
       url.includes("/libraries?")

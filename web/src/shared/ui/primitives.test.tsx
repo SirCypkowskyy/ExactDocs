@@ -107,6 +107,8 @@ function Chips({
       facets={facets}
       value={value}
       loading={loading}
+      failed={false}
+      onRetry={() => {}}
       truncated={false}
       onChange={setValue}
     />
@@ -137,6 +139,8 @@ describe("TagChips", () => {
         facets={[]}
         value={undefined}
         loading={false}
+        failed={false}
+        onRetry={() => {}}
         truncated={false}
         onChange={vi.fn()}
       />,
@@ -160,6 +164,8 @@ describe("shared components in Polish", () => {
         facets={[{ tag: "api", count: 12345 }]}
         value={undefined}
         loading={false}
+        failed={false}
+        onRetry={() => {}}
         truncated
         onChange={vi.fn()}
       />,
@@ -215,7 +221,7 @@ describe("IconButton", () => {
     expect(icon).toHaveAttribute("data-icon-motion", "forward");
   });
 
-  it("keeps its name while busy and swaps the icon for the busy mark", () => {
+  it("keeps its name while busy and keeps its icon until the busy mark shows", () => {
     render(
       <IconButton label="Sync now" pending>
         <ArrowRight aria-hidden="true" />
@@ -223,7 +229,8 @@ describe("IconButton", () => {
     );
     const button = screen.getByRole("button", { name: "Sync now" });
     expect(button).toHaveAttribute("aria-busy", "true");
-    expect(button.querySelector("svg")).toBeNull();
+    expect(button.querySelector("svg")).toBeVisible();
+    expect(button.querySelector(".spin")).toBeNull();
   });
 
   it("can be a menu's trigger, keeping its name and tooltip", async () => {

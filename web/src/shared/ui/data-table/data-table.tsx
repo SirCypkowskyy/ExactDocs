@@ -1,11 +1,11 @@
 import { flexRender, type RowData } from "@tanstack/react-table";
-import type { LucideIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { useMessages } from "@/shared/lib/i18n";
 import { usePhoneLayout } from "@/shared/lib/use-media-query";
 import { cn } from "@/shared/lib/utils";
 import { messages } from "../messages";
 import { Skeleton } from "../skeleton";
+import { stateOf, type TableStates } from "../states/table-state";
 import {
   Table,
   TableBody,
@@ -18,7 +18,7 @@ import {
 import { columnLabel, SortHeader } from "./columns";
 import type { Cell, Row } from "./features";
 import { type RowActions, RowActionsMenu, RowContextMenu } from "./row-actions";
-import { SkeletonRows, TableEmpty, TableError, TableNoMatch } from "./states";
+import { SkeletonRows } from "./states";
 import type { DataTableModel } from "./use-data-table";
 
 /*
@@ -32,7 +32,7 @@ import type { DataTableModel } from "./use-data-table";
  * in (`row-in`). `aria-rowcount` and `aria-rowindex` place the page within the whole list.
  */
 
-interface DataTableProps<T extends RowData> {
+interface DataTableProps<T extends RowData> extends TableStates {
   model: DataTableModel<T>;
   /** The table's accessible name (usually the page title). */
   label: string;
@@ -40,14 +40,6 @@ interface DataTableProps<T extends RowData> {
   rowActions?: RowActions<T>;
   /** Names a row for its kebab ("More actions for …"); the row ID otherwise. */
   rowLabel?: (row: T) => string;
-  /** Nothing to list yet (no filter): what the list is for and how to fill it. */
-  empty?: { icon?: LucideIcon; title: ReactNode; body?: ReactNode; action?: ReactNode };
-  /** Filters that match nothing (default: "Nothing matches these filters."). */
-  noMatch?: { title: ReactNode; body?: ReactNode };
-  /** The sentence when the list fails to load. */
-  errorMessage?: ReactNode;
-  /** The retry button's label when the default "Try again" would be ambiguous on the page. */
-  retryLabel?: ReactNode;
 }
 
 /** Rows that arrived while the same page was shown (a refresh), so they can fade in. */
@@ -72,38 +64,6 @@ function cellClass<T extends RowData>(cell: Cell<T>) {
   const meta = cell.column.columnDef.meta;
   // Figures at the end of a row line up (the cell kinds in ./cells mark theirs `.num` too).
   return cn(meta?.align === "end" && "num text-right", meta?.className);
-}
-
-type TableStates = Pick<
-  DataTableProps<RowData>,
-  "empty" | "noMatch" | "errorMessage" | "retryLabel"
->;
-
-/** The frame's message instead of rows: the list failed, is empty, or nothing matches. */
-function stateOf<T extends RowData>(
-  model: DataTableModel<T>,
-  { empty, noMatch, errorMessage, retryLabel }: TableStates,
-): ReactNode {
-  if (model.status === "error") {
-    return <TableError message={errorMessage} onRetry={model.retry} retryLabel={retryLabel} />;
-  }
-  if (model.status !== "ready" || model.rows.length > 0 || model.busy) return null;
-  if (model.filtered) {
-    return (
-      <TableNoMatch title={noMatch?.title} onClear={model.clearFilters}>
-        {noMatch?.body}
-      </TableNoMatch>
-    );
-  }
-  return (
-    <TableEmpty
-      {...(empty?.icon && { icon: empty.icon })}
-      title={empty?.title}
-      action={empty?.action}
-    >
-      {empty?.body}
-    </TableEmpty>
-  );
 }
 
 export function DataTable<T extends RowData>({

@@ -183,7 +183,7 @@ function Body({
           {c.cancel}
         </Button>
         <Button type="submit" pending={pending}>
-          {!pending && <Plus aria-hidden="true" data-icon-motion="turn" />}
+          <Plus aria-hidden="true" data-icon-motion="turn" />
           {t.submit}
         </Button>
       </div>

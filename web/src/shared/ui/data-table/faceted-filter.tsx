@@ -15,6 +15,8 @@ import {
 } from "../command";
 import { messages } from "../messages";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
+import { stateMessages } from "../states/messages";
+import { RetryButton } from "../states/retry-button";
 import type { DataTableModel, TableFilter } from "./use-data-table";
 
 /*
@@ -31,6 +33,7 @@ export function FacetedFilter<T extends RowData>({
   filter: TableFilter;
 }) {
   const t = useMessages(messages).dataTable;
+  const s = useMessages(stateMessages);
   const language = useLanguage();
   const picked = model.selected(filter.id);
   const on = new Set(picked);
@@ -67,10 +70,16 @@ export function FacetedFilter<T extends RowData>({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-64 p-0">
+        {filter.onRetry && (
+          <div role="alert" className="flex flex-col items-start gap-2 border-b border-rule p-3">
+            <p className="text-small font-medium">{s.optionsFailed}</p>
+            <RetryButton onRetry={filter.onRetry} />
+          </div>
+        )}
         <Command>
           <CommandInput placeholder={filter.title} aria-label={t.filterOptions(filter.title)} />
           <CommandList aria-label={filter.title}>
-            <CommandEmpty>{t.noOptions}</CommandEmpty>
+            {!filter.onRetry && <CommandEmpty>{t.noOptions}</CommandEmpty>}
             <CommandGroup>
               {filter.options.map((option) => {
                 const checked = on.has(option.value);

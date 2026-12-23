@@ -28,7 +28,7 @@ export function SaveRow({
         aria-disabled={blocked}
         className="min-w-32 aria-disabled:cursor-default"
       >
-        {!pending && <Save aria-hidden="true" data-icon-motion="pop" />}
+        <Save aria-hidden="true" data-icon-motion="pop" />
         {pending ? shared.saving : label}
       </Button>
       <p role="status" className="min-h-5 text-body">

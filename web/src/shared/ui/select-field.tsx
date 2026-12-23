@@ -2,6 +2,7 @@ import { ChevronDown } from "lucide-react";
 import type * as React from "react";
 import { select } from "@/shared/config/recipes";
 import { cn } from "@/shared/lib/utils";
+import { FieldError } from "./states/field-error";
 
 interface SelectFieldProps extends Omit<React.ComponentProps<"select">, "id"> {
   id: string;
@@ -47,11 +48,7 @@ export function SelectField({
           {hint}
         </p>
       )}
-      {error && (
-        <p id={`${id}-error`} className="fade-in text-small font-medium text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
     </div>
   );
 }

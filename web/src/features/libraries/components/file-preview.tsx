@@ -214,7 +214,7 @@ function PreviewButton({ pending, onClick }: { pending: boolean; onClick: () => 
       onClick={onClick}
       className="w-fit"
     >
-      {!pending && <Eye aria-hidden="true" data-icon-motion="pop" />}
+      <Eye aria-hidden="true" data-icon-motion="pop" />
       {pending ? t.pending : t.button}
     </Button>
   );
