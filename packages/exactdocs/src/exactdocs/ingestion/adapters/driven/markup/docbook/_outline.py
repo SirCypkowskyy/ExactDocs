@@ -7,8 +7,8 @@ file finds its anchor. The anchor is the slug the Markdown chunker and the reade
 from xml.etree.ElementTree import Element  # ruff: ignore[suspicious-xml-etree-import] - a type
 
 from exactdocs.ingestion.adapters.driven.markup.docbook._context import Context
-from exactdocs.ingestion.adapters.driven.markup.docbook._inline import inline, plain
-from exactdocs.ingestion.adapters.driven.markup.markdown_writer import slug
+from exactdocs.ingestion.adapters.driven.markup.docbook._inline import inline
+from exactdocs.ingestion.adapters.driven.markup.markdown_writer import shown_text, slug
 from exactdocs.ingestion.constants._markup import _MAX_HEADING_LEVEL, _SECTIONS
 
 
@@ -38,10 +38,11 @@ def _visit(element: Element, level: int, context: Context, used: dict[str, int])
     if element.tag in _SECTIONS and (title := section_title(element)) is not None:
         text = inline(title, context)
         if text:
-            anchor = slug(plain(title), used)
+            shown = shown_text(text)
+            anchor = slug(shown, used)
             context.headings[element] = (min(level, _MAX_HEADING_LEVEL), text)
             if element.get("id"):
-                context.anchors.setdefault(element.get("id", ""), (plain(title), anchor))
+                context.anchors.setdefault(element.get("id", ""), (shown, anchor))
             deeper = level + 1
     for child in element:
         _visit(child, deeper, context, used)

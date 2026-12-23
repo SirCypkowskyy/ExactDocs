@@ -1,4 +1,4 @@
-"""Markdown written by the markup converters (reStructuredText, AsciiDoc).
+"""Markdown written by the markup converters (reStructuredText, AsciiDoc, DocBook).
 
 Fences, code spans, escaped text, heading slugs, list and table pieces, as the chunker and the
 reader read them back.
@@ -70,6 +70,20 @@ def escape(text: str) -> str:
     """
     text = _INLINE_SPECIAL.sub(lambda m: "\\" + m[0], text.replace("\n", " "))
     return _UNDERSCORE_EDGE.sub(r"\\_", text)
+
+
+def shown_text(markdown: str) -> str:
+    """The text a heading shows, as markdown-it reads it back (for its anchor).
+
+    Args:
+        markdown: The heading's Markdown.
+
+    Returns:
+        The text.
+    """
+    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", markdown)
+    text = re.sub(r"\\(.)", r"\1", re.sub(r"(?<!\\)[*`]", "", text))
+    return text.strip()
 
 
 def slug(text: str, used: dict[str, int]) -> str:

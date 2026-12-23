@@ -16,6 +16,7 @@ from xml.sax.saxutils import escape as xml_escape
 from exactdocs.ingestion.adapters.driven.markup.docbook._context import Context
 from exactdocs.ingestion.adapters.driven.markup.docbook._expansion import Expansion
 from exactdocs.ingestion.constants._markup import (
+    _COMMENT,
     _DECLARATION_OPENING,
     _DECLARATION_STOP,
     _DOCTYPE_START,
@@ -49,7 +50,7 @@ def parsed(source: str, context: Context) -> ET.Element | NotThisMarkup:
 
     Raises:
         ParseError: The text is not well-formed XML (real SGML, a broken file), or
-            it declares a second DOCTYPE.
+            its DOCTYPE never closes, or it declares a second one.
     """
     text, expansion = _without_doctype(source)
     unprotected = _unprotected(text, "")
@@ -109,7 +110,8 @@ def _without_doctype(source: str) -> tuple[str, Expansion]:
         return source, Expansion(entities={})
     end = _declaration_end(source, found.end())
     entities: dict[str, str] = {}
-    for match in _ENTITY_DECLARATION.finditer(_unprotected(source[found.end() : end], "")):
+    declared = _unprotected(source[found.end() : end], "", (_COMMENT,))  # a value may hold CDATA
+    for match in _ENTITY_DECLARATION.finditer(declared):
         entities.setdefault(match[1], match[2] if match[2] is not None else match[3])
     return source[: found.start()] + source[end:], Expansion(entities=entities)
 
@@ -122,7 +124,10 @@ def _declaration_end(source: str, start: int) -> int:
         start: Just after ``<!DOCTYPE``.
 
     Returns:
-        The index after the closing ``>`` (the text's end when there is none).
+        The index after the closing ``>``.
+
+    Raises:
+        ParseError: There is none.
     """
     quote, depth, at = "", 0, start
     while at < len(source):
@@ -141,10 +146,13 @@ def _declaration_end(source: str, start: int) -> int:
         elif char == ">" and depth == 0:
             return at + 1
         at += 1
-    return len(source)
+    message = "a document type declaration that never closes"
+    raise ET.ParseError(message)
 
 
-def _protected_spans(text: str) -> list[tuple[int, int]]:
+def _protected_spans(
+    text: str, kinds: tuple[tuple[str, str], ...] = _PROTECTED
+) -> list[tuple[int, int]]:
     """Find the comments and CDATA sections, in one pass however many of them never close.
 
     A kind of section that opens once without closing cannot close later either, so it is not
@@ -152,12 +160,13 @@ def _protected_spans(text: str) -> list[tuple[int, int]]:
 
     Args:
         text: XML text.
+        kinds: How the sections looked for open and close.
 
     Returns:
         Each section's start and end index, in order; an opening without its end is no section.
     """
     spans: list[tuple[int, int]] = []
-    nexts = dict.fromkeys(_PROTECTED, -1)
+    nexts = dict.fromkeys(kinds, -1)
     at = 0
     while nexts:
         for kind in [kind for kind, found in nexts.items() if found < at]:
@@ -177,20 +186,21 @@ def _protected_spans(text: str) -> list[tuple[int, int]]:
     return spans
 
 
-def _unprotected(text: str, blank: str) -> str:
+def _unprotected(text: str, blank: str, kinds: tuple[tuple[str, str], ...] = _PROTECTED) -> str:
     """Take the comments and CDATA sections out of XML text.
 
     Args:
         text: XML text.
         blank: What each of their characters becomes: ``" "`` keeps the other text's indexes,
             ``""`` drops them.
+        kinds: How the sections taken out open and close.
 
     Returns:
         The text without them.
     """
     parts: list[str] = []
     last = 0
-    for start, end in _protected_spans(text):
+    for start, end in _protected_spans(text, kinds):
         parts.extend((text[last:start], blank * (end - start)))
         last = end
     parts.append(text[last:])

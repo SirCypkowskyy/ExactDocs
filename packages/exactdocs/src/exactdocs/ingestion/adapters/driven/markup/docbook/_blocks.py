@@ -15,6 +15,7 @@ from exactdocs.ingestion.adapters.driven.markup.docbook._inline import (
     is_block,
     piece,
     plain,
+    raised,
 )
 from exactdocs.ingestion.adapters.driven.markup.docbook._lists import items, terms
 from exactdocs.ingestion.adapters.driven.markup.docbook._tables import table
@@ -193,7 +194,7 @@ def _names(element: Element, context: Context) -> list[str]:
 def _verbatim(element: Element) -> Iterator[str]:
     """Yield a verbatim element's text exactly, index terms left out (their tails kept).
 
-    An ``optional`` part is put in ``[ ]``, as DocBook shows it.
+    An ``optional`` part is put in ``[ ]`` and a superscript after a caret, as in running text.
 
     Args:
         element: The element.
@@ -205,6 +206,8 @@ def _verbatim(element: Element) -> Iterator[str]:
     for child in element:
         if child.tag == "optional":
             yield from ("[", *_verbatim(child), "]")
+        elif child.tag == "superscript":
+            yield raised("".join(_verbatim(child)))
         elif child.tag not in _DROPPED:
             yield from _verbatim(child)
         yield child.tail or ""

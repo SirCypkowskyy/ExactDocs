@@ -1,5 +1,6 @@
 """reStructuredText (Sphinx) articles: each construct, written as the Markdown the chunker takes."""
 
+import time
 from collections.abc import Mapping
 from pathlib import Path
 from textwrap import dedent
@@ -661,6 +662,16 @@ def test_a_long_chain_of_substitutions_keeps_the_article() -> None:
     source = "".join(f".. |s{n}| replace:: |s{n + 1}|\n" for n in range(2000))
     converted = convert(source + ".. |s2000| replace:: end\n\nTitle\n=====\n\nsee |s0|\n")
     assert converted.body.startswith("# Title\n")
+    assert "substitutions past" in converted.problems[0]
+
+
+def test_substitutions_repeated_inside_each_other_are_counted_once() -> None:
+    inside = ".. |b| replace:: x\n.. |a| replace:: " + "|b| " * 500 + "\n"
+    source = inside + ".. |root| replace:: " + "|a| " * 500 + "\n\n|root|\n"
+    started = time.process_time()
+    converted = convert(source)
+
+    assert time.process_time() - started < 10  # this 4 kB file took 15 s
     assert "substitutions past" in converted.problems[0]
 
 

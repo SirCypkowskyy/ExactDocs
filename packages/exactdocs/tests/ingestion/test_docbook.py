@@ -107,6 +107,34 @@ def test_superscripts_keys_and_menus_keep_their_meaning() -> None:
     assert "File > Open" in written
 
 
+def test_a_superscript_in_code_keeps_its_caret() -> None:
+    written = body("""
+        <sect1><title>T</title>
+          <para><literal>2<superscript>32</superscript></literal></para>
+          <programlisting>x<superscript>n+1</superscript></programlisting>
+        </sect1>
+    """)
+
+    assert "`2^32`" in written
+    assert "```\nx^(n+1)\n```" in written
+
+
+def test_spaces_at_the_ends_of_inline_elements_stay_between_the_words() -> None:
+    written = body("""
+        <sect1><title>T</title>
+          <para>Use<emphasis> this </emphasis>option, see<link linkend="x"> that </link>page.</para>
+          <para>Press <keycombo>
+              <keycap>A</keycap>
+            </keycombo>, then <citerefentry>
+              <refentrytitle>ls</refentrytitle>
+            </citerefentry>.</para>
+        </sect1>
+    """)
+
+    assert "Use *this* option, see that page." in written
+    assert "Press `A`, then ls." in written
+
+
 def test_the_converter_names_its_suffixes_and_version() -> None:
     converter = DocBookConverter()
 
@@ -134,6 +162,25 @@ def test_sgml_files_are_articles_and_xml_files_only_when_a_path_names_xml() -> N
     assert named.selects("doc/xml/guide.xml")
     assert not named.selects("doc/notes.txt")  # naming .xml does not take .txt
     assert not PathSelection.of(["doc/**/*.txt"]).selects("doc/guide.xml")
+
+
+@pytest.mark.parametrize(
+    ("pattern", "path", "selected"),
+    [
+        ("docs/*.{sgml,xml}", "docs/a.xml", True),
+        ("docs/a.xml", "docs/a.xml", True),
+        ("docs.xml/", "docs.xml/pom.xml", False),
+        ("docs.xml", "docs.xml/pom.xml", False),
+        ("docs.xml/**/*.xml", "docs.xml/a.xml", True),
+        ("docs/*.???", "docs/a.xml", False),
+        ("notes.txt/*", "notes.txt/a.txt", False),
+        ("docs/*.{rst,txt}", "docs/a.txt", True),
+    ],
+)
+def test_a_path_names_a_suffix_in_the_file_s_own_name(
+    pattern: str, path: str, selected: bool
+) -> None:
+    assert PathSelection.of([pattern]).selects(path) is selected
 
 
 def test_no_articles_names_sgml_and_not_the_suffixes_a_path_must_name() -> None:
@@ -369,6 +416,21 @@ def test_cross_references_link_sections_of_the_file_and_show_other_ids() -> None
     assert "[the site](https://example.invalid/x)." in written
 
 
+def test_a_cross_reference_finds_a_heading_with_a_menu_or_a_superscript() -> None:
+    source = """
+        <sect1 id="a">
+          <title>Open <menuchoice><guimenu>File</guimenu><guimenuitem>New</guimenuitem></menuchoice>
+            2<superscript>32</superscript></title>
+          <para><xref linkend="a"/></para>
+        </sect1>
+    """
+    article = converted_article(PAGE, convert(source))
+    (chunk,) = MarkdownChunker().chunk(article)
+
+    assert chunk.anchor
+    assert f"[Open File > New 2^32](#{chunk.anchor})" in article.body
+
+
 def test_footnotes_images_quotes_and_dropped_elements() -> None:
     written = body("""
         <sect1><title>T</title>
@@ -411,6 +473,19 @@ def test_entities_of_the_own_doctype_and_html_characters_are_expanded() -> None:
     assert "Acme DB\u2014fast\u00a0and\u2026 \\<safe> A" in converted.body
     assert "\\&chapter;" in converted.body  # a SYSTEM entity stays as written
     assert converted.problems == ("DocBook: undefined entities left as written: version, chapter",)
+
+
+def test_an_entity_keeps_its_cdata_and_one_in_a_comment_is_not_declared() -> None:
+    converted = convert("""
+        <!DOCTYPE sect1 [
+          <!-- <!ENTITY old "gone"> -->
+          <!ENTITY less "<![CDATA[a < b]]>">
+        ]>
+        <sect1><title>T</title><para><literal>&less;</literal> &old;</para></sect1>
+    """)
+
+    assert "`a < b` &old;" in converted.body.replace("\\", "")
+    assert "undefined entities left as written: old" in converted.problems[0]
 
 
 def test_an_external_entity_is_never_read() -> None:
@@ -494,8 +569,9 @@ def test_a_file_that_is_no_docbook_is_not_converted(source: str, reason: str) ->
     [
         "<chapter><title>Old SGML<para>unclosed</chapter>",
         "<!DOCTYPE a><!DOCTYPE b><chapter><title>T</title></chapter>",
+        '<!DOCTYPE a [<!ENTITY e "x"> <chapter><title>T</title></chapter>',
     ],
-    ids=["sgml", "two-doctypes"],
+    ids=["sgml", "two-doctypes", "open-doctype"],
 )
 def test_a_file_that_is_not_well_formed_is_kept_verbatim(source: str) -> None:
     converted = DocBookConverter().convert(PAGE, source, Files())
