@@ -35,7 +35,7 @@ from steps.search_steps import LIBRARY, import_versions
 # a release is tagged (docs/releasing/upgrades.md). CI also runs that release itself from PyPI
 # on a data directory and starts this build on it (deploy/upgrade_check.py); this scenario is the
 # in-process half: the data is written now, then the schema is taken back to that revision.
-PREVIOUS_RELEASE, PREVIOUS_REVISION = "v0.17.0", "9c3e5a7f1d24"
+PREVIOUS_RELEASE, PREVIOUS_REVISION = "v0.17.1", "9c3e5a7f1d24"
 CLI = "from exactdocs.bootstrap.cli.commands.entry import main; main()"
 QUERY = "retry_policy"
 
