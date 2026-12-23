@@ -232,8 +232,7 @@ export function PathsSection({ owner, repo, library, Line, Preview, activity, on
       const p = explainSettings(error, language);
       if (p.field === "paths" || p.field === "tags") {
         setErrors({ [p.field]: p.message });
-        const id = p.field === "paths" ? "include" : "add-rule";
-        after.current = () => document.getElementById(id);
+        after.current = () => document.getElementById(p.field === "paths" ? "include" : "add-rule");
       } else {
         setProblem(p);
         after.current = () => save.current;
@@ -287,7 +286,6 @@ export function PathsSection({ owner, repo, library, Line, Preview, activity, on
       description={t.description}
     >
       <form onSubmit={submit} noValidate className="flex flex-col gap-6">
-        <FormAlert id="paths-alert" message={shownProblem?.message} link={shownProblem?.link} />
         <PathFields
           include={draft.include}
           exclude={draft.exclude}
@@ -314,12 +312,15 @@ export function PathsSection({ owner, repo, library, Line, Preview, activity, on
           onChange={(rules) => edit({ rules })}
         />
         {jobs.isLoadingError && <LoadFailed onRetry={jobs.refetch}>{t.jobsFailed}</LoadFailed>}
-        <SaveRow
-          ref={save}
-          blocked={mutation.isPending || change === null}
-          busy={mutation.isPending && !confirming}
-          hint={saveHint(change, refs.length, language)}
-        />
+        <div>
+          <FormAlert id="paths-alert" message={shownProblem?.message} link={shownProblem?.link} />
+          <SaveRow
+            ref={save}
+            blocked={mutation.isPending || change === null}
+            busy={mutation.isPending && !confirming}
+            hint={saveHint(change, refs.length, language)}
+          />
+        </div>
       </form>
       <SavedStatus saved={shown} Line={Line} />
       {failed && (

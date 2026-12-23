@@ -36,8 +36,8 @@ web/src/features/libraries/messages/add.tsx	module-size	lines	26
 web/src/features/libraries/messages/progress.tsx	module-size	lines	10
 web/src/features/libraries/model/add-library.ts	module-size	lines	58
 web/src/features/library-settings/components	package-width	modules	4
-web/src/features/library-settings/components/ai-section.tsx	module-size	lines	205
-web/src/features/library-settings/components/paths-section.tsx	module-size	lines	58
+web/src/features/library-settings/components/ai-section.tsx	module-size	lines	207
+web/src/features/library-settings/components/paths-section.tsx	module-size	lines	59
 web/src/features/library-settings/components/versions-section.tsx	module-size	lines	102
 web/src/features/library-settings/model/settings.ts	module-size	lines	219
 web/src/features/search/components/global-search-page.tsx	module-size	lines	175

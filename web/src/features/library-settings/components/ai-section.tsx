@@ -242,7 +242,6 @@ function AiForm({ owner, repo, r, roles, providers, activity, onStart }: FormPro
   const failedAdvanced = Object.keys(errors).some((k) => k !== "mode");
   return (
     <form onSubmit={submit} noValidate>
-      <FormAlert id="ai-alert" message={problem?.message} link={problem?.link} />
       <div className="flex flex-col gap-5">
         <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 self-start text-body font-medium md:min-h-8">
           <input
@@ -444,12 +443,15 @@ function AiForm({ owner, repo, r, roles, providers, activity, onStart }: FormPro
             </fieldset>
           </div>
         </details>
-        <SaveRow
-          label={t.save}
-          pending={save.isPending}
-          blocked={save.isPending || unchanged}
-          saved={done && unchanged && activity.by === "ai"}
-        />
+        <div>
+          <FormAlert id="ai-alert" message={problem?.message} link={problem?.link} />
+          <SaveRow
+            label={t.save}
+            pending={save.isPending}
+            blocked={save.isPending || unchanged}
+            saved={done && unchanged && activity.by === "ai"}
+          />
+        </div>
       </div>
     </form>
   );

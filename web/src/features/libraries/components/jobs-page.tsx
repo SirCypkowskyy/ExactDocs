@@ -63,7 +63,7 @@ const live = (job: Job) => job.state === "queued" || job.state === "running";
 function StateCell({ job }: { job: Job }) {
   const t = useMessages(jobsMessages);
   return (
-    <span className="flex max-w-72 flex-col items-start gap-1 [overflow-wrap:anywhere]">
+    <span className="flex max-w-72 flex-col items-start gap-1 [overflow-wrap:anywhere] md:min-w-40">
       <StateBadge state={job.state} label={nameOf(t.states, job.state)} />
       {job.state === "failed" && job.error_code && (
         <Tooltip label={job.error ?? job.error_code}>

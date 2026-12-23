@@ -63,8 +63,9 @@ export function AddSteps({ phase }: { phase: AddPhase }) {
                     "absolute top-0.5 left-0 flex size-5 items-center justify-center rounded-full border-2 bg-background transition-colors duration-(--dur) ease-(--ease-out)",
                     (state === "upcoming" || state === "cancelled") && "border-input",
                     state === "current" && "border-route",
-                    state === "done" && "border-route bg-route text-white",
-                    state === "failed" && "border-destructive bg-destructive text-white",
+                    state === "done" && "border-route bg-route text-route-foreground",
+                    state === "failed" &&
+                      "border-destructive bg-destructive text-white dark:text-background",
                   )}
                 >
                   {state === "done" && <Check className="size-3" strokeWidth={3} />}

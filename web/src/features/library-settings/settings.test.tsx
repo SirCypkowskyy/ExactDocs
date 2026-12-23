@@ -359,6 +359,19 @@ describe("details form", () => {
     );
   });
 
+  it("says why a save failed right above the button that was pressed", async () => {
+    serve({ patch: () => failure(500, "internal") });
+    renderPage();
+    const title = await screen.findByLabelText("Title");
+    await userEvent.type(title, "!");
+    const save = screen.getByRole("button", { name: "Save changes" });
+    await userEvent.click(save);
+    const alert = (await screen.findByText(/^Couldn't save the changes\. .*error 500/)).closest(
+      "[role=alert]",
+    );
+    expect(alert?.nextElementSibling).toContainElement(save);
+  });
+
   it("does not send an untouched form or an empty title", async () => {
     const calls = serve();
     renderPage();

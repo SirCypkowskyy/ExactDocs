@@ -92,7 +92,6 @@ export function DetailsForm({ owner, repo, library, activity, onStart }: Props) 
 
   return (
     <form onSubmit={submit} noValidate>
-      <FormAlert id="details-alert" message={problem?.message} link={problem?.link} />
       <div className="flex flex-col gap-5">
         <Field
           id="title"
@@ -125,12 +124,15 @@ export function DetailsForm({ owner, repo, library, activity, onStart }: Props) 
             <span>{t.editedNote}</span>
           </p>
         </div>
-        <SaveRow
-          label={t.save}
-          pending={save.isPending}
-          blocked={save.isPending || unchanged}
-          saved={saved && unchanged && activity.by === "details"}
-        />
+        <div>
+          <FormAlert id="details-alert" message={problem?.message} link={problem?.link} />
+          <SaveRow
+            label={t.save}
+            pending={save.isPending}
+            blocked={save.isPending || unchanged}
+            saved={saved && unchanged && activity.by === "details"}
+          />
+        </div>
       </div>
     </form>
   );

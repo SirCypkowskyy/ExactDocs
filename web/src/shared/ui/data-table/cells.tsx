@@ -120,7 +120,7 @@ export function LibraryCell({
           <span title={id} className="block truncate font-mono text-mono">
             {id}
           </span>,
-          "min-w-0",
+          "min-w-0 max-w-80",
         )}
       </span>
     );
