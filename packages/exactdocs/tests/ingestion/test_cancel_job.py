@@ -1,5 +1,6 @@
 """Cancelling a job (#432): who may, which jobs, and what a cancelled job becomes."""
 
+from collections.abc import Collection
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -178,9 +179,12 @@ async def test_a_job_interrupted_while_it_was_being_cancelled_ends_cancelled() -
         async def submit(self, job: Job) -> None:
             raise AssertionError(job)
 
+    async def resuming() -> Collection[str]:
+        return {"j2"}
+
     await RecoverJobsUseCase(
         jobs=jobs, clock=SystemClock(), hooks={JobKind.IMPORT: hook}, runner=Runner()
-    )(resuming={"j2"})
+    )(resuming=resuming)
     await RunJobUseCase(jobs=jobs, clock=SystemClock(), handlers={}, hooks={JobKind.IMPORT: hook})(
         "j2"
     )

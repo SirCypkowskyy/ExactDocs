@@ -13,6 +13,7 @@ function mcpConfig(origin: string): string {
     {
       mcpServers: {
         exactdocs: {
+          type: "http", // Claude Code skips a server with a url and no type
           url: `${origin}/mcp`,
           headers: { Authorization: "Bearer exd_YOUR_TOKEN" },
         },

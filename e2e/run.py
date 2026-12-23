@@ -6,7 +6,7 @@ With --wheels (a directory holding the exactdocs and exactdocs-kernel wheels) th
 `uvx --find-links DIR --from exactdocs==<version> exactdocs serve`; without it,
 `uv run exactdocs serve` from the checkout, which needs the web UI built into the package.
 Everything it starts (server, git server, data directory) is gone when it exits.
-`screenshots.py` starts its server with `exactdocs()` too.
+`screenshots.py` and `videos.py` start their servers with `exactdocs()` too.
 """
 
 import argparse
@@ -38,7 +38,8 @@ def wait_healthy(url: str, server: subprocess.Popen[bytes]) -> None:
             sys.exit(f"the server exited early with {server.returncode}")
         with contextlib.suppress(OSError):
             urllib.request.urlopen(f"{url}/api/health", timeout=2)  # ruff: ignore[suspicious-url-open-usage]
-            return
+            if server.poll() is None:
+                return
         time.sleep(0.5)
     sys.exit("the server did not become healthy in 60 s")
 
@@ -66,14 +67,16 @@ def server_command(wheels: Path | None = None) -> list[str]:
 
 @contextlib.contextmanager
 def exactdocs(
-    cmd: list[str], data_dir: Path, env: Mapping[str, str] | None = None
+    cmd: list[str], data_dir: Path, env: Mapping[str, str] | None = None, port: int | None = None
 ) -> Generator[str]:
-    """Serve ExactDocs on a free port with `data_dir` until the block ends.
+    """Serve ExactDocs on `port` (a free one without it) with `data_dir` until the block ends.
 
     Yields:
         Its URL, once it answers its health check.
     """
-    port = free_port()
+    port = port or free_port()
+    with contextlib.suppress(OSError), socket.create_connection(("localhost", port), timeout=2):
+        sys.exit(f"something already listens on port {port}: stop it, it could be a real server")
     url = f"http://127.0.0.1:{port}"
     server_env = {**(os.environ if env is None else env), "EXACTDOCS_DATA_DIR": str(data_dir)}
     server_env.pop("EXACTDOCS_DATABASE_URL", None)

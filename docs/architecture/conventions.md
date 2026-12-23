@@ -263,9 +263,17 @@ bridge directions and optional backend factories. Run
   reach the one method or annotated field they name. A module reached twice counts once. A
   helper in another module counts as that module alone, so moving wiring into a sibling
   module is the intended way to bring a builder under the limit, as #853 and #857 did for
-  the container. The report gives both lists per builder, `origins` and `expanded_origins`,
-  and the finding names the modules reached only through helpers. The docstring of
-  `archcheck/builders/_reach/_follow.py` lists what the rule misses and where it counts too
+  the container. A record field the builder reads counts too (#980): reading
+  `catalog.searchable` on a parameter or local annotated with a first-party class (a record,
+  wherever it is defined) charges the modules that the field's annotation names, as a
+  parameter annotated with them would. A field annotated with one record continues the read,
+  so `shared.backends.chunks` charges the module of `Backends` and that of the chunk
+  repository. A record the builder passes on without reading a field counts once, as before.
+  The report gives three lists per builder: `origins`, `expanded_origins`, and
+  `field_origins`, the origins only record fields bring. The finding names the modules
+  reached only through helpers and says how many came only through record fields. The
+  docstrings of `archcheck/builders/_reach/_follow.py` and
+  `archcheck/builders/_records/_reads.py` list what the rule misses and where it counts too
   much.
 - **Boundaries.** ArchUnit and the report share framework patterns. A capability port without
   a direction, such as `ports/_search.py`, follows the driven restriction on importing DTOs.

@@ -1,12 +1,12 @@
 # Why BM25 at `default` did not put a section that answers first (#732): every answerable case
-# of the recorded run whose rank is not 1, with one cause from `causes`. `rank` is the case's
+# of the run of 26 and 27 November 2026 whose rank is not 1, with one cause from `causes`. `rank` is the case's
 # rank in that run (null: not in the ten chunks returned). Read by hand; see
 # docs/benchmark/retrieval/failures.md, whose tables `just bench-pages` writes from this file.
 run:
   configuration: bm25
   chunking: default
   golden: sha256:100484c7ccdb1b89
-  report: results/retrieval.json
+  report: results/retrieval-failures.json
 causes:
   question-words: The question's filler (`how do I`, `what`, `my`, `the`) matches a heading or chatty text, and a section with none of its subject comes first.
   vocabulary: The question names the thing in other words than the answering section does.

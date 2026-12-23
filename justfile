@@ -292,3 +292,16 @@ screenshots *args: web-build
     cp -r {{ web }}/dist packages/exactdocs/src/exactdocs/_web
     cd e2e && pnpm install --frozen-lockfile && pnpm exec playwright install chromium
     uv run python e2e/screenshots.py "$@"
+
+# Record the scenes of the walkthrough videos from the running product: all videos, or the ones named (e2e/videos.py)
+[positional-arguments]
+videos-record *args: web-build
+    rm -rf packages/exactdocs/src/exactdocs/_web
+    cp -r {{ web }}/dist packages/exactdocs/src/exactdocs/_web
+    cd e2e && pnpm install --frozen-lockfile && pnpm exec playwright install chromium
+    uv run python e2e/videos.py "$@"
+
+# Render the recorded walkthrough videos and their captions into videos/out/, for YouTube (videos/README.md); needs ffmpeg
+[positional-arguments]
+videos *args:
+    cd videos && pnpm install --frozen-lockfile && node render.ts "$@"

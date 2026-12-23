@@ -10,8 +10,8 @@
         "name": "BM25",
         "does": "Full-text search. Identifiers are indexed whole and by their parts.",
         "helps": "Exact names, error messages, flags and quoted phrases.",
-        "costs": "No model call and no money. The benchmark measured a p95 of 120 ms on two vCPUs.",
-        "benchmark": "The recommended default: 91.4% recall@5 on the golden set, with no models."
+        "costs": "No model call and no money. The benchmark run of November 2026 measured a p95 of 120 ms on two vCPUs.",
+        "benchmark": "Start with BM25 alone (94.2% recall@5). Reranking is off by default: it slows searches, and no reranker measured gained the 5 points of recall@5 a default needs."
       },
       "vector": {
         "name": "Vector",
@@ -23,9 +23,9 @@
       "hybrid": {
         "name": "Hybrid",
         "does": "Runs full-text and vector search and merges the two rankings.",
-        "helps": "Questions worded differently from the docs. It puts the answer first more often than BM25: 76.0% against 70.8%.",
-        "costs": "One embedding of the query per search, free with a local model. Slower: a p95 of 222 ms in the benchmark, and every version has to be embedded first.",
-        "benchmark": "About 94% recall@5 with a local model, 2.6 points over BM25. That is under the 5-point margin, so BM25 stays the default."
+        "helps": "Questions worded differently from the docs. It puts the answer first more often than BM25: 81.7% against 76.5%.",
+        "costs": "One embedding of the query per search, free with a local model. Slower: a p95 of 222 ms on two vCPUs in the benchmark run of November 2026, and every version has to be embedded first.",
+        "benchmark": "About 96% recall@5 with a local model, 2 points over BM25. That is under the 5-point margin, so BM25 stays the default."
       },
       "hybrid_hyde": {
         "name": "Hybrid with HyDE",
@@ -47,8 +47,8 @@
         "name": "BM25",
         "does": "Wyszukiwanie pełnotekstowe. Identyfikatory są indeksowane w całości i po częściach.",
         "helps": "Dokładne nazwy, komunikaty błędów, flagi i frazy w cudzysłowie.",
-        "costs": "Bez wywołań modelu i bez kosztów. W benchmarku p95 wyniósł 120 ms na dwóch vCPU.",
-        "benchmark": "Zalecany tryb domyślny: 91,4% recall@5 na zbiorze wzorcowym, bez żadnych modeli."
+        "costs": "Bez wywołań modelu i bez kosztów. W benchmarku z listopada 2026 p95 wyniósł 120 ms na dwóch vCPU.",
+        "benchmark": "Zacznij od samego BM25 (94,2% recall@5). Reranking jest domyślnie wyłączony: wydłuża wyszukiwanie, a żaden zmierzony reranker nie zyskał 5 punktów recall@5, których wymaga zmiana domyślnego ustawienia."
       },
       "vector": {
         "name": "Wektorowe",
@@ -60,9 +60,9 @@
       "hybrid": {
         "name": "Hybrydowe",
         "does": "Uruchamia wyszukiwanie pełnotekstowe i wektorowe, po czym łączy oba rankingi.",
-        "helps": "Pytania sformułowane inaczej niż dokumentacja. Częściej niż BM25 stawia odpowiedź na pierwszym miejscu: 76,0% wobec 70,8%.",
-        "costs": "Jeden embedding zapytania na wyszukiwanie, za darmo z modelem lokalnym. Wolniejszy: p95 w benchmarku wyniósł 222 ms, a każda wersja musi być wcześniej zembeddowana.",
-        "benchmark": "Około 94% recall@5 z modelem lokalnym, o 2,6 punktu więcej niż BM25. To mniej niż próg 5 punktów, więc domyślny pozostaje BM25."
+        "helps": "Pytania sformułowane inaczej niż dokumentacja. Częściej niż BM25 stawia odpowiedź na pierwszym miejscu: 81,7% wobec 76,5%.",
+        "costs": "Jeden embedding zapytania na wyszukiwanie, za darmo z modelem lokalnym. Wolniejszy: w benchmarku z listopada 2026 p95 wyniósł 222 ms na dwóch vCPU, a każda wersja musi być wcześniej zembeddowana.",
+        "benchmark": "Około 96% recall@5 z modelem lokalnym, o 2 punkty więcej niż BM25. To mniej niż próg 5 punktów, więc domyślny pozostaje BM25."
       },
       "hybrid_hyde": {
         "name": "Hybrydowe z HyDE",

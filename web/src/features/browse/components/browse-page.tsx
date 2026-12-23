@@ -57,7 +57,9 @@ function Overview({
         {t.browsing(<span className="font-mono">{version.ref}</span>)}
       </h2>
       {library.description && (
-        <p className="mt-2 text-section text-pretty text-foreground">{library.description}</p>
+        <p className="mt-2 text-section text-pretty text-foreground [overflow-wrap:anywhere]">
+          {library.description}
+        </p>
       )}
       <ul className="mt-6 grid gap-x-8 gap-y-4 border-t border-rule pt-5 text-body text-muted-foreground sm:grid-cols-2">
         <li>

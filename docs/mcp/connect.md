@@ -13,7 +13,17 @@
     - stdio (`exactdocs serve --stdio`) needs no token or server, opens an existing database
       read-only, and must run the same release as the same user as the server.
 
-The quickest way is to let ExactDocs print the configuration for your client:
+<!-- videos: connect-agent -->
+<!-- videos: end -->
+
+The quickest way is to let ExactDocs print the configuration for your client. Tell it where the
+server is once:
+
+```bash
+uvx exactdocs login http://localhost:3000       # asks for username and password
+```
+
+Then print the snippet:
 
 === "Claude Code"
 
@@ -55,6 +65,8 @@ uvx exactdocs skill                             # prints the agent usage skill; 
 
 `config` prints a snippet to paste into the client's configuration file.
 
+- The server's address comes from `--url`, else `EXACTDOCS_URL`, else the last `exactdocs login`.
+  With none of them, `config` stops with `no server configured`. `--stdio` needs no address.
 - The snippet never holds your token: it refers to `EXACTDOCS_TOKEN` (VS Code asks for it
   instead) unless you pass `--show-token`.
 - Claude Desktop reaches HTTP servers through `mcp-remote`, pinned to `0.16.0`. Replace the
@@ -71,6 +83,8 @@ uvx exactdocs skill                             # prints the agent usage skill; 
     - The token is named `mcp-<client>`; `--name` changes that.
     - It expires after 90 days; `--expires-in` changes that.
     - The command prints its id on stderr, for `exactdocs token revoke <id>`.
+    - Only the snippet goes to stdout, so `> .mcp.json` keeps the token off the screen. That
+      replaces the file, with any other servers in it.
 
 ## Over HTTP
 
@@ -78,6 +92,7 @@ uvx exactdocs skill                             # prints the agent usage skill; 
 {
   "mcpServers": {
     "exactdocs": {
+      "type": "http",
       "url": "http://localhost:3000/mcp",
       "headers": { "Authorization": "Bearer <your-token>" }
     }
@@ -195,7 +210,7 @@ is in it:
 | `github` | the current user, with the organization/team checks of browser sign-in[^gh-checks] | FastMCP `OAuthProxy` with the configured endpoints |
 | OIDC / ADFS | the ID token (above) | `OIDCProxy` |
 
-[^gh-checks]: ../The same organization/team checks and app-approval/SSO refusals as browser sign-in.
+[^gh-checks]: The same organization/team checks and app-approval/SSO refusals as browser sign-in.
 
 - Lost membership is refused at the next MCP request.
 - The presets follow their protocol:
@@ -232,6 +247,7 @@ no ExactDocs token. It sends only the Access service-token headers:
 {
   "mcpServers": {
     "exactdocs": {
+      "type": "http",
       "url": "https://docs.acme.com/mcp",
       "headers": {
         "CF-Access-Client-Id": "<client id>.access",

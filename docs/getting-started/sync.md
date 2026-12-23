@@ -20,7 +20,7 @@ file can rebuild a second instance, such as staging or a fresh volume after a re
 ```yaml
 version: 1
 libraries:
-  - url: https://github.com/acme/payments
+  - url: https://github.com/SirCypkowskyy/acme-payments
     refs: [main, v1.4.0]
     include_paths: [docs/]
     auto_sync: {tag_pattern: "v*", keep_last: 3}

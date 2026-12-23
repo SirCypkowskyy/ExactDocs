@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 120" font-family="sans-serif" font-size="18">
+  <title>Your server calls Acme Payments, which calls the card network</title>
+  <rect width="640" height="120" fill="#fff"/>
+  <g fill="none" stroke="#333" stroke-width="2">
+    <rect x="10" y="30" width="160" height="60" rx="8"/>
+    <rect x="240" y="30" width="160" height="60" rx="8"/>
+    <rect x="470" y="30" width="160" height="60" rx="8"/>
+    <path d="M170 60h62m-8-6 8 6-8 6M400 60h62m-8-6 8 6-8 6"/>
+  </g>
+  <g fill="#333" text-anchor="middle">
+    <text x="90" y="66">Your server</text>
+    <text x="320" y="66">Acme Payments</text>
+    <text x="550" y="66">Card network</text>
+  </g>
+</svg>

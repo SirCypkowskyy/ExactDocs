@@ -38,8 +38,10 @@ export const retrievalMessages = defineMessages(
     rerankTopN: "Candidates to rerank",
     rerankTopNHint: (most: number) => `1 to ${most}. Empty: the instance's number.`,
     rerankWith: "Rerank with",
+    rerankerProfileHint:
+      "Use gte-reranker-modernbert-base on a GPU or a CPU with many cores. On a small CPU, leave reranking off: MiniLM did not improve results in the benchmark. For a hosted model, use jina-reranker-v3.",
     rerankWithHint:
-      "The LLM judge rates every candidate in one call, counted against the spend limits. It reranks only where it is chosen and its model (else the LLM) is configured.",
+      "Reranking is off by default. Jina and an LLM judge both put the answer first more often but slow down searches. The judge needs a configured model (its own or the fallback LLM) and makes one call per search that counts against spend limits.",
     instanceChoice: (label: string) => `The instance's choice (${label})`,
     repoGuidance: "Repository guidance (AGENTS.md / CLAUDE.md)",
     /** `hint`: what the chosen guidance does. */
@@ -53,7 +55,7 @@ export const retrievalMessages = defineMessages(
     monthlyTokens: "Tokens per month",
     save: "Save AI settings",
     rerankWithLabel: {
-      cross_encoder: "Cross-encoder (cheaper)",
+      cross_encoder: "Cross-encoder",
       judge: "LLM judge",
     },
     guidance: {
@@ -158,8 +160,10 @@ export const retrievalMessages = defineMessages(
     rerankTopN: "Kandydaci do rerankingu",
     rerankTopNHint: (most) => `Od 1 do ${formatNumber(most, "pl")}. Puste: liczba z instancji.`,
     rerankWith: "Reranking za pomocą",
+    rerankerProfileHint:
+      "Na GPU lub procesorze z wieloma rdzeniami wybierz gte-reranker-modernbert-base. Na słabszym procesorze nie włączaj rerankingu: w benchmarku MiniLM nie poprawił wyników. Jeśli korzystasz z zewnętrznej usługi, wybierz jina-reranker-v3.",
     rerankWithHint:
-      "Sędzia LLM ocenia wszystkich kandydatów w jednym wywołaniu, które wlicza się do limitów wydatków. Zmienia kolejność tylko tam, gdzie go wybrano i gdzie skonfigurowano jego model (lub model LLM).",
+      "Reranking jest domyślnie wyłączony. Model Jina i sędzia LLM częściej umieszczają odpowiedź na pierwszym miejscu, ale wydłużają wyszukiwanie. Sędzia wymaga skonfigurowanego modelu (własnego lub domyślnego LLM) i przy każdym wyszukiwaniu wykonuje jedno wywołanie wliczane do limitów wydatków.",
     instanceChoice: (label) => `Wybór instancji (${label})`,
     repoGuidance: "Wskazówki z repozytorium (AGENTS.md / CLAUDE.md)",
     guidanceHint: (hint) => `${hint} Włączenie tej opcji importuje ponownie wersje tej biblioteki.`,
@@ -172,7 +176,7 @@ export const retrievalMessages = defineMessages(
     monthlyTokens: "Tokeny miesięcznie",
     save: "Zapisz ustawienia AI",
     rerankWithLabel: {
-      cross_encoder: "Cross-encoder (tańszy)",
+      cross_encoder: "Cross-encoder",
       judge: "Sędzia LLM",
     },
     guidance: {

@@ -3,8 +3,8 @@
 !!! abstract "TL;DR"
     - ExactDocs serves MCP at `/mcp` (Streamable HTTP, with an API token or OAuth) and over stdio
       (local, read-only, no token).
-    - `uvx exactdocs config --client <client>` prints the config to paste; `--new-token` gives the
-      client its own token.
+    - `uvx exactdocs login <url>`, then `uvx exactdocs config --client <client>`, prints the config
+      to paste; `--new-token` gives the client its own token.
     - The reading tools: context7's `resolve-library-id` and `query-docs`, plus tools to list,
       browse, read and search one version. Callers who may create libraries also get `add_docs`
       and `import_status` to add libraries and versions; nothing over MCP removes anything.
@@ -108,5 +108,5 @@ chunks and 3,000 without one ([Smaller search results by default](../decisions/r
 - A chunk too large for the budget is listed as a pointer to fetch with `read_chunk`.
 - A last line says how many matching chunks were left out.
 
-[^tokens]: ../Characters divided by four undercounts CJK text and dense code. The budget must be at
+[^tokens]: Characters divided by four undercounts CJK text and dense code. The budget must be at
     least 500.

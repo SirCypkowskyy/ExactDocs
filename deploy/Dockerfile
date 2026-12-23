@@ -32,7 +32,7 @@
 # readable in the image history. Git credentials are stored by the app in /data at run time.
 
 # --- web UI: platform-independent static files, so build once on the native platform
-FROM --platform=$BUILDPLATFORM node:26-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS web
+FROM --platform=$BUILDPLATFORM node:26-trixie-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e AS web
 # Keep equal to "packageManager" in web/package.json (checked below).
 ARG PNPM_VERSION=12.16.1
 RUN npm install --global "pnpm@${PNPM_VERSION}"
@@ -58,7 +58,7 @@ RUN pnpm build
 # Built natively on the build platform and cross-installed for the target one (wheels for
 # TARGETARCH): Python 3.14 crashes under QEMU user-mode emulation, and native is much faster.
 # The venv's interpreter symlink points at /usr/local/bin/python3, present in the runtime image.
-FROM --platform=$BUILDPLATFORM ghcr.io/astral-sh/uv:0.13.15@sha256:9e1afff0fa28872489c48436636abdb8b81f1a7cb4ad2052e73cb28b834f0027 AS uv
+FROM --platform=$BUILDPLATFORM ghcr.io/astral-sh/uv:0.14.0@sha256:63f073253f2826c7776cfd6072c08003422c4ada0ed87c7edc734ad2358f2c7f AS uv
 FROM --platform=$BUILDPLATFORM python:3.14-slim-trixie@sha256:38252129834048ebaf378a26f982717f92dc6328708291e8638eb3d9c5940e58 AS builder
 COPY --from=uv /uv /uvx /usr/local/bin/
 ARG TARGETARCH
@@ -92,22 +92,28 @@ RUN uv export --frozen --no-emit-workspace --no-dev --package exactdocs \
 # The virtualenv's third-party packages, one stage per variant, each on top of the smaller one:
 # uv skips what is installed already, so [ai] adds only its own packages.
 # Each also deletes files its wheels ship that nothing runs, to stay inside the size budgets
-# (docs/releasing/images.md): psycopg-binary's Cython-generated C sources (7.4 MB) and
-# google-genai's own test suite (4.1 MB).
+# (docs/releasing/images.md): psycopg-binary's Cython-generated C sources (7.4 MB), the test
+# suites of google-genai (4.1 MB) and four others (2 MB), and the READMEs and coding-agent skills
+# of pydantic-ai and its harness (3.4 MB).
 FROM builder AS deps
 COPY --from=export /requirements.txt /tmp/requirements.txt
 RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     uv venv /app/.venv \
     && VIRTUAL_ENV=/app/.venv uv pip install --no-deps -r /tmp/requirements.txt \
       --python-platform "$(cat /tmp/python-platform)" \
-    && find /app/.venv/lib/python3.14/site-packages/psycopg_binary -name '*.c' -delete
+    && find /app/.venv/lib/python3.14/site-packages/psycopg_binary -name '*.c' -delete \
+    && site=/app/.venv/lib/python3.14/site-packages \
+    && rm -rf "$site/greenlet/tests" "$site/jsonschema/tests" "$site/croniter/tests"
 
 FROM deps AS deps-ai
 COPY --from=export /requirements-ai.txt /tmp/requirements-ai.txt
 RUN --mount=type=cache,target=/root/.cache/uv,sharing=locked \
     VIRTUAL_ENV=/app/.venv uv pip install --no-deps -r /tmp/requirements-ai.txt \
       --python-platform "$(cat /tmp/python-platform)" \
-    && rm -rf /app/.venv/lib/python3.14/site-packages/google/genai/tests
+    && site=/app/.venv/lib/python3.14/site-packages \
+    && rm -rf "$site/google/genai/tests" "$site/regex/tests" \
+      "$site/pydantic_ai/.agents" "$site/pydantic_ai_harness/.agents" \
+    && find "$site/pydantic_ai" "$site/pydantic_ai_harness" -name README.md -delete
 
 FROM deps-ai AS deps-local
 COPY --from=export /requirements-ai-local.txt /tmp/requirements-ai-local.txt

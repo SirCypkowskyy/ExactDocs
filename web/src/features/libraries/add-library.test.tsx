@@ -118,7 +118,9 @@ async function checkRepo(url = URL_) {
 describe("add library model", () => {
   it("validates addresses, ids, paths and tag rules", () => {
     expect(validateUrl("")).toMatch(/Paste/);
-    expect(validateUrl("github.com/acme/x")).toMatch(/Start with/);
+    expect(validateUrl("github.com/acme/x")).toMatch(
+      /Start with .* https:\/\/github\.com\/SirCypkowskyy\/acme-payments\.$/,
+    );
     expect(validateUrl("https://user:pw@github.com/a/b")).toMatch(/username/);
     expect(validateUrl("git@github.com:acme/x.git")).toBeUndefined();
     expect(validateUrl(URL_)).toBeUndefined();

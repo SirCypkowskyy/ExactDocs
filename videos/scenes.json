@@ -1,0 +1,259 @@
+{
+  "voice": {
+    "voiceId": "ImnfuV8oxhB7ya99oJfc",
+    "model_id": "eleven_v4",
+    "seed": 988,
+    "voice_settings": {
+      "stability": 0.5,
+      "similarity_boost": 0.75
+    }
+  },
+  "say": {
+    "v1.3.0": "version one point three",
+    "1.3": "one point three",
+    "BM25": "B M twenty-five",
+    "Context7": "Context Seven"
+  },
+  "videos": [
+    {
+      "id": "setup",
+      "title": "Setup",
+      "youtube": "",
+      "scenes": [
+        {
+          "voice": "If you have Docker, this is the whole install. Keyword search works straight away, and you can connect a model later.",
+          "seconds": 8.4,
+          "voiceAt": 0.6
+        },
+        {
+          "voice": "You can delete the container and your data stays.",
+          "seconds": 6.5,
+          "voiceAt": 1.5
+        },
+        {
+          "voice": "Create the admin right away if other people can reach this server.",
+          "seconds": 5,
+          "voiceAt": 0.3
+        },
+        {
+          "voice": "This account lives on your own server. You'll type the password again later, when you connect an agent from the terminal.",
+          "seconds": 7.5,
+          "voiceAt": 0.3
+        },
+        {
+          "voice": "This is your list of libraries, and it's still empty.",
+          "seconds": 4.4,
+          "voiceAt": 0.4
+        },
+        {
+          "voice": "There's nothing to read or search here until you add a repository.",
+          "seconds": 6,
+          "voiceAt": 0.4
+        }
+      ]
+    },
+    {
+      "id": "add-library",
+      "title": "Adding a library and its versions",
+      "youtube": "",
+      "scenes": [
+        {
+          "voice": "You can import your own project or one you depend on.",
+          "seconds": 4.8,
+          "voiceAt": 0.7
+        },
+        {
+          "voice": "Copy the repository's address first. On GitHub, it's behind the green Code button.",
+          "seconds": 8.2,
+          "voiceAt": 0.3
+        },
+        {
+          "voice": "If there's a typo in the address, you find out here. A private repository works too, if you add an access token.",
+          "seconds": 8.4,
+          "voiceAt": 0.3
+        },
+        {
+          "voice": "Take the version your project runs, so the docs match the code you have.",
+          "seconds": 5.2,
+          "voiceAt": 0.3
+        },
+        {
+          "voice": "Some projects already keep this file for Context7. It saves you typing the paths yourself.",
+          "seconds": 6.8,
+          "voiceAt": 0.3
+        },
+        {
+          "voice": "The rules are short notes from the project's authors to coding agents.",
+          "seconds": 5,
+          "voiceAt": 0.4
+        },
+        {
+          "voice": "Old pages turn up in search and can mislead an agent. This project keeps its old ones in a legacy folder.",
+          "seconds": 8.4,
+          "voiceAt": 0.4
+        },
+        {
+          "voice": "This one is small and takes a few seconds. For a big repository, come back later and look at the Jobs page.",
+          "seconds": 8.6,
+          "voiceAt": 0.6
+        },
+        {
+          "voice": "Maybe one of your projects still runs v1.3.0. Keep its docs next to the new ones.",
+          "seconds": 7,
+          "voiceAt": 0.3
+        },
+        {
+          "voice": "An agent can ask for either one. If it doesn't say which, it gets the default version.",
+          "seconds": 6.4,
+          "voiceAt": 0.4
+        },
+        {
+          "voice": "If someone moves the tag later, your copy stays the same until you import it again.",
+          "seconds": 6.4,
+          "voiceAt": 0.4
+        }
+      ]
+    },
+    {
+      "id": "read-search",
+      "title": "Reading and searching",
+      "youtube": "",
+      "scenes": [
+        {
+          "voice": "If you don't name a version, you get the default one.",
+          "seconds": 4.6,
+          "voiceAt": 0.8
+        },
+        {
+          "voice": "If you've worked in the repository, you already know where to look.",
+          "seconds": 6,
+          "voiceAt": 1.4
+        },
+        {
+          "voice": "The address changes too. Copy it to send someone a link to that section.",
+          "seconds": 7.6,
+          "voiceAt": 2.2
+        },
+        {
+          "voice": "The project moved this file between releases. Look at the Docker command, where the tag is now 1.3.",
+          "seconds": 8.8,
+          "voiceAt": 1.5
+        },
+        {
+          "voice": "Search everything when you can't remember which project had the answer. Older versions stay out of the results.",
+          "seconds": 8.4,
+          "voiceAt": 0.9
+        },
+        {
+          "voice": "BM25 matches the words you type. Hybrid also looks for text with a similar meaning, and it needs an embedding model for that. We'll ask which Python version Acme Payments needs.",
+          "seconds": 14.2,
+          "voiceAt": 1.7
+        },
+        {
+          "voice": "Your docs will give other results, so try questions your own team asks.",
+          "seconds": 7.2,
+          "voiceAt": 1.9
+        }
+      ]
+    },
+    {
+      "id": "connect-agent",
+      "title": "Connecting an agent",
+      "youtube": "",
+      "scenes": [
+        {
+          "voice": "The config tells your agent where the server is and how to sign in. We're using Claude Code here. The command asks for the password you chose during setup.",
+          "seconds": 12.6,
+          "voiceAt": 1.5
+        },
+        {
+          "voice": "Keep that file out of git. Anyone with the token can use it.",
+          "seconds": 6.0,
+          "voiceAt": 0.8
+        },
+        {
+          "voice": "The list shows when each token was last used. That helps you find the ones nobody needs.",
+          "seconds": 6.8,
+          "voiceAt": 0.6
+        },
+        {
+          "voice": "Models often mix up releases when they answer from memory. We ask for the file and commit too, to check the answer.",
+          "seconds": 8.6,
+          "voiceAt": 1.2
+        },
+        {
+          "voice": "You only need the everyday name. The agent looks up the rest.",
+          "seconds": 4.7,
+          "voiceAt": 0.4
+        },
+        {
+          "voice": "Text from one version never shows up in the results for the other.",
+          "seconds": 6.4,
+          "voiceAt": 0.9
+        },
+        {
+          "voice": "With the commit, you can open the repository and check the text yourself.",
+          "seconds": 5.7,
+          "voiceAt": 0.8
+        },
+        {
+          "voice": "The Docker tag is different, and between the two releases the file moved as well.",
+          "seconds": 6.6,
+          "voiceAt": 0.5
+        },
+        {
+          "voice": "You can stay in the chat while the server does the import. The tool is only there for accounts that may add libraries.",
+          "seconds": 8.4,
+          "voiceAt": 1.2
+        },
+        {
+          "voice": "From then on, the agent can answer questions about the new version too.",
+          "seconds": 5.5,
+          "voiceAt": 0.5
+        }
+      ]
+    },
+    {
+      "id": "team",
+      "title": "Running it for a team",
+      "youtube": "",
+      "scenes": [
+        {
+          "voice": "The sign-in column shows which is which. Only local accounts have a password here.",
+          "seconds": 7.9,
+          "voiceAt": 2.2
+        },
+        {
+          "voice": "Write a rule once, and it also covers people who join later.",
+          "seconds": 5.3,
+          "voiceAt": 0.7
+        },
+        {
+          "voice": "Lena's role comes from one of the rules we just saw.",
+          "seconds": 5.0,
+          "voiceAt": 1.3
+        },
+        {
+          "voice": "If someone leaves, disable their account. All their tokens stop working too.",
+          "seconds": 6.4,
+          "voiceAt": 0.7
+        },
+        {
+          "voice": "Theo can't import or change anything in this library. An agent that uses his token has the same limits.",
+          "seconds": 10.4,
+          "voiceAt": 2.6
+        },
+        {
+          "voice": "The library is there as soon as you share it.",
+          "seconds": 4.6,
+          "voiceAt": 0.9
+        },
+        {
+          "voice": "Look here first when someone says a version is missing. If its import failed, the reason is in the list.",
+          "seconds": 8.6,
+          "voiceAt": 1.0
+        }
+      ]
+    }
+  ]
+}

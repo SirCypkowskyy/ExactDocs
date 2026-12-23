@@ -694,7 +694,7 @@ class PostgresVectorIndex:
                 _PG_EXTENSION_CREATE.format(extension=self._quote(self.extension), schema=schema)
             )
             found = (await connection.execute(text(_PG_EXTENSION_SCHEMA), name)).first()
-            logger.info("created the PostgreSQL extension %r for vector search", self.extension)
+            logger.info("created the PostgreSQL extension %s for vector search", self.extension)
         schema = self._check_usable(found)
         if schema is None:  # CREATE EXTENSION IF NOT EXISTS succeeded: it is there
             reason = f'the PostgreSQL extension "{self.extension}" was not found once created'

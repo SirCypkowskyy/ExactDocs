@@ -1,5 +1,0 @@
-packages/exactdocs/src/exactdocs/bootstrap/_wire/ingestion.py	builder-origins	build_ingestion	7
-packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.build	5
-packages/exactdocs/src/exactdocs/bootstrap/container.py	builder-origins	Container.running	1
-packages/exactdocs/src/exactdocs/bootstrap/http.py	builder-origins	create_app	6
-packages/exactdocs/src/exactdocs/bootstrap/mcp.py	builder-origins	build_mcp	2

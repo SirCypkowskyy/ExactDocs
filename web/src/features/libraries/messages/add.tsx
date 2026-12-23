@@ -114,7 +114,7 @@ export const addMessages = defineMessages(
       urlCredentials:
         "Remove the username and password from the address. For a private repository, give its token under “This repository is private”.",
       urlScheme:
-        "That isn't a repository address yet. Start with https://, like https://github.com/acme/payments.",
+        "That isn't a repository address yet. Start with https://, like https://github.com/SirCypkowskyy/acme-payments.",
       libraryIdForm: "Use the form /owner/repo, like /acme/payments.",
       sessionEnded: "Your session ended.",
       signIn: "Sign in",
@@ -274,7 +274,7 @@ export const addMessages = defineMessages(
       urlCredentials:
         "Usuń z adresu nazwę użytkownika i hasło. W przypadku prywatnego repozytorium podaj jego token w sekcji „To repozytorium jest prywatne”.",
       urlScheme:
-        "To jeszcze nie jest adres repozytorium. Zacznij od https://, np. https://github.com/acme/payments.",
+        "To jeszcze nie jest adres repozytorium. Zacznij od https://, np. https://github.com/SirCypkowskyy/acme-payments.",
       libraryIdForm: "Użyj postaci /owner/repo, np. /acme/payments.",
       sessionEnded: "Twoja sesja wygasła.",
       signIn: "Zaloguj się",

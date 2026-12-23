@@ -21,7 +21,7 @@
 # yaml-language-server: $schema=https://raw.githubusercontent.com/SirCypkowskyy/ExactDocs/main/docs/schemas/exactdocs.sources.schema.json
 version: 1
 libraries:
-  - url: https://github.com/acme/payments
+  - url: https://github.com/SirCypkowskyy/acme-payments
     refs: [main, v1.4.0]          # tags, branches or full commit SHAs
     include_paths: [docs/]
     exclude_paths: [docs/archive/]
@@ -31,7 +31,7 @@ libraries:
     title: Payments            # default: named after the repository's README
     description: Payment APIs and the ledger.
     auto_sync: {tag_pattern: "v*", keep_last: 3}
-  - url: https://gitlab.com/acme/ledger.git
+  - url: https://git.example.com/acme/ledger.git  # a made-up address: put your own here
     id: /acme/ledger-docs         # default: the ID derived from the URL, as when adding a library
     refs: ["2.1"]                 # quote what YAML would read as a number
     auto_sync: false              # turn the scheduled check off
@@ -85,6 +85,9 @@ editors that use it (VS Code's YAML extension, for one) complete and check the f
   Spring, Hibernate, Quarkus).
     - A `.txt` file is read as reStructuredText, but only when an `include_paths` entry names
       `.txt` (`doc/**/*.txt`), so a folder never brings in `requirements.txt`.
+    - Upgrading docutils leaves stored articles unchanged. The next import that reads a
+      reStructuredText file converts it again and builds fresh chunks because the article key
+      includes the docutils version. This also applies to selected `.txt` files.
     - Every format in one library is imported into the same version.
     - Files that reStructuredText `include` / `literalinclude` or AsciiDoc `include::` name must be
       inside the selected paths to be read; one that is not is listed as a `markup` problem and the

@@ -126,6 +126,38 @@ test("the main pages read in the light and the dark theme", async ({ browser }) 
   await context.close();
 });
 
+// Layout only a real browser has: long words in a library's title and description (#1087), and the
+// longer Polish labels beside the search box (#1088).
+test("long words break and the Polish header keeps one row", async ({ page }) => {
+  await signIn(page);
+  const library = "/api/v1/libraries/fixture/docs-repo";
+  const { title, description } = await (await page.request.get(library)).json();
+  const saved = await (await page.request.get("/api/v1/account/preferences")).json();
+  const long = {
+    title: "opentelemetry_instrumentation_fastapi",
+    description: `See ${baseURL}/${"a".repeat(80)}`,
+  };
+  expect((await page.request.patch(library, { data: long })).ok()).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const path of ["", "/settings"]) {
+    await page.goto(`/libraries/fixture/docs-repo${path}`);
+    await expect(page.getByRole("heading", { level: 1, name: long.title })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  }
+  await page.request.patch(library, { data: { title, description } });
+
+  await page.request.put("/api/v1/account/preferences", {
+    data: { ...saved.preferences, language: "pl" },
+  });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Biblioteki" })).toBeVisible();
+  for (const width of [1024, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect((await page.locator("header").first().boundingBox())?.height).toBe(56);
+  }
+  await page.request.put("/api/v1/account/preferences", { data: saved.preferences });
+});
+
 const AXE_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function expectNoViolations(page: Page, name: string) {

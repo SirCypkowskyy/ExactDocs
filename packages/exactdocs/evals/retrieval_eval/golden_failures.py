@@ -1,7 +1,7 @@
 """Why the default search did not put an answer first, case by case (#732).
 
 ``golden/failures.yaml`` names one cause, from a fixed list, for every answerable golden case
-whose first result did not answer it in the recorded run of BM25 at ``default``. A person or an
+whose first result did not answer it in the run it names (BM25 at ``default``). A person or an
 agent reads the case, the sections it expects and what ranked above them, and writes the cause;
 this module checks the file against the golden set and counts the causes per question kind and
 project for docs/benchmark/retrieval/failures.md.
@@ -206,7 +206,7 @@ def failures_block(failures: Failures, cases: Sequence[GoldenCase], result: Conf
     Args:
         failures: The reading.
         cases: The golden set.
-        result: The run read (BM25 at ``default`` of the recorded retrieval run).
+        result: The run read (BM25 at ``default``, in ``results/retrieval-failures.json``).
 
     Returns:
         The Markdown.

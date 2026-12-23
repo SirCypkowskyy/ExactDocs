@@ -34,7 +34,7 @@ lists the settings).
 === "uvx"
 
     With `uvx`, export the same variables; uv itself downloads ExactDocs through the same proxy (it
-    reads `HTTPS_PROXY`, and trusts the company CA with `SSL_CERT_FILE` or `--native-tls`):
+    reads `HTTPS_PROXY`, and trusts the company CA with `SSL_CERT_FILE` or `--system-certs`):
 
     ```bash
     export HTTPS_PROXY=http://proxy.corp.example:3128 NO_PROXY=.corp.example,10.0.0.0/8

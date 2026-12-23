@@ -197,7 +197,7 @@ What this means for the results:
 - Until #501, recall@k counted only the first listed section, and these sections counted for
   nDCG@10 and section recall as parts the answer also needed.
 
-The golden set's fingerprint changed four times. The [ingestion run](ingestion/index.md) and the
+The golden set's fingerprint has changed since. The [ingestion run](ingestion/index.md) and the
 [retrieval run](retrieval/index.md) were recorded again after each:
 
 | Change | Fingerprint |
@@ -206,6 +206,7 @@ The golden set's fingerprint changed four times. The [ingestion run](ingestion/i
 | the fixes | `sha256:7dd51c59057c279a` |
 | marking the alternatives | `sha256:a00997851150e3b0` |
 | one heading without its attribute list (#594) | `sha256:100484c7ccdb1b89` |
+| 180 questions added for the held-out part (#954) | `sha256:b035b4f6c1fa60bc` |
 
 Since #571 the chunker cuts a heading's attribute list (`{#config-both}`) out of its heading path,
 so one Pydantic v2.5.3 case now names its section `[Config and model_config both defined]`. The

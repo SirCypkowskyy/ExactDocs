@@ -33,7 +33,7 @@ classifiers = [
 # if it stops doing so.
 ai = [
     "pydantic-ai-slim[openai,anthropic,google]>=2.73.0",
-    "pydantic-ai-harness==0.80.0",
+    "pydantic-ai-harness==0.82.0",
     "pydantic-monty==1.7.0",
     "sqlite-vec==0.1.9",
     "pgvector==0.5.1",
@@ -45,9 +45,9 @@ ai = [
 # a cross-encoder in this process, on CPU, without torch. Imported only once a role names a
 # `local` profile; models load from EXACTDOCS_MODELS_DIR, filled by `exactdocs models pull`.
 local = [
-    # 0.9.1 (2026-10-24, more than 14 days old when taken) allows Pillow 13, which fixes the
-    # CRITICAL/HIGH CVEs of Pillow 12.3 that 0.9.0 (`pillow<13`) held the -local image to (#246).
-    "fastembed==0.9.1",
+    # At least 0.9.1: 0.9.0 (`pillow<13`) held the -local image to the CRITICAL/HIGH CVEs of
+    # Pillow 12.3 (#246). A bump must not change the vectors: users have stored ones.
+    "fastembed==0.10.0",
     "onnxruntime==1.32.0",
 ]
 # Qdrant as the vector backend (#355, EXACTDOCS_VECTOR_BACKEND=qdrant): imported only by
@@ -167,7 +167,7 @@ dependencies = [
     "dbos>=3.3,<4",
     # reStructuredText (Sphinx) articles (#435): parsed, never built; no Sphinx, no network.
     # Exact pin: the converter maps its node classes and directive API.
-    "docutils==0.23",
+    "docutils==0.23.2",
     "fastapi>=0.120",
     # MCP Apps (#115): view_article and view_search return Prefab UI. Exact pin: Prefab is pre-1.0
     # and its renderer and wire format change between minor versions (FastMCP says to pin it).

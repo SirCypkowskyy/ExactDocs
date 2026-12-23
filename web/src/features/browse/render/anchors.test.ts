@@ -28,3 +28,9 @@ describe("a near attribute list", () => {
     5000,
   );
 });
+
+it("keeps suffixes across explicit IDs and repeated headings", () => {
+  const headings = headingAnchors("# A\n# A\n# A-1\n# A\n# B {#a}\n" + "# A\n".repeat(20_000));
+  expect(headings.slice(0, 5).map((h) => h.anchor)).toEqual(["a", "a-1", "a-1-1", "a-2", "a"]);
+  expect(headings.at(-1)?.anchor).toBe("a-20002");
+}, 30_000);

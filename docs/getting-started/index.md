@@ -7,7 +7,8 @@
       Create the admin on the setup page, with `exactdocs admin create`, or over the API.
     - Add a library from a git URL, a ref and the paths to import. The import runs as a background
       job, and no model or API key is needed.
-    - `exactdocs config --client <name>` prints the MCP snippet for your agent.
+    - `exactdocs login <url>`, then `exactdocs config --client <name>`, prints the MCP snippet for
+      your agent.
 
 This page takes you from nothing to an agent that answers from your own docs:
 
@@ -19,6 +20,9 @@ This page takes you from nothing to an agent that answers from your own docs:
 The [next steps](#next-steps) cover the command line, private repositories, declaring libraries in
 a file, keeping branch versions fresh, adding more accounts and signing in through an identity
 provider.
+
+<!-- videos: setup -->
+<!-- videos: end -->
 
 ## Start the server
 
@@ -40,7 +44,7 @@ Then open <http://localhost:3000>.
 What `uvx exactdocs serve` needs:
 
 - `git` on your `PATH`: it refuses to start without it, because imports run `git`.
-- Python 3.14, which `uv` fetches it if it is missing.
+- Python 3.14, which `uv` fetches if it is missing.
 - SQLite 3.35 or newer. uv's Python and the Docker image both have it, and ExactDocs refuses to
   start on an older one.
 
@@ -111,6 +115,9 @@ A fresh instance does nothing but offer its setup: until the first admin account
 
 ## Add your first library
 
+<!-- videos: add-library -->
+<!-- videos: end -->
+
 In the web UI, choose **Add library** and give:
 
 - a git URL
@@ -155,6 +162,9 @@ and only the files that changed are chunked again.
 
 </figure>
 
+<!-- videos: read-search -->
+<!-- videos: end -->
+
 ## From `docker run` to a searchable library, over REST
 
 CI runs this flow on every change
@@ -188,12 +198,14 @@ Step 8: point your agent at `http://localhost:3000/mcp` with the token, as descr
 ## Connect an agent
 
 ```bash
+uvx exactdocs login http://localhost:3000       # once: stores the server's address and a token
 uvx exactdocs config --client claude            # claude, claude-desktop, cursor, vscode, codex
 uvx exactdocs config --client codex --stdio     # local, read-only, no token
 ```
 
-`config` prints a snippet to paste into the client's configuration. [MCP](../mcp/index.md) covers the
-snippet, tokens, stdio and every tool.
+`config` prints a snippet to paste into the client's configuration. Without the login, pass the
+server's address as `--url` or in `EXACTDOCS_URL`; `--stdio` needs none. [MCP](../mcp/index.md)
+covers the snippet, tokens, stdio and every tool.
 
 ## Next steps
 

@@ -110,9 +110,12 @@ describe("tokens", () => {
     expect(config).toHaveTextContent(`${window.location.origin}/mcp`);
     expect(config).toHaveTextContent("Bearer exd_YOUR_TOKEN");
     await userEvent.click(screen.getByRole("button", { name: "Copy config" }));
-    expect(writeText).toHaveBeenCalledWith(
-      expect.stringContaining(`${window.location.origin}/mcp`),
-    );
+    // Claude Code skips a server with a url and no type
+    expect(JSON.parse(writeText.mock.lastCall?.[0]).mcpServers.exactdocs).toEqual({
+      type: "http",
+      url: `${window.location.origin}/mcp`,
+      headers: { Authorization: "Bearer exd_YOUR_TOKEN" },
+    });
     expect(await screen.findByRole("button", { name: "Config copied" })).toBeInTheDocument();
   });
 
@@ -218,6 +221,13 @@ describe("tokens", () => {
     const now = Date.UTC(2026, 10, 4);
     expect(expiresAt("never", now)).toBeUndefined();
     expect(expiresAt("30", now)).toBe("2026-12-04T00:00:00.000Z");
+  });
+
+  it("takes no more characters than the API lets a name have", async () => {
+    stubApi();
+    renderSection();
+    await userEvent.click(await screen.findByRole("button", { name: "New token" }));
+    expect(screen.getByLabelText("Name")).toHaveAttribute("maxlength", "64");
   });
 
   it("asks for a name before calling the API", async () => {
@@ -352,6 +362,16 @@ describe("tokens", () => {
     expect(screen.getByRole("dialog")).toBeInTheDocument();
     release(json({ ...row(1, { name: "laptop" }), token: SECRET }, 201));
     expect(await screen.findByText(SECRET)).toBeInTheDocument();
+  });
+
+  it("returns focus to the button that opened the form", async () => {
+    stubApi();
+    renderSection();
+    const opener = await screen.findByRole("button", { name: "New token" });
+    await userEvent.click(opener);
+    expect(screen.getByLabelText("Name")).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 
   it("closes the form with Cancel and creates nothing", async () => {

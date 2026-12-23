@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from collections.abc import AsyncIterator, Generator, Iterable, Mapping
+from collections.abc import AsyncIterator, Collection, Generator, Iterable, Mapping
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -799,7 +799,11 @@ async def test_recovery_fails_a_running_job_of_an_unknown_kind_whose_release_is_
     recover = RecoverJobsUseCase(jobs=repository, clock=SystemClock(), hooks={}, runner=runner)
 
     assert await repository.claim_next(T0) is None  # b1 holds the library
-    await recover(resuming={"b1"})  # a newer release still runs it: left alone
+
+    async def resuming() -> Collection[str]:
+        return {"b1"}
+
+    await recover(resuming=resuming)  # a newer release still runs it: left alone
     assert await stored(repository, "b1") == ("running", None, False)
     assert await repository.claim_next(T0) is None
 

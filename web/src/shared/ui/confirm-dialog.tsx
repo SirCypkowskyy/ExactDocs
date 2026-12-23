@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
 } from "./alert-dialog";
 import { Button } from "./button";
+import { useReturnFocus } from "./dialog";
 import { FormAlert } from "./form-alert";
 import { messages } from "./messages";
 
@@ -91,10 +92,16 @@ function ConfirmShell({
   const c = useMessages(common);
   const alertId = useId();
   const blocked = !armed || pending;
-  // What had focus when it opened (the button or menu that asked): focus goes back there when it
-  // closes, unless the caller sends it elsewhere. Radix only knows its own Trigger, and a
-  // confirmation is usually opened from state, so without this focus would fall to the page.
-  const opener = useRef<HTMLElement | null>(null);
+  const focus = useReturnFocus({
+    onOpenAutoFocus: (event) => {
+      const target = initialFocus?.();
+      if (target) {
+        event.preventDefault();
+        target.focus();
+      }
+    },
+    onCloseAutoFocus,
+  });
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!blocked) onSubmit();
@@ -111,22 +118,7 @@ function ConfirmShell({
         // Anchored near the top: an error arriving below must not re-centre (move) the panel.
         className="sm:top-[22vh] sm:translate-y-0"
         {...(!body && { "aria-describedby": undefined })}
-        onCloseAutoFocus={(event) => {
-          onCloseAutoFocus?.(event);
-          if (!event.defaultPrevented && opener.current?.isConnected) {
-            event.preventDefault();
-            opener.current.focus();
-          }
-        }}
-        onOpenAutoFocus={(event) => {
-          opener.current =
-            document.activeElement instanceof HTMLElement ? document.activeElement : null;
-          const target = initialFocus?.();
-          if (target) {
-            event.preventDefault();
-            target.focus();
-          }
-        }}
+        {...focus}
       >
         <form onSubmit={submit} noValidate>
           <AlertDialogTitle>{title}</AlertDialogTitle>

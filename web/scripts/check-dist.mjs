@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 const ALLOWED_IN_JS = [
   /^https?:\/\/www\.w3\.org\//,
   /^https:\/\/react\.dev\/errors/,
-  /^https:\/\/github\.com\/(acme\/payments|owner\/repo)/,
+  /^https:\/\/github\.com\/(SirCypkowskyy\/acme-payments|owner\/repo)/,
   /^http:\/\/(localhost|exactdocs\.invalid)/,
   // highlight.js comments, never fetched
   /^https:\/\/github\.com\/highlightjs\/highlight\.js\//,

@@ -5,7 +5,7 @@ import { getJson, type QueryOf } from "@/shared/lib/http";
 import { pageQueryOptions, type ServerSource } from "@/shared/ui/data-table/server-pages";
 import { pageOf } from "@/shared/ui/data-table/table-search";
 import type { LibraryChoices } from "@/shared/ui/library-combobox";
-import { JOBS_TABLE, LIBRARIES_TABLE } from "../constants";
+import { JOBS_IDLE_POLL_MS, JOBS_POLL_MS, JOBS_TABLE, LIBRARIES_TABLE } from "../constants";
 import { type JobsView, jobsFilters, jobsParams } from "../model/jobs-view";
 import type { Job, JobList, LatestJobs, LibrariesResponse, Library } from "../model/library";
 import { type ListView, listFilters, listParams } from "../model/list-view";
@@ -68,7 +68,9 @@ export const librariesPageQueryOptions = (view: ListView) => {
 /**
  * The jobs a view asks for, as a DataTable v2 source: numbered pages by offset, sorted and
  * filtered by the server. The shown page is asked for again every 2 s while one of its jobs
- * is unfinished. `now` anchors a "queued within" preset (see `jobsFilters`).
+ * is unfinished, else every 10 s: an agent, the CLI or the schedule may start one (#1060).
+ * A page that never loaded is not asked for again: its error offers a retry.
+ * `now` anchors a "queued within" preset (see `jobsFilters`).
  */
 export function jobsSource(view: JobsView, now: number = Date.now()): ServerSource<Job> {
   const filters = jobsFilters(view, now);
@@ -79,8 +81,11 @@ export function jobsSource(view: JobsView, now: number = Date.now()): ServerSour
       getJson<JobList>(`/v1/jobs?${jobsParams(filters, limit, cursor, offset)}`, { signal }).then(
         (list) => ({ rows: list.jobs, total: list.total, nextCursor: list.next_cursor }),
       ),
-    refetchInterval: (page) =>
-      page?.rows.some((j) => j.state === "queued" || j.state === "running") ? 2000 : false,
+    refetchInterval: (page) => {
+      if (!page) return false;
+      const live = page.rows.some((j) => j.state === "queued" || j.state === "running");
+      return live ? JOBS_POLL_MS : JOBS_IDLE_POLL_MS;
+    },
   };
 }
 
@@ -98,7 +103,7 @@ export const latestJobsQueryOptions = () =>
     select: (data) => data.jobs,
     refetchInterval: (query) =>
       query.state.data?.jobs.some((j) => j.state === "queued" || j.state === "running")
-        ? 2000
+        ? JOBS_POLL_MS
         : false,
   });
 

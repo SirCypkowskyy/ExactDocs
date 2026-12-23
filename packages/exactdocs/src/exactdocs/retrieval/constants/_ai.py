@@ -124,7 +124,7 @@ LOCAL_QUERY_INSTRUCTIONS: Final[Mapping[str, str]] = MappingProxyType(
     }
 )
 """What a local embedding model's card puts in front of a query, by ``models.model_key``
-(#745). fastembed 0.9.1's ``query_embed`` adds none for these models, and their cards put nothing
+(#745). fastembed 0.10.0's ``query_embed`` adds none for these models, and their cards put nothing
 in front of a passage, so chunks are embedded as before. Models whose cards prefix passages too
 (e5, nomic) are left out: their chunks would need embedding again."""
 LOCAL_RERANK_TIMEOUT: Final[float] = 5.0

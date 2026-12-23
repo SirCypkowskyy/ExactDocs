@@ -41,3 +41,8 @@ e2e/test-results/
 e2e/shots/
 e2e/node_modules/
 !packages/exactdocs/tests/fixtures/**/build/
+
+# Walkthrough videos (videos/): the recordings, the voice files and the rendered videos
+videos/node_modules/
+videos/out/
+videos/public/

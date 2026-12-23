@@ -241,6 +241,8 @@ describe("search playground", () => {
     await user.type(await screen.findByLabelText("Query"), "retry");
     await user.click(screen.getByLabelText("Compare two modes side by side"));
     await user.selectOptions(screen.getByLabelText("Mode"), "vector");
+    expect(screen.getByLabelText("Mode")).toHaveAccessibleDescription(/Never a default/);
+    expect(screen.getByLabelText("Compare with")).toHaveAccessibleDescription(/off by default/);
     await user.click(screen.getByRole("button", { name: "Search" }));
 
     expect(

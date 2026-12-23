@@ -16,7 +16,7 @@
 |---|---|
 | Report | `packages/exactdocs/evals/results/retrieval-grid-defaults.json` |
 | Recorded | 29 November 2026, for #656 and #684 |
-| Golden set | `sha256:100484c7ccdb1b89`, the same as the [retrieval results](index.md) |
+| Golden set | `sha256:100484c7ccdb1b89`, the same as the retrieval run of 26 and 27 November 2026 |
 | Machine | Apple M1 Pro (10 CPUs), macOS, on CPU, with no provider |
 | Commands | below |
 
