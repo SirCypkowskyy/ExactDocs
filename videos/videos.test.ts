@@ -210,7 +210,7 @@ test("a video is on its page and in the README once it has a YouTube ID", () => 
   const page = "a\n<!-- videos: demo -->\n<!-- videos: end -->\nb";
   assert.equal(linked(page, [VIDEO]), page);
   const ready = linked(page, [{ ...VIDEO, youtube: "abc" }]);
-  assert.match(ready, /youtube-nocookie\.com\/embed\/abc" title="Video: Demo" loading="lazy"/);
+  assert.match(ready, /!\[type:video\]\(\S+\/embed\/abc\)\{ title="Video: Demo" loading=lazy \}/);
   assert.equal(linked(ready, [{ ...VIDEO, youtube: "abc" }]), ready);
   assert.equal(linked(ready, [VIDEO]), page);
   const readme = linked(page.replace("demo", "all"), [{ ...VIDEO, youtube: "abc" }, VIDEO]);

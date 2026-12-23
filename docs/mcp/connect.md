@@ -15,9 +15,7 @@
 
 <!-- videos: connect-agent -->
 
-<div class="xd-video">
-<iframe src="https://www.youtube-nocookie.com/embed/3rRsQZU1IsM" title="Video: Connecting an agent" loading="lazy" allowfullscreen></iframe>
-</div>
+![type:video](https://www.youtube-nocookie.com/embed/3rRsQZU1IsM){ title="Video: Connecting an agent" loading=lazy }
 
 [Watch "Connecting an agent" on YouTube](https://www.youtube.com/watch?v=3rRsQZU1IsM). The voice is AI-generated.
 

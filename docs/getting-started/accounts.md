@@ -15,9 +15,7 @@
 
 <!-- videos: team -->
 
-<div class="xd-video">
-<iframe src="https://www.youtube-nocookie.com/embed/52crGquuDo8" title="Video: Running it for a team" loading="lazy" allowfullscreen></iframe>
-</div>
+![type:video](https://www.youtube-nocookie.com/embed/52crGquuDo8){ title="Video: Running it for a team" loading=lazy }
 
 [Watch "Running it for a team" on YouTube](https://www.youtube.com/watch?v=52crGquuDo8). The voice is AI-generated.
 
