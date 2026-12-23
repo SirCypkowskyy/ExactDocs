@@ -77,6 +77,18 @@ def escape(text: str) -> str:
     return _UNDERSCORE_EDGE.sub(r"\\_", text)
 
 
+def link_target(uri: str) -> str:
+    """Write a link target Markdown reads whole.
+
+    Args:
+        uri: The target.
+
+    Returns:
+        It, in angle brackets when it has spaces, parentheses or angle brackets.
+    """
+    return f"<{uri}>" if re.search(r"[\s()<>]", uri) else uri
+
+
 def shown_text(markdown: str) -> str:
     """The text a heading shows, read back with the chunker's parser (for its anchor).
 
