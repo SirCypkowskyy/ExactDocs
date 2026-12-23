@@ -65,7 +65,6 @@ interface ConfirmProps {
 function ReprocessConfirm({ change, afterFailure, refs, ...p }: ConfirmProps) {
   const language = useLanguage();
   const words = reprocessWarning(change, refs, afterFailure, language);
-  const shared = sharedMessages[language];
   return (
     <ConfirmDialog
       {...p}
@@ -74,7 +73,6 @@ function ReprocessConfirm({ change, afterFailure, refs, ...p }: ConfirmProps) {
       title={words.title}
       description={<span className="text-foreground [overflow-wrap:anywhere]">{words.what}</span>}
       confirmLabel={words.confirm}
-      pendingLabel={shared.saving}
     >
       <p className="mt-1.5">{words.safe}</p>
     </ConfirmDialog>
@@ -102,7 +100,7 @@ function SaveRow({ ref, blocked, busy, hint }: SaveRowProps) {
         aria-describedby="paths-save-hint"
         className="min-w-32 aria-disabled:cursor-default"
       >
-        {!busy && <Save aria-hidden="true" data-icon-motion="pop" />}
+        <Save aria-hidden="true" data-icon-motion="pop" />
         {busy ? shared.saving : t.save}
       </Button>
       <p id="paths-save-hint" className="text-body text-muted-foreground">

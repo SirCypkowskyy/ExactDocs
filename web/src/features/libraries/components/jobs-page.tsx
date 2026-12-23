@@ -1,7 +1,6 @@
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Activity, ArrowRight, Ban, Copy, ListFilter } from "lucide-react";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
 import { STATE_LOOKS } from "@/shared/config/data-table";
 import { formatDuration } from "@/shared/lib/format";
 import { useLanguage, useMessages } from "@/shared/lib/i18n";
@@ -28,6 +27,7 @@ import {
 } from "@/shared/ui/data-table/use-data-table";
 import { LibraryCombobox } from "@/shared/ui/library-combobox";
 import { Page, PageHeader } from "@/shared/ui/page";
+import { copyText } from "@/shared/ui/states/copy-text";
 import { Tooltip } from "@/shared/ui/tooltip";
 import { jobsSource, pickerLibrariesQueryOptions } from "../api/libraries-query";
 import { JOB_KINDS, JOB_ORIGINS, JOB_STATES, JOBS_TABLE, QUEUED_WITHIN } from "../constants";
@@ -310,10 +310,7 @@ export function JobsPage() {
         icon: Copy,
         motion: "pop",
         onSelect: () => {
-          void navigator.clipboard?.writeText(job.id).then(
-            () => toast.success(t.actions.copied),
-            () => {},
-          );
+          void copyText(job.id, t.actions.copied);
         },
       },
       ...(job.cancellable && live(job) && !job.cancelled_at

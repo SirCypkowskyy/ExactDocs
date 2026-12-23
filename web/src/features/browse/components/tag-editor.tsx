@@ -167,7 +167,7 @@ function AddTagForm({
         className="h-11 min-w-0 flex-1 text-body lg:h-8"
       />
       <Button type="submit" size="sm" pending={busy}>
-        {!busy && <Plus aria-hidden="true" data-icon-motion="turn" />}
+        <Plus aria-hidden="true" data-icon-motion="turn" />
         {t.add}
       </Button>
       <button type="button" onClick={onClose} className={quiet}>

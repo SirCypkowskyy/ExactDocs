@@ -444,11 +444,14 @@ describe("DataTable v2's states", () => {
     expect(screen.queryByRole("navigation", { name: "Pagination" })).not.toBeInTheDocument();
   });
 
-  it("offers Clear filters when the filters match nothing", async () => {
-    const history = renderAt("/things?q=nothing%20like%20this", () => (
+  it("names the search and the filters that match nothing, and clears them", async () => {
+    const history = renderAt("/things?q=nothing%20like%20this&state=failed", () => (
       <ClientThings query={ready(THINGS)} />
     ));
     expect(await screen.findByText("Nothing matches")).toBeInTheDocument();
+    expect(
+      screen.getByText("Search: “nothing like this”. Filters: State: failed."),
+    ).toBeInTheDocument();
 
     await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
 

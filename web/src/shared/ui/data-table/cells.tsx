@@ -16,6 +16,7 @@ import { messages } from "../messages";
 import { Meter } from "../meter";
 import { Popover, PopoverContent, PopoverTrigger } from "../popover";
 import { Commit, VersionStation } from "../route";
+import { copyText } from "../states/copy-text";
 import { Tooltip } from "../tooltip";
 
 /*
@@ -259,9 +260,7 @@ export function MonoCopy({
         size="icon-sm"
         done={done}
         className="-my-2 text-muted-foreground"
-        onClick={() => {
-          void navigator.clipboard?.writeText(value).then(flash, () => {});
-        }}
+        onClick={() => void copyText(value).then((copied) => copied && flash())}
       >
         <Copy aria-hidden="true" data-icon-motion="pop" />
       </IconButton>

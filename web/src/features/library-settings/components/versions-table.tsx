@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ArrowRight, Copy, GitBranch, Pin, Trash2 } from "lucide-react";
 import { useMemo } from "react";
-import { toast } from "sonner";
 import { useMessages } from "@/shared/lib/i18n";
 import { useNow } from "@/shared/lib/use-now";
 import { Badge } from "@/shared/ui/badge";
@@ -14,6 +13,7 @@ import type { RowAction } from "@/shared/ui/data-table/row-actions";
 import { DataTableToolbar } from "@/shared/ui/data-table/toolbar";
 import { type TableFilter, useDataTable } from "@/shared/ui/data-table/use-data-table";
 import { VersionStation } from "@/shared/ui/route";
+import { copyText } from "@/shared/ui/states/copy-text";
 import { libraryRetrievalQueryOptions } from "../api/retrieval";
 import { versionsSource } from "../api/settings";
 import { IMPORTED_WITHIN, REF_KINDS, VERSION_ORIGINS, VERSIONS_TABLE } from "../constants";
@@ -204,10 +204,7 @@ export function VersionsTable({ owner, repo, pinned, onRemove }: Props) {
       icon: Copy,
       motion: "pop",
       onSelect: () => {
-        void navigator.clipboard?.writeText(v.commit_sha).then(
-          () => toast.success(t.actions.copied),
-          () => {},
-        );
+        void copyText(v.commit_sha, t.actions.copied);
       },
     },
     {

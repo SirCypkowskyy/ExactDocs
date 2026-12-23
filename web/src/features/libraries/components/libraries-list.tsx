@@ -1,7 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
 import { Copy, LibraryBig } from "lucide-react";
 import { useId } from "react";
-import { toast } from "sonner";
 import { codeWell } from "@/shared/config/recipes";
 import { common, useMessages } from "@/shared/lib/i18n";
 import { useFlash } from "@/shared/lib/use-flash";
@@ -9,6 +8,7 @@ import { cn } from "@/shared/lib/utils";
 import { IconButton } from "@/shared/ui/button";
 import { EmptyState } from "@/shared/ui/page";
 import { SelectField } from "@/shared/ui/select-field";
+import { copyText } from "@/shared/ui/states/copy-text";
 import { ADD_COMMAND, LIBRARY_SORTS } from "../constants";
 import { listMessages } from "../messages/list";
 import type { ListView } from "../model/list-view";
@@ -66,10 +66,7 @@ export function FirstRun() {
   const c = useMessages(common);
   const [copied, flash] = useFlash(2000);
   const copy = () => {
-    void navigator.clipboard?.writeText(ADD_COMMAND).then(() => {
-      flash();
-      toast.success(t.commandCopied);
-    });
+    void copyText(ADD_COMMAND, t.commandCopied).then((copied) => copied && flash());
   };
   return (
     <EmptyState

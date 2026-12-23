@@ -201,12 +201,19 @@ export function EmptyState({
           {icon}
         </div>
       )}
-      <div>
-        <Heading className={headingLevel ? "text-section font-semibold" : "text-body font-medium"}>
+      <div className="min-w-0 max-w-full">
+        <Heading
+          className={cn(
+            "[overflow-wrap:anywhere]",
+            headingLevel ? "text-section font-semibold" : "text-body font-medium",
+          )}
+        >
           {title}
         </Heading>
         {children && (
-          <div className="mt-1 max-w-[60ch] text-body text-muted-foreground">{children}</div>
+          <div className="mt-1 max-w-[60ch] text-body text-muted-foreground [overflow-wrap:anywhere]">
+            {children}
+          </div>
         )}
       </div>
       {action}

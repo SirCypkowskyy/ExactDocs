@@ -545,7 +545,7 @@ and the lamp on the one lit thing.
 
 | Component | Where | Notes |
 |---|---|---|
-| `Button` | `ui/button.tsx` | `default` (the one primary), `outline` (secondary), `ghost` (toolbar), `destructive` (outlined), `destructive-solid` (only inside a confirmation), `band` (the band's icon controls). Sizes `default`, `sm`, `icon`, `icon-sm`. `pending` keeps the label and adds the spinner; `done` cross-fades the label to a check for a moment. |
+| `Button` | `ui/button.tsx` | `default` (the one primary), `outline` (secondary), `ghost` (toolbar), `destructive` (outlined), `destructive-solid` (only inside a confirmation), `band` (the band's icon controls). Sizes `default`, `sm`, `icon`, `icon-sm`. `pending` marks it busy at once and, after half a second, covers the label with the spinner; the label and icon keep their place, so the width never changes: do not swap them while pending. `done` cross-fades the label to a check for a moment. |
 | `IconButton` | `ui/button.tsx` | A button that shows only an icon. `label` is required and is both its accessible name and its tooltip; `shortcut` adds a key hint; `motion` puts an icon reaction on the icon. Variants `ghost` (default), `outline`, `destructive`, `band`; sizes `icon` (36px with a mouse) and `icon-sm` (32px, dense rows). It forwards its ref and props, so it can be a Radix trigger (`<DropdownMenuTrigger asChild>`). |
 | `Input`, `Field`, `TextareaField`, `SelectField` | `ui/` | Label above (14 / 500), help text below in `text-small`, errors announced. Built on the `control` recipe. |
 | `trigger` recipe | `recipes.ts` | A button that opens a picker (versions, files). |
@@ -575,6 +575,7 @@ and the lamp on the one lit thing.
 | `Table` and its parts | `ui/table.tsx` | The shadcn table primitives on the tokens: headers `text-small` muted, rows on `rule` hairlines, figures tabular (`.num`, which DataTable's end-aligned cells get; not the whole table, as tabular figures widen this face's comma and full stop). `TableRowHeader` is a body cell that names its row (`<th scope="row">`), set like any cell. |
 | `DataTable` (v2) | `ui/data-table/` | Every list with many rows (Data tables below): `useDataTable`, `DataTable`, `DataTableToolbar`, `DataTablePagination`, row actions and the cell kit. `ui/data-table.tsx` is v1 ("Load more"), kept until the last page moves. |
 | `Skeleton` | `ui/skeleton.tsx` | A flat bar at the size of the value it stands for; no pulse. |
+| `RetryButton`, `FieldError`, `failureReason`, `copyText` | `ui/states/` | The parts every failure is made of. `RetryButton` takes the query's `refetch` and is busy until it answers. `failureReason` says why a request failed: no answer, the API's own refusal, the server's error, or a bug in the page. `copyText` copies over plain HTTP too and says so when it cannot. |
 | `Dialog`, `Sheet` | `ui/` | shadcn on these tokens. A dialog only for confirmations (as an `AlertDialog`), for showing a secret once, and for a page's Help tour. |
 | `PageHelp`, `HelpTopic` | `ui/page-help.tsx` | A page's Help tour (Help tours below). `PageHeader help={topic}` adds the Help button after the actions. |
 | `Toaster` / `toast` | `ui/sonner.tsx` | Mounted once in `__root`, bottom right, on `popover` with a hairline. |
@@ -583,8 +584,8 @@ and the lamp on the one lit thing.
 - **Shape:** gently rounded (6px), 14px / 500 label, 16px side padding (12px small), 16px icons.
 - **Primary:** anthracite ground with white text (cream ground, anthracite text in dark); one per screen.
 - **Hover / Focus / Press:** hover takes the primary to 88% or fills `accent` (outline, ghost);
-  focus is a 2px `ring` with a 2px offset; press scales to 0.97; `pending` keeps the label, adds a
-  spinner and sets `aria-busy`.
+  focus is a 2px `ring` with a 2px offset; press scales to 0.97; `pending` sets `aria-busy` and,
+  after 500ms, puts a spinner over the label without changing the width.
 - **Outline / Ghost / Destructive:** outline is a white button with a control border; ghost has no
   border; destructive is outlined in 40% destructive and fills `destructive-soft` on hover.
 
@@ -592,7 +593,8 @@ and the lamp on the one lit thing.
 - **Style:** white on the sheet, 1px control border, 6px radius, 14px text (16px on touch so mobile
   browsers do not zoom).
 - **Focus:** the border becomes `ring` with a soft 3px ring at 25%.
-- **Error / Disabled:** `destructive` border with a 20% ring; disabled sits on `muted` with muted text.
+- **Error / Disabled:** `destructive` border with a 20% ring, and under the field an icon with a
+  sentence (`FieldError`), never colour alone; disabled sits on `muted` with muted text.
 
 ### Pills and chips
 - **Style:** 20px high, full radius, 12px / 500, `-soft` ground with `-ink` text. The route tone is
@@ -863,11 +865,17 @@ at a time on a dimmed page, with a card saying what that part is for.
 - **Loading:** `Skeleton` bars at the size of the value, in the final layout, no pulse. A cold load
   waits 150ms before showing anything (`pending-in`). Every route with a loader has a
   `pendingComponent` that draws the page's skeleton in its final layout; tables draw skeleton rows.
+- **Spinners:** only where no layout can stand in (a button, a tree row), through
+  `useDelayedLoading`: after 500ms, then for at least 200ms.
+- **Refreshing:** what has loaded stays on screen, also when a refresh fails: test
+  `isLoadingError`, not `isError`.
 - **Results:** a toast for an outcome that happened off-screen or after a dialog closed; an inline
   status line when it belongs to a field or row.
 - **Errors:** inside the block that failed, one sentence on what failed and how to recover, and a
-  Retry. `FormAlert` for forms, `StatusScreen` for a whole page.
-- **Empty:** `EmptyState` keeps the block's frame and says what to do next, with the action.
+  Retry (`RetryButton`, `failureReason`). `FormAlert` for forms, `StatusScreen` for a whole page.
+  A dialog whose form is being saved stays open (`useDialogBusy`).
+- **Empty:** `EmptyState` keeps the block's frame and says what to do next, with the action. A list
+  that matches nothing names the search and filters and clears them in one click.
 
 ### Named Rules
 **Confirm with AlertDialog.** Every confirmation is an AlertDialog (`ConfirmDialog` or

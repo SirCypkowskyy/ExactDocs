@@ -1,11 +1,13 @@
-import { CircleAlert, Inbox, type LucideIcon, RefreshCw, SearchX, X } from "lucide-react";
+import { CircleAlert, Inbox, type LucideIcon, SearchX, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { SKELETON_SHAPES } from "@/shared/config/data-table";
-import { common, useMessages } from "@/shared/lib/i18n";
+import { useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "../button";
 import { messages } from "../messages";
 import { Skeleton } from "../skeleton";
+import { stateMessages } from "../states/messages";
+import { RetryButton } from "../states/retry-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../table";
 import type { SkeletonShape } from "./columns";
 
@@ -76,10 +78,12 @@ export function TableMessage({
       )}
     >
       <Icon aria-hidden="true" className="size-8 text-muted-foreground" strokeWidth={1.5} />
-      <div>
-        <p className="text-body font-medium">{title}</p>
+      <div className="min-w-0 max-w-full">
+        <p className="text-body font-medium [overflow-wrap:anywhere]">{title}</p>
         {children && (
-          <div className="mt-1 max-w-[60ch] text-body text-muted-foreground">{children}</div>
+          <div className="mt-1 max-w-[60ch] text-body text-muted-foreground [overflow-wrap:anywhere]">
+            {children}
+          </div>
         )}
       </div>
       {action}
@@ -111,13 +115,20 @@ export function TableEmpty({
 export function TableNoMatch({
   title,
   children,
+  q,
+  filters,
   onClear,
 }: {
   title?: ReactNode;
   children?: ReactNode;
+  /** The text in the search box. */
+  q: string | undefined;
+  /** The other filters in words ("State: Failed"). */
+  filters: readonly string[];
   onClear: () => void;
 }) {
   const t = useMessages(messages).dataTable;
+  const s = useMessages(stateMessages);
   return (
     <TableMessage
       icon={SearchX}
@@ -129,7 +140,12 @@ export function TableNoMatch({
         </Button>
       }
     >
-      {children ?? t.noMatch}
+      <p>{children ?? t.noMatch}</p>
+      <p className="mt-1">
+        {[q && s.searchedFor(q), filters.length > 0 && s.filteredBy(filters.join("; "))]
+          .filter(Boolean)
+          .join(" ")}
+      </p>
     </TableMessage>
   );
 }
@@ -144,22 +160,16 @@ export function TableError({
   retryLabel,
 }: {
   message?: ReactNode;
-  onRetry: () => void;
+  onRetry: () => unknown;
   retryLabel?: ReactNode;
 }) {
   const t = useMessages(messages).dataTable;
-  const c = useMessages(common);
   return (
     <TableMessage
       role="alert"
       icon={CircleAlert}
       title={message ?? t.loadFailed}
-      action={
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          <RefreshCw aria-hidden="true" data-icon-motion="refresh" />
-          {retryLabel ?? c.retry}
-        </Button>
-      }
+      action={<RetryButton onRetry={onRetry}>{retryLabel}</RetryButton>}
     />
   );
 }

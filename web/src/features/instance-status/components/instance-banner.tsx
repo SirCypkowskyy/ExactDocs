@@ -9,6 +9,7 @@ import { useNow } from "@/shared/lib/use-now";
 import { cn } from "@/shared/lib/utils";
 import { IconButton } from "@/shared/ui/button";
 import { guideUrl } from "@/shared/ui/page-help";
+import { copyText } from "@/shared/ui/states/copy-text";
 import {
   aiUsageQueryOptions,
   healthQueryOptions,
@@ -51,10 +52,7 @@ function NoticeAction({ notice }: { notice: Notice }) {
   }
   if (notice.kind === "reindex") {
     // The fix happens on the server: the action hands over the command.
-    const copy = () => {
-      // A refused clipboard changes nothing: the command is in the sentence to copy by hand.
-      navigator.clipboard?.writeText(REINDEX).then(flash, () => {});
-    };
+    const copy = () => void copyText(REINDEX).then((ok) => ok && flash());
     return (
       <button type="button" onClick={copy} className={cn(bannerAction, "cursor-pointer")}>
         {copied ? c.copied : t.reindex.action}

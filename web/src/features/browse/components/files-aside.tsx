@@ -132,6 +132,8 @@ export function FilesAside({
             facets={counted.data?.tags ?? []}
             value={tagsParam}
             loading={counted.isPending}
+            failed={counted.isLoadingError}
+            onRetry={counted.refetch}
             truncated={counted.data?.truncated ?? false}
             onChange={setTags}
           />

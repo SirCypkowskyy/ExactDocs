@@ -96,7 +96,6 @@ export function DangerSection({
         phrase={library.id}
         initialFocus="phrase"
         confirmLabel={t.danger.confirm}
-        pendingLabel={t.confirm.removing}
         pending={remove.isPending}
         error={problem?.message}
         errorTone={problem?.tone}

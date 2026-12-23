@@ -3,7 +3,13 @@ import { type FormEvent, useState } from "react";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { ruleText } from "@/shared/lib/role-rules";
 import { Button } from "@/shared/ui/button";
-import { DialogContent, DialogDescription, DialogRoot, DialogTitle } from "@/shared/ui/dialog";
+import {
+  DialogContent,
+  DialogDescription,
+  DialogRoot,
+  DialogTitle,
+  useDialogBusy,
+} from "@/shared/ui/dialog";
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { LibraryCombobox } from "@/shared/ui/library-combobox";
@@ -64,6 +70,7 @@ function Body({
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState<{ error: unknown }>();
   const [pending, setPending] = useState(false);
+  useDialogBusy(pending);
   const scoped = isLibraryGrant(grant) && chosen;
 
   async function submit(event: FormEvent<HTMLFormElement>) {

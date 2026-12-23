@@ -2,6 +2,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { Check } from "lucide-react";
 import type * as React from "react";
 import { cloneElement, isValidElement } from "react";
+import { useDelayedLoading } from "@/shared/lib/async/use-delayed-loading";
 import { cn } from "@/shared/lib/utils";
 import { Spinner } from "./spinner";
 import { Tooltip } from "./tooltip";
@@ -59,8 +60,9 @@ type ButtonProps = React.ComponentProps<"button"> &
   };
 
 /**
- * `pending` keeps the label (so the button does not change width), shows a spinner in place of
- * the leading icon and marks the button busy; clicks still arrive, so the handler must ignore them.
+ * `pending` marks the button busy at once; clicks still arrive, so the handler must ignore them.
+ * After half a second (useDelayedLoading) a spinner covers the label, which keeps its place and its
+ * accessible name, so the width never changes. Keep the same label and icon while pending.
  */
 function Button({
   className,
@@ -72,38 +74,42 @@ function Button({
   children,
   ...props
 }: ButtonProps) {
-  const label = (
-    <>
-      {pending && <Spinner />}
-      {children}
-    </>
-  );
+  const spinning = useDelayedLoading(pending);
+  const checked = done && !pending && !spinning;
   return (
     <button
       type={type}
-      className={cn(buttonVariants({ variant, size }), className)}
+      className={cn(buttonVariants({ variant, size }), spinning && "relative", className)}
       {...(pending && { "aria-busy": true, "aria-disabled": true })}
-      {...(done !== undefined && { "data-done": done && !pending ? "" : undefined })}
+      {...(done !== undefined && { "data-done": checked ? "" : undefined })}
       {...props}
     >
-      {done === undefined ? (
-        label
-      ) : (
-        <span className="grid place-items-center">
-          <span
-            className={cn(
-              "col-start-1 row-start-1 inline-flex items-center gap-2 transition-opacity duration-(--dur-fast) ease-(--ease-out)",
-              done && !pending && "opacity-0",
+      {/* No box of its own, so the label lays out as the button's children; only its ink goes. */}
+      <span className={cn("contents", spinning && "text-transparent")}>
+        {done === undefined ? (
+          children
+        ) : (
+          <span className="grid place-items-center">
+            <span
+              className={cn(
+                "col-start-1 row-start-1 inline-flex items-center gap-2 transition-opacity duration-(--dur-fast) ease-(--ease-out)",
+                checked && "opacity-0",
+              )}
+            >
+              {children}
+            </span>
+            {checked && (
+              // Mounted when it turns on, so it draws itself in once (icon-motion.css, `draw`).
+              <Check
+                aria-hidden="true"
+                data-icon-motion="draw"
+                className="col-start-1 row-start-1"
+              />
             )}
-          >
-            {label}
           </span>
-          {done && !pending && (
-            // Mounted when it turns on, so it draws itself in once (icon-motion.css, `draw`).
-            <Check aria-hidden="true" data-icon-motion="draw" className="col-start-1 row-start-1" />
-          )}
-        </span>
-      )}
+        )}
+      </span>
+      {spinning && <Spinner className="absolute inset-0 m-auto" />}
     </button>
   );
 }
@@ -141,8 +147,8 @@ export type IconMotion =
 
 /**
  * A button that shows only an icon (DESIGN.md, Buttons): the label is required and is both its
- * accessible name and its tooltip, so the two never say different things. `pending` swaps the
- * icon for the spinner; `done` swaps it for a check that draws in. `motion` puts the icon's
+ * accessible name and its tooltip, so the two never say different things. `pending` puts the
+ * spinner over the icon; `done` swaps it for a check that draws in. `motion` puts the icon's
  * reaction on it (or set `data-icon-motion` on the icon yourself). It forwards every other prop and
  * its ref to the button, so it can be a Radix trigger (`<DropdownMenuTrigger asChild>`).
  */
@@ -168,7 +174,7 @@ function IconButton({
       {...(tooltipSide && { side: tooltipSide })}
     >
       <Button variant={variant} size={size} aria-label={label} pending={pending} {...props}>
-        {pending ? null : icon}
+        {icon}
       </Button>
     </Tooltip>
   );

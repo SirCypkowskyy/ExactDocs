@@ -3,7 +3,13 @@ import { type FormEvent, useState } from "react";
 import { MIN_PASSWORD_LENGTH } from "@/shared/config/identity";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
-import { DialogContent, DialogDescription, DialogRoot, DialogTitle } from "@/shared/ui/dialog";
+import {
+  DialogContent,
+  DialogDescription,
+  DialogRoot,
+  DialogTitle,
+  useDialogBusy,
+} from "@/shared/ui/dialog";
 import { Field } from "@/shared/ui/field";
 import { FormAlert } from "@/shared/ui/form-alert";
 import { SelectField } from "@/shared/ui/select-field";
@@ -38,6 +44,7 @@ function Body({ onDone, onCreated }: { onDone: () => void; onCreated: (name: str
   // The failure itself, so its words follow the language if it changes meanwhile.
   const [failure, setFailure] = useState<{ error: unknown }>();
   const [pending, setPending] = useState(false);
+  useDialogBusy(pending);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

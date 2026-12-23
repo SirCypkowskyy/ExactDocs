@@ -2,6 +2,7 @@ import type * as React from "react";
 import { control } from "@/shared/config/recipes";
 import { cn } from "@/shared/lib/utils";
 import { Input } from "@/shared/ui/input";
+import { FieldError } from "./states/field-error";
 
 interface FieldProps extends Omit<React.ComponentProps<"input">, "id"> {
   id: string;
@@ -37,10 +38,9 @@ export function Field({ id, label, hint, error, alertId, errorAction, ...props }
         </p>
       )}
       {error && (
-        <p className="fade-in text-small font-medium text-destructive">
-          <span id={`${id}-error`}>{error}</span>
-          {errorAction && <> {errorAction}</>}
-        </p>
+        <FieldError id={`${id}-error`} action={errorAction}>
+          {error}
+        </FieldError>
       )}
     </div>
   );
@@ -74,11 +74,7 @@ export function TextareaField({ id, label, hint, error, className, ...props }: T
           {hint}
         </p>
       )}
-      {error && (
-        <p id={`${id}-error`} className="fade-in text-small font-medium text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
     </div>
   );
 }

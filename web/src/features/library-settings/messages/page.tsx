@@ -75,7 +75,6 @@ export const pageMessages = defineMessages(
     confirm: {
       /** `thing`: the version or the library ID, set in mono. */
       title: (thing: ReactNode) => <>Remove {thing}?</>,
-      removing: "Removing",
     },
   },
   {
@@ -148,7 +147,6 @@ export const pageMessages = defineMessages(
     },
     confirm: {
       title: (thing) => <>Usunąć {thing}?</>,
-      removing: "Usuwanie",
     },
   },
 );

@@ -30,7 +30,7 @@ export function FormAlert({ id, message, link, tone = "error" }: FormAlertProps)
               className="mt-0.5 size-4 shrink-0"
             />
           )}
-          <span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">
             {message}
             {link && (
               <>

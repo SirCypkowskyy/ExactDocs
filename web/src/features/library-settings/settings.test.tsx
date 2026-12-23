@@ -841,7 +841,8 @@ describe("removal while a request is in flight", () => {
     const dialog = await screen.findByRole("alertdialog");
     await userEvent.type(within(dialog).getByLabelText(/Type main/), "main");
     await userEvent.click(within(dialog).getByRole("button", { name: "Remove version" }));
-    await within(dialog).findByRole("button", { name: "Removing" });
+    const confirm = within(dialog).getByRole("button", { name: "Remove version" });
+    await waitFor(() => expect(confirm).toHaveAttribute("aria-busy", "true"));
     await userEvent.keyboard("{Escape}");
     await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();

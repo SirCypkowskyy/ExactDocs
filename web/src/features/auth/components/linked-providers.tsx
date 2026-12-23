@@ -194,7 +194,6 @@ function UnlinkDialog({
       title={t.confirmTitle(name)}
       description={t.confirmBody(name)}
       confirmLabel={t.confirm}
-      pendingLabel={t.pending}
       icon={<Unlink aria-hidden="true" data-icon-motion="warn" />}
       pending={remove.isPending}
       error={

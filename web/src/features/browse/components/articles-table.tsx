@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { ArrowRight, ArrowUpRight, Copy, FileText, FolderOpen, Link2 } from "lucide-react";
 import { useId, useMemo } from "react";
-import { toast } from "sonner";
 import { useMessages } from "@/shared/lib/i18n";
 import { tagsQueryOptions } from "@/shared/lib/tags-query";
 import { Bytes, Chips } from "@/shared/ui/data-table/cells";
@@ -17,6 +16,7 @@ import {
   useDataTable,
 } from "@/shared/ui/data-table/use-data-table";
 import { Section } from "@/shared/ui/page";
+import { copyText } from "@/shared/ui/states/copy-text";
 import { articlesSource, type VersionArgs } from "../api/browse-queries";
 import { ARTICLES_TABLE, SHOWN_TAGS } from "../constants";
 import { messages } from "../messages";
@@ -125,15 +125,13 @@ function useTagsFilter(
     const known = (counted.data?.tags ?? []).map((f) => f.tag);
     const seen = new Set(known);
     const values = [...known, ...(picked ?? []).filter((p) => !seen.has(p))];
-    return { id: "tags", title: t.tags, options: values.map((v) => ({ value: v, label: v })) };
-  }, [counted.data, picked, t]);
-}
-
-function copy(text: string, done: string) {
-  void navigator.clipboard?.writeText(text).then(
-    () => toast.success(done),
-    () => {},
-  );
+    return {
+      id: "tags",
+      title: t.tags,
+      options: values.map((v) => ({ value: v, label: v })),
+      ...(counted.isLoadingError && { onRetry: counted.refetch }),
+    };
+  }, [counted.data, counted.isLoadingError, counted.refetch, picked, t]);
 }
 
 export function ArticlesTable({ owner, repo, library, version, search }: Props) {
@@ -185,7 +183,7 @@ export function ArticlesTable({ owner, repo, library, version, search }: Props) 
         label: t.copyPath,
         icon: Copy,
         motion: "pop",
-        onSelect: () => copy(article.path, t.pathCopied),
+        onSelect: () => void copyText(article.path, t.pathCopied),
       },
       {
         id: "copy-link",
@@ -199,7 +197,7 @@ export function ArticlesTable({ owner, repo, library, version, search }: Props) 
             params: { owner, repo },
             search: { version: version.ref, path: article.path },
           });
-          copy(new URL(href, window.location.href).href, t.linkCopied);
+          void copyText(new URL(href, window.location.href).href, t.linkCopied);
         },
       },
       ...(onHost
