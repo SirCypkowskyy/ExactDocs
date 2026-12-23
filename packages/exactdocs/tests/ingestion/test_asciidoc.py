@@ -6,8 +6,8 @@ from textwrap import dedent
 
 import pytest
 
-from exactdocs.ingestion.adapters.driven.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
+from exactdocs.ingestion.adapters.driven.markup.asciidoc import AsciiDocConverter
 from exactdocs.ingestion.constants import (
     ARTICLE_SUFFIXES,
     ASCIIDOC_SUFFIXES,
@@ -822,6 +822,12 @@ def test_text_repeated_from_one_place_stops_at_the_budget(source: str, said: str
 def test_a_cross_reference_past_the_budget_shows_its_id() -> None:
     converted = convert(f"[[s]]\n== {'x' * 5000}\n\n" + "<<s>> " * 1000 + "\n\nsee <<s>>\n")
     assert converted.body.endswith("\n\nsee s\n")
+
+
+def test_an_image_past_the_budget_shows_its_text() -> None:
+    images = "image::a.png[]\n\n" * 1000
+    converted = convert(f":imagesdir: {'x' * 5000}\n\n{images}image::a.png[Diagram]\n")
+    assert converted.body.endswith("\n\nDiagram\n")
 
 
 def test_a_code_language_too_long_to_be_one_is_dropped() -> None:

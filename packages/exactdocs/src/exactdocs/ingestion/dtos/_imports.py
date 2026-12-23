@@ -56,7 +56,7 @@ class AddLibraryCommand(Dto):
     """
     context7_paths: bool | None = Field(default=None)
     """Without paths, take those of the repository's root `context7.json` (null or true); false:
-    no paths mean every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc` file.
+    no paths mean every `.md`/`.mdx`/`.rst`/`.adoc`/`.asciidoc`/`.sgml` file.
     """
 
 

@@ -33,7 +33,7 @@ MAX_ANSWER_PATHS: Final[int] = 300
 """The most characters of a library's paths an answer repeats (#754)."""
 READ_SUFFIXES: Final[str] = (
     ", ".join(s for s in ARTICLE_SUFFIXES if s not in EXPLICIT_SUFFIXES)
-    + f" ({', '.join(EXPLICIT_SUFFIXES)} only when a path names it)"
+    + f" ({' or '.join(EXPLICIT_SUFFIXES)} only when a path names it)"
 )
 """The file types an import reads, as ``import_status`` names them after ``no_articles`` (#754)."""
 HTTPS_PORT: Final[int] = 443

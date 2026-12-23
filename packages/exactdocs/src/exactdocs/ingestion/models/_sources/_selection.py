@@ -183,9 +183,10 @@ def _clean_pattern(raw: str) -> str:
 class PathSelection:
     """Which repository files are articles: ``include`` minus ``exclude``, only articles' suffixes.
 
-    Articles are ``.md``/``.mdx`` (Markdown), ``.rst`` (reStructuredText) and
-    ``.adoc``/``.asciidoc`` (AsciiDoc) files, and ``.txt`` files (read as reStructuredText) that
-    an include pattern naming ``.txt`` selects (#435).
+    Articles are ``.md``/``.mdx`` (Markdown), ``.rst`` (reStructuredText),
+    ``.adoc``/``.asciidoc`` (AsciiDoc) and ``.sgml`` (DocBook XML) files, and ``.txt`` files (read
+    as reStructuredText, #435) and ``.xml`` files (read as DocBook, #753) that an include pattern
+    naming their suffix selects.
     Patterns are repo-relative with ``/`` (an absolute path, ``..`` or a backslash is refused) and
     **case-sensitive**: ``Docs/`` does not match ``docs/``. Only the suffix is
     case-insensitive. ``docs/`` is a folder and all below it, ``docs`` a file or a folder, ``*``
@@ -227,18 +228,19 @@ class PathSelection:
             path: A repository path.
 
         Returns:
-            True for an article file the patterns select (``.txt``: only a pattern naming it).
+            True for an article file the patterns select (``.txt``, ``.xml``: only a pattern
+            naming the suffix).
         """
         lowered = path.lower()
         if not lowered.endswith(ARTICLE_SUFFIXES):
             return False
         if any(_matches(_glob(p), path) for p in self.exclude):
             return False
-        explicit = lowered.endswith(EXPLICIT_SUFFIXES)
+        explicit = next((s for s in EXPLICIT_SUFFIXES if lowered.endswith(s)), "")
         if not self.include:
             return not explicit
-        return any(
-            _matches(_glob(p), path)
-            for p in self.include
-            if not explicit or any(s in p.lower() for s in EXPLICIT_SUFFIXES)
-        )
+        if not explicit:
+            return any(_matches(_glob(p), path) for p in self.include)
+        # a pattern names the suffix when it matches the file but not one ending in anything else
+        other = f"{path[: -len(explicit)]}.{'\0' * (len(explicit) - 1)}"
+        return any(_matches(_glob(p), path) and not _matches(_glob(p), other) for p in self.include)

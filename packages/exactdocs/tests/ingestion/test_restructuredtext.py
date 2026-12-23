@@ -1,5 +1,6 @@
 """reStructuredText (Sphinx) articles: each construct, written as the Markdown the chunker takes."""
 
+import time
 from collections.abc import Mapping
 from pathlib import Path
 from textwrap import dedent
@@ -8,7 +9,7 @@ import pytest
 from markdown_it import MarkdownIt
 
 from exactdocs.ingestion.adapters.driven.markdown_chunker import MarkdownChunker
-from exactdocs.ingestion.adapters.driven.restructuredtext import RestructuredTextConverter
+from exactdocs.ingestion.adapters.driven.markup.restructuredtext import RestructuredTextConverter
 from exactdocs.ingestion.constants import MAX_INCLUDE_DEPTH
 from exactdocs.ingestion.models import (
     ConvertedArticle,
@@ -16,7 +17,7 @@ from exactdocs.ingestion.models import (
     PathSelection,
     converted_article,
     converted_key,
-    is_restructuredtext,
+    needs_conversion,
 )
 
 SPHINX = Path(__file__).parents[1] / "fixtures" / "sphinx-docs"
@@ -608,9 +609,9 @@ def test_rst_files_are_articles_and_txt_only_when_named(
 
 
 def test_restructuredtext_paths() -> None:
-    assert is_restructuredtext("a/b.rst")
-    assert is_restructuredtext("a/B.TXT")
-    assert not is_restructuredtext("a/b.md")
+    assert needs_conversion("a/b.rst")
+    assert needs_conversion("a/B.TXT")
+    assert not needs_conversion("a/b.md")
 
 
 def test_the_key_changes_with_every_input() -> None:
@@ -655,6 +656,23 @@ def test_substitutions_that_multiply_each_other_stop_growing() -> None:
 
 def test_substitutions_naming_each_other_in_a_circle_do_not_hang() -> None:
     assert isinstance(body(".. |a| replace:: |b|\n.. |b| replace:: |a|\n\n|a|\n"), str)
+
+
+def test_a_long_chain_of_substitutions_keeps_the_article() -> None:
+    source = "".join(f".. |s{n}| replace:: |s{n + 1}|\n" for n in range(2000))
+    converted = convert(source + ".. |s2000| replace:: end\n\nTitle\n=====\n\nsee |s0|\n")
+    assert converted.body.startswith("# Title\n")
+    assert "substitutions past" in converted.problems[0]
+
+
+def test_substitutions_repeated_inside_each_other_are_counted_once() -> None:
+    inside = ".. |b| replace:: x\n.. |a| replace:: " + "|b| " * 500 + "\n"
+    source = inside + ".. |root| replace:: " + "|a| " * 500 + "\n\n|root|\n"
+    started = time.process_time()
+    converted = convert(source)
+
+    assert time.process_time() - started < 10  # this 4 kB file took 15 s
+    assert "substitutions past" in converted.problems[0]
 
 
 def test_superscripts_keep_their_meaning() -> None:

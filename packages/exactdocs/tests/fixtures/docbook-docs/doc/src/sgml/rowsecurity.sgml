@@ -1,0 +1,65 @@
+<!-- doc/src/sgml/rowsecurity.sgml -->
+
+<chapter id="rowsecurity">
+ <title>Row Guards</title>
+
+ <indexterm zone="rowsecurity">
+  <primary>row guard</primary>
+ </indexterm>
+
+ <para>
+  A <firstterm>row guard</firstterm> limits which rows a role sees&mdash;per
+  table, per command. Guards are created with <xref linkend="sql-createrule"/>
+  and described in <xref linkend="rowsecurity-enabling"/>.
+ </para>
+
+ <sect1 id="rowsecurity-enabling">
+  <title>Enabling Row Guards</title>
+
+  <para>
+   Turn guards on for a table with <command>ALTER TABLE ... ENABLE ROW GUARDS</command>.
+   Until then the <literal>guard_mode</literal> setting has no effect:
+<programlisting>
+ALTER TABLE accounts ENABLE ROW GUARDS;
+SELECT * FROM accounts WHERE owner = current_user &amp;&amp; balance &gt; 0;
+</programlisting>
+  </para>
+
+  <note>
+   <para>
+    Superusers and table owners bypass row guards unless the
+    <varname>guard_owners</varname> setting is on.
+   </para>
+  </note>
+
+  <sect2 id="rowsecurity-modes">
+   <title>Guard Modes</title>
+
+   <table id="rowsecurity-modes-table">
+    <title>Guard Modes and Their Effect</title>
+    <tgroup cols="2">
+     <thead>
+      <row>
+       <entry>Mode</entry>
+       <entry>Effect</entry>
+      </row>
+     </thead>
+     <tbody>
+      <row>
+       <entry><literal>strict</literal></entry>
+       <entry>Rows no guard allows are hidden.</entry>
+      </row>
+      <row>
+       <entry><literal>audit</literal></entry>
+       <entry>Rows are shown and every access is logged.</entry>
+      </row>
+     </tbody>
+    </tgroup>
+   </table>
+
+   <para>
+    Version &acmeversion; added the <literal>audit</literal> mode.
+   </para>
+  </sect2>
+ </sect1>
+</chapter>

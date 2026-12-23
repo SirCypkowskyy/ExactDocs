@@ -7,9 +7,10 @@ MARKDOWN_SUFFIXES: Final[tuple[str, ...]] = (".md", ".mdx")
 """File suffixes of Markdown articles."""
 RESTRUCTUREDTEXT_SUFFIXES: Final[tuple[str, ...]] = (".rst", ".txt")
 """File suffixes of reStructuredText articles (a ``.txt`` file only when a path names it)."""
-EXPLICIT_SUFFIXES: Final[tuple[str, ...]] = (".txt",)
+EXPLICIT_SUFFIXES: Final[tuple[str, ...]] = (".txt", ".xml")
 """Suffixes that make a file an article only when an include pattern names the suffix
-(``doc/**/*.txt``, ``doc/index.txt``): a folder pattern alone does not take them."""
+(``doc/**/*.txt``, ``doc/index.txt``, ``doc/**/*.xml``): a folder pattern alone does not take them.
+``.txt`` is read as reStructuredText, ``.xml`` as DocBook (and skipped when it is none)."""
 MAX_INCLUDES: Final[int] = 64
 """Files one reStructuredText article may include (``include``, ``literalinclude``), its source
 root's ``conf.py`` counted; more are left out with a problem."""
@@ -20,13 +21,13 @@ _MAX_FRAGMENT_DEPTH: Final[int] = 8
 _MAX_REPEATED: Final[int] = 2 * 2**20
 """How many characters one article may get from text it defines once and uses again (a title, a
 URL, a substitution, an attribute); past that the references stay as written."""
-_SUBSTITUTION_COST: Final[int] = 64
+_SUBSTITUTION_COST: Final[int] = 256
 """What a substitution costs on top of its text: each use copies document nodes, however short."""
 _MAX_SOURCE_ROOT_DEPTH: Final[int] = 16
 """Folders above an article looked in for the Sphinx ``conf.py`` that marks its source root."""
 MAX_MARKUP_REASON: Final[int] = 500
 """Longest text of an article's markup problem, in characters."""
-_CONVERTER_VERSION: Final[int] = 2
+_CONVERTER_VERSION: Final[int] = 3
 """Bump on any change to how reStructuredText is written as Markdown: it is part of a converted
 article's key, so every such article is converted and chunked again at its next import."""
 _CONF: Final[str] = "conf.py"

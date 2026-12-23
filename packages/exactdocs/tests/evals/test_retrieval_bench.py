@@ -12,7 +12,7 @@ from typing import Literal
 import pytest
 from pydantic_evals import Case
 
-from exactdocs.bootstrap.settings import AiSettings, ProviderSettings
+from exactdocs.bootstrap.settings import AiSettings, ProviderSettings, RerankerSettings
 from exactdocs.retrieval.models import RerankWith
 from retrieval_bench_stand_ins import HOSTED, stand_in_container, tiny_corpus
 from retrieval_eval.dataset import Answer, CaseInfo, Hit, Question, results_of
@@ -37,7 +37,15 @@ from retrieval_eval.retrieval_bench import (
     sized,
 )
 from retrieval_eval.retrieval_bench_cli import HOSTED as HOSTED_EMBEDDING
-from retrieval_eval.retrieval_bench_cli import Models, ai_for, bench, main, matrix, picked
+from retrieval_eval.retrieval_bench_cli import (
+    Models,
+    ai_for,
+    bench,
+    main,
+    matrix,
+    model_infos,
+    picked,
+)
 from retrieval_eval.stats import StatsMethod
 
 # ---------------------------------------------------------------- nDCG@10
@@ -705,6 +713,41 @@ def test_a_reranker_of_a_tei_profile_runs_through_it_and_needs_no_pull(tmp_path:
 
     assert isinstance(ai, AiSettings)
     assert (ai.reranker.model, ai.providers) == ("tei:BAAI/bge-reranker-v2-m3", {"tei": tei})
+
+
+def test_a_served_model_needs_no_folder_name(tmp_path: Path) -> None:
+    tei = ProviderSettings(kind="tei", base_url="http://127.0.0.1:8080")
+    models = Models(
+        hosted=AiSettings(providers={"tei": tei}),
+        models_dir=tmp_path,
+        local_reranker="tei:reranker:v1",
+    )
+    ai = AiSettings(providers={"tei": tei}, reranker=RerankerSettings(model="tei:reranker:v1"))
+
+    assert [info.model for info in model_infos(ai, models)] == ["tei:reranker:v1"]
+
+
+def test_a_pulled_model_takes_a_local_profile_in_any_letter_case(tmp_path: Path) -> None:
+    models = Models(
+        hosted=AiSettings(providers={"local": ProviderSettings(kind="Local")}),
+        models_dir=tmp_path,
+        local_reranker="cross-encoder/ms-marco-MiniLM-L-6-v2",
+    )
+    (config,) = [c for c in matrix([]) if c.name == "bm25+ce"]
+
+    assert "models pull" in str(ai_for(config, models))
+
+
+def test_a_pulled_model_refuses_a_served_profile_named_local(tmp_path: Path) -> None:
+    tei = ProviderSettings(kind="tei", base_url="http://127.0.0.1:8080")
+    models = Models(
+        hosted=AiSettings(providers={"local": tei}),
+        models_dir=tmp_path,
+        local_reranker="cross-encoder/ms-marco-MiniLM-L-6-v2",
+    )
+    (config,) = [c for c in matrix([]) if c.name == "bm25+ce"]
+
+    assert "rename the tei profile `local`" in str(ai_for(config, models))
 
 
 # ---------------------------------------------------------------- stand-ins (plumbing only)

@@ -3,11 +3,8 @@
 import re
 from typing import Final
 
-from exactdocs.ingestion.constants._asciidoc import ASCIIDOC_SUFFIXES
-from exactdocs.ingestion.constants._restructuredtext import (
-    MARKDOWN_SUFFIXES,
-    RESTRUCTUREDTEXT_SUFFIXES,
-)
+from exactdocs.ingestion.constants._markup import CONVERTED_SUFFIXES
+from exactdocs.ingestion.constants._restructuredtext import MARKDOWN_SUFFIXES
 
 _ALWAYS_INVISIBLE: Final[re.Pattern[str]] = re.compile(
     # a subdivision flag (England, Scotland, Wales...) is visible text, keep it whole
@@ -110,11 +107,8 @@ _MAX_BRANCH: Final[int] = 255
 """Longest branch name, in characters."""
 _SHA_PREFIX: Final[re.Pattern[str]] = re.compile(r"[0-9a-f]{7,64}")
 """An abbreviated or full commit SHA."""
-CONVERTED_SUFFIXES: Final[tuple[str, ...]] = (*RESTRUCTUREDTEXT_SUFFIXES, *ASCIIDOC_SUFFIXES)
-"""File suffixes of articles in another markup (reStructuredText, AsciiDoc): a ``MarkupConverter``
-writes them as Markdown before they are chunked."""
 ARTICLE_SUFFIXES: Final[tuple[str, ...]] = (*MARKDOWN_SUFFIXES, *CONVERTED_SUFFIXES)
-"""File suffixes of articles (Markdown, reStructuredText, AsciiDoc): everything else in a
+"""File suffixes of articles (Markdown, reStructuredText, AsciiDoc, DocBook): everything else in a
 repository is ignored."""
 _MAX_PATTERNS: Final[int] = 64
 """Path patterns a library's settings may hold."""

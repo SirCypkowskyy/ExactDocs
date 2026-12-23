@@ -3,7 +3,7 @@
 from docutils.readers import standalone
 from docutils.transforms import Transform
 
-from exactdocs.ingestion.adapters.driven._markup._substitutions import LimitSubstitutions
+from exactdocs.ingestion.adapters.driven.markup._substitutions import LimitSubstitutions
 
 
 class LimitedReader(standalone.Reader):

@@ -36,19 +36,17 @@ import re
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 
-from exactdocs.ingestion.adapters.driven._markup import (
-    Repeats,
-    include_path,
-    markup_problem,
-    repository_path,
-)
-from exactdocs.ingestion.adapters.driven.markdown_writer import (
+from exactdocs.ingestion.adapters.driven.markup._includes import include_path, repository_path
+from exactdocs.ingestion.adapters.driven.markup._problems import markup_problem
+from exactdocs.ingestion.adapters.driven.markup._repeats import Repeats
+from exactdocs.ingestion.adapters.driven.markup.markdown_writer import (
     code_span,
     dedented,
     escape,
     fence,
     inline_first,
     prefixed,
+    shown_text,
     slug,
     table_row,
 )
@@ -114,7 +112,7 @@ from exactdocs.ingestion.constants._asciidoc import (
     _XREF_PLACEHOLDER,
     ASCIIDOC_SUFFIXES,
 )
-from exactdocs.ingestion.constants._markdown_writer import _PARAGRAPH_START, _TRANSITION
+from exactdocs.ingestion.constants._markup import _PARAGRAPH_START, _TRANSITION
 from exactdocs.ingestion.models import ConvertedArticle, IncludeRefused
 from exactdocs.ingestion.ports.driven import IncludedFiles
 
@@ -759,7 +757,7 @@ class _Writer:
         """
         level = len(heading[1])
         text = self._inline(heading[2])
-        plain = _plain(text)
+        plain = shown_text(text)
         anchor = slug(plain, self._used)
         ids = {pending.anchor or "", "_" + _ID_DROP.sub("_", plain.lower()).strip("_")}
         for found in ids - {""}:
@@ -1318,7 +1316,7 @@ class _Writer:
         if "://" not in target and not target.startswith(("data:", "/")):
             base = self._context.substitute(self._imagesdir)
             if not self._context.spend(len(base), "image folders"):
-                base = ""
+                return escape(alt)  # without its folder the path would name another image
             if "://" in base:
                 uri = f"{base.rstrip('/')}/{target}"
             else:
@@ -1383,20 +1381,6 @@ def _strong(text: str, marker: str) -> str:
     """
     stripped = text.strip()
     return f"{marker}{stripped}{marker}" if stripped else text
-
-
-def _plain(markdown: str) -> str:
-    """The text a heading shows, as markdown-it reads it back (for its anchor).
-
-    Args:
-        markdown: The heading's Markdown.
-
-    Returns:
-        The text.
-    """
-    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", markdown)
-    text = re.sub(r"\\(.)", r"\1", re.sub(r"(?<!\\)[*`]", "", text))
-    return text.strip()
 
 
 def _width(columns: str) -> int:

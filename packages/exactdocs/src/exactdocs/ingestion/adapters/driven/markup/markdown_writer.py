@@ -1,4 +1,4 @@
-"""Markdown written by the markup converters (reStructuredText, AsciiDoc).
+"""Markdown written by the markup converters (reStructuredText, AsciiDoc, DocBook).
 
 Fences, code spans, escaped text, heading slugs, list and table pieces, as the chunker and the
 reader read them back.
@@ -8,11 +8,16 @@ import re
 from collections.abc import Sequence
 from typing import Literal
 
-from exactdocs.ingestion.constants._markdown_writer import (
+from markdown_it import MarkdownIt
+
+from exactdocs.ingestion.constants._markup import (
     _INLINE_SPECIAL,
     _SLUG_DROP,
     _UNDERSCORE_EDGE,
 )
+from exactdocs.ingestion.models import token_text
+
+_markdown = MarkdownIt("commonmark")
 
 
 def longest_backticks(text: str) -> int:
@@ -70,6 +75,18 @@ def escape(text: str) -> str:
     """
     text = _INLINE_SPECIAL.sub(lambda m: "\\" + m[0], text.replace("\n", " "))
     return _UNDERSCORE_EDGE.sub(r"\\_", text)
+
+
+def shown_text(markdown: str) -> str:
+    """The text a heading shows, read back with the chunker's parser (for its anchor).
+
+    Args:
+        markdown: The heading's Markdown.
+
+    Returns:
+        The text.
+    """
+    return "".join(token_text(inline) for inline in _markdown.parseInline(markdown))
 
 
 def slug(text: str, used: dict[str, int]) -> str:

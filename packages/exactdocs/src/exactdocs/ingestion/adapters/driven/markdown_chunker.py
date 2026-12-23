@@ -416,7 +416,7 @@ def _sections(tokens: list[Token], line_count: int, skip: int) -> list[_Section]
             token.type == "heading_open" and i not in inside and token.map and token.map[0] >= skip
         ):
             given = _attribute_id(tokens[i + 1])
-            text = _plain(tokens[i + 1])
+            text = models.token_text(tokens[i + 1])
             anchor = _anchor(text, anchors) if given is None else given  # every heading takes one
             anchors.setdefault(anchor, 0)
             if token.level != 0:
@@ -533,24 +533,6 @@ def _html_depth(html: str) -> int:
         elif not attributes.rstrip().endswith("/"):
             depth += 1
     return depth
-
-
-def _plain(inline: Token) -> str:
-    """Heading text without markup: ``The `x` *option*`` -> ``The x option``.
-
-    Args:
-        inline: The heading's inline token.
-
-    Returns:
-        The heading's text, stripped.
-    """
-    parts = []
-    for child in inline.children or ():
-        if child.type in {"text", "code_inline"} or (child.type == "image" and child.content):
-            parts.append(child.content)
-        elif child.type in {"softbreak", "hardbreak"}:
-            parts.append(" ")
-    return "".join(parts).strip()
 
 
 def _attribute_id(inline: Token) -> str | None:

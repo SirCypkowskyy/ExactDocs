@@ -13,19 +13,21 @@ from exactdocs.ingestion.models._articles._instructions import (
     InstructionPolicy,
 )
 from exactdocs.ingestion.models._articles._parsing import (
+    Conversion,
     ConvertedArticle,
     IncludeRefused,
+    NotThisMarkup,
     ParsedArticle,
     admonition_block,
     converted_article,
     converted_key,
     front_matter_tags,
-    is_restructuredtext,
     malformed_front_matter_length,
     markdown_include_problems,
     needs_conversion,
     parse_article,
     strip_invisible,
+    token_text,
 )
 from exactdocs.ingestion.models._articles._readme import ReadmeSummary
 from exactdocs.ingestion.models._articles._renames import GitRename
@@ -58,6 +60,7 @@ __all__ = [
     "ArticleTags",
     "ChunkHeading",
     "Collected",
+    "Conversion",
     "ConvertedArticle",
     "CopiedArticle",
     "CopiedVersion",
@@ -69,6 +72,7 @@ __all__ = [
     "ImportedVersion",
     "IncludeRefused",
     "InstructionPolicy",
+    "NotThisMarkup",
     "ParsedArticle",
     "ReadmeSummary",
     "Removed",
@@ -86,11 +90,11 @@ __all__ = [
     "git_blob_sha",
     "imported_tags",
     "instruction_candidates",
-    "is_restructuredtext",
     "malformed_front_matter_length",
     "markdown_include_problems",
     "needs_conversion",
     "parse_article",
     "sniff_image",
     "strip_invisible",
+    "token_text",
 ]

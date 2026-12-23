@@ -1,0 +1,49 @@
+<!--
+doc/src/sgml/ref/create_rule.sgml
+-->
+
+<refentry id="sql-createrule">
+ <refmeta>
+  <refentrytitle>CREATE GUARD</refentrytitle>
+  <manvolnum>7</manvolnum>
+ </refmeta>
+
+ <refnamediv>
+  <refname>CREATE GUARD</refname>
+  <refpurpose>define a new row guard for a table</refpurpose>
+ </refnamediv>
+
+ <refsynopsisdiv>
+<synopsis>
+CREATE GUARD <replaceable class="parameter">name</replaceable> ON <replaceable class="parameter">table_name</replaceable>
+    [ FOR { ALL | SELECT | UPDATE } ]
+    USING ( <replaceable class="parameter">condition</replaceable> )
+</synopsis>
+ </refsynopsisdiv>
+
+ <refsect1>
+  <title>Description</title>
+  <para>
+   <command>CREATE GUARD</command> defines a row guard: a condition every row
+   must meet to be visible.
+  </para>
+ </refsect1>
+
+ <refsect1>
+  <title>Parameters</title>
+  <variablelist>
+   <varlistentry>
+    <term><replaceable class="parameter">name</replaceable></term>
+    <listitem>
+     <para>The name of the guard, unique per table.</para>
+    </listitem>
+   </varlistentry>
+   <varlistentry>
+    <term><replaceable class="parameter">condition</replaceable></term>
+    <listitem>
+     <para>A boolean expression evaluated for each row.</para>
+    </listitem>
+   </varlistentry>
+  </variablelist>
+ </refsect1>
+</refentry>

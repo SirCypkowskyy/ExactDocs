@@ -2,6 +2,7 @@
 
 from markdown_it import MarkdownIt
 from markdown_it.rules_block import StateBlock
+from markdown_it.token import Token
 
 from exactdocs.ingestion.constants import MAX_MARKUP_REASON
 from exactdocs.ingestion.constants._chunker import _ADMONITION_MARKER, _CODE_INDENT
@@ -51,6 +52,24 @@ commonmark = MarkdownIt("commonmark")
 
 _include_markdown = MarkdownIt("commonmark")  # an admonition body is prose, so includes count
 _include_markdown.block.ruler.before("paragraph", "admonition", admonition_block)
+
+
+def token_text(inline: Token) -> str:
+    """Heading text without markup: ``The `x` *option*`` -> ``The x option``.
+
+    Args:
+        inline: The heading's inline token.
+
+    Returns:
+        The heading's text, stripped.
+    """
+    parts = []
+    for child in inline.children or ():
+        if child.type in {"text", "code_inline"} or (child.type == "image" and child.content):
+            parts.append(child.content)
+        elif child.type in {"softbreak", "hardbreak"}:
+            parts.append(" ")
+    return "".join(parts).strip()
 
 
 def markdown_include_problems(body: str) -> tuple[str, ...]:

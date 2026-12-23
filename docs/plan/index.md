@@ -193,4 +193,4 @@ Not planned as issues; revisit after Next.
 | Pattern-based prompt-injection flags on imported docs | Report-only nice-to-have |
 | Jupyter notebooks[^rst] | Markdown covers most repositories |
 
-[^rst]: reStructuredText and AsciiDoc are done: Sphinx sources are imported since #435, AsciiDoc since #752.
+[^rst]: reStructuredText, AsciiDoc and DocBook are done: Sphinx sources are imported since #435, AsciiDoc since #752, DocBook XML since #753.

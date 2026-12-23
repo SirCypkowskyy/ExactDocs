@@ -89,6 +89,8 @@ _ARTICLE_PATHSPEC: Final[tuple[str, ...]] = (
     ":(icase)*.txt",
     ":(icase)*.adoc",
     ":(icase)*.asciidoc",
+    ":(icase)*.sgml",
+    ":(icase)*.xml",
 )
 """Models.ARTICLE_SUFFIXES, whatever the letter case: never fetch the blobs of other files."""
 _GONE: Final[re.Pattern[str]] = re.compile(
