@@ -7,7 +7,7 @@ from typing import Any, Final
 
 ASCIIDOC_SUFFIXES: Final[tuple[str, ...]] = (".adoc", ".asciidoc")
 """File suffixes of AsciiDoc articles."""
-_CONVERTER_VERSION: Final[int] = 1
+_CONVERTER_VERSION: Final[int] = 2
 """Bump on any change to how AsciiDoc is written as Markdown: it is part of a converted article's
 key, so every such article is converted and chunked again at its next import."""
 _MAX_HEADING_LEVEL: Final[int] = 6
@@ -18,9 +18,6 @@ _MAX_ATTRIBUTE_PASSES: Final[int] = 4
 """How many times a line's ``{name}`` references are substituted (a value may name another)."""
 _MAX_CONDITIONALS: Final[int] = 64
 """How deep ``ifdef``/``ifndef``/``ifeval`` blocks may nest."""
-_MAX_SUBSTITUTED: Final[int] = 2 * 2**20
-"""How many characters attribute references may put into one article; past that they stay as
-written, so attributes that name each other cannot multiply the text."""
 _MAX_COLUMNS: Final[int] = 64
 """The widest table written as a pipe table (and the largest cell repeat); a wider one is kept as
 text."""
@@ -136,7 +133,7 @@ _SUBSTITUTED: Final[re.Pattern[str]] = re.compile(r"subs=\"?[^\"\]]*(attributes|
 """Block attributes that ask a verbatim block for attribute substitution."""
 _COLUMNS: Final[re.Pattern[str]] = re.compile(r"^\s*(?:(\d+)\*)?")
 """One entry of a ``cols`` attribute; ``3*`` repeats it."""
-_LANGUAGE_TOKEN: Final[re.Pattern[str]] = re.compile(r"^[\w+#.-]+$")
+_LANGUAGE_TOKEN: Final[re.Pattern[str]] = re.compile(r"^[\w+#.-]{1,64}$")
 """A code block's language: what a Markdown fence's info string may carry."""
 
 _PASSTHROUGH: Final[re.Pattern[str]] = re.compile(

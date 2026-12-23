@@ -38,8 +38,12 @@ from docutils import nodes, statemachine, utils
 from docutils.core import publish_doctree
 from docutils.parsers.rst import Directive, directives, roles
 from docutils.parsers.rst.states import Inliner
+from docutils.readers import standalone
+from docutils.transforms import Transform
+from docutils.transforms.references import Substitutions
 
 from exactdocs.ingestion.adapters.driven._markup import (
+    Repeats,
     include_path,
     markup_problem,
     repository_path,
@@ -91,6 +95,7 @@ from exactdocs.ingestion.constants._restructuredtext import (
     _PY_ROLES,
     _REF_ATTRIBUTE,
     _ROLE_TEXT,
+    _SUBSTITUTION_COST,
     _TEXT_ROLES,
     _TITLED_ATTRIBUTE,
     _UNKNOWN_DIRECTIVE,
@@ -129,7 +134,7 @@ _any_options = _AnyOptions({"caption": directives.unchanged})
 
 
 @dataclass(slots=True, kw_only=True)  # conventions: allow-mutable-dataclass -- grows while parsing
-class _Context:
+class _Context(Repeats):
     """What one conversion knows and collects; directives and roles reach it through settings."""
 
     path: str
@@ -147,8 +152,6 @@ class _Context:
     """Unknown directive names, in order of appearance."""
     unknown_roles: dict[str, None] = field(default_factory=dict)
     """Unknown role names, in order of appearance."""
-    notes: list[str] = field(default_factory=list)
-    """Other problems (an include that could not be read), in order."""
     fragments: int = 0
     """How deep the content of unknown directives is being parsed again."""
 
@@ -811,6 +814,68 @@ class RestructuredTextConverter:
         return ConvertedArticle(body=body, problems=_problems(context))
 
 
+class _LimitSubstitutions(Transform):
+    """Leave ``|name|`` as written once the article's substitutions pass the budget.
+
+    docutils copies a definition at every use and has no limit of its own.
+    """
+
+    default_priority = Substitutions.default_priority - 1
+
+    def apply(self, **kwargs: object) -> None:
+        """Take each use's full text off the budget, before docutils copies any.
+
+        Args:
+            **kwargs: Unused; docutils' signature.
+        """
+        del kwargs
+        context: _Context = getattr(self.document.settings, _CONTEXT_SETTING)
+        lengths: dict[str, int] = {}
+        for node in list(self.document.findall(nodes.substitution_reference)):
+            length = self._length(node["refname"], lengths)
+            if not context.spend(length, "substitutions"):
+                node.replace_self(nodes.Text(node.rawsource))
+
+    def _length(self, name: str, lengths: dict[str, int]) -> int:
+        """How much one use of a substitution writes, the ones inside it included.
+
+        Args:
+            name: The substitution's name, as referenced.
+            lengths: The lengths known so far, by name.
+
+        Returns:
+            The length in characters (docutils itself refuses a definition that names itself).
+        """
+        definitions = self.document.substitution_defs
+        key = name if name in definitions else self.document.substitution_names.get(name.lower())
+        if key is None:
+            return 0
+        if key not in lengths:
+            lengths[key] = 0  # a circle ends here
+            definition = definitions[key]
+            lengths[key] = (
+                _SUBSTITUTION_COST
+                + len(definition.rawsource)
+                + sum(
+                    self._length(inner["refname"], lengths)
+                    for inner in definition.findall(nodes.substitution_reference)
+                )
+            )
+        return lengths[key]
+
+
+class _Reader(standalone.Reader):
+    """docutils' reader with the limit on substitutions."""
+
+    def get_transforms(self) -> list[type[Transform]]:
+        """Add the limit to the transforms of docutils.
+
+        Returns:
+            The transforms.
+        """
+        return [*super().get_transforms(), _LimitSubstitutions]
+
+
 def _source_root(context: _Context) -> tuple[str, str]:
     """Find the Sphinx source root: the nearest folder above the article with a ``conf.py``.
 
@@ -843,6 +908,7 @@ def _parse(source: str, context: _Context) -> nodes.document:
     return publish_doctree(
         source,
         source_path=context.path,
+        reader=_Reader(),
         settings_overrides={
             "report_level": 5,
             "halt_level": 5,
@@ -969,6 +1035,7 @@ class _Writer:
             nodes.math: self._literal,
             nodes.emphasis: self._emphasis,
             nodes.strong: self._emphasis,
+            nodes.superscript: self._superscript,
             nodes.reference: self._reference,
             nodes.footnote_reference: self._bracketed,
             nodes.citation_reference: self._bracketed,
@@ -1554,6 +1621,18 @@ class _Writer:
         """
         return wrapped("**" if isinstance(node, nodes.strong) else "*", self._children(node))
 
+    def _superscript(self, node: nodes.Node) -> str:
+        """Write a superscript with a caret, so that 2 to the 32nd is not read as 232.
+
+        Args:
+            node: The superscript.
+
+        Returns:
+            ``^32``, or ``^(n+1)`` when it is more than one word.
+        """
+        text = self._children(node)
+        return f"^{text}" if text.isalnum() else f"^({text})"
+
     def _bracketed(self, node: nodes.Node) -> str:
         """Write a footnote or citation reference as ``[label]``.
 
@@ -1591,14 +1670,28 @@ class _Writer:
             if anchor is None:
                 return escape(node.astext())
             text = node.astext() if node.get(_TITLED_ATTRIBUTE) else self._titles[label]
-            return f"[{escape(text)}](#{anchor})"
+            return self._link(node, escape(text), f"#{anchor}")
         text = self._children(node) or escape(node.get("refuri", ""))
         if uri := node.get("refuri"):
             target = f"<{uri}>" if re.search(r"[\s()<>]", uri) else uri
-            return f"[{text}]({target})"
+            return self._link(node, text, target)
         if (refid := node.get("refid")) in self._anchors:
-            return f"[{text}](#{self._anchors[refid]})"
+            return self._link(node, text, f"#{self._anchors[refid]}")
         return text
+
+    def _link(self, node: nodes.reference, text: str, target: str) -> str:
+        """Write a link, or only the reference's own text once links pass the budget.
+
+        Args:
+            node: The reference.
+            text: The link's text, as Markdown.
+            target: Its target.
+
+        Returns:
+            The Markdown.
+        """
+        link = f"[{text}]({target})"
+        return link if self._context.spend(len(link), "links") else escape(node.astext())
 
     def _inline_image(self, node: nodes.Node) -> str:
         """Write an image inside text (a substitution's image).

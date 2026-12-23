@@ -17,11 +17,16 @@ MAX_INCLUDE_DEPTH: Final[int] = 8
 """How deep ``include`` directives may nest (a file included by an included file is depth 2)."""
 _MAX_FRAGMENT_DEPTH: Final[int] = 8
 """How deep the content of unknown directives is parsed again inside each other."""
+_MAX_REPEATED: Final[int] = 2 * 2**20
+"""How many characters one article may get from text it defines once and uses again (a title, a
+URL, a substitution, an attribute); past that the references stay as written."""
+_SUBSTITUTION_COST: Final[int] = 64
+"""What a substitution costs on top of its text: each use copies document nodes, however short."""
 _MAX_SOURCE_ROOT_DEPTH: Final[int] = 16
 """Folders above an article looked in for the Sphinx ``conf.py`` that marks its source root."""
 MAX_MARKUP_REASON: Final[int] = 500
 """Longest text of an article's markup problem, in characters."""
-_CONVERTER_VERSION: Final[int] = 1
+_CONVERTER_VERSION: Final[int] = 2
 """Bump on any change to how reStructuredText is written as Markdown: it is part of a converted
 article's key, so every such article is converted and chunked again at its next import."""
 _CONF: Final[str] = "conf.py"
@@ -30,7 +35,7 @@ _HIGHLIGHT_CONF: Final[re.Pattern[str]] = re.compile(
     r"^highlight_language\s*=\s*['\"]([\w+#.-]+)['\"]", re.MULTILINE
 )
 """``highlight_language = "python"`` in ``conf.py``: read as text, never executed."""
-_LANGUAGE_TOKEN: Final[re.Pattern[str]] = re.compile(r"[\w+#.-]+")
+_LANGUAGE_TOKEN: Final[re.Pattern[str]] = re.compile(r"[\w+#.-]{1,64}")
 """A code block's language: what a Markdown fence's info string may carry."""
 _EXPLICIT_TITLE: Final[re.Pattern[str]] = re.compile(r"^(.+?)\s*<([^<>]*)>$", re.DOTALL)
 """A role's ``title <target>`` (Sphinx's ``explicit_title_re``)."""
@@ -95,9 +100,7 @@ _CODE_ROLES: Final[frozenset[str]] = frozenset(
     }
 )
 """Sphinx roles whose text is shown as code."""
-_TEXT_ROLES: Final[frozenset[str]] = frozenset(
-    {"term", "dfn", "guilabel", "menuselection", "abbr", "sub", "sup", "subscript", "superscript"}
-)
+_TEXT_ROLES: Final[frozenset[str]] = frozenset({"term", "dfn", "guilabel", "menuselection", "abbr"})
 """Sphinx roles whose text is shown as plain text (``abbr``: without its explanation)."""
 _LINK_ROLES: Final[frozenset[str]] = frozenset({"ref", "numref", "doc", "download"})
 """Roles that point at a section label or another document."""
