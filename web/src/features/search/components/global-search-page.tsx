@@ -1,6 +1,6 @@
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { ChevronDown, CircleAlert, RotateCcw, Search, SearchX } from "lucide-react";
+import { ChevronDown, Search, SearchX, X } from "lucide-react";
 import { useId } from "react";
 import { kbd } from "@/shared/config/recipes";
 import { HttpError } from "@/shared/lib/http";
@@ -28,6 +28,7 @@ import {
 import { GlobalSearchBox } from "./global-search-box";
 import { Crumbs, Skeleton, Snippet } from "./hit-parts";
 import { focusGlobalInput, onArrows } from "./keyboard";
+import { Failed, NoLibraries } from "./search-states";
 
 const chipTone = (selected: boolean) =>
   selected
@@ -203,7 +204,7 @@ function HitGroup({ group }: { group: Group }) {
           aria-hidden="true"
           className="route-draw h-0.5 w-4 flex-none rounded-full bg-route/60"
         />
-        <span className="font-mono text-small">
+        <span className="min-w-0 font-mono text-small [overflow-wrap:anywhere]">
           <span className="sr-only">{t.results.version}</span>
           {group.version}
         </span>
@@ -263,6 +264,7 @@ function NoResults({
   unavailable?: boolean;
 }) {
   const t = useMessages(messages);
+  const c = useMessages(common);
   return (
     <EmptyState
       icon={<SearchX aria-hidden="true" />}
@@ -276,10 +278,19 @@ function NoResults({
             : t.empty.noResults
       }
       action={
-        library && (
+        library ? (
           <Link to="/search" search={{ q }} className={buttonVariants({ variant: "outline" })}>
             <Search aria-hidden="true" data-icon-motion="tilt" />
             {t.box.searchAll}
+          </Link>
+        ) : (
+          <Link
+            to="/search"
+            className={buttonVariants({ variant: "outline" })}
+            onClick={focusGlobalInput}
+          >
+            <X aria-hidden="true" data-icon-motion="turn" />
+            {c.clearSearch}
           </Link>
         )
       }
@@ -310,28 +321,6 @@ function Prompt() {
         <span className="font-mono text-foreground">401 unauthorized</span>,
       )}
       <span className="mt-2 hidden lg:block">{t.prompt.slash(<kbd className={kbd}>/</kbd>)}</span>
-    </EmptyState>
-  );
-}
-
-function Failed({ onRetry, pending }: { onRetry: () => void; pending: boolean }) {
-  const t = useMessages(messages);
-  const c = useMessages(common);
-  return (
-    <EmptyState
-      role="alert"
-      icon={<CircleAlert aria-hidden="true" />}
-      headingLevel={2}
-      title={t.failed.title}
-      className="max-w-xl"
-      action={
-        <Button variant="outline" size="sm" pending={pending} onClick={onRetry}>
-          <RotateCcw aria-hidden="true" data-icon-motion="refresh" />
-          {c.retry}
-        </Button>
-      }
-    >
-      {t.failed.all}
     </EmptyState>
   );
 }
@@ -380,6 +369,13 @@ function Results({
   );
 }
 
+/** A search that failed: a library that is gone gets the way back, anything else its reason. */
+function Unanswered({ q, library, result }: { q: string; library?: string; result: GlobalQuery }) {
+  const gone = result.error instanceof HttpError && result.error.status === 404;
+  if (gone && library) return <NoResults q={q} library={library} unavailable />;
+  return <Failed error={result.error} onRetry={result.refetch} />;
+}
+
 /** What sits under the box: the prompt, the skeleton, the error, the empty state or the hits. */
 function Body({
   q,
@@ -392,21 +388,16 @@ function Body({
 }) {
   const data = result.data;
   const stale = result.isPlaceholderData;
-  const settled = data !== undefined && !stale;
-  const refused =
-    result.error instanceof HttpError && result.error.status >= 400 && result.error.status < 500;
 
   if (q === undefined) return <Prompt />;
-  if (result.isError && !stale) {
-    return refused && library ? (
-      <NoResults q={q} library={library} unavailable />
-    ) : (
-      <Failed onRetry={() => void result.refetch()} pending={result.isFetching} />
-    );
-  }
-  if (!data) return <Skeleton chips />;
+  // Results that have loaded stay when a refresh of them fails.
+  if (result.isLoadingError)
+    return <Unanswered q={q} result={result} {...(library && { library })} />;
+  const hits = data !== undefined && data.results.length > 0;
+  // "No results" of the last query is no answer to this one.
+  if (!data || (stale && !hits)) return <Skeleton chips />;
+  if (!library && data.libraries_searched + data.libraries_omitted === 0) return <NoLibraries />;
 
-  const hits = data.results.length > 0;
   return (
     <div className="grid gap-6 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-10">
       {data.libraries.length > 0 && (
@@ -418,7 +409,7 @@ function Body({
         {hits ? (
           <Results data={data} library={library} stale={stale} />
         ) : (
-          settled && <NoResults q={q} library={library} />
+          <NoResults q={q} library={library} />
         )}
       </div>
     </div>

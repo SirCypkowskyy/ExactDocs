@@ -1,17 +1,18 @@
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useRouter, useRouterState } from "@tanstack/react-router";
-import { ChevronsUpDown } from "lucide-react";
+import { ChevronsUpDown, FunnelX } from "lucide-react";
 import { Popover } from "radix-ui";
 import { type KeyboardEvent, type MouseEvent, useRef, useState } from "react";
 import { control, controlHeight, trigger } from "@/shared/config/recipes";
 import { useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
-import { Spinner } from "@/shared/ui/spinner";
+import { Button } from "@/shared/ui/button";
 import { pathInVersionQueryOptions } from "../api/browse-queries";
 import { FILTER_VERSIONS_FROM } from "../constants";
 import { messages } from "../messages";
 import { type BrowseSearch, orderVersions, shortSha, type Version } from "../model/browse";
 import { DefaultPin } from "./default-pin";
+import { BusyIcon } from "./states/busy-icon";
 
 interface VersionPickerProps {
   owner: string;
@@ -76,6 +77,7 @@ export function VersionPicker({
   const navigate = useNavigate();
   const router = useRouter();
   const list = useRef<HTMLUListElement>(null);
+  const filterInput = useRef<HTMLInputElement>(null);
   /** The latest click: an older switch that resolves late must not navigate. */
   const latest = useRef(0);
   const ordered = orderVersions(versions);
@@ -154,11 +156,9 @@ export function VersionPicker({
           <span className="font-mono text-small text-muted-foreground max-lg:hidden">
             {shortSha(shownVersion.commit_sha)}
           </span>
-          {waitingFor === null ? (
+          <BusyIcon busy={waitingFor !== null}>
             <ChevronsUpDown aria-hidden="true" className="size-4 text-muted-foreground" />
-          ) : (
-            <Spinner className="text-muted-foreground" />
-          )}
+          </BusyIcon>
         </span>
       </Popover.Trigger>
       <Popover.Portal>
@@ -172,6 +172,7 @@ export function VersionPicker({
           {versions.length >= FILTER_VERSIONS_FROM && (
             <div className="border-b border-rule p-2">
               <input
+                ref={filterInput}
                 type="search"
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
@@ -220,7 +221,9 @@ export function VersionPicker({
                   >
                     <Station current={isCurrent} isDefault={v.is_default} />
                     <span className="flex min-w-0 flex-1 items-baseline gap-2">
-                      <span className="truncate font-mono text-mono font-medium">{v.ref}</span>
+                      <span title={v.ref} className="truncate font-mono text-mono font-medium">
+                        {v.ref}
+                      </span>
                       {v.is_default && (
                         <span className="text-small text-muted-foreground">{defaultLabel}</span>
                       )}
@@ -228,10 +231,8 @@ export function VersionPicker({
                         <span className="text-small text-muted-foreground">{t.kind[v.kind]}</span>
                       )}
                     </span>
-                    {resolved[i]?.isFetching && (
-                      // The rename lookup for this version is still on its way.
-                      <Spinner className="text-muted-foreground" />
-                    )}
+                    {/* The rename lookup for this version is still on its way. */}
+                    <BusyIcon busy={resolved[i]?.isFetching ?? false} />
                     <span className="font-mono text-small text-muted-foreground tabular-nums">
                       {shortSha(v.commit_sha)}
                     </span>
@@ -240,8 +241,20 @@ export function VersionPicker({
               );
             })}
             {shown.length === 0 && (
-              <li className="px-3 py-4 text-body text-muted-foreground">
-                {t.noMatch(filter.trim())}
+              <li className="px-3 py-4 text-body text-muted-foreground [overflow-wrap:anywhere]">
+                <p>{t.noMatch(filter.trim())}</p>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="mt-2"
+                  onClick={() => {
+                    setFilter("");
+                    filterInput.current?.focus();
+                  }}
+                >
+                  <FunnelX aria-hidden="true" data-icon-motion="tilt" />
+                  {t.clearFilter}
+                </Button>
               </li>
             )}
           </ul>

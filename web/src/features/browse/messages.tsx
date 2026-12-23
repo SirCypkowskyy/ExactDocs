@@ -22,14 +22,14 @@ export const messages = defineMessages(
       searchVersion: (ref: string) => `Search ${ref}`,
       searchHint: "Every article of this version, and nothing from another one",
       press: (key: ReactNode) => <>(press {key})</>,
-      breadcrumb: "Breadcrumb",
       libraries: "Libraries",
       opensRepository: "(opens the repository)",
       imported: (kind: RefKind) => (kind === "tag" ? "Imported" : `${capitalize(kind)} · imported`),
       share: "Share",
       settings: "Settings",
       nothingImported: "Nothing imported yet",
-      noVersions: "This library has no versions. Once its first import finishes they appear here.",
+      noVersions: "Its versions appear here as their imports finish.",
+      seeJobs: "Show its jobs",
       searchRegion: "Search",
       articleRegion: "Article",
       loading: "Loading the library",
@@ -54,6 +54,7 @@ export const messages = defineMessages(
       retry: "Retry",
       noMatch: "No articles match these filters.",
       none: "No articles.",
+      noneHint: "The import found no documentation, or the path filters left every file out.",
       count: (count: number) => plural.en(count, { one: "# article", other: "# articles" }),
       folder: "Folder",
       open: "Open",
@@ -106,7 +107,6 @@ export const messages = defineMessages(
       contents: "Contents",
       loading: (path: string) => `Loading ${path}`,
       loadFailed: "Couldn't load this article",
-      noAnswer: "ExactDocs didn't answer. Check that it is running, then try again.",
       onThisPage: "On this page",
       sections: (count: number) => plural.en(count, { one: "# section", other: "# sections" }),
     },
@@ -120,8 +120,6 @@ export const messages = defineMessages(
       nothingHere: "Nothing imported here",
       noneWithTags: (ref: string, count: number) =>
         `${ref} has no article with ${count > 1 ? "any of these tags" : "this tag"}.`,
-      noArticles: (ref: string) =>
-        `${ref} has no articles. Its import may have skipped every file.`,
       showAll: "Show all articles",
       moreFailed: (folder: string) => `Couldn't load ${folder || "more files"}. Try again`,
       loadingMore: "Loading more",
@@ -137,6 +135,7 @@ export const messages = defineMessages(
       filterPlaceholder: (count: number) =>
         plural.en(count, { one: "Filter # version", other: "Filter # versions" }),
       filter: "Filter versions",
+      clearFilter: "Clear filter",
       list: "Versions",
       kind: { branch: "branch", commit: "commit" },
       noMatch: (filter: string) => `No version matches "${filter}".`,
@@ -207,7 +206,6 @@ export const messages = defineMessages(
       searchVersion: (ref) => `Przeszukaj ${ref}`,
       searchHint: "Wszystkie artykuły tej wersji i nic spoza niej",
       press: (key) => <>(naciśnij {key})</>,
-      breadcrumb: "Ścieżka nawigacji",
       libraries: "Biblioteki",
       opensRepository: "(otwiera repozytorium)",
       imported: (kind) =>
@@ -219,8 +217,8 @@ export const messages = defineMessages(
       share: "Udostępnij",
       settings: "Ustawienia",
       nothingImported: "Nic jeszcze nie zaimportowano",
-      noVersions:
-        "Ta biblioteka nie ma wersji. Pojawią się tutaj, gdy skończy się jej pierwszy import.",
+      noVersions: "Jej wersje pojawią się tutaj, gdy skończą się ich importy.",
+      seeJobs: "Pokaż jej zadania",
       searchRegion: "Wyszukiwanie",
       articleRegion: "Artykuł",
       loading: "Wczytywanie biblioteki",
@@ -245,6 +243,7 @@ export const messages = defineMessages(
       retry: "Ponów",
       noMatch: "Żaden artykuł nie pasuje do tych filtrów.",
       none: "Brak artykułów.",
+      noneHint: "Import nie znalazł dokumentacji albo filtry ścieżek pominęły wszystkie pliki.",
       count: (count) =>
         plural.pl(count, { one: "# artykuł", few: "# artykuły", many: "# artykułów" }),
       folder: "Folder",
@@ -299,7 +298,6 @@ export const messages = defineMessages(
       contents: "Spis treści",
       loading: (path) => `Wczytywanie ${path}`,
       loadFailed: "Nie udało się wczytać artykułu",
-      noAnswer: "ExactDocs nie odpowiada. Sprawdź, czy działa, i spróbuj ponownie.",
       onThisPage: "Na tej stronie",
       sections: (count) => plural.pl(count, { one: "# sekcja", few: "# sekcje", many: "# sekcji" }),
     },
@@ -313,7 +311,6 @@ export const messages = defineMessages(
       nothingHere: "Nic tu nie zaimportowano",
       noneWithTags: (ref, count) =>
         `W ${ref} nie ma artykułu z ${count > 1 ? "żadnym z tych tagów" : "tym tagiem"}.`,
-      noArticles: (ref) => `W ${ref} nie ma artykułów. Import mógł pominąć wszystkie pliki.`,
       showAll: "Pokaż wszystkie artykuły",
       moreFailed: (folder) =>
         folder
@@ -336,6 +333,7 @@ export const messages = defineMessages(
           many: "Filtruj # wersji",
         }),
       filter: "Filtruj wersje",
+      clearFilter: "Wyczyść filtr",
       list: "Wersje",
       kind: { branch: "gałąź", commit: "commit" },
       noMatch: (filter) => `Żadna wersja nie pasuje do „${filter}”.`,

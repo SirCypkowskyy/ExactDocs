@@ -113,7 +113,7 @@ function List({
                 current ? "border-route font-medium text-foreground" : "border-transparent",
               )}
             >
-              <span className="line-clamp-2">{h.text}</span>
+              <span className="line-clamp-2 min-w-0 [overflow-wrap:anywhere]">{h.text}</span>
             </Link>
           </li>
         );

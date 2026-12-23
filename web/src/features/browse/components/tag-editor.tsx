@@ -24,6 +24,7 @@ import {
   withoutTag,
 } from "../model/article-tags";
 import type { Article } from "../model/browse";
+import { LiveLine } from "./states/live-line";
 
 interface TagEditorProps {
   owner: string;
@@ -178,26 +179,6 @@ function AddTagForm({
         {t.hint}
       </p>
     </form>
-  );
-}
-
-/** An error, or a notice that a removed tag stays; always mounted so it is announced. */
-function Status({
-  id,
-  error,
-  notice,
-}: {
-  id: string;
-  error: string | undefined;
-  notice: string | undefined;
-}) {
-  const tone = error
-    ? "mt-1.5 text-small text-destructive"
-    : "mt-1.5 text-small text-muted-foreground";
-  return (
-    <p id={id} role="status" className={error || notice ? tone : "sr-only"}>
-      {error ?? notice ?? ""}
-    </p>
   );
 }
 
@@ -368,12 +349,19 @@ export function TagEditor({ owner, repo, article }: TagEditorProps) {
           onText={(value) => {
             setText(value);
             setProblem(undefined);
+            // What was wrong with the last value says nothing about this one.
+            if (save.isError) save.reset();
           }}
           onSubmit={submit}
           onClose={close}
         />
       )}
-      <Status id={statusId} error={error} notice={keptNotice(article, removed, language)} />
+      <LiveLine
+        id={statusId}
+        error={error}
+        notice={keptNotice(article, removed, language)}
+        className="mt-1.5"
+      />
     </section>
   );
 }

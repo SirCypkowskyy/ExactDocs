@@ -36,7 +36,7 @@ function scopeOf(pages: readonly PageResult[]): Scope {
     ?.data?.articles.at(-1)?.path;
   const status = first?.isLoading
     ? "loading"
-    : last?.isError
+    : last?.isError && !last.data
       ? "error"
       : last?.isFetching && !last.data
         ? "paging"

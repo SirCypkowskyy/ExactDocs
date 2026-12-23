@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CircleAlert, FunnelX, RotateCcw, Search, SearchX } from "lucide-react";
+import { FunnelX, Search, SearchX, X } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { kbd, pill, pillTone } from "@/shared/config/recipes";
 import { common, useLanguage, useMessages } from "@/shared/lib/i18n";
@@ -25,6 +25,9 @@ import { Crumbs, Skeleton, Snippet } from "./hit-parts";
 const retry = buttonVariants({ variant: "outline", size: "sm" });
 
 import { onArrows } from "./keyboard";
+import { Failed } from "./search-states";
+
+const focusInput = () => document.getElementById(INPUT_ID)?.focus();
 
 function Hit({ hit, ctx }: { hit: SearchHit; ctx: SearchContext }) {
   const t = useMessages(messages);
@@ -62,6 +65,7 @@ function Hit({ hit, ctx }: { hit: SearchHit; ctx: SearchContext }) {
 
 function NoResults({ ctx, q }: { ctx: SearchContext; q: string }) {
   const t = useMessages(messages);
+  const c = useMessages(common);
   const update = useSearchNav(ctx.owner, ctx.repo);
   const tags = parseTags(ctx.tags);
   const others = ctx.otherRefs.slice(0, 3);
@@ -72,41 +76,50 @@ function NoResults({ ctx, q }: { ctx: SearchContext; q: string }) {
       title={t.empty.noResultsIn(ctx.ref)}
       className="max-w-xl"
       action={
-        (tags.length > 0 || others.length > 0) && (
-          <div className="flex flex-wrap gap-2">
-            {tags.length > 0 && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => void update({ tags: undefined, match: undefined })}
-              >
-                <FunnelX aria-hidden="true" data-icon-motion="tilt" />
-                {t.empty.removeTagFilter}
-              </Button>
-            )}
-            {others.map((ref) => (
-              <Link
-                key={ref}
-                to="/libraries/$owner/$repo"
-                params={{ owner: ctx.owner, repo: ctx.repo }}
-                search={{
-                  version: ref,
-                  q,
-                  tags: ctx.tags,
-                  match: ctx.match === "all" ? "all" : undefined,
-                }}
-                className={retry}
-              >
-                <Search aria-hidden="true" data-icon-motion="tilt" />
-                {t.empty.searchInstead(<span className="font-mono">{ref}</span>)}
-              </Link>
-            ))}
-          </div>
-        )
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              void update({ q: undefined, match: undefined });
+              focusInput();
+            }}
+          >
+            <X aria-hidden="true" data-icon-motion="turn" />
+            {c.clearSearch}
+          </Button>
+          {tags.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void update({ tags: undefined, match: undefined })}
+            >
+              <FunnelX aria-hidden="true" data-icon-motion="tilt" />
+              {t.empty.removeTagFilter}
+            </Button>
+          )}
+          {others.map((ref) => (
+            <Link
+              key={ref}
+              to="/libraries/$owner/$repo"
+              params={{ owner: ctx.owner, repo: ctx.repo }}
+              search={{
+                version: ref,
+                q,
+                tags: ctx.tags,
+                match: ctx.match === "all" ? "all" : undefined,
+              }}
+              className={retry}
+            >
+              <Search aria-hidden="true" data-icon-motion="tilt" />
+              {t.empty.searchInstead(<span className="font-mono">{ref}</span>)}
+            </Link>
+          ))}
+        </div>
       }
     >
       {t.empty.nothingIn(
-        <span className="font-mono text-foreground">{ctx.ref}</span>,
+        <span className="font-mono text-foreground [overflow-wrap:anywhere]">{ctx.ref}</span>,
         <span className="font-medium text-foreground [overflow-wrap:anywhere]">
           {t.results.quote(q)}
         </span>,
@@ -130,7 +143,7 @@ function HitList({
   const count = data.results.length;
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: arrow keys move between the links inside
-    <div onKeyDown={onArrows(() => document.getElementById(INPUT_ID)?.focus())}>
+    <div onKeyDown={onArrows(focusInput)}>
       <p aria-hidden="true" className="mb-3 flex h-5 items-center text-body text-muted-foreground">
         <span className="font-medium text-foreground">
           {t.results.count(count, data.coverage.complete)}
@@ -159,28 +172,6 @@ function HitList({
   );
 }
 
-function Failed({ refName, onRetry }: { refName: string; onRetry: () => void }) {
-  const t = useMessages(messages);
-  const c = useMessages(common);
-  return (
-    <EmptyState
-      role="alert"
-      icon={<CircleAlert aria-hidden="true" />}
-      headingLevel={2}
-      title={t.failed.title}
-      className="max-w-xl"
-      action={
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          <RotateCcw aria-hidden="true" data-icon-motion="refresh" />
-          {c.retry}
-        </Button>
-      }
-    >
-      {t.failed.version(refName)}
-    </EmptyState>
-  );
-}
-
 /** The hits for the URL's query in the selected version. */
 export function SearchResults({ ctx }: { ctx: SearchContext }) {
   const t = useMessages(messages);
@@ -200,8 +191,9 @@ export function SearchResults({ ctx }: { ctx: SearchContext }) {
   const settled = data !== undefined && !stale;
 
   let body: ReactNode = <Skeleton />;
-  if (result.isError && !stale) {
-    body = <Failed refName={ctx.ref} onRetry={() => void result.refetch()} />;
+  // Hits that have loaded stay when a refresh of them fails.
+  if (result.isLoadingError) {
+    body = <Failed refName={ctx.ref} error={result.error} onRetry={result.refetch} />;
   } else if (data && data.results.length > 0) {
     body = <HitList data={data} ctx={ctx} stale={stale} />;
   } else if (data && settled) {

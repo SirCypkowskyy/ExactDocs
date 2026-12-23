@@ -3,10 +3,11 @@ import { ChevronDown, ChevronRight, CircleAlert } from "lucide-react";
 import { type KeyboardEvent, memo, useCallback, useEffect, useRef, useState } from "react";
 import { useMessages } from "@/shared/lib/i18n";
 import { cn } from "@/shared/lib/utils";
-import { Spinner } from "@/shared/ui/spinner";
 import { INDENT, MAX_INDENT_LEVELS, treeRowBase, treeRowHover } from "../constants";
 import { messages } from "../messages";
 import { type Row, showFileName } from "../model/browse";
+import { BusyIcon } from "./states/busy-icon";
+import { LoadingRow } from "./states/loading-row";
 
 /** The tree's strings: passed down, so a row stays a cheap memoized function of its props. */
 type Texts = (typeof messages)["en"]["tree"];
@@ -138,10 +139,10 @@ function Pager({
     >
       {bad ? (
         <CircleAlert aria-hidden="true" className="size-4 shrink-0" />
-      ) : state === "paging" ? (
-        <Spinner className="text-muted-foreground" />
       ) : (
-        <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-route" />
+        <BusyIcon busy={state === "paging"}>
+          <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-route" />
+        </BusyIcon>
       )}
       <span className="truncate">{pagerText(row, state, bad, t)}</span>
     </div>
@@ -190,28 +191,12 @@ function File({
   );
 }
 
-function Loading({ depth, t }: { depth: number; t: Texts }) {
-  return (
-    <div
-      role="treeitem"
-      tabIndex={-1}
-      aria-selected="false"
-      aria-disabled="true"
-      aria-level={depth + 1}
-      style={indent(depth)}
-      className="flex min-h-9 items-center gap-2 text-body text-muted-foreground"
-    >
-      <Spinner className="ml-[18px] size-3.5" />
-      {t.loading}
-    </div>
-  );
-}
-
 /** One row; it re-renders only when its own data, tab stop or selection changes. */
 const TreeRow = memo(
   function TreeRow(props: TreeRowProps) {
     const { row } = props;
-    if (row.kind === "loading") return <Loading depth={row.depth} t={props.t} />;
+    if (row.kind === "loading")
+      return <LoadingRow level={row.depth + 1} style={indent(row.depth)} label={props.t.loading} />;
     if (row.kind === "folder") return <Folder {...props} row={row} />;
     if (row.kind === "file") return <File {...props} row={row} />;
     return <Pager {...props} row={row} />;

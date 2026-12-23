@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createAppRouter } from "./router";
@@ -362,7 +362,41 @@ describe("searching a version", () => {
   it("reports a failed search and retries", async () => {
     mount("/libraries/acme/payments?version=v1.4.0&q=retry", { failSearch: true });
     expect(await screen.findByRole("heading", { name: "Search failed" })).toBeVisible();
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Couldn't search v1.4.0. The server failed to answer (error 500).",
+    );
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("link", { name: /Retries/ })).toBeVisible();
+  });
+
+  it("keeps the hits on screen when a refresh of them fails", async () => {
+    const { client } = mount("/libraries/acme/payments?version=v1.4.0&q=retry");
+    await screen.findByRole("link", { name: /Retries/ });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json({ error: "internal_error", detail: "boom", fields: [] }, { status: 500 }),
+      ),
+    );
+    await act(async () => {
+      await client.refetchQueries({
+        predicate: (q) => JSON.stringify(q.queryKey).includes("retry"),
+      });
+      // The page hears of the failure a tick later.
+      await new Promise((done) => setTimeout(done));
+    });
+    expect(screen.getByRole("link", { name: /Retries/ })).toBeVisible();
+    expect(screen.queryByRole("heading", { name: "Search failed" })).toBeNull();
+  });
+
+  it("clears the search from the empty state and puts the cursor in the box", async () => {
+    const { router } = mount("/libraries/acme/payments?version=v1.3.0&q=nothing&match=all");
+    await screen.findByRole("heading", { name: "No results in v1.3.0" });
+    const clear = screen.getAllByRole("button", { name: "Clear search" }).at(-1) as HTMLElement;
+    await userEvent.click(clear);
+    await waitFor(() => expect(router.state.location.search).toEqual({ version: "v1.3.0" }));
+    const box = screen.getByRole("searchbox", { name: "Search v1.3.0" });
+    expect(box).toHaveFocus();
+    expect(box).toHaveValue("");
   });
 });

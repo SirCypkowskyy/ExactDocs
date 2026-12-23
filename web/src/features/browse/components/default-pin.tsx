@@ -4,12 +4,12 @@ import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { HttpError } from "@/shared/lib/http";
 import { common, useMessages } from "@/shared/lib/i18n";
-import { cn } from "@/shared/lib/utils";
-import { Spinner } from "@/shared/ui/spinner";
 import { pinDefault, refreshDefault, unpinDefault } from "../api/default-pin";
 import { PIN_ACTION } from "../constants";
 import { messages } from "../messages";
 import { pinChoices, type Version } from "../model/browse";
+import { BusyIcon } from "./states/busy-icon";
+import { LiveLine } from "./states/live-line";
 
 interface DefaultPinProps {
   owner: string;
@@ -45,11 +45,9 @@ function PinAction({ busy, working, icon: Icon, label, hint, onRun }: PinActionP
       onClick={() => !busy && onRun()}
       className={PIN_ACTION}
     >
-      {working ? (
-        <Spinner className="text-muted-foreground" />
-      ) : (
+      <BusyIcon busy={working}>
         <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-      )}
+      </BusyIcon>
       <span className="min-w-0 flex-1">{label}</span>
       {hint && <span className="text-small text-muted-foreground">{hint}</span>}
     </button>
@@ -80,7 +78,11 @@ export function DefaultPin({ owner, repo, current, pinned }: DefaultPinProps) {
   const busy = change.isPending;
   const pinning = busy && change.variables === true;
   const unpinning = busy && change.variables === false;
-  const doneLine = change.isSuccess ? (change.variables ? t.setTo(current.ref) : t.unpinned) : "";
+  const doneLine = change.isSuccess
+    ? change.variables
+      ? t.setTo(current.ref)
+      : t.unpinned
+    : undefined;
 
   return (
     <div className="border-t border-border p-1">
@@ -90,7 +92,14 @@ export function DefaultPin({ owner, repo, current, pinned }: DefaultPinProps) {
           working={pinning}
           icon={Pin}
           onRun={() => change.mutate(true)}
-          label={t.pinAs(<span className="font-mono font-medium">{current.ref}</span>)}
+          label={t.pinAs(
+            <span
+              title={current.ref}
+              className="inline-block max-w-40 truncate align-bottom font-mono font-medium"
+            >
+              {current.ref}
+            </span>,
+          )}
         />
       )}
       {choices.unpin && (
@@ -103,17 +112,11 @@ export function DefaultPin({ owner, repo, current, pinned }: DefaultPinProps) {
           hint={t.backToAutomatic}
         />
       )}
-      <p
-        role="status"
-        className={cn(
-          "px-2.5 text-small",
-          change.isError ? "py-1.5 text-destructive" : "text-muted-foreground",
-          !change.isError && !doneLine && "sr-only",
-          !change.isError && doneLine && "py-1.5",
-        )}
-      >
-        {change.isError ? explain(change.error, t) : doneLine}
-      </p>
+      <LiveLine
+        error={change.isError ? explain(change.error, t) : undefined}
+        notice={doneLine}
+        className="px-2.5 py-1.5"
+      />
     </div>
   );
 }

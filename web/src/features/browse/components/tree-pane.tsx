@@ -1,8 +1,9 @@
-import { FunnelX, RotateCcw } from "lucide-react";
+import { FunnelX } from "lucide-react";
 import { useCallback } from "react";
-import { common, useMessages } from "@/shared/lib/i18n";
+import { useMessages } from "@/shared/lib/i18n";
 import { Button } from "@/shared/ui/button";
 import { Skeleton as Bar } from "@/shared/ui/skeleton";
+import { RetryButton } from "@/shared/ui/states/retry-button";
 import type { VersionArgs } from "../api/browse-queries";
 import { treeSkeletonBars } from "../constants";
 import { useTree } from "../hooks/use-tree";
@@ -20,7 +21,7 @@ interface TreePaneProps {
 function TreeSkeleton() {
   const t = useMessages(messages).tree;
   return (
-    <div role="status" aria-busy="true" className="py-2">
+    <div role="status" aria-busy="true" className="pending-in py-2">
       <span className="sr-only">{t.loadingFiles}</span>
       <ul aria-hidden="true" className="space-y-1">
         {treeSkeletonBars.map(([id, w], i) => (
@@ -41,7 +42,6 @@ function TreeSkeleton() {
 /** The files of one version and tag filter. Mount it with a `key`, so changing either starts afresh. */
 export function TreePane({ target, tagsParam, selected, onClearTags, onOpen }: TreePaneProps) {
   const t = useMessages(messages).tree;
-  const c = useMessages(common);
   const { owner, repo, ref, sha } = target;
   const tree = useTree({ owner, repo, ref, sha, tags: tagsParam, selected });
   const { scopes, loadMore } = tree;
@@ -58,11 +58,8 @@ export function TreePane({ target, tagsParam, selected, onClearTags, onOpen }: T
   if (tree.status === "error") {
     return (
       <div role="alert" className="py-3 text-body">
-        <p className="text-muted-foreground">{t.filesFailed(ref)}</p>
-        <Button variant="outline" size="sm" className="mt-2" onClick={() => loadMore("")}>
-          <RotateCcw aria-hidden="true" data-icon-motion="refresh" />
-          {c.retry}
-        </Button>
+        <p className="mb-2 text-muted-foreground [overflow-wrap:anywhere]">{t.filesFailed(ref)}</p>
+        <RetryButton onRetry={() => loadMore("")} />
       </div>
     );
   }
@@ -70,14 +67,15 @@ export function TreePane({ target, tagsParam, selected, onClearTags, onOpen }: T
     return (
       <div className="py-3 text-body">
         <p className="font-medium">{tags.length > 0 ? t.noneTagged(tags) : t.nothingHere}</p>
-        <p className="mt-1 text-muted-foreground">
-          {tags.length > 0 ? t.noneWithTags(ref, tags.length) : t.noArticles(ref)}
-        </p>
+        {/* Without a tag filter, the articles table beside the tree says why and where to look. */}
         {tags.length > 0 && (
-          <Button variant="outline" size="sm" className="mt-2" onClick={onClearTags}>
-            <FunnelX aria-hidden="true" data-icon-motion="tilt" />
-            {t.showAll}
-          </Button>
+          <>
+            <p className="mt-1 text-muted-foreground">{t.noneWithTags(ref, tags.length)}</p>
+            <Button variant="outline" size="sm" className="mt-2" onClick={onClearTags}>
+              <FunnelX aria-hidden="true" data-icon-motion="tilt" />
+              {t.showAll}
+            </Button>
+          </>
         )}
       </div>
     );
