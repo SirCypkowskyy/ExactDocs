@@ -5,7 +5,10 @@
       the tools that take loose arguments (#573), and search results grouped by article (#575).
     - Each later run asked only the answers it changed (`--resume`); the recorded run holds the newest
       of each.
-    - Every result of every run is also on [Every agent run](history.md), and what each run found
+    - A local model's run on 120 held-out questions (#495, 22 December 2026) has its own report,
+      `evals/results/agent-arms-local.json`; its settings and command are
+      [with its findings](findings.md#a-local-model-on-120-held-out-questions-495-2026-12-22).
+    - Every result of these runs is also on [Every agent run](history.md), and what each run found
       is on [What each agent run found](findings.md).
 
 The recorded run: its settings, the commands and how it went. What each run found, in order, is
