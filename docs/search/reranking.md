@@ -3,8 +3,9 @@
 !!! abstract "TL;DR"
 
     - A cross-encoder reranker reorders the best candidates of every search.
-    - `gte-reranker-modernbert-base` is the recommended one where a GPU or many cores serve it. On a
-      small CPU, leave reranking off ([Which cross-encoder](#which-cross-encoder)).
+    - `gte-reranker-modernbert-base` is the recommended one where a GPU or many cores serve it.
+      Behind TEI on a GB10's GPU a reranked search takes 0.22 s (p50). On a small CPU, leave
+      reranking off ([Which cross-encoder](#which-cross-encoder)).
     - An LLM judge can rerank instead, where it is chosen with `rerank_with = "judge"`.
     - The judge can be a decision model behind the System One API (TypeSafe's Jev, Ollama, basal)
       instead of an LLM.
@@ -70,8 +71,25 @@ GPU, through TEI, or a CPU with many cores to itself (#744). On a small CPU, lea
 `jina-reranker-v3` (Jina's base URL above) and an LLM judge were measured too
 ([Recommended defaults](../benchmark/defaults.md#hosted-models)).
 
-On the golden set's held-out part (133 answerable questions), over BM25's first 32 chunks at
-`default`, with BM25 as it was before #800:
+**On a GPU, through TEI** (#744, #735). ExactDocs' own search with a `tei` profile on the golden
+set's held-out part (341 questions, 313 of them answerable), over the first 32 chunks at `default`
+of the BM25 shipped now, on an NVIDIA GB10:
+
+| Reranker | recall@1 | recall@5 | MRR | search p50 / p95 |
+|---|---|---|---|---|
+| none | 77.6% | 93.9% | 0.845 | 53 / 70 ms |
+| `gte-reranker-modernbert-base` | 87.9% (+10.2, p < 0.001) | 97.1% (+3.2, p < 0.001) | 0.917 (p < 0.001) | 219 / 303 ms |
+| `BAAI/bge-reranker-v2-m3` | 82.4% (+4.8, p 0.048) | 94.9% (+1.0, p 0.42) | 0.881 (p 0.019) | 322 / 453 ms |
+
+The times are whole searches, one at a time, over all 341 questions after a warm-up pass over the
+same questions. The reranker adds 165 ms (median) with the first model and 266 ms with the second.
+The slowest search took 0.4 s and 0.65 s, so the default timeout of 2 s is enough. No search fell
+back to BM25's order. Against `bge-reranker-v2-m3`, `gte-reranker-modernbert-base` is also
+significantly better at rank 1 (+5.4, p 0.005) and in the first five (+2.2, p 0.008).
+[How it ran](../benchmark/retrieval/variants.md#through-tei-on-a-gpu-744) has the setup.
+
+**On other machines.** On the 133 answerable questions the held-out part had before #746, over the
+first 32 chunks at `default` of the BM25 from before #800:
 
 | Reranker | Measured through | recall@1 | recall@5 | MRR | search p50 / p95 |
 |---|---|---|---|---|---|
@@ -97,9 +115,8 @@ difference: recall@1 +3.0 points (-2.3 to +8.3, p 0.27), the same recall@5 and M
 The full model's scores change by about 0.000001 between the versions, and its order did not change
 on the 32 texts tried. Every CPU time on this page is from 0.9.1.
 
-Over the BM25 shipped since #800, `gte-reranker-modernbert-base` puts 97.7% of these answers in
-the first five against 94.0% (+3.8, p 0.031), and 83.5% first against 78.2% (+5.3, p 0.17). This
-is an estimate: the model had scored only the chunks the old BM25 returned.
+Over the BM25 shipped since #800, the TEI run above puts 98.5% of these 133 answers in the first
+five against 94.0% (+4.5, p 0.016), and 85.0% first against 78.2% (+6.8, p 0.076).
 
 **MiniLM no longer helps.** In the [retrieval run](../benchmark/retrieval/index.md) of December
 2026 it scores 92.6% recall@5 over BM25 at `default`, against 94.2% without it (p 0.20), and 92.6%
@@ -151,9 +168,18 @@ model = "tei:Alibaba-NLP/gte-reranker-modernbert-base"
 top_n = 32
 ```
 
-TEI reads up to the model's 8,192 tokens (ExactDocs cuts each candidate to 8,000 characters), not
-the 1,024 measured. Its latency on a GPU has not been measured yet: on the GB10 tried, the GPU's
-memory was held by other workloads, CUDA could not start, and TEI fell back to the CPU.
+TEI reads up to the model's 8,192 tokens, where the `local:` runs read 1,024; ExactDocs cuts each
+candidate to 8,000 characters. The GPU run above started TEI with
+`--max-batch-tokens 8192`, half its default, to save memory. The model then held 0.5 to 0.7 GB of
+GPU memory, and `bge-reranker-v2-m3` 1.3 to 1.6 GB.
+
+**Check that TEI is on the GPU.** When CUDA cannot start, TEI logs `Using CPU instead` and serves
+from the CPU, where most searches would time out. On the GPU its log says
+`Starting FlashModernBert model on Cuda`. On a GB10, whose GPU shares the machine's memory, CUDA
+reported `CUDA_ERROR_OUT_OF_MEMORY` with 20 GB free: the driver could not allocate its context, and
+the kernel had no free block larger than 2 MB, so fragmented memory is the likely cause. Starting
+TEI again right after dropping the page cache (`sync; echo 3 | sudo tee /proc/sys/vm/drop_caches`)
+worked there.
 
 ## LLM judge
 

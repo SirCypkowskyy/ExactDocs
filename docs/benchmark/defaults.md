@@ -11,7 +11,8 @@
       `gte-reranker-modernbert-base` on a GPU (through TEI) or a CPU with many cores. On a small
       CPU leave reranking off: MiniLM, recommended there until now, no longer improves BM25 and
       makes hybrid search worse. Reranking stays off by default: the recall@5 gain of
-      `gte-reranker-modernbert-base` (+3.8, p 0.031) is under the 5-point margin (#744).
+      `gte-reranker-modernbert-base` (+3.2 on 313 questions, p < 0.001) is under the 5-point
+      margin (#744).
     - **Hosted reranker:** where an operator turns reranking on with a hosted model, Jina's
       `jina-reranker-v3` and an LLM judge both reach 97.7% recall@5 (+4.5, p 0.016), under the
       5-point margin, so reranking stays off by default (#735). Hosted embedding models, HyDE and
@@ -118,13 +119,15 @@ Keep **BM25 at `default`**.
     - In November it put the answer first more often than BM25 (76.4% against 70.8%, p 0.04). Since
       then BM25 has improved (#800) and MiniLM's order has stayed almost the same
       ([What it found](../evals/retrieval-runs.md#what-it-found)).
-- **Which reranker (#744).** On the golden set's held-out part, over BM25's first 32 chunks at
-  `default`, `gte-reranker-modernbert-base` puts the answer first for 83.5% of the questions
-  (+13.5 points, p 0.002) and in the first five for 97.0% (+3.8, p 0.031), against 76.7% and
-  94.0% for MiniLM. These gains are over the BM25 from before #800. Over the BM25 shipped now it
-  reaches 83.5% against 78.2% (+5.3, p 0.17) and 97.7% against 94.0% (+3.8, p 0.031), an estimate
-  because the model had scored only the chunks the old BM25 returned ([Rerankers, the query and
-  result size](retrieval/variants.md)).
+- **Which reranker (#744).** On the golden set's held-out part (313 answerable questions), over
+  the first 32 chunks at `default` of the BM25 shipped now, `gte-reranker-modernbert-base` puts the
+  answer first for 87.9% of the questions (+10.2 points, p < 0.001) and in the first five for 97.1%
+  (+3.2, p < 0.001). `bge-reranker-v2-m3` reaches 82.4% (+4.8, p 0.048) and 94.9% (+1.0, p 0.42).
+  Both ran behind TEI on a GB10's GPU, where a whole search takes 219 and 322 ms (p50), 303 and
+  453 ms (p95), against 53 and 70 ms without a reranker
+  ([Through TEI on a GPU](retrieval/variants.md#through-tei-on-a-gpu-744)).
+    - On the 133 questions the part had before, over the BM25 from before #800, it reached 83.5%
+      (+13.5, p 0.002) and 97.0% (+3.8, p 0.031), against 76.7% and 94.0% for MiniLM.
     - ExactDocs runs it in process as `local:Alibaba-NLP/gte-reranker-modernbert-base`; its own
       search reaches the same 83.5% and 97.0%. The 8-bit `-int8` reaches 83.5%
       (+13.5, p < 0.001) and 96.2% with fastembed 0.10.0 (80.5% and 95.5% with 0.9.1, not a
@@ -133,8 +136,8 @@ Keep **BM25 at `default`**.
       on an M1 Pro's CPU, 21.6 s and 8.4 s on 2 Grace cores, where MiniLM takes 2.5 s
       ([Which cross-encoder](../search/reranking.md#which-cross-encoder)). On a small CPU the
       search times out waiting for it and keeps BM25's order, so leave reranking off there.
-    - **It does not become the `local` default.** The rule is recall@5: 3.8 points is under the
-      5-point margin, though rank 1 gains 13.5 points. Reranking stays off unless configured, and
+    - **It does not become the `local` default.** The rule is recall@5: 3.2 points is under the
+      5-point margin, though rank 1 gains 10.2 points. Reranking stays off unless configured, and
       the default model `exactdocs models pull` fetches stays MiniLM. No default changed, so no
       decision record was written.
 
